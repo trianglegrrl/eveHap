@@ -37,7 +37,7 @@ def _load_rcrs_sequence() -> str:
         if not DEFAULT_REFERENCE.is_file():
             raise FileNotFoundError(
                 f"Bundled rCRS reference not found at {DEFAULT_REFERENCE}. "
-                "The evehap installation is incomplete; reinstall it, or pass --reference."
+                "The evehap installation is incomplete; reinstall evehap."
             )
         with open(DEFAULT_REFERENCE) as f:
             _RCRS_SEQUENCE = "".join(line.strip() for line in f if not line.startswith(">"))

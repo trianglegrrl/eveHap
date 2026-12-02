@@ -62,6 +62,7 @@ evehap = [
     "data/phylotree/*.xml",
     "data/phylotree/*.txt",
     "data/reference/*.fasta",
+    "data/reference/*.fai",
 ]
 
 # Pytest configuration
