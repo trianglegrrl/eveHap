@@ -1,0 +1,80 @@
+# Build the sdist and wheel, check them, and publish to PyPI when a version
+# tag (v1.2.3) is pushed. Running it by hand (workflow_dispatch) builds and
+# checks without publishing.
+#
+# Publishing uses PyPI trusted publishing: on pypi.org, the evehap project
+# trusts this repository, workflow file release.yml and environment "pypi".
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check dist/*
+
+      # The version is written once, in evehap/__init__.py; a tag that
+      # disagrees with it must not publish
+      - name: The tag is the package's version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python -m venv /tmp/wheel
+          /tmp/wheel/bin/pip install -q dist/*.whl
+          cd /tmp
+          version=$(/tmp/wheel/bin/python -c "import evehap; print(evehap.__version__)")
+          test "v$version" = "$TAG" || {
+            echo "tag $TAG but evehap.__version__ is $version"; exit 1; }
+
+      # The tests run against the checkout; this runs the built wheel, from
+      # outside the source tree, with its data directory read-only
+      - name: The installed wheel classifies a BAM from a read-only install
+        run: |
+          python -m venv /tmp/run
+          /tmp/run/bin/pip install -q dist/*.whl
+          data=$(/tmp/run/bin/python -c "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent / 'data')")
+          test -f "$data/reference/rCRS.fasta.fai"
+          chmod -R a-w "$data"
+          fixture="$PWD/tests/fixtures/ERR1341839.chrM.bam"
+          cd /tmp
+          /tmp/run/bin/evehap --version
+          /tmp/run/bin/evehap classify "$fixture" --tree-type rcrs -q --output-format tsv | tee /tmp/out.tsv
+          test "$(tail -1 /tmp/out.tsv | cut -f2)" = "K1a1b1*2"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, 'rc')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/evehap/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
