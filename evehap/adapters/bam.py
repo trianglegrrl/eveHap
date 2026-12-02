@@ -17,8 +17,8 @@ if TYPE_CHECKING:
 # Common mtDNA contig names to try
 MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
 
-# Default rCRS reference path (relative to package)
-PACKAGE_DIR = Path(__file__).parent.parent.parent
+# Bundled rCRS reference, inside the installed package (evehap/data/).
+PACKAGE_DIR = Path(__file__).parent.parent
 DEFAULT_REFERENCE = PACKAGE_DIR / "data" / "reference" / "rCRS.fasta"
 
 # Cached rCRS sequence
@@ -26,16 +26,21 @@ _RCRS_SEQUENCE: Optional[str] = None
 
 
 def _load_rcrs_sequence() -> str:
-    """Load rCRS reference sequence (cached)."""
+    """Load the bundled rCRS reference sequence (cached).
+
+    Raises:
+        FileNotFoundError: If the bundled reference is missing. Classifying
+            without a reference gives wrong calls, so there is no fallback.
+    """
     global _RCRS_SEQUENCE
     if _RCRS_SEQUENCE is None:
-        if DEFAULT_REFERENCE.exists():
-            with open(DEFAULT_REFERENCE) as f:
-                lines = f.readlines()
-                _RCRS_SEQUENCE = "".join(line.strip() for line in lines if not line.startswith(">"))
-        else:
-            # Fallback: empty sequence (will use sample alleles as proxy)
-            _RCRS_SEQUENCE = ""
+        if not DEFAULT_REFERENCE.is_file():
+            raise FileNotFoundError(
+                f"Bundled rCRS reference not found at {DEFAULT_REFERENCE}. "
+                "The evehap installation is incomplete; reinstall it, or pass --reference."
+            )
+        with open(DEFAULT_REFERENCE) as f:
+            _RCRS_SEQUENCE = "".join(line.strip() for line in f if not line.startswith(">"))
     return _RCRS_SEQUENCE
 
 
