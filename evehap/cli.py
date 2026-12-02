@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Union
 
 import click
 
+from evehap import __version__
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.hsd import HSDAdapter
@@ -183,7 +184,7 @@ def get_adapter(
 
 
 @click.group()
-@click.version_option(version="0.1.0")
+@click.version_option(version=__version__)
 def main() -> None:
     """eveHap - Universal mtDNA haplogroup classifier.
 
@@ -730,7 +731,7 @@ def download(
 @main.command()
 def version() -> None:
     """Show version information and bundled resources."""
-    click.echo("eveHap v0.1.0")
+    click.echo(f"eveHap v{__version__}")
     click.echo(f"Package directory: {PACKAGE_DIR}")
 
     # Show bundled resources (always available, no download required)
