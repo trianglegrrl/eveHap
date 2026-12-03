@@ -105,6 +105,10 @@ Made by the owner on 2026-12-03, after the review of the back-off round 2 and ad
   tests need) does not install on them, and yallHap already requires 3.10. `click>=8.2`; CI runs 3.10
   upwards; the changelog says so.
 - **`backed_off_to` stays as a JSON field (A26)** on rows whose back-off ended at an unconfirmed root.
+- **`evehap damage` still exits 1 when the requested library model measured nothing (H6):** it does not
+  report the other model's numbers instead. Only the message changes: it names the model that measured
+  nothing and, when the other model counted bases, says how many and that `--library-type` will report
+  them. The case needs a file of a handful of reads, where any rate would be noise.
 
 Open, for the owner:
 
