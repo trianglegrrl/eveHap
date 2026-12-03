@@ -42,8 +42,10 @@ def bams(tmp_path_factory: pytest.TempPathFactory) -> dict:
     }
 
 
-def _classify(bam: Path, library: Optional[str], damage_filter: bool = True):
-    args = ["classify", str(bam), "--tree-type", "rcrs", "-q", "--output-format", "json"]
+def _classify(bam: Path, library: Optional[str], damage_filter: bool = True, quiet: bool = False):
+    args = ["classify", str(bam), "--tree-type", "rcrs", "--output-format", "json"]
+    if quiet:
+        args.append("-q")
     if damage_filter:
         args.append("--damage-filter")
     if library is not None:
@@ -79,6 +81,14 @@ def test_warning_when_the_fit_names_the_other_library(
     assert WARNING in row["warnings"]
     assert f"fits a {fitted} library" in stderr
     assert f"--library-type {library or DOUBLE_STRANDED}" in stderr
+
+
+def test_quiet_keeps_the_warning_code_and_drops_the_line(bams: dict) -> None:
+    """-q silences per-sample stderr lines (the call, the damage filter's count); the
+    warning stays in the result, as BACKED_OFF and the other codes do."""
+    row, stderr = _classify(bams["ss"], DOUBLE_STRANDED, quiet=True)
+    assert WARNING in row["warnings"]
+    assert "fits a" not in stderr
 
 
 def test_the_warning_switches_nothing(bams: dict) -> None:

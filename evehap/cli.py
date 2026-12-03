@@ -444,7 +444,7 @@ def classify(
             # Classify
             result = classifier.classify(profile)
             if dmg_filter is not None:
-                _warn_on_library_mismatch(input_file, dmg_filter.library, result)
+                _warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
             results.append(result)
 
             if not quiet and result.damage_filtered:
@@ -499,10 +499,15 @@ def _require_reads(option: str, input_files: tuple, input_format: str) -> None:
             )
 
 
-def _warn_on_library_mismatch(path: str, library: str, result: HaplogroupResult) -> None:
-    """Add LIBRARY_MISMATCH and say so on stderr when the damage fits the other library
-    type (TASKS.md H6). A warning only: the filter keeps the library it was given, and a
-    fit that cannot tell says nothing."""
+def _warn_on_library_mismatch(
+    path: str, library: str, result: HaplogroupResult, quiet: bool
+) -> None:
+    """Add LIBRARY_MISMATCH and, unless ``quiet``, say so on stderr when the damage fits
+    the other library type (TASKS.md H6). A warning only: the filter keeps the library it
+    was given, and a fit that cannot tell says nothing. Like the other per-sample lines
+    (the call, the damage filter's count) the stderr line follows -q; the code stays in
+    the result, as BACKED_OFF and the other QC codes do. A fit that could not be measured
+    is reported whatever -q says: nothing else records it."""
     try:
         fitted = fit_library(path).verdict
     except (OSError, ValueError) as e:
@@ -511,6 +516,8 @@ def _warn_on_library_mismatch(path: str, library: str, result: HaplogroupResult)
     if fitted in (CANNOT_TELL, library):
         return
     result.warnings.append(LIBRARY_MISMATCH)
+    if quiet:
+        return
     click.echo(
         f"  Warning: {result.sample_id}: the damage fits a {fitted} library, not "
         f"--library-type {library}; filtered as {library} (see evehap damage)",
