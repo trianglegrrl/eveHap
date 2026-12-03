@@ -8,9 +8,11 @@ from evehap.core.backoff import BranchEvidence, Placement
 from evehap.core.classifier import KulczynskiScorer
 from evehap.core.profile import AlleleProfile
 from evehap.core.reported import (
+    backed_off_quality,
+    backed_off_score,
+    branch_score,
     coverage_adjusted,
-    lineage_evidence,
-    lineage_score,
+    own_branch_evidence,
     placed_result,
     quality,
 )
@@ -23,9 +25,29 @@ NO_EVIDENCE = BranchEvidence(support=0, conflict=0, unobserved=0)
     ("support", "conflict", "unobserved", "score"),
     [(2, 0, 9, 1.0), (3, 1, 0, 0.75), (0, 0, 5, 0.0), (0, 2, 0, 0.0)],
 )
-def test_lineage_score_is_the_observed_fraction_as_expected(support, conflict, unobserved, score):
+def test_branch_score_is_the_observed_fraction_as_expected(support, conflict, unobserved, score):
     evidence = BranchEvidence(support=support, conflict=conflict, unobserved=unobserved)
-    assert lineage_score(evidence) == score
+    assert branch_score(evidence) == score
+
+
+def test_a_backed_off_score_is_at_most_the_best_scoring_node_score():
+    own = BranchEvidence(support=4, conflict=0, unobserved=0)
+    assert backed_off_score(own, 0.73) == 0.73
+    assert backed_off_score(BranchEvidence(3, 1, 0), 0.9) == 0.75
+
+
+@pytest.mark.parametrize(
+    ("support", "weak_support", "confidence", "label"),
+    [
+        (1, 0, 0.95, "medium"),
+        (2, 1, 0.95, "medium"),
+        (2, 0, 0.95, "high"),
+        (1, 0, 0.5, "low"),
+    ],
+)
+def test_a_backed_off_call_on_one_state_is_at_most_medium(support, weak_support, confidence, label):
+    own = BranchEvidence(support=support, conflict=0, unobserved=0, weak_support=weak_support)
+    assert backed_off_quality(confidence, own) == label
 
 
 @pytest.mark.parametrize(
@@ -47,19 +69,19 @@ def test_quality_thresholds_are_unchanged():
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_lineage_evidence_sums_the_branches_below_the_root(tree_type):
-    """L3'4'6 on a sample that shows only 4104A and 10810T: each is its own branch's
-    support (L3'4'6 and L2'3'4'6); the root's difference from rCRS is not counted."""
+def test_own_branch_evidence_is_the_node_branch_alone(tree_type):
+    """L3'4'6 on a sample that shows only 4104A and 10810T: 4104A is its own branch's
+    support; 10810T is its parent L2'3'4'6's and is not counted."""
     tree, parents = _tree_and_parents(tree_type)
     shown = {4104: "A", 10810: "T"}
-    evidence = lineage_evidence(
+    evidence = own_branch_evidence(
         tree,
         parents,
         "L3'4'6",
         KulczynskiScorer(tree).expected_states,
         lambda pos, key: (shown[pos] == key) if pos in shown else None,
     )
-    assert (evidence.support, evidence.conflict) == (2, 0)
+    assert (evidence.support, evidence.conflict) == (1, 0)
 
 
 @pytest.mark.parametrize(

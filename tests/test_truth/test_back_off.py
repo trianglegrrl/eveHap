@@ -8,6 +8,7 @@ on the rCRS tree, written rooted at rCRS, L3 is an ancestor of N, not its child.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import random
 from pathlib import Path
@@ -18,10 +19,10 @@ import pytest
 from tests.truth.bam_writer import write_bam
 from tests.truth.cli import CallRow, classify
 from tests.truth.floors import placements
-from tests.truth.haplotype import all_haplotypes
+from tests.truth.haplotype import all_haplotypes, rcrs_sequence
 from tests.truth.selection import random_simple_nodes
 from tests.truth.tree import load_tree
-from tests.truth.writers import write_fasta
+from tests.truth.writers import write_fasta, write_indexed_vcf
 
 #: Fractions of the genome shown (FASTA) or of the reads kept (BAM written at depth 1)
 LEVELS = (0.5, 0.1, 0.02)
@@ -140,3 +141,36 @@ def test_a_backed_off_call_says_so(tmp_path, tree_type):
     for result in results:
         if result not in backed_off:
             assert (result["backed_off_from"], result["best_haplogroups"]) == (None, [])
+
+
+#: Full VCFs of a node with two path substitutions reverted and three private transitions
+#: (reviewer e's pert3vcf set): (tree, node, reverted, private, call). Before G9's fix the
+#: call printed the lineage's fraction as expected, 0.96 "high", above the best-scoring
+#: node's own score (0.73 for H22, 0.85 for H5a7).
+PERTURBED = [
+    ("rcrs", "H22", (15326, 16227), (1990, 12727, 14564), "H"),
+    ("rsrs", "H5a7", (15175, 750), (1772, 5784, 4896), "H5a"),
+]
+TRANSITIONS = {"A": "G", "G": "A", "C": "T", "T": "C"}
+
+
+@pytest.mark.parametrize(("tree_type", "node", "reverted", "private", "call"), PERTURBED)
+def test_a_backed_off_call_is_no_more_certain_than_the_best_scoring_node(
+    tmp_path, tree_type, node, reverted, private, call
+):
+    """TASKS.md G9: the confidence of a backed-off call describes its own branch and is
+    never above the best-scoring node's score (listed among the alternatives, since the
+    call is not one of the best nodes): a vaguer call must not look more certain than the
+    precise one the same evidence ranked first. Nor is it 0: its own branch is supported."""
+    hap = all_haplotypes(tree_type)[node]
+    rcrs = rcrs_sequence()
+    subs = {p: b for p, b in hap.substitutions if p not in reverted}
+    subs.update({p: TRANSITIONS[rcrs[p - 1]] for p in private})
+    perturbed = dataclasses.replace(hap, substitutions=tuple(sorted(subs.items())))
+    path = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", perturbed)
+    (result,) = json.loads(classify([path], tree_type, ["--output-format", "json"]).stdout)
+    assert result["haplogroup"] == call
+    assert "BACKED_OFF" in result["warnings"]
+    best = max(score for _, score in result["alternative_haplogroups"])
+    assert 0 < result["confidence"] <= best
+    assert result["quality"] != "high"

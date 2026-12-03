@@ -4,9 +4,15 @@ A1, G9).
 A call at one of the best-scoring nodes reports that node's Kulczynski score. A call that
 backed off reports an ancestor, whose Kulczynski score can be 0 although its own branch is
 supported: the score ignores states a branch drops (back mutations), and its sample term
-counts every variant the descendants explain as unexplained. A backed-off call reports its
-lineage evidence instead: of the branch states observed from the root down to the reported
-node, the fraction observed as expected. The formula is A17's to change, the label G1's.
+counts every variant the descendants explain as unexplained. A backed-off call reports
+instead the evidence that sets it apart, its own branch: of the branch states observed,
+the fraction observed as expected. The branches above it are left out: nearly every sample
+on the lineage shares them, and they made a vague call look more certain than a precise one
+(the lineage's fraction printed 64 "high" ancestor calls against 34 exact ones on the
+reviewer's damaged ~1x BAMs). Two caps keep the call from looking more certain than the
+evidence that ranked the candidates: the score is at most the best-scoring node's own
+score, and a branch that rests on one state (not counting weak ones) is at most "medium".
+The formula is A17's to change, the label G1's.
 """
 
 from typing import List, Mapping, Optional, Sequence, Tuple
@@ -27,16 +33,27 @@ from evehap.output.result import HaplogroupResult
 #: Score thresholds of the quality label (unchanged; G1 replaces the label)
 HIGH_QUALITY_SCORE = 0.9
 MEDIUM_QUALITY_SCORE = 0.7
+QUALITY_ORDER = ("low", "medium", "high")
 
 #: (lowest coverage fraction, confidence factor), highest first (unchanged; see G1)
 COVERAGE_FACTORS = ((0.50, 1.0), (0.25, 0.7), (0.10, 0.5), (0.0, 0.3))
+
+#: Highest quality of a backed-off call whose own branch has this many supporting states
+#: that are not weak, or fewer. One state is the least evidence that places a sample on a
+#: branch (backoff.MIN_BRANCH_SUPPORT). Chosen on the reviewer's simulated sets (25 review-c
+#: sets x 400 nodes and 7 review-e sets x 300, both trees): with the cap at the best node's
+#: score alone, ancestor calls were "high" more often than exact calls on 5 sets (rCRS hotspot
+#: VCF; RSRS perturbed VCF and BAM; RSRS single-stranded damage, filtered); with this cap as
+#: well, on none where the back-off decides. Not derived from real data.
+ONE_STATE = 1
+ONE_STATE_QUALITY = "medium"
 
 #: Mean read depth below which LOW_DEPTH is raised; coverage below which LOW_COVERAGE is
 LOW_DEPTH = 10
 LOW_COVERAGE = 0.5
 
 
-def lineage_evidence(
+def own_branch_evidence(
     tree: Phylotree,
     parents: Mapping[str, Optional[str]],
     name: str,
@@ -44,27 +61,32 @@ def lineage_evidence(
     carries: Carries,
     weak: Optional[Weak] = None,
 ) -> BranchEvidence:
-    """Evidence summed over every branch from the root down to ``name``. The root's own
-    "branch" (its difference from rCRS) is left out: it is the same for every lineage."""
-    support = conflict = unobserved = weak_support = 0
-    current = name
-    parent = parents[current]
-    while parent is not None:
-        evidence = branch_evidence(
-            expected(tree.nodes[current]), expected(tree.nodes[parent]), carries, weak
-        )
-        support += evidence.support
-        conflict += evidence.conflict
-        unobserved += evidence.unobserved
-        weak_support += evidence.weak_support
-        current, parent = parent, parents[parent]
-    return BranchEvidence(support, conflict, unobserved, weak_support)
+    """Evidence on the branch from ``name``'s parent to ``name`` (the root's branch is its
+    difference from rCRS), as the back-off judged it."""
+    parent = parents[name]
+    before = expected(tree.nodes[parent]) if parent is not None else set()
+    return branch_evidence(expected(tree.nodes[name]), before, carries, weak)
 
 
-def lineage_score(evidence: BranchEvidence) -> float:
-    """Fraction of the observed lineage states observed as expected; 0 if none observed."""
+def branch_score(evidence: BranchEvidence) -> float:
+    """Fraction of the observed branch states observed as expected; 0 if none observed."""
     observed = evidence.support + evidence.conflict
     return evidence.support / observed if observed else 0.0
+
+
+def backed_off_score(own: BranchEvidence, best_score: float) -> float:
+    """The score of a backed-off call: its own branch's ``branch_score``, at most the
+    best-scoring node's score."""
+    return min(branch_score(own), best_score)
+
+
+def backed_off_quality(confidence: float, own: BranchEvidence) -> str:
+    """The quality label of a backed-off call: ``quality``, at most ONE_STATE_QUALITY when
+    its own branch rests on ONE_STATE supporting states that are not weak, or fewer."""
+    label = quality(confidence)
+    if own.support - own.weak_support > ONE_STATE:
+        return label
+    return min(label, ONE_STATE_QUALITY, key=QUALITY_ORDER.index)
 
 
 def coverage_adjusted(score: float, coverage_fraction: float) -> float:
@@ -90,7 +112,7 @@ def placed_result(
     placement: Placement,
     scores: Sequence[Tuple[str, float]],
     node_score: float,
-    lineage: BranchEvidence,
+    own: BranchEvidence,
 ) -> HaplogroupResult:
     """The result for a sample placed at ``placement.node`` (which must not be None).
 
@@ -100,7 +122,7 @@ def placed_result(
         placement: Where the back-off placed it
         scores: (node name, score), best first
         node_score: The reported node's Kulczynski score
-        lineage: The reported node's ``lineage_evidence``
+        own: The reported node's ``own_branch_evidence``
     """
     node = placement.node
     if node is None:
@@ -108,14 +130,15 @@ def placed_result(
     called = node.haplogroup
     # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
     backed_off = called not in placement.tied
-    score = lineage_score(lineage) if backed_off else node_score
+    score = backed_off_score(own, scores[0][1]) if backed_off else node_score
     confidence = coverage_adjusted(score, profile.coverage_fraction())
+    # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)
+    label = backed_off_quality(confidence, own) if backed_off else quality(confidence)
     result = HaplogroupResult(
         sample_id=profile.sample_id,
         haplogroup=called,
         confidence=confidence,
-        # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)
-        quality=quality(confidence),
+        quality=label,
         method="kulczynski",
         alternative_haplogroups=[s for s in scores[:5] if s[0] != called][:4],
         coverage_fraction=profile.reported_coverage(),

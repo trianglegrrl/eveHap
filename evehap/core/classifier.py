@@ -19,7 +19,7 @@ from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import split_insertion_key
 from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
-from evehap.core.reported import lineage_evidence, placed_result
+from evehap.core.reported import own_branch_evidence, placed_result
 from evehap.core.roots import rcrs_sequence
 from evehap.output.result import HaplogroupResult
 
@@ -714,10 +714,10 @@ class Classifier:
         score = dict(scores).get(node.haplogroup)
         if score is None:
             score = self._scorer.score(profile, node)
-        lineage = lineage_evidence(
+        own = own_branch_evidence(
             self.phylotree, self._parents, node.haplogroup, expected, carries, weak
         )
-        return placed_result(profile, self.phylotree, placement, scores, score, lineage)
+        return placed_result(profile, self.phylotree, placement, scores, score, own)
 
 
 def check_method(method: str) -> None:

@@ -6,9 +6,10 @@ each on one such read: H5a2a (3310T), L4b1 (10813T) and, on the rCRS tree, K1a1b
 what v0.1.1 reported; the damage filter removes that base). Their common ancestor L3'4 has
 nothing observed on its own branch. Above it, L3'4'6's branch is observed at 4104 (A, not
 the parent's G) and L2'3'4'6's at 10810 (T, not C), and no state is observed against
-either. So the deepest supported node is L3'4'6 (TASKS.md A1), and its lineage shows 2 of
-2 observed states as expected: score 1.0, times 0.3 for coverage under 10%, 0.30 "low"
-(G9: the call used to print 0.0000).
+either. So the deepest supported node is L3'4'6 (TASKS.md A1). Its own branch shows 1 of 1
+observed state as expected, 1.0, capped at the tied best nodes' score (0.593 on the rCRS
+tree, 0.612 on the RSRS tree), times 0.3 for coverage under 10%: 0.178 and 0.183, "low"
+(G9: the call printed 0.0000 before 9a56104, then 0.30 from its whole lineage).
 
 Both supporting states are damage-like changes (G>A at 4104, C>T at 10810) on one read. With
 --damage-filter the input is ancient, so they cannot support a branch alone, and nothing
@@ -38,11 +39,12 @@ def _classify(tree_type: str, *extra: str) -> dict:
     return row
 
 
-@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_err1341839_is_l3_4_6_scored_on_its_own_lineage(tree_type):
+@pytest.mark.parametrize(("tree_type", "best"), [("rcrs", 16 / 27), ("rsrs", 0.6116071)])
+def test_err1341839_is_l3_4_6_scored_on_its_own_branch(tree_type, best):
     row = _classify(tree_type)
     assert row["haplogroup"] == "L3'4'6"
-    assert row["confidence"] == pytest.approx(0.3)
+    assert row["alternative_haplogroups"][0][1] == pytest.approx(best)
+    assert row["confidence"] == pytest.approx(0.3 * best)
     assert row["quality"] == "low"
     assert "BACKED_OFF" in row["warnings"]
 
