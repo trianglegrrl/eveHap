@@ -237,7 +237,12 @@ def main() -> None:
 @click.option(
     "--reference", required=False, help="Override reference FASTA path (default: bundled rCRS)"
 )
-@click.option("--damage-filter", is_flag=True, help="Apply ancient DNA damage filtering")
+@click.option(
+    "--damage-filter",
+    is_flag=True,
+    help="BAM/CRAM only: ignore T bases within 3 of a read's 5' end and A bases within 3 of "
+    "its 3' end, where ancient DNA deamination sits",
+)
 @click.option(
     "--method",
     default="auto",
@@ -289,6 +294,9 @@ def classify(
         # Custom tree file (overrides tree-type)
         evehap classify sample.bam --tree-type rcrs --tree ./custom_tree.xml
     """
+    if damage_filter:
+        _require_reads(input_files, input_format)
+
     # Get tree type configuration
     type_config = TREE_TYPES[tree_type]
 
@@ -351,14 +359,13 @@ def classify(
         click.echo(f"Error loading reference: {e}", err=True)
         sys.exit(1)
 
-    # Create damage filter if requested
+    # Read-level damage filter, applied by the BAM adapter (TASKS.md A7)
     dmg_filter = DamageFilter() if damage_filter else None
 
     # Create classifier with reference and weights
     classifier = Classifier(
         phylotree,
         method=method,
-        damage_filter=dmg_filter,
         reference=reference_sequence,
         weights_path=weights_path,
     )
@@ -382,12 +389,18 @@ def classify(
             adapter = get_adapter(fmt, reference_path, sample_id, include_filtered)
 
             # Extract profile
-            profile = adapter.extract_profile(input_file)
+            profile = adapter.extract_profile(input_file, damage_filter=dmg_filter)
 
             # Classify
             result = classifier.classify(profile)
             results.append(result)
 
+            if not quiet and result.damage_filtered:
+                click.echo(
+                    f"  Damage filter: {result.damage_masked_bases:,} terminal read bases "
+                    "ignored",
+                    err=True,
+                )
             if not quiet:
                 click.echo(
                     f"  → {result.haplogroup} "
@@ -413,6 +426,24 @@ def classify(
             click.echo(f"Results written to: {output}", err=True)
     else:
         click.echo(output_text)
+
+
+def _require_reads(input_files: tuple, input_format: str) -> None:
+    """Refuse --damage-filter for input without reads (TASKS.md A7).
+
+    The filter drops deaminated bases at read ends; a VCF, FASTA, HSD or array file has
+    no read ends, and a call there cannot be told from damage.
+
+    Raises:
+        click.UsageError: If any input is not BAM/CRAM
+    """
+    for input_file in input_files:
+        fmt = input_format if input_format != "auto" else detect_format(input_file)
+        if fmt != "bam":
+            raise click.UsageError(
+                f"--damage-filter needs reads: it works on BAM/CRAM input only, and "
+                f"{input_file} is {fmt}"
+            )
 
 
 def format_output(results: List[HaplogroupResult], fmt: str) -> str:

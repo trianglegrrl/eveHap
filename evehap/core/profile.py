@@ -20,6 +20,11 @@ HETEROPLASMY_THRESHOLD = 0.10
 # Bases an insertion may hold
 INSERTED_BASES = frozenset("ACGTN")
 
+# Profile metadata keys set when the read-level damage filter ran (adapters/bam.py):
+# whether it ran, and how many read bases it ignored
+DAMAGE_FILTERED = "damage_filtered"
+DAMAGE_MASKED_BASES = "damage_masked_bases"
+
 
 @dataclass
 class AlleleObservation:

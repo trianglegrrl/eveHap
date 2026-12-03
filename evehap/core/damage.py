@@ -10,19 +10,21 @@ orientation.
 This module:
 1. Estimates damage from a BAM against the rCRS sequence (no MD tag needed)
 2. Decides, per read base, whether it may be a deaminated base (read-level filter)
+
+Filtering happens on reads only (TASKS.md A15). The profile-level filters that removed
+every C>T and G>A variant, true ones included, are gone: a consensus call cannot tell
+damage from a real transition, and deleting only the derived-looking calls moves the
+sample towards rCRS.
 """
 
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator, List, Optional, Sequence, Tuple
+from typing import Iterator, List, Optional, Sequence, Tuple
 
 import pysam
 
 from evehap.core.roots import rcrs_sequence
-
-if TYPE_CHECKING:
-    from evehap.core.profile import AlleleProfile
 
 # Bases from each read end the filter drops when they show the damage base. Most
 # deamination sits in the first three bases (about 30/15/8% in a typical library, Briggs
@@ -201,104 +203,6 @@ class DamageFilter:
             return True
         from_right = read_length - 1 - read_position
         return self.filter_ga_3prime and base == "A" and from_right < self.end_positions
-
-    def filter_profile(
-        self,
-        profile: "AlleleProfile",
-        remove_potential_damage: bool = False,
-        damage_stats: Optional[DamageStats] = None,
-        reference: Optional[str] = None,
-    ) -> "AlleleProfile":
-        """Filter a profile to remove or mark potentially damaged observations.
-
-        For ancient DNA, this filters:
-        - C→T variants (most common damage pattern)
-        - G→A variants (complementary damage on opposite strand)
-
-        When reference is provided, checks ref→alt transitions.
-        Otherwise, filters all T variants (conservative approach for aDNA).
-
-        Args:
-            profile: AlleleProfile to filter
-            remove_potential_damage: If True, remove damaged observations
-            damage_stats: Optional damage stats for context
-            reference: Optional reference sequence for precise filtering
-
-        Returns:
-            Filtered AlleleProfile (may be same object if no filtering)
-        """
-        if not remove_potential_damage:
-            return profile
-
-        # Every other attribute of the profile is kept (TASKS.md B14)
-        filtered = profile.copy_with(
-            observations={},
-            covered_positions=set(),
-            metadata={**profile.metadata, "damage_filtered": True},
-        )
-
-        damage_removed = 0
-        total_variants = 0
-
-        for pos, obs in profile.observations.items():
-            # Check if marked as potential damage
-            if hasattr(obs, "metadata") and obs.metadata:
-                if obs.metadata.get("potential_damage", False):
-                    damage_removed += 1
-                    continue  # Skip this observation
-
-            # Check for C→T / G→A damage pattern
-            if obs.is_variant and obs.major_allele:
-                total_variants += 1
-                is_damage = False
-
-                if reference and 1 <= pos <= len(reference):
-                    ref_base = reference[pos - 1].upper()
-                    alt_base = obs.major_allele.upper()
-                    # C→T damage
-                    if ref_base == "C" and alt_base == "T":
-                        is_damage = True
-                    # G→A damage (complement)
-                    elif ref_base == "G" and alt_base == "A":
-                        is_damage = True
-                else:
-                    # Without reference, filter all T transitions
-                    # (conservative for aDNA)
-                    if obs.major_allele.upper() == "T":
-                        is_damage = True
-
-                if is_damage:
-                    damage_removed += 1
-                    continue  # Skip damaged observation
-
-            filtered.add_observation(obs)
-
-        filtered.metadata["damage_removed"] = damage_removed
-        filtered.metadata["original_variants"] = total_variants
-
-        return filtered
-
-    def filter_profile_strict(
-        self,
-        profile: "AlleleProfile",
-        reference: str,
-    ) -> "AlleleProfile":
-        """Strict damage filtering: remove all C→T and G→A variants.
-
-        This is aggressive but effective for heavily damaged aDNA.
-
-        Args:
-            profile: AlleleProfile to filter
-            reference: Reference sequence (required)
-
-        Returns:
-            Filtered AlleleProfile with damage removed
-        """
-        return self.filter_profile(
-            profile,
-            remove_potential_damage=True,
-            reference=reference,
-        )
 
     def estimate_damage(
         self,

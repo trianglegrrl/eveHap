@@ -253,7 +253,7 @@ def test_aadr(
 
     adapter = BAMAdapter(reference_path=reference_path)
     damage_filter = DamageFilter()
-    classifier = Classifier(phylotree, damage_filter=damage_filter)
+    classifier = Classifier(phylotree)
 
     errors = 0
     results = []
@@ -262,7 +262,7 @@ def test_aadr(
         sample_id = bam.stem.split(".")[0]
 
         try:
-            profile = adapter.extract_profile(str(bam))
+            profile = adapter.extract_profile(str(bam), damage_filter=damage_filter)
             result = classifier.classify(profile)
             coverage = getattr(result, "coverage_fraction", 0.0) or 0.0
             results.append((sample_id, result.haplogroup, result.confidence, coverage))

@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from evehap.core.damage import BaseCount, DamageFilter, DamageStats
-from evehap.core.profile import AlleleObservation, AlleleProfile
 
 
 class TestDamageStats:
@@ -101,46 +100,6 @@ class TestDamageFilter:
         df = DamageFilter(end_positions=3)
         assert df.should_filter("G", read_position=0, read_length=100) is False
         assert df.should_filter("C", read_position=99, read_length=100) is False
-
-
-class TestDamageFilterProfile:
-    """Tests for filtering AlleleProfile."""
-
-    def test_filter_profile_no_damage(self) -> None:
-        """Test filtering profile with no damage."""
-        df = DamageFilter()
-
-        profile = AlleleProfile(sample_id="test", source_format="test")
-        profile.add_observation(
-            AlleleObservation(position=73, ref_allele="A", alleles={"G": 1.0}, source="test")
-        )
-
-        filtered = df.filter_profile(profile)
-
-        # Non-damage variant should be preserved
-        assert 73 in filtered.covered_positions
-
-    def test_filter_profile_with_damage_markers(self) -> None:
-        """Test filtering profile with damage-marked observations."""
-        df = DamageFilter()
-
-        profile = AlleleProfile(sample_id="test", source_format="test")
-
-        # Normal observation
-        profile.add_observation(
-            AlleleObservation(position=73, ref_allele="A", alleles={"G": 1.0}, source="test")
-        )
-
-        # Observation marked as potential damage
-        obs = AlleleObservation(position=100, ref_allele="C", alleles={"T": 1.0}, source="test")
-        obs.metadata = {"potential_damage": True}
-        profile.add_observation(obs)
-
-        filtered = df.filter_profile(profile, remove_potential_damage=True)
-
-        # Position 73 preserved, position 100 removed
-        assert 73 in filtered.covered_positions
-        # Position 100 may or may not be removed depending on implementation
 
 
 class TestDamageFilterEstimate:

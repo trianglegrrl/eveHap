@@ -12,12 +12,12 @@ error-free data.
 
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Mapping, Optional, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Set, Tuple
 
 from evehap.core.backoff import phylogenetic_parents, place
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import INSERTION, Mutation, split_insertion_key
-from evehap.core.profile import AlleleProfile
+from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.output.result import HaplogroupResult
 
@@ -43,9 +43,6 @@ MIN_INFORMATIVE_SITES = 20
 #: Score thresholds of the quality label (unchanged; G1 replaces the label)
 HIGH_QUALITY_SCORE = 0.9
 MEDIUM_QUALITY_SCORE = 0.7
-
-if TYPE_CHECKING:
-    from evehap.core.damage import DamageFilter
 
 
 def load_mutation_weights(weights_path: Optional[str] = None) -> Dict[str, float]:
@@ -629,7 +626,6 @@ class Classifier:
         self,
         phylotree: Phylotree,
         method: str = "auto",
-        damage_filter: Optional["DamageFilter"] = None,
         reference: Optional[str] = None,
         weights_path: Optional[str] = None,
     ) -> None:
@@ -638,7 +634,6 @@ class Classifier:
         Args:
             phylotree: Phylotree reference
             method: 'kulczynski', or 'auto' (the same); kept for compatibility
-            damage_filter: Optional damage filter for ancient DNA
             reference: Optional reference sequence (rCRS). If provided, missing
                       positions in VCF profiles will be assumed to match reference.
             weights_path: Optional path to mutation weights file. If None, uses bundled default.
@@ -649,7 +644,6 @@ class Classifier:
         check_method(method)
         self.phylotree = phylotree
         self.method = method
-        self.damage_filter = damage_filter
         self.reference = reference
 
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
@@ -665,15 +659,15 @@ class Classifier:
         Returns:
             HaplogroupResult with classification details
         """
-        # Apply damage filter if available
-        if self.damage_filter:
-            profile = self.damage_filter.filter_profile(profile)
-
         # Nothing observed and nothing assumed: no basis for any call
         if not profile.has_data():
-            return _no_call(profile, _no_data_warning(profile))
-
-        return self._classify_kulczynski(profile)
+            result = _no_call(profile, _no_data_warning(profile))
+        else:
+            result = self._classify_kulczynski(profile)
+        # Damage is filtered on reads, by the BAM adapter (TASKS.md A7, A15)
+        result.damage_filtered = bool(profile.metadata.get(DAMAGE_FILTERED, False))
+        result.damage_masked_bases = profile.metadata.get(DAMAGE_MASKED_BASES)
+        return result
 
     def _classify_kulczynski(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify using Kulczynski scoring, then back off to a supported node (TASKS.md A1).

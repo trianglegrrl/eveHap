@@ -23,7 +23,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from evehap.adapters.bam import BAMAdapter
 from evehap.core.damage import BaseCount, DamageFilter, DamageStats
-from evehap.core.profile import AlleleObservation, AlleleProfile
 
 # Fixtures directory
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
@@ -77,101 +76,6 @@ class TestDamageFilter:
         assert DamageFilter(end_positions=3).should_filter("A", 49, 50)
 
 
-class TestDamageFilterProfile:
-    """Test profile-level damage filtering."""
-
-    def test_filter_removes_ct_variants(self):
-        """Filter should remove C→T variants when reference provided."""
-        # Create a profile with mixed variants
-        profile = AlleleProfile(sample_id="test", source_format="test")
-
-        # C→T variant at position 100 (should be removed)
-        obs1 = AlleleObservation(position=100, depth=10, ref_allele="C", alleles={"T": 1.0})
-        profile.add_observation(obs1)
-
-        # G→A variant at position 200 (should be removed)
-        obs2 = AlleleObservation(position=200, depth=10, ref_allele="G", alleles={"A": 1.0})
-        profile.add_observation(obs2)
-
-        # A→G variant at position 300 (should be kept)
-        obs3 = AlleleObservation(position=300, depth=10, ref_allele="A", alleles={"G": 1.0})
-        profile.add_observation(obs3)
-
-        # Create a fake reference (just need positions 100, 200, 300)
-        reference = "N" * 99 + "C" + "N" * 99 + "G" + "N" * 99 + "A" + "N" * 100
-
-        filt = DamageFilter()
-        filtered = filt.filter_profile(profile, remove_potential_damage=True, reference=reference)
-
-        # Should only have position 300 remaining
-        assert len(filtered.observations) == 1
-        assert 300 in filtered.observations
-        assert 100 not in filtered.observations
-        assert 200 not in filtered.observations
-
-    def test_filter_without_reference_removes_t_variants(self):
-        """Without reference, filter should remove all T variants conservatively."""
-        profile = AlleleProfile(sample_id="test", source_format="test")
-
-        # T variant
-        obs1 = AlleleObservation(position=100, depth=10, ref_allele="N", alleles={"T": 1.0})
-        profile.add_observation(obs1)
-
-        # G variant (should be kept)
-        obs2 = AlleleObservation(position=200, depth=10, ref_allele="N", alleles={"G": 1.0})
-        profile.add_observation(obs2)
-
-        filt = DamageFilter()
-        filtered = filt.filter_profile(profile, remove_potential_damage=True, reference=None)
-
-        # T variant should be removed, G should remain
-        assert len(filtered.observations) == 1
-        assert 200 in filtered.observations
-
-    def test_filter_tracks_removal_stats(self):
-        """Filter should track how many variants were removed."""
-        profile = AlleleProfile(sample_id="test", source_format="test")
-
-        # Add 3 C→T variants
-        for i in range(3):
-            obs = AlleleObservation(position=100 + i, depth=10, ref_allele="C", alleles={"T": 1.0})
-            profile.add_observation(obs)
-
-        # Add 1 A→G variant
-        obs = AlleleObservation(position=200, depth=10, ref_allele="A", alleles={"G": 1.0})
-        profile.add_observation(obs)
-
-        reference = "N" * 99 + "CCC" + "N" * 97 + "A" + "N" * 100
-
-        filt = DamageFilter()
-        filtered = filt.filter_profile(profile, remove_potential_damage=True, reference=reference)
-
-        assert filtered.metadata.get("damage_filtered") is True
-        assert filtered.metadata.get("damage_removed") == 3
-        assert filtered.metadata.get("original_variants") == 4
-
-    def test_filtered_profile_keeps_the_profile_fields(self):
-        """No-calls, insertions, coverage flags and warnings survive filtering (B14)."""
-        profile = AlleleProfile(sample_id="test", source_format="VCF", assumes_full_coverage=True)
-        profile.add_observation(AlleleObservation(position=300, ref_allele="A", alleles={"G": 1.0}))
-        profile.mark_unobserved(150)
-        profile.observes_insertions = True
-        profile.add_insertion(315, "C")
-        profile.coverage_is_measured = False
-        profile.input_warnings.append("OUT_OF_RANGE_RECORDS")
-
-        filtered = DamageFilter().filter_profile(
-            profile, remove_potential_damage=True, reference="N" * 299 + "A"
-        )
-
-        assert filtered.assumes_full_coverage is True
-        assert filtered.unobserved_positions == {150}
-        assert filtered.observes_insertions is True
-        assert filtered.insertions == {315: "C"}
-        assert filtered.coverage_is_measured is False
-        assert filtered.input_warnings == ["OUT_OF_RANGE_RECORDS"]
-
-
 @pytest.mark.skipif(
     not (FIXTURES_DIR / "ERR1341839.chrM.bam").exists(), reason="Fixture BAM not available"
 )
@@ -204,7 +108,7 @@ class TestDamageFilterWithRealData:
         # Count T variants (likely C→T damage)
         t_variants = 0
         total_variants = 0
-        for pos, obs in profile.observations.items():
+        for obs in profile.observations.values():
             if obs.is_variant and obs.major_allele:
                 total_variants += 1
                 if obs.major_allele == "T":
@@ -223,36 +127,18 @@ class TestDamageFilterWithRealData:
             ), f"Expected >50% T variants in damaged sample, got {t_variants}/{total_variants}"
 
     def test_filter_reduces_variants(self):
-        """Damage filtering should reduce variant count in damaged sample."""
+        """The read-level damage filter leaves fewer variants in a damaged sample."""
         bam_path = str(FIXTURES_DIR / "ERR1341839.chrM.bam")
-        ref_path = str(Path(__file__).parent.parent / "data" / "reference" / "rCRS.fasta")
 
-        adapter = BAMAdapter(reference_path=ref_path)
-        profile = adapter.extract_profile(bam_path)
-
-        # Load reference for filtering
-        with open(ref_path) as f:
-            lines = f.readlines()
-            reference = "".join(line.strip() for line in lines if not line.startswith(">"))
-
-        # Count variants before filtering
-        before = sum(1 for obs in profile.observations.values() if obs.is_variant)
-
-        # Apply damage filter
-        filt = DamageFilter()
-        filtered = filt.filter_profile(profile, remove_potential_damage=True, reference=reference)
-
-        # Count variants after filtering
+        adapter = BAMAdapter()
+        before = sum(
+            1 for obs in adapter.extract_profile(bam_path).observations.values() if obs.is_variant
+        )
+        filtered = adapter.extract_profile(bam_path, damage_filter=DamageFilter())
         after = sum(1 for obs in filtered.observations.values() if obs.is_variant)
 
-        print(f"Variants before: {before}")
-        print(f"Variants after: {after}")
-        print(f"Removed: {before - after}")
-
-        # Should have removed some variants
-        assert after < before, "Damage filter should remove some variants"
-        # But shouldn't remove everything
-        assert after >= 0
+        assert after < before, (before, after)
+        assert filtered.metadata["damage_masked_bases"] > 0
 
 
 if __name__ == "__main__":

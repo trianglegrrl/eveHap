@@ -101,10 +101,10 @@ class TestAADRIntegration:
 
         # Classify with damage filter
         adapter = BAMAdapter(reference_path=reference_path)
-        profile = adapter.extract_profile(str(sample_bam))
-
         damage_filter = DamageFilter()
-        classifier = Classifier(phylotree, damage_filter=damage_filter)
+        profile = adapter.extract_profile(str(sample_bam), damage_filter=damage_filter)
+
+        classifier = Classifier(phylotree)
         result = classifier.classify(profile)
 
         assert isinstance(result, HaplogroupResult)
@@ -140,7 +140,7 @@ class TestAADRIntegration:
 
         adapter = BAMAdapter(reference_path=reference_path)
         damage_filter = DamageFilter()
-        classifier = Classifier(phylotree, damage_filter=damage_filter)
+        classifier = Classifier(phylotree)
 
         results: List[Tuple[str, str, float, float]] = []
         errors = 0
@@ -149,7 +149,7 @@ class TestAADRIntegration:
             sample_id = bam.stem.split(".")[0]
 
             try:
-                profile = adapter.extract_profile(str(bam))
+                profile = adapter.extract_profile(str(bam), damage_filter=damage_filter)
                 result = classifier.classify(profile)
                 coverage = getattr(result, "coverage_fraction", 0.0) or 0.0
                 results.append((sample_id, result.haplogroup, result.confidence, coverage))
@@ -283,7 +283,7 @@ class TestAADRBenchmark:
 
         adapter = BAMAdapter(reference_path=reference_path)
         damage_filter = DamageFilter()
-        classifier = Classifier(phylotree, damage_filter=damage_filter)
+        classifier = Classifier(phylotree)
 
         results = []
         errors = 0
@@ -291,7 +291,7 @@ class TestAADRBenchmark:
         for bam in bams:
             sample_id = bam.stem.split(".")[0]
             try:
-                profile = adapter.extract_profile(str(bam))
+                profile = adapter.extract_profile(str(bam), damage_filter=damage_filter)
                 result = classifier.classify(profile)
                 coverage = getattr(result, "coverage_fraction", 0.0) or 0.0
                 results.append((sample_id, result.haplogroup, result.confidence, coverage))

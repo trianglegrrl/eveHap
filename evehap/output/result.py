@@ -71,7 +71,8 @@ class HaplogroupResult:
             VCF)
         mean_depth: Mean read depth
         warnings: QC warnings
-        damage_filtered: True if damage filter applied
+        damage_filtered: True if the read-level damage filter ran (BAM input)
+        damage_masked_bases: Read bases the damage filter ignored; None if it did not run
         damage_stats: Damage statistics if available
         backed_off_from: The best-scoring haplogroup when the call backed off from it to
             an ancestor (warning BACKED_OFF); None otherwise
@@ -95,6 +96,7 @@ class HaplogroupResult:
     warnings: List[str] = field(default_factory=list)
 
     damage_filtered: bool = False
+    damage_masked_bases: Optional[int] = None
     damage_stats: Optional["DamageStats"] = None
     backed_off_from: Optional[str] = None
 
@@ -141,6 +143,7 @@ class HaplogroupResult:
             "warnings": self.warnings,
             "backed_off_from": self.backed_off_from,
             "damage_filtered": self.damage_filtered,
+            "damage_masked_bases": self.damage_masked_bases,
         }
 
     def to_tsv_row(self) -> str:

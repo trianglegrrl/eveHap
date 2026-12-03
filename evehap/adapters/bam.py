@@ -9,7 +9,13 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 import pysam
 
 from evehap.adapters.base import InputAdapter
-from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
+from evehap.core.profile import (
+    DAMAGE_FILTERED,
+    DAMAGE_MASKED_BASES,
+    MTDNA_LENGTH,
+    AlleleObservation,
+    AlleleProfile,
+)
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -203,6 +209,8 @@ class BAMAdapter(InputAdapter):
             if damage_filter is not None or self.filter_read_ends:
                 # Initialize position counters: [A, C, G, T] counts for each position
                 position_counts: List[List[int]] = [[0, 0, 0, 0] for _ in range(mt_length)]
+                # Bases the damage filter ignored, reported with the result (TASKS.md A7)
+                masked_bases = 0
 
                 # Iterate through reads to count alleles with damage filtering
                 for read in bam.fetch(mt_contig, 0, mt_length):
@@ -250,17 +258,6 @@ class BAMAdapter(InputAdapter):
                         if base not in "ACGT":
                             continue
 
-                        # Determine reference allele at this position
-                        if ref_seq and ref_pos < len(ref_seq):
-                            ref_allele = ref_seq[ref_pos].upper()
-                        else:
-                            # Try cached rCRS
-                            rcrs = _load_rcrs_sequence()
-                            if rcrs and ref_pos < len(rcrs):
-                                ref_allele = rcrs[ref_pos].upper()
-                            else:
-                                ref_allele = "N"
-
                         # Check if this base should be filtered due to read-end position
                         if self.filter_read_ends:
                             # Calculate distance from read ends
@@ -281,11 +278,16 @@ class BAMAdapter(InputAdapter):
                         # Check if this base should be filtered due to damage
                         if damage_filter is not None:
                             if damage_filter.should_filter(base, query_pos, read_len):
+                                masked_bases += 1
                                 continue  # Skip this base (damage pattern)
 
                         # Count this base
                         base_idx = {"A": 0, "C": 1, "G": 2, "T": 3}[base]
                         position_counts[ref_pos][base_idx] += 1
+
+                if damage_filter is not None:
+                    profile.metadata[DAMAGE_FILTERED] = True
+                    profile.metadata[DAMAGE_MASKED_BASES] = masked_bases
 
                 # Convert counts to AlleleObservations
                 for pos_0based in range(mt_length):
