@@ -14,6 +14,7 @@ import os
 import shutil
 import tempfile
 import threading
+import traceback
 from contextlib import contextmanager
 from functools import lru_cache
 from typing import Any, Dict, Iterator, List, Optional
@@ -30,6 +31,10 @@ MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
 # directory: a contig missing from the FASTA is then never downloaded (REF_PATH's default
 # is the EBI server) and nothing is written to the user's REF_CACHE.
 _REFERENCE_LOOKUP = ("REF_PATH", "REF_CACHE")
+
+# Part of the source path of pysam's own frames (its Cython modules, e.g.
+# pysam/libcalignmentfile.pyx): an OSError raised there is a decoding error
+PYSAM_FRAME = "pysam/"
 
 
 class _LookupOverride:
@@ -139,13 +144,14 @@ def open_alignments(
 
     A BAM is opened as it is (``reference`` is passed on). A CRAM is decoded with
     ``reference`` if given, which must hold the mtDNA contig by name; otherwise, once the
-    contig passes ``check_rcrs_contig``, with the bundled rCRS under the contig's name.
-    htslib's own reference lookup is off while the file is open.
+    contig passes ``check_rcrs_contig``, with the bundled rCRS under the contig's name;
+    htslib's own reference lookup is off while it is open.
 
-    A CRAM decoded with a sequence other than the one it was written with fails in
-    htslib with "truncated file" (TASKS.md B15). The header's M5 is compared with the
-    decoding sequence before reading, and a decoding error while the file is read (a
-    header without M5) is raised as a ValueError naming the file.
+    Decoding with a sequence other than the file's fails in htslib with "truncated file"
+    (TASKS.md B15), so the header's M5 is compared with the decoding sequence first, and
+    a decoding error is raised as a ValueError naming the file (``_decoding_errors``). A
+    CRAM embedding its reference is refused too if ``reference`` differs from its header,
+    though it would decode: the header names the sequence the reads were aligned to.
 
     Args:
         path: BAM or CRAM file
@@ -154,8 +160,8 @@ def open_alignments(
 
     Raises:
         ValueError: For a CRAM: no mtDNA contig, a contig that is not rCRS (no
-            ``reference``), a ``reference`` without the contig, or a reference that
-            does not match the one the file was written with
+            ``reference``), a ``reference`` without the contig or not the header's, or
+            a file that cannot be decoded
     """
     with pysam.AlignmentFile(path, "r") as probe:  # header only: no record is decoded
         if not probe.is_cram:
@@ -177,16 +183,9 @@ def open_alignments(
         fasta_md5 = _require_contig(fasta, cram_contig, path)
         if header_md5 and header_md5 != fasta_md5:
             raise _mismatch(path, label, f"its header M5 is {header_md5}, {label}'s is {fasta_md5}")
-        with _no_reference_lookup():
+        with _no_reference_lookup(), _decoding_errors(path, label, bool(header_md5)):
             with pysam.AlignmentFile(path, "rc", reference_filename=fasta) as cram:
-                try:
-                    yield cram
-                except (OSError, ValueError) as e:
-                    cause = e if isinstance(e, OSError) else e.__cause__
-                    if not isinstance(cause, OSError):
-                        raise
-                    detail = "decoding failed" + ("" if header_md5 else "; the header has no M5")
-                    raise _mismatch(path, label, detail) from e
+                yield cram
 
 
 def _mismatch(path: str, label: str, detail: str) -> ValueError:
@@ -196,6 +195,33 @@ def _mismatch(path: str, label: str, detail: str) -> ValueError:
         f"was written with ({detail}), or the file is damaged. Decode it with the FASTA it "
         "was written with (classify --reference), or realign to rCRS."
     )
+
+
+def _raised_by_pysam(error: BaseException) -> bool:
+    """Whether ``error`` was raised inside pysam (its innermost frame is pysam's), not by
+    the caller's own code in the ``with`` block."""
+    frames = traceback.extract_tb(error.__traceback__)
+    return bool(frames) and PYSAM_FRAME in frames[-1].filename.replace(os.sep, "/")
+
+
+@contextmanager
+def _decoding_errors(path: str, label: str, header_checked: bool) -> Iterator[None]:
+    """Raise a decoding error from pysam (an OSError, or a ValueError chained from one) as
+    a ValueError naming the file. With the header's M5 checked against the decoding FASTA
+    the reference is known to be right, so the file is damaged; without one it may be
+    either. Errors the caller raises in the block pass through unchanged."""
+    try:
+        yield
+    except (OSError, ValueError) as e:
+        cause = e if isinstance(e, OSError) else e.__cause__
+        if not isinstance(cause, OSError) or not _raised_by_pysam(cause):
+            raise
+        if not header_checked:
+            raise _mismatch(path, label, "decoding failed; the header has no M5") from e
+        raise ValueError(
+            f"Cannot decode CRAM {path}: the file is damaged or truncated (its header M5 "
+            f"matches {label}, so the reference is right): {cause}"
+        ) from e
 
 
 def _bundled_rcrs_as(contig: str, directory: str) -> str:

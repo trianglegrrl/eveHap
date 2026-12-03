@@ -58,11 +58,14 @@ def _fasta(path: Path, sequence: str) -> Path:
     return path
 
 
-def _cram(tmp_path: Path, name: str, sequence: str) -> Path:
+def _cram(
+    tmp_path: Path, name: str, sequence: str, embed: bool = False, depth: float = 2.0
+) -> Path:
     """A CRAM of simulated reads encoded against ``sequence`` (named chrM); htslib
-    writes that sequence's M5 into the header. The reference is deleted."""
+    writes that sequence's M5 into the header, and with ``embed`` the sequence itself.
+    The reference is deleted."""
     raw = write_damaged_bam(
-        tmp_path / f"{name}.raw.bam", all_haplotypes("rcrs")["J1c2"], depth=2.0
+        tmp_path / f"{name}.raw.bam", all_haplotypes("rcrs")["J1c2"], depth=depth
     )
     sq = {"SN": "chrM", "LN": len(sequence)}
     header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [sq]}
@@ -78,8 +81,9 @@ def _cram(tmp_path: Path, name: str, sequence: str) -> Path:
             )
     ref = _fasta(tmp_path / f"{name}.fa", sequence)
     cram = tmp_path / f"{name}.cram"
+    embedding = ["--output-fmt-option", "embed_ref=1"] if embed else []
     pysam.samtools.view(
-        "-C", "-T", str(ref), "-o", str(cram), str(bam), catch_stdout=False
+        *embedding, "-C", "-T", str(ref), "-o", str(cram), str(bam), catch_stdout=False
     )
     pysam.index(str(cram))
     for path in (ref, Path(f"{ref}.fai")):
@@ -226,3 +230,91 @@ class TestMismatchedReference:
         assert hashlib.md5(other.encode()).hexdigest() != rcrs_md5()
         with open_alignments(str(cram), str(ref)) as handle:
             assert sum(1 for _ in handle.fetch("chrM")) > 0
+
+    def test_differing_header_m5_is_refused_before_any_read(
+        self, tmp_path: Path, user_lookup: None
+    ) -> None:
+        """The header check, not a decoding error, refuses it: the block never runs."""
+        cram = _cram(tmp_path, "rcrs", rcrs_sequence())
+        wrong = _fasta(tmp_path / "wrong.fa", _other_sequence())
+        entered = []
+        with pytest.raises(ValueError, match="its header M5 is") as err:
+            with open_alignments(str(cram), str(wrong)):
+                entered.append(True)
+        assert not entered
+        assert rcrs_md5() in str(err.value)
+
+    def test_lowercase_reference_is_not_a_mismatch(
+        self, tmp_path: Path, user_lookup: None
+    ) -> None:
+        """A soft-masked (lower-case) FASTA has the same M5 as the header's."""
+        cram = _cram(tmp_path, "rcrs", rcrs_sequence())
+        lower = _fasta(tmp_path / "lower.fa", rcrs_sequence().lower())
+        with open_alignments(str(cram), str(lower)) as handle:
+            assert sum(1 for _ in handle.fetch("chrM")) > 0
+
+    def test_embedded_reference_does_not_bypass_the_header_check(
+        self, tmp_path: Path, user_lookup: None
+    ) -> None:
+        """A CRAM carrying its own reference decodes without one, but a --reference
+        other than the one in its header is still refused: the header names the sequence
+        the reads were aligned to, and the user's reference says it was another."""
+        cram = _cram(tmp_path, "rcrs", rcrs_sequence(), embed=True)
+        with open_alignments(str(cram)) as handle:
+            assert sum(1 for _ in handle.fetch("chrM")) > 0
+        wrong = _fasta(tmp_path / "wrong.fa", _other_sequence())
+        with pytest.raises(ValueError, match="its header M5 is"):
+            with open_alignments(str(cram), str(wrong)):
+                pass
+
+
+def _truncated(cram: Path) -> Path:
+    """The first two thirds of ``cram``, with its index."""
+    cut = cram.parent / f"{cram.stem}.cut.cram"
+    data = cram.read_bytes()
+    cut.write_bytes(data[: len(data) * 2 // 3])
+    Path(f"{cut}.crai").write_bytes(Path(f"{cram}.crai").read_bytes())
+    return cut
+
+
+class TestDecodingErrors:
+    def test_damaged_file_with_matching_m5_is_called_damaged(
+        self, tmp_path: Path, user_lookup: None
+    ) -> None:
+        """The header M5 equals the decoding FASTA's, so the reference is right: the
+        error must not say it does not match."""
+        cram = _truncated(_cram(tmp_path, "rcrs", rcrs_sequence(), depth=20.0))
+        with pytest.raises(ValueError) as err:
+            BAMAdapter().extract_profile(str(cram))
+        message = str(err.value)
+        assert str(cram) in message and "damaged or truncated" in message
+        assert "does not match" not in message
+
+    def test_callers_own_oserror_is_not_relabelled(
+        self, tmp_path: Path, user_lookup: None
+    ) -> None:
+        cram = _cram(tmp_path, "rcrs", rcrs_sequence())
+        with pytest.raises(FileNotFoundError):
+            with open_alignments(str(cram)):
+                open(tmp_path / "missing" / "out.txt", "w")
+
+    def test_callers_valueerror_from_oserror_is_not_relabelled(
+        self, tmp_path: Path, user_lookup: None
+    ) -> None:
+        cram = _cram(tmp_path, "rcrs", rcrs_sequence())
+        with pytest.raises(ValueError, match="bad output path"):
+            with open_alignments(str(cram)):
+                try:
+                    open(tmp_path / "missing" / "out.txt")
+                except OSError as e:
+                    raise ValueError("bad output path") from e
+
+
+def test_override_directory_is_removed_after_the_last_close(
+    tmp_path: Path, user_lookup: None
+) -> None:
+    cram = _cram(tmp_path, "rcrs", rcrs_sequence())
+    with open_alignments(str(cram)):
+        directory = Path(_lookup()[0].replace("%s", ""))
+        assert directory.is_dir()
+    assert not directory.exists()
