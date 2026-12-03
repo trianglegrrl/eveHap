@@ -26,7 +26,7 @@ from dataclasses import dataclass, replace
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from evehap.core.indels import deletion_runs, right_align_deletion, right_align_insertion
-from evehap.core.polys import DELETED, INSERTION, Mutation
+from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
 
 PositionStacks = Dict[int, List[Mutation]]
 InsertionSlots = Dict[Tuple[int, int], Mutation]
@@ -94,8 +94,19 @@ def _replay(path_mutations: Iterable[Mutation]) -> Tuple[PositionStacks, Inserti
         if mutation.kind == INSERTION:
             _apply_insertion(insertions, mutation)
         else:
-            _apply_state(stacks, mutation)
+            for state in _per_position(mutation):
+                _apply_state(stacks, state)
     return stacks, insertions
+
+
+def _per_position(mutation: Mutation) -> Tuple[Mutation, ...]:
+    """A range deletion (``8281-8289d``) as one deleted state per position."""
+    if mutation.kind != DELETION or mutation.end is None or mutation.end == mutation.position:
+        return (mutation,)
+    return tuple(
+        replace(mutation, position=p, end=p, notation=f"{p}d")
+        for p in range(mutation.position, mutation.end + 1)
+    )
 
 
 def _against_reference(stacks: PositionStacks, polarity: Polarity) -> Dict[int, Mutation]:

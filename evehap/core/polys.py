@@ -125,6 +125,12 @@ class Mutation:
         if self.kind == INSERTION:
             index = self.insertion_index if self.insertion_index is not None else 1
             return profile.has_insertion(self.position, index, self.derived)
+        if self.kind == DELETION and self.end is not None and self.end > self.position:
+            # Every position of the range is deleted; one that is not decides False
+            found = [profile.is_derived(p, DELETED) for p in range(self.position, self.end + 1)]
+            if False in found:
+                return False
+            return None if None in found else True
         return profile.is_derived(self.position, self.derived)
 
     def __repr__(self) -> str:

@@ -66,10 +66,25 @@ def parse_polymorphism(poly_str: str) -> Tuple[int, Optional[str], Optional[str]
     match = DELETE_PATTERN.match(poly_str)
     if match:
         start_pos = int(match.group(1))
-        # end_pos = int(match.group(2)) if match.group(2) else start_pos
         return start_pos, None, None, "deletion"
 
     raise ValueError(f"Cannot parse polymorphism: {poly_str}")
+
+
+def deleted_positions(poly_str: str) -> range:
+    """Positions a deletion notation deletes: ``523d`` -> 523, ``8281-8289d`` -> 8281-8289.
+
+    Raises:
+        ValueError: If the string is not a deletion, or its range ends before it starts
+    """
+    match = DELETE_PATTERN.match(poly_str.strip())
+    if match is None:
+        raise ValueError(f"Not a deletion: {poly_str}")
+    start = int(match.group(1))
+    end = int(match.group(2)) if match.group(2) else start
+    if end < start:
+        raise ValueError(f"Deletion range ends before it starts: {poly_str}")
+    return range(start, end + 1)
 
 
 def insertion_index(poly_str: str) -> int:
@@ -247,8 +262,9 @@ class HSDAdapter(InputAdapter):
                 elif ptype == "deletion":
                     # Placed once all are read: a run is one event (see below).
                     # Out of range is skipped, as an unparseable token is.
-                    if 1 <= pos <= MTDNA_LENGTH:
-                        deleted.append(pos)
+                    span = deleted_positions(poly)
+                    if 1 <= span[0] and span[-1] <= MTDNA_LENGTH:
+                        deleted.extend(span)
 
             except ValueError:
                 # Skip unparseable polymorphisms
