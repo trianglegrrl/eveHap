@@ -229,7 +229,7 @@ class DamageFilter:
             ValueError: If there is no mtDNA contig, or no read gives a reference C or G
                 to count (nothing was measured)
         """
-        from evehap.adapters.bam import find_mtdna_contig
+        from evehap.adapters.bam import check_rcrs_contig, find_mtdna_contig
 
         if not Path(bam_path).is_file():
             raise FileNotFoundError(f"BAM file not found: {bam_path}")
@@ -238,6 +238,8 @@ class DamageFilter:
             contig = find_mtdna_contig(bam)
             if contig is None:
                 raise ValueError(f"No mtDNA contig in {bam_path}; contigs: {list(bam.references)}")
+            if reference is None:
+                check_rcrs_contig(bam, contig)
             counts = _DamageCounts()
             for read in _sample_reads(bam, contig, max_reads):
                 counts.add_read(read, ref)

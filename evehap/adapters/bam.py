@@ -3,6 +3,8 @@
 Extracts mtDNA allele profiles from aligned read files using pysam.
 """
 
+import hashlib
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
@@ -16,6 +18,7 @@ from evehap.core.profile import (
     AlleleObservation,
     AlleleProfile,
 )
+from evehap.core.roots import rcrs_sequence
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -65,6 +68,42 @@ def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None)
         if contig in references:
             return contig
     return None
+
+
+@lru_cache(maxsize=None)
+def rcrs_md5() -> str:
+    """md5 of the bundled rCRS, upper case without line breaks: what a SAM ``@SQ M5`` tag
+    holds for rCRS (c68f52674c9fb33aef52dcf399755519)."""
+    return hashlib.md5(rcrs_sequence().encode()).hexdigest()
+
+
+def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
+    """Refuse an mtDNA contig that is not rCRS by its ``@SQ`` length or M5 checksum.
+
+    Reads aligned to another mtDNA reference, such as hg19's chrM (the Yoruba sequence
+    NC_001807, 16571 bp), are shifted against rCRS and would be read as thousands of
+    false variants (TASKS.md A18).
+
+    Raises:
+        ValueError: If the contig's length is not 16569, or its M5 is not rCRS's
+    """
+    length = bam.get_reference_length(contig)
+    if length != MTDNA_LENGTH:
+        raise ValueError(
+            f"The BAM's mtDNA contig {contig!r} is {length} bp, not {MTDNA_LENGTH} (rCRS, "
+            "NC_012920). Reads aligned to another mtDNA reference, such as hg19 chrM "
+            "(Yoruba, NC_001807, 16571 bp), are shifted against rCRS. Realign to rCRS: "
+            "chrM of hg38, or MT of GRCh37."
+        )
+    entries: List[Dict[str, Any]] = bam.header.to_dict().get("SQ", [])
+    sq = next((entry for entry in entries if entry.get("SN") == contig), {})
+    md5 = str(sq.get("M5", "")).lower()
+    if md5 and md5 != rcrs_md5():
+        raise ValueError(
+            f"The BAM's mtDNA contig {contig!r} has M5 {md5}, not rCRS's {rcrs_md5()}: it "
+            "is another sequence of rCRS's length. Realign to rCRS: chrM of hg38, or MT "
+            "of GRCh37."
+        )
 
 
 class BAMAdapter(InputAdapter):
@@ -157,6 +196,7 @@ class BAMAdapter(InputAdapter):
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
                 raise ValueError(f"Could not find mtDNA contig. Tried: {region}, {MTDNA_CONTIGS}")
+            check_rcrs_contig(bam, mt_contig)
 
             # Get reference length
             ref_lengths = dict(zip(bam.references, bam.lengths))
