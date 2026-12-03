@@ -75,9 +75,14 @@ MIN_READS_FOR_DAMAGE_LIKE_SUPPORT = 2
 #: 400 nodes per tree) and decaying-rate sets (double-stranded ~1x and ~0.3x,
 #: single-stranded ~1x; 300 per tree), totals over both trees: the rule anywhere, 12 wrong
 #: and 1,545 exact; no rule, 243 and 1,890; within 5 bases, 20 and 1,850; within 10, 18 and
-#: 1,775; within 20, 16 and 1,606. 10 rather than 5: the simulators damage only the last 5
-#: bases, and real deamination decays further into the read. Not derived from real data.
-MAX_DAMAGE_LIKE_END_DISTANCE = 10
+#: 1,775; within 20, 16 and 1,606. Those simulators damage only the last 5 bases; on the
+#: reviewer's sets whose damage decays over 20 bases (0.30 x 0.78^d, double-stranded ~1x
+#: and ~0.3x, single-stranded ~1x; 250 per tree) 10 gave 28 wrong and 861 exact, 20 gave
+#: 12 and 783. 20 by owner decision (TASKS.md A31). Counting only the read end where the
+#: library's damage makes the base (C>T at the left end, G>A at the right, double-stranded)
+#: gave more exact calls but more wrong ones on 7 of 16 set/tree pairs, so it is not used.
+#: Not derived from real data.
+MAX_DAMAGE_LIKE_END_DISTANCE = 20
 
 _BASES = frozenset("ACGT")
 
