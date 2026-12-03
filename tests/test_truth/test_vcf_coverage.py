@@ -36,7 +36,10 @@ def _vcf(tmp_path: Path, tree_type: str, node: str, gap: tuple[int, int]) -> Pat
     return write_vcf(tmp_path / "s.vcf", ("s",), records)
 
 
-# Recorded before this change: haplogroup, confidence, method
+# Recorded before this change: haplogroup, confidence, method. The three calls with a gap
+# that hides defining sites changed with TASKS.md A22: they were descendants of the truth
+# (J1c2a1a, L3e2a3) or the truth winning a tie on unevaluated depth (L0a1); now the truth,
+# or its parent when the truth's own sites are hidden.
 @pytest.mark.parametrize(
     ("tree_type", "node", "gap", "expected"),
     [
@@ -46,10 +49,10 @@ def _vcf(tmp_path: Path, tree_type: str, node: str, gap: tuple[int, int]) -> Pat
         ("rsrs", "T2e1a1b", SMALL_GAP, ("T2e1a1b", "1.0000", "kulczynski")),
         ("rsrs", "C4", SMALL_GAP, ("C4", "1.0000", "kulczynski")),
         ("rsrs", "L0a1", SMALL_GAP, ("L0a1", "1.0000", "kulczynski")),
-        ("rcrs", "J1c2", HALF_GAP, ("J1c2a1a", "0.7000", "kulczynski")),
-        ("rcrs", "L3e2", MOST_GAP, ("L3e2a3", "0.7000", "kulczynski")),
+        ("rcrs", "J1c2", HALF_GAP, ("J1c2", "0.7000", "kulczynski")),
+        ("rcrs", "L3e2", MOST_GAP, ("L3e2", "0.7000", "kulczynski")),
         ("rsrs", "T2e1a1b", HALF_GAP, ("T2e1a1b", "0.7000", "kulczynski")),
-        ("rsrs", "L0a1", MOST_GAP, ("L0a1", "0.7000", "kulczynski")),
+        ("rsrs", "L0a1", MOST_GAP, ("L0a1'4", "0.7000", "kulczynski")),
     ],
 )
 def test_calls_and_confidence_are_unchanged_and_coverage_is_unknown(

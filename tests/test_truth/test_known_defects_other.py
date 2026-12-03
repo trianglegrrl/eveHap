@@ -1,5 +1,5 @@
-"""One strict expected-failure test per known wrong FASTA, HSD and BAM result
-(TASKS.md A1, A6, A11, B3, B4). Each asserts the correct behaviour, so it fails today."""
+"""Known wrong FASTA, HSD and BAM results (TASKS.md A1, A6, A11, B3, B4), asserted correct.
+Those still wrong are strict expected failures."""
 
 from __future__ import annotations
 
@@ -24,9 +24,6 @@ def _mask(sequence: str, rng: random.Random) -> str:
     return "".join("N" if i in hidden else base for i, base in enumerate(sequence))
 
 
-@pytest.mark.xfail(
-    strict=True, reason="TASKS.md A1: half-N FASTA gets descendants or other branches, 'high'"
-)
 def test_half_masked_fasta_never_overcalls(tmp_path):
     """Each call must be the truth, one of its ancestors, or NA."""
     tree = load_tree("rcrs")
@@ -47,7 +44,6 @@ def test_half_masked_fasta_never_overcalls(tmp_path):
     assert overcalls == {}
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A1: a 6-read BAM gets the terminal L1c2b1b*1")
 def test_six_read_bam_gets_no_terminal_haplogroup():
     tree = load_tree("rcrs")
     run = classify([FIXTURES / "ERR1341819.chrM.bam"], "rcrs")
@@ -57,10 +53,20 @@ def test_six_read_bam_gets_no_terminal_haplogroup():
     assert call == "NA" or has_children, f"terminal haplogroup {call} from 6 reads"
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A6: HSD range ignored; unlisted sites unobserved")
 @pytest.mark.parametrize(
     ("tree_type", "node"),
-    [("rcrs", "H"), ("rcrs", "J1c2"), ("rsrs", "H"), ("rsrs", "J1c2")],
+    [
+        ("rcrs", "H"),
+        ("rcrs", "J1c2"),
+        pytest.param(
+            "rsrs",
+            "H",
+            marks=pytest.mark.xfail(
+                strict=True, reason="TASKS.md A6: HSD range ignored; unlisted sites unobserved"
+            ),
+        ),
+        ("rsrs", "J1c2"),
+    ],
 )
 def test_full_range_hsd_gives_the_node(tmp_path, tree_type, node):
     path = write_hsd(tmp_path / "s.hsd", [("s", all_haplotypes(tree_type)[node])])

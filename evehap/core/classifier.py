@@ -327,11 +327,11 @@ class KulczynskiScorer:
 
     def _expected_weights(
         self, profile: AlleleProfile, expected: Set[Tuple[int, str]]
-    ) -> Tuple[float, float]:
+    ) -> Tuple[float, float, int]:
         """Weights of the expected mutations the profile covers, and of those it carries.
 
         Returns:
-            (weight_expected, weight_found)
+            (weight_expected, weight_found, number of expected states the profile evaluated)
         """
         # For VCF data (assumes_full_coverage), positions not in observations are reference
         uses_reference = (
@@ -342,16 +342,18 @@ class KulczynskiScorer:
 
         weight_expected = 0.0  # Sum of weights for expected mutations in covered range
         weight_found = 0.0  # Sum of weights for found mutations
+        evaluated = 0
         for pos, key in expected:
             carried = self._carries(profile, pos, key, uses_reference)
             if carried is None:
                 continue
+            evaluated += 1
             mutation_weight = self._get_mutation_weight(pos, key)
             weight_expected += mutation_weight
             if carried:
                 weight_found += mutation_weight
 
-        return weight_expected, weight_found
+        return weight_expected, weight_found, evaluated
 
     def score(
         self,
@@ -359,6 +361,15 @@ class KulczynskiScorer:
         haplogroup: PhyloNode,
         sample_info: Optional[Tuple[Set[Tuple[int, str]], float]] = None,
     ) -> float:
+        """Kulczynski score for a haplogroup (see ``score_with_evidence``)."""
+        return self.score_with_evidence(profile, haplogroup, sample_info)[0]
+
+    def score_with_evidence(
+        self,
+        profile: AlleleProfile,
+        haplogroup: PhyloNode,
+        sample_info: Optional[Tuple[Set[Tuple[int, str]], float]] = None,
+    ) -> Tuple[float, int]:
         """Calculate Kulczynski score for a haplogroup using weighted mutations.
 
         Implements Haplogrep3's Kulczynski formula:
@@ -374,7 +385,8 @@ class KulczynskiScorer:
             sample_info: Pre-computed (sample_variants, weight_sample_all) for efficiency
 
         Returns:
-            Score between 0.0 (no match) and 1.0 (perfect match)
+            (score between 0.0 (no match) and 1.0 (perfect match), number of the node's
+            expected states the profile evaluated)
         """
         expected = self._get_expected_positions(haplogroup)
 
@@ -385,10 +397,11 @@ class KulczynskiScorer:
             # Fallback: compute here (slower for batch scoring)
             sample_variants, weight_sample_all = self.precompute_sample_info(profile)
 
+        evaluated = 0
         if expected:
-            weight_expected, weight_found = self._expected_weights(profile, expected)
+            weight_expected, weight_found, evaluated = self._expected_weights(profile, expected)
             if weight_expected == 0:
-                return 0.0
+                return 0.0, evaluated
             # Haplogrep3 Kulczynski formula
             haplogroup_weight = weight_found / weight_expected
         else:
@@ -396,7 +409,7 @@ class KulczynskiScorer:
             # seen in the reference state, none of them is no evidence (TASKS.md A11)
             haplogroup_weight = self._reference_evidence(profile)
             if haplogroup_weight == 0:
-                return 0.0
+                return 0.0, evaluated
 
         # Sample weight: what fraction of sample's variants are explained?
         # For this, we count weight of variants that match expected mutations
@@ -423,17 +436,9 @@ class KulczynskiScorer:
             # Full coverage data (VCF/BAM)
             score = 0.5 * (haplogroup_weight + sample_weight)
 
-        if score == 0:
-            # Nothing found and nothing explained: no evidence, so nothing to tie-break
-            return 0.0
-
-        # Add a tiny tie-breaking bonus for phylogenetic depth
-        depth = len(haplogroup.get_all_expected_mutations())
-        depth_bonus = depth * 0.00001
-        score += depth_bonus
-
-        # Clamp to [0, 1]
-        return max(0.0, min(1.0, score))
+        # No depth bonus: a node outranks its ancestor only on evaluated states, and
+        # equal scores are ordered in score_all (TASKS.md A22)
+        return max(0.0, min(1.0, score)), evaluated
 
     def score_all(
         self, profile: AlleleProfile, top_n: int = 10, use_pruning: bool = True
@@ -459,27 +464,18 @@ class KulczynskiScorer:
         # Pre-compute sample info ONCE (major optimization)
         sample_info = self.precompute_sample_info(profile)
 
-        scores: List[Tuple[str, float, int]] = []  # (hg, score, depth)
-
-        # Score all non-root nodes
+        # (-score, -evaluated states, path length, name): equal scores go to the node
+        # with more evaluated evidence, then to the ancestor (TASKS.md A22)
+        keyed: List[Tuple[float, int, int, str]] = []
         for hg_name, node in self.phylotree.nodes.items():
             if hg_name == "root":
                 continue
-
-            score = self.score(profile, node, sample_info=sample_info)
+            score, evaluated = self.score_with_evidence(profile, node, sample_info=sample_info)
             if score > 0:
-                # Track phylogenetic depth (number of expected mutations)
-                depth = len(node.get_all_expected_mutations())
-                scores.append((hg_name, score, depth))
+                keyed.append((-score, -evaluated, _path_length(node), hg_name))
 
-        if not scores:
-            return []
-
-        # Sort by score descending, then by depth (more mutations = deeper)
-        # This tie-breaks near-equal scores in favor of more specific haplogroups
-        scores.sort(key=lambda x: (x[1], x[2]), reverse=True)
-
-        return [(hg, score) for hg, score, _ in scores[:top_n]]
+        keyed.sort()
+        return [(hg, -neg_score) for neg_score, _, _, hg in keyed[:top_n]]
 
     def score_with_pruning(
         self,
@@ -1043,6 +1039,16 @@ class Classifier:
         )
         if heteroplasmic_count > 0:
             result.warnings.append("HETEROPLASMY")
+
+
+def _path_length(node: PhyloNode) -> int:
+    """Number of nodes from the root down to ``node``."""
+    length = 0
+    current: Optional[PhyloNode] = node
+    while current is not None:
+        length += 1
+        current = current.parent
+    return length
 
 
 def _no_call(profile: AlleleProfile, warning: str) -> HaplogroupResult:
