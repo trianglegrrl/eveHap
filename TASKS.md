@@ -76,6 +76,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `ERR1341819` (6 reads) gets `L1c2b1b*1` from 1 of 99 expected mutations. Fix: report only nodes with
   observed derived support on their own branch, back off to the ancestor or the LCA of tied nodes, remove
   the depth bonus, add a first-class `NA` with a documented exit code (decided: see Decisions).
+  _Progress:_ the depth bonus is gone (A22). The call backs off (`core/backoff.py`, 178e97a): start at the
+  best-scoring node, or the common ancestor of nodes tied within 1e-9; walk up the phylogenetic tree
+  (re-rooted at the RSRS-equal node, mt-MRCA) to the first node whose own branch has at least one observed
+  added state and no observed contradiction; `BACKED_OFF` with `backed_off_from` in JSON (TSV columns
+  unchanged). Fewer than 20 informative tree positions observed is `NA` with `TOO_FEW_SITES`; no supported
+  node is `NA` with `NO_SUPPORTED_NODE`. FASTA N-masked, 400 nodes, rcrs/rsrs, before -> after
+  (exact/ancestor/wrong/NA): 50% 285/1/114/0 -> 291/109/0/0 and 268/2/130/0 -> 253/147/0/0; 10% 71/0/329/0
+  -> 74/323/1/2 and 84/0/316/0 -> 61/337/0/2; 2% 14/0/386/0 -> 9/257/1/133 and 12/0/388/0 -> 5/263/1/131.
+  The three wrong calls left are "low" (R0a2j -> H57 from 64T alone). Full coverage: indexed VCF loses only
+  `.X`-defined children (U5a2b1, U4a1a1, now their parent); BAM loses insertion-defined children (A13).
+  `ERR1341819` is `NA`. Left: a backed-off call can score 0 (G9); A17 weights untouched.
 - [ ] **A2** A VCF that cannot be fetched is classified as all-reference _(all five; reviewer-verified; lead reproduced)_  
   `vcf.py:141-143, 235-237`: `fetch` raises "fetch requires an index" for every plain `.vcf`, unindexed
   `.vcf.gz`, unindexed BCF or unrecognised contig name (including `rCRS`, the name in the bundled FASTA);
@@ -105,17 +116,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   leave sites between two thresholds out of scoring, honour FILTER by default.
   _Progress:_ AD, then a recognised caller's own fraction (mutserve AF, Mutect2 AF, mity VAF; sources cited
   in `vcf_callers.py`), else GT; AF from an unrecognised caller is not read. FILTER honoured
-  (`--include-filtered`). Records that name different alleles at one position leave it unobserved.
-  A `GT 0` and a `GT 1` record at one position are not yet detected as disagreeing.
+  (`--include-filtered`). Records that name different alleles at one position leave it unobserved; a
+  `GT 0` and a `GT 1` record for the same allele do too (A23).
 - [ ] **A5** `--method traversal` returns wrong haplogroups on error-free data _(all five; reviewer-verified; lead reproduced)_  
   `classifier.py:523-641`. Exact recovery 13.0% (rcrs VCF, 797 of 870 wrong calls "high") and 3.5% (rsrs
   VCF) (PD); `L1b1a8 -> H2a2a1g 1.0 high` (PG). `README.md:42` recommends it for ancient DNA, and
   `classifier.py:652-656` already says it "returns wrong haplogroup". Fix: remove the option and the README recipe (decided).
+  _Progress:_ removed (5064f44): `TreeTraverser`, `auto` selection, the README recipe and the Nextflow
+  `ancient` profile's `method`. `--method` accepts `kulczynski` and `auto` (the same); `--method traversal`
+  exits 2 saying it was removed in 1.0.0. The `method` column stays. SPEC.md still describes it (D5).
 - [ ] **A6** HSD input ignores the range column and over-calls _(PG, PR, PD, AI; reviewer-verified; lead reproduced)_  
   `cli.py:177-178`, `hsd.py:84-96, 266-286`: `fill_reference=False`, so only listed polymorphisms are
   observed and A1 applies in full. 2,920 of 6,380 rcrs nodes wrong with quality "high", confidence 0.30
   (PD); `H -> L0a2c high` (PG). `--sample-id` is ignored for HSD and unparseable tokens are dropped
   silently. Fix: positions inside the range and not listed are reference; reject or warn on an absent range.
+  _Progress:_ the range is read (f1a60e1): unlisted positions in it are rCRS, positions outside it are
+  unobserved, coverage is the range's share. `16024-576` wraps; a bad range is an error for the sample. An
+  empty, `?` or `.` range observes only the listed polymorphisms and warns `HSD_NO_RANGE`. Unreadable tokens
+  are skipped with `HSD_SKIPPED_POLYS`. 400 nodes, rcrs/rsrs: full range 227 -> 400 and 223 -> 400 exact;
+  control region only 132 -> 208 and 119 -> 207 exact, the rest an ancestor, none wrong (was 268 and 281
+  wrong at "high"). An empty full-range line is H2a2a1. Left: `--sample-id` (B3).
 - [ ] **A7** `--damage-filter` does nothing _(all five; reviewer-verified; lead reproduced)_  
   `cli.py:333, 360-363`, `classifier.py:716-718`, `damage.py:160-161`: the filter never reaches the BAM
   adapter and `filter_profile` returns the profile unchanged. Output is byte-identical with and without the
@@ -227,9 +247,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   or array input. A child defined only by those ties its parent on evidence and wins on depth: U5a2b (both
   trees) and U4a1a (rsrs) from indexed VCF; on BAM or array input the same happens to insertion-defined
   children (H1a3a, C4 and others). Fix: count only mutations the profile evaluated. Belongs with A1.
+  _Progress:_ fixed (494cf51): no depth bonus; ties on score break on evaluated states, then the shallower
+  node. Children defined only by unevaluated states (`.X`, or insertions on BAM) are now called as the
+  parent: the evidence cannot tell them apart.
 - [ ] **A23** A GT 0 and a GT 1 record at one VCF position: ALT wins _(lead; reproduced)_  
   Two records at 73 (A>G), one GT 0 and one GT 1, give `{'G': 1.0}` in either order. Fix: a conflict
   makes the position unobserved, as for an SNP inside a called deletion.
+  _Progress:_ fixed (59f24d0): a GT 0 record refuses its own ALT; a GT 1 record for that allele at the same
+  position makes it unobserved and counts in `vcf_conflicting_positions`. A GT 0 record for a different ALT
+  (a multi-allelic site split by `bcftools norm -m-`) does not conflict.
 
 ## B. Crashes, silent failures and input handling
 
@@ -285,6 +311,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **B13** An HSD insertion anchor out of range drops the sample _(lead; reproduced)_  
   `s 1-16569 ? 73G 16600.1A` prints `Error: Insertion anchor 16600 out of range` and `No samples
   successfully classified`, exit 1. Fix: skip and report the poly, as out-of-range deletions are.
+  _Progress:_ fixed with A6 (f1a60e1): skipped with `HSD_SKIPPED_POLYS`; the sample is classified.
 - [ ] **B14** `damage.filter_profile` and `core/reference.py` copy profiles without the new fields _(lead; by reading)_  
   `damage.py:164`, `reference.py:151` build a fresh `AlleleProfile` with id, format and metadata only:
   `insertions`, `observes_insertions`, `unobserved_positions`, `assumes_full_coverage`,
@@ -374,6 +401,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Any sequence not exactly 16,569 bp takes it. Use a banded aligner (`edlib`/`parasail`).
 - [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.
+- [ ] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
+  A 16,569-bp FASTA with N runs takes the alignment path (2-5 s each, F1) instead of the direct
+  comparison. Treat `N` (and other ambiguity codes, B4) as missing before deciding to align.
 
 ## G. Honest reporting
 
@@ -382,6 +412,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   normal output. "High" calls were exact 34% of the time, "medium" 46% (PR, 4,800 calls). Fix: rename to
   `score`, stop printing a percentage, replace `quality` with a status and evidence counts; a calibrated
   posterior is H2.
+  _Progress:_ `quality` now comes from the coverage-adjusted confidence (A1, 178e97a), so `0.3000 high` no
+  longer occurs; the rename and status columns remain.
 - [ ] **G2** Status and evidence in every row _(PR, PD)_  
   `status` (`called` / `resolved_to_ancestor` / `no_call`); sites expected, observed, derived and ancestral
   on the path and the terminal branch; number of tied nodes and their common clade. Same columns for a
@@ -403,6 +435,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   starting with `=`, `+`, `-`, `@` pass through to a table opened in Excel.
 - [ ] **G8** `rsrs` and `rcrs` disagree on the same sparse data with no indication _(PG, PD; reviewer-verified)_  
   Fixture `ERR1341839`: `K1a1b1*2` against `H5a2a`. Resolved by A1 and A16; add an equivalence test.
+- [ ] **G9** A backed-off call can print confidence 0.0000 _(lead; found in A1 work)_  
+  The reported confidence is the called node's own score; an ancestor with nothing observed on its path but
+  its own supported branch can score 0 (fixture `ERR1341839`: `L3'4'6 0.0000 low`). Report the evidence for
+  the called node instead, with G1/G2.
 
 ## H. Features
 
@@ -458,6 +494,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
+  `mypy evehap/core` also reports 7 errors at `adapters/bam.py:135` through imports (still open).
+- [ ] **K7** The left-aligned VCF writer can shift a deletion across the sample's own SNP _(lead; found in A1 work)_  
+  `tests/truth/writers.left_aligned_deletion` moves a deletion left past a neighbouring substitution of the
+  same sample, so the file is not the node: L0d2b1b (both trees), L1c1c*1 and L1c2b2*2 (rcrs) are called
+  their parent. Stop the shift at the sample's own variants.
 
 ## L. Packaging and release
 
