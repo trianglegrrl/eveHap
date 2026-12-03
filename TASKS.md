@@ -173,6 +173,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   flag: rcrs 198/2/0/0 exact/anc/wrong/NA, spurious extras 8.06 -> 0.29 per sample; rsrs 197/3 -> 198/2, 8.19
   -> 0.32. Undamaged: same calls; coverage can drop slightly (5x 0.9960 -> 0.9944: sites seen only through a
   terminal T/A).
+  _Note (a-damage2):_ the two published figures for the filter are both right, measured at different
+  commits on the same 200-node 5x damaged set (same inputs and scoring script). c6dfe16's message gives
+  8.06 -> 0.73 (rsrs 8.19 -> 0.82): the filter alone, at c6dfe16. The figure above, 8.06 -> 0.29 (rsrs
+  0.32), was measured at c526f9f, after A19's 90% consensus rule and A20's hotspot exclusion were also
+  in; without the flag that state gives 3.17 (rsrs 3.16).
 - [ ] **A8** Back mutations are dropped from every tree _(PG, PR, PD, AI; reviewer-verified; lead reproduced)_  
   `phylotree.py:36-38, 66-74, 396-398`: the parser tests for a leading `!`; the XML writes a trailing one,
   the regex fails and `except ValueError: pass` hides it. 623-626 of 17,590 polys on rcrs and 1,179-1,182
@@ -247,6 +252,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   ancient / modern / inconclusive (excess over 3% with 95% confidence; inconclusive below 50 terminal C/G
   bases); reads sampled over the whole contig; nothing measured exits 1. All-reverse, no-MD and
   NC_012920.1 BAMs now read 30% at 30% (were 0%). ERR1341839 is "inconclusive". Left: single-stranded (H6).
+  _Progress (a-damage2):_ no excess now reads "no terminal damage detected" (owner decision); the
+  verdict value is `no damage`, not `modern` (eb37615). The test BAM writer damages each molecule in
+  its own orientation and stores reverse reads reverse-complemented (0d52f0a); for a double-stranded
+  library that is the same distribution as before, and the strand tests pass unchanged. Single-stranded
+  done under H6.
 - [ ] **A15** The profile-level damage filters delete true variants _(PR, PG, PD; reviewer-verified via the API)_  
   `damage.py:181-232`: with removal on, every C>T and G>A variant in the genome goes (every `T` allele when
   there is no reference). `filter_profile_strict` doubles the wrong-branch rate and reports the highest
@@ -290,6 +300,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   error, 200 nodes: rcrs 2x wrong 1 -> 0, spurious 85 -> 45 per sample; rsrs 2x wrong 2 -> 1; 3x spurious
   58 -> 25. The damaged 5x set without the flag: spurious 8.1 -> 3.2, 3 more ancestors. Owner's call: a
   default `--min-depth 2` for ancient DNA. `adaptive_quality` stays unexposed and off.
+  _Progress (a-damage2):_ one discordant read is tolerated from 4 reads up (51e092c,
+  `adapters/consensus.py`): call the commonest base at >= `--min-major-fraction` (0.9) of the reads, or
+  when one read disagrees and depth >= 4; never a tie. 1:1 and 2:1 stay mixed; 3:1, 4:1, 8:1 are called.
+  100 nodes per tree, 2-10x, 0.5/1% error, damaged and not: no new wrong calls, spurious extras within
+  0.04 per sample (51e092c's message says 0.03; rsrs 5x 0.5% damaged is 6.26 -> 6.30), true variants
+  found up (5x 1% damaged rcrs 26.51 -> 28.36 of 28.97; sites called at 10x 1% damaged 15,627 ->
+  16,357). A binomial rule (1% error) did as well at 2-5x and slightly better at 10x but needs an error
+  rate the file does not give; not chosen. `--min-depth` stays 1.
 - [ ] **A20** Recurrent hotspots are scored like any other site _(PG; reviewer-verified)_  
   `phylotree.py:190, 483-492`: `Phylotree.hotspots` is always empty. Toggling 3 of {16519, 152, 195, 146,
   16311, 16189, 16129, 150} gives 6 wrong "high" calls in 100. Fix: load Haplogrep's hotspot list from the
@@ -328,6 +346,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ done (c526f9f): positions outside the range (all, without one) are unobserved for
   placement. `s 1-570 ? 568d` stops at 570 (was 573, outside the range); with no range it stays at 568.
   Truth sets (full and control-region range, 400 nodes per tree) unchanged.
+  _Progress (a-damage2):_ owner decision applied (2e344a7): with no range the deletion is moved to the
+  tree's placement through unlisted positions, stopped only by a variant listed on the line (`? 568d`
+  -> 573d; `? 568d 571T` -> 570d). With a range, unchanged. B4's substitutions with a left-aligned
+  `8272-8280d` and no range: NA (too few sites) -> B4 on both trees.
 
 - [ ] **A25** Low-coverage BAM without `--damage-filter` still gets wrong calls from damage and hotspots _(a-backoff; measured)_  
   Reviewer's simulated sets, 400 nodes per tree, wrong calls after A1's fixes: damaged ~0.1x 133 (rCRS
@@ -341,6 +363,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   of 400 on 2% FASTA. Both trees behave alike (ba939ec). `NA` was tried and breaks
   `test_rsrs_backbone_is_called_as_itself` (a full RSRS sequence must be mtMRCA); a rule that tells "the
   RSRS" from "nothing below it" is needed if the root should be NA.
+- [ ] **A27** The damage estimate ignores base quality; the adapter uses Q20 _(a-damage2; reproduced)_  
+  `damage.py` `_DamageCounts.add_read` counts every aligned base. A synthetic BAM whose reads all start
+  with a Q2 `T` at a reference C reads 100% C>T, verdict ancient; the BAM adapter drops those bases.
+  Fix: apply the adapter's base-quality threshold in the estimate.
+- [ ] **A28** Duplicate and QC-fail reads are independent votes in the BAM consensus _(a-damage2; reproduced)_  
+  `bam.py` read filters (both the `count_coverage` callback and the read loop) skip unmapped, secondary,
+  supplementary and low-MAPQ reads only; the damage estimate also skips duplicates and QC-fail. One
+  primary `G` read and nine duplicate-flagged (or QC-fail-flagged) `A` reads: the site is called `A`,
+  depth 10. Fix: skip `is_duplicate` and `is_qcfail` as the estimate does.
+- [ ] **A29** Soft-clipped bases count towards the distance from a read end _(a-damage2; convention to confirm)_  
+  Both the estimate and `--damage-filter` measure distance on the stored read, soft clips included (by
+  reading: `damage.py` `add_read`, `should_filter`; `bam.py` read loop), so a base just inside a 5-bp
+  clip is 5 from the end, not 0. Right if the clip is part of the molecule (adapter remnant trimming
+  aside); wrong if the aligner clipped real terminal bases. Decide and document.
 
 ## B. Crashes, silent failures and input handling
 
@@ -410,6 +446,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **B15** `evehap damage` cannot read CRAM _(lead; by reading, found in A14 work)_  
   `estimate_damage` opens the file without a reference, so a CRAM needs htslib to find the reference
   itself, and the command has no `--reference`. Fix: pass the reference as `classify` does.
+  _Progress (a-damage2):_ done (23b8606): a CRAM whose mtDNA contig passes the rCRS check is decoded
+  with the bundled rCRS written under the file's contig name in a temporary directory, with REF_PATH
+  and REF_CACHE pointed at it (no download, no write to the user's cache); explicit `--reference` still
+  wins on `classify`, and one without the contig is refused with a message saying so. `damage` reads
+  CRAM the same way (no `--reference` option added). NA12878 chrM slice, original reference moved away,
+  no `--reference`: H13a1a1a on both trees (0.9829 / 0.9950 high, coverage 0.9998), 13 s each.
+- [ ] **B16** A header with both a 16,571-bp `chrM` and an rCRS `chrMT` is refused _(a-damage2; reproduced)_  
+  `find_mtdna_contig` takes the first known name (`chrM`), and `check_rcrs_contig` then refuses the
+  file ("16571 bp, not 16569"), although `chrMT` is rCRS and holds the reads (synthetic BAM, one read on
+  `chrMT`). Fix: among the known names, prefer one that passes the rCRS check.
 
 ## C. Validation
 
@@ -555,6 +601,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   A 1:1 split at depth 2, or 1 error in 5 reads, is reported as a heteroplasmic site, so most low-coverage
   BAMs carry `HETEROPLASMY`. Fix: require a minimum depth (and count) before calling heteroplasmy; report
   sub-threshold mixed sites as unresolved instead.
+  _Note (a-damage2):_ not fixed by A19's new rule. On the simulated 2-10x sets `HETEROPLASMY` still fires
+  for every sample under every rule measured: 1:1 at depth 2 and 2:1 at depth 3 remain mixed sites.
+- [ ] **G12** `damage_masked_bases` is in JSON only _(a-damage2; by reading)_  
+  The TSV and text outputs do not show it (and TSV does not show `damage_filtered`); the only other
+  trace is the non-quiet stderr line. Fix with G2 (status and evidence in every row).
 
 ## H. Features
 
@@ -566,7 +617,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
-- [ ] **H6** Single-stranded library option for damage _(PG)_
+- [ ] **H6** Single-stranded library option for damage _(PG)_  
+  _Progress (a-damage2):_ done (1827c87): `--library-type double-stranded|single-stranded` on `damage`
+  and on `classify` (with `--damage-filter` only, else exit 2; BAM/CRAM only). Single-stranded: C>T
+  counted at both molecule ends; the filter drops T near either end of a forward read and A near either
+  end of a reverse read. 30% single-stranded damage read 14.2% / 15.4% with the double-stranded model,
+  29.5% / 33.2% with the new one. 5x single-stranded, 100 nodes: spurious extras 3.28 (no filter), 1.74
+  (double-stranded filter), 0.37 (single-stranded filter), rcrs; rsrs 3.02 / 1.68 / 0.31.
 - [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
 
@@ -593,6 +650,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
   `profile.source_format == VCF_FORMAT` picks `NO_CALLED_RECORDS` over `NO_DATA`; the property that
   matters is `not profile.coverage_is_measured`.
+- [ ] **I7** `copy_with` shares `AlleleObservation` objects between the copy and the original _(a-damage2; by reading)_  
+  `profile.py` `copy_with` copies each container shallowly; the observations (mutable dataclasses with
+  an `alleles` dict) are the same objects in both profiles, while the docstring says changing the copy
+  leaves the original as it was. Nothing mutates them today. Fix: freeze `AlleleObservation`, or say so.
 
 ## K. Tests
 
