@@ -87,6 +87,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   The three wrong calls left are "low" (R0a2j -> H57 from 64T alone). Full coverage: indexed VCF loses only
   `.X`-defined children (U5a2b1, U4a1a1, now their parent); BAM loses insertion-defined children (A13).
   `ERR1341819` is `NA`. Left: a backed-off call can score 0 (G9); A17 weights untouched.
+  _Progress (review fixes, a-backoff):_ one contradiction is tolerated with at least three supporting
+  states (2b8b4ac): +15-19 exact on perturbed full VCF/BAM, none becomes wrong on 25 input sets x 2 trees.
+  With `--damage-filter`, a C>T/G>A change seen on fewer than 2 reads is not sole support (93c07d2): the
+  reviewer's damaged BAMs read with the filter go from 5/97 to 1/3 wrong (rCRS tree, ~1x/~0.1x) and
+  12/106 to 0/1 (RSRS tree); without the flag nothing changes (see A25). The root asymmetry did not
+  reproduce; the root stays a reportable call on both trees, pinned by a test (ba939ec; see A26).
+  `best_haplogroups` lists every tied best node when the call is not one of them, and `backed_off_from`
+  is where the walk started (a235dd8). A tree with no RSRS-equal node warns `ROOT_ASSUMED` (ac015b1).
+  Degraded truth tests have regression floors an always-NA classifier fails (c1cbb9b).
 - [ ] **A2** A VCF that cannot be fetched is classified as all-reference _(all five; reviewer-verified; lead reproduced)_  
   `vcf.py:141-143, 235-237`: `fetch` raises "fetch requires an index" for every plain `.vcf`, unindexed
   `.vcf.gz`, unindexed BCF or unrecognised contig name (including `rCRS`, the name in the bundled FASTA);
@@ -136,6 +145,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   are skipped with `HSD_SKIPPED_POLYS`. 400 nodes, rcrs/rsrs: full range 227 -> 400 and 223 -> 400 exact;
   control region only 132 -> 208 and 119 -> 207 exact, the rest an ancestor, none wrong (was 268 and 281
   wrong at "high"). An empty full-range line is H2a2a1. Left: `--sample-id` (B3).
+  _Progress:_ ranges as Haplogrep writes them (`1-16569;`, quoted, commas or spaces between segments) are
+  read; a line with no haplogroup column keeps its polymorphisms (7ac5794).
 - [ ] **A7** `--damage-filter` does nothing _(all five; reviewer-verified; lead reproduced)_  
   `cli.py:333, 360-363`, `classifier.py:716-718`, `damage.py:160-161`: the filter never reaches the BAM
   adapter and `filter_profile` returns the profile unchanged. Output is byte-identical with and without the
@@ -197,6 +208,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ `ref_allele` is the rCRS base and positions outside 1-16569 are skipped (59cd78f). Simulated
   23andMe-format chips (600 tree sites plus the path's sites, both trees): H2a2a1 exact; J1c2, U5a1, L3e1
   the truth or an ancestor; H1 is H (3010A recurs). The rest of the fix is open.
+  _Progress:_ a two-base genotype (23andMe `AG`, AncestryDNA `A/G`) is a heteroplasmic site, unobserved
+  (d564d11); it was resolved alphabetically to one base.
 - [ ] **A13** Deletions are lost outside PhyloTree placement, and BAM never sees indels _(PG, PD, PR; reviewer-verified)_  
   `vcf.py:213-223`, `fasta.py:229-248`, `hsd.py:245-260`, `bam.py:334-345`: a left-aligned VCF or a FASTA
   puts the 9-bp deletion at 8271-8280 and B4 is called `R+16189 high`. `count_coverage` ignores CIGAR `D`
@@ -302,6 +315,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   placement. `s 1-570 ? 568d` stops at 570 (was 573, outside the range); with no range it stays at 568.
   Truth sets (full and control-region range, 400 nodes per tree) unchanged.
 
+- [ ] **A25** Low-coverage BAM without `--damage-filter` still gets wrong calls from damage and hotspots _(a-backoff; measured)_  
+  Reviewer's simulated sets, 400 nodes per tree, wrong calls after A1's fixes: damaged ~0.1x 133 (rCRS
+  tree) and 145 (RSRS tree), ~1x 14 and 20; hotspot-flipped ~1x 9 and 18, ~0.1x 12 and 11. The one-read
+  damage rule applies only with the flag. On every BAM it gives 6/5 wrong on damaged ~0.1x but costs 51
+  and 42 exact calls on undamaged 1x and 0.1x BAMs (rCRS tree). Needs a damage signal that does not depend
+  on the user's flag, or a hotspot-aware branch rule (A17 weights).
+- [ ] **A26** Decide whether the root is a call _(a-backoff; owner decision)_  
+  A sample with too little evidence for any branch below the root is reported as the root (mt-MRCA on the
+  rCRS tree, mtMRCA on the RSRS tree): e.g. 323 of 400 on the reviewer's 30-probe chip (rCRS tree), 51
+  of 400 on 2% FASTA. Both trees behave alike (ba939ec). `NA` was tried and breaks
+  `test_rsrs_backbone_is_called_as_itself` (a full RSRS sequence must be mtMRCA); a rule that tells "the
+  RSRS" from "nothing below it" is needed if the root should be NA.
+
 ## B. Crashes, silent failures and input handling
 
 - [ ] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
@@ -333,6 +359,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   an unreadable file exits 0; a garbage HSD and an empty tree give `unknown`, exit 0; per-file reasons
   vanish under `-q`. Fix: documented codes (0, 1 any input failed, 2 usage, 3 reference data, 130), a row
   with `status` for every input, typed exceptions caught only in the CLI.
+  _Progress:_ an HSD range that cannot be read is a per-file error naming the range (7ac5794); a run in
+  which another file succeeds still exits 0, which is this task's.
 - [ ] **B7** Output-path errors give a traceback after the work is done _(SR, PD; reviewer-verified)_  
   `cli.py:387-389`: a missing directory or a directory as `-o` raises after classification; existing files
   are replaced without notice; the write is not atomic and has no trailing newline. Fix: validate first,
@@ -452,6 +480,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at
   0.54%; L0 and L3e1 load silently as RSRS. Fix: `--root rcrs|rsrs|FASTA`, and a minimum-count rule before
   a root is inferred.
+  _Progress:_ a tree with no node equal to the RSRS now warns `ROOT_ASSUMED` on every result (ac015b1);
+  the `--root` override is still open.
 
 ## F. Performance
 
@@ -472,6 +502,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   posterior is H2.
   _Progress:_ `quality` now comes from the coverage-adjusted confidence (A1, 178e97a), so `0.3000 high` no
   longer occurs; the rename and status columns remain.
+  _Progress:_ a backed-off call's confidence and quality now come from its lineage evidence (G9,
+  9a56104), not its Kulczynski score.
 - [ ] **G2** Status and evidence in every row _(PR, PD)_  
   `status` (`called` / `resolved_to_ancestor` / `no_call`); sites expected, observed, derived and ancestral
   on the path and the terminal branch; number of tied nodes and their common clade. Same columns for a
@@ -498,6 +530,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   The reported confidence is the called node's own score; an ancestor with nothing observed on its path but
   its own supported branch can score 0 (fixture `ERR1341839`: `L3'4'6 0.0000 low`). Report the evidence for
   the called node instead, with G1/G2.
+  _Progress:_ a backed-off call reports its lineage evidence (9a56104): the fraction of observed branch
+  states from the root to the call that are as expected, with the same coverage factor and quality
+  thresholds. `ERR1341839` is `L3'4'6 0.3000 low` on both trees (NA with `--damage-filter`). The formula is
+  A17's to change and the label G1's.
 - [ ] **G10** Variant-only VCF always reports `missing_mutations` empty _(reviewer)_  
   `Mutation.matches` ignores `assumes_full_coverage`, so an expected mutation absent from a VCF is "not
   observed" in the report while the score counts it as missing. Fix: use the scorer's `carries`.
