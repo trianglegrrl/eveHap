@@ -633,6 +633,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   whose innermost frame is a pysam iterator's `__next__` (record decoding) is translated. An iterator
   consumed after the block still gets htslib's raw OSError: documented that iteration must finish in
   the block; both callers (bam.py, damage.py `count_reads`) already do.
+  _Progress (a-lows, 2026-12-03):_ review-j F4: the `embed_ref` refusal above holds only when the
+  header has an M5; a reheadered `embed_ref` CRAM without one decodes with any `--reference`
+  (checked: 663 reads with a changed chrM). `open_alignments`'s docstring now says so; behaviour
+  unchanged.
 - [ ] **B16** A header with both a 16,571-bp `chrM` and an rCRS `chrMT` is refused _(a-damage2; reproduced)_  
   `find_mtdna_contig` takes the first known name (`chrM`), and `check_rcrs_contig` then refuses the
   file ("16571 bp, not 16569"), although `chrMT` is rCRS and holds the reads (synthetic BAM, one read on

@@ -154,8 +154,10 @@ def open_alignments(
     Decoding with a sequence other than the file's fails in htslib with "truncated file"
     (TASKS.md B15), so the header's M5 is compared with the decoding sequence first, and
     a decoding error is raised as a ValueError naming the file (``_decoding_errors``). A
-    CRAM embedding its reference is refused too if ``reference`` differs from its header,
-    though it would decode: the header names the sequence the reads were aligned to.
+    CRAM embedding its reference is refused too if its header has an M5 and ``reference``
+    differs from it, though it would decode: the header names the sequence the reads were
+    aligned to. Without an M5 (a reheadered file) nothing is compared, and an embedded
+    reference decodes with any ``reference``.
 
     Only errors raised while a record is decoded (a pysam iterator's ``__next__``) inside
     the ``with`` block are translated, so finish iterating inside the block: an iterator
