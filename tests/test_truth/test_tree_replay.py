@@ -9,6 +9,7 @@ from evehap.adapters.fasta import FASTAAdapter
 from evehap.cli import TREE_TYPES
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
+from tests.truth.bam_writer import write_bam
 from tests.truth.cli import classify
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.writers import write_fasta, write_indexed_vcf
@@ -46,5 +47,25 @@ def test_reverted_mutation_is_neither_expected_nor_missing(tmp_path, rcrs_classi
 )
 def test_rsrs_reversions_to_the_root_state(tmp_path, node):
     path = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", all_haplotypes("rsrs")[node])
+    rows = classify([path], "rsrs").rows
+    assert [row.haplogroup for row in rows] == [node]
+
+
+# PG's A16 examples: before, mtMRCA was called L3d3a and L3 W3a1d
+A16_NODES = ["mtMRCA", "L1'2'3'4'5'6", "L0", "L3", "M"]
+
+
+def _input(tmp_path, fmt, hap):
+    if fmt == "vcf":
+        return write_indexed_vcf(tmp_path / "s.vcf.gz", "s", hap)
+    if fmt == "fasta":
+        return write_fasta(tmp_path / "s.fasta", [("s", hap.sequence())])
+    return write_bam(tmp_path / "s.bam", hap, depth=10)
+
+
+@pytest.mark.parametrize("fmt", ["vcf", "fasta", "bam"])
+@pytest.mark.parametrize("node", A16_NODES)
+def test_rsrs_backbone_is_called_as_itself(tmp_path, fmt, node):
+    path = _input(tmp_path, fmt, all_haplotypes("rsrs")[node])
     rows = classify([path], "rsrs").rows
     assert [row.haplogroup for row in rows] == [node]

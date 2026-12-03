@@ -10,15 +10,17 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-from evehap.core.expected import Polarity, make_polarity, replay_path, union_of_path
+from evehap.core.expected import Polarity, replay_path, union_of_path
 from evehap.core.names import DuplicateHaplogroupError, normalise_name
 from evehap.core.polys import Mutation, UnrecognisedPolyError, parse_poly
+from evehap.core.roots import RootSequenceError, resolve_polarity, verify_polarity
 
 __all__ = [
     "DuplicateHaplogroupError",
     "Mutation",
     "PhyloNode",
     "Phylotree",
+    "RootSequenceError",
     "UnrecognisedPolyError",
 ]
 
@@ -82,16 +84,6 @@ def _parse_mutation_string(mut_str: str) -> Tuple[int, str, str, bool]:
         return (position, ancestral, derived, is_backmutation)
 
     raise ValueError(f"Cannot parse mutation string: {mut_str}")
-
-
-def _polarity_for(synthetic_root: "PhyloNode", root_sequence: Optional[str]) -> Polarity:
-    """Polarity of an XML tree: its root sequence against the bundled rCRS."""
-    from evehap.core.roots import rcrs_sequence, root_sequence_for
-
-    if root_sequence is None:
-        top = synthetic_root.children[0].haplogroup if synthetic_root.children else ""
-        root_sequence = root_sequence_for(top)
-    return make_polarity(root_sequence, rcrs_sequence())
 
 
 @dataclass
@@ -309,8 +301,8 @@ class Phylotree:
         Args:
             tree_path: Path to tree.xml file
             weights_path: Optional path to weights.txt file
-            root_sequence: Sequence at the tree's root. Default: RSRS if the top
-                haplogroup is ``mtMRCA`` (PhyloTree's RSRS-rooted files), else rCRS.
+            root_sequence: Sequence at the tree's root. Default: chosen from the top
+                haplogroup's name, see ``evehap.core.roots``.
 
         Returns:
             Loaded Phylotree
@@ -318,6 +310,7 @@ class Phylotree:
         Raises:
             FileNotFoundError: If tree file doesn't exist
             ValueError: If tree file cannot be parsed
+            RootSequenceError: If H2a2a1 does not replay to rCRS from the root
         """
         tree_file = Path(tree_path)
         if not tree_file.exists():
@@ -352,7 +345,9 @@ class Phylotree:
             if child_element.tag == "haplogroup":
                 phylotree._parse_haplogroup_element(child_element, phylotree.root, weights)
 
-        phylotree.polarity = _polarity_for(phylotree.root, root_sequence)
+        top = phylotree.root.children[0].haplogroup if phylotree.root.children else ""
+        phylotree.polarity = resolve_polarity(top, root_sequence)
+        verify_polarity(phylotree, top)
         return phylotree
 
     def _parse_haplogroup_element(
