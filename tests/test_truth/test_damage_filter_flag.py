@@ -108,8 +108,9 @@ def test_real_ancient_bam_reports_the_filter() -> None:
     (filtered,) = _classify_json([bam], "rsrs", "--damage-filter")
     assert plain["damage_filtered"] is False and plain["damage_masked_bases"] is None
     assert filtered["damage_filtered"] is True and filtered["damage_masked_bases"] > 0
-    # The filtered call can be NA (TASKS.md A1: a one-read damage-like change is no support
-    # in ancient input), so compare the variants the filter leaves in the profile instead
+    # The call is L3'4'6 with and without the filter (its deciding 4104A is 42 bases from
+    # its read's nearer end, beyond the damage-like cut-off), so it cannot show the
+    # filter's effect: compare the variants the filter leaves in the profile instead
     adapter = BAMAdapter()
     variants = len(adapter.extract_profile(str(bam)).get_variants())
     kept = len(adapter.extract_profile(str(bam), damage_filter=DamageFilter()).get_variants())
