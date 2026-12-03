@@ -2,7 +2,9 @@
 called (TASKS.md A19).
 
 Before, one read was a call, a 1:1 tie went to the alphabetically first base, and a 2:1
-site was called like a 10:0 one.
+site was called like a 10:0 one. Then a 90% fraction alone discarded any site under 10
+reads with a single discordant read (4:1, 8:1); one such read is now tolerated from 4
+reads up.
 """
 
 from __future__ import annotations
@@ -64,6 +66,40 @@ def test_clear_majority_is_called(tmp_path: Path) -> None:
     profile = BAMAdapter().extract_profile(_bam(tmp_path / "major.bam", "A" * 9 + "G"))
     assert profile.get_allele(SITE) == "A"
     assert profile.get_observation(SITE).depth == 10
+
+
+@pytest.mark.parametrize("major", [3, 4, 8])
+def test_one_discordant_read_does_not_discard_a_covered_site(tmp_path: Path, major: int) -> None:
+    """3:1, 4:1 and 8:1 were heteroplasmic and unobserved below the 90% fraction: one
+    error or deaminated read discarded the site at any depth under 10."""
+    profile = BAMAdapter().extract_profile(_bam(tmp_path / "stray.bam", "A" * major + "G"))
+    assert profile.get_allele(SITE) == "A"
+    assert SITE not in profile.heteroplasmic_sites
+
+
+@pytest.mark.parametrize(
+    "bases",
+    ["AG", "AAG", "A" * 7 + "GGG", "A" * 6 + "GGGG", "A" * 15 + "G" * 5, "A" * 8 + "GC"],
+    ids=["1:1", "2:1", "7:3", "6:4", "15:5", "8:1:1"],
+)
+def test_a_mixture_is_not_called(tmp_path: Path, bases: str) -> None:
+    """More than one discordant read below the fraction, or a 2:1 split, stays a mixed
+    site: reported, not scored."""
+    profile = BAMAdapter().extract_profile(_bam(tmp_path / "mix.bam", bases))
+    assert profile.get_allele(SITE) is None
+    assert SITE in profile.heteroplasmic_sites
+
+
+def test_the_fraction_still_governs_above_one_discordant_read(tmp_path: Path) -> None:
+    """18:2 is 90%: called by the fraction. With the fraction at 1.0, one discordant read
+    is still tolerated, two are not."""
+    assert (
+        BAMAdapter().extract_profile(_bam(tmp_path / "a.bam", "A" * 18 + "GG")).get_allele(SITE)
+        == "A"
+    )
+    strict = BAMAdapter(min_major_fraction=1.0)
+    assert strict.extract_profile(_bam(tmp_path / "b.bam", "A" * 9 + "G")).get_allele(SITE) == "A"
+    assert strict.extract_profile(_bam(tmp_path / "c.bam", "A" * 8 + "GG")).get_allele(SITE) is None
 
 
 def test_fraction_threshold_is_configurable(tmp_path: Path) -> None:

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence
 import pysam
 
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.consensus import major_base
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.profile import (
     DAMAGE_FILTERED,
@@ -145,8 +146,9 @@ class BAMAdapter(InputAdapter):
             filter_read_ends: Exclude bases within read_end_length of read start/end (default: False)
             read_end_length: Number of bases to filter from read ends (default: 3)
             min_major_fraction: Share of the reads the commonest base needs for a call
-                (default 0.9, as for VCF input); below it, or on a tie, the site is
-                heteroplasmic and unobserved
+                (default 0.9, as for VCF input); one discordant read is tolerated from
+                4 reads up whatever the share (``evehap.adapters.consensus``). A site
+                not called, or a tie, is heteroplasmic and unobserved
 
         Raises:
             ValueError: If min_depth is below 1 or min_major_fraction not in (0.5, 1]
@@ -393,9 +395,10 @@ class BAMAdapter(InputAdapter):
     ) -> None:
         """Call each position from its (A, C, G, T) read counts (TASKS.md A19).
 
-        A position below ``min_depth`` is left uncovered. A tie between the two commonest
-        bases, or a major base below ``min_major_fraction`` of the reads, is not called:
-        the site is recorded as heteroplasmic (reported, unobserved), as in VCF input.
+        A position below ``min_depth`` is left uncovered. A site ``major_base`` does not
+        call (a tie, or more discordant reads than ``min_major_fraction`` and the
+        one-read allowance permit) is recorded as heteroplasmic (reported, unobserved),
+        as in VCF input.
         """
         for pos_0based, site in enumerate(counts):
             total = sum(site)
@@ -409,8 +412,7 @@ class BAMAdapter(InputAdapter):
                 quality=None,
                 source=self.format_name,
             )
-            first, second = sorted(site, reverse=True)[:2]
-            if first == second or first / total < self.min_major_fraction:
+            if major_base(site, self.min_major_fraction) is None:
                 profile.add_heteroplasmic_site(obs, [obs.position])
             else:
                 profile.add_observation(obs)
