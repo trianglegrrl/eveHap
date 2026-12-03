@@ -5,7 +5,7 @@ Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
 import pysam
 
@@ -15,8 +15,12 @@ from evehap.core.profile import AlleleObservation, AlleleProfile
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
 
-# Common mtDNA contig names
-MTDNA_CONTIGS = ["MT", "chrM", "chrMT", "M", "NC_012920.1"]
+# Contig names recognised as mtDNA, in order of preference after the requested one.
+# "rCRS" is the contig name in the bundled reference FASTA.
+MTDNA_CONTIGS = ["MT", "chrM", "chrMT", "M", "NC_012920.1", "rCRS"]
+
+# How many contig names to quote in an error message
+CONTIGS_SHOWN_IN_ERRORS = 10
 
 
 class VCFAdapter(InputAdapter):
@@ -131,110 +135,105 @@ class VCFAdapter(InputAdapter):
                 assumes_full_coverage=True,
             )
 
-            # Find mtDNA contig in VCF
+            # Find mtDNA contig in VCF (raises if the header declares only other contigs)
             mt_contig = self._find_mtdna_contig(vcf)
 
             # Start with reference at all positions
             variant_positions: Dict[int, AlleleObservation] = {}
 
             # Parse variants for this sample
-            try:
-                for record in vcf.fetch(mt_contig):
-                    pos = record.pos  # 1-based
-                    ref = record.ref
-                    alts = record.alts or ()
+            for record in self._mtdna_records(vcf, mt_contig):
+                pos = record.pos  # 1-based
+                ref = record.ref
+                alts = record.alts or ()
 
-                    # Get genotype for target sample
-                    sample_data = record.samples[sample_idx]
-                    gt = sample_data.get("GT")
+                # Get genotype for target sample
+                sample_data = record.samples[sample_idx]
+                gt = sample_data.get("GT")
 
-                    if gt is None:
+                if gt is None:
+                    continue
+
+                # Get allele depths if available
+                ad = sample_data.get("AD")
+                dp = sample_data.get("DP")
+
+                # Determine alleles present
+                allele_indices = [i for i in gt if i is not None]
+                if not allele_indices:
+                    continue
+
+                # Build allele list (0=ref, 1+=alt)
+                all_alleles = [ref] + list(alts)
+
+                # For SNPs/indels, record the observation
+                # Skip if all alleles are reference (allele_idx = 0)
+                for allele_idx in set(allele_indices):
+                    if allele_idx == 0:
+                        # Reference allele - skip
+                        continue
+                    if allele_idx >= len(all_alleles):
                         continue
 
-                    # Get allele depths if available
-                    ad = sample_data.get("AD")
-                    dp = sample_data.get("DP")
+                    allele = all_alleles[allele_idx]
 
-                    # Determine alleles present
-                    allele_indices = [i for i in gt if i is not None]
-                    if not allele_indices:
-                        continue
-
-                    # Build allele list (0=ref, 1+=alt)
-                    all_alleles = [ref] + list(alts)
-
-                    # For SNPs/indels, record the observation
-                    # Skip if all alleles are reference (allele_idx = 0)
-                    for allele_idx in set(allele_indices):
-                        if allele_idx == 0:
-                            # Reference allele - skip
-                            continue
-                        if allele_idx >= len(all_alleles):
-                            continue
-
-                        allele = all_alleles[allele_idx]
-
-                        # Calculate frequency
-                        if ad and len(ad) > allele_idx:
-                            # Use allele depth
-                            total_depth = sum(a for a in ad if a)
-                            if total_depth > 0:
-                                freq = ad[allele_idx] / total_depth
-                            else:
-                                freq = 1.0 / len(set(allele_indices))
+                    # Calculate frequency
+                    if ad and len(ad) > allele_idx:
+                        # Use allele depth
+                        total_depth = sum(a for a in ad if a)
+                        if total_depth > 0:
+                            freq = ad[allele_idx] / total_depth
                         else:
-                            # No depth info, assume equal frequency
                             freq = 1.0 / len(set(allele_indices))
+                    else:
+                        # No depth info, assume equal frequency
+                        freq = 1.0 / len(set(allele_indices))
 
-                        # Handle different allele lengths
-                        if len(allele) == 1 and len(ref) == 1:
-                            # Simple SNP
-                            snp_pos = pos
-                            snp_ref = ref[0]
-                            snp_alt = allele[0]
-                        elif len(allele) == len(ref) and len(ref) > 1:
-                            # MNP (multi-nucleotide polymorphism) - extract each SNP
-                            # e.g., AC>GC -> position 0 is A>G
-                            for i, (r, a) in enumerate(zip(ref, allele)):
-                                if r != a:
-                                    snp_pos = pos + i
-                                    snp_ref = r
-                                    snp_alt = a
-                                    self._add_snp_observation(
-                                        variant_positions,
-                                        snp_pos,
-                                        snp_ref,
-                                        snp_alt,
-                                        freq,
-                                        dp,
-                                        record.qual,
-                                    )
-                            continue  # Already added all SNPs
-                        elif len(allele) < len(ref):
-                            # Deletion - mark each deleted position with '-'
-                            # e.g., ACCCCCTCTA > A means positions 8281-8289 are deleted
-                            # First position is the anchor (usually matches)
-                            for i in range(len(allele), len(ref)):
-                                del_pos = pos + i
-                                del_ref = ref[i]
+                    # Handle different allele lengths
+                    if len(allele) == 1 and len(ref) == 1:
+                        # Simple SNP
+                        snp_pos = pos
+                        snp_ref = ref[0]
+                        snp_alt = allele[0]
+                    elif len(allele) == len(ref) and len(ref) > 1:
+                        # MNP (multi-nucleotide polymorphism) - extract each SNP
+                        # e.g., AC>GC -> position 0 is A>G
+                        for i, (r, a) in enumerate(zip(ref, allele)):
+                            if r != a:
+                                snp_pos = pos + i
+                                snp_ref = r
+                                snp_alt = a
                                 self._add_snp_observation(
-                                    variant_positions, del_pos, del_ref, "-", freq, dp, record.qual
+                                    variant_positions,
+                                    snp_pos,
+                                    snp_ref,
+                                    snp_alt,
+                                    freq,
+                                    dp,
+                                    record.qual,
                                 )
-                            continue  # Already added all deletions
-                        else:
-                            # Insertion - record first base
-                            snp_pos = pos
-                            snp_ref = ref[0]
-                            snp_alt = allele[0]
+                        continue  # Already added all SNPs
+                    elif len(allele) < len(ref):
+                        # Deletion - mark each deleted position with '-'
+                        # e.g., ACCCCCTCTA > A means positions 8281-8289 are deleted
+                        # First position is the anchor (usually matches)
+                        for i in range(len(allele), len(ref)):
+                            del_pos = pos + i
+                            del_ref = ref[i]
+                            self._add_snp_observation(
+                                variant_positions, del_pos, del_ref, "-", freq, dp, record.qual
+                            )
+                        continue  # Already added all deletions
+                    else:
+                        # Insertion - record first base
+                        snp_pos = pos
+                        snp_ref = ref[0]
+                        snp_alt = allele[0]
 
-                        # Add the observation
-                        self._add_snp_observation(
-                            variant_positions, snp_pos, snp_ref, snp_alt, freq, dp, record.qual
-                        )
-
-            except ValueError:
-                # Contig not in VCF, all reference
-                pass
+                    # Add the observation
+                    self._add_snp_observation(
+                        variant_positions, snp_pos, snp_ref, snp_alt, freq, dp, record.qual
+                    )
 
             # Add only variant positions to profile
             # Reference positions are NOT added - the classifier should
@@ -303,25 +302,71 @@ class VCFAdapter(InputAdapter):
                 f"Could not find mtDNA contig in reference. " f"Available: {fasta.references}"
             )
 
-    def _find_mtdna_contig(self, vcf: pysam.VariantFile) -> str:
-        """Find mtDNA contig name in VCF.
+    def _mtdna_names(self) -> Tuple[str, ...]:
+        """Contig names accepted as mtDNA: the requested one first, then the common ones."""
+        return tuple(dict.fromkeys([self.mt_contig, *MTDNA_CONTIGS]))
+
+    def _find_mtdna_contig(self, vcf: pysam.VariantFile) -> Optional[str]:
+        """Find the mtDNA contig name declared in the VCF header.
 
         Args:
             vcf: Open VariantFile
 
         Returns:
-            Contig name
+            Contig name, or None when the header declares no contigs at all
+            (the records are then matched by name, see ``_mtdna_records``)
+
+        Raises:
+            ValueError: If the header declares contigs and none of them is mtDNA
         """
-        contigs = set(vcf.header.contigs.keys())
+        declared = list(vcf.header.contigs.keys())
+        for name in self._mtdna_names():
+            if name in declared:
+                return name
+        if declared:
+            raise ValueError(
+                "No mtDNA contig in the VCF header. "
+                f"Declared contigs: {declared[:CONTIGS_SHOWN_IN_ERRORS]}; "
+                f"expected one of {list(self._mtdna_names())}"
+            )
+        return None
 
-        # Try preferred first
-        if self.mt_contig in contigs:
-            return self.mt_contig
+    def _mtdna_records(
+        self, vcf: pysam.VariantFile, contig: Optional[str]
+    ) -> Iterator[pysam.VariantRecord]:
+        """Yield the records on the mtDNA contig.
 
-        # Try common names
-        for contig in MTDNA_CONTIGS:
-            if contig in contigs:
-                return contig
+        Uses the index when there is one. Without an index (plain ``.vcf``, unindexed
+        ``.vcf.gz`` or BCF) the whole file is read and filtered on the contig name, so
+        all three forms of the same file give the same records.
 
-        # If no contigs defined, use mt_contig and hope for the best
-        return self.mt_contig
+        Args:
+            vcf: Open VariantFile
+            contig: mtDNA contig from the header, or None if the header declares none
+
+        Raises:
+            ValueError: If the header declares no contigs and the file has records,
+                none of them on a recognised mtDNA contig
+        """
+        if contig is not None and vcf.index is not None:
+            # An index lists only contigs that have records
+            if contig in vcf.index:
+                yield from vcf.fetch(contig)
+            return
+
+        names = {contig} if contig is not None else set(self._mtdna_names())
+        other_contigs: List[str] = []
+        found_mtdna = False
+        for record in vcf:
+            if record.chrom in names:
+                found_mtdna = True
+                yield record
+            elif record.chrom not in other_contigs:
+                other_contigs.append(record.chrom)
+
+        if not found_mtdna and other_contigs and contig is None:
+            raise ValueError(
+                "No mtDNA records in the VCF. "
+                f"Contigs with records: {other_contigs[:CONTIGS_SHOWN_IN_ERRORS]}; "
+                f"expected one of {list(self._mtdna_names())}"
+            )

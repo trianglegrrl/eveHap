@@ -35,13 +35,11 @@ def rcrs_haplotype(node: str):
     return all_haplotypes("rcrs")[node]
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A2: plain .vcf is read as all-reference (H77)")
 def test_plain_vcf_gives_the_indexed_call(tmp_path):
     path = write_vcf(tmp_path / "s.vcf", ("s",), haplotype_records(rcrs_haplotype(TRUTH)))
     assert only_row([path]).haplogroup == TRUTH
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A2: unindexed .vcf.gz is read as all-reference")
 def test_unindexed_vcf_gz_gives_the_indexed_call(tmp_path):
     path = write_vcf(tmp_path / "s.vcf.gz", ("s",), haplotype_records(rcrs_haplotype(TRUTH)))
     assert only_row([path]).haplogroup == TRUTH
