@@ -82,8 +82,9 @@ def _fit_lines(fit: LibraryFit, library_type: str) -> List[str]:
         )
     if verdict == CANNOT_TELL:
         lines.append(
-            f"  A library is named when only its own signal is above {FIT_FLOOR:.0%} with "
-            f"95% confidence, from at least {MIN_FIT_BASES} bases."
+            f"  A library is named when its own signal is above {FIT_FLOOR:.0%} and the "
+            f"other's at or below it, with 95% confidence, each from at least "
+            f"{MIN_FIT_BASES} bases."
         )
     elif verdict != library_type:
         lines.append(f"  The rates above use the {library_type} model; see --library-type.")
@@ -143,6 +144,7 @@ def _fit_json(fit: LibraryFit) -> Dict[str, Any]:
             "excess": signal.excess,
             "excess_interval": list(signal.excess_interval()),
             "present": signal.is_present,
+            "absent": signal.is_absent,
         }
     return {
         "verdict": fit.verdict,

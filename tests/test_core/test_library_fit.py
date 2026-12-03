@@ -133,6 +133,8 @@ class TestJson:
         assert report["library_fit"]["verdict"] == SINGLE_STRANDED
         signals = report["library_fit"]["signals"]
         assert signals[SINGLE_STRANDED]["terminal"]["total"] >= MIN_FIT_BASES
+        assert signals[SINGLE_STRANDED]["present"] and not signals[SINGLE_STRANDED]["absent"]
+        assert signals[DOUBLE_STRANDED]["absent"] and not signals[DOUBLE_STRANDED]["present"]
         assert report["verdict"] == report["models"][DOUBLE_STRANDED]["verdict"]
         assert report["suggested_options"] == [
             "--damage-filter",
@@ -151,3 +153,118 @@ class TestJson:
         result = CliRunner().invoke(main, ["damage", str(bad), "--output-format", "json"])
         assert result.exit_code == 1
         assert "could not estimate damage" in result.output
+
+
+# The owner's minimum for naming a library, and for calling the other one's signal absent
+# (TASKS.md H6, 2026-12-03)
+OWNER_MIN_BASES = 10
+# Interior rate high enough that 10 of 100 terminal changes is no excess (lower bound
+# 5.5%, less 9%)
+HIGH_INTERIOR = BaseCount(90, 1000)
+
+
+def test_the_minimum_is_the_owners() -> None:
+    assert MIN_FIT_BASES == OWNER_MIN_BASES
+    n = OWNER_MIN_BASES
+    assert _fit((n, n), (0, n)).verdict == DOUBLE_STRANDED
+    assert _fit((n - 1, n - 1), (0, n)).verdict == CANNOT_TELL
+
+
+def test_the_other_signal_is_absent_only_on_enough_bases() -> None:
+    """ERR1341839 fitted single-stranded from 0 of 2 double-stranded-only bases: two
+    bases cannot show a signal is absent."""
+    n = OWNER_MIN_BASES
+    assert _fit((0, n), (30, 100)).verdict == SINGLE_STRANDED
+    assert _fit((0, n - 1), (30, 100)).verdict == CANNOT_TELL
+    assert _fit((0, 2), (15, 16)).verdict == CANNOT_TELL
+
+
+def test_a_strong_signal_on_too_few_bases_is_not_absent() -> None:
+    """Not present (too few bases) is not the same as absent."""
+    n = OWNER_MIN_BASES - 1
+    assert _fit((30, 100), (n, n)).verdict == CANNOT_TELL
+
+
+def test_the_interior_rate_is_subtracted() -> None:
+    signal = Signal(BaseCount(10, 100), HIGH_INTERIOR)
+    assert not signal.is_present
+    assert Signal(BaseCount(10, 100), BaseCount(0, 1000)).is_present
+
+
+def _read(reference: str, start: int, changes: dict, reverse: bool = False):
+    """A read of READ_LENGTH bases matching ``reference`` from ``start``, with the read
+    bases at the given offsets replaced."""
+    import pysam
+
+    header = pysam.AlignmentHeader.from_dict({"SQ": [{"SN": "chrM", "LN": len(reference)}]})
+    seq = list(reference[start : start + READ_LENGTH])
+    for offset, base in changes.items():
+        seq[offset] = base
+    read = pysam.AlignedSegment(header)
+    read.query_name, read.reference_id, read.reference_start = "r", 0, start
+    read.query_sequence = "".join(seq)
+    read.cigarstring = f"{READ_LENGTH}M"
+    read.mapping_quality, read.is_reverse = 60, reverse
+    return read
+
+
+READ_LENGTH = 30
+
+
+def _counts(read, reference: str):
+    from evehap.core.library_fit import _FitCounts
+
+    counts = _FitCounts()
+    counts.add_read(read, reference)
+    return counts.fit()
+
+
+def test_only_the_last_base_is_terminal() -> None:
+    """Forward read, double-stranded-only G>A at the right end: one base in from it is
+    neither terminal nor interior."""
+    reference = "T" * 28 + "GT" + "T" * 10
+    fit = _counts(_read(reference, 0, {28: "A"}), reference)
+    assert fit.signal(DOUBLE_STRANDED).terminal == BaseCount(0, 0)
+    fit = _counts(_read(reference, 0, {29: "A"}), "T" * 29 + "G" + "T" * 10)
+    assert fit.signal(DOUBLE_STRANDED).terminal == BaseCount(1, 1)
+
+
+def test_the_interior_is_far_from_both_ends() -> None:
+    """A G>A one base from the left end is near that end, not interior, though it is far
+    from the right end the double-stranded-only signal is measured from."""
+    reference = "TG" + "T" * 38
+    fit = _counts(_read(reference, 0, {1: "A"}), reference)
+    assert fit.signal(DOUBLE_STRANDED).interior == BaseCount(0, 0)
+    middle = "T" * 15 + "G" + "T" * 24
+    fit = _counts(_read(middle, 0, {15: "A"}), middle)
+    assert fit.signal(DOUBLE_STRANDED).interior == BaseCount(1, 1)
+
+
+def _bam_without_measurable_double_stranded_ends(path: Path) -> str:
+    """Forward reads whose left-end base is not C and right-end base is C, never G: the
+    double-stranded model (C at the left end, G at the right) measures nothing."""
+    import pysam
+
+    from evehap.core.roots import rcrs_sequence
+
+    rcrs = rcrs_sequence()
+    starts = [
+        s
+        for s in range(0, len(rcrs) - READ_LENGTH)
+        if rcrs[s] not in "CG" and rcrs[s + READ_LENGTH - 1] == "C"
+    ][:200]
+    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": len(rcrs)}]}
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for i, start in enumerate(starts):
+            read = _read(rcrs, start, {})
+            out.write(
+                pysam.AlignedSegment.from_dict({**read.to_dict(), "name": f"r{i}"}, out.header)
+            )
+    pysam.index(str(path))
+    return str(path)
+
+
+def test_nothing_measured_is_refused(tmp_path: Path) -> None:
+    bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
+    with pytest.raises(ValueError, match="Could not estimate damage"):
+        measure_libraries(bam)

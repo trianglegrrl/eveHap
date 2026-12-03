@@ -19,7 +19,8 @@ end and none at the 3' end, which is still "ancient", and the old hint then sugg
 Each library-specific substitution tests the other model, which predicts none of it.
 The fit names a library when its own signal is present (the lower 95% bound of its
 excess, first base less interior, above FIT_FLOOR, from at least MIN_FIT_BASES terminal
-bases) and the other library's is not (its lower bound at or below FIT_FLOOR).
+bases) and the other library's is absent (its lower bound at or below FIT_FLOOR, also from at
+least MIN_FIT_BASES bases: two bases cannot show a signal is absent).
 Otherwise it says "cannot tell": no damage (also UDG-treated), too few reads, or both
 signals (a mixture). The result is advice: nothing here changes ``--library-type``.
 """
@@ -51,7 +52,9 @@ FIT_FLOOR = ANCIENT_EXCESS
 # 3x of 50-bp reads, 0% and 1% sequencing error, 30 seeds; TASKS.md H6): every wrong
 # call below 10 bases was one sequencing error among 4-6 terminal bases (Wilson lower
 # bound of 1/4 is 4.6%). From 10 bases two spurious changes are needed (1/10: 1.8%,
-# 2/10: 5.7%); no wrong call and no library named on undamaged data at 10 or more.
+# 2/10: 5.7%); no wrong call and no library named on undamaged data at 10 or more. The
+# other library's signal counts as absent only on as many bases (owner decision, H6): on
+# the same grid that takes 38 of 1,106 right calls to "cannot tell", none wrong either way.
 MIN_FIT_BASES = 10
 
 # Per strand (is_reverse), the substitution only each library type makes
@@ -89,6 +92,11 @@ class Signal:
         """Above FIT_FLOOR with 95% confidence, from at least MIN_FIT_BASES bases."""
         return self.terminal.total >= MIN_FIT_BASES and self.excess_interval()[0] > FIT_FLOOR
 
+    @property
+    def is_absent(self) -> bool:
+        """At or below FIT_FLOOR with 95% confidence, from at least MIN_FIT_BASES bases."""
+        return self.terminal.total >= MIN_FIT_BASES and self.excess_interval()[0] <= FIT_FLOOR
+
 
 @dataclass(frozen=True)
 class LibraryFit:
@@ -103,7 +111,7 @@ class LibraryFit:
     def verdict(self) -> str:
         """``double-stranded``, ``single-stranded`` or ``cannot tell`` (module docstring)."""
         present = [lib for lib, signal in self.signals if signal.is_present]
-        absent = [lib for lib, signal in self.signals if signal.excess_interval()[0] <= FIT_FLOOR]
+        absent = [lib for lib, signal in self.signals if signal.is_absent]
         if len(present) == 1 and len(absent) == len(self.signals) - 1:
             return present[0]
         return CANNOT_TELL

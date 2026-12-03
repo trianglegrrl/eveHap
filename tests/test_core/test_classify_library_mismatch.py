@@ -104,11 +104,14 @@ def test_no_fit_without_the_damage_filter(bams: dict) -> None:
 
 
 @pytest.mark.skipif(not FIXTURE.exists(), reason="no fixture")
-def test_err1341839_fits_single_stranded_and_the_default_run_warns() -> None:
-    """ERR1341839's damage fits a single-stranded library (15 of 16 bases against 0 of 2,
-    ``evehap damage``); the default double-stranded run warns, a single-stranded one not."""
-    row, stderr = _classify(FIXTURE, None)
-    assert WARNING in row["warnings"]
-    assert f"fits a {SINGLE_STRANDED} library" in stderr
-    row, _ = _classify(FIXTURE, SINGLE_STRANDED)
-    assert WARNING not in row["warnings"]
+def test_err1341839_cannot_tell_and_no_run_warns() -> None:
+    """ERR1341839's single-stranded-only signal is 15 of 16 bases, but its
+    double-stranded-only one is 0 of 2: too few bases to call it absent (owner decision,
+    TASKS.md H6), so the fit cannot tell and neither library type warns. It used to fit
+    single-stranded and warn on the default double-stranded run."""
+    for library in (None, SINGLE_STRANDED):
+        row, stderr = _classify(FIXTURE, library)
+        assert WARNING not in row["warnings"]
+        assert "--library-type" not in stderr
+    output = CliRunner().invoke(main, ["damage", str(FIXTURE)]).output
+    assert "Library fit: cannot tell" in output
