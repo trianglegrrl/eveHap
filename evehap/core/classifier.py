@@ -27,7 +27,7 @@ from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import split_insertion_key
 from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
-from evehap.core.reported import own_branch_evidence, placed_result
+from evehap.core.reported import own_branch_evidence, placed_result, unplaced_result
 from evehap.core.roots import rcrs_sequence
 from evehap.output.result import HaplogroupResult
 
@@ -742,13 +742,7 @@ class Classifier:
             self.phylotree, self._parents, scores, expected, carries, weak, self._kept, differences
         )
         if placement.node is None:
-            result = _no_call(profile, placement.refusal or "NO_SUPPORTED_NODE")
-            if placement.stopped_at is not None:
-                # The walk reached a root that is not confirmed (TASKS.md A26)
-                result.backed_off_from = placement.start
-                result.backed_off_to = placement.stopped_at
-                result.best_haplogroups = list(placement.tied)
-            return result
+            return unplaced_result(profile, placement)
 
         node = placement.node
         score = dict(scores).get(node.haplogroup)

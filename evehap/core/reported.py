@@ -16,6 +16,7 @@ the number is kept below the "high" threshold too, so a filter on it agrees with
 The formula is A17's to change, the label G1's.
 """
 
+from dataclasses import replace
 from typing import List, Mapping, Optional, Sequence, Tuple
 
 from evehap.core.backoff import (
@@ -56,6 +57,9 @@ CONFIDENCE_DECIMALS = 3
 #: Highest confidence of a backed-off call: one printed step below HIGH_QUALITY_SCORE, so
 #: the number, like its label, never reads as "high" in any output format (TASKS.md G9)
 BACKED_OFF_MAX_CONFIDENCE = round(HIGH_QUALITY_SCORE - CONFIDENCE_PRINT_STEP, CONFIDENCE_DECIMALS)
+
+#: Warning of an NA from the back-off: no supported node, or a root not confirmed
+NO_SUPPORTED_NODE = "NO_SUPPORTED_NODE"
 
 #: Mean read depth below which LOW_DEPTH is raised; coverage below which LOW_COVERAGE is
 LOW_DEPTH = 10
@@ -160,6 +164,31 @@ def placed_result(
         result.backed_off_from = placement.start if placement.start != called else placement.best
         result.best_haplogroups = list(placement.tied)
     return result
+
+
+def unplaced_result(profile: AlleleProfile, placement: Placement) -> HaplogroupResult:
+    """The NA result for a sample the back-off placed nowhere (``placement.node`` None).
+
+    Its warning is the placement's refusal, else NO_SUPPORTED_NODE. When the back-off
+    stopped at the root (TASKS.md A26) it also names the root (``backed_off_to``), the
+    best-scoring nodes, and where the back-off started: the common ancestor of the tied
+    nodes, or, when that is the root itself, the best-scoring node; none when the
+    best-scoring node is the root too, since the back-off then started where it stopped.
+    """
+    warning = placement.refusal or NO_SUPPORTED_NODE
+    base = HaplogroupResult.no_call(profile.sample_id, warning, profile.reported_coverage())
+    warnings = [*base.warnings, *profile.input_warnings]
+    root = placement.stopped_at
+    if root is None:
+        return replace(base, warnings=warnings)
+    started = next((name for name in (placement.start, placement.best) if name != root), None)
+    return replace(
+        base,
+        warnings=warnings,
+        backed_off_from=started,
+        backed_off_to=root,
+        best_haplogroups=list(placement.tied),
+    )
 
 
 def _partly_shown_root(placement: Placement) -> bool:

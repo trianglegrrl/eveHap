@@ -101,8 +101,9 @@ class HaplogroupResult:
         best_haplogroups: When the call is not a best-scoring haplogroup (warning
             BACKED_OFF), every haplogroup tied for the best score; empty otherwise
         backed_off_to: When the back-off reached the root and it is not confirmed (NA,
-            warning NO_SUPPORTED_NODE; TASKS.md A26), the root; None otherwise. Such a
-            row also has ``backed_off_from`` and ``best_haplogroups``.
+            warning NO_SUPPORTED_NODE, or ROOT_TOO_DISTANT; TASKS.md A26), the root; None
+            otherwise. Such a row also has ``best_haplogroups``, and ``backed_off_from``
+            unless the back-off started at the root (the best-scoring node is the root).
     """
 
     sample_id: str = ""
