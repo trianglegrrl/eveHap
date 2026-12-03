@@ -8,6 +8,12 @@ observed as expected: ``BranchEvidence.is_supported``). A node whose branch stat
 unobserved is never reported. The root's branch is its difference from rCRS; if not even the
 root is supported there is no call.
 
+The root is every sample's ancestor, so a sample with no evidence below it reached it.
+It is reported only when positively supported (TASKS.md A26, owner decision): each branch
+just below it has at least MIN_ROOT_ANCESTRAL_SITES sites observed in the root's state and
+none observed (other than weakly) in the branch's own. Otherwise there is no call, and the
+placement records that the back-off stopped at the root (``Placement.stopped_at``).
+
 "Ancestor" is meant phylogenetically: the tree is rooted at the most recent common ancestor
 even where the file is written rooted at rCRS (see ``phylogenetic_parents``).
 
@@ -84,6 +90,16 @@ MIN_READS_FOR_DAMAGE_LIKE_SUPPORT = 2
 #: Not derived from real data.
 MAX_DAMAGE_LIKE_END_DISTANCE = 20
 
+#: Sites of each branch just below the root that must be observed in the root's state
+#: (and none in the branch's) before the root is reported (TASKS.md A26). One is the least
+#: direct evidence that a sample is on neither side of the root. On the reviewer's 25
+#: input sets x 2 trees (26,400 samples, none of them the root) one, two, or every site of
+#: each child branch all turn the 823 root calls into NA and change nothing else. They
+#: differ on the RSRS itself with bases N-masked at random (40 seeds, the same on both
+#: trees): root kept, with one / two / every site, 40 / 40 / 0 of 40 at 50% shown, 26 /
+#: 13 / 0 at 20%, 13 / 4 / 0 at 10%. Not derived from real data.
+MIN_ROOT_ANCESTRAL_SITES = 1
+
 _BASES = frozenset("ACGT")
 
 
@@ -118,16 +134,20 @@ class Placement:
     """Where the sample was placed.
 
     Attributes:
-        node: The node to report; None if no node from the start up to the root is supported
+        node: The node to report; None if no node from the start up to the root is
+            supported, or the back-off reached a root that is not confirmed
         start: Name of the best node, or of the common ancestor of the nodes tied with it
         best: Name of the best-scoring node (the first in the scorer's order)
         tied: Names of the nodes tied for the best score, in the scorer's order
+        stopped_at: Name of the root when the back-off reached it and it is not
+            confirmed (``root_is_confirmed``); None otherwise
     """
 
     node: Optional[PhyloNode]
     start: str
     best: str
     tied: Tuple[str, ...]
+    stopped_at: Optional[str] = None
 
 
 def _tied_names(scores: Sequence[Tuple[str, float]]) -> Tuple[str, ...]:
@@ -291,6 +311,31 @@ def damage_like_on_few_reads(profile: AlleleProfile) -> Weak:
     return weak
 
 
+def root_is_confirmed(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    root: str,
+    expected: ExpectedStates,
+    carries: Carries,
+    weak: Optional[Weak] = None,
+) -> bool:
+    """Whether the sample is shown to be at the root, not merely not shown below it: every
+    branch just below the root that changes something has at least
+    MIN_ROOT_ANCESTRAL_SITES sites observed in the root's state and none (other than
+    weak observations) in its own (TASKS.md A26)."""
+    own = expected(tree.nodes[root])
+    evidence = [
+        branch_evidence(expected(tree.nodes[name]), own, carries, weak)
+        for name, parent in parents.items()
+        if parent == root
+    ]
+    # A child with no state of its own (the RSRS tree's written top node) shows nothing
+    children = [e for e in evidence if e.support + e.conflict + e.unobserved]
+    return bool(children) and all(
+        e.conflict >= MIN_ROOT_ANCESTRAL_SITES and e.support == e.weak_support for e in children
+    )
+
+
 def place(
     tree: Phylotree,
     parents: Mapping[str, Optional[str]],
@@ -310,7 +355,8 @@ def place(
         weak: Whether an observed change is too weak to count on its own
 
     Returns:
-        The placement; its node is None when not even the root is supported
+        The placement; its node is None when not even the root is supported, or the walk
+        reached the root and it is not confirmed (``stopped_at`` names it)
 
     Raises:
         ValueError: If ``scores`` is empty
@@ -328,5 +374,9 @@ def place(
         if branch_evidence(own, before, carries, weak).is_supported:
             break
         current = parent
+    stopped_at = None
+    if current is not None and parents[current] is None:
+        if not root_is_confirmed(tree, parents, current, expected, carries, weak):
+            current, stopped_at = None, current
     node = tree.nodes[current] if current is not None else None
-    return Placement(node=node, start=start, best=scores[0][0], tied=tied)
+    return Placement(node=node, start=start, best=scores[0][0], tied=tied, stopped_at=stopped_at)

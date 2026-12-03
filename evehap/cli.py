@@ -546,6 +546,8 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
                 lines.append(f"  Backed off from: {r.backed_off_from}")
             if r.best_haplogroups:
                 lines.append(f"  Best-scoring: {', '.join(r.best_haplogroups)}")
+            if r.backed_off_to:
+                lines.append(f"  Back-off stopped at: {r.backed_off_to} (not confirmed)")
             lines.append(f"  Confidence: {r.confidence:.1%}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")

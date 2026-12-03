@@ -274,7 +274,7 @@ print(f"Quality: {result.quality}")
 
 Uses the Kulczynski similarity measure to score each haplogroup based on the proportion of expected mutations present in the sample.
 
-The reported haplogroup must have an observed defining site on its own branch. When the best-scoring haplogroup's own sites were not observed (or several branches tie), the call backs off to the deepest ancestor the data supports and the row carries the warning `BACKED_OFF` (JSON: `backed_off_from`). With fewer than 20 informative tree positions observed, or no supported ancestor, the row is `NA` (`TOO_FEW_SITES`, `NO_SUPPORTED_NODE`).
+The reported haplogroup must have an observed defining site on its own branch. When the best-scoring haplogroup's own sites were not observed (or several branches tie), the call backs off to the deepest ancestor the data supports and the row carries the warning `BACKED_OFF` (JSON: `backed_off_from`). With fewer than 20 informative tree positions observed, or no supported ancestor, the row is `NA` (`TOO_FEW_SITES`, `NO_SUPPORTED_NODE`). The root (mt-MRCA on the rCRS tree, mtMRCA on the RSRS tree) is reported only when each branch just below it (L0, L1'2'3'4'5'6) has a site observed in the root's state and none in its own; a back-off that reaches an unconfirmed root is `NA` with `NO_SUPPORTED_NODE`, and the JSON names the root in `backed_off_to`.
 
 The tree-traversal method (`--method traversal`) was removed in 1.0.0: it returned wrong haplogroups on error-free data.
 

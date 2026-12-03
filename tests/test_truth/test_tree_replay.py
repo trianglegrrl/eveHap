@@ -69,3 +69,11 @@ def test_rsrs_backbone_is_called_as_itself(tmp_path, fmt, node):
     path = _input(tmp_path, fmt, all_haplotypes("rsrs")[node])
     rows = classify([path], "rsrs").rows
     assert [row.haplogroup for row in rows] == [node]
+
+
+@pytest.mark.parametrize("fmt", ["vcf", "fasta", "bam"])
+def test_rsrs_sequence_is_the_root_on_the_rcrs_tree(tmp_path, fmt):
+    """The rCRS tree's equivalent of mtMRCA above: the RSRS itself is mt-MRCA (A26)."""
+    path = _input(tmp_path, fmt, all_haplotypes("rcrs")["mt-MRCA"])
+    rows = classify([path], "rcrs").rows
+    assert [row.haplogroup for row in rows] == ["mt-MRCA"]

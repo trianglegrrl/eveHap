@@ -708,7 +708,13 @@ class Classifier:
         weak = damage_like_on_few_reads(profile)
         placement = place(self.phylotree, self._parents, scores, expected, carries, weak)
         if placement.node is None:
-            return _no_call(profile, "NO_SUPPORTED_NODE")
+            result = _no_call(profile, "NO_SUPPORTED_NODE")
+            if placement.stopped_at is not None:
+                # The walk reached a root that is not confirmed (TASKS.md A26)
+                result.backed_off_from = placement.start
+                result.backed_off_to = placement.stopped_at
+                result.best_haplogroups = list(placement.tied)
+            return result
 
         node = placement.node
         score = dict(scores).get(node.haplogroup)

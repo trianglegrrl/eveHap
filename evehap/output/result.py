@@ -50,8 +50,9 @@ QC_WARNINGS = {
         "--library-type (see evehap damage); the filter used --library-type as given"
     ),
     "NO_SUPPORTED_NODE": (
-        "No haplogroup on the best-scoring path has an observed defining site - no "
-        "haplogroup called"
+        "No haplogroup on the best-scoring path has an observed defining site, or the "
+        "path reached the root and it is not confirmed (no site of a branch just below it "
+        "was observed in the root's state) - no haplogroup called"
     ),
 }
 
@@ -92,6 +93,9 @@ class HaplogroupResult:
             at its common ancestor); None otherwise
         best_haplogroups: When the call is not a best-scoring haplogroup (warning
             BACKED_OFF), every haplogroup tied for the best score; empty otherwise
+        backed_off_to: When the back-off reached the root and it is not confirmed (NA,
+            warning NO_SUPPORTED_NODE; TASKS.md A26), the root; None otherwise. Such a
+            row also has ``backed_off_from`` and ``best_haplogroups``.
     """
 
     sample_id: str = ""
@@ -116,6 +120,7 @@ class HaplogroupResult:
     damage_stats: Optional["DamageStats"] = None
     backed_off_from: Optional[str] = None
     best_haplogroups: List[str] = field(default_factory=list)
+    backed_off_to: Optional[str] = None
 
     @classmethod
     def no_call(
@@ -160,6 +165,7 @@ class HaplogroupResult:
             "warnings": self.warnings,
             "backed_off_from": self.backed_off_from,
             "best_haplogroups": self.best_haplogroups,
+            "backed_off_to": self.backed_off_to,
             "damage_filtered": self.damage_filtered,
             "damage_masked_bases": self.damage_masked_bases,
         }
