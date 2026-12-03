@@ -158,6 +158,7 @@ def get_adapter(
     reference_path: Optional[str] = None,
     sample_id: Optional[str] = None,
     include_filtered: bool = False,
+    bam_options: Optional[Dict[str, Any]] = None,
 ):
     """Get the appropriate adapter for a format.
 
@@ -166,6 +167,8 @@ def get_adapter(
         reference_path: Path to reference FASTA
         sample_id: Sample ID for multi-sample files (VCF, HSD)
         include_filtered: VCF only: read records whose FILTER is not PASS
+        bam_options: BAM only: BAMAdapter keyword arguments (min_depth,
+            min_major_fraction)
 
     Returns:
         InputAdapter instance
@@ -173,7 +176,7 @@ def get_adapter(
     ref_path = reference_path or str(BUNDLED_REFERENCE)
 
     if format_name == "bam":
-        return BAMAdapter(reference_path=ref_path)
+        return BAMAdapter(reference_path=ref_path, **(bam_options or {}))
     elif format_name == "vcf":
         return VCFAdapter(
             reference_path=ref_path, sample_id=sample_id, include_filtered=include_filtered
@@ -250,6 +253,19 @@ def main() -> None:
     help="Classification method: kulczynski (auto means the same; traversal was removed "
     "in 1.0.0)",
 )
+@click.option(
+    "--min-depth",
+    type=click.IntRange(min=1),
+    default=None,
+    help="BAM/CRAM only: reads needed to call a position (default 1)",
+)
+@click.option(
+    "--min-major-fraction",
+    type=click.FloatRange(0.5, 1.0, min_open=True),
+    default=None,
+    help="BAM/CRAM only: share of the reads the commonest base needs for a call (default "
+    "0.9); a site below it, or a tie, is reported as heteroplasmic and not scored",
+)
 @click.option("--top-n", default=5, help="Number of alternatives to report")
 @click.option("--sample-id", help="Sample ID to extract from multi-sample VCF")
 @click.option(
@@ -267,6 +283,8 @@ def classify(
     tree: Optional[str],
     reference: Optional[str],
     damage_filter: bool,
+    min_depth: Optional[int],
+    min_major_fraction: Optional[float],
     method: str,
     top_n: int,
     sample_id: Optional[str],
@@ -294,8 +312,18 @@ def classify(
         # Custom tree file (overrides tree-type)
         evehap classify sample.bam --tree-type rcrs --tree ./custom_tree.xml
     """
-    if damage_filter:
-        _require_reads(input_files, input_format)
+    bam_options = {
+        name: value
+        for name, value in (("min_depth", min_depth), ("min_major_fraction", min_major_fraction))
+        if value is not None
+    }
+    for option, given in (
+        ("--damage-filter", damage_filter),
+        ("--min-depth", min_depth is not None),
+        ("--min-major-fraction", min_major_fraction is not None),
+    ):
+        if given:
+            _require_reads(option, input_files, input_format)
 
     # Get tree type configuration
     type_config = TREE_TYPES[tree_type]
@@ -386,7 +414,7 @@ def classify(
                 continue
 
             # Get adapter
-            adapter = get_adapter(fmt, reference_path, sample_id, include_filtered)
+            adapter = get_adapter(fmt, reference_path, sample_id, include_filtered, bam_options)
 
             # Extract profile
             profile = adapter.extract_profile(input_file, damage_filter=dmg_filter)
@@ -428,11 +456,12 @@ def classify(
         click.echo(output_text)
 
 
-def _require_reads(input_files: tuple, input_format: str) -> None:
-    """Refuse --damage-filter for input without reads (TASKS.md A7).
+def _require_reads(option: str, input_files: tuple, input_format: str) -> None:
+    """Refuse an option that only reads can honour for any input without them.
 
-    The filter drops deaminated bases at read ends; a VCF, FASTA, HSD or array file has
-    no read ends, and a call there cannot be told from damage.
+    --damage-filter drops deaminated bases at read ends (TASKS.md A7); --min-depth and
+    --min-major-fraction count reads (A19). A VCF, FASTA, HSD or array file has no reads,
+    so the option would silently do nothing.
 
     Raises:
         click.UsageError: If any input is not BAM/CRAM
@@ -441,7 +470,7 @@ def _require_reads(input_files: tuple, input_format: str) -> None:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt != "bam":
             raise click.UsageError(
-                f"--damage-filter needs reads: it works on BAM/CRAM input only, and "
+                f"{option} needs reads: it works on BAM/CRAM input only, and "
                 f"{input_file} is {fmt}"
             )
 

@@ -6,11 +6,12 @@ Extracts mtDNA allele profiles from aligned read files using pysam.
 import hashlib
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence
 
 import pysam
 
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.profile import (
     DAMAGE_FILTERED,
     DAMAGE_MASKED_BASES,
@@ -106,6 +107,14 @@ def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
         )
 
 
+def _ref_allele(ref_seq: Optional[str], pos_0based: int) -> str:
+    """Reference base at a 0-based position: from the given FASTA if it covers it, else
+    the bundled rCRS; ``N`` for anything but A, C, G, T (rCRS 3107)."""
+    source = ref_seq if ref_seq and pos_0based < len(ref_seq) else _load_rcrs_sequence()
+    base = source[pos_0based].upper() if pos_0based < len(source) else "N"
+    return base if base in "ACGT" else "N"
+
+
 class BAMAdapter(InputAdapter):
     """Adapter for BAM/CRAM aligned read files.
 
@@ -122,6 +131,7 @@ class BAMAdapter(InputAdapter):
         adaptive_quality: bool = False,
         filter_read_ends: bool = False,
         read_end_length: int = 3,
+        min_major_fraction: float = MIN_MAJOR_ALLELE_FRACTION,
     ) -> None:
         """Initialize BAM adapter.
 
@@ -129,11 +139,22 @@ class BAMAdapter(InputAdapter):
             reference_path: Path to reference FASTA (required for CRAM)
             min_base_quality: Minimum base quality to include (default: 20)
             min_mapping_quality: Minimum mapping quality to include (default: 20)
-            min_depth: Minimum depth to include a position (default: 1, use 2 for aDNA)
+            min_depth: Reads needed to call a position (default: 1); below it the
+                position is uncovered
             adaptive_quality: Automatically lower quality thresholds for low-coverage samples
             filter_read_ends: Exclude bases within read_end_length of read start/end (default: False)
             read_end_length: Number of bases to filter from read ends (default: 3)
+            min_major_fraction: Share of the reads the commonest base needs for a call
+                (default 0.9, as for VCF input); below it, or on a tie, the site is
+                heteroplasmic and unobserved
+
+        Raises:
+            ValueError: If min_depth is below 1 or min_major_fraction not in (0.5, 1]
         """
+        if min_depth < 1:
+            raise ValueError(f"min_depth must be at least 1, got {min_depth}")
+        if not 0.5 < min_major_fraction <= 1.0:
+            raise ValueError(f"min_major_fraction must be in (0.5, 1], got {min_major_fraction}")
         self.reference_path = reference_path
         self.min_base_quality = min_base_quality
         self.min_mapping_quality = min_mapping_quality
@@ -141,6 +162,7 @@ class BAMAdapter(InputAdapter):
         self.adaptive_quality = adaptive_quality
         self.filter_read_ends = filter_read_ends
         self.read_end_length = read_end_length
+        self.min_major_fraction = min_major_fraction
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a BAM or CRAM."""
@@ -329,49 +351,7 @@ class BAMAdapter(InputAdapter):
                     profile.metadata[DAMAGE_FILTERED] = True
                     profile.metadata[DAMAGE_MASKED_BASES] = masked_bases
 
-                # Convert counts to AlleleObservations
-                for pos_0based in range(mt_length):
-                    pos_1based = pos_0based + 1
-                    a, c, g, t = position_counts[pos_0based]
-
-                    total = a + c + g + t
-                    if total == 0:
-                        continue  # No coverage at this position
-
-                    # Apply minimum depth filter
-                    if total < self.min_depth:
-                        continue  # Depth too low
-
-                    # Build allele frequency dict
-                    alleles: Dict[str, float] = {}
-                    for allele, count in [("A", a), ("C", c), ("G", g), ("T", t)]:
-                        if count > 0:
-                            alleles[allele] = count / total
-
-                    # Determine reference allele
-                    if ref_seq and pos_0based < len(ref_seq):
-                        ref_allele = ref_seq[pos_0based].upper()
-                        if ref_allele not in "ACGT":
-                            ref_allele = "N"
-                    else:
-                        # Try to use cached rCRS sequence
-                        rcrs = _load_rcrs_sequence()
-                        if rcrs and pos_0based < len(rcrs):
-                            ref_allele = rcrs[pos_0based].upper()
-                        else:
-                            # Fallback: use most common allele as reference proxy
-                            ref_allele = max(alleles.keys(), key=lambda x: alleles.get(x, 0))
-
-                    obs = AlleleObservation(
-                        position=pos_1based,
-                        ref_allele=ref_allele,
-                        alleles=alleles,
-                        depth=total,
-                        quality=None,
-                        source=self.format_name,
-                    )
-
-                    profile.add_observation(obs)
+                self._add_sites(profile, position_counts, ref_seq)
             else:
                 # Fast path: use count_coverage when no damage filter
                 # This returns 4 arrays (A, C, G, T) of coverage at each position
@@ -401,59 +381,39 @@ class BAMAdapter(InputAdapter):
                     raise ValueError(f"Failed to count coverage for {mt_contig}: {e}") from e
 
                 # coverage is a tuple of 4 arrays: (A, C, G, T)
-                a_counts, c_counts, g_counts, t_counts = coverage
-
-                # Convert coverage to AlleleObservations
-                for pos_0based in range(min(len(a_counts), mt_length)):
-                    pos_1based = pos_0based + 1
-
-                    a = a_counts[pos_0based]
-                    c = c_counts[pos_0based]
-                    g = g_counts[pos_0based]
-                    t = t_counts[pos_0based]
-
-                    total = a + c + g + t
-                    if total == 0:
-                        continue  # No coverage at this position
-
-                    # Apply minimum depth filter
-                    if total < self.min_depth:
-                        continue  # Depth too low
-
-                    # Build allele frequency dict
-                    pos_alleles: Dict[str, float] = {}
-                    for allele, count in [("A", a), ("C", c), ("G", g), ("T", t)]:
-                        if count > 0:
-                            pos_alleles[allele] = count / total
-
-                    # Determine reference allele
-                    if ref_seq and pos_0based < len(ref_seq):
-                        ref_allele = ref_seq[pos_0based].upper()
-                        if ref_allele not in "ACGT":
-                            ref_allele = "N"
-                    else:
-                        # Try to use cached rCRS sequence
-                        rcrs = _load_rcrs_sequence()
-                        if rcrs and pos_0based < len(rcrs):
-                            ref_allele = rcrs[pos_0based].upper()
-                        else:
-                            # Fallback: use most common allele as reference proxy
-                            ref_allele = max(
-                                pos_alleles.keys(), key=lambda x: pos_alleles.get(x, 0)
-                            )
-
-                    obs = AlleleObservation(
-                        position=pos_1based,
-                        ref_allele=ref_allele,
-                        alleles=pos_alleles,
-                        depth=total,
-                        quality=None,  # Average quality not easily available from count_coverage
-                        source=self.format_name,
-                    )
-
-                    profile.add_observation(obs)
+                self._add_sites(profile, zip(*coverage), ref_seq)
 
         return profile
+
+    def _add_sites(
+        self,
+        profile: AlleleProfile,
+        counts: Iterable[Sequence[int]],
+        ref_seq: Optional[str],
+    ) -> None:
+        """Call each position from its (A, C, G, T) read counts (TASKS.md A19).
+
+        A position below ``min_depth`` is left uncovered. A tie between the two commonest
+        bases, or a major base below ``min_major_fraction`` of the reads, is not called:
+        the site is recorded as heteroplasmic (reported, unobserved), as in VCF input.
+        """
+        for pos_0based, site in enumerate(counts):
+            total = sum(site)
+            if total == 0 or total < self.min_depth:
+                continue
+            obs = AlleleObservation(
+                position=pos_0based + 1,
+                ref_allele=_ref_allele(ref_seq, pos_0based),
+                alleles={base: n / total for base, n in zip("ACGT", site) if n},
+                depth=total,
+                quality=None,
+                source=self.format_name,
+            )
+            first, second = sorted(site, reverse=True)[:2]
+            if first == second or first / total < self.min_major_fraction:
+                profile.add_heteroplasmic_site(obs, [obs.position])
+            else:
+                profile.add_observation(obs)
 
     def _find_mtdna_contig(self, bam: pysam.AlignmentFile, preferred: str) -> Optional[str]:
         """Find the mtDNA contig name in the BAM file.

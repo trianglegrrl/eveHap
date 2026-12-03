@@ -134,6 +134,15 @@ def deaminate(window: Sequence[Column], rates: Sequence[float], rng: random.Rand
     return out
 
 
+def add_errors(window: Sequence[Column], rate: float, rng: random.Random) -> list[Column]:
+    """Substitute each read base with a random other base at ``rate`` (sequencing error)."""
+    out = list(window)
+    for idx, (pos, base) in enumerate(out):
+        if base is not None and base in "ACGT" and rate and rng.random() < rate:
+            out[idx] = (pos, rng.choice([b for b in "ACGT" if b != base]))
+    return out
+
+
 def write_damaged_bam(
     path: Path,
     hap: Haplotype,
@@ -144,10 +153,12 @@ def write_damaged_bam(
     reverse_fraction: float = 0.5,
     md: bool = True,
     contig: str = CONTIG,
+    error_rate: float = 0.0,
 ) -> Path:
     """An ancient-DNA-like BAM: reads at random starts (mean ``depth``), a
     ``reverse_fraction`` of them reverse, terminal deamination at ``rates`` (``()`` for
-    none); ``md=False`` leaves out MD tags. Seeded, so it is reproducible."""
+    none); ``md=False`` leaves out MD tags; ``error_rate`` substitutes each read base with
+    a random other base at that rate. Seeded, so it is reproducible."""
     rng = random.Random(seed)
     columns = alignment_columns(hap)
     n_reads = max(1, round(depth * RCRS_LENGTH / read_length))
@@ -156,7 +167,7 @@ def write_damaged_bam(
         for k, start in enumerate(starts):
             window = _trim(columns[start : start + read_length])
             if window:
-                damaged = deaminate(window, rates, rng)
+                damaged = add_errors(deaminate(window, rates, rng), error_rate, rng)
                 _write_read(out, k, damaged, rng.random() < reverse_fraction, md)
     pysam.index(str(path))
     return Path(path)

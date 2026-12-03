@@ -1,0 +1,104 @@
+"""BAM consensus: a depth floor and a major-allele fraction; ties and mixed sites are not
+called (TASKS.md A19).
+
+Before, one read was a call, a 1:1 tie went to the alphabetically first base, and a 2:1
+site was called like a 10:0 one.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Sequence
+
+import pysam
+import pytest
+from click.testing import CliRunner
+
+from evehap.adapters.bam import BAMAdapter
+from evehap.cli import main
+from evehap.core.roots import rcrs_sequence
+from tests.truth.haplotype import all_haplotypes
+from tests.truth.writers import write_indexed_vcf
+
+# The site the reads disagree at (rCRS G); the reads cover 1001-1100
+SITE = 1050
+START = 1000
+LENGTH = 100
+
+
+def _bam(path: Path, site_bases: Sequence[str]) -> str:
+    """One 100-bp rCRS read per entry of ``site_bases``, each showing that base at SITE."""
+    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": 16569}]}
+    ref = rcrs_sequence()
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for k, base in enumerate(site_bases):
+            seq = list(ref[START : START + LENGTH])
+            seq[SITE - 1 - START] = base
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.query_sequence = f"r{k}", "".join(seq)
+            read.reference_id, read.reference_start = 0, START
+            read.mapping_quality, read.cigartuples = 60, [(0, LENGTH)]
+            read.query_qualities = pysam.qualitystring_to_array("I" * LENGTH)
+            read.flag = 16 if k % 2 else 0
+            out.write(read)
+    pysam.index(str(path))
+    return str(path)
+
+
+def test_tie_is_not_called(tmp_path: Path) -> None:
+    """A 1:1 split used to go to A, the alphabetically first base."""
+    profile = BAMAdapter().extract_profile(_bam(tmp_path / "tie.bam", "AG"))
+    assert profile.get_allele(SITE) is None
+    assert SITE not in profile.covered_positions
+
+
+def test_mixed_site_below_the_fraction_is_reported_not_scored(tmp_path: Path) -> None:
+    """2:1 (67%) is below the 90% major-allele fraction: heteroplasmic, unobserved."""
+    profile = BAMAdapter().extract_profile(_bam(tmp_path / "mixed.bam", "AAG"))
+    assert profile.get_allele(SITE) is None
+    assert SITE in profile.unobserved_positions
+    assert profile.heteroplasmic_sites[SITE].alleles == pytest.approx({"A": 2 / 3, "G": 1 / 3})
+
+
+def test_clear_majority_is_called(tmp_path: Path) -> None:
+    profile = BAMAdapter().extract_profile(_bam(tmp_path / "major.bam", "A" * 9 + "G"))
+    assert profile.get_allele(SITE) == "A"
+    assert profile.get_observation(SITE).depth == 10
+
+
+def test_fraction_threshold_is_configurable(tmp_path: Path) -> None:
+    bam = _bam(tmp_path / "mixed.bam", "AAG")
+    assert BAMAdapter(min_major_fraction=0.6).extract_profile(bam).get_allele(SITE) == "A"
+
+
+def test_depth_floor(tmp_path: Path) -> None:
+    bam = _bam(tmp_path / "one.bam", "A")
+    assert BAMAdapter().extract_profile(bam).get_allele(SITE) == "A"
+    profile = BAMAdapter(min_depth=2).extract_profile(bam)
+    assert profile.get_allele(SITE) is None and not profile.covered_positions
+
+
+def test_the_rule_is_the_same_with_the_damage_filter(tmp_path: Path) -> None:
+    """The read-level path (damage filter) and the fast path build sites the same way."""
+    from evehap.core.damage import DamageFilter
+
+    bam = _bam(tmp_path / "mixed.bam", "AAG")
+    profile = BAMAdapter().extract_profile(bam, damage_filter=DamageFilter())
+    assert profile.get_allele(SITE) is None and SITE in profile.heteroplasmic_sites
+
+
+@pytest.mark.parametrize("option", [("--min-depth", "4"), ("--min-major-fraction", "0.6")])
+def test_cli_options_reach_the_adapter(tmp_path: Path, option: tuple) -> None:
+    bam = _bam(tmp_path / "mixed.bam", "AAG")
+    args = ["classify", bam, "--tree-type", "rcrs", "-q", "--output-format", "json"]
+    default = CliRunner().invoke(main, args)
+    changed = CliRunner().invoke(main, [*args, *option])
+    assert default.exit_code == changed.exit_code == 0, changed.output
+    assert default.stdout != changed.stdout
+
+
+def test_cli_options_are_refused_without_reads(tmp_path: Path) -> None:
+    vcf = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", all_haplotypes("rcrs")["H2a2a1"])
+    args = ["classify", str(vcf), "--tree-type", "rcrs", "-q", "--min-depth", "2"]
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 2 and "--min-depth" in result.output and "BAM" in result.output
