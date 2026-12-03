@@ -146,11 +146,15 @@ def test_a_backed_off_call_says_so(tmp_path, tree_type):
 
 #: Full VCFs of a node with two path substitutions reverted and three private transitions
 #: (reviewer e's pert3vcf set): (tree, node, reverted, private, call). Before G9's fix the
-#: call printed the lineage's fraction as expected, 0.96 "high", above the best-scoring
-#: node's own score (0.73 for H22, 0.85 for H5a7).
+#: first two printed the lineage's fraction as expected, 0.96 "high", above the best-scoring
+#: node's own score (0.73 for H22, 0.85 for H5a7). The last two have their own branch well
+#: supported and the best node scoring over 0.9: "high" until backed-off calls were capped
+#: at "medium" (0.954 and 0.994).
 PERTURBED = [
     ("rcrs", "H22", (15326, 16227), (1990, 12727, 14564), "H"),
     ("rsrs", "H5a7", (15175, 750), (1772, 5784, 4896), "H5a"),
+    ("rcrs", "B5b3", (2626, 189), (3720, 15054, 4959), "B5b"),
+    ("rsrs", "L1c2b2", (12705, 13269), (9453, 10378, 6130), "L1c2b"),
 ]
 TRANSITIONS = {"A": "G", "G": "A", "C": "T", "T": "C"}
 

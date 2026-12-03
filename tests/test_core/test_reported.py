@@ -37,17 +37,11 @@ def test_a_backed_off_score_is_at_most_the_best_scoring_node_score():
 
 
 @pytest.mark.parametrize(
-    ("support", "weak_support", "confidence", "label"),
-    [
-        (1, 0, 0.95, "medium"),
-        (2, 1, 0.95, "medium"),
-        (2, 0, 0.95, "high"),
-        (1, 0, 0.5, "low"),
-    ],
+    ("confidence", "label"), [(1.0, "medium"), (0.95, "medium"), (0.8, "medium"), (0.5, "low")]
 )
-def test_a_backed_off_call_on_one_state_is_at_most_medium(support, weak_support, confidence, label):
-    own = BranchEvidence(support=support, conflict=0, unobserved=0, weak_support=weak_support)
-    assert backed_off_quality(confidence, own) == label
+def test_a_backed_off_call_is_at_most_medium(confidence, label):
+    """However well its own branch is supported: the best-scoring node was not."""
+    assert backed_off_quality(confidence) == label
 
 
 @pytest.mark.parametrize(
