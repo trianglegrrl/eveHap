@@ -183,7 +183,8 @@ def measure_libraries(
     fit = _FitCounts()
     count_reads(bam_path, (*counts.values(), fit), max_reads)
     stats = {library: c.stats() for library, c in counts.items()}
-    require_measured(stats[check_library(library)], bam_path)
+    others = tuple(measured for name, measured in stats.items() if name != library)
+    require_measured(stats[check_library(library)], bam_path, others)
     return stats, fit.fit()
 
 

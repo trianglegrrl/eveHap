@@ -242,10 +242,11 @@ def test_the_interior_is_far_from_both_ends() -> None:
     assert fit.signal(DOUBLE_STRANDED).interior == BaseCount(1, 1)
 
 
-def _bam_without_measurable_double_stranded_ends(path: Path) -> str:
+def _bam_without_measurable_double_stranded_ends(path: Path, right_end: str = "C") -> str:
     """Forward reads whose left-end base is not C and right-end base is C, never G: the
     double-stranded model (C at the left end, G at the right) measures nothing, the
-    single-stranded one (C at either end of a forward read) measures the right end."""
+    single-stranded one (C at either end of a forward read) measures the right end. With
+    ``right_end="AT"`` neither end is C or G and neither model measures anything."""
     import pysam
 
     from evehap.core.roots import rcrs_sequence
@@ -254,7 +255,7 @@ def _bam_without_measurable_double_stranded_ends(path: Path) -> str:
     starts = [
         s
         for s in range(0, len(rcrs) - READ_LENGTH)
-        if rcrs[s] not in "CG" and rcrs[s + READ_LENGTH - 1] == "C"
+        if rcrs[s] not in "CG" and rcrs[s + READ_LENGTH - 1] in right_end
     ][:200]
     header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": len(rcrs)}]}
     with pysam.AlignmentFile(str(path), "wb", header=header) as out:
@@ -271,6 +272,41 @@ def test_nothing_measured_is_refused(tmp_path: Path) -> None:
     bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
     with pytest.raises(ValueError, match="Could not estimate damage"):
         measure_libraries(bam, DOUBLE_STRANDED)
+
+
+def test_the_refusal_names_the_model_and_what_the_other_one_saw(tmp_path: Path) -> None:
+    """The double-stranded model measured nothing, but the single-stranded one counted the
+    reads' reference C at the right end: the message said "none with a reference C or G
+    at a read end", which was untrue (owner decision, 2026-12-03)."""
+    bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
+    stats, _ = measure_libraries(bam, SINGLE_STRANDED)
+    seen = stats[SINGLE_STRANDED].ct_by_position[0].total
+    seen += stats[SINGLE_STRANDED].ga_by_position[0].total
+    with pytest.raises(ValueError) as refused:
+        measure_libraries(bam, DOUBLE_STRANDED)
+    message = str(refused.value)
+    assert f"the {DOUBLE_STRANDED} model" in message
+    assert f"the {SINGLE_STRANDED} model counted {seen} read-end bases" in message
+    assert f"--library-type {SINGLE_STRANDED} will report them" in message
+    assert "none with a reference C or G at a read end" not in message
+
+
+@pytest.mark.parametrize("library", [DOUBLE_STRANDED, SINGLE_STRANDED])
+def test_the_refusal_says_plainly_when_neither_model_measured(tmp_path: Path, library) -> None:
+    bam = _bam_without_measurable_double_stranded_ends(tmp_path / "none.bam", right_end="AT")
+    with pytest.raises(ValueError) as refused:
+        measure_libraries(bam, library)
+    message = str(refused.value)
+    assert f"the {library} model" in message
+    assert "neither library model" in message
+    assert "--library-type" not in message
+
+
+def test_the_damage_command_still_exits_1_with_the_hint(tmp_path: Path) -> None:
+    bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
+    result = CliRunner().invoke(main, ["damage", bam, "--library-type", DOUBLE_STRANDED])
+    assert result.exit_code == 1
+    assert f"--library-type {SINGLE_STRANDED} will report them" in result.stderr
 
 
 def test_a_bam_measurable_only_single_stranded_is_measured_single_stranded(

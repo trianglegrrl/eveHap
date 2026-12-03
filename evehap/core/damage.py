@@ -306,17 +306,45 @@ def count_reads(
                 counter.add_read(read, ref)
 
 
-def require_measured(stats: DamageStats, bam_path: str) -> None:
-    """Refuse an estimate in which no read end had a reference C or G.
+def measured_bases(stats: DamageStats) -> int:
+    """Read-end bases the estimate counted (a reference C or G where its model counts)."""
+    return stats.ct_by_position[0].total + stats.ga_by_position[0].total
+
+
+def require_measured(stats: DamageStats, bam_path: str, others: Sequence[DamageStats] = ()) -> None:
+    """Refuse an estimate whose library model counted no read-end base.
+
+    Args:
+        stats: The estimate for the library model asked for
+        bam_path: The file, for the message
+        others: Estimates from the same reads under the other library models, if taken;
+            the message says how many bases those counted
 
     Raises:
-        ValueError: If nothing was measured
+        ValueError: If ``stats`` measured nothing
     """
-    if not stats.ct_by_position[0].total and not stats.ga_by_position[0].total:
-        raise ValueError(
-            f"Could not estimate damage from {bam_path}: {stats.total_reads} reads "
-            "analysed, none with a reference C or G at a read end"
+    if not measured_bases(stats):
+        raise ValueError(_nothing_measured(stats, bam_path, others))
+
+
+def _nothing_measured(stats: DamageStats, bam_path: str, others: Sequence[DamageStats]) -> str:
+    """The message of ``require_measured``: the model that measured nothing, and what any
+    other model counted on the same reads."""
+    head = (
+        f"Could not estimate damage from {bam_path} under the {stats.library} model: "
+        f"{stats.total_reads} reads analysed"
+    )
+    seen = [(other.library, measured_bases(other)) for other in others if measured_bases(other)]
+    if seen:
+        hints = "; ".join(
+            f"the {library} model counted {count} read-end bases, and --library-type "
+            f"{library} will report them"
+            for library, count in seen
         )
+        return f"{head}, none with a read-end base that model counts; {hints}"
+    if others:
+        return f"{head}; neither library model found a reference C or G at a read end"
+    return f"{head}, none with a reference C or G at a read end that model counts"
 
 
 def _sample_reads(bam: pysam.AlignmentFile, contig: str, max_reads: int) -> Iterator:
