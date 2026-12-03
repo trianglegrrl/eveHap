@@ -71,7 +71,23 @@ Made by the owner on 2026-12-03, after the review of the damage and BAM batch:
 - **CRAM is decoded with the bundled rCRS under the file's own contig name (B15)** once the contig has been
   checked to be rCRS, so no `--reference` is needed; to be confirmed first on a 1000 Genomes CRAM.
 
+Made by the owner on 2026-12-03, after the review of the damage follow-up batch:
+
+- **The damage verdict value is `no damage`** (renamed from `modern`), with the wording above.
+- **`--min-major-fraction 1.0` means every read agrees:** the one-discordant-read allowance does not apply
+  at 1.0.
+- **Duplicate and QC-fail reads are not votes in the BAM consensus (A28):** fix for 1.0.0.
+- **`evehap damage` measures both the double-stranded and the single-stranded model and says which fits
+  (H6).** It does not switch `--library-type` on its own.
+- **Deletion shifting wraps across the origin (A24):** `16569d` and a deletion at position 1 are the same
+  event where the sequence allows it.
+
 Open, for the owner:
+
+- **The damage-like rule (A1, A31):** keep it, drop it, and at which distance from a read end; and whether
+  the filter's mask widens from 3 to 5 bases.
+- **Contradicted ancestors (A30):** the measured rule costs more exact calls than it removes wrong ones.
+- **The root as a call (A26).**
 
 - **Which reduced list gates 1.0.0.** yallHap shipped 2.0.0 after a reduced list; the same choice applies
   here once A is done.
