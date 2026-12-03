@@ -17,6 +17,7 @@ from typing import Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tupl
 from evehap.core.backoff import (
     State,
     damage_like_on_few_reads,
+    differences_from,
     kept_root_child_states,
     phylogenetic_parents,
     place,
@@ -736,11 +737,12 @@ class Classifier:
         expected = self._scorer.expected_states
         carries = partial(self._scorer.carries, profile)
         weak = damage_like_on_few_reads(profile)
+        differences = differences_from(profile, carries)
         placement = place(
-            self.phylotree, self._parents, scores, expected, carries, weak, self._kept
+            self.phylotree, self._parents, scores, expected, carries, weak, self._kept, differences
         )
         if placement.node is None:
-            result = _no_call(profile, "NO_SUPPORTED_NODE")
+            result = _no_call(profile, placement.refusal or "NO_SUPPORTED_NODE")
             if placement.stopped_at is not None:
                 # The walk reached a root that is not confirmed (TASKS.md A26)
                 result.backed_off_from = placement.start

@@ -25,7 +25,7 @@ states the node adds must be carried, and states of the parent it drops (a back 
 the reference) must not be.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Callable, Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
 
@@ -37,6 +37,8 @@ from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 State = Tuple[int, str]
 #: Whether the sample carries a (position, state key): True, False, or None if unobserved
 Carries = Callable[[int, str], Optional[bool]]
+#: Sites at which the sample, as observed, differs from a node's expected states
+Differences = Callable[[Set[State]], int]
 ExpectedStates = Callable[[PhyloNode], Set[State]]
 #: Whether what the sample shows at a position, read as a change from the given base, is too
 #: weak an observation to count for or against a branch on its own
@@ -119,7 +121,21 @@ MIN_ROOT_ANCESTRAL_SITES = 2
 #: 50% shown against 0.90 (32 against 36) for a tenth of the nodes one error away.
 MIN_KEPT_SHARE = 0.95
 
+#: Most sites at which a sample confirmed at the root may differ from it: root states it is
+#: seen not to carry, and substitutions it shows where the root has rCRS's base. The
+#: longest branch of either bundled tree changes 31 (rCRS tree) or 33 (RSRS tree) states;
+#: 99.5% change 17 or fewer. A sample further from the root than that is unlike any step
+#: the tree records between a haplogroup and its parent: an outgroup or archaic sequence,
+#: another species, or a mixture, not the human root (TASKS.md A26). The RSRS plus k
+#: random transitions is the root up to k = 33 and NA from k = 34. Not derived from real
+#: data.
+MAX_ROOT_DIFFERENCES = 33
+#: Warning of a sample at the root that differs from it at more than MAX_ROOT_DIFFERENCES
+ROOT_TOO_DISTANT = "ROOT_TOO_DISTANT"
+
 _BASES = frozenset("ACGT")
+#: Observed alleles that are a base or a deletion (not N or another ambiguity code)
+_SHOWN = _BASES | {DELETED}
 
 
 @dataclass(frozen=True)
@@ -159,7 +175,12 @@ class Placement:
         best: Name of the best-scoring node (the first in the scorer's order)
         tied: Names of the nodes tied for the best score, in the scorer's order
         stopped_at: Name of the root when the back-off reached it and it is not
-            confirmed (``root_is_confirmed``); None otherwise
+            confirmed (``root_is_confirmed``) or the sample is too far from it; None
+            otherwise
+        refusal: ROOT_TOO_DISTANT when the root was confirmed but the sample is too far
+            from it; None otherwise
+        root_sites: For a call at the root, (kept sites of the branches just below it
+            observed in the root's state, kept sites); None otherwise
     """
 
     node: Optional[PhyloNode]
@@ -167,6 +188,8 @@ class Placement:
     best: str
     tied: Tuple[str, ...]
     stopped_at: Optional[str] = None
+    refusal: Optional[str] = None
+    root_sites: Optional[Tuple[int, int]] = None
 
 
 def _tied_names(scores: Sequence[Tuple[str, float]]) -> Tuple[str, ...]:
@@ -408,6 +431,40 @@ def _only_at(carries: Carries, states: FrozenSet[State]) -> Carries:
     return lambda pos, key: carries(pos, key) if (pos, key) in states else None
 
 
+def root_support(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    root: str,
+    expected: ExpectedStates,
+    carries: Carries,
+    weak: Optional[Weak] = None,
+    kept: Optional[Mapping[str, FrozenSet[State]]] = None,
+) -> Optional[Tuple[int, int]]:
+    """(kept sites observed in the root's state, kept sites), over the branches just below
+    the root, if the sample is shown to be at the root, not merely not shown below it:
+    every branch just below the root that changes something has at least
+    MIN_ROOT_ANCESTRAL_SITES of its kept sites observed in the root's state, and no site
+    at all (other than weak observations) in its own (TASKS.md A26). None otherwise.
+
+    ``kept`` is ``kept_root_child_states`` for this root, computed here if not given.
+    """
+    if kept is None:
+        kept = kept_root_child_states(tree, parents, root, expected)
+    own = expected(tree.nodes[root])
+    shown = total = 0
+    for name, states in kept.items():
+        child = expected(tree.nodes[name])
+        every = branch_evidence(child, own, carries, weak)
+        # A child with no state of its own (the RSRS tree's written top node) shows nothing
+        if not every.support + every.conflict + every.unobserved:
+            continue
+        counted = branch_evidence(child, own, _only_at(carries, states), weak)
+        if every.support != every.weak_support or counted.conflict < MIN_ROOT_ANCESTRAL_SITES:
+            return None
+        shown, total = shown + counted.conflict, total + len(states)
+    return (shown, total) if total else None
+
+
 def root_is_confirmed(
     tree: Phylotree,
     parents: Mapping[str, Optional[str]],
@@ -417,28 +474,50 @@ def root_is_confirmed(
     weak: Optional[Weak] = None,
     kept: Optional[Mapping[str, FrozenSet[State]]] = None,
 ) -> bool:
-    """Whether the sample is shown to be at the root, not merely not shown below it: every
-    branch just below the root that changes something has at least
-    MIN_ROOT_ANCESTRAL_SITES of its kept sites observed in the root's state, and no site
-    at all (other than weak observations) in its own (TASKS.md A26).
+    """Whether ``root_support`` confirms the root."""
+    return root_support(tree, parents, root, expected, carries, weak, kept) is not None
 
-    ``kept`` is ``kept_root_child_states`` for this root, computed here if not given.
-    """
-    if kept is None:
-        kept = kept_root_child_states(tree, parents, root, expected)
-    own = expected(tree.nodes[root])
-    shown = False
-    for name, states in kept.items():
-        child = expected(tree.nodes[name])
-        every = branch_evidence(child, own, carries, weak)
-        # A child with no state of its own (the RSRS tree's written top node) shows nothing
-        if not every.support + every.conflict + every.unobserved:
-            continue
-        counted = branch_evidence(child, own, _only_at(carries, states), weak)
-        if every.support != every.weak_support or counted.conflict < MIN_ROOT_ANCESTRAL_SITES:
-            return False
-        shown = True
-    return shown
+
+def differences_from(profile: AlleleProfile, carries: Carries) -> Differences:
+    """The ``differences`` test for a profile: of a node's substitutions (and deletions),
+    those the sample is seen not to carry, plus the positions where the sample shows a base
+    other than rCRS's and the node expects rCRS's."""
+    rcrs = rcrs_sequence()
+
+    def differences(states: Set[State]) -> int:
+        expects = _by_position(states)
+        missing = sum(1 for pos, key in expects.items() if carries(pos, key) is False)
+        extra = sum(
+            1
+            for pos, obs in profile.observations.items()
+            if pos not in expects
+            and obs.major_allele in _SHOWN
+            and obs.major_allele != rcrs[pos - 1]
+        )
+        return missing + extra
+
+    return differences
+
+
+def _at_root(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    placement: Placement,
+    checks: Tuple[ExpectedStates, Carries, Optional[Weak], Optional[Differences]],
+    kept: Optional[Mapping[str, FrozenSet[State]]],
+) -> Placement:
+    """``placement``, whose node is the root, kept only if the root is confirmed and the
+    sample is no further from it than MAX_ROOT_DIFFERENCES; else no node, stopped at the
+    root."""
+    assert placement.node is not None
+    root = placement.node.haplogroup
+    expected, carries, weak, differences = checks
+    support = root_support(tree, parents, root, expected, carries, weak, kept)
+    if support is None:
+        return replace(placement, node=None, stopped_at=root)
+    if differences is not None and differences(expected(placement.node)) > MAX_ROOT_DIFFERENCES:
+        return replace(placement, node=None, stopped_at=root, refusal=ROOT_TOO_DISTANT)
+    return replace(placement, root_sites=support)
 
 
 def place(
@@ -449,6 +528,7 @@ def place(
     carries: Carries,
     weak: Optional[Weak] = None,
     kept: Optional[Mapping[str, FrozenSet[State]]] = None,
+    differences: Optional[Differences] = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
@@ -460,10 +540,13 @@ def place(
         carries: Whether the sample carries a (position, state key)
         weak: Whether an observed change is too weak to count on its own
         kept: ``kept_root_child_states`` of the phylogenetic root, if already computed
+        differences: Sites where the sample differs from a node's states (a root call
+            further than MAX_ROOT_DIFFERENCES is refused); no limit if None
 
     Returns:
         The placement; its node is None when not even the root is supported, or the walk
-        reached the root and it is not confirmed (``stopped_at`` names it)
+        reached the root and it is not confirmed or the sample is too far from it
+        (``stopped_at`` names it)
 
     Raises:
         ValueError: If ``scores`` is empty
@@ -481,9 +564,9 @@ def place(
         if branch_evidence(own, before, carries, weak).is_supported:
             break
         current = parent
-    stopped_at = None
-    if current is not None and parents[current] is None:
-        if not root_is_confirmed(tree, parents, current, expected, carries, weak, kept):
-            current, stopped_at = None, current
     node = tree.nodes[current] if current is not None else None
-    return Placement(node=node, start=start, best=scores[0][0], tied=tied, stopped_at=stopped_at)
+    placement = Placement(node=node, start=start, best=scores[0][0], tied=tied)
+    if current is not None and parents[current] is None:
+        checks = (expected, carries, weak, differences)
+        return _at_root(tree, parents, placement, checks, kept)
+    return placement

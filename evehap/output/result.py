@@ -49,6 +49,12 @@ QC_WARNINGS = {
         "With --damage-filter: the read-end damage fits the other library type than "
         "--library-type (see evehap damage); the filter used --library-type as given"
     ),
+    "ROOT_TOO_DISTANT": (
+        "The sample is on neither branch just below the root, but differs from the root "
+        "at more sites than any branch of the tree changes: it is unlike any lineage the "
+        "tree knows (an outgroup or archaic sequence, another species, a mixture) - no "
+        "haplogroup called"
+    ),
     "NO_SUPPORTED_NODE": (
         "No haplogroup on the best-scoring path has an observed defining site, or the "
         "path reached the root and it is not confirmed (fewer than two sites of a branch "

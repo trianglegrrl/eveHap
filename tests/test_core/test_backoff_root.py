@@ -15,6 +15,7 @@ the back-off stopped.
 
 from __future__ import annotations
 
+import random
 import warnings
 from functools import lru_cache
 
@@ -22,7 +23,9 @@ import pytest
 
 from evehap.cli import TREE_TYPES
 from evehap.core.backoff import (
+    MAX_ROOT_DIFFERENCES,
     MIN_ROOT_ANCESTRAL_SITES,
+    ROOT_TOO_DISTANT,
     _base_at,
     _rsrs_states,
     branch_states,
@@ -33,8 +36,10 @@ from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from tests.truth.haplotype import all_haplotypes
 
 ROOTS = {"rcrs": "mt-MRCA", "rsrs": "mtMRCA"}
+TRANSITIONS = {"A": "G", "G": "A", "C": "T", "T": "C"}
 
 
 @lru_cache(maxsize=None)
@@ -208,3 +213,57 @@ def test_the_same_positions_in_the_rcrs_state_are_not_the_root(tree_type):
         _observed({(p, rcrs[p - 1]) for p, _ in _rsrs_states()})
     )
     assert result.haplogroup != ROOTS[tree_type]
+
+
+def _full(sequence: str) -> AlleleProfile:
+    return _observed({(i + 1, base) for i, base in enumerate(sequence)})
+
+
+def _rsrs_with_changes(tree_type: str, count: int, seed: int = 1) -> AlleleProfile:
+    """The full RSRS with ``count`` transitions at random positions off the branches just
+    below the root (review-j: an outgroup-like sequence was accepted as the root)."""
+    rsrs = all_haplotypes(tree_type)[ROOTS[tree_type]].sequence()
+    child_sites = {p for p, _ in _child_sites_in_root_state(tree_type)}
+    candidates = [
+        p for p in range(1, len(rsrs) + 1) if p not in child_sites and rsrs[p - 1] in TRANSITIONS
+    ]
+    changed = set(random.Random(seed).sample(candidates, count))
+    return _full("".join(TRANSITIONS[b] if i + 1 in changed else b for i, b in enumerate(rsrs)))
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+@pytest.mark.parametrize("count", [0, 5, 20, MAX_ROOT_DIFFERENCES])
+def test_the_rsrs_with_few_private_changes_is_the_root(tree_type, count):
+    result = _classifier(tree_type).classify(_rsrs_with_changes(tree_type, count))
+    assert result.haplogroup == ROOTS[tree_type]
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+@pytest.mark.parametrize("count", [MAX_ROOT_DIFFERENCES + 1, 50, 100, 400])
+def test_a_sequence_further_from_the_root_than_any_branch_is_not_the_root(tree_type, count):
+    """More differences than the longest branch of the tree changes: an outgroup-like
+    sequence, NA with a warning that says so (it was the root, "medium" or "low")."""
+    result = _classifier(tree_type).classify(_rsrs_with_changes(tree_type, count))
+    assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
+    assert ROOT_TOO_DISTANT in result.warnings
+    assert "NO_SUPPORTED_NODE" not in result.warnings
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_the_full_rsrs_is_the_root_with_high_quality(tree_type):
+    rsrs = all_haplotypes(tree_type)[ROOTS[tree_type]].sequence()
+    result = _classifier(tree_type).classify(_full(rsrs))
+    assert (result.haplogroup, result.quality) == (ROOTS[tree_type], "high")
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_a_root_shown_at_only_some_kept_sites_is_not_high(tree_type):
+    """The full RSRS with three of L0's kept sites unobserved: still the root, but
+    confirmed by fewer sites than it can be, so capped as a backed-off call is."""
+    rsrs = all_haplotypes(tree_type)[ROOTS[tree_type]].sequence()
+    hidden = set(sorted(KEPT_POSITIONS["L0"])[:3])
+    profile = _observed({(i + 1, b) for i, b in enumerate(rsrs) if i + 1 not in hidden})
+    result = _classifier(tree_type).classify(profile)
+    assert result.haplogroup == ROOTS[tree_type]
+    assert result.quality == "medium"
+    assert result.confidence < 0.9

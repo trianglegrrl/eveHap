@@ -137,10 +137,11 @@ def placed_result(
     backed_off = called not in placement.tied
     score = backed_off_score(own, scores[0][1]) if backed_off else node_score
     confidence = round(coverage_adjusted(score, profile.coverage_fraction()), CONFIDENCE_DECIMALS)
-    if backed_off:
+    capped = backed_off or _partly_shown_root(placement)
+    if capped:
         confidence = min(confidence, BACKED_OFF_MAX_CONFIDENCE)
     # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)
-    label = backed_off_quality(confidence) if backed_off else quality(confidence)
+    label = backed_off_quality(confidence) if capped else quality(confidence)
     result = HaplogroupResult(
         sample_id=profile.sample_id,
         haplogroup=called,
@@ -159,6 +160,15 @@ def placed_result(
         result.backed_off_from = placement.start if placement.start != called else placement.best
         result.best_haplogroups = list(placement.tied)
     return result
+
+
+def _partly_shown_root(placement: Placement) -> bool:
+    """A call at the root not shown in the root's state at every kept site of the branches
+    just below it (TASKS.md A26). The root's score counts its own states, which say
+    nothing about which side of it the sample is on; only those sites do, so a root they
+    confirm partly is capped as a backed-off call is."""
+    sites = placement.root_sites
+    return sites is not None and sites[0] < sites[1]
 
 
 def _describe_mutations(
