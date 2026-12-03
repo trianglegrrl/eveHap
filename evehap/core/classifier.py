@@ -35,7 +35,9 @@ REMOVED_METHOD_MESSAGE = (
     "supported ancestor instead."
 )
 
-#: Warning on every placed result from a tree with no node equal to the RSRS (TASKS.md E8)
+#: Warning, from a tree with no node equal to the RSRS (TASKS.md E8), on every result the
+#: back-off decides: a placed call, or NA with NO_SUPPORTED_NODE. An NA decided before it
+#: (NO_DATA, NO_MATCH, TOO_FEW_SITES) does not carry it.
 ROOT_ASSUMED = "ROOT_ASSUMED"
 
 #: Fewest informative tree positions (positions where some node expects a state) the input
