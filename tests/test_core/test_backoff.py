@@ -60,10 +60,21 @@ def test_branch_evidence_counts_added_and_dropped_states():
     assert evidence.is_supported
 
 
-def test_a_branch_with_any_observed_conflict_is_not_supported():
+def test_a_weakly_supported_branch_with_a_conflict_is_not_supported():
     evidence = branch_evidence({(750, "G"), (1438, "G")}, set(), lambda pos, key: pos == 750)
     assert evidence == BranchEvidence(support=1, conflict=1, unobserved=0)
     assert not evidence.is_supported
+
+
+@pytest.mark.parametrize(
+    ("support", "conflict", "supported"),
+    [(1, 0, True), (2, 1, False), (3, 1, True), (5, 1, True), (5, 2, False), (0, 0, False)],
+)
+def test_one_conflict_is_tolerated_on_a_well_supported_branch(support, conflict, supported):
+    """One state against a branch (a sequencing error, private back mutation or recurrent
+    site) does not cost a level when at least three others are observed as expected."""
+    evidence = BranchEvidence(support=support, conflict=conflict, unobserved=0)
+    assert evidence.is_supported is supported
 
 
 def test_a_branch_with_nothing_observed_is_not_supported():
