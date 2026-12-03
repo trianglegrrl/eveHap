@@ -110,6 +110,8 @@ def write_bam(path: Path, hap: Haplotype, depth: int = 10, read_length: int = 10
 
 # A typical double-stranded ancient library: C>T at a molecule's first bases, decaying inward
 # (Briggs et al. 2007, PNAS 104:14616; mapDamage profiles), and G>A mirrored at its 3' end.
+# A single-stranded library shows the same C>T rates at both ends (Gansauge and Meyer
+# 2013, Nat Protoc 8:737).
 TERMINAL_DAMAGE = (0.30, 0.15, 0.08, 0.04, 0.02)
 
 _COMPLEMENT = str.maketrans("ACGTN", "TGCAN")
@@ -120,26 +122,34 @@ def reverse_complement(bases: str) -> str:
     return bases.translate(_COMPLEMENT)[::-1]
 
 
-def damage_molecule(molecule: str, rates: Sequence[float], rng: random.Random) -> str:
-    """Deaminate a molecule read 5' to 3', as a double-stranded library shows it.
+def damage_molecule(
+    molecule: str, rates: Sequence[float], rng: random.Random, single_stranded: bool = False
+) -> str:
+    """Deaminate a molecule read 5' to 3'.
 
-    A C at the i-th base from the 5' end reads T at ``rates[i]``. At the 3' end the
-    library copies the complementary strand, whose 5' C>T shows as G>A: a G at the i-th
-    base from the 3' end reads A at ``rates[i]``.
+    A C at the i-th base from the 5' end reads T at ``rates[i]``. At the 3' end a
+    double-stranded library copies the complementary strand, whose 5' C>T shows as G>A:
+    a G at the i-th base from the 3' end reads A at ``rates[i]``. A single-stranded
+    library sequences the original strand, so there too a C reads T.
     """
+    three_ref, three_alt = ("C", "T") if single_stranded else ("G", "A")
     bases = list(molecule)
     for i, rate in enumerate(rates[: len(bases)]):
         if bases[i] == "C" and rng.random() < rate:
             bases[i] = "T"
     for i, rate in enumerate(rates[: len(bases)]):
         j = len(bases) - 1 - i
-        if bases[j] == "G" and rng.random() < rate:
-            bases[j] = "A"
+        if bases[j] == three_ref and rng.random() < rate:
+            bases[j] = three_alt
     return "".join(bases)
 
 
 def deaminate(
-    window: Sequence[Column], rates: Sequence[float], rng: random.Random, reverse: bool
+    window: Sequence[Column],
+    rates: Sequence[float],
+    rng: random.Random,
+    reverse: bool,
+    single_stranded: bool = False,
 ) -> list[Column]:
     """Deaminate a read's molecule in its own orientation, then store it as an aligner does.
 
@@ -152,7 +162,7 @@ def deaminate(
     based = [i for i, (_, base) in enumerate(window) if base is not None]
     stored = "".join(str(window[i][1]) for i in based)
     molecule = reverse_complement(stored) if reverse else stored
-    molecule = damage_molecule(molecule, rates, rng)
+    molecule = damage_molecule(molecule, rates, rng, single_stranded)
     stored = reverse_complement(molecule) if reverse else molecule
     out = list(window)
     for idx, base in zip(based, stored):
@@ -180,11 +190,13 @@ def write_damaged_bam(
     md: bool = True,
     contig: str = CONTIG,
     error_rate: float = 0.0,
+    single_stranded: bool = False,
 ) -> Path:
     """An ancient-DNA-like BAM: reads at random starts (mean ``depth``), a
     ``reverse_fraction`` of them reverse, terminal deamination at ``rates`` (``()`` for
     none); ``md=False`` leaves out MD tags; ``error_rate`` substitutes each read base with
-    a random other base at that rate. Seeded, so it is reproducible."""
+    a random other base at that rate; ``single_stranded`` damages both molecule ends C>T.
+    Seeded, so it is reproducible."""
     rng = random.Random(seed)
     columns = alignment_columns(hap)
     n_reads = max(1, round(depth * RCRS_LENGTH / read_length))
@@ -194,7 +206,8 @@ def write_damaged_bam(
             window = _trim(columns[start : start + read_length])
             if window:
                 reverse = rng.random() < reverse_fraction
-                damaged = add_errors(deaminate(window, rates, rng, reverse), error_rate, rng)
+                damaged = deaminate(window, rates, rng, reverse, single_stranded)
+                damaged = add_errors(damaged, error_rate, rng)
                 _write_read(out, k, damaged, reverse, md)
     pysam.index(str(path))
     return Path(path)

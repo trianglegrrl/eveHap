@@ -7,6 +7,11 @@ at the right end of the alignment and its 3' G>A as a C>T at the left end. In re
 its alignment and G>A near the right end (TASKS.md A14). Everything here works in that
 orientation.
 
+A single-stranded library shows C>T at both ends of the molecule and no G>A; its reverse
+reads are stored with G>A at both ends of the alignment. ``evehap.core.library`` says
+which substitution to look for at which end of each read; the estimate and the filter
+follow it (TASKS.md H6).
+
 This module:
 1. Estimates damage from a BAM against the rCRS sequence (no MD tag needed)
 2. Decides, per read base, whether it may be a deaminated base (read-level filter)
@@ -24,6 +29,7 @@ from typing import Iterator, List, Optional, Sequence, Tuple
 
 import pysam
 
+from evehap.core.library import DOUBLE_STRANDED, check_library, end_substitutions
 from evehap.core.roots import rcrs_sequence
 
 # Bases from each read end the filter drops when they show the damage base. Most
@@ -94,14 +100,20 @@ def _excess_bounds(
 
 @dataclass(frozen=True)
 class DamageStats:
-    """Damage measured in a BAM, in reference orientation.
+    """Damage measured in a BAM, at the 5' and 3' ends of reads.
+
+    For a double-stranded library the 5' end is the alignment's left end and the 3'
+    end its right end, on either strand (see the module docstring). For a
+    single-stranded library both ends are counted as C>T in the molecule's own
+    orientation, so the ``ga_*`` fields hold C>T at the 3' end (``three_prime_label``).
 
     Attributes:
         total_reads: Reads analysed
-        ct_by_position: C>T at the i-th base from the alignment's left end (read 5' end)
-        ga_by_position: G>A at the i-th base from the alignment's right end (read 3' end)
+        ct_by_position: C>T at the i-th base from the read's 5' end
+        ga_by_position: G>A (single-stranded: C>T) at the i-th base from the 3' end
         ct_interior: C>T at interior bases (background)
-        ga_interior: G>A at interior bases (background)
+        ga_interior: The 3' substitution at interior bases (background)
+        library: Library type the counts were taken for (evehap.core.library)
     """
 
     total_reads: int = 0
@@ -109,6 +121,12 @@ class DamageStats:
     ga_by_position: Tuple[BaseCount, ...] = ()
     ct_interior: BaseCount = BaseCount()
     ga_interior: BaseCount = BaseCount()
+    library: str = DOUBLE_STRANDED
+
+    @property
+    def three_prime_label(self) -> str:
+        """The substitution counted at the 3' end: ``G->A``, or ``C->T`` single-stranded."""
+        return "G->A" if self.library == DOUBLE_STRANDED else "C->T"
 
     @property
     def ct_5prime_rate(self) -> float:
@@ -118,7 +136,8 @@ class DamageStats:
 
     @property
     def ga_3prime_rate(self) -> float:
-        """G>A at the last base less the interior rate (0.0 if not measured)."""
+        """The 3' substitution at the last base less the interior rate (0.0 if not
+        measured)."""
         last = self.ga_by_position[0] if self.ga_by_position else BaseCount()
         return max(0.0, last.rate - self.ga_interior.rate)
 
@@ -157,9 +176,11 @@ class DamageStats:
 class DamageFilter:
     """Read-level filter for deaminated bases, and the damage estimate.
 
-    In reference orientation (see the module docstring) a ``T`` within ``end_positions``
-    of the alignment's left end, or an ``A`` within ``end_positions`` of its right end,
-    may be a deaminated C or G, whatever the read's strand.
+    For a double-stranded library (see the module docstring) a ``T`` within
+    ``end_positions`` of the alignment's left end, or an ``A`` within ``end_positions``
+    of its right end, may be a deaminated C or G, whatever the read's strand. For a
+    single-stranded library it is a ``T`` near either end of a forward read and an ``A``
+    near either end of a reverse read.
     """
 
     def __init__(
@@ -168,6 +189,7 @@ class DamageFilter:
         filter_ga_3prime: bool = True,
         end_positions: int = DEFAULT_END_POSITIONS,
         min_damage_rate: float = 0.1,
+        library: str = DOUBLE_STRANDED,
     ) -> None:
         """Initialize damage filter.
 
@@ -176,13 +198,20 @@ class DamageFilter:
             filter_ga_3prime: Filter G>A at read 3' ends (the alignment's right end)
             end_positions: Number of positions from read ends to filter
             min_damage_rate: Not used; kept for compatibility
+            library: ``double-stranded`` or ``single-stranded`` (evehap.core.library)
+
+        Raises:
+            ValueError: If the library type is unknown
         """
         self.filter_ct_5prime = filter_ct_5prime
         self.filter_ga_3prime = filter_ga_3prime
         self.end_positions = end_positions
         self.min_damage_rate = min_damage_rate
+        self.library = check_library(library)
 
-    def should_filter(self, base: str, read_position: int, read_length: int) -> bool:
+    def should_filter(
+        self, base: str, read_position: int, read_length: int, is_reverse: bool = False
+    ) -> bool:
         """Whether a read base may be deamination and should be ignored.
 
         The reference base is not consulted: where an ancient sample's own state is C and
@@ -196,15 +225,19 @@ class DamageFilter:
             read_position: 0-based position in the stored read, soft clips included
                 (they are part of the molecule's end)
             read_length: Length of the stored read
+            is_reverse: The read is on the reverse strand (single-stranded libraries
+                only; a double-stranded library is filtered alike on both strands)
 
         Returns:
             True if the base may be deamination
         """
         base = base.upper()
-        if self.filter_ct_5prime and base == "T" and read_position < self.end_positions:
-            return True
-        from_right = read_length - 1 - read_position
-        return self.filter_ga_3prime and base == "A" and from_right < self.end_positions
+        five, three = end_substitutions(self.library, is_reverse)
+        for enabled, end in ((self.filter_ct_5prime, five), (self.filter_ga_3prime, three)):
+            from_end = read_position if end.from_left else read_length - 1 - read_position
+            if enabled and base == end.alt and from_end < self.end_positions:
+                return True
+        return False
 
     def estimate_damage(
         self,
@@ -212,7 +245,8 @@ class DamageFilter:
         max_reads: int = DEFAULT_MAX_READS,
         reference: Optional[str] = None,
     ) -> DamageStats:
-        """Estimate C>T and G>A rates at read ends against the reference sequence.
+        """Estimate the damage rates at read ends, for the filter's library type, against
+        the reference sequence.
 
         Reads are sampled evenly over the mtDNA contig (every k-th read), not the first
         ``max_reads`` by coordinate. Bases are compared with ``reference`` (the bundled
@@ -242,7 +276,7 @@ class DamageFilter:
                 raise ValueError(f"No mtDNA contig in {bam_path}; contigs: {list(bam.references)}")
             if reference is None:
                 check_rcrs_contig(bam, contig)
-            counts = _DamageCounts()
+            counts = _DamageCounts(self.library)
             for read in _sample_reads(bam, contig, max_reads):
                 counts.add_read(read, ref)
         stats = counts.stats()
@@ -274,27 +308,31 @@ def _sample_reads(bam: pysam.AlignmentFile, contig: str, max_reads: int) -> Iter
 class _DamageCounts:
     """Running counts while reads are read; ``stats()`` gives the frozen result."""
 
-    def __init__(self) -> None:
+    def __init__(self, library: str = DOUBLE_STRANDED) -> None:
+        self.library = library
         self.reads = 0
         # [changed, total] per position from the end, and for the interior (last entry)
         self.ct: List[List[int]] = [[0, 0] for _ in range(ESTIMATE_POSITIONS + 1)]
         self.ga: List[List[int]] = [[0, 0] for _ in range(ESTIMATE_POSITIONS + 1)]
 
     def add_read(self, read: pysam.AlignedSegment, reference: str) -> None:
-        """Count one read's C>T (from the left end) and G>A (from the right end)."""
+        """Count one read's 5'-end and 3'-end substitutions (evehap.core.library)."""
         seq = read.query_sequence
         if not seq:
             return
         self.reads += 1
-        length = len(seq)
+        last = len(seq) - 1
+        rows_and_ends = tuple(
+            zip((self.ct, self.ga), end_substitutions(self.library, read.is_reverse))
+        )
         for qpos, rpos in read.get_aligned_pairs(matches_only=True):
             if rpos >= len(reference):
                 continue
             ref, base = reference[rpos], seq[qpos].upper()
-            if ref == "C" and base in "CT":
-                _tally(self.ct, qpos, length - 1 - qpos, base == "T")
-            elif ref == "G" and base in "GA":
-                _tally(self.ga, length - 1 - qpos, qpos, base == "A")
+            for rows, end in rows_and_ends:
+                if ref == end.ref and base in (end.ref, end.alt):
+                    near, far = (qpos, last - qpos) if end.from_left else (last - qpos, qpos)
+                    _tally(rows, near, far, base == end.alt)
 
     def stats(self) -> DamageStats:
         """The counts as DamageStats."""
@@ -303,7 +341,7 @@ class _DamageCounts:
             return tuple(BaseCount(changed, total) for changed, total in rows)
 
         ct, ga = frozen(self.ct), frozen(self.ga)
-        return DamageStats(self.reads, ct[:-1], ga[:-1], ct[-1], ga[-1])
+        return DamageStats(self.reads, ct[:-1], ga[:-1], ct[-1], ga[-1], self.library)
 
 
 def _tally(rows: List[List[int]], from_end: int, from_other_end: int, changed: bool) -> None:

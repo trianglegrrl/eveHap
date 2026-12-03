@@ -56,3 +56,18 @@ def test_reverse_reads_carry_damage_at_their_own_molecule_ends(tmp_path: Path) -
     # The other substitutions are never at those ends
     assert all(m[0] != "A" for m, r in molecules if r[0] == "G")
     assert all(m[-1] != "T" for m, r in molecules if r[-1] == "C")
+
+
+def test_single_stranded_molecules_carry_c_to_t_at_both_ends(tmp_path: Path) -> None:
+    """A single-stranded library: C>T at the 3' end too, never G>A (TASKS.md H6)."""
+    rng = random.Random(0)
+    assert damage_molecule("CAAAAC", FIRST_BASE_ONLY, rng, single_stranded=True) == "TAAAAT"
+    assert damage_molecule("GAAAAG", FIRST_BASE_ONLY, rng, single_stranded=True) == "GAAAAG"
+    hap = all_haplotypes("rcrs")["H2a2a1"]
+    path = write_damaged_bam(
+        tmp_path / "ss.bam", hap, depth=2.0, rates=FIRST_BASE_ONLY, single_stranded=True
+    )
+    molecules = [(m, r) for m, r in _molecules(path) if len(m) == len(r)]
+    assert {m[0] for m, r in molecules if r[0] == "C"} == {"T"}
+    assert {m[-1] for m, r in molecules if r[-1] == "C"} == {"T"}
+    assert all(m[-1] == "G" for m, r in molecules if r[-1] == "G")

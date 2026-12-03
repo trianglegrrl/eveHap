@@ -18,6 +18,7 @@ from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.adapters.vcf import VCFAdapter
 from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
+from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.phylotree import Phylotree
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 from evehap.output.result import HaplogroupResult, format_coverage
@@ -247,6 +248,13 @@ def main() -> None:
     "its 3' end, where ancient DNA deamination sits",
 )
 @click.option(
+    "--library-type",
+    type=click.Choice(LIBRARY_TYPES),
+    default=None,
+    help="With --damage-filter: double-stranded (default; T at a read's 5' end, A at its "
+    "3' end) or single-stranded (T near both ends of the read as sequenced)",
+)
+@click.option(
     "--method",
     default="auto",
     callback=_validate_method,
@@ -285,6 +293,7 @@ def classify(
     tree: Optional[str],
     reference: Optional[str],
     damage_filter: bool,
+    library_type: Optional[str],
     min_depth: Optional[int],
     min_major_fraction: Optional[float],
     method: str,
@@ -319,8 +328,11 @@ def classify(
         for name, value in (("min_depth", min_depth), ("min_major_fraction", min_major_fraction))
         if value is not None
     }
+    if library_type is not None and not damage_filter:
+        raise click.UsageError("--library-type sets what --damage-filter drops; give both")
     for option, given in (
         ("--damage-filter", damage_filter),
+        ("--library-type", library_type is not None),
         ("--min-depth", min_depth is not None),
         ("--min-major-fraction", min_major_fraction is not None),
     ):
@@ -390,7 +402,7 @@ def classify(
         sys.exit(1)
 
     # Read-level damage filter, applied by the BAM adapter (TASKS.md A7)
-    dmg_filter = DamageFilter() if damage_filter else None
+    dmg_filter = DamageFilter(library=library_type or DOUBLE_STRANDED) if damage_filter else None
 
     # Create classifier with reference and weights
     classifier = Classifier(
@@ -571,34 +583,46 @@ def _tree_info(path: Path) -> None:
 
 @main.command()
 @click.argument("bam_file", type=click.Path(exists=True))
-def damage(bam_file: str) -> None:
+@click.option(
+    "--library-type",
+    type=click.Choice(LIBRARY_TYPES),
+    default=DOUBLE_STRANDED,
+    show_default=True,
+    help="double-stranded: C->T at the 5' end, G->A at the 3' end; single-stranded: C->T "
+    "at both ends",
+)
+def damage(bam_file: str, library_type: str) -> None:
     """Estimate ancient DNA damage rates from a BAM file aligned to rCRS.
 
-    Counts C->T at the 5' end and G->A at the 3' end of reads on both strands, against the
-    bundled rCRS sequence, and subtracts the rate inside reads (true variants, errors).
-    Exits 1 if nothing could be measured.
+    Counts C->T at the 5' end of reads and, at the 3' end, G->A (double-stranded library)
+    or C->T (single-stranded), on both strands, against the bundled rCRS sequence, and
+    subtracts the rate inside reads (true variants, errors). Exits 1 if nothing could be
+    measured.
     """
-    from evehap.core.damage import DamageFilter
-
     click.echo(f"Analyzing: {bam_file}")
+    click.echo(f"Library: {library_type}")
     try:
-        stats = DamageFilter().estimate_damage(bam_file)
+        stats = DamageFilter(library=library_type).estimate_damage(bam_file)
     except (OSError, ValueError) as e:
         click.echo(f"Error: could not estimate damage: {e}", err=True)
         sys.exit(1)
+    three = stats.three_prime_label
     click.echo(f"\nReads analyzed: {stats.total_reads:,}")
     _echo_damage_rates("C->T from the 5' end", stats.ct_by_position, stats.ct_interior)
-    _echo_damage_rates("G->A from the 3' end", stats.ga_by_position, stats.ga_interior)
+    _echo_damage_rates(f"{three} from the 3' end", stats.ga_by_position, stats.ga_interior)
     click.echo(
-        f"\nExcess over interior: C->T {stats.ct_5prime_rate:.2%}, "
-        f"G->A {stats.ga_3prime_rate:.2%}"
+        f"\nExcess over interior: C->T {stats.ct_5prime_rate:.2%} (5'), "
+        f"{three} {stats.ga_3prime_rate:.2%} (3')"
     )
+    hint = "" if library_type == DOUBLE_STRANDED else f" --library-type {library_type}"
     click.echo(f"Verdict: {DAMAGE_VERDICT_TEXT[stats.verdict]}")
+    if stats.is_ancient:
+        click.echo(f"Consider: evehap classify ... --damage-filter{hint}")
 
 
 # What each damage verdict tells the user (evehap.core.damage.DamageStats.verdict)
 DAMAGE_VERDICT_TEXT = {
-    "ancient": "damage patterns suggest ANCIENT DNA; consider --damage-filter",
+    "ancient": "damage patterns suggest ANCIENT DNA",
     "no damage": "no terminal damage detected (a UDG-treated ancient library shows none " "either)",
     "inconclusive": "too few reads, or rates too uncertain, to decide",
 }

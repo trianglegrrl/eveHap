@@ -341,7 +341,7 @@ class BAMAdapter(InputAdapter):
 
                         # Check if this base should be filtered due to damage
                         if damage_filter is not None:
-                            if damage_filter.should_filter(base, query_pos, read_len):
+                            if damage_filter.should_filter(base, query_pos, read_len, is_reverse):
                                 masked_bases += 1
                                 continue  # Skip this base (damage pattern)
 
