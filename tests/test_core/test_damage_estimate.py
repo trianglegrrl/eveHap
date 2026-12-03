@@ -16,7 +16,7 @@ from evehap.cli import main
 from evehap.core.damage import (
     VERDICT_ANCIENT,
     VERDICT_INCONCLUSIVE,
-    VERDICT_MODERN,
+    VERDICT_NO_DAMAGE,
     BaseCount,
     DamageFilter,
     DamageStats,
@@ -64,7 +64,7 @@ def test_true_variants_are_background_not_damage(bams: dict) -> None:
     stats = DamageFilter().estimate_damage(bams["clean_far"])
     assert stats.ct_interior.changed > 100  # true C>T differences seen in every read
     assert stats.ct_5prime_rate < 0.01 and stats.ga_3prime_rate < 0.01
-    assert stats.verdict == VERDICT_MODERN
+    assert stats.verdict == VERDICT_NO_DAMAGE
 
 
 def test_few_reads_give_no_verdict(tmp_path: Path) -> None:
@@ -96,10 +96,10 @@ def test_missing_file_raises(tmp_path: Path) -> None:
 
 
 def test_verdict_rules() -> None:
-    """Ancient needs the lower bound of the excess above 3%; modern the upper below it."""
+    """Ancient needs the lower bound of the excess above 3%; no damage the upper below it."""
     interior = BaseCount(10, 10_000)
     assert DamageStats(1, (BaseCount(300, 1000),), (), interior).verdict == VERDICT_ANCIENT
-    assert DamageStats(1, (BaseCount(1, 1000),), (), interior).verdict == VERDICT_MODERN
+    assert DamageStats(1, (BaseCount(1, 1000),), (), interior).verdict == VERDICT_NO_DAMAGE
     assert DamageStats(1, (BaseCount(3, 49),), (), interior).verdict == VERDICT_INCONCLUSIVE
     assert DamageStats(1, (BaseCount(4, 100),), (), interior).verdict == VERDICT_INCONCLUSIVE
 
@@ -109,6 +109,14 @@ class TestDamageCommand:
         result = CliRunner().invoke(main, ["damage", bams["reverse"]])
         assert result.exit_code == 0, result.output
         assert "ancient" in result.output.lower()
+
+    def test_no_excess_reads_no_terminal_damage_detected(self, bams: dict) -> None:
+        """No excess is not evidence of modern DNA: a UDG-treated ancient library shows
+        none either (owner decision, 2026-12-03)."""
+        result = CliRunner().invoke(main, ["damage", bams["clean_far"]])
+        assert result.exit_code == 0, result.output
+        assert "Verdict: no terminal damage detected" in result.output
+        assert "modern" not in result.output.lower()
 
     def test_nothing_measured_exits_non_zero(self, tmp_path: Path) -> None:
         path = tmp_path / "garbage.bam"

@@ -219,7 +219,7 @@ class TestAADRIntegration:
         print("\nDamage analysis results:")
         ancient_count = 0
         for sample_id, ct_rate, ga_rate, is_ancient in damage_results:
-            status = "ANCIENT" if is_ancient else "modern"
+            status = "ANCIENT" if is_ancient else "no damage"
             print(f"  {sample_id}: C→T={ct_rate:.1%}, G→A={ga_rate:.1%} [{status}]")
             if is_ancient:
                 ancient_count += 1

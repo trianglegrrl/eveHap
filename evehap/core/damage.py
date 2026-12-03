@@ -49,7 +49,9 @@ DEFAULT_MAX_READS = 10000
 MIN_MAPPING_QUALITY = 20
 
 VERDICT_ANCIENT = "ancient"
-VERDICT_MODERN = "modern"
+# No excess at either end. Not evidence of modern DNA: a UDG-treated ancient library
+# shows none either (owner decision, TASKS.md A14)
+VERDICT_NO_DAMAGE = "no damage"
 VERDICT_INCONCLUSIVE = "inconclusive"
 
 
@@ -128,7 +130,7 @@ class DamageStats:
     @property
     def verdict(self) -> str:
         """``ancient`` if either end's excess is above ANCIENT_EXCESS with 95% confidence;
-        ``modern`` if every end with enough bases is below it; else ``inconclusive``
+        ``no damage`` if every end with enough bases is below it; else ``inconclusive``
         (also when neither end has MIN_TERMINAL_BASES bases)."""
         bounds = [
             b
@@ -143,7 +145,7 @@ class DamageStats:
         if any(low > ANCIENT_EXCESS for low, _ in bounds):
             return VERDICT_ANCIENT
         if all(high < ANCIENT_EXCESS for _, high in bounds):
-            return VERDICT_MODERN
+            return VERDICT_NO_DAMAGE
         return VERDICT_INCONCLUSIVE
 
     @property

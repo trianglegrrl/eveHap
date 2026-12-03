@@ -25,10 +25,10 @@ class TestDamageStats:
         assert stats.is_ancient is True
 
     def test_is_ancient_false(self) -> None:
-        """1% over a 0.1% interior, 1,000 bases: modern."""
+        """1% over a 0.1% interior, 1,000 bases: no damage."""
         stats = DamageStats(1, (BaseCount(10, 1000),), (), BaseCount(10, 10000))
         assert stats.is_ancient is False
-        assert stats.verdict == "modern"
+        assert stats.verdict == "no damage"
 
     def test_is_ancient_borderline(self) -> None:
         """An excess near 3% cannot be told from 3%: no verdict either way."""

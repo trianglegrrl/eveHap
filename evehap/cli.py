@@ -599,7 +599,7 @@ def damage(bam_file: str) -> None:
 # What each damage verdict tells the user (evehap.core.damage.DamageStats.verdict)
 DAMAGE_VERDICT_TEXT = {
     "ancient": "damage patterns suggest ANCIENT DNA; consider --damage-filter",
-    "modern": "no damage beyond the interior rate; consistent with modern DNA",
+    "no damage": "no terminal damage detected (a UDG-treated ancient library shows none " "either)",
     "inconclusive": "too few reads, or rates too uncertain, to decide",
 }
 
