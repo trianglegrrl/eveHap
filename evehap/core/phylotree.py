@@ -301,8 +301,8 @@ class Phylotree:
         Args:
             tree_path: Path to tree.xml file
             weights_path: Optional path to weights.txt file
-            root_sequence: Sequence at the tree's root. Default: chosen from the top
-                haplogroup's name, see ``evehap.core.roots``.
+            root_sequence: Sequence at the tree's root. Default: rCRS or RSRS,
+                whichever the tree's substitutions fit, see ``evehap.core.roots``.
 
         Returns:
             Loaded Phylotree
@@ -310,7 +310,8 @@ class Phylotree:
         Raises:
             FileNotFoundError: If tree file doesn't exist
             ValueError: If tree file cannot be parsed
-            RootSequenceError: If H2a2a1 does not replay to rCRS from the root
+            RootSequenceError: If the tree fits neither root, or H2a2a1 does not
+                replay to rCRS from its root
         """
         tree_file = Path(tree_path)
         if not tree_file.exists():
@@ -345,9 +346,8 @@ class Phylotree:
             if child_element.tag == "haplogroup":
                 phylotree._parse_haplogroup_element(child_element, phylotree.root, weights)
 
-        top = phylotree.root.children[0].haplogroup if phylotree.root.children else ""
-        phylotree.polarity = resolve_polarity(top, root_sequence)
-        verify_polarity(phylotree, top)
+        phylotree.polarity = resolve_polarity(phylotree, root_sequence)
+        verify_polarity(phylotree)
         return phylotree
 
     def _parse_haplogroup_element(

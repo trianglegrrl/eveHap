@@ -3,8 +3,17 @@
 import pytest
 
 from evehap.core.phylotree import Phylotree
-from evehap.core.roots import RCRS_TREE, RootSequenceError, rcrs_sequence, rsrs_root_sequence
+from evehap.core.roots import (
+    DATA_DIR,
+    MAX_REDUNDANT_FRACTION,
+    RSRS_ROOT_DIFFERENCES,
+    RootSequenceError,
+    rcrs_sequence,
+    redundant_substitutions,
+    rsrs_root_sequence,
+)
 
+RCRS_TREE = DATA_DIR / "phylotree" / "tree-rcrs.xml"
 RSRS_TREE = RCRS_TREE.with_name("tree-rsrs.xml")
 # Positions where the RSRS root and rCRS are both bases and differ
 RSRS_RCRS_DIFFERENCES = 49
@@ -53,21 +62,64 @@ def _custom_tree(tmp_path, top, child="X"):
     return str(path)
 
 
-def test_unrecognised_root_is_assumed_rcrs_with_a_warning(tmp_path):
-    with pytest.warns(UserWarning) as record:
+def test_tree_without_h2a2a1_gets_its_root_from_evidence_and_a_warning(tmp_path):
+    """73G is the rCRS-to-RSRS state at 73: redundant from RSRS, so the root is rCRS."""
+    with pytest.warns(UserWarning, match="cannot be verified"):
         tree = Phylotree.load(_custom_tree(tmp_path, "Custom"))
-    messages = " ".join(str(w.message) for w in record)
-    assert "assuming the tree is rooted at rCRS" in messages
-    assert "cannot be verified" in messages
     assert tree.polarity is not None and tree.polarity.root == rcrs_sequence()
 
 
-def test_unrecognised_root_is_checked_when_the_tree_has_h2a2a1(tmp_path):
-    with pytest.warns(UserWarning, match="assuming"):
-        with pytest.raises(RootSequenceError):
-            Phylotree.load(_custom_tree(tmp_path, "Custom", child="H2a2a1"))
+def test_wrong_h2a2a1_fails_whatever_the_top_name(tmp_path):
+    with pytest.raises(RootSequenceError):
+        Phylotree.load(_custom_tree(tmp_path, "Custom", child="H2a2a1"))
 
 
 def test_custom_rcrs_rooted_tree_loads_without_warning(tmp_path, recwarn):
     Phylotree.load(_custom_tree(tmp_path, "H2a2a1"))
     assert not [w for w in recwarn if issubclass(w.category, UserWarning)]
+
+
+def test_rsrs_differences_are_the_rcrs_tree_path_to_mt_mrca():
+    """The shipped constant is what the bundled rCRS tree's path to mt-MRCA gives."""
+    tree = Phylotree.load(str(RCRS_TREE))
+    path = tree.expected_mutations(tree.nodes["mt-MRCA"])
+    assert all(m.kind == "substitution" for m in path)
+    assert tuple((m.position, m.derived) for m in path) == RSRS_ROOT_DIFFERENCES
+
+
+@pytest.mark.parametrize(
+    ("tree_file", "right", "wrong"),
+    [("tree-rcrs.xml", "rcrs", "rsrs"), ("tree-rsrs.xml", "rsrs", "rcrs")],
+)
+def test_redundant_substitutions_tell_the_roots_apart(tree_file, right, wrong):
+    roots = {"rcrs": rcrs_sequence(), "rsrs": rsrs_root_sequence()}
+    tree = Phylotree.load(str(RCRS_TREE.with_name(tree_file)))
+    fit, misfit = (redundant_substitutions(tree, roots[k]) for k in (right, wrong))
+    assert fit.fraction < MAX_REDUNDANT_FRACTION < misfit.fraction
+
+
+@pytest.mark.parametrize(
+    ("tree_file", "top"), [("tree-rsrs.xml", "mtMRCA"), ("tree-rcrs.xml", "H2a2a1")]
+)
+@pytest.mark.filterwarnings("ignore:tree has no H2a2a1")
+def test_renamed_top_node_keeps_the_root(tmp_path, tree_file, top):
+    """The root is chosen by the tree's substitutions, not by its top node's name."""
+    source = RCRS_TREE.with_name(tree_file).read_text()
+    renamed = tmp_path / "renamed.xml"
+    renamed.write_text(source.replace(f'name="{top}"', 'name="Top"', 1))
+    tree = Phylotree.load(str(renamed))
+    expected_root = rsrs_root_sequence() if top == "mtMRCA" else rcrs_sequence()
+    assert tree.polarity is not None and tree.polarity.root == expected_root
+
+
+def test_tree_that_fits_neither_root_fails_the_load(tmp_path):
+    """Substitutions to the state already present, at positions where both roots agree."""
+    reference = rcrs_sequence()
+    polys = "".join(f"<poly>{p}{reference[p - 1]}</poly>" for p in (5, 6, 7))
+    path = tmp_path / "tree.xml"
+    path.write_text(
+        f'<phylotree><haplogroup name="Top"><haplogroup name="X"><details>{polys}'
+        "</details></haplogroup></haplogroup></phylotree>"
+    )
+    with pytest.raises(RootSequenceError, match="fits neither"):
+        Phylotree.load(str(path))
