@@ -82,11 +82,22 @@ Made by the owner on 2026-12-03, after the review of the damage follow-up batch:
 - **Deletion shifting wraps across the origin (A24):** `16569d` and a deletion at position 1 are the same
   event where the sequence allows it.
 
+Made by the owner on 2026-12-03, after the review of the back-off round 2 and adapter batches:
+
+- **The damage-like rule stays, within 20 bases of a read end (A1, A31)**, not 10: with damage that decays
+  over 20 bases, 10 gave 28 wrong calls against 12 at 20. A test fixes the value. The filter's mask stays
+  at 3 bases. Both to be checked on real libraries (C3).
+- **A backed-off call's confidence number is capped as its label is (G9)**, so that filtering on the number
+  does not read it as "high".
+- **Contradicted ancestors (A30) are not in 1.0.0:** the measured rule costs more exact calls than it
+  removes wrong ones; it waits for A17's weights.
+- **Soft-clipped bases count towards the distance from a read end (A29)**, as now; documented.
+- **`evehap damage` names a library from at least 10 terminal bases (H6)**, as now.
+- **`classify --damage-filter` warns when the measured fit disagrees with `--library-type` (H6).** A
+  warning only; nothing switches.
+
 Open, for the owner:
 
-- **The damage-like rule (A1, A31):** keep it, drop it, and at which distance from a read end; and whether
-  the filter's mask widens from 3 to 5 bases.
-- **Contradicted ancestors (A30):** the measured rule costs more exact calls than it removes wrong ones.
 - **The root as a call (A26).**
 
 - **Which reduced list gates 1.0.0.** yallHap shipped 2.0.0 after a reduced list; the same choice applies
