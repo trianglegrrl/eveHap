@@ -508,29 +508,45 @@ def _tree_info(path: Path) -> None:
 @main.command()
 @click.argument("bam_file", type=click.Path(exists=True))
 def damage(bam_file: str) -> None:
-    """Estimate ancient DNA damage rates from BAM file.
+    """Estimate ancient DNA damage rates from a BAM file aligned to rCRS.
 
-    Analyzes read ends for C→T and G→A substitution patterns
-    characteristic of ancient DNA.
+    Counts C->T at the 5' end and G->A at the 3' end of reads on both strands, against the
+    bundled rCRS sequence, and subtracts the rate inside reads (true variants, errors).
+    Exits 1 if nothing could be measured.
     """
     from evehap.core.damage import DamageFilter
 
     click.echo(f"Analyzing: {bam_file}")
+    try:
+        stats = DamageFilter().estimate_damage(bam_file)
+    except (OSError, ValueError) as e:
+        click.echo(f"Error: could not estimate damage: {e}", err=True)
+        sys.exit(1)
+    click.echo(f"\nReads analyzed: {stats.total_reads:,}")
+    _echo_damage_rates("C->T from the 5' end", stats.ct_by_position, stats.ct_interior)
+    _echo_damage_rates("G->A from the 3' end", stats.ga_by_position, stats.ga_interior)
+    click.echo(
+        f"\nExcess over interior: C->T {stats.ct_5prime_rate:.2%}, "
+        f"G->A {stats.ga_3prime_rate:.2%}"
+    )
+    click.echo(f"Verdict: {DAMAGE_VERDICT_TEXT[stats.verdict]}")
 
-    df = DamageFilter()
-    stats = df.estimate_damage(bam_file, max_reads=10000)
 
-    click.echo("\nDamage Statistics:")
-    click.echo(f"  Reads analyzed: {stats.total_reads:,}")
-    click.echo(f"  C→T rate at 5' end: {stats.ct_5prime_rate:.2%}")
-    click.echo(f"  G→A rate at 3' end: {stats.ga_3prime_rate:.2%}")
-    click.echo(f"  Damaged reads: {stats.damaged_reads:,}")
+# What each damage verdict tells the user (evehap.core.damage.DamageStats.verdict)
+DAMAGE_VERDICT_TEXT = {
+    "ancient": "damage patterns suggest ANCIENT DNA; consider --damage-filter",
+    "modern": "no damage beyond the interior rate; consistent with modern DNA",
+    "inconclusive": "too few reads, or rates too uncertain, to decide",
+}
 
-    if stats.is_ancient:
-        click.echo("\n⚠️  Damage patterns suggest ANCIENT DNA")
-        click.echo("   Consider using --damage-filter when classifying")
-    else:
-        click.echo("\n✓  Damage patterns consistent with modern DNA")
+
+def _echo_damage_rates(label: str, by_position: tuple, interior) -> None:
+    """One line per position from the damaged end: rate, 95% interval, counts."""
+    click.echo(f"\n{label} (position: rate [95% interval] damaged/total):")
+    for i, count in enumerate(by_position, start=1):
+        low, high = count.interval()
+        click.echo(f"  {i}: {count.rate:6.2%} [{low:.2%}-{high:.2%}] {count.changed}/{count.total}")
+    click.echo(f"  interior: {interior.rate:6.2%} {interior.changed}/{interior.total}")
 
 
 def _get_remote_metadata(url: str) -> dict:

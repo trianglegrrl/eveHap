@@ -22,7 +22,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from evehap.adapters.bam import BAMAdapter
-from evehap.core.damage import DamageFilter, DamageStats
+from evehap.core.damage import BaseCount, DamageFilter, DamageStats
 from evehap.core.profile import AlleleObservation, AlleleProfile
 
 # Fixtures directory
@@ -37,64 +37,44 @@ class TestDamageStats:
     """Test DamageStats dataclass."""
 
     def test_is_ancient_low_damage(self):
-        """Low damage rate should not be classified as ancient."""
-        stats = DamageStats(ct_5prime_rate=0.01, ga_3prime_rate=0.01)
+        """1% at the first base over the interior: not ancient."""
+        stats = DamageStats(1, (BaseCount(10, 1000),), (BaseCount(10, 1000),))
         assert not stats.is_ancient
 
     def test_is_ancient_high_damage(self):
-        """High damage rate should be classified as ancient."""
-        stats = DamageStats(ct_5prime_rate=0.15, ga_3prime_rate=0.10)
+        """15% / 10% over the interior: ancient."""
+        stats = DamageStats(1, (BaseCount(150, 1000),), (BaseCount(100, 1000),))
         assert stats.is_ancient
 
     def test_damage_rate(self):
-        """Test average damage rate calculation."""
-        stats = DamageStats(ct_5prime_rate=0.20, ga_3prime_rate=0.10)
+        """Average of the two terminal excess rates."""
+        stats = DamageStats(1, (BaseCount(20, 100),), (BaseCount(10, 100),))
         assert stats.damage_rate == pytest.approx(0.15)
 
 
 class TestDamageFilter:
-    """Test DamageFilter class."""
+    """Test DamageFilter.should_filter, in reference orientation."""
 
     def test_should_filter_ct_5prime(self):
-        """C→T at 5' end should be filtered."""
-        filt = DamageFilter(end_positions=3)
-        # Position 0 in read (5' end), C→T
-        assert filt.should_filter(
-            position=100, ref="C", alt="T", read_position=0, read_length=50, is_reverse=False
-        )
+        """T at the left end (read 5', C>T) is filtered."""
+        assert DamageFilter(end_positions=3).should_filter("T", 0, 50)
 
     def test_should_not_filter_ct_middle(self):
-        """C→T in middle of read should not be filtered."""
-        filt = DamageFilter(end_positions=3)
-        # Position 25 in read (middle), C→T
-        assert not filt.should_filter(
-            position=100, ref="C", alt="T", read_position=25, read_length=50, is_reverse=False
-        )
+        """T in the middle of a read is kept."""
+        assert not DamageFilter(end_positions=3).should_filter("T", 25, 50)
 
     def test_should_filter_ga_3prime(self):
-        """G→A at 3' end should be filtered."""
-        filt = DamageFilter(end_positions=3)
-        # Position 49 in 50bp read (3' end), G→A
-        assert filt.should_filter(
-            position=100, ref="G", alt="A", read_position=49, read_length=50, is_reverse=False
-        )
+        """A at the right end (read 3', G>A) is filtered."""
+        assert DamageFilter(end_positions=3).should_filter("A", 49, 50)
 
     def test_should_not_filter_ga_5prime(self):
-        """G→A at 5' end should not be filtered (wrong end)."""
-        filt = DamageFilter(end_positions=3)
-        # Position 0 in read (5' end), G→A
-        assert not filt.should_filter(
-            position=100, ref="G", alt="A", read_position=0, read_length=50, is_reverse=False
-        )
+        """A at the left end is kept (wrong end)."""
+        assert not DamageFilter(end_positions=3).should_filter("A", 0, 50)
 
     def test_should_filter_reverse_strand(self):
-        """Damage filter should handle reverse strand correctly."""
-        filt = DamageFilter(end_positions=3)
-        # On reverse strand, 3' end is at low read positions
-        # Position 0 on reverse = 3' end
-        assert filt.should_filter(
-            position=100, ref="G", alt="A", read_position=0, read_length=50, is_reverse=True
-        )
+        """Strand does not change the ends: a reverse read stored reverse-complemented
+        shows its 5' C>T as an A at the right end (A14)."""
+        assert DamageFilter(end_positions=3).should_filter("A", 49, 50)
 
 
 class TestDamageFilterProfile:

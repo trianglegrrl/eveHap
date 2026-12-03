@@ -44,6 +44,23 @@ def _load_rcrs_sequence() -> str:
     return _RCRS_SEQUENCE
 
 
+def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
+    """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name.
+
+    Args:
+        bam: Open pysam AlignmentFile
+        preferred: Contig name to try first
+
+    Returns:
+        Contig name, or None if no known mtDNA name is in the header
+    """
+    references = set(bam.references)
+    for contig in ([preferred] if preferred else []) + MTDNA_CONTIGS:
+        if contig in references:
+            return contig
+    return None
+
+
 class BAMAdapter(InputAdapter):
     """Adapter for BAM/CRAM aligned read files.
 
@@ -127,12 +144,9 @@ class BAMAdapter(InputAdapter):
 
         profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
 
-        # Open BAM file
-        open_kwargs: Dict[str, object] = {}
-        if self.reference_path:
-            open_kwargs["reference_filename"] = self.reference_path
-
-        with pysam.AlignmentFile(file_path, "rb", **open_kwargs) as bam:
+        with pysam.AlignmentFile(
+            file_path, "rb", reference_filename=self.reference_path or None
+        ) as bam:
             # Find the mtDNA contig
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
@@ -266,14 +280,7 @@ class BAMAdapter(InputAdapter):
 
                         # Check if this base should be filtered due to damage
                         if damage_filter is not None:
-                            if damage_filter.should_filter(
-                                position=ref_pos + 1,  # 1-based position
-                                ref=ref_allele,
-                                alt=base,
-                                read_position=query_pos,
-                                read_length=read_len,
-                                is_reverse=is_reverse,
-                            ):
+                            if damage_filter.should_filter(base, query_pos, read_len):
                                 continue  # Skip this base (damage pattern)
 
                         # Count this base
@@ -416,18 +423,7 @@ class BAMAdapter(InputAdapter):
         Returns:
             Contig name or None if not found
         """
-        references = set(bam.references)
-
-        # Try preferred first
-        if preferred in references:
-            return preferred
-
-        # Try common names
-        for contig in MTDNA_CONTIGS:
-            if contig in references:
-                return contig
-
-        return None
+        return find_mtdna_contig(bam, preferred)
 
     def _get_reference_sequence(
         self, bam: pysam.AlignmentFile, contig: str, length: int

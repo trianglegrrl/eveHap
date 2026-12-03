@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 from typing import Optional, Sequence, Tuple
 
@@ -72,30 +73,90 @@ def _starts(n_columns: int, read_length: int, depth: int) -> tuple[int, ...]:
     return tuple(starts)
 
 
+def _header(contig: str = CONTIG) -> dict:
+    return {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": contig, "LN": RCRS_LENGTH}]}
+
+
+def _write_read(
+    out: pysam.AlignmentFile, k: int, window: Sequence[Column], reverse: bool, md: bool = True
+) -> None:
+    cigar, md_tag, seq = _cigar_and_md(window)
+    read = pysam.AlignedSegment(out.header)
+    read.query_name = f"r{k}"
+    read.query_sequence = seq
+    read.flag = 16 if reverse else 0
+    read.reference_id = 0
+    read.reference_start = window[0][0] - 1
+    read.mapping_quality = 60
+    read.cigartuples = cigar
+    read.query_qualities = pysam.qualitystring_to_array("I" * len(seq))
+    if md:
+        read.set_tag("MD", md_tag)
+    out.write(read)
+
+
 def write_bam(path: Path, hap: Haplotype, depth: int = 10, read_length: int = 100) -> Path:
     """Reads of ``read_length`` every ``read_length // depth`` columns, alternating strands.
 
     The file stem is the sample id eveHap reports for a BAM.
     """
     columns = alignment_columns(hap)
-    header = {
-        "HD": {"VN": "1.6", "SO": "coordinate"},
-        "SQ": [{"SN": CONTIG, "LN": RCRS_LENGTH}],
-    }
-    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+    with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
         for k, start in enumerate(_starts(len(columns), read_length, depth)):
+            _write_read(out, k, _trim(columns[start : start + read_length]), bool(k % 2))
+    pysam.index(str(path))
+    return Path(path)
+
+
+# A typical double-stranded ancient library: C>T at the first read bases, decaying inward
+# (Briggs et al. 2007, PNAS 104:14616; mapDamage profiles), and G>A mirrored at the 3' end.
+TERMINAL_DAMAGE = (0.30, 0.15, 0.08, 0.04, 0.02)
+
+
+def deaminate(window: Sequence[Column], rates: Sequence[float], rng: random.Random) -> list[Column]:
+    """Deaminate a read's bases, in reference orientation, as a double-stranded library does.
+
+    A read's 5' end shows C>T and its 3' end G>A. In a BAM a reverse read is stored
+    reverse-complemented, so its 5' C>T is a G>A at the right end of the alignment and its
+    3' G>A a C>T at the left end: on both strands, C>T sits at the alignment's left end
+    and G>A at its right end, ``rates[i]`` at the i-th base from that end.
+    """
+    based = [i for i, (_, base) in enumerate(window) if base is not None]
+    out = list(window)
+    for depth_in, idx in enumerate(based[: len(rates)]):
+        pos, base = out[idx]
+        if base == "C" and rng.random() < rates[depth_in]:
+            out[idx] = (pos, "T")
+    for depth_in, idx in enumerate(reversed(based[-len(rates) :] if rates else [])):
+        pos, base = out[idx]
+        if base == "G" and rng.random() < rates[depth_in]:
+            out[idx] = (pos, "A")
+    return out
+
+
+def write_damaged_bam(
+    path: Path,
+    hap: Haplotype,
+    depth: float = 5.0,
+    read_length: int = 50,
+    rates: Sequence[float] = TERMINAL_DAMAGE,
+    seed: int = 0,
+    reverse_fraction: float = 0.5,
+    md: bool = True,
+    contig: str = CONTIG,
+) -> Path:
+    """An ancient-DNA-like BAM: reads at random starts (mean ``depth``), a
+    ``reverse_fraction`` of them reverse, terminal deamination at ``rates`` (``()`` for
+    none); ``md=False`` leaves out MD tags. Seeded, so it is reproducible."""
+    rng = random.Random(seed)
+    columns = alignment_columns(hap)
+    n_reads = max(1, round(depth * RCRS_LENGTH / read_length))
+    starts = sorted(rng.randrange(len(columns) - read_length + 1) for _ in range(n_reads))
+    with pysam.AlignmentFile(str(path), "wb", header=_header(contig)) as out:
+        for k, start in enumerate(starts):
             window = _trim(columns[start : start + read_length])
-            cigar, md, seq = _cigar_and_md(window)
-            read = pysam.AlignedSegment(out.header)
-            read.query_name = f"r{k}"
-            read.query_sequence = seq
-            read.flag = 16 if k % 2 else 0
-            read.reference_id = 0
-            read.reference_start = window[0][0] - 1
-            read.mapping_quality = 60
-            read.cigartuples = cigar
-            read.query_qualities = pysam.qualitystring_to_array("I" * len(seq))
-            read.set_tag("MD", md)
-            out.write(read)
+            if window:
+                damaged = deaminate(window, rates, rng)
+                _write_read(out, k, damaged, rng.random() < reverse_fraction, md)
     pysam.index(str(path))
     return Path(path)
