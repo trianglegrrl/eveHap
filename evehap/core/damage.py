@@ -155,18 +155,15 @@ class DamageFilter:
         Returns:
             Filtered AlleleProfile (may be same object if no filtering)
         """
-        from evehap.core.profile import AlleleProfile
-
         if not remove_potential_damage:
             return profile
 
-        # Create filtered profile
-        filtered = AlleleProfile(
-            sample_id=profile.sample_id,
-            source_format=profile.source_format,
+        # Every other attribute of the profile is kept (TASKS.md B14)
+        filtered = profile.copy_with(
+            observations={},
+            covered_positions=set(),
+            metadata={**profile.metadata, "damage_filtered": True},
         )
-        filtered.metadata = profile.metadata.copy()
-        filtered.metadata["damage_filtered"] = True
 
         damage_removed = 0
         total_variants = 0

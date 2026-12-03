@@ -170,6 +170,27 @@ class TestDamageFilterProfile:
         assert filtered.metadata.get("damage_removed") == 3
         assert filtered.metadata.get("original_variants") == 4
 
+    def test_filtered_profile_keeps_the_profile_fields(self):
+        """No-calls, insertions, coverage flags and warnings survive filtering (B14)."""
+        profile = AlleleProfile(sample_id="test", source_format="VCF", assumes_full_coverage=True)
+        profile.add_observation(AlleleObservation(position=300, ref_allele="A", alleles={"G": 1.0}))
+        profile.mark_unobserved(150)
+        profile.observes_insertions = True
+        profile.add_insertion(315, "C")
+        profile.coverage_is_measured = False
+        profile.input_warnings.append("OUT_OF_RANGE_RECORDS")
+
+        filtered = DamageFilter().filter_profile(
+            profile, remove_potential_damage=True, reference="N" * 299 + "A"
+        )
+
+        assert filtered.assumes_full_coverage is True
+        assert filtered.unobserved_positions == {150}
+        assert filtered.observes_insertions is True
+        assert filtered.insertions == {315: "C"}
+        assert filtered.coverage_is_measured is False
+        assert filtered.input_warnings == ["OUT_OF_RANGE_RECORDS"]
+
 
 @pytest.mark.skipif(
     not (FIXTURES_DIR / "ERR1341839.chrM.bam").exists(), reason="Fixture BAM not available"

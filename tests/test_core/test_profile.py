@@ -1,5 +1,6 @@
 """Tests for evehap.core.profile module."""
 
+import pytest
 
 from evehap.core.profile import AlleleObservation, AlleleProfile
 
@@ -285,3 +286,52 @@ class TestAlleleProfile:
 
         assert profile.metadata["run_id"] == "ERR123456"
         assert profile.metadata["project"] == "AADR"
+
+
+class TestAlleleProfileCopy:
+    """A derived profile keeps everything the original carries (TASKS.md B14)."""
+
+    @staticmethod
+    def _full_profile() -> AlleleProfile:
+        """A profile with every attribute set away from its default."""
+        profile = AlleleProfile("s1", "VCF", assumes_full_coverage=True)
+        profile.add_observation(AlleleObservation(73, "A", {"G": 1.0}, source="vcf"))
+        profile.mark_unobserved(150)
+        het = AlleleObservation(16519, "T", {"T": 0.6, "C": 0.4}, source="vcf")
+        profile.add_heteroplasmic_site(het, [16519])
+        profile.observes_insertions = True
+        profile.add_insertion(315, "C")
+        profile.coverage_is_measured = False
+        profile.input_warnings.append("HSD_NO_RANGE")
+        profile.metadata["key"] = "value"
+        return profile
+
+    def test_every_attribute_survives(self) -> None:
+        """Iterates the instance's attributes, so a field added later cannot be forgotten."""
+        profile = self._full_profile()
+        copy = profile.copy_with()
+        assert copy is not profile
+        for name, value in vars(profile).items():
+            assert getattr(copy, name) == value, name
+
+    def test_containers_are_not_shared(self) -> None:
+        profile = self._full_profile()
+        copy = profile.copy_with()
+        copy.mark_unobserved(200)
+        copy.input_warnings.append("LOW_DEPTH")
+        copy.metadata["other"] = 1
+        copy.add_observation(AlleleObservation(263, "A", {"G": 1.0}))
+        assert 200 not in profile.unobserved_positions
+        assert profile.input_warnings == ["HSD_NO_RANGE"]
+        assert "other" not in profile.metadata
+        assert 263 not in profile.observations and 263 not in profile.covered_positions
+
+    def test_changes_apply_to_the_copy_only(self) -> None:
+        profile = self._full_profile()
+        copy = profile.copy_with(sample_id="s2", metadata={"damage_filtered": True})
+        assert (copy.sample_id, copy.metadata) == ("s2", {"damage_filtered": True})
+        assert (profile.sample_id, profile.metadata) == ("s1", {"key": "value"})
+
+    def test_unknown_attribute_is_refused(self) -> None:
+        with pytest.raises(TypeError, match="no_such_field"):
+            self._full_profile().copy_with(no_such_field=1)

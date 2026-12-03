@@ -4,6 +4,7 @@ These are the core data structures that represent mtDNA allele observations
 from any input source (BAM, VCF, FASTA, etc.).
 """
 
+import copy
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -147,6 +148,24 @@ class AlleleProfile:
         # QC warning codes the adapter raises about its input (keys of QC_WARNINGS)
         self.input_warnings: List[str] = []
         self.metadata: Dict[str, Any] = {}
+
+    def copy_with(self, **changes: Any) -> "AlleleProfile":
+        """A new profile carrying every attribute of this one, with ``changes`` applied.
+
+        Every attribute is copied, so a profile derived from another (filtered, translated)
+        keeps its no-calls, insertions, coverage flags and warnings (TASKS.md B14), and
+        containers are copied so that changing the new profile leaves this one as it was.
+
+        Raises:
+            TypeError: If a change names an attribute the profile does not have
+        """
+        unknown = sorted(set(changes) - set(vars(self)))
+        if unknown:
+            raise TypeError(f"AlleleProfile has no attribute(s) {', '.join(unknown)}")
+        new = copy.copy(self)
+        for name, value in vars(self).items():
+            setattr(new, name, changes[name] if name in changes else copy.copy(value))
+        return new
 
     def add_observation(self, obs: AlleleObservation) -> None:
         """Add an allele observation at a position.
