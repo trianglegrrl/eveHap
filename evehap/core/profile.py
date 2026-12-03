@@ -207,14 +207,21 @@ class AlleleProfile:
     def coverage_fraction(self) -> float:
         """Fraction of mtDNA genome covered (0.0-1.0).
 
-        If assumes_full_coverage is True (e.g., VCF data), returns 1.0.
+        If assumes_full_coverage is True (variant-only VCF), every position without
+        a record is assumed covered, so this is 1.0 less the positions marked
+        unobserved. That is an assumption, not a measurement (TASKS.md G3, H1).
 
         Returns:
             Fraction of the 16569 bp mtDNA genome that has coverage
         """
         if self.assumes_full_coverage:
-            return 1.0
+            unobserved = self.unobserved_positions - self.covered_positions
+            return (MTDNA_LENGTH - len(unobserved)) / MTDNA_LENGTH
         return len(self.covered_positions) / MTDNA_LENGTH
+
+    def has_data(self) -> bool:
+        """True if any position is observed or assumed to be reference."""
+        return self.assumes_full_coverage or bool(self.covered_positions)
 
     def mean_depth(self) -> Optional[float]:
         """Mean read depth across covered positions.

@@ -20,7 +20,11 @@ QC_WARNINGS = {
     "CONFLICTING_MUTATIONS": "Multiple conflicting mutations found",
     "DAMAGE_DETECTED": "Ancient DNA damage patterns detected",
     "HOTSPOT_VARIANT": "Variant at known hotspot position",
+    "NO_DATA": "No mtDNA position observed - no haplogroup called",
 }
+
+# Haplogroup reported when no call can be made
+NO_CALL = "NA"
 
 
 @dataclass
@@ -64,6 +68,24 @@ class HaplogroupResult:
 
     damage_filtered: bool = False
     damage_stats: Optional["DamageStats"] = None
+
+    @classmethod
+    def no_call(cls, sample_id: str, warning: str) -> "HaplogroupResult":
+        """A result with no haplogroup: ``NA``, confidence 0, quality low.
+
+        Args:
+            sample_id: Sample identifier
+            warning: QC warning code saying why (a key of QC_WARNINGS)
+        """
+        return cls(
+            sample_id=sample_id,
+            haplogroup=NO_CALL,
+            confidence=0.0,
+            quality="low",
+            method="none",
+            coverage_fraction=0.0,
+            warnings=[warning],
+        )
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for JSON serialization.

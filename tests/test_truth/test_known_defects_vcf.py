@@ -51,7 +51,6 @@ def test_indexed_vcf_control_is_called_correctly(tmp_path):
     assert only_row([path]).haplogroup == TRUTH
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A3: an all-./. sample is read as rCRS (H77)")
 def test_all_no_call_vcf_is_not_called(tmp_path):
     records = [
         VcfRecord(r.pos, r.ref, r.alt, ("./.",)) for r in haplotype_records(rcrs_haplotype(TRUTH))
@@ -60,7 +59,6 @@ def test_all_no_call_vcf_is_not_called(tmp_path):
     assert only_row([path]).haplogroup == "NA"
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A3: a VCF with no chrM records is read as rCRS")
 def test_vcf_without_chrm_records_is_not_called(tmp_path):
     records = [
         VcfRecord(r.pos, r.ref, r.alt, ("1",), contig="chr1")

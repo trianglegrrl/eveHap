@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import pytest
 
+from tests.truth.haplotype import all_haplotypes
 from tests.truth.selection import FORMATS, KNOWN_WRONG, regression_nodes
 from tests.truth.tree import TREE_TYPES
+from tests.truth.writers import variant_alleles
 
 CASES = [
     pytest.param(tree_type, fmt, node, id=f"{tree_type}-{fmt}-{node}")
@@ -22,11 +24,21 @@ CASES = [
 ]
 
 
+def expected_call(tree_type: str, fmt: str, node: str) -> str:
+    """The node, except for a variant-only VCF of a haplotype identical to rCRS: that file has
+    no records, which cannot be told apart from no data, so it is a no-call (TASKS.md A3)
+    until gVCF blocks or a callable-regions BED can say the sample was covered (H1)."""
+    if fmt == "vcf" and not variant_alleles(all_haplotypes(tree_type)[node]):
+        return "NA"
+    return node
+
+
 @pytest.mark.parametrize(("tree_type", "fmt", "node"), CASES)
 def test_truth_node_is_recovered_exactly(regression_calls, tree_type, fmt, node):
     row = regression_calls(tree_type, fmt)[node]
     assert row is not None, f"no output row for {node}"
-    assert row.haplogroup == node, f"{fmt} of {node} on {tree_type} called {row}"
+    expected = expected_call(tree_type, fmt, node)
+    assert row.haplogroup == expected, f"{fmt} of {node} on {tree_type} called {row}"
 
 
 def test_regression_sample_is_the_documented_size():

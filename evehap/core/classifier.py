@@ -723,6 +723,10 @@ class Classifier:
         if self.damage_filter:
             profile = self.damage_filter.filter_profile(profile)
 
+        # Nothing observed and nothing assumed: no basis for any call
+        if not profile.has_data():
+            return HaplogroupResult.no_call(profile.sample_id, "NO_DATA")
+
         # Select method
         method = self._select_method(profile)
 

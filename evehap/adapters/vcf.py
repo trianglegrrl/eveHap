@@ -140,7 +140,11 @@ class VCFAdapter(InputAdapter):
 
             sample_idx = samples.index(target_sample)
 
-            # Create profile - VCF data has full coverage (missing = reference)
+            # A variant-only VCF says nothing about positions without a record; they
+            # are ASSUMED to be reference (assumes_full_coverage), not measured. That
+            # assumption stays until gVCF blocks or a callable-regions BED are read
+            # (TASKS.md H1). Records with a missing genotype are not assumed: they are
+            # marked unobserved.
             profile = AlleleProfile(
                 sample_id=target_sample,
                 source_format=self.format_name,
@@ -150,8 +154,12 @@ class VCFAdapter(InputAdapter):
             # Find mtDNA contig in VCF (raises if the header declares only other contigs)
             mt_contig = self._find_mtdna_contig(vcf)
 
-            filtered = self._read_records(vcf, mt_contig, sample_idx, profile)
+            filtered, called = self._read_records(vcf, mt_contig, sample_idx, profile)
             profile.metadata["vcf_filtered_records"] = filtered
+            profile.metadata["vcf_called_records"] = called
+            # With no called mtDNA record there is nothing to assume reference from:
+            # the profile observes nothing and the classifier reports a no-call.
+            profile.assumes_full_coverage = called > 0
 
         return profile
 
@@ -161,17 +169,19 @@ class VCFAdapter(InputAdapter):
         mt_contig: Optional[str],
         sample_idx: int,
         profile: AlleleProfile,
-    ) -> int:
+    ) -> Tuple[int, int]:
         """Add the sample's calls on the mtDNA contig to the profile being built.
 
         Only variant observations are added; a position with no record is read as
         reference by the classifier (``assumes_full_coverage``).
 
         Returns:
-            Number of records skipped because their FILTER is not PASS
+            (records skipped because their FILTER is not PASS,
+             records where the sample has a non-missing genotype)
         """
         variant_positions: Dict[int, AlleleObservation] = {}
         filtered = 0
+        called = 0
         for record in self._mtdna_records(vcf, mt_contig):
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
@@ -179,11 +189,12 @@ class VCFAdapter(InputAdapter):
                 for position in _ref_span(record):
                     profile.mark_unobserved(position)
                 continue
-            self._read_sample(record, record.samples[sample_idx], profile, variant_positions)
+            if self._read_sample(record, record.samples[sample_idx], profile, variant_positions):
+                called += 1
 
         for obs in variant_positions.values():
             profile.add_observation(obs)
-        return filtered
+        return filtered, called
 
     def _read_sample(
         self,
@@ -191,12 +202,18 @@ class VCFAdapter(InputAdapter):
         sample: Any,
         profile: AlleleProfile,
         variant_positions: Dict[int, AlleleObservation],
-    ) -> None:
-        """Apply one record's call for the sample to the profile and variant positions."""
+    ) -> bool:
+        """Apply one record's call for the sample to the profile and variant positions.
+
+        Returns:
+            False if the sample's genotype is missing (``.`` or ``./.``), else True
+        """
         call = interpret_sample(record, sample)
         if call is None:
-            # Missing genotype: skipped, so still read as reference (TASKS.md A3)
-            return
+            # No-call: the position is unobserved, never read as reference
+            for position in _ref_span(record):
+                profile.mark_unobserved(position)
+            return False
 
         alleles = (record.ref,) + tuple(record.alts or ())
         if call.kind == HETEROPLASMIC:
@@ -217,6 +234,7 @@ class VCFAdapter(InputAdapter):
             )
             for obs in observations:
                 variant_positions[obs.position] = _merge(variant_positions.get(obs.position), obs)
+        return True
 
     def _load_reference(self) -> str:
         """Load reference sequence from FASTA.
