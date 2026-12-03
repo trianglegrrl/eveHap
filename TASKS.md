@@ -425,6 +425,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   of 400 on 2% FASTA. Both trees behave alike (ba939ec). `NA` was tried and breaks
   `test_rsrs_backbone_is_called_as_itself` (a full RSRS sequence must be mtMRCA); a rule that tells "the
   RSRS" from "nothing below it" is needed if the root should be NA.
+  _Progress (a-root):_ done as decided (404c585): a root the back-off reaches is reported only if each
+  branch just below it (L0, L1'2'3'4'5'6) has at least one site observed in the root's state and none,
+  other than weakly, in its own (`MIN_ROOT_ANCESTRAL_SITES`, `root_is_confirmed`); else `NA` with
+  `NO_SUPPORTED_NODE` (text updated), `backed_off_from` and `best_haplogroups` set and a new JSON field
+  `backed_off_to` naming the root; text output "Back-off stopped at: ROOT (not confirmed)"; TSV columns
+  unchanged. 25 review-c + 8 review-g input sets x 2 trees (26,400 samples, none at the root): the 823
+  root calls become NA, nothing else changes (exact 13,784, non-root ancestor 8,063, wrong 550 before
+  and after; NA 780 -> 1,603); one, two or every site per branch give the same there. They differ on the
+  RSRS N-masked at random (40 seeds, both trees alike): root kept on 40/26/13 of 40 at 50/20/10% shown
+  with one site, 40/13/4 with two, 0/0/0 with every site. Full RSRS is still the root on both trees in
+  VCF, FASTA and BAM. One floor moved: back-off rsrs-fasta-0.1 0/4/5.75 -> 0/3/3.67, floor 0/3/4.2.
 - [ ] **A27** The damage estimate ignores base quality; the adapter uses Q20 _(a-damage2; reproduced)_  
   `damage.py` `_DamageCounts.add_read` counts every aligned base. A synthetic BAM whose reads all start
   with a Q2 `T` at a reference C reads 100% C>T, verdict ancient; the BAM adapter drops those bases.
@@ -553,6 +564,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (explicit `--reference` with another chrM, or a header without M5) gave "truncated file"; now the
   header M5 is checked against the decoding FASTA and a decoding error names the file and says the
   reference does not match (3390d03).
+  _Progress (a-root):_ (1017514) only an OSError raised inside pysam (innermost traceback frame in a
+  `pysam/` module), directly or as a ValueError's cause, is translated; the caller's own errors in the
+  `with` block pass through (was relabelled "the reference does not match"). With the header M5 equal
+  to the FASTA's, a decoding failure says the file is damaged or truncated. An `embed_ref` CRAM with
+  a `--reference` other than its header's stays refused (the header names the alignment reference);
+  documented and pinned. Tests kill the three surviving mutations (override dir not removed, M5
+  precheck off, FASTA M5 without upper-casing). Risk: a pysam built without Cython frame filenames
+  would leave decoding errors untranslated ("truncated file" again), not mislabel them.
 - [ ] **B16** A header with both a 16,571-bp `chrM` and an rCRS `chrMT` is refused _(a-damage2; reproduced)_  
   `find_mtdna_contig` takes the first known name (`chrM`), and `check_rcrs_contig` then refuses the
   file ("16571 bp, not 16569"), although `chrMT` is rCRS and holds the reads (synthetic BAM, one read on
@@ -768,6 +787,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   stderr line) when the fit names the other library; never switches; silent on "cannot tell" (af501fa).
   One extra pass over at most 10,000 sampled reads (4-28 ms; the filter's own loop drops the terminal
   bases the fit needs). ERR1341839's default run warns (fits single-stranded); still L3'4'6 either way.
+  _Progress (a-root):_ the other library's signal is absent only from >= 10 bases (b5489fe, owner
+  decision; `Signal.is_absent`, JSON `absent`): on the a-adapter grid (2,100 BAMs) right 1,106 -> 1,068,
+  wrong 0 -> 0, cannot tell 574 -> 612, none named on undamaged data. ERR1341839 is "cannot tell" and
+  warns on neither library type. Tests kill the six surviving mutations. `measure_libraries` required
+  the double-stranded counts whatever `--library-type` said: forward reads ending in C (never G) made
+  `damage --library-type single-stranded` exit 1; it now requires the requested model's (0f6e33a). The
+  LIBRARY_MISMATCH stderr line follows `-q` like the other per-sample lines; the code stays in the
+  result (398069c).
 - [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
 
@@ -802,6 +829,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   914 lines after the damage report moved to `output/damage_report.py`; `classify` and the download
   helpers could move out the same way.
   _Note (a-backoff3):_ 939 lines after the library-mismatch warning (H6).
+  _Progress (a-root):_ the download command and its helpers moved to `evehap/downloads.py` unchanged
+  (c7aea28); cli.py 641 lines, help and download/version output byte-identical. `right_align_deleted`
+  (63 lines) split into three under 50 (ca2e491; equal results on 20,000 random runs).
 
 ## K. Tests
 
