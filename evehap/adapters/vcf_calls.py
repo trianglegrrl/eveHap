@@ -6,18 +6,19 @@ A record gives one of three answers for the sample:
 - ``HETEROPLASMIC``: allele fractions are known and no allele reaches
   ``MIN_MAJOR_ALLELE_FRACTION``; the site is reported but not scored;
 - ``UNOBSERVED``: the record cannot say which allele the sample carries (a
-  heterozygous-looking GT without depths, a spanning deletion or symbolic allele as
-  the majority).
+  heterozygous-looking GT without depths or a known caller's fractions, a spanning
+  deletion or symbolic allele as the majority).
 """
 
 import re
 from dataclasses import dataclass
 from typing import Any, Optional, Sequence, Tuple
 
+from evehap.adapters.vcf_callers import UNKNOWN_CALLER, caller_fractions
 from evehap.core.profile import HETEROPLASMY_THRESHOLD, AlleleObservation
 
-# The major allele must carry at least this fraction of the reads (AD) or allele
-# fraction (AF) for the site to be called. 0.9 means a minor allele at 10% or more makes
+# The major allele must carry at least this fraction of the reads (AD) or of the
+# caller's allele fraction (see vcf_callers.py) for the site to be called. 0.9 means a minor allele at 10% or more makes
 # the site heteroplasmic, the same line as HETEROPLASMY_THRESHOLD in core/profile.py.
 MIN_MAJOR_ALLELE_FRACTION = 1.0 - HETEROPLASMY_THRESHOLD
 
@@ -27,9 +28,6 @@ PASSING_FILTERS = frozenset({"PASS"})
 # Alleles that are bases. Anything else (the spanning deletion "*", symbolic alleles such
 # as <NON_REF> or <DEL>, breakends) never becomes a mutation.
 _BASE_ALLELE = re.compile(r"^[ACGTN]+$", re.IGNORECASE)
-
-# Sum of AF values allowed above 1.0 before the field is rejected (rounding in the file)
-AF_SUM_TOLERANCE = 0.01
 
 CALLED = "called"
 HETEROPLASMIC = "heteroplasmic"
@@ -82,24 +80,21 @@ def _depth_fractions(ad: Optional[Sequence[Optional[int]]], n_alleles: int) -> O
     return tuple(depth / total for depth in depths)
 
 
-def _af_fractions(af: Optional[Sequence[Optional[float]]], n_alleles: int) -> Optional[tuple]:
-    alt_fractions = _complete(af, n_alleles - 1)
-    if alt_fractions is None:
-        return None
-    alt_total = sum(alt_fractions)
-    if alt_total > 1.0 + AF_SUM_TOLERANCE:
-        return None
-    return (max(0.0, 1.0 - alt_total),) + tuple(alt_fractions)
+def allele_fractions(
+    sample: Any,
+    gt: Tuple[Optional[int], ...],
+    n_alleles: int,
+    caller: str = UNKNOWN_CALLER,
+) -> Optional[Tuple[float, ...]]:
+    """Fraction of each allele, REF first; None if the record does not give them.
 
-
-def allele_fractions(sample: Any, n_alleles: int) -> Optional[Tuple[float, ...]]:
-    """Fraction of each allele, REF first, from FORMAT AD, else FORMAT AF; None if neither.
-
-    INFO AF (a population frequency) is not read.
+    FORMAT AD (read depths) is used first. Without it, the caller's own fraction field
+    is read only for a caller whose meaning is known (``vcf_callers``); FORMAT AF from
+    any other caller is not read. INFO AF (a population frequency) is never read.
     """
     fractions = _depth_fractions(sample.get("AD"), n_alleles)
     if fractions is None:
-        fractions = _af_fractions(sample.get("AF"), n_alleles)
+        fractions = caller_fractions(caller, sample, gt, n_alleles)
     return fractions
 
 
@@ -121,8 +116,8 @@ def _call_from_genotype(gt: Tuple[Optional[int], ...]) -> SiteCall:
     return SiteCall(CALLED, allele_index=index)
 
 
-def interpret_sample(record: Any, sample: Any) -> Optional[SiteCall]:
-    """What the record says about this sample.
+def interpret_sample(record: Any, sample: Any, caller: str = UNKNOWN_CALLER) -> Optional[SiteCall]:
+    """What the record says about this sample, read as ``caller`` writes it.
 
     Returns None when the genotype is missing (``.`` or ``./.``).
     """
@@ -131,7 +126,7 @@ def interpret_sample(record: Any, sample: Any) -> Optional[SiteCall]:
         return None
 
     alleles = (record.ref,) + tuple(record.alts or ())
-    fractions = allele_fractions(sample, len(alleles))
+    fractions = allele_fractions(sample, gt, len(alleles), caller)
     call = _call_from_fractions(fractions) if fractions else _call_from_genotype(gt)
 
     if call.kind == CALLED and not (

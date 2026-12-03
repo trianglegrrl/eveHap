@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optiona
 import pysam
 
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.vcf_callers import caller_from_header
 from evehap.adapters.vcf_calls import (
     HETEROPLASMIC,
     UNOBSERVED,
@@ -58,7 +59,8 @@ class VCFAdapter(InputAdapter):
 
     Extracts allele profiles from VCF by:
     1. Skipping records whose FILTER is not PASS (unless include_filtered)
-    2. Calling the major allele from FORMAT AD or AF when present, else from GT
+    2. Calling the major allele from FORMAT AD, or a known caller's allele fraction
+       (vcf_callers.py), else from GT
     3. Leaving heteroplasmic and ambiguous sites unobserved (see vcf_calls.py)
 
     Positions not in VCF are assumed to match the reference.
@@ -174,7 +176,9 @@ class VCFAdapter(InputAdapter):
             # Find mtDNA contig in VCF (raises if the header declares only other contigs)
             mt_contig = self._find_mtdna_contig(vcf)
 
-            counts = self._read_records(vcf, mt_contig, sample_idx, profile)
+            caller = caller_from_header(vcf.header)
+            profile.metadata["vcf_caller"] = caller
+            counts = self._read_records(vcf, mt_contig, sample_idx, caller, profile)
             profile.metadata["vcf_filtered_records"] = counts.filtered
             profile.metadata["vcf_called_records"] = counts.called
             profile.metadata["vcf_out_of_range_records"] = counts.out_of_range
@@ -192,6 +196,7 @@ class VCFAdapter(InputAdapter):
         vcf: pysam.VariantFile,
         mt_contig: Optional[str],
         sample_idx: int,
+        caller: str,
         profile: AlleleProfile,
     ) -> RecordCounts:
         """Add the sample's calls on the mtDNA contig to the profile being built.
@@ -220,7 +225,8 @@ class VCFAdapter(InputAdapter):
                 for position in _ref_span(record):
                     profile.mark_unobserved(position)
                 continue
-            if self._read_sample(record, record.samples[sample_idx], profile, variant_positions):
+            sample = record.samples[sample_idx]
+            if self._read_sample(record, sample, caller, profile, variant_positions):
                 called += 1
 
         conflicting = 0
@@ -237,6 +243,7 @@ class VCFAdapter(InputAdapter):
         self,
         record: pysam.VariantRecord,
         sample: Any,
+        caller: str,
         profile: AlleleProfile,
         variant_positions: Dict[int, List[AlleleObservation]],
     ) -> bool:
@@ -245,7 +252,7 @@ class VCFAdapter(InputAdapter):
         Returns:
             False if the sample's genotype is missing (``.`` or ``./.``), else True
         """
-        call = interpret_sample(record, sample)
+        call = interpret_sample(record, sample, caller)
         if call is None:
             # No-call: the position is unobserved, never read as reference
             for position in _ref_span(record):

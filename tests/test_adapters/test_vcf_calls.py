@@ -109,9 +109,10 @@ def test_include_filtered_reads_filtered_records(tmp_path):
     assert profile.metadata["vcf_filtered_records"] == 0
 
 
-def _write_af_vcf(path: Path, af: str) -> Path:
+def _write_af_vcf(path: Path, af: str, source: str) -> Path:
     header = [
         "##fileformat=VCFv4.2",
+        source,
         "##contig=<ID=chrM,length=16569>",
         '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
         '##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele fraction">',
@@ -126,11 +127,21 @@ def _write_af_vcf(path: Path, af: str) -> Path:
     ("af", "called", "heteroplasmic"),
     [("0.97", ALT, False), ("0.03", None, False), ("0.4", None, True)],
 )
-def test_format_af_is_used_when_ad_is_absent(tmp_path, af, called, heteroplasmic):
-    path = _write_af_vcf(tmp_path / "s.vcf", af)
+def test_format_af_of_a_known_caller_is_used_when_ad_is_absent(tmp_path, af, called, heteroplasmic):
+    path = _write_af_vcf(tmp_path / "s.vcf", af, "##source=Mutect2")
     profile = VCFAdapter(str(REFERENCE)).extract_profile(str(path))
     assert profile.get_allele(POS) == called
     assert (POS in profile.heteroplasmic_sites) is heteroplasmic
+    assert POS not in profile.unobserved_positions or heteroplasmic
+
+
+@pytest.mark.parametrize("af", ["0.97", "0.03", "0.4"])
+def test_format_af_of_an_unknown_caller_leaves_a_mixed_genotype_unobserved(tmp_path, af):
+    path = _write_af_vcf(tmp_path / "s.vcf", af, "##source=SomeCaller")
+    profile = VCFAdapter(str(REFERENCE)).extract_profile(str(path))
+    assert profile.get_observation(POS) is None
+    assert POS in profile.unobserved_positions
+    assert not profile.heteroplasmic_sites
 
 
 def test_heteroplasmic_site_raises_the_warning_and_leaves_the_call(tmp_path):
