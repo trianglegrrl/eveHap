@@ -82,18 +82,31 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the handler swallows it. Result: `H2a2a1 0.9579 high` (rsrs) or `H77 0.0713 low` (rcrs), coverage 1.0,
   exit 0. The same 11-variant file gives `R 1.0000 high` once indexed. Fix: iterate the file when there is
   no index; raise when no mtDNA contig or no record for the sample is found.
+  _Progress:_ unindexed files are read whole; a header that declares other contigs but not the mtDNA one
+  falls back to matching record names; `.bcf` and `.vcf.bgz` are detected; htslib's missing-index line is
+  no longer printed.
 - [ ] **A3** VCF no-calls and absent records count as reference; coverage is always 1.0 _(PR, PG, PD, AI; reviewer-verified)_  
   `vcf.py:128-132, 151-161`, `profile.py:190-191`: `./.` is skipped, then read as reference because
   `assumes_full_coverage=True`. An all-no-call sample, an empty VCF and a VCF with records only on `chr1`
   all give `H2a2a1 0.9579 high`. Fix: a missing genotype is an unobserved position; report coverage as
   unknown for variant-only input unless the user states completeness (flag, gVCF blocks or callable BED);
   zero called mtDNA records is `NA`.
+  _Progress:_ no-calls are unobserved; zero called records is `NA` with `NO_CALLED_RECORDS` (which tells the
+  user an rCRS-identical sample writes the same file); every no-call is `NA` (`NO_MATCH` replaces
+  `unknown`). Reported coverage for a variant-only VCF is now unknown (empty in TSV, `null` in JSON,
+  "unknown (variant-only VCF)" in text and `info`); scoring still assumes unlisted positions are reference.
+  Records outside 1-16569 are skipped with `OUT_OF_RANGE_RECORDS`. Honouring gVCF blocks or a callable BED
+  remains H1.
 - [ ] **A4** Any ALT allele in a VCF becomes the call, whatever its fraction or FILTER _(PR, PG, PD, AI; reviewer-verified; lead reproduced)_  
   `vcf.py:159-187, 268-280`: only non-reference alleles are stored, so a 3% allele is the major allele and
   no `HETEROPLASMY` warning can fire. A homoplasmic U5a1a1 sample with J1c2 variants at AD 970,30 is called
   `J1c2`; a 98% rCRS sample is called `U5b1 1.0 high`. `FILTER` is never read; `*` and `<NON_REF>` become
   mutations. Fix: build the observation from AD/AF including the reference allele, call the major allele,
   leave sites between two thresholds out of scoring, honour FILTER by default.
+  _Progress:_ AD, then a recognised caller's own fraction (mutserve AF, Mutect2 AF, mity VAF; sources cited
+  in `vcf_callers.py`), else GT; AF from an unrecognised caller is not read. FILTER honoured
+  (`--include-filtered`). Records that name different alleles at one position leave it unobserved.
+  A `GT 0` and a `GT 1` record at one position are not yet detected as disagreeing.
 - [ ] **A5** `--method traversal` returns wrong haplogroups on error-free data _(all five; reviewer-verified; lead reproduced)_  
   `classifier.py:523-641`. Exact recovery 13.0% (rcrs VCF, 797 of 870 wrong calls "high") and 3.5% (rsrs
   VCF) (PD); `L1b1a8 -> H2a2a1g 1.0 high` (PG). `README.md:42` recommends it for ancient DNA, and
@@ -168,6 +181,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `bam.py:136-141`, `vcf.py:306-327`: an hg19 `chrM` BAM (NC_001807, 16,571 bp) is classified in shifted
   coordinates: truth `L3e2b1a1`, called `H2a2a1e`, "11,574 variants", no warning. Fix: check `@SQ LN` and
   `M5`, and the VCF `##contig` length; refuse 16,571 by name or lift over.
+  _Progress:_ VCF half done: a declared mtDNA contig length other than 16,569 is an error naming NC_001807
+  and rCRS. The BAM check remains.
 - [ ] **A19** BAM consensus has no depth or allele-fraction rule _(PR; reviewer-verified for the consequences)_  
   `bam.py:54, 283-295`, `profile.py:50-62`: one read is a call; ties go to the alphabetically first base;
   `adaptive_quality` lowers quality thresholds where coverage is lowest. With 1% read error: 79% exact at
