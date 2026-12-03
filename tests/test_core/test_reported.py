@@ -4,10 +4,19 @@ from __future__ import annotations
 
 import pytest
 
-from evehap.core.backoff import BranchEvidence
+from evehap.core.backoff import BranchEvidence, Placement
 from evehap.core.classifier import KulczynskiScorer
-from evehap.core.reported import coverage_adjusted, lineage_evidence, lineage_score, quality
+from evehap.core.profile import AlleleProfile
+from evehap.core.reported import (
+    coverage_adjusted,
+    lineage_evidence,
+    lineage_score,
+    placed_result,
+    quality,
+)
 from tests.test_core.test_backoff import _tree_and_parents
+
+NO_EVIDENCE = BranchEvidence(support=0, conflict=0, unobserved=0)
 
 
 @pytest.mark.parametrize(
@@ -51,3 +60,26 @@ def test_lineage_evidence_sums_the_branches_below_the_root(tree_type):
         lambda pos, key: (shown[pos] == key) if pos in shown else None,
     )
     assert (evidence.support, evidence.conflict) == (2, 0)
+
+
+@pytest.mark.parametrize(
+    ("start", "best", "tied", "called", "backed_off_from"),
+    [
+        # A tie resolved at the tied nodes' common ancestor, without walking further
+        ("H1", "H1a", ("H1a", "H1b"), "H1", "H1a"),
+        # The walk went above the tied nodes' common ancestor
+        ("H1", "H1a", ("H1a", "H1b"), "H", "H1"),
+        # One best node, backed off from it
+        ("H1a", "H1a", ("H1a",), "H", "H1a"),
+    ],
+)
+def test_every_backed_off_call_names_where_the_back_off_started(
+    start, best, tied, called, backed_off_from
+):
+    tree, _ = _tree_and_parents("rcrs")
+    placement = Placement(node=tree.nodes[called], start=start, best=best, tied=tied)
+    profile = AlleleProfile(sample_id="s", source_format="BAM")
+    result = placed_result(profile, tree, placement, [(n, 0.5) for n in tied], 0.0, NO_EVIDENCE)
+    assert "BACKED_OFF" in result.warnings
+    assert result.backed_off_from == backed_off_from
+    assert result.best_haplogroups == list(tied)

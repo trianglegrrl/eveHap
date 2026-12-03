@@ -125,7 +125,8 @@ def placed_result(
     _describe_mutations(result, tree, node, profile)
     if backed_off:
         result.warnings.append("BACKED_OFF")
-        result.backed_off_from = placement.start if placement.start != called else None
+        # A tie resolved at its common ancestor started from the tied nodes themselves
+        result.backed_off_from = placement.start if placement.start != called else placement.best
         result.best_haplogroups = list(placement.tied)
     return result
 

@@ -81,9 +81,11 @@ class HaplogroupResult:
         damage_filtered: True if the read-level damage filter ran (BAM input)
         damage_masked_bases: Read bases the damage filter ignored; None if it did not run
         damage_stats: Damage statistics if available
-        backed_off_from: Where the back-off started (the best-scoring haplogroup, or the
-            common ancestor of those tied for the best score) when the call is above it;
-            None otherwise
+        backed_off_from: When the call backed off (warning BACKED_OFF), where the back-off
+            started: the common ancestor of the haplogroups tied for the best score (the
+            best-scoring haplogroup itself if there is no tie) when the call is above it,
+            else the best-scoring haplogroup, first in the scorer's order (a tie resolved
+            at its common ancestor); None otherwise
         best_haplogroups: When the call is not a best-scoring haplogroup (warning
             BACKED_OFF), every haplogroup tied for the best score; empty otherwise
     """
