@@ -37,11 +37,19 @@ def right_align_insertion(anchor: int, bases: str, reference: str) -> Tuple[int,
     return anchor, bases
 
 
+def wrap_position(position: int, length: int) -> int:
+    """A 1-based position on the circular genome: ``length + 1`` is 1."""
+    return (position - 1) % length + 1
+
+
 def right_align_deletion(first: int, last: int, reference: str) -> Tuple[int, int]:
     """Move the deletion of reference positions ``first..last`` to its 3'-most placement.
 
     Deleting ``first..last`` gives the same sequence as deleting ``first+1..last+1``
-    whenever the base at ``first`` equals the base after ``last``.
+    whenever the base at ``first`` equals the base after ``last``. The genome is
+    circular, so the base after the last one is position 1: rCRS 16569 and 1 are both
+    G, and ``16569d`` is placed at 1 (TASKS.md A24, owner decision). A placement past
+    the end comes back as ``len(reference) + k``; ``wrap_position`` maps it to ``k``.
 
     Args:
         first: First deleted 1-based position
@@ -49,9 +57,11 @@ def right_align_deletion(first: int, last: int, reference: str) -> Tuple[int, in
         reference: Reference sequence (rCRS)
 
     Returns:
-        (first, last) at the 3'-most placement
+        (first, last) at the 3'-most placement, possibly past ``len(reference)``
     """
-    while last < len(reference) and reference[first - 1] == reference[last]:
+    length = len(reference)
+    turn = first + length - (last - first + 1)  # never move a whole turn
+    while first < turn and reference[(first - 1) % length] == reference[last % length]:
         first, last = first + 1, last + 1
     return first, last
 

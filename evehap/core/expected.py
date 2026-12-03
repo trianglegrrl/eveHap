@@ -25,7 +25,12 @@ the replayed state, not poly by poly, because the tree writes one event as sever
 from dataclasses import dataclass, replace
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from evehap.core.indels import deletion_runs, right_align_deletion, right_align_insertion
+from evehap.core.indels import (
+    deletion_runs,
+    right_align_deletion,
+    right_align_insertion,
+    wrap_position,
+)
 from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
 
 PositionStacks = Dict[int, List[Mutation]]
@@ -155,15 +160,16 @@ def replay_path(
 def _right_aligned_deletions(states: Dict[int, Mutation], reference: str) -> Dict[int, Mutation]:
     """``states`` with each run of deleted positions at its 3'-most placement.
 
-    A run is left where it is if moving it would cross a position with another state.
+    A run is left where it is if moving it would cross a position with another state,
+    or a deleted position across the origin (runs are not joined across 16569/1).
     """
     moved = {p: m for p, m in states.items() if m.derived != DELETED}
     for first, last in deletion_runs(p for p, m in states.items() if m.derived == DELETED):
         start, end = right_align_deletion(first, last, reference)
-        if any(p in moved for p in range(first, end + 1)):
+        if any(wrap_position(p, len(reference)) in states for p in range(last + 1, end + 1)):
             start = first
         for offset, position in enumerate(range(first, last + 1)):
-            new = start + offset
+            new = wrap_position(start + offset, len(reference))
             moved[new] = states[position]
             if new != position:
                 notation = f"{new}d"

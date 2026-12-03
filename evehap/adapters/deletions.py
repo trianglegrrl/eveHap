@@ -7,7 +7,7 @@ the placement rule is in ``evehap.core.indels``.
 from dataclasses import replace
 from typing import AbstractSet, Dict
 
-from evehap.core.indels import deletion_runs, right_align_deletion
+from evehap.core.indels import deletion_runs, right_align_deletion, wrap_position
 from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleObservation
 
@@ -21,7 +21,8 @@ def right_align_deleted(
     """A copy of ``observed`` with each run of deleted positions at its 3'-most placement.
 
     The aligner may open a gap anywhere in a repeat, and a normalising variant caller
-    writes its 5' end (8272-8280 for PhyloTree's 8281-8289d). The run moves only across
+    writes its 5' end (8272-8280 for PhyloTree's 8281-8289d), and may pass 16569 into 1
+    (``evehap.core.indels.right_align_deletion``). The run moves only across
     positions the sample shows in the reference state, so the shift is checked against
     the sample's own sequence: it stops before a substitution or an unobserved position
     (N9b4's deletion, written at 16184, moves to 16187 and stops beside its 16188T), and
@@ -47,21 +48,25 @@ def right_align_deleted(
             return not observed[position].is_variant
         return absent_is_reference
 
+    def wrap(position: int) -> int:
+        return wrap_position(position, len(reference))
+
     result = dict(observed)
     deleted = [p for p, obs in observed.items() if obs.major_allele == DELETED]
     for first, last in deletion_runs(deleted):
         _, furthest = right_align_deletion(first, last, reference)
         # An unobserved position just before the run may belong to the same event
-        if first - 1 in unobserved:
+        if wrap(first - 1) in unobserved:
             continue
         end = last
-        while end < furthest and plain(end + 1):
+        while end < furthest and plain(wrap(end + 1)):
             end += 1
         start = first + end - last
         if start == first:
             continue
         template = observed[first]
-        old, new = set(range(first, last + 1)), set(range(start, end + 1))
+        old = set(range(first, last + 1))
+        new = {wrap(p) for p in range(start, end + 1)}
         for p in old - new:
             if absent_is_reference:
                 del result[p]
