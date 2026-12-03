@@ -108,29 +108,55 @@ def write_bam(path: Path, hap: Haplotype, depth: int = 10, read_length: int = 10
     return Path(path)
 
 
-# A typical double-stranded ancient library: C>T at the first read bases, decaying inward
-# (Briggs et al. 2007, PNAS 104:14616; mapDamage profiles), and G>A mirrored at the 3' end.
+# A typical double-stranded ancient library: C>T at a molecule's first bases, decaying inward
+# (Briggs et al. 2007, PNAS 104:14616; mapDamage profiles), and G>A mirrored at its 3' end.
 TERMINAL_DAMAGE = (0.30, 0.15, 0.08, 0.04, 0.02)
 
+_COMPLEMENT = str.maketrans("ACGTN", "TGCAN")
 
-def deaminate(window: Sequence[Column], rates: Sequence[float], rng: random.Random) -> list[Column]:
-    """Deaminate a read's bases, in reference orientation, as a double-stranded library does.
 
-    A read's 5' end shows C>T and its 3' end G>A. In a BAM a reverse read is stored
-    reverse-complemented, so its 5' C>T is a G>A at the right end of the alignment and its
-    3' G>A a C>T at the left end: on both strands, C>T sits at the alignment's left end
-    and G>A at its right end, ``rates[i]`` at the i-th base from that end.
+def reverse_complement(bases: str) -> str:
+    """The other strand, read 5' to 3'."""
+    return bases.translate(_COMPLEMENT)[::-1]
+
+
+def damage_molecule(molecule: str, rates: Sequence[float], rng: random.Random) -> str:
+    """Deaminate a molecule read 5' to 3', as a double-stranded library shows it.
+
+    A C at the i-th base from the 5' end reads T at ``rates[i]``. At the 3' end the
+    library copies the complementary strand, whose 5' C>T shows as G>A: a G at the i-th
+    base from the 3' end reads A at ``rates[i]``.
+    """
+    bases = list(molecule)
+    for i, rate in enumerate(rates[: len(bases)]):
+        if bases[i] == "C" and rng.random() < rate:
+            bases[i] = "T"
+    for i, rate in enumerate(rates[: len(bases)]):
+        j = len(bases) - 1 - i
+        if bases[j] == "G" and rng.random() < rate:
+            bases[j] = "A"
+    return "".join(bases)
+
+
+def deaminate(
+    window: Sequence[Column], rates: Sequence[float], rng: random.Random, reverse: bool
+) -> list[Column]:
+    """Deaminate a read's molecule in its own orientation, then store it as an aligner does.
+
+    The read's bases are taken from the window (reference orientation); a reverse-strand
+    molecule is their reverse complement. The molecule is damaged 5' to 3'
+    (``damage_molecule``) and a reverse one stored reverse-complemented again. Nothing
+    here assumes where the damage ends up in reference orientation: that is what the
+    damage estimate and filter are tested on.
     """
     based = [i for i, (_, base) in enumerate(window) if base is not None]
+    stored = "".join(str(window[i][1]) for i in based)
+    molecule = reverse_complement(stored) if reverse else stored
+    molecule = damage_molecule(molecule, rates, rng)
+    stored = reverse_complement(molecule) if reverse else molecule
     out = list(window)
-    for depth_in, idx in enumerate(based[: len(rates)]):
-        pos, base = out[idx]
-        if base == "C" and rng.random() < rates[depth_in]:
-            out[idx] = (pos, "T")
-    for depth_in, idx in enumerate(reversed(based[-len(rates) :] if rates else [])):
-        pos, base = out[idx]
-        if base == "G" and rng.random() < rates[depth_in]:
-            out[idx] = (pos, "A")
+    for idx, base in zip(based, stored):
+        out[idx] = (out[idx][0], base)
     return out
 
 
@@ -167,7 +193,8 @@ def write_damaged_bam(
         for k, start in enumerate(starts):
             window = _trim(columns[start : start + read_length])
             if window:
-                damaged = add_errors(deaminate(window, rates, rng), error_rate, rng)
-                _write_read(out, k, damaged, rng.random() < reverse_fraction, md)
+                reverse = rng.random() < reverse_fraction
+                damaged = add_errors(deaminate(window, rates, rng, reverse), error_rate, rng)
+                _write_read(out, k, damaged, reverse, md)
     pysam.index(str(path))
     return Path(path)
