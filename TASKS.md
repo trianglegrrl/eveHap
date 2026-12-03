@@ -57,6 +57,20 @@ Made by the owner on 2026-12-02, after the review:
 - **Work happens on `review-fixes`**, one task per commit, failing test first. Nothing is pushed without the
   owner's say-so.
 
+Made by the owner on 2026-12-03, after the review of the damage and BAM batch:
+
+- **`--min-depth` stays at 1 (A19).**
+- **The damage verdict for no excess reads "no terminal damage detected"**, not "consistent with modern DNA"
+  (A14): a UDG-treated ancient library shows none either.
+- **The read-end filter stays reference-free (A7):** it drops every T at a read's left end and every A at
+  its right end, whatever rCRS has there.
+- **A library-type option is added for 1.0.0 (H6):** single-stranded libraries carry C>T at both ends, and
+  the estimate and the filter must follow the library.
+- **An HSD line with no range still has its deletions moved to the tree's placement (A24)**, unless a
+  variant listed on the line is in the way: reporting a deletion means that stretch was sequenced.
+- **CRAM is decoded with the bundled rCRS under the file's own contig name (B15)** once the contig has been
+  checked to be rCRS, so no `--reference` is needed; to be confirmed first on a 1000 Genomes CRAM.
+
 Open, for the owner:
 
 - **Which reduced list gates 1.0.0.** yallHap shipped 2.0.0 after a reduced list; the same choice applies
