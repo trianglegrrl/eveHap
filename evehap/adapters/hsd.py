@@ -263,19 +263,19 @@ class HSDAdapter(InputAdapter):
 
         sample_data = samples_data[target_id]
         observed_range = parse_range(sample_data["range"])
+        if self.fill_reference and self.reference_path:
+            observed_range = frozenset(range(1, MTDNA_LENGTH + 1))
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
         variant_positions, inserted, skipped = self._read_polymorphisms(
-            sample_data.get("polymorphisms", [])
+            sample_data.get("polymorphisms", []), observed_range or frozenset()
         )
         # HSD lists insertions like any variant: an observed anchor without one has none
         profile.observes_insertions = True
         for anchor, by_index in inserted.items():
             profile.add_insertion(anchor, "".join(by_index[i] for i in sorted(by_index)))
 
-        if self.fill_reference and self.reference_path:
-            observed_range = frozenset(range(1, MTDNA_LENGTH + 1))
-        elif observed_range is None:
+        if observed_range is None:
             profile.input_warnings.append(NO_RANGE_WARNING)
         for obs in self._observations(variant_positions, observed_range):
             profile.add_observation(obs)
@@ -284,10 +284,15 @@ class HSDAdapter(InputAdapter):
         return profile
 
     def _read_polymorphisms(
-        self, polymorphisms: List[str]
+        self, polymorphisms: List[str], observed_range: FrozenSet[int]
     ) -> Tuple[Dict[int, AlleleObservation], Dict[int, Dict[int, str]], int]:
         """Substitution and deletion observations by position, inserted bases by anchor and
-        index, and the number of polymorphisms skipped (unreadable or outside 1-16569)."""
+        index, and the number of polymorphisms skipped (unreadable or outside 1-16569).
+
+        A deletion is moved towards its 3'-most placement only across unlisted positions
+        inside ``observed_range`` (empty when the line gives no range), the only ones known
+        to be reference (TASKS.md A24).
+        """
         rcrs = rcrs_sequence()
         variants: Dict[int, AlleleObservation] = {}
         inserted: Dict[int, Dict[int, str]] = {}
@@ -322,7 +327,8 @@ class HSDAdapter(InputAdapter):
                 alleles={DELETED: 1.0},
                 source=self.format_name,
             )
-        return right_align_deleted(variants, rcrs, True), inserted, skipped
+        outside = frozenset(range(1, MTDNA_LENGTH + 1)) - observed_range
+        return right_align_deleted(variants, rcrs, True, outside), inserted, skipped
 
     def _observations(
         self, variants: Dict[int, AlleleObservation], observed_range: Optional[FrozenSet[int]]
