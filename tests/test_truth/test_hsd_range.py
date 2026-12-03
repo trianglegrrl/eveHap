@@ -155,3 +155,19 @@ def test_parse_range_unknown(text):
 def test_parse_range_rejects_bad_ranges(text):
     with pytest.raises(ValueError):
         hsd.parse_range(text)
+
+
+@pytest.mark.parametrize("text", ["16024 16569", "1-576;16024 16569", "16024  16569, 1-576"])
+def test_parse_range_rejects_two_positions_separated_by_whitespace(text):
+    """``16024 16569`` is a range with its ``-`` lost, not two positions: reading it as two
+    positions classified the sample on 2 of 16,569 positions (TOO_FEW_SITES, exit 0)."""
+    with pytest.raises(ValueError, match="16024 +16569"):
+        hsd.parse_range(text)
+
+
+def test_a_range_written_without_its_dash_is_reported_for_its_sample(tmp_path):
+    path = tmp_path / "s1.hsd"
+    path.write_text("s1\t16024 16569\t?\t16129A\t16223T\n")
+    run = classify([path], "rcrs")
+    assert all(row.sample_id != "s1" for row in run.rows)
+    assert "16024 16569" in run.stderr

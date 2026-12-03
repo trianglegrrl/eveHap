@@ -35,6 +35,9 @@ RANGE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
 # Between range segments: ";" (Haplogrep), "," or whitespace; spaces around "-" are dropped
 RANGE_SEPARATOR = re.compile(r"[;,\s]+")
 RANGE_DASH = re.compile(r"\s*-\s*")
+# Two single positions with only whitespace between them: a range whose "-" was lost
+# ("16024 16569"), not two positions
+RANGE_LOST_DASH = re.compile(r"(?<![\d-])(\d+)\s+(\d+)(?![\d-])")
 
 # QC warning codes this adapter raises (keys of evehap.output.result.QC_WARNINGS)
 NO_RANGE_WARNING = "HSD_NO_RANGE"
@@ -92,14 +95,24 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
     single position. A segment whose start is after its end wraps through 16569/1
     (``16024-576``), as the control region does on the circular genome. The spellings
     Haplogrep writes and hand-edited files carry are accepted: a trailing ``;``,
-    surrounding quotes, commas or spaces between segments, spaces around ``-``.
+    surrounding quotes, commas or spaces between segments, spaces around ``-``. Two single
+    positions with only whitespace between them (``16024 16569``) are a range that lost its
+    ``-`` and are refused, not read as two positions.
 
     Raises:
-        ValueError: If a segment is not a position or range within 1-16569
+        ValueError: If a segment is not a position or range within 1-16569, or two single
+            positions are separated by whitespace alone
     """
     text = text.strip().strip("\"'").strip()
     if text in UNKNOWN_RANGES:
         return None
+    lost_dash = RANGE_LOST_DASH.search(RANGE_DASH.sub("-", text))
+    if lost_dash is not None:
+        raise ValueError(
+            f"Cannot read HSD range {text!r}: {lost_dash.group(0)!r} is two positions with "
+            f"only a space between them; write a range as {lost_dash.group(1)}-"
+            f"{lost_dash.group(2)}, and separate segments with ';'"
+        )
     positions: Set[int] = set()
     segments = RANGE_SEPARATOR.split(RANGE_DASH.sub("-", text))
     for segment in (part for part in segments if part):
