@@ -33,11 +33,21 @@ def _reads_up_to(source: Path, path: Path, last_position: int) -> Path:
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_hsd_with_only_an_uninformative_variant_is_not_called(tmp_path, tree_type):
-    """16519C is in no tree: nothing observed can tell rCRS from any other node."""
+    """16519C is in no tree. With no range nothing else is observed, so nothing can tell
+    rCRS from any other node. (With the range 1-16569 every other position is observed as
+    rCRS: see the next test, TASKS.md A6.)"""
+    path = tmp_path / "s.hsd"
+    path.write_text("s\t?\t?\t16519C\n")
+    rows = classify([path], tree_type).rows
+    assert [(row.haplogroup, row.quality) for row in rows] == [("NA", "low")]
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_full_range_hsd_with_only_an_uninformative_variant_is_rcrs(tmp_path, tree_type):
     path = tmp_path / "s.hsd"
     path.write_text("s\t1-16569\t?\t16519C\n")
     rows = classify([path], tree_type).rows
-    assert [(row.haplogroup, row.quality) for row in rows] == [("NA", "low")]
+    assert [(row.haplogroup, row.quality) for row in rows] == [(RCRS_NODE, "high")]
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])

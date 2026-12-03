@@ -1,0 +1,105 @@
+"""The HSD range column says which positions were observed (TASKS.md A6, B13).
+
+Inside the range a position that is not listed is reference; outside it, unobserved. A
+missing range leaves only the listed polymorphisms observed, with a warning.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from evehap.adapters import hsd
+from tests.truth.cli import classify
+from tests.truth.haplotype import all_haplotypes
+from tests.truth.tree import load_tree
+from tests.truth.writers import hsd_tokens, write_hsd
+
+CONTROL_REGION = "16024-16569;1-576"
+CONTROL_REGION_LENGTH = (16569 - 16024 + 1) + 576
+# Substitutions, a 9-bp deletion (B4) and an insertion (C4a'b'c)
+NODES = ("H", "J1c2", "L3e2", "U5b1", "B4", "C4a'b'c")
+
+
+def _in_control_region(token: str) -> bool:
+    position = int("".join(c for c in token.split(".")[0] if c.isdigit()))
+    return position >= 16024 or position <= 576
+
+
+def _write(path: Path, sample_id: str, coverage_range: str, tokens) -> Path:
+    path.write_text("\t".join([sample_id, coverage_range, "?", *tokens]) + "\n")
+    return path
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_full_range_hsd_gives_the_node(tmp_path, tree_type):
+    haps = all_haplotypes(tree_type)
+    paths = [
+        write_hsd(tmp_path / f"n{i}.hsd", [(f"n{i}", haps[node])]) for i, node in enumerate(NODES)
+    ]
+    rows = classify(paths, tree_type).rows
+    assert [row.haplogroup for row in rows] == list(NODES)
+    # Everything but rCRS's N at 3107 and the deleted positions
+    assert all(row.coverage_fraction > 0.999 for row in rows)
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_full_range_hsd_without_polymorphisms_is_rcrs(tmp_path, tree_type):
+    rows = classify([_write(tmp_path / "s.hsd", "s", "1-16569", [])], tree_type).rows
+    assert [(row.haplogroup, row.quality) for row in rows] == [("H2a2a1", "high")]
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+@pytest.mark.parametrize("node", ["J1c2", "B4", "L3e2", "U5b1"])
+def test_control_region_hsd_is_not_called_below_what_it_shows(tmp_path, tree_type, node):
+    tokens = [t for t in hsd_tokens(all_haplotypes(tree_type)[node]) if _in_control_region(t)]
+    row = classify([_write(tmp_path / "s.hsd", "s", CONTROL_REGION, tokens)], tree_type).rows[0]
+    tree = load_tree(tree_type)
+    assert row.haplogroup == "NA" or row.haplogroup in tree.phylogenetic_ancestors_or_self(node)
+    assert row.quality != "high"
+    assert row.coverage_fraction == pytest.approx(CONTROL_REGION_LENGTH / 16569, abs=1e-4)
+
+
+@pytest.mark.parametrize("missing", ["", "?"])
+def test_missing_range_reads_only_the_listed_polymorphisms_and_says_so(tmp_path, missing):
+    tokens = hsd_tokens(all_haplotypes("rcrs")["J1c2"])
+    row = classify([_write(tmp_path / "s.hsd", "s", missing, tokens)], "rcrs").rows[0]
+    assert "HSD_NO_RANGE" in row.warnings.split(";")
+    assert row.coverage_fraction == pytest.approx(len(tokens) / 16569, abs=1e-4)
+
+
+def test_out_of_range_insertion_is_skipped_not_the_sample(tmp_path):
+    """TASKS.md B13: 16600.1A used to fail the whole sample."""
+    tokens = [*hsd_tokens(all_haplotypes("rcrs")["J1c2"]), "16600.1A", "bogus"]
+    run = classify([_write(tmp_path / "s.hsd", "s", "1-16569", tokens)], "rcrs")
+    assert run.exit_code == 0, run.stderr
+    assert [row.haplogroup for row in run.rows] == ["J1c2"]
+    assert "HSD_SKIPPED_POLYS" in run.rows[0].warnings.split(";")
+
+
+@pytest.mark.parametrize(
+    ("text", "first", "last", "size"),
+    [
+        ("1-16569", 1, 16569, 16569),
+        ("16024-16569;1-576", 1, 16569, CONTROL_REGION_LENGTH),
+        ("16024-16569; 1-576", 1, 16569, CONTROL_REGION_LENGTH),
+        ("16024-576", 1, 16569, CONTROL_REGION_LENGTH),
+        ("73", 73, 73, 1),
+    ],
+)
+def test_parse_range(text, first, last, size):
+    positions = hsd.parse_range(text)
+    assert positions is not None
+    assert (min(positions), max(positions), len(positions)) == (first, last, size)
+
+
+@pytest.mark.parametrize("text", ["", "?", "  "])
+def test_parse_range_unknown(text):
+    assert hsd.parse_range(text) is None
+
+
+@pytest.mark.parametrize("text", ["0-100", "1-16570", "a-b", "100-"])
+def test_parse_range_rejects_bad_ranges(text):
+    with pytest.raises(ValueError):
+        hsd.parse_range(text)

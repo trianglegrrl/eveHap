@@ -31,6 +31,12 @@ QC_WARNINGS = {
         "The best-scoring haplogroup's own defining sites were not observed (or were tied "
         "with other branches); the call is the deepest ancestor the data supports"
     ),
+    "HSD_NO_RANGE": (
+        "The HSD line gives no range: only its listed polymorphisms are read as observed"
+    ),
+    "HSD_SKIPPED_POLYS": (
+        "HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped"
+    ),
     "TOO_FEW_SITES": "Too few informative tree positions observed - no haplogroup called",
     "NO_SUPPORTED_NODE": (
         "No haplogroup on the best-scoring path has an observed defining site - no "

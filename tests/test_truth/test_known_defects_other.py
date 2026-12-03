@@ -1,5 +1,5 @@
-"""Known wrong FASTA, HSD and BAM results (TASKS.md A1, A6, A11, B3, B4), asserted correct.
-Those still wrong are strict expected failures."""
+"""Known wrong FASTA and BAM results (TASKS.md A1, A11, B3, B4), asserted correct. Those still
+wrong are strict expected failures. The full-range HSD cases (A6) are in test_hsd_range.py."""
 
 from __future__ import annotations
 
@@ -12,12 +12,11 @@ from tests.truth.cli import classify
 from tests.truth.haplotype import DATA_DIR, all_haplotypes
 from tests.truth.selection import random_simple_nodes
 from tests.truth.tree import load_tree
-from tests.truth.writers import write_fasta, write_hsd
+from tests.truth.writers import write_fasta
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 MASKED_FRACTION = 0.5
 MASKED_NODES = 3
-A6_REASON = "TASKS.md A6: HSD range ignored; unlisted sites unobserved"
 
 
 def _mask(sequence: str, rng: random.Random) -> str:
@@ -52,20 +51,6 @@ def test_six_read_bam_gets_no_terminal_haplogroup():
     call = run.rows[0].haplogroup
     has_children = any(node.parent == call for node in tree.nodes.values())
     assert call == "NA" or has_children, f"terminal haplogroup {call} from 6 reads"
-
-
-@pytest.mark.parametrize(
-    ("tree_type", "node"),
-    [
-        pytest.param(tree_type, node, marks=pytest.mark.xfail(strict=True, reason=A6_REASON))
-        for tree_type, node in [("rcrs", "H"), ("rcrs", "J1c2"), ("rsrs", "H")]
-    ]
-    + [("rsrs", "J1c2")],
-)
-def test_full_range_hsd_gives_the_node(tmp_path, tree_type, node):
-    path = write_hsd(tmp_path / "s.hsd", [("s", all_haplotypes(tree_type)[node])])
-    rows = classify([path], tree_type).rows
-    assert [row.haplogroup for row in rows] == [node]
 
 
 def test_bundled_rcrs_fasta_is_h2a2a1():

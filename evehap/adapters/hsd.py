@@ -9,7 +9,7 @@ HSD files contain tab-delimited polymorphism data with notation like:
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.deletions import right_align_deleted
@@ -29,6 +29,13 @@ INSERT_PATTERN = re.compile(r"^(\d+)\.(\d+)([ACGT]+)$", re.IGNORECASE)
 
 # Deletion: position(s) + d/del/DEL (e.g., "523d", "523DEL", "8281-8289d")
 DELETE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?[dD](?:EL)?$", re.IGNORECASE)
+
+# One segment of the range column: "16024-16569" or "73"
+RANGE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
+
+# QC warning codes this adapter raises (keys of evehap.output.result.QC_WARNINGS)
+NO_RANGE_WARNING = "HSD_NO_RANGE"
+SKIPPED_WARNING = "HSD_SKIPPED_POLYS"
 
 
 def parse_polymorphism(poly_str: str) -> Tuple[int, Optional[str], Optional[str], str]:
@@ -69,6 +76,40 @@ def parse_polymorphism(poly_str: str) -> Tuple[int, Optional[str], Optional[str]
         return start_pos, None, None, "deletion"
 
     raise ValueError(f"Cannot parse polymorphism: {poly_str}")
+
+
+#: Range column values that say nothing about which positions were observed
+UNKNOWN_RANGES = frozenset({"", "?", "."})
+
+
+def parse_range(text: str) -> Optional[FrozenSet[int]]:
+    """Positions an HSD range column covers, or None if it gives no range.
+
+    Segments are separated by ``;`` (``16024-16569;1-576``); each is ``start-end`` or a
+    single position. A segment whose start is after its end wraps through 16569/1
+    (``16024-576``), as the control region does on the circular genome.
+
+    Raises:
+        ValueError: If a segment is not a position or range within 1-16569
+    """
+    text = text.strip()
+    if text in UNKNOWN_RANGES:
+        return None
+    positions: Set[int] = set()
+    for segment in (part.strip() for part in text.split(";")):
+        match = RANGE_PATTERN.match(segment)
+        if match is None:
+            raise ValueError(f"Cannot read HSD range {text!r}: segment {segment!r}")
+        start = int(match.group(1))
+        end = int(match.group(2)) if match.group(2) else start
+        if not (1 <= start <= MTDNA_LENGTH and 1 <= end <= MTDNA_LENGTH):
+            raise ValueError(f"HSD range {text!r} is outside 1-{MTDNA_LENGTH}")
+        if start <= end:
+            positions.update(range(start, end + 1))
+        else:
+            positions.update(range(start, MTDNA_LENGTH + 1))
+            positions.update(range(1, end + 1))
+    return frozenset(positions)
 
 
 def deleted_positions(poly_str: str) -> range:
@@ -180,8 +221,12 @@ class HSDAdapter(InputAdapter):
     ) -> AlleleProfile:
         """Extract profile from HSD file.
 
-        Parses polymorphism notation and converts to AlleleObservations.
-        Optionally fills in reference positions for unspecified locations.
+        Parses polymorphism notation and converts to AlleleObservations. Positions in the
+        sample's range that are not listed are reference; positions outside it are
+        unobserved (TASKS.md A6). With no range (empty or ``?``) only the listed
+        polymorphisms are observed and the profile carries HSD_NO_RANGE. Polymorphisms that
+        cannot be read or lie outside 1-16569 are skipped with HSD_SKIPPED_POLYS (B13).
+        ``fill_reference`` treats every position as observed, whatever the range.
 
         Args:
             file_path: Path to HSD file
@@ -193,7 +238,7 @@ class HSDAdapter(InputAdapter):
 
         Raises:
             FileNotFoundError: If HSD file doesn't exist
-            ValueError: If sample not found in HSD
+            ValueError: If sample not found in HSD, or its range cannot be read
         """
         hsd_path = Path(file_path)
         if not hsd_path.exists():
@@ -217,99 +262,86 @@ class HSDAdapter(InputAdapter):
             target_id = sample_id
 
         sample_data = samples_data[target_id]
+        observed_range = parse_range(sample_data["range"])
 
-        # Create profile
-        profile = AlleleProfile(
-            sample_id=target_id,
-            source_format=self.format_name,
+        profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
+        variant_positions, inserted, skipped = self._read_polymorphisms(
+            sample_data.get("polymorphisms", [])
         )
+        # HSD lists insertions like any variant: an observed anchor without one has none
+        profile.observes_insertions = True
+        for anchor, by_index in inserted.items():
+            profile.add_insertion(anchor, "".join(by_index[i] for i in sorted(by_index)))
 
-        # Load reference if needed
-        ref_sequence: Optional[str] = None
         if self.fill_reference and self.reference_path:
-            ref_sequence = self._load_reference()
+            observed_range = frozenset(range(1, MTDNA_LENGTH + 1))
+        elif observed_range is None:
+            profile.input_warnings.append(NO_RANGE_WARNING)
+        for obs in self._observations(variant_positions, observed_range):
+            profile.add_observation(obs)
+        if skipped:
+            profile.input_warnings.append(SKIPPED_WARNING)
+        return profile
 
-        # Parse polymorphisms
-        variant_positions: Dict[int, AlleleObservation] = {}
+    def _read_polymorphisms(
+        self, polymorphisms: List[str]
+    ) -> Tuple[Dict[int, AlleleObservation], Dict[int, Dict[int, str]], int]:
+        """Substitution and deletion observations by position, inserted bases by anchor and
+        index, and the number of polymorphisms skipped (unreadable or outside 1-16569)."""
+        rcrs = rcrs_sequence()
+        variants: Dict[int, AlleleObservation] = {}
         inserted: Dict[int, Dict[int, str]] = {}
         deleted: List[int] = []
-
-        for poly in sample_data.get("polymorphisms", []):
+        skipped = 0
+        for poly in polymorphisms:
             try:
                 pos, ref, alt, ptype = parse_polymorphism(poly)
-
-                if ptype == "substitution" and alt:
-                    # Determine reference allele
-                    if ref is None and ref_sequence and 0 < pos <= len(ref_sequence):
-                        ref = ref_sequence[pos - 1].upper()
-                    elif ref is None:
-                        ref = "N"  # Unknown reference
-
-                    obs = AlleleObservation(
-                        position=pos,
-                        ref_allele=ref,
-                        alleles={alt: 1.0},
-                        depth=None,
-                        quality=None,
-                        source=self.format_name,
-                    )
-                    variant_positions[pos] = obs
-
-                elif ptype == "insertion" and alt:
-                    # Bases inserted after the anchor, assembled by index below
-                    inserted.setdefault(pos, {})[insertion_index(poly)] = alt
-
-                elif ptype == "deletion":
-                    # Placed once all are read: a run is one event (see below).
-                    # Out of range is skipped, as an unparseable token is.
-                    span = deleted_positions(poly)
-                    if 1 <= span[0] and span[-1] <= MTDNA_LENGTH:
-                        deleted.extend(span)
-
             except ValueError:
-                # Skip unparseable polymorphisms
+                skipped += 1
                 continue
-
+            span = deleted_positions(poly) if ptype == "deletion" else range(pos, pos + 1)
+            if not (1 <= span[0] and span[-1] <= MTDNA_LENGTH):
+                skipped += 1
+            elif ptype == "substitution" and alt:
+                variants[pos] = AlleleObservation(
+                    position=pos,
+                    ref_allele=ref or rcrs[pos - 1],
+                    alleles={alt: 1.0},
+                    source=self.format_name,
+                )
+            elif ptype == "insertion" and alt:
+                inserted.setdefault(pos, {})[insertion_index(poly)] = alt
+            elif ptype == "deletion":
+                deleted.extend(span)
         # Each run of deleted positions at its 3'-most placement in rCRS, where the tree's
-        # deletions are compared; unlisted positions are reference (evehap.core.indels)
-        rcrs = rcrs_sequence()
+        # deletions are compared (evehap.core.indels)
         for pos in deleted:
-            variant_positions[pos] = AlleleObservation(
+            variants[pos] = AlleleObservation(
                 position=pos,
                 ref_allele=rcrs[pos - 1],
                 alleles={DELETED: 1.0},
                 source=self.format_name,
             )
-        variant_positions = right_align_deleted(variant_positions, rcrs, True)
+        return right_align_deleted(variants, rcrs, True), inserted, skipped
 
-        # HSD lists insertions like any variant: an anchor without one has none
-        profile.observes_insertions = True
-        for anchor, by_index in inserted.items():
-            profile.add_insertion(anchor, "".join(by_index[i] for i in sorted(by_index)))
-
-        # Fill in reference positions if requested
-        if self.fill_reference and ref_sequence:
-            for pos_1based in range(1, len(ref_sequence) + 1):
-                if pos_1based in variant_positions:
-                    profile.add_observation(variant_positions[pos_1based])
-                else:
-                    ref_base = ref_sequence[pos_1based - 1].upper()
-                    if ref_base in "ACGT":
-                        obs = AlleleObservation(
-                            position=pos_1based,
-                            ref_allele=ref_base,
-                            alleles={ref_base: 1.0},
-                            depth=None,
-                            quality=None,
-                            source="reference",
-                        )
-                        profile.add_observation(obs)
-        else:
-            # Just add variant positions
-            for obs in variant_positions.values():
-                profile.add_observation(obs)
-
-        return profile
+    def _observations(
+        self, variants: Dict[int, AlleleObservation], observed_range: Optional[FrozenSet[int]]
+    ) -> List[AlleleObservation]:
+        """The listed variants, and the reference base at every other position in the range
+        (TASKS.md A6). With no range, only the listed variants are observed."""
+        if observed_range is None:
+            return list(variants.values())
+        rcrs = rcrs_sequence()
+        observations = list(variants.values())
+        for pos in sorted(observed_range - variants.keys()):
+            base = rcrs[pos - 1]
+            if base in "ACGT":
+                observations.append(
+                    AlleleObservation(
+                        position=pos, ref_allele=base, alleles={base: 1.0}, source="reference"
+                    )
+                )
+        return observations
 
     def _parse_hsd(self, file_path: str) -> Dict[str, Dict]:
         """Parse HSD file into dictionary.

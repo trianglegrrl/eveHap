@@ -47,7 +47,8 @@ def _all_missing_vcf(tmp_path: Path) -> Path:
     ("write", "warning"),
     [
         (_all_n_fasta, "NO_DATA"),
-        (_hsd_without_polymorphisms, "NO_DATA"),
+        # The HSD line also has no range, which it says (TASKS.md A6)
+        (_hsd_without_polymorphisms, "NO_DATA;HSD_NO_RANGE"),
         (_microarray_without_mt_rows, "NO_DATA"),
         (_header_only_vcf, "NO_CALLED_RECORDS"),
         (_all_missing_vcf, "NO_CALLED_RECORDS"),
