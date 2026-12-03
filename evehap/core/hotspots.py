@@ -1,0 +1,94 @@
+"""Recurrent hotspot polys left out of classification (TASKS.md A20).
+
+Haplogrep excludes these from every sample before classifying: length variants in the
+poly-C and AC tracts, and 16519C, which arise again and again in every lineage and which
+PhyloTree does not use to define haplogroups. The exact polys are excluded, not their
+positions: 16519A, 16193T, 309d, 16182T and 16183G are tree polys at the same positions.
+"""
+
+import re
+from typing import Iterable, Tuple
+
+from evehap.core.indels import right_align_insertion
+from evehap.core.polys import DELETED
+from evehap.core.profile import AlleleProfile
+from evehap.core.roots import rcrs_sequence
+
+# Haplogrep 3's list for PhyloTree 17 (the ``hotspots:`` entry of its tree file, shipped
+# in this repository as data/phylotree/phylotree-fu-rcrs.yaml; Weissensteiner et al. 2016,
+# Nucleic Acids Res 44:W58)
+HAPLOGREP_HOTSPOTS: Tuple[str, ...] = (
+    "315.1C",
+    "309.1C",
+    "309.1CC",
+    "523d",
+    "524d",
+    "524.1AC",
+    "524.1ACAC",
+    "3107d",
+    "16182C",
+    "16183C",
+    "16193.1C",
+    "16193.1CC",
+    "16519C",
+)
+
+# QC warning on a result whose sample showed a hotspot poly (output/result.py)
+HOTSPOT_WARNING = "HOTSPOT_VARIANT"
+
+# 16519C, 523d, 315.1C, 524.1AC: position, then a base, "d", or ".1" and inserted bases
+_HOTSPOT = re.compile(r"^(\d+)(?:([ACGT])|(d)|\.1([ACGT]+))$")
+_SITE, _INSERTION = "site", "insertion"
+
+
+def _parse(poly: str) -> Tuple[int, str, str]:
+    """(position, kind, bases) of a hotspot poly; an insertion is at its 3'-most anchor.
+
+    Raises:
+        ValueError: If ``poly`` is not a substitution, a one-position deletion or an
+            insertion after its position
+    """
+    match = _HOTSPOT.match(poly)
+    if match is None:
+        raise ValueError(f"Cannot read hotspot poly {poly!r}")
+    position, base, deleted, inserted = match.groups()
+    if inserted:
+        anchor, bases = right_align_insertion(int(position), inserted, rcrs_sequence())
+        return anchor, _INSERTION, bases
+    return int(position), _SITE, DELETED if deleted else base
+
+
+def _shown(profile: AlleleProfile, hotspot: Tuple[int, str, str]) -> bool:
+    """Whether the profile shows the parsed hotspot poly."""
+    position, kind, bases = hotspot
+    if kind == _INSERTION:
+        return profile.insertions.get(position) == bases
+    return profile.get_allele(position) == bases
+
+
+def exclude_hotspots(
+    profile: AlleleProfile, hotspots: Iterable[str]
+) -> Tuple[AlleleProfile, Tuple[str, ...]]:
+    """A copy of ``profile`` without the hotspot polys it shows, and those polys.
+
+    A substitution or deletion makes its position unobserved (neither reference nor
+    derived); an insertion is dropped. The copy carries HOTSPOT_WARNING when any poly was
+    excluded. The profile given is not changed.
+
+    Raises:
+        ValueError: If a hotspot poly cannot be read
+    """
+    parsed = [(poly, _parse(poly)) for poly in hotspots]
+    shown = [(poly, hotspot) for poly, hotspot in parsed if _shown(profile, hotspot)]
+    if not shown:
+        return profile, ()
+    sites = {pos for _, (pos, kind, _) in shown if kind == _SITE}
+    anchors = {pos for _, (pos, kind, _) in shown if kind == _INSERTION}
+    excluded = profile.copy_with(
+        observations={p: o for p, o in profile.observations.items() if p not in sites},
+        covered_positions=profile.covered_positions - sites,
+        unobserved_positions=profile.unobserved_positions | sites,
+        insertions={a: b for a, b in profile.insertions.items() if a not in anchors},
+        input_warnings=[*profile.input_warnings, HOTSPOT_WARNING],
+    )
+    return excluded, tuple(poly for poly, _ in shown)

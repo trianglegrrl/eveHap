@@ -12,6 +12,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from evehap.core.backmutations import unresolved_back_mutations
 from evehap.core.expected import Polarity, replay_path, union_of_path
+from evehap.core.hotspots import HAPLOGREP_HOTSPOTS
 from evehap.core.names import DuplicateHaplogroupError, lookup_key, normalise_name
 from evehap.core.polys import Mutation, UnrecognisedPolyError, parse_poly
 from evehap.core.roots import RootSequenceError, resolve_polarity, verify_polarity
@@ -167,6 +168,9 @@ class Phylotree:
         self.nodes: Dict[str, PhyloNode] = {}
         self.mutations: Dict[int, List[Mutation]] = {}
         self.hotspots: Set[int] = set()
+        # Polys left out of every sample before classifying (core/hotspots.py, TASKS.md
+        # A20): Haplogrep's list for PhyloTree XML trees, none for other formats
+        self.hotspot_polys: Tuple[str, ...] = ()
         # True: a node's expected state is its replayed path (XML trees). False: the
         # union of forward mutations, kept for the mitoLeaf JSON tree (TASKS.md A9).
         self.replays_paths = True
@@ -350,6 +354,7 @@ class Phylotree:
         phylotree.polarity = resolve_polarity(phylotree, root_sequence)
         verify_polarity(phylotree)
         phylotree.unresolved_back_mutations = unresolved_back_mutations(phylotree)
+        phylotree.hotspot_polys = HAPLOGREP_HOTSPOTS
         return phylotree
 
     def _parse_haplogroup_element(

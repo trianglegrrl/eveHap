@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Set, Tuple
 
 from evehap.core.backoff import phylogenetic_parents, place
+from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import INSERTION, Mutation, split_insertion_key
 from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
@@ -659,6 +660,8 @@ class Classifier:
         Returns:
             HaplogroupResult with classification details
         """
+        # Haplogrep's recurrent hotspot polys say nothing about the haplogroup (TASKS.md A20)
+        profile, _ = exclude_hotspots(profile, self.phylotree.hotspot_polys)
         # Nothing observed and nothing assumed: no basis for any call
         if not profile.has_data():
             result = _no_call(profile, _no_data_warning(profile))

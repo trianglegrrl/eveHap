@@ -44,13 +44,15 @@ def test_hsd_without_a_range_and_only_a_private_variant_is_not_called(tmp_path, 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_full_range_hsd_with_only_a_private_variant_is_rcrs(tmp_path, tree_type):
     """The range 1-16569 says every position was observed (TASKS.md A6): all are rCRS but
-    16519, a private hotspot variant. rCRS is called "high" with confidence just under 1:
-    16519 is an informative position (16519A), and C is not its reference state."""
+    16519, a private hotspot variant. 16519 is informative (16519A), but 16519C is on
+    Haplogrep's hotspot list and left out (A20), so rCRS is called with confidence 1 (it
+    was just under 1 before A20) and the result says a hotspot was excluded."""
     path = tmp_path / "s.hsd"
     path.write_text("s\t1-16569\t?\t16519C\n")
     rows = classify([path], tree_type).rows
     assert [(row.haplogroup, row.quality) for row in rows] == [(RCRS_NODE, "high")]
-    assert 0.999 < float(rows[0].confidence) < 1.0
+    assert rows[0].confidence == "1.0000"
+    assert rows[0].warnings == "HOTSPOT_VARIANT"
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
