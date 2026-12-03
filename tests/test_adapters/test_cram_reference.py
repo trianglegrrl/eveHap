@@ -309,6 +309,19 @@ class TestDecodingErrors:
                 except OSError as e:
                     raise ValueError("bad output path") from e
 
+    def test_pysam_error_opening_another_file_is_not_relabelled(
+        self, tmp_path: Path, user_lookup: None
+    ) -> None:
+        """Opening a missing file with pysam inside the block fails in pysam's own code,
+        but it is not a decoding error: it must not be called a damaged CRAM."""
+        cram = _cram(tmp_path, "rcrs", rcrs_sequence())
+        with pytest.raises(OSError, match="missing.fa"):
+            with open_alignments(str(cram)):
+                pysam.FastaFile(str(tmp_path / "missing.fa"))
+        with pytest.raises(FileNotFoundError):
+            with open_alignments(str(cram)):
+                pysam.AlignmentFile(str(tmp_path / "missing.bam"))
+
 
 def test_override_directory_is_removed_after_the_last_close(
     tmp_path: Path, user_lookup: None

@@ -628,6 +628,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   documented and pinned. Tests kill the three surviving mutations (override dir not removed, M5
   precheck off, FASTA M5 without upper-casing). Risk: a pysam built without Cython frame filenames
   would leave decoding errors untranslated ("truncated file" again), not mislabel them.
+  _Progress (a-lows, 2026-12-03):_ review-j F3: pysam opening another file in the block (a missing
+  FastaFile, AlignmentFile or TabixFile) was relabelled "damaged or truncated". Now only an OSError
+  whose innermost frame is a pysam iterator's `__next__` (record decoding) is translated. An iterator
+  consumed after the block still gets htslib's raw OSError: documented that iteration must finish in
+  the block; both callers (bam.py, damage.py `count_reads`) already do.
 - [ ] **B16** A header with both a 16,571-bp `chrM` and an rCRS `chrMT` is refused _(a-damage2; reproduced)_  
   `find_mtdna_contig` takes the first known name (`chrM`), and `check_rcrs_contig` then refuses the
   file ("16571 bp, not 16569"), although `chrMT` is rCRS and holds the reads (synthetic BAM, one read on

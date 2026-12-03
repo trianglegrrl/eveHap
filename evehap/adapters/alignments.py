@@ -33,8 +33,12 @@ MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
 _REFERENCE_LOOKUP = ("REF_PATH", "REF_CACHE")
 
 # Part of the source path of pysam's own frames (its Cython modules, e.g.
-# pysam/libcalignmentfile.pyx): an OSError raised there is a decoding error
+# pysam/libcalignmentfile.pyx)
 PYSAM_FRAME = "pysam/"
+# The method of pysam's record iterators: an OSError raised in it (htslib's "truncated
+# file") is a decoding error. One raised elsewhere in pysam, such as opening another file
+# in the caller's block (FastaFile._open), is not.
+PYSAM_DECODING_METHOD = "__next__"
 
 
 class _LookupOverride:
@@ -153,6 +157,10 @@ def open_alignments(
     CRAM embedding its reference is refused too if ``reference`` differs from its header,
     though it would decode: the header names the sequence the reads were aligned to.
 
+    Only errors raised while a record is decoded (a pysam iterator's ``__next__``) inside
+    the ``with`` block are translated, so finish iterating inside the block: an iterator
+    consumed after it gets htslib's raw OSError, and the temporary FASTA is gone.
+
     Args:
         path: BAM or CRAM file
         reference: FASTA to decode a CRAM with (None: the bundled rCRS)
@@ -197,11 +205,16 @@ def _mismatch(path: str, label: str, detail: str) -> ValueError:
     )
 
 
-def _raised_by_pysam(error: BaseException) -> bool:
-    """Whether ``error`` was raised inside pysam (its innermost frame is pysam's), not by
-    the caller's own code in the ``with`` block."""
+def _raised_decoding(error: BaseException) -> bool:
+    """Whether ``error`` was raised while pysam decoded a record (its innermost frame is
+    a pysam iterator's ``__next__``), not by pysam opening another file or by the
+    caller's own code in the ``with`` block."""
     frames = traceback.extract_tb(error.__traceback__)
-    return bool(frames) and PYSAM_FRAME in frames[-1].filename.replace(os.sep, "/")
+    if not frames:
+        return False
+    innermost = frames[-1]
+    in_pysam = PYSAM_FRAME in innermost.filename.replace(os.sep, "/")
+    return in_pysam and innermost.name.endswith(PYSAM_DECODING_METHOD)
 
 
 @contextmanager
@@ -209,12 +222,13 @@ def _decoding_errors(path: str, label: str, header_checked: bool) -> Iterator[No
     """Raise a decoding error from pysam (an OSError, or a ValueError chained from one) as
     a ValueError naming the file. With the header's M5 checked against the decoding FASTA
     the reference is known to be right, so the file is damaged; without one it may be
-    either. Errors the caller raises in the block pass through unchanged."""
+    either. Errors the caller raises in the block, and pysam errors raised outside record
+    decoding (``_raised_decoding``), pass through unchanged."""
     try:
         yield
     except (OSError, ValueError) as e:
         cause = e if isinstance(e, OSError) else e.__cause__
-        if not isinstance(cause, OSError) or not _raised_by_pysam(cause):
+        if not isinstance(cause, OSError) or not _raised_decoding(cause):
             raise
         if not header_checked:
             raise _mismatch(path, label, "decoding failed; the header has no M5") from e
