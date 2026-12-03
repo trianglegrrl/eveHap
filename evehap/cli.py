@@ -6,7 +6,7 @@ Provides a simple CLI for haplogroup classification from various input formats.
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import click
 
@@ -260,6 +260,29 @@ def classify(
         # Custom tree file (overrides tree-type)
         evehap classify sample.bam --tree-type rcrs --tree ./custom_tree.xml
     """
+    bam_options, dmg_filter = _read_options(
+        input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
+    )
+    classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
+    adapter_args = (reference_path, sample_id, include_filtered, bam_options)
+    results = [
+        _classify_file(path, input_format, adapter_args, classifier, dmg_filter, quiet)
+        for path in input_files
+    ]
+    _write_results([r for r in results if r is not None], output, output_format, quiet)
+
+
+def _read_options(
+    input_files: tuple,
+    input_format: str,
+    damage_filter: bool,
+    library_type: Optional[str],
+    min_depth: Optional[int],
+    min_major_fraction: Optional[float],
+) -> Tuple[Dict[str, Any], Optional[DamageFilter]]:
+    """The BAMAdapter keyword arguments given and the read-level damage filter (TASKS.md
+    A7), after refusing read-only options for any input without reads, and --library-type
+    without --damage-filter."""
     bam_options = {
         name: value
         for name, value in (("min_depth", min_depth), ("min_major_fraction", min_major_fraction))
@@ -275,44 +298,48 @@ def classify(
     ):
         if given:
             _require_reads(option, input_files, input_format)
+    dmg_filter = DamageFilter(library=library_type or DOUBLE_STRANDED) if damage_filter else None
+    return bam_options, dmg_filter
 
-    # Get tree type configuration
-    type_config = TREE_TYPES[tree_type]
 
-    # Resolve tree path (use override or default from tree-type)
+def _tree_path(tree: Optional[str], tree_type: str) -> str:
+    """The --tree override, or the bundled tree for --tree-type; exit 1 if it is missing."""
     if tree:
         if Path(tree).exists():
-            tree_path = tree
-        else:
-            click.echo(f"Error: Tree file not found: {tree}", err=True)
-            sys.exit(1)
-    else:
-        tree_path = str(type_config["tree"])
-        if not Path(tree_path).exists():
-            click.echo(f"Error: Bundled {tree_type} tree not found at {tree_path}", err=True)
-            click.echo("This may indicate a corrupted installation.", err=True)
-            sys.exit(1)
+            return tree
+        click.echo(f"Error: Tree file not found: {tree}", err=True)
+        sys.exit(1)
+    tree_path = str(TREE_TYPES[tree_type]["tree"])
+    if not Path(tree_path).exists():
+        click.echo(f"Error: Bundled {tree_type} tree not found at {tree_path}", err=True)
+        click.echo("This may indicate a corrupted installation.", err=True)
+        sys.exit(1)
+    return tree_path
 
-    # Resolve reference path (use override or default from tree-type)
+
+def _reference_path(reference: Optional[str], tree_type: str) -> str:
+    """The --reference override (``rcrs`` for the bundled one), or the bundled reference;
+    exit 1 if it is missing."""
     if reference:
         if reference == "rcrs":
-            reference_path = str(BUNDLED_REFERENCE)
-        elif Path(reference).exists():
-            reference_path = reference
-        else:
-            click.echo(f"Error: Reference file not found: {reference}", err=True)
-            sys.exit(1)
-    else:
-        reference_path = str(type_config["reference"])
-        if not Path(reference_path).exists():
-            click.echo(f"Error: Bundled reference not found at {reference_path}", err=True)
-            click.echo("This may indicate a corrupted installation.", err=True)
-            sys.exit(1)
+            return str(BUNDLED_REFERENCE)
+        if Path(reference).exists():
+            return reference
+        click.echo(f"Error: Reference file not found: {reference}", err=True)
+        sys.exit(1)
+    reference_path = str(TREE_TYPES[tree_type]["reference"])
+    if not Path(reference_path).exists():
+        click.echo(f"Error: Bundled reference not found at {reference_path}", err=True)
+        click.echo("This may indicate a corrupted installation.", err=True)
+        sys.exit(1)
+    return reference_path
 
-    # Get weights for this tree type
-    weights_file = Path(type_config["weights"])
-    weights_path = str(weights_file) if weights_file.exists() else None
 
+def _load_phylotree(
+    tree_path: str, weights_path: Optional[str], reference_path: str, tree_type: str, quiet: bool
+) -> Phylotree:
+    """Load the tree and, unless ``quiet``, say which tree and reference are used; exit 1
+    if the tree cannot be read."""
     try:
         phylotree = Phylotree.load(tree_path, weights_path)
         if not quiet:
@@ -321,85 +348,98 @@ def classify(
                 err=True,
             )
             click.echo(f"Using reference: {Path(reference_path).name}", err=True)
-            click.echo(f"Tree type: {tree_type} ({type_config['description']})", err=True)
+            description = TREE_TYPES[tree_type]["description"]
+            click.echo(f"Tree type: {tree_type} ({description})", err=True)
     except Exception as e:
         click.echo(f"Error loading phylotree: {e}", err=True)
         click.echo("", err=True)
         click.echo("Make sure the tree file is valid XML or JSON format.", err=True)
         sys.exit(1)
+    return phylotree
 
-    # Load reference sequence for classifier
+
+def _load_reference_sequence(reference_path: str) -> str:
+    """The first sequence of the reference FASTA; exit 1 if it cannot be read."""
     import pysam
 
     try:
         with pysam.FastaFile(reference_path) as fasta:
-            reference_sequence = fasta.fetch(fasta.references[0])
+            return str(fasta.fetch(fasta.references[0]))
     except Exception as e:
         click.echo(f"Error loading reference: {e}", err=True)
         sys.exit(1)
 
-    # Read-level damage filter, applied by the BAM adapter (TASKS.md A7)
-    dmg_filter = DamageFilter(library=library_type or DOUBLE_STRANDED) if damage_filter else None
 
-    # Create classifier with reference and weights
+def _load_classifier(
+    tree: Optional[str], tree_type: str, reference: Optional[str], method: str, quiet: bool
+) -> Tuple[Classifier, str]:
+    """The classifier for the tree and reference chosen, and the reference's path."""
+    tree_path = _tree_path(tree, tree_type)
+    reference_path = _reference_path(reference, tree_type)
+    weights_file = Path(TREE_TYPES[tree_type]["weights"])
+    weights_path = str(weights_file) if weights_file.exists() else None
+    phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_type, quiet)
+    reference_sequence = _load_reference_sequence(reference_path)
     classifier = Classifier(
         phylotree,
         method=method,
         reference=reference_sequence,
         weights_path=weights_path,
     )
+    return classifier, reference_path
 
-    # Process files
-    results: List[HaplogroupResult] = []
 
-    for input_file in input_files:
-        if not quiet:
-            click.echo(f"Processing: {input_file}", err=True)
+def _classify_file(
+    input_file: str,
+    input_format: str,
+    adapter_args: tuple,
+    classifier: Classifier,
+    dmg_filter: Optional[DamageFilter],
+    quiet: bool,
+) -> Optional[HaplogroupResult]:
+    """Classify one input file, or None, with the reason on stderr, if it cannot be."""
+    if not quiet:
+        click.echo(f"Processing: {input_file}", err=True)
+    try:
+        fmt = input_format if input_format != "auto" else detect_format(input_file)
+        if fmt == "unknown":
+            click.echo(f"  Warning: Cannot detect format for {input_file}", err=True)
+            return None
+        adapter = get_adapter(fmt, *adapter_args)
+        profile = adapter.extract_profile(input_file, damage_filter=dmg_filter)
+        result = classifier.classify(profile)
+        if dmg_filter is not None:
+            _warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
+    except Exception as e:
+        click.echo(f"  Error: {e}", err=True)
+        return None
+    if not quiet:
+        _echo_result(result)
+    return result
 
-        try:
-            # Detect format
-            fmt = input_format if input_format != "auto" else detect_format(input_file)
 
-            if fmt == "unknown":
-                click.echo(f"  Warning: Cannot detect format for {input_file}", err=True)
-                continue
+def _echo_result(result: HaplogroupResult) -> None:
+    """The per-sample progress lines: the damage filter's count and the call."""
+    if result.damage_filtered:
+        click.echo(
+            f"  Damage filter: {result.damage_masked_bases:,} terminal read bases ignored",
+            err=True,
+        )
+    click.echo(
+        f"  → {result.haplogroup} "
+        f"(confidence: {format_confidence(result.confidence)}, quality: {result.quality})",
+        err=True,
+    )
 
-            # Get adapter
-            adapter = get_adapter(fmt, reference_path, sample_id, include_filtered, bam_options)
 
-            # Extract profile
-            profile = adapter.extract_profile(input_file, damage_filter=dmg_filter)
-
-            # Classify
-            result = classifier.classify(profile)
-            if dmg_filter is not None:
-                _warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
-            results.append(result)
-
-            if not quiet and result.damage_filtered:
-                click.echo(
-                    f"  Damage filter: {result.damage_masked_bases:,} terminal read bases "
-                    "ignored",
-                    err=True,
-                )
-            if not quiet:
-                click.echo(
-                    f"  → {result.haplogroup} "
-                    f"(confidence: {format_confidence(result.confidence)}, quality: {result.quality})",
-                    err=True,
-                )
-
-        except Exception as e:
-            click.echo(f"  Error: {e}", err=True)
-            continue
-
-    # Output results
+def _write_results(
+    results: List[HaplogroupResult], output: Optional[str], output_format: str, quiet: bool
+) -> None:
+    """Write the results to ``output`` or stdout; exit 1 if there are none."""
     if not results:
         click.echo("No samples successfully classified", err=True)
         sys.exit(1)
-
     output_text = format_output(results, output_format)
-
     if output:
         with open(output, "w") as f:
             f.write(output_text)
