@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from typing import Any, Optional, Sequence, Tuple
 
 from evehap.adapters.vcf_callers import UNKNOWN_CALLER, caller_fractions
+from evehap.core.indels import inserted_after, right_align_insertion, trim_alleles
 from evehap.core.profile import HETEROPLASMY_THRESHOLD, AlleleObservation
+from evehap.core.roots import rcrs_sequence
 
 # The major allele must carry at least this fraction of the reads (AD) or of the
 # caller's allele fraction (see vcf_callers.py) for the site to be called. 0.9 means a minor allele at 10% or more makes
@@ -147,9 +149,11 @@ def allele_observations(
 ) -> Tuple[AlleleObservation, ...]:
     """Observations implied by calling ``allele`` at a record with this REF.
 
-    SNPs give one observation, MNPs one per differing base, deletions a ``-`` at each
-    deleted position, and insertions the first base at the anchor; the inserted bases
-    themselves come from ``inserted_bases``.
+    The bases REF and ALT share (VCF padding) are dropped first. Bases replaced one for
+    one give an observation each; deleted bases a ``-`` at each deleted position, as
+    written. The VCF adapter moves deletions to their 3'-most placement once all the
+    sample's records are read (``evehap.adapters.deletions``), because a substitution in
+    another record can stop the move. Inserted bases come from ``inserted_bases``.
     """
 
     def observe(at: int, ref_base: str, alt_base: str) -> AlleleObservation:
@@ -162,22 +166,22 @@ def allele_observations(
             source=source,
         )
 
-    if len(allele) == len(ref):
-        return tuple(observe(pos + i, r, a) for i, (r, a) in enumerate(zip(ref, allele)) if r != a)
-    if len(allele) < len(ref):
-        return tuple(observe(pos + i, ref[i], "-") for i in range(len(allele), len(ref)))
-    return (observe(pos, ref[0], allele[0]),)
+    pos, ref, allele = trim_alleles(pos, ref, allele)
+    replaced = tuple(observe(pos + i, r, a) for i, (r, a) in enumerate(zip(ref, allele)) if r != a)
+    deleted = tuple(observe(pos + i, ref[i], "-") for i in range(len(allele), len(ref)))
+    return replaced + deleted
 
 
 def inserted_bases(pos: int, ref: str, allele: str) -> Optional[Tuple[int, str]]:
     """(anchor, bases) if calling ``allele`` at a record with this REF inserts bases.
 
-    Only an allele that extends REF (``C`` -> ``CA``) is read as an insertion after the
-    last REF base. Complex indels are not normalised here (TASKS.md A13).
+    After dropping VCF padding (``trim_alleles``), the ALT bases beyond REF's length are
+    read as inserted after the last REF base, then moved to their 3'-most anchor in rCRS.
     """
-    if len(allele) <= len(ref) or not allele.upper().startswith(ref.upper()):
+    trimmed = inserted_after(*trim_alleles(pos, ref, allele))
+    if trimmed is None:
         return None
-    return pos + len(ref) - 1, allele[len(ref) :].upper()
+    return right_align_insertion(*trimmed, rcrs_sequence())
 
 
 def heteroplasmic_observation(

@@ -15,12 +15,18 @@ on the path touched it, the root state) differs from rCRS. For the rCRS tree the
 rCRS and this is simply the path's surviving mutations; for the RSRS tree it also brings
 in the RSRS root states the path never changed. Without a ``Polarity`` the result is the
 surviving mutations alone.
+
+With a ``Polarity``, insertions and deletions are then moved to their 3'-most placement in
+the reference (``evehap.core.indels``), where the adapters put the sample's. This is done on
+the replayed state, not poly by poly, because the tree writes one event as several polys
+(``8281d`` ... ``8289d``) and only the whole run can be placed.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from evehap.core.polys import INSERTION, Mutation
+from evehap.core.indels import deletion_runs, right_align_deletion, right_align_insertion
+from evehap.core.polys import DELETED, INSERTION, Mutation
 
 PositionStacks = Dict[int, List[Mutation]]
 InsertionSlots = Dict[Tuple[int, int], Mutation]
@@ -128,10 +134,66 @@ def replay_path(
     stacks, insertions = _replay(path_mutations)
     if polarity is None:
         states = {position: stack[-1] for position, stack in stacks.items() if stack}
+        inserted = [insertions[slot] for slot in sorted(insertions)]
     else:
-        states = _against_reference(stacks, polarity)
-    inserted = [insertions[slot] for slot in sorted(insertions)]
+        states = _right_aligned_deletions(_against_reference(stacks, polarity), polarity.reference)
+        inserted = _right_aligned_insertions(insertions, polarity.reference)
     return tuple(sorted(list(states.values()) + inserted, key=lambda m: m.position))
+
+
+def _right_aligned_deletions(states: Dict[int, Mutation], reference: str) -> Dict[int, Mutation]:
+    """``states`` with each run of deleted positions at its 3'-most placement.
+
+    A run is left where it is if moving it would cross a position with another state.
+    """
+    moved = {p: m for p, m in states.items() if m.derived != DELETED}
+    for first, last in deletion_runs(p for p, m in states.items() if m.derived == DELETED):
+        start, end = right_align_deletion(first, last, reference)
+        if any(p in moved for p in range(first, end + 1)):
+            start = first
+        for offset, position in enumerate(range(first, last + 1)):
+            new = start + offset
+            moved[new] = states[position]
+            if new != position:
+                notation = f"{new}d"
+                moved[new] = replace(
+                    states[position],
+                    position=new,
+                    end=new,
+                    ancestral=reference[new - 1],
+                    notation=notation,
+                )
+    return moved
+
+
+def _right_aligned_insertions(insertions: InsertionSlots, reference: str) -> List[Mutation]:
+    """One list of insertion states, each anchor's bases at their 3'-most placement.
+
+    The bases inserted at an anchor are read in index order. An anchor whose indices
+    are not 1, 2, ... (a slot set without the ones before it) is left as written.
+    """
+    by_anchor: Dict[int, Dict[int, Mutation]] = {}
+    for (anchor, index), mutation in insertions.items():
+        by_anchor.setdefault(anchor, {})[index] = mutation
+    result: List[Mutation] = []
+    for anchor in sorted(by_anchor):
+        slots = [by_anchor[anchor][i] for i in sorted(by_anchor[anchor])]
+        bases = "".join(m.derived for m in slots)
+        contiguous = sorted(by_anchor[anchor]) == list(range(1, len(slots) + 1))
+        new_anchor, new_bases = right_align_insertion(anchor, bases, reference)
+        if not contiguous or new_anchor == anchor:
+            result.extend(slots)
+            continue
+        result.append(
+            replace(
+                slots[0],
+                position=new_anchor,
+                derived=new_bases,
+                insertion_index=1,
+                notation=f"{new_anchor}.1{new_bases}",
+            )
+        )
+    return result
 
 
 def union_of_path(path_mutations: Iterable[Mutation]) -> Tuple[Mutation, ...]:

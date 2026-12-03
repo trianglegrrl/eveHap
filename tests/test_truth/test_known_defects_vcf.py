@@ -114,7 +114,6 @@ def test_parent_of_insertion_defined_node_is_called_as_itself(tmp_path, tree_typ
     assert only_row([path], tree_type).haplogroup == node
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A13: a left-aligned 8281-8289d is not B4")
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_left_aligned_b4_deletion_is_still_b4(tmp_path, tree_type):
     hap = all_haplotypes(tree_type)["B4"]

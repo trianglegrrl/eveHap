@@ -7,6 +7,9 @@ from any input source (BAM, VCF, FASTA, etc.).
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from evehap.core.indels import right_align_insertion
+from evehap.core.roots import rcrs_sequence
+
 # mtDNA genome length (rCRS)
 MTDNA_LENGTH = 16569
 
@@ -178,6 +181,10 @@ class AlleleProfile:
     def add_insertion(self, anchor: int, bases: str) -> None:
         """Record bases inserted after ``anchor`` (replaces any earlier record there).
 
+        The insertion is stored at its 3'-most equivalent anchor in rCRS, where the
+        tree's insertions are compared (``evehap.core.indels``): ``56.1T`` is kept as
+        ``60.1T``.
+
         Raises:
             ValueError: If the anchor is out of range or the bases are not A, C, G, T, N
         """
@@ -186,6 +193,7 @@ class AlleleProfile:
             raise ValueError(f"Insertion anchor {anchor} out of range [1, {MTDNA_LENGTH}]")
         if not bases or not set(bases) <= INSERTED_BASES:
             raise ValueError(f"Inserted bases must be A, C, G, T or N, got {bases!r}")
+        anchor, bases = right_align_insertion(anchor, bases, rcrs_sequence())
         self.insertions[anchor] = bases
 
     def inserted_bases(self, anchor: int) -> Optional[str]:

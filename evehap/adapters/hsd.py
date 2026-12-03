@@ -12,7 +12,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from evehap.adapters.base import InputAdapter
-from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.adapters.deletions import right_align_deleted
+from evehap.core.polys import DELETED
+from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
+from evehap.core.roots import rcrs_sequence
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -214,6 +217,7 @@ class HSDAdapter(InputAdapter):
         # Parse polymorphisms
         variant_positions: Dict[int, AlleleObservation] = {}
         inserted: Dict[int, Dict[int, str]] = {}
+        deleted: List[int] = []
 
         for poly in sample_data.get("polymorphisms", []):
             try:
@@ -241,25 +245,26 @@ class HSDAdapter(InputAdapter):
                     inserted.setdefault(pos, {})[insertion_index(poly)] = alt
 
                 elif ptype == "deletion":
-                    # Mark as deletion
-                    if ref_sequence and 0 < pos <= len(ref_sequence):
-                        ref = ref_sequence[pos - 1].upper()
-                    else:
-                        ref = "N"
-
-                    obs = AlleleObservation(
-                        position=pos,
-                        ref_allele=ref,
-                        alleles={"-": 1.0},  # Mark as deletion
-                        depth=None,
-                        quality=None,
-                        source=self.format_name,
-                    )
-                    variant_positions[pos] = obs
+                    # Placed once all are read: a run is one event (see below).
+                    # Out of range is skipped, as an unparseable token is.
+                    if 1 <= pos <= MTDNA_LENGTH:
+                        deleted.append(pos)
 
             except ValueError:
                 # Skip unparseable polymorphisms
                 continue
+
+        # Each run of deleted positions at its 3'-most placement in rCRS, where the tree's
+        # deletions are compared; unlisted positions are reference (evehap.core.indels)
+        rcrs = rcrs_sequence()
+        for pos in deleted:
+            variant_positions[pos] = AlleleObservation(
+                position=pos,
+                ref_allele=rcrs[pos - 1],
+                alleles={DELETED: 1.0},
+                source=self.format_name,
+            )
+        variant_positions = right_align_deleted(variant_positions, rcrs, True)
 
         # HSD lists insertions like any variant: an anchor without one has none
         profile.observes_insertions = True

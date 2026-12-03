@@ -254,15 +254,12 @@ class KulczynskiScorer:
     ) -> Set[Tuple[int, str]]:
         """(anchor, insertion key) for each informative tree insertion the sample carries."""
         carried: Set[Tuple[int, str]] = set()
-        for anchor in profile.insertions:
-            for mutation in self.phylotree.get_mutations_at(anchor):
-                item = (anchor, mutation.state_key)
-                if (
-                    mutation.kind == INSERTION
-                    and item in informative
-                    and mutation.matches(profile) is True
-                ):
-                    carried.add(item)
+        if not profile.insertions:
+            return carried
+        for pos, key in informative:
+            insertion = split_insertion_key(key)
+            if insertion is not None and profile.has_insertion(pos, *insertion) is True:
+                carried.add((pos, key))
         return carried
 
     def _carries(

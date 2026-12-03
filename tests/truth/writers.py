@@ -65,6 +65,24 @@ def left_aligned_deletion(first: int, last: int) -> VcfRecord:
     return VcfRecord(anchor, ref[anchor - 1 : last], ref[anchor - 1], ("1",))
 
 
+def left_aligned_insertion(anchor: int, bases: str) -> VcfRecord:
+    """The insertion of ``bases`` after rCRS ``anchor`` moved as far left as the sequence
+    allows (rotating the bases), anchored on the base before it, as ``bcftools norm`` writes."""
+    ref = rcrs_sequence()
+    while anchor > 1 and ref[anchor - 1] == bases[-1]:
+        bases, anchor = bases[-1] + bases[:-1], anchor - 1
+    return VcfRecord(anchor, ref[anchor - 1], ref[anchor - 1] + bases, ("1",))
+
+
+def left_aligned_records(hap: Haplotype) -> tuple[VcfRecord, ...]:
+    """The haplotype's records with every insertion and deletion left-aligned."""
+    ref = rcrs_sequence()
+    records = [VcfRecord(pos, ref[pos - 1], alt, ("1",)) for pos, alt in hap.substitutions]
+    records += [left_aligned_deletion(first, last) for first, last in deletion_runs(hap.deletions)]
+    records += [left_aligned_insertion(pos, bases) for pos, bases in hap.insertions]
+    return tuple(records)
+
+
 def haplotype_records(hap: Haplotype, genotype: str = "1") -> tuple[VcfRecord, ...]:
     return tuple(VcfRecord(pos, r, a, (genotype,)) for pos, r, a in variant_alleles(hap))
 
@@ -115,6 +133,11 @@ def index_vcf(path: Path) -> Path:
 
 def write_indexed_vcf(path: Path, sample_id: str, hap: Haplotype) -> Path:
     return index_vcf(write_vcf(path, (sample_id,), haplotype_records(hap)))
+
+
+def write_left_aligned_vcf(path: Path, sample_id: str, hap: Haplotype) -> Path:
+    """An indexed VCF of ``hap`` as a normalising caller writes it (see ``left_aligned_records``)."""
+    return index_vcf(write_vcf(path, (sample_id,), left_aligned_records(hap)))
 
 
 def write_fasta(path: Path, records: Sequence[tuple[str, str]], width: int = 60) -> Path:

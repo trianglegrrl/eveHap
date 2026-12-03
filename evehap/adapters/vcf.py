@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optiona
 import pysam
 
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_callers import caller_from_header
 from evehap.adapters.vcf_calls import (
     HETEROPLASMIC,
@@ -22,6 +23,7 @@ from evehap.adapters.vcf_calls import (
     record_passes,
 )
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
+from evehap.core.roots import rcrs_sequence
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -230,13 +232,20 @@ class VCFAdapter(InputAdapter):
                 called += 1
 
         conflicting = 0
+        called_at: Dict[int, AlleleObservation] = {}
         for position, observations in variant_positions.items():
             merged = _merge(observations)
             if merged is None:
                 conflicting += 1
                 profile.mark_unobserved(position)
             else:
-                profile.add_observation(merged)
+                called_at[position] = merged
+        # Deletions at their 3'-most placement, where the tree's are compared
+        placed = right_align_deleted(
+            called_at, rcrs_sequence(), True, frozenset(profile.unobserved_positions)
+        )
+        for obs in placed.values():
+            profile.add_observation(obs)
         return RecordCounts(filtered, called, out_of_range, conflicting)
 
     def _read_sample(

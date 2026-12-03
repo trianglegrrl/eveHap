@@ -11,9 +11,8 @@ import pytest
 
 from tests.truth.selection import KNOWN_WRONG
 
-REASONS = {
-    "A13": "TASKS.md A13: FASTA alignment left-aligns the 8281-8289 deletion; B4 is not called",
-}
+# Task id -> xfail reason, one entry per task in KNOWN_WRONG
+REASONS: dict[str, str] = {}
 
 CASES = [
     pytest.param(

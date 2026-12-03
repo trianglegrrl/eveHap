@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.deletions import right_align_deleted
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
+from evehap.core.roots import rcrs_sequence
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -39,28 +41,6 @@ IUPAC_CODES: Dict[str, str] = {
 
 # Characters an aligned FASTA uses for a gap
 ALIGNMENT_GAPS = ("-", ".")
-
-
-def shift_insertion_3prime(anchor: int, bases: str, reference: str) -> Tuple[int, str]:
-    """Move an insertion to its 3'-most equivalent place, where PhyloTree writes it.
-
-    The aligner may put a base inserted into a run anywhere in the run (``2226.1A``
-    for PhyloTree's ``2232.1A``). Inserting ``bases`` after ``anchor`` gives the same
-    sequence as inserting them rotated by one after ``anchor + 1`` whenever the next
-    reference base equals the first inserted base.
-
-    Args:
-        anchor: 1-based position the bases are inserted after
-        bases: Inserted bases
-        reference: Reference sequence
-
-    Returns:
-        (anchor, bases) after the shift
-    """
-    while anchor < len(reference) and reference[anchor] == bases[0]:
-        bases = bases[1:] + bases[0]
-        anchor += 1
-    return anchor, bases
 
 
 class FASTAAdapter(InputAdapter):
@@ -251,6 +231,7 @@ class FASTAAdapter(InputAdapter):
         # The alignment shows every inserted base, so no insertion means none
         profile.observes_insertions = True
         inserted: Dict[int, str] = {}
+        observed: Dict[int, AlleleObservation] = {}
 
         ref_pos = 0  # 0-based reference position
 
@@ -292,7 +273,7 @@ class FASTAAdapter(InputAdapter):
                     freq = 1.0 / len(resolved_bases)
                     alleles = dict.fromkeys(resolved_bases, freq)
 
-            obs = AlleleObservation(
+            observed[pos_1based] = AlleleObservation(
                 position=pos_1based,
                 ref_allele=ref_base,
                 alleles=alleles,
@@ -300,12 +281,13 @@ class FASTAAdapter(InputAdapter):
                 quality=None,
                 source=self.format_name,
             )
-            profile.add_observation(obs)
 
-        reference = aligned_ref.replace("-", "").upper()
+        for obs in right_align_deleted(observed, rcrs_sequence()).values():
+            profile.add_observation(obs)
         for anchor, bases in inserted.items():
             if set(bases) <= INSERTED_BASES:
-                profile.add_insertion(*shift_insertion_3prime(anchor, bases, reference))
+                # Stored at its 3'-most placement (see AlleleProfile.add_insertion)
+                profile.add_insertion(anchor, bases)
             else:
                 # An insertion with ambiguity codes: present, but its bases are unknown
                 profile.mark_unobserved(anchor)
@@ -339,6 +321,7 @@ class FASTAAdapter(InputAdapter):
         profile.observes_insertions = not any(gap in sample_sequence for gap in ALIGNMENT_GAPS)
 
         max_len = min(len(ref_sequence), len(sample_sequence))
+        observed: Dict[int, AlleleObservation] = {}
 
         for pos_0based in range(max_len):
             pos_1based = pos_0based + 1
@@ -366,7 +349,7 @@ class FASTAAdapter(InputAdapter):
                     freq = 1.0 / len(resolved_bases)
                     alleles = dict.fromkeys(resolved_bases, freq)
 
-            obs = AlleleObservation(
+            observed[pos_1based] = AlleleObservation(
                 position=pos_1based,
                 ref_allele=ref_base,
                 alleles=alleles,
@@ -374,8 +357,9 @@ class FASTAAdapter(InputAdapter):
                 quality=None,
                 source=self.format_name,
             )
-            profile.add_observation(obs)
 
+        for obs in right_align_deleted(observed, rcrs_sequence()).values():
+            profile.add_observation(obs)
         return profile
 
     def extract_profile(

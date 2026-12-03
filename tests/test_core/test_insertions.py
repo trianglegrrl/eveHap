@@ -2,7 +2,6 @@
 
 import pytest
 
-from evehap.adapters.fasta import shift_insertion_3prime
 from evehap.adapters.vcf_calls import inserted_bases
 from evehap.core.classifier import KulczynskiScorer
 from evehap.core.phylotree import PhyloNode, Phylotree
@@ -57,17 +56,9 @@ def test_add_insertion_validates(bad):
 
 def test_vcf_inserted_bases():
     assert inserted_bases(2232, "A", "AA") == (2232, "A")
-    assert inserted_bases(8288, "TC", "TCCC") == (8289, "CC")
+    assert inserted_bases(8288, "TA", "TACC") == (8289, "CC")  # REF as in rCRS
     assert inserted_bases(73, "A", "G") is None
     assert inserted_bases(8280, "CACCCCCTCT", "C") is None
-
-
-def test_fasta_insertion_is_shifted_to_the_end_of_its_run():
-    reference = "CTAAAAAATCCC"  # rCRS 2225-2236, so position p is index p - 2225
-    anchor, bases = shift_insertion_3prime(2, "A", reference)
-    assert (anchor, bases) == (8, "A")
-    assert shift_insertion_3prime(8, "A", reference) == (8, "A")
-    assert shift_insertion_3prime(1, "TA", "CTATAG") == (5, "TA")  # CTATA+TA+G
 
 
 @pytest.fixture
