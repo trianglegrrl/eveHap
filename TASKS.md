@@ -194,7 +194,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   read; a line with no haplogroup column keeps its polymorphisms (7ac5794).
   _Progress (a-backoff2):_ two single positions separated by whitespace alone (`16024 16569`) are an error
   naming the range again, not two positions (321dcf8; was NA `TOO_FEW_SITES`, exit 0).
-- [ ] **A7** `--damage-filter` does nothing _(all five; reviewer-verified; lead reproduced)_  
+- [x] **A7** `--damage-filter` does nothing _(all five; reviewer-verified; lead reproduced)_  
   `cli.py:333, 360-363`, `classifier.py:716-718`, `damage.py:160-161`: the filter never reaches the BAM
   adapter and `filter_profile` returns the profile unchanged. Output is byte-identical with and without the
   flag; `damage_filtered` is always `false`. Fix: pass the filter to `extract_profile` for BAM/CRAM, set
@@ -274,7 +274,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   HSD (f55b8af). Left-aligned VCF of every node with an indel on its path: rcrs 1569 -> 1611/1611, rsrs 1256
   -> 1301/1301; FASTA sample of 400: rcrs 395 -> 399, rsrs 392 -> 399. Left: BAM CIGAR indels; the FASTA
   aligner's non-equivalent placements (A21).
-- [ ] **A14** Damage estimation and filtering use the wrong substitution on reverse-strand reads _(PG, PR, PD, AI; reviewer-verified)_  
+- [x] **A14** Damage estimation and filtering use the wrong substitution on reverse-strand reads _(PG, PR, PD, AI; reviewer-verified)_  
   `damage.py:111-131, 292-342`: reverse reads are tested for C>T at the right end, so half the signal is
   missed (30% simulated prints 9-14%; all-reverse reads print 0.15%, "modern DNA"). A BAM without MD tags,
   an unreadable file, a FASTA or contig `NC_012920.1` all print 0% and "modern DNA", exit 0. Undamaged data
@@ -291,7 +291,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   its own orientation and stores reverse reads reverse-complemented (0d52f0a); for a double-stranded
   library that is the same distribution as before, and the strand tests pass unchanged. Single-stranded
   done under H6.
-- [ ] **A15** The profile-level damage filters delete true variants _(PR, PG, PD; reviewer-verified via the API)_  
+- [x] **A15** The profile-level damage filters delete true variants _(PR, PG, PD; reviewer-verified via the API)_  
   `damage.py:181-232`: with removal on, every C>T and G>A variant in the genome goes (every `T` allele when
   there is no reference). `filter_profile_strict` doubles the wrong-branch rate and reports the highest
   confidence. Not reachable from the CLI today. Fix: filter at read level only, or drop the position
@@ -314,7 +314,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`152C` 1.0 becomes 4.1). `:129`: 160-491 mutations get a default 5.0. `:48`: `Classifier(phylotree)`
   loads the RSRS weights whatever the tree. Fix: one formula keyed on what was observed; weights belong to
   the loaded tree; `X` and `X!` are separate keys; raise when weights are missing.
-- [ ] **A18** No check that the input is in rCRS coordinates _(PG, PD; reviewer-verified)_  
+- [x] **A18** No check that the input is in rCRS coordinates _(PG, PD; reviewer-verified)_  
   `bam.py:136-141`, `vcf.py:306-327`: an hg19 `chrM` BAM (NC_001807, 16,571 bp) is classified in shifted
   coordinates: truth `L3e2b1a1`, called `H2a2a1e`, "11,574 variants", no warning. Fix: check `@SQ LN` and
   `M5`, and the VCF `##contig` length; refuse 16,571 by name or lift over.
@@ -345,7 +345,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (a-adapter):_ owner decision applied (cd8958c): at `--min-major-fraction 1.0` every read must
   agree; the one-discordant-read allowance applies only below 1.0. Between 0.9 and 1.0 unchanged (4:1 is
   still called at 0.95). The help text states the rule.
-- [ ] **A20** Recurrent hotspots are scored like any other site _(PG; reviewer-verified)_  
+- [x] **A20** Recurrent hotspots are scored like any other site _(PG; reviewer-verified)_  
   `phylotree.py:190, 483-492`: `Phylotree.hotspots` is always empty. Toggling 3 of {16519, 152, 195, 146,
   16311, 16189, 16129, 150} gives 6 wrong "high" calls in 100. Fix: load Haplogrep's hotspot list from the
   tree YAML and exclude those polys from scoring.
@@ -498,7 +498,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `s 1-16569 ? 73G 16600.1A` prints `Error: Insertion anchor 16600 out of range` and `No samples
   successfully classified`, exit 1. Fix: skip and report the poly, as out-of-range deletions are.
   _Progress:_ fixed with A6 (f1a60e1): skipped with `HSD_SKIPPED_POLYS`; the sample is classified.
-- [ ] **B14** `damage.filter_profile` and `core/reference.py` copy profiles without the new fields _(lead; by reading)_  
+- [x] **B14** `damage.filter_profile` and `core/reference.py` copy profiles without the new fields _(lead; by reading)_  
   `damage.py:164`, `reference.py:151` build a fresh `AlleleProfile` with id, format and metadata only:
   `insertions`, `observes_insertions`, `unobserved_positions`, `assumes_full_coverage`,
   `coverage_is_measured` and `input_warnings` are lost, so a copied profile scores insertions and no-calls
