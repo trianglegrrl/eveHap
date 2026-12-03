@@ -5,7 +5,7 @@ the placement rule is in ``evehap.core.indels``.
 """
 
 from dataclasses import replace
-from typing import AbstractSet, Dict
+from typing import AbstractSet, Dict, Set, Tuple
 
 from evehap.core.indels import deletion_runs, right_align_deletion, wrap_position
 from evehap.core.polys import DELETED
@@ -41,6 +41,31 @@ def right_align_deleted(
         reference base (or nothing, with ``absent_is_reference``)
     """
 
+    result = dict(observed)
+    deleted = [p for p, obs in observed.items() if obs.major_allele == DELETED]
+    for first, last in deletion_runs(deleted):
+        end = _shifted_end(first, last, observed, reference, absent_is_reference, unobserved)
+        if end == last:
+            continue
+        removed, placed = _moved_run(observed, reference, first, last, end, absent_is_reference)
+        for p in removed:
+            del result[p]
+        result.update(placed)
+    return result
+
+
+def _shifted_end(
+    first: int,
+    last: int,
+    observed: Dict[int, AlleleObservation],
+    reference: str,
+    absent_is_reference: bool,
+    unobserved: AbstractSet[int],
+) -> int:
+    """Where the run first..last ends once moved 3' across positions the sample shows in
+    the reference state, up to its furthest placement; ``last`` if it does not move (an
+    unobserved position just before it may belong to the same event)."""
+
     def plain(position: int) -> bool:
         if position in unobserved:
             return False
@@ -48,30 +73,33 @@ def right_align_deleted(
             return not observed[position].is_variant
         return absent_is_reference
 
-    def wrap(position: int) -> int:
-        return wrap_position(position, len(reference))
+    if wrap_position(first - 1, len(reference)) in unobserved:
+        return last
+    _, furthest = right_align_deletion(first, last, reference)
+    end = last
+    while end < furthest and plain(wrap_position(end + 1, len(reference))):
+        end += 1
+    return end
 
-    result = dict(observed)
-    deleted = [p for p, obs in observed.items() if obs.major_allele == DELETED]
-    for first, last in deletion_runs(deleted):
-        _, furthest = right_align_deletion(first, last, reference)
-        # An unobserved position just before the run may belong to the same event
-        if wrap(first - 1) in unobserved:
-            continue
-        end = last
-        while end < furthest and plain(wrap(end + 1)):
-            end += 1
-        start = first + end - last
-        if start == first:
-            continue
-        template = observed[first]
-        old = set(range(first, last + 1))
-        new = {wrap(p) for p in range(start, end + 1)}
-        for p in old - new:
-            if absent_is_reference:
-                del result[p]
-            else:
-                result[p] = replace(observed[p], alleles={observed[p].ref_allele: 1.0})
-        for p in new - old:
-            result[p] = replace(template, position=p, ref_allele=reference[p - 1])
-    return result
+
+def _moved_run(
+    observed: Dict[int, AlleleObservation],
+    reference: str,
+    first: int,
+    last: int,
+    end: int,
+    absent_is_reference: bool,
+) -> Tuple[Set[int], Dict[int, AlleleObservation]]:
+    """(positions to drop, observations to set) moving the run first..last to end at
+    ``end``: vacated positions take the reference base (or are dropped, with
+    ``absent_is_reference``), newly reached ones hold the run's deletion."""
+    start = first + end - last
+    template = observed[first]
+    old = set(range(first, last + 1))
+    new = {wrap_position(p, len(reference)) for p in range(start, end + 1)}
+    placed = {p: replace(template, position=p, ref_allele=reference[p - 1]) for p in new - old}
+    if absent_is_reference:
+        return old - new, placed
+    for p in old - new:
+        placed[p] = replace(observed[p], alleles={observed[p].ref_allele: 1.0})
+    return set(), placed
