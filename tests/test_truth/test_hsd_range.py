@@ -94,6 +94,53 @@ def test_parse_range(text, first, last, size):
     assert (min(positions), max(positions), len(positions)) == (first, last, size)
 
 
+@pytest.mark.parametrize(
+    ("text", "size"),
+    [
+        ("1-16569;", 16569),
+        ('"16024-576;"', CONTROL_REGION_LENGTH),
+        ("16024-16569, 1-576", CONTROL_REGION_LENGTH),
+        ("16024-16569;1-576;", CONTROL_REGION_LENGTH),
+        ("'16024-16569 ; 1-576'", CONTROL_REGION_LENGTH),
+        ("16024 - 16569 1-576", CONTROL_REGION_LENGTH),
+    ],
+)
+def test_parse_range_accepts_the_spellings_haplogrep_writes(text, size):
+    """Haplogrep writes ranges with a trailing ``;``; files edited by hand or exported from
+    spreadsheets carry quotes, commas and spaces."""
+    positions = hsd.parse_range(text)
+    assert positions is not None
+    assert len(positions) == size
+
+
+def test_a_range_with_a_trailing_semicolon_is_classified(tmp_path):
+    tokens = hsd_tokens(all_haplotypes("rcrs")["J1c2"])
+    run = classify([_write(tmp_path / "s.hsd", "s", "1-16569;", tokens)], "rcrs")
+    assert run.exit_code == 0, run.stderr
+    assert [row.haplogroup for row in run.rows] == ["J1c2"]
+
+
+def test_an_unreadable_range_is_reported_for_its_sample(tmp_path):
+    """The sample is not classified on a guessed range: its file gets an error naming the
+    range, and the others are still classified (exit codes for partial failure: B6)."""
+    tokens = hsd_tokens(all_haplotypes("rcrs")["J1c2"])
+    bad = _write(tmp_path / "bad.hsd", "bad", "1-16569x", tokens)
+    good = _write(tmp_path / "good.hsd", "good", "1-16569", tokens)
+    run = classify([bad, good], "rcrs")
+    assert [row.sample_id for row in run.rows] == ["good"]
+    assert "1-16569x" in run.stderr
+
+
+def test_a_line_without_a_haplogroup_column_keeps_its_first_polymorphism(tmp_path):
+    """``id <TAB> range <TAB> polys``: the third column is polymorphisms, not a haplogroup."""
+    tokens = hsd_tokens(all_haplotypes("rcrs")["J1c2"])
+    path = tmp_path / "s.hsd"
+    path.write_text("\t".join(["s", "1-16569", " ".join(tokens)]) + "\n")
+    profile = hsd.HSDAdapter().extract_profile(str(path))
+    listed = {hsd.parse_polymorphism(t)[0] for t in tokens}
+    assert listed <= {p for p, o in profile.observations.items() if o.source == "HSD"}
+
+
 @pytest.mark.parametrize("text", ["", "?", "  "])
 def test_parse_range_unknown(text):
     assert hsd.parse_range(text) is None

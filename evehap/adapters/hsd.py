@@ -32,6 +32,9 @@ DELETE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?[dD](?:EL)?$", re.IGNORECASE)
 
 # One segment of the range column: "16024-16569" or "73"
 RANGE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
+# Between range segments: ";" (Haplogrep), "," or whitespace; spaces around "-" are dropped
+RANGE_SEPARATOR = re.compile(r"[;,\s]+")
+RANGE_DASH = re.compile(r"\s*-\s*")
 
 # QC warning codes this adapter raises (keys of evehap.output.result.QC_WARNINGS)
 NO_RANGE_WARNING = "HSD_NO_RANGE"
@@ -87,16 +90,19 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
 
     Segments are separated by ``;`` (``16024-16569;1-576``); each is ``start-end`` or a
     single position. A segment whose start is after its end wraps through 16569/1
-    (``16024-576``), as the control region does on the circular genome.
+    (``16024-576``), as the control region does on the circular genome. The spellings
+    Haplogrep writes and hand-edited files carry are accepted: a trailing ``;``,
+    surrounding quotes, commas or spaces between segments, spaces around ``-``.
 
     Raises:
         ValueError: If a segment is not a position or range within 1-16569
     """
-    text = text.strip()
+    text = text.strip().strip("\"'").strip()
     if text in UNKNOWN_RANGES:
         return None
     positions: Set[int] = set()
-    for segment in (part.strip() for part in text.split(";")):
+    segments = RANGE_SEPARATOR.split(RANGE_DASH.sub("-", text))
+    for segment in (part for part in segments if part):
         match = RANGE_PATTERN.match(segment)
         if match is None:
             raise ValueError(f"Cannot read HSD range {text!r}: segment {segment!r}")
@@ -138,6 +144,15 @@ def insertion_index(poly_str: str) -> int:
     if match is None:
         raise ValueError(f"Not an insertion: {poly_str}")
     return int(match.group(2))
+
+
+def _is_polymorphism_column(column: List[str]) -> bool:
+    """True if the third column of an HSD line holds polymorphisms, not a haplogroup: the
+    line has no haplogroup column. A haplogroup is one name beginning with a letter; a
+    column with several space-separated entries, or one beginning with a digit (``73G``),
+    is polymorphisms. A lone ``A73G`` there is still read as a haplogroup name."""
+    tokens = column[0].split() if column else []
+    return len(tokens) > 1 or (len(tokens) == 1 and tokens[0][0].isdigit())
 
 
 class HSDAdapter(InputAdapter):
@@ -387,13 +402,13 @@ class HSDAdapter(InputAdapter):
                 # Parse range (column 2)
                 range_str = parts[1].strip() if len(parts) > 1 else ""
 
-                # Parse haplogroup (column 3) - may be empty
-                haplogroup = parts[2].strip() if len(parts) > 2 else ""
+                # Haplogroup (column 3), may be empty or missing; polymorphisms after it
+                first_poly = 2 if _is_polymorphism_column(parts[2:3]) else 3
+                haplogroup = parts[2].strip() if first_poly == 3 and len(parts) > 2 else ""
 
-                # Parse polymorphisms (column 4+)
-                # Polymorphisms are space-separated within column 4
+                # Polymorphisms are space- or tab-separated
                 polymorphisms = []
-                for i in range(3, len(parts)):
+                for i in range(first_poly, len(parts)):
                     poly_str = parts[i].strip()
                     if poly_str:
                         # Split by spaces to get individual polymorphisms
