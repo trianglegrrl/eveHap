@@ -6,6 +6,8 @@ Stub module - to be implemented.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, List
 
+from evehap.output.result import format_confidence
+
 if TYPE_CHECKING:
     from evehap.output.result import HaplogroupResult
 
@@ -58,7 +60,7 @@ class QCReport:
         for result in self.results:
             lines.append(
                 f"{result.sample_id}: {result.haplogroup} "
-                f"(confidence: {result.confidence:.2f}, quality: {result.quality})"
+                f"(confidence: {format_confidence(result.confidence)}, quality: {result.quality})"
             )
             if result.warnings:
                 for warning in result.warnings:

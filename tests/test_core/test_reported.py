@@ -9,8 +9,9 @@ import pytest
 from evehap.cli import format_output
 from evehap.core.backoff import BranchEvidence, Placement
 from evehap.core.classifier import KulczynskiScorer
-from evehap.core.profile import AlleleProfile
+from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.reported import (
+    BACKED_OFF_MAX_CONFIDENCE,
     backed_off_quality,
     backed_off_score,
     branch_score,
@@ -19,8 +20,9 @@ from evehap.core.reported import (
     placed_result,
     quality,
 )
-from evehap.core.profile import AlleleObservation
 from evehap.core.roots import rcrs_sequence
+from evehap.output.report import QCReport
+from evehap.output.result import HaplogroupResult, format_confidence
 from tests.test_core.test_backoff import _tree_and_parents
 
 NO_EVIDENCE = BranchEvidence(support=0, conflict=0, unobserved=0)
@@ -127,3 +129,16 @@ def test_a_backed_off_confidence_prints_below_high_in_every_format(own_support):
     text = format_output([result], "text")
     (line,) = [ln for ln in text.splitlines() if "Confidence:" in ln]
     assert float(line.split()[-1].rstrip("%")) < 90.0
+    (report_line,) = [ln for ln in QCReport([result]).to_text().splitlines() if ln.startswith("s:")]
+    assert f"confidence: {format_confidence(result.confidence)}," in report_line
+
+
+def test_every_text_output_prints_a_confidence_alike():
+    """Text output, the progress line and QCReport print one format; QCReport printed the
+    capped 0.899 as 0.90, the "high" threshold (review-i)."""
+    assert format_confidence(BACKED_OFF_MAX_CONFIDENCE) == "89.9%"
+    result = HaplogroupResult(
+        sample_id="s", haplogroup="H", confidence=BACKED_OFF_MAX_CONFIDENCE, quality="medium"
+    )
+    assert "confidence: 89.9%," in QCReport([result]).to_text()
+    assert "Confidence: 89.9%" in format_output([result], "text")

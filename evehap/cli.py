@@ -29,7 +29,7 @@ from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     get_resource_path,
 )
 from evehap.output import damage_report
-from evehap.output.result import HaplogroupResult, format_coverage
+from evehap.output.result import HaplogroupResult, format_confidence, format_coverage
 
 # Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
 LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
@@ -384,7 +384,7 @@ def classify(
             if not quiet:
                 click.echo(
                     f"  → {result.haplogroup} "
-                    f"(confidence: {result.confidence:.1%}, quality: {result.quality})",
+                    f"(confidence: {format_confidence(result.confidence)}, quality: {result.quality})",
                     err=True,
                 )
 
@@ -483,7 +483,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
                 lines.append(f"  Best-scoring: {', '.join(r.best_haplogroups)}")
             if r.backed_off_to:
                 lines.append(f"  Back-off stopped at: {r.backed_off_to} (not confirmed)")
-            lines.append(f"  Confidence: {r.confidence:.1%}")
+            lines.append(f"  Confidence: {format_confidence(r.confidence)}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")
             lines.append(f"  Coverage: {format_coverage(r.coverage_fraction)}")

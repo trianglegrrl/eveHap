@@ -219,3 +219,9 @@ def format_coverage(coverage_fraction: Optional[float]) -> str:
     if coverage_fraction is None:
         return UNKNOWN_COVERAGE_TEXT
     return f"{coverage_fraction:.1%}"
+
+
+def format_confidence(confidence: float) -> str:
+    """Confidence for text output: a percentage to one decimal, the step
+    ``CONFIDENCE_PRINT_STEP`` is chosen for, so a capped 0.899 never reads as 0.90."""
+    return f"{confidence:.1%}"
