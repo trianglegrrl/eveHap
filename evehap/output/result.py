@@ -31,6 +31,10 @@ QC_WARNINGS = {
 # Haplogroup reported when no call can be made
 NO_CALL = "NA"
 
+# Text and TSV shown for a coverage that was not measured (only a variant-only VCF)
+UNKNOWN_COVERAGE_TEXT = "unknown (variant-only VCF)"
+UNKNOWN_COVERAGE_TSV = ""
+
 
 @dataclass
 class HaplogroupResult:
@@ -47,7 +51,8 @@ class HaplogroupResult:
         extra_mutations: Found but not expected (private mutations)
         method: Classification method ('kulczynski' or 'traversal')
         alternative_haplogroups: Other candidates with scores
-        coverage_fraction: Fraction of mtDNA covered
+        coverage_fraction: Fraction of mtDNA covered; None if not measured (variant-only
+            VCF)
         mean_depth: Mean read depth
         warnings: QC warnings
         damage_filtered: True if damage filter applied
@@ -67,7 +72,7 @@ class HaplogroupResult:
     method: str = ""
     alternative_haplogroups: List[Tuple[str, float]] = field(default_factory=list)
 
-    coverage_fraction: float = 0.0
+    coverage_fraction: Optional[float] = 0.0
     mean_depth: Optional[float] = None
     warnings: List[str] = field(default_factory=list)
 
@@ -75,12 +80,15 @@ class HaplogroupResult:
     damage_stats: Optional["DamageStats"] = None
 
     @classmethod
-    def no_call(cls, sample_id: str, warning: str) -> "HaplogroupResult":
+    def no_call(
+        cls, sample_id: str, warning: str, coverage_fraction: Optional[float] = 0.0
+    ) -> "HaplogroupResult":
         """A result with no haplogroup: ``NA``, confidence 0, quality low.
 
         Args:
             sample_id: Sample identifier
             warning: QC warning code saying why (a key of QC_WARNINGS)
+            coverage_fraction: Reported coverage; None if not measured
         """
         return cls(
             sample_id=sample_id,
@@ -88,7 +96,7 @@ class HaplogroupResult:
             confidence=0.0,
             quality="low",
             method="none",
-            coverage_fraction=0.0,
+            coverage_fraction=coverage_fraction,
             warnings=[warning],
         )
 
@@ -127,7 +135,11 @@ class HaplogroupResult:
                 self.haplogroup,
                 f"{self.confidence:.4f}",
                 self.quality,
-                f"{self.coverage_fraction:.4f}",
+                (
+                    UNKNOWN_COVERAGE_TSV
+                    if self.coverage_fraction is None
+                    else f"{self.coverage_fraction:.4f}"
+                ),
                 str(self.mean_depth) if self.mean_depth else "",
                 self.method,
                 ";".join(self.warnings) if self.warnings else "",
@@ -153,3 +165,10 @@ class HaplogroupResult:
                 "warnings",
             ]
         )
+
+
+def format_coverage(coverage_fraction: Optional[float]) -> str:
+    """Coverage for text output: a percentage, or unknown when it was not measured."""
+    if coverage_fraction is None:
+        return UNKNOWN_COVERAGE_TEXT
+    return f"{coverage_fraction:.1%}"

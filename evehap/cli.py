@@ -19,7 +19,7 @@ from evehap.adapters.vcf import VCFAdapter
 from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.phylotree import Phylotree
-from evehap.output.result import HaplogroupResult
+from evehap.output.result import HaplogroupResult, format_coverage
 
 # Default data paths (relative to package)
 PACKAGE_DIR = Path(__file__).parent
@@ -431,7 +431,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
             lines.append(f"  Confidence: {r.confidence:.1%}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")
-            lines.append(f"  Coverage: {r.coverage_fraction:.1%}")
+            lines.append(f"  Coverage: {format_coverage(r.coverage_fraction)}")
             if r.warnings:
                 lines.append(f"  Warnings: {', '.join(r.warnings)}")
             lines.append("")
@@ -459,7 +459,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
         click.echo(f"Sample ID: {profile.sample_id}")
         click.echo(f"Positions covered: {len(profile.covered_positions):,}")
-        click.echo(f"Coverage: {profile.coverage_fraction():.1%}")
+        click.echo(f"Coverage: {format_coverage(profile.reported_coverage())}")
 
         mean_depth = profile.mean_depth()
         if mean_depth:

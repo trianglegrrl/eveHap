@@ -153,6 +153,7 @@ class VCFAdapter(InputAdapter):
             )
             # Insertions are VCF records like any variant: absent means not inserted
             profile.observes_insertions = True
+            profile.coverage_is_measured = False
 
             # Find mtDNA contig in VCF (raises if the header declares only other contigs)
             mt_contig = self._find_mtdna_contig(vcf)

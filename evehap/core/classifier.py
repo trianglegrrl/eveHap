@@ -789,7 +789,7 @@ class Classifier:
 
         # Nothing observed and nothing assumed: no basis for any call
         if not profile.has_data():
-            return HaplogroupResult.no_call(profile.sample_id, _no_data_warning(profile))
+            return _no_call(profile, _no_data_warning(profile))
 
         # Select method
         method = self._select_method(profile)
@@ -812,7 +812,7 @@ class Classifier:
         result = HaplogroupResult(
             sample_id=profile.sample_id,
             method="kulczynski",
-            coverage_fraction=profile.coverage_fraction(),
+            coverage_fraction=profile.reported_coverage(),
             mean_depth=profile.mean_depth(),
         )
 
@@ -821,7 +821,7 @@ class Classifier:
         scores = self._scorer.score_all(profile, top_n=10, use_pruning=False)
 
         if not scores:
-            return HaplogroupResult.no_call(profile.sample_id, "NO_MATCH")
+            return _no_call(profile, "NO_MATCH")
 
         # Best match
         best_hg, best_score = scores[0]
@@ -830,7 +830,7 @@ class Classifier:
 
         # Apply coverage-based confidence adjustment
         result.confidence = self._adjust_confidence_for_coverage(
-            result.confidence, result.coverage_fraction
+            result.confidence, profile.coverage_fraction()
         )
 
         # Alternative haplogroups
@@ -908,7 +908,7 @@ class Classifier:
         result = HaplogroupResult(
             sample_id=profile.sample_id,
             method="traversal",
-            coverage_fraction=profile.coverage_fraction(),
+            coverage_fraction=profile.reported_coverage(),
             mean_depth=profile.mean_depth(),
         )
 
@@ -916,14 +916,14 @@ class Classifier:
         traversal = self._traverser.traverse(profile)
         if not traversal.path:
             # No root to start from: nothing was placed
-            return HaplogroupResult.no_call(profile.sample_id, "NO_MATCH")
+            return _no_call(profile, "NO_MATCH")
 
         result.haplogroup = traversal.haplogroup
         result.confidence = traversal.confidence
 
         # Apply coverage-based confidence adjustment
         result.confidence = self._adjust_confidence_for_coverage(
-            result.confidence, result.coverage_fraction
+            result.confidence, profile.coverage_fraction()
         )
 
         # Get expected mutations
@@ -988,8 +988,9 @@ class Classifier:
             result: HaplogroupResult to add warnings to
             profile: Source profile
         """
-        # Check coverage
-        if profile.coverage_fraction() < 0.5:
+        # Check coverage (an unknown coverage is not a low one)
+        coverage = profile.reported_coverage()
+        if coverage is not None and coverage < 0.5:
             result.warnings.append("LOW_COVERAGE")
 
         # Check depth
@@ -1003,6 +1004,11 @@ class Classifier:
         )
         if heteroplasmic_count > 0:
             result.warnings.append("HETEROPLASMY")
+
+
+def _no_call(profile: AlleleProfile, warning: str) -> HaplogroupResult:
+    """The NA result for this profile, with its reported coverage."""
+    return HaplogroupResult.no_call(profile.sample_id, warning, profile.reported_coverage())
 
 
 def _no_data_warning(profile: AlleleProfile) -> str:

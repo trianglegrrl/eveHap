@@ -138,6 +138,9 @@ class AlleleProfile:
         # show insertions (observes_insertions); BAM and microarray input cannot.
         self.insertions: Dict[int, str] = {}
         self.observes_insertions = False
+        # False when the input cannot say which positions were measured (a variant-only
+        # VCF): coverage is then reported as unknown, see reported_coverage()
+        self.coverage_is_measured = True
         self.metadata: Dict[str, Any] = {}
 
     def add_observation(self, obs: AlleleObservation) -> None:
@@ -268,6 +271,17 @@ class AlleleProfile:
             unobserved = self.unobserved_positions - self.covered_positions
             return (MTDNA_LENGTH - len(unobserved)) / MTDNA_LENGTH
         return len(self.covered_positions) / MTDNA_LENGTH
+
+    def reported_coverage(self) -> Optional[float]:
+        """Coverage to show the user: coverage_fraction(), or None if it is not measured.
+
+        A variant-only VCF never says which positions were sequenced, so its coverage
+        is unknown. Method selection and confidence still use coverage_fraction(),
+        where unlisted positions are assumed reference (TASKS.md H1).
+        """
+        if not self.coverage_is_measured:
+            return None
+        return self.coverage_fraction()
 
     def has_data(self) -> bool:
         """True if any position is observed or assumed to be reference."""
