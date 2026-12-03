@@ -165,7 +165,7 @@ class _FitCounts:
 
 
 def measure_libraries(
-    bam_path: str, library: str = DOUBLE_STRANDED, max_reads: int = DEFAULT_MAX_READS
+    bam_path: str, *, library: str = DOUBLE_STRANDED, max_reads: int = DEFAULT_MAX_READS
 ) -> Tuple[Dict[str, DamageStats], LibraryFit]:
     """Damage under both library models and which one fits, from one pass over the reads.
 
@@ -188,7 +188,7 @@ def measure_libraries(
     return stats, fit.fit()
 
 
-def fit_library(bam_path: str, max_reads: int = DEFAULT_MAX_READS) -> LibraryFit:
+def fit_library(bam_path: str, *, max_reads: int = DEFAULT_MAX_READS) -> LibraryFit:
     """Which library type the damage fits, without the estimate: one pass over the same
     sampled reads as ``measure_libraries``. Used by ``classify --damage-filter`` to warn
     when the fit disagrees with ``--library-type``; the filter's own read loop cannot give

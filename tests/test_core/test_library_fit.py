@@ -271,7 +271,7 @@ def _bam_without_measurable_double_stranded_ends(path: Path, right_end: str = "C
 def test_nothing_measured_is_refused(tmp_path: Path) -> None:
     bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
     with pytest.raises(ValueError, match="Could not estimate damage"):
-        measure_libraries(bam, DOUBLE_STRANDED)
+        measure_libraries(bam, library=DOUBLE_STRANDED)
 
 
 def test_the_refusal_names_the_model_and_what_the_other_one_saw(tmp_path: Path) -> None:
@@ -279,11 +279,11 @@ def test_the_refusal_names_the_model_and_what_the_other_one_saw(tmp_path: Path) 
     reads' reference C at the right end: the message said "none with a reference C or G
     at a read end", which was untrue (owner decision, 2026-12-03)."""
     bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
-    stats, _ = measure_libraries(bam, SINGLE_STRANDED)
+    stats, _ = measure_libraries(bam, library=SINGLE_STRANDED)
     seen = stats[SINGLE_STRANDED].ct_by_position[0].total
     seen += stats[SINGLE_STRANDED].ga_by_position[0].total
     with pytest.raises(ValueError) as refused:
-        measure_libraries(bam, DOUBLE_STRANDED)
+        measure_libraries(bam, library=DOUBLE_STRANDED)
     message = str(refused.value)
     assert f"the {DOUBLE_STRANDED} model" in message
     assert f"the {SINGLE_STRANDED} model counted {seen} read-end bases" in message
@@ -295,7 +295,7 @@ def test_the_refusal_names_the_model_and_what_the_other_one_saw(tmp_path: Path) 
 def test_the_refusal_says_plainly_when_neither_model_measured(tmp_path: Path, library) -> None:
     bam = _bam_without_measurable_double_stranded_ends(tmp_path / "none.bam", right_end="AT")
     with pytest.raises(ValueError) as refused:
-        measure_libraries(bam, library)
+        measure_libraries(bam, library=library)
     message = str(refused.value)
     assert f"the {library} model" in message
     assert "neither library model" in message
@@ -314,7 +314,7 @@ def test_a_bam_measurable_only_single_stranded_is_measured_single_stranded(
 ) -> None:
     """Was exit 1: only the double-stranded model's counts were checked."""
     bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
-    stats, _ = measure_libraries(bam, SINGLE_STRANDED)
+    stats, _ = measure_libraries(bam, library=SINGLE_STRANDED)
     assert stats[SINGLE_STRANDED].ga_by_position[0].total > 0
     result = CliRunner().invoke(main, ["damage", bam, "--library-type", "single-stranded"])
     assert result.exit_code == 0, result.output
@@ -332,8 +332,25 @@ def test_the_fit_samples_as_many_reads_as_the_damage_estimate(tmp_path: Path) ->
 
 @pytest.mark.parametrize("library", ["triple-stranded", 5000])
 def test_an_unknown_library_is_refused_by_name(tmp_path: Path, library) -> None:
-    """``library`` comes before ``max_reads``: a positional ``measure_libraries(path,
-    5000)`` names no library and is refused as such, not with a KeyError (review-j F7)."""
+    """A ``library`` that names no library model is refused as such, not with a KeyError."""
     bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
     with pytest.raises(ValueError, match="library must be one of"):
-        measure_libraries(bam, library)
+        measure_libraries(bam, library=library)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda bam: measure_libraries(bam, DOUBLE_STRANDED),
+        lambda bam: measure_libraries(bam, 5000),
+        lambda bam: fit_library(bam, 5000),
+    ],
+    ids=["measure-library", "measure-max-reads", "fit-max-reads"],
+)
+def test_library_and_max_reads_are_keyword_only(tmp_path: Path, call) -> None:
+    """``measure_libraries(path, 5000)`` once meant 5000 reads, then the library model
+    (``library`` was inserted before ``max_reads``; review-j F7). Both are keyword-only,
+    so a positional call fails before any read is counted."""
+    bam = write_damaged_bam(tmp_path / "x.bam", all_haplotypes("rcrs")["H2a2a1"], depth=1.0)
+    with pytest.raises(TypeError, match="positional argument"):
+        call(str(bam))

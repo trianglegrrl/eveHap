@@ -619,7 +619,7 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
         click.echo(f"Analyzing: {bam_file}")
         click.echo(f"Library: {library_type}")
     try:
-        stats, fit = measure_libraries(bam_file, library_type)
+        stats, fit = measure_libraries(bam_file, library=library_type)
     except (OSError, ValueError) as e:
         click.echo(f"Error: could not estimate damage: {e}", err=True)
         sys.exit(1)

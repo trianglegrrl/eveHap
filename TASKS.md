@@ -879,6 +879,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (a-py310):_ a library fit that fails for any reason leaves the call standing with "library
   fit not measured: <error>" (462a11e); anything but OSError/ValueError used to drop the classified sample.
   Tests kill the two surviving mutations (except removed; `max_reads` -> 50).
+  _Progress (a-lows, 2026-12-03):_ review-j F7: `library` was inserted before `max_reads`, so an old
+  positional `measure_libraries(path, 5000)` would have named a library. `library` and `max_reads` of
+  `measure_libraries`, and `max_reads` of `fit_library`, are keyword-only; callers updated.
 - [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
 
