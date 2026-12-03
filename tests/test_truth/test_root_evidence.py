@@ -32,10 +32,9 @@ def _reads_up_to(source: Path, path: Path, last_position: int) -> Path:
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_hsd_with_only_an_uninformative_variant_is_not_called(tmp_path, tree_type):
-    """16519C is in no tree. With no range nothing else is observed, so nothing can tell
-    rCRS from any other node. (With the range 1-16569 every other position is observed as
-    rCRS: see the next test, TASKS.md A6.)"""
+def test_hsd_without_a_range_and_only_a_private_variant_is_not_called(tmp_path, tree_type):
+    """16519C is in no tree (16519A is, once). With no range only the listed variant is
+    observed, so nothing can tell rCRS from any other node."""
     path = tmp_path / "s.hsd"
     path.write_text("s\t?\t?\t16519C\n")
     rows = classify([path], tree_type).rows
@@ -43,11 +42,15 @@ def test_hsd_with_only_an_uninformative_variant_is_not_called(tmp_path, tree_typ
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_full_range_hsd_with_only_an_uninformative_variant_is_rcrs(tmp_path, tree_type):
+def test_full_range_hsd_with_only_a_private_variant_is_rcrs(tmp_path, tree_type):
+    """The range 1-16569 says every position was observed (TASKS.md A6): all are rCRS but
+    16519, a private hotspot variant. rCRS is called "high" with confidence just under 1:
+    16519 is an informative position (16519A), and C is not its reference state."""
     path = tmp_path / "s.hsd"
     path.write_text("s\t1-16569\t?\t16519C\n")
     rows = classify([path], tree_type).rows
     assert [(row.haplogroup, row.quality) for row in rows] == [(RCRS_NODE, "high")]
+    assert 0.999 < float(rows[0].confidence) < 1.0
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
@@ -93,12 +96,16 @@ def test_root_scores_zero_without_an_informative_position(tmp_path):
     assert scorer.score(profile, tree.nodes["H2a2a1"]) == 0.0
 
 
-def test_root_score_is_the_informative_weight_seen_as_reference(tmp_path):
-    """One of the two informative positions observed as rCRS: half the evidence."""
+def test_root_score_is_the_covered_informative_weight_seen_as_reference(tmp_path):
+    """Scored, like any node, only where the sample was observed: one informative position
+    seen as rCRS is full agreement; the other seen derived halves it."""
     tree = _two_node_tree(tmp_path)
     scorer = KulczynskiScorer(tree, weights_path=str(tmp_path / "none.txt"))
     profile = AlleleProfile("s", "FASTA")
     _observe(profile, 73, "A", "A")
-    assert scorer.score(profile, tree.nodes["H2a2a1"]) == pytest.approx(0.5)
-    _observe(profile, 263, "A", "A")
     assert scorer.score(profile, tree.nodes["H2a2a1"]) == pytest.approx(1.0)
+    assert scorer._reference_evidence(profile) == (pytest.approx(1.0), 1)
+    _observe(profile, 263, "A", "G")
+    assert scorer._reference_evidence(profile) == (pytest.approx(0.5), 2)
+    # 263G is also a sample variant rCRS does not explain: the sample-side term drops too
+    assert scorer.score(profile, tree.nodes["H2a2a1"]) < 0.5

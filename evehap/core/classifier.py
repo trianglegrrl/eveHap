@@ -312,31 +312,33 @@ class KulczynskiScorer:
         """True if positions the profile does not list are read as the reference."""
         return profile.assumes_full_coverage and self.reference is not None
 
-    def _reference_evidence(self, profile: AlleleProfile) -> float:
-        """Weight of the tree's informative states that the profile shows in the reference
-        state, as a fraction of all those the input type could show.
+    def _reference_evidence(self, profile: AlleleProfile) -> Tuple[float, int]:
+        """Weight of the tree's informative states the profile shows in the reference state,
+        as a fraction of those it covers, and the number it covers.
 
-        This is what a haplogroup that expects nothing (rCRS) is scored on: each
-        informative state is a place where a sample could have contradicted it. Insertion
-        states count only for input that can show insertions. A few hundred reference
-        bases give a small fraction; a full-coverage rCRS sample gives 1.0.
+        This is what a haplogroup that expects nothing (rCRS) is scored on: each covered
+        informative state is a place where the sample could have contradicted it. Like
+        any other node it is scored only where the sample was observed; how little was
+        observed is left to the evidence floor, the back-off and the coverage-adjusted
+        confidence (TASKS.md A1), as for every node.
         """
-        uses_reference = profile.assumes_full_coverage and self.reference is not None
+        uses_reference = self._uses_reference(profile)
         total = 0.0
         seen = 0.0
+        covered = 0
         for pos, key in self._informative_states():
-            is_insertion = split_insertion_key(key) is not None
-            if is_insertion and not profile.observes_insertions:
+            if self._carries(profile, pos, key, uses_reference) is None:
                 continue
             weight = self._get_mutation_weight(pos, key)
             total += weight
-            if is_insertion:
+            covered += 1
+            if split_insertion_key(key) is not None:
                 shows_reference = profile.inserted_bases(pos) == ""
             else:
                 shows_reference = self._shows_reference(profile, pos, uses_reference)
             if shows_reference:
                 seen += weight
-        return seen / total if total else 0.0
+        return (seen / total if total else 0.0), covered
 
     @staticmethod
     def _shows_reference(profile: AlleleProfile, pos: int, uses_reference: bool) -> bool:
@@ -430,9 +432,9 @@ class KulczynskiScorer:
             # Haplogrep3 Kulczynski formula
             haplogroup_weight = weight_found / weight_expected
         else:
-            # Nothing expected (rCRS itself): the evidence is the informative positions
-            # seen in the reference state, none of them is no evidence (TASKS.md A11)
-            haplogroup_weight = self._reference_evidence(profile)
+            # Nothing expected (rCRS itself): the evidence is the covered informative
+            # positions seen in the reference state; none of them is no evidence (A11)
+            haplogroup_weight, evaluated = self._reference_evidence(profile)
             if haplogroup_weight == 0:
                 return 0.0, evaluated
 
