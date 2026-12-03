@@ -101,6 +101,10 @@ Made by the owner on 2026-12-03, after the review of the back-off round 2 and ad
   were observed and the sample is ancestral at them (the RSRS itself).
 - **A library's signal counts as absent only when measured on at least 10 bases (H6)**, as for naming one;
   ERR1341839 becomes "cannot tell".
+- **1.0.0 requires Python 3.10 or newer (L):** 3.8 and 3.9 are past end of life, click 8.2 (which the
+  tests need) does not install on them, and yallHap already requires 3.10. `click>=8.2`; CI runs 3.10
+  upwards; the changelog says so.
+- **`backed_off_to` stays as a JSON field (A26)** on rows whose back-off ended at an unconfirmed root.
 
 Open, for the owner:
 
