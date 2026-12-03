@@ -1,0 +1,163 @@
+"""Opening BAM and CRAM files: the mtDNA contig, its rCRS check, and CRAM decoding.
+
+A CRAM stores reads as differences from its reference, so htslib needs that reference to
+decode it. It looks in a FASTA passed in (by contig name), then by the header's M5 in
+``REF_PATH``/``REF_CACHE`` (by default a download from the EBI reference server). The
+bundled rCRS is named ``rCRS``, not ``chrM`` or ``MT``, so it was never found and a CRAM
+could not be read without ``--reference`` (TASKS.md B15). Once the contig is checked to
+be rCRS, ``open_alignments`` decodes it with the bundled rCRS written under the file's
+own contig name in a temporary directory.
+"""
+
+import hashlib
+import os
+import tempfile
+from contextlib import contextmanager
+from functools import lru_cache
+from typing import Any, Dict, Iterator, List, Optional
+
+import pysam
+
+from evehap.core.profile import MTDNA_LENGTH
+from evehap.core.roots import rcrs_sequence
+
+# Common mtDNA contig names to try
+MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
+
+# htslib's reference lookup. While a CRAM is decoded both point at an empty temporary
+# directory: a contig missing from the FASTA is then never downloaded (REF_PATH's default
+# is the EBI server) and nothing is written to the user's REF_CACHE.
+_REFERENCE_LOOKUP = ("REF_PATH", "REF_CACHE")
+
+
+def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
+    """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name.
+
+    Args:
+        bam: Open pysam AlignmentFile
+        preferred: Contig name to try first
+
+    Returns:
+        Contig name, or None if no known mtDNA name is in the header
+    """
+    references = set(bam.references)
+    for contig in ([preferred] if preferred else []) + MTDNA_CONTIGS:
+        if contig in references:
+            return contig
+    return None
+
+
+@lru_cache(maxsize=None)
+def rcrs_md5() -> str:
+    """md5 of the bundled rCRS, upper case without line breaks: what a SAM ``@SQ M5`` tag
+    holds for rCRS (c68f52674c9fb33aef52dcf399755519)."""
+    return hashlib.md5(rcrs_sequence().encode()).hexdigest()
+
+
+def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
+    """Refuse an mtDNA contig that is not rCRS by its ``@SQ`` length or M5 checksum.
+
+    Reads aligned to another mtDNA reference, such as hg19's chrM (the Yoruba sequence
+    NC_001807, 16571 bp), are shifted against rCRS and would be read as thousands of
+    false variants (TASKS.md A18). A contig of rCRS's length without M5 is accepted.
+
+    Raises:
+        ValueError: If the contig's length is not 16569, or its M5 is not rCRS's
+    """
+    length = bam.get_reference_length(contig)
+    if length != MTDNA_LENGTH:
+        raise ValueError(
+            f"The BAM's mtDNA contig {contig!r} is {length} bp, not {MTDNA_LENGTH} (rCRS, "
+            "NC_012920). Reads aligned to another mtDNA reference, such as hg19 chrM "
+            "(Yoruba, NC_001807, 16571 bp), are shifted against rCRS. Realign to rCRS: "
+            "chrM of hg38, or MT of GRCh37."
+        )
+    entries: List[Dict[str, Any]] = bam.header.to_dict().get("SQ", [])
+    sq = next((entry for entry in entries if entry.get("SN") == contig), {})
+    md5 = str(sq.get("M5", "")).lower()
+    if md5 and md5 != rcrs_md5():
+        raise ValueError(
+            f"The BAM's mtDNA contig {contig!r} has M5 {md5}, not rCRS's {rcrs_md5()}: it "
+            "is another sequence of rCRS's length. Realign to rCRS: chrM of hg38, or MT "
+            "of GRCh37."
+        )
+
+
+@contextmanager
+def open_alignments(
+    path: str, reference: Optional[str] = None, preferred: Optional[str] = None
+) -> Iterator[pysam.AlignmentFile]:
+    """Open a BAM or CRAM for reading.
+
+    A BAM is opened as it is (``reference`` is passed on). A CRAM is decoded with
+    ``reference`` if given, which must hold the mtDNA contig by name; otherwise, once the
+    contig passes ``check_rcrs_contig``, with the bundled rCRS under the contig's name.
+    htslib's own reference lookup is off while the file is open.
+
+    Args:
+        path: BAM or CRAM file
+        reference: FASTA to decode a CRAM with (None: the bundled rCRS)
+        preferred: mtDNA contig name to try first
+
+    Raises:
+        ValueError: For a CRAM: no mtDNA contig, a contig that is not rCRS (no
+            ``reference``), or a ``reference`` without the contig
+    """
+    with pysam.AlignmentFile(path, "r") as probe:  # header only: no record is decoded
+        if not probe.is_cram:
+            cram_contig = None
+        else:
+            cram_contig = find_mtdna_contig(probe, preferred)
+            if cram_contig is None:
+                raise ValueError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
+            if reference is None:
+                check_rcrs_contig(probe, cram_contig)
+    if cram_contig is None:
+        with pysam.AlignmentFile(path, "rb", reference_filename=reference) as bam:
+            yield bam
+        return
+    with tempfile.TemporaryDirectory(prefix="evehap-ref-") as tmp:
+        fasta = reference or _bundled_rcrs_as(cram_contig, tmp)
+        _require_contig(fasta, cram_contig, path)
+        with _no_reference_lookup(tmp):
+            with pysam.AlignmentFile(path, "rc", reference_filename=fasta) as cram:
+                yield cram
+
+
+def _bundled_rcrs_as(contig: str, directory: str) -> str:
+    """The bundled rCRS written as a FASTA (and .fai) whose sequence is named ``contig``."""
+    fasta = os.path.join(directory, "rCRS.fa")
+    with open(fasta, "w") as handle:
+        handle.write(f">{contig}\n{rcrs_sequence()}\n")
+    pysam.faidx(fasta)
+    return fasta
+
+
+def _require_contig(fasta: str, contig: str, path: str) -> None:
+    """Refuse a FASTA that cannot decode ``contig`` of the CRAM at ``path``."""
+    try:
+        with pysam.FastaFile(fasta) as handle:
+            names = list(handle.references)
+    except (OSError, ValueError) as e:
+        raise ValueError(f"Cannot read the reference {fasta} to decode CRAM {path}: {e}") from e
+    if contig not in names:
+        raise ValueError(
+            f"Cannot decode CRAM {path}: the reference {fasta} has no sequence named "
+            f"{contig!r} (it has {names[:5]}). Pass --reference with a FASTA whose rCRS "
+            f"sequence is named {contig!r}, or leave --reference out to use the bundled rCRS."
+        )
+
+
+@contextmanager
+def _no_reference_lookup(directory: str) -> Iterator[None]:
+    """Point REF_PATH and REF_CACHE at ``directory`` (empty) for the block, then restore."""
+    saved = {name: os.environ.get(name) for name in _REFERENCE_LOOKUP}
+    os.environ.update(dict.fromkeys(_REFERENCE_LOOKUP, directory))
+    try:
+        yield
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value

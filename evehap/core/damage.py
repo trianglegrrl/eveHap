@@ -29,6 +29,7 @@ from typing import Iterator, List, Optional, Sequence, Tuple
 
 import pysam
 
+from evehap.adapters.alignments import check_rcrs_contig, find_mtdna_contig, open_alignments
 from evehap.core.library import DOUBLE_STRANDED, check_library, end_substitutions
 from evehap.core.roots import rcrs_sequence
 
@@ -265,12 +266,10 @@ class DamageFilter:
             ValueError: If there is no mtDNA contig, or no read gives a reference C or G
                 to count (nothing was measured)
         """
-        from evehap.adapters.bam import check_rcrs_contig, find_mtdna_contig
-
         if not Path(bam_path).is_file():
             raise FileNotFoundError(f"BAM file not found: {bam_path}")
         ref = (reference or rcrs_sequence()).upper()
-        with pysam.AlignmentFile(bam_path, "rb") as bam:
+        with open_alignments(bam_path) as bam:
             contig = find_mtdna_contig(bam)
             if contig is None:
                 raise ValueError(f"No mtDNA contig in {bam_path}; contigs: {list(bam.references)}")

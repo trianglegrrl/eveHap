@@ -3,13 +3,18 @@
 Extracts mtDNA allele profiles from aligned read files using pysam.
 """
 
-import hashlib
-from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, List, Optional, Sequence
 
 import pysam
 
+from evehap.adapters.alignments import (  # noqa: F401 (rcrs_md5: imported from here)
+    MTDNA_CONTIGS,
+    check_rcrs_contig,
+    find_mtdna_contig,
+    open_alignments,
+    rcrs_md5,
+)
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.consensus import major_base
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
@@ -20,13 +25,9 @@ from evehap.core.profile import (
     AlleleObservation,
     AlleleProfile,
 )
-from evehap.core.roots import rcrs_sequence
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
-
-# Common mtDNA contig names to try
-MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
 
 # Bundled rCRS reference, inside the installed package (evehap/data/).
 PACKAGE_DIR = Path(__file__).parent.parent
@@ -53,59 +54,6 @@ def _load_rcrs_sequence() -> str:
         with open(DEFAULT_REFERENCE) as f:
             _RCRS_SEQUENCE = "".join(line.strip() for line in f if not line.startswith(">"))
     return _RCRS_SEQUENCE
-
-
-def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
-    """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name.
-
-    Args:
-        bam: Open pysam AlignmentFile
-        preferred: Contig name to try first
-
-    Returns:
-        Contig name, or None if no known mtDNA name is in the header
-    """
-    references = set(bam.references)
-    for contig in ([preferred] if preferred else []) + MTDNA_CONTIGS:
-        if contig in references:
-            return contig
-    return None
-
-
-@lru_cache(maxsize=None)
-def rcrs_md5() -> str:
-    """md5 of the bundled rCRS, upper case without line breaks: what a SAM ``@SQ M5`` tag
-    holds for rCRS (c68f52674c9fb33aef52dcf399755519)."""
-    return hashlib.md5(rcrs_sequence().encode()).hexdigest()
-
-
-def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
-    """Refuse an mtDNA contig that is not rCRS by its ``@SQ`` length or M5 checksum.
-
-    Reads aligned to another mtDNA reference, such as hg19's chrM (the Yoruba sequence
-    NC_001807, 16571 bp), are shifted against rCRS and would be read as thousands of
-    false variants (TASKS.md A18).
-
-    Raises:
-        ValueError: If the contig's length is not 16569, or its M5 is not rCRS's
-    """
-    length = bam.get_reference_length(contig)
-    if length != MTDNA_LENGTH:
-        raise ValueError(
-            f"The BAM's mtDNA contig {contig!r} is {length} bp, not {MTDNA_LENGTH} (rCRS, "
-            "NC_012920). Reads aligned to another mtDNA reference, such as hg19 chrM "
-            "(Yoruba, NC_001807, 16571 bp), are shifted against rCRS. Realign to rCRS: "
-            "chrM of hg38, or MT of GRCh37."
-        )
-    entries: List[Dict[str, Any]] = bam.header.to_dict().get("SQ", [])
-    sq = next((entry for entry in entries if entry.get("SN") == contig), {})
-    md5 = str(sq.get("M5", "")).lower()
-    if md5 and md5 != rcrs_md5():
-        raise ValueError(
-            f"The BAM's mtDNA contig {contig!r} has M5 {md5}, not rCRS's {rcrs_md5()}: it "
-            "is another sequence of rCRS's length. Realign to rCRS: chrM of hg38, or MT "
-            "of GRCh37."
-        )
 
 
 def _ref_allele(ref_seq: Optional[str], pos_0based: int) -> str:
@@ -137,7 +85,9 @@ class BAMAdapter(InputAdapter):
         """Initialize BAM adapter.
 
         Args:
-            reference_path: Path to reference FASTA (required for CRAM)
+            reference_path: Reference FASTA. A CRAM is decoded with it if it is not the
+                bundled rCRS; otherwise with the bundled rCRS under the CRAM's own contig
+                name (``evehap.adapters.alignments.open_alignments``)
             min_base_quality: Minimum base quality to include (default: 20)
             min_mapping_quality: Minimum mapping quality to include (default: 20)
             min_depth: Reads needed to call a position (default: 1); below it the
@@ -213,9 +163,7 @@ class BAMAdapter(InputAdapter):
 
         profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
 
-        with pysam.AlignmentFile(
-            file_path, "rb", reference_filename=self.reference_path or None
-        ) as bam:
+        with open_alignments(file_path, self._cram_reference(), region) as bam:
             # Find the mtDNA contig
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
@@ -416,6 +364,15 @@ class BAMAdapter(InputAdapter):
                 profile.add_heteroplasmic_site(obs, [obs.position])
             else:
                 profile.add_observation(obs)
+
+    def _cram_reference(self) -> Optional[str]:
+        """The FASTA to decode a CRAM with: ``reference_path`` unless it is the bundled
+        rCRS, whose sequence name (``rCRS``) no CRAM contig has (TASKS.md B15)."""
+        if not self.reference_path:
+            return None
+        if Path(self.reference_path).resolve() == DEFAULT_REFERENCE.resolve():
+            return None
+        return self.reference_path
 
     def _find_mtdna_contig(self, bam: pysam.AlignmentFile, preferred: str) -> Optional[str]:
         """Find the mtDNA contig name in the BAM file.
