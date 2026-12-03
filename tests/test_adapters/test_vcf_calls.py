@@ -159,3 +159,41 @@ def test_include_filtered_flag_reaches_the_adapter(tmp_path):
     path = write_vcf(tmp_path / "s.vcf", ("s",), records)
     assert classify([path], "rcrs", ["--include-filtered"]).rows[0].haplogroup == "J1c2"
     assert classify([path], "rcrs").rows[0].haplogroup != "J1c2"
+
+
+def test_conflicting_duplicate_records_leave_the_position_unobserved(tmp_path):
+    records = [VcfRecord(POS, REF, "G", ("1",)), VcfRecord(POS, REF, "T", ("1",))]
+    profile = _profile(tmp_path, records)
+    assert profile.get_observation(POS) is None
+    assert POS in profile.unobserved_positions
+    assert not profile.heteroplasmic_sites
+    assert profile.metadata["vcf_conflicting_positions"] == 1
+
+
+def test_snp_inside_a_called_deletion_conflicts(tmp_path):
+    # 72-74 rCRS TAT: deleting 73-74 and calling 73G disagree at 73
+    records = [VcfRecord(72, "TAT", "T", ("1",)), VcfRecord(POS, REF, "G", ("1",))]
+    profile = _profile(tmp_path, records)
+    assert POS in profile.unobserved_positions
+    assert profile.get_allele(74) == "-"
+    assert profile.metadata["vcf_conflicting_positions"] == 1
+
+
+def test_identical_duplicate_records_are_a_normal_call(tmp_path):
+    records = [VcfRecord(POS, REF, ALT, ("1",)), VcfRecord(POS, REF, ALT, ("1",))]
+    profile = _profile(tmp_path, records)
+    assert profile.get_allele(POS) == ALT
+    assert POS not in profile.unobserved_positions
+    assert profile.metadata["vcf_conflicting_positions"] == 0
+
+
+def test_conflicting_duplicates_do_not_raise_heteroplasmy(tmp_path):
+    from tests.truth.cli import classify
+
+    records = list(haplotype_records(all_haplotypes("rcrs")["J1c2"]))
+    first = records[0]
+    other = next(b for b in "ACGT" if b not in (first.ref, first.alt))
+    records.append(VcfRecord(first.pos, first.ref, other, ("1",)))
+    path = write_vcf(tmp_path / "s.vcf", ("s",), records)
+    row = classify([path], "rcrs").rows[0]
+    assert "HETEROPLASMY" not in row.warnings.split(";")

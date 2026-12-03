@@ -4,7 +4,6 @@ Extracts mtDNA allele profiles from VCF variant call files.
 Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
-from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
@@ -42,6 +41,7 @@ class RecordCounts(NamedTuple):
     filtered: int
     called: int
     out_of_range: int
+    conflicting: int
 
 
 class VCFAdapter(InputAdapter):
@@ -173,6 +173,7 @@ class VCFAdapter(InputAdapter):
             profile.metadata["vcf_filtered_records"] = counts.filtered
             profile.metadata["vcf_called_records"] = counts.called
             profile.metadata["vcf_out_of_range_records"] = counts.out_of_range
+            profile.metadata["vcf_conflicting_positions"] = counts.conflicting
             if counts.out_of_range:
                 profile.input_warnings.append(OUT_OF_RANGE_WARNING)
             # With no called mtDNA record there is nothing to assume reference from:
@@ -192,13 +193,15 @@ class VCFAdapter(InputAdapter):
 
         Only variant observations are added; a position with no record is read as
         reference by the classifier (``assumes_full_coverage``). Records reaching
-        outside rCRS 1-16569 are skipped: they say nothing about this genome.
+        outside rCRS 1-16569 are skipped: they say nothing about this genome. A
+        position where called records name different alleles is unobserved.
 
         Returns:
             Records skipped because their FILTER is not PASS, records where the
-            sample has a non-missing genotype, and records skipped as out of range
+            sample has a non-missing genotype, records skipped as out of range, and
+            positions left unobserved because records disagree
         """
-        variant_positions: Dict[int, AlleleObservation] = {}
+        variant_positions: Dict[int, List[AlleleObservation]] = {}
         filtered = 0
         called = 0
         out_of_range = 0
@@ -215,16 +218,22 @@ class VCFAdapter(InputAdapter):
             if self._read_sample(record, record.samples[sample_idx], profile, variant_positions):
                 called += 1
 
-        for obs in variant_positions.values():
-            profile.add_observation(obs)
-        return RecordCounts(filtered, called, out_of_range)
+        conflicting = 0
+        for position, observations in variant_positions.items():
+            merged = _merge(observations)
+            if merged is None:
+                conflicting += 1
+                profile.mark_unobserved(position)
+            else:
+                profile.add_observation(merged)
+        return RecordCounts(filtered, called, out_of_range, conflicting)
 
     def _read_sample(
         self,
         record: pysam.VariantRecord,
         sample: Any,
         profile: AlleleProfile,
-        variant_positions: Dict[int, AlleleObservation],
+        variant_positions: Dict[int, List[AlleleObservation]],
     ) -> bool:
         """Apply one record's call for the sample to the profile and variant positions.
 
@@ -256,7 +265,7 @@ class VCFAdapter(InputAdapter):
                 self.format_name,
             )
             for obs in observations:
-                variant_positions[obs.position] = _merge(variant_positions.get(obs.position), obs)
+                variant_positions.setdefault(obs.position, []).append(obs)
             insertion = inserted_bases(record.pos, record.ref, alleles[call.allele_index])
             if insertion is not None:
                 profile.add_insertion(*insertion)
@@ -383,12 +392,15 @@ def _ref_span(record: pysam.VariantRecord) -> range:
     return range(record.pos, record.pos + len(record.ref))
 
 
-def _merge(existing: Optional[AlleleObservation], new: AlleleObservation) -> AlleleObservation:
-    """Combine two records' observations at one position, keeping each allele's highest
-    fraction."""
-    if existing is None:
-        return new
-    alleles = dict(existing.alleles)
-    for allele, freq in new.alleles.items():
-        alleles[allele] = max(alleles.get(allele, 0.0), freq)
-    return replace(existing, alleles=alleles)
+def _merge(observations: List[AlleleObservation]) -> Optional[AlleleObservation]:
+    """One observation from the records called at a position, or None if they disagree.
+
+    Records naming the same allele (duplicates) are one call with the highest fraction.
+    Records naming different alleles (73 A>G and 73 A>T, or an SNP inside a called
+    deletion) cannot both hold, so the position is not called; it is not heteroplasmy.
+    """
+    called = {allele for obs in observations for allele in obs.alleles}
+    if len(called) != 1:
+        return None
+    best = max(observations, key=lambda obs: max(obs.alleles.values()))
+    return best
