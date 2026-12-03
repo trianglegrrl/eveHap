@@ -11,7 +11,7 @@ read loop used with the damage filter) skip them, so depth, heteroplasmy and
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional, Sequence, Tuple
+from typing import Sequence, Tuple
 
 import pysam
 import pytest
@@ -51,7 +51,7 @@ def _bam(path: Path, reads: Sequence[Read]) -> str:
     return str(path)
 
 
-def _profile(bam: str, damage_filter: Optional[DamageFilter]):
+def _profile(bam: str, damage_filter: DamageFilter | None):
     return BAMAdapter().extract_profile(bam, damage_filter=damage_filter)
 
 
@@ -64,7 +64,7 @@ FLAGS = pytest.mark.parametrize("flag", [DUPLICATE, QC_FAIL], ids=["duplicate", 
 @PATHS
 @FLAGS
 def test_flagged_reads_do_not_outvote_a_primary_read(
-    tmp_path: Path, flag: int, damage_filter: Optional[DamageFilter]
+    tmp_path: Path, flag: int, damage_filter: DamageFilter | None
 ) -> None:
     """One primary G and nine flagged A reads: called A at depth 10 before; now G at 1."""
     reads = [(MIDDLE, "G", 0)] + [(MIDDLE, "A", flag)] * 9
@@ -76,7 +76,7 @@ def test_flagged_reads_do_not_outvote_a_primary_read(
 @PATHS
 @FLAGS
 def test_flagged_reads_do_not_make_a_site_heteroplasmic(
-    tmp_path: Path, flag: int, damage_filter: Optional[DamageFilter]
+    tmp_path: Path, flag: int, damage_filter: DamageFilter | None
 ) -> None:
     """Five primary G and five flagged A: a 1:1 tie before; now G, not mixed."""
     reads = [(MIDDLE, "G", 0)] * 5 + [(MIDDLE, "A", flag)] * 5
