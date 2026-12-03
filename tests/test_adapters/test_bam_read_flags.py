@@ -92,9 +92,7 @@ def test_flagged_reads_do_not_set_the_read_end_distance(tmp_path: Path, flag: in
     site look like a read-end call."""
     reads = [(MIDDLE, "G", 0), (0, "G", flag)]
     profile = _profile(_bam(tmp_path / "s.bam", reads), DamageFilter())
-    assert profile.get_observation(SITE).read_end_distance == min(
-        MIDDLE, READ_LENGTH - 1 - MIDDLE
-    )
+    assert profile.get_observation(SITE).read_end_distance == min(MIDDLE, READ_LENGTH - 1 - MIDDLE)
 
 
 def test_a_site_with_only_flagged_reads_is_uncovered(tmp_path: Path) -> None:

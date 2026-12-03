@@ -11,7 +11,9 @@ own contig name in a temporary directory.
 
 import hashlib
 import os
+import shutil
 import tempfile
+import threading
 from contextlib import contextmanager
 from functools import lru_cache
 from typing import Any, Dict, Iterator, List, Optional
@@ -24,10 +26,51 @@ from evehap.core.roots import rcrs_sequence
 # Common mtDNA contig names to try
 MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
 
-# htslib's reference lookup. While a CRAM is decoded both point at an empty temporary
+# htslib's reference lookup. While any CRAM is decoded both point at one empty temporary
 # directory: a contig missing from the FASTA is then never downloaded (REF_PATH's default
 # is the EBI server) and nothing is written to the user's REF_CACHE.
 _REFERENCE_LOOKUP = ("REF_PATH", "REF_CACHE")
+
+
+class _LookupOverride:
+    """The process-wide REF_PATH/REF_CACHE override, shared by every open CRAM.
+
+    The environment is one per process, so the override is counted rather than saved
+    and restored per file: the first CRAM opened saves the user's values and sets the
+    override, the last one closed restores them, in whatever order and on whatever
+    threads they close. A lock guards the count and the environment.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._users = 0
+        self._saved: Dict[str, Optional[str]] = {}
+        self._directory: Optional[str] = None
+
+    def acquire(self) -> None:
+        with self._lock:
+            if self._users == 0:
+                self._saved = {name: os.environ.get(name) for name in _REFERENCE_LOOKUP}
+                self._directory = tempfile.mkdtemp(prefix="evehap-no-ref-")
+                os.environ.update(dict.fromkeys(_REFERENCE_LOOKUP, self._directory))
+            self._users += 1
+
+    def release(self) -> None:
+        with self._lock:
+            self._users -= 1
+            if self._users:
+                return
+            for name, value in self._saved.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+            if self._directory is not None:
+                shutil.rmtree(self._directory, ignore_errors=True)
+            self._saved, self._directory = {}, None
+
+
+_LOOKUP_OVERRIDE = _LookupOverride()
 
 
 def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
@@ -119,7 +162,7 @@ def open_alignments(
     with tempfile.TemporaryDirectory(prefix="evehap-ref-") as tmp:
         fasta = reference or _bundled_rcrs_as(cram_contig, tmp)
         _require_contig(fasta, cram_contig, path)
-        with _no_reference_lookup(tmp):
+        with _no_reference_lookup():
             with pysam.AlignmentFile(path, "rc", reference_filename=fasta) as cram:
                 yield cram
 
@@ -149,15 +192,10 @@ def _require_contig(fasta: str, contig: str, path: str) -> None:
 
 
 @contextmanager
-def _no_reference_lookup(directory: str) -> Iterator[None]:
-    """Point REF_PATH and REF_CACHE at ``directory`` (empty) for the block, then restore."""
-    saved = {name: os.environ.get(name) for name in _REFERENCE_LOOKUP}
-    os.environ.update(dict.fromkeys(_REFERENCE_LOOKUP, directory))
+def _no_reference_lookup() -> Iterator[None]:
+    """REF_PATH and REF_CACHE point at an empty directory for the block (``_LookupOverride``)."""
+    _LOOKUP_OVERRIDE.acquire()
     try:
         yield
     finally:
-        for name, value in saved.items():
-            if value is None:
-                os.environ.pop(name, None)
-            else:
-                os.environ[name] = value
+        _LOOKUP_OVERRIDE.release()
