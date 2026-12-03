@@ -244,8 +244,10 @@ def main() -> None:
 @click.option(
     "--damage-filter",
     is_flag=True,
-    help="BAM/CRAM only: ignore T bases within 3 of a read's 5' end and A bases within 3 of "
-    "its 3' end, where ancient DNA deamination sits",
+    help="BAM/CRAM only: ignore read bases within 3 of a read end that may be ancient DNA "
+    "deamination, in the read's own orientation: a T at the 5' end and an A at the 3' end "
+    "(double-stranded library, the default), or a T at either end (--library-type "
+    "single-stranded)",
 )
 @click.option(
     "--library-type",

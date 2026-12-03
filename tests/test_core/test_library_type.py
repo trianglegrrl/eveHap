@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 from typing import Sequence
 
+import pysam
 import pytest
 from click.testing import CliRunner
 
@@ -100,6 +101,52 @@ class TestSingleStrandedFilter:
     def test_unknown_library_is_refused(self) -> None:
         with pytest.raises(ValueError):
             DamageFilter(library="triple-stranded")
+
+
+def _one_read_bam(path: Path, is_reverse: bool, damaged_left: bool) -> str:
+    """One 40-bp rCRS read, stored with a G>A at one alignment end and the reference
+    everywhere else. For a single-stranded library a reverse read's molecule 5' end is
+    the alignment's right end."""
+    ref = rcrs_sequence()
+    # rCRS has G at both ends of the read (124 and 163, 1-based)
+    start, length = 123, 40
+    assert ref[start] == "G" and ref[start + length - 1] == "G"
+    seq = list(ref[start : start + length])
+    seq[0 if damaged_left else length - 1] = "A"
+    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": len(ref)}]}
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        read = pysam.AlignedSegment(out.header)
+        read.query_name, read.query_sequence = "r", "".join(seq)
+        read.flag = 16 if is_reverse else 0
+        read.reference_id, read.reference_start = 0, start
+        read.mapping_quality, read.cigartuples = 60, [(0, length)]
+        read.query_qualities = pysam.qualitystring_to_array("I" * length)
+        out.write(read)
+    pysam.index(str(path))
+    return str(path)
+
+
+@pytest.mark.parametrize("damaged_left", [False, True], ids=["right end", "left end"])
+def test_single_stranded_reverse_read_ends_are_not_swapped(
+    tmp_path: Path, damaged_left: bool
+) -> None:
+    """A reverse read's right alignment end is its molecule's 5' end: a G>A stored there
+    is 5' C>T; at the left end it is 3' C>T. The filter cannot tell (it drops an A at
+    either end), so this is checked on the estimate's per-end counts."""
+    bam = _one_read_bam(tmp_path / "r.bam", is_reverse=True, damaged_left=damaged_left)
+    stats = DamageFilter(library=SINGLE_STRANDED).estimate_damage(bam)
+    five, three = stats.ct_by_position[0], stats.ga_by_position[0]
+    assert (five.changed, three.changed) == ((0, 1) if damaged_left else (1, 0))
+    assert five.total == three.total == 1
+
+
+def test_damage_filter_help_covers_both_library_types() -> None:
+    result = CliRunner().invoke(main, ["classify", "--help"], terminal_width=200)
+    text = " ".join(result.output.split())
+    start = text.index("--damage-filter BAM/CRAM")
+    help_text = text[start : text.index("--library-type [", start)]
+    assert "single-stranded" in help_text and "either end" in help_text
+    assert "double-stranded" in help_text
 
 
 class TestDamageCommand:
