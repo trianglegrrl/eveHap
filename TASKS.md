@@ -175,14 +175,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ done (b9115c5): the root (no expected states) is scored on evidence, the weighted fraction of
   informative positions the sample shows as reference; no evidence scores 0 and the depth bonus is not added
   to a zero score. rCRS.fasta is `H2a2a1 1.0000 high` on both trees; cov2pct.bam went `H2a2a1 0.3000 high`
-  -> `0.0124 low`; an HSD with only 16519C went `H2a2a1 0.3000 high` -> `NA`. Left: no minimum-evidence
-  rule for other nodes (A1).
+  -> `0.0124 low`. The HSD line `s 1-16569 ? 16519C` went to `NA` only because the range was ignored
+  (A6); with the range read it is `H2a2a1` at "high", confidence just under 1 (16519 is informative,
+  16519A). Reviewer findings on b9115c5, fixed: chip input compared genotypes with the adapter's `N`, so an
+  rCRS chip was `NA` (59cd78f, now H2a2a1 with 263 probed, else an ancestor); the root was scored over
+  uncovered states too, so 90% reference-only coverage was H2a2a1 `0.8782 medium` (851130d, now `1.0000
+  high`, with the A1 floor and back-off applying to it as to every node).
 - [ ] **A12** Consumer-array input discards most probes and over-calls _(PD, PG, AI; reviewer-verified on synthetic files)_  
   `microarray.py:184-225, 248`: `rsid_only=True` drops every `i*` probe and the CLI cannot change it;
   `ref_allele="N"` makes every genotyped position a variant; a comma-separated file or a `chrM` chromosome
   column gives `unknown`, exit 0; AncestryDNA reads chromosome `26` only. Suspected: the build-36 "-1 above
   310" shift is wrong for Yoruba-coordinate files. Fix (decided, for 1.0.0): use the rCRS base as `ref_allele`, keep `i*` probes, validate coordinates against
   rCRS and pick the offset table that fits, report markers used; test on a real export.
+  _Progress:_ `ref_allele` is the rCRS base and positions outside 1-16569 are skipped (59cd78f). Simulated
+  23andMe-format chips (600 tree sites plus the path's sites, both trees): H2a2a1 exact; J1c2, U5a1, L3e1
+  the truth or an ancestor; H1 is H (3010A recurs). The rest of the fix is open.
 - [ ] **A13** Deletions are lost outside PhyloTree placement, and BAM never sees indels _(PG, PD, PR; reviewer-verified)_  
   `vcf.py:213-223`, `fasta.py:229-248`, `hsd.py:245-260`, `bam.py:334-345`: a left-aligned VCF or a FASTA
   puts the 9-bp deletion at 8271-8280 and B4 is called `R+16189 high`. `count_coverage` ignores CIGAR `D`
@@ -242,6 +249,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   tree's indel reproduces it, so normalisation cannot meet: R0a+60.1T (rcrs), T2f, M62b1a1 (rsrs) and N9b4
   are not exact from FASTA (`tests/test_truth/test_indel_placement.py`, strict xfail). Fix: realign
   locally around homopolymers against rCRS, or compare sequences rather than placements in those windows.
+  Also not FASTA-only (reviewer): sample-side and tree-side placement diverge whenever a substitution or a
+  no-call sits inside the repeat (L3f3 15944d, N9b4, B4d3, R24; a no-call inside 8271-8289), in VCF too;
+  M1a1d, M39 and W5a1a1a are further FASTA cases. Fix: compare locally reconstructed sequences.
 - [ ] **A22** The depth bonus counts polys the profile cannot evaluate _(lead; found in A11/A13 work)_  
   `classifier.py` adds 0.00001 per path mutation, including unscored `.X` insertions and insertions on BAM
   or array input. A child defined only by those ties its parent on evidence and wins on depth: U5a2b (both
@@ -256,6 +266,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ fixed (59f24d0): a GT 0 record refuses its own ALT; a GT 1 record for that allele at the same
   position makes it unobserved and counts in `vcf_conflicting_positions`. A GT 0 record for a different ALT
   (a multi-allelic site split by `bcftools norm -m-`) does not conflict.
+- [ ] **A24** HSD deletions are placed as if every unlisted position were reference _(reviewer; by reading)_  
+  `hsd.py` calls `right_align_deleted(..., absent_is_reference=True)`. Since A6 that holds only inside the
+  range: a deletion next to the range's edge, or on a line without a range, can be moved across positions
+  that were not observed. Fix: pass the positions outside the range (all, without one) as unobserved.
 
 ## B. Crashes, silent failures and input handling
 
@@ -394,6 +408,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **E7** Test-fixture provenance _(SR)_  
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
+- [ ] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
+  Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at
+  0.54%; L0 and L3e1 load silently as RSRS. Fix: `--root rcrs|rsrs|FASTA`, and a minimum-count rule before
+  a root is inferred.
 
 ## F. Performance
 
@@ -432,13 +450,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   order. Sort before summing, round, define the tie rule.
 - [ ] **G7** Output details _(PD, SR, AI)_  
   Unrounded depth; depth 0.0 printed as empty; `info` on a VCF prints "27 positions / 100.0%"; sample ids
-  starting with `=`, `+`, `-`, `@` pass through to a table opened in Excel.
+  starting with `=`, `+`, `-`, `@` pass through to a table opened in Excel. Since A3, `info x.vcf` prints
+  "Positions covered: 30" beside "Coverage: unknown" (reviewer).
 - [ ] **G8** `rsrs` and `rcrs` disagree on the same sparse data with no indication _(PG, PD; reviewer-verified)_  
   Fixture `ERR1341839`: `K1a1b1*2` against `H5a2a`. Resolved by A1 and A16; add an equivalence test.
 - [ ] **G9** A backed-off call can print confidence 0.0000 _(lead; found in A1 work)_  
   The reported confidence is the called node's own score; an ancestor with nothing observed on its path but
   its own supported branch can score 0 (fixture `ERR1341839`: `L3'4'6 0.0000 low`). Report the evidence for
   the called node instead, with G1/G2.
+- [ ] **G10** Variant-only VCF always reports `missing_mutations` empty _(reviewer)_  
+  `Mutation.matches` ignores `assumes_full_coverage`, so an expected mutation absent from a VCF is "not
+  observed" in the report while the score counts it as missing. Fix: use the scorer's `carries`.
 
 ## H. Features
 
@@ -471,6 +493,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **I5** Name or cite every constant _(AI, PR)_  
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
+- [ ] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
+  `profile.source_format == VCF_FORMAT` picks `NO_CALLED_RECORDS` over `NO_DATA`; the property that
+  matters is `not profile.coverage_is_measured`.
 
 ## K. Tests
 
