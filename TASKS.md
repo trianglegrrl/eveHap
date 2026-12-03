@@ -223,6 +223,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   refused: "write 16024-16569 for a range or 16024;16569 for two positions" (ce23f1d). Three or more
   positions, or positions beside a range, are a list as before 8f0853a; that also reads `1-576;16024 16569`,
   refused since 321dcf8, as a range and two positions.
+  _Progress (a-root-fix2):_ by lead decision the refusal applies to each `;`-separated segment (b6bd5e2):
+  `1-576;16024 16569` and `1-576;73,263` are refused again, same text; a segment of three or more positions
+  or with a range beside its positions is a list. `16024,;16569`, refused before for its mixed separator,
+  is now two one-position segments and read as two positions (owner to confirm).
 - [x] **A7** `--damage-filter` does nothing _(all five; reviewer-verified; lead reproduced)_  
   `cli.py:333, 360-363`, `classifier.py:716-718`, `damage.py:160-161`: the filter never reaches the BAM
   adapter and `filter_profile` returns the profile unchanged. Output is byte-identical with and without the
@@ -446,6 +450,28 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   RSRS N-masked at random (40 seeds, both trees alike): root kept on 40/26/13 of 40 at 50/20/10% shown
   with one site, 40/13/4 with two, 0/0/0 with every site. Full RSRS is still the root on both trees in
   VCF, FASTA and BAM. One floor moved: back-off rsrs-fasta-0.1 0/4/5.75 -> 0/3/3.67, floor 0/3/4.2.
+  _Progress (a-root-fix2):_ review-j F1 reproduced (`D1g4_60.fasta` mt-MRCA on the rCRS tree; the H2a1
+  file masked except 182 the root "high"). A child-branch site counts only if at least
+  `MIN_KEPT_SHARE` = 0.95 of the branch's descendants in the loaded tree keep its state, hotspot polys
+  never (`kept_root_child_states`); `MIN_ROOT_ANCESTRAL_SITES` = 2 (1fed207). Kept sites on both trees:
+  L0 1048 3516 5442 6185 9042 9347 10589 12007; L1'2'3'4'5'6 4312 10664 10915 13276 16230 (shares 1.0 to
+  0.97; out: 12720 0.94, 11914 0.93, 146 0.86, 263 0.69, 182 0.04). review-j's probes, 8,000 per tree and
+  K, non-root nodes called the root, K = 30/60/200/1000: rCRS tree 0/3/6/1 -> 0/0/0/0, RSRS tree 0/3/13/0
+  -> 0/0/0/0. Nodes a sparse sample could confirm as the root (one / two reverted kept sites): rCRS tree
+  6,112 / 1,141 -> 54 / 0, RSRS tree 5,219 / 880 -> 44 / 0; with two sites, shares 0.90 and 0.99 also
+  leave 0, and 0.95 keeps a tenth of 0.90's nodes one error away (54 against 504). RSRS N-masked at
+  random (40 seeds, both trees alike) stays the root 40/26/13 -> 32/6/1 of 40 at 50/20/10% shown; full
+  RSRS FASTA/VCF/HSD/BAM is the root, "high", on both trees. A profile of the root's 49 differences from
+  rCRS alone is now NA (L0 shown only at 263G; test changed). A confirmed root further than
+  `MAX_ROOT_DIFFERENCES` = 33 observed sites from the sample (the longest branch on either tree changes
+  31/33 states) is NA with the new warning `ROOT_TOO_DISTANT` (d32a265): RSRS + k transitions, full,
+  is the root for k <= 33 and NA for 34, 50, 100, 400; at 50% shown only what is shown counts (k = 50 root
+  15 of 20, k = 100 refused 18 of 20). A root not shown at every kept site is capped as a backed-off call
+  (0.899, "medium"): RSRS at 50% shown 22 "high" -> 0. The NA row's `backed_off_from` no longer names the
+  root it stopped at: when the best-scoring node is the root the field is empty and text shows only
+  "Best-scoring" and "Back-off stopped at" (260524b; review-j F6); the row is built whole. review-j's
+  surviving mutants (own-state clause, weak support, weak=None, check_library) are killed (1eeda93).
+  25 review-c + 8 review-g sets x 2 trees: no call changes in any of these commits.
 - [ ] **A27** The damage estimate ignores base quality; the adapter uses Q20 _(a-damage2; reproduced)_  
   `damage.py` `_DamageCounts.add_read` counts every aligned base. A synthetic BAM whose reads all start
   with a Q2 `T` at a reference C reads 100% C>T, verdict ancient; the BAM adapter drops those bases.
@@ -490,6 +516,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   L3'4'6. An end-aware rule (a one-read T counts as damage-like only near the end where the library makes
   C>T, an A only near the G>A end) gave, at 20, 1775/1585/24/16 and 865/621/14/0: more exact on every set
   but more wrong on 7 of 16 set/tree pairs, so not implemented. Mask width unchanged (3).
+- [ ] **A32** The root's difference limit counts only what is shown _(a-root-fix2; measured)_  
+  `MAX_ROOT_DIFFERENCES` (33) compares the differences observed; an outgroup-like sequence shown in part
+  passes: RSRS + 50 random transitions at 50% shown is the root 15 of 20 times (differences 20-34). Scaling
+  by the share shown would refuse it but turn a few errors in sparse data into a refusal. Decide with C3
+  data (an archaic or non-human mtDNA, a mixture).
 
 ## B. Crashes, silent failures and input handling
 
@@ -773,6 +804,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   An alternative's score in `--output-format json` depends on Python's string hash seed: the same FASTA
   gives `J1c2f` 0.9871010056843028 with PYTHONHASHSEED=1 and ...027 with 3 (cause not traced; likely a
   sum in set order). TSV and text round it away. Output should be byte-reproducible.
+  _Progress (a-root-fix2):_ cause: `KulczynskiScorer` summed weights while iterating sets of (position,
+  state) pairs, whose order follows the string hash seed; s01385 (fa50, rCRS tree) scored 1.0 or
+  0.9999999999999999 and printed 0.7000 "medium" (seeds 1, 4) or "low" (2, 3). Every weighted sum now runs
+  over a sorted cached tuple (ec17262); ties were already broken by evidence, path length and name. A test
+  runs the CLI under four hash seeds on FASTA, VCF, HSD, BAM and array input, both trees, and requires
+  byte-identical JSON. A placed call's confidence is reported rounded to 0.001, the step text prints, in
+  every format (JSON included), and labelled from that value (c29bf46): 12 of 26,400 calls on the review-c
+  and review-g sets change label (review-c 6: 4 low -> medium, 2 medium -> high; review-g 6), no call
+  changes. Owner to confirm JSON at three decimals (alternative scores stay in full).
 
 ## H. Features
 
@@ -864,6 +904,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   B905 10, UP033 3, UP007 1 (441 auto-fixable). They are ignored for `evehap/**` in `pyproject.toml`
   until one mechanical pass, when `backoff.py`, `alignments.py` and `library_fit.py` are not under review;
   each `zip` needs `strict=` chosen, not guessed. Then drop the ignore.
+- [ ] **I10** The remaining no-call results are built by mutation _(a-root-fix2; by reading)_  
+  `classifier._no_call` extends the warnings of a fresh result, and `Classifier.classify` sets
+  `damage_filtered` and `damage_masked_bases` on every result after it is built. The back-off's NA row is
+  built whole since 260524b; these two should be too. classifier.py is 785 lines.
 
 ## K. Tests
 
