@@ -27,19 +27,20 @@ BLOCK = 300
 BLOCKS = 16569 // BLOCK + 1
 #: Regression floors, not targets (tests/truth/floors.py): of the five coverages, at least
 #: two calls exact (50% and 90% were exact for every node) and four made; the mean levels
-#: above the truth over ancestor calls at most this, measured on ac015b1 plus 1.5:
-#: rcrs 8.7, 3.5, 6.5, 4.0 and rsrs 7.0, 5.0, 2.0, 3.5 for the nodes in NODES' order
+#: above the truth over ancestor calls at most this, measured on ac015b1 and again after
+#: the G9/A1 review fixes (unchanged) plus 0.5: rcrs 8.7, 3.5, 6.5, 4.0 and rsrs 7.0, 5.0,
+#: 2.0, 3.5 for the nodes in NODES' order
 MIN_EXACT = 2
 MIN_CALLED = 4
 MAX_LEVELS = {
-    ("rcrs", "H2a2a1"): 10.0,
-    ("rcrs", "J1c2"): 5.0,
-    ("rcrs", "U5a1"): 8.0,
-    ("rcrs", "L3e1"): 5.5,
-    ("rsrs", "H2a2a1"): 8.5,
-    ("rsrs", "J1c2"): 6.5,
-    ("rsrs", "U5a1"): 3.5,
-    ("rsrs", "L3e1"): 5.0,
+    ("rcrs", "H2a2a1"): 9.2,
+    ("rcrs", "J1c2"): 4.0,
+    ("rcrs", "U5a1"): 7.0,
+    ("rcrs", "L3e1"): 4.5,
+    ("rsrs", "H2a2a1"): 7.5,
+    ("rsrs", "J1c2"): 5.5,
+    ("rsrs", "U5a1"): 2.5,
+    ("rsrs", "L3e1"): 4.0,
 }
 
 

@@ -58,10 +58,11 @@ def test_control_region_hsd_is_not_called_below_what_it_shows(tmp_path, tree_typ
     row = classify([_write(tmp_path / "s.hsd", "s", CONTROL_REGION, tokens)], tree_type).rows[0]
     tree = load_tree(tree_type)
     assert row.haplogroup == "NA" or row.haplogroup in tree.phylogenetic_ancestors_or_self(node)
-    # Regression floor, not a target (tests/truth/floors.py): on ac015b1 J1c2, B4 and L3e2
-    # were exact and U5b1 was U5b, on both trees; a call at most 2 levels up is required
+    # Regression floor, not a target (tests/truth/floors.py): on ac015b1, and again after
+    # the G9/A1 review fixes, J1c2, B4 and L3e2 were exact and U5b1 was U5b, on both trees;
+    # a call at most 1 level up is required
     found = placements(tree_type, {"s": node}, {"s": row.haplogroup})
-    assert found.called == 1 and found.mean_levels_above <= 2, row
+    assert found.called == 1 and found.mean_levels_above <= 1, row
     assert row.quality != "high"
     assert row.coverage_fraction == pytest.approx(CONTROL_REGION_LENGTH / 16569, abs=1e-4)
 

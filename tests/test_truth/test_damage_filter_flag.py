@@ -36,11 +36,13 @@ SIM_NODES = 40
 #: Regression floors, not targets (tests/truth/floors.py): fewest exact calls of SIM_NODES,
 #: plain and with the filter, and most mean levels above the truth over ancestor calls.
 #: Measured on ac015b1: rcrs 38 and 36, rsrs 39 and 34 exact, every sample called, mean
-#: levels 1.0-1.25.
-SIM_MIN_EXACT = {("rcrs", "plain"): 35, ("rcrs", "filtered"): 33}
-SIM_MIN_EXACT.update({("rsrs", "plain"): 36, ("rsrs", "filtered"): 31})
-SIM_MIN_CALLED = 38
-SIM_MAX_LEVELS = 2.0
+#: levels 1.0-1.25; after the G9/A1 review fixes (one-read damage-like changes discounted
+#: only near read ends): rcrs 37 and 36, rsrs 39 and 38, every sample called, 1.0-1.33.
+#: Margin: two exact calls, one call made, half a level.
+SIM_MIN_EXACT = {("rcrs", "plain"): 35, ("rcrs", "filtered"): 34}
+SIM_MIN_EXACT.update({("rsrs", "plain"): 37, ("rsrs", "filtered"): 36})
+SIM_MIN_CALLED = 39
+SIM_MAX_LEVELS = 1.8
 
 
 def _classify_json(inputs: Sequence[Path], tree_type: str, *extra: str) -> list:

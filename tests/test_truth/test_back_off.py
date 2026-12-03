@@ -33,23 +33,24 @@ FRAGMENT = 60
 
 #: Regression floors, not targets (tests/truth/floors.py): (fewest exact calls, fewest calls
 #: made, most mean levels above the truth over ancestor calls) per (tree, input, fraction
-#: kept). Measured on ac015b1 (exact/called/levels): rcrs fasta 2/4/2.5, 0/4/5.0, 0/3/9.7;
-#: rcrs bam 7/12/1.4, 1/12/6.5, 1/6/7.4; rsrs fasta 3/4/1.0, 0/4/5.8, 0/3/8.3; rsrs bam
-#: 8/12/2.0, 0/12/5.0, 0/8/7.0. Margin: about a quarter of the exact calls, one or two
-#: calls made, 1-1.5 levels.
+#: kept). Measured on ac015b1 and again after the G9/A1 review fixes, unchanged
+#: (exact/called/levels): rcrs fasta 2/4/2.5, 0/4/5.0, 0/3/9.7; rcrs bam 7/12/1.4,
+#: 1/12/6.5, 1/6/7.4; rsrs fasta 3/4/1.0, 0/4/5.8, 0/3/8.3; rsrs bam 8/12/2.0, 0/12/5.0,
+#: 0/8/7.0. Margin: one exact call (none below 1), one call made on 12 samples (none on 4),
+#: half a level; a classifier one level more cautious fails every row.
 FLOORS = {
-    ("rcrs", "fasta", 0.5): (1, 3, 3.5),
-    ("rcrs", "fasta", 0.1): (0, 3, 6.5),
-    ("rcrs", "fasta", 0.02): (0, 2, 11.0),
-    ("rcrs", "bam", 0.5): (5, 11, 2.5),
-    ("rcrs", "bam", 0.1): (0, 10, 8.0),
-    ("rcrs", "bam", 0.02): (0, 4, 9.0),
-    ("rsrs", "fasta", 0.5): (2, 3, 2.5),
-    ("rsrs", "fasta", 0.1): (0, 3, 7.0),
-    ("rsrs", "fasta", 0.02): (0, 2, 10.0),
-    ("rsrs", "bam", 0.5): (6, 11, 3.0),
-    ("rsrs", "bam", 0.1): (0, 10, 6.5),
-    ("rsrs", "bam", 0.02): (0, 6, 8.5),
+    ("rcrs", "fasta", 0.5): (1, 4, 3.0),
+    ("rcrs", "fasta", 0.1): (0, 4, 5.5),
+    ("rcrs", "fasta", 0.02): (0, 3, 10.2),
+    ("rcrs", "bam", 0.5): (6, 11, 1.9),
+    ("rcrs", "bam", 0.1): (1, 11, 7.1),
+    ("rcrs", "bam", 0.02): (1, 5, 7.9),
+    ("rsrs", "fasta", 0.5): (2, 4, 1.5),
+    ("rsrs", "fasta", 0.1): (0, 4, 6.3),
+    ("rsrs", "fasta", 0.02): (0, 3, 8.9),
+    ("rsrs", "bam", 0.5): (7, 11, 2.5),
+    ("rsrs", "bam", 0.1): (0, 11, 5.5),
+    ("rsrs", "bam", 0.02): (0, 7, 7.5),
 }
 
 
