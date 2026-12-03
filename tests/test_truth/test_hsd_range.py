@@ -109,6 +109,9 @@ def test_parse_range(text, first, last, size):
         ("16024-16569;1-576;", CONTROL_REGION_LENGTH),
         ("'16024-16569 ; 1-576'", CONTROL_REGION_LENGTH),
         ("16024 - 16569 1-576", CONTROL_REGION_LENGTH),
+        # Haplogrep's own evaluation data (genepi/haplogrep3 data/examples): position lists
+        ('"16024-16569 ; 1-576 ; 750 ; 4769 ;"', CONTROL_REGION_LENGTH + 2),
+        ('"16024-576;1119;8281-8289;8392"', CONTROL_REGION_LENGTH + 11),
     ],
 )
 def test_parse_range_accepts_the_spellings_haplogrep_writes(text, size):
@@ -163,6 +166,16 @@ def test_parse_range_rejects_two_positions_separated_by_whitespace(text):
     """``16024 16569`` is a range with its ``-`` lost, not two positions: reading it as two
     positions classified the sample on 2 of 16,569 positions (TOO_FEW_SITES, exit 0)."""
     with pytest.raises(ValueError, match="16024 +16569"):
+        hsd.parse_range(text)
+
+
+@pytest.mark.parametrize("text", ["16024,16569", "16024, 16569", "1-576;16024,16569"])
+def test_parse_range_rejects_two_positions_separated_by_a_comma(text):
+    """Haplogrep separates segments with ``;`` and allows single positions, but never a
+    comma; ``16024,16569`` is as likely a range that lost its ``-`` as two positions, and
+    read as two positions it classified the sample on 2 of 16,569 (TOO_FEW_SITES, exit 0).
+    A comma next to a range (``16024-16569, 1-576``) stays a separator."""
+    with pytest.raises(ValueError, match="16024, ?16569"):
         hsd.parse_range(text)
 
 

@@ -35,9 +35,12 @@ RANGE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
 # Between range segments: ";" (Haplogrep), "," or whitespace; spaces around "-" are dropped
 RANGE_SEPARATOR = re.compile(r"[;,\s]+")
 RANGE_DASH = re.compile(r"\s*-\s*")
-# Two single positions with only whitespace between them: a range whose "-" was lost
-# ("16024 16569"), not two positions
-RANGE_LOST_DASH = re.compile(r"(?<![\d-])(\d+)\s+(\d+)(?![\d-])")
+# Two single positions with only whitespace or a comma between them: a range whose "-" was
+# lost ("16024 16569", "16024,16569"), not two positions. Haplogrep separates segments with
+# ";" only, single positions included ("16024-576;1119;8392", genepi/haplogrep3 example
+# data); a comma is accepted next to a range ("16024-16569, 1-576"), where it cannot be a
+# lost "-"
+RANGE_LOST_DASH = re.compile(r"(?<![\d-])(\d+)(?:\s*,\s*|\s+)(\d+)(?![\d-])")
 
 # QC warning codes this adapter raises (keys of evehap.output.result.QC_WARNINGS)
 NO_RANGE_WARNING = "HSD_NO_RANGE"
@@ -96,12 +99,13 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
     (``16024-576``), as the control region does on the circular genome. The spellings
     Haplogrep writes and hand-edited files carry are accepted: a trailing ``;``,
     surrounding quotes, commas or spaces between segments, spaces around ``-``. Two single
-    positions with only whitespace between them (``16024 16569``) are a range that lost its
-    ``-`` and are refused, not read as two positions.
+    positions with only whitespace or a comma between them (``16024 16569``,
+    ``16024,16569``) are a range that lost its ``-`` and are refused, not read as two
+    positions; single positions are separated with ``;``, as Haplogrep writes them.
 
     Raises:
         ValueError: If a segment is not a position or range within 1-16569, or two single
-            positions are separated by whitespace alone
+            positions are separated by whitespace or a comma alone
     """
     text = text.strip().strip("\"'").strip()
     if text in UNKNOWN_RANGES:
@@ -110,7 +114,7 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
     if lost_dash is not None:
         raise ValueError(
             f"Cannot read HSD range {text!r}: {lost_dash.group(0)!r} is two positions with "
-            f"only a space between them; write a range as {lost_dash.group(1)}-"
+            f"only a space or comma between them; write a range as {lost_dash.group(1)}-"
             f"{lost_dash.group(2)}, and separate segments with ';'"
         )
     positions: Set[int] = set()
