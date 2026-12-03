@@ -110,6 +110,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `best_haplogroups` lists every tied best node when the call is not one of them, and `backed_off_from`
   is where the walk started (a235dd8). A tree with no RSRS-equal node warns `ROOT_ASSUMED` (ac015b1).
   Degraded truth tests have regression floors an always-NA classifier fails (c1cbb9b).
+  _Progress (review fixes round 2, a-backoff2):_ with `--damage-filter`, a C>T/G>A change on one read is
+  weak only within 10 bases of a read end (368dbc1; the BAM adapter records each called site's
+  `read_end_distance`, soft clips counted as the filter counts them, see A29), and a weak change against a
+  branch counts as unobserved, as one for it does (13bb09f). Totals over the reviewer's flat (dmg1x,
+  dmg01x) and decaying-rate (ds ~1x, ~0.3x, ss ~1x, with `--library-type`) sets, both trees, wrong/exact:
+  rule anywhere 12/1,545, no rule 243/1,890, within 5 bases 20/1,850, within 10 18/1,775, within 20
+  16/1,606; a 5-base mask with no rule 18/1,904 (its gain is all on the flat sets, whose damage stops at 5
+  bases; on the decaying-rate sets 18 wrong against 11). `ERR1341839 --damage-filter` is `L3'4'6` on both
+  trees (was NA): its 4104A is 42 and 43 bases from its read's ends. Weak support no longer counts towards the
+  three states that outweigh a conflict (3bb6841). Every `BACKED_OFF` row names `backed_off_from`: a tie
+  resolved at its common ancestor names the best node (70f4d8e). `ROOT_ASSUMED` is documented as it
+  behaves: on results the back-off decides, including `NO_SUPPORTED_NODE` (89be1e1). Floors tightened to
+  the measured values with small margins (859d07b); always-NA, always-root, one-level-up, tolerance-off and
+  damage-rule-off classifiers fail 449, 421, 413, 6 and 6 tests. Not done: contradicted ancestors (A30),
+  the 10-base cut-off and mask width (A31).
 - [ ] **A2** A VCF that cannot be fetched is classified as all-reference _(all five; reviewer-verified; lead reproduced)_  
   `vcf.py:141-143, 235-237`: `fetch` raises "fetch requires an index" for every plain `.vcf`, unindexed
   `.vcf.gz`, unindexed BCF or unrecognised contig name (including `rCRS`, the name in the bundled FASTA);
@@ -161,6 +176,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   wrong at "high"). An empty full-range line is H2a2a1. Left: `--sample-id` (B3).
   _Progress:_ ranges as Haplogrep writes them (`1-16569;`, quoted, commas or spaces between segments) are
   read; a line with no haplogroup column keeps its polymorphisms (7ac5794).
+  _Progress (a-backoff2):_ two single positions separated by whitespace alone (`16024 16569`) are an error
+  naming the range again, not two positions (321dcf8; was NA `TOO_FEW_SITES`, exit 0).
 - [ ] **A7** `--damage-filter` does nothing _(all five; reviewer-verified; lead reproduced)_  
   `cli.py:333, 360-363`, `classifier.py:716-718`, `damage.py:160-161`: the filter never reaches the BAM
   adapter and `filter_profile` returns the profile unchanged. Output is byte-identical with and without the
@@ -229,6 +246,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the truth or an ancestor; H1 is H (3010A recurs). The rest of the fix is open.
   _Progress:_ a two-base genotype (23andMe `AG`, AncestryDNA `A/G`) is a heteroplasmic site, unobserved
   (d564d11); it was resolved alphabetically to one base.
+  _Note (reviewer, round 2):_ half-calls (`A-`, `AN`, `G`/`0`) are read as the one base with no warning.
 - [ ] **A13** Deletions are lost outside PhyloTree placement, and BAM never sees indels _(PG, PD, PR; reviewer-verified)_  
   `vcf.py:213-223`, `fasta.py:229-248`, `hsd.py:245-260`, `bam.py:334-345`: a left-aligned VCF or a FASTA
   puts the 9-bp deletion at 8271-8280 and B4 is called `R+16189 high`. `count_coverage` ignores CIGAR `D`
@@ -377,6 +395,22 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   reading: `damage.py` `add_read`, `should_filter`; `bam.py` read loop), so a base just inside a 5-bp
   clip is 5 from the end, not 0. Right if the clip is part of the molecule (adapter remnant trimming
   aside); wrong if the aligner clipped real terminal bases. Decide and document.
+- [ ] **A30** A call can sit below an ancestor whose branch the sample contradicts _(review round 2; measured)_  
+  The back-off tests only the reported node's own branch. HSD `1-16569` with only `73G` is `H3+73` on the
+  rCRS tree although 6776T is observed against H3 (a best-scoring call, not backed off). Rule measured:
+  also refuse a node below an ancestor branch with no support and at least one conflict, and back off
+  above that ancestor. It costs exact calls on every full-coverage set (rCRS/RSRS tree: VCF 400 -> 382 and
+  387, FASTA 398 -> 379 and 399 -> 385, BAM 398 -> 380 and 399 -> 386; perturbed VCF 377 -> 322), mostly
+  A2 descendants backed off to A and similar hotspot-defined branches; over all 64 set/tree combinations
+  1,330 fewer exact, 80 fewer wrong, 621 more NA. Not implemented. Needs a rule that tells a recurrent
+  or back-mutated site from a contradicted branch (with A17's weights).
+- [ ] **A31** Confirm the damage-like cut-off and the mask width _(review round 2; owner decision)_  
+  A one-read C>T/G>A change is weak within 10 bases of a read end (`MAX_DAMAGE_LIKE_END_DISTANCE`, see A1
+  round 2). 5 bases gave more exact calls (1,850 against 1,775) for 2 more wrong (20 against 18); the
+  simulators damage only the last 5 bases, so 10 was chosen as the conservative value. Widening the
+  filter's mask from 3 to 5 bases with no rule gave 18 wrong and 1,904 exact, better on the flat-damage
+  sets and worse on the decaying-rate ones (18 wrong against 11); it changes the filter default (A7), so
+  it is the owner's call. Both choices should be checked on real libraries (C3).
 
 ## B. Crashes, silent failures and input handling
 
@@ -540,7 +574,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at
   0.54%; L0 and L3e1 load silently as RSRS. Fix: `--root rcrs|rsrs|FASTA`, and a minimum-count rule before
   a root is inferred.
-  _Progress:_ a tree with no node equal to the RSRS now warns `ROOT_ASSUMED` on every result (ac015b1);
+  _Progress:_ a tree with no node equal to the RSRS now warns `ROOT_ASSUMED` on every result the back-off
+  decides, a placed call or `NO_SUPPORTED_NODE` (ac015b1; wording 89be1e1);
   the `--root` override is still open.
 
 ## F. Performance
@@ -562,6 +597,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   posterior is H2.
   _Progress:_ `quality` now comes from the coverage-adjusted confidence (A1, 178e97a), so `0.3000 high` no
   longer occurs; the rename and status columns remain.
+  _Note (review round 2):_ the wrong calls still printed "high" are calls at a best-scoring node, whose
+  Kulczynski confidence and thresholds are this task's and A17's: 47 over the 64 set/tree combinations of
+  the reviewer's simulated sets, 46 of them on hotspot-flipped input (rCRS tree hot1x 9, hotvcf 3,
+  hotbam 5; RSRS tree 17, 6, 6) and 1 on perturbed BAM. No backed-off call is "high" (G9).
   _Progress:_ a backed-off call's confidence and quality now come from its lineage evidence (G9,
   9a56104), not its Kulczynski score.
 - [ ] **G2** Status and evidence in every row _(PR, PD)_  
@@ -594,6 +633,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   states from the root to the call that are as expected, with the same coverage factor and quality
   thresholds. `ERR1341839` is `L3'4'6 0.3000 low` on both trees (NA with `--damage-filter`). The formula is
   A17's to change and the label G1's.
+  _Progress (review round 2):_ the lineage fraction let a vague call look more certain than a precise one
+  (rCRS tree, damaged ~1x with `--damage-filter`: ancestors "high" 71 of 129, exact 34 of 270). A
+  backed-off call's confidence now means: of its own branch's observed states, the fraction observed as
+  expected, at most the best-scoring node's score, times the coverage factor (a138107); its quality is at
+  most "medium" (d302322). Four candidates were measured (whole lineage, own branch, branches below the top
+  candidates' common ancestor, the same to the start node), with and without caps (best node's score;
+  "medium" on a one-state branch; "medium" with a contradicted ancestor). a138107 capped quality only on a
+  one-state branch; after 368dbc1 that left RSRS single-stranded ~1x filtered with ancestors "high" 9 of
+  82 against exact 17 of 218, and no candidate met it, hence d302322. Now no backed-off call is "high"
+  on any of the 64 set/tree combinations, and ancestor calls are "high" no more often than exact calls on
+  every set but one, whose 4 are calls at a best-scoring node (rCRS tree, double-stranded ~1x, unfiltered;
+  see G1). Cost: rCRS-tree perturbed VCF ancestors "high" 14 -> 5 of 23. `ERR1341839` is `L3'4'6` 0.178
+  (rCRS tree) and 0.183 (RSRS tree), "low"; the reviewer's s01359 (rsrs dmg1x) is `H` at 7144e10 (truth
+  H1af; it was H2a2a before the consensus change), 0.96 "high" -> 0.50 "low". Owner to confirm the
+  "medium" ceiling (G1 may replace the label).
 - [ ] **G10** Variant-only VCF always reports `missing_mutations` empty _(reviewer)_  
   `Mutation.matches` ignores `assumes_full_coverage`, so an expected mutation absent from a VCF is "not
   observed" in the report while the score counts it as missing. Fix: use the scorer's `carries`.
