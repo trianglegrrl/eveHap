@@ -342,6 +342,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   found up (5x 1% damaged rcrs 26.51 -> 28.36 of 28.97; sites called at 10x 1% damaged 15,627 ->
   16,357). A binomial rule (1% error) did as well at 2-5x and slightly better at 10x but needs an error
   rate the file does not give; not chosen. `--min-depth` stays 1.
+  _Progress (a-adapter):_ owner decision applied (cd8958c): at `--min-major-fraction 1.0` every read must
+  agree; the one-discordant-read allowance applies only below 1.0. Between 0.9 and 1.0 unchanged (4:1 is
+  still called at 0.95). The help text states the rule.
 - [ ] **A20** Recurrent hotspots are scored like any other site _(PG; reviewer-verified)_  
   `phylotree.py:190, 483-492`: `Phylotree.hotspots` is always empty. Toggling 3 of {16519, 152, 195, 146,
   16311, 16189, 16129, 150} gives 6 wrong "high" calls in 100. Fix: load Haplogrep's hotspot list from the
@@ -384,6 +387,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   tree's placement through unlisted positions, stopped only by a variant listed on the line (`? 568d`
   -> 573d; `? 568d 571T` -> 570d). With a range, unchanged. B4's substitutions with a left-aligned
   `8272-8280d` and no range: NA (too few sites) -> B4 on both trees.
+  _Progress (a-adapter):_ owner decision applied (20d3787): placement wraps across the origin (rCRS 16569
+  and 1 are both G), so `16569d` is placed at 1 in the tree's expected states and in HSD, VCF and FASTA
+  input (all use `adapters/deletions.right_align_deleted`). Before: HSD `16569d` and VCF `16568 TG>T`
+  stayed at 16569; a FASTA missing its last G read 16569d, one missing its first G read 1d. A variant
+  listed at 1, or 1 outside the HSD range, keeps it at 16569. Runs are still not joined across the
+  origin (`16569d 1d` stays two events; see H4). Neither bundled tree has a deletion there.
 
 - [ ] **A25** Low-coverage BAM without `--damage-filter` still gets wrong calls from damage and hotspots _(a-backoff; measured)_  
   Reviewer's simulated sets, 400 nodes per tree, wrong calls after A1's fixes: damaged ~0.1x 133 (rCRS
@@ -406,6 +415,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   supplementary and low-MAPQ reads only; the damage estimate also skips duplicates and QC-fail. One
   primary `G` read and nine duplicate-flagged (or QC-fail-flagged) `A` reads: the site is called `A`,
   depth 10. Fix: skip `is_duplicate` and `is_qcfail` as the estimate does.
+  _Progress (a-adapter):_ done (b962c55): one read predicate skips duplicates and QC-fail reads in the
+  `count_coverage` path, the read loop and the adaptive-quality pass. 1 primary G + 9 duplicate (or
+  QC-fail) A: called A at depth 10 before, G at depth 1 now, on both paths; heteroplasmy and
+  `read_end_distance` come from the same reads (tested).
 - [ ] **A29** Soft-clipped bases count towards the distance from a read end _(a-damage2; convention to confirm)_  
   Both the estimate and `--damage-filter` measure distance on the stored read, soft clips included (by
   reading: `damage.py` `add_read`, `should_filter`; `bam.py` read loop), so a base just inside a 5-bp
@@ -502,10 +515,22 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   wins on `classify`, and one without the contig is refused with a message saying so. `damage` reads
   CRAM the same way (no `--reference` option added). NA12878 chrM slice, original reference moved away,
   no `--reference`: H13a1a1a on both trees (0.9829 / 0.9950 high, coverage 0.9998), 13 s each.
+  _Progress (a-adapter):_ the REF_PATH/REF_CACHE override is counted under a lock (5cae6b0): the first CRAM
+  opened sets it, the last closed restores it, in any order and on any thread (closing first-opened
+  first used to leave a deleted directory in REF_PATH). A test fails if the override is removed. No case
+  found without network access where removing it changes a decoded result: htslib reads the FASTA passed
+  in before any M5 lookup (rCRS CRAMs, NA12878, a multi-reference slice, a trap file in REF_PATH), so it
+  guards the download and cache write only. A CRAM decoded with a reference that does not match
+  (explicit `--reference` with another chrM, or a header without M5) gave "truncated file"; now the
+  header M5 is checked against the decoding FASTA and a decoding error names the file and says the
+  reference does not match (3390d03).
 - [ ] **B16** A header with both a 16,571-bp `chrM` and an rCRS `chrMT` is refused _(a-damage2; reproduced)_  
   `find_mtdna_contig` takes the first known name (`chrM`), and `check_rcrs_contig` then refuses the
   file ("16571 bp, not 16569"), although `chrMT` is rCRS and holds the reads (synthetic BAM, one read on
   `chrMT`). Fix: among the known names, prefer one that passes the rCRS check.
+- [ ] **B17** The rCRS contig refusal does not name the file _(a-adapter; by reading)_  
+  `check_rcrs_contig` says "The BAM's mtDNA contig 'chrM' has M5 ..." without the path, so with several
+  inputs the user cannot tell which one was refused (seen on a CRAM written against another sequence).
 
 ## C. Validation
 
@@ -684,6 +709,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
 - [ ] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
+  _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
+  the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
 - [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
@@ -694,6 +721,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   end of a reverse read. 30% single-stranded damage read 14.2% / 15.4% with the double-stranded model,
   29.5% / 33.2% with the new one. 5x single-stranded, 100 nodes: spurious extras 3.28 (no filter), 1.74
   (double-stranded filter), 0.37 (single-stranded filter), rcrs; rsrs 3.02 / 1.68 / 0.31.
+  _Progress (a-adapter):_ the `--damage-filter` help covers single-stranded libraries; a test catches the
+  single-stranded reverse-read ends being swapped, which no test did (4b007ad). `evehap damage` reports
+  which library fits (0469c86), from the substitutions only one type makes (ds: G>A at a forward read's
+  right end, C>T at a reverse read's left end; ss: the other two), in text and `--output-format json`.
+  A library is named when only its own signal is above 3% with 95% confidence from >= 10 terminal bases
+  (`MIN_FIT_BASES`), else "cannot tell"; it sets the suggested options only, never `--library-type`.
+  Measured on 2,100 simulated BAMs (ds/ss, full/half/no damage, 0.05-3x, 0/1% error, 30 seeds): 1,106
+  right, 0 wrong, 574 cannot tell (mostly <= 0.2x), none named on undamaged data; below 10 bases one
+  sequencing error gave wrong calls. ERR1341839: single-stranded (15/16 against 0/2 bases); NA12878:
+  cannot tell. Was: ds data with `--library-type single-stranded` was told to use single-stranded.
 - [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
 
@@ -724,6 +761,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `profile.py` `copy_with` copies each container shallowly; the observations (mutable dataclasses with
   an `alleles` dict) are the same objects in both profiles, while the docstring says changing the copy
   leaves the original as it was. Nothing mutates them today. Fix: freeze `AlleleObservation`, or say so.
+- [ ] **I8** `cli.py` is over 800 lines _(a-adapter)_  
+  914 lines after the damage report moved to `output/damage_report.py`; `classify` and the download
+  helpers could move out the same way.
 
 ## K. Tests
 
