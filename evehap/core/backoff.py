@@ -101,13 +101,13 @@ class Placement:
         node: The node to report; None if no node from the start up to the root is supported
         start: Name of the best node, or of the common ancestor of the nodes tied with it
         best: Name of the best-scoring node (the first in the scorer's order)
-        tied: Number of nodes tied for the best score
+        tied: Names of the nodes tied for the best score, in the scorer's order
     """
 
     node: Optional[PhyloNode]
     start: str
     best: str
-    tied: int
+    tied: Tuple[str, ...]
 
 
 def _tied_names(scores: Sequence[Tuple[str, float]]) -> Tuple[str, ...]:
@@ -295,4 +295,4 @@ def place(
             break
         current = parent
     node = tree.nodes[current] if current is not None else None
-    return Placement(node=node, start=start, best=scores[0][0], tied=len(tied))
+    return Placement(node=node, start=start, best=scores[0][0], tied=tied)

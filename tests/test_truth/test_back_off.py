@@ -97,7 +97,9 @@ def test_degraded_calls_are_the_truth_or_an_ancestor(tmp_path, tree_type, writer
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_a_backed_off_call_says_so(tmp_path, tree_type):
     """A tenth of the reads kept: the best-scoring node is often unsupported, and the row
-    that stops above it says so; the JSON names the node it backed off from."""
+    that stops above it says so. The JSON lists every node tied for the best score, and
+    names the node the back-off started from (the best node, or the tied nodes' common
+    ancestor) when the call is above it."""
     truths = {f"d{i:02d}": node for i, node in enumerate(_nodes(tree_type))}
     paths = [_bam(tmp_path, sid, tree_type, node, 0.1) for sid, node in truths.items()]
     run = classify(paths, tree_type, ["--output-format", "json"])
@@ -105,5 +107,9 @@ def test_a_backed_off_call_says_so(tmp_path, tree_type):
     backed_off = [r for r in results if "BACKED_OFF" in r["warnings"]]
     assert backed_off
     for result in backed_off:
-        assert result["backed_off_from"] not in (None, result["haplogroup"])
-    assert all(r["backed_off_from"] is None for r in results if r not in backed_off)
+        assert result["best_haplogroups"]
+        assert result["haplogroup"] not in result["best_haplogroups"]
+        assert result["backed_off_from"] != result["haplogroup"]
+    for result in results:
+        if result not in backed_off:
+            assert (result["backed_off_from"], result["best_haplogroups"]) == (None, [])

@@ -106,7 +106,8 @@ def placed_result(
     if node is None:
         raise ValueError("no node to report")
     called = node.haplogroup
-    backed_off = called != placement.best
+    # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
+    backed_off = called not in placement.tied
     score = lineage_score(lineage) if backed_off else node_score
     confidence = coverage_adjusted(score, profile.coverage_fraction())
     result = HaplogroupResult(
@@ -124,7 +125,8 @@ def placed_result(
     _describe_mutations(result, tree, node, profile)
     if backed_off:
         result.warnings.append("BACKED_OFF")
-        result.backed_off_from = placement.best
+        result.backed_off_from = placement.start if placement.start != called else None
+        result.best_haplogroups = list(placement.tied)
     return result
 
 

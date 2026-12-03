@@ -47,6 +47,16 @@ def test_err1341839_is_l3_4_6_scored_on_its_own_lineage(tree_type):
     assert "BACKED_OFF" in row["warnings"]
 
 
+@pytest.mark.parametrize(
+    ("tree_type", "tied"),
+    [("rcrs", ["H5a2a", "L4b1", "K1a1b1*2"]), ("rsrs", ["L4b1", "H5a2a"])],
+)
+def test_err1341839_names_every_tied_node_and_where_the_back_off_started(tree_type, tied):
+    row = _classify(tree_type)
+    assert sorted(row["best_haplogroups"]) == sorted(tied)
+    assert row["backed_off_from"] == "L3'4"
+
+
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_err1341839_with_the_damage_filter_is_not_called(tree_type):
     row = _classify(tree_type, "--damage-filter")

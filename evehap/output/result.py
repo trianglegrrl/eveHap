@@ -77,8 +77,11 @@ class HaplogroupResult:
         damage_filtered: True if the read-level damage filter ran (BAM input)
         damage_masked_bases: Read bases the damage filter ignored; None if it did not run
         damage_stats: Damage statistics if available
-        backed_off_from: The best-scoring haplogroup when the call backed off from it to
-            an ancestor (warning BACKED_OFF); None otherwise
+        backed_off_from: Where the back-off started (the best-scoring haplogroup, or the
+            common ancestor of those tied for the best score) when the call is above it;
+            None otherwise
+        best_haplogroups: When the call is not a best-scoring haplogroup (warning
+            BACKED_OFF), every haplogroup tied for the best score; empty otherwise
     """
 
     sample_id: str = ""
@@ -102,6 +105,7 @@ class HaplogroupResult:
     damage_masked_bases: Optional[int] = None
     damage_stats: Optional["DamageStats"] = None
     backed_off_from: Optional[str] = None
+    best_haplogroups: List[str] = field(default_factory=list)
 
     @classmethod
     def no_call(
@@ -145,6 +149,7 @@ class HaplogroupResult:
             "alternative_haplogroups": self.alternative_haplogroups,
             "warnings": self.warnings,
             "backed_off_from": self.backed_off_from,
+            "best_haplogroups": self.best_haplogroups,
             "damage_filtered": self.damage_filtered,
             "damage_masked_bases": self.damage_masked_bases,
         }

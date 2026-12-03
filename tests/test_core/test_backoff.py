@@ -14,6 +14,7 @@ from evehap.core.backoff import (
     branch_evidence,
     common_ancestor,
     phylogenetic_parents,
+    place,
 )
 from evehap.core.classifier import KulczynskiScorer
 from evehap.core.phylotree import Phylotree
@@ -79,3 +80,12 @@ def test_one_conflict_is_tolerated_on_a_well_supported_branch(support, conflict,
 
 def test_a_branch_with_nothing_observed_is_not_supported():
     assert not branch_evidence({(750, "G")}, set(), lambda pos, key: None).is_supported
+
+
+def test_placement_names_every_node_tied_for_the_best_score():
+    tree, parents = _tree_and_parents("rcrs")
+    scorer = KulczynskiScorer(tree)
+    scores = [("J1c2", 0.9), ("U5b1", 0.9), ("H1", 0.5)]
+    placement = place(tree, parents, scores, scorer.expected_states, lambda pos, key: True)
+    assert placement.tied == ("J1c2", "U5b1")
+    assert placement.start == common_ancestor(["J1c2", "U5b1"], parents)
