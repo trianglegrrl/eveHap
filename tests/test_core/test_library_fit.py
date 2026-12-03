@@ -242,7 +242,8 @@ def test_the_interior_is_far_from_both_ends() -> None:
 
 def _bam_without_measurable_double_stranded_ends(path: Path) -> str:
     """Forward reads whose left-end base is not C and right-end base is C, never G: the
-    double-stranded model (C at the left end, G at the right) measures nothing."""
+    double-stranded model (C at the left end, G at the right) measures nothing, the
+    single-stranded one (C at either end of a forward read) measures the right end."""
     import pysam
 
     from evehap.core.roots import rcrs_sequence
@@ -267,4 +268,15 @@ def _bam_without_measurable_double_stranded_ends(path: Path) -> str:
 def test_nothing_measured_is_refused(tmp_path: Path) -> None:
     bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
     with pytest.raises(ValueError, match="Could not estimate damage"):
-        measure_libraries(bam)
+        measure_libraries(bam, DOUBLE_STRANDED)
+
+
+def test_a_bam_measurable_only_single_stranded_is_measured_single_stranded(
+    tmp_path: Path,
+) -> None:
+    """Was exit 1: only the double-stranded model's counts were checked."""
+    bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
+    stats, _ = measure_libraries(bam, SINGLE_STRANDED)
+    assert stats[SINGLE_STRANDED].ga_by_position[0].total > 0
+    result = CliRunner().invoke(main, ["damage", bam, "--library-type", "single-stranded"])
+    assert result.exit_code == 0, result.output

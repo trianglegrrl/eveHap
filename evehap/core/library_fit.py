@@ -40,7 +40,13 @@ from evehap.core.damage import (
     count_reads,
     require_measured,
 )
-from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES, SINGLE_STRANDED, EndSubstitution
+from evehap.core.library import (
+    DOUBLE_STRANDED,
+    LIBRARY_TYPES,
+    SINGLE_STRANDED,
+    EndSubstitution,
+    check_library,
+)
 
 CANNOT_TELL = "cannot tell"
 
@@ -159,19 +165,25 @@ class _FitCounts:
 
 
 def measure_libraries(
-    bam_path: str, max_reads: int = DEFAULT_MAX_READS
+    bam_path: str, library: str = DOUBLE_STRANDED, max_reads: int = DEFAULT_MAX_READS
 ) -> Tuple[Dict[str, DamageStats], LibraryFit]:
     """Damage under both library models and which one fits, from one pass over the reads.
 
+    Args:
+        bam_path: BAM or CRAM file
+        library: The model the estimate is reported for; it must have measured something
+        max_reads: Most reads to sample
+
     Raises:
         FileNotFoundError: If the file does not exist
-        ValueError: If there is no rCRS mtDNA contig, or nothing could be measured
+        ValueError: If there is no rCRS mtDNA contig, or ``library``'s model measured
+            nothing
     """
     counts = {library: DamageCounts(library) for library in LIBRARY_TYPES}
     fit = _FitCounts()
     count_reads(bam_path, (*counts.values(), fit), max_reads)
     stats = {library: c.stats() for library, c in counts.items()}
-    require_measured(stats[DOUBLE_STRANDED], bam_path)
+    require_measured(stats[check_library(library)], bam_path)
     return stats, fit.fit()
 
 
