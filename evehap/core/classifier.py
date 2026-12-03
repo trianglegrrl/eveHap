@@ -17,8 +17,9 @@ from typing import Dict, List, Mapping, Optional, Set, Tuple
 from evehap.core.backoff import damage_like_on_few_reads, phylogenetic_parents, place
 from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import INSERTION, Mutation, split_insertion_key
+from evehap.core.polys import split_insertion_key
 from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
+from evehap.core.reported import lineage_evidence, placed_result
 from evehap.core.roots import rcrs_sequence
 from evehap.output.result import HaplogroupResult
 
@@ -40,10 +41,6 @@ REMOVED_METHOD_MESSAGE = (
 #: than one read's worth. In the degraded-input simulation (FASTA showing 2% of the genome,
 #: about 90 informative positions) the back-off itself, not this floor, decides NA.
 MIN_INFORMATIVE_SITES = 20
-
-#: Score thresholds of the quality label (unchanged; G1 replaces the label)
-HIGH_QUALITY_SCORE = 0.9
-MEDIUM_QUALITY_SCORE = 0.7
 
 
 def load_mutation_weights(weights_path: Optional[str] = None) -> Dict[str, float]:
@@ -690,113 +687,21 @@ class Classifier:
             return _no_call(profile, "TOO_FEW_SITES")
         if self._parents is None:
             self._parents = phylogenetic_parents(self.phylotree, self._scorer.expected_states)
-        placement = place(
-            self.phylotree,
-            self._parents,
-            scores,
-            self._scorer.expected_states,
-            partial(self._scorer.carries, profile),
-            damage_like_on_few_reads(profile),
-        )
+        expected = self._scorer.expected_states
+        carries = partial(self._scorer.carries, profile)
+        weak = damage_like_on_few_reads(profile)
+        placement = place(self.phylotree, self._parents, scores, expected, carries, weak)
         if placement.node is None:
             return _no_call(profile, "NO_SUPPORTED_NODE")
 
-        called = placement.node.haplogroup
-        score = dict(scores).get(called)
+        node = placement.node
+        score = dict(scores).get(node.haplogroup)
         if score is None:
-            score = self._scorer.score(profile, placement.node)
-        confidence = self._adjust_confidence_for_coverage(score, profile.coverage_fraction())
-        result = HaplogroupResult(
-            sample_id=profile.sample_id,
-            haplogroup=called,
-            confidence=confidence,
-            # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)
-            quality=_quality(confidence),
-            method="kulczynski",
-            alternative_haplogroups=[s for s in scores[:5] if s[0] != called][:4],
-            coverage_fraction=profile.reported_coverage(),
-            mean_depth=profile.mean_depth(),
+            score = self._scorer.score(profile, node)
+        lineage = lineage_evidence(
+            self.phylotree, self._parents, node.haplogroup, expected, carries, weak
         )
-        self._describe_mutations(result, placement.node, profile)
-        self._add_warnings(result, profile)
-        if called != placement.best:
-            result.warnings.append("BACKED_OFF")
-            result.backed_off_from = placement.best
-        return result
-
-    def _describe_mutations(
-        self, result: HaplogroupResult, node: PhyloNode, profile: AlleleProfile
-    ) -> None:
-        """Fill the result's expected, found, missing and extra (private) mutations."""
-        expected_mutations = list(self.phylotree.expected_mutations(node))
-        result.expected_mutations = expected_mutations
-        # An insertion is not an allele at its anchor, so it is left out here
-        expected_positions = {
-            m.position: m.derived for m in expected_mutations if m.kind != INSERTION
-        }
-        for mutation in expected_mutations:
-            match_result = mutation.matches(profile)
-            if match_result is True:
-                result.found_mutations.append(mutation)
-            elif match_result is False:
-                result.missing_mutations.append(mutation)
-        # Variants at unexpected positions, or with another allele than expected
-        for pos, ref, alt in profile.get_variants():
-            if expected_positions.get(pos) != alt:
-                result.extra_mutations.append(
-                    Mutation(position=pos, ancestral=ref, derived=alt, weight=1.0)
-                )
-
-    def _adjust_confidence_for_coverage(self, confidence: float, coverage_fraction: float) -> float:
-        """Adjust confidence score based on coverage fraction.
-
-        Low coverage reduces confidence to reflect uncertainty.
-
-        Args:
-            confidence: Original confidence score (0.0-1.0)
-            coverage_fraction: Coverage fraction (0.0-1.0)
-
-        Returns:
-            Adjusted confidence score
-        """
-        if coverage_fraction >= 0.50:
-            # High coverage: no adjustment
-            return confidence
-        elif coverage_fraction >= 0.25:
-            # Medium coverage: reduce by 30%
-            return confidence * 0.7
-        elif coverage_fraction >= 0.10:
-            # Low coverage: reduce by 50%
-            return confidence * 0.5
-        else:
-            # Very low coverage: reduce by 70%
-            return confidence * 0.3
-
-    def _add_warnings(self, result: HaplogroupResult, profile: AlleleProfile) -> None:
-        """Add QC warnings to result.
-
-        Args:
-            result: HaplogroupResult to add warnings to
-            profile: Source profile
-        """
-        result.warnings.extend(profile.input_warnings)
-
-        # Check coverage (an unknown coverage is not a low one)
-        coverage = profile.reported_coverage()
-        if coverage is not None and coverage < 0.5:
-            result.warnings.append("LOW_COVERAGE")
-
-        # Check depth
-        mean_depth = profile.mean_depth()
-        if mean_depth is not None and mean_depth < 10:
-            result.warnings.append("LOW_DEPTH")
-
-        # Check for heteroplasmy
-        heteroplasmic_count = len(profile.heteroplasmic_sites) + sum(
-            1 for obs in profile.observations.values() if obs.is_heteroplasmic
-        )
-        if heteroplasmic_count > 0:
-            result.warnings.append("HETEROPLASMY")
+        return placed_result(profile, self.phylotree, placement, scores, score, lineage)
 
 
 def check_method(method: str) -> None:
@@ -805,15 +710,6 @@ def check_method(method: str) -> None:
         raise ValueError(REMOVED_METHOD_MESSAGE)
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}; expected one of {', '.join(METHODS)}")
-
-
-def _quality(score: float) -> str:
-    """The quality label of a score."""
-    if score >= HIGH_QUALITY_SCORE:
-        return "high"
-    if score >= MEDIUM_QUALITY_SCORE:
-        return "medium"
-    return "low"
 
 
 def _path_length(node: PhyloNode) -> int:
