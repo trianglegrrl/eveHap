@@ -114,8 +114,9 @@ class BAMAdapter(InputAdapter):
             filter_read_ends: Exclude bases within read_end_length of read start/end (default: False)
             read_end_length: Number of bases to filter from read ends (default: 3)
             min_major_fraction: Share of the reads the commonest base needs for a call
-                (default 0.9, as for VCF input); one discordant read is tolerated from
-                4 reads up whatever the share (``evehap.adapters.consensus``). A site
+                (default 0.9, as for VCF input); below 1.0 one discordant read is
+                tolerated from 4 reads up whatever the share, at 1.0 every read must
+                agree (``evehap.adapters.consensus``). A site
                 not called, or a tie, is heteroplasmic and unobserved
 
         Raises:

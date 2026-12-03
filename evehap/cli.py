@@ -272,9 +272,9 @@ def main() -> None:
     type=click.FloatRange(0.5, 1.0, min_open=True),
     default=None,
     help="BAM/CRAM only: share of the reads the commonest base needs for a call (default "
-    "0.9). One read disagreeing with all the others is tolerated from 4 reads up, whatever "
-    "the share; a tie, or a site with more discordant reads, is reported as heteroplasmic "
-    "and not scored",
+    "0.9). Below 1.0, one read disagreeing with all the others is also tolerated from 4 "
+    "reads up, whatever the share; at 1.0 every read must agree. A site not called (a tie, "
+    "or more discordant reads than this allows) is reported as heteroplasmic and not scored",
 )
 @click.option("--top-n", default=5, help="Number of alternatives to report")
 @click.option("--sample-id", help="Sample ID to extract from multi-sample VCF")

@@ -91,15 +91,34 @@ def test_a_mixture_is_not_called(tmp_path: Path, bases: str) -> None:
 
 
 def test_the_fraction_still_governs_above_one_discordant_read(tmp_path: Path) -> None:
-    """18:2 is 90%: called by the fraction. With the fraction at 1.0, one discordant read
-    is still tolerated, two are not."""
+    """18:2 is 90%: called by the fraction."""
     assert (
         BAMAdapter().extract_profile(_bam(tmp_path / "a.bam", "A" * 18 + "GG")).get_allele(SITE)
         == "A"
     )
+
+
+@pytest.mark.parametrize("bases", ["A" * 9 + "G", "A" * 3 + "G", "A" * 8 + "GG"])
+def test_fraction_one_means_every_read_agrees(tmp_path: Path, bases: str) -> None:
+    """Owner decision: at 1.0 the one-discordant-read allowance does not apply (9:1 and
+    3:1 were called A)."""
     strict = BAMAdapter(min_major_fraction=1.0)
-    assert strict.extract_profile(_bam(tmp_path / "b.bam", "A" * 9 + "G")).get_allele(SITE) == "A"
-    assert strict.extract_profile(_bam(tmp_path / "c.bam", "A" * 8 + "GG")).get_allele(SITE) is None
+    profile = strict.extract_profile(_bam(tmp_path / "s.bam", bases))
+    assert profile.get_allele(SITE) is None and SITE in profile.heteroplasmic_sites
+    assert strict.extract_profile(_bam(tmp_path / "u.bam", "A" * 10)).get_allele(SITE) == "A"
+
+
+def test_the_allowance_applies_below_one(tmp_path: Path) -> None:
+    """Between 0.9 and 1.0 one discordant read is still tolerated from 4 reads up
+    (4:1 is 80%, below 0.95)."""
+    adapter = BAMAdapter(min_major_fraction=0.95)
+    assert adapter.extract_profile(_bam(tmp_path / "s.bam", "AAAAG")).get_allele(SITE) == "A"
+
+
+def test_help_states_the_rule_at_one() -> None:
+    result = CliRunner().invoke(main, ["classify", "--help"], terminal_width=200)
+    text = " ".join(result.output.split()).lower()
+    assert "below 1.0" in text and "1.0 every read must agree" in text
 
 
 def test_fraction_threshold_is_configurable(tmp_path: Path) -> None:
