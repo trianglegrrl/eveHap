@@ -289,7 +289,7 @@ class HSDAdapter(InputAdapter):
             if sample_id not in samples_data:
                 available = list(samples_data.keys())[:5]
                 raise ValueError(
-                    f"Sample '{sample_id}' not found in HSD. " f"Available: {available}..."
+                    f"Sample '{sample_id}' not found in HSD. Available: {available}..."
                 )
             target_id = sample_id
 
