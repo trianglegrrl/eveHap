@@ -17,6 +17,7 @@ import pytest
 
 from tests.truth.bam_writer import write_bam
 from tests.truth.cli import CallRow, classify
+from tests.truth.floors import placements
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.selection import random_simple_nodes
 from tests.truth.tree import load_tree
@@ -28,6 +29,27 @@ NODES_PER_TREE = 8
 #: Named nodes on both trees, substitutions only so that a masked FASTA keeps rCRS length
 BACKBONE = ("H1", "J1c2", "U5b1", "K1a")
 FRAGMENT = 60
+
+#: Regression floors, not targets (tests/truth/floors.py): (fewest exact calls, fewest calls
+#: made, most mean levels above the truth over ancestor calls) per (tree, input, fraction
+#: kept). Measured on ac015b1 (exact/called/levels): rcrs fasta 2/4/2.5, 0/4/5.0, 0/3/9.7;
+#: rcrs bam 7/12/1.4, 1/12/6.5, 1/6/7.4; rsrs fasta 3/4/1.0, 0/4/5.8, 0/3/8.3; rsrs bam
+#: 8/12/2.0, 0/12/5.0, 0/8/7.0. Margin: about a quarter of the exact calls, one or two
+#: calls made, 1-1.5 levels.
+FLOORS = {
+    ("rcrs", "fasta", 0.5): (1, 3, 3.5),
+    ("rcrs", "fasta", 0.1): (0, 3, 6.5),
+    ("rcrs", "fasta", 0.02): (0, 2, 11.0),
+    ("rcrs", "bam", 0.5): (5, 11, 2.5),
+    ("rcrs", "bam", 0.1): (0, 10, 8.0),
+    ("rcrs", "bam", 0.02): (0, 4, 9.0),
+    ("rsrs", "fasta", 0.5): (2, 3, 2.5),
+    ("rsrs", "fasta", 0.1): (0, 3, 7.0),
+    ("rsrs", "fasta", 0.02): (0, 2, 10.0),
+    ("rsrs", "bam", 0.5): (6, 11, 3.0),
+    ("rsrs", "bam", 0.1): (0, 10, 6.5),
+    ("rsrs", "bam", 0.02): (0, 6, 8.5),
+}
 
 
 def _nodes(tree_type: str) -> tuple[str, ...]:
@@ -92,6 +114,11 @@ def test_degraded_calls_are_the_truth_or_an_ancestor(tmp_path, tree_type, writer
     rows: dict[str, CallRow] = run.by_sample()
     assert sorted(rows) == sorted(truths), run.stderr
     assert _misplaced(tree_type, truths, rows) == {}
+    found = placements(tree_type, truths, {s: row.haplogroup for s, row in rows.items()})
+    exact, called, levels = FLOORS[(tree_type, "fasta" if writer is _fasta else "bam", keep)]
+    assert found.exact >= exact, found
+    assert found.called >= called, found
+    assert found.mean_levels_above <= levels, found
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.truth.cli import classify
+from tests.truth.floors import placements
 from tests.truth.haplotype import DATA_DIR, all_haplotypes
 from tests.truth.selection import random_simple_nodes
 from tests.truth.tree import load_tree
@@ -42,6 +43,9 @@ def test_half_masked_fasta_never_overcalls(tmp_path):
         if call != "NA" and call not in tree.phylogenetic_ancestors_or_self(truth)
     }
     assert overcalls == {}
+    # Regression floor, not a target (tests/truth/floors.py): all 3 exact on ac015b1
+    found = placements("rcrs", {truth: truth for truth in calls}, calls)
+    assert found.exact >= 2, calls
 
 
 def test_six_read_bam_gets_no_terminal_haplogroup():

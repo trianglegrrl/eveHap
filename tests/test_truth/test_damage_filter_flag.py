@@ -21,6 +21,7 @@ from evehap.adapters.bam import BAMAdapter
 from evehap.cli import main
 from evehap.core.damage import DamageFilter
 from tests.truth.bam_writer import write_damaged_bam
+from tests.truth.floors import placements
 from tests.truth.haplotype import Haplotype, all_haplotypes, rcrs_sequence
 from tests.truth.tree import load_tree
 from tests.truth.writers import write_indexed_vcf
@@ -32,6 +33,14 @@ LOW_DEPTH = 2.0
 COVERAGE_LOSS = 0.01
 # Nodes per tree for the slow simulation
 SIM_NODES = 40
+#: Regression floors, not targets (tests/truth/floors.py): fewest exact calls of SIM_NODES,
+#: plain and with the filter, and most mean levels above the truth over ancestor calls.
+#: Measured on ac015b1: rcrs 38 and 36, rsrs 39 and 34 exact, every sample called, mean
+#: levels 1.0-1.25.
+SIM_MIN_EXACT = {("rcrs", "plain"): 35, ("rcrs", "filtered"): 33}
+SIM_MIN_EXACT.update({("rsrs", "plain"): 36, ("rsrs", "filtered"): 31})
+SIM_MIN_CALLED = 38
+SIM_MAX_LEVELS = 2.0
 
 
 def _classify_json(inputs: Sequence[Path], tree_type: str, *extra: str) -> list:
@@ -138,4 +147,10 @@ def test_simulated_damaged_samples(tmp_path: Path, tree_type: str) -> None:
         return sum(_spurious(haps[truth[s]], r["extra_mutations"]) for s, r in rows[label].items())
 
     assert wrong("filtered") <= wrong("plain")
+    for label in ("plain", "filtered"):
+        calls = {s: r["haplogroup"] for s, r in rows[label].items()}
+        found = placements(tree_type, truth, calls)
+        assert found.exact >= SIM_MIN_EXACT[(tree_type, label)], (label, found)
+        assert found.called >= SIM_MIN_CALLED, (label, found)
+        assert found.mean_levels_above <= SIM_MAX_LEVELS, (label, found)
     assert spurious("filtered") <= spurious("plain") // 4, (spurious("plain"), spurious("filtered"))

@@ -16,6 +16,7 @@ import pytest
 
 from tests.truth.bam_writer import write_bam
 from tests.truth.cli import classify
+from tests.truth.floors import placements
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.tree import load_tree
 
@@ -24,6 +25,22 @@ NODES = ("H2a2a1", "J1c2", "U5a1", "L3e1")
 PERCENTS = (2, 10, 25, 50, 90)
 BLOCK = 300
 BLOCKS = 16569 // BLOCK + 1
+#: Regression floors, not targets (tests/truth/floors.py): of the five coverages, at least
+#: two calls exact (50% and 90% were exact for every node) and four made; the mean levels
+#: above the truth over ancestor calls at most this, measured on ac015b1 plus 1.5:
+#: rcrs 8.7, 3.5, 6.5, 4.0 and rsrs 7.0, 5.0, 2.0, 3.5 for the nodes in NODES' order
+MIN_EXACT = 2
+MIN_CALLED = 4
+MAX_LEVELS = {
+    ("rcrs", "H2a2a1"): 10.0,
+    ("rcrs", "J1c2"): 5.0,
+    ("rcrs", "U5a1"): 8.0,
+    ("rcrs", "L3e1"): 5.5,
+    ("rsrs", "H2a2a1"): 8.5,
+    ("rsrs", "J1c2"): 6.5,
+    ("rsrs", "U5a1"): 3.5,
+    ("rsrs", "L3e1"): 5.0,
+}
 
 
 def _partial_bam(directory: Path, tree_type: str, node: str, percent: int) -> Path:
@@ -54,6 +71,11 @@ def test_partial_coverage_calls_the_truth_or_an_ancestor(tmp_path, tree_type, no
         if row.haplogroup != "NA" and row.haplogroup not in allowed
     }
     assert wrong == {}
+    calls = {str(percent): row.haplogroup for percent, row in zip(PERCENTS, rows)}
+    found = placements(tree_type, {str(percent): node for percent in PERCENTS}, calls)
+    assert found.exact >= MIN_EXACT, calls
+    assert found.called >= MIN_CALLED, calls
+    assert found.mean_levels_above <= MAX_LEVELS[(tree_type, node)], calls
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
