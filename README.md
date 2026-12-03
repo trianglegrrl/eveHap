@@ -449,7 +449,7 @@ evehap/
 
 ## Requirements
 
-- Python 3.8+
+- Python 3.10+
 - pysam
 - click
 - numpy

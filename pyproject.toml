@@ -8,7 +8,7 @@ version = "0.1.2"
 description = "Universal mtDNA Haplogroup Classifier"
 readme = "README.md"
 license = {text = "PolyForm Noncommercial License 1.0.0"}
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 authors = [
     {name = "eveHap Authors"}
 ]
@@ -18,15 +18,15 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "License :: Other/Proprietary License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 dependencies = [
-    "click>=8.0",
+    "click>=8.2",
     "pysam>=0.21.0",
     "biopython>=1.80",
 ]
@@ -82,7 +82,7 @@ filterwarnings = [
 
 # Ruff linter configuration
 [tool.ruff]
-target-version = "py38"
+target-version = "py310"
 line-length = 100
 
 [tool.ruff.lint]
@@ -101,17 +101,22 @@ ignore = [
     "C901",  # too complex
 ]
 
+# Upgrades the py310 target asks for in the package (PEP 585/604 annotations, typing imports,
+# zip strict=): deferred to one mechanical pass, TASKS.md I9; tests are held to them now
+[tool.ruff.lint.per-file-ignores]
+"evehap/**" = ["UP006", "UP007", "UP033", "UP035", "UP045", "B905"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["evehap"]
 
 # Black formatter configuration
 [tool.black]
 line-length = 100
-target-version = ["py38", "py39", "py310", "py311", "py312"]
+target-version = ["py310", "py311", "py312", "py313", "py314"]
 
 # MyPy type checking configuration
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
