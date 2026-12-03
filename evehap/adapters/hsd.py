@@ -36,12 +36,13 @@ RANGE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?$")
 # The one exception is RANGE_LOST_DASH below
 RANGE_SEPARATOR = re.compile(r"[;,\s]+")
 RANGE_DASH = re.compile(r"\s*-\s*")
-# A whole field of exactly two single positions ("16024 16569", "16024,16569", "16024,,16569")
-# whose separator, empty segments included, holds a comma or whitespace only: as likely a range
-# whose "-" was lost as two positions, so refused. Haplogrep writes two positions as "a;b"
-# (genepi/haplogrep3 example data: "16024-576;1119;8392"); three or more positions, or
-# positions beside a range, cannot be a lost "-" and are read as a list
-RANGE_LOST_DASH = re.compile(r"^[;,\s]*(\d+)([;,\s]+)(\d+)[;,\s]*$")
+# A ";"-separated segment of exactly two single positions joined by commas and/or whitespace
+# ("16024 16569", "16024,16569", "16024,,16569", alone or as in "1-576;16024 16569"): as
+# likely a range whose "-" was lost as two positions, so refused. Haplogrep writes two
+# positions as "a;b" (genepi/haplogrep3 example data: "16024-576;1119;8392"); three or more
+# positions, or positions beside a range, within a segment cannot be a lost "-" and are read
+# as a list
+RANGE_LOST_DASH = re.compile(r"^[,\s]*(\d+)[,\s]+(\d+)[,\s]*$")
 #: The separator that makes two single positions unambiguous
 POSITION_SEPARATOR = ";"
 
@@ -101,26 +102,20 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
     single position. A segment whose start is after its end wraps through 16569/1
     (``16024-576``), as the control region does on the circular genome. The spellings
     Haplogrep writes and hand-edited files carry are accepted: a trailing ``;``,
-    surrounding quotes, commas or spaces between segments, spaces around ``-``. A field of
-    exactly two single positions joined by a space or comma (``16024 16569``,
-    ``16024,16569``) may be a range that lost its ``-`` and is refused; two positions are
-    written ``16024;16569``, as Haplogrep writes them.
+    surrounding quotes, commas or spaces between segments, spaces around ``-``. A
+    ``;``-separated part of exactly two single positions joined by a space or comma
+    (``16024 16569``, ``1-576;16024,16569``) may be a range that lost its ``-`` and is
+    refused; two positions are written ``16024;16569``, as Haplogrep writes them.
 
     Raises:
-        ValueError: If a segment is not a position or range within 1-16569, or the field is
-            two single positions joined by a space or comma
+        ValueError: If a segment is not a position or range within 1-16569, or a
+            ``;``-separated part is two single positions joined by a space or comma
     """
     text = text.strip().strip("\"'").strip()
     if text in UNKNOWN_RANGES:
         return None
-    lost_dash = RANGE_LOST_DASH.match(RANGE_DASH.sub("-", text))
-    if lost_dash is not None and _could_be_a_lost_dash(lost_dash.group(2)):
-        first, second = lost_dash.group(1), lost_dash.group(3)
-        raise ValueError(
-            f"Cannot read HSD range {text!r}: two positions joined by a space or comma may be "
-            f"a range that lost its '-'; write {first}-{second} for a range or "
-            f"{first}{POSITION_SEPARATOR}{second} for two positions"
-        )
+    for part in RANGE_DASH.sub("-", text).split(POSITION_SEPARATOR):
+        _refuse_lost_dash(text, part)
     positions: Set[int] = set()
     segments = RANGE_SEPARATOR.split(RANGE_DASH.sub("-", text))
     for segment in (part for part in segments if part):
@@ -139,9 +134,18 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
     return frozenset(positions)
 
 
-def _could_be_a_lost_dash(separator: str) -> bool:
-    """True unless the separator between two positions is ``;`` alone (spaces aside)."""
-    return set("".join(separator.split())) != {POSITION_SEPARATOR}
+def _refuse_lost_dash(text: str, part: str) -> None:
+    """Raise ValueError if ``part`` of the range field ``text`` is two single positions
+    joined by a space or comma (RANGE_LOST_DASH)."""
+    lost_dash = RANGE_LOST_DASH.match(part)
+    if lost_dash is None:
+        return
+    first, second = lost_dash.group(1), lost_dash.group(2)
+    raise ValueError(
+        f"Cannot read HSD range {text!r}: two positions joined by a space or comma may be "
+        f"a range that lost its '-'; write {first}-{second} for a range or "
+        f"{first}{POSITION_SEPARATOR}{second} for two positions"
+    )
 
 
 def deleted_positions(poly_str: str) -> range:

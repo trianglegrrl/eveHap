@@ -171,9 +171,13 @@ def test_parse_range_rejects_bad_ranges(text):
         "16024,\t16569",
         "16024,,16569",
         "16024, ,16569",
-        "16024,;16569",
         "16024,16569,",
         ",16024,16569",
+        # One ";"-separated segment of two positions, beside others (lead decision)
+        "1-576;16024 16569",
+        "1-576;16024,16569",
+        "16024,16569;1-576",
+        "1-576; 16024 , 16569 ;",
     ],
 )
 def test_parse_range_rejects_two_positions_joined_by_a_space_or_comma(text):
@@ -194,14 +198,16 @@ def test_parse_range_rejects_two_positions_joined_by_a_space_or_comma(text):
         ("16024-16569,73", 547),
         ("16024-16569,73,263", 548),
         ("73 , 16024-16569", 547),
-        ("1-576;16024,16569", 578),
-        ("1-576;16024 16569", 578),
-        ("16024-16569;1-576;750,4769", CONTROL_REGION_LENGTH + 2),
+        ("16024-16569;1-576;750;4769", CONTROL_REGION_LENGTH + 2),
+        ("1-576;750,4769,8392", 579),
+        ("1-576;16024-16569,750", 576 + 546 + 1),
+        ("16024,;16569", 2),
     ],
 )
 def test_parse_range_reads_position_lists_and_positions_beside_a_range(text, size):
-    """Only a field of exactly two positions can be a lost ``-``: three or more positions,
-    or positions beside a range, are a list (as before 8f0853a)."""
+    """Only a ``;``-separated segment of exactly two positions can be a lost ``-``: three
+    or more positions, or positions beside a range within the segment, are a list (as
+    before 8f0853a); a ``;`` between two positions makes them two segments."""
     positions = hsd.parse_range(text)
     assert positions is not None
     assert len(positions) == size
@@ -213,3 +219,14 @@ def test_a_range_written_without_its_dash_is_reported_for_its_sample(tmp_path):
     run = classify([path], "rcrs")
     assert all(row.sample_id != "s1" for row in run.rows)
     assert "16024 16569" in run.stderr
+
+
+@pytest.mark.parametrize(
+    ("text", "first", "second"),
+    [("1-576;73,263", "73", "263"), ("16024-16569;1-576;750 4769", "750", "4769")],
+)
+def test_a_segment_of_two_positions_is_refused_beside_other_segments(text, first, second):
+    """``1-576;16024 16569`` read the control region plus two positions (lead decision:
+    the lost-dash refusal applies per ``;``-separated segment)."""
+    with pytest.raises(ValueError, match=f"write {first}-{second} for a range or {first};{second}"):
+        hsd.parse_range(text)
