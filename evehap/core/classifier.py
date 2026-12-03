@@ -12,7 +12,7 @@ error-free data.
 
 from functools import partial
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from evehap.core.backoff import damage_like_on_few_reads, phylogenetic_parents, place, rsrs_nodes
 from evehap.core.hotspots import exclude_hotspots
@@ -146,7 +146,10 @@ class KulczynskiScorer:
         self.phylotree = phylotree
         self.reference = reference
         self._cache: Dict[str, Set[Tuple[int, str]]] = {}
+        # The same states in a defined order, for float sums (TASKS.md G13)
+        self._ordered: Dict[str, Tuple[Tuple[int, str], ...]] = {}
         self._informative: Optional[Set[Tuple[int, str]]] = None
+        self._informative_ordered: Tuple[Tuple[int, str], ...] = ()
         self.weights = load_mutation_weights(weights_path)
 
     def _get_mutation_weight(self, position: int, derived: str) -> float:
@@ -194,6 +197,15 @@ class KulczynskiScorer:
             self._cache[cache_key] = {(m.position, m.state_key) for m in mutations}
         return self._cache[cache_key]
 
+    def _ordered_expected(self, node: PhyloNode) -> Tuple[Tuple[int, str], ...]:
+        """``_get_expected_positions(node)`` sorted. Every float sum over states goes in
+        this order: a set's order follows the per-process string hash seed, and a sum in
+        that order can differ in its last bit from run to run (TASKS.md G13)."""
+        name = node.haplogroup
+        if name not in self._ordered:
+            self._ordered[name] = tuple(sorted(self._get_expected_positions(node)))
+        return self._ordered[name]
+
     def _informative_states(self) -> Set[Tuple[int, str]]:
         """(position, state) pairs that some haplogroup expects.
 
@@ -214,7 +226,13 @@ class KulczynskiScorer:
                     for m in mutations
                 }
             self._informative = informative
+            self._informative_ordered = tuple(sorted(informative))
         return self._informative
+
+    def _ordered_informative(self) -> Tuple[Tuple[int, str], ...]:
+        """``_informative_states()`` sorted, for sums (see ``_ordered_expected``)."""
+        self._informative_states()
+        return self._informative_ordered
 
     def precompute_sample_info(self, profile: AlleleProfile) -> Tuple[Set[Tuple[int, str]], float]:
         """Pre-compute sample variants and weight once for all haplogroups.
@@ -240,7 +258,7 @@ class KulczynskiScorer:
                     mutation_weight = self._get_mutation_weight(pos, obs.major_allele)
                     weight_sample_all += mutation_weight
 
-        for item in self._sample_insertions(profile, informative):
+        for item in sorted(self._sample_insertions(profile, informative)):
             sample_variants.add(item)
             weight_sample_all += self._get_mutation_weight(*item)
 
@@ -326,7 +344,7 @@ class KulczynskiScorer:
         total = 0.0
         seen = 0.0
         covered = 0
-        for pos, key in self._informative_states():
+        for pos, key in self._ordered_informative():
             if self._carries(profile, pos, key, uses_reference) is None:
                 continue
             weight = self._get_mutation_weight(pos, key)
@@ -353,7 +371,7 @@ class KulczynskiScorer:
         return uses_reference and pos not in profile.unobserved_positions
 
     def _expected_weights(
-        self, profile: AlleleProfile, expected: Set[Tuple[int, str]]
+        self, profile: AlleleProfile, expected: Sequence[Tuple[int, str]]
     ) -> Tuple[float, float, int]:
         """Weights of the expected mutations the profile covers, and of those it carries.
 
@@ -415,7 +433,7 @@ class KulczynskiScorer:
             (score between 0.0 (no match) and 1.0 (perfect match), number of the node's
             expected states the profile evaluated)
         """
-        expected = self._get_expected_positions(haplogroup)
+        expected = self._ordered_expected(haplogroup)
 
         # Use pre-computed sample info if provided (major optimization)
         if sample_info is not None:
