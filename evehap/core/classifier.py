@@ -19,7 +19,10 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import INSERTION, split_insertion_key
 from evehap.core.profile import AlleleProfile
-from evehap.output.result import HaplogroupResult
+from evehap.output.result import NO_CALL, HaplogroupResult
+
+# source_format of profiles read from a VCF (VCFAdapter.format_name)
+VCF_FORMAT = "VCF"
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -628,7 +631,7 @@ class TreeTraverser:
         result = TraversalResult()
 
         if self.phylotree.root is None:
-            result.haplogroup = "unknown"
+            result.haplogroup = NO_CALL
             return result
 
         current = self.phylotree.root
@@ -786,7 +789,7 @@ class Classifier:
 
         # Nothing observed and nothing assumed: no basis for any call
         if not profile.has_data():
-            return HaplogroupResult.no_call(profile.sample_id, "NO_DATA")
+            return HaplogroupResult.no_call(profile.sample_id, _no_data_warning(profile))
 
         # Select method
         method = self._select_method(profile)
@@ -818,10 +821,7 @@ class Classifier:
         scores = self._scorer.score_all(profile, top_n=10, use_pruning=False)
 
         if not scores:
-            result.haplogroup = "unknown"
-            result.confidence = 0.0
-            result.quality = "low"
-            return result
+            return HaplogroupResult.no_call(profile.sample_id, "NO_MATCH")
 
         # Best match
         best_hg, best_score = scores[0]
@@ -914,6 +914,9 @@ class Classifier:
 
         # Traverse tree
         traversal = self._traverser.traverse(profile)
+        if not traversal.path:
+            # No root to start from: nothing was placed
+            return HaplogroupResult.no_call(profile.sample_id, "NO_MATCH")
 
         result.haplogroup = traversal.haplogroup
         result.confidence = traversal.confidence
@@ -1000,3 +1003,9 @@ class Classifier:
         )
         if heteroplasmic_count > 0:
             result.warnings.append("HETEROPLASMY")
+
+
+def _no_data_warning(profile: AlleleProfile) -> str:
+    """Why a profile with no data gets no call: a VCF says so in its own words, because
+    a variant-only VCF with no called record is also what an rCRS-identical sample gives."""
+    return "NO_CALLED_RECORDS" if profile.source_format == VCF_FORMAT else "NO_DATA"

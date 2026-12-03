@@ -21,6 +21,11 @@ QC_WARNINGS = {
     "DAMAGE_DETECTED": "Ancient DNA damage patterns detected",
     "HOTSPOT_VARIANT": "Variant at known hotspot position",
     "NO_DATA": "No mtDNA position observed - no haplogroup called",
+    "NO_CALLED_RECORDS": (
+        "The VCF has no called mtDNA record - no haplogroup called. A sample identical to "
+        "rCRS produces the same file; supply an all-sites VCF or gVCF to call it"
+    ),
+    "NO_MATCH": "No haplogroup in the tree matched the observed positions - no haplogroup called",
 }
 
 # Haplogroup reported when no call can be made

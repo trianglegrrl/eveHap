@@ -24,7 +24,7 @@ def _assert_no_call(run, sample_id: str = "s") -> None:
     assert len(run.stdout.splitlines()[0].split("\t")) == len(TSV_COLUMNS)
     assert (row.sample_id, row.haplogroup, row.quality) == (sample_id, "NA", "low")
     assert float(row.confidence) == 0.0
-    assert row.warnings == "NO_DATA"
+    assert row.warnings == "NO_CALLED_RECORDS"
 
 
 @pytest.mark.parametrize("missing", ["./.", "."])
@@ -83,4 +83,4 @@ def test_a_called_reference_record_is_enough_to_call(tmp_path):
     path = write_vcf(tmp_path / "s.vcf", ("s",), records)
     row = classify([path], "rcrs").rows[0]
     assert row.haplogroup != "NA"
-    assert "NO_DATA" not in row.warnings
+    assert "NO_CALLED_RECORDS" not in row.warnings
