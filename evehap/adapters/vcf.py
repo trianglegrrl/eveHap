@@ -16,6 +16,7 @@ from evehap.adapters.vcf_calls import (
     UNOBSERVED,
     allele_observations,
     heteroplasmic_observation,
+    inserted_bases,
     interpret_sample,
     record_passes,
 )
@@ -150,6 +151,8 @@ class VCFAdapter(InputAdapter):
                 source_format=self.format_name,
                 assumes_full_coverage=True,
             )
+            # Insertions are VCF records like any variant: absent means not inserted
+            profile.observes_insertions = True
 
             # Find mtDNA contig in VCF (raises if the header declares only other contigs)
             mt_contig = self._find_mtdna_contig(vcf)
@@ -234,6 +237,9 @@ class VCFAdapter(InputAdapter):
             )
             for obs in observations:
                 variant_positions[obs.position] = _merge(variant_positions.get(obs.position), obs)
+            insertion = inserted_bases(record.pos, record.ref, alleles[call.allele_index])
+            if insertion is not None:
+                profile.add_insertion(*insertion)
         return True
 
     def _load_reference(self) -> str:

@@ -69,6 +69,18 @@ def parse_polymorphism(poly_str: str) -> Tuple[int, Optional[str], Optional[str]
     raise ValueError(f"Cannot parse polymorphism: {poly_str}")
 
 
+def insertion_index(poly_str: str) -> int:
+    """Index of the first inserted base in an insertion notation (``309.2C`` -> 2).
+
+    Raises:
+        ValueError: If the string is not an insertion
+    """
+    match = INSERT_PATTERN.match(poly_str.strip())
+    if match is None:
+        raise ValueError(f"Not an insertion: {poly_str}")
+    return int(match.group(2))
+
+
 class HSDAdapter(InputAdapter):
     """Adapter for Haplogrep HSD format.
 
@@ -201,6 +213,7 @@ class HSDAdapter(InputAdapter):
 
         # Parse polymorphisms
         variant_positions: Dict[int, AlleleObservation] = {}
+        inserted: Dict[int, Dict[int, str]] = {}
 
         for poly in sample_data.get("polymorphisms", []):
             try:
@@ -223,24 +236,9 @@ class HSDAdapter(InputAdapter):
                     )
                     variant_positions[pos] = obs
 
-                elif ptype == "insertion":
-                    # For insertions, record at the anchor position
-                    # The insertion is after this position
-                    if ref_sequence and 0 < pos <= len(ref_sequence):
-                        ref = ref_sequence[pos - 1].upper()
-                    else:
-                        ref = "N"
-
-                    # Mark as insertion by storing the inserted bases
-                    obs = AlleleObservation(
-                        position=pos,
-                        ref_allele=ref,
-                        alleles={f"+{alt}": 1.0},  # Mark as insertion
-                        depth=None,
-                        quality=None,
-                        source=self.format_name,
-                    )
-                    variant_positions[pos] = obs
+                elif ptype == "insertion" and alt:
+                    # Bases inserted after the anchor, assembled by index below
+                    inserted.setdefault(pos, {})[insertion_index(poly)] = alt
 
                 elif ptype == "deletion":
                     # Mark as deletion
@@ -262,6 +260,11 @@ class HSDAdapter(InputAdapter):
             except ValueError:
                 # Skip unparseable polymorphisms
                 continue
+
+        # HSD lists insertions like any variant: an anchor without one has none
+        profile.observes_insertions = True
+        for anchor, by_index in inserted.items():
+            profile.add_insertion(anchor, "".join(by_index[i] for i in sorted(by_index)))
 
         # Fill in reference positions if requested
         if self.fill_reference and ref_sequence:

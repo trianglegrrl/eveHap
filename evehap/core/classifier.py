@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
 
 from evehap.core.phylotree import PhyloNode, Phylotree
+from evehap.core.polys import INSERTION, split_insertion_key
 from evehap.core.profile import AlleleProfile
 from evehap.output.result import HaplogroupResult
 
@@ -239,7 +240,56 @@ class KulczynskiScorer:
                     mutation_weight = self._get_mutation_weight(pos, obs.major_allele)
                     weight_sample_all += mutation_weight
 
+        for item in self._sample_insertions(profile, informative):
+            sample_variants.add(item)
+            weight_sample_all += self._get_mutation_weight(*item)
+
         return sample_variants, weight_sample_all
+
+    def _sample_insertions(
+        self, profile: AlleleProfile, informative: Set[Tuple[int, str]]
+    ) -> Set[Tuple[int, str]]:
+        """(anchor, insertion key) for each informative tree insertion the sample carries."""
+        carried: Set[Tuple[int, str]] = set()
+        for anchor in profile.insertions:
+            for mutation in self.phylotree.get_mutations_at(anchor):
+                item = (anchor, mutation.state_key)
+                if (
+                    mutation.kind == INSERTION
+                    and item in informative
+                    and mutation.matches(profile) is True
+                ):
+                    carried.add(item)
+        return carried
+
+    def _carries(
+        self, profile: AlleleProfile, pos: int, key: str, uses_reference: bool
+    ) -> Optional[bool]:
+        """Whether the profile carries the expected state; None if it cannot tell.
+
+        An insertion key (``.1A``) is checked against the profile's insertions, and
+        is None for input that cannot show insertions (TASKS.md A10).
+        """
+        insertion = split_insertion_key(key)
+        if insertion is not None:
+            index, bases = insertion
+            return profile.has_insertion(pos, index, bases)
+
+        obs = profile.get_observation(pos)
+        if obs is not None:
+            # Position is covered in profile
+            return obs.major_allele == key
+        if (
+            uses_reference
+            and self.reference is not None
+            and pos <= len(self.reference)
+            and pos not in profile.unobserved_positions
+        ):
+            # VCF mode: position not in profile means reference allele, unless the
+            # input marked it unobserved (no-call, ambiguous or heteroplasmic site)
+            return self.reference[pos - 1].upper() == key
+        # If position is not covered and not VCF mode, skip it
+        return None
 
     def _expected_weights(
         self, profile: AlleleProfile, expected: Set[Tuple[int, str]]
@@ -250,39 +300,22 @@ class KulczynskiScorer:
             (weight_expected, weight_found)
         """
         # For VCF data (assumes_full_coverage), positions not in observations are reference
-        # We need to add weight for expected mutations that match reference
         uses_reference = (
             hasattr(profile, "assumes_full_coverage")
             and profile.assumes_full_coverage
             and self.reference is not None
         )
 
-        # Calculate WEIGHTED sums for expected mutations
         weight_expected = 0.0  # Sum of weights for expected mutations in covered range
         weight_found = 0.0  # Sum of weights for found mutations
-
-        for pos, derived in expected:
-            mutation_weight = self._get_mutation_weight(pos, derived)
-
-            obs = profile.get_observation(pos)
-            if obs is not None:
-                # Position is covered in profile
-                weight_expected += mutation_weight
-                if obs.major_allele == derived:
-                    weight_found += mutation_weight
-            elif (
-                uses_reference
-                and self.reference is not None
-                and pos <= len(self.reference)
-                and pos not in profile.unobserved_positions
-            ):
-                # VCF mode: position not in profile means reference allele, unless the
-                # input marked it unobserved (no-call, ambiguous or heteroplasmic site)
-                weight_expected += mutation_weight
-                ref_allele = self.reference[pos - 1].upper()  # 0-indexed
-                if ref_allele == derived:
-                    weight_found += mutation_weight
-            # If position is not covered and not VCF mode, skip it
+        for pos, key in expected:
+            carried = self._carries(profile, pos, key, uses_reference)
+            if carried is None:
+                continue
+            mutation_weight = self._get_mutation_weight(pos, key)
+            weight_expected += mutation_weight
+            if carried:
+                weight_found += mutation_weight
 
         return weight_expected, weight_found
 
@@ -810,7 +843,10 @@ class Classifier:
             result.expected_mutations = expected_mutations
 
             # Build set of expected positions and their derived alleles
-            expected_positions = {m.position: m.derived for m in expected_mutations}
+            # (an insertion is not an allele at its anchor, so it is left out here)
+            expected_positions = {
+                m.position: m.derived for m in expected_mutations if m.kind != INSERTION
+            }
 
             # Categorize mutations
             for mutation in expected_mutations:

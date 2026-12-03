@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
 from evehap.adapters.base import InputAdapter
-from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -36,6 +36,31 @@ IUPAC_CODES: Dict[str, str] = {
     "-": "",  # gap - treat as missing
     ".": "",  # gap - treat as missing
 }
+
+# Characters an aligned FASTA uses for a gap
+ALIGNMENT_GAPS = ("-", ".")
+
+
+def shift_insertion_3prime(anchor: int, bases: str, reference: str) -> Tuple[int, str]:
+    """Move an insertion to its 3'-most equivalent place, where PhyloTree writes it.
+
+    The aligner may put a base inserted into a run anywhere in the run (``2226.1A``
+    for PhyloTree's ``2232.1A``). Inserting ``bases`` after ``anchor`` gives the same
+    sequence as inserting them rotated by one after ``anchor + 1`` whenever the next
+    reference base equals the first inserted base.
+
+    Args:
+        anchor: 1-based position the bases are inserted after
+        bases: Inserted bases
+        reference: Reference sequence
+
+    Returns:
+        (anchor, bases) after the shift
+    """
+    while anchor < len(reference) and reference[anchor] == bases[0]:
+        bases = bases[1:] + bases[0]
+        anchor += 1
+    return anchor, bases
 
 
 class FASTAAdapter(InputAdapter):
@@ -223,6 +248,9 @@ class FASTAAdapter(InputAdapter):
             sample_id=sample_id,
             source_format=self.format_name,
         )
+        # The alignment shows every inserted base, so no insertion means none
+        profile.observes_insertions = True
+        inserted: Dict[int, str] = {}
 
         ref_pos = 0  # 0-based reference position
 
@@ -230,9 +258,11 @@ class FASTAAdapter(InputAdapter):
             ref_base = aligned_ref[i].upper()
             sample_base = aligned_sample[i].upper()
 
-            # If reference has a gap, this is an insertion in sample
-            # We don't track insertions as observations (they don't map to ref positions)
+            # If reference has a gap, the sample base is inserted after the last
+            # reference position (insertions before position 1 have no anchor)
             if ref_base == "-":
+                if ref_pos > 0 and sample_base != "-":
+                    inserted[ref_pos] = inserted.get(ref_pos, "") + sample_base
                 continue
 
             # Increment reference position (1-based for output)
@@ -272,6 +302,13 @@ class FASTAAdapter(InputAdapter):
             )
             profile.add_observation(obs)
 
+        reference = aligned_ref.replace("-", "").upper()
+        for anchor, bases in inserted.items():
+            if set(bases) <= INSERTED_BASES:
+                profile.add_insertion(*shift_insertion_3prime(anchor, bases, reference))
+            else:
+                # An insertion with ambiguity codes: present, but its bases are unknown
+                profile.mark_unobserved(anchor)
         return profile
 
     def _extract_variants_naive(
@@ -297,6 +334,9 @@ class FASTAAdapter(InputAdapter):
             sample_id=sample_id,
             source_format=self.format_name,
         )
+        # An unaligned sequence of rCRS length with few differences has no insertion.
+        # A gapped (pre-aligned) one may have had its insertion columns removed.
+        profile.observes_insertions = not any(gap in sample_sequence for gap in ALIGNMENT_GAPS)
 
         max_len = min(len(ref_sequence), len(sample_sequence))
 

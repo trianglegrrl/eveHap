@@ -17,7 +17,7 @@ Any other text raises ``UnrecognisedPolyError``.
 
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Match, Optional
+from typing import TYPE_CHECKING, Match, Optional, Tuple
 
 if TYPE_CHECKING:
     from evehap.core.profile import AlleleProfile
@@ -52,6 +52,9 @@ _POLY = re.compile(
     """,
     re.VERBOSE,
 )
+
+
+_INSERTION_KEY = re.compile(r"\.(\d+)([ACGT]+)")
 
 
 class UnrecognisedPolyError(ValueError):
@@ -98,10 +101,14 @@ class Mutation:
 
     @property
     def state_key(self) -> str:
-        """What the sample must carry, keyed with the position: ``G`` or ``-``.
+        """What the sample must carry, keyed with the position: ``G``, ``-`` or ``.1A``.
 
-        ``f"{position}{state_key}"`` is also the mutation's key in the weights file.
+        An insertion's key never equals a base, so it never matches the anchor's
+        allele. ``f"{position}{state_key}"`` is also the mutation's key in the
+        weights file.
         """
+        if self.kind == INSERTION:
+            return f".{self.insertion_index}{self.derived}"
         return self.derived
 
     def matches(self, profile: "AlleleProfile") -> Optional[bool]:
@@ -115,6 +122,9 @@ class Mutation:
         """
         if not self.is_scored:
             return None
+        if self.kind == INSERTION:
+            index = self.insertion_index if self.insertion_index is not None else 1
+            return profile.has_insertion(self.position, index, self.derived)
         return profile.is_derived(self.position, self.derived)
 
     def __repr__(self) -> str:
@@ -175,3 +185,11 @@ def parse_poly(text: str) -> Mutation:
     if match is None:
         raise UnrecognisedPolyError(f"unrecognised poly notation: {text!r}")
     return _build(match, stripped)
+
+
+def split_insertion_key(state_key: str) -> Optional[Tuple[int, str]]:
+    """(index, bases) of an insertion's ``state_key`` (``.1A``), None for any other key."""
+    match = _INSERTION_KEY.fullmatch(state_key)
+    if match is None:
+        return None
+    return int(match.group(1)), match.group(2)

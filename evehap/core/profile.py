@@ -13,6 +13,9 @@ MTDNA_LENGTH = 16569
 # Heteroplasmy threshold (minor allele frequency to consider heteroplasmic)
 HETEROPLASMY_THRESHOLD = 0.10
 
+# Bases an insertion may hold
+INSERTED_BASES = frozenset("ACGTN")
+
 
 @dataclass
 class AlleleObservation:
@@ -131,6 +134,10 @@ class AlleleProfile:
         self.unobserved_positions: Set[int] = set()
         # Heteroplasmic sites left out of scoring, kept so they can be reported
         self.heteroplasmic_sites: Dict[int, AlleleObservation] = {}
+        # Inserted bases after an anchor position. Only meaningful if the input can
+        # show insertions (observes_insertions); BAM and microarray input cannot.
+        self.insertions: Dict[int, str] = {}
+        self.observes_insertions = False
         self.metadata: Dict[str, Any] = {}
 
     def add_observation(self, obs: AlleleObservation) -> None:
@@ -162,6 +169,49 @@ class AlleleProfile:
         self.heteroplasmic_sites[obs.position] = obs
         for position in positions:
             self.mark_unobserved(position)
+
+    def add_insertion(self, anchor: int, bases: str) -> None:
+        """Record bases inserted after ``anchor`` (replaces any earlier record there).
+
+        Raises:
+            ValueError: If the anchor is out of range or the bases are not A, C, G, T, N
+        """
+        bases = bases.upper()
+        if not 1 <= anchor <= MTDNA_LENGTH:
+            raise ValueError(f"Insertion anchor {anchor} out of range [1, {MTDNA_LENGTH}]")
+        if not bases or not set(bases) <= INSERTED_BASES:
+            raise ValueError(f"Inserted bases must be A, C, G, T or N, got {bases!r}")
+        self.insertions[anchor] = bases
+
+    def inserted_bases(self, anchor: int) -> Optional[str]:
+        """Bases inserted after ``anchor``: ``""`` if none, None if the input cannot tell.
+
+        The input can tell if it shows insertions at all and the anchor is observed
+        (covered, or assumed reference and not marked unobserved).
+        """
+        if not self.observes_insertions:
+            return None
+        if anchor in self.insertions:
+            return self.insertions[anchor]
+        if anchor in self.unobserved_positions:
+            return None
+        if anchor in self.covered_positions or self.assumes_full_coverage:
+            return ""
+        return None
+
+    def has_insertion(self, anchor: int, index: int, bases: str) -> Optional[bool]:
+        """Whether ``bases`` are inserted after ``anchor``, starting at insertion ``index``.
+
+        ``2232.1A`` is (2232, 1, "A"); ``8289.2C`` asks for C as the second inserted base.
+
+        Returns:
+            True or False, or None if the input cannot show insertions at the anchor
+        """
+        inserted = self.inserted_bases(anchor)
+        if inserted is None:
+            return None
+        start = index - 1
+        return inserted[start : start + len(bases)] == bases.upper()
 
     def get_allele(self, position: int) -> Optional[str]:
         """Get major allele at position, None if not covered.

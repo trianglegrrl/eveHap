@@ -104,7 +104,6 @@ def test_node_defined_by_a_back_mutation_is_recovered(tmp_path, tree_type, node)
     assert only_row([path], tree_type).haplogroup == node
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A10: insertion matched on its anchor base")
 @pytest.mark.parametrize(
     ("tree_type", "node"),
     # children defined by an insertion alone: C4a'b'c (2232.1A), H1c15 (12310.1A)

@@ -141,7 +141,8 @@ def allele_observations(
     """Observations implied by calling ``allele`` at a record with this REF.
 
     SNPs give one observation, MNPs one per differing base, deletions a ``-`` at each
-    deleted position, and insertions the first base at the anchor (TASKS.md A10).
+    deleted position, and insertions the first base at the anchor; the inserted bases
+    themselves come from ``inserted_bases``.
     """
 
     def observe(at: int, ref_base: str, alt_base: str) -> AlleleObservation:
@@ -159,6 +160,17 @@ def allele_observations(
     if len(allele) < len(ref):
         return tuple(observe(pos + i, ref[i], "-") for i in range(len(allele), len(ref)))
     return (observe(pos, ref[0], allele[0]),)
+
+
+def inserted_bases(pos: int, ref: str, allele: str) -> Optional[Tuple[int, str]]:
+    """(anchor, bases) if calling ``allele`` at a record with this REF inserts bases.
+
+    Only an allele that extends REF (``C`` -> ``CA``) is read as an insertion after the
+    last REF base. Complex indels are not normalised here (TASKS.md A13).
+    """
+    if len(allele) <= len(ref) or not allele.upper().startswith(ref.upper()):
+        return None
+    return pos + len(ref) - 1, allele[len(ref) :].upper()
 
 
 def heteroplasmic_observation(
