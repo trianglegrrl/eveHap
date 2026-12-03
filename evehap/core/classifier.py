@@ -1,18 +1,15 @@
-"""Classification algorithms for eveHap.
-
-Implements two classification strategies:
-1. KulczynskiScorer: Best for high-coverage data (>80% mtDNA covered)
-2. TreeTraverser: Best for low-coverage/ancient DNA data
-
-The unified Classifier automatically selects the appropriate strategy.
+"""Classification for eveHap: Kulczynski scoring, then the back-off rule.
 
 The Kulczynski scorer uses mutation weights (phylogenetic weights) as in Haplogrep3:
 - Each mutation has a weight based on rarity (common mutations = low weight, rare = high)
 - The Kulczynski formula uses WEIGHTED sums, not raw counts
 - This naturally prevents basal haplogroups from dominating
+
+The reported node is chosen from the scores by ``evehap.core.backoff`` (TASKS.md A1).
+Tree traversal was removed in 1.0.0 (TASKS.md A5): it returned wrong haplogroups on
+error-free data.
 """
 
-from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Mapping, Optional, Set, Tuple
@@ -21,10 +18,19 @@ from evehap.core.backoff import phylogenetic_parents, place
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import INSERTION, Mutation, split_insertion_key
 from evehap.core.profile import AlleleProfile
-from evehap.output.result import NO_CALL, HaplogroupResult
+from evehap.output.result import HaplogroupResult
 
 # source_format of profiles read from a VCF (VCFAdapter.format_name)
 VCF_FORMAT = "VCF"
+
+#: Accepted values of ``method``; both mean Kulczynski scoring
+METHODS = ("auto", "kulczynski")
+REMOVED_METHOD = "traversal"
+REMOVED_METHOD_MESSAGE = (
+    "--method traversal was removed in 1.0.0: it returned wrong haplogroups on error-free "
+    "data (TASKS.md A5). kulczynski is the only method; low-coverage input backs off to a "
+    "supported ancestor instead."
+)
 
 #: Fewest informative tree positions (positions where some node expects a state) the input
 #: must show before any call is made (TASKS.md A1, "NA at the floor"; warning TOO_FEW_SITES).
@@ -99,29 +105,6 @@ def load_mutation_weights(weights_path: Optional[str] = None) -> Dict[str, float
                     continue
 
     return weights
-
-
-@dataclass
-class TraversalResult:
-    """Result of tree traversal classification.
-
-    Attributes:
-        path: Path from root to final node
-        haplogroup: Final haplogroup assignment
-        confidence: Confidence score (0.0-1.0)
-        derived_count: Total derived alleles found
-        ancestral_count: Total unexpected ancestral alleles
-        uncovered_count: Positions not covered in profile
-        stopped_early: True if traversal stopped before reaching a leaf
-    """
-
-    path: List[PhyloNode] = field(default_factory=list)
-    haplogroup: str = ""
-    confidence: float = 0.0
-    derived_count: int = 0
-    ancestral_count: int = 0
-    uncovered_count: int = 0
-    stopped_early: bool = False
 
 
 class KulczynskiScorer:
@@ -632,168 +615,8 @@ class KulczynskiScorer:
         return scores[:top_n]
 
 
-class TreeTraverser:
-    """Tree traversal classification for sparse data.
-
-    For low-coverage ancient DNA, traverses the tree evaluating
-    support at each branch. Uses a greedy algorithm that:
-    1. Starts at root
-    2. For each child, counts derived vs ancestral alleles
-    3. Takes the child with best support ratio
-    4. Stops when no children have sufficient support
-    """
-
-    def __init__(
-        self,
-        phylotree: Phylotree,
-        max_conflicts: int = 3,
-        min_support_ratio: float = 0.7,
-    ) -> None:
-        """Initialize traverser.
-
-        Args:
-            phylotree: Phylotree to traverse
-            max_conflicts: Max ancestral alleles before stopping
-            min_support_ratio: Min derived/(derived+ancestral) to continue
-        """
-        self.phylotree = phylotree
-        self.max_conflicts = max_conflicts
-        self.min_support_ratio = min_support_ratio
-
-    def _evaluate_branch(self, profile: AlleleProfile, node: PhyloNode) -> Tuple[int, int, int]:
-        """Evaluate how well profile supports a branch.
-
-        Args:
-            profile: Sample profile
-            node: Node to evaluate
-
-        Returns:
-            Tuple of (derived_count, ancestral_count, uncovered_count)
-        """
-        derived = 0
-        ancestral = 0
-        uncovered = 0
-
-        for mutation in node.defining_mutations:
-            result = mutation.matches(profile)
-
-            if result is None:
-                uncovered += 1
-            elif result:
-                derived += 1
-            else:
-                ancestral += 1
-
-        return derived, ancestral, uncovered
-
-    def traverse(self, profile: AlleleProfile) -> TraversalResult:
-        """Traverse tree to find best haplogroup placement.
-
-        Starting from root, evaluates each branch's support.
-        Stops when conflicts exceed threshold or no children have support.
-
-        Args:
-            profile: Sample profile
-
-        Returns:
-            TraversalResult with path, final haplogroup, and confidence
-        """
-        result = TraversalResult()
-
-        if self.phylotree.root is None:
-            result.haplogroup = NO_CALL
-            return result
-
-        current = self.phylotree.root
-        result.path.append(current)
-
-        total_derived = 0
-        total_ancestral = 0
-        total_uncovered = 0
-
-        while current.children:
-            best_child = None
-            best_score = -1.0
-            best_derived = 0
-            best_ancestral = 0
-            best_uncovered = 0
-
-            for child in current.children:
-                derived, ancestral, uncovered = self._evaluate_branch(profile, child)
-
-                # Skip if too many conflicts
-                if ancestral > self.max_conflicts:
-                    continue
-
-                # Calculate support ratio
-                total_checked = derived + ancestral
-                if total_checked > 0:
-                    support_ratio = derived / total_checked
-                elif len(child.defining_mutations) == 0:
-                    # Node has no defining mutations - allow traversal
-                    # (e.g., mtMRCA which is just a structural node)
-                    support_ratio = 1.0
-                else:
-                    # No covered positions - allow traversal if uncovered
-                    support_ratio = 0.5 if uncovered > 0 else 0.0
-
-                # Only consider branches with sufficient support
-                if (
-                    support_ratio >= self.min_support_ratio
-                    or (derived > 0 and ancestral == 0)
-                    or len(child.defining_mutations) == 0
-                ):
-                    if support_ratio > best_score or (
-                        support_ratio == best_score and derived > best_derived
-                    ):
-                        best_child = child
-                        best_score = support_ratio
-                        best_derived = derived
-                        best_ancestral = ancestral
-                        best_uncovered = uncovered
-
-            if best_child is None:
-                # No valid children - stop here
-                result.stopped_early = len(current.children) > 0
-                break
-
-            # Move to best child
-            current = best_child
-            result.path.append(current)
-            total_derived += best_derived
-            total_ancestral += best_ancestral
-            total_uncovered += best_uncovered
-
-        result.haplogroup = current.haplogroup
-        result.derived_count = total_derived
-        result.ancestral_count = total_ancestral
-        result.uncovered_count = total_uncovered
-
-        # Calculate confidence
-        total_evaluated = total_derived + total_ancestral
-        if total_evaluated > 0:
-            result.confidence = total_derived / total_evaluated
-        elif total_uncovered > 0:
-            result.confidence = 0.5  # Low confidence due to lack of data
-        else:
-            result.confidence = 0.0
-
-        return result
-
-
 class Classifier:
-    """Unified haplogroup classifier combining multiple strategies.
-
-    Automatically selects between Kulczynski scoring (for high-coverage data)
-    and tree traversal (for low-coverage/ancient DNA).
-    """
-
-    # Coverage threshold for method selection
-    # Set to 0 to always use Kulczynski because:
-    # 1. Kulczynski scoring works well with sparse data (even 2% coverage)
-    # 2. Traversal method has issues with rCRS trees (returns wrong haplogroup)
-    # 3. Haplogrep3 uses Kulczynski for all inputs
-    HIGH_COVERAGE_THRESHOLD = 0.0
+    """Haplogroup classifier: Kulczynski scoring and the back-off rule."""
 
     def __init__(
         self,
@@ -807,47 +630,27 @@ class Classifier:
 
         Args:
             phylotree: Phylotree reference
-            method: 'kulczynski', 'traversal', or 'auto'
+            method: 'kulczynski', or 'auto' (the same); kept for compatibility
             damage_filter: Optional damage filter for ancient DNA
             reference: Optional reference sequence (rCRS). If provided, missing
                       positions in VCF profiles will be assumed to match reference.
             weights_path: Optional path to mutation weights file. If None, uses bundled default.
+
+        Raises:
+            ValueError: If ``method`` is not one of METHODS (``traversal`` was removed)
         """
+        check_method(method)
         self.phylotree = phylotree
         self.method = method
         self.damage_filter = damage_filter
         self.reference = reference
 
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
-        self._traverser = TreeTraverser(phylotree)
         # Each node's parent with the tree rooted at its common ancestor, built on first use
         self._parents: Optional[Mapping[str, Optional[str]]] = None
 
-    def _select_method(self, profile: AlleleProfile) -> str:
-        """Select classification method based on profile characteristics.
-
-        Args:
-            profile: Sample profile
-
-        Returns:
-            Method name ('kulczynski' or 'traversal')
-        """
-        if self.method != "auto":
-            return self.method
-
-        # Use coverage to select method
-        coverage = profile.coverage_fraction()
-        if coverage >= self.HIGH_COVERAGE_THRESHOLD:
-            return "kulczynski"
-        else:
-            return "traversal"
-
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
-
-        If method='auto', chooses strategy based on coverage:
-        - High coverage (>=80%): Kulczynski scoring
-        - Low coverage (<80%): Tree traversal
 
         Args:
             profile: Sample profile
@@ -863,14 +666,7 @@ class Classifier:
         if not profile.has_data():
             return _no_call(profile, _no_data_warning(profile))
 
-        # Select method
-        method = self._select_method(profile)
-
-        # Run classification
-        if method == "kulczynski":
-            return self._classify_kulczynski(profile)
-        else:
-            return self._classify_traversal(profile)
+        return self._classify_kulczynski(profile)
 
     def _classify_kulczynski(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify using Kulczynski scoring, then back off to a supported node (TASKS.md A1).
@@ -946,66 +742,6 @@ class Classifier:
                     Mutation(position=pos, ancestral=ref, derived=alt, weight=1.0)
                 )
 
-    def _classify_traversal(self, profile: AlleleProfile) -> HaplogroupResult:
-        """Classify using tree traversal.
-
-        Args:
-            profile: Sample profile
-
-        Returns:
-            HaplogroupResult
-        """
-        result = HaplogroupResult(
-            sample_id=profile.sample_id,
-            method="traversal",
-            coverage_fraction=profile.reported_coverage(),
-            mean_depth=profile.mean_depth(),
-        )
-
-        # Traverse tree
-        traversal = self._traverser.traverse(profile)
-        if not traversal.path:
-            # No root to start from: nothing was placed
-            return _no_call(profile, "NO_MATCH")
-
-        result.haplogroup = traversal.haplogroup
-        result.confidence = traversal.confidence
-
-        # Apply coverage-based confidence adjustment
-        result.confidence = self._adjust_confidence_for_coverage(
-            result.confidence, profile.coverage_fraction()
-        )
-
-        # Get expected mutations
-        node = self.phylotree.get_haplogroup(traversal.haplogroup)
-        if node:
-            expected_mutations = list(self.phylotree.expected_mutations(node))
-            result.expected_mutations = expected_mutations
-
-            # Categorize mutations based on traversal
-            for mutation in expected_mutations:
-                match_result = mutation.matches(profile)
-                if match_result is True:
-                    result.found_mutations.append(mutation)
-                elif match_result is False:
-                    result.missing_mutations.append(mutation)
-
-        # Determine quality
-        if traversal.confidence >= 0.9 and not traversal.stopped_early:
-            result.quality = "high"
-        elif traversal.confidence >= 0.6:
-            result.quality = "medium"
-        else:
-            result.quality = "low"
-
-        # Add warnings
-        self._add_warnings(result, profile)
-
-        if traversal.stopped_early:
-            result.warnings.append("MISSING_KEY_MUTATIONS")
-
-        return result
-
     def _adjust_confidence_for_coverage(self, confidence: float, coverage_fraction: float) -> float:
         """Adjust confidence score based on coverage fraction.
 
@@ -1056,6 +792,14 @@ class Classifier:
         )
         if heteroplasmic_count > 0:
             result.warnings.append("HETEROPLASMY")
+
+
+def check_method(method: str) -> None:
+    """Raise ValueError unless ``method`` is one of METHODS."""
+    if method == REMOVED_METHOD:
+        raise ValueError(REMOVED_METHOD_MESSAGE)
+    if method not in METHODS:
+        raise ValueError(f"unknown method {method!r}; expected one of {', '.join(METHODS)}")
 
 
 def _quality(score: float) -> str:

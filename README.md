@@ -11,9 +11,8 @@ ecosystem with support for modern high-coverage sequencing data as well as ancie
 - **Pipeline-Friendly**: Explicit file paths required - no hidden auto-downloads
 - **Offline-Ready**: Bundled `rsrs` and `rcrs` resources work without internet
 - **Multiple Input Formats**: BAM, CRAM, VCF, FASTA, HSD, and consumer genotyping files (23andMe, AncestryDNA)
-- **Dual Classification Strategy**:
-  - **Kulczynski scoring** for high-coverage modern DNA
-  - **Tree traversal** for low-coverage/ancient DNA
+- **Kulczynski scoring** as in Haplogrep 3; with incomplete data the call backs off to the
+  deepest ancestor the data supports, or `NA`
 - **mitoLeaf Phylotree**: Optionally download the complete mitoLeaf phylotree (6400+ haplogroups)
 - **Ancient DNA Support**: Damage pattern detection and filtering for C→T/G→A substitutions
 - **Quality Metrics**: Confidence scores, coverage statistics, and QC warnings
@@ -39,7 +38,7 @@ evehap classify samples.vcf.gz --tree rsrs --reference rcrs --sample-id HG00096
 evehap classify *.bam --tree rsrs --reference rcrs -o results.tsv
 
 # Classify ancient DNA with damage filtering
-evehap classify ancient.bam --tree rsrs --reference rcrs --damage-filter --method traversal
+evehap classify ancient.bam --tree rsrs --reference rcrs --damage-filter
 
 # Download mitoLeaf tree (more haplogroups) and use it
 evehap download --outdir ./evehap_data/
@@ -69,8 +68,8 @@ Options:
   --output-format [json|tsv|text] Output format
   --sample-id TEXT                Sample ID for multi-sample VCF/HSD files
   --damage-filter                 Apply ancient DNA damage filtering
-  --method [auto|kulczynski|traversal]
-                                  Classification method
+  --method TEXT                   kulczynski (auto means the same; traversal was
+                                  removed in 1.0.0)
   --top-n INTEGER                 Number of alternatives to report
   -q, --quiet                     Suppress progress output
 ```
@@ -271,13 +270,13 @@ print(f"Quality: {result.quality}")
 
 ## Classification Methods
 
-### Kulczynski Scoring (default for high-coverage)
+### Kulczynski Scoring
 
-Uses the Kulczynski similarity measure to score each haplogroup based on the proportion of expected mutations present in the sample. Best for samples with >80% mtDNA coverage.
+Uses the Kulczynski similarity measure to score each haplogroup based on the proportion of expected mutations present in the sample.
 
-### Tree Traversal (default for low-coverage)
+The reported haplogroup must have an observed defining site on its own branch. When the best-scoring haplogroup's own sites were not observed (or several branches tie), the call backs off to the deepest ancestor the data supports and the row carries the warning `BACKED_OFF` (JSON: `backed_off_from`). With fewer than 20 informative tree positions observed, or no supported ancestor, the row is `NA` (`TOO_FEW_SITES`, `NO_SUPPORTED_NODE`).
 
-Traverses the phylogenetic tree from root, evaluating support for each branch based on derived/ancestral allele counts. Best for ancient DNA or samples with sparse coverage.
+The tree-traversal method (`--method traversal`) was removed in 1.0.0: it returned wrong haplogroups on error-free data.
 
 ## Reference Sequences
 

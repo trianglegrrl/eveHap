@@ -28,7 +28,7 @@ evehap:
   tree: data/phylotree/tree-rsrs.xml
   # Path to reference (relative to evehap root or absolute)
   reference: data/reference/rCRS.fasta
-  # Classification method: kulczynski or traversal
+  # Classification method: kulczynski (traversal was removed in 1.0.0)
   method: auto
 
 # Validation datasets

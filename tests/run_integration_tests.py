@@ -253,7 +253,7 @@ def test_aadr(
 
     adapter = BAMAdapter(reference_path=reference_path)
     damage_filter = DamageFilter()
-    classifier = Classifier(phylotree, method="traversal", damage_filter=damage_filter)
+    classifier = Classifier(phylotree, damage_filter=damage_filter)
 
     errors = 0
     results = []

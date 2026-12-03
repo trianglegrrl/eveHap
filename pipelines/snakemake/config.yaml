@@ -21,7 +21,7 @@ tree: null    # <-- CHANGE THIS! e.g., "rsrs" or "/path/to/mitoleaf_tree.json"
 reference: null    # <-- CHANGE THIS! e.g., "rcrs" or "/path/to/rCRS.fasta"
 
 # Classification options
-method: "auto"                # Method: 'auto', 'kulczynski', 'traversal'
+method: "auto"                # Method: 'auto' or 'kulczynski' (the same; traversal removed in 1.0.0)
 damage_filter: false          # Enable ancient DNA damage filtering
 
 
@@ -40,7 +40,6 @@ damage_filter: false          # Enable ancient DNA damage filtering
 # ----------------------------------
 # tree: rsrs
 # reference: rcrs
-# method: traversal
 # damage_filter: true
 
 # Using downloaded mitoLeaf tree (most comprehensive):

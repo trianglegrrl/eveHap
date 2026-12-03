@@ -59,7 +59,7 @@ class HaplogroupResult:
         found_mutations: Mutations found in sample
         missing_mutations: Expected but not found
         extra_mutations: Found but not expected (private mutations)
-        method: Classification method ('kulczynski' or 'traversal')
+        method: Classification method ('kulczynski'; 'none' for a no-call)
         alternative_haplogroups: Other candidates with scores
         coverage_fraction: Fraction of mtDNA covered; None if not measured (variant-only
             VCF)

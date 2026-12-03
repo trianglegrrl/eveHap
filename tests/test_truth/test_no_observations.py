@@ -71,7 +71,7 @@ def test_no_called_records_message_says_what_to_supply():
     assert "gVCF" in message and "all-sites VCF" in message
 
 
-@pytest.mark.parametrize("method", ["kulczynski", "traversal"])
+@pytest.mark.parametrize("method", ["kulczynski", "auto"])
 def test_nothing_scored_is_the_na_row_not_unknown(method):
     profile = AlleleProfile("s", "FASTA")
     profile.add_observation(AlleleObservation(UNINFORMATIVE_POSITION, "C", {"C": 1.0}))

@@ -4,12 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from evehap.core.classifier import (
-    Classifier,
-    KulczynskiScorer,
-    TraversalResult,
-    TreeTraverser,
-)
+from evehap.core.classifier import Classifier, KulczynskiScorer
 from evehap.core.phylotree import Mutation, PhyloNode, Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -183,112 +178,6 @@ class TestKulczynskiScorer:
         assert root_score < scorer.score(profile, simple_tree.get_haplogroup("L"))
 
 
-class TestTreeTraverser:
-    """Tests for tree traversal classification."""
-
-    @pytest.fixture
-    def simple_tree(self) -> Phylotree:
-        """Create a simple phylotree for testing."""
-        tree = Phylotree()
-
-        root = PhyloNode(haplogroup="root")
-        tree.root = root
-        tree.nodes["root"] = root
-
-        # L branch
-        L = PhyloNode(
-            haplogroup="L",
-            parent=root,
-            defining_mutations=[Mutation(position=73, ancestral="A", derived="G")],
-        )
-        root.children.append(L)
-        tree.nodes["L"] = L
-
-        # L1 sub-branch
-        L1 = PhyloNode(
-            haplogroup="L1",
-            parent=L,
-            defining_mutations=[Mutation(position=263, ancestral="A", derived="G")],
-        )
-        L.children.append(L1)
-        tree.nodes["L1"] = L1
-
-        # M branch
-        M = PhyloNode(
-            haplogroup="M",
-            parent=root,
-            defining_mutations=[
-                Mutation(position=73, ancestral="A", derived="G"),
-                Mutation(position=750, ancestral="A", derived="G"),
-            ],
-        )
-        root.children.append(M)
-        tree.nodes["M"] = M
-
-        return tree
-
-    def test_traverser_init(self, simple_tree: Phylotree) -> None:
-        """Test traverser initialization."""
-        traverser = TreeTraverser(simple_tree)
-        assert traverser.phylotree is simple_tree
-        assert traverser.max_conflicts == 3
-        assert traverser.min_support_ratio == 0.7
-
-    def test_traverse_high_support(self, simple_tree: Phylotree) -> None:
-        """Test traversal with clear support for a branch."""
-        profile = AlleleProfile(sample_id="test", source_format="test")
-        profile.add_observation(
-            AlleleObservation(position=73, ref_allele="A", alleles={"G": 1.0}, source="test")
-        )
-        profile.add_observation(
-            AlleleObservation(position=263, ref_allele="A", alleles={"G": 1.0}, source="test")
-        )
-
-        traverser = TreeTraverser(simple_tree)
-        result = traverser.traverse(profile)
-
-        assert isinstance(result, TraversalResult)
-        assert result.haplogroup in ("L", "L1")  # Should traverse L branch
-        assert len(result.path) > 0
-
-    def test_traverse_stops_on_conflict(self, simple_tree: Phylotree) -> None:
-        """Test traversal stops when conflicts exceed threshold."""
-        # Profile with conflicting mutations
-        profile = AlleleProfile(sample_id="test", source_format="test")
-        profile.add_observation(
-            AlleleObservation(
-                position=73, ref_allele="A", alleles={"A": 1.0}, source="test"  # Ancestral
-            )
-        )
-        profile.add_observation(
-            AlleleObservation(position=263, ref_allele="A", alleles={"G": 1.0}, source="test")
-        )
-        profile.add_observation(
-            AlleleObservation(position=750, ref_allele="A", alleles={"G": 1.0}, source="test")
-        )
-
-        traverser = TreeTraverser(simple_tree, max_conflicts=0)
-        result = traverser.traverse(profile)
-
-        # Should stop early or return root
-        assert result.stopped_early or result.haplogroup == "root"
-
-    def test_traverse_sparse_data(self, simple_tree: Phylotree) -> None:
-        """Test traversal with sparse coverage."""
-        profile = AlleleProfile(sample_id="test", source_format="test")
-        # Only cover position 73
-        profile.add_observation(
-            AlleleObservation(position=73, ref_allele="A", alleles={"G": 1.0}, source="test")
-        )
-
-        traverser = TreeTraverser(simple_tree)
-        result = traverser.traverse(profile)
-
-        # Should still return a result
-        assert isinstance(result, TraversalResult)
-        assert result.uncovered_count >= 0
-
-
 class TestClassifier:
     """Tests for unified Classifier."""
 
@@ -354,11 +243,13 @@ class TestClassifier:
             AlleleObservation(position=263, ref_allele="A", alleles={"G": 1.0}, source="test")
         )
 
-        classifier = Classifier(loaded_phylotree, method="traversal")
+        classifier = Classifier(loaded_phylotree)
         result = classifier.classify(profile)
 
-        assert isinstance(result, HaplogroupResult)
-        assert result.method == "traversal"
+        # Two informative sites are below the floor (TASKS.md A1); traversal, which this
+        # test used, was removed (A5)
+        assert (result.haplogroup, result.method) == ("NA", "none")
+        assert result.warnings == ["TOO_FEW_SITES"]
 
     def test_classify_auto_method(self, loaded_phylotree: Phylotree) -> None:
         """Test auto method selection."""
@@ -378,7 +269,7 @@ class TestClassifier:
         result = classifier.classify(profile)
 
         assert isinstance(result, HaplogroupResult)
-        assert result.method in ("kulczynski", "traversal")
+        assert result.method == "kulczynski"
 
     def test_coverage_confidence_adjustment_high_coverage(
         self, loaded_phylotree: Phylotree

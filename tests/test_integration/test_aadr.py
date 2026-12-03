@@ -104,7 +104,7 @@ class TestAADRIntegration:
         profile = adapter.extract_profile(str(sample_bam))
 
         damage_filter = DamageFilter()
-        classifier = Classifier(phylotree, method="traversal", damage_filter=damage_filter)
+        classifier = Classifier(phylotree, damage_filter=damage_filter)
         result = classifier.classify(profile)
 
         assert isinstance(result, HaplogroupResult)
@@ -140,7 +140,7 @@ class TestAADRIntegration:
 
         adapter = BAMAdapter(reference_path=reference_path)
         damage_filter = DamageFilter()
-        classifier = Classifier(phylotree, method="traversal", damage_filter=damage_filter)
+        classifier = Classifier(phylotree, damage_filter=damage_filter)
 
         results: List[Tuple[str, str, float, float]] = []
         errors = 0
@@ -283,7 +283,7 @@ class TestAADRBenchmark:
 
         adapter = BAMAdapter(reference_path=reference_path)
         damage_filter = DamageFilter()
-        classifier = Classifier(phylotree, method="traversal", damage_filter=damage_filter)
+        classifier = Classifier(phylotree, damage_filter=damage_filter)
 
         results = []
         errors = 0

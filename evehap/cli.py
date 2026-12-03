@@ -16,7 +16,7 @@ from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.adapters.vcf import VCFAdapter
-from evehap.core.classifier import Classifier
+from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
 from evehap.core.phylotree import Phylotree
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
@@ -188,6 +188,15 @@ def get_adapter(
         raise ValueError(f"Unknown format: {format_name}")
 
 
+def _validate_method(ctx: click.Context, param: click.Parameter, value: str) -> str:
+    """Accept METHODS; say why ``traversal`` is refused (TASKS.md A5)."""
+    try:
+        check_method(value)
+    except ValueError as e:
+        raise click.BadParameter(str(e)) from e
+    return value
+
+
 @click.group()
 @click.version_option(version=__version__)
 def main() -> None:
@@ -232,8 +241,9 @@ def main() -> None:
 @click.option(
     "--method",
     default="auto",
-    type=click.Choice(["auto", "kulczynski", "traversal"]),
-    help="Classification method",
+    callback=_validate_method,
+    help="Classification method: kulczynski (auto means the same; traversal was removed "
+    "in 1.0.0)",
 )
 @click.option("--top-n", default=5, help="Number of alternatives to report")
 @click.option("--sample-id", help="Sample ID to extract from multi-sample VCF")
