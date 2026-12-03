@@ -115,15 +115,20 @@ def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
             "(Yoruba, NC_001807, 16571 bp), are shifted against rCRS. Realign to rCRS: "
             "chrM of hg38, or MT of GRCh37."
         )
-    entries: List[Dict[str, Any]] = bam.header.to_dict().get("SQ", [])
-    sq = next((entry for entry in entries if entry.get("SN") == contig), {})
-    md5 = str(sq.get("M5", "")).lower()
+    md5 = _header_md5(bam, contig)
     if md5 and md5 != rcrs_md5():
         raise ValueError(
             f"The BAM's mtDNA contig {contig!r} has M5 {md5}, not rCRS's {rcrs_md5()}: it "
             "is another sequence of rCRS's length. Realign to rCRS: chrM of hg38, or MT "
             "of GRCh37."
         )
+
+
+def _header_md5(bam: pysam.AlignmentFile, contig: str) -> str:
+    """The ``@SQ M5`` of ``contig``, lower case; empty if the header has none."""
+    entries: List[Dict[str, Any]] = bam.header.to_dict().get("SQ", [])
+    sq = next((entry for entry in entries if entry.get("SN") == contig), {})
+    return str(sq.get("M5", "")).lower()
 
 
 @contextmanager
@@ -137,6 +142,11 @@ def open_alignments(
     contig passes ``check_rcrs_contig``, with the bundled rCRS under the contig's name.
     htslib's own reference lookup is off while the file is open.
 
+    A CRAM decoded with a sequence other than the one it was written with fails in
+    htslib with "truncated file" (TASKS.md B15). The header's M5 is compared with the
+    decoding sequence before reading, and a decoding error while the file is read (a
+    header without M5) is raised as a ValueError naming the file.
+
     Args:
         path: BAM or CRAM file
         reference: FASTA to decode a CRAM with (None: the bundled rCRS)
@@ -144,7 +154,8 @@ def open_alignments(
 
     Raises:
         ValueError: For a CRAM: no mtDNA contig, a contig that is not rCRS (no
-            ``reference``), or a ``reference`` without the contig
+            ``reference``), a ``reference`` without the contig, or a reference that
+            does not match the one the file was written with
     """
     with pysam.AlignmentFile(path, "r") as probe:  # header only: no record is decoded
         if not probe.is_cram:
@@ -155,16 +166,36 @@ def open_alignments(
                 raise ValueError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
             if reference is None:
                 check_rcrs_contig(probe, cram_contig)
+            header_md5 = _header_md5(probe, cram_contig)
     if cram_contig is None:
         with pysam.AlignmentFile(path, "rb", reference_filename=reference) as bam:
             yield bam
         return
     with tempfile.TemporaryDirectory(prefix="evehap-ref-") as tmp:
         fasta = reference or _bundled_rcrs_as(cram_contig, tmp)
-        _require_contig(fasta, cram_contig, path)
+        label = reference or "the bundled rCRS"
+        fasta_md5 = _require_contig(fasta, cram_contig, path)
+        if header_md5 and header_md5 != fasta_md5:
+            raise _mismatch(path, label, f"its header M5 is {header_md5}, {label}'s is {fasta_md5}")
         with _no_reference_lookup():
             with pysam.AlignmentFile(path, "rc", reference_filename=fasta) as cram:
-                yield cram
+                try:
+                    yield cram
+                except (OSError, ValueError) as e:
+                    cause = e if isinstance(e, OSError) else e.__cause__
+                    if not isinstance(cause, OSError):
+                        raise
+                    detail = "decoding failed" + ("" if header_md5 else "; the header has no M5")
+                    raise _mismatch(path, label, detail) from e
+
+
+def _mismatch(path: str, label: str, detail: str) -> ValueError:
+    """The error for a CRAM that ``label`` cannot decode."""
+    return ValueError(
+        f"Cannot decode CRAM {path}: the reference ({label}) does not match the one the file "
+        f"was written with ({detail}), or the file is damaged. Decode it with the FASTA it "
+        "was written with (classify --reference), or realign to rCRS."
+    )
 
 
 def _bundled_rcrs_as(contig: str, directory: str) -> str:
@@ -176,11 +207,13 @@ def _bundled_rcrs_as(contig: str, directory: str) -> str:
     return fasta
 
 
-def _require_contig(fasta: str, contig: str, path: str) -> None:
-    """Refuse a FASTA that cannot decode ``contig`` of the CRAM at ``path``."""
+def _require_contig(fasta: str, contig: str, path: str) -> str:
+    """md5 of ``contig`` in ``fasta`` (upper case, as ``@SQ M5``); refuse a FASTA that
+    cannot decode ``contig`` of the CRAM at ``path``."""
     try:
         with pysam.FastaFile(fasta) as handle:
             names = list(handle.references)
+            sequence = handle.fetch(contig).upper() if contig in names else ""
     except (OSError, ValueError) as e:
         raise ValueError(f"Cannot read the reference {fasta} to decode CRAM {path}: {e}") from e
     if contig not in names:
@@ -189,6 +222,7 @@ def _require_contig(fasta: str, contig: str, path: str) -> None:
             f"{contig!r} (it has {names[:5]}). Pass --reference with a FASTA whose rCRS "
             f"sequence is named {contig!r}, or leave --reference out to use the bundled rCRS."
         )
+    return hashlib.md5(sequence.encode()).hexdigest()
 
 
 @contextmanager
