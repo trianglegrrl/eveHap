@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Optional
 
 import pytest
 from click.testing import CliRunner
@@ -42,7 +41,7 @@ def bams(tmp_path_factory: pytest.TempPathFactory) -> dict:
     }
 
 
-def _classify(bam: Path, library: Optional[str], damage_filter: bool = True, quiet: bool = False):
+def _classify(bam: Path, library: str | None, damage_filter: bool = True, quiet: bool = False):
     args = ["classify", str(bam), "--tree-type", "rcrs", "--output-format", "json"]
     if quiet:
         args.append("-q")
@@ -60,7 +59,7 @@ def _classify(bam: Path, library: Optional[str], damage_filter: bool = True, qui
     "data, library",
     [("ds", None), ("ds", DOUBLE_STRANDED), ("ss", SINGLE_STRANDED)],
 )
-def test_no_warning_when_the_fit_agrees(bams: dict, data: str, library: Optional[str]) -> None:
+def test_no_warning_when_the_fit_agrees(bams: dict, data: str, library: str | None) -> None:
     row, stderr = _classify(bams[data], library)
     assert WARNING not in row["warnings"]
     assert "--library-type" not in stderr
@@ -75,7 +74,7 @@ def test_no_warning_when_the_fit_agrees(bams: dict, data: str, library: Optional
     ],
 )
 def test_warning_when_the_fit_names_the_other_library(
-    bams: dict, data: str, library: Optional[str], fitted: str
+    bams: dict, data: str, library: str | None, fitted: str
 ) -> None:
     row, stderr = _classify(bams[data], library)
     assert WARNING in row["warnings"]

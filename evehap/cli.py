@@ -61,6 +61,7 @@ BUNDLED_TREE_RCRS: Path = Path(TREE_TYPES["rcrs"]["tree"])
 BUNDLED_REFERENCE: Path = Path(TREE_TYPES["rcrs"]["reference"])
 DEFAULT_WEIGHTS: Path = Path(TREE_TYPES["rsrs"]["weights"])
 
+
 def detect_format(file_path: str) -> str:
     """Detect input file format from extension.
 

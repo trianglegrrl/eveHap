@@ -94,7 +94,9 @@ def test_one_read_with_the_c_to_t_inside_its_read_still_counts(tree_type, end_di
     assert _classifier(tree_type).classify(profile).haplogroup == "G1a1b"
 
 
-@pytest.mark.parametrize(("end_distance", "weak"), [(0, True), (19, True), (20, False), (29, False)])
+@pytest.mark.parametrize(
+    ("end_distance", "weak"), [(0, True), (19, True), (20, False), (29, False)]
+)
 def test_the_damage_like_cut_off_is_20_bases_from_a_read_end(end_distance, weak):
     """Owner decision (TASKS.md A31): within 20 bases, not 10. With damage that decays over
     20 bases, 10 gave 28 wrong calls against 12 at 20 on the reviewer's sets. Literal
