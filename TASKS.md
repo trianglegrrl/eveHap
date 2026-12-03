@@ -141,6 +141,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   adapter and `filter_profile` returns the profile unchanged. Output is byte-identical with and without the
   flag; `damage_filtered` is always `false`. Fix: pass the filter to `extract_profile` for BAM/CRAM, set
   the field, report bases masked, refuse the flag for input without reads. Depends on A14.
+  _Progress:_ done with A15 (c6dfe16): the flag reaches the BAM adapter, which drops a T within 3 bases
+  of an alignment's left end and an A within 3 of its right end (read 5' C>T / 3' G>A on either strand),
+  without consulting rCRS (a deaminated C where the sample is C and rCRS T would match rCRS). JSON gains
+  `damage_masked_bases`; non-BAM input with the flag exits 2. 5x, 30/15/8/4/2% damage, 200 nodes, with the
+  flag: rcrs 198/2/0/0 exact/anc/wrong/NA, spurious extras 8.06 -> 0.29 per sample; rsrs 197/3 -> 198/2, 8.19
+  -> 0.32. Undamaged: same calls; coverage can drop slightly (5x 0.9960 -> 0.9944: sites seen only through a
+  terminal T/A).
 - [ ] **A8** Back mutations are dropped from every tree _(PG, PR, PD, AI; reviewer-verified; lead reproduced)_  
   `phylotree.py:36-38, 66-74, 396-398`: the parser tests for a leading `!`; the XML writes a trailing one,
   the regex fails and `except ValueError: pass` hides it. 623-626 of 17,590 polys on rcrs and 1,179-1,182
@@ -208,11 +215,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   is declared ancient in 10.5% of runs at 30 reads. Fix: work in reference orientation, take reference
   bases from the FASTA, report counts and an interval, subtract the interior rate, refuse a verdict below a
   minimum, exit non-zero when nothing was measured.
+  _Progress:_ done (f4d7461): reference orientation on both strands, rCRS from the bundled FASTA (no MD),
+  per-position counts 1-5 with Wilson intervals, interior (>= 10 from both ends) subtracted; verdict
+  ancient / modern / inconclusive (excess over 3% with 95% confidence; inconclusive below 50 terminal C/G
+  bases); reads sampled over the whole contig; nothing measured exits 1. All-reverse, no-MD and
+  NC_012920.1 BAMs now read 30% at 30% (were 0%). ERR1341839 is "inconclusive". Left: single-stranded (H6).
 - [ ] **A15** The profile-level damage filters delete true variants _(PR, PG, PD; reviewer-verified via the API)_  
   `damage.py:181-232`: with removal on, every C>T and G>A variant in the genome goes (every `T` allele when
   there is no reference). `filter_profile_strict` doubles the wrong-branch rate and reports the highest
   confidence. Not reachable from the CLI today. Fix: filter at read level only, or drop the position
   entirely for both alleles. Do before A7 turns the flag on.
+  _Progress:_ done with A7 (c6dfe16): `filter_profile` and `filter_profile_strict` are deleted; filtering
+  is read-level only. The Classifier no longer takes a damage filter.
 - [ ] **A16** RSRS tree: the sample is compared with rCRS while the tree is RSRS-polarised _(PG, PR; reviewer-verified)_  
   `classifier.py:199-224, 263-310`, `reference.py` (no callers): `mtMRCA -> L3d3a`, `L3 -> W3a1d 0.887
   medium`; no sample can reach confidence 1.0 and the quality label tracks distance from rCRS.
@@ -235,15 +249,29 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `M5`, and the VCF `##contig` length; refuse 16,571 by name or lift over.
   _Progress:_ VCF half done: a declared mtDNA contig length other than 16,569 is an error naming NC_001807
   and rCRS. The BAM check remains.
+  BAM half done (2b0e7ae): an mtDNA `@SQ` with LN other than 16,569, or an M5 other than rCRS's
+  (c68f52674c9fb33aef52dcf399755519, computed from the bundled FASTA), is an error naming NC_001807 and
+  telling the user to realign to rCRS (hg38 chrM, GRCh37 MT); `evehap damage` checks it too. No lift-over.
 - [ ] **A19** BAM consensus has no depth or allele-fraction rule _(PR; reviewer-verified for the consequences)_  
   `bam.py:54, 283-295`, `profile.py:50-62`: one read is a call; ties go to the alphabetically first base;
   `adaptive_quality` lowers quality thresholds where coverage is lowest. With 1% read error: 79% exact at
   mean depth 1, 90% at 2, 97% at 3. None of it is exposed on the CLI. Fix: `--min-depth` and a minimum
   major-allele fraction; ties and sub-threshold sites are unobserved.
+  _Progress:_ done (839d5d3): a site needs 90% of its reads on one base (the VCF adapter's
+  `MIN_MAJOR_ALLELE_FRACTION`); below it, or on a tie, it is a heteroplasmic site, reported and unobserved.
+  `--min-depth` (default 1) and `--min-major-fraction` (default 0.9), BAM/CRAM only (exit 2 otherwise). 1%
+  error, 200 nodes: rcrs 2x wrong 1 -> 0, spurious 85 -> 45 per sample; rsrs 2x wrong 2 -> 1; 3x spurious
+  58 -> 25. The damaged 5x set without the flag: spurious 8.1 -> 3.2, 3 more ancestors. Owner's call: a
+  default `--min-depth 2` for ancient DNA. `adaptive_quality` stays unexposed and off.
 - [ ] **A20** Recurrent hotspots are scored like any other site _(PG; reviewer-verified)_  
   `phylotree.py:190, 483-492`: `Phylotree.hotspots` is always empty. Toggling 3 of {16519, 152, 195, 146,
   16311, 16189, 16129, 150} gives 6 wrong "high" calls in 100. Fix: load Haplogrep's hotspot list from the
   tree YAML and exclude those polys from scoring.
+  _Progress:_ done (242ccc5): Haplogrep's 13 hotspot polys (`core/hotspots.py`, matching the YAML) are
+  removed from every sample before scoring (the exact poly: 16519A, 16193T, 309d stay), with
+  `HOTSPOT_VARIANT`. rCRS + 16519C + 315.1C: H2a2a1 0.9998 -> 1.0000. None of the 13 is in either bundled
+  tree. The reviewer's toggled sites (152, 195, 146, 16311, 16189, 16129, 150) are recurrent tree positions,
+  not on the list: they remain A17's (weights).
 - [ ] **A21** FASTA: the aligner's indel placement is not always equivalent to the tree's _(lead; found in A13 work)_  
   Around 57/60 and 309/315 the alignment of a node's sequence puts a gap or insertion where no shift of the
   tree's indel reproduces it, so normalisation cannot meet: R0a+60.1T (rcrs), T2f, M62b1a1 (rsrs) and N9b4
@@ -270,6 +298,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `hsd.py` calls `right_align_deleted(..., absent_is_reference=True)`. Since A6 that holds only inside the
   range: a deletion next to the range's edge, or on a line without a range, can be moved across positions
   that were not observed. Fix: pass the positions outside the range (all, without one) as unobserved.
+  _Progress:_ done (c526f9f): positions outside the range (all, without one) are unobserved for
+  placement. `s 1-570 ? 568d` stops at 570 (was 573, outside the range); with no range it stays at 568.
+  Truth sets (full and control-region range, 400 nodes per tree) unchanged.
 
 ## B. Crashes, silent failures and input handling
 
@@ -331,6 +362,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `insertions`, `observes_insertions`, `unobserved_positions`, `assumes_full_coverage`,
   `coverage_is_measured` and `input_warnings` are lost, so a copied profile scores insertions and no-calls
   differently from the original. Fix: one copy function on the profile, used by both.
+  _Progress:_ done (08570fd): `AlleleProfile.copy_with(**changes)` copies every attribute (containers
+  copied; unknown names refused), tested over `vars(profile)`. `core/reference.py` was dead (I2) and is
+  deleted. `filter_profile` went with A15; `copy_with` is used by the hotspot exclusion (A20).
+- [ ] **B15** `evehap damage` cannot read CRAM _(lead; by reading, found in A14 work)_  
+  `estimate_damage` opens the file without a reference, so a CRAM needs htslib to find the reference
+  itself, and the command has no `--reference`. Fix: pass the reference as `classify` does.
 
 ## C. Validation
 
@@ -368,6 +405,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   "~2400 haplogroups" (6,380); the dual-strategy and 80% switch (`HIGH_COVERAGE_THRESHOLD = 0.0`);
   automatic rCRS/RSRS translation; `--damage-filter`; `--top-n`; the `evehap version` sample output; the
   project structure; requirements; install from source only; "Confidence scores" printed as a percentage.
+  Note (damage work): `--damage-filter` is now a read-level BAM filter, `evehap damage` prints per-position
+  rates and a three-way verdict, and `--min-depth` / `--min-major-fraction` exist; README lines 40-48,
+  136-141 and 303-307 describe none of it.
 - [ ] **D3** The README Python API fails, and differs from the CLI when repaired _(PD, AI; reviewer-verified)_  
   `README.md:240-260` loads a path that does not exist; `Classifier(phylotree)` gives `U5b1b1a1a1` where the
   CLI gives `U5b1b1a`. Fix: one public entry point used by the CLI, README and validation (I1).
@@ -461,6 +501,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **G10** Variant-only VCF always reports `missing_mutations` empty _(reviewer)_  
   `Mutation.matches` ignores `assumes_full_coverage`, so an expected mutation absent from a VCF is "not
   observed" in the report while the score counts it as missing. Fix: use the scorer's `carries`.
+- [ ] **G11** `HETEROPLASMY` at low depth is noise _(lead; found in A19 work)_  
+  A 1:1 split at depth 2, or 1 error in 5 reads, is reported as a heteroplasmic site, so most low-coverage
+  BAMs carry `HETEROPLASMY`. Fix: require a minimum depth (and count) before calling heteroplasmy; report
+  sub-threshold mixed sites as unresolved instead.
 
 ## H. Features
 
@@ -485,6 +529,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `core/reference.py` (179 lines, no callers), `score_with_pruning` (116), `output/report.py`,
   `FASTQAdapter` (raises `NotImplementedError`, exported), `RCRS_REFERENCE`, `Mutation.weight`,
   `QC_WARNINGS` codes never raised, "Stub module" docstrings.
+  Also unreachable after A7/A19/A20: `BAMAdapter(filter_read_ends, read_end_length, adaptive_quality)`,
+  `DamageStats` on `HaplogroupResult.damage_stats` (never set), `DamageFilter.min_damage_rate`, and
+  `Phylotree.hotspots` / `is_hotspot` (positions; `hotspot_polys` replaces them).
 - [ ] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.
 - [ ] **I4** File and function size; immutability _(AI)_  
