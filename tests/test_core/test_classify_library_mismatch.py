@@ -141,7 +141,7 @@ def test_a_failing_fit_keeps_the_classification(
     def failing_fit(path: str) -> None:
         raise error
 
-    monkeypatch.setattr("evehap.cli.fit_library", failing_fit)
+    monkeypatch.setattr("evehap.inputs.fit_library", failing_fit)
     row, stderr = _classify(bams["ss"], DOUBLE_STRANDED, quiet=quiet)
     keys = ("haplogroup", "confidence", "damage_masked_bases")
     assert {k: row[k] for k in keys} == {k: expected[k] for k in keys}
