@@ -157,3 +157,18 @@ class TestMicroarrayAdapterExtractProfile:
         obs = profile.observations.get(73)
         assert obs is not None
         assert "G" in obs.alleles
+
+
+def test_observations_carry_the_rcrs_base_and_skip_positions_outside_the_genome(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "s.txt"
+    path.write_text(
+        "# rsid\tchromosome\tposition\tgenotype\n"
+        "rs73\tMT\t73\tA\nrs263\tMT\t263\tG\nrs0\tMT\t0\tA\nrs99\tMT\t16570\tC\n"
+    )
+    profile = MicroarrayAdapter().extract_profile(str(path))
+    assert sorted(profile.observations) == [73, 263]
+    assert profile.observations[73].ref_allele == "A"
+    assert not profile.observations[73].is_variant
+    assert profile.observations[263].is_variant

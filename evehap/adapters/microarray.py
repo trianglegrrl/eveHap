@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from evehap.adapters.base import InputAdapter
-from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
+from evehap.core.roots import rcrs_sequence
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -223,6 +224,8 @@ class MicroarrayAdapter(InputAdapter):
                 # Position > 310 in build 36/37 are offset by +1 from rCRS
                 if is_build36 and position > 310:
                     position = position - 1
+                if not 1 <= position <= MTDNA_LENGTH:
+                    continue
 
                 # Parse genotype
                 genotype = genotype.strip().upper()
@@ -245,7 +248,8 @@ class MicroarrayAdapter(InputAdapter):
 
                 obs = AlleleObservation(
                     position=position,
-                    ref_allele="N",  # Reference unknown from microarray
+                    # The chip file does not give it; the profile is in rCRS coordinates
+                    ref_allele=rcrs_sequence()[position - 1],
                     alleles=alleles,
                     depth=None,
                     quality=None,
@@ -289,6 +293,8 @@ class MicroarrayAdapter(InputAdapter):
                     position = int(pos_str)
                 except ValueError:
                     continue
+                if not 1 <= position <= MTDNA_LENGTH:
+                    continue
 
                 # Parse alleles
                 allele1 = allele1.strip().upper()
@@ -308,7 +314,8 @@ class MicroarrayAdapter(InputAdapter):
 
                 obs = AlleleObservation(
                     position=position,
-                    ref_allele="N",
+                    # The chip file does not give it; the profile is in rCRS coordinates
+                    ref_allele=rcrs_sequence()[position - 1],
                     alleles=alleles,
                     depth=None,
                     quality=None,

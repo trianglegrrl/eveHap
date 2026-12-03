@@ -18,6 +18,7 @@ from evehap.core.backoff import phylogenetic_parents, place
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import INSERTION, Mutation, split_insertion_key
 from evehap.core.profile import AlleleProfile
+from evehap.core.roots import rcrs_sequence
 from evehap.output.result import HaplogroupResult
 
 # source_format of profiles read from a VCF (VCFAdapter.format_name)
@@ -339,10 +340,14 @@ class KulczynskiScorer:
 
     @staticmethod
     def _shows_reference(profile: AlleleProfile, pos: int, uses_reference: bool) -> bool:
-        """True if the position is observed, or assumed, in its rCRS state."""
+        """True if the position is observed, or assumed, in its rCRS state.
+
+        Compared with rCRS itself, not the observation's ``ref_allele``: an adapter that
+        does not know the reference base may not have set it.
+        """
         obs = profile.get_observation(pos)
         if obs is not None:
-            return obs.major_allele == obs.ref_allele
+            return obs.major_allele == rcrs_sequence()[pos - 1]
         return uses_reference and pos not in profile.unobserved_positions
 
     def _expected_weights(
