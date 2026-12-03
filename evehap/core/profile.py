@@ -141,6 +141,8 @@ class AlleleProfile:
         # False when the input cannot say which positions were measured (a variant-only
         # VCF): coverage is then reported as unknown, see reported_coverage()
         self.coverage_is_measured = True
+        # QC warning codes the adapter raises about its input (keys of QC_WARNINGS)
+        self.input_warnings: List[str] = []
         self.metadata: Dict[str, Any] = {}
 
     def add_observation(self, obs: AlleleObservation) -> None:

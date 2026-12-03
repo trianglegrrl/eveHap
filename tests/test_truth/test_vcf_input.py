@@ -76,3 +76,64 @@ def test_requested_sample_missing_is_an_error(tmp_path):
     assert run.exit_code != 0
     assert run.rows == ()
     assert "not found" in run.stderr
+
+
+def _write_raw_vcf(path: Path, lines: list, contig_length: int = 16569) -> Path:
+    header = [
+        "##fileformat=VCFv4.2",
+        f"##contig=<ID=chrM,length={contig_length}>",
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\ts",
+    ]
+    rows = [f"chrM\t{pos}\t.\t{ref}\t{alt}\t.\tPASS\t.\tGT\t{gt}" for pos, ref, alt, gt in lines]
+    path.write_text("\n".join(header + rows) + "\n")
+    return path
+
+
+def _truth_lines() -> list:
+    return [(r.pos, r.ref, r.alt, "1") for r in _records()]
+
+
+# Records outside rCRS 1-16569: before the genome, after it, and a deletion running past it
+OUT_OF_RANGE = [
+    (0, "N", "A", "1"),
+    (16600, "G", "A", "1"),
+    (16601, "G", "A", "./."),
+    (16565, "CACGATG", "C", "1"),
+]
+
+
+def test_out_of_range_records_are_skipped_counted_and_warned(tmp_path):
+    path = _write_raw_vcf(tmp_path / "s.vcf", sorted(_truth_lines() + OUT_OF_RANGE))
+    run = classify([path], "rcrs")
+    assert run.exit_code == 0, run.stderr
+    row = run.rows[0]
+    assert row.haplogroup == TRUTH
+    assert "OUT_OF_RANGE_RECORDS" in row.warnings.split(";")
+
+
+def test_out_of_range_records_leave_the_profile_alone(tmp_path):
+    from evehap.adapters.vcf import VCFAdapter
+    from evehap.cli import BUNDLED_REFERENCE
+
+    path = _write_raw_vcf(tmp_path / "s.vcf", sorted(_truth_lines() + OUT_OF_RANGE))
+    profile = VCFAdapter(str(BUNDLED_REFERENCE)).extract_profile(str(path))
+    assert profile.metadata["vcf_out_of_range_records"] == len(OUT_OF_RANGE)
+    assert not profile.unobserved_positions
+    assert all(1 <= pos <= 16569 for pos in profile.observations)
+    assert profile.metadata["vcf_called_records"] == len(_truth_lines())
+
+
+def test_in_range_vcf_has_no_out_of_range_warning(tmp_path):
+    path = _write_raw_vcf(tmp_path / "s.vcf", _truth_lines())
+    assert "OUT_OF_RANGE_RECORDS" not in classify([path], "rcrs").rows[0].warnings
+
+
+@pytest.mark.parametrize("length", [16571, 16568])
+def test_mtdna_contig_of_another_length_is_an_error(tmp_path, length):
+    path = _write_raw_vcf(tmp_path / "s.vcf", _truth_lines(), contig_length=length)
+    run = classify([path], "rcrs")
+    assert run.exit_code != 0
+    assert run.rows == ()
+    assert str(length) in run.stderr
+    assert "NC_001807" in run.stderr and "rCRS" in run.stderr

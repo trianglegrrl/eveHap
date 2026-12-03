@@ -26,6 +26,7 @@ QC_WARNINGS = {
         "rCRS produces the same file; supply an all-sites VCF or gVCF to call it"
     ),
     "NO_MATCH": "No haplogroup in the tree matched the observed positions - no haplogroup called",
+    "OUT_OF_RANGE_RECORDS": "VCF records outside rCRS positions 1-16569 were skipped",
 }
 
 # Haplogroup reported when no call can be made

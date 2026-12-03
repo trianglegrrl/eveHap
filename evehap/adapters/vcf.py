@@ -6,7 +6,7 @@ Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 import pysam
 
@@ -20,7 +20,7 @@ from evehap.adapters.vcf_calls import (
     interpret_sample,
     record_passes,
 )
-from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -31,6 +31,17 @@ MTDNA_CONTIGS = ["MT", "chrM", "chrMT", "M", "NC_012920.1", "rCRS"]
 
 # How many contig names to quote in an error message
 CONTIGS_SHOWN_IN_ERRORS = 10
+
+# Warning raised on the result when records outside rCRS 1-16569 were skipped
+OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
+
+
+class RecordCounts(NamedTuple):
+    """How many of the sample's mtDNA records were skipped or called."""
+
+    filtered: int
+    called: int
+    out_of_range: int
 
 
 class VCFAdapter(InputAdapter):
@@ -158,12 +169,15 @@ class VCFAdapter(InputAdapter):
             # Find mtDNA contig in VCF (raises if the header declares only other contigs)
             mt_contig = self._find_mtdna_contig(vcf)
 
-            filtered, called = self._read_records(vcf, mt_contig, sample_idx, profile)
-            profile.metadata["vcf_filtered_records"] = filtered
-            profile.metadata["vcf_called_records"] = called
+            counts = self._read_records(vcf, mt_contig, sample_idx, profile)
+            profile.metadata["vcf_filtered_records"] = counts.filtered
+            profile.metadata["vcf_called_records"] = counts.called
+            profile.metadata["vcf_out_of_range_records"] = counts.out_of_range
+            if counts.out_of_range:
+                profile.input_warnings.append(OUT_OF_RANGE_WARNING)
             # With no called mtDNA record there is nothing to assume reference from:
             # the profile observes nothing and the classifier reports a no-call.
-            profile.assumes_full_coverage = called > 0
+            profile.assumes_full_coverage = counts.called > 0
 
         return profile
 
@@ -173,20 +187,25 @@ class VCFAdapter(InputAdapter):
         mt_contig: Optional[str],
         sample_idx: int,
         profile: AlleleProfile,
-    ) -> Tuple[int, int]:
+    ) -> RecordCounts:
         """Add the sample's calls on the mtDNA contig to the profile being built.
 
         Only variant observations are added; a position with no record is read as
-        reference by the classifier (``assumes_full_coverage``).
+        reference by the classifier (``assumes_full_coverage``). Records reaching
+        outside rCRS 1-16569 are skipped: they say nothing about this genome.
 
         Returns:
-            (records skipped because their FILTER is not PASS,
-             records where the sample has a non-missing genotype)
+            Records skipped because their FILTER is not PASS, records where the
+            sample has a non-missing genotype, and records skipped as out of range
         """
         variant_positions: Dict[int, AlleleObservation] = {}
         filtered = 0
         called = 0
+        out_of_range = 0
         for record in self._mtdna_records(vcf, mt_contig):
+            if not _in_genome(record):
+                out_of_range += 1
+                continue
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
                 filtered += 1
@@ -198,7 +217,7 @@ class VCFAdapter(InputAdapter):
 
         for obs in variant_positions.values():
             profile.add_observation(obs)
-        return filtered, called
+        return RecordCounts(filtered, called, out_of_range)
 
     def _read_sample(
         self,
@@ -282,11 +301,13 @@ class VCFAdapter(InputAdapter):
             (the records are then matched by name, see ``_mtdna_records``)
 
         Raises:
-            ValueError: If the header declares contigs and none of them is mtDNA
+            ValueError: If the header declares contigs and none of them is mtDNA, or
+                declares the mtDNA contig with a length other than rCRS
         """
         declared = list(vcf.header.contigs.keys())
         for name in self._mtdna_names():
             if name in declared:
+                _check_contig_length(name, vcf.header.contigs[name].length)
                 return name
         if declared:
             raise ValueError(
@@ -335,6 +356,26 @@ class VCFAdapter(InputAdapter):
                 f"Contigs with records: {other_contigs[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"expected one of {list(self._mtdna_names())}"
             )
+
+
+def _check_contig_length(name: str, length: Optional[int]) -> None:
+    """Refuse an mtDNA contig whose declared length is not rCRS's.
+
+    Positions on another mtDNA reference (hg19's chrM is the Yoruba sequence
+    NC_001807, 16571 bp) are shifted against rCRS and would be read as wrong alleles.
+    """
+    if length is not None and length != MTDNA_LENGTH:
+        raise ValueError(
+            f"The VCF declares mtDNA contig {name!r} with length {length}, not "
+            f"{MTDNA_LENGTH} (rCRS, NC_012920). Coordinates on another mtDNA reference, "
+            "such as hg19 chrM (Yoruba, NC_001807, 16571 bp), are shifted against rCRS. "
+            "Call the variants against rCRS or lift them over first."
+        )
+
+
+def _in_genome(record: pysam.VariantRecord) -> bool:
+    """True if the record's REF lies within rCRS 1-16569."""
+    return record.pos >= 1 and record.pos + len(record.ref or "") - 1 <= MTDNA_LENGTH
 
 
 def _ref_span(record: pysam.VariantRecord) -> range:

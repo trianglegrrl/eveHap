@@ -988,6 +988,8 @@ class Classifier:
             result: HaplogroupResult to add warnings to
             profile: Source profile
         """
+        result.warnings.extend(profile.input_warnings)
+
         # Check coverage (an unknown coverage is not a low one)
         coverage = profile.reported_coverage()
         if coverage is not None and coverage < 0.5:
@@ -1007,8 +1009,10 @@ class Classifier:
 
 
 def _no_call(profile: AlleleProfile, warning: str) -> HaplogroupResult:
-    """The NA result for this profile, with its reported coverage."""
-    return HaplogroupResult.no_call(profile.sample_id, warning, profile.reported_coverage())
+    """The NA result for this profile, with its reported coverage and input warnings."""
+    result = HaplogroupResult.no_call(profile.sample_id, warning, profile.reported_coverage())
+    result.warnings.extend(profile.input_warnings)
+    return result
 
 
 def _no_data_warning(profile: AlleleProfile) -> str:
