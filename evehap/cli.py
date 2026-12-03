@@ -249,7 +249,8 @@ def main() -> None:
     help="BAM/CRAM only: ignore read bases within 3 of a read end that may be ancient DNA "
     "deamination, in the read's own orientation: a T at the 5' end and an A at the 3' end "
     "(double-stranded library, the default), or a T at either end (--library-type "
-    "single-stranded)",
+    "single-stranded). Distances from a read end count soft-clipped bases as part of "
+    "the read",
 )
 @click.option(
     "--library-type",

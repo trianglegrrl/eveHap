@@ -68,6 +68,35 @@ def test_without_the_read_loop_no_distance_is_recorded(tmp_path):
     assert obs is not None and obs.read_end_distance is None
 
 
+def test_soft_clipped_bases_count_towards_the_distance(tmp_path):
+    """Owner decision (TASKS.md A29): a soft clip is part of the molecule, so a base 2 into
+    the alignment of a 10S30M read is 12 bases from the read's left end, not 2 (and 27
+    from its right end)."""
+    clip, aligned, into = 10, 30, 2
+    start = SITE - 1 - into
+    rcrs = rcrs_sequence()
+    seq = list("A" * clip + rcrs[start : start + aligned])
+    seq[clip + into] = "A"
+    header = {"HD": {"VN": "1.6"}, "SQ": [{"SN": "chrM", "LN": len(rcrs)}]}
+    path = tmp_path / "clipped.bam"
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        read = pysam.AlignedSegment()
+        read.query_name = "clipped"
+        read.query_sequence = "".join(seq)
+        read.flag = 0
+        read.reference_id = 0
+        read.reference_start = start
+        read.mapping_quality = 60
+        read.cigartuples = [(4, clip), (0, aligned)]
+        read.query_qualities = pysam.qualitystring_to_array("I" * len(seq))
+        out.write(read)
+    pysam.index(str(path))
+    profile = BAMAdapter().extract_profile(str(path), damage_filter=DamageFilter())
+    obs = profile.get_observation(SITE)
+    assert obs is not None and obs.major_allele == "A"
+    assert obs.read_end_distance == 12
+
+
 @pytest.mark.skipif(not FIXTURE.exists(), reason="no fixture")
 def test_err1341839_4104a_is_in_its_read_interior():
     """The one read that shows 4104A at Q20 or more has it 42 bases from its left end and
