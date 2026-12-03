@@ -1,0 +1,177 @@
+"""Typed tree mutations and the grammar of PhyloTree poly notation.
+
+Every notation found in the bundled Haplogrep XML trees parses to a ``Mutation``:
+
+- ``73G``: substitution; the letter is the state reached.
+- ``249d``, ``8281-8289d``: deletion of a position or of a range.
+- ``2232.1A``, ``8289.1CCCCCTCTA``: insertion of bases after an anchor position,
+  with the index of the first inserted base.
+- A trailing ``!`` or ``!!`` (``152C!``, ``182T!!``, ``5899.1C!``) marks a back mutation.
+  ``evehap.core.expected`` decides what state it leaves on a node's path.
+- ``16172Y`` (IUPAC code), ``8289`` (bare position) and ``573.XC`` (insertion of an
+  unspecified length) say no definite state; they are parsed into named unscored kinds,
+  counted, and never scored.
+
+Any other text raises ``UnrecognisedPolyError``.
+"""
+
+import re
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Match, Optional
+
+if TYPE_CHECKING:
+    from evehap.core.profile import AlleleProfile
+
+SUBSTITUTION = "substitution"
+DELETION = "deletion"
+INSERTION = "insertion"
+UNSCORED_IUPAC = "unscored_iupac"
+UNSCORED_POSITION = "unscored_position"
+UNSCORED_INSERTION = "unscored_insertion"
+
+UNSCORED_KINDS = frozenset({UNSCORED_IUPAC, UNSCORED_POSITION, UNSCORED_INSERTION})
+
+# Allele written for a deleted position, as the adapters write it
+DELETED = "-"
+# Ancestral allele when the parser does not know it
+UNKNOWN_BASE = "N"
+# Index written in place of a number for an insertion of unspecified length
+UNSPECIFIED_INDEX = "X"
+
+_POLY = re.compile(
+    r"""
+    (?P<pos>\d+)
+    (?:
+        -(?P<end>\d+)(?P<range_del>d)
+      | (?P<del>d)
+      | \.(?P<index>\d+|X)(?P<inserted>[ACGT]+)
+      | (?P<base>[ACGT])
+      | (?P<iupac>[RYSWKMBDHVN])
+    )?
+    (?P<back>!{0,2})
+    """,
+    re.VERBOSE,
+)
+
+
+class UnrecognisedPolyError(ValueError):
+    """A poly string is not one of the notations the grammar knows."""
+
+
+@dataclass(frozen=True)
+class Mutation:
+    """One mutation on a tree branch, or one variant reported for a sample.
+
+    Attributes:
+        position: 1-based rCRS position (the anchor for an insertion, the first
+            deleted position for a deletion)
+        ancestral: Ancestral allele, ``N`` when unknown
+        derived: State reached: a base, ``-`` for a deletion, the inserted bases
+            for an insertion
+        weight: Phylogenetic weight (rarer mutations = higher weight)
+        is_backmutation: True if written with a trailing ``!``
+        kind: One of SUBSTITUTION, DELETION, INSERTION or an unscored kind
+        insertion_index: Index of the first inserted base (insertions only)
+        end: Last deleted position (deletions only)
+        notation: The text as written in the tree, empty when built in code
+    """
+
+    position: int
+    ancestral: str
+    derived: str
+    weight: float = 1.0
+    is_backmutation: bool = False
+    kind: str = SUBSTITUTION
+    insertion_index: Optional[int] = None
+    end: Optional[int] = None
+    notation: str = ""
+
+    @property
+    def is_scored(self) -> bool:
+        """False for notations that state no definite sequence change."""
+        return self.kind not in UNSCORED_KINDS
+
+    @property
+    def label(self) -> str:
+        """Kind, prefixed with ``back_`` for a back mutation (used for counts)."""
+        return f"back_{self.kind}" if self.is_backmutation else self.kind
+
+    @property
+    def state_key(self) -> str:
+        """What the sample must carry, keyed with the position: ``G`` or ``-``.
+
+        ``f"{position}{state_key}"`` is also the mutation's key in the weights file.
+        """
+        return self.derived
+
+    def matches(self, profile: "AlleleProfile") -> Optional[bool]:
+        """Check if profile has this mutation.
+
+        Args:
+            profile: AlleleProfile to check
+
+        Returns:
+            True if present, False if absent, None if the profile cannot tell
+        """
+        if not self.is_scored:
+            return None
+        return profile.is_derived(self.position, self.derived)
+
+    def __repr__(self) -> str:
+        """Return the notation, or a string like '73G' for a mutation built in code."""
+        return self.notation or f"{self.position}{self.derived}"
+
+
+def _build(match: Match, text: str) -> Mutation:
+    pos = int(match.group("pos"))
+    back = bool(match.group("back"))
+    common = {"position": pos, "is_backmutation": back, "notation": text}
+    if match.group("range_del") or match.group("del"):
+        end = int(match.group("end") or pos)
+        if end < pos:
+            raise UnrecognisedPolyError(f"deletion range ends before it starts: {text!r}")
+        return Mutation(ancestral=UNKNOWN_BASE, derived=DELETED, kind=DELETION, end=end, **common)
+    if match.group("inserted"):
+        index = match.group("index")
+        if index == UNSPECIFIED_INDEX:
+            return Mutation(
+                ancestral=DELETED,
+                derived=match.group("inserted"),
+                kind=UNSCORED_INSERTION,
+                **common,
+            )
+        return Mutation(
+            ancestral=DELETED,
+            derived=match.group("inserted"),
+            kind=INSERTION,
+            insertion_index=int(index),
+            **common,
+        )
+    if match.group("base"):
+        return Mutation(ancestral=UNKNOWN_BASE, derived=match.group("base"), **common)
+    if match.group("iupac"):
+        return Mutation(
+            ancestral=UNKNOWN_BASE, derived=match.group("iupac"), kind=UNSCORED_IUPAC, **common
+        )
+    if back:
+        raise UnrecognisedPolyError(f"back mutation without a state: {text!r}")
+    return Mutation(ancestral=UNKNOWN_BASE, derived="", kind=UNSCORED_POSITION, **common)
+
+
+def parse_poly(text: str) -> Mutation:
+    """Parse one poly string from a PhyloTree XML file.
+
+    Args:
+        text: Poly text, surrounding whitespace allowed
+
+    Returns:
+        The typed mutation
+
+    Raises:
+        UnrecognisedPolyError: If the text is not a known notation
+    """
+    stripped = text.strip()
+    match = _POLY.fullmatch(stripped)
+    if match is None:
+        raise UnrecognisedPolyError(f"unrecognised poly notation: {text!r}")
+    return _build(match, stripped)

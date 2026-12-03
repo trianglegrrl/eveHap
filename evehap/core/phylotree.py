@@ -5,12 +5,15 @@ Parses Haplogrep3-format phylotree XML files and provides tree navigation.
 
 import re
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from collections import Counter
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
-if TYPE_CHECKING:
-    from evehap.core.profile import AlleleProfile
+from evehap.core.expected import Polarity, make_polarity, replay_path, union_of_path
+from evehap.core.polys import Mutation, UnrecognisedPolyError, parse_poly
+
+__all__ = ["Mutation", "PhyloNode", "Phylotree", "UnrecognisedPolyError"]
 
 # rCRS reference for determining ancestral alleles
 # This is a minimal mapping for the most common positions
@@ -74,38 +77,14 @@ def _parse_mutation_string(mut_str: str) -> Tuple[int, str, str, bool]:
     raise ValueError(f"Cannot parse mutation string: {mut_str}")
 
 
-@dataclass
-class Mutation:
-    """A phylogenetically informative mutation.
+def _polarity_for(synthetic_root: "PhyloNode", root_sequence: Optional[str]) -> Polarity:
+    """Polarity of an XML tree: its root sequence against the bundled rCRS."""
+    from evehap.core.roots import rcrs_sequence, root_sequence_for
 
-    Attributes:
-        position: 1-based mtDNA position
-        ancestral: Ancestral allele
-        derived: Derived allele
-        weight: Phylogenetic weight (rarer mutations = higher weight)
-        is_backmutation: True if this reverts to ancestral state
-    """
-
-    position: int
-    ancestral: str
-    derived: str
-    weight: float = 1.0
-    is_backmutation: bool = False
-
-    def matches(self, profile: "AlleleProfile") -> Optional[bool]:
-        """Check if profile has this mutation.
-
-        Args:
-            profile: AlleleProfile to check
-
-        Returns:
-            True if mutation present, False if ancestral, None if not covered
-        """
-        return profile.is_derived(self.position, self.derived)
-
-    def __repr__(self) -> str:
-        """Return string representation like '73G'."""
-        return f"{self.position}{self.derived}"
+    if root_sequence is None:
+        top = synthetic_root.children[0].haplogroup if synthetic_root.children else ""
+        root_sequence = root_sequence_for(top)
+    return make_polarity(root_sequence, rcrs_sequence())
 
 
 @dataclass
@@ -188,14 +167,25 @@ class Phylotree:
         self.nodes: Dict[str, PhyloNode] = {}
         self.mutations: Dict[int, List[Mutation]] = {}
         self.hotspots: Set[int] = set()
+        # True: a node's expected state is its replayed path (XML trees). False: the
+        # union of forward mutations, kept for the mitoLeaf JSON tree (TASKS.md A9).
+        self.replays_paths = True
+        # Root and reference sequences the replayed states are read against (XML trees)
+        self.polarity: Optional[Polarity] = None
 
     @classmethod
-    def load(cls, tree_path: str, weights_path: Optional[str] = None) -> "Phylotree":
+    def load(
+        cls,
+        tree_path: str,
+        weights_path: Optional[str] = None,
+        root_sequence: Optional[str] = None,
+    ) -> "Phylotree":
         """Load phylotree from file (auto-detects format).
 
         Args:
             tree_path: Path to tree file (.xml or .json)
             weights_path: Optional path to weights.txt file (XML only)
+            root_sequence: Root sequence of an XML tree (see ``load_xml``)
 
         Returns:
             Loaded Phylotree
@@ -212,7 +202,7 @@ class Phylotree:
         if tree_file.suffix.lower() == ".json":
             return cls.load_mitoleaf(tree_path)
         else:
-            return cls.load_xml(tree_path, weights_path)
+            return cls.load_xml(tree_path, weights_path, root_sequence)
 
     @classmethod
     def load_mitoleaf(cls, tree_path: str) -> "Phylotree":
@@ -239,6 +229,7 @@ class Phylotree:
             data = json.load(f)
 
         phylotree = cls()
+        phylotree.replays_paths = False
 
         # Create synthetic root
         phylotree.root = PhyloNode(haplogroup="root")
@@ -300,12 +291,19 @@ class Phylotree:
         return node
 
     @classmethod
-    def load_xml(cls, tree_path: str, weights_path: Optional[str] = None) -> "Phylotree":
+    def load_xml(
+        cls,
+        tree_path: str,
+        weights_path: Optional[str] = None,
+        root_sequence: Optional[str] = None,
+    ) -> "Phylotree":
         """Load phylotree from Haplogrep3 XML format.
 
         Args:
             tree_path: Path to tree.xml file
             weights_path: Optional path to weights.txt file
+            root_sequence: Sequence at the tree's root. Default: RSRS if the top
+                haplogroup is ``mtMRCA`` (PhyloTree's RSRS-rooted files), else rCRS.
 
         Returns:
             Loaded Phylotree
@@ -347,6 +345,7 @@ class Phylotree:
             if child_element.tag == "haplogroup":
                 phylotree._parse_haplogroup_element(child_element, phylotree.root, weights)
 
+        phylotree.polarity = _polarity_for(phylotree.root, root_sequence)
         return phylotree
 
     def _parse_haplogroup_element(
@@ -376,26 +375,8 @@ class Phylotree:
         details = element.find("details")
         if details is not None:
             for poly in details.findall("poly"):
-                if poly.text:
-                    try:
-                        pos, anc, der, is_back = _parse_mutation_string(poly.text)
-                        weight = weights.get(f"{pos}{der}", 1.0)
-                        mutation = Mutation(
-                            position=pos,
-                            ancestral=anc,
-                            derived=der,
-                            weight=weight,
-                            is_backmutation=is_back,
-                        )
-                        node.defining_mutations.append(mutation)
-
-                        # Add to position-based index
-                        if pos not in self.mutations:
-                            self.mutations[pos] = []
-                        self.mutations[pos].append(mutation)
-                    except ValueError:
-                        # Skip unparseable mutations
-                        pass
+                if poly.text and poly.text.strip():
+                    self._add_defining_mutation(node, poly.text, weights)
 
         # Recursively parse child haplogroups
         for child_element in element:
@@ -403,6 +384,41 @@ class Phylotree:
                 self._parse_haplogroup_element(child_element, node, weights)
 
         return node
+
+    def _add_defining_mutation(self, node: PhyloNode, text: str, weights: Dict[str, float]) -> None:
+        """Parse one poly of a node and index it by position.
+
+        Raises:
+            UnrecognisedPolyError: If the poly is not a known notation
+        """
+        try:
+            parsed = parse_poly(text)
+        except UnrecognisedPolyError as e:
+            raise UnrecognisedPolyError(f"haplogroup {node.haplogroup!r}: {e}") from e
+        mutation = replace(parsed, weight=weights.get(parsed.notation, 1.0))
+        node.defining_mutations.append(mutation)
+        self.mutations.setdefault(mutation.position, []).append(mutation)
+
+    def expected_mutations(self, node: PhyloNode) -> Tuple[Mutation, ...]:
+        """The mutations a sample of this haplogroup is expected to carry.
+
+        For the XML trees this replays the node's path (see ``evehap.core.expected``),
+        so back mutations undo or override earlier states.
+
+        Args:
+            node: Haplogroup node
+
+        Returns:
+            One mutation per expected state, sorted by position
+        """
+        path = node.get_all_expected_mutations()
+        if not self.replays_paths:
+            return union_of_path(path)
+        return replay_path(path, self.polarity)
+
+    def poly_counts(self) -> Counter:
+        """Number of defining mutations of each kind (``Mutation.label``) in the tree."""
+        return Counter(m.label for n in self.nodes.values() for m in n.defining_mutations)
 
     @staticmethod
     def _load_weights(weights_path: str) -> Dict[str, float]:

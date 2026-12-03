@@ -145,6 +145,7 @@ class KulczynskiScorer:
         self.phylotree = phylotree
         self.reference = reference
         self._cache: Dict[str, Set[Tuple[int, str]]] = {}
+        self._informative: Optional[Set[Tuple[int, str]]] = None
         self.weights = load_mutation_weights(weights_path)
 
     def _get_mutation_weight(self, position: int, derived: str) -> float:
@@ -175,26 +176,44 @@ class KulczynskiScorer:
         return self.DEFAULT_WEIGHT
 
     def _get_expected_positions(self, node: PhyloNode) -> Set[Tuple[int, str]]:
-        """Get all expected (position, derived) pairs for a haplogroup.
+        """Get all expected (position, state) pairs for a haplogroup.
+
+        The states come from replaying the node's path (``Phylotree.expected_mutations``),
+        so a mutation undone by a back mutation is not expected.
 
         Args:
             node: Haplogroup node
 
         Returns:
-            Set of (position, derived_allele) tuples
+            Set of (position, state_key) tuples
         """
         cache_key = node.haplogroup
         if cache_key not in self._cache:
-            mutations = node.get_all_expected_mutations()
-            expected = set()
-            for m in mutations:
-                if not m.is_backmutation:
-                    expected.add((m.position, m.derived))
-                else:
-                    # Backmutation removes the derived allele
-                    expected.discard((m.position, m.ancestral))
-            self._cache[cache_key] = expected
+            mutations = self.phylotree.expected_mutations(node)
+            self._cache[cache_key] = {(m.position, m.state_key) for m in mutations}
         return self._cache[cache_key]
+
+    def _informative_states(self) -> Set[Tuple[int, str]]:
+        """(position, state) pairs that some haplogroup expects.
+
+        A sample variant counts towards the sample's weight only if it is one of these.
+        For a replayed tree they come from the nodes' expected states, so an RSRS root
+        state that differs from rCRS is informative; for the mitoLeaf JSON tree
+        (TASKS.md A9) they are the tree's mutations, as before.
+        """
+        if self._informative is None:
+            if self.phylotree.replays_paths:
+                informative: Set[Tuple[int, str]] = set()
+                for node in self.phylotree.nodes.values():
+                    informative |= self._get_expected_positions(node)
+            else:
+                informative = {
+                    (m.position, m.derived)
+                    for mutations in self.phylotree.mutations.values()
+                    for m in mutations
+                }
+            self._informative = informative
+        return self._informative
 
     def precompute_sample_info(self, profile: AlleleProfile) -> Tuple[Set[Tuple[int, str]], float]:
         """Pre-compute sample variants and weight once for all haplogroups.
@@ -210,54 +229,26 @@ class KulczynskiScorer:
         """
         weight_sample_all = 0.0
         sample_variants: Set[Tuple[int, str]] = set()
+        informative = self._informative_states()
 
         for pos, obs in profile.observations.items():
             if obs.is_variant:
                 sample_variants.add((pos, obs.major_allele))
                 # Only add to sample_weight if phylogenetically informative
-                if pos in self.phylotree.mutations:
-                    tree_muts = self.phylotree.mutations[pos]
-                    if any(m.derived == obs.major_allele for m in tree_muts):
-                        mutation_weight = self._get_mutation_weight(pos, obs.major_allele)
-                        weight_sample_all += mutation_weight
+                if (pos, obs.major_allele) in informative:
+                    mutation_weight = self._get_mutation_weight(pos, obs.major_allele)
+                    weight_sample_all += mutation_weight
 
         return sample_variants, weight_sample_all
 
-    def score(
-        self,
-        profile: AlleleProfile,
-        haplogroup: PhyloNode,
-        sample_info: Optional[Tuple[Set[Tuple[int, str]], float]] = None,
-    ) -> float:
-        """Calculate Kulczynski score for a haplogroup using weighted mutations.
-
-        Implements Haplogrep3's Kulczynski formula:
-            score = 0.5 * (HaplogroupWeight + SampleWeight)
-
-        Where:
-            HaplogroupWeight = WeightFoundPolys / WeightExpectedPolys
-            SampleWeight = WeightFoundPolys / WeightSamplePolys
-
-        Args:
-            profile: Sample profile
-            haplogroup: Haplogroup node to score
-            sample_info: Pre-computed (sample_variants, weight_sample_all) for efficiency
+    def _expected_weights(
+        self, profile: AlleleProfile, expected: Set[Tuple[int, str]]
+    ) -> Tuple[float, float]:
+        """Weights of the expected mutations the profile covers, and of those it carries.
 
         Returns:
-            Score between 0.0 (no match) and 1.0 (perfect match)
+            (weight_expected, weight_found)
         """
-        expected = self._get_expected_positions(haplogroup)
-
-        if not expected:
-            return 0.0
-
-        # Use pre-computed sample info if provided (major optimization)
-        if sample_info is not None:
-            sample_variants, weight_sample_all = sample_info
-        else:
-            # Fallback: compute here (slower for batch scoring)
-            sample_variants, weight_sample_all = self.precompute_sample_info(profile)
-
         # For VCF data (assumes_full_coverage), positions not in observations are reference
         # We need to add weight for expected mutations that match reference
         uses_reference = (
@@ -291,15 +282,52 @@ class KulczynskiScorer:
                 ref_allele = self.reference[pos - 1].upper()  # 0-indexed
                 if ref_allele == derived:
                     weight_found += mutation_weight
-                    # For VCF mode, also add to sample_all if expected=ref
-                    # (reference positions don't add to sample weight)
             # If position is not covered and not VCF mode, skip it
 
-        if weight_expected == 0:
-            return 0.0
+        return weight_expected, weight_found
 
-        # Haplogrep3 Kulczynski formula
-        haplogroup_weight = weight_found / weight_expected
+    def score(
+        self,
+        profile: AlleleProfile,
+        haplogroup: PhyloNode,
+        sample_info: Optional[Tuple[Set[Tuple[int, str]], float]] = None,
+    ) -> float:
+        """Calculate Kulczynski score for a haplogroup using weighted mutations.
+
+        Implements Haplogrep3's Kulczynski formula:
+            score = 0.5 * (HaplogroupWeight + SampleWeight)
+
+        Where:
+            HaplogroupWeight = WeightFoundPolys / WeightExpectedPolys
+            SampleWeight = WeightFoundPolys / WeightSamplePolys
+
+        Args:
+            profile: Sample profile
+            haplogroup: Haplogroup node to score
+            sample_info: Pre-computed (sample_variants, weight_sample_all) for efficiency
+
+        Returns:
+            Score between 0.0 (no match) and 1.0 (perfect match)
+        """
+        expected = self._get_expected_positions(haplogroup)
+
+        # Use pre-computed sample info if provided (major optimization)
+        if sample_info is not None:
+            sample_variants, weight_sample_all = sample_info
+        else:
+            # Fallback: compute here (slower for batch scoring)
+            sample_variants, weight_sample_all = self.precompute_sample_info(profile)
+
+        if expected:
+            weight_expected, weight_found = self._expected_weights(profile, expected)
+            if weight_expected == 0:
+                return 0.0
+            # Haplogrep3 Kulczynski formula
+            haplogroup_weight = weight_found / weight_expected
+        else:
+            # Nothing expected (the tree's root), so nothing can be missing; only the
+            # sample's unexplained variants count against it (TASKS.md A11)
+            haplogroup_weight = 1.0
 
         # Sample weight: what fraction of sample's variants are explained?
         # For this, we count weight of variants that match expected mutations
@@ -778,7 +806,7 @@ class Classifier:
         # Get expected mutations for the best haplogroup
         node = self.phylotree.get_haplogroup(best_hg)
         if node:
-            expected_mutations = node.get_all_expected_mutations()
+            expected_mutations = list(self.phylotree.expected_mutations(node))
             result.expected_mutations = expected_mutations
 
             # Build set of expected positions and their derived alleles
@@ -862,7 +890,7 @@ class Classifier:
         # Get expected mutations
         node = self.phylotree.get_haplogroup(traversal.haplogroup)
         if node:
-            expected_mutations = node.get_all_expected_mutations()
+            expected_mutations = list(self.phylotree.expected_mutations(node))
             result.expected_mutations = expected_mutations
 
             # Categorize mutations based on traversal

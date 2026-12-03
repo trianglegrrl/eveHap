@@ -1,0 +1,149 @@
+"""What a tree node expects a sample to carry, by replaying its root-to-node path.
+
+Each position has a stack of the states set by substitutions and deletions on the path;
+the latest event wins. A back mutation (``X!``) whose letter equals the current state
+undoes the event that set it, so the position returns to the state before, which is the
+tree's root state when nothing earlier on the path set it (Haplogrep's convention:
+``182T`` then ``182T!``). A back mutation whose letter differs from the current state
+sets that letter (the RSRS tree's convention: ``263A`` then ``263G!``). An insertion is
+keyed by its anchor and index; its back mutation removes it. Unscored notations change
+nothing.
+
+Samples are read against rCRS, so with a ``Polarity`` the node's state is reported as
+its differences from the reference: positions where the replayed state (or, if nothing
+on the path touched it, the root state) differs from rCRS. For the rCRS tree the root is
+rCRS and this is simply the path's surviving mutations; for the RSRS tree it also brings
+in the RSRS root states the path never changed. Without a ``Polarity`` the result is the
+surviving mutations alone.
+"""
+
+from dataclasses import dataclass
+from typing import Dict, Iterable, List, Optional, Tuple
+
+from evehap.core.polys import INSERTION, Mutation
+
+PositionStacks = Dict[int, List[Mutation]]
+InsertionSlots = Dict[Tuple[int, int], Mutation]
+
+_BASES = frozenset("ACGT")
+
+
+@dataclass(frozen=True)
+class Polarity:
+    """The tree's root sequence and the reference samples are read against.
+
+    Attributes:
+        root: Root sequence of the tree (1-based position p is ``root[p - 1]``)
+        reference: Reference sequence (rCRS), same length as ``root``
+        root_differences: One mutation per position where both are bases and differ
+    """
+
+    root: str
+    reference: str
+    root_differences: Tuple[Mutation, ...]
+
+
+def make_polarity(root: str, reference: str) -> Polarity:
+    """Build a ``Polarity`` from two sequences of equal length.
+
+    Raises:
+        ValueError: If the lengths differ
+    """
+    root, reference = root.upper(), reference.upper()
+    if len(root) != len(reference):
+        raise ValueError(
+            f"root sequence ({len(root)} bp) and reference ({len(reference)} bp) differ in length"
+        )
+    differences = tuple(
+        Mutation(position=i + 1, ancestral=ref, derived=base)
+        for i, (base, ref) in enumerate(zip(root, reference))
+        if base != ref and base in _BASES and ref in _BASES
+    )
+    return Polarity(root, reference, differences)
+
+
+def _apply_insertion(insertions: InsertionSlots, mutation: Mutation) -> None:
+    slot = (mutation.position, mutation.insertion_index or 1)
+    if not mutation.is_backmutation:
+        insertions[slot] = mutation
+    elif slot in insertions and insertions[slot].derived == mutation.derived:
+        del insertions[slot]
+    # A back insertion with nothing matching to undo leaves the path unchanged
+
+
+def _apply_state(stacks: PositionStacks, mutation: Mutation) -> None:
+    stack = stacks.setdefault(mutation.position, [])
+    if mutation.is_backmutation and stack and stack[-1].derived == mutation.derived:
+        stack.pop()
+    else:
+        stack.append(mutation)
+
+
+def _replay(path_mutations: Iterable[Mutation]) -> Tuple[PositionStacks, InsertionSlots]:
+    stacks: PositionStacks = {}
+    insertions: InsertionSlots = {}
+    for mutation in path_mutations:
+        if not mutation.is_scored:
+            continue
+        if mutation.kind == INSERTION:
+            _apply_insertion(insertions, mutation)
+        else:
+            _apply_state(stacks, mutation)
+    return stacks, insertions
+
+
+def _against_reference(stacks: PositionStacks, polarity: Polarity) -> Dict[int, Mutation]:
+    states = {m.position: m for m in polarity.root_differences}
+    for position, stack in stacks.items():
+        if position > len(polarity.reference):
+            raise ValueError(f"tree position {position} is beyond the reference sequence")
+        ref = polarity.reference[position - 1]
+        if stack:
+            state = stack[-1]
+        else:
+            # Reverted to the root state
+            root = polarity.root[position - 1]
+            state = Mutation(position=position, ancestral=ref, derived=root, is_backmutation=True)
+        if state.derived == ref:
+            states.pop(position, None)
+        else:
+            states[position] = state
+    return states
+
+
+def replay_path(
+    path_mutations: Iterable[Mutation], polarity: Optional[Polarity] = None
+) -> Tuple[Mutation, ...]:
+    """The mutations that make up a node's expected state at the end of its path.
+
+    Args:
+        path_mutations: Defining mutations from the root down to the node, in order
+        polarity: Root and reference sequences; if given, the state is reported as
+            differences from the reference (see the module docstring)
+
+    Returns:
+        One mutation per expected position (substitution or deletion) and per
+        expected insertion slot, sorted by position
+    """
+    stacks, insertions = _replay(path_mutations)
+    if polarity is None:
+        states = {position: stack[-1] for position, stack in stacks.items() if stack}
+    else:
+        states = _against_reference(stacks, polarity)
+    inserted = [insertions[slot] for slot in sorted(insertions)]
+    return tuple(sorted(list(states.values()) + inserted, key=lambda m: m.position))
+
+
+def union_of_path(path_mutations: Iterable[Mutation]) -> Tuple[Mutation, ...]:
+    """The pre-replay reading, kept for the mitoLeaf JSON tree until TASKS.md A9.
+
+    Every forward mutation on the path is expected, once per (position, derived); a
+    back mutation removes the entry (position, its ancestral allele), as before.
+    """
+    seen: Dict[Tuple[int, str], Mutation] = {}
+    for mutation in path_mutations:
+        if not mutation.is_backmutation:
+            seen.setdefault((mutation.position, mutation.derived), mutation)
+        else:
+            seen.pop((mutation.position, mutation.ancestral), None)
+    return tuple(seen.values())

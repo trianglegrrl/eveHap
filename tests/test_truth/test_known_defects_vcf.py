@@ -95,7 +95,6 @@ def test_lowqual_records_are_ignored(tmp_path):
     assert only_row([path]).haplogroup == "U5a1a1"
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A8: back mutations are dropped; parent is called")
 @pytest.mark.parametrize(
     ("tree_type", "node"),
     [("rcrs", "V+@72"), ("rsrs", "T2e1a1b")],  # own branches: 72C!, 16189T!

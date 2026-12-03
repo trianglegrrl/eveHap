@@ -55,9 +55,6 @@ def random_simple_nodes(tree_type: str, count: int = RANDOM_PER_TREE) -> tuple[s
 #: defect. The regression test skips them; ``test_known_defects_regression.py`` asserts the
 #: correct call under ``xfail(strict=True)`` so the fix has to remove both entries.
 KNOWN_WRONG = {
-    ("rsrs", "vcf", "L3"): "A16",
-    ("rsrs", "fasta", "L3"): "A16",
-    ("rsrs", "bam", "L3"): "A16",
     ("rcrs", "fasta", "B4"): "A13",
     ("rsrs", "fasta", "B4"): "A13",
 }

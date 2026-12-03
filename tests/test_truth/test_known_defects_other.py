@@ -68,7 +68,6 @@ def test_full_range_hsd_gives_the_node(tmp_path, tree_type, node):
     assert [row.haplogroup for row in rows] == [node]
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A11: rCRS itself is called H77 on the rCRS tree")
 def test_bundled_rcrs_fasta_is_h2a2a1():
     rows = classify([DATA_DIR / "reference" / "rCRS.fasta"], "rcrs").rows
     assert [row.haplogroup for row in rows] == ["H2a2a1"]

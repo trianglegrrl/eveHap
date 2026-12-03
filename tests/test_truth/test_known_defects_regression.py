@@ -12,7 +12,6 @@ import pytest
 from tests.truth.selection import KNOWN_WRONG
 
 REASONS = {
-    "A16": "TASKS.md A16: RSRS tree compared with an rCRS-relative sample; L3 is called W3a1d",
     "A13": "TASKS.md A13: FASTA alignment left-aligns the 8281-8289 deletion; B4 is not called",
 }
 

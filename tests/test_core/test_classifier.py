@@ -155,6 +155,32 @@ class TestKulczynskiScorer:
         scores = [r[1] for r in results]
         assert scores == sorted(scores, reverse=True)
 
+    @staticmethod
+    def _profile(alleles: dict) -> AlleleProfile:
+        profile = AlleleProfile(sample_id="test", source_format="test")
+        for position, allele in alleles.items():
+            profile.add_observation(
+                AlleleObservation(position=position, ref_allele="A", alleles={allele: 1.0})
+            )
+        return profile
+
+    def test_node_with_nothing_expected_matches_a_sample_without_variants(
+        self, simple_tree: Phylotree
+    ) -> None:
+        """TASKS.md A11: the root expects nothing, so nothing is missing."""
+        profile = self._profile({73: "A", 263: "A", 750: "A"})
+        scorer = KulczynskiScorer(simple_tree)
+        assert scorer.score(profile, simple_tree.get_haplogroup("root")) == 1.0
+
+    def test_node_with_nothing_expected_is_penalised_by_unexplained_variants(
+        self, simple_tree: Phylotree
+    ) -> None:
+        profile = self._profile({73: "G", 263: "A", 750: "A"})
+        scorer = KulczynskiScorer(simple_tree)
+        root_score = scorer.score(profile, simple_tree.get_haplogroup("root"))
+        assert root_score < 1.0
+        assert root_score < scorer.score(profile, simple_tree.get_haplogroup("L"))
+
 
 class TestTreeTraverser:
     """Tests for tree traversal classification."""
