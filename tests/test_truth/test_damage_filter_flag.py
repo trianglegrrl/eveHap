@@ -17,7 +17,9 @@ from typing import Sequence
 import pytest
 from click.testing import CliRunner
 
+from evehap.adapters.bam import BAMAdapter
 from evehap.cli import main
+from evehap.core.damage import DamageFilter
 from tests.truth.bam_writer import write_damaged_bam
 from tests.truth.haplotype import Haplotype, all_haplotypes, rcrs_sequence
 from tests.truth.tree import load_tree
@@ -93,7 +95,12 @@ def test_real_ancient_bam_reports_the_filter() -> None:
     (filtered,) = _classify_json([bam], "rsrs", "--damage-filter")
     assert plain["damage_filtered"] is False and plain["damage_masked_bases"] is None
     assert filtered["damage_filtered"] is True and filtered["damage_masked_bases"] > 0
-    assert len(filtered["extra_mutations"]) < len(plain["extra_mutations"])
+    # The filtered call can be NA (TASKS.md A1: a one-read damage-like change is no support
+    # in ancient input), so compare the variants the filter leaves in the profile instead
+    adapter = BAMAdapter()
+    variants = len(adapter.extract_profile(str(bam)).get_variants())
+    kept = len(adapter.extract_profile(str(bam), damage_filter=DamageFilter()).get_variants())
+    assert kept < variants
 
 
 def test_input_without_reads_is_refused(tmp_path: Path) -> None:

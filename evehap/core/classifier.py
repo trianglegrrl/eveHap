@@ -14,7 +14,7 @@ from functools import partial
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Set, Tuple
 
-from evehap.core.backoff import phylogenetic_parents, place
+from evehap.core.backoff import damage_like_on_few_reads, phylogenetic_parents, place
 from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import INSERTION, Mutation, split_insertion_key
@@ -696,6 +696,7 @@ class Classifier:
             scores,
             self._scorer.expected_states,
             partial(self._scorer.carries, profile),
+            damage_like_on_few_reads(profile),
         )
         if placement.node is None:
             return _no_call(profile, "NO_SUPPORTED_NODE")

@@ -22,12 +22,16 @@ from typing import Callable, Dict, FrozenSet, List, Mapping, Optional, Sequence,
 
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import split_insertion_key
+from evehap.core.profile import DAMAGE_FILTERED, AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 
 State = Tuple[int, str]
 #: Whether the sample carries a (position, state key): True, False, or None if unobserved
 Carries = Callable[[int, str], Optional[bool]]
 ExpectedStates = Callable[[PhyloNode], Set[State]]
+#: Whether the observation that the sample changed (position, parent's state, node's state)
+#: is too weak to be a branch's only support
+Weak = Callable[[int, str, str], bool]
 
 #: Scores closer than this are equal. Scores of equally supported nodes can differ only by
 #: the order of float summation (about 1e-16); any real difference in evidence is far
@@ -48,27 +52,45 @@ MIN_BRANCH_SUPPORT = 1
 TOLERATED_CONFLICTS = 1
 MIN_SUPPORT_WITH_CONFLICT = 3
 
+#: Base changes that post-mortem deamination produces: C>T, and G>A on the other strand
+DAMAGE_CHANGES = frozenset({("C", "T"), ("G", "A")})
+
+#: Reads below which a damage-like change cannot be a branch's only support, in input the
+#: damage filter ran on. At about 1x a single deaminated read decides the consensus base.
+#: On the reviewer's simulated damaged BAMs read with --damage-filter (400 nodes per tree;
+#: ~1x and ~0.1x, C>T/G>A at p=0.3 in each read's last 5 bases) this takes wrong calls from
+#: 5 and 97 to 1 and 3 (rCRS tree; RSRS 12 and 106 to 0 and 1), at the cost of 50 and 37
+#: exact calls becoming ancestors (RSRS 41 and 22). Applied to every BAM it would also cost
+#: 51 and 42 exact calls on undamaged 1x and 0.1x BAMs, so it is limited to input the user
+#: marks as ancient. Not counting damage-like changes at any depth costs 91 exact calls at
+#: 10x; requiring two supporting states on every branch costs 167 exact calls on full VCFs
+#: (reviewer's measurement), since many branches have one state. Not derived from real data.
+MIN_READS_FOR_DAMAGE_LIKE_SUPPORT = 2
+
 _BASES = frozenset("ACGT")
 
 
 @dataclass(frozen=True)
 class BranchEvidence:
     """Counts of a node's own branch states: observed as expected, observed against, not
-    observed."""
+    observed; and how many of those observed as expected were weak observations."""
 
     support: int
     conflict: int
     unobserved: int
+    #: Of ``support``, states whose observation is too weak to be the only support
+    weak_support: int = 0
 
     @property
     def is_supported(self) -> bool:
         """At least one state observed as expected and none against; or, with up to
-        TOLERATED_CONFLICTS against, at least MIN_SUPPORT_WITH_CONFLICT as expected."""
+        TOLERATED_CONFLICTS against, at least MIN_SUPPORT_WITH_CONFLICT as expected. Weak
+        support (a damage-like change on one read) never supports a branch on its own."""
+        if self.support <= self.weak_support:
+            return False
         if self.conflict == 0:
             return self.support >= MIN_BRANCH_SUPPORT
-        return (
-            self.conflict <= TOLERATED_CONFLICTS and self.support >= MIN_SUPPORT_WITH_CONFLICT
-        )
+        return self.conflict <= TOLERATED_CONFLICTS and self.support >= MIN_SUPPORT_WITH_CONFLICT
 
 
 @dataclass(frozen=True)
@@ -184,17 +206,55 @@ def branch_states(own: Set[State], parent: Set[State]) -> Tuple[FrozenSet[State]
     return added, dropped
 
 
-def branch_evidence(own: Set[State], parent: Set[State], carries: Carries) -> BranchEvidence:
-    """How the sample's observations bear on the branch from ``parent`` to ``own``."""
+def _base_at(states: Set[State], pos: int) -> str:
+    """The base ``states`` give at ``pos``: their substitution there, else rCRS's base."""
+    key = _by_position(states).get(pos)
+    return key if key is not None else rcrs_sequence()[pos - 1]
+
+
+def branch_evidence(
+    own: Set[State], parent: Set[State], carries: Carries, weak: Optional[Weak] = None
+) -> BranchEvidence:
+    """How the sample's observations bear on the branch from ``parent`` to ``own``.
+
+    ``weak`` is asked about each supporting state as (position, parent's state, node's
+    state); a dropped state takes the node back to rCRS's base at its position.
+    """
     added, dropped = branch_states(own, parent)
-    outcomes = [carries(pos, key) for pos, key in sorted(added)]
-    # A dropped state supports the node when the sample does not carry it
-    outcomes += [None if c is None else not c for c in (carries(p, k) for p, k in sorted(dropped))]
+    # (outcome, parent's state, node's state); a dropped state supports the node when the
+    # sample does not carry it
+    outcomes = [(carries(p, k), p, _base_at(parent, p), k) for p, k in sorted(added)]
+    for p, k in sorted(dropped):
+        carried = carries(p, k)
+        outcomes.append((None if carried is None else not carried, p, k, _base_at(own, p)))
     return BranchEvidence(
-        support=sum(1 for o in outcomes if o is True),
-        conflict=sum(1 for o in outcomes if o is False),
-        unobserved=sum(1 for o in outcomes if o is None),
+        support=sum(1 for o in outcomes if o[0] is True),
+        conflict=sum(1 for o in outcomes if o[0] is False),
+        unobserved=sum(1 for o in outcomes if o[0] is None),
+        weak_support=sum(
+            1 for o, p, before, after in outcomes if o is True and weak and weak(p, before, after)
+        ),
     )
+
+
+def damage_like_on_few_reads(profile: AlleleProfile) -> Weak:
+    """The ``weak`` test for a profile: a C>T or G>A change from the parent's state, seen
+    on fewer than MIN_READS_FOR_DAMAGE_LIKE_SUPPORT reads, in input the read-level damage
+    filter ran on (``--damage-filter``: the user says the DNA is ancient). Modern input,
+    and input without read depth, has no weak observation."""
+    ancient = bool(profile.metadata.get(DAMAGE_FILTERED, False))
+
+    def weak(pos: int, before: str, after: str) -> bool:
+        if not ancient or (before, after) not in DAMAGE_CHANGES:
+            return False
+        obs = profile.get_observation(pos)
+        return (
+            obs is not None
+            and obs.depth is not None
+            and (obs.depth < MIN_READS_FOR_DAMAGE_LIKE_SUPPORT)
+        )
+
+    return weak
 
 
 def place(
@@ -203,6 +263,7 @@ def place(
     scores: Sequence[Tuple[str, float]],
     expected: ExpectedStates,
     carries: Carries,
+    weak: Optional[Weak] = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
@@ -212,6 +273,7 @@ def place(
         scores: (node name, score), best first; must not be empty
         expected: A node's expected (position, state key) set
         carries: Whether the sample carries a (position, state key)
+        weak: Whether an observed change is too weak to be a branch's only support
 
     Returns:
         The placement; its node is None when not even the root is supported
@@ -228,7 +290,8 @@ def place(
         parent = parents[current]
         # The root's branch is its difference from the reference (rCRS)
         before = expected(tree.nodes[parent]) if parent is not None else set()
-        if branch_evidence(expected(tree.nodes[current]), before, carries).is_supported:
+        own = expected(tree.nodes[current])
+        if branch_evidence(own, before, carries, weak).is_supported:
             break
         current = parent
     node = tree.nodes[current] if current is not None else None

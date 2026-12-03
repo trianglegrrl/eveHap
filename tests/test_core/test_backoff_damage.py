@@ -1,0 +1,99 @@
+"""In ancient DNA, a damage-like state seen on one read is not enough to report a node
+(TASKS.md A1).
+
+Post-mortem deamination turns C into T (G into A on the other strand) near read ends. At
+about 1x one damaged read decides the consensus base, and a node whose own branch is that
+one C>T is then reported with no other evidence: on the reviewer's damaged 0.1x BAMs read
+with --damage-filter, 97 of 400 calls were wrong on the rCRS tree. In input the damage
+filter ran on, such a state still counts with other support on the branch, and when two or
+more reads show it; in modern input (no filter) it counts as before.
+"""
+
+from __future__ import annotations
+
+import warnings
+from functools import lru_cache
+
+import pytest
+
+from evehap.cli import TREE_TYPES
+from evehap.core.backoff import BranchEvidence, branch_evidence
+from evehap.core.classifier import Classifier
+from evehap.core.phylotree import Phylotree
+from evehap.core.profile import DAMAGE_FILTERED, AlleleObservation, AlleleProfile
+from evehap.core.roots import rcrs_sequence
+from tests.truth.tree import load_tree
+
+#: G1a1b's own branch is 12178T alone; the parent's state there is rCRS's C
+DAMAGE_LIKE = (12178, "T")
+#: rCRS bases at 2000-2999 give the input more than the minimum of informative sites
+SHOWN = range(2000, 3000)
+
+
+@lru_cache(maxsize=None)
+def _classifier(tree_type: str) -> Classifier:
+    config = TREE_TYPES[tree_type]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        tree = Phylotree.load(str(config["tree"]), str(config["weights"]))
+    return Classifier(tree, reference=rcrs_sequence(), weights_path=str(config["weights"]))
+
+
+def _profile(depth: int, ancient: bool = True) -> AlleleProfile:
+    profile = AlleleProfile(sample_id="s", source_format="BAM")
+    profile.metadata[DAMAGE_FILTERED] = ancient
+    rcrs = rcrs_sequence()
+    for pos in [*SHOWN, DAMAGE_LIKE[0]]:
+        base = DAMAGE_LIKE[1] if pos == DAMAGE_LIKE[0] else rcrs[pos - 1]
+        profile.add_observation(
+            AlleleObservation(
+                position=pos, ref_allele=rcrs[pos - 1], alleles={base: 1.0}, depth=depth
+            )
+        )
+    return profile
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_one_read_with_a_c_to_t_does_not_place_the_sample(tree_type):
+    """The sample is rCRS (H2a2a1) apart from the damaged base: the call must be one of
+    rCRS's ancestors, supported by the rCRS bases shown, not G1a1b."""
+    result = _classifier(tree_type).classify(_profile(depth=1))
+    assert result.haplogroup in load_tree(tree_type).phylogenetic_ancestors_or_self("H2a2a1")
+    assert result.backed_off_from == "G1a1b"
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_two_reads_with_the_c_to_t_still_count(tree_type):
+    assert _classifier(tree_type).classify(_profile(depth=2)).haplogroup == "G1a1b"
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_in_modern_input_one_read_still_counts(tree_type):
+    """Without the damage filter the input is not ancient: one read of 12178T is G1a1b's
+    branch observed, as before."""
+    profile = _profile(depth=1, ancient=False)
+    assert _classifier(tree_type).classify(profile).haplogroup == "G1a1b"
+
+
+def test_weak_support_alone_does_not_support_a_branch():
+    weak = lambda pos, before, after: pos == 750  # noqa: E731
+    alone = branch_evidence({(750, "G")}, set(), lambda pos, key: True, weak)
+    assert alone == BranchEvidence(support=1, conflict=0, unobserved=0, weak_support=1)
+    assert not alone.is_supported
+    with_other = branch_evidence({(750, "G"), (1438, "G")}, set(), lambda p, k: True, weak)
+    assert with_other.is_supported
+
+
+def test_weak_is_asked_with_the_parent_state_and_the_node_state():
+    asked = []
+
+    def weak(pos: int, before: str, after: str) -> bool:
+        asked.append((pos, before, after))
+        return False
+
+    parent = {(4104, "G"), (9540, "C")}
+    own = {(9540, "T")}  # changes 9540 C>T; drops 4104G, so 4104 goes back to rCRS's A
+    branch_evidence(own, parent, lambda pos, key: pos == 9540 or None, weak)
+    assert sorted(asked) == [(9540, "C", "T")]
+    branch_evidence(own, parent, lambda pos, key: False, weak)
+    assert (4104, "G", "A") in asked
