@@ -37,6 +37,10 @@ DEFAULT_REFERENCE = PACKAGE_DIR / "data" / "reference" / "rCRS.fasta"
 _RCRS_SEQUENCE: Optional[str] = None
 
 
+#: Placeholder distance for a base no read showed
+_NO_READ = 1 << 30
+
+
 def _load_rcrs_sequence() -> str:
     """Load the bundled rCRS reference sequence (cached).
 
@@ -223,6 +227,9 @@ class BAMAdapter(InputAdapter):
                 position_counts: List[List[int]] = [[0, 0, 0, 0] for _ in range(mt_length)]
                 # Bases the damage filter ignored, reported with the result (TASKS.md A7)
                 masked_bases = 0
+                # Per position and base, the fewest bases to a read end among the reads
+                # counted for that base (core/backoff.py: damage-like support)
+                end_distances: List[List[int]] = [[_NO_READ] * 4 for _ in range(mt_length)]
 
                 # Iterate through reads to count alleles with damage filtering
                 for read in bam.fetch(mt_contig, 0, mt_length):
@@ -296,12 +303,15 @@ class BAMAdapter(InputAdapter):
                         # Count this base
                         base_idx = {"A": 0, "C": 1, "G": 2, "T": 3}[base]
                         position_counts[ref_pos][base_idx] += 1
+                        from_end = min(query_pos, read_len - 1 - query_pos)
+                        if from_end < end_distances[ref_pos][base_idx]:
+                            end_distances[ref_pos][base_idx] = from_end
 
                 if damage_filter is not None:
                     profile.metadata[DAMAGE_FILTERED] = True
                     profile.metadata[DAMAGE_MASKED_BASES] = masked_bases
 
-                self._add_sites(profile, position_counts, ref_seq)
+                self._add_sites(profile, position_counts, ref_seq, end_distances)
             else:
                 # Fast path: use count_coverage when no damage filter
                 # This returns 4 arrays (A, C, G, T) of coverage at each position
@@ -340,18 +350,21 @@ class BAMAdapter(InputAdapter):
         profile: AlleleProfile,
         counts: Iterable[Sequence[int]],
         ref_seq: Optional[str],
+        end_distances: Optional[Sequence[Sequence[int]]] = None,
     ) -> None:
         """Call each position from its (A, C, G, T) read counts (TASKS.md A19).
 
         A position below ``min_depth`` is left uncovered. A site ``major_base`` does not
         call (a tie, or more discordant reads than ``min_major_fraction`` and the
         one-read allowance permit) is recorded as heteroplasmic (reported, unobserved),
-        as in VCF input.
+        as in VCF input. ``end_distances`` (per position and base, the fewest bases to a
+        read end) gives a called site its ``read_end_distance``.
         """
         for pos_0based, site in enumerate(counts):
             total = sum(site)
             if total == 0 or total < self.min_depth:
                 continue
+            called = major_base(site, self.min_major_fraction)
             obs = AlleleObservation(
                 position=pos_0based + 1,
                 ref_allele=_ref_allele(ref_seq, pos_0based),
@@ -359,8 +372,13 @@ class BAMAdapter(InputAdapter):
                 depth=total,
                 quality=None,
                 source=self.format_name,
+                read_end_distance=(
+                    end_distances[pos_0based][called]
+                    if end_distances is not None and called is not None
+                    else None
+                ),
             )
-            if major_base(site, self.min_major_fraction) is None:
+            if called is None:
                 profile.add_heteroplasmic_site(obs, [obs.position])
             else:
                 profile.add_observation(obs)

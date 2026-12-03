@@ -40,6 +40,10 @@ class AlleleObservation:
         depth: Read depth at position (None for FASTA/microarray)
         quality: Mean base quality (None if unavailable)
         source: Source format identifier ('bam', 'vcf', 'fasta', etc.)
+        read_end_distance: Fewest bases between the called base and its read's nearer end,
+            among the reads showing the called base (soft clips counted as part of the
+            read, as the damage filter counts them); None unless the BAM adapter read
+            each read (``--damage-filter``)
     """
 
     position: int
@@ -48,6 +52,7 @@ class AlleleObservation:
     depth: Optional[int] = None
     quality: Optional[float] = None
     source: str = "unknown"
+    read_end_distance: Optional[int] = None
 
     def __post_init__(self) -> None:
         """Validate the observation."""

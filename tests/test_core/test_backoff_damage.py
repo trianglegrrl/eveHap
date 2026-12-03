@@ -17,7 +17,11 @@ from functools import lru_cache
 import pytest
 
 from evehap.cli import TREE_TYPES
-from evehap.core.backoff import BranchEvidence, branch_evidence
+from evehap.core.backoff import (
+    MAX_DAMAGE_LIKE_END_DISTANCE,
+    BranchEvidence,
+    branch_evidence,
+)
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import DAMAGE_FILTERED, AlleleObservation, AlleleProfile
@@ -39,15 +43,21 @@ def _classifier(tree_type: str) -> Classifier:
     return Classifier(tree, reference=rcrs_sequence(), weights_path=str(config["weights"]))
 
 
-def _profile(depth: int, ancient: bool = True) -> AlleleProfile:
+def _profile(depth: int, ancient: bool = True, end_distance: int | None = None) -> AlleleProfile:
+    """rCRS bases at SHOWN and DAMAGE_LIKE's T, on ``depth`` reads; the T's read has it
+    ``end_distance`` bases from its nearer end (None: not recorded)."""
     profile = AlleleProfile(sample_id="s", source_format="BAM")
     profile.metadata[DAMAGE_FILTERED] = ancient
     rcrs = rcrs_sequence()
     for pos in [*SHOWN, DAMAGE_LIKE[0]]:
-        base = DAMAGE_LIKE[1] if pos == DAMAGE_LIKE[0] else rcrs[pos - 1]
+        damaged = pos == DAMAGE_LIKE[0]
         profile.add_observation(
             AlleleObservation(
-                position=pos, ref_allele=rcrs[pos - 1], alleles={base: 1.0}, depth=depth
+                position=pos,
+                ref_allele=rcrs[pos - 1],
+                alleles={DAMAGE_LIKE[1] if damaged else rcrs[pos - 1]: 1.0},
+                depth=depth,
+                read_end_distance=end_distance if damaged else None,
             )
         )
     return profile
@@ -60,6 +70,27 @@ def test_one_read_with_a_c_to_t_does_not_place_the_sample(tree_type):
     result = _classifier(tree_type).classify(_profile(depth=1))
     assert result.haplogroup in load_tree(tree_type).phylogenetic_ancestors_or_self("H2a2a1")
     assert result.backed_off_from == "G1a1b"
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+@pytest.mark.parametrize("end_distance", [3, MAX_DAMAGE_LIKE_END_DISTANCE - 1])
+def test_one_read_with_the_c_to_t_near_a_read_end_does_not_place_the_sample(
+    tree_type, end_distance
+):
+    """The filter masks the last DEFAULT_END_POSITIONS bases; deamination reaches further
+    in, so a T a few bases inside the mask is still damage-like."""
+    result = _classifier(tree_type).classify(_profile(depth=1, end_distance=end_distance))
+    assert result.haplogroup != "G1a1b"
+    assert result.backed_off_from == "G1a1b"
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+@pytest.mark.parametrize("end_distance", [MAX_DAMAGE_LIKE_END_DISTANCE, 42])
+def test_one_read_with_the_c_to_t_inside_its_read_still_counts(tree_type, end_distance):
+    """Deamination is rarest in a read's interior: the T on one read 42 bases from either
+    end (as ERR1341839's 4104A is) is G1a1b's branch observed."""
+    profile = _profile(depth=1, end_distance=end_distance)
+    assert _classifier(tree_type).classify(profile).haplogroup == "G1a1b"
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])

@@ -12,8 +12,14 @@ tree, 0.612 on the RSRS tree), times 0.3 for coverage under 10%: 0.178 and 0.183
 (G9: the call printed 0.0000 before 9a56104, then 0.30 from its whole lineage).
 
 Both supporting states are damage-like changes (G>A at 4104, C>T at 10810) on one read. With
---damage-filter the input is ancient, so they cannot support a branch alone, and nothing
-else on the path can: NA.
+--damage-filter the input is ancient, and such a change cannot support a branch alone when
+it lies near a read end, where deamination happens. 4104A is not near one: its only read at
+Q20 or more (86 bases, forward) has it 42 bases from the left end and 43 from the right, in
+the read's interior, so it still supports L3'4'6 and the call stands, "low" (the tied best
+nodes are H5a2a and L4b1 once the filter has removed K1a1b1*2's 12537T). Until the rule
+looked at read position, this sample was NA. Read as a single-stranded library, the filter
+also drops every variant T at either end of a forward read, the best node becomes rCRS
+(H2a2a1) and the call backs off from it to L3'4'6 on 4104A again.
 """
 
 from __future__ import annotations
@@ -60,7 +66,17 @@ def test_err1341839_names_every_tied_node_and_where_the_back_off_started(tree_ty
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_err1341839_with_the_damage_filter_is_not_called(tree_type):
+def test_err1341839_with_the_damage_filter_keeps_4104a_in_its_read_interior(tree_type):
     row = _classify(tree_type, "--damage-filter")
-    assert row["haplogroup"] == "NA"
-    assert "NO_SUPPORTED_NODE" in row["warnings"]
+    assert row["haplogroup"] == "L3'4'6"
+    assert sorted(row["best_haplogroups"]) == ["H5a2a", "L4b1"]
+    assert row["backed_off_from"] == "L3'4"
+    assert row["quality"] == "low"
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_err1341839_as_a_single_stranded_library_is_l3_4_6(tree_type):
+    row = _classify(tree_type, "--damage-filter", "--library-type", "single-stranded")
+    assert row["haplogroup"] == "L3'4'6"
+    assert row["best_haplogroups"] == ["H2a2a1"]
+    assert row["quality"] == "low"

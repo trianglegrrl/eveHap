@@ -67,6 +67,18 @@ DAMAGE_CHANGES = frozenset({("C", "T"), ("G", "A")})
 #: (reviewer's measurement), since many branches have one state. Not derived from real data.
 MIN_READS_FOR_DAMAGE_LIKE_SUPPORT = 2
 
+#: Bases from a read end within which a damage-like change on too few reads is weak. The
+#: read-end filter has already masked the last DEFAULT_END_POSITIONS (3) bases, so the rule
+#: discounted only changes further in, down to read interiors where deamination is rarest
+#: (ERR1341839's 4104A, 42 bases from either end, was discounted). With --damage-filter
+#: and the matching --library-type, on the reviewer's flat-damage sets (dmg1x, dmg01x;
+#: 400 nodes per tree) and decaying-rate sets (double-stranded ~1x and ~0.3x,
+#: single-stranded ~1x; 300 per tree), totals over both trees: the rule anywhere, 12 wrong
+#: and 1,545 exact; no rule, 243 and 1,890; within 5 bases, 20 and 1,850; within 10, 18 and
+#: 1,775; within 20, 16 and 1,606. 10 rather than 5: the simulators damage only the last 5
+#: bases, and real deamination decays further into the read. Not derived from real data.
+MAX_DAMAGE_LIKE_END_DISTANCE = 10
+
 _BASES = frozenset("ACGT")
 
 
@@ -247,20 +259,21 @@ def branch_evidence(
 
 def damage_like_on_few_reads(profile: AlleleProfile) -> Weak:
     """The ``weak`` test for a profile: a C>T or G>A change from the parent's state, seen
-    on fewer than MIN_READS_FOR_DAMAGE_LIKE_SUPPORT reads, in input the read-level damage
-    filter ran on (``--damage-filter``: the user says the DNA is ancient). Modern input,
-    and input without read depth, has no weak observation."""
+    on fewer than MIN_READS_FOR_DAMAGE_LIKE_SUPPORT reads, within
+    MAX_DAMAGE_LIKE_END_DISTANCE bases of a read end, in input the read-level damage
+    filter ran on (``--damage-filter``: the user says the DNA is ancient). A site whose
+    distance from the read ends was not recorded counts as near one. Modern input, and
+    input without read depth, has no weak observation."""
     ancient = bool(profile.metadata.get(DAMAGE_FILTERED, False))
 
     def weak(pos: int, before: str, after: str) -> bool:
         if not ancient or (before, after) not in DAMAGE_CHANGES:
             return False
         obs = profile.get_observation(pos)
-        return (
-            obs is not None
-            and obs.depth is not None
-            and (obs.depth < MIN_READS_FOR_DAMAGE_LIKE_SUPPORT)
-        )
+        if obs is None or obs.depth is None or obs.depth >= MIN_READS_FOR_DAMAGE_LIKE_SUPPORT:
+            return False
+        distance = obs.read_end_distance
+        return distance is None or distance < MAX_DAMAGE_LIKE_END_DISTANCE
 
     return weak
 
