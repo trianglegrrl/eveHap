@@ -217,6 +217,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (8f0853a). Haplogrep separates segments with `;` only, single positions included (genepi/haplogrep3
   `docs/input-formats.md` and example data, `16024-576;1119;8281-8289;8392`); a comma next to a range
   (`16024-16569, 1-576`) still separates.
+  _Progress (a-py310):_ 8f0853a refused unambiguous lists (`73,263,315`, `16024-16569,73,263`, with the
+  advice "73-263") and still read `16024,,16569`, `16024, ,16569` and `16024,;16569` as two positions. Now
+  only a field of exactly two single positions joined by a space or comma (empty segments included) is
+  refused: "write 16024-16569 for a range or 16024;16569 for two positions" (ce23f1d). Three or more
+  positions, or positions beside a range, are a list as before 8f0853a; that also reads `1-576;16024 16569`,
+  refused since 321dcf8, as a range and two positions.
 - [x] **A7** `--damage-filter` does nothing _(all five; reviewer-verified; lead reproduced)_  
   `cli.py:333, 360-363`, `classifier.py:716-718`, `damage.py:160-161`: the filter never reaches the BAM
   adapter and `filter_profile` returns the profile unchanged. Output is byte-identical with and without the
@@ -498,6 +504,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `pyproject.toml:61-66`: `rCRS.fasta.fai` is not packaged; pysam writes it into site-packages on first
   use, and fails with "Permission denied" in a container or shared environment. Fix: read the 16.5 kb
   reference in plain Python, or ship the index.
+  _Progress (a-py310):_ forward-ported from hotfix-0.1.2 (2058376): `data/reference/*.fai` is package
+  data, with a test that every file under `evehap/data` matches a pattern. A wheel built from this branch
+  classifies a FASTA and a BAM with its data directory read-only, from outside the source tree.
 - [ ] **B3** Multi-sample VCF, HSD and FASTA: only the first sample is classified _(SR, PD, PG, AI; reviewer-verified; lead reproduced)_  
   `vcf.py:115-116`, `hsd.py:144-180`, `fasta.py:411-417`: one row, exit 0, no warning. `--sample-id` is
   ignored for HSD and FASTA; an unknown id on HSD returns the first sample. Duplicate ids overwrite.
@@ -745,6 +754,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `HIGH_QUALITY_SCORE` (35160c6): 89.9% in text, 0.8990 in TSV, 0.899 in JSON. Over 80 set/tree runs
   (28,200 calls) 225 of 3,903 backed-off calls move, from 0.8993-1.0; they now tie with each other, and
   keep their order against every other call.
+  _Progress (a-py310):_ `QCReport` printed 0.899 as `0.90`. Every text format (text output, the progress
+  line, `QCReport`) now goes through `format_confidence`, 89.9% (fc33e01); TSV keeps four decimals, JSON
+  the full value.
 - [ ] **G10** Variant-only VCF always reports `missing_mutations` empty _(reviewer)_  
   `Mutation.matches` ignores `assumes_full_coverage`, so an expected mutation absent from a VCF is "not
   observed" in the report while the score counts it as missing. Fix: use the scorer's `carries`.
@@ -757,6 +769,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **G12** `damage_masked_bases` is in JSON only _(a-damage2; by reading)_  
   The TSV and text outputs do not show it (and TSV does not show `damage_filtered`); the only other
   trace is the non-quiet stderr line. Fix with G2 (status and evidence in every row).
+- [ ] **G13** JSON scores differ in the last digit between runs _(a-py310)_  
+  An alternative's score in `--output-format json` depends on Python's string hash seed: the same FASTA
+  gives `J1c2f` 0.9871010056843028 with PYTHONHASHSEED=1 and ...027 with 3 (cause not traced; likely a
+  sum in set order). TSV and text round it away. Output should be byte-reproducible.
 
 ## H. Features
 
@@ -799,6 +815,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `damage --library-type single-stranded` exit 1; it now requires the requested model's (0f6e33a). The
   LIBRARY_MISMATCH stderr line follows `-q` like the other per-sample lines; the code stays in the
   result (398069c).
+  _Progress (a-py310):_ a library fit that fails for any reason leaves the call standing with "library
+  fit not measured: <error>" (462a11e); anything but OSError/ValueError used to drop the classified sample.
+  Tests kill the two surviving mutations (except removed; `max_reads` -> 50).
 - [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
 
@@ -836,6 +855,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (a-root):_ the download command and its helpers moved to `evehap/downloads.py` unchanged
   (c7aea28); cli.py 641 lines, help and download/version output byte-identical. `right_align_deleted`
   (63 lines) split into three under 50 (ca2e491; equal results on 20,000 random runs).
+  _Progress (a-py310):_ `classify()` 186 -> 49 lines (39 of them signature and `--help` docstring), nine
+  helpers under 50 (a6ba003). 92 invocations compared (PYTHONHASHSEED=0, see G13): 91 byte-identical; the
+  92nd, `-o` into a missing directory, is the same uncaught FileNotFoundError with other frames. cli.py
+  682 lines.
+- [ ] **I9** The py310 upgrades in `evehap/` _(a-py310)_  
+  With ruff's target at py310 (9026eab), `ruff check evehap/` finds 523: UP006 286, UP045 135, UP035 88,
+  B905 10, UP033 3, UP007 1 (441 auto-fixable). They are ignored for `evehap/**` in `pyproject.toml`
+  until one mechanical pass, when `backoff.py`, `alignments.py` and `library_fit.py` are not under review;
+  each `zip` needs `strict=` chosen, not guessed. Then drop the ignore.
 
 ## K. Tests
 
@@ -860,6 +888,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
   `mypy evehap/core` also reports 7 errors at `adapters/bam.py:135` through imports (still open).
+  _Note (a-py310):_ at ruff target py310 `ruff check tests/` reports 98: 85 are the py310 upgrades (UP006
+  34, UP035 27, UP033 11, B905 7, UP045 6), then F841 7, E741 2, C401 2, B007 2. `black --check tests/`:
+  2 files (`test_cram.py`, `test_cram_reference.py`); `ruff format --check tests/`: 10, as ruff format and
+  black disagree. Pick one formatter.
 - [ ] **K7** The left-aligned VCF writer can shift a deletion across the sample's own SNP _(lead; found in A1 work)_  
   `tests/truth/writers.left_aligned_deletion` moves a deletion left past a neighbouring substitution of the
   same sample, so the file is not the node: L0d2b1b (both trees), L1c1c*1 and L1c2b2*2 (rcrs) are called
@@ -879,16 +911,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **L4** Dependencies and Python versions _(SR, AI, PD; reviewer-verified)_  
   `requirements.txt` lists pyfaidx, numpy and pandas (none imported) and omits biopython; the `validation`
   extra lacks pyyaml; `requires-python >=3.8` is past end of life; 3.13 and 3.14 pass and are not declared.
+  _Progress (a-py310):_ `requires-python >=3.10`, `click>=8.2`, classifiers 3.10-3.14 (9026eab); the
+  full suite passes on 3.10.19 (1128), and the CLI tests on it with click 8.2.0 exactly. `requirements.txt`
+  got `click>=8.2.0` only; the rest of this task stands.
 - [ ] **L5** sdist contents _(SR; reviewer-verified)_  
   No `MANIFEST.in`: the sdist has 2 test files and no fixtures, and `pytest` passes there on 23 tests.
   Ship what the tests read, with a test that guards it.
 - [ ] **L6** CI _(SR, PD, AI; reviewer-verified)_  
   Zero recorded runs; mypy fails once dependencies are installed; coverage is uploaded from a file nothing
   writes; Ubuntu only; unpinned tools; actions pinned to tags; no `permissions:` block.
+  _Progress (a-py310):_ test matrix 3.10-3.14 (9026eab): pysam 0.24.1 and biopython 1.88 publish cp313
+  and cp314 manylinux x86_64 wheels. `black --check evehap/` failed on a missing blank line in cli.py
+  (ad0fb72).
 - [ ] **L7** Tag-driven release by PyPI trusted publishing _(SR)_  
   Copy yallHap's `release.yml`: refuse a tag that disagrees with the version. The owner adds the publisher
   on pypi.org.
+  _Progress (a-py310):_ `release.yml` forward-ported from hotfix-0.1.2 (413a32a). Its smoke test
+  asserted ERR1341839 is `K1a1b1*2`, untrue here; the installed wheel must now call the rCRS it ships
+  `H2a2a1` "high", and write a row for the fixture BAM. Simulated locally; never run on GitHub.
 - [ ] **L8** CHANGELOG _(handoff)_
+  _Note (a-py310):_ there is no CHANGELOG yet. Its first entry must say 1.0.0 requires Python 3.10 or
+  newer and click 8.2 (was 3.8 and click 8.0).
 - [ ] **L9** Bioconda recipe _(SR)_  
   Update for 1.0.0 and the licence after PyPI; extend its test beyond `--help` to one real classification.
 - [ ] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  
