@@ -85,14 +85,12 @@ def _u5a1a1_with_j1c2_extras(extra_genotype: str, extra_filter: str, fmt: str):
     return records + extras
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A4: a 3% ALT allele (AD 970,30) becomes the call")
 def test_minor_alt_alleles_do_not_change_the_call(tmp_path):
     records = _u5a1a1_with_j1c2_extras("0/1:970,30", "PASS", "GT:AD")
     path = index_vcf(write_vcf(tmp_path / "s.vcf.gz", ("s",), records))
     assert only_row([path]).haplogroup == "U5a1a1"
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A4: FILTER is never read; LowQual ALTs are used")
 def test_lowqual_records_are_ignored(tmp_path):
     records = _u5a1a1_with_j1c2_extras("1", "LowQual", "GT")
     path = index_vcf(write_vcf(tmp_path / "s.vcf.gz", ("s",), records))

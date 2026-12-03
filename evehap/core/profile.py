@@ -5,7 +5,7 @@ from any input source (BAM, VCF, FASTA, etc.).
 """
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 # mtDNA genome length (rCRS)
 MTDNA_LENGTH = 16569
@@ -125,6 +125,12 @@ class AlleleProfile:
         self.assumes_full_coverage = assumes_full_coverage
         self.observations: Dict[int, AlleleObservation] = {}
         self.covered_positions: Set[int] = set()
+        # Positions the input has a record for but no usable call (no-call, ambiguous
+        # genotype, heteroplasmic site). Never read as reference, even when
+        # assumes_full_coverage is True.
+        self.unobserved_positions: Set[int] = set()
+        # Heteroplasmic sites left out of scoring, kept so they can be reported
+        self.heteroplasmic_sites: Dict[int, AlleleObservation] = {}
         self.metadata: Dict[str, Any] = {}
 
     def add_observation(self, obs: AlleleObservation) -> None:
@@ -137,6 +143,25 @@ class AlleleProfile:
         """
         self.observations[obs.position] = obs
         self.covered_positions.add(obs.position)
+
+    def mark_unobserved(self, position: int) -> None:
+        """Record that the input has a site here but no usable call.
+
+        Args:
+            position: 1-based mtDNA position
+        """
+        self.unobserved_positions.add(position)
+
+    def add_heteroplasmic_site(self, obs: AlleleObservation, positions: Iterable[int]) -> None:
+        """Record a heteroplasmic site for reporting; its positions become unobserved.
+
+        Args:
+            obs: Observation holding the site's alleles and fractions
+            positions: The positions the site spans
+        """
+        self.heteroplasmic_sites[obs.position] = obs
+        for position in positions:
+            self.mark_unobserved(position)
 
     def get_allele(self, position: int) -> Optional[str]:
         """Get major allele at position, None if not covered.

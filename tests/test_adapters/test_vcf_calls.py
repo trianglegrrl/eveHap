@@ -1,0 +1,161 @@
+"""How a VCF record's genotype, allele depths, allele fractions and FILTER become a call
+(TASKS.md A4)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from evehap.adapters.vcf import VCFAdapter
+from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
+from evehap.core.profile import AlleleProfile
+from tests.truth.haplotype import all_haplotypes
+from tests.truth.writers import VcfRecord, haplotype_records, write_vcf
+
+REFERENCE = Path(__file__).resolve().parents[2] / "evehap" / "data" / "reference" / "rCRS.fasta"
+POS, REF, ALT = 73, "A", "G"  # rCRS 73A; 73G is on the path to most non-H haplogroups
+
+
+def _profile(tmp_path: Path, records, **adapter_args) -> AlleleProfile:
+    path = write_vcf(tmp_path / "s.vcf", ("s",), records)
+    return VCFAdapter(str(REFERENCE), **adapter_args).extract_profile(str(path))
+
+
+def _one(tmp_path: Path, sample: str, fmt: str = "GT:AD", alt: str = ALT, **record_args):
+    record = VcfRecord(POS, REF, alt, (sample,), format=fmt, **record_args)
+    return _profile(tmp_path, [record])
+
+
+def test_threshold_matches_the_heteroplasmy_threshold():
+    assert MIN_MAJOR_ALLELE_FRACTION == pytest.approx(0.9)
+
+
+def test_minor_alt_allele_is_a_reference_call(tmp_path):
+    profile = _one(tmp_path, "0/1:970,30")
+    assert profile.get_observation(POS) is None
+    assert POS not in profile.unobserved_positions
+    assert not profile.heteroplasmic_sites
+
+
+def test_majority_alt_allele_is_called_with_its_fraction(tmp_path):
+    profile = _one(tmp_path, "0/1:30,970")
+    obs = profile.get_observation(POS)
+    assert obs is not None and obs.major_allele == ALT
+    assert obs.alleles[ALT] == pytest.approx(0.97)
+
+
+def test_ad_overrides_gt(tmp_path):
+    """GT says ALT, AD says almost all reads are REF: the reads win."""
+    profile = _one(tmp_path, "1/1:990,10")
+    assert profile.get_observation(POS) is None
+    assert POS not in profile.unobserved_positions
+
+
+@pytest.mark.parametrize("sample", ["0/1:600,400", "0/1:400,600"])
+def test_sixty_forty_site_is_heteroplasmic_and_unobserved(tmp_path, sample):
+    profile = _one(tmp_path, sample)
+    assert profile.get_observation(POS) is None
+    assert POS in profile.unobserved_positions
+    site = profile.heteroplasmic_sites[POS]
+    assert site.is_heteroplasmic
+    assert set(site.alleles) == {REF, ALT}
+
+
+@pytest.mark.parametrize("sample", ["0/1", "1/2", "./1"])
+def test_mixed_genotype_without_depths_is_unobserved(tmp_path, sample):
+    alt = "G,T" if sample == "1/2" else ALT
+    profile = _one(tmp_path, sample, fmt="GT", alt=alt)
+    assert profile.get_observation(POS) is None
+    assert POS in profile.unobserved_positions
+    assert not profile.heteroplasmic_sites
+
+
+@pytest.mark.parametrize("sample", ["1", "1/1"])
+def test_single_alt_genotype_without_depths_is_called(tmp_path, sample):
+    profile = _one(tmp_path, sample, fmt="GT")
+    assert profile.get_allele(POS) == ALT
+
+
+@pytest.mark.parametrize("alt", ["*", "<NON_REF>", "<DEL>"])
+def test_spanning_deletion_and_symbolic_alleles_never_become_mutations(tmp_path, alt):
+    profile = _one(tmp_path, "1", fmt="GT", alt=alt)
+    assert profile.observations == {}
+    assert POS in profile.unobserved_positions
+
+
+def test_base_allele_next_to_non_ref_is_called(tmp_path):
+    profile = _one(tmp_path, "1:0,1000,0", alt=f"{ALT},<NON_REF>")
+    assert profile.get_allele(POS) == ALT
+
+
+def test_filtered_record_is_skipped_counted_and_unobserved(tmp_path):
+    profile = _one(tmp_path, "1", fmt="GT", filter="LowQual")
+    assert profile.observations == {}
+    assert POS in profile.unobserved_positions
+    assert profile.metadata["vcf_filtered_records"] == 1
+
+
+def test_missing_filter_passes(tmp_path):
+    profile = _one(tmp_path, "1", fmt="GT", filter=".")
+    assert profile.get_allele(POS) == ALT
+    assert profile.metadata["vcf_filtered_records"] == 0
+
+
+def test_include_filtered_reads_filtered_records(tmp_path):
+    record = VcfRecord(POS, REF, ALT, ("1",), filter="LowQual")
+    profile = _profile(tmp_path, [record], include_filtered=True)
+    assert profile.get_allele(POS) == ALT
+    assert profile.metadata["vcf_filtered_records"] == 0
+
+
+def _write_af_vcf(path: Path, af: str) -> Path:
+    header = [
+        "##fileformat=VCFv4.2",
+        "##contig=<ID=chrM,length=16569>",
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+        '##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele fraction">',
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\ts",
+    ]
+    line = f"chrM\t{POS}\t.\t{REF}\t{ALT}\t.\tPASS\t.\tGT:AF\t0/1:{af}"
+    path.write_text("\n".join(header + [line]) + "\n")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("af", "called", "heteroplasmic"),
+    [("0.97", ALT, False), ("0.03", None, False), ("0.4", None, True)],
+)
+def test_format_af_is_used_when_ad_is_absent(tmp_path, af, called, heteroplasmic):
+    path = _write_af_vcf(tmp_path / "s.vcf", af)
+    profile = VCFAdapter(str(REFERENCE)).extract_profile(str(path))
+    assert profile.get_allele(POS) == called
+    assert (POS in profile.heteroplasmic_sites) is heteroplasmic
+
+
+def test_heteroplasmic_site_raises_the_warning_and_leaves_the_call(tmp_path):
+    from tests.truth.cli import classify
+
+    j1c2 = all_haplotypes("rcrs")["J1c2"]
+    own = {r.pos for r in haplotype_records(j1c2)}
+    extra = next(r for r in haplotype_records(all_haplotypes("rcrs")["U5a1a1"]) if r.pos not in own)
+    records = list(haplotype_records(j1c2, "1:0,1000")) + [
+        VcfRecord(extra.pos, extra.ref, extra.alt, ("0/1:600,400",), format="GT:AD")
+    ]
+    records = [VcfRecord(r.pos, r.ref, r.alt, r.samples, format="GT:AD") for r in records]
+    path = write_vcf(tmp_path / "s.vcf", ("s",), records)
+    row = classify([path], "rcrs").rows[0]
+    assert row.haplogroup == "J1c2"
+    assert "HETEROPLASMY" in row.warnings.split(";")
+
+
+def test_include_filtered_flag_reaches_the_adapter(tmp_path):
+    from tests.truth.cli import classify
+
+    records = [
+        VcfRecord(r.pos, r.ref, r.alt, ("1",), filter="LowQual")
+        for r in haplotype_records(all_haplotypes("rcrs")["J1c2"])
+    ]
+    path = write_vcf(tmp_path / "s.vcf", ("s",), records)
+    assert classify([path], "rcrs", ["--include-filtered"]).rows[0].haplogroup == "J1c2"
+    assert classify([path], "rcrs").rows[0].haplogroup != "J1c2"

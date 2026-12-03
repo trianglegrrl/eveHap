@@ -4,12 +4,21 @@ Extracts mtDNA allele profiles from VCF variant call files.
 Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
 import pysam
 
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.vcf_calls import (
+    HETEROPLASMIC,
+    UNOBSERVED,
+    allele_observations,
+    heteroplasmic_observation,
+    interpret_sample,
+    record_passes,
+)
 from evehap.core.profile import AlleleObservation, AlleleProfile
 
 if TYPE_CHECKING:
@@ -27,9 +36,9 @@ class VCFAdapter(InputAdapter):
     """Adapter for VCF variant call files.
 
     Extracts allele profiles from VCF by:
-    1. Loading reference sequence for non-variant positions
-    2. Parsing GT field for genotypes at variant positions
-    3. Optionally parsing AD/DP fields for allele depths
+    1. Skipping records whose FILTER is not PASS (unless include_filtered)
+    2. Calling the major allele from FORMAT AD or AF when present, else from GT
+    3. Leaving heteroplasmic and ambiguous sites unobserved (see vcf_calls.py)
 
     Positions not in VCF are assumed to match the reference.
     """
@@ -39,6 +48,7 @@ class VCFAdapter(InputAdapter):
         reference_path: str,
         sample_id: Optional[str] = None,
         mt_contig: str = "MT",
+        include_filtered: bool = False,
     ) -> None:
         """Initialize VCF adapter.
 
@@ -46,10 +56,12 @@ class VCFAdapter(InputAdapter):
             reference_path: Path to reference FASTA (rCRS)
             sample_id: Sample to extract (None = first sample)
             mt_contig: mtDNA contig name in VCF (default: MT)
+            include_filtered: Read records whose FILTER is not PASS (default: skip them)
         """
         self.reference_path = reference_path
         self.sample_id = sample_id
         self.mt_contig = mt_contig
+        self.include_filtered = include_filtered
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a VCF."""
@@ -84,8 +96,8 @@ class VCFAdapter(InputAdapter):
     ) -> AlleleProfile:
         """Extract profile from VCF.
 
-        Parses GT field for genotypes. Positions not in VCF
-        are filled from the reference sequence.
+        Positions not in the VCF are read as reference by the classifier;
+        positions with a record but no usable call are marked unobserved.
 
         Args:
             file_path: Path to VCF file
@@ -138,145 +150,73 @@ class VCFAdapter(InputAdapter):
             # Find mtDNA contig in VCF (raises if the header declares only other contigs)
             mt_contig = self._find_mtdna_contig(vcf)
 
-            # Start with reference at all positions
-            variant_positions: Dict[int, AlleleObservation] = {}
-
-            # Parse variants for this sample
-            for record in self._mtdna_records(vcf, mt_contig):
-                pos = record.pos  # 1-based
-                ref = record.ref
-                alts = record.alts or ()
-
-                # Get genotype for target sample
-                sample_data = record.samples[sample_idx]
-                gt = sample_data.get("GT")
-
-                if gt is None:
-                    continue
-
-                # Get allele depths if available
-                ad = sample_data.get("AD")
-                dp = sample_data.get("DP")
-
-                # Determine alleles present
-                allele_indices = [i for i in gt if i is not None]
-                if not allele_indices:
-                    continue
-
-                # Build allele list (0=ref, 1+=alt)
-                all_alleles = [ref] + list(alts)
-
-                # For SNPs/indels, record the observation
-                # Skip if all alleles are reference (allele_idx = 0)
-                for allele_idx in set(allele_indices):
-                    if allele_idx == 0:
-                        # Reference allele - skip
-                        continue
-                    if allele_idx >= len(all_alleles):
-                        continue
-
-                    allele = all_alleles[allele_idx]
-
-                    # Calculate frequency
-                    if ad and len(ad) > allele_idx:
-                        # Use allele depth
-                        total_depth = sum(a for a in ad if a)
-                        if total_depth > 0:
-                            freq = ad[allele_idx] / total_depth
-                        else:
-                            freq = 1.0 / len(set(allele_indices))
-                    else:
-                        # No depth info, assume equal frequency
-                        freq = 1.0 / len(set(allele_indices))
-
-                    # Handle different allele lengths
-                    if len(allele) == 1 and len(ref) == 1:
-                        # Simple SNP
-                        snp_pos = pos
-                        snp_ref = ref[0]
-                        snp_alt = allele[0]
-                    elif len(allele) == len(ref) and len(ref) > 1:
-                        # MNP (multi-nucleotide polymorphism) - extract each SNP
-                        # e.g., AC>GC -> position 0 is A>G
-                        for i, (r, a) in enumerate(zip(ref, allele)):
-                            if r != a:
-                                snp_pos = pos + i
-                                snp_ref = r
-                                snp_alt = a
-                                self._add_snp_observation(
-                                    variant_positions,
-                                    snp_pos,
-                                    snp_ref,
-                                    snp_alt,
-                                    freq,
-                                    dp,
-                                    record.qual,
-                                )
-                        continue  # Already added all SNPs
-                    elif len(allele) < len(ref):
-                        # Deletion - mark each deleted position with '-'
-                        # e.g., ACCCCCTCTA > A means positions 8281-8289 are deleted
-                        # First position is the anchor (usually matches)
-                        for i in range(len(allele), len(ref)):
-                            del_pos = pos + i
-                            del_ref = ref[i]
-                            self._add_snp_observation(
-                                variant_positions, del_pos, del_ref, "-", freq, dp, record.qual
-                            )
-                        continue  # Already added all deletions
-                    else:
-                        # Insertion - record first base
-                        snp_pos = pos
-                        snp_ref = ref[0]
-                        snp_alt = allele[0]
-
-                    # Add the observation
-                    self._add_snp_observation(
-                        variant_positions, snp_pos, snp_ref, snp_alt, freq, dp, record.qual
-                    )
-
-            # Add only variant positions to profile
-            # Reference positions are NOT added - the classifier should
-            # treat missing positions as reference matches
-            for _pos, obs in variant_positions.items():
-                profile.add_observation(obs)
+            filtered = self._read_records(vcf, mt_contig, sample_idx, profile)
+            profile.metadata["vcf_filtered_records"] = filtered
 
         return profile
 
-    def _add_snp_observation(
+    def _read_records(
         self,
-        variant_positions: Dict[int, AlleleObservation],
-        pos: int,
-        ref: str,
-        alt: str,
-        freq: float,
-        depth: Optional[int],
-        quality: Optional[float],
-    ) -> None:
-        """Add a SNP observation to the variant positions dict.
+        vcf: pysam.VariantFile,
+        mt_contig: Optional[str],
+        sample_idx: int,
+        profile: AlleleProfile,
+    ) -> int:
+        """Add the sample's calls on the mtDNA contig to the profile being built.
 
-        Args:
-            variant_positions: Dict to update
-            pos: 1-based position
-            ref: Reference allele
-            alt: Alternate allele
-            freq: Allele frequency
-            depth: Read depth
-            quality: Quality score
+        Only variant observations are added; a position with no record is read as
+        reference by the classifier (``assumes_full_coverage``).
+
+        Returns:
+            Number of records skipped because their FILTER is not PASS
         """
-        if pos not in variant_positions:
-            variant_positions[pos] = AlleleObservation(
-                position=pos,
-                ref_allele=ref.upper(),
-                alleles={alt.upper(): freq},
-                depth=depth,
-                quality=quality,
-                source=self.format_name,
+        variant_positions: Dict[int, AlleleObservation] = {}
+        filtered = 0
+        for record in self._mtdna_records(vcf, mt_contig):
+            if not self.include_filtered and not record_passes(record):
+                # The caller rejected the site: neither allele is trusted
+                filtered += 1
+                for position in _ref_span(record):
+                    profile.mark_unobserved(position)
+                continue
+            self._read_sample(record, record.samples[sample_idx], profile, variant_positions)
+
+        for obs in variant_positions.values():
+            profile.add_observation(obs)
+        return filtered
+
+    def _read_sample(
+        self,
+        record: pysam.VariantRecord,
+        sample: Any,
+        profile: AlleleProfile,
+        variant_positions: Dict[int, AlleleObservation],
+    ) -> None:
+        """Apply one record's call for the sample to the profile and variant positions."""
+        call = interpret_sample(record, sample)
+        if call is None:
+            # Missing genotype: skipped, so still read as reference (TASKS.md A3)
+            return
+
+        alleles = (record.ref,) + tuple(record.alts or ())
+        if call.kind == HETEROPLASMIC:
+            site = heteroplasmic_observation(record.pos, alleles, call.fractions, self.format_name)
+            profile.add_heteroplasmic_site(site, _ref_span(record))
+        elif call.kind == UNOBSERVED:
+            for position in _ref_span(record):
+                profile.mark_unobserved(position)
+        elif call.allele_index > 0:
+            observations = allele_observations(
+                record.pos,
+                record.ref,
+                alleles[call.allele_index],
+                call.fraction,
+                sample.get("DP"),
+                record.qual,
+                self.format_name,
             )
-        else:
-            # Update existing observation
-            obs = variant_positions[pos]
-            obs.alleles[alt.upper()] = max(obs.alleles.get(alt.upper(), 0.0), freq)
+            for obs in observations:
+                variant_positions[obs.position] = _merge(variant_positions.get(obs.position), obs)
 
     def _load_reference(self) -> str:
         """Load reference sequence from FASTA.
@@ -370,3 +310,19 @@ class VCFAdapter(InputAdapter):
                 f"Contigs with records: {other_contigs[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"expected one of {list(self._mtdna_names())}"
             )
+
+
+def _ref_span(record: pysam.VariantRecord) -> range:
+    """Positions covered by the record's REF allele."""
+    return range(record.pos, record.pos + len(record.ref))
+
+
+def _merge(existing: Optional[AlleleObservation], new: AlleleObservation) -> AlleleObservation:
+    """Combine two records' observations at one position, keeping each allele's highest
+    fraction."""
+    if existing is None:
+        return new
+    alleles = dict(existing.alleles)
+    for allele, freq in new.alleles.items():
+        alleles[allele] = max(alleles.get(allele, 0.0), freq)
+    return replace(existing, alleles=alleles)

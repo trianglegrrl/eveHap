@@ -279,8 +279,14 @@ class KulczynskiScorer:
                 weight_expected += mutation_weight
                 if obs.major_allele == derived:
                     weight_found += mutation_weight
-            elif uses_reference and self.reference is not None and pos <= len(self.reference):
-                # VCF mode: position not in profile means reference allele
+            elif (
+                uses_reference
+                and self.reference is not None
+                and pos <= len(self.reference)
+                and pos not in profile.unobserved_positions
+            ):
+                # VCF mode: position not in profile means reference allele, unless the
+                # input marked it unobserved (no-call, ambiguous or heteroplasmic site)
                 weight_expected += mutation_weight
                 ref_allele = self.reference[pos - 1].upper()  # 0-indexed
                 if ref_allele == derived:
@@ -921,7 +927,7 @@ class Classifier:
             result.warnings.append("LOW_DEPTH")
 
         # Check for heteroplasmy
-        heteroplasmic_count = sum(
+        heteroplasmic_count = len(profile.heteroplasmic_sites) + sum(
             1 for obs in profile.observations.values() if obs.is_heteroplasmic
         )
         if heteroplasmic_count > 0:

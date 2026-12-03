@@ -156,6 +156,7 @@ def get_adapter(
     format_name: str,
     reference_path: Optional[str] = None,
     sample_id: Optional[str] = None,
+    include_filtered: bool = False,
 ):
     """Get the appropriate adapter for a format.
 
@@ -163,6 +164,7 @@ def get_adapter(
         format_name: Format name
         reference_path: Path to reference FASTA
         sample_id: Sample ID for multi-sample files (VCF, HSD)
+        include_filtered: VCF only: read records whose FILTER is not PASS
 
     Returns:
         InputAdapter instance
@@ -172,7 +174,9 @@ def get_adapter(
     if format_name == "bam":
         return BAMAdapter(reference_path=ref_path)
     elif format_name == "vcf":
-        return VCFAdapter(reference_path=ref_path, sample_id=sample_id)
+        return VCFAdapter(
+            reference_path=ref_path, sample_id=sample_id, include_filtered=include_filtered
+        )
     elif format_name == "fasta":
         return FASTAAdapter(reference_path=ref_path)
     elif format_name == "hsd":
@@ -232,6 +236,11 @@ def main() -> None:
 )
 @click.option("--top-n", default=5, help="Number of alternatives to report")
 @click.option("--sample-id", help="Sample ID to extract from multi-sample VCF")
+@click.option(
+    "--include-filtered",
+    is_flag=True,
+    help="VCF: also read records whose FILTER is not PASS (skipped by default)",
+)
 @click.option("--quiet", "-q", is_flag=True, help="Suppress progress output")
 def classify(
     input_files: tuple,
@@ -245,6 +254,7 @@ def classify(
     method: str,
     top_n: int,
     sample_id: Optional[str],
+    include_filtered: bool,
     quiet: bool,
 ) -> None:
     """Classify mtDNA haplogroup from input file(s).
@@ -358,7 +368,7 @@ def classify(
                 continue
 
             # Get adapter
-            adapter = get_adapter(fmt, reference_path, sample_id)
+            adapter = get_adapter(fmt, reference_path, sample_id, include_filtered)
 
             # Extract profile
             profile = adapter.extract_profile(input_file)
