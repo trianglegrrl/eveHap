@@ -9,6 +9,7 @@ library the command measured with.
 
 from __future__ import annotations
 
+import inspect
 import json
 from pathlib import Path
 
@@ -16,13 +17,14 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
-from evehap.core.damage import BaseCount
+from evehap.core.damage import DEFAULT_MAX_READS, BaseCount
 from evehap.core.library import DOUBLE_STRANDED, SINGLE_STRANDED
 from evehap.core.library_fit import (
     CANNOT_TELL,
     MIN_FIT_BASES,
     LibraryFit,
     Signal,
+    fit_library,
     measure_libraries,
 )
 from tests.truth.bam_writer import write_damaged_bam
@@ -280,3 +282,13 @@ def test_a_bam_measurable_only_single_stranded_is_measured_single_stranded(
     assert stats[SINGLE_STRANDED].ga_by_position[0].total > 0
     result = CliRunner().invoke(main, ["damage", bam, "--library-type", "single-stranded"])
     assert result.exit_code == 0, result.output
+
+
+def test_the_fit_samples_as_many_reads_as_the_damage_estimate(tmp_path: Path) -> None:
+    """``fit_library`` reads the same sample as ``measure_libraries``. Weak damage (10% at
+    the last base, 3x) is told double-stranded on that sample, and not on 50 reads."""
+    assert inspect.signature(fit_library).parameters["max_reads"].default == DEFAULT_MAX_READS
+    hap = all_haplotypes("rcrs")["H2a2a1"]
+    bam = write_damaged_bam(tmp_path / "weak.bam", hap, depth=3.0, rates=(0.1,), seed=5)
+    assert fit_library(str(bam)).verdict == DOUBLE_STRANDED
+    assert fit_library(str(bam), max_reads=50).verdict == CANNOT_TELL

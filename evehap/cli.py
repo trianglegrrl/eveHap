@@ -435,10 +435,11 @@ def _warn_on_library_mismatch(
     was given, and a fit that cannot tell says nothing. Like the other per-sample lines
     (the call, the damage filter's count) the stderr line follows -q; the code stays in
     the result, as BACKED_OFF and the other QC codes do. A fit that could not be measured
-    is reported whatever -q says: nothing else records it."""
+    is reported whatever -q says: nothing else records it. Any failure of the fit is caught
+    here: the sample is already classified, and the outer handler would drop its call."""
     try:
         fitted = fit_library(path).verdict
-    except (OSError, ValueError) as e:
+    except Exception as e:  # advisory pass: the note names the error
         click.echo(f"  Warning: library fit not measured: {e}", err=True)
         return
     if fitted in (CANNOT_TELL, library):

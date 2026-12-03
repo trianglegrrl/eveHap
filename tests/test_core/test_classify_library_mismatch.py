@@ -125,3 +125,26 @@ def test_err1341839_cannot_tell_and_no_run_warns() -> None:
         assert "--library-type" not in stderr
     output = CliRunner().invoke(main, ["damage", str(FIXTURE)]).output
     assert "Library fit: cannot tell" in output
+
+
+@pytest.mark.parametrize(
+    "error",
+    [OSError("unreadable index"), ValueError("no rCRS contig"), RuntimeError("unexpected")],
+)
+@pytest.mark.parametrize("quiet", [False, True])
+def test_a_failing_fit_keeps_the_classification(
+    bams: dict, monkeypatch: pytest.MonkeyPatch, error: Exception, quiet: bool
+) -> None:
+    """The fit runs after the sample is classified; if it fails, the call stands and a note
+    says the fit was not measured, under -q too (nothing else records it)."""
+    expected, _ = _classify(bams["ss"], DOUBLE_STRANDED)
+
+    def failing_fit(path: str) -> None:
+        raise error
+
+    monkeypatch.setattr("evehap.cli.fit_library", failing_fit)
+    row, stderr = _classify(bams["ss"], DOUBLE_STRANDED, quiet=quiet)
+    keys = ("haplogroup", "confidence", "damage_masked_bases")
+    assert {k: row[k] for k in keys} == {k: expected[k] for k in keys}
+    assert WARNING not in row["warnings"]
+    assert f"library fit not measured: {error}" in stderr
