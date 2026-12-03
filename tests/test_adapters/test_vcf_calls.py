@@ -158,7 +158,8 @@ def test_include_filtered_flag_reaches_the_adapter(tmp_path):
     ]
     path = write_vcf(tmp_path / "s.vcf", ("s",), records)
     assert classify([path], "rcrs", ["--include-filtered"]).rows[0].haplogroup == "J1c2"
-    assert classify([path], "rcrs").rows[0].haplogroup != "J1c2"
+    # Every record is filtered: nothing called, so no haplogroup
+    assert classify([path], "rcrs").rows[0].haplogroup == "NA"
 
 
 def test_conflicting_duplicate_records_leave_the_position_unobserved(tmp_path):
@@ -197,3 +198,41 @@ def test_conflicting_duplicates_do_not_raise_heteroplasmy(tmp_path):
     path = write_vcf(tmp_path / "s.vcf", ("s",), records)
     row = classify([path], "rcrs").rows[0]
     assert "HETEROPLASMY" not in row.warnings.split(";")
+
+
+def test_multiallelic_gt_2_with_three_depths_calls_the_second_alt(tmp_path):
+    profile = _one(tmp_path, "2:0,10,990", alt="G,T")
+    assert profile.get_allele(POS) == "T"
+    assert profile.get_observation(POS).alleles["T"] == pytest.approx(0.99)
+
+
+def test_mnp_with_depths_calls_each_differing_base(tmp_path):
+    # rCRS 73-74 is AT
+    record = VcfRecord(POS, "AT", "GC", ("1:10,990",), format="GT:AD")
+    profile = _profile(tmp_path, [record])
+    assert (profile.get_allele(73), profile.get_allele(74)) == ("G", "C")
+
+
+def test_deletion_with_depths_is_called(tmp_path):
+    # rCRS 72-74 is TAT: delete 73-74
+    record = VcfRecord(72, "TAT", "T", ("1:5,995",), format="GT:AD")
+    profile = _profile(tmp_path, [record])
+    assert (profile.get_allele(73), profile.get_allele(74)) == ("-", "-")
+
+
+def test_insertion_with_depths_is_called(tmp_path):
+    record = VcfRecord(POS, REF, "AC", ("1:5,995",), format="GT:AD")
+    profile = _profile(tmp_path, [record])
+    assert profile.inserted_bases(POS) == "C"
+
+
+@pytest.mark.parametrize("ad", [".,30", "0,0"])
+def test_unusable_depths_fall_back_to_the_genotype(tmp_path, ad):
+    assert _one(tmp_path, f"1:{ad}").get_allele(POS) == ALT
+
+
+@pytest.mark.parametrize("ad", [".,30", "0,0"])
+def test_unusable_depths_with_a_mixed_genotype_are_unobserved(tmp_path, ad):
+    profile = _one(tmp_path, f"0/1:{ad}")
+    assert profile.get_observation(POS) is None
+    assert POS in profile.unobserved_positions

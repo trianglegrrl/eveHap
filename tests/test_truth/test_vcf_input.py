@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
+import pysam
 import pytest
 
 from tests.truth.cli import classify
@@ -36,7 +39,7 @@ def test_plain_bgzipped_and_indexed_forms_give_identical_output(tmp_path):
     assert runs[0].rows[0].haplogroup == TRUTH
 
 
-@pytest.mark.parametrize("contig", ["MT", "rCRS", "NC_012920.1"])
+@pytest.mark.parametrize("contig", ["MT", "rCRS", "NC_012920.1", "chrMT", "M"])
 def test_other_mtdna_contig_names_are_read(tmp_path, contig):
     path = write_vcf(tmp_path / "s.vcf", ("s",), _records(contig), contigs=(contig,))
     run = classify([path], "rcrs")
@@ -152,3 +155,76 @@ def test_declared_contigs_without_mtdna_and_no_records_is_an_error(tmp_path):
     run = classify([path], "rcrs")
     assert run.exit_code != 0
     assert "No mtDNA contig" in run.stderr
+
+
+def test_csi_index_is_used(tmp_path):
+    path = write_vcf(tmp_path / "s.vcf.gz", ("s",), _records())
+    pysam.tabix_index(str(path), preset="vcf", force=True, keep_original=True, csi=True)
+    assert Path(f"{path}.csi").exists() and not Path(f"{path}.tbi").exists()
+    run = classify([path], "rcrs")
+    assert run.exit_code == 0, run.stderr
+    assert run.rows[0].haplogroup == TRUTH
+
+
+def _bcf(tmp_path: Path) -> Path:
+    vcf = write_vcf(tmp_path / "s.vcf", ("s",), _records())
+    bcf = tmp_path / "s.bcf"
+    with pysam.VariantFile(str(vcf)) as source:
+        with pysam.VariantFile(str(bcf), "wb", header=source.header) as sink:
+            for record in source:
+                sink.write(record)
+    return bcf
+
+
+def _bgz(tmp_path: Path) -> Path:
+    path = write_vcf(tmp_path / "s.vcf.gz", ("s",), _records())
+    return path.rename(tmp_path / "s.vcf.bgz")
+
+
+@pytest.mark.parametrize(("write", "suffix"), [(_bcf, ".bcf"), (_bgz, ".vcf.bgz")])
+def test_bcf_and_vcf_bgz_are_detected_and_read(tmp_path, write, suffix):
+    from evehap.cli import detect_format
+
+    path = write(tmp_path)
+    assert path.name.endswith(suffix)
+    assert detect_format(str(path)) == "vcf"
+    run = classify([path], "rcrs")
+    assert run.exit_code == 0, run.stderr
+    assert run.rows[0].haplogroup == TRUTH
+
+
+def _run_cli(path: Path) -> subprocess.CompletedProcess:
+    """Run the CLI in a child process: htslib writes to the real stderr, not click's."""
+    code = "from evehap.cli import main; main()"
+    args = [sys.executable, "-c", code, "classify", str(path), "--tree-type", "rcrs", "-q"]
+    return subprocess.run(args, capture_output=True, text=True, check=False)
+
+
+@pytest.mark.parametrize(
+    "write", [_bcf, lambda tmp: write_vcf(tmp / "s.vcf.gz", ("s",), _records())]
+)
+def test_unindexed_compressed_vcf_prints_no_index_error(tmp_path, write):
+    result = _run_cli(write(tmp_path))
+    assert result.returncode == 0, result.stderr
+    assert TRUTH in result.stdout
+    assert "idx_find_and_load" not in result.stderr
+    assert result.stderr == ""
+
+
+def test_htslib_verbosity_is_restored(tmp_path):
+    from evehap.adapters.vcf import VCFAdapter
+    from evehap.cli import BUNDLED_REFERENCE
+
+    path = write_vcf(tmp_path / "s.vcf.gz", ("s",), _records())
+    before = pysam.get_verbosity()
+    VCFAdapter(str(BUNDLED_REFERENCE)).extract_profile(str(path))
+    VCFAdapter(str(BUNDLED_REFERENCE)).list_samples(str(path))
+    assert pysam.get_verbosity() == before
+
+
+def test_a_corrupt_compressed_vcf_is_still_an_error(tmp_path):
+    path = write_vcf(tmp_path / "s.vcf.gz", ("s",), _records())
+    path.write_bytes(path.read_bytes()[:40])
+    result = _run_cli(path)
+    assert result.returncode != 0
+    assert "Error" in result.stderr

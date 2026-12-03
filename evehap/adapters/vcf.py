@@ -4,6 +4,7 @@ Extracts mtDNA allele profiles from VCF variant call files.
 Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
@@ -30,6 +31,14 @@ MTDNA_CONTIGS = ["MT", "chrM", "chrMT", "M", "NC_012920.1", "rCRS"]
 
 # How many contig names to quote in an error message
 CONTIGS_SHOWN_IN_ERRORS = 10
+
+# File names read as VCF; bgzipped and BCF files may have an index beside them
+VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
+INDEX_SUFFIXES = (".tbi", ".csi")
+
+# htslib verbosity used while opening a file that has no index (pysam.set_verbosity:
+# 0 silent, 1 errors, 3 default). A failed open still raises in Python.
+HTSLIB_SILENT = 0
 
 # Warning raised on the result when records outside rCRS 1-16569 were skipped
 OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
@@ -77,7 +86,7 @@ class VCFAdapter(InputAdapter):
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a VCF."""
-        return file_path.endswith((".vcf", ".vcf.gz", ".bcf"))
+        return file_path.endswith(VCF_SUFFIXES)
 
     @property
     def format_name(self) -> str:
@@ -97,7 +106,7 @@ class VCFAdapter(InputAdapter):
         if not vcf_path.exists():
             raise FileNotFoundError(f"VCF file not found: {file_path}")
 
-        with pysam.VariantFile(file_path) as vcf:
+        with _open_vcf(file_path) as vcf:
             return list(vcf.header.samples)
 
     def extract_profile(
@@ -130,11 +139,7 @@ class VCFAdapter(InputAdapter):
         if not ref_path.exists():
             raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
 
-        # Load reference sequence (used internally by _add_snp_observation)
-        self._load_reference()
-
-        # Open VCF
-        with pysam.VariantFile(file_path) as vcf:
+        with _open_vcf(file_path) as vcf:
             # Determine sample to extract
             samples = list(vcf.header.samples)
             if not samples:
@@ -247,7 +252,8 @@ class VCFAdapter(InputAdapter):
                 profile.mark_unobserved(position)
             return False
 
-        alleles = (record.ref,) + tuple(record.alts or ())
+        ref = _ref(record)
+        alleles = (ref,) + tuple(record.alts or ())
         if call.kind == HETEROPLASMIC:
             site = heteroplasmic_observation(record.pos, alleles, call.fractions, self.format_name)
             profile.add_heteroplasmic_site(site, _ref_span(record))
@@ -257,7 +263,7 @@ class VCFAdapter(InputAdapter):
         elif call.allele_index > 0:
             observations = allele_observations(
                 record.pos,
-                record.ref,
+                ref,
                 alleles[call.allele_index],
                 call.fraction,
                 sample.get("DP"),
@@ -266,34 +272,10 @@ class VCFAdapter(InputAdapter):
             )
             for obs in observations:
                 variant_positions.setdefault(obs.position, []).append(obs)
-            insertion = inserted_bases(record.pos, record.ref, alleles[call.allele_index])
+            insertion = inserted_bases(record.pos, ref, alleles[call.allele_index])
             if insertion is not None:
                 profile.add_insertion(*insertion)
         return True
-
-    def _load_reference(self) -> str:
-        """Load reference sequence from FASTA.
-
-        Returns:
-            Reference sequence string
-        """
-        with pysam.FastaFile(self.reference_path) as fasta:
-            # Find mtDNA contig
-            for contig in MTDNA_CONTIGS:
-                if contig in fasta.references:
-                    result: str = fasta.fetch(contig)
-                    return result
-
-            # Try first reference if short (likely mtDNA)
-            if fasta.references:
-                first_ref = fasta.references[0]
-                seq: str = fasta.fetch(first_ref)
-                if len(seq) < 20000:  # Likely mtDNA
-                    return seq
-
-            raise ValueError(
-                f"Could not find mtDNA contig in reference. " f"Available: {fasta.references}"
-            )
 
     def _mtdna_names(self) -> Tuple[str, ...]:
         """Contig names accepted as mtDNA: the requested one first, then the common ones."""
@@ -364,6 +346,28 @@ class VCFAdapter(InputAdapter):
             )
 
 
+@contextmanager
+def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
+    """Open a VCF without htslib's "Could not retrieve index file" line on stderr.
+
+    Opening a bgzipped VCF or a BCF makes htslib look for an index and log an error
+    when there is none, although none is needed (``_mtdna_records`` reads the whole
+    file then). When no index file sits beside the input, htslib is silenced for the
+    open call only; a file that cannot be read still raises.
+    """
+    has_index = any(Path(file_path + suffix).exists() for suffix in INDEX_SUFFIXES)
+    if has_index:
+        vcf = pysam.VariantFile(file_path)
+    else:
+        previous = pysam.set_verbosity(HTSLIB_SILENT)
+        try:
+            vcf = pysam.VariantFile(file_path)
+        finally:
+            pysam.set_verbosity(previous)
+    with vcf:
+        yield vcf
+
+
 def _check_contig_length(name: str, length: Optional[int]) -> None:
     """Refuse an mtDNA contig whose declared length is not rCRS's.
 
@@ -381,12 +385,23 @@ def _check_contig_length(name: str, length: Optional[int]) -> None:
 
 def _in_genome(record: pysam.VariantRecord) -> bool:
     """True if the record's REF lies within rCRS 1-16569."""
-    return record.pos >= 1 and record.pos + len(record.ref or "") - 1 <= MTDNA_LENGTH
+    return record.pos >= 1 and record.pos + len(_ref(record)) - 1 <= MTDNA_LENGTH
 
 
 def _ref_span(record: pysam.VariantRecord) -> range:
     """Positions covered by the record's REF allele."""
-    return range(record.pos, record.pos + len(record.ref))
+    return range(record.pos, record.pos + len(_ref(record)))
+
+
+def _ref(record: pysam.VariantRecord) -> str:
+    """The record's REF allele.
+
+    Raises:
+        ValueError: If the record has none (htslib parses a VCF line without REF)
+    """
+    if record.ref is None:
+        raise ValueError(f"VCF record at {record.chrom}:{record.pos} has no REF allele")
+    return record.ref
 
 
 def _merge(observations: List[AlleleObservation]) -> Optional[AlleleObservation]:

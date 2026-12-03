@@ -64,22 +64,32 @@ def record_passes(record: Any) -> bool:
     return not filters or filters <= PASSING_FILTERS
 
 
-def _depth_fractions(ad: Optional[Sequence[Optional[int]]], n_alleles: int) -> Optional[tuple]:
-    if ad is None or len(ad) != n_alleles or any(depth is None for depth in ad):
+def _complete(values: Optional[Sequence[Optional[Any]]], length: int) -> Optional[list]:
+    """The values if there are ``length`` of them and none is missing, else None."""
+    if values is None:
         return None
-    total = sum(ad)
+    present = [value for value in values if value is not None]
+    return present if len(present) == len(values) == length else None
+
+
+def _depth_fractions(ad: Optional[Sequence[Optional[int]]], n_alleles: int) -> Optional[tuple]:
+    depths = _complete(ad, n_alleles)
+    if depths is None:
+        return None
+    total = sum(depths)
     if total <= 0:
         return None
-    return tuple(depth / total for depth in ad)
+    return tuple(depth / total for depth in depths)
 
 
 def _af_fractions(af: Optional[Sequence[Optional[float]]], n_alleles: int) -> Optional[tuple]:
-    if af is None or len(af) != n_alleles - 1 or any(value is None for value in af):
+    alt_fractions = _complete(af, n_alleles - 1)
+    if alt_fractions is None:
         return None
-    alt_total = sum(af)
+    alt_total = sum(alt_fractions)
     if alt_total > 1.0 + AF_SUM_TOLERANCE:
         return None
-    return (max(0.0, 1.0 - alt_total),) + tuple(af)
+    return (max(0.0, 1.0 - alt_total),) + tuple(alt_fractions)
 
 
 def allele_fractions(sample: Any, n_alleles: int) -> Optional[Tuple[float, ...]]:
@@ -102,10 +112,12 @@ def _call_from_fractions(fractions: Tuple[float, ...]) -> SiteCall:
 
 def _call_from_genotype(gt: Tuple[Optional[int], ...]) -> SiteCall:
     indices = set(gt)
-    if None in indices or len(indices) != 1:
+    if len(indices) != 1:
         # 0/1 or ./1 without allele depths: no way to tell which allele dominates
         return SiteCall(UNOBSERVED)
     (index,) = indices
+    if index is None:
+        return SiteCall(UNOBSERVED)
     return SiteCall(CALLED, allele_index=index)
 
 

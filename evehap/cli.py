@@ -140,7 +140,7 @@ def detect_format(file_path: str) -> str:
 
     if suffix in (".bam", ".cram"):
         return "bam"
-    elif suffix in (".vcf",) or path.name.endswith(".vcf.gz"):
+    elif suffix in (".vcf", ".bcf") or path.name.lower().endswith((".vcf.gz", ".vcf.bgz")):
         return "vcf"
     elif suffix in (".fasta", ".fa", ".fna"):
         return "fasta"

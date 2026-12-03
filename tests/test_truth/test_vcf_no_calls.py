@@ -82,5 +82,6 @@ def test_a_called_reference_record_is_enough_to_call(tmp_path):
     records = [VcfRecord(r.pos, r.ref, r.alt, ("0",)) for r in _truth_records()]
     path = write_vcf(tmp_path / "s.vcf", ("s",), records)
     row = classify([path], "rcrs").rows[0]
-    assert row.haplogroup != "NA"
+    # The rCRS haplogroup on the rCRS tree
+    assert row.haplogroup == "H2a2a1"
     assert "NO_CALLED_RECORDS" not in row.warnings
