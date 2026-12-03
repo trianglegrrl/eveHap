@@ -205,6 +205,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   read; a line with no haplogroup column keeps its polymorphisms (7ac5794).
   _Progress (a-backoff2):_ two single positions separated by whitespace alone (`16024 16569`) are an error
   naming the range again, not two positions (321dcf8; was NA `TOO_FEW_SITES`, exit 0).
+  _Progress (a-backoff3):_ a comma between two single positions (`16024,16569`) is refused the same way
+  (8f0853a). Haplogrep separates segments with `;` only, single positions included (genepi/haplogrep3
+  `docs/input-formats.md` and example data, `16024-576;1119;8281-8289;8392`); a comma next to a range
+  (`16024-16569, 1-576`) still separates.
 - [x] **A7** `--damage-filter` does nothing _(all five; reviewer-verified; lead reproduced)_  
   `cli.py:333, 360-363`, `classifier.py:716-718`, `damage.py:160-161`: the filter never reaches the BAM
   adapter and `filter_profile` returns the profile unchanged. Output is byte-identical with and without the
@@ -435,6 +439,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   reading: `damage.py` `add_read`, `should_filter`; `bam.py` read loop), so a base just inside a 5-bp
   clip is 5 from the end, not 0. Right if the clip is part of the molecule (adapter remnant trimming
   aside); wrong if the aligner clipped real terminal bases. Decide and document.
+  _Progress (a-backoff3):_ decided (clips count); pinned by a BAM adapter test (10S30M, variant 2 into
+  the alignment, distance 12) and stated in the `--damage-filter` help (c5229dd).
 - [ ] **A30** A call can sit below an ancestor whose branch the sample contradicts _(review round 2; measured)_  
   The back-off tests only the reported node's own branch. HSD `1-16569` with only `73G` is `H3+73` on the
   rCRS tree although 6776T is observed against H3 (a best-scoring call, not backed off). Rule measured:
@@ -451,6 +457,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   filter's mask from 3 to 5 bases with no rule gave 18 wrong and 1,904 exact, better on the flat-damage
   sets and worse on the decaying-rate ones (18 wrong against 11); it changes the filter default (A7), so
   it is the owner's call. Both choices should be checked on real libraries (C3).
+  _Progress (a-backoff3):_ the cut-off is 20 (2165310), pinned by a test with literal distances (19 weak,
+  20 not; 5, 10 and 30 each fail it). With --damage-filter and the matching --library-type, both trees,
+  exact/ancestor/wrong/NA, 10 -> 20: review-g decaying-rate sets 861/611/28/0 -> 783/705/12/0; review-c and
+  review-e sets 1775/1587/18/20 -> 1606/1753/16/25. The reviewer's g00232 (rsrs ds03x) is N (was H89).
+  Truth floor: simulated damaged BAM, RSRS tree, filtered 36 -> 33 (measured 35, was 38). ERR1341839 stays
+  L3'4'6. An end-aware rule (a one-read T counts as damage-like only near the end where the library makes
+  C>T, an A only near the G>A end) gave, at 20, 1775/1585/24/16 and 865/621/14/0: more exact on every set
+  but more wrong on 7 of 16 set/tree pairs, so not implemented. Mask width unchanged (3).
 
 ## B. Crashes, silent failures and input handling
 
@@ -700,6 +714,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (rCRS tree) and 0.183 (RSRS tree), "low"; the reviewer's s01359 (rsrs dmg1x) is `H` at 7144e10 (truth
   H1af; it was H2a2a before the consensus change), 0.96 "high" -> 0.50 "low". Owner to confirm the
   "medium" ceiling (G1 may replace the label).
+  _Progress (a-backoff3):_ a backed-off call's confidence is at most 0.899, one printed step below
+  `HIGH_QUALITY_SCORE` (35160c6): 89.9% in text, 0.8990 in TSV, 0.899 in JSON. Over 80 set/tree runs
+  (28,200 calls) 225 of 3,903 backed-off calls move, from 0.8993-1.0; they now tie with each other, and
+  keep their order against every other call.
 - [ ] **G10** Variant-only VCF always reports `missing_mutations` empty _(reviewer)_  
   `Mutation.matches` ignores `assumes_full_coverage`, so an expected mutation absent from a VCF is "not
   observed" in the report while the score counts it as missing. Fix: use the scorer's `carries`.
@@ -742,6 +760,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   right, 0 wrong, 574 cannot tell (mostly <= 0.2x), none named on undamaged data; below 10 bases one
   sequencing error gave wrong calls. ERR1341839: single-stranded (15/16 against 0/2 bases); NA12878:
   cannot tell. Was: ds data with `--library-type single-stranded` was told to use single-stranded.
+  _Progress (a-backoff3):_ `classify --damage-filter` warns `LIBRARY_MISMATCH` (result warnings and a
+  stderr line) when the fit names the other library; never switches; silent on "cannot tell" (af501fa).
+  One extra pass over at most 10,000 sampled reads (4-28 ms; the filter's own loop drops the terminal
+  bases the fit needs). ERR1341839's default run warns (fits single-stranded); still L3'4'6 either way.
 - [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
 
@@ -775,6 +797,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **I8** `cli.py` is over 800 lines _(a-adapter)_  
   914 lines after the damage report moved to `output/damage_report.py`; `classify` and the download
   helpers could move out the same way.
+  _Note (a-backoff3):_ 939 lines after the library-mismatch warning (H6).
 
 ## K. Tests
 
