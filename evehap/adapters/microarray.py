@@ -13,7 +13,7 @@ File Formats:
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from evehap.adapters.base import InputAdapter
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
@@ -234,28 +234,7 @@ class MicroarrayAdapter(InputAdapter):
 
                 # For mtDNA, genotype is typically a single base
                 # (haploid) but can be two bases if heteroplasmic
-                alleles: Dict[str, float] = {}
-                for base in genotype:
-                    if base in "ACGT":
-                        alleles[base] = alleles.get(base, 0) + 1
-
-                if not alleles:
-                    continue
-
-                # Normalize frequencies
-                total = sum(alleles.values())
-                alleles = {k: v / total for k, v in alleles.items()}
-
-                obs = AlleleObservation(
-                    position=position,
-                    # The chip file does not give it; the profile is in rCRS coordinates
-                    ref_allele=rcrs_sequence()[position - 1],
-                    alleles=alleles,
-                    depth=None,
-                    quality=None,
-                    source=self.format_name,
-                )
-                profile.add_observation(obs)
+                self._add_genotype(profile, position, list(genotype))
 
     def _parse_ancestry(self, file_path: str, profile: AlleleProfile) -> None:
         """Parse AncestryDNA format file.
@@ -300,25 +279,31 @@ class MicroarrayAdapter(InputAdapter):
                 allele1 = allele1.strip().upper()
                 allele2 = allele2.strip().upper()
 
-                alleles: Dict[str, float] = {}
-                for allele in [allele1, allele2]:
-                    if allele in "ACGT":
-                        alleles[allele] = alleles.get(allele, 0) + 1
+                self._add_genotype(profile, position, [allele1, allele2])
 
-                if not alleles:
-                    continue
+    def _add_genotype(self, profile: AlleleProfile, position: int, calls: List[str]) -> None:
+        """Add one position's genotype calls (single bases; others are ignored).
 
-                # Normalize frequencies
-                total = sum(alleles.values())
-                alleles = {k: v / total for k, v in alleles.items()}
-
-                obs = AlleleObservation(
-                    position=position,
-                    # The chip file does not give it; the profile is in rCRS coordinates
-                    ref_allele=rcrs_sequence()[position - 1],
-                    alleles=alleles,
-                    depth=None,
-                    quality=None,
-                    source=self.format_name,
-                )
-                profile.add_observation(obs)
+        Two different bases are a heteroplasmic or ambiguous call: recorded for reporting
+        and left unobserved, as for VCF and BAM input, never resolved to one base.
+        """
+        counts: Dict[str, int] = {}
+        for base in calls:
+            if base in ("A", "C", "G", "T"):
+                counts[base] = counts.get(base, 0) + 1
+        if not counts:
+            return
+        total = sum(counts.values())
+        obs = AlleleObservation(
+            position=position,
+            # The chip file does not give it; the profile is in rCRS coordinates
+            ref_allele=rcrs_sequence()[position - 1],
+            alleles={base: n / total for base, n in counts.items()},
+            depth=None,
+            quality=None,
+            source=self.format_name,
+        )
+        if len(counts) > 1:
+            profile.add_heteroplasmic_site(obs, [position])
+        else:
+            profile.add_observation(obs)
