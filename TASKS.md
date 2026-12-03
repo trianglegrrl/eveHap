@@ -644,6 +644,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **B17** The rCRS contig refusal does not name the file _(a-adapter; by reading)_  
   `check_rcrs_contig` says "The BAM's mtDNA contig 'chrM' has M5 ..." without the path, so with several
   inputs the user cannot tell which one was refused (seen on a CRAM written against another sequence).
+- [ ] **B18** `classify -o` into a missing directory ends in a traceback _(lead; reproduced)_  
+  The results were written with a bare `open` after every sample was classified: an uncaught
+  FileNotFoundError, after all the work. `classify -o` is the only output-file option (`damage` writes
+  to stdout; `download --outdir` is a directory it creates on purpose).
+  _Progress (a-lows, 2026-12-03):_ the path is checked when `-o` is parsed (`output/output_path.py`):
+  a directory that does not exist, or `-o` naming a directory, is a click usage error (exit 2) naming
+  the path, before the classifier loads; nothing is created. A write that fails later is a
+  `click.FileError` naming the path (exit 1).
 
 ## C. Validation
 

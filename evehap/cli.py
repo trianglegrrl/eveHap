@@ -29,6 +29,7 @@ from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     get_resource_path,
 )
 from evehap.output import damage_report
+from evehap.output.output_path import check_output_path, write_output
 from evehap.output.result import HaplogroupResult, format_confidence, format_coverage
 
 # Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
@@ -160,7 +161,13 @@ def main() -> None:
     default="auto",
     help="Input format (auto, bam, vcf, fasta, hsd, microarray)",
 )
-@click.option("--output", "-o", type=click.Path(), help="Output file (default: stdout)")
+@click.option(
+    "--output",
+    "-o",
+    type=click.Path(dir_okay=False),
+    callback=check_output_path,
+    help="Output file (default: stdout); its directory must exist",
+)
 @click.option(
     "--output-format",
     default="tsv",
@@ -441,8 +448,7 @@ def _write_results(
         sys.exit(1)
     output_text = format_output(results, output_format)
     if output:
-        with open(output, "w") as f:
-            f.write(output_text)
+        write_output(output, output_text)
         if not quiet:
             click.echo(f"Results written to: {output}", err=True)
     else:
