@@ -292,3 +292,12 @@ def test_the_fit_samples_as_many_reads_as_the_damage_estimate(tmp_path: Path) ->
     bam = write_damaged_bam(tmp_path / "weak.bam", hap, depth=3.0, rates=(0.1,), seed=5)
     assert fit_library(str(bam)).verdict == DOUBLE_STRANDED
     assert fit_library(str(bam), max_reads=50).verdict == CANNOT_TELL
+
+
+@pytest.mark.parametrize("library", ["triple-stranded", 5000])
+def test_an_unknown_library_is_refused_by_name(tmp_path: Path, library) -> None:
+    """``library`` comes before ``max_reads``: a positional ``measure_libraries(path,
+    5000)`` names no library and is refused as such, not with a KeyError (review-j F7)."""
+    bam = _bam_without_measurable_double_stranded_ends(tmp_path / "nods.bam")
+    with pytest.raises(ValueError, match="library must be one of"):
+        measure_libraries(bam, library)
