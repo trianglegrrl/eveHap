@@ -16,6 +16,18 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "evehap" / "data"
 TREE_TYPES = ("rcrs", "rsrs")
 
 
+#: Typographic apostrophes in RSRS names (``M4’’67``); eveHap reports them as ASCII ``'``.
+_APOSTROPHES = ("\u2018", "\u2019", "\u2032", "\u02bc")
+
+
+def canonical_name(raw: str) -> str:
+    """The name as eveHap reports it: no surrounding spaces, ASCII apostrophes."""
+    name = raw.strip()
+    for mark in _APOSTROPHES:
+        name = name.replace(mark, "'")
+    return name
+
+
 def tree_path(tree_type: str) -> Path:
     return DATA_DIR / "phylotree" / f"tree-{tree_type}.xml"
 
@@ -62,7 +74,7 @@ def _walk(element: ET.Element, parent: str | None, depth: int) -> Iterator[tuple
         for p in (details.findall("poly") if details is not None else ())
         if p.text and p.text.strip()
     )
-    name = element.get("name")
+    name = canonical_name(element.get("name"))
     yield name, parent, raws, depth
     for child in element.findall("haplogroup"):
         yield from _walk(child, name, depth + 1)
@@ -94,4 +106,5 @@ def load_tree(tree_type: str) -> TruthTree:
         raise UnrecognisedPolyError(f"{len(bad)} unrecognised polys: {bad[:10]}")
     known = set(PolyKind)
     assert all(p.kind in known for n in nodes.values() for p in n.polys)
-    return TruthTree(tree_type, root_elements[0].get("name"), MappingProxyType(nodes))
+    root = canonical_name(root_elements[0].get("name"))
+    return TruthTree(tree_type, root, MappingProxyType(nodes))

@@ -11,9 +11,16 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from evehap.core.expected import Polarity, make_polarity, replay_path, union_of_path
+from evehap.core.names import DuplicateHaplogroupError, normalise_name
 from evehap.core.polys import Mutation, UnrecognisedPolyError, parse_poly
 
-__all__ = ["Mutation", "PhyloNode", "Phylotree", "UnrecognisedPolyError"]
+__all__ = [
+    "DuplicateHaplogroupError",
+    "Mutation",
+    "PhyloNode",
+    "Phylotree",
+    "UnrecognisedPolyError",
+]
 
 # rCRS reference for determining ancestral alleles
 # This is a minimal mapping for the most common positions
@@ -364,7 +371,12 @@ class Phylotree:
         Returns:
             Parsed PhyloNode
         """
-        haplogroup_name = element.get("name", "unknown")
+        raw_name = element.get("name", "unknown")
+        haplogroup_name = normalise_name(raw_name)
+        if haplogroup_name in self.nodes:
+            raise DuplicateHaplogroupError(
+                f"duplicate haplogroup name {haplogroup_name!r} (read as {raw_name!r})"
+            )
 
         # Create node
         node = PhyloNode(haplogroup=haplogroup_name, parent=parent)

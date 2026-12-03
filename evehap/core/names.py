@@ -1,0 +1,25 @@
+"""Haplogroup names as read from tree files.
+
+The RSRS XML has 214 names with a trailing space (``'L3b1a+152C! '``) and some with
+typographic quotes (``M4’’67``). Names are stripped and the quotes made ASCII at load,
+so that output, ``--haplogroup``-style lookups and comparisons see one spelling.
+"""
+
+# Typographic apostrophes and primes, all written ``'`` in PhyloTree's ASCII names
+_QUOTES = str.maketrans({"‘": "'", "’": "'", "′": "'", "ʼ": "'"})
+
+
+class DuplicateHaplogroupError(ValueError):
+    """Two haplogroups in one tree have the same name after normalisation."""
+
+
+def normalise_name(name: str) -> str:
+    """Strip surrounding whitespace and replace typographic quotes with ``'``.
+
+    Raises:
+        ValueError: If nothing is left
+    """
+    normalised = name.translate(_QUOTES).strip()
+    if not normalised:
+        raise ValueError(f"empty haplogroup name: {name!r}")
+    return normalised
