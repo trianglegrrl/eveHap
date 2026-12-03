@@ -306,24 +306,18 @@ class VCFAdapter(InputAdapter):
             vcf: Open VariantFile
 
         Returns:
-            Contig name, or None when the header declares no contigs at all
-            (the records are then matched by name, see ``_mtdna_records``)
+            Contig name, or None when the header declares no mtDNA contig (the
+            records are then matched by name, see ``_mtdna_records``)
 
         Raises:
-            ValueError: If the header declares contigs and none of them is mtDNA, or
-                declares the mtDNA contig with a length other than rCRS
+            ValueError: If the header declares the mtDNA contig with a length other
+                than rCRS
         """
         declared = list(vcf.header.contigs.keys())
         for name in self._mtdna_names():
             if name in declared:
                 _check_contig_length(name, vcf.header.contigs[name].length)
                 return name
-        if declared:
-            raise ValueError(
-                "No mtDNA contig in the VCF header. "
-                f"Declared contigs: {declared[:CONTIGS_SHOWN_IN_ERRORS]}; "
-                f"expected one of {list(self._mtdna_names())}"
-            )
         return None
 
     def _mtdna_records(
@@ -340,8 +334,9 @@ class VCFAdapter(InputAdapter):
             contig: mtDNA contig from the header, or None if the header declares none
 
         Raises:
-            ValueError: If the header declares no contigs and the file has records,
-                none of them on a recognised mtDNA contig
+            ValueError: If the header declares no mtDNA contig and no record is on a
+                recognised mtDNA contig, while the header declares other contigs or
+                the file has records on them
         """
         if contig is not None and vcf.index is not None:
             # An index lists only contigs that have records
@@ -359,10 +354,12 @@ class VCFAdapter(InputAdapter):
             elif record.chrom not in other_contigs:
                 other_contigs.append(record.chrom)
 
-        if not found_mtdna and other_contigs and contig is None:
+        declared = list(vcf.header.contigs.keys())
+        if not found_mtdna and contig is None and (other_contigs or declared):
             raise ValueError(
-                "No mtDNA records in the VCF. "
-                f"Contigs with records: {other_contigs[:CONTIGS_SHOWN_IN_ERRORS]}; "
+                "No mtDNA records in the VCF. No mtDNA contig in the VCF header either. "
+                f"Declared contigs: {declared[:CONTIGS_SHOWN_IN_ERRORS]}; "
+                f"contigs with records: {other_contigs[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"expected one of {list(self._mtdna_names())}"
             )
 

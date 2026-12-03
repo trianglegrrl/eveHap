@@ -137,3 +137,18 @@ def test_mtdna_contig_of_another_length_is_an_error(tmp_path, length):
     assert run.rows == ()
     assert str(length) in run.stderr
     assert "NC_001807" in run.stderr and "rCRS" in run.stderr
+
+
+@pytest.mark.parametrize("name", ["s.vcf", "s.vcf.gz"])
+def test_mtdna_records_missing_from_declared_contigs_are_matched_by_name(tmp_path, name):
+    path = write_vcf(tmp_path / name, ("s",), _records("chrM"), contigs=("chr1",))
+    run = classify([path], "rcrs")
+    assert run.exit_code == 0, run.stderr
+    assert run.rows[0].haplogroup == TRUTH
+
+
+def test_declared_contigs_without_mtdna_and_no_records_is_an_error(tmp_path):
+    path = write_vcf(tmp_path / "s.vcf", ("s",), [], contigs=("chr1",))
+    run = classify([path], "rcrs")
+    assert run.exit_code != 0
+    assert "No mtDNA contig" in run.stderr
