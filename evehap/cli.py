@@ -19,8 +19,10 @@ from evehap.adapters.vcf import VCFAdapter
 from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
+from evehap.core.library_fit import measure_libraries
 from evehap.core.phylotree import Phylotree
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
+from evehap.output import damage_report
 from evehap.output.result import HaplogroupResult, format_coverage
 
 # Default data paths (relative to package)
@@ -590,53 +592,39 @@ def _tree_info(path: Path) -> None:
     type=click.Choice(LIBRARY_TYPES),
     default=DOUBLE_STRANDED,
     show_default=True,
-    help="double-stranded: C->T at the 5' end, G->A at the 3' end; single-stranded: C->T "
-    "at both ends",
+    help="Model the rates are measured with. double-stranded: C->T at the 5' end, G->A at "
+    "the 3' end; single-stranded: C->T at both ends",
 )
-def damage(bam_file: str, library_type: str) -> None:
+@click.option(
+    "--output-format",
+    type=click.Choice(["text", "json"]),
+    default="text",
+    show_default=True,
+    help="json: both library models, the library fit and the suggested classify options",
+)
+def damage(bam_file: str, library_type: str, output_format: str) -> None:
     """Estimate ancient DNA damage rates from a BAM file aligned to rCRS.
 
     Counts C->T at the 5' end of reads and, at the 3' end, G->A (double-stranded library)
     or C->T (single-stranded), on both strands, against the bundled rCRS sequence, and
-    subtracts the rate inside reads (true variants, errors). Exits 1 if nothing could be
-    measured.
+    subtracts the rate inside reads (true variants, errors). Also says which library type
+    the damage fits, from the substitutions only one type makes, or "cannot tell"; that
+    never changes --library-type. Exits 1 if nothing could be measured.
     """
-    click.echo(f"Analyzing: {bam_file}")
-    click.echo(f"Library: {library_type}")
+    if output_format == "text":
+        click.echo(f"Analyzing: {bam_file}")
+        click.echo(f"Library: {library_type}")
     try:
-        stats = DamageFilter(library=library_type).estimate_damage(bam_file)
+        stats, fit = measure_libraries(bam_file)
     except (OSError, ValueError) as e:
         click.echo(f"Error: could not estimate damage: {e}", err=True)
         sys.exit(1)
-    three = stats.three_prime_label
-    click.echo(f"\nReads analyzed: {stats.total_reads:,}")
-    _echo_damage_rates("C->T from the 5' end", stats.ct_by_position, stats.ct_interior)
-    _echo_damage_rates(f"{three} from the 3' end", stats.ga_by_position, stats.ga_interior)
-    click.echo(
-        f"\nExcess over interior: C->T {stats.ct_5prime_rate:.2%} (5'), "
-        f"{three} {stats.ga_3prime_rate:.2%} (3')"
-    )
-    hint = "" if library_type == DOUBLE_STRANDED else f" --library-type {library_type}"
-    click.echo(f"Verdict: {DAMAGE_VERDICT_TEXT[stats.verdict]}")
-    if stats.is_ancient:
-        click.echo(f"Consider: evehap classify ... --damage-filter{hint}")
-
-
-# What each damage verdict tells the user (evehap.core.damage.DamageStats.verdict)
-DAMAGE_VERDICT_TEXT = {
-    "ancient": "damage patterns suggest ANCIENT DNA",
-    "no damage": "no terminal damage detected (a UDG-treated ancient library shows none " "either)",
-    "inconclusive": "too few reads, or rates too uncertain, to decide",
-}
-
-
-def _echo_damage_rates(label: str, by_position: tuple, interior) -> None:
-    """One line per position from the damaged end: rate, 95% interval, counts."""
-    click.echo(f"\n{label} (position: rate [95% interval] damaged/total):")
-    for i, count in enumerate(by_position, start=1):
-        low, high = count.interval()
-        click.echo(f"  {i}: {count.rate:6.2%} [{low:.2%}-{high:.2%}] {count.changed}/{count.total}")
-    click.echo(f"  interior: {interior.rate:6.2%} {interior.changed}/{interior.total}")
+    if output_format == "json":
+        report = damage_report.json_report(bam_file, stats, fit, library_type)
+        click.echo(json.dumps(report, indent=2))
+        return
+    for line in damage_report.text_lines(stats, fit, library_type):
+        click.echo(line)
 
 
 def _get_remote_metadata(url: str) -> dict:

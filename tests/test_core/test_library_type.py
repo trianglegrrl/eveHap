@@ -156,7 +156,7 @@ class TestDamageCommand:
         assert result.exit_code == 0, result.output
         assert "C->T from the 5' end" in result.output
         assert "C->T from the 3' end" in result.output
-        assert "G->A" not in result.output
+        assert "G->A from the" not in result.output  # the rates; the library fit names G->A
         assert "Library: single-stranded" in result.output
         assert "ancient" in result.output.lower()
         assert "--damage-filter --library-type single-stranded" in result.output

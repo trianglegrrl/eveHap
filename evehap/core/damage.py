@@ -25,7 +25,7 @@ sample towards rCRS.
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, List, Optional, Sequence, Tuple
+from typing import Iterator, List, Optional, Protocol, Sequence, Tuple
 
 import pysam
 
@@ -266,25 +266,57 @@ class DamageFilter:
             ValueError: If there is no mtDNA contig, or no read gives a reference C or G
                 to count (nothing was measured)
         """
-        if not Path(bam_path).is_file():
-            raise FileNotFoundError(f"BAM file not found: {bam_path}")
-        ref = (reference or rcrs_sequence()).upper()
-        with open_alignments(bam_path) as bam:
-            contig = find_mtdna_contig(bam)
-            if contig is None:
-                raise ValueError(f"No mtDNA contig in {bam_path}; contigs: {list(bam.references)}")
-            if reference is None:
-                check_rcrs_contig(bam, contig)
-            counts = _DamageCounts(self.library)
-            for read in _sample_reads(bam, contig, max_reads):
-                counts.add_read(read, ref)
+        counts = DamageCounts(self.library)
+        count_reads(bam_path, (counts,), max_reads, reference)
         stats = counts.stats()
-        if not stats.ct_by_position[0].total and not stats.ga_by_position[0].total:
-            raise ValueError(
-                f"Could not estimate damage from {bam_path}: {stats.total_reads} reads "
-                "analysed, none with a reference C or G at a read end"
-            )
+        require_measured(stats, bam_path)
         return stats
+
+
+class ReadCounter(Protocol):
+    """Something that counts reads against the reference (``count_reads``)."""
+
+    def add_read(self, read: pysam.AlignedSegment, reference: str) -> None: ...
+
+
+def count_reads(
+    bam_path: str,
+    counters: Sequence[ReadCounter],
+    max_reads: int = DEFAULT_MAX_READS,
+    reference: Optional[str] = None,
+) -> None:
+    """Feed each counter the reads sampled from a BAM/CRAM (``_sample_reads``), compared
+    with ``reference`` (default: the bundled rCRS, after the contig's rCRS check).
+
+    Raises:
+        FileNotFoundError: If the file does not exist
+        ValueError: If there is no mtDNA contig, or it is not rCRS
+    """
+    if not Path(bam_path).is_file():
+        raise FileNotFoundError(f"BAM file not found: {bam_path}")
+    ref = (reference or rcrs_sequence()).upper()
+    with open_alignments(bam_path) as bam:
+        contig = find_mtdna_contig(bam)
+        if contig is None:
+            raise ValueError(f"No mtDNA contig in {bam_path}; contigs: {list(bam.references)}")
+        if reference is None:
+            check_rcrs_contig(bam, contig)
+        for read in _sample_reads(bam, contig, max_reads):
+            for counter in counters:
+                counter.add_read(read, ref)
+
+
+def require_measured(stats: DamageStats, bam_path: str) -> None:
+    """Refuse an estimate in which no read end had a reference C or G.
+
+    Raises:
+        ValueError: If nothing was measured
+    """
+    if not stats.ct_by_position[0].total and not stats.ga_by_position[0].total:
+        raise ValueError(
+            f"Could not estimate damage from {bam_path}: {stats.total_reads} reads "
+            "analysed, none with a reference C or G at a read end"
+        )
 
 
 def _sample_reads(bam: pysam.AlignmentFile, contig: str, max_reads: int) -> Iterator:
@@ -304,7 +336,7 @@ def _sample_reads(bam: pysam.AlignmentFile, contig: str, max_reads: int) -> Iter
         yield read
 
 
-class _DamageCounts:
+class DamageCounts:
     """Running counts while reads are read; ``stats()`` gives the frozen result."""
 
     def __init__(self, library: str = DOUBLE_STRANDED) -> None:
