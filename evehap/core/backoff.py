@@ -29,9 +29,9 @@ State = Tuple[int, str]
 #: Whether the sample carries a (position, state key): True, False, or None if unobserved
 Carries = Callable[[int, str], Optional[bool]]
 ExpectedStates = Callable[[PhyloNode], Set[State]]
-#: Whether the observation that the sample changed (position, parent's state, node's state)
-#: is too weak to be a branch's only support
-Weak = Callable[[int, str, str], bool]
+#: Whether what the sample shows at a position, read as a change from the given base, is too
+#: weak an observation to count for or against a branch on its own
+Weak = Callable[[int, str], bool]
 
 #: Scores closer than this are equal. Scores of equally supported nodes can differ only by
 #: the order of float summation (about 1e-16); any real difference in evidence is far
@@ -85,7 +85,8 @@ _BASES = frozenset("ACGT")
 @dataclass(frozen=True)
 class BranchEvidence:
     """Counts of a node's own branch states: observed as expected, observed against, not
-    observed; and how many of those observed as expected were weak observations."""
+    observed; and how many of those observed as expected were weak observations. A weak
+    observation against the branch is counted as not observed."""
 
     support: int
     conflict: int
@@ -237,40 +238,47 @@ def branch_evidence(
 ) -> BranchEvidence:
     """How the sample's observations bear on the branch from ``parent`` to ``own``.
 
-    ``weak`` is asked about each supporting state as (position, parent's state, node's
-    state); a dropped state takes the node back to rCRS's base at its position.
+    ``weak`` is asked about each substitution observed: as a change from the parent's
+    state when it supports the branch, from the node's state when it is against it (a
+    dropped state takes the node back to rCRS's base at its position). A weak observation
+    against the branch counts as unobserved, as a weak one for it counts only beside others.
     """
     added, dropped = branch_states(own, parent)
-    # (outcome, parent's state, node's state); a dropped state supports the node when the
-    # sample does not carry it
+    # (outcome, position, parent's state, node's state); a dropped state supports the node
+    # when the sample does not carry it
     outcomes = [(carries(p, k), p, _base_at(parent, p), k) for p, k in sorted(added)]
     for p, k in sorted(dropped):
         carried = carries(p, k)
         outcomes.append((None if carried is None else not carried, p, k, _base_at(own, p)))
+
+    def is_weak(outcome: Optional[bool], pos: int, before: str, after: str) -> bool:
+        if weak is None or outcome is None or not {before, after} <= _BASES:
+            return False
+        return weak(pos, before if outcome else after)
+
+    flags = [(o[0], is_weak(*o)) for o in outcomes]
     return BranchEvidence(
-        support=sum(1 for o in outcomes if o[0] is True),
-        conflict=sum(1 for o in outcomes if o[0] is False),
-        unobserved=sum(1 for o in outcomes if o[0] is None),
-        weak_support=sum(
-            1 for o, p, before, after in outcomes if o is True and weak and weak(p, before, after)
-        ),
+        support=sum(1 for o, _ in flags if o is True),
+        conflict=sum(1 for o, w in flags if o is False and not w),
+        unobserved=sum(1 for o, w in flags if o is None or (o is False and w)),
+        weak_support=sum(1 for o, w in flags if o is True and w),
     )
 
 
 def damage_like_on_few_reads(profile: AlleleProfile) -> Weak:
-    """The ``weak`` test for a profile: a C>T or G>A change from the parent's state, seen
-    on fewer than MIN_READS_FOR_DAMAGE_LIKE_SUPPORT reads, within
+    """The ``weak`` test for a profile: the base observed is a C>T or G>A change from the
+    given state, seen on fewer than MIN_READS_FOR_DAMAGE_LIKE_SUPPORT reads, within
     MAX_DAMAGE_LIKE_END_DISTANCE bases of a read end, in input the read-level damage
     filter ran on (``--damage-filter``: the user says the DNA is ancient). A site whose
     distance from the read ends was not recorded counts as near one. Modern input, and
     input without read depth, has no weak observation."""
     ancient = bool(profile.metadata.get(DAMAGE_FILTERED, False))
 
-    def weak(pos: int, before: str, after: str) -> bool:
-        if not ancient or (before, after) not in DAMAGE_CHANGES:
+    def weak(pos: int, state: str) -> bool:
+        obs = profile.get_observation(pos) if ancient else None
+        if obs is None or (state, obs.major_allele) not in DAMAGE_CHANGES:
             return False
-        obs = profile.get_observation(pos)
-        if obs is None or obs.depth is None or obs.depth >= MIN_READS_FOR_DAMAGE_LIKE_SUPPORT:
+        if obs.depth is None or obs.depth >= MIN_READS_FOR_DAMAGE_LIKE_SUPPORT:
             return False
         distance = obs.read_end_distance
         return distance is None or distance < MAX_DAMAGE_LIKE_END_DISTANCE
@@ -294,7 +302,7 @@ def place(
         scores: (node name, score), best first; must not be empty
         expected: A node's expected (position, state key) set
         carries: Whether the sample carries a (position, state key)
-        weak: Whether an observed change is too weak to be a branch's only support
+        weak: Whether an observed change is too weak to count on its own
 
     Returns:
         The placement; its node is None when not even the root is supported

@@ -21,6 +21,7 @@ from evehap.core.backoff import (
     MAX_DAMAGE_LIKE_END_DISTANCE,
     BranchEvidence,
     branch_evidence,
+    damage_like_on_few_reads,
 )
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
@@ -107,7 +108,7 @@ def test_in_modern_input_one_read_still_counts(tree_type):
 
 
 def test_weak_support_alone_does_not_support_a_branch():
-    weak = lambda pos, before, after: pos == 750  # noqa: E731
+    weak = lambda pos, state: pos == 750  # noqa: E731
     alone = branch_evidence({(750, "G")}, set(), lambda pos, key: True, weak)
     assert alone == BranchEvidence(support=1, conflict=0, unobserved=0, weak_support=1)
     assert not alone.is_supported
@@ -115,19 +116,62 @@ def test_weak_support_alone_does_not_support_a_branch():
     assert with_other.is_supported
 
 
-def test_weak_is_asked_with_the_parent_state_and_the_node_state():
+def test_a_weak_conflict_is_not_counted_against_a_branch():
+    """The other half of the rule: a damage-like change away from the node's state, on one
+    read near a read end, says no more against the branch than it would say for it."""
+    weak = lambda pos, state: pos == 750  # noqa: E731
+    evidence = branch_evidence({(750, "G"), (1438, "G")}, set(), lambda p, k: p != 750, weak)
+    assert evidence == BranchEvidence(support=1, conflict=0, unobserved=1)
+    assert evidence.is_supported
+
+
+def test_weak_is_asked_from_the_parent_state_for_support_and_the_node_state_for_conflict():
     asked = []
 
-    def weak(pos: int, before: str, after: str) -> bool:
-        asked.append((pos, before, after))
+    def weak(pos: int, state: str) -> bool:
+        asked.append((pos, state))
         return False
 
     parent = {(4104, "G"), (9540, "C")}
     own = {(9540, "T")}  # changes 9540 C>T; drops 4104G, so 4104 goes back to rCRS's A
     branch_evidence(own, parent, lambda pos, key: pos == 9540 or None, weak)
-    assert sorted(asked) == [(9540, "C", "T")]
+    assert asked == [(9540, "C")]
+    asked.clear()
     branch_evidence(own, parent, lambda pos, key: False, weak)
-    assert (4104, "G", "A") in asked
+    # 9540 is not T: a conflict, asked from the node's T; 4104 does not carry the parent's
+    # G: support, asked from the parent's G
+    assert sorted(asked) == [(4104, "G"), (9540, "T")]
+
+
+def _one_read(base: str, depth: int = 1, end_distance: int = 2) -> AlleleProfile:
+    profile = AlleleProfile(sample_id="s", source_format="BAM")
+    profile.metadata[DAMAGE_FILTERED] = True
+    profile.add_observation(
+        AlleleObservation(
+            position=750,
+            ref_allele="A",
+            alleles={base: 1.0},
+            depth=depth,
+            read_end_distance=end_distance,
+        )
+    )
+    return profile
+
+
+@pytest.mark.parametrize(
+    ("seen", "state", "depth", "end_distance", "weak"),
+    [
+        ("A", "G", 1, 2, True),  # G>A on one read near an end
+        ("T", "C", 1, 2, True),  # C>T
+        ("A", "C", 1, 2, False),  # not a deamination change
+        ("G", "A", 1, 2, False),  # A>G is not one either
+        ("A", "G", 2, 2, False),  # two reads
+        ("A", "G", 1, 42, False),  # in the read's interior
+    ],
+)
+def test_damage_like_on_few_reads_reads_the_observed_base(seen, state, depth, end_distance, weak):
+    test = damage_like_on_few_reads(_one_read(seen, depth, end_distance))
+    assert test(750, state) is weak
 
 
 @pytest.mark.parametrize(
