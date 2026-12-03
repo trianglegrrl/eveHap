@@ -109,6 +109,14 @@ Made by the owner on 2026-12-03, after the review of the back-off round 2 and ad
   report the other model's numbers instead. Only the message changes: it names the model that measured
   nothing and, when the other model counted bases, says how many and that `--library-type` will report
   them. The case needs a file of a handful of reads, where any rate would be noise.
+- **The confidence is printed to three decimals in every format, JSON included (G13)**, and the quality
+  label is read from that printed value, so a number and its label cannot disagree. The changelog says so.
+- **An HSD range field with a stray comma before `;` (`16024,;16569`) is read as two positions (A6)**,
+  provided the review of that change finds it safe: it is not a lost range dash.
+- **A root call is "high" only when every site that confirms the root was observed (A26);** otherwise it
+  is capped like a backed-off call.
+- **The root's difference limit scales with the share of the genome observed (A32)**, so that a distant
+  sample with part of its sites missing is not called the root. To do after the review of the root rule.
 
 Open, for the owner:
 
