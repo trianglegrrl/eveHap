@@ -283,7 +283,7 @@ class HSDAdapter(InputAdapter):
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
         variant_positions, inserted, skipped = self._read_polymorphisms(
-            sample_data.get("polymorphisms", []), observed_range or frozenset()
+            sample_data.get("polymorphisms", []), observed_range
         )
         # HSD lists insertions like any variant: an observed anchor without one has none
         profile.observes_insertions = True
@@ -299,14 +299,16 @@ class HSDAdapter(InputAdapter):
         return profile
 
     def _read_polymorphisms(
-        self, polymorphisms: List[str], observed_range: FrozenSet[int]
+        self, polymorphisms: List[str], observed_range: Optional[FrozenSet[int]]
     ) -> Tuple[Dict[int, AlleleObservation], Dict[int, Dict[int, str]], int]:
         """Substitution and deletion observations by position, inserted bases by anchor and
         index, and the number of polymorphisms skipped (unreadable or outside 1-16569).
 
-        A deletion is moved towards its 3'-most placement only across unlisted positions
-        inside ``observed_range`` (empty when the line gives no range), the only ones known
-        to be reference (TASKS.md A24).
+        A deletion is moved towards its 3'-most placement across unlisted positions inside
+        ``observed_range``, the only ones known to be reference, never outside it. With no
+        range (None) it is moved across any unlisted position: reporting a deletion means
+        that stretch was sequenced, so only a variant listed on the line stops it
+        (TASKS.md A24, owner decision of 2026-12-03).
         """
         rcrs = rcrs_sequence()
         variants: Dict[int, AlleleObservation] = {}
@@ -342,7 +344,9 @@ class HSDAdapter(InputAdapter):
                 alleles={DELETED: 1.0},
                 source=self.format_name,
             )
-        outside = frozenset(range(1, MTDNA_LENGTH + 1)) - observed_range
+        outside: FrozenSet[int] = frozenset()
+        if observed_range is not None:
+            outside = frozenset(range(1, MTDNA_LENGTH + 1)) - observed_range
         return right_align_deleted(variants, rcrs, True, outside), inserted, skipped
 
     def _observations(

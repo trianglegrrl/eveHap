@@ -1,5 +1,5 @@
-"""An HSD deletion moves to its 3'-most placement only through the declared range
-(TASKS.md A24).
+"""An HSD deletion moves to its 3'-most placement only through the declared range, or
+through unlisted positions when the line has no range (TASKS.md A24).
 
 Unlisted positions are reference only inside the range (A6), so a deletion is shifted
 across them only there. rCRS 568-573 is a run of six C: ``568d`` belongs at 573, the
@@ -45,18 +45,25 @@ def test_deletion_at_the_range_edge_stays_inside_the_range(tmp_path: Path) -> No
     assert not {571, 572, 573} & profile.covered_positions
 
 
-def test_deletion_without_a_range_stays_where_it_is_written(tmp_path: Path) -> None:
-    """No range: only the listed polys are observed, so nothing justifies a shift."""
+def test_deletion_without_a_range_moves_to_the_tree_placement(tmp_path: Path) -> None:
+    """No range: reporting the deletion means the repeat was sequenced, so it is moved to
+    the tree's placement (owner decision, 2026-12-03). Before: left at 568."""
     profile = _profile(tmp_path, "?")
     assert _alleles(profile) == {
-        568: DELETED,
+        568: None,
         569: None,
         570: None,
         571: None,
         572: None,
-        573: None,
+        573: DELETED,
     }
-    assert profile.covered_positions == {568}
+    assert profile.covered_positions == {573}
+
+
+def test_deletion_without_a_range_stops_at_a_listed_variant(tmp_path: Path) -> None:
+    """A variant listed on the line is in the way: 568d stops at 570, before 571T."""
+    profile = _profile(tmp_path, "?", "568d\t571T")
+    assert _alleles(profile) == {568: None, 569: None, 570: DELETED, 571: "T", 572: None, 573: None}
 
 
 def test_range_deletion_at_the_edge(tmp_path: Path) -> None:
