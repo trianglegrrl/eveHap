@@ -128,6 +128,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   bare-position polys. The RSRS file mixes two `!` conventions (866 revert-to-root, 305 resulting-state).
   Fix: parse `!`/`!!`, build each node's expected state by replaying its path, fail the load on any
   unparsed poly, and test that parsed equals total.
+  _Progress:_ done on `review-fixes`: every poly parses (one grammar, load fails on anything else) and each
+  node's expected state is its path replayed (3afcd84). Back mutations with nothing earlier on the path to
+  revert are listed once at load as `Phylotree.unresolved_back_mutations` and printed by `evehap info
+  tree.xml`, with no warning: none on rcrs; 8 on rsrs (16233C! x6, 1438A! on D5a2, 5899.1C! on L3x1a1).
+  Replay reads them as setting their letter. Left: whether those 8 are tree errors (ask PhyloTree).
 - [ ] **A9** The mitoLeaf tree is mis-parsed _(PG, PD, AI; reviewer-verified)_  
   `phylotree.py:217-300`: 1,484 of 18,114 tokens dropped (688 `A263` reversions, 339 `8281-` deletions,
   about 450 IUPAC); `-5899.1` becomes position -5899; `315.1c` becomes an insertion of `1c`. Truth `H`,
@@ -140,9 +145,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   cases: `C4 -> C4a'b'c`, `H1c -> H1c15`. Where the inserted base differs (`42.1G`) the node can never be
   found. HSD stores `+C`, which matches nothing. Fix: insertions as their own event; each adapter emits
   them; score them only for inputs that can observe them.
+  _Progress:_ done (3c59c58): insertions are keyed (anchor, index, bases) and scored only where the input
+  can show them. Insertions in the tree and in every adapter are now right-aligned to one placement
+  (8082455). Left: BAM still never reports insertions (A13); `.X` insertions are unscored and the depth
+  bonus still counts them (A22).
 - [ ] **A11** The rCRS sequence cannot be called `H2a2a1` on the rCRS tree _(PR, PG, PD, AI; reviewer-verified; lead reproduced)_  
   `classifier.py:251-252`: a node with no expected mutations scores 0. The bundled `rCRS.fasta` gives
   `H77 0.0713 low`. Fix: score an empty expected set by the sample's unexplained variants. Do with A10.
+  _Progress:_ done (b9115c5): the root (no expected states) is scored on evidence, the weighted fraction of
+  informative positions the sample shows as reference; no evidence scores 0 and the depth bonus is not added
+  to a zero score. rCRS.fasta is `H2a2a1 1.0000 high` on both trees; cov2pct.bam went `H2a2a1 0.3000 high`
+  -> `0.0124 low`; an HSD with only 16519C went `H2a2a1 0.3000 high` -> `NA`. Left: no minimum-evidence
+  rule for other nodes (A1).
 - [ ] **A12** Consumer-array input discards most probes and over-calls _(PD, PG, AI; reviewer-verified on synthetic files)_  
   `microarray.py:184-225, 248`: `rsid_only=True` drops every `i*` probe and the CLI cannot change it;
   `ref_allele="N"` makes every genotyped position a variant; a comma-separated file or a `chrM` chromosome
@@ -154,6 +168,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   puts the 9-bp deletion at 8271-8280 and B4 is called `R+16189 high`. `count_coverage` ignores CIGAR `D`
   and `I`. HSD records `8281-8289d` at 8281 only. Fix: normalise indels to PhyloTree placement (3' shift or
   Haplogrep's `rules.csv`), expand ranges, read CIGAR indels.
+  _Progress:_ deletions and insertions are moved to their 3'-most placement against rCRS in the tree and in
+  VCF, FASTA and HSD input (`core/indels.py`, `adapters/deletions.py`; 8082455); a deletion is only moved
+  across positions the sample shows as reference. Range deletions delete every position, in the tree and
+  HSD (f55b8af). Left-aligned VCF of every node with an indel on its path: rcrs 1569 -> 1611/1611, rsrs 1256
+  -> 1301/1301; FASTA sample of 400: rcrs 395 -> 399, rsrs 392 -> 399. Left: BAM CIGAR indels; the FASTA
+  aligner's non-equivalent placements (A21).
 - [ ] **A14** Damage estimation and filtering use the wrong substitution on reverse-strand reads _(PG, PR, PD, AI; reviewer-verified)_  
   `damage.py:111-131, 292-342`: reverse reads are tested for C>T at the right end, so half the signal is
   missed (30% simulated prints 9-14%; all-reverse reads print 0.15%, "modern DNA"). A BAM without MD tags,
@@ -171,6 +191,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   medium`; no sample can reach confidence 1.0 and the quality label tracks distance from rCRS.
   `README.md:300` says translation is automatic; nothing does it. Fix: convert the sample to RSRS-relative
   variants (the 52 differences) or the tree to rCRS polarity at load.
+  _Progress:_ done: the tree is read in rCRS polarity from its root sequence (3afcd84, 3f6e9ce). The root
+  is now chosen by evidence, not by the top node's name: the root whose forward substitutions least often
+  repeat the state already present (rcrs tree 20 of 16,429 vs 1,337; rsrs 0 of 11,801 vs 216); a tree
+  fitting neither (over 0.5%) fails the load. The RSRS differences ship as `RSRS_ROOT_DIFFERENCES`
+  (e83374c). Left: a tree without H2a2a1 still cannot be verified (warning).
 - [ ] **A17** The score is not the documented Kulczynski measure, and differs by input format _(PR, PD, AI; reviewer-verified)_  
   `classifier.py:316-321`: fewer than 1,000 observations selects 0.33/0.67, so every VCF and HSD is scored
   as "microarray". `:73-80`: `rstrip("!")` overwrites 151 forward weights with back-mutation weights
@@ -192,6 +217,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `phylotree.py:190, 483-492`: `Phylotree.hotspots` is always empty. Toggling 3 of {16519, 152, 195, 146,
   16311, 16189, 16129, 150} gives 6 wrong "high" calls in 100. Fix: load Haplogrep's hotspot list from the
   tree YAML and exclude those polys from scoring.
+- [ ] **A21** FASTA: the aligner's indel placement is not always equivalent to the tree's _(lead; found in A13 work)_  
+  Around 57/60 and 309/315 the alignment of a node's sequence puts a gap or insertion where no shift of the
+  tree's indel reproduces it, so normalisation cannot meet: R0a+60.1T (rcrs), T2f, M62b1a1 (rsrs) and N9b4
+  are not exact from FASTA (`tests/test_truth/test_indel_placement.py`, strict xfail). Fix: realign
+  locally around homopolymers against rCRS, or compare sequences rather than placements in those windows.
+- [ ] **A22** The depth bonus counts polys the profile cannot evaluate _(lead; found in A11/A13 work)_  
+  `classifier.py` adds 0.00001 per path mutation, including unscored `.X` insertions and insertions on BAM
+  or array input. A child defined only by those ties its parent on evidence and wins on depth: U5a2b (both
+  trees) and U4a1a (rsrs) from indexed VCF; on BAM or array input the same happens to insertion-defined
+  children (H1a3a, C4 and others). Fix: count only mutations the profile evaluated. Belongs with A1.
+- [ ] **A23** A GT 0 and a GT 1 record at one VCF position: ALT wins _(lead; reproduced)_  
+  Two records at 73 (A>G), one GT 0 and one GT 1, give `{'G': 1.0}` in either order. Fix: a conflict
+  makes the position unobserved, as for an SNP inside a called deletion.
 
 ## B. Crashes, silent failures and input handling
 
@@ -244,6 +282,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   htslib messages reach stderr under `-q`; a list-valued JSON tree gives `'list' object has no attribute
   'get'`; a deep JSON hits the recursion limit; `--top-n -5` is accepted. Fix: validate, translate, add
   `--debug`.
+- [ ] **B13** An HSD insertion anchor out of range drops the sample _(lead; reproduced)_  
+  `s 1-16569 ? 73G 16600.1A` prints `Error: Insertion anchor 16600 out of range` and `No samples
+  successfully classified`, exit 1. Fix: skip and report the poly, as out-of-range deletions are.
+- [ ] **B14** `damage.filter_profile` and `core/reference.py` copy profiles without the new fields _(lead; by reading)_  
+  `damage.py:164`, `reference.py:151` build a fresh `AlleleProfile` with id, format and metadata only:
+  `insertions`, `observes_insertions`, `unobserved_positions`, `assumes_full_coverage`,
+  `coverage_is_measured` and `input_warnings` are lost, so a copied profile scores insertions and no-calls
+  differently from the original. Fix: one copy function on the profile, used by both.
 
 ## C. Validation
 
@@ -307,6 +353,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   rename, a deadline, non-zero exit.
 - [ ] **E3** Strip and normalise node names at load _(PD, PG; reviewer-verified)_  
   214 RSRS names end in a space (`'L3b1a+152C! '`); some carry typographic quotes (`M4’’67`).
+  _Progress:_ done (e89f859); `Phylotree.get_haplogroup` now applies the same normalisation to its
+  argument (e47183b). Output mutation lists use one notation (`73G`, `8281d`, `2232.1A`, no `!`). Left:
+  the mitoLeaf JSON loader (A9).
 - [ ] **E4** One copy of the data, inside the package _(SR, AI; reviewer-verified)_  
   `data/` (6.9 MB) duplicates `evehap/data/`; `tree.xml` equals `tree-rcrs.xml`; three copies of rCRS under
   different contig names; an orphan `RSRS.fasta.fai`. Remove root `data/`; move test-only files to `tests/`.
