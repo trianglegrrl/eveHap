@@ -165,3 +165,18 @@ def measure_libraries(
     stats = {library: c.stats() for library, c in counts.items()}
     require_measured(stats[DOUBLE_STRANDED], bam_path)
     return stats, fit.fit()
+
+
+def fit_library(bam_path: str, max_reads: int = DEFAULT_MAX_READS) -> LibraryFit:
+    """Which library type the damage fits, without the estimate: one pass over the same
+    sampled reads as ``measure_libraries``. Used by ``classify --damage-filter`` to warn
+    when the fit disagrees with ``--library-type``; the filter's own read loop cannot give
+    it, since it drops the terminal bases the fit counts.
+
+    Raises:
+        FileNotFoundError: If the file does not exist
+        ValueError: If there is no rCRS mtDNA contig
+    """
+    fit = _FitCounts()
+    count_reads(bam_path, (fit,), max_reads)
+    return fit.fit()

@@ -1,0 +1,114 @@
+"""``classify --damage-filter`` warns when the damage fits the other library type (TASKS.md H6).
+
+The filter drops what ``--library-type`` says deamination looks like. On single-stranded
+data filtered as double-stranded (the default) it leaves the T at a forward read's right
+end, which is damage; the owner's decision is a warning only: the library fit is measured
+(``evehap.core.library_fit``) and, when it names the other library, the result carries
+LIBRARY_MISMATCH and a line goes to stderr. Nothing is switched; "cannot tell" is silent.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Optional
+
+import pytest
+from click.testing import CliRunner
+
+from evehap.cli import main
+from evehap.core.library import DOUBLE_STRANDED, SINGLE_STRANDED
+from tests.truth.bam_writer import write_damaged_bam
+from tests.truth.haplotype import all_haplotypes
+
+FIXTURE = Path(__file__).parent.parent / "fixtures" / "ERR1341839.chrM.bam"
+WARNING = "LIBRARY_MISMATCH"
+# Few enough reads (0.05x of 50 bp) that the fit cannot tell
+THIN_DEPTH = 0.05
+
+
+def _bam(path: Path, single_stranded: bool, depth: float = 3.0) -> Path:
+    hap = all_haplotypes("rcrs")["H2a2a1"]
+    return write_damaged_bam(path, hap, depth=depth, seed=5, single_stranded=single_stranded)
+
+
+@pytest.fixture(scope="module")
+def bams(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    d = tmp_path_factory.mktemp("mismatch")
+    return {
+        "ds": _bam(d / "ds.bam", False),
+        "ss": _bam(d / "ss.bam", True),
+        "thin": _bam(d / "thin.bam", True, depth=THIN_DEPTH),
+    }
+
+
+def _classify(bam: Path, library: Optional[str], damage_filter: bool = True):
+    args = ["classify", str(bam), "--tree-type", "rcrs", "-q", "--output-format", "json"]
+    if damage_filter:
+        args.append("--damage-filter")
+    if library is not None:
+        args += ["--library-type", library]
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, result.output
+    (row,) = json.loads(result.stdout)
+    return row, result.stderr
+
+
+@pytest.mark.parametrize(
+    "data, library",
+    [("ds", None), ("ds", DOUBLE_STRANDED), ("ss", SINGLE_STRANDED)],
+)
+def test_no_warning_when_the_fit_agrees(bams: dict, data: str, library: Optional[str]) -> None:
+    row, stderr = _classify(bams[data], library)
+    assert WARNING not in row["warnings"]
+    assert "--library-type" not in stderr
+
+
+@pytest.mark.parametrize(
+    "data, library, fitted",
+    [
+        ("ss", None, SINGLE_STRANDED),
+        ("ss", DOUBLE_STRANDED, SINGLE_STRANDED),
+        ("ds", SINGLE_STRANDED, DOUBLE_STRANDED),
+    ],
+)
+def test_warning_when_the_fit_names_the_other_library(
+    bams: dict, data: str, library: Optional[str], fitted: str
+) -> None:
+    row, stderr = _classify(bams[data], library)
+    assert WARNING in row["warnings"]
+    assert f"fits a {fitted} library" in stderr
+    assert f"--library-type {library or DOUBLE_STRANDED}" in stderr
+
+
+def test_the_warning_switches_nothing(bams: dict) -> None:
+    """The run that warns masks what the library it was given says, not the fitted one."""
+    warned, _ = _classify(bams["ss"], DOUBLE_STRANDED)
+    as_given, _ = _classify(bams["ss"], None)
+    keys = ("haplogroup", "confidence", "damage_masked_bases")
+    assert {k: warned[k] for k in keys} == {k: as_given[k] for k in keys}
+    refitted, _ = _classify(bams["ss"], SINGLE_STRANDED)
+    assert refitted["damage_masked_bases"] != warned["damage_masked_bases"]
+
+
+def test_no_warning_when_the_fit_cannot_tell(bams: dict) -> None:
+    row, stderr = _classify(bams["thin"], DOUBLE_STRANDED)
+    assert WARNING not in row["warnings"]
+    assert "--library-type" not in stderr
+
+
+def test_no_fit_without_the_damage_filter(bams: dict) -> None:
+    row, stderr = _classify(bams["ss"], None, damage_filter=False)
+    assert WARNING not in row["warnings"]
+    assert "--library-type" not in stderr
+
+
+@pytest.mark.skipif(not FIXTURE.exists(), reason="no fixture")
+def test_err1341839_fits_single_stranded_and_the_default_run_warns() -> None:
+    """ERR1341839's damage fits a single-stranded library (15 of 16 bases against 0 of 2,
+    ``evehap damage``); the default double-stranded run warns, a single-stranded one not."""
+    row, stderr = _classify(FIXTURE, None)
+    assert WARNING in row["warnings"]
+    assert f"fits a {SINGLE_STRANDED} library" in stderr
+    row, _ = _classify(FIXTURE, SINGLE_STRANDED)
+    assert WARNING not in row["warnings"]

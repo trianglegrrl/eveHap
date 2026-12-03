@@ -45,6 +45,10 @@ QC_WARNINGS = {
         "The tree has no node equal to the RSRS, so it was rooted at its top node; "
         "ancestors and back-off follow the file's own rooting"
     ),
+    "LIBRARY_MISMATCH": (
+        "With --damage-filter: the read-end damage fits the other library type than "
+        "--library-type (see evehap damage); the filter used --library-type as given"
+    ),
     "NO_SUPPORTED_NODE": (
         "No haplogroup on the best-scoring path has an observed defining site - no "
         "haplogroup called"

@@ -19,11 +19,14 @@ from evehap.adapters.vcf import VCFAdapter
 from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
-from evehap.core.library_fit import measure_libraries
+from evehap.core.library_fit import CANNOT_TELL, fit_library, measure_libraries
 from evehap.core.phylotree import Phylotree
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 from evehap.output import damage_report
 from evehap.output.result import HaplogroupResult, format_coverage
+
+# Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
+LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
 
 # Default data paths (relative to package)
 PACKAGE_DIR = Path(__file__).parent
@@ -440,6 +443,8 @@ def classify(
 
             # Classify
             result = classifier.classify(profile)
+            if dmg_filter is not None:
+                _warn_on_library_mismatch(input_file, dmg_filter.library, result)
             results.append(result)
 
             if not quiet and result.damage_filtered:
@@ -492,6 +497,25 @@ def _require_reads(option: str, input_files: tuple, input_format: str) -> None:
                 f"{option} needs reads: it works on BAM/CRAM input only, and "
                 f"{input_file} is {fmt}"
             )
+
+
+def _warn_on_library_mismatch(path: str, library: str, result: HaplogroupResult) -> None:
+    """Add LIBRARY_MISMATCH and say so on stderr when the damage fits the other library
+    type (TASKS.md H6). A warning only: the filter keeps the library it was given, and a
+    fit that cannot tell says nothing."""
+    try:
+        fitted = fit_library(path).verdict
+    except (OSError, ValueError) as e:
+        click.echo(f"  Warning: library fit not measured: {e}", err=True)
+        return
+    if fitted in (CANNOT_TELL, library):
+        return
+    result.warnings.append(LIBRARY_MISMATCH)
+    click.echo(
+        f"  Warning: {result.sample_id}: the damage fits a {fitted} library, not "
+        f"--library-type {library}; filtered as {library} (see evehap damage)",
+        err=True,
+    )
 
 
 def format_output(results: List[HaplogroupResult], fmt: str) -> str:

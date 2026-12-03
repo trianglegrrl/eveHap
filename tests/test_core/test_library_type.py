@@ -181,9 +181,11 @@ def _spurious(hap: Haplotype, extras: Sequence[str]) -> int:
 
 class TestClassify:
     def _run(self, bam: str, *extra: str) -> tuple:
+        """(exit code, stdout and stderr, stdout alone): a library-type mismatch warning
+        goes to stderr (LIBRARY_MISMATCH)"""
         args = ["classify", bam, "--tree-type", "rcrs", "-q", "--output-format", "json"]
         result = CliRunner().invoke(main, [*args, *extra])
-        return result.exit_code, result.output
+        return result.exit_code, result.output, result.stdout
 
     def test_single_stranded_filter_removes_the_damage_the_default_keeps(
         self, tmp_path: Path
@@ -196,18 +198,18 @@ class TestClassify:
         )
         spurious = {}
         for library in ("double-stranded", "single-stranded"):
-            code, out = self._run(bam, "--damage-filter", "--library-type", library)
+            code, out, stdout = self._run(bam, "--damage-filter", "--library-type", library)
             assert code == 0, out
-            spurious[library] = _spurious(hap, json.loads(out)[0]["extra_mutations"])
+            spurious[library] = _spurious(hap, json.loads(stdout)[0]["extra_mutations"])
         assert spurious["single-stranded"] < spurious["double-stranded"]
         assert spurious["single-stranded"] <= 1
 
     def test_library_type_needs_the_damage_filter(self, ss_bams: dict) -> None:
-        code, out = self._run(ss_bams["mixed"], "--library-type", "single-stranded")
+        code, out, _ = self._run(ss_bams["mixed"], "--library-type", "single-stranded")
         assert code == 2 and "--library-type" in out and "--damage-filter" in out
 
     def test_library_type_needs_reads(self, tmp_path: Path) -> None:
         vcf = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", all_haplotypes("rcrs")["H2a2a1"])
         extra = ("--damage-filter", "--library-type", "single-stranded")
-        code, out = self._run(str(vcf), *extra)
+        code, out, _ = self._run(str(vcf), *extra)
         assert code == 2 and "BAM" in out
