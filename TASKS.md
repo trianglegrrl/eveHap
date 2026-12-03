@@ -96,9 +96,13 @@ Made by the owner on 2026-12-03, after the review of the back-off round 2 and ad
 - **`classify --damage-filter` warns when the measured fit disagrees with `--library-type` (H6).** A
   warning only; nothing switches.
 
-Open, for the owner:
+- **The root is `NA` unless it is positively supported (A26):** a root reached because nothing below it had
+  evidence is not a call; the root is reported only when the sites defining the branches just below it
+  were observed and the sample is ancestral at them (the RSRS itself).
+- **A library's signal counts as absent only when measured on at least 10 bases (H6)**, as for naming one;
+  ERR1341839 becomes "cannot tell".
 
-- **The root as a call (A26).**
+Open, for the owner:
 
 - **Which reduced list gates 1.0.0.** yallHap shipped 2.0.0 after a reduced list; the same choice applies
   here once A is done.
