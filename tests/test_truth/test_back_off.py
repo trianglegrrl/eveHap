@@ -16,6 +16,7 @@ from pathlib import Path
 import pysam
 import pytest
 
+from evehap.core.reported import CONFIDENCE_DECIMALS
 from tests.truth.bam_writer import write_bam
 from tests.truth.cli import CallRow, classify
 from tests.truth.floors import placements
@@ -179,5 +180,6 @@ def test_a_backed_off_call_is_no_more_certain_than_the_best_scoring_node(
     assert result["haplogroup"] == call
     assert "BACKED_OFF" in result["warnings"]
     best = max(score for _, score in result["alternative_haplogroups"])
-    assert 0 < result["confidence"] <= best
+    # The confidence is reported at the step it is printed in (TASKS.md G13)
+    assert 0 < result["confidence"] <= round(best, CONFIDENCE_DECIMALS)
     assert result["quality"] != "high"

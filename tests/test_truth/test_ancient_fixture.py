@@ -32,6 +32,7 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
+from evehap.core.reported import CONFIDENCE_DECIMALS
 
 BAM = Path(__file__).parent.parent / "fixtures" / "ERR1341839.chrM.bam"
 pytestmark = pytest.mark.skipif(not BAM.exists(), reason="no fixture")
@@ -50,7 +51,8 @@ def test_err1341839_is_l3_4_6_scored_on_its_own_branch(tree_type, best):
     row = _classify(tree_type)
     assert row["haplogroup"] == "L3'4'6"
     assert row["alternative_haplogroups"][0][1] == pytest.approx(best)
-    assert row["confidence"] == pytest.approx(0.3 * best)
+    # Reported at the step it is printed in (TASKS.md G13)
+    assert row["confidence"] == round(0.3 * best, CONFIDENCE_DECIMALS)
     assert row["quality"] == "low"
     assert "BACKED_OFF" in row["warnings"]
 

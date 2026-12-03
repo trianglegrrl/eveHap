@@ -48,12 +48,14 @@ COVERAGE_FACTORS = ((0.50, 1.0), (0.25, 0.7), (0.10, 0.5), (0.0, 0.3))
 #: real data.
 BACKED_OFF_MAX_QUALITY = "medium"
 
-#: The finest step a confidence is printed in: text shows a percentage to one decimal (TSV
-#: four decimals, JSON in full)
+#: The step a confidence is reported in: text shows a percentage to one decimal. TSV
+#: (four decimals) and JSON print the same rounded value, and the quality label is read
+#: from it, so a confidence printed 0.7000 is never labelled below 0.7 (TASKS.md G13)
 CONFIDENCE_PRINT_STEP = 0.001
+CONFIDENCE_DECIMALS = 3
 #: Highest confidence of a backed-off call: one printed step below HIGH_QUALITY_SCORE, so
 #: the number, like its label, never reads as "high" in any output format (TASKS.md G9)
-BACKED_OFF_MAX_CONFIDENCE = round(HIGH_QUALITY_SCORE - CONFIDENCE_PRINT_STEP, 3)
+BACKED_OFF_MAX_CONFIDENCE = round(HIGH_QUALITY_SCORE - CONFIDENCE_PRINT_STEP, CONFIDENCE_DECIMALS)
 
 #: Mean read depth below which LOW_DEPTH is raised; coverage below which LOW_COVERAGE is
 LOW_DEPTH = 10
@@ -134,7 +136,7 @@ def placed_result(
     # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
     backed_off = called not in placement.tied
     score = backed_off_score(own, scores[0][1]) if backed_off else node_score
-    confidence = coverage_adjusted(score, profile.coverage_fraction())
+    confidence = round(coverage_adjusted(score, profile.coverage_fraction()), CONFIDENCE_DECIMALS)
     if backed_off:
         confidence = min(confidence, BACKED_OFF_MAX_CONFIDENCE)
     # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)

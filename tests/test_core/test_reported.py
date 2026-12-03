@@ -142,3 +142,30 @@ def test_every_text_output_prints_a_confidence_alike():
     )
     assert "confidence: 89.9%," in QCReport([result]).to_text()
     assert "Confidence: 89.9%" in format_output([result], "text")
+
+
+@pytest.mark.parametrize(
+    ("score", "covered", "label"),
+    [
+        # 0.9999999999999999 x 0.7 is 0.6999999999999998, printed 0.7000 (TASKS.md G13)
+        (0.9999999999999999, 6000, "medium"),
+        (1.0, 6000, "medium"),
+        # 0.8999999999999999 x 1.0 is printed 0.9000
+        (0.8999999999999999, 16569, "high"),
+        (0.6994, 16569, "low"),
+    ],
+)
+def test_the_label_is_that_of_the_confidence_printed(score, covered, label):
+    """A call printed 0.7000 is never "low": the confidence is reported at the step it is
+    printed in, and labelled from that value, in every output format."""
+    tree, _ = _tree_and_parents("rcrs")
+    profile = AlleleProfile(sample_id="s", source_format="FASTA")
+    rcrs = rcrs_sequence()
+    for pos in range(1, covered + 1):
+        profile.add_observation(AlleleObservation(pos, rcrs[pos - 1], {rcrs[pos - 1]: 1.0}))
+    placement = Placement(node=tree.nodes["H"], start="H", best="H", tied=("H",))
+    result = placed_result(profile, tree, placement, [("H", score)], score, NO_EVIDENCE)
+    assert result.quality == label
+    printed = float(result.to_tsv_row().split("\t")[2])
+    assert json.loads(format_output([result], "json"))[0]["confidence"] == printed
+    assert quality(printed) == label
