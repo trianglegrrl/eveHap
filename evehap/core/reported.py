@@ -11,7 +11,8 @@ on the lineage shares them, and they made a vague call look more certain than a 
 (the lineage's fraction printed 71 "high" ancestor calls against 34 exact ones on the
 reviewer's damaged ~1x BAMs). Two caps keep the call from looking more certain than the
 evidence that ranked the candidates: the score is at most the best-scoring node's own
-score, and the quality is at most "medium", since the best-scoring node was not supported.
+score, and the quality is at most "medium", since the best-scoring node was not supported;
+the number is kept below the "high" threshold too, so a filter on it agrees with the label.
 The formula is A17's to change, the label G1's.
 """
 
@@ -46,6 +47,13 @@ COVERAGE_FACTORS = ((0.50, 1.0), (0.25, 0.7), (0.10, 0.5), (0.0, 0.3))
 #: against 17 of 218); with this cap, none where the back-off decides. Not derived from
 #: real data.
 BACKED_OFF_MAX_QUALITY = "medium"
+
+#: The finest step a confidence is printed in: text shows a percentage to one decimal (TSV
+#: four decimals, JSON in full)
+CONFIDENCE_PRINT_STEP = 0.001
+#: Highest confidence of a backed-off call: one printed step below HIGH_QUALITY_SCORE, so
+#: the number, like its label, never reads as "high" in any output format (TASKS.md G9)
+BACKED_OFF_MAX_CONFIDENCE = round(HIGH_QUALITY_SCORE - CONFIDENCE_PRINT_STEP, 3)
 
 #: Mean read depth below which LOW_DEPTH is raised; coverage below which LOW_COVERAGE is
 LOW_DEPTH = 10
@@ -127,6 +135,8 @@ def placed_result(
     backed_off = called not in placement.tied
     score = backed_off_score(own, scores[0][1]) if backed_off else node_score
     confidence = coverage_adjusted(score, profile.coverage_fraction())
+    if backed_off:
+        confidence = min(confidence, BACKED_OFF_MAX_CONFIDENCE)
     # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)
     label = backed_off_quality(confidence) if backed_off else quality(confidence)
     result = HaplogroupResult(

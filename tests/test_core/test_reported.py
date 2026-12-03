@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
+from evehap.cli import format_output
 from evehap.core.backoff import BranchEvidence, Placement
 from evehap.core.classifier import KulczynskiScorer
 from evehap.core.profile import AlleleProfile
@@ -16,6 +19,8 @@ from evehap.core.reported import (
     placed_result,
     quality,
 )
+from evehap.core.profile import AlleleObservation
+from evehap.core.roots import rcrs_sequence
 from tests.test_core.test_backoff import _tree_and_parents
 
 NO_EVIDENCE = BranchEvidence(support=0, conflict=0, unobserved=0)
@@ -99,3 +104,26 @@ def test_every_backed_off_call_names_where_the_back_off_started(
     assert "BACKED_OFF" in result.warnings
     assert result.backed_off_from == backed_off_from
     assert result.best_haplogroups == list(tied)
+
+
+@pytest.mark.parametrize("own_support", [4, 1])
+def test_a_backed_off_confidence_prints_below_high_in_every_format(own_support):
+    """The label of a backed-off call is at most "medium"; its number was not capped and
+    printed up to 0.98 (review-g pertvcf g01076 D4j3a 0.982 medium), which a filter on the
+    number reads as "high" (TASKS.md G9). Full coverage, own branch all as expected, best
+    node scoring 1.0: below 0.9 in text, TSV and JSON alike."""
+    tree, _ = _tree_and_parents("rcrs")
+    profile = AlleleProfile(sample_id="s", source_format="BAM")
+    rcrs = rcrs_sequence()
+    for pos in range(1, len(rcrs) + 1):
+        profile.add_observation(AlleleObservation(pos, rcrs[pos - 1], {rcrs[pos - 1]: 1.0}))
+    placement = Placement(node=tree.nodes["H"], start="H1a", best="H1a", tied=("H1a",))
+    own = BranchEvidence(support=own_support, conflict=0, unobserved=0)
+    result = placed_result(profile, tree, placement, [("H1a", 1.0)], 0.0, own)
+    assert result.quality == "medium"
+    assert result.confidence < 0.9
+    assert float(result.to_tsv_row().split("\t")[2]) < 0.9
+    assert json.loads(format_output([result], "json"))[0]["confidence"] < 0.9
+    text = format_output([result], "text")
+    (line,) = [ln for ln in text.splitlines() if "Confidence:" in ln]
+    assert float(line.split()[-1].rstrip("%")) < 90.0
