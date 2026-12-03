@@ -81,6 +81,18 @@ def test_vcf_deletion_does_not_move_across_the_samples_own_substitution(tmp_path
     assert profile.get_allele(16188) == "T"
 
 
+def test_left_aligned_vcf_deletion_moves_up_to_the_samples_own_substitution(tmp_path):
+    """N9b4 as bcftools norm writes it: the C deleted at 16184, the first of the sample's
+    C run 16184-16187. It moves to 16187, where the tree has it, and no further."""
+    records = [
+        VcfRecord(16183, R[16182:16184], R[16182], ("1",)),
+        VcfRecord(16188, "C", "T", ("1",)),
+    ]
+    profile = _vcf_profile(tmp_path, records)
+    assert _deleted(profile) == (16187,)
+    assert profile.get_allele(16188) == "T"
+
+
 def test_vcf_insertion_is_read_at_its_3prime_placement():
     assert inserted_bases(56, "A", "AT") == (60, "T")  # 60.1T written left-aligned
     assert inserted_bases(302, "A", "ACC") == (309, "CC")

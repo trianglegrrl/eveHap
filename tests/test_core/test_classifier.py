@@ -12,6 +12,7 @@ from evehap.core.classifier import (
 )
 from evehap.core.phylotree import Mutation, PhyloNode, Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.roots import rcrs_sequence
 from evehap.output.result import HaplogroupResult
 
 
@@ -362,6 +363,13 @@ class TestClassifier:
     def test_classify_auto_method(self, loaded_phylotree: Phylotree) -> None:
         """Test auto method selection."""
         profile = AlleleProfile(sample_id="test", source_format="test")
+        # Enough of the genome observed to pass the floor of informative sites (TASKS.md A1)
+        reference = rcrs_sequence()
+        for pos in range(1, 3001):
+            base = reference[pos - 1]
+            profile.add_observation(
+                AlleleObservation(position=pos, ref_allele=base, alleles={base: 1.0})
+            )
         profile.add_observation(
             AlleleObservation(position=73, ref_allele="A", alleles={"G": 1.0}, source="test")
         )

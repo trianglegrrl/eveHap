@@ -13,16 +13,29 @@ The Kulczynski scorer uses mutation weights (phylogenetic weights) as in Haplogr
 """
 
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Dict, List, Mapping, Optional, Set, Tuple
 
+from evehap.core.backoff import phylogenetic_parents, place
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import INSERTION, split_insertion_key
+from evehap.core.polys import INSERTION, Mutation, split_insertion_key
 from evehap.core.profile import AlleleProfile
 from evehap.output.result import NO_CALL, HaplogroupResult
 
 # source_format of profiles read from a VCF (VCFAdapter.format_name)
 VCF_FORMAT = "VCF"
+
+#: Fewest informative tree positions (positions where some node expects a state) the input
+#: must show before any call is made (TASKS.md A1, "NA at the floor"; warning TOO_FEW_SITES).
+#: About 4,650 of the 16,569 positions are informative, some 28 per 100 bp, so 20 is less
+#: than one read's worth. In the degraded-input simulation (FASTA showing 2% of the genome,
+#: about 90 informative positions) the back-off itself, not this floor, decides NA.
+MIN_INFORMATIVE_SITES = 20
+
+#: Score thresholds of the quality label (unchanged; G1 replaces the label)
+HIGH_QUALITY_SCORE = 0.9
+MEDIUM_QUALITY_SCORE = 0.7
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -290,6 +303,30 @@ class KulczynskiScorer:
             return self.reference[pos - 1].upper() == key
         # If position is not covered and not VCF mode, skip it
         return None
+
+    def expected_states(self, node: PhyloNode) -> Set[Tuple[int, str]]:
+        """The node's expected (position, state key) pairs."""
+        return self._get_expected_positions(node)
+
+    def carries(self, profile: AlleleProfile, pos: int, key: str) -> Optional[bool]:
+        """Whether the profile carries a state; None if it does not show the position."""
+        return self._carries(profile, pos, key, self._uses_reference(profile))
+
+    def informative_sites(self, profile: AlleleProfile) -> int:
+        """Number of positions where some node expects a state and the profile shows the
+        position (for an insertion, shows whether there is one)."""
+        uses_reference = self._uses_reference(profile)
+        return len(
+            {
+                pos
+                for pos, key in self._informative_states()
+                if self._carries(profile, pos, key, uses_reference) is not None
+            }
+        )
+
+    def _uses_reference(self, profile: AlleleProfile) -> bool:
+        """True if positions the profile does not list are read as the reference."""
+        return profile.assumes_full_coverage and self.reference is not None
 
     def _reference_evidence(self, profile: AlleleProfile) -> float:
         """Weight of the tree's informative states that the profile shows in the reference
@@ -783,6 +820,8 @@ class Classifier:
 
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
         self._traverser = TreeTraverser(phylotree)
+        # Each node's parent with the tree rooted at its common ancestor, built on first use
+        self._parents: Optional[Mapping[str, Optional[str]]] = None
 
     def _select_method(self, profile: AlleleProfile) -> str:
         """Select classification method based on profile characteristics.
@@ -834,100 +873,78 @@ class Classifier:
             return self._classify_traversal(profile)
 
     def _classify_kulczynski(self, profile: AlleleProfile) -> HaplogroupResult:
-        """Classify using Kulczynski scoring.
+        """Classify using Kulczynski scoring, then back off to a supported node (TASKS.md A1).
 
         Args:
             profile: Sample profile
 
         Returns:
-            HaplogroupResult
+            HaplogroupResult; NA when too few informative sites are observed or no node
+            on the way up from the best one is supported
         """
+        # Exhaustive search like Haplogrep3; every node, so that all ties are seen
+        scores = self._scorer.score_all(profile, top_n=len(self.phylotree.nodes), use_pruning=False)
+        if not scores:
+            return _no_call(profile, "NO_MATCH")
+        if self._scorer.informative_sites(profile) < MIN_INFORMATIVE_SITES:
+            return _no_call(profile, "TOO_FEW_SITES")
+        if self._parents is None:
+            self._parents = phylogenetic_parents(self.phylotree, self._scorer.expected_states)
+        placement = place(
+            self.phylotree,
+            self._parents,
+            scores,
+            self._scorer.expected_states,
+            partial(self._scorer.carries, profile),
+        )
+        if placement.node is None:
+            return _no_call(profile, "NO_SUPPORTED_NODE")
+
+        called = placement.node.haplogroup
+        score = dict(scores).get(called)
+        if score is None:
+            score = self._scorer.score(profile, placement.node)
+        confidence = self._adjust_confidence_for_coverage(score, profile.coverage_fraction())
         result = HaplogroupResult(
             sample_id=profile.sample_id,
+            haplogroup=called,
+            confidence=confidence,
+            # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)
+            quality=_quality(confidence),
             method="kulczynski",
+            alternative_haplogroups=[s for s in scores[:5] if s[0] != called][:4],
             coverage_fraction=profile.reported_coverage(),
             mean_depth=profile.mean_depth(),
         )
-
-        # Get top scores - use exhaustive search like Haplogrep3
-        # (pruning doesn't work well for rCRS trees where the topology is inverted)
-        scores = self._scorer.score_all(profile, top_n=10, use_pruning=False)
-
-        if not scores:
-            return _no_call(profile, "NO_MATCH")
-
-        # Best match
-        best_hg, best_score = scores[0]
-        result.haplogroup = best_hg
-        result.confidence = best_score
-
-        # Apply coverage-based confidence adjustment
-        result.confidence = self._adjust_confidence_for_coverage(
-            result.confidence, profile.coverage_fraction()
-        )
-
-        # Alternative haplogroups
-        result.alternative_haplogroups = scores[1:5]
-
-        # Get expected mutations for the best haplogroup
-        node = self.phylotree.get_haplogroup(best_hg)
-        if node:
-            expected_mutations = list(self.phylotree.expected_mutations(node))
-            result.expected_mutations = expected_mutations
-
-            # Build set of expected positions and their derived alleles
-            # (an insertion is not an allele at its anchor, so it is left out here)
-            expected_positions = {
-                m.position: m.derived for m in expected_mutations if m.kind != INSERTION
-            }
-
-            # Categorize mutations
-            for mutation in expected_mutations:
-                match_result = mutation.matches(profile)
-                if match_result is True:
-                    result.found_mutations.append(mutation)
-                elif match_result is False:
-                    result.missing_mutations.append(mutation)
-
-            # Find extra/private mutations (in sample but not expected)
-            for pos, ref, alt in profile.get_variants():
-                if pos not in expected_positions:
-                    # Variant at unexpected position = private mutation
-                    from .phylotree import Mutation
-
-                    result.extra_mutations.append(
-                        Mutation(
-                            position=pos,
-                            ancestral=ref,
-                            derived=alt,
-                            weight=1.0,
-                        )
-                    )
-                elif expected_positions[pos] != alt:
-                    # Different allele than expected = also private
-                    from .phylotree import Mutation
-
-                    result.extra_mutations.append(
-                        Mutation(
-                            position=pos,
-                            ancestral=ref,
-                            derived=alt,
-                            weight=1.0,
-                        )
-                    )
-
-        # Determine quality
-        if best_score >= 0.9:
-            result.quality = "high"
-        elif best_score >= 0.7:
-            result.quality = "medium"
-        else:
-            result.quality = "low"
-
-        # Add warnings
+        self._describe_mutations(result, placement.node, profile)
         self._add_warnings(result, profile)
-
+        if called != placement.best:
+            result.warnings.append("BACKED_OFF")
+            result.backed_off_from = placement.best
         return result
+
+    def _describe_mutations(
+        self, result: HaplogroupResult, node: PhyloNode, profile: AlleleProfile
+    ) -> None:
+        """Fill the result's expected, found, missing and extra (private) mutations."""
+        expected_mutations = list(self.phylotree.expected_mutations(node))
+        result.expected_mutations = expected_mutations
+        # An insertion is not an allele at its anchor, so it is left out here
+        expected_positions = {
+            m.position: m.derived for m in expected_mutations if m.kind != INSERTION
+        }
+        for mutation in expected_mutations:
+            match_result = mutation.matches(profile)
+            if match_result is True:
+                result.found_mutations.append(mutation)
+            elif match_result is False:
+                result.missing_mutations.append(mutation)
+        # Variants at unexpected positions, or with another allele than expected
+        for pos, ref, alt in profile.get_variants():
+            if expected_positions.get(pos) != alt:
+                result.extra_mutations.append(
+                    Mutation(position=pos, ancestral=ref, derived=alt, weight=1.0)
+                )
 
     def _classify_traversal(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify using tree traversal.
@@ -1039,6 +1056,15 @@ class Classifier:
         )
         if heteroplasmic_count > 0:
             result.warnings.append("HETEROPLASMY")
+
+
+def _quality(score: float) -> str:
+    """The quality label of a score."""
+    if score >= HIGH_QUALITY_SCORE:
+        return "high"
+    if score >= MEDIUM_QUALITY_SCORE:
+        return "medium"
+    return "low"
 
 
 def _path_length(node: PhyloNode) -> int:

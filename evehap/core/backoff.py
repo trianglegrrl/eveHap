@@ -1,0 +1,219 @@
+"""Which node to report: the back-off rule of TASKS.md A1.
+
+The scorer ranks every node. The call starts from the best node, or from the common ancestor
+of all nodes tied with it, and backs off towards the root until it reaches a node whose own
+branch the sample supports: at least one of the states that branch changes was observed in
+the node's state, and none was observed against it. A node whose branch states were all
+unobserved is never reported. The root's branch is its difference from rCRS; if not even the
+root is supported there is no call.
+
+"Ancestor" is meant phylogenetically: the tree is rooted at the most recent common ancestor
+even where the file is written rooted at rCRS (see ``phylogenetic_parents``).
+
+A branch's states are the differences between the node's expected state and its parent's:
+states the node adds must be carried, and states of the parent it drops (a back mutation to
+the reference) must not be.
+"""
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Callable, Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
+
+from evehap.core.phylotree import PhyloNode, Phylotree
+from evehap.core.polys import split_insertion_key
+from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
+
+State = Tuple[int, str]
+#: Whether the sample carries a (position, state key): True, False, or None if unobserved
+Carries = Callable[[int, str], Optional[bool]]
+ExpectedStates = Callable[[PhyloNode], Set[State]]
+
+#: Scores closer than this are equal. Scores of equally supported nodes can differ only by
+#: the order of float summation (about 1e-16); any real difference in evidence is far
+#: larger, so full-coverage calls do not tie with their neighbours.
+TIE_TOLERANCE = 1e-9
+
+#: Observed branch states in the node's state needed to report a node. One is the least
+#: evidence that places a sample on a branch; with any state observed against the branch
+#: the node is not reported (TASKS.md A1: conservative, prefer an ancestor).
+MIN_BRANCH_SUPPORT = 1
+
+_BASES = frozenset("ACGT")
+
+
+@dataclass(frozen=True)
+class BranchEvidence:
+    """Counts of a node's own branch states: observed as expected, observed against, not
+    observed."""
+
+    support: int
+    conflict: int
+    unobserved: int
+
+    @property
+    def is_supported(self) -> bool:
+        return self.support >= MIN_BRANCH_SUPPORT and self.conflict == 0
+
+
+@dataclass(frozen=True)
+class Placement:
+    """Where the sample was placed.
+
+    Attributes:
+        node: The node to report; None if no node from the start up to the root is supported
+        start: Name of the best node, or of the common ancestor of the nodes tied with it
+        best: Name of the best-scoring node (the first in the scorer's order)
+        tied: Number of nodes tied for the best score
+    """
+
+    node: Optional[PhyloNode]
+    start: str
+    best: str
+    tied: int
+
+
+def _tied_names(scores: Sequence[Tuple[str, float]]) -> Tuple[str, ...]:
+    best = scores[0][1]
+    return tuple(name for name, score in scores if best - score <= TIE_TOLERANCE)
+
+
+def _rsrs_states() -> FrozenSet[State]:
+    """The RSRS root's substitutions against rCRS."""
+    rcrs, rsrs = rcrs_sequence(), rsrs_root_sequence()
+    return frozenset(
+        (i + 1, base)
+        for i, (ref, base) in enumerate(zip(rcrs, rsrs))
+        if ref != base and ref in _BASES and base in _BASES
+    )
+
+
+def _phylogenetic_root(tree: Phylotree, expected: ExpectedStates) -> PhyloNode:
+    """The node whose substitutions are exactly the RSRS root's (the deepest if several),
+    or the tree's own top node if none is."""
+    rsrs = _rsrs_states()
+    matches = [
+        node
+        for node in tree.nodes.values()
+        if {(p, k) for p, k in expected(node) if k in _BASES} == rsrs
+    ]
+    top = tree.get_root()
+    if not matches:
+        if top is None:
+            raise ValueError("the tree has no root")
+        return top
+    return max(matches, key=lambda n: len(n.get_path_from_root()))
+
+
+def phylogenetic_parents(tree: Phylotree, expected: ExpectedStates) -> Mapping[str, Optional[str]]:
+    """Each node's parent when the tree is rooted at the most recent common ancestor.
+
+    The rCRS tree is written rooted at rCRS (H2a2a1): its path from the top down to
+    mt-MRCA runs against the direction of descent, so on that path each node's parent is
+    the node below it. A tree already rooted at the RSRS is returned as written.
+    """
+    parents: Dict[str, Optional[str]] = {
+        name: node.parent.haplogroup if node.parent is not None else None
+        for name, node in tree.nodes.items()
+    }
+    root = _phylogenetic_root(tree, expected)
+    spine = [node.haplogroup for node in root.get_path_from_root()]
+    for upper, lower in zip(spine, spine[1:]):
+        parents[upper] = lower
+    parents[root.haplogroup] = None
+    return MappingProxyType(parents)
+
+
+def _lineage(name: str, parents: Mapping[str, Optional[str]]) -> List[str]:
+    """``name`` and its ancestors, root first."""
+    chain: List[str] = []
+    current: Optional[str] = name
+    while current is not None:
+        chain.append(current)
+        current = parents[current]
+    return chain[::-1]
+
+
+def common_ancestor(names: Sequence[str], parents: Mapping[str, Optional[str]]) -> str:
+    """The deepest node that is an ancestor of (or is) every node named.
+
+    Raises:
+        ValueError: If no names are given, or they share no ancestor
+    """
+    if not names:
+        raise ValueError("no nodes to find a common ancestor of")
+    shared = _lineage(names[0], parents)
+    for name in names[1:]:
+        lineage = set(_lineage(name, parents))
+        shared = [n for n in shared if n in lineage]
+    if not shared:
+        raise ValueError("the nodes share no ancestor")
+    return shared[-1]
+
+
+def _by_position(states: Set[State]) -> Dict[int, str]:
+    """Substitution and deletion states by position (insertions have their own slots)."""
+    return {pos: key for pos, key in states if split_insertion_key(key) is None}
+
+
+def branch_states(own: Set[State], parent: Set[State]) -> Tuple[FrozenSet[State], FrozenSet[State]]:
+    """(states a node adds to its parent's, parent states it drops without replacing at
+    that position)."""
+    added = frozenset(own - parent)
+    own_positions = _by_position(own)
+    dropped = frozenset(
+        (pos, key)
+        for pos, key in parent - own
+        if split_insertion_key(key) is not None or pos not in own_positions
+    )
+    return added, dropped
+
+
+def branch_evidence(own: Set[State], parent: Set[State], carries: Carries) -> BranchEvidence:
+    """How the sample's observations bear on the branch from ``parent`` to ``own``."""
+    added, dropped = branch_states(own, parent)
+    outcomes = [carries(pos, key) for pos, key in sorted(added)]
+    # A dropped state supports the node when the sample does not carry it
+    outcomes += [None if c is None else not c for c in (carries(p, k) for p, k in sorted(dropped))]
+    return BranchEvidence(
+        support=sum(1 for o in outcomes if o is True),
+        conflict=sum(1 for o in outcomes if o is False),
+        unobserved=sum(1 for o in outcomes if o is None),
+    )
+
+
+def place(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    scores: Sequence[Tuple[str, float]],
+    expected: ExpectedStates,
+    carries: Carries,
+) -> Placement:
+    """Apply the back-off rule to the scorer's ranking.
+
+    Args:
+        tree: The tree the scores are for
+        parents: ``phylogenetic_parents(tree, expected)``
+        scores: (node name, score), best first; must not be empty
+        expected: A node's expected (position, state key) set
+        carries: Whether the sample carries a (position, state key)
+
+    Returns:
+        The placement; its node is None when not even the root is supported
+
+    Raises:
+        ValueError: If ``scores`` is empty
+    """
+    if not scores:
+        raise ValueError("no scores to place")
+    tied = _tied_names(scores)
+    start = common_ancestor(tied, parents)
+    current: Optional[str] = start
+    while current is not None:
+        parent = parents[current]
+        # The root's branch is its difference from the reference (rCRS)
+        before = expected(tree.nodes[parent]) if parent is not None else set()
+        if branch_evidence(expected(tree.nodes[current]), before, carries).is_supported:
+            break
+        current = parent
+    node = tree.nodes[current] if current is not None else None
+    return Placement(node=node, start=start, best=scores[0][0], tied=len(tied))

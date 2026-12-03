@@ -27,6 +27,15 @@ QC_WARNINGS = {
     ),
     "NO_MATCH": "No haplogroup in the tree matched the observed positions - no haplogroup called",
     "OUT_OF_RANGE_RECORDS": "VCF records outside rCRS positions 1-16569 were skipped",
+    "BACKED_OFF": (
+        "The best-scoring haplogroup's own defining sites were not observed (or were tied "
+        "with other branches); the call is the deepest ancestor the data supports"
+    ),
+    "TOO_FEW_SITES": "Too few informative tree positions observed - no haplogroup called",
+    "NO_SUPPORTED_NODE": (
+        "No haplogroup on the best-scoring path has an observed defining site - no "
+        "haplogroup called"
+    ),
 }
 
 # Haplogroup reported when no call can be made
@@ -58,6 +67,8 @@ class HaplogroupResult:
         warnings: QC warnings
         damage_filtered: True if damage filter applied
         damage_stats: Damage statistics if available
+        backed_off_from: The best-scoring haplogroup when the call backed off from it to
+            an ancestor (warning BACKED_OFF); None otherwise
     """
 
     sample_id: str = ""
@@ -79,6 +90,7 @@ class HaplogroupResult:
 
     damage_filtered: bool = False
     damage_stats: Optional["DamageStats"] = None
+    backed_off_from: Optional[str] = None
 
     @classmethod
     def no_call(
@@ -121,6 +133,7 @@ class HaplogroupResult:
             "extra_mutations": [m.canonical for m in self.extra_mutations],
             "alternative_haplogroups": self.alternative_haplogroups,
             "warnings": self.warnings,
+            "backed_off_from": self.backed_off_from,
             "damage_filtered": self.damage_filtered,
         }
 

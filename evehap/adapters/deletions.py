@@ -23,9 +23,10 @@ def right_align_deleted(
     The aligner may open a gap anywhere in a repeat, and a normalising variant caller
     writes its 5' end (8272-8280 for PhyloTree's 8281-8289d). The run moves only across
     positions the sample shows in the reference state, so the shift is checked against
-    the sample's own sequence: a substitution or an unobserved position in the way stops
-    it (N9b4's 16187d stays put beside its 16188T), and so does an unobserved position
-    just before the run, which may be part of the same event.
+    the sample's own sequence: it stops before a substitution or an unobserved position
+    (N9b4's deletion, written at 16184, moves to 16187 and stops beside its 16188T), and
+    an unobserved position just before the run, which may be part of the same event,
+    keeps it where it is.
 
     Args:
         observed: Observations by position, deleted positions holding ``-``
@@ -49,10 +50,15 @@ def right_align_deleted(
     result = dict(observed)
     deleted = [p for p, obs in observed.items() if obs.major_allele == DELETED]
     for first, last in deletion_runs(deleted):
-        start, end = right_align_deletion(first, last, reference)
+        _, furthest = right_align_deletion(first, last, reference)
         # An unobserved position just before the run may belong to the same event
-        crossed = range(last + 1, end + 1)
-        if start == first or first - 1 in unobserved or not all(plain(p) for p in crossed):
+        if first - 1 in unobserved:
+            continue
+        end = last
+        while end < furthest and plain(end + 1):
+            end += 1
+        start = first + end - last
+        if start == first:
             continue
         template = observed[first]
         old, new = set(range(first, last + 1)), set(range(start, end + 1))

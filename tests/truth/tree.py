@@ -14,6 +14,8 @@ from tests.truth.polys import Poly, PolyKind, UnrecognisedPolyError, parse_poly
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "evehap" / "data"
 TREE_TYPES = ("rcrs", "rsrs")
+#: Name of the most recent common ancestor in the bundled trees
+MRCA_NAMES = ("mt-MRCA", "mtMRCA")
 
 
 #: Typographic apostrophes in RSRS names (``M4’’67``); eveHap reports them as ASCII ``'``.
@@ -61,6 +63,27 @@ class TruthTree:
 
     def ancestors_or_self(self, name: str) -> frozenset:
         return frozenset(node.name for node in self.path(name))
+
+    def phylogenetic_ancestors_or_self(self, name: str) -> frozenset:
+        """Ancestors of ``name`` with the tree rooted at its most recent common ancestor.
+
+        The rCRS tree is written rooted at rCRS (H2a2a1), so the written path from the top
+        down to mt-MRCA runs against descent: L3 is written under N, but N descends from L3.
+        """
+        path = [node.name for node in self.path(name)]
+        spine = [node.name for node in self.path(self.mrca)]
+        shared = 0
+        while shared < min(len(path), len(spine)) and path[shared] == spine[shared]:
+            shared += 1
+        return frozenset(path[shared - 1 :] + spine[shared - 1 :])
+
+    @property
+    def mrca(self) -> str:
+        """The most recent common ancestor's node name."""
+        names = [n for n in MRCA_NAMES if n in self.nodes]
+        if len(names) != 1:
+            raise ValueError(f"expected one of {MRCA_NAMES} in {self.tree_type}, found {names}")
+        return names[0]
 
     def kind_counts(self) -> Counter:
         return Counter(poly.kind for node in self.nodes.values() for poly in node.polys)

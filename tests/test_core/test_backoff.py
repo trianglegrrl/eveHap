@@ -1,0 +1,70 @@
+"""The back-off rule's parts (TASKS.md A1): phylogenetic parents, common ancestor, branch
+evidence."""
+
+from __future__ import annotations
+
+import warnings
+from functools import lru_cache
+
+import pytest
+
+from evehap.cli import TREE_TYPES
+from evehap.core.backoff import (
+    BranchEvidence,
+    branch_evidence,
+    common_ancestor,
+    phylogenetic_parents,
+)
+from evehap.core.classifier import KulczynskiScorer
+from evehap.core.phylotree import Phylotree
+
+
+@lru_cache(maxsize=None)
+def _tree_and_parents(tree_type: str):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        tree = Phylotree.load(str(TREE_TYPES[tree_type]["tree"]))
+    scorer = KulczynskiScorer(tree)
+    return tree, phylogenetic_parents(tree, scorer.expected_states)
+
+
+@pytest.mark.parametrize(("tree_type", "root"), [("rcrs", "mt-MRCA"), ("rsrs", "mtMRCA")])
+def test_both_trees_are_rooted_at_the_common_ancestor(tree_type, root):
+    _, parents = _tree_and_parents(tree_type)
+    assert parents[root] is None
+    assert parents["N"] == "L3"
+    assert parents["L3"] == "L3'4"
+    assert parents["H2a2a1"] == "H2a2a"
+    assert parents["J1c2"] == "J1c"
+
+
+def test_common_ancestor_of_branches_on_the_rcrs_spine():
+    """Written rooted at rCRS, the rCRS tree puts L3 under N; descent runs the other way."""
+    _, parents = _tree_and_parents("rcrs")
+    assert common_ancestor(["J1c2", "L3e2"], parents) == "L3"
+    assert common_ancestor(["H1", "L0"], parents) == "mt-MRCA"
+    assert common_ancestor(["J1c2"], parents) == "J1c2"
+
+
+def test_common_ancestor_needs_a_node():
+    with pytest.raises(ValueError):
+        common_ancestor([], {})
+
+
+def test_branch_evidence_counts_added_and_dropped_states():
+    parent = {(73, "G"), (263, "G"), (2232, ".1A")}
+    own = {(73, "G"), (750, "G")}  # adds 750G; drops 263G and the insertion
+    observed = {(750, "G"): True, (263, "G"): False, (2232, ".1A"): None}
+    evidence = branch_evidence(own, parent, lambda pos, key: observed[(pos, key)])
+    assert evidence == BranchEvidence(support=2, conflict=0, unobserved=1)
+    assert evidence.is_supported
+
+
+def test_a_branch_with_any_observed_conflict_is_not_supported():
+    evidence = branch_evidence({(750, "G"), (1438, "G")}, set(), lambda pos, key: pos == 750)
+    assert evidence == BranchEvidence(support=1, conflict=1, unobserved=0)
+    assert not evidence.is_supported
+
+
+def test_a_branch_with_nothing_observed_is_not_supported():
+    assert not branch_evidence({(750, "G")}, set(), lambda pos, key: None).is_supported

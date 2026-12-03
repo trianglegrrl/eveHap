@@ -429,6 +429,8 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
         for r in results:
             lines.append(f"Sample: {r.sample_id}")
             lines.append(f"  Haplogroup: {r.haplogroup}")
+            if r.backed_off_from:
+                lines.append(f"  Backed off from: {r.backed_off_from}")
             lines.append(f"  Confidence: {r.confidence:.1%}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")

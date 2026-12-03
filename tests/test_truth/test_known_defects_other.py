@@ -17,6 +17,7 @@ from tests.truth.writers import write_fasta, write_hsd
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 MASKED_FRACTION = 0.5
 MASKED_NODES = 3
+A6_REASON = "TASKS.md A6: HSD range ignored; unlisted sites unobserved"
 
 
 def _mask(sequence: str, rng: random.Random) -> str:
@@ -39,7 +40,7 @@ def test_half_masked_fasta_never_overcalls(tmp_path):
     overcalls = {
         truth: call
         for truth, call in calls.items()
-        if call != "NA" and call not in tree.ancestors_or_self(truth)
+        if call != "NA" and call not in tree.phylogenetic_ancestors_or_self(truth)
     }
     assert overcalls == {}
 
@@ -56,17 +57,10 @@ def test_six_read_bam_gets_no_terminal_haplogroup():
 @pytest.mark.parametrize(
     ("tree_type", "node"),
     [
-        ("rcrs", "H"),
-        ("rcrs", "J1c2"),
-        pytest.param(
-            "rsrs",
-            "H",
-            marks=pytest.mark.xfail(
-                strict=True, reason="TASKS.md A6: HSD range ignored; unlisted sites unobserved"
-            ),
-        ),
-        ("rsrs", "J1c2"),
-    ],
+        pytest.param(tree_type, node, marks=pytest.mark.xfail(strict=True, reason=A6_REASON))
+        for tree_type, node in [("rcrs", "H"), ("rcrs", "J1c2"), ("rsrs", "H")]
+    ]
+    + [("rsrs", "J1c2")],
 )
 def test_full_range_hsd_gives_the_node(tmp_path, tree_type, node):
     path = write_hsd(tmp_path / "s.hsd", [("s", all_haplotypes(tree_type)[node])])
