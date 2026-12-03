@@ -97,3 +97,15 @@ def test_weak_is_asked_with_the_parent_state_and_the_node_state():
     assert sorted(asked) == [(9540, "C", "T")]
     branch_evidence(own, parent, lambda pos, key: False, weak)
     assert (4104, "G", "A") in asked
+
+
+@pytest.mark.parametrize(
+    ("support", "weak_support", "supported"), [(3, 0, True), (3, 1, False), (4, 1, True)]
+)
+def test_weak_support_does_not_count_towards_outweighing_a_conflict(
+    support, weak_support, supported
+):
+    """One state against a branch is tolerated beside three states as expected; a damage-like
+    state on one read is not one of the three."""
+    evidence = BranchEvidence(support=support, conflict=1, unobserved=0, weak_support=weak_support)
+    assert evidence.is_supported is supported

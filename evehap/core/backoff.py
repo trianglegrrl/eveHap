@@ -84,13 +84,15 @@ class BranchEvidence:
     @property
     def is_supported(self) -> bool:
         """At least one state observed as expected and none against; or, with up to
-        TOLERATED_CONFLICTS against, at least MIN_SUPPORT_WITH_CONFLICT as expected. Weak
-        support (a damage-like change on one read) never supports a branch on its own."""
+        TOLERATED_CONFLICTS against, at least MIN_SUPPORT_WITH_CONFLICT as expected that are
+        not weak. Weak support (a damage-like change on one read) never supports a branch on
+        its own, and does not count towards outweighing a conflict."""
         if self.support <= self.weak_support:
             return False
         if self.conflict == 0:
             return self.support >= MIN_BRANCH_SUPPORT
-        return self.conflict <= TOLERATED_CONFLICTS and self.support >= MIN_SUPPORT_WITH_CONFLICT
+        strong = self.support - self.weak_support
+        return self.conflict <= TOLERATED_CONFLICTS and strong >= MIN_SUPPORT_WITH_CONFLICT
 
 
 @dataclass(frozen=True)
