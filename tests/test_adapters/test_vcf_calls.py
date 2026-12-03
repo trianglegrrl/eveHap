@@ -247,3 +247,31 @@ def test_unusable_depths_with_a_mixed_genotype_are_unobserved(tmp_path, ad):
     profile = _one(tmp_path, f"0/1:{ad}")
     assert profile.get_observation(POS) is None
     assert POS in profile.unobserved_positions
+
+
+@pytest.mark.parametrize("order", ["reference first", "alt first"])
+def test_reference_and_alt_records_at_one_position_conflict(tmp_path, order):
+    """TASKS.md A23: a GT 0 record and a GT 1 record at 73 used to give 73G."""
+    records = [VcfRecord(POS, REF, ALT, ("0",)), VcfRecord(POS, REF, ALT, ("1",))]
+    if order == "alt first":
+        records.reverse()
+    profile = _profile(tmp_path, records)
+    assert profile.get_observation(POS) is None
+    assert POS in profile.unobserved_positions
+    assert profile.metadata["vcf_conflicting_positions"] == 1
+
+
+def test_reference_and_alt_deletion_records_conflict(tmp_path):
+    # 72-74 rCRS TAT: one record says 73-74 are deleted, another that they are not
+    records = [VcfRecord(72, "TAT", "T", ("0",)), VcfRecord(72, "TAT", "T", ("1",))]
+    profile = _profile(tmp_path, records)
+    assert {73, 74} <= profile.unobserved_positions
+    assert profile.metadata["vcf_conflicting_positions"] == 2
+
+
+def test_split_multiallelic_site_calls_the_alt_with_gt_1(tmp_path):
+    """bcftools norm -m- splits 73 A>G,T with GT 2 into A>G GT 0 and A>T GT 1: T."""
+    records = [VcfRecord(POS, REF, "G", ("0",)), VcfRecord(POS, REF, "T", ("1",))]
+    profile = _profile(tmp_path, records)
+    assert profile.get_allele(POS) == "T"
+    assert profile.metadata["vcf_conflicting_positions"] == 0

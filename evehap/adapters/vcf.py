@@ -6,7 +6,7 @@ Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 import pysam
 
@@ -214,6 +214,7 @@ class VCFAdapter(InputAdapter):
             positions left unobserved because records disagree
         """
         variant_positions: Dict[int, List[AlleleObservation]] = {}
+        refused: Dict[int, Set[str]] = {}
         filtered = 0
         called = 0
         out_of_range = 0
@@ -228,14 +229,14 @@ class VCFAdapter(InputAdapter):
                     profile.mark_unobserved(position)
                 continue
             sample = record.samples[sample_idx]
-            if self._read_sample(record, sample, caller, profile, variant_positions):
+            if self._read_sample(record, sample, caller, profile, variant_positions, refused):
                 called += 1
 
         conflicting = 0
         called_at: Dict[int, AlleleObservation] = {}
         for position, observations in variant_positions.items():
             merged = _merge(observations)
-            if merged is None:
+            if merged is None or merged.major_allele in refused.get(position, ()):
                 conflicting += 1
                 profile.mark_unobserved(position)
             else:
@@ -255,8 +256,10 @@ class VCFAdapter(InputAdapter):
         caller: str,
         profile: AlleleProfile,
         variant_positions: Dict[int, List[AlleleObservation]],
+        refused: Dict[int, Set[str]],
     ) -> bool:
-        """Apply one record's call for the sample to the profile and variant positions.
+        """Apply one record's call for the sample to the profile and variant positions;
+        a reference call adds the record's ALT to the alleles ``refused`` at its positions.
 
         Returns:
             False if the sample's genotype is missing (``.`` or ``./.``), else True
@@ -291,6 +294,16 @@ class VCFAdapter(InputAdapter):
             insertion = inserted_bases(record.pos, ref, alleles[call.allele_index])
             if insertion is not None:
                 profile.add_insertion(*insertion)
+        else:
+            # GT 0: the sample does not carry this record's ALT. Kept so that another
+            # record calling that same ALT disagrees with it (TASKS.md A23); a record
+            # calling another ALT does not, because a split multi-allelic site
+            # (bcftools norm -m-) writes GT 0 in the records of the other ALTs
+            for alt in record.alts or ():
+                for obs in allele_observations(
+                    record.pos, ref, alt, call.fraction, None, None, self.format_name
+                ):
+                    refused.setdefault(obs.position, set()).add(obs.major_allele)
         return True
 
     def _mtdna_names(self) -> Tuple[str, ...]:
@@ -426,6 +439,7 @@ def _merge(observations: List[AlleleObservation]) -> Optional[AlleleObservation]
     Records naming the same allele (duplicates) are one call with the highest fraction.
     Records naming different alleles (73 A>G and 73 A>T, or an SNP inside a called
     deletion) cannot both hold, so the position is not called; it is not heteroplasmy.
+    (A GT 0 record for the called allele is checked by the caller.)
     """
     called = {allele for obs in observations for allele in obs.alleles}
     if len(called) != 1:
