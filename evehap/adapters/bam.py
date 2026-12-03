@@ -41,6 +41,20 @@ _RCRS_SEQUENCE: Optional[str] = None
 _NO_READ = 1 << 30
 
 
+def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int) -> bool:
+    """Whether a read counts in the consensus: a mapped primary alignment at the mapping
+    quality, neither a duplicate (a copy of a molecule already counted) nor QC-failed
+    (TASKS.md A28; the damage estimate skips the same reads)."""
+    return not (
+        read.is_unmapped
+        or read.is_secondary
+        or read.is_supplementary
+        or read.is_duplicate
+        or read.is_qcfail
+        or read.mapping_quality < min_mapping_quality
+    )
+
+
 def _load_rcrs_sequence() -> str:
     """Load the bundled rCRS reference sequence (cached).
 
@@ -192,12 +206,7 @@ class BAMAdapter(InputAdapter):
                         start=0,
                         stop=mt_length,
                         quality_threshold=5,  # Very low threshold for estimation
-                        read_callback=lambda read: (
-                            read.mapping_quality >= 5
-                            and not read.is_unmapped
-                            and not read.is_secondary
-                            and not read.is_supplementary
-                        ),
+                        read_callback=lambda read: _is_vote(read, 5),
                     )
                     # Calculate coverage fraction
                     a_quick, c_quick, g_quick, t_quick = quick_coverage
@@ -239,12 +248,7 @@ class BAMAdapter(InputAdapter):
                         if self.adaptive_quality
                         else self.min_mapping_quality
                     )
-                    if (
-                        read.is_unmapped
-                        or read.is_secondary
-                        or read.is_supplementary
-                        or read.mapping_quality < map_qual_threshold
-                    ):
+                    if not _is_vote(read, map_qual_threshold):
                         continue
 
                     query_seq = read.query_sequence
@@ -330,12 +334,7 @@ class BAMAdapter(InputAdapter):
                         start=0,
                         stop=mt_length,
                         quality_threshold=base_qual_threshold,
-                        read_callback=lambda read: (
-                            read.mapping_quality >= map_qual_threshold
-                            and not read.is_unmapped
-                            and not read.is_secondary
-                            and not read.is_supplementary
-                        ),
+                        read_callback=lambda read: _is_vote(read, map_qual_threshold),
                     )
                 except Exception as e:
                     raise ValueError(f"Failed to count coverage for {mt_contig}: {e}") from e
