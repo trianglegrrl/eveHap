@@ -41,6 +41,10 @@ QC_WARNINGS = {
         "HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped"
     ),
     "TOO_FEW_SITES": "Too few informative tree positions observed - no haplogroup called",
+    "ROOT_ASSUMED": (
+        "The tree has no node equal to the RSRS, so it was rooted at its top node; "
+        "ancestors and back-off follow the file's own rooting"
+    ),
     "NO_SUPPORTED_NODE": (
         "No haplogroup on the best-scoring path has an observed defining site - no "
         "haplogroup called"

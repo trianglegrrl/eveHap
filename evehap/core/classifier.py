@@ -14,7 +14,7 @@ from functools import partial
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Set, Tuple
 
-from evehap.core.backoff import damage_like_on_few_reads, phylogenetic_parents, place
+from evehap.core.backoff import damage_like_on_few_reads, phylogenetic_parents, place, rsrs_nodes
 from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import split_insertion_key
@@ -34,6 +34,9 @@ REMOVED_METHOD_MESSAGE = (
     "data (TASKS.md A5). kulczynski is the only method; low-coverage input backs off to a "
     "supported ancestor instead."
 )
+
+#: Warning on every placed result from a tree with no node equal to the RSRS (TASKS.md E8)
+ROOT_ASSUMED = "ROOT_ASSUMED"
 
 #: Fewest informative tree positions (positions where some node expects a state) the input
 #: must show before any call is made (TASKS.md A1, "NA at the floor"; warning TOO_FEW_SITES).
@@ -647,6 +650,8 @@ class Classifier:
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
         # Each node's parent with the tree rooted at its common ancestor, built on first use
         self._parents: Optional[Mapping[str, Optional[str]]] = None
+        # True if no node equals the RSRS and the tree was rooted at its top node
+        self._root_assumed = False
 
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
@@ -687,6 +692,15 @@ class Classifier:
             return _no_call(profile, "TOO_FEW_SITES")
         if self._parents is None:
             self._parents = phylogenetic_parents(self.phylotree, self._scorer.expected_states)
+            self._root_assumed = not rsrs_nodes(self.phylotree, self._scorer.expected_states)
+        result = self._place(profile, scores)
+        if self._root_assumed:
+            result.warnings.append(ROOT_ASSUMED)
+        return result
+
+    def _place(self, profile: AlleleProfile, scores: List[Tuple[str, float]]) -> HaplogroupResult:
+        """Back off from the scores to a supported node and build its result (TASKS.md A1)."""
+        assert self._parents is not None
         expected = self._scorer.expected_states
         carries = partial(self._scorer.carries, profile)
         weak = damage_like_on_few_reads(profile)

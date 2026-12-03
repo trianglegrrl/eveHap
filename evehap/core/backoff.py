@@ -125,15 +125,21 @@ def _rsrs_states() -> FrozenSet[State]:
     )
 
 
-def _phylogenetic_root(tree: Phylotree, expected: ExpectedStates) -> PhyloNode:
-    """The node whose substitutions are exactly the RSRS root's (the deepest if several),
-    or the tree's own top node if none is."""
+def rsrs_nodes(tree: Phylotree, expected: ExpectedStates) -> List[PhyloNode]:
+    """The nodes whose substitutions are exactly the RSRS root's. A tree without one (a
+    custom or exported subtree) is rooted at its own top node (TASKS.md E8)."""
     rsrs = _rsrs_states()
-    matches = [
+    return [
         node
         for node in tree.nodes.values()
         if {(p, k) for p, k in expected(node) if k in _BASES} == rsrs
     ]
+
+
+def _phylogenetic_root(tree: Phylotree, expected: ExpectedStates) -> PhyloNode:
+    """The node whose substitutions are exactly the RSRS root's (the deepest if several),
+    or the tree's own top node if none is."""
+    matches = rsrs_nodes(tree, expected)
     top = tree.get_root()
     if not matches:
         if top is None:
