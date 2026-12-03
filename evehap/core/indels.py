@@ -13,7 +13,7 @@ notation is nearly always already in that place, so its weights and the mutation
 reported to the user keep the names users know. Normalised VCFs (5' end) move instead.
 """
 
-from typing import Iterable, Optional, Tuple
+from typing import Iterable, List, Optional, Tuple
 
 
 def right_align_insertion(anchor: int, bases: str, reference: str) -> Tuple[int, str]:
@@ -58,7 +58,7 @@ def right_align_deletion(first: int, last: int, reference: str) -> Tuple[int, in
 
 def deletion_runs(positions: Iterable[int]) -> Tuple[Tuple[int, int], ...]:
     """Group deleted positions into (first, last) runs of consecutive positions."""
-    runs = []
+    runs: List[Tuple[int, int]] = []
     for position in sorted(set(positions)):
         if runs and runs[-1][1] == position - 1:
             runs[-1] = (runs[-1][0], position)

@@ -19,6 +19,7 @@ from evehap.adapters.vcf import VCFAdapter
 from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.phylotree import Phylotree
+from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 from evehap.output.result import HaplogroupResult, format_coverage
 
 # Default data paths (relative to package)
@@ -447,6 +448,9 @@ def info(input_file: str, reference: Optional[str]) -> None:
     Displays format, sample count, coverage, and other metadata.
     """
     path = Path(input_file)
+    if path.suffix.lower() == ".xml":
+        _tree_info(path)
+        return
     fmt = detect_format(input_file)
 
     click.echo(f"File: {path.name}")
@@ -470,6 +474,23 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
     except Exception as e:
         click.echo(f"Error reading file: {e}", err=True)
+
+
+def _tree_info(path: Path) -> None:
+    """Print a PhyloTree XML file's metadata: size, root, polys and their oddities."""
+    tree = Phylotree.load(str(path))
+    root = tree.polarity.root if tree.polarity else ""
+    names = {rcrs_sequence(): "rCRS", rsrs_root_sequence(): "RSRS"}
+    click.echo(f"File: {path.name}")
+    click.echo("Format: PhyloTree XML")
+    click.echo(f"Haplogroups: {len(tree.nodes) - 1:,}")
+    click.echo(f"Root: {names.get(root, 'given sequence')}")
+    counts = ", ".join(f"{kind} {n:,}" for kind, n in sorted(tree.poly_counts().items()))
+    click.echo(f"Polys: {counts}")
+    unresolved = tree.unresolved_back_mutations
+    click.echo(f"Back mutations with nothing to revert: {len(unresolved)}")
+    for haplogroup, notation in unresolved:
+        click.echo(f"  {haplogroup} {notation}")
 
 
 @main.command()

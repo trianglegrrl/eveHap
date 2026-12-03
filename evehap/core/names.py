@@ -13,13 +13,18 @@ class DuplicateHaplogroupError(ValueError):
     """Two haplogroups in one tree have the same name after normalisation."""
 
 
+def lookup_key(name: str) -> str:
+    """``name`` stripped and with ASCII quotes, as names are stored; may be empty."""
+    return name.translate(_QUOTES).strip()
+
+
 def normalise_name(name: str) -> str:
     """Strip surrounding whitespace and replace typographic quotes with ``'``.
 
     Raises:
         ValueError: If nothing is left
     """
-    normalised = name.translate(_QUOTES).strip()
+    normalised = lookup_key(name)
     if not normalised:
         raise ValueError(f"empty haplogroup name: {name!r}")
     return normalised

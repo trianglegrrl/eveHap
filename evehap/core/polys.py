@@ -16,7 +16,7 @@ Any other text raises ``UnrecognisedPolyError``.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Match, Optional, Tuple
 
 if TYPE_CHECKING:
@@ -133,6 +133,20 @@ class Mutation:
             return None if None in found else True
         return profile.is_derived(self.position, self.derived)
 
+    @property
+    def canonical(self) -> str:
+        """The state in one notation for output: ``73G``, ``8281d``, ``8281-8289d``,
+        ``2232.1A``. No back-mutation mark: what a sample carries, not how the tree
+        reached it. Unscored notations are written as in the tree."""
+        if self.kind == DELETION or self.derived == DELETED:
+            span = f"{self.position}-{self.end}" if self.end and self.end > self.position else ""
+            return f"{span or self.position}d"
+        if self.kind == INSERTION:
+            return f"{self.position}{self.state_key}"
+        if self.kind == SUBSTITUTION:
+            return f"{self.position}{self.derived}"
+        return self.notation.rstrip("!") or f"{self.position}{self.derived}"
+
     def __repr__(self) -> str:
         """Return the notation, or a string like '73G' for a mutation built in code."""
         return self.notation or f"{self.position}{self.derived}"
@@ -141,37 +155,33 @@ class Mutation:
 def _build(match: Match, text: str) -> Mutation:
     pos = int(match.group("pos"))
     back = bool(match.group("back"))
-    common = {"position": pos, "is_backmutation": back, "notation": text}
+    # A bare position; every other notation replaces the fields that differ
+    bare = Mutation(
+        position=pos,
+        ancestral=UNKNOWN_BASE,
+        derived="",
+        is_backmutation=back,
+        kind=UNSCORED_POSITION,
+        notation=text,
+    )
     if match.group("range_del") or match.group("del"):
         end = int(match.group("end") or pos)
         if end < pos:
             raise UnrecognisedPolyError(f"deletion range ends before it starts: {text!r}")
-        return Mutation(ancestral=UNKNOWN_BASE, derived=DELETED, kind=DELETION, end=end, **common)
+        return replace(bare, derived=DELETED, kind=DELETION, end=end)
     if match.group("inserted"):
         index = match.group("index")
+        inserted = replace(bare, ancestral=DELETED, derived=match.group("inserted"))
         if index == UNSPECIFIED_INDEX:
-            return Mutation(
-                ancestral=DELETED,
-                derived=match.group("inserted"),
-                kind=UNSCORED_INSERTION,
-                **common,
-            )
-        return Mutation(
-            ancestral=DELETED,
-            derived=match.group("inserted"),
-            kind=INSERTION,
-            insertion_index=int(index),
-            **common,
-        )
+            return replace(inserted, kind=UNSCORED_INSERTION)
+        return replace(inserted, kind=INSERTION, insertion_index=int(index))
     if match.group("base"):
-        return Mutation(ancestral=UNKNOWN_BASE, derived=match.group("base"), **common)
+        return replace(bare, derived=match.group("base"), kind=SUBSTITUTION)
     if match.group("iupac"):
-        return Mutation(
-            ancestral=UNKNOWN_BASE, derived=match.group("iupac"), kind=UNSCORED_IUPAC, **common
-        )
+        return replace(bare, derived=match.group("iupac"), kind=UNSCORED_IUPAC)
     if back:
         raise UnrecognisedPolyError(f"back mutation without a state: {text!r}")
-    return Mutation(ancestral=UNKNOWN_BASE, derived="", kind=UNSCORED_POSITION, **common)
+    return bare
 
 
 def parse_poly(text: str) -> Mutation:

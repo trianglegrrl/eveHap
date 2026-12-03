@@ -245,10 +245,9 @@ class TestReal23andMeFiles:
 
             result = classifier.classify(profile)
 
-            # Should produce a valid haplogroup
-            assert result.haplogroup is not None
-            assert len(result.haplogroup) > 0
-            assert result.haplogroup != "unknown"
+            # No truth label for these files: a real call that names a node of the tree
+            assert result.haplogroup != "NA"
+            assert result.haplogroup in classifier.phylotree.nodes
 
             # Should have reasonable confidence
             assert result.confidence > 0

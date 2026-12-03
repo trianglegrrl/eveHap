@@ -10,8 +10,9 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+from evehap.core.backmutations import unresolved_back_mutations
 from evehap.core.expected import Polarity, replay_path, union_of_path
-from evehap.core.names import DuplicateHaplogroupError, normalise_name
+from evehap.core.names import DuplicateHaplogroupError, lookup_key, normalise_name
 from evehap.core.polys import Mutation, UnrecognisedPolyError, parse_poly
 from evehap.core.roots import RootSequenceError, resolve_polarity, verify_polarity
 
@@ -171,6 +172,8 @@ class Phylotree:
         self.replays_paths = True
         # Root and reference sequences the replayed states are read against (XML trees)
         self.polarity: Optional[Polarity] = None
+        # (haplogroup, poly) back mutations with nothing to revert (core/backmutations.py)
+        self.unresolved_back_mutations: Tuple[Tuple[str, str], ...] = ()
 
     @classmethod
     def load(
@@ -339,15 +342,14 @@ class Phylotree:
         phylotree.root = PhyloNode(haplogroup="root")
         phylotree.nodes["root"] = phylotree.root
 
-        # Parse all haplogroups recursively
-        # The XML structure has nested <haplogroup> elements
-        # We need to find the top-level haplogroups first
+        # Parse all haplogroups recursively, from the top-level <haplogroup> elements
         for child_element in root_element:
             if child_element.tag == "haplogroup":
                 phylotree._parse_haplogroup_element(child_element, phylotree.root, weights)
 
         phylotree.polarity = resolve_polarity(phylotree, root_sequence)
         verify_polarity(phylotree)
+        phylotree.unresolved_back_mutations = unresolved_back_mutations(phylotree)
         return phylotree
 
     def _parse_haplogroup_element(
@@ -472,16 +474,12 @@ class Phylotree:
             name: Haplogroup name (e.g., "H2a2a1")
 
         Returns:
-            PhyloNode or None if not found
+            PhyloNode or None if not found (the name is normalised as at load)
         """
-        return self.nodes.get(name)
+        return self.nodes.get(lookup_key(name))
 
     def get_root(self) -> Optional[PhyloNode]:
-        """Get the root node of the phylotree.
-
-        Returns:
-            Root PhyloNode or None if tree is empty
-        """
+        """Get the root node of the phylotree (None if the tree is empty)."""
         return self.root
 
     def get_defining_positions(self) -> Set[int]:
