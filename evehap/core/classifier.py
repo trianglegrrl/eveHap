@@ -294,6 +294,40 @@ class KulczynskiScorer:
         # If position is not covered and not VCF mode, skip it
         return None
 
+    def _reference_evidence(self, profile: AlleleProfile) -> float:
+        """Weight of the tree's informative states that the profile shows in the reference
+        state, as a fraction of all those the input type could show.
+
+        This is what a haplogroup that expects nothing (rCRS) is scored on: each
+        informative state is a place where a sample could have contradicted it. Insertion
+        states count only for input that can show insertions. A few hundred reference
+        bases give a small fraction; a full-coverage rCRS sample gives 1.0.
+        """
+        uses_reference = profile.assumes_full_coverage and self.reference is not None
+        total = 0.0
+        seen = 0.0
+        for pos, key in self._informative_states():
+            is_insertion = split_insertion_key(key) is not None
+            if is_insertion and not profile.observes_insertions:
+                continue
+            weight = self._get_mutation_weight(pos, key)
+            total += weight
+            if is_insertion:
+                shows_reference = profile.inserted_bases(pos) == ""
+            else:
+                shows_reference = self._shows_reference(profile, pos, uses_reference)
+            if shows_reference:
+                seen += weight
+        return seen / total if total else 0.0
+
+    @staticmethod
+    def _shows_reference(profile: AlleleProfile, pos: int, uses_reference: bool) -> bool:
+        """True if the position is observed, or assumed, in its rCRS state."""
+        obs = profile.get_observation(pos)
+        if obs is not None:
+            return obs.major_allele == obs.ref_allele
+        return uses_reference and pos not in profile.unobserved_positions
+
     def _expected_weights(
         self, profile: AlleleProfile, expected: Set[Tuple[int, str]]
     ) -> Tuple[float, float]:
@@ -361,9 +395,11 @@ class KulczynskiScorer:
             # Haplogrep3 Kulczynski formula
             haplogroup_weight = weight_found / weight_expected
         else:
-            # Nothing expected (the tree's root), so nothing can be missing; only the
-            # sample's unexplained variants count against it (TASKS.md A11)
-            haplogroup_weight = 1.0
+            # Nothing expected (rCRS itself): the evidence is the informative positions
+            # seen in the reference state, none of them is no evidence (TASKS.md A11)
+            haplogroup_weight = self._reference_evidence(profile)
+            if haplogroup_weight == 0:
+                return 0.0
 
         # Sample weight: what fraction of sample's variants are explained?
         # For this, we count weight of variants that match expected mutations
@@ -389,6 +425,10 @@ class KulczynskiScorer:
         else:
             # Full coverage data (VCF/BAM)
             score = 0.5 * (haplogroup_weight + sample_weight)
+
+        if score == 0:
+            # Nothing found and nothing explained: no evidence, so nothing to tie-break
+            return 0.0
 
         # Add a tiny tie-breaking bonus for phylogenetic depth
         depth = len(haplogroup.get_all_expected_mutations())
