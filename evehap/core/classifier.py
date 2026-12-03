@@ -12,9 +12,16 @@ error-free data.
 
 from functools import partial
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
 
-from evehap.core.backoff import damage_like_on_few_reads, phylogenetic_parents, place, rsrs_nodes
+from evehap.core.backoff import (
+    State,
+    damage_like_on_few_reads,
+    kept_root_child_states,
+    phylogenetic_parents,
+    place,
+    rsrs_nodes,
+)
 from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import split_insertion_key
@@ -672,6 +679,8 @@ class Classifier:
         self._parents: Optional[Mapping[str, Optional[str]]] = None
         # True if no node equals the RSRS and the tree was rooted at its top node
         self._root_assumed = False
+        # The root's children's kept states (backoff.kept_root_child_states), with _parents
+        self._kept: Mapping[str, FrozenSet[State]] = {}
 
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
@@ -711,8 +720,11 @@ class Classifier:
         if self._scorer.informative_sites(profile) < MIN_INFORMATIVE_SITES:
             return _no_call(profile, "TOO_FEW_SITES")
         if self._parents is None:
-            self._parents = phylogenetic_parents(self.phylotree, self._scorer.expected_states)
-            self._root_assumed = not rsrs_nodes(self.phylotree, self._scorer.expected_states)
+            expected = self._scorer.expected_states
+            self._parents = phylogenetic_parents(self.phylotree, expected)
+            self._root_assumed = not rsrs_nodes(self.phylotree, expected)
+            root = next(name for name, parent in self._parents.items() if parent is None)
+            self._kept = kept_root_child_states(self.phylotree, self._parents, root, expected)
         result = self._place(profile, scores)
         if self._root_assumed:
             result.warnings.append(ROOT_ASSUMED)
@@ -724,7 +736,9 @@ class Classifier:
         expected = self._scorer.expected_states
         carries = partial(self._scorer.carries, profile)
         weak = damage_like_on_few_reads(profile)
-        placement = place(self.phylotree, self._parents, scores, expected, carries, weak)
+        placement = place(
+            self.phylotree, self._parents, scores, expected, carries, weak, self._kept
+        )
         if placement.node is None:
             result = _no_call(profile, "NO_SUPPORTED_NODE")
             if placement.stopped_at is not None:

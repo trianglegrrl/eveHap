@@ -51,8 +51,9 @@ QC_WARNINGS = {
     ),
     "NO_SUPPORTED_NODE": (
         "No haplogroup on the best-scoring path has an observed defining site, or the "
-        "path reached the root and it is not confirmed (no site of a branch just below it "
-        "was observed in the root's state) - no haplogroup called"
+        "path reached the root and it is not confirmed (fewer than two sites of a branch "
+        "just below it, among those the branch's descendants keep, were observed in the "
+        "root's state) - no haplogroup called"
     ),
 }
 

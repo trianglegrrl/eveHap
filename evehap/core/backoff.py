@@ -11,8 +11,11 @@ root is supported there is no call.
 The root is every sample's ancestor, so a sample with no evidence below it reached it.
 It is reported only when positively supported (TASKS.md A26, owner decision): each branch
 just below it has at least MIN_ROOT_ANCESTRAL_SITES sites observed in the root's state and
-none observed (other than weakly) in the branch's own. Otherwise there is no call, and the
-placement records that the back-off stopped at the root (``Placement.stopped_at``).
+none observed (other than weakly) in the branch's own. Only sites the branch's descendants
+keep count (``kept_root_child_states``): a site most of them carry back in the root's state
+(182C below L1'2'3'4'5'6) does not show the sample is off the branch. Otherwise there is no
+call, and the placement records that the back-off stopped at the root
+(``Placement.stopped_at``).
 
 "Ancestor" is meant phylogenetically: the tree is rooted at the most recent common ancestor
 even where the file is written rooted at rCRS (see ``phylogenetic_parents``).
@@ -27,7 +30,7 @@ from types import MappingProxyType
 from typing import Callable, Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
 
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import split_insertion_key
+from evehap.core.polys import DELETED, split_insertion_key
 from evehap.core.profile import DAMAGE_FILTERED, AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 
@@ -90,15 +93,31 @@ MIN_READS_FOR_DAMAGE_LIKE_SUPPORT = 2
 #: Not derived from real data.
 MAX_DAMAGE_LIKE_END_DISTANCE = 20
 
-#: Sites of each branch just below the root that must be observed in the root's state
-#: (and none in the branch's) before the root is reported (TASKS.md A26). One is the least
-#: direct evidence that a sample is on neither side of the root. On the reviewer's 25
-#: input sets x 2 trees (26,400 samples, none of them the root) one, two, or every site of
-#: each child branch all turn the 823 root calls into NA and change nothing else. They
-#: differ on the RSRS itself with bases N-masked at random (40 seeds, the same on both
-#: trees): root kept, with one / two / every site, 40 / 40 / 0 of 40 at 50% shown, 26 /
-#: 13 / 0 at 20%, 13 / 4 / 0 at 10%. Not derived from real data.
-MIN_ROOT_ANCESTRAL_SITES = 1
+#: Kept sites of each branch just below the root that must be observed in the root's
+#: state (and no site in the branch's) before the root is reported (TASKS.md A26). With
+#: one, a single site that a few of the branch's descendants carry back in the root's
+#: state (9347A, 10915T, 16230A) still confirms the root for every sample of those few;
+#: two need two independent reversions. Tree nodes that carry the root's state at one or
+#: more / two or more kept sites of their own top branch, so that a sparse sample showing
+#: just those could be confirmed as the root: 54 / 0 (rCRS tree), 44 / 0 (RSRS tree). On
+#: review-j's random probes (8,000 per tree and size, 30-1000 tree positions of a random
+#: node) no non-root sample is called the root with either; with the rule before (any
+#: site, one) 26 were (10 rCRS tree, 16 RSRS tree). The cost is on the RSRS N-masked at
+#: random (40 seeds, both trees alike): root kept 32 / 6 / 1 of 40 at 50 / 20 / 10% shown,
+#: against 40 / 22 / 8 with one kept site. Not derived from real data.
+MIN_ROOT_ANCESTRAL_SITES = 2
+
+#: Share of a branch's descendants (tree nodes below it) that must carry a state of the
+#: branch for that site, seen in the root's state, to count towards confirming the root.
+#: The shares on the two bundled trees, for the branches just below the root, are 1.0 at
+#: most sites, then 0.999 (16230), 0.994 (10915), 0.97 (9347), and below a gap 0.94
+#: (12720), 0.93 (11914), 0.86-0.87 (146), 0.69 (263) and 0.03-0.04 (182); review-j's
+#: false roots rested on 182, 146 and 11914. With two sites required, 0.90, 0.95 and 0.99
+#: all leave no node exposed (see MIN_ROOT_ANCESTRAL_SITES); one reversion short of it are
+#: 504 / 54 / 48 nodes (rCRS tree; RSRS tree 384 / 44 / 39), so one sequencing error away
+#: from a false root. 0.95, in the gap between 0.94 and 0.97, costs 4 of 40 RSRS kept at
+#: 50% shown against 0.90 (32 against 36) for a tenth of the nodes one error away.
+MIN_KEPT_SHARE = 0.95
 
 _BASES = frozenset("ACGT")
 
@@ -311,6 +330,84 @@ def damage_like_on_few_reads(profile: AlleleProfile) -> Weak:
     return weak
 
 
+def _below(name: str, parents: Mapping[str, Optional[str]]) -> List[str]:
+    """Every node below ``name``."""
+    children: Dict[str, List[str]] = {}
+    for child, parent in parents.items():
+        if parent is not None:
+            children.setdefault(parent, []).append(child)
+    found: List[str] = []
+    stack = list(children.get(name, ()))
+    while stack:
+        node = stack.pop()
+        found.append(node)
+        stack.extend(children.get(node, ()))
+    return found
+
+
+def _poly(pos: int, key: str) -> str:
+    """A state written as a poly (``16519C``, ``523d``, ``315.1C``)."""
+    return f"{pos}{'d' if key == DELETED else key}"
+
+
+def _keeps(states: Set[State], state: State, dropped: bool, base: str) -> bool:
+    """Whether a node with ``states`` keeps a branch's state: carries an added state (for a
+    substitution, has ``base`` at its position), or still lacks a dropped insertion."""
+    pos, key = state
+    if split_insertion_key(key) is not None:
+        return (state in states) != dropped
+    return _base_at(states, pos) == base
+
+
+def kept_branch_states(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    name: str,
+    expected: ExpectedStates,
+) -> FrozenSet[State]:
+    """The states of the branch from ``name``'s parent to ``name`` (as ``branch_states``
+    gives them) that at least MIN_KEPT_SHARE of the nodes below ``name`` keep. A state at a
+    hotspot poly (in the branch's or the parent's state) is never kept: those polys are
+    left out of every sample (TASKS.md A20). A node with nothing below it keeps all."""
+    own = expected(tree.nodes[name])
+    parent = parents[name]
+    before = expected(tree.nodes[parent]) if parent is not None else set()
+    added, dropped = branch_states(own, before)
+    hotspots = frozenset(tree.hotspot_polys)
+    below = [expected(tree.nodes[n]) for n in _below(name, parents)]
+    kept = set()
+    for state in added | dropped:
+        pos, key = state
+        base = _base_at(own, pos)
+        if {_poly(pos, key), _poly(pos, base), _poly(pos, _base_at(before, pos))} & hotspots:
+            continue
+        keeping = sum(1 for states in below if _keeps(states, state, state in dropped, base))
+        if not below or keeping >= MIN_KEPT_SHARE * len(below):
+            kept.add(state)
+    return frozenset(kept)
+
+
+def kept_root_child_states(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    root: str,
+    expected: ExpectedStates,
+) -> Mapping[str, FrozenSet[State]]:
+    """``kept_branch_states`` of each branch just below ``root``."""
+    return MappingProxyType(
+        {
+            name: kept_branch_states(tree, parents, name, expected)
+            for name, parent in parents.items()
+            if parent == root
+        }
+    )
+
+
+def _only_at(carries: Carries, states: FrozenSet[State]) -> Carries:
+    """``carries``, with every state not in ``states`` read as unobserved."""
+    return lambda pos, key: carries(pos, key) if (pos, key) in states else None
+
+
 def root_is_confirmed(
     tree: Phylotree,
     parents: Mapping[str, Optional[str]],
@@ -318,22 +415,30 @@ def root_is_confirmed(
     expected: ExpectedStates,
     carries: Carries,
     weak: Optional[Weak] = None,
+    kept: Optional[Mapping[str, FrozenSet[State]]] = None,
 ) -> bool:
     """Whether the sample is shown to be at the root, not merely not shown below it: every
     branch just below the root that changes something has at least
-    MIN_ROOT_ANCESTRAL_SITES sites observed in the root's state and none (other than
-    weak observations) in its own (TASKS.md A26)."""
+    MIN_ROOT_ANCESTRAL_SITES of its kept sites observed in the root's state, and no site
+    at all (other than weak observations) in its own (TASKS.md A26).
+
+    ``kept`` is ``kept_root_child_states`` for this root, computed here if not given.
+    """
+    if kept is None:
+        kept = kept_root_child_states(tree, parents, root, expected)
     own = expected(tree.nodes[root])
-    evidence = [
-        branch_evidence(expected(tree.nodes[name]), own, carries, weak)
-        for name, parent in parents.items()
-        if parent == root
-    ]
-    # A child with no state of its own (the RSRS tree's written top node) shows nothing
-    children = [e for e in evidence if e.support + e.conflict + e.unobserved]
-    return bool(children) and all(
-        e.conflict >= MIN_ROOT_ANCESTRAL_SITES and e.support == e.weak_support for e in children
-    )
+    shown = False
+    for name, states in kept.items():
+        child = expected(tree.nodes[name])
+        every = branch_evidence(child, own, carries, weak)
+        # A child with no state of its own (the RSRS tree's written top node) shows nothing
+        if not every.support + every.conflict + every.unobserved:
+            continue
+        counted = branch_evidence(child, own, _only_at(carries, states), weak)
+        if every.support != every.weak_support or counted.conflict < MIN_ROOT_ANCESTRAL_SITES:
+            return False
+        shown = True
+    return shown
 
 
 def place(
@@ -343,6 +448,7 @@ def place(
     expected: ExpectedStates,
     carries: Carries,
     weak: Optional[Weak] = None,
+    kept: Optional[Mapping[str, FrozenSet[State]]] = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
@@ -353,6 +459,7 @@ def place(
         expected: A node's expected (position, state key) set
         carries: Whether the sample carries a (position, state key)
         weak: Whether an observed change is too weak to count on its own
+        kept: ``kept_root_child_states`` of the phylogenetic root, if already computed
 
     Returns:
         The placement; its node is None when not even the root is supported, or the walk
@@ -376,7 +483,7 @@ def place(
         current = parent
     stopped_at = None
     if current is not None and parents[current] is None:
-        if not root_is_confirmed(tree, parents, current, expected, carries, weak):
+        if not root_is_confirmed(tree, parents, current, expected, carries, weak, kept):
             current, stopped_at = None, current
     node = tree.nodes[current] if current is not None else None
     return Placement(node=node, start=start, best=scores[0][0], tied=tied, stopped_at=stopped_at)

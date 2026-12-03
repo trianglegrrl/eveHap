@@ -7,9 +7,10 @@ positions. That set is the same on both trees, so the same evidence gives the sa
 The root is every sample's ancestor, so reporting it was never wrong, only uninformative,
 and it was what a sample with no evidence below it got. By the owner's decision (A26) it
 is reported only when positively supported: each branch just below it (L0 and
-L1'2'3'4'5'6) has a site observed in the root's state and none observed in the branch's
-own. A sample showing the root states and nothing on those branches is NA
-(NO_SUPPORTED_NODE), and its JSON still says where the back-off stopped.
+L1'2'3'4'5'6) has two sites observed in the root's state, at sites the branch's
+descendants keep, and none observed in the branch's own. A sample showing the root states
+and too little on those branches is NA (NO_SUPPORTED_NODE), and its JSON still says where
+the back-off stopped.
 """
 
 from __future__ import annotations
@@ -20,7 +21,14 @@ from functools import lru_cache
 import pytest
 
 from evehap.cli import TREE_TYPES
-from evehap.core.backoff import _base_at, _rsrs_states, branch_states, phylogenetic_parents
+from evehap.core.backoff import (
+    MIN_ROOT_ANCESTRAL_SITES,
+    _base_at,
+    _rsrs_states,
+    branch_states,
+    kept_root_child_states,
+    phylogenetic_parents,
+)
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
@@ -75,12 +83,12 @@ def _child_sites_in_root_state(tree_type: str, children=None) -> set:
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_a_sample_showing_only_the_root_states_is_the_root_on_both_trees(tree_type):
-    """The root states include sites of both child branches in the root's state (263G
-    for L0, 146C and others for L1'2'3'4'5'6)."""
+def test_a_sample_showing_only_the_root_states_is_not_the_root(tree_type):
+    """The root's states (its differences from rCRS) show L1'2'3'4'5'6 in the root's state
+    at its kept sites, but L0 only at 263G, which a third of L0's descendants carry
+    again: nothing shows the sample is not on L0."""
     result = _classifier(tree_type).classify(_observed(_rsrs_states()))
-    assert result.haplogroup == ROOTS[tree_type]
-    assert result.backed_off_to is None
+    assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
@@ -104,15 +112,80 @@ def test_one_child_branch_unobserved_is_not_the_root(tree_type, child):
     assert result.backed_off_to == ROOTS[tree_type]
 
 
+#: The sites of each branch just below the root that its descendants keep (at least
+#: MIN_KEPT_SHARE of them), on both trees. 263 (L0), 12720 (L0), 146, 182 and 11914
+#: (L1'2'3'4'5'6) are back in the root's state in 6-97% of the branch's descendants.
+KEPT_POSITIONS = {
+    "L0": {1048, 3516, 5442, 6185, 9042, 9347, 10589, 12007},
+    "L1'2'3'4'5'6": {4312, 10664, 10915, 13276, 16230},
+}
+
+
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_one_site_per_child_branch_is_enough(tree_type):
-    """The least evidence on each side: one site of each child branch in the root state."""
-    shown = {p for p, _ in _child_sites_in_root_state(tree_type)}
-    states = {(p, b) for p, b in _rsrs_states() if p not in shown}
-    for child in ("L0", "L1'2'3'4'5'6"):
-        states.add(max(_child_sites_in_root_state(tree_type, {child})))
-    result = _classifier(tree_type).classify(_observed(states))
-    assert result.haplogroup == ROOTS[tree_type]
+def test_only_sites_the_descendants_keep_can_confirm_the_root(tree_type):
+    classifier = _classifier(tree_type)
+    tree, scorer = classifier.phylotree, classifier._scorer
+    parents = phylogenetic_parents(tree, scorer.expected_states)
+    kept = kept_root_child_states(tree, parents, ROOTS[tree_type], scorer.expected_states)
+    shown = {name: {p for p, _ in states} for name, states in kept.items() if states}
+    assert shown == KEPT_POSITIONS
+
+
+def _root_side(tree_type: str, per_child: dict) -> set:
+    """The root's states, with each child branch shown in the root's state only at the
+    positions given for it."""
+    every = {p for p, _ in _child_sites_in_root_state(tree_type)}
+    states = {(p, b) for p, b in _rsrs_states() if p not in every}
+    for child, positions in per_child.items():
+        sites = _child_sites_in_root_state(tree_type, {child})
+        states |= {(p, b) for p, b in sites if p in positions}
+    return states
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+@pytest.mark.parametrize("shown", [1, 2])
+def test_two_kept_sites_per_child_branch_confirm_the_root(tree_type, shown):
+    """The least evidence on each side is MIN_ROOT_ANCESTRAL_SITES (2) kept sites."""
+    assert MIN_ROOT_ANCESTRAL_SITES == 2
+    per_child = {child: sorted(KEPT_POSITIONS[child])[:shown] for child in KEPT_POSITIONS}
+    result = _classifier(tree_type).classify(_observed(_root_side(tree_type, per_child)))
+    if shown == 2:
+        assert result.haplogroup == ROOTS[tree_type]
+    else:
+        assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_sites_the_descendants_revert_do_not_confirm_the_root(tree_type):
+    """L1'2'3'4'5'6 shown in the root's state only at 146, 182 and 11914, where most of
+    the samples below it are back in the root's state (review-j F1: an H2a1 sample
+    masked except 182 was the root, "high"); L0 at all its kept sites."""
+    per_child = {"L0": KEPT_POSITIONS["L0"], "L1'2'3'4'5'6": {146, 182, 11914}}
+    result = _classifier(tree_type).classify(_observed(_root_side(tree_type, per_child)))
+    assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
+
+
+#: review-j's probe (rootfind.py, seed 7): 60 random tree positions of D1g4, in D1g4's
+#: state. It rested the root on 1048C (L0) and 11914A (L1'2'3'4'5'6, back in the root's
+#: state on D1g4's lineage) and was called mt-MRCA on the rCRS tree.
+D1G4_PROBE = (
+    (103, "G"), (200, "A"), (215, "A"), (241, "A"), (437, "C"), (574, "A"), (1048, "C"),
+    (1656, "A"), (1699, "C"), (1733, "C"), (1766, "T"), (3084, "A"), (3564, "A"),
+    (3820, "C"), (4234, "A"), (4928, "T"), (5130, "T"), (5492, "T"), (5509, "T"),
+    (5586, "C"), (6092, "T"), (6345, "T"), (6383, "G"), (6425, "T"), (6515, "T"),
+    (6723, "G"), (6975, "T"), (7112, "C"), (7675, "C"), (8386, "C"), (8628, "C"),
+    (8645, "A"), (9301, "C"), (9754, "A"), (9770, "T"), (9779, "C"), (10071, "T"),
+    (11248, "A"), (11854, "T"), (11914, "A"), (12061, "C"), (12151, "A"), (12403, "C"),
+    (12406, "G"), (13661, "A"), (13855, "C"), (14209, "A"), (14530, "T"), (14750, "A"),
+    (14819, "T"), (14914, "A"), (14971, "T"), (15304, "C"), (15326, "G"), (15469, "A"),
+    (15487, "A"), (15530, "T"), (15638, "A"), (16216, "A"), (16320, "C"),
+)  # fmt: skip
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_a_sparse_d1g4_sample_is_not_the_root(tree_type):
+    result = _classifier(tree_type).classify(_observed(D1G4_PROBE))
+    assert result.haplogroup != ROOTS[tree_type]
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
