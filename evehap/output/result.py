@@ -66,6 +66,11 @@ QC_WARNINGS = {
 # Haplogroup reported when no call can be made
 NO_CALL = "NA"
 
+# Row status (TASKS.md B6): the sample was classified (a no-call too), or could not be
+# read or classified (the row's ``error`` says why)
+STATUS_OK = "ok"
+STATUS_ERROR = "error"
+
 # Text and TSV shown for a coverage that was not measured (only a variant-only VCF)
 UNKNOWN_COVERAGE_TEXT = "unknown (variant-only VCF)"
 UNKNOWN_COVERAGE_TSV = ""
@@ -104,6 +109,9 @@ class HaplogroupResult:
             warning NO_SUPPORTED_NODE, or ROOT_TOO_DISTANT; TASKS.md A26), the root; None
             otherwise. Such a row also has ``best_haplogroups``, and ``backed_off_from``
             unless the back-off started at the root (the best-scoring node is the root).
+        status: STATUS_OK if the sample was classified (``NA`` included), STATUS_ERROR if
+            the input or sample could not be read or classified
+        error: Why, when ``status`` is STATUS_ERROR; None otherwise
     """
 
     sample_id: str = ""
@@ -129,6 +137,19 @@ class HaplogroupResult:
     backed_off_from: Optional[str] = None
     best_haplogroups: List[str] = field(default_factory=list)
     backed_off_to: Optional[str] = None
+    status: str = STATUS_OK
+    error: Optional[str] = None
+
+    @classmethod
+    def failed(cls, sample_id: str, error: str) -> "HaplogroupResult":
+        """The row of an input or sample that could not be read or classified: no
+        haplogroup, status STATUS_ERROR and the reason (TASKS.md B6).
+
+        Args:
+            sample_id: The sample's id, or the input's path when no sample was read
+            error: Why, naming the file
+        """
+        return cls(sample_id=sample_id, status=STATUS_ERROR, error=error)
 
     @classmethod
     def no_call(
@@ -155,8 +176,21 @@ class HaplogroupResult:
         """Convert to dictionary for JSON serialization.
 
         Returns:
-            Dictionary representation of the result
+            Dictionary representation of the result; a failed row has every field but
+            ``sample_id``, ``status`` and ``error`` null
         """
+        if self.status == STATUS_ERROR:
+            empty = dict.fromkeys(self._ok_dict())
+            return {
+                **empty,
+                "sample_id": self.sample_id,
+                "status": self.status,
+                "error": self.error,
+            }
+        return self._ok_dict()
+
+    def _ok_dict(self) -> Dict[str, Any]:
+        """The dictionary of a classified row."""
         return {
             "sample_id": self.sample_id,
             "haplogroup": self.haplogroup,
@@ -176,14 +210,20 @@ class HaplogroupResult:
             "backed_off_to": self.backed_off_to,
             "damage_filtered": self.damage_filtered,
             "damage_masked_bases": self.damage_masked_bases,
+            "status": self.status,
+            "error": self.error,
         }
 
     def to_tsv_row(self) -> str:
         """Convert to TSV row string.
 
         Returns:
-            Tab-separated values string
+            Tab-separated values string; a failed row has only ``sample_id``, ``status``
+            and ``error`` filled
         """
+        if self.status == STATUS_ERROR:
+            middle = [""] * (len(TSV_COLUMNS) - 3)
+            return "\t".join([self.sample_id, *middle, self.status, _one_line(self.error)])
         return "\t".join(
             [
                 self.sample_id,
@@ -198,6 +238,8 @@ class HaplogroupResult:
                 str(self.mean_depth) if self.mean_depth else "",
                 self.method,
                 ";".join(self.warnings) if self.warnings else "",
+                self.status,
+                "",
             ]
         )
 
@@ -208,18 +250,27 @@ class HaplogroupResult:
         Returns:
             Tab-separated header string
         """
-        return "\t".join(
-            [
-                "sample_id",
-                "haplogroup",
-                "confidence",
-                "quality",
-                "coverage",
-                "depth",
-                "method",
-                "warnings",
-            ]
-        )
+        return "\t".join(TSV_COLUMNS)
+
+
+# TSV columns, in order; ``status`` and ``error`` were added last (TASKS.md B6)
+TSV_COLUMNS = (
+    "sample_id",
+    "haplogroup",
+    "confidence",
+    "quality",
+    "coverage",
+    "depth",
+    "method",
+    "warnings",
+    "status",
+    "error",
+)
+
+
+def _one_line(text: Optional[str]) -> str:
+    """``text`` for a TSV field: tabs and line breaks become spaces."""
+    return " ".join((text or "").split())
 
 
 def format_coverage(coverage_fraction: Optional[float]) -> str:

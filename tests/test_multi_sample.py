@@ -4,7 +4,8 @@ Each sample is its own row, in file order, with its own id, in every output form
 gets the call a single-sample file of the same haplotype gets. ``--sample-id`` picks one
 sample in all three formats; an id the file does not have fails the file, naming both.
 A sample that cannot be read, or whose id is duplicated in the file, is not classified:
-stderr names the file and the sample and says why, and the other samples are classified.
+its row has status error (B6), stderr names the file and the sample and says why, and the
+other samples are classified.
 """
 
 from __future__ import annotations
@@ -59,6 +60,11 @@ def _run(paths: Sequence[Path], *extra: str, output_format: str = "json") -> Res
 
 def _rows(result: Result) -> list:
     return json.loads(result.stdout)
+
+
+def _calls(result: Result) -> list:
+    """(sample id, haplogroup or the row's status if it failed) for each row, in order."""
+    return [(r["sample_id"], r["haplogroup"] or r["status"]) for r in _rows(result)]
 
 
 @pytest.mark.parametrize("fmt", sorted(WRITERS))
@@ -119,7 +125,7 @@ def test_duplicate_ids_are_not_classified_and_do_not_overwrite(tmp_path: Path, f
     else:
         write_fasta(path, [(sample, hap.sequence()) for sample, hap in haps])
     result = _run([path])
-    assert [(r["sample_id"], r["haplogroup"]) for r in _rows(result)] == [("s2", "J1c2")]
+    assert _calls(result) == [("s1", "error"), ("s2", "J1c2"), ("s1", "error")]
     assert f"{path}: sample 's1'" in result.stderr
     assert "appears 2 times" in result.stderr
 
@@ -132,7 +138,7 @@ def test_a_sample_that_cannot_be_read_does_not_take_the_others_down(tmp_path: Pa
     bad[1] = "1-99999"
     path.write_text("\n".join(["\t".join(bad), *lines[1:]]) + "\n")
     result = _run([path])
-    assert [(r["sample_id"], r["haplogroup"]) for r in _rows(result)] == [("s2", "J1c2")]
+    assert _calls(result) == [("s1", "error"), ("s2", "J1c2")]
     assert f"{path}: sample 's1'" in result.stderr
     assert "outside 1-16569" in result.stderr
 

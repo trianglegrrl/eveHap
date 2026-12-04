@@ -131,13 +131,14 @@ def test_a_range_with_a_trailing_semicolon_is_classified(tmp_path):
 
 def test_an_unreadable_range_is_reported_for_its_sample(tmp_path):
     """The sample is not classified on a guessed range: its file gets an error naming the
-    range, and the others are still classified (exit codes for partial failure: B6)."""
+    range, and the others are still classified; the run exits 1 (B6)."""
     tokens = hsd_tokens(all_haplotypes("rcrs")["J1c2"])
     bad = _write(tmp_path / "bad.hsd", "bad", "1-16569x", tokens)
     good = _write(tmp_path / "good.hsd", "good", "1-16569", tokens)
     run = classify([bad, good], "rcrs")
-    assert [row.sample_id for row in run.rows] == ["good"]
-    assert "1-16569x" in run.stderr
+    assert [(row.sample_id, row.status) for row in run.rows] == [("bad", "error"), ("good", "ok")]
+    assert "1-16569x" in run.stderr and "1-16569x" in run.rows[0].error
+    assert run.exit_code == 1
 
 
 def test_a_line_without_a_haplogroup_column_keeps_its_first_polymorphism(tmp_path):
@@ -217,7 +218,7 @@ def test_a_range_written_without_its_dash_is_reported_for_its_sample(tmp_path):
     path = tmp_path / "s1.hsd"
     path.write_text("s1\t16024 16569\t?\t16129A\t16223T\n")
     run = classify([path], "rcrs")
-    assert all(row.sample_id != "s1" for row in run.rows)
+    assert [(row.sample_id, row.status) for row in run.rows] == [("s1", "error")]
     assert "16024 16569" in run.stderr
 
 

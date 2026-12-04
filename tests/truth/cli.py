@@ -19,6 +19,8 @@ TSV_COLUMNS = (
     "depth",
     "method",
     "warnings",
+    "status",
+    "error",
 )
 
 
@@ -32,6 +34,8 @@ class CallRow:
     depth: str
     method: str
     warnings: str
+    status: str
+    error: str
 
     @property
     def coverage_fraction(self) -> float:

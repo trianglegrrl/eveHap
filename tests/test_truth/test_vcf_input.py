@@ -61,7 +61,7 @@ def test_header_without_an_mtdna_contig_is_an_error(tmp_path, indexed):
         index_vcf(path)
     run = classify([path], "rcrs")
     assert run.exit_code != 0
-    assert run.rows == ()
+    assert [row.status for row in run.rows] == ["error"]  # its row says why (B6)
     assert "No mtDNA contig" in run.stderr
 
 
@@ -69,7 +69,7 @@ def test_records_on_no_mtdna_contig_without_header_contigs_is_an_error(tmp_path)
     path = write_vcf(tmp_path / "s.vcf", ("s",), _records("chr1"), contigs=())
     run = classify([path], "rcrs")
     assert run.exit_code != 0
-    assert run.rows == ()
+    assert [row.status for row in run.rows] == ["error"]  # its row says why (B6)
     assert "No mtDNA records" in run.stderr
 
 
@@ -77,7 +77,7 @@ def test_requested_sample_missing_is_an_error(tmp_path):
     path = write_vcf(tmp_path / "s.vcf", ("s",), _records())
     run = classify([path], "rcrs", ["--sample-id", "other"])
     assert run.exit_code != 0
-    assert run.rows == ()
+    assert [row.status for row in run.rows] == ["error"]  # its row says why (B6)
     assert "not found" in run.stderr
 
 
@@ -137,7 +137,7 @@ def test_mtdna_contig_of_another_length_is_an_error(tmp_path, length):
     path = _write_raw_vcf(tmp_path / "s.vcf", _truth_lines(), contig_length=length)
     run = classify([path], "rcrs")
     assert run.exit_code != 0
-    assert run.rows == ()
+    assert [row.status for row in run.rows] == ["error"]  # its row says why (B6)
     assert str(length) in run.stderr
     assert "NC_001807" in run.stderr and "rCRS" in run.stderr
 

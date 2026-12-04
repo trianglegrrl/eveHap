@@ -47,6 +47,10 @@ RANGE_LOST_DASH = re.compile(r"^[,\s]*(\d+)[,\s]+(\d+)[,\s]*$")
 #: The separator that makes two single positions unambiguous
 POSITION_SEPARATOR = ";"
 
+# Tab-separated columns an HSD line needs: the id and the range (TASKS.md B6). A line with
+# one column (no tab) is not HSD; it used to be a sample named after the whole line
+MIN_HSD_COLUMNS = 2
+
 # QC warning codes this adapter raises (keys of evehap.output.result.QC_WARNINGS)
 NO_RANGE_WARNING = "HSD_NO_RANGE"
 SKIPPED_WARNING = "HSD_SKIPPED_POLYS"
@@ -349,8 +353,12 @@ class HSDAdapter(InputAdapter):
         """The profile of one HSD line's sample.
 
         Raises:
-            ValueError: If the line's range cannot be read
+            ValueError: If the line has no range column, or its range cannot be read
         """
+        if sample_data.get("columns", MIN_HSD_COLUMNS) < MIN_HSD_COLUMNS:
+            raise ValueError(
+                "the line has no tab-separated range column after the id: not an HSD line"
+            )
         observed_range = parse_range(sample_data["range"])
         if self.fill_reference and self.reference_path:
             observed_range = frozenset(range(1, MTDNA_LENGTH + 1))
@@ -498,6 +506,7 @@ class HSDAdapter(InputAdapter):
                                 polymorphisms.append(poly)
 
                 yield sample_id, {
+                    "columns": len(parts),
                     "range": range_str,
                     "haplogroup": haplogroup,
                     "polymorphisms": polymorphisms,

@@ -103,9 +103,10 @@ def classify_file(
 ) -> List[HaplogroupResult]:
     """Classify every sample of one input file, in file order (TASKS.md B3).
 
-    A sample that cannot be read is left out, with the file, the sample and the reason
-    on stderr; the others are classified. A file that cannot be read stops there, with
-    the reason on stderr; the samples already classified are kept.
+    A sample that cannot be read gets a failed row (status error, TASKS.md B6) naming the
+    file and the sample; the others are classified. A file that cannot be read stops
+    there with a failed row whose sample id is the file's path; the samples already
+    classified are kept. Every reason also goes to stderr, under -q too.
     """
     if not quiet:
         click.echo(f"Processing: {input_file}", err=True)
@@ -113,16 +114,21 @@ def classify_file(
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt == "unknown":
-            click.echo(f"  Warning: Cannot detect format for {input_file}", err=True)
+            results.append(_failed(input_file, f"Cannot detect format for {input_file}"))
             return results
         adapter = get_adapter(fmt, *adapter_args)
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
-            result = _classify_sample(input_file, sample, classifier, dmg_filter, quiet)
-            if result is not None:
-                results.append(result)
+            results.append(_classify_sample(input_file, sample, classifier, dmg_filter, quiet))
     except Exception as e:
-        click.echo(f"  Error: {e}", err=True)
+        message = str(e) if input_file in str(e) else f"{input_file}: {e}"
+        results.append(_failed(input_file, message))
     return results
+
+
+def _failed(sample_id: str, message: str) -> HaplogroupResult:
+    """The failed row for ``sample_id``, with ``message`` on stderr."""
+    click.echo(f"  Error: {message}", err=True)
+    return HaplogroupResult.failed(sample_id, message)
 
 
 def _classify_sample(
@@ -131,12 +137,11 @@ def _classify_sample(
     classifier: Classifier,
     dmg_filter: Optional[DamageFilter],
     quiet: bool,
-) -> Optional[HaplogroupResult]:
-    """Classify one sample of ``input_file``, or None, with the reason on stderr, if it
-    could not be read."""
+) -> HaplogroupResult:
+    """Classify one sample of ``input_file``, or its failed row if it could not be read."""
     if sample.profile is None:
-        click.echo(f"  Error: {input_file}: sample {sample.sample_id!r}: {sample.error}", err=True)
-        return None
+        message = f"{input_file}: sample {sample.sample_id!r}: {sample.error}"
+        return _failed(sample.sample_id, message)
     result = classifier.classify(sample.profile)
     if dmg_filter is not None:
         warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)

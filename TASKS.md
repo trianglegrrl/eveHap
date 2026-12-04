@@ -560,7 +560,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the id. A sample whose line cannot be read, or whose id is repeated in the file (HSD, FASTA; htslib
   refuses a VCF with repeated ids), is not classified: stderr names the file, the sample and why, and the
   other samples are classified. HSD and FASTA are read one sample at a time; a VCF is read
-  `SAMPLES_PER_PASS` (64) samples per pass over its records. Remains: a failed sample has no row yet (B6).
+  `SAMPLES_PER_PASS` (64) samples per pass over its records. A failed sample has a row since B6.
 - [ ] **B4** FASTA: fragments, rotated and reverse-complemented sequences _(PD, PG, AI; reviewer-verified; lead reproduced)_  
   `fasta.py:119-201, 246-248`: global alignment records gaps as covered deletions, so a first-8,000-bp
   fragment prints coverage 0.9999 and a specific call; a 12-bp sequence and a protein get `H27e`; a rotated
@@ -577,6 +577,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   with `status` for every input, typed exceptions caught only in the CLI.
   _Progress:_ an HSD range that cannot be read is a per-file error naming the range (7ac5794); a run in
   which another file succeeds still exits 0, which is this task's.
+  _Progress (b-inputs, 2026-12-03):_ `classify` exits 0 when every input and sample is classified (`NA`
+  included), 1 when any is not, 2 on usage errors (click), 3 when the tree or reference is missing,
+  unreadable or (a tree) has no haplogroups, 130 on Ctrl-C (`evehap/exit_codes.py`; listed in `classify
+  --help`). Every input and sample has a row: new last fields `status` (`ok`/`error`) and `error` (why,
+  naming the file) in TSV and JSON; a failed row has no other field filled (JSON null); text prints
+  `Status: error` and `Error:`. A file that cannot be read at all gets one row whose sample id is its path.
+  Rows are written before exit 1. `info` on an unreadable file exits 1. An HSD line with no tab (garbage)
+  is a failed row, not a sample named after the line. Reasons stay on stderr under `-q`. Remains: typed
+  exceptions caught only in the CLI (the broad `except` in `classify_file` and `info` stays; B10).
 - [ ] **B7** Output-path errors give a traceback after the work is done _(SR, PD; reviewer-verified)_  
   `cli.py:387-389`: a missing directory or a directory as `-o` raises after classification; existing files
   are replaced without notice; the write is not atomic and has no trailing newline. Fix: validate first,

@@ -23,6 +23,7 @@ from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     download,
     get_resource_path,
 )
+from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     LIBRARY_MISMATCH,
@@ -32,7 +33,12 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
 )
 from evehap.output import damage_report
 from evehap.output.output_path import check_output_path, write_output
-from evehap.output.result import HaplogroupResult, format_confidence, format_coverage
+from evehap.output.result import (
+    STATUS_ERROR,
+    HaplogroupResult,
+    format_confidence,
+    format_coverage,
+)
 
 # Default data paths (relative to package)
 PACKAGE_DIR = Path(__file__).parent
@@ -205,17 +211,35 @@ def classify(
 
         # Custom tree file (overrides tree-type)
         evehap classify sample.bam --tree-type rcrs --tree ./custom_tree.xml
+
+    Every sample of every input has a row. A row's status is ok when the sample was
+    classified (an NA call included) and error when the input or sample could not be read
+    or classified; its error field says why.
+
+    \b
+    Exit codes:
+      0    every input and sample classified (an NA call is classified)
+      1    at least one input or sample could not be read or classified
+      2    usage error
+      3    the tree or the reference cannot be found or read
+      130  interrupted
     """
     bam_options, dmg_filter = _read_options(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
     adapter_args = (reference_path, sample_id, include_filtered, bam_options)
-    results = [
-        result
-        for path in input_files
-        for result in classify_file(path, input_format, adapter_args, classifier, dmg_filter, quiet)
-    ]
+    try:
+        results = [
+            result
+            for path in input_files
+            for result in classify_file(
+                path, input_format, adapter_args, classifier, dmg_filter, quiet
+            )
+        ]
+    except KeyboardInterrupt:
+        click.echo("Interrupted", err=True)
+        sys.exit(EXIT_INTERRUPTED)
     _write_results(results, output, output_format, quiet)
 
 
@@ -250,45 +274,48 @@ def _read_options(
 
 
 def _tree_path(tree: Optional[str], tree_type: str) -> str:
-    """The --tree override, or the bundled tree for --tree-type; exit 1 if it is missing."""
+    """The --tree override, or the bundled tree for --tree-type; exit 3 if it is missing."""
     if tree:
         if Path(tree).exists():
             return tree
         click.echo(f"Error: Tree file not found: {tree}", err=True)
-        sys.exit(1)
+        sys.exit(EXIT_REFERENCE_DATA)
     tree_path = str(TREE_TYPES[tree_type]["tree"])
     if not Path(tree_path).exists():
         click.echo(f"Error: Bundled {tree_type} tree not found at {tree_path}", err=True)
         click.echo("This may indicate a corrupted installation.", err=True)
-        sys.exit(1)
+        sys.exit(EXIT_REFERENCE_DATA)
     return tree_path
 
 
 def _reference_path(reference: Optional[str], tree_type: str) -> str:
     """The --reference override (``rcrs`` for the bundled one), or the bundled reference;
-    exit 1 if it is missing."""
+    exit 3 if it is missing."""
     if reference:
         if reference == "rcrs":
             return str(BUNDLED_REFERENCE)
         if Path(reference).exists():
             return reference
         click.echo(f"Error: Reference file not found: {reference}", err=True)
-        sys.exit(1)
+        sys.exit(EXIT_REFERENCE_DATA)
     reference_path = str(TREE_TYPES[tree_type]["reference"])
     if not Path(reference_path).exists():
         click.echo(f"Error: Bundled reference not found at {reference_path}", err=True)
         click.echo("This may indicate a corrupted installation.", err=True)
-        sys.exit(1)
+        sys.exit(EXIT_REFERENCE_DATA)
     return reference_path
 
 
 def _load_phylotree(
     tree_path: str, weights_path: Optional[str], reference_path: str, tree_type: str, quiet: bool
 ) -> Phylotree:
-    """Load the tree and, unless ``quiet``, say which tree and reference are used; exit 1
-    if the tree cannot be read."""
+    """Load the tree and, unless ``quiet``, say which tree and reference are used; exit 3
+    if the tree cannot be read or has no haplogroup."""
     try:
         phylotree = Phylotree.load(tree_path, weights_path)
+        if len(phylotree.nodes) <= 1:
+            click.echo(f"Error: the tree {tree_path} has no haplogroups", err=True)
+            sys.exit(EXIT_REFERENCE_DATA)
         if not quiet:
             click.echo(
                 f"Using phylotree: {Path(tree_path).name} ({len(phylotree.nodes)} haplogroups)",
@@ -298,23 +325,23 @@ def _load_phylotree(
             description = TREE_TYPES[tree_type]["description"]
             click.echo(f"Tree type: {tree_type} ({description})", err=True)
     except Exception as e:
-        click.echo(f"Error loading phylotree: {e}", err=True)
+        click.echo(f"Error loading phylotree {tree_path}: {e}", err=True)
         click.echo("", err=True)
         click.echo("Make sure the tree file is valid XML or JSON format.", err=True)
-        sys.exit(1)
+        sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
 
 
 def _load_reference_sequence(reference_path: str) -> str:
-    """The first sequence of the reference FASTA; exit 1 if it cannot be read."""
+    """The first sequence of the reference FASTA; exit 3 if it cannot be read."""
     import pysam
 
     try:
         with pysam.FastaFile(reference_path) as fasta:
             return str(fasta.fetch(fasta.references[0]))
     except Exception as e:
-        click.echo(f"Error loading reference: {e}", err=True)
-        sys.exit(1)
+        click.echo(f"Error loading reference {reference_path}: {e}", err=True)
+        sys.exit(EXIT_REFERENCE_DATA)
 
 
 def _load_classifier(
@@ -339,10 +366,11 @@ def _load_classifier(
 def _write_results(
     results: List[HaplogroupResult], output: Optional[str], output_format: str, quiet: bool
 ) -> None:
-    """Write the results to ``output`` or stdout; exit 1 if there are none."""
+    """Write the results to ``output`` or stdout; then exit 1 if any row failed (or
+    there is none)."""
     if not results:
         click.echo("No samples successfully classified", err=True)
-        sys.exit(1)
+        sys.exit(EXIT_INPUT_FAILED)
     output_text = format_output(results, output_format)
     if output:
         write_output(output, output_text)
@@ -350,6 +378,10 @@ def _write_results(
             click.echo(f"Results written to: {output}", err=True)
     else:
         click.echo(output_text)
+    failed = sum(1 for r in results if r.status == STATUS_ERROR)
+    if failed:
+        click.echo(f"{failed} of {len(results)} rows could not be classified", err=True)
+        sys.exit(EXIT_INPUT_FAILED)
 
 
 def _require_reads(option: str, input_files: tuple, input_format: str) -> None:
@@ -394,6 +426,9 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
         lines = []
         for r in results:
             lines.append(f"Sample: {r.sample_id}")
+            if r.status == STATUS_ERROR:
+                lines.extend([f"  Status: {r.status}", f"  Error: {r.error}", ""])
+                continue
             lines.append(f"  Haplogroup: {r.haplogroup}")
             if r.backed_off_from:
                 lines.append(f"  Backed off from: {r.backed_off_from}")
@@ -446,6 +481,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
     except Exception as e:
         click.echo(f"Error reading file: {e}", err=True)
+        sys.exit(EXIT_INPUT_FAILED)
 
 
 def _tree_info(path: Path) -> None:
