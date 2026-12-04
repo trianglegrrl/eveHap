@@ -79,6 +79,43 @@ DEFAULT_WEIGHTS: Path = Path(TREE_TYPES["rsrs"]["weights"])
 REFERENCE_ERRORS = (OSError, ValueError, IndexError)
 
 
+#: ``evehap classify --help``, kept out of the function so that it stays short
+CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
+
+    Requires --tree-type to specify which phylotree to use:
+
+      - rcrs: rCRS-rooted tree (matches Haplogrep3 default, recommended for modern DNA)
+      - rsrs: RSRS-rooted tree (for ancient DNA and population genetics studies)
+
+    Examples:
+
+        # Modern DNA with rCRS tree (matches Haplogrep3)
+        evehap classify sample.bam --tree-type rcrs
+
+        # Ancient DNA with RSRS tree and damage filtering
+        evehap classify ancient.bam --tree-type rsrs --damage-filter
+
+        # VCF file with specific sample
+        evehap classify population.vcf.gz --tree-type rcrs --sample-id NA12878
+
+        # Custom tree file (overrides tree-type)
+        evehap classify sample.bam --tree-type rcrs --tree ./custom_tree.xml
+
+    Every sample of every input has a row. A row's status is ok when the sample was
+    classified (an NA call included) and error when the input or sample could not be read
+    or classified; its error field says why. In an HSD file a line starting with # is a
+    comment, so a sample id must not start with #.
+
+    \b
+    Exit codes:
+      0    every input and sample classified (an NA call is classified)
+      1    at least one input or sample could not be read or classified
+      2    usage error
+      3    the tree or the reference cannot be found or read
+      130  interrupted
+"""
+
+
 def _validate_method(ctx: click.Context, param: click.Parameter, value: str) -> str:
     """Accept METHODS; say why ``traversal`` is refused (TASKS.md A5)."""
     try:
@@ -99,7 +136,7 @@ def main() -> None:
     pass
 
 
-@main.command()
+@main.command(help=CLASSIFY_HELP)
 @click.argument("input_files", type=click.Path(exists=True), nargs=-1, required=True)
 @click.option(
     "--tree-type",
@@ -202,40 +239,7 @@ def classify(
     include_filtered: bool,
     quiet: bool,
 ) -> None:
-    """Classify mtDNA haplogroup from input file(s).
-
-    Requires --tree-type to specify which phylotree to use:
-
-      - rcrs: rCRS-rooted tree (matches Haplogrep3 default, recommended for modern DNA)
-      - rsrs: RSRS-rooted tree (for ancient DNA and population genetics studies)
-
-    Examples:
-
-        # Modern DNA with rCRS tree (matches Haplogrep3)
-        evehap classify sample.bam --tree-type rcrs
-
-        # Ancient DNA with RSRS tree and damage filtering
-        evehap classify ancient.bam --tree-type rsrs --damage-filter
-
-        # VCF file with specific sample
-        evehap classify population.vcf.gz --tree-type rcrs --sample-id NA12878
-
-        # Custom tree file (overrides tree-type)
-        evehap classify sample.bam --tree-type rcrs --tree ./custom_tree.xml
-
-    Every sample of every input has a row. A row's status is ok when the sample was
-    classified (an NA call included) and error when the input or sample could not be read
-    or classified; its error field says why. In an HSD file a line starting with # is a
-    comment, so a sample id must not start with #.
-
-    \b
-    Exit codes:
-      0    every input and sample classified (an NA call is classified)
-      1    at least one input or sample could not be read or classified
-      2    usage error
-      3    the tree or the reference cannot be found or read
-      130  interrupted
-    """
+    """Classify every input (help text: CLASSIFY_HELP)."""
     bam_options, dmg_filter = _read_options(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
