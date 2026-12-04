@@ -9,8 +9,9 @@ Each ANCHOR_LENGTH-base stretch of the record that occurs once in the reference 
 where the record's first base would be; the strand with more such anchors is the
 record's, and its first anchor gives the start. The record is rotated when its anchors
 show that it runs across the origin, however close to it it starts. A record with fewer
-than MIN_ANCHORS anchors on both strands (heavily masked, or not mtDNA) is read as given,
-as before.
+than MIN_ANCHORS anchors on both strands is refused as not human mtDNA if it has at least
+NOT_MITOCHONDRIAL_WINDOWS stretches free of N and ambiguity codes; one with fewer (short
+or heavily masked) is read as given.
 """
 
 from collections import Counter
@@ -21,6 +22,13 @@ from typing import Dict, List, NamedTuple, Tuple
 ANCHOR_LENGTH = 20
 #: Anchors a strand needs before the record is turned or rotated by it
 MIN_ANCHORS = 10
+#: ANCHOR_LENGTH-base stretches of A, C, G and T a record needs before too few anchors
+#: mean it is not human mtDNA. Most stretches of a human record are anchors: at least
+#: 89% for every genome of both trees (L0f2b fewest), 63% over 300 bp of L0's HVS-I; so
+#: 100 stretches with fewer than MIN_ANCHORS anchors are not human. Random DNA,
+#: reversed rCRS and rCRS with 40% of its bases substituted have none; rCRS with 25%
+#: substituted still has 35-66, and is read as given
+NOT_MITOCHONDRIAL_WINDOWS = 100
 #: Bases of leeway for indels between anchors: an anchor whose start is within this of
 #: the most common start agrees with it. The indels between a record's first anchor and
 #: most of the others sum to far less: the largest common one, 8281-8289d, is 9 bases,
@@ -78,13 +86,36 @@ def place(sequence: str, reference: str) -> Placement:
     forward = _anchors(sequence, reference)
     turned = reverse_complement(sequence)
     backward = _anchors(turned, reference)
-    if max(len(forward), len(backward)) < MIN_ANCHORS:
+    anchors = max(len(forward), len(backward))
+    if anchors < MIN_ANCHORS:
+        _refuse_if_not_mitochondrial(sequence, anchors)
         return Placement(sequence, 0, ())
     reverse = len(backward) > len(forward)
     read = turned if reverse else sequence
     rotation = _rotation(backward if reverse else forward, len(reference))
     warnings = (REVERSE_COMPLEMENTED,) * reverse + (ROTATED,) * bool(rotation)
     return Placement(read, rotation, warnings)
+
+
+def _refuse_if_not_mitochondrial(sequence: str, anchors: int) -> None:
+    """Raise ValueError if ``sequence`` has NOT_MITOCHONDRIAL_WINDOWS clean stretches
+    but only ``anchors`` (fewer than MIN_ANCHORS) of them occur in the reference."""
+    windows = _clean_windows(sequence)
+    if windows >= NOT_MITOCHONDRIAL_WINDOWS:
+        raise ValueError(
+            f"does not look like human mtDNA: {anchors} of its {windows:,} "
+            f"{ANCHOR_LENGTH}-base stretches occur once in the reference on either strand "
+            f"(at least {MIN_ANCHORS} needed; a human sequence has most of them)"
+        )
+
+
+def _clean_windows(sequence: str) -> int:
+    """How many ANCHOR_LENGTH-base stretches of ``sequence`` hold only A, C, G and T."""
+    windows = run = 0
+    for base in sequence.upper():
+        run = run + 1 if base in "ACGT" else 0
+        windows += run >= ANCHOR_LENGTH
+    return windows
 
 
 def _rotation(anchors: List[Tuple[int, int]], reference_length: int) -> int:
