@@ -74,27 +74,15 @@ jobs:
           twine check dist/*
 
       # Only a final release publishes: PEP 440 pre-releases (a, b, rc) and
-      # dev releases do not. A local version (v1.0.0+local) is refused: PyPI
-      # does not accept one. packaging comes with build
+      # dev releases do not; a local version (v1.0.0+local) is refused
+      # (.github/scripts/release_tag.py, tested by tests/test_release_tag.py)
       - name: Is the tag a final release
         id: release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          final=$(python - <<'EOF'
-          import os
-          import sys
-
-          from packaging.version import Version
-
-          tag = os.environ["TAG"]
-          version = Version(tag[1:])
-          if version.local is not None:
-              sys.exit(f"tag {tag} has a local version label (+{version.local}); PyPI refuses those")
-          print(str(not (version.is_prerelease or version.is_devrelease)).lower())
-          EOF
-          )
+          final=$(python .github/scripts/release_tag.py "$TAG")
           echo "tag $TAG final release: $final"
           echo "final=$final" >> "$GITHUB_OUTPUT"
 
