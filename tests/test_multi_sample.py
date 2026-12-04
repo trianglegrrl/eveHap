@@ -79,11 +79,15 @@ def test_every_sample_is_its_own_row_in_file_order(tmp_path: Path, fmt: str) -> 
 
 @pytest.mark.parametrize("fmt", sorted(WRITERS))
 def test_each_sample_gets_its_single_sample_call(tmp_path: Path, fmt: str) -> None:
-    """The whole row, not only the haplogroup, equals that of a one-sample file."""
-    multi = _rows(_run([WRITERS[fmt](tmp_path / f"multi.{fmt}", HAPS)]))
+    """The whole row, not only the haplogroup, equals that of a one-sample file (but for
+    ``input``, each row's own file)."""
+    path = WRITERS[fmt](tmp_path / f"multi.{fmt}", HAPS)
+    multi = _rows(_run([path]))
     for row, (sample, hap) in zip(multi, HAPS.items()):
         single = WRITERS[fmt](tmp_path / f"{sample}.{fmt}", {sample: hap})
-        assert row == _rows(_run([single]))[0]
+        (alone,) = _rows(_run([single]))
+        assert (row["input"], alone["input"]) == (str(path), str(single))
+        assert {**row, "input": None} == {**alone, "input": None}
 
 
 @pytest.mark.parametrize("fmt", sorted(WRITERS))
@@ -92,7 +96,7 @@ def test_tsv_and_text_have_every_sample(tmp_path: Path, fmt: str, output_format:
     path = WRITERS[fmt](tmp_path / f"multi.{fmt}", HAPS)
     out = _run([path], output_format=output_format).stdout
     if output_format == "tsv":
-        ids = [line.split("\t")[0] for line in out.splitlines()[1:] if line]
+        ids = [line.split("\t")[1] for line in out.splitlines()[1:] if line]
     else:
         ids = [line.split(": ")[1] for line in out.splitlines() if line.startswith("Sample: ")]
     assert ids == list(HAPS)

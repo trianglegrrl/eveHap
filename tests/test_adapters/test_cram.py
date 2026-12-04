@@ -82,7 +82,8 @@ def test_cram_classifies_like_its_bam(
     assert "truncated" not in from_cram.output
     bam_row, cram_row = json.loads(from_bam.stdout)[0], json.loads(from_cram.stdout)[0]
     assert bam_row["haplogroup"] == NODE
-    assert cram_row == bam_row  # call, confidence, coverage, depth, mutations
+    # call, confidence, coverage, depth, mutations: all but the input's own path
+    assert {**cram_row, "input": None} == {**bam_row, "input": None}
 
 
 def _report(output: str) -> list:

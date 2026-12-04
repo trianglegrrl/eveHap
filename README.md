@@ -338,14 +338,18 @@ Use `--damage-filter` to automatically detect and filter potentially damaged bas
 ### TSV (default)
 
 ```
-sample_id	haplogroup	confidence	quality	coverage	depth	method	warnings
-HGDP00582	H2a2a1g	1.0000	high	1.0000	19004.1	kulczynski	HETEROPLASMY
+input	sample_id	haplogroup	confidence	quality	coverage	depth	method	warnings	status	error
+HGDP00582.bam	HGDP00582	H2a2a1g	1.000	high	1.0000	19004.1	kulczynski	HETEROPLASMY	ok	
 ```
+
+`input` is the file as given on the command line. A file that cannot be read at all has
+one row with an empty `sample_id`, status `error` and the reason in `error`.
 
 ### JSON
 
 ```json
 {
+  "input": "HGDP00582.bam",
   "sample_id": "HGDP00582",
   "haplogroup": "H2a2a1g",
   "confidence": 1.0,
@@ -357,6 +361,7 @@ HGDP00582	H2a2a1g	1.0000	high	1.0000	19004.1	kulczynski	HETEROPLASMY
 ### Text
 
 ```
+Input: HGDP00582.bam
 Sample: HGDP00582
   Haplogroup: H2a2a1g
   Confidence: 100.0%

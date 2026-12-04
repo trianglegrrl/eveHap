@@ -126,7 +126,7 @@ def test_a_backed_off_confidence_prints_below_high_in_every_format(own_support):
     result = placed_result(profile, tree, placement, [("H1a", 1.0)], 0.0, own)
     assert result.quality == "medium"
     assert result.confidence < 0.9
-    assert float(result.to_tsv_row().split("\t")[2]) < 0.9
+    assert float(result.to_tsv_row().split("\t")[3]) < 0.9
     assert json.loads(format_output([result], "json"))[0]["confidence"] < 0.9
     text = format_output([result], "text")
     (line,) = [ln for ln in text.splitlines() if "Confidence:" in ln]
@@ -154,7 +154,7 @@ def _printed_confidences(result: HaplogroupResult, capsys: pytest.CaptureFixture
     _echo_result(result)
     (progress_value,) = re.findall(r"\(confidence: ([^,]+),", capsys.readouterr().err)
     return {
-        "tsv": result.to_tsv_row().split("\t")[2],
+        "tsv": result.to_tsv_row().split("\t")[3],
         "json": json_value,
         "text": text_value,
         "report": report_value,
@@ -226,6 +226,6 @@ def test_the_label_is_that_of_the_confidence_printed(score, covered, label):
     placement = Placement(node=tree.nodes["H"], start="H", best="H", tied=("H",))
     result = placed_result(profile, tree, placement, [("H", score)], score, NO_EVIDENCE)
     assert result.quality == label
-    printed = float(result.to_tsv_row().split("\t")[2])
+    printed = float(result.to_tsv_row().split("\t")[3])
     assert json.loads(format_output([result], "json"))[0]["confidence"] == printed
     assert quality(printed) == label

@@ -123,6 +123,7 @@ class HaplogroupResult:
         status: STATUS_OK if the sample was classified (``NA`` included), STATUS_ERROR if
             the input or sample could not be read or classified
         error: Why, when ``status`` is STATUS_ERROR; None otherwise
+        input: The input file the row came from, as given on the command line
     """
 
     sample_id: str = ""
@@ -150,6 +151,7 @@ class HaplogroupResult:
     backed_off_to: Optional[str] = None
     status: str = STATUS_OK
     error: Optional[str] = None
+    input: Optional[str] = None
 
     @classmethod
     def failed(cls, sample_id: str, error: str) -> "HaplogroupResult":
@@ -157,7 +159,7 @@ class HaplogroupResult:
         haplogroup, status STATUS_ERROR and the reason (TASKS.md B6).
 
         Args:
-            sample_id: The sample's id, or the input's path when no sample was read
+            sample_id: The sample's id; empty when no sample was read (the file failed)
             error: Why, naming the file
         """
         return cls(sample_id=sample_id, status=STATUS_ERROR, error=error)
@@ -188,14 +190,16 @@ class HaplogroupResult:
 
         Returns:
             Dictionary representation of the result; a failed row has every field but
-            ``sample_id``, ``status`` and ``error`` null, and ``warnings`` empty
+            ``input``, ``sample_id``, ``status`` and ``error`` null, and ``warnings``
+            empty; ``sample_id`` is null too when the whole file failed
         """
         if self.status == STATUS_ERROR:
             empty = dict.fromkeys(self._ok_dict())
             return {
                 **empty,
+                "input": self.input,
                 "warnings": [],
-                "sample_id": self.sample_id,
+                "sample_id": self.sample_id or None,
                 "status": self.status,
                 "error": self.error,
             }
@@ -204,6 +208,7 @@ class HaplogroupResult:
     def _ok_dict(self) -> Dict[str, Any]:
         """The dictionary of a classified row."""
         return {
+            "input": self.input,
             "sample_id": self.sample_id,
             "haplogroup": self.haplogroup,
             "confidence": float(format_confidence(self.confidence)),
@@ -230,17 +235,18 @@ class HaplogroupResult:
         """Convert to TSV row string.
 
         Returns:
-            Tab-separated values string; a failed row has only ``sample_id``, ``status``
-            and ``error`` filled. Every field is one line without tabs (``_one_line``)
+            Tab-separated values string; a failed row has only ``input``, ``sample_id``
+            (empty when the whole file failed), ``status`` and ``error`` filled. Every field is one line without tabs (``_one_line``)
         """
         return "\t".join(_one_line(field) for field in self._tsv_fields())
 
     def _tsv_fields(self) -> List[str]:
         """The TSV fields as they are, before ``_one_line``."""
         if self.status == STATUS_ERROR:
-            middle = [""] * (len(TSV_COLUMNS) - 3)
-            return [self.sample_id, *middle, self.status, self.error or ""]
+            middle = [""] * (len(TSV_COLUMNS) - 4)
+            return [self.input or "", self.sample_id, *middle, self.status, self.error or ""]
         return [
+            self.input or "",
             self.sample_id,
             self.haplogroup,
             format_confidence(self.confidence),
@@ -267,8 +273,10 @@ class HaplogroupResult:
         return "\t".join(TSV_COLUMNS)
 
 
-# TSV columns, in order; ``status`` and ``error`` were added last (TASKS.md B6)
+# TSV columns, in order; ``status`` and ``error`` were added last (TASKS.md B6), ``input``
+# first (B3, B6)
 TSV_COLUMNS = (
+    "input",
     "sample_id",
     "haplogroup",
     "confidence",

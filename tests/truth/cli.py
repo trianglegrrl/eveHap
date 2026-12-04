@@ -11,6 +11,7 @@ from click.testing import CliRunner
 from evehap.cli import main
 
 TSV_COLUMNS = (
+    "input",
     "sample_id",
     "haplogroup",
     "confidence",
@@ -26,6 +27,7 @@ TSV_COLUMNS = (
 
 @dataclass(frozen=True)
 class CallRow:
+    input: str
     sample_id: str
     haplogroup: str
     confidence: str

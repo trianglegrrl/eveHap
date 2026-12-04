@@ -78,7 +78,7 @@ def test_every_tsv_field_is_one_line() -> None:
     for row in (ok.to_tsv_row(), failed.to_tsv_row()):
         assert "\n" not in row
         assert len(row.split("\t")) == len(TSV_COLUMNS)
-    assert ok.to_tsv_row().split("\t")[:2] == ["a b c", "H 1"]
+    assert ok.to_tsv_row().split("\t")[1:3] == ["a b c", "H 1"]
 
 
 def test_a_failed_json_row_has_an_empty_warnings_list() -> None:

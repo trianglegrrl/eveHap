@@ -567,6 +567,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (later samples lost); every sample is now read and classified in its own catch (80b8b0f), and a
   non-ValueError is reported as "unexpected error <Type>" (a bug, exit 1). `--sample-id` with a
   BAM/CRAM or microarray input is a usage error (d9f7841). HSD `#` lines are comments (2701ceb).
+  _Note 2026-12-04 (b-inputs-fix, item 7):_ every row names its input file as given on the command
+  line: TSV's first column `input`, JSON `input`, text `Input:`. A file that cannot be read has an
+  empty `sample_id` (JSON null), not its path. Pinned: a repeated id fails every row with it.
 - [ ] **B4** FASTA: fragments, rotated and reverse-complemented sequences _(PD, PG, AI; reviewer-verified; lead reproduced)_  
   `fasta.py:119-201, 246-248`: global alignment records gaps as covered deletions, so a first-8,000-bp
   fragment prints coverage 0.9999 and a specific call; a 12-bp sequence and a protein get `H27e`; a rotated
@@ -603,6 +606,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   every format), says how many inputs were not finished, exits 130 (630fe0a); failed JSON rows have
   `warnings: []`, every TSV field is one line (2701ceb). Remains: Ctrl-C while the tree loads is
   click's "Aborted!", exit 1.
+  _Note 2026-12-04 (b-inputs-fix, item 7):_ the whole-file failure row moved its path from
+  `sample_id` to the new `input` column; a tree that loads with only the "root cannot be verified"
+  warning exits 0 when its inputs are classified (pinned by a test).
 - [ ] **B7** Output-path errors give a traceback after the work is done _(SR, PD; reviewer-verified)_  
   `cli.py:387-389`: a missing directory or a directory as `-o` raises after classification; existing files
   are replaced without notice; the write is not atomic and has no trailing newline. Fix: validate first,

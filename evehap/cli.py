@@ -425,7 +425,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
     else:  # text
         lines = []
         for r in results:
-            lines.append(f"Sample: {r.sample_id}")
+            lines.extend(f"{k}: {v}" for k, v in (("Input", r.input), ("Sample", r.sample_id)) if v)
             if r.status == STATUS_ERROR:
                 lines.extend([f"  Status: {r.status}", f"  Error: {r.error}", ""])
                 continue

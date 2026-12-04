@@ -61,7 +61,10 @@ def test_partial_failure_exits_1_with_a_row_for_the_failed_input(tmp_path: Path)
     result = _run(str(good), str(bad))
     assert result.exit_code == 1
     rows = json.loads(result.stdout)
-    assert [(r["sample_id"], r["status"]) for r in rows] == [("s1", "ok"), (str(bad), "error")]
+    assert [(r["input"], r["sample_id"], r["status"]) for r in rows] == [
+        (str(good), "s1", "ok"),
+        (str(bad), None, "error"),
+    ]
     assert str(bad) in rows[1]["error"]
     assert rows[1]["haplogroup"] is None
     assert str(bad) in result.stderr
@@ -97,7 +100,10 @@ def test_tsv_rows_carry_status_and_error(tmp_path: Path) -> None:
     header = lines[0].split("\t")
     assert header[-2:] == ["status", "error"]
     rows = [dict(zip(header, line.split("\t"))) for line in lines[1:]]
-    assert [(r["sample_id"], r["status"]) for r in rows] == [("s1", "ok"), (str(bad), "error")]
+    assert [(r["input"], r["sample_id"], r["status"]) for r in rows] == [
+        (str(good), "s1", "ok"),
+        (str(bad), "", "error"),
+    ]
     assert rows[0]["error"] == "" and str(bad) in rows[1]["error"]
     assert rows[1]["haplogroup"] == rows[1]["confidence"] == ""
 
@@ -105,7 +111,7 @@ def test_tsv_rows_carry_status_and_error(tmp_path: Path) -> None:
 def test_text_marks_the_failed_row(tmp_path: Path) -> None:
     bad = _unreadable_vcf(tmp_path)
     out = _run(str(_good_hsd(tmp_path)), str(bad), output_format="text").stdout
-    assert f"Sample: {bad}\n  Status: error\n  Error: " in out
+    assert f"Input: {bad}\n  Status: error\n  Error: " in out
 
 
 def test_unknown_format_is_a_failed_row(tmp_path: Path) -> None:

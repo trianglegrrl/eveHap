@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pysam
@@ -35,7 +36,9 @@ def test_plain_bgzipped_and_indexed_forms_give_identical_output(tmp_path):
     paths = _three_forms(tmp_path, records, ("chrM", "chr1"))
     runs = [classify([path], "rcrs") for path in paths]
     assert [run.exit_code for run in runs] == [0, 0, 0]
-    assert len({run.stdout for run in runs}) == 1, [run.stdout for run in runs]
+    # Identical but for each row's input, its own path
+    rows = {tuple(replace(row, input="") for row in run.rows) for run in runs}
+    assert len(rows) == 1, [run.stdout for run in runs]
     assert runs[0].rows[0].haplogroup == TRUTH
 
 

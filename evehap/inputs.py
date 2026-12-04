@@ -5,6 +5,7 @@ progress lines on stderr. Moved out of ``evehap.cli``, which re-exports ``detect
 and ``get_adapter``.
 """
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Sequence
 
@@ -181,19 +182,32 @@ def file_results(
     quiet: bool,
 ) -> Iterator[HaplogroupResult]:
     """Classify every sample of one input file, in file order (TASKS.md B3), one row at
-    a time.
+    a time; every row's ``input`` is ``input_file`` as given.
 
     A sample that cannot be read gets a failed row (status error, TASKS.md B6) naming the
     file and the sample; the others are classified. A file that cannot be read stops
-    there with a failed row whose sample id is the file's path; the samples already
-    classified are kept. Every reason also goes to stderr, under -q too.
+    there with a failed row without a sample id; the samples already classified are kept.
+    Every reason also goes to stderr, under -q too.
     """
+    for row in _file_rows(input_file, input_format, adapter_args, classifier, dmg_filter, quiet):
+        yield replace(row, input=input_file)
+
+
+def _file_rows(
+    input_file: str,
+    input_format: str,
+    adapter_args: tuple,
+    classifier: Classifier,
+    dmg_filter: Optional[DamageFilter],
+    quiet: bool,
+) -> Iterator[HaplogroupResult]:
+    """The rows of ``file_results``, before their ``input`` is set."""
     if not quiet:
         click.echo(f"Processing: {input_file}", err=True)
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt == "unknown":
-            yield _failed(input_file, f"Cannot detect format for {input_file}")
+            yield _failed("", f"Cannot detect format for {input_file}")
             return
         adapter = get_adapter(fmt, *adapter_args)
         for note in adapter.file_notes(input_file):  # under -q too: no row records it
@@ -203,7 +217,7 @@ def file_results(
     except Exception as e:  # the file: OSError and ValueError are bad inputs, others bugs
         reason = describe_error(e, FILE_ERRORS)
         message = reason if input_file in reason else f"{input_file}: {reason}"
-        yield _failed(input_file, message)
+        yield _failed("", message)
 
 
 def _failed(sample_id: str, message: str) -> HaplogroupResult:
