@@ -234,7 +234,11 @@ def classify(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
-    classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
+    try:
+        classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
+    except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
+        run = Run([], "the tree", len(input_files))
+        _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
     adapter_args = (reference_path, sample_id, include_filtered, bam_options)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
     _write_results(run, len(input_files), output, output_format, quiet)

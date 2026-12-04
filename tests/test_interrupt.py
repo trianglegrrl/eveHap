@@ -112,3 +112,18 @@ def test_an_interrupt_before_any_row_writes_an_empty_result(
     assert result.exit_code == EXIT_INTERRUPTED
     assert json.loads(result.stdout) == []
     assert "4 of 4 inputs not finished" in result.stderr
+
+
+def test_an_interrupt_while_the_tree_loads_exits_130(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review-p: Ctrl-C while the tree loaded gave click's "Aborted!" and exit 1."""
+
+    def interrupted(*args: Any, **kwargs: Any) -> Any:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("evehap.cli._load_phylotree", interrupted)
+    result = _run(_inputs(tmp_path), "--output-format", "json")
+    assert result.exit_code == EXIT_INTERRUPTED
+    assert json.loads(result.stdout) == []
+    assert "Interrupted while reading the tree: 4 of 4 inputs not finished" in result.stderr
