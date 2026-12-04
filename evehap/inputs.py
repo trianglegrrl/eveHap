@@ -255,7 +255,7 @@ def _classified(
     """The classified row of one sample's profile, with its progress lines."""
     result = classifier.classify(profile)
     if dmg_filter is not None:
-        warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
+        result = warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
     if not quiet:
         _echo_result(result)
     return result
@@ -277,10 +277,10 @@ def _echo_result(result: HaplogroupResult) -> None:
 
 def warn_on_library_mismatch(
     path: str, library: str, result: HaplogroupResult, quiet: bool
-) -> None:
-    """Add LIBRARY_MISMATCH and, unless ``quiet``, say so on stderr when the damage fits
-    the other library type (TASKS.md H6). A warning only: the filter keeps the library it
-    was given, and a fit that cannot tell says nothing. Like the other per-sample lines
+) -> HaplogroupResult:
+    """``result``, or, when the damage fits the other library type, a copy with
+    LIBRARY_MISMATCH added and, unless ``quiet``, a line on stderr saying so (TASKS.md
+    H6). A warning only: the filter keeps the library it was given, and a fit that cannot tell says nothing. Like the other per-sample lines
     (the call, the damage filter's count) the stderr line follows -q; the code stays in
     the result, as BACKED_OFF and the other QC codes do. A fit that could not be measured
     is reported whatever -q says: nothing else records it. A fit that fails on the file
@@ -294,14 +294,15 @@ def warn_on_library_mismatch(
             f"  Warning: {path}: {result.sample_id}: library fit not measured: {reason}",
             err=True,
         )
-        return
+        return result
     if fitted in (CANNOT_TELL, library):
-        return
-    result.warnings.append(LIBRARY_MISMATCH)
+        return result
+    mismatched = replace(result, warnings=[*result.warnings, LIBRARY_MISMATCH])
     if quiet:
-        return
+        return mismatched
     click.echo(
         f"  Warning: {result.sample_id}: the damage fits a {fitted} library, not "
         f"--library-type {library}; filtered as {library} (see evehap damage)",
         err=True,
     )
+    return mismatched

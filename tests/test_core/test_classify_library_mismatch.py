@@ -204,3 +204,20 @@ def test_a_programming_error_in_the_fit_is_not_a_note(
     assert "library fit not measured" not in result.stderr
     (row,) = json.loads(result.stdout)
     assert row["status"] == "error" and "a bug" in row["error"]
+
+
+def test_the_mismatch_warning_is_added_to_a_new_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review-q: LIBRARY_MISMATCH was appended to the classifier's result in place."""
+    from types import SimpleNamespace
+
+    from evehap.inputs import warn_on_library_mismatch
+    from evehap.output.result import HaplogroupResult
+
+    monkeypatch.setattr(
+        "evehap.inputs.fit_library", lambda path: SimpleNamespace(verdict=SINGLE_STRANDED)
+    )
+    given = HaplogroupResult(sample_id="s", haplogroup="H", warnings=["BACKED_OFF"])
+    returned = warn_on_library_mismatch("x.bam", DOUBLE_STRANDED, given, quiet=True)
+    assert given.warnings == ["BACKED_OFF"]
+    assert returned.warnings == ["BACKED_OFF", WARNING]
+    assert returned.haplogroup == "H"
