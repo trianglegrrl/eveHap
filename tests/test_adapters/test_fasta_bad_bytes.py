@@ -1,0 +1,65 @@
+"""A FASTA record holding a byte that is not text fails alone (review-p, TASKS.md B3).
+
+A bad byte in record 3 made the whole file one failed row: the records before it were
+never classified, because the file was read whole (for its ids, and for the fragment
+note) before the first record was. Each record is now decoded on its own: records 1 and
+2 get their calls, record 3 a failed row naming the line and the byte, and the run exits 1.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner, Result
+
+from evehap.adapters.fasta import FASTAAdapter
+from evehap.cli import BUNDLED_REFERENCE, main
+from evehap.exit_codes import EXIT_INPUT_FAILED
+from tests.truth.haplotype import haplotype
+
+GENOME = haplotype("rcrs", "J1c2").sequence().encode()
+
+
+def _write(path: Path, records: list[tuple[bytes, bytes]]) -> Path:
+    path.write_bytes(b"".join(b">" + name + b"\n" + seq + b"\n" for name, seq in records))
+    return path
+
+
+def _run(path: Path) -> Result:
+    args = ["classify", str(path), "--tree-type", "rcrs", "-q", "--output-format", "json"]
+    return CliRunner().invoke(main, args)
+
+
+@pytest.mark.parametrize(
+    ("bad", "line"),
+    [((b"s3", GENOME[:900] + b"\xff" + GENOME[900:]), 6), ((b"s3\xff", GENOME), 5)],
+    ids=["in-the-sequence", "in-the-header"],
+)
+def test_a_bad_byte_fails_its_record_only(
+    tmp_path: Path, bad: tuple[bytes, bytes], line: int
+) -> None:
+    path = _write(tmp_path / "bad.fasta", [(b"s1", GENOME), (b"s2", GENOME), bad])
+    result = _run(path)
+    rows = json.loads(result.stdout)
+    assert result.exit_code == EXIT_INPUT_FAILED
+    assert [row["status"] for row in rows] == ["ok", "ok", "error"]
+    assert [row["haplogroup"] for row in rows[:2]] == ["J1c2", "J1c2"]
+    assert "0xff" in rows[2]["error"] and f"line {line}:" in rows[2]["error"]
+
+
+def test_records_after_a_bad_one_are_still_read(tmp_path: Path) -> None:
+    bad = GENOME[:10] + b"\xc3" + GENOME[10:]
+    path = _write(tmp_path / "bad.fasta", [(b"s1", bad), (b"s2", GENOME)])
+    rows = json.loads(_run(path).stdout)
+    assert [row["status"] for row in rows] == ["error", "ok"]
+    assert "0xc3" in rows[0]["error"]
+
+
+def test_a_bad_byte_in_a_reference_is_still_an_error(tmp_path: Path) -> None:
+    path = _write(tmp_path / "ref.fasta", [(b"ref", GENOME[:50] + b"\xff")])
+    adapter = FASTAAdapter(str(path))
+    with pytest.raises(ValueError, match="0xff"):
+        adapter._get_reference()
+    assert BUNDLED_REFERENCE.exists()

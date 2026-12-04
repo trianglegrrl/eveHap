@@ -6,7 +6,7 @@ relative to the rCRS reference.
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
@@ -457,12 +457,13 @@ class FASTAAdapter(InputAdapter):
             ValueError: If it has no sequences, or none with the adapter's ``sample_id``
         """
         self._check_paths(file_path)
-        ids = [sample_id for sample_id, _ in self._fasta_records(file_path)]
+        ids = [record.id for record in _records(file_path)]
         selected = {s.file_index: s for s in select_samples(file_path, ids, self.sample_id)}
-        for index, (sample_id, sequence) in enumerate(self._fasta_records(file_path)):
+        for index, record in enumerate(_records(file_path)):
             chosen = selected.get(index)
             if chosen is not None:
-                yield self._sample_profile(sample_id, sequence, chosen.error)
+                error = chosen.error if chosen.error is not None else record.error
+                yield self._sample_profile(record.id, record.sequence, error)
 
     def _sample_profile(self, sample_id: str, sequence: str, error: Optional[str]) -> SampleProfile:
         """The sequence's profile, or ``error`` or the reason it cannot be read."""
@@ -504,7 +505,7 @@ class FASTAAdapter(InputAdapter):
         """A warning when the file has several records and every one is shorter than
         FRAGMENT_FRACTION of the genome: they look like the fragments of one sample.
         Each is still classified as its own sample (TASKS.md B4)."""
-        lengths = [len(sequence) for _, sequence in self._fasta_records(file_path)]
+        lengths = [len(record.sequence) for record in _records(file_path)]
         genome = len(self._get_reference())
         if len(lengths) < 2 or max(lengths) >= FRAGMENT_FRACTION * genome:
             return []
@@ -563,33 +564,15 @@ class FASTAAdapter(InputAdapter):
         return dict(self._fasta_records(file_path))
 
     def _fasta_records(self, file_path: str) -> Iterator[Tuple[str, str]]:
-        """Each (id, sequence) of a FASTA file in order, one sequence held at a time. The
-        id is the header's first word; lines before the first header are ignored."""
-        current_id: Optional[str] = None
-        current_seq: list = []
+        """Each (id, sequence) of a FASTA file in order, one sequence held at a time.
 
-        with open(file_path) as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-
-                if line.startswith(">"):
-                    # New sequence
-                    if current_id is not None:
-                        yield current_id, "".join(current_seq)
-
-                    # Parse header - take first word after >
-                    header = line[1:].strip()
-                    current_id = header.split()[0] if header else "unknown"
-                    current_seq = []
-                else:
-                    # Sequence line
-                    current_seq.append(line)
-
-        # Don't forget last sequence
-        if current_id is not None:
-            yield current_id, "".join(current_seq)
+        Raises:
+            ValueError: At a record holding a byte that is not text
+        """
+        for record in _records(file_path):
+            if record.error is not None:
+                raise ValueError(f"{file_path}: record {record.id!r}: {record.error}")
+            yield record.id, record.sequence
 
     def list_sequences(self, file_path: str) -> list:
         """List all sequence IDs in a FASTA file.
@@ -606,6 +589,51 @@ class FASTAAdapter(InputAdapter):
 
         sequences = self._parse_fasta(file_path)
         return list(sequences.keys())
+
+
+class FastaRecord(NamedTuple):
+    """One record of a FASTA file: its id, its sequence, and why it cannot be read (the
+    first line holding a byte that is not text), or None."""
+
+    id: str
+    sequence: str
+    error: Optional[str]
+
+
+def _records(file_path: str) -> Iterator[FastaRecord]:
+    """Each record of a FASTA file in order, one sequence held at a time. The id is the
+    header's first word; lines before the first header are ignored. A byte that is not
+    UTF-8 text fails its record only (an id shows it as \\xff)."""
+    record: Optional[FastaRecord] = None
+    parts: List[str] = []
+    with open(file_path, encoding="utf-8", errors="surrogateescape") as handle:
+        for number, raw in enumerate(handle, start=1):
+            line = raw.strip()
+            if line.startswith(">"):
+                if record is not None:
+                    yield record._replace(sequence="".join(parts))
+                header = line[1:].split()
+                record = FastaRecord(_readable(header[0]) if header else "unknown", "", None)
+                parts = []
+            elif line and record is not None:
+                parts.append(line)
+            if record is not None and record.error is None and _undecoded(line):
+                record = record._replace(error=f"line {number}: {_undecoded(line)}")
+    if record is not None:
+        yield record._replace(sequence="".join(parts))
+
+
+def _undecoded(line: str) -> Optional[str]:
+    """What is wrong with a line read with surrogateescape, if a byte was not text."""
+    for column, char in enumerate(line, start=1):
+        if "\udc80" <= char <= "\udcff":
+            return f"byte 0x{ord(char) - 0xDC00:02x} at column {column} is not UTF-8 text"
+    return None
+
+
+def _readable(text: str) -> str:
+    """``text`` with each undecoded byte shown as \\xNN."""
+    return text.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
 
 
 def _free_reference_ends(aligner: Any) -> None:
