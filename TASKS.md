@@ -657,6 +657,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `find_mtdna_contig` takes the first known name (`chrM`), and `check_rcrs_contig` then refuses the
   file ("16571 bp, not 16569"), although `chrMT` is rCRS and holds the reads (synthetic BAM, one read on
   `chrMT`). Fix: among the known names, prefer one that passes the rCRS check.
+  _Progress (b-inputs, 2026-12-03):_ `find_rcrs_contig` (alignments.py) takes the first known name (the
+  preferred one first) that passes the check; if none does, the first one's refusal is raised, as before.
+  Used by the BAM adapter, `evehap damage` (with the bundled rCRS) and the CRAM probe; with an explicit
+  `--reference` the probe falls back to the first known name, as before (the adapter refuses it after).
+  Classify, damage and a CRAM decoded without `--reference` now read the rCRS `chrMT`. When two known
+  contigs are both rCRS, the first still wins even if the reads are on the other (not changed).
 - [ ] **B17** The rCRS contig refusal does not name the file _(a-adapter; by reading)_  
   `check_rcrs_contig` says "The BAM's mtDNA contig 'chrM' has M5 ..." without the path, so with several
   inputs the user cannot tell which one was refused (seen on a CRAM written against another sequence).

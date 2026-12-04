@@ -29,7 +29,7 @@ from typing import Iterator, List, Optional, Protocol, Sequence, Tuple
 
 import pysam
 
-from evehap.adapters.alignments import check_rcrs_contig, find_mtdna_contig, open_alignments
+from evehap.adapters.alignments import find_mtdna_contig, find_rcrs_contig, open_alignments
 from evehap.core.library import DOUBLE_STRANDED, check_library, end_substitutions
 from evehap.core.roots import rcrs_sequence
 
@@ -296,11 +296,10 @@ def count_reads(
         raise FileNotFoundError(f"BAM file not found: {bam_path}")
     ref = (reference or rcrs_sequence()).upper()
     with open_alignments(bam_path) as bam:
-        contig = find_mtdna_contig(bam)
+        # Compared with the bundled rCRS, the contig must be rCRS (TASKS.md B16)
+        contig = find_rcrs_contig(bam) if reference is None else find_mtdna_contig(bam)
         if contig is None:
             raise ValueError(f"No mtDNA contig in {bam_path}; contigs: {list(bam.references)}")
-        if reference is None:
-            check_rcrs_contig(bam, contig)
         for read in _sample_reads(bam, contig, max_reads):
             for counter in counters:
                 counter.add_read(read, ref)

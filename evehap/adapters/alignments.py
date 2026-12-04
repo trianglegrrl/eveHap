@@ -99,6 +99,42 @@ def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None)
     return None
 
 
+def find_rcrs_contig(
+    bam: pysam.AlignmentFile, preferred: Optional[str] = None, refuse: bool = True
+) -> Optional[str]:
+    """The mtDNA contig of an open BAM that is rCRS: among ``preferred`` and the known
+    names in the header, in that order, the first that passes ``check_rcrs_contig``.
+
+    A header may carry hg19's 16,571-bp ``chrM`` beside an rCRS ``chrMT`` that holds the
+    reads; the first known name alone was refused (TASKS.md B16).
+
+    Args:
+        bam: Open pysam AlignmentFile
+        preferred: Contig name to try first
+        refuse: If no candidate is rCRS, raise (True) or return the first (False)
+
+    Returns:
+        Contig name, or None if no known mtDNA name is in the header
+
+    Raises:
+        ValueError: The first candidate's refusal, if none is rCRS and ``refuse``
+    """
+    references = set(bam.references)
+    names = dict.fromkeys(([preferred] if preferred else []) + MTDNA_CONTIGS)
+    candidates = [name for name in names if name in references]
+    refusals: List[ValueError] = []
+    for contig in candidates:
+        try:
+            check_rcrs_contig(bam, contig)
+        except ValueError as refusal:
+            refusals.append(refusal)
+            continue
+        return contig
+    if refusals and refuse:
+        raise refusals[0]
+    return candidates[0] if candidates else None
+
+
 @lru_cache(maxsize=None)
 def rcrs_md5() -> str:
     """md5 of the bundled rCRS, upper case without line breaks: what a SAM ``@SQ M5`` tag
@@ -148,10 +184,12 @@ def open_alignments(
 ) -> Iterator[pysam.AlignmentFile]:
     """Open a BAM or CRAM for reading.
 
-    A BAM is opened as it is (``reference`` is passed on). A CRAM is decoded with
-    ``reference`` if given, which must hold the mtDNA contig by name; otherwise, once the
-    contig passes ``check_rcrs_contig``, with the bundled rCRS under the contig's name;
-    htslib's own reference lookup is off while it is open.
+    A BAM is opened as it is (``reference`` is passed on). A CRAM's mtDNA contig is the
+    first known name that passes ``check_rcrs_contig`` (``find_rcrs_contig``). It is
+    decoded with ``reference`` if given, which must hold that contig by name (with
+    ``reference``, a CRAM whose known contigs all fail the check is decoded on the first
+    one); otherwise with the bundled rCRS under the contig's name, and a CRAM without an
+    rCRS contig is refused. htslib's own reference lookup is off while it is open.
 
     Decoding with a sequence other than the file's fails in htslib with "truncated file"
     (TASKS.md B15), so the header's M5 is compared with the decoding sequence first, and
@@ -171,19 +209,17 @@ def open_alignments(
         preferred: mtDNA contig name to try first
 
     Raises:
-        ValueError: For a CRAM: no mtDNA contig, a contig that is not rCRS (no
-            ``reference``), a ``reference`` without the contig or not the header's, or
-            a file that cannot be decoded
+        ValueError: For a CRAM: no mtDNA contig, none that is rCRS (no ``reference``),
+            a ``reference`` without the contig or not the header's, or a file that cannot
+            be decoded
     """
     with pysam.AlignmentFile(path, "r") as probe:  # header only: no record is decoded
         if not probe.is_cram:
             cram_contig = None
         else:
-            cram_contig = find_mtdna_contig(probe, preferred)
+            cram_contig = find_rcrs_contig(probe, preferred, refuse=reference is None)
             if cram_contig is None:
                 raise ValueError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
-            if reference is None:
-                check_rcrs_contig(probe, cram_contig)
             header_md5 = _header_md5(probe, cram_contig)
     if cram_contig is None:
         with pysam.AlignmentFile(path, "rb", reference_filename=reference) as bam:

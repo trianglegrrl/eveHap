@@ -10,8 +10,7 @@ import pysam
 
 from evehap.adapters.alignments import (  # noqa: F401 (rcrs_md5: imported from here)
     MTDNA_CONTIGS,
-    check_rcrs_contig,
-    find_mtdna_contig,
+    find_rcrs_contig,
     open_alignments,
     rcrs_md5,
 )
@@ -187,7 +186,6 @@ class BAMAdapter(InputAdapter):
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
                 raise ValueError(f"Could not find mtDNA contig. Tried: {region}, {MTDNA_CONTIGS}")
-            check_rcrs_contig(bam, mt_contig)
 
             # Get reference length
             ref_lengths = dict(zip(bam.references, bam.lengths))
@@ -393,7 +391,8 @@ class BAMAdapter(InputAdapter):
         return self.reference_path
 
     def _find_mtdna_contig(self, bam: pysam.AlignmentFile, preferred: str) -> Optional[str]:
-        """Find the mtDNA contig name in the BAM file.
+        """Find the mtDNA contig name in the BAM file: the first known name that is rCRS
+        (``find_rcrs_contig``, TASKS.md B16).
 
         Args:
             bam: Open pysam AlignmentFile
@@ -401,8 +400,11 @@ class BAMAdapter(InputAdapter):
 
         Returns:
             Contig name or None if not found
+
+        Raises:
+            ValueError: If no known mtDNA contig is rCRS
         """
-        return find_mtdna_contig(bam, preferred)
+        return find_rcrs_contig(bam, preferred)
 
     def _get_reference_sequence(
         self, bam: pysam.AlignmentFile, contig: str, length: int
