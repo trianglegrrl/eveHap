@@ -3,6 +3,12 @@
 from pathlib import Path
 from typing import Dict, Optional
 
+#: Weights files tried, in order, when no path is given
+DEFAULT_WEIGHTS_NAMES = ("weights-rsrs.txt", "weights-rcrs.txt", "weights.txt")
+
+#: Marks a back mutation in a weights file's mutation column
+BACK_MUTATION_MARK = "!"
+
 
 def load_mutation_weights(weights_path: Optional[str] = None) -> Dict[str, float]:
     """Load mutation weights from Haplogrep3-format weights file.
@@ -16,49 +22,49 @@ def load_mutation_weights(weights_path: Optional[str] = None) -> Dict[str, float
     Returns:
         Dict mapping mutation strings (e.g., "73G", "263G") to weights.
     """
-    weights: Dict[str, float] = {}
-
     if weights_path is None:
-        # Use bundled weights file
-        # Try package data directory first, then project data directory
-        module_dir = Path(__file__).parent.parent
-        project_dir = Path(__file__).parent.parent.parent
-
-        # Try both RSRS and rCRS weights files
-        for weights_name in ["weights-rsrs.txt", "weights-rcrs.txt", "weights.txt"]:
-            for base_dir in [module_dir, project_dir]:
-                candidate = base_dir / "data" / "phylotree" / weights_name
-                if candidate.exists():
-                    weights_path = str(candidate)
-                    break
-            if weights_path:
-                break
-
+        weights_path = _default_weights_path()
     if weights_path is None:
-        return weights
-
+        return {}
     path = Path(weights_path)
     if not path.exists():
-        return weights
+        return {}
+    return _read_weights(path)
 
+
+def _default_weights_path() -> Optional[str]:
+    """The bundled weights file: the first of DEFAULT_WEIGHTS_NAMES found in the package
+    data directory, then the project data directory; None if there is none."""
+    module_dir = Path(__file__).parent.parent
+    project_dir = Path(__file__).parent.parent.parent
+    for weights_name in DEFAULT_WEIGHTS_NAMES:
+        for base_dir in [module_dir, project_dir]:
+            candidate = base_dir / "data" / "phylotree" / weights_name
+            if candidate.exists():
+                return str(candidate)
+    return None
+
+
+def _read_weights(path: Path) -> Dict[str, float]:
+    """Each mutation's first weight. A back mutation (``!``) is stored both with and
+    without its mark; a line without a weight, or whose weight is not a number, is
+    skipped, as are blank and ``#`` lines."""
+    weights: Dict[str, float] = {}
     with open(path) as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-
             parts = line.split("\t")
-            if len(parts) >= 2:
-                mutation = parts[0].strip()
-                # Remove backmutation marker (!) for lookup
-                mutation_clean = mutation.rstrip("!")
-                try:
-                    weight = float(parts[1])
-                    weights[mutation_clean] = weight
-                    # Also store with backmutation marker
-                    if mutation.endswith("!"):
-                        weights[mutation] = weight
-                except ValueError:
-                    continue
-
+            if len(parts) < 2:
+                continue
+            mutation = parts[0].strip()
+            try:
+                weight = float(parts[1])
+            except ValueError:
+                continue
+            # Remove backmutation marker (!) for lookup
+            weights[mutation.rstrip(BACK_MUTATION_MARK)] = weight
+            if mutation.endswith(BACK_MUTATION_MARK):
+                weights[mutation] = weight
     return weights
