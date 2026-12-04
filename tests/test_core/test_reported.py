@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -21,6 +22,7 @@ from evehap.core.reported import (
     quality,
 )
 from evehap.core.roots import rcrs_sequence
+from evehap.inputs import _echo_result
 from evehap.output.report import QCReport
 from evehap.output.result import HaplogroupResult, format_confidence
 from tests.test_core.test_backoff import _tree_and_parents
@@ -136,12 +138,70 @@ def test_a_backed_off_confidence_prints_below_high_in_every_format(own_support):
 def test_every_text_output_prints_a_confidence_alike():
     """Text output, the progress line and QCReport print one format; QCReport printed the
     capped 0.899 as 0.90, the "high" threshold (review-i)."""
-    assert format_confidence(BACKED_OFF_MAX_CONFIDENCE) == "89.9%"
+    assert format_confidence(BACKED_OFF_MAX_CONFIDENCE) == "0.899"
     result = HaplogroupResult(
         sample_id="s", haplogroup="H", confidence=BACKED_OFF_MAX_CONFIDENCE, quality="medium"
     )
-    assert "confidence: 89.9%," in QCReport([result]).to_text()
-    assert "Confidence: 89.9%" in format_output([result], "text")
+    assert "confidence: 0.899," in QCReport([result]).to_text()
+    assert "Confidence: 0.899" in format_output([result], "text")
+
+
+def _printed_confidences(result: HaplogroupResult, capsys: pytest.CaptureFixture) -> dict:
+    """The confidence as every output prints it: TSV, JSON, text, QCReport, progress line."""
+    (json_value,) = re.findall(r'"confidence": ([^,\n]+)', format_output([result], "json"))
+    (text_value,) = re.findall(r"Confidence: (\S+)", format_output([result], "text"))
+    (report_value,) = re.findall(r"\(confidence: ([^,]+),", QCReport([result]).to_text())
+    _echo_result(result)
+    (progress_value,) = re.findall(r"\(confidence: ([^,]+),", capsys.readouterr().err)
+    return {
+        "tsv": result.to_tsv_row().split("\t")[2],
+        "json": json_value,
+        "text": text_value,
+        "report": report_value,
+        "progress": progress_value,
+    }
+
+
+@pytest.mark.parametrize(
+    ("score", "covered", "backed_off"),
+    [
+        (0.6995, 16569, False),  # rounds up to the "medium" threshold
+        (0.69949, 16569, False),  # rounds down, below it
+        (0.7, 16569, False),
+        (0.8995, 16569, False),  # rounds up to the "high" threshold
+        (0.89949, 16569, False),
+        (0.9, 16569, False),
+        (0.9999999999999999, 6000, False),  # x 0.7 coverage factor: 0.6999999999999998
+        (1.0, 16569, True),  # backed off: capped at BACKED_OFF_MAX_CONFIDENCE, 0.899
+        (0.89995, 16569, True),
+    ],
+)
+def test_the_printed_confidence_and_its_label_agree_in_every_format(
+    score, covered, backed_off, capsys
+):
+    """Every format prints the same three-decimal confidence (TASKS.md G13: owner decision),
+    and the label is the one that printed value earns, at the 0.7 and 0.9 thresholds and at
+    the back-off cap. TSV printed four digits and text a percentage (review-k 8)."""
+    tree, _ = _tree_and_parents("rcrs")
+    profile = AlleleProfile(sample_id="s", source_format="FASTA")
+    rcrs = rcrs_sequence()
+    for pos in range(1, covered + 1):
+        profile.add_observation(AlleleObservation(pos, rcrs[pos - 1], {rcrs[pos - 1]: 1.0}))
+    start = "H1a" if backed_off else "H"
+    placement = Placement(node=tree.nodes["H"], start=start, best=start, tied=(start,))
+    own = BranchEvidence(support=1, conflict=0, unobserved=0)
+    result = placed_result(profile, tree, placement, [(start, score)], score, own)
+    printed = _printed_confidences(result, capsys)
+    # A JSON number drops trailing zeros (0.7 for 0.700): it must be the same number
+    json_value = printed["json"]
+    others = {fmt: shown for fmt, shown in printed.items() if fmt != "json"}
+    assert len(set(others.values())) == 1, printed
+    (value,) = set(others.values())
+    assert re.fullmatch(r"\d\.\d{3}", value), value
+    assert re.fullmatch(r"\d(\.\d{1,3})?", json_value), json_value
+    assert float(json_value) == float(value)
+    label = backed_off_quality(float(value)) if backed_off else quality(float(value))
+    assert result.quality == label
 
 
 @pytest.mark.parametrize(

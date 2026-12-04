@@ -43,16 +43,16 @@ def _vcf(tmp_path: Path, tree_type: str, node: str, gap: tuple[int, int]) -> Pat
 @pytest.mark.parametrize(
     ("tree_type", "node", "gap", "expected"),
     [
-        ("rcrs", "J1c2", SMALL_GAP, ("J1c2", "1.0000", "kulczynski")),
-        ("rcrs", "U5a1a1", SMALL_GAP, ("U5a1a1", "1.0000", "kulczynski")),
-        ("rcrs", "L3e2", SMALL_GAP, ("L3e2", "1.0000", "kulczynski")),
-        ("rsrs", "T2e1a1b", SMALL_GAP, ("T2e1a1b", "1.0000", "kulczynski")),
-        ("rsrs", "C4", SMALL_GAP, ("C4", "1.0000", "kulczynski")),
-        ("rsrs", "L0a1", SMALL_GAP, ("L0a1", "1.0000", "kulczynski")),
-        ("rcrs", "J1c2", HALF_GAP, ("J1c2", "0.7000", "kulczynski")),
-        ("rcrs", "L3e2", MOST_GAP, ("L3e2", "0.7000", "kulczynski")),
-        ("rsrs", "T2e1a1b", HALF_GAP, ("T2e1a1b", "0.7000", "kulczynski")),
-        ("rsrs", "L0a1", MOST_GAP, ("L0a1'4", "0.7000", "kulczynski")),
+        ("rcrs", "J1c2", SMALL_GAP, ("J1c2", "1.000", "kulczynski")),
+        ("rcrs", "U5a1a1", SMALL_GAP, ("U5a1a1", "1.000", "kulczynski")),
+        ("rcrs", "L3e2", SMALL_GAP, ("L3e2", "1.000", "kulczynski")),
+        ("rsrs", "T2e1a1b", SMALL_GAP, ("T2e1a1b", "1.000", "kulczynski")),
+        ("rsrs", "C4", SMALL_GAP, ("C4", "1.000", "kulczynski")),
+        ("rsrs", "L0a1", SMALL_GAP, ("L0a1", "1.000", "kulczynski")),
+        ("rcrs", "J1c2", HALF_GAP, ("J1c2", "0.700", "kulczynski")),
+        ("rcrs", "L3e2", MOST_GAP, ("L3e2", "0.700", "kulczynski")),
+        ("rsrs", "T2e1a1b", HALF_GAP, ("T2e1a1b", "0.700", "kulczynski")),
+        ("rsrs", "L0a1", MOST_GAP, ("L0a1'4", "0.700", "kulczynski")),
     ],
 )
 def test_calls_and_confidence_are_unchanged_and_coverage_is_unknown(

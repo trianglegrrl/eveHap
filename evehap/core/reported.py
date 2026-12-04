@@ -30,7 +30,7 @@ from evehap.core.backoff import (
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import INSERTION, Mutation
 from evehap.core.profile import AlleleProfile
-from evehap.output.result import HaplogroupResult
+from evehap.output.result import CONFIDENCE_DECIMALS, HaplogroupResult
 
 #: Score thresholds of the quality label (unchanged; G1 replaces the label)
 HIGH_QUALITY_SCORE = 0.9
@@ -49,11 +49,10 @@ COVERAGE_FACTORS = ((0.50, 1.0), (0.25, 0.7), (0.10, 0.5), (0.0, 0.3))
 #: real data.
 BACKED_OFF_MAX_QUALITY = "medium"
 
-#: The step a confidence is reported in: text shows a percentage to one decimal. TSV
-#: (four decimals) and JSON print the same rounded value, and the quality label is read
-#: from it, so a confidence printed 0.7000 is never labelled below 0.7 (TASKS.md G13)
-CONFIDENCE_PRINT_STEP = 0.001
-CONFIDENCE_DECIMALS = 3
+#: The step a confidence is reported in: every format prints it to CONFIDENCE_DECIMALS
+#: (three) through ``format_confidence``, and the quality label is read from that rounded
+#: value, so a confidence printed 0.700 is never labelled below 0.7 (TASKS.md G13)
+CONFIDENCE_PRINT_STEP = 10**-CONFIDENCE_DECIMALS
 #: Highest confidence of a backed-off call: one printed step below HIGH_QUALITY_SCORE, so
 #: the number, like its label, never reads as "high" in any output format (TASKS.md G9)
 BACKED_OFF_MAX_CONFIDENCE = round(HIGH_QUALITY_SCORE - CONFIDENCE_PRINT_STEP, CONFIDENCE_DECIMALS)

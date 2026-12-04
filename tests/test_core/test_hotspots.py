@@ -78,5 +78,5 @@ def test_a_hotspot_variant_does_not_lower_the_call(tmp_path: Path, tree_type: st
     path = tmp_path / "s.hsd"
     path.write_text("s\t1-16569\t?\t16519C 315.1C\n")
     (row,) = classify([path], tree_type).rows
-    assert (row.haplogroup, row.confidence, row.quality) == ("H2a2a1", "1.0000", "high")
+    assert (row.haplogroup, row.confidence, row.quality) == ("H2a2a1", "1.000", "high")
     assert HOTSPOT_WARNING in row.warnings.split(";")

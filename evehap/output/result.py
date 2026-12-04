@@ -63,6 +63,10 @@ QC_WARNINGS = {
     ),
 }
 
+#: Decimals a confidence is printed with in every format and rounded to before it is
+#: labelled (TASKS.md G13; ``format_confidence``, ``evehap.core.reported``)
+CONFIDENCE_DECIMALS = 3
+
 # Haplogroup reported when no call can be made
 NO_CALL = "NA"
 
@@ -194,7 +198,7 @@ class HaplogroupResult:
         return {
             "sample_id": self.sample_id,
             "haplogroup": self.haplogroup,
-            "confidence": self.confidence,
+            "confidence": float(format_confidence(self.confidence)),
             "quality": self.quality,
             "method": self.method,
             "coverage_fraction": self.coverage_fraction,
@@ -228,7 +232,7 @@ class HaplogroupResult:
             [
                 self.sample_id,
                 self.haplogroup,
-                f"{self.confidence:.4f}",
+                format_confidence(self.confidence),
                 self.quality,
                 (
                     UNKNOWN_COVERAGE_TSV
@@ -281,6 +285,7 @@ def format_coverage(coverage_fraction: Optional[float]) -> str:
 
 
 def format_confidence(confidence: float) -> str:
-    """Confidence for text output: a percentage to one decimal, the step
-    ``CONFIDENCE_PRINT_STEP`` is chosen for, so a capped 0.899 never reads as 0.90."""
-    return f"{confidence:.1%}"
+    """A confidence as every output prints it (TSV, JSON, text, the progress line, the QC
+    report): CONFIDENCE_DECIMALS decimals, the step a placed call's confidence is rounded
+    to and labelled from, so a capped 0.899 never reads as 0.900 (TASKS.md G13)."""
+    return f"{confidence:.{CONFIDENCE_DECIMALS}f}"

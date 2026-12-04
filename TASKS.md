@@ -871,6 +871,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   every format (JSON included), and labelled from that value (c29bf46): 12 of 26,400 calls on the review-c
   and review-g sets change label (review-c 6: 4 low -> medium, 2 medium -> high; review-g 6), no call
   changes. Owner to confirm JSON at three decimals (alternative scores stay in full).
+  _Note 2026-12-03 (a-fix-km, review-k 8):_ per the owner's decision, TSV (was `0.7000`), text, the
+  progress line and the QC report (were `70.0%`) and JSON now all print the confidence through one
+  `format_confidence`, to three decimals (`0.700`; JSON the number 0.7). Tests at 0.7, 0.9 and the 0.899
+  cap require every format to print one value and the label to be that value's. Digits only: no call,
+  label or exit code changed on the before/after CLI comparison. A `HaplogroupResult` built by hand
+  keeps the label it is given.
 
 ## H. Features
 

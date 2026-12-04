@@ -51,7 +51,7 @@ def test_full_range_hsd_with_only_a_private_variant_is_rcrs(tmp_path, tree_type)
     path.write_text("s\t1-16569\t?\t16519C\n")
     rows = classify([path], tree_type).rows
     assert [(row.haplogroup, row.quality) for row in rows] == [(RCRS_NODE, "high")]
-    assert rows[0].confidence == "1.0000"
+    assert rows[0].confidence == "1.000"
     assert rows[0].warnings == "HOTSPOT_VARIANT"
 
 
@@ -72,7 +72,7 @@ def test_full_coverage_rcrs_is_h2a2a1_with_full_confidence(tmp_path, tree_type):
     for path in (fasta, bam):
         rows = classify([path], tree_type).rows
         assert [(r.haplogroup, r.confidence, r.quality) for r in rows] == [
-            (RCRS_NODE, "1.0000", "high")
+            (RCRS_NODE, "1.000", "high")
         ], path.name
 
 
