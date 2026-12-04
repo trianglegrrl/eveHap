@@ -89,3 +89,9 @@ def test_an_unmeasured_coverage_is_still_unknown():
         "tsv": (UNKNOWN_COVERAGE_TSV, ""),
         "text": UNKNOWN_COVERAGE_TEXT,
     }
+
+
+def test_json_prints_the_confidence_to_three_decimals():
+    """A result built by hand with an unrounded confidence: JSON still prints the number
+    every other format prints (review-o: nothing tested the JSON rounding)."""
+    assert HaplogroupResult(confidence=0.12345).to_dict()["confidence"] == 0.123

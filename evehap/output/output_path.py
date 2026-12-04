@@ -19,10 +19,12 @@ def check_output_path(
 ) -> Optional[str]:
     """Refuse an output path in a directory that does not exist or is not writable, or
     an existing file that is not writable (``click.Path(dir_okay=False)`` refuses one that
-    is a directory). Runs before the command does any work."""
+    is a directory), all checked where the path leads after symlinks. Runs before the
+    command does any work."""
     if value is None:
         return None
-    path = Path(value)
+    # What the write would touch: a symlink's target, even one not yet created (review-o)
+    path = Path(value).resolve()
     parent = path.parent
     if not parent.is_dir():
         raise click.BadParameter(

@@ -1,0 +1,10 @@
+# Exact versions of the CI and release tools, stated once and used as a pip
+# constraints file (pip install -c .github/tool-versions.txt ...) by ci.yml and
+# release.yml, so a new release of a tool cannot block a release or change what
+# builds the published files. These pass on the code as of 2026-12-04 (Python
+# 3.11 for the linters, 3.12 for build and twine). Bump them deliberately.
+ruff==0.17.6
+black==26.10.1
+mypy==2.4.1
+build==1.6.1
+twine==7.0.0

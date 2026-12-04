@@ -1131,6 +1131,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (a-py310):_ test matrix 3.10-3.14 (9026eab): pysam 0.24.1 and biopython 1.88 publish cp313
   and cp314 manylinux x86_64 wheels. `black --check evehap/` failed on a missing blank line in cli.py
   (ad0fb72).
+  _Note 2026-12-04 (a-root-fix3, review-o 2-6):_ ci.yml's actions pinned by SHA with the tag in a comment
+  (checkout v4.4.0, setup-python v5.6.0, upload-artifact v4.6.2, codecov-action v4.6.0: what `@v4`/`@v5`
+  resolved to; SHAs from `gh api` tag lists). ruff 0.17.6, black 26.10.1, mypy 2.4.1, build 1.6.1, twine
+  7.0.0 are stated once in `.github/tool-versions.txt` and installed as pip constraints by both workflows
+  (each passes on this code: linters on 3.11, build + `twine check` on 3.12 in scratch; actionlint
+  clean). release.yml tests on 3.10-3.14 like ci.yml, and its final-version step fails on a local version
+  (`v1.0.0+local`). Also: a test pins the JSON confidence rounding (`HaplogroupResult(confidence=0.12345)`
+  -> 0.123; reverting it fails); `test_packaging` compares installed metadata only when it was made from
+  this checkout after `__init__.py` last changed, and skips saying why otherwise; `-o` checks where a
+  symlink points (a dangling link into a read-only or missing directory is a usage error before work).
+  Not run on GitHub. Still open here: the codecov step uploads a file nothing writes; no `permissions:`.
 - [ ] **L7** Tag-driven release by PyPI trusted publishing _(SR)_  
   Copy yallHap's `release.yml`: refuse a tag that disagrees with the version. The owner adds the publisher
   on pypi.org.

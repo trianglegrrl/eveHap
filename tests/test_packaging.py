@@ -6,6 +6,7 @@ version from ``evehap.__version__`` (setuptools ``attr``).
 """
 
 import importlib.metadata
+import json
 import re
 from pathlib import Path
 
@@ -41,5 +42,43 @@ def test_pyproject_reads_the_version_from_the_package() -> None:
     )
 
 
+CHECKOUT = Path(__file__).resolve().parent.parent
+INIT = CHECKOUT / "evehap" / "__init__.py"
+
+
+def _is_this_checkout(dist: importlib.metadata.Distribution, path: Path) -> bool:
+    """Whether the metadata was made from this checkout: it lies inside it (an in-tree
+    egg-info), or its install records this checkout as its source (``pip install -e .``)."""
+    if CHECKOUT in path.parents:
+        return True
+    direct = dist.read_text("direct_url.json")
+    return bool(direct) and json.loads(direct).get("url") == CHECKOUT.as_uri()
+
+
+def _this_checkouts_metadata() -> importlib.metadata.Distribution:
+    """The installed evehap metadata, if it was made from this checkout since the version
+    was last written; else skip, saying why (review-o: the test failed after a version
+    bump in an editable install, and raised with nothing installed)."""
+    if Path(evehap.__file__).resolve() != INIT:
+        pytest.skip(f"the evehap imported ({evehap.__file__}) is not this checkout's")
+    try:
+        dist = importlib.metadata.distribution("evehap")
+    except importlib.metadata.PackageNotFoundError:
+        pytest.skip("evehap is not installed (run via PYTHONPATH): there is no metadata")
+    location = getattr(dist, "_path", None)
+    if location is None:
+        pytest.skip("the installed evehap metadata has no location on disk")
+    path = Path(location).resolve()
+    if not _is_this_checkout(dist, path):
+        pytest.skip(f"the installed evehap ({path}) was not installed from this checkout")
+    if path.stat().st_mtime < INIT.stat().st_mtime:
+        pytest.skip(
+            f"the installed metadata ({dist.version}, {path}) predates evehap/__init__.py: "
+            "reinstall (pip install -e .) to compare"
+        )
+    return dist
+
+
 def test_the_installed_metadata_version_is_the_package_version() -> None:
-    assert importlib.metadata.version("evehap") == evehap.__version__
+    """Metadata made from this checkout after its version was written says that version."""
+    assert _this_checkouts_metadata().version == evehap.__version__

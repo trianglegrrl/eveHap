@@ -91,3 +91,35 @@ def test_a_write_that_fails_later_is_a_click_error_naming_the_path(tmp_path: Pat
     message = err.value.format_message()
     assert str(output) in message
     assert message.startswith("Could not write") and "Could not open" not in message
+
+
+@pytest.mark.skipif(AS_ROOT, reason="root writes whatever the permissions say")
+@pytest.mark.parametrize("target", ["read-only-directory", "missing-directory"])
+def test_a_dangling_symlink_is_checked_where_it_points(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str
+) -> None:
+    """A symlink to a file not yet created passed the check (its own directory is
+    writable) and failed after the work (review-o): the write goes where it points."""
+    directory = tmp_path / "ro"
+    if target == "read-only-directory":
+        directory.mkdir()
+        directory.chmod(READ_ONLY_DIRECTORY)
+    output = tmp_path / "link.tsv"
+    output.symlink_to(directory / "out.tsv")
+    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    try:
+        result = _classify(output)
+    finally:
+        if directory.exists():
+            directory.chmod(0o700)
+    assert result.exit_code == USAGE_ERROR, result.output
+    error_lines = [line for line in result.output.splitlines() if line.startswith("Error")]
+    assert len(error_lines) == 1 and str(output) in error_lines[0]
+
+
+def test_a_symlink_to_a_writable_place_is_written(tmp_path: Path) -> None:
+    output = tmp_path / "link.tsv"
+    output.symlink_to(tmp_path / "out.tsv")
+    result = _classify(output)
+    assert result.exit_code == 0, result.output
+    assert "H2a2a1" in (tmp_path / "out.tsv").read_text()
