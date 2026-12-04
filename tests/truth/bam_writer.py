@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence, Tuple
 
 import pysam
 
@@ -12,7 +12,7 @@ from tests.truth.haplotype import Haplotype, rcrs_sequence
 from tests.truth.writers import CONTIG, RCRS_LENGTH
 
 # A column of the sample-to-rCRS alignment: (rCRS position or None, sample base or None).
-Column = Tuple[Optional[int], Optional[str]]
+Column = tuple[int | None, str | None]
 _OP_MATCH, _OP_INS, _OP_DEL = 0, 1, 2
 
 
@@ -165,7 +165,7 @@ def deaminate(
     molecule = damage_molecule(molecule, rates, rng, single_stranded)
     stored = reverse_complement(molecule) if reverse else molecule
     out = list(window)
-    for idx, base in zip(based, stored):
+    for idx, base in zip(based, stored, strict=True):
         out[idx] = (out[idx][0], base)
     return out
 

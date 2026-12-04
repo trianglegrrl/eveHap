@@ -99,7 +99,7 @@ def test_tsv_rows_carry_status_and_error(tmp_path: Path) -> None:
     lines = _run(str(good), str(bad), output_format="tsv").stdout.splitlines()
     header = lines[0].split("\t")
     assert header[-2:] == ["status", "error"]
-    rows = [dict(zip(header, line.split("\t"))) for line in lines[1:]]
+    rows = [dict(zip(header, line.split("\t"), strict=True)) for line in lines[1:]]
     assert [(r["input"], r["sample_id"], r["status"]) for r in rows] == [
         (str(good), "s1", "ok"),
         (str(bad), "", "error"),

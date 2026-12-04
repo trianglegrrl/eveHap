@@ -12,7 +12,7 @@ more reads show it; in modern input (no filter) it counts as before.
 from __future__ import annotations
 
 import warnings
-from functools import lru_cache
+from functools import cache
 
 import pytest
 
@@ -35,7 +35,7 @@ DAMAGE_LIKE = (12178, "T")
 SHOWN = range(2000, 3000)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _classifier(tree_type: str) -> Classifier:
     config = TREE_TYPES[tree_type]
     with warnings.catch_warnings():

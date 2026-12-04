@@ -8,7 +8,6 @@ Usage:
 """
 
 from pathlib import Path
-from typing import Dict
 
 import pytest
 
@@ -55,7 +54,7 @@ class TestMultiFormatConsistency:
         return str(ref)
 
     @pytest.fixture
-    def hgdp_data(self, mtdna_poc_data_dir: Path) -> Dict[str, Path]:
+    def hgdp_data(self, mtdna_poc_data_dir: Path) -> dict[str, Path]:
         """Return paths to HGDP data in multiple formats."""
         hgdp_dir = mtdna_poc_data_dir / "hgdp"
         if not hgdp_dir.exists():
@@ -90,7 +89,7 @@ class TestMultiFormatConsistency:
 
     def test_fasta_format(
         self,
-        hgdp_data: Dict[str, Path],
+        hgdp_data: dict[str, Path],
         phylotree: Phylotree,
         reference_path: str,
     ) -> None:
@@ -116,7 +115,7 @@ class TestMultiFormatConsistency:
 
     def test_bam_format(
         self,
-        hgdp_data: Dict[str, Path],
+        hgdp_data: dict[str, Path],
         phylotree: Phylotree,
         reference_path: str,
     ) -> None:
@@ -145,7 +144,7 @@ class TestMultiFormatConsistency:
 
     def test_format_consistency(
         self,
-        hgdp_data: Dict[str, Path],
+        hgdp_data: dict[str, Path],
         phylotree: Phylotree,
         reference_path: str,
     ) -> None:
@@ -237,7 +236,7 @@ class TestHGDPMultiFormat:
         return str(ref)
 
     @pytest.fixture
-    def ground_truth(self, mtdna_poc_data_dir: Path) -> Dict[str, str]:
+    def ground_truth(self, mtdna_poc_data_dir: Path) -> dict[str, str]:
         """Load HGDP ground truth haplogroups."""
         import csv
 
@@ -261,7 +260,7 @@ class TestHGDPMultiFormat:
         mtdna_poc_data_dir: Path,
         phylotree: Phylotree,
         reference_path: str,
-        ground_truth: Dict[str, str],
+        ground_truth: dict[str, str],
         sample_count: int,
         random_seed: int,
     ) -> None:

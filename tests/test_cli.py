@@ -91,7 +91,7 @@ class TestTreeTypeOption:
 
     def test_reference_still_required(self, runner, sample_bam):
         """Test that --reference is still required with --tree-type."""
-        result = runner.invoke(classify, [sample_bam, "--tree-type", "rcrs"])
+        runner.invoke(classify, [sample_bam, "--tree-type", "rcrs"])
 
         # Should still require reference (or use a sensible default)
         # This test verifies the transition behavior

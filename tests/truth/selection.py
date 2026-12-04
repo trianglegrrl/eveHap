@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from functools import lru_cache
+from functools import cache
 
 from tests.truth.haplotype import Haplotype, all_haplotypes
 from tests.truth.polys import PolyKind
@@ -24,7 +24,7 @@ def _signature(hap: Haplotype) -> tuple:
     return (hap.substitutions, hap.deletions, hap.insertions)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _signature_counts(tree_type: str) -> Counter:
     return Counter(_signature(h) for h in all_haplotypes(tree_type).values())
 
@@ -44,7 +44,7 @@ def is_simple_node(tree_type: str, name: str) -> bool:
     )
 
 
-@lru_cache(maxsize=None)
+@cache
 def random_simple_nodes(tree_type: str, count: int = RANDOM_PER_TREE) -> tuple[str, ...]:
     tree = load_tree(tree_type)
     candidates = sorted(n for n in tree.nodes if n not in BACKBONE and is_simple_node(tree_type, n))

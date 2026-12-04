@@ -22,7 +22,7 @@ RSRS_RCRS_DIFFERENCES = 49
 def test_rsrs_root_differs_from_rcrs_at_the_known_positions():
     root, rcrs = rsrs_root_sequence(), rcrs_sequence()
     assert len(root) == len(rcrs)
-    differences = {i + 1: b for i, (a, b) in enumerate(zip(rcrs, root)) if a != b}
+    differences = {i + 1: b for i, (a, b) in enumerate(zip(rcrs, root, strict=True)) if a != b}
     assert len(differences) == RSRS_RCRS_DIFFERENCES
     assert (differences[73], differences[263], differences[825], differences[16311]) == (
         "G",

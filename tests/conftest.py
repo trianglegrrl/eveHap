@@ -2,7 +2,6 @@
 
 import random
 from pathlib import Path
-from typing import List
 
 import pytest
 
@@ -51,7 +50,7 @@ def random_seed(request: pytest.FixtureRequest) -> int:
     return seed
 
 
-def select_samples(items: List, count: int, seed: int = None) -> List:
+def select_samples(items: list, count: int, seed: int = None) -> list:
     """Select a subset of samples, optionally randomized.
 
     Args:

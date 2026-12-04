@@ -4,7 +4,7 @@ evidence."""
 from __future__ import annotations
 
 import warnings
-from functools import lru_cache
+from functools import cache
 
 import pytest
 
@@ -20,7 +20,7 @@ from evehap.core.classifier import KulczynskiScorer
 from evehap.core.phylotree import Phylotree
 
 
-@lru_cache(maxsize=None)
+@cache
 def _tree_and_parents(tree_type: str):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

@@ -16,10 +16,10 @@ listed on the haplotype so that callers can keep such nodes out of exact-recover
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 from types import MappingProxyType
-from typing import Iterable, Mapping
 
 from tests.truth.polys import UNRESOLVED_KINDS, Poly, PolyKind
 from tests.truth.tree import DATA_DIR, load_tree
@@ -29,7 +29,7 @@ _UNSPECIFIED_INDEX = 10**6  # sorts ``.X`` insertions after numbered ones
 BASES = frozenset("ACGT")
 
 
-@lru_cache(maxsize=None)
+@cache
 def rcrs_sequence() -> str:
     path = DATA_DIR / "reference" / "rCRS.fasta"
     lines = path.read_text().splitlines()
@@ -142,7 +142,7 @@ def replay(node: str, polys: Iterable[Poly], root: str) -> Haplotype:
     for poly in polys:
         state.apply(poly)
     ref = rcrs_sequence()
-    differs_from_rcrs = (i + 1 for i, (a, b) in enumerate(zip(root, ref)) if a != b)
+    differs_from_rcrs = (i + 1 for i, (a, b) in enumerate(zip(root, ref, strict=True)) if a != b)
     return _haplotype_from_state(node, state, list(state.history) + list(differs_from_rcrs))
 
 
@@ -152,7 +152,7 @@ RCRS_NODE_IN_RSRS = "H2a2a1"
 RSRS_ROOT_IN_RCRS = "mt-MRCA"
 
 
-@lru_cache(maxsize=None)
+@cache
 def derive_rsrs_root() -> str:
     """Reconstruct the RSRS root sequence from the bundled files alone, with no download.
 
@@ -189,7 +189,7 @@ def haplotype(tree_type: str, node: str) -> Haplotype:
     return replay(node, tree.path_polys(node), root_sequence(tree_type))
 
 
-@lru_cache(maxsize=None)
+@cache
 def all_haplotypes(tree_type: str) -> Mapping[str, Haplotype]:
     tree = load_tree(tree_type)
     return MappingProxyType({name: haplotype(tree_type, name) for name in tree.nodes})

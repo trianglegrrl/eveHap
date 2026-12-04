@@ -10,8 +10,9 @@ KeyboardInterrupt still stops the run.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict
+from typing import Any
 
 import pytest
 from click.testing import CliRunner, Result
@@ -47,12 +48,14 @@ def _breaking(original: Callable[..., Any], sample_of: Callable[..., str], error
 
 
 #: Per format, the per-sample reading method to break and how to tell its sample
-BREAK_POINTS: Dict[str, tuple] = {
+BREAK_POINTS: dict[str, tuple] = {
     "fasta": (FASTAAdapter, "_profile", lambda self, sample_id, seq: sample_id),
     "hsd": (HSDAdapter, "_profile", lambda self, sample_id, data: sample_id),
-    "vcf": (VCFAdapter, "_read_sample", lambda self, record, sample, caller, profile, *rest: (
-        profile.sample_id
-    )),
+    "vcf": (
+        VCFAdapter,
+        "_read_sample",
+        lambda self, record, sample, caller, profile, *rest: (profile.sample_id),
+    ),
 }
 
 

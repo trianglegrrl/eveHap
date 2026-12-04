@@ -130,11 +130,6 @@ class TestVCFAdapterExtractProfile:
         profile1 = adapter1.extract_profile(str(onekg_vcf))
         profile2 = adapter2.extract_profile(str(onekg_vcf))
 
-        # Different samples may have different variants
-        # get_variants() returns List[Tuple[int, str, str]] = (pos, ref, alt)
-        variants1 = set((pos, alt) for pos, ref, alt in profile1.get_variants())
-        variants2 = set((pos, alt) for pos, ref, alt in profile2.get_variants())
-
         # At least samples should have different IDs
         assert profile1.sample_id != profile2.sample_id
 

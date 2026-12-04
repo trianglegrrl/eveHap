@@ -68,11 +68,11 @@ def test_partial_coverage_calls_the_truth_or_an_ancestor(tmp_path, tree_type, no
     allowed = load_tree(tree_type).phylogenetic_ancestors_or_self(node)
     wrong = {
         percent: (row.haplogroup, row.quality)
-        for percent, row in zip(PERCENTS, rows)
+        for percent, row in zip(PERCENTS, rows, strict=True)
         if row.haplogroup != "NA" and row.haplogroup not in allowed
     }
     assert wrong == {}
-    calls = {str(percent): row.haplogroup for percent, row in zip(PERCENTS, rows)}
+    calls = {str(percent): row.haplogroup for percent, row in zip(PERCENTS, rows, strict=True)}
     found = placements(tree_type, {str(percent): node for percent in PERCENTS}, calls)
     assert found.exact >= MIN_EXACT, calls
     assert found.called >= MIN_CALLED, calls

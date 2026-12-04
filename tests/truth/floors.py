@@ -9,7 +9,8 @@ regression guards, not targets.
 
 from __future__ import annotations
 
-from typing import Mapping, NamedTuple
+from collections.abc import Mapping
+from typing import NamedTuple
 
 from tests.truth.tree import load_tree
 

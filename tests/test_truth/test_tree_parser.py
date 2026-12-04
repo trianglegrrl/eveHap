@@ -99,7 +99,7 @@ def test_rcrs_node_replays_to_rcrs(tree_type):
 
 def test_rsrs_root_differs_from_rcrs_at_49_positions():
     root = derive_rsrs_root()
-    diffs = {i + 1: b for i, (a, b) in enumerate(zip(rcrs_sequence(), root)) if a != b}
+    diffs = {i + 1: b for i, (a, b) in enumerate(zip(rcrs_sequence(), root, strict=True)) if a != b}
     assert len(diffs) == 49
     assert (diffs[73], diffs[263], diffs[825], diffs[16311]) == ("G", "G", "A", "C")
 

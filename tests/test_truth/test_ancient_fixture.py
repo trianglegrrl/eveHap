@@ -25,8 +25,8 @@ also drops every variant T at either end of a forward read, the best node become
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 import pytest
 from click.testing import CliRunner

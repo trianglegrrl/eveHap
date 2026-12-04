@@ -11,8 +11,8 @@ other samples are classified.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable, Dict, Sequence
 
 import pytest
 from click.testing import CliRunner, Result
@@ -27,7 +27,7 @@ NODES = {"s1": "H1", "s2": "J1c2", "s3": "U5b1", "s4": "L3", "s5": "B4"}
 HAPS = {sample: haplotype("rcrs", node) for sample, node in NODES.items()}
 
 
-def _vcf(path: Path, haps: Dict[str, Haplotype], ids: Sequence[str] = ()) -> Path:
+def _vcf(path: Path, haps: dict[str, Haplotype], ids: Sequence[str] = ()) -> Path:
     """One record per variant of any sample, GT 1 for the samples carrying it."""
     carried = {sample: set(variant_alleles(hap)) for sample, hap in haps.items()}
     alleles = sorted(set().union(*carried.values()))
@@ -38,15 +38,15 @@ def _vcf(path: Path, haps: Dict[str, Haplotype], ids: Sequence[str] = ()) -> Pat
     return write_vcf(path, tuple(ids or haps), records)
 
 
-def _hsd(path: Path, haps: Dict[str, Haplotype]) -> Path:
+def _hsd(path: Path, haps: dict[str, Haplotype]) -> Path:
     return write_hsd(path, list(haps.items()))
 
 
-def _fasta(path: Path, haps: Dict[str, Haplotype]) -> Path:
+def _fasta(path: Path, haps: dict[str, Haplotype]) -> Path:
     return write_fasta(path, [(sample, hap.sequence()) for sample, hap in haps.items()])
 
 
-WRITERS: Dict[str, Callable[[Path, Dict[str, Haplotype]], Path]] = {
+WRITERS: dict[str, Callable[[Path, dict[str, Haplotype]], Path]] = {
     "vcf": _vcf,
     "hsd": _hsd,
     "fasta": _fasta,
@@ -83,7 +83,7 @@ def test_each_sample_gets_its_single_sample_call(tmp_path: Path, fmt: str) -> No
     ``input``, each row's own file)."""
     path = WRITERS[fmt](tmp_path / f"multi.{fmt}", HAPS)
     multi = _rows(_run([path]))
-    for row, (sample, hap) in zip(multi, HAPS.items()):
+    for row, (sample, hap) in zip(multi, HAPS.items(), strict=True):
         single = WRITERS[fmt](tmp_path / f"{sample}.{fmt}", {sample: hap})
         (alone,) = _rows(_run([single]))
         assert (row["input"], alone["input"]) == (str(path), str(single))

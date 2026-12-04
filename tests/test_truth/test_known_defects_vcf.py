@@ -6,7 +6,7 @@ mode reports as a failure until the marker is removed.
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 import pytest
 

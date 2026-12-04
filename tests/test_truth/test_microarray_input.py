@@ -7,7 +7,7 @@ reference evidence and is NA (reviewer finding on b9115c5).
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -22,7 +22,7 @@ from tests.truth.tree import load_tree
 CHIP_SITES = 600
 
 
-@lru_cache(maxsize=None)
+@cache
 def _chip_positions(tree_type: str) -> tuple[int, ...]:
     sites = sorted(
         {pos for hap in all_haplotypes(tree_type).values() for pos, _ in hap.substitutions}

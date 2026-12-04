@@ -47,8 +47,7 @@ def _other_sequence() -> str:
     """rCRS with every CHANGE_EVERY-th base changed: same length, another sequence."""
     swap = {"A": "C", "C": "G", "G": "T", "T": "A"}
     return "".join(
-        swap.get(b, "A") if i % CHANGE_EVERY == 0 else b
-        for i, b in enumerate(rcrs_sequence())
+        swap.get(b, "A") if i % CHANGE_EVERY == 0 else b for i, b in enumerate(rcrs_sequence())
     )
 
 
@@ -70,14 +69,13 @@ def _cram(
     sq = {"SN": "chrM", "LN": len(sequence)}
     header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [sq]}
     bam = tmp_path / f"{name}.bam"
-    with pysam.AlignmentFile(str(raw)) as src, pysam.AlignmentFile(
-        str(bam), "wb", header=header
-    ) as out:
+    with (
+        pysam.AlignmentFile(str(raw)) as src,
+        pysam.AlignmentFile(str(bam), "wb", header=header) as out,
+    ):
         for read in src:
             out.write(
-                pysam.AlignedSegment.from_dict(
-                    {**read.to_dict(), "ref_name": "chrM"}, out.header
-                )
+                pysam.AlignedSegment.from_dict({**read.to_dict(), "ref_name": "chrM"}, out.header)
             )
     ref = _fasta(tmp_path / f"{name}.fa", sequence)
     cram = tmp_path / f"{name}.cram"
@@ -130,9 +128,7 @@ class TestReferenceLookup:
         second.close()
         assert _lookup() == (USER_REF_PATH, USER_REF_CACHE)
 
-    def test_threads_restore_the_lookup(
-        self, tmp_path: Path, user_lookup: None
-    ) -> None:
+    def test_threads_restore_the_lookup(self, tmp_path: Path, user_lookup: None) -> None:
         cram = _cram(tmp_path, "rcrs", rcrs_sequence())
         errors: list = []
         barrier = threading.Barrier(THREADS)
@@ -178,9 +174,7 @@ class TestReferenceLookup:
 
 def _readers(cram: Path, reference=None) -> dict:
     return {
-        "count_coverage": lambda: BAMAdapter(reference_path=reference).extract_profile(
-            str(cram)
-        ),
+        "count_coverage": lambda: BAMAdapter(reference_path=reference).extract_profile(str(cram)),
         "read loop": lambda: BAMAdapter(reference_path=reference).extract_profile(
             str(cram), damage_filter=DamageFilter()
         ),
@@ -244,9 +238,7 @@ class TestMismatchedReference:
         assert not entered
         assert rcrs_md5() in str(err.value)
 
-    def test_lowercase_reference_is_not_a_mismatch(
-        self, tmp_path: Path, user_lookup: None
-    ) -> None:
+    def test_lowercase_reference_is_not_a_mismatch(self, tmp_path: Path, user_lookup: None) -> None:
         """A soft-masked (lower-case) FASTA has the same M5 as the header's."""
         cram = _cram(tmp_path, "rcrs", rcrs_sequence())
         lower = _fasta(tmp_path / "lower.fa", rcrs_sequence().lower())
@@ -290,9 +282,7 @@ class TestDecodingErrors:
         assert str(cram) in message and "damaged or truncated" in message
         assert "does not match" not in message
 
-    def test_callers_own_oserror_is_not_relabelled(
-        self, tmp_path: Path, user_lookup: None
-    ) -> None:
+    def test_callers_own_oserror_is_not_relabelled(self, tmp_path: Path, user_lookup: None) -> None:
         cram = _cram(tmp_path, "rcrs", rcrs_sequence())
         with pytest.raises(FileNotFoundError):
             with open_alignments(str(cram)):

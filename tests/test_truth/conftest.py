@@ -49,7 +49,7 @@ def regression_calls(tmp_path_factory: pytest.TempPathFactory):
             run = classify(list(by_id.values()), tree_type)
             assert run.exit_code == 0, run.stderr
             rows = run.by_sample()
-            nodes = dict(zip(by_id, regression_nodes(tree_type)))
+            nodes = dict(zip(by_id, regression_nodes(tree_type), strict=True))
             cache[key] = {nodes[sid]: rows.get(sid) for sid in by_id}
         return cache[key]
 

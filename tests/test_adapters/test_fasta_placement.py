@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import List, Tuple
 
 import pytest
 from click.testing import CliRunner, Result
@@ -40,7 +39,7 @@ def _run(path: Path) -> Result:
     return CliRunner().invoke(main, args)
 
 
-def _rows(tmp_path: Path, records: List[Tuple[str, str]]) -> Tuple[list, Result]:
+def _rows(tmp_path: Path, records: list[tuple[str, str]]) -> tuple[list, Result]:
     result = _run(write_fasta(tmp_path / "in.fasta", records))
     return json.loads(result.stdout), result
 
@@ -159,7 +158,7 @@ def test_fragments_of_one_genome_are_not_confident_full_coverage_rows(tmp_path: 
     ids=["single-short-record", "one-full-length"],
 )
 def test_no_fragment_note_unless_every_record_is_short(
-    tmp_path: Path, records: List[Tuple[str, str]]
+    tmp_path: Path, records: list[tuple[str, str]]
 ) -> None:
     _, result = _rows(tmp_path, records)
     assert FRAGMENT_NOTE not in result.stderr
@@ -178,7 +177,7 @@ def test_no_fragment_note_unless_every_record_is_short(
     ids=["reverse-complement", "rotated", "both"],
 )
 def test_turned_and_rotated_genomes_get_the_genomes_call(
-    tmp_path: Path, sequence: str, warnings: List[str]
+    tmp_path: Path, sequence: str, warnings: list[str]
 ) -> None:
     (forward,), _ = _rows(tmp_path, [("s", GENOME)])
     (row,), result = _rows(tmp_path, [("s", sequence)])

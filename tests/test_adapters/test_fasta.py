@@ -171,7 +171,6 @@ class TestFASTAAdapterIUPAC:
         # Read reference
         with open(reference_fasta) as f:
             lines = f.readlines()
-            header = lines[0]
             seq = "".join(line.strip() for line in lines[1:])
 
         # Modify position 73 (0-indexed: 72) to R

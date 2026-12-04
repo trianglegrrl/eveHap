@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, List
+from typing import Any
 
 import pytest
 from click.testing import CliRunner, Result
@@ -24,7 +24,7 @@ from tests.truth.writers import write_hsd
 NODES = ["H1", "J1c2", "U5b1", "L3"]
 
 
-def _inputs(tmp_path: Path) -> List[Path]:
+def _inputs(tmp_path: Path) -> list[Path]:
     """One single-sample HSD file per node."""
     return [
         write_hsd(tmp_path / f"in{k}.hsd", [(f"s{k}", haplotype("rcrs", node))])
@@ -46,7 +46,7 @@ def _interrupt_on_call(monkeypatch: pytest.MonkeyPatch, n: int) -> None:
     monkeypatch.setattr(Classifier, "classify", interrupted)
 
 
-def _run(paths: List[Path], *extra: str) -> Result:
+def _run(paths: list[Path], *extra: str) -> Result:
     args = ["classify", *map(str, paths), "--tree-type", "rcrs", "-q", *extra]
     return CliRunner().invoke(main, args)
 

@@ -9,7 +9,7 @@ TDD: These tests define expected behavior for Phase 2.
 import os
 import subprocess
 import tempfile
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -23,7 +23,7 @@ HAPLOGREP3_CMD = "/home/a/anaconda3/envs/haplogrep3/bin/haplogrep3"
 pytestmark = pytest.mark.skipif(not Path(VCF_PATH).exists(), reason="Test data not available")
 
 
-@lru_cache(maxsize=None)
+@cache
 def _node_names(tree_type: str) -> frozenset:
     """Haplogroup names of a bundled tree."""
     from evehap.cli import TREE_TYPES

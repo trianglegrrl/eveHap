@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from collections import Counter
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from types import MappingProxyType
-from typing import Iterator, Mapping
 
 from tests.truth.polys import Poly, PolyKind, UnrecognisedPolyError, parse_poly
 
@@ -113,7 +113,7 @@ def _parse_all(raws: tuple[str, ...], node: str, bad: list) -> tuple[Poly, ...]:
     return tuple(parsed)
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_tree(tree_type: str) -> TruthTree:
     """Load a bundled tree; raise if any poly is not one of the named kinds."""
     root_elements = ET.parse(tree_path(tree_type)).getroot().findall("haplogroup")

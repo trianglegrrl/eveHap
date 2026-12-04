@@ -39,9 +39,10 @@ def _with_m5(source: Path, target: Path, contig: str, reference: Path) -> Path:
     """``source`` (one contig) rewritten under ``contig`` with M5 and UR in @SQ."""
     sq = {"SN": contig, "LN": 16569, "M5": rcrs_md5(), "UR": f"file://{reference}"}
     header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [sq]}
-    with pysam.AlignmentFile(str(source)) as bam, pysam.AlignmentFile(
-        str(target), "wb", header=header
-    ) as out:
+    with (
+        pysam.AlignmentFile(str(source)) as bam,
+        pysam.AlignmentFile(str(target), "wb", header=header) as out,
+    ):
         for read in bam:
             fields = {**read.to_dict(), "ref_name": contig}
             out.write(pysam.AlignedSegment.from_dict(fields, out.header))

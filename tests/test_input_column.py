@@ -33,7 +33,9 @@ def _run(*args: str, output_format: str = "json") -> Result:
 def in_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Two inputs in the working directory: a two-sample HSD and an unreadable VCF."""
     monkeypatch.chdir(tmp_path)
-    write_hsd(tmp_path / "two.hsd", [("s1", haplotype("rcrs", "H1")), ("s2", haplotype("rcrs", "J1c2"))])
+    write_hsd(
+        tmp_path / "two.hsd", [("s1", haplotype("rcrs", "H1")), ("s2", haplotype("rcrs", "J1c2"))]
+    )
     (tmp_path / "junk.vcf").write_text("not a vcf\n")
     return tmp_path
 

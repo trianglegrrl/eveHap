@@ -10,8 +10,8 @@ read loop used with the damage filter) skip them, so depth, heteroplasmy and
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence, Tuple
 
 import pysam
 import pytest
@@ -29,7 +29,7 @@ DUPLICATE = 0x400
 QC_FAIL = 0x200
 
 # A read: (index of SITE in the read, base shown there, SAM flag)
-Read = Tuple[int, str, int]
+Read = tuple[int, str, int]
 
 
 def _bam(path: Path, reads: Sequence[Read]) -> str:

@@ -15,7 +15,6 @@ Usage:
 """
 
 from pathlib import Path
-from typing import List, Tuple
 
 import pytest
 
@@ -142,7 +141,7 @@ class TestAADRIntegration:
         damage_filter = DamageFilter()
         classifier = Classifier(phylotree)
 
-        results: List[Tuple[str, str, float, float]] = []
+        results: list[tuple[str, str, float, float]] = []
         errors = 0
 
         for bam in bams:

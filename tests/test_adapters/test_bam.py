@@ -177,7 +177,7 @@ class TestBAMAdapterExtractProfile:
 
         # Extract without damage filter
         adapter_no_filter = BAMAdapter()
-        profile_no_filter = adapter_no_filter.extract_profile(str(sample_bam))
+        adapter_no_filter.extract_profile(str(sample_bam))
 
         # Extract with damage filter
         damage_filter = DamageFilter(end_positions=3)
@@ -237,21 +237,13 @@ class TestBAMAdapterExtractProfile:
 
         # Extract without damage filter
         adapter_no_filter = BAMAdapter(reference_path=str(ref_path))
-        profile_no_filter = adapter_no_filter.extract_profile(str(bam_path))
+        adapter_no_filter.extract_profile(str(bam_path))
 
         # Extract with damage filter
         damage_filter = DamageFilter(end_positions=3)
         adapter_with_filter = BAMAdapter(reference_path=str(ref_path))
         profile_with_filter = adapter_with_filter.extract_profile(
             str(bam_path), damage_filter=damage_filter
-        )
-
-        # Count variants before and after
-        variants_before = sum(
-            1 for obs in profile_no_filter.observations.values() if obs.is_variant
-        )
-        variants_after = sum(
-            1 for obs in profile_with_filter.observations.values() if obs.is_variant
         )
 
         # Damage filtering should reduce variant count (filters C→T and G→A at ends)
@@ -322,7 +314,7 @@ class TestBAMAdapterExtractProfile:
         assert len(profile.covered_positions) > 0
 
         # All positions should have depth >= min_depth
-        for pos, obs in profile.observations.items():
+        for obs in profile.observations.values():
             assert obs.depth is not None
             assert obs.depth >= 2
 
