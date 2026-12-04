@@ -1,0 +1,85 @@
+"""Every ``evehap`` command in README.md, and every one ``evehap version`` suggests, runs
+(TASKS.md D1). Placeholder inputs are replaced by fixtures; a command that needs the
+network or downloaded files is parsed only, so its options and arguments are still
+checked."""
+
+from __future__ import annotations
+
+import re
+import shlex
+from collections.abc import Iterator
+from pathlib import Path
+
+import click
+import pytest
+from click.testing import CliRunner
+
+from evehap.cli import main
+from tests.truth.haplotype import haplotype
+from tests.truth.writers import haplotype_records, write_vcf
+
+ROOT = Path(__file__).parent.parent
+README = ROOT / "README.md"
+FIXTURES = Path(__file__).parent / "fixtures"
+BAMS = (FIXTURES / "ERR1341839.chrM.bam", FIXTURES / "ERR1341819.chrM.bam")
+#: A command naming one of these needs the network or a download: parsed, not run
+PARSE_ONLY = ("download", "evehap_data")
+#: A synopsis line, not a command
+SYNOPSIS = "[OPTIONS]"
+CODE_BLOCK = re.compile(r"```bash\n(.*?)```", re.S)
+
+
+def _commands(text: str) -> Iterator[str]:
+    """The ``evehap`` command lines of ``text``'s bash blocks, continuations joined."""
+    for block in CODE_BLOCK.findall(text):
+        for line in block.replace("\\\n", " ").splitlines():
+            command = line.strip().removeprefix("$ ")
+            if command.startswith("evehap ") and SYNOPSIS not in command:
+                yield command.split(" #")[0].strip()
+
+
+def _parse(args: list[str]) -> None:
+    """Parse ``args`` as click would, without running the command."""
+    with main.make_context("evehap", list(args), resilient_parsing=False) as ctx:
+        command = main.get_command(ctx, args[0])
+        assert command is not None, f"no command {args[0]!r}"
+        command.make_context(args[0], args[1:], parent=ctx).close()
+
+
+def _substitute(args: list[str], tmp: Path) -> list[str]:
+    """Placeholder files replaced by fixtures in ``tmp``."""
+    vcf = write_vcf(tmp / "samples.vcf.gz", ["HG00096"], haplotype_records(haplotype("rcrs", "H1")))
+    named = {"sample.bam": str(BAMS[0]), "ancient.bam": str(BAMS[0]), "samples.vcf.gz": str(vcf)}
+    named["results.tsv"] = str(tmp / "results.tsv")
+    out: list[str] = []
+    for arg in args:
+        out += [str(b) for b in BAMS] if arg == "*.bam" else [named.get(arg, arg)]
+    return out
+
+
+def _check(command: str, tmp: Path) -> None:
+    args = _substitute(shlex.split(command)[1:], tmp)
+    if any(word in command for word in PARSE_ONLY):
+        try:
+            _parse(args)
+        except click.UsageError as e:
+            pytest.fail(f"{command}: {e.format_message()}")
+        return
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, f"{command}: exit {result.exit_code}\n{result.output}"
+
+
+README_COMMANDS = sorted(set(_commands(README.read_text())))
+
+
+@pytest.mark.parametrize("command", README_COMMANDS)
+def test_a_readme_command_runs(command: str, tmp_path: Path) -> None:
+    _check(command, tmp_path)
+
+
+def test_the_commands_version_suggests_run(tmp_path: Path) -> None:
+    output = CliRunner().invoke(main, ["version"]).output
+    suggested = [line.strip() for line in output.splitlines() if line.strip().startswith("evehap ")]
+    assert suggested
+    for command in suggested:
+        _check(command, tmp_path)

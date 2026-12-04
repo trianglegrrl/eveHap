@@ -578,7 +578,7 @@ def version() -> None:
     click.echo(f"Package directory: {PACKAGE_DIR}")
 
     # Show bundled resources (always available, no download required)
-    click.echo("\nBundled resources (use with --tree and --reference):")
+    click.echo("\nBundled resources (offline-ready):")
 
     click.echo("\n  Phylotrees:")
     for alias, path in [
@@ -587,12 +587,9 @@ def version() -> None:
     ]:
         if path.exists():
             size_kb = path.stat().st_size / 1024
-            node_count = "~5400" if "rsrs" in str(path) else "~2400"
-            click.echo(
-                f"    ✓ --tree {alias}  ({path.name}, {size_kb:.1f} KB, {node_count} haplogroups)"
-            )
+            click.echo(f"    ✓ --tree-type {alias}  ({path.name}, {size_kb:.1f} KB)")
         else:
-            click.echo(f"    ✗ --tree {alias}  (not found)")
+            click.echo(f"    ✗ --tree-type {alias}  (not found)")
 
     click.echo("\n  References:")
     if BUNDLED_REFERENCE.exists():
@@ -607,12 +604,13 @@ def version() -> None:
 
     click.echo("\nExample usage:")
     click.echo("  # Using bundled resources (offline-ready):")
-    click.echo("  evehap classify sample.bam --tree rsrs --reference rcrs")
+    click.echo("  evehap classify sample.bam --tree-type rcrs")
     click.echo("")
     click.echo("  # Download and use mitoLeaf (6400+ haplogroups):")
     click.echo("  evehap download --outdir ./evehap_data/")
     click.echo(
-        "  evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta"
+        "  evehap classify sample.bam --tree-type rcrs --tree ./evehap_data/mitoleaf_tree.json "
+        "--reference ./evehap_data/rCRS.fasta"
     )
 
 

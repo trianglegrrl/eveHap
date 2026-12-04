@@ -29,20 +29,20 @@ pip install -e .
 
 ```bash
 # Classify using bundled resources (offline-ready, no download required)
-evehap classify sample.bam --tree rsrs --reference rcrs
+evehap classify sample.bam --tree-type rsrs
 
 # Classify a VCF file with specific sample
-evehap classify samples.vcf.gz --tree rsrs --reference rcrs --sample-id HG00096
+evehap classify samples.vcf.gz --tree-type rcrs --sample-id HG00096
 
 # Classify multiple files with output to TSV
-evehap classify *.bam --tree rsrs --reference rcrs -o results.tsv
+evehap classify *.bam --tree-type rcrs -o results.tsv
 
 # Classify ancient DNA with damage filtering
-evehap classify ancient.bam --tree rsrs --reference rcrs --damage-filter
+evehap classify ancient.bam --tree-type rsrs --damage-filter
 
 # Download mitoLeaf tree (more haplogroups) and use it
 evehap download --outdir ./evehap_data/
-evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
+evehap classify sample.bam --tree-type rcrs --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
 
 # Estimate ancient DNA damage rates
 evehap damage ancient.bam
@@ -103,22 +103,22 @@ Options:
 
 **Tree Options:**
 
-| Name | Description | Haplogroups | Requires Download |
+| Option | Description | Haplogroups | Requires Download |
 |------|-------------|-------------|-------------------|
-| `rsrs` | Bundled RSRS-based XML tree | ~5400 | No (bundled) |
-| `rcrs` | Bundled rCRS-based XML tree | ~2400 | No (bundled) |
-| `mitoleaf_tree.json` | mitoLeaf JSON tree | ~6400 | Yes |
+| `--tree-type rsrs` | Bundled RSRS-based XML tree | 5,435 | No (bundled) |
+| `--tree-type rcrs` | Bundled rCRS-based XML tree | 6,380 | No (bundled) |
+| `--tree mitoleaf_tree.json` | mitoLeaf JSON tree (with a `--tree-type`) | ~6400 | Yes |
 
 ```bash
 # Use bundled RSRS tree (offline-ready)
-evehap classify sample.bam --tree rsrs --reference rcrs
+evehap classify sample.bam --tree-type rsrs
 
 # Use bundled rCRS tree
-evehap classify sample.bam --tree rcrs --reference rcrs
+evehap classify sample.bam --tree-type rcrs
 
 # Download and use mitoLeaf tree (most comprehensive)
 evehap download --outdir ./evehap_data/
-evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
+evehap classify sample.bam --tree-type rcrs --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
 ```
 
 ### download
@@ -176,6 +176,7 @@ Download reference sequences and phylotree resources.
 evehap download [OPTIONS]
 
 Options:
+  -o, --outdir PATH                     REQUIRED: Directory to save downloaded files
   --category [all|reference|phylotree]  Category of resources (default: all)
   --resource TEXT                       Specific resource(s) to download
   --force                               Overwrite existing files
@@ -199,25 +200,25 @@ Options:
 
 ```bash
 # Download all resources
-evehap download
+evehap download --outdir ./evehap_data/
 
 # Download only reference sequences
-evehap download --category reference
+evehap download --outdir ./evehap_data/ --category reference
 
 # Download only phylotree data
-evehap download --category phylotree
+evehap download --outdir ./evehap_data/ --category phylotree
 
 # Download specific resource
-evehap download --resource mitoleaf-tree
+evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 
 # Check for updates to installed resources
-evehap download --check-updates
+evehap download --outdir ./evehap_data/ --check-updates
 
 # Force re-download (update all)
-evehap download --force
+evehap download --outdir ./evehap_data/ --force
 
 # List all available resources
-evehap download --list
+evehap download --outdir ./evehap_data/ --list
 ```
 
 ### version
@@ -225,41 +226,44 @@ evehap download --list
 Show version information and installed resources.
 
 ```bash
-evehap version [OPTIONS]
-
-Options:
-  --check-updates    Check for resource updates
+evehap version
 ```
 
 Output shows:
-- Package and data directory locations
-- Default tree and reference paths
-- Bundled phylotrees with sizes
-- Downloaded resources with sizes and dates
+- Package version and directory
+- Bundled phylotrees and reference with sizes
+- Downloadable resources, and example commands
 
 **Example:**
 
 ```bash
 $ evehap version
-eveHap v0.1.0
+eveHap v0.1.2
 Package directory: /path/to/evehap
-Data directory: /path/to/evehap/data
-Default tree: tree-rsrs.xml
-Default reference: rCRS.fasta
 
-Bundled phylotrees:
-  ✓ tree-rsrs.xml (1837.7 KB)
-  ✓ tree.xml (2369.2 KB)
+Bundled resources (offline-ready):
 
-Downloaded resources:
+  Phylotrees:
+    ✓ --tree-type rsrs  (tree-rsrs.xml, 1837.7 KB)
+    ✓ --tree-type rcrs  (tree-rcrs.xml, 2369.2 KB)
 
-  [reference]
-    ✓ rsrs (16.7 KB, 2025-01-01)
-    ✓ rcrs (16.5 KB, 2025-01-01)
+  References:
+    ✓ --reference rcrs  (rCRS.fasta, 16.7 KB)
 
-  [phylotree]
-    ✓ mitoleaf-tree (15293.6 KB, 2025-01-01)
-    ...
+Downloadable resources:
+    rsrs: Reconstructed Sapiens Reference Sequence
+    rcrs: Revised Cambridge Reference Sequence
+    mitoleaf-tree: Complete phylotree (JSON format, ~15MB)
+    mitoleaf-motifs: Haplogroup defining mutations
+    mitoleaf-representatives: Representative sequences per haplogroup
+
+Example usage:
+  # Using bundled resources (offline-ready):
+  evehap classify sample.bam --tree-type rcrs
+
+  # Download and use mitoLeaf (6400+ haplogroups):
+  evehap download --outdir ./evehap_data/
+  evehap classify sample.bam --tree-type rcrs --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
 ```
 
 ## Python API
@@ -389,7 +393,7 @@ eveHap is designed to be pipeline-friendly for batch processing on HPC and cloud
 
 ```bash
 # Bundled resources work without internet access
-evehap classify sample.bam --tree rsrs --reference rcrs
+evehap classify sample.bam --tree-type rsrs
 ```
 
 ### Using Downloaded Resources
@@ -399,7 +403,7 @@ evehap classify sample.bam --tree rsrs --reference rcrs
 evehap download --outdir ./evehap_data/
 
 # Use downloaded files explicitly
-evehap classify sample.bam \
+evehap classify sample.bam --tree-type rcrs \
     --tree ./evehap_data/mitoleaf_tree.json \
     --reference ./evehap_data/rCRS.fasta
 ```
