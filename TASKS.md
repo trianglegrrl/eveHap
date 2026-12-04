@@ -945,6 +945,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   cap require every format to print one value and the label to be that value's. Digits only: no call,
   label or exit code changed on the before/after CLI comparison. A `HaplogroupResult` built by hand
   keeps the label it is given.
+  _Note 2026-12-04 (a-root-fix3, review-o 8):_ coverage was printed three ways (JSON full, TSV `.4f`,
+  text `.1%`: 16,568 positions read "100.0%"). One `format_coverage`, five decimals, now serves TSV, text
+  and JSON (a number): coverage is k/16,569, 6.0e-5 apart, so five tell every k apart (four do not: 8,284
+  positions, under 0.5 and warned LOW_COVERAGE, printed 0.5000); tested over every k. Text prints the
+  fraction like the confidence (`Coverage: 0.99994`, was `100.0%`). Mean depth likewise (`format_depth`,
+  two decimals rounded down, so a mean under LOW_DEPTH never prints as 10.00): TSV was `str()`, JSON
+  full, `info` `.1f`. Before/after on 316 CLI runs: only coverage/depth digits changed; no haplogroup,
+  label, warning, stderr or exit code.
 
 ## H. Features
 

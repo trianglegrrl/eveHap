@@ -339,11 +339,15 @@ Use `--damage-filter` to automatically detect and filter potentially damaged bas
 
 ```
 input	sample_id	haplogroup	confidence	quality	coverage	depth	method	warnings	status	error
-HGDP00582.bam	HGDP00582	H2a2a1g	1.000	high	1.0000	19004.1	kulczynski	HETEROPLASMY	ok	
+HGDP00582.bam	HGDP00582	H2a2a1g	1.000	high	1.00000	19004.10	kulczynski	HETEROPLASMY	ok	
 ```
 
 `input` is the file as given on the command line. A file that cannot be read at all has
 one row with an empty `sample_id`, status `error` and the reason in `error`.
+
+Every format prints the same numbers: the confidence to three decimals, the coverage (the
+share of the 16,569 positions called) to five, which tells every number of positions apart,
+and the mean depth to two, rounded down.
 
 ### JSON
 
@@ -364,10 +368,10 @@ one row with an empty `sample_id`, status `error` and the reason in `error`.
 Input: HGDP00582.bam
 Sample: HGDP00582
   Haplogroup: H2a2a1g
-  Confidence: 100.0%
+  Confidence: 1.000
   Quality: high
   Method: kulczynski
-  Coverage: 100.0%
+  Coverage: 1.00000
 ```
 
 ## Pipeline Integration

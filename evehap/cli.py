@@ -40,8 +40,9 @@ from evehap.output.result import (
     STATUS_ERROR,
     HaplogroupResult,
     backoff_text_lines,
+    coverage_text,
     format_confidence,
-    format_coverage,
+    format_depth,
 )
 
 # Default data paths (relative to package)
@@ -435,7 +436,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
             lines.append(f"  Confidence: {format_confidence(r.confidence)}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")
-            lines.append(f"  Coverage: {format_coverage(r.coverage_fraction)}")
+            lines.append(f"  Coverage: {coverage_text(r.coverage_fraction)}")
             if r.warnings:
                 lines.append(f"  Warnings: {', '.join(r.warnings)}")
             lines.append("")
@@ -466,11 +467,11 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
         click.echo(f"Sample ID: {profile.sample_id}")
         click.echo(f"Positions covered: {len(profile.covered_positions):,}")
-        click.echo(f"Coverage: {format_coverage(profile.reported_coverage())}")
+        click.echo(f"Coverage: {coverage_text(profile.reported_coverage())}")
 
         mean_depth = profile.mean_depth()
         if mean_depth:
-            click.echo(f"Mean depth: {mean_depth:.1f}x")
+            click.echo(f"Mean depth: {format_depth(mean_depth)}x")
 
         variants = profile.get_variants()
         click.echo(f"Variants from reference: {len(variants)}")

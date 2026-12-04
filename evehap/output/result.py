@@ -4,7 +4,8 @@ Stub module - to be implemented.
 """
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from decimal import ROUND_FLOOR, Decimal
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageStats
@@ -79,6 +80,19 @@ QC_WARNINGS = {
 #: Decimals a confidence is printed with in every format and rounded to before it is
 #: labelled (TASKS.md G13; ``format_confidence``, ``evehap.core.reported``)
 CONFIDENCE_DECIMALS = 3
+
+#: Decimals a coverage is printed with in every format (``format_coverage``). A coverage
+#: is k / 16,569 for a whole number of positions k, 6.0e-5 apart: five decimals (a step
+#: of 1e-5) print every k differently, so 16,568 positions (0.99994) never read as 1,
+#: one (0.00006) never as 0, and none below the LOW_COVERAGE threshold (0.5) at it. Four
+#: (a step of 1.7 positions) printed 8,284 positions, under 0.5 and warned of, as 0.5000.
+COVERAGE_DECIMALS = 5
+#: Decimals a mean read depth is printed with in every format, rounded down
+#: (``format_depth``). A mean has no lattice as a coverage has, so rounding to nearest
+#: could print a mean just under the LOW_DEPTH threshold (10) as 10.00; rounded down it
+#: never reaches it. Two decimals: a mean of whole read counts per position, so 0.01x
+#: is finer than any QC decision made on it.
+DEPTH_DECIMALS = 2
 
 # Haplogroup reported when no call can be made
 NO_CALL = "NA"
@@ -220,8 +234,8 @@ class HaplogroupResult:
             "confidence": float(format_confidence(self.confidence)),
             "quality": self.quality,
             "method": self.method,
-            "coverage_fraction": self.coverage_fraction,
-            "mean_depth": self.mean_depth,
+            "coverage_fraction": _number(self.coverage_fraction, format_coverage),
+            "mean_depth": _number(self.mean_depth, format_depth),
             "expected_mutations": [m.canonical for m in self.expected_mutations],
             "found_mutations": [m.canonical for m in self.found_mutations],
             "missing_mutations": [m.canonical for m in self.missing_mutations],
@@ -260,9 +274,9 @@ class HaplogroupResult:
             (
                 UNKNOWN_COVERAGE_TSV
                 if self.coverage_fraction is None
-                else f"{self.coverage_fraction:.4f}"
+                else format_coverage(self.coverage_fraction)
             ),
-            str(self.mean_depth) if self.mean_depth else "",
+            format_depth(self.mean_depth) if self.mean_depth else "",
             self.method,
             ";".join(self.warnings) if self.warnings else "",
             self.status,
@@ -301,11 +315,29 @@ def _one_line(text: Optional[str]) -> str:
     return " ".join((text or "").split())
 
 
-def format_coverage(coverage_fraction: Optional[float]) -> str:
-    """Coverage for text output: a percentage, or unknown when it was not measured."""
+def format_coverage(coverage_fraction: float) -> str:
+    """A coverage as every output prints it (TSV, JSON, text): a fraction to
+    COVERAGE_DECIMALS decimals."""
+    return f"{coverage_fraction:.{COVERAGE_DECIMALS}f}"
+
+
+def coverage_text(coverage_fraction: Optional[float]) -> str:
+    """Coverage for text output: ``format_coverage``, or unknown when it was not measured."""
     if coverage_fraction is None:
         return UNKNOWN_COVERAGE_TEXT
-    return f"{coverage_fraction:.1%}"
+    return format_coverage(coverage_fraction)
+
+
+def format_depth(mean_depth: float) -> str:
+    """A mean read depth as every output prints it: DEPTH_DECIMALS decimals, rounded down
+    (from its shortest decimal form, so 2.3 is 2.30, not 2.29)."""
+    step = Decimal(1).scaleb(-DEPTH_DECIMALS)
+    return str(Decimal(repr(mean_depth)).quantize(step, rounding=ROUND_FLOOR))
+
+
+def _number(value: Optional[float], formatter: Callable[[float], str]) -> Optional[float]:
+    """``value`` for JSON, as ``formatter`` prints it, still a number; None stays None."""
+    return None if value is None else float(formatter(value))
 
 
 #: Why a back-off that reached the root stopped there, for text output, by the warning
