@@ -12,15 +12,13 @@ error-free data.
 
 from functools import partial
 from pathlib import Path
-from typing import Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from evehap.core.backoff import (
-    State,
+    Rooting,
     damage_like_on_few_reads,
-    kept_root_child_states,
-    phylogenetic_parents,
     place,
-    rsrs_nodes,
+    root_tree,
     too_distant_from,
 )
 from evehap.core.hotspots import exclude_hotspots
@@ -676,12 +674,8 @@ class Classifier:
         self.reference = reference
 
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
-        # Each node's parent with the tree rooted at its common ancestor, built on first use
-        self._parents: Optional[Mapping[str, Optional[str]]] = None
-        # True if no node equals the RSRS and the tree was rooted at its top node
-        self._root_assumed = False
-        # The root's children's kept states (backoff.kept_root_child_states), with _parents
-        self._kept: Mapping[str, FrozenSet[State]] = {}
+        # The tree rooted at its common ancestor, with the root's kept sites; on first use
+        self._rooting: Optional[Rooting] = None
 
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
@@ -720,26 +714,30 @@ class Classifier:
             return _no_call(profile, "NO_MATCH")
         if self._scorer.informative_sites(profile) < MIN_INFORMATIVE_SITES:
             return _no_call(profile, "TOO_FEW_SITES")
-        if self._parents is None:
-            expected = self._scorer.expected_states
-            self._parents = phylogenetic_parents(self.phylotree, expected)
-            self._root_assumed = not rsrs_nodes(self.phylotree, expected)
-            root = next(name for name, parent in self._parents.items() if parent is None)
-            self._kept = kept_root_child_states(self.phylotree, self._parents, root, expected)
-        result = self._place(profile, scores)
-        if self._root_assumed:
+        if self._rooting is None:
+            self._rooting = root_tree(self.phylotree, self._scorer.expected_states)
+        result = self._place(profile, scores, self._rooting)
+        if self._rooting.root_assumed:
             result.warnings.append(ROOT_ASSUMED)
         return result
 
-    def _place(self, profile: AlleleProfile, scores: List[Tuple[str, float]]) -> HaplogroupResult:
+    def _place(
+        self, profile: AlleleProfile, scores: List[Tuple[str, float]], rooting: Rooting
+    ) -> HaplogroupResult:
         """Back off from the scores to a supported node and build its result (TASKS.md A1)."""
-        assert self._parents is not None
         expected = self._scorer.expected_states
         carries = partial(self._scorer.carries, profile)
         weak = damage_like_on_few_reads(profile)
         too_distant = too_distant_from(profile, carries)
         placement = place(
-            self.phylotree, self._parents, scores, expected, carries, weak, self._kept, too_distant
+            self.phylotree,
+            rooting.parents,
+            scores,
+            expected,
+            carries,
+            weak,
+            rooting.kept,
+            too_distant,
         )
         if placement.node is None:
             return unplaced_result(profile, placement)
@@ -749,7 +747,7 @@ class Classifier:
         if score is None:
             score = self._scorer.score(profile, node)
         own = own_branch_evidence(
-            self.phylotree, self._parents, node.haplogroup, expected, carries, weak
+            self.phylotree, rooting.parents, node.haplogroup, expected, carries, weak
         )
         return placed_result(profile, self.phylotree, placement, scores, score, own)
 

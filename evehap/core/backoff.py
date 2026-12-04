@@ -121,7 +121,9 @@ MIN_ROOT_ANCESTRAL_SITES = 2
 #: all leave no node exposed (see MIN_ROOT_ANCESTRAL_SITES); one reversion short of it are
 #: 504 / 54 / 48 nodes (rCRS tree; RSRS tree 384 / 44 / 39), so one sequencing error away
 #: from a false root. 0.95, in the gap between 0.94 and 0.97, costs 4 of 40 RSRS kept at
-#: 50% shown against 0.90 (32 against 36) for a tenth of the nodes one error away.
+#: 50% shown against 0.90 (32 against 36) for a tenth of the nodes one error away. The
+#: shares come from the trees: tests/test_core/test_kept_sites.py pins every count behind
+#: them and fails, saying to re-derive this value, when a tree update changes one.
 MIN_KEPT_SHARE = 0.95
 
 #: Most sites at which a sample confirmed at the root may differ from it, in a sample that
@@ -400,32 +402,49 @@ def _keeps(states: Set[State], state: State, dropped: bool, base: str) -> bool:
     return _base_at(states, pos) == base
 
 
-def kept_branch_states(
+def branch_keeping(
     tree: Phylotree,
     parents: Mapping[str, Optional[str]],
     name: str,
     expected: ExpectedStates,
-) -> FrozenSet[State]:
-    """The states of the branch from ``name``'s parent to ``name`` (as ``branch_states``
-    gives them) that at least MIN_KEPT_SHARE of the nodes below ``name`` keep. A state at a
-    hotspot poly (in the branch's or the parent's state) is never kept: those polys are
-    left out of every sample (TASKS.md A20). A node with nothing below it keeps all."""
+) -> Mapping[State, Optional[Tuple[int, int]]]:
+    """For each state of the branch from ``name``'s parent to ``name`` (as
+    ``branch_states`` gives them): (nodes below ``name`` that keep it, nodes below
+    ``name``), or None for a state at a hotspot poly (in the branch's or the parent's
+    state), which can never confirm anything: those polys are left out of every sample
+    (TASKS.md A20)."""
     own = expected(tree.nodes[name])
     parent = parents[name]
     before = expected(tree.nodes[parent]) if parent is not None else set()
     added, dropped = branch_states(own, before)
     hotspots = frozenset(tree.hotspot_polys)
     below = [expected(tree.nodes[n]) for n in _below(name, parents)]
-    kept = set()
-    for state in added | dropped:
+    counts: Dict[State, Optional[Tuple[int, int]]] = {}
+    for state in sorted(added | dropped):
         pos, key = state
         base = _base_at(own, pos)
         if {_poly(pos, key), _poly(pos, base), _poly(pos, _base_at(before, pos))} & hotspots:
+            counts[state] = None
             continue
         keeping = sum(1 for states in below if _keeps(states, state, state in dropped, base))
-        if not below or keeping >= MIN_KEPT_SHARE * len(below):
-            kept.add(state)
-    return frozenset(kept)
+        counts[state] = (keeping, len(below))
+    return MappingProxyType(counts)
+
+
+def kept_branch_states(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    name: str,
+    expected: ExpectedStates,
+) -> FrozenSet[State]:
+    """The states of the branch from ``name``'s parent to ``name`` that at least
+    MIN_KEPT_SHARE of the nodes below ``name`` keep (``branch_keeping``); never a state
+    at a hotspot poly. A node with nothing below it keeps all."""
+    return frozenset(
+        state
+        for state, counts in branch_keeping(tree, parents, name, expected).items()
+        if counts is not None and (not counts[1] or counts[0] >= MIN_KEPT_SHARE * counts[1])
+    )
 
 
 def kept_root_child_states(
@@ -441,6 +460,35 @@ def kept_root_child_states(
             for name, parent in parents.items()
             if parent == root
         }
+    )
+
+
+@dataclass(frozen=True)
+class Rooting:
+    """A tree rooted at its most recent common ancestor, as the back-off reads it: built
+    whole by ``root_tree``, so parents never come without the kept sites that confirm
+    the root.
+
+    Attributes:
+        parents: ``phylogenetic_parents``
+        kept: ``kept_root_child_states`` of the root
+        root_assumed: True if no node equals the RSRS and the tree was rooted at its top
+            node (TASKS.md E8)
+    """
+
+    parents: Mapping[str, Optional[str]]
+    kept: Mapping[str, FrozenSet[State]]
+    root_assumed: bool
+
+
+def root_tree(tree: Phylotree, expected: ExpectedStates) -> Rooting:
+    """The ``Rooting`` of ``tree``."""
+    parents = phylogenetic_parents(tree, expected)
+    root = next(name for name, parent in parents.items() if parent is None)
+    return Rooting(
+        parents=parents,
+        kept=kept_root_child_states(tree, parents, root, expected),
+        root_assumed=not rsrs_nodes(tree, expected),
     )
 
 

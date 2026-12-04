@@ -504,6 +504,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Note 2026-12-04 (a-root-fix3, review-l):_ a root call capped because it is shown at only some of its
   kept sites (0.899, "medium") now carries the new warning `ROOT_PARTLY_SHOWN` (QC_WARNINGS, README), in
   every format; nothing else on the row changes.
+  _Note 2026-12-04 (a-root-fix3, review-l):_ `tests/test_core/test_kept_sites.py` pins, per bundled
+  tree, every (descendants keeping, descendants) count behind the root-confirming sites and requires each
+  to be at least one descendant from `MIN_KEPT_SHARE`; a tree update that moves one fails with a message
+  saying to re-derive the threshold. Synthetic trees kill review-l's two surviving mutants (hotspot
+  exclusion; `>` for `>=` at exactly 19/20). The counts come from the new `branch_keeping`; the
+  classifier holds one `Rooting` (parents, kept sites, root assumed) built whole, so parents without kept
+  sites cannot occur. Outputs identical.
 - [ ] **A27** The damage estimate ignores base quality; the adapter uses Q20 _(a-damage2; reproduced)_  
   `damage.py` `_DamageCounts.add_read` counts every aligned base. A synthetic BAM whose reads all start
   with a Q2 `T` at a reference C reads 100% C>T, verdict ancient; the BAM adapter drops those bases.
