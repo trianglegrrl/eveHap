@@ -349,48 +349,48 @@ class KulczynskiScorer:
             # Fallback: compute here (slower for batch scoring)
             sample_variants, weight_sample_all = self.precompute_sample_info(profile)
 
-        evaluated = 0
-        if expected:
-            weight_expected, weight_found, evaluated = self._expected_weights(profile, expected)
-            if weight_expected == 0:
-                return 0.0, evaluated
-            # Haplogrep3 Kulczynski formula
-            haplogroup_weight = weight_found / weight_expected
-        else:
-            # Nothing expected (rCRS itself): the evidence is the covered informative
-            # positions seen in the reference state; none of them is no evidence (A11)
-            haplogroup_weight, evaluated = self._reference_evidence(profile)
-            if haplogroup_weight == 0:
-                return 0.0, evaluated
+        haplogroup_weight, evaluated = self._haplogroup_weight(profile, expected)
+        if haplogroup_weight is None:
+            return 0.0, evaluated
 
-        # Sample weight: what fraction of sample's variants are explained?
-        # For this, we count weight of variants that match expected mutations
+        if weight_sample_all > 0:
+            sample_weight = self._found_sample_weight(expected, sample_variants) / weight_sample_all
+        else:
+            # No variants = reference sequence = sample_weight based on haplogroup coverage
+            sample_weight = haplogroup_weight
+        score = _kulczynski(profile, haplogroup_weight, sample_weight)
+        # No depth bonus: a node outranks its ancestor only on evaluated states, and
+        # equal scores are ordered in score_all (TASKS.md A22)
+        return max(0.0, min(1.0, score)), evaluated
+
+    def _found_sample_weight(
+        self, expected: Tuple[Tuple[int, str], ...], sample_variants: Set[Tuple[int, str]]
+    ) -> float:
+        """Weight of the sample's variants the node expects: the part of the sample weight
+        (what fraction of the sample's variants are explained) it explains."""
         weight_found_sample = 0.0
         for pos, derived in expected:
             if (pos, derived) in sample_variants:
                 mutation_weight = self._get_mutation_weight(pos, derived)
                 weight_found_sample += mutation_weight
+        return weight_found_sample
 
-        if weight_sample_all > 0:
-            sample_weight = weight_found_sample / weight_sample_all
-        else:
-            # No variants = reference sequence = sample_weight based on haplogroup coverage
-            sample_weight = haplogroup_weight
-
-        # Kulczynski measure with adaptive weighting
-        # For microarray data (sparse observations, many uninformative variants),
-        # weight sample_weight more heavily since we can't achieve 100% haplogroup match
-        # For VCF/BAM data (full coverage), use standard 50/50 weighting
-        if len(profile.observations) < 1000:
-            # Sparse data (microarray) - weight sample_weight 2:1
-            score = 0.33 * haplogroup_weight + 0.67 * sample_weight
-        else:
-            # Full coverage data (VCF/BAM)
-            score = 0.5 * (haplogroup_weight + sample_weight)
-
-        # No depth bonus: a node outranks its ancestor only on evaluated states, and
-        # equal scores are ordered in score_all (TASKS.md A22)
-        return max(0.0, min(1.0, score)), evaluated
+    def _haplogroup_weight(
+        self, profile: AlleleProfile, expected: Tuple[Tuple[int, str], ...]
+    ) -> Tuple[Optional[float], int]:
+        """The share of the node's expected weight the profile carries, and the expected
+        states evaluated. None, which scores 0, if none of that weight was evaluated, or,
+        for a node with nothing expected, if there is no reference evidence."""
+        if expected:
+            weight_expected, weight_found, evaluated = self._expected_weights(profile, expected)
+            if weight_expected == 0:
+                return None, evaluated
+            # Haplogrep3 Kulczynski formula
+            return weight_found / weight_expected, evaluated
+        # Nothing expected (rCRS itself): the evidence is the covered informative
+        # positions seen in the reference state; none of them is no evidence (A11)
+        evidence, evaluated = self._reference_evidence(profile)
+        return (None if evidence == 0 else evidence), evaluated
 
     def score_all(
         self, profile: AlleleProfile, top_n: int = 10, use_pruning: bool = True
@@ -438,6 +438,21 @@ class KulczynskiScorer:
         """Score using tree-guided pruning instead of exhaustive search
         (``evehap.core.pruning.score_with_pruning``)."""
         return score_with_pruning(self, profile, min_score=min_score, top_n=top_n)
+
+
+#: Fewer observations than this is sparse data (a microarray): the sample weight counts 2:1
+SPARSE_OBSERVATIONS = 1000
+#: Weights of (haplogroup weight, sample weight) for sparse data
+SPARSE_WEIGHTS = (0.33, 0.67)
+
+
+def _kulczynski(profile: AlleleProfile, haplogroup_weight: float, sample_weight: float) -> float:
+    """Kulczynski measure with adaptive weighting: for microarray data (sparse
+    observations, many uninformative variants) the sample weight counts more, as 100%
+    haplogroup match cannot be reached; for VCF/BAM data (full coverage), 50/50."""
+    if len(profile.observations) < SPARSE_OBSERVATIONS:
+        return SPARSE_WEIGHTS[0] * haplogroup_weight + SPARSE_WEIGHTS[1] * sample_weight
+    return 0.5 * (haplogroup_weight + sample_weight)
 
 
 def _path_length(node: PhyloNode) -> int:
