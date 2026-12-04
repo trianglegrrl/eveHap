@@ -193,6 +193,10 @@ def _is_polymorphism_column(column: List[str]) -> bool:
     return len(tokens) > 1 or (len(tokens) == 1 and tokens[0][0].isdigit())
 
 
+#: A line starting with this is a comment, not a sample
+COMMENT_PREFIX = "#"
+
+
 class HSDAdapter(InputAdapter):
     """Adapter for Haplogrep HSD format.
 
@@ -463,13 +467,15 @@ class HSDAdapter(InputAdapter):
 
     def _hsd_entries(self, file_path: str) -> Iterator[Tuple[str, Dict]]:
         """Each sample line of an HSD file in order: its id and its data (range,
-        haplogroup, polymorphisms), read one line at a time."""
+        haplogroup, polymorphisms), read one line at a time. Blank lines, comment lines
+        (starting with COMMENT_PREFIX) and a header as the first other line are not
+        samples."""
         with open(file_path) as f:
             first_line = True
 
             for line in f:
                 line = line.strip()
-                if not line:
+                if not line or line.startswith(COMMENT_PREFIX):
                     continue
 
                 parts = line.split("\t")

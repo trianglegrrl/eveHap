@@ -359,11 +359,9 @@ def _write_results(
     run: Run, inputs: int, output: Optional[str], output_format: str, quiet: bool
 ) -> None:
     """Write the rows to ``output`` or stdout, those finished before Ctrl-C included;
-    then exit 130 if interrupted, 1 if any row failed (or there is none)."""
+    then exit 130 if interrupted, 1 if any row failed. A run that finishes has a row
+    for every input at least (a file that cannot be read has one)."""
     results = run.results
-    if not results and run.interrupted_at is None:
-        click.echo("No samples successfully classified", err=True)
-        sys.exit(EXIT_INPUT_FAILED)
     output_text = format_output(results, output_format)
     if output:
         write_output(output, output_text)

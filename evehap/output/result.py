@@ -188,12 +188,13 @@ class HaplogroupResult:
 
         Returns:
             Dictionary representation of the result; a failed row has every field but
-            ``sample_id``, ``status`` and ``error`` null
+            ``sample_id``, ``status`` and ``error`` null, and ``warnings`` empty
         """
         if self.status == STATUS_ERROR:
             empty = dict.fromkeys(self._ok_dict())
             return {
                 **empty,
+                "warnings": [],
                 "sample_id": self.sample_id,
                 "status": self.status,
                 "error": self.error,
@@ -230,29 +231,31 @@ class HaplogroupResult:
 
         Returns:
             Tab-separated values string; a failed row has only ``sample_id``, ``status``
-            and ``error`` filled
+            and ``error`` filled. Every field is one line without tabs (``_one_line``)
         """
+        return "\t".join(_one_line(field) for field in self._tsv_fields())
+
+    def _tsv_fields(self) -> List[str]:
+        """The TSV fields as they are, before ``_one_line``."""
         if self.status == STATUS_ERROR:
             middle = [""] * (len(TSV_COLUMNS) - 3)
-            return "\t".join([self.sample_id, *middle, self.status, _one_line(self.error)])
-        return "\t".join(
-            [
-                self.sample_id,
-                self.haplogroup,
-                format_confidence(self.confidence),
-                self.quality,
-                (
-                    UNKNOWN_COVERAGE_TSV
-                    if self.coverage_fraction is None
-                    else f"{self.coverage_fraction:.4f}"
-                ),
-                str(self.mean_depth) if self.mean_depth else "",
-                self.method,
-                ";".join(self.warnings) if self.warnings else "",
-                self.status,
-                "",
-            ]
-        )
+            return [self.sample_id, *middle, self.status, self.error or ""]
+        return [
+            self.sample_id,
+            self.haplogroup,
+            format_confidence(self.confidence),
+            self.quality,
+            (
+                UNKNOWN_COVERAGE_TSV
+                if self.coverage_fraction is None
+                else f"{self.coverage_fraction:.4f}"
+            ),
+            str(self.mean_depth) if self.mean_depth else "",
+            self.method,
+            ";".join(self.warnings) if self.warnings else "",
+            self.status,
+            "",
+        ]
 
     @staticmethod
     def tsv_header() -> str:
