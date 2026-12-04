@@ -118,6 +118,21 @@ Made by the owner on 2026-12-03, after the review of the back-off round 2 and ad
 - **The root's difference limit scales with the share of the genome observed (A32)**, so that a distant
   sample with part of its sites missing is not called the root. To do after the review of the root rule.
 
+Made by the owner on 2026-12-04, after the reviews of the input-handling and release batches:
+
+- **Every row names its input file (B3, B6):** an `input` field, first column in TSV, holding the path as
+  typed. A whole-file failure leaves `sample_id` empty rather than putting the path there.
+- **A sample id repeated within a file fails every row with that id (B3);** nothing is renamed with a
+  suffix, since that would put ids in the output that are not in the file.
+- **A tree that loads with only a warning does not change the exit code (B6):** the code says whether the
+  inputs were classified. A strict mode is a separate option nobody has asked for.
+- **An interrupted `classify` writes the rows it has finished and exits 130 (B6).**
+- **HSD lines starting with `#` are comments (B3).**
+- **The sdist does not ship the tests (L5):** a working suite would also need the repository's data and
+  helpers; the tests are run from a clone.
+- **Text output prints the confidence as the same three-decimal number as TSV and JSON (G13)**, not as a
+  percentage, so a number and its label cannot disagree in any format. The changelog says so.
+
 Open, for the owner:
 
 - **Which reduced list gates 1.0.0.** yallHap shipped 2.0.0 after a reduced list; the same choice applies
