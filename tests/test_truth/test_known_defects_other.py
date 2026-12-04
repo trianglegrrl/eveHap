@@ -62,7 +62,6 @@ def test_bundled_rcrs_fasta_is_h2a2a1():
     assert [row.haplogroup for row in rows] == ["H2a2a1"]
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B3: only the first FASTA record is classified")
 def test_two_record_fasta_gives_two_rows(tmp_path):
     haps = all_haplotypes("rcrs")
     truths = {"a": "J1c2", "b": "H1"}

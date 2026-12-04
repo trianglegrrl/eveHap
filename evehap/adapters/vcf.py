@@ -5,13 +5,26 @@ Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    Iterator,
+    List,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 import pysam
 
-from evehap.adapters.base import InputAdapter
+from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.samples import SelectedSample, select_samples
 from evehap.adapters.vcf_callers import caller_from_header
 from evehap.adapters.vcf_calls import (
     HETEROPLASMIC,
@@ -47,6 +60,11 @@ HTSLIB_SILENT = 0
 OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
 
 
+# Samples read in one pass over the records (TASKS.md B3): a multi-sample VCF is read
+# this many profiles at a time, so memory does not grow with the number of samples
+SAMPLES_PER_PASS = 64
+
+
 class RecordCounts(NamedTuple):
     """How many of the sample's mtDNA records were skipped or called."""
 
@@ -54,6 +72,19 @@ class RecordCounts(NamedTuple):
     called: int
     out_of_range: int
     conflicting: int
+
+
+@dataclass
+class _SampleState:
+    """One sample's profile while the records are read, and the calls kept until the
+    end (``_finish``); ``error`` stops the sample being read."""
+
+    index: int
+    profile: AlleleProfile
+    variant_positions: Dict[int, List[AlleleObservation]] = field(default_factory=dict)
+    refused: Dict[int, Set[str]] = field(default_factory=dict)
+    called: int = 0
+    error: Optional[str] = None
 
 
 class VCFAdapter(InputAdapter):
@@ -135,14 +166,7 @@ class VCFAdapter(InputAdapter):
             FileNotFoundError: If VCF or reference file doesn't exist
             ValueError: If sample not found in VCF
         """
-        vcf_path = Path(file_path)
-        if not vcf_path.exists():
-            raise FileNotFoundError(f"VCF file not found: {file_path}")
-
-        ref_path = Path(self.reference_path)
-        if not ref_path.exists():
-            raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
-
+        self._check_paths(file_path)
         with _open_vcf(file_path) as vcf:
             # Determine sample to extract
             samples = list(vcf.header.samples)
@@ -160,63 +184,104 @@ class VCFAdapter(InputAdapter):
                 target_sample = self.sample_id
 
             sample_idx = samples.index(target_sample)
+            (state,) = self._read_profiles(vcf, [(sample_idx, target_sample)])
+        if state.error is not None:
+            raise ValueError(state.error)
+        return state.profile
 
-            # A variant-only VCF says nothing about positions without a record; they
-            # are ASSUMED to be reference (assumes_full_coverage), not measured. That
-            # assumption stays until gVCF blocks or a callable-regions BED are read
-            # (TASKS.md H1). Records with a missing genotype are not assumed: they are
-            # marked unobserved.
-            profile = AlleleProfile(
-                sample_id=target_sample,
-                source_format=self.format_name,
-                assumes_full_coverage=True,
-            )
-            # Insertions are VCF records like any variant: absent means not inserted
-            profile.observes_insertions = True
-            profile.coverage_is_measured = False
+    def extract_profiles(
+        self, file_path: str, damage_filter: Optional["DamageFilter"] = None
+    ) -> Iterator[SampleProfile]:
+        """Every sample of the VCF (or the adapter's ``sample_id`` only), in header order
+        (TASKS.md B3). The records are read once per SAMPLES_PER_PASS samples, so memory
+        holds that many profiles at most. A sample that cannot be read is yielded with
+        its error.
 
-            # Find mtDNA contig in VCF (raises if the header declares only other contigs)
-            mt_contig = self._find_mtdna_contig(vcf)
+        Raises:
+            FileNotFoundError: If the VCF or the reference does not exist
+            ValueError: If the VCF has no samples, none with the adapter's ``sample_id``,
+                or cannot be read
+        """
+        self._check_paths(file_path)
+        selected = select_samples(file_path, self.list_samples(file_path), self.sample_id)
+        for start in range(0, len(selected), SAMPLES_PER_PASS):
+            yield from self._read_batch(file_path, selected[start : start + SAMPLES_PER_PASS])
 
-            caller = caller_from_header(vcf.header)
-            profile.metadata["vcf_caller"] = caller
-            counts = self._read_records(vcf, mt_contig, sample_idx, caller, profile)
-            profile.metadata["vcf_filtered_records"] = counts.filtered
-            profile.metadata["vcf_called_records"] = counts.called
-            profile.metadata["vcf_out_of_range_records"] = counts.out_of_range
-            profile.metadata["vcf_conflicting_positions"] = counts.conflicting
-            if counts.out_of_range:
-                profile.input_warnings.append(OUT_OF_RANGE_WARNING)
-            # With no called mtDNA record there is nothing to assume reference from:
-            # the profile observes nothing and the classifier reports a no-call.
-            profile.assumes_full_coverage = counts.called > 0
+    def _read_batch(self, file_path: str, batch: Sequence[SelectedSample]) -> List[SampleProfile]:
+        """The profiles of ``batch``, from one pass over the records."""
+        wanted = [(s.index, s.sample_id) for s in batch if s.error is None]
+        with _open_vcf(file_path) as vcf:
+            states = iter(self._read_profiles(vcf, wanted))
+        reads = []
+        for sample in batch:
+            if sample.error is not None:
+                reads.append(SampleProfile(sample.sample_id, error=sample.error))
+                continue
+            state = next(states)
+            profile = state.profile if state.error is None else None
+            reads.append(SampleProfile(sample.sample_id, profile, state.error))
+        return reads
 
+    def _check_paths(self, file_path: str) -> None:
+        """Raise FileNotFoundError if the VCF or the reference does not exist."""
+        if not Path(file_path).exists():
+            raise FileNotFoundError(f"VCF file not found: {file_path}")
+        if not Path(self.reference_path).exists():
+            raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
+
+    def _read_profiles(
+        self, vcf: pysam.VariantFile, targets: Sequence[Tuple[int, str]]
+    ) -> List[_SampleState]:
+        """Read the profiles of the samples ``targets`` (index in the header, id) in one
+        pass over the mtDNA records.
+
+        A variant-only VCF says nothing about positions without a record; they are
+        ASSUMED to be reference (assumes_full_coverage), not measured. That assumption
+        stays until gVCF blocks or a callable-regions BED are read (TASKS.md H1). Records
+        with a missing genotype are not assumed: they are marked unobserved.
+
+        Raises:
+            ValueError: If the header declares the mtDNA contig with another length than
+                rCRS, or no record is on an mtDNA contig (see ``_mtdna_records``)
+        """
+        states = [_SampleState(index, self._new_profile(sample_id)) for index, sample_id in targets]
+        # Find mtDNA contig in VCF (raises if the header declares only other contigs)
+        mt_contig = self._find_mtdna_contig(vcf)
+        caller = caller_from_header(vcf.header)
+        filtered, out_of_range = self._read_records(vcf, mt_contig, caller, states)
+        for state in states:
+            if state.error is None:
+                self._finish(state, caller, filtered, out_of_range)
+        return states
+
+    def _new_profile(self, sample_id: str) -> AlleleProfile:
+        """An empty profile for a sample, before its records are read."""
+        profile = AlleleProfile(
+            sample_id=sample_id, source_format=self.format_name, assumes_full_coverage=True
+        )
+        # Insertions are VCF records like any variant: absent means not inserted
+        profile.observes_insertions = True
+        profile.coverage_is_measured = False
         return profile
 
     def _read_records(
         self,
         vcf: pysam.VariantFile,
         mt_contig: Optional[str],
-        sample_idx: int,
         caller: str,
-        profile: AlleleProfile,
-    ) -> RecordCounts:
-        """Add the sample's calls on the mtDNA contig to the profile being built.
+        states: Sequence[_SampleState],
+    ) -> Tuple[int, int]:
+        """Add each sample's calls on the mtDNA contig to its state.
 
-        Only variant observations are added; a position with no record is read as
+        Only variant observations are kept; a position with no record is read as
         reference by the classifier (``assumes_full_coverage``). Records reaching
-        outside rCRS 1-16569 are skipped: they say nothing about this genome. A
-        position where called records name different alleles is unobserved.
+        outside rCRS 1-16569 are skipped: they say nothing about this genome.
 
         Returns:
-            Records skipped because their FILTER is not PASS, records where the
-            sample has a non-missing genotype, records skipped as out of range, and
-            positions left unobserved because records disagree
+            Records skipped because their FILTER is not PASS, and records skipped as
+            out of range
         """
-        variant_positions: Dict[int, List[AlleleObservation]] = {}
-        refused: Dict[int, Set[str]] = {}
         filtered = 0
-        called = 0
         out_of_range = 0
         for record in self._mtdna_records(vcf, mt_contig):
             if not _in_genome(record):
@@ -225,18 +290,39 @@ class VCFAdapter(InputAdapter):
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
                 filtered += 1
-                for position in _ref_span(record):
-                    profile.mark_unobserved(position)
+                for state in states:
+                    for position in _ref_span(record):
+                        state.profile.mark_unobserved(position)
                 continue
-            sample = record.samples[sample_idx]
-            if self._read_sample(record, sample, caller, profile, variant_positions, refused):
-                called += 1
+            for state in states:
+                if state.error is None:
+                    self._read_state(record, caller, state)
+        return filtered, out_of_range
 
+    def _read_state(self, record: pysam.VariantRecord, caller: str, state: _SampleState) -> None:
+        """Apply one record's call for the sample; a record the sample's call cannot be
+        read from sets its error."""
+        try:
+            sample = record.samples[state.index]
+            if self._read_sample(
+                record, sample, caller, state.profile, state.variant_positions, state.refused
+            ):
+                state.called += 1
+        except ValueError as e:
+            state.error = str(e)
+
+    def _finish(self, state: _SampleState, caller: str, filtered: int, out_of_range: int) -> None:
+        """Add the sample's merged calls to its profile, with the record counts.
+
+        A position where called records name different alleles is unobserved.
+        """
+        profile = state.profile
+        profile.metadata["vcf_caller"] = caller
         conflicting = 0
         called_at: Dict[int, AlleleObservation] = {}
-        for position, observations in variant_positions.items():
+        for position, observations in state.variant_positions.items():
             merged = _merge(observations)
-            if merged is None or merged.major_allele in refused.get(position, ()):
+            if merged is None or merged.major_allele in state.refused.get(position, ()):
                 conflicting += 1
                 profile.mark_unobserved(position)
             else:
@@ -247,7 +333,16 @@ class VCFAdapter(InputAdapter):
         )
         for obs in placed.values():
             profile.add_observation(obs)
-        return RecordCounts(filtered, called, out_of_range, conflicting)
+        counts = RecordCounts(filtered, state.called, out_of_range, conflicting)
+        profile.metadata["vcf_filtered_records"] = counts.filtered
+        profile.metadata["vcf_called_records"] = counts.called
+        profile.metadata["vcf_out_of_range_records"] = counts.out_of_range
+        profile.metadata["vcf_conflicting_positions"] = counts.conflicting
+        if counts.out_of_range:
+            profile.input_warnings.append(OUT_OF_RANGE_WARNING)
+        # With no called mtDNA record there is nothing to assume reference from:
+        # the profile observes nothing and the classifier reports a no-call.
+        profile.assumes_full_coverage = counts.called > 0
 
     def _read_sample(
         self,

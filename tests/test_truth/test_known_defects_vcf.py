@@ -124,7 +124,6 @@ def test_left_aligned_b4_deletion_is_still_b4(tmp_path, tree_type):
     assert only_row([path], tree_type).haplogroup == "B4"
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B3: only the first VCF sample is classified")
 def test_two_sample_vcf_gives_two_rows(tmp_path):
     truths = {"a": TRUTH, "b": "H1"}
     genotypes: dict = {}

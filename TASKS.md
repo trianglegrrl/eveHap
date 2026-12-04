@@ -554,6 +554,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `vcf.py:115-116`, `hsd.py:144-180`, `fasta.py:411-417`: one row, exit 0, no warning. `--sample-id` is
   ignored for HSD and FASTA; an unknown id on HSD returns the first sample. Duplicate ids overwrite.
   Fix: classify every sample by default; `--sample-id` filters in all three; error on unknown or duplicate.
+  _Progress (b-inputs, 2026-12-03):_ every sample of a VCF, HSD or FASTA is its own row, in file order,
+  with its own id, in every output format (`InputAdapter.extract_profiles`, `adapters/samples.py`).
+  `--sample-id` picks one sample in all three; an id the file lacks fails the file, naming the file and
+  the id. A sample whose line cannot be read, or whose id is repeated in the file (HSD, FASTA; htslib
+  refuses a VCF with repeated ids), is not classified: stderr names the file, the sample and why, and the
+  other samples are classified. HSD and FASTA are read one sample at a time; a VCF is read
+  `SAMPLES_PER_PASS` (64) samples per pass over its records. Remains: a failed sample has no row yet (B6).
 - [ ] **B4** FASTA: fragments, rotated and reverse-complemented sequences _(PD, PG, AI; reviewer-verified; lead reproduced)_  
   `fasta.py:119-201, 246-248`: global alignment records gaps as covered deletions, so a first-8,000-bp
   fragment prints coverage 0.9999 and a specific call; a 12-bp sequence and a protein get `H27e`; a rotated

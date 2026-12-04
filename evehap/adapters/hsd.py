@@ -9,10 +9,11 @@ HSD files contain tab-delimited polymorphism data with notation like:
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, FrozenSet, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, List, Optional, Set, Tuple
 
-from evehap.adapters.base import InputAdapter
+from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.samples import select_samples
 from evehap.core.polys import DELETED
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -201,15 +202,19 @@ class HSDAdapter(InputAdapter):
         self,
         reference_path: Optional[str] = None,
         fill_reference: bool = False,
+        sample_id: Optional[str] = None,
     ) -> None:
         """Initialize HSD adapter.
 
         Args:
             reference_path: Path to rCRS reference FASTA (required if fill_reference=True)
             fill_reference: Whether to fill in reference positions (default: False)
+            sample_id: The one sample ``extract_profiles`` reads (None: every sample), and
+                ``extract_profile``'s default (None: the first)
         """
         self.reference_path = reference_path
         self.fill_reference = fill_reference
+        self.sample_id = sample_id
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is an HSD file."""
@@ -275,7 +280,8 @@ class HSDAdapter(InputAdapter):
 
         Args:
             file_path: Path to HSD file
-            sample_id: Sample ID to extract (None = first sample)
+            sample_id: Sample ID to extract (None = the adapter's ``sample_id``, else
+                the first sample)
             damage_filter: Optional damage filter (not typically used for HSD)
 
         Returns:
@@ -296,6 +302,7 @@ class HSDAdapter(InputAdapter):
             raise ValueError(f"No samples found in HSD file: {file_path}")
 
         # Select target sample
+        sample_id = sample_id if sample_id is not None else self.sample_id
         if sample_id is None:
             target_id = list(samples_data.keys())[0]
         else:
@@ -305,8 +312,45 @@ class HSDAdapter(InputAdapter):
                     f"Sample '{sample_id}' not found in HSD. Available: {available}..."
                 )
             target_id = sample_id
+        return self._profile(target_id, samples_data[target_id])
 
-        sample_data = samples_data[target_id]
+    def extract_profiles(
+        self, file_path: str, damage_filter: Optional["DamageFilter"] = None
+    ) -> Iterator[SampleProfile]:
+        """Every sample of the HSD file (or the adapter's ``sample_id`` only), one line at
+        a time, in file order (TASKS.md B3). A line that cannot be read, or whose id is on
+        another line too, is yielded with its error.
+
+        Raises:
+            FileNotFoundError: If the file does not exist
+            ValueError: If it has no samples, or none with the adapter's ``sample_id``
+        """
+        if not Path(file_path).exists():
+            raise FileNotFoundError(f"HSD file not found: {file_path}")
+        ids = [sample_id for sample_id, _ in self._hsd_entries(file_path)]
+        selected = {s.index: s for s in select_samples(file_path, ids, self.sample_id)}
+        for index, (sample_id, sample_data) in enumerate(self._hsd_entries(file_path)):
+            chosen = selected.get(index)
+            if chosen is not None:
+                yield self._sample_profile(sample_id, sample_data, chosen.error)
+
+    def _sample_profile(
+        self, sample_id: str, sample_data: Dict, error: Optional[str]
+    ) -> SampleProfile:
+        """The sample's profile, or ``error`` or the reason its line cannot be read."""
+        if error is not None:
+            return SampleProfile(sample_id, error=error)
+        try:
+            return SampleProfile(sample_id, self._profile(sample_id, sample_data))
+        except ValueError as e:
+            return SampleProfile(sample_id, error=str(e))
+
+    def _profile(self, target_id: str, sample_data: Dict) -> AlleleProfile:
+        """The profile of one HSD line's sample.
+
+        Raises:
+            ValueError: If the line's range cannot be read
+        """
         observed_range = parse_range(sample_data["range"])
         if self.fill_reference and self.reference_path:
             observed_range = frozenset(range(1, MTDNA_LENGTH + 1))
@@ -405,10 +449,13 @@ class HSDAdapter(InputAdapter):
             file_path: Path to HSD file
 
         Returns:
-            Dictionary mapping sample IDs to their data
+            Dictionary mapping sample IDs to their data (a repeated id: its last line)
         """
-        samples: Dict[str, Dict] = {}
+        return dict(self._hsd_entries(file_path))
 
+    def _hsd_entries(self, file_path: str) -> Iterator[Tuple[str, Dict]]:
+        """Each sample line of an HSD file in order: its id and its data (range,
+        haplogroup, polymorphisms), read one line at a time."""
         with open(file_path) as f:
             first_line = True
 
@@ -450,13 +497,11 @@ class HSDAdapter(InputAdapter):
                             if poly:
                                 polymorphisms.append(poly)
 
-                samples[sample_id] = {
+                yield sample_id, {
                     "range": range_str,
                     "haplogroup": haplogroup,
                     "polymorphisms": polymorphisms,
                 }
-
-        return samples
 
     def _load_reference(self) -> str:
         """Load reference sequence from FASTA.

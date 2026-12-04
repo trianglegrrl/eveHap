@@ -156,7 +156,11 @@ def main() -> None:
     "or more discordant reads than this allows) is reported as heteroplasmic and not scored",
 )
 @click.option("--top-n", default=5, help="Number of alternatives to report")
-@click.option("--sample-id", help="Sample ID to extract from multi-sample VCF")
+@click.option(
+    "--sample-id",
+    help="Classify only this sample of a multi-sample VCF, HSD or FASTA (default: every "
+    "sample, one row each, in file order)",
+)
 @click.option(
     "--include-filtered",
     is_flag=True,
@@ -208,10 +212,11 @@ def classify(
     classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
     adapter_args = (reference_path, sample_id, include_filtered, bam_options)
     results = [
-        classify_file(path, input_format, adapter_args, classifier, dmg_filter, quiet)
+        result
         for path in input_files
+        for result in classify_file(path, input_format, adapter_args, classifier, dmg_filter, quiet)
     ]
-    _write_results([r for r in results if r is not None], output, output_format, quiet)
+    _write_results(results, output, output_format, quiet)
 
 
 def _read_options(

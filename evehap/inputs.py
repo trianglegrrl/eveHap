@@ -6,11 +6,12 @@ and ``get_adapter``.
 """
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import click
 
 from evehap.adapters.bam import BAMAdapter
+from evehap.adapters.base import SampleProfile
 from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.microarray import MicroarrayAdapter
@@ -65,7 +66,8 @@ def get_adapter(
     Args:
         format_name: Format name
         reference_path: Path to reference FASTA
-        sample_id: Sample ID for multi-sample files (VCF, HSD)
+        sample_id: The one sample to read from a multi-sample file (VCF, HSD, FASTA);
+            None reads every sample
         include_filtered: VCF only: read records whose FILTER is not PASS
         bam_options: BAM only: BAMAdapter keyword arguments (min_depth,
             min_major_fraction)
@@ -82,9 +84,9 @@ def get_adapter(
             reference_path=ref_path, sample_id=sample_id, include_filtered=include_filtered
         )
     elif format_name == "fasta":
-        return FASTAAdapter(reference_path=ref_path)
+        return FASTAAdapter(reference_path=ref_path, sample_id=sample_id)
     elif format_name == "hsd":
-        return HSDAdapter(reference_path=ref_path)
+        return HSDAdapter(reference_path=ref_path, sample_id=sample_id)
     elif format_name == "microarray":
         return MicroarrayAdapter()
     else:
@@ -98,23 +100,46 @@ def classify_file(
     classifier: Classifier,
     dmg_filter: Optional[DamageFilter],
     quiet: bool,
-) -> Optional[HaplogroupResult]:
-    """Classify one input file, or None, with the reason on stderr, if it cannot be."""
+) -> List[HaplogroupResult]:
+    """Classify every sample of one input file, in file order (TASKS.md B3).
+
+    A sample that cannot be read is left out, with the file, the sample and the reason
+    on stderr; the others are classified. A file that cannot be read stops there, with
+    the reason on stderr; the samples already classified are kept.
+    """
     if not quiet:
         click.echo(f"Processing: {input_file}", err=True)
+    results: List[HaplogroupResult] = []
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt == "unknown":
             click.echo(f"  Warning: Cannot detect format for {input_file}", err=True)
-            return None
+            return results
         adapter = get_adapter(fmt, *adapter_args)
-        profile = adapter.extract_profile(input_file, damage_filter=dmg_filter)
-        result = classifier.classify(profile)
-        if dmg_filter is not None:
-            warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
+        for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
+            result = _classify_sample(input_file, sample, classifier, dmg_filter, quiet)
+            if result is not None:
+                results.append(result)
     except Exception as e:
         click.echo(f"  Error: {e}", err=True)
+    return results
+
+
+def _classify_sample(
+    input_file: str,
+    sample: SampleProfile,
+    classifier: Classifier,
+    dmg_filter: Optional[DamageFilter],
+    quiet: bool,
+) -> Optional[HaplogroupResult]:
+    """Classify one sample of ``input_file``, or None, with the reason on stderr, if it
+    could not be read."""
+    if sample.profile is None:
+        click.echo(f"  Error: {input_file}: sample {sample.sample_id!r}: {sample.error}", err=True)
         return None
+    result = classifier.classify(sample.profile)
+    if dmg_filter is not None:
+        warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
     if not quiet:
         _echo_result(result)
     return result

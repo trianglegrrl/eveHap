@@ -6,10 +6,11 @@ relative to the rCRS reference.
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, Optional, Tuple
 
-from evehap.adapters.base import InputAdapter
+from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.samples import select_samples
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -64,17 +65,21 @@ class FASTAAdapter(InputAdapter):
         reference_path: str,
         sequence_index: int = 0,
         force_alignment: bool = False,
+        sample_id: Optional[str] = None,
     ) -> None:
         """Initialize FASTA adapter.
 
         Args:
             reference_path: Path to rCRS reference FASTA
-            sequence_index: Which sequence to extract from multi-FASTA (default: 0)
+            sequence_index: Which sequence ``extract_profile`` reads from a multi-FASTA
+                (default: 0)
             force_alignment: If True, always use alignment even for exact-length sequences
+            sample_id: The one sequence ``extract_profiles`` reads (None: every one)
         """
         self.reference_path = reference_path
         self.sequence_index = sequence_index
         self.force_alignment = force_alignment
+        self.sample_id = sample_id
         self._ref_sequence: Optional[str] = None
         self._aligner = None
 
@@ -386,18 +391,48 @@ class FASTAAdapter(InputAdapter):
             FileNotFoundError: If FASTA or reference file doesn't exist
             ValueError: If FASTA is empty or invalid
         """
-        fasta_path = Path(file_path)
-        if not fasta_path.exists():
-            raise FileNotFoundError(f"FASTA file not found: {file_path}")
+        self._check_paths(file_path)
+        sample_id, sample_sequence = self._load_sample_sequence(file_path)
+        return self._profile(sample_id, sample_sequence)
 
-        ref_path = Path(self.reference_path)
-        if not ref_path.exists():
+    def extract_profiles(
+        self, file_path: str, damage_filter: Optional["DamageFilter"] = None
+    ) -> Iterator[SampleProfile]:
+        """Every sequence of the FASTA (or the adapter's ``sample_id`` only), one at a
+        time, in file order (TASKS.md B3). A sequence that cannot be read, or whose id is
+        on another header too, is yielded with its error.
+
+        Raises:
+            FileNotFoundError: If the FASTA or the reference does not exist
+            ValueError: If it has no sequences, or none with the adapter's ``sample_id``
+        """
+        self._check_paths(file_path)
+        ids = [sample_id for sample_id, _ in self._fasta_records(file_path)]
+        selected = {s.index: s for s in select_samples(file_path, ids, self.sample_id)}
+        for index, (sample_id, sequence) in enumerate(self._fasta_records(file_path)):
+            chosen = selected.get(index)
+            if chosen is not None:
+                yield self._sample_profile(sample_id, sequence, chosen.error)
+
+    def _sample_profile(self, sample_id: str, sequence: str, error: Optional[str]) -> SampleProfile:
+        """The sequence's profile, or ``error`` or the reason it cannot be read."""
+        if error is not None:
+            return SampleProfile(sample_id, error=error)
+        try:
+            return SampleProfile(sample_id, self._profile(sample_id, sequence))
+        except ValueError as e:
+            return SampleProfile(sample_id, error=str(e))
+
+    def _check_paths(self, file_path: str) -> None:
+        """Raise FileNotFoundError if the FASTA or the reference does not exist."""
+        if not Path(file_path).exists():
+            raise FileNotFoundError(f"FASTA file not found: {file_path}")
+        if not Path(self.reference_path).exists():
             raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
 
-        # Load sequences
+    def _profile(self, sample_id: str, sample_sequence: str) -> AlleleProfile:
+        """The profile of one sample sequence, aligned to the reference if needed."""
         ref_sequence = self._get_reference()
-        sample_id, sample_sequence = self._load_sample_sequence(file_path)
-
         # Decide whether to use alignment
         if self._needs_alignment(ref_sequence, sample_sequence):
             # Use alignment-aware extraction
@@ -449,9 +484,14 @@ class FASTAAdapter(InputAdapter):
             file_path: Path to FASTA file
 
         Returns:
-            Dictionary mapping sequence IDs to sequences
+            Dictionary mapping sequence IDs to sequences (a repeated id: its last
+            sequence)
         """
-        sequences: Dict[str, str] = {}
+        return dict(self._fasta_records(file_path))
+
+    def _fasta_records(self, file_path: str) -> Iterator[Tuple[str, str]]:
+        """Each (id, sequence) of a FASTA file in order, one sequence held at a time. The
+        id is the header's first word; lines before the first header are ignored."""
         current_id: Optional[str] = None
         current_seq: list = []
 
@@ -464,7 +504,7 @@ class FASTAAdapter(InputAdapter):
                 if line.startswith(">"):
                     # New sequence
                     if current_id is not None:
-                        sequences[current_id] = "".join(current_seq)
+                        yield current_id, "".join(current_seq)
 
                     # Parse header - take first word after >
                     header = line[1:].strip()
@@ -476,9 +516,7 @@ class FASTAAdapter(InputAdapter):
 
         # Don't forget last sequence
         if current_id is not None:
-            sequences[current_id] = "".join(current_seq)
-
-        return sequences
+            yield current_id, "".join(current_seq)
 
     def list_sequences(self, file_path: str) -> list:
         """List all sequence IDs in a FASTA file.
