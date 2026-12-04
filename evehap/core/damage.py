@@ -381,7 +381,7 @@ class DamageCounts:
         self.reads += 1
         last = len(seq) - 1
         rows_and_ends = tuple(
-            zip((self.ct, self.ga), end_substitutions(self.library, read.is_reverse))
+            zip((self.ct, self.ga), end_substitutions(self.library, read.is_reverse), strict=True)
         )
         for qpos, rpos in read.get_aligned_pairs(matches_only=True):
             if rpos >= len(reference):

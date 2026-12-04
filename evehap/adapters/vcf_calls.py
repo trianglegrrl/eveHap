@@ -167,7 +167,11 @@ def allele_observations(
         )
 
     pos, ref, allele = trim_alleles(pos, ref, allele)
-    replaced = tuple(observe(pos + i, r, a) for i, (r, a) in enumerate(zip(ref, allele)) if r != a)
+    # REF and the allele may differ in length: their shared prefix is compared here, and
+    # REF's extra bases are deleted below
+    replaced = tuple(
+        observe(pos + i, r, a) for i, (r, a) in enumerate(zip(ref, allele, strict=False)) if r != a
+    )
     deleted = tuple(observe(pos + i, ref[i], "-") for i in range(len(allele), len(ref)))
     return replaced + deleted
 
@@ -188,7 +192,7 @@ def heteroplasmic_observation(
     pos: int, alleles: Sequence[str], fractions: Sequence[float], source: str
 ) -> AlleleObservation:
     """An observation that records a heteroplasmic site's alleles for reporting only."""
-    present = {allele.upper(): f for allele, f in zip(alleles, fractions) if f > 0}
+    present = {allele.upper(): f for allele, f in zip(alleles, fractions, strict=True) if f > 0}
     return AlleleObservation(
         position=pos, ref_allele=alleles[0][0].upper(), alleles=present, source=source
     )

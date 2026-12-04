@@ -177,7 +177,7 @@ class FASTAAdapter(InputAdapter):
         sample_pos = 0
 
         for (ref_start, ref_end), (sample_start, sample_end) in zip(
-            best.aligned[0], best.aligned[1]
+            best.aligned[0], best.aligned[1], strict=True
         ):
             # Add gaps for any unaligned prefix in reference
             while ref_pos < ref_start:

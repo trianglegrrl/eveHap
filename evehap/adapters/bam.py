@@ -188,7 +188,7 @@ class BAMAdapter(InputAdapter):
                 raise ValueError(f"Could not find mtDNA contig. Tried: {region}, {MTDNA_CONTIGS}")
 
             # Get reference length
-            ref_lengths = dict(zip(bam.references, bam.lengths))
+            ref_lengths = dict(zip(bam.references, bam.lengths, strict=True))
             mt_length = ref_lengths.get(mt_contig, MTDNA_LENGTH)
 
             # Get reference sequence for determining ref allele
@@ -339,7 +339,7 @@ class BAMAdapter(InputAdapter):
                     raise ValueError(f"Failed to count coverage for {mt_contig}: {e}") from e
 
                 # coverage is a tuple of 4 arrays: (A, C, G, T)
-                self._add_sites(profile, zip(*coverage), ref_seq)
+                self._add_sites(profile, zip(*coverage, strict=True), ref_seq)
 
         return profile
 
@@ -366,7 +366,7 @@ class BAMAdapter(InputAdapter):
             obs = AlleleObservation(
                 position=pos_0based + 1,
                 ref_allele=_ref_allele(ref_seq, pos_0based),
-                alleles={base: n / total for base, n in zip("ACGT", site) if n},
+                alleles={base: n / total for base, n in zip("ACGT", site, strict=True) if n},
                 depth=total,
                 quality=None,
                 source=self.format_name,

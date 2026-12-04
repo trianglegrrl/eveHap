@@ -106,10 +106,10 @@ ignore = [
     "C901",  # too complex
 ]
 
-# Upgrades the py310 target asks for in the package (PEP 585/604 annotations, typing imports,
-# zip strict=): deferred to one mechanical pass, TASKS.md I9. tests/ is not linted in CI (K6)
+# Upgrades the py310 target asks for in the package (PEP 585/604 annotations, typing imports):
+# deferred to one mechanical pass, TASKS.md I9. tests/ is not linted in CI (K6)
 [tool.ruff.lint.per-file-ignores]
-"evehap/**" = ["UP006", "UP007", "UP033", "UP035", "UP045", "B905"]
+"evehap/**" = ["UP006", "UP007", "UP033", "UP035", "UP045"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["evehap"]

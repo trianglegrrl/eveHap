@@ -202,7 +202,7 @@ def _rsrs_states() -> FrozenSet[State]:
     rcrs, rsrs = rcrs_sequence(), rsrs_root_sequence()
     return frozenset(
         (i + 1, base)
-        for i, (ref, base) in enumerate(zip(rcrs, rsrs))
+        for i, (ref, base) in enumerate(zip(rcrs, rsrs, strict=True))
         if ref != base and ref in _BASES and base in _BASES
     )
 
@@ -243,7 +243,8 @@ def phylogenetic_parents(tree: Phylotree, expected: ExpectedStates) -> Mapping[s
     }
     root = _phylogenetic_root(tree, expected)
     spine = [node.haplogroup for node in root.get_path_from_root()]
-    for upper, lower in zip(spine, spine[1:]):
+    # Consecutive pairs: spine[1:] is one shorter by design
+    for upper, lower in zip(spine, spine[1:], strict=False):
         parents[upper] = lower
     parents[root.haplogroup] = None
     return MappingProxyType(parents)

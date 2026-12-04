@@ -67,7 +67,7 @@ def make_polarity(root: str, reference: str) -> Polarity:
         )
     differences = tuple(
         Mutation(position=i + 1, ancestral=ref, derived=base)
-        for i, (base, ref) in enumerate(zip(root, reference))
+        for i, (base, ref) in enumerate(zip(root, reference, strict=True))
         if base != ref and base in _BASES and ref in _BASES
     )
     return Polarity(root, reference, differences)

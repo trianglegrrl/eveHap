@@ -967,6 +967,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   B905 10, UP033 3, UP007 1 (441 auto-fixable). They are ignored for `evehap/**` in `pyproject.toml`
   until one mechanical pass, when `backoff.py`, `alignments.py` and `library_fit.py` are not under review;
   each `zip` needs `strict=` chosen, not guessed. Then drop the ignore.
+  _Note 2026-12-03 (a-fix-km, review-k 6):_ B905 is out of the ignore list (a bug rule, not an upgrade).
+  The 10 `zip` calls have `strict=`: True for 8 equal by construction (rCRS/RSRS 16,569 bp; lengths
+  checked in `make_polarity`; pysam references/lengths; count_coverage's 4 arrays; a site's 4 counts;
+  Biopython's two block lists; the two read ends; VCF alleles and their fractions, built at
+  `len(alleles)`), False for 2 (the spine's consecutive pairs; REF and an allele of another length).
 - [ ] **I10** The remaining no-call results are built by mutation _(a-root-fix2; by reading)_  
   `classifier._no_call` extends the warnings of a fresh result, and `Classifier.classify` sets
   `damage_filtered` and `damage_masked_bases` on every result after it is built. The back-off's NA row is
