@@ -42,16 +42,20 @@ def test_damage_names_the_refused_file(tmp_path: Path) -> None:
 HG19_RCRS_SQ = ({"SN": "chrM", "LN": HG19_CHRM_LENGTH}, {"SN": "chrMT", "LN": 16569})
 
 
-def _two_contig_bam(path: Path, sq: tuple = HG19_RCRS_SQ, mode: str = "wb", **kwargs) -> str:
-    """Reads of rCRS sequence across the genome, all on the second contig."""
+def _two_contig_bam(
+    path: Path, sq: tuple = HG19_RCRS_SQ, mode: str = "wb", on: tuple = (1,), **kwargs
+) -> str:
+    """Reads of rCRS sequence across the genome on each contig of ``on`` (by index in
+    ``sq``; default: the second only)."""
     header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [dict(entry) for entry in sq]}
     ref = rcrs_sequence()
     with pysam.AlignmentFile(str(path), mode, header=header, **kwargs) as out:
-        for k, start in enumerate(range(0, 16400, 50)):
+        starts = [(contig, start) for contig in on for start in range(0, 16400, 50)]
+        for k, (contig, start) in enumerate(sorted(starts)):
             read = pysam.AlignedSegment(out.header)
             read.query_name = f"r{k}"
             read.query_sequence = ref[start : start + 100]
-            read.reference_id, read.reference_start = 1, start
+            read.reference_id, read.reference_start = contig, start
             read.mapping_quality, read.cigartuples = 60, [(0, 100)]
             read.query_qualities = pysam.qualitystring_to_array("I" * 100)
             out.write(read)
@@ -95,3 +99,57 @@ def test_the_first_known_name_wins_when_both_are_rcrs(tmp_path: Path) -> None:
     sq = ({"SN": "chrM", "LN": 16569}, {"SN": "chrMT", "LN": 16569})
     profile = BAMAdapter().extract_profile(_two_contig_bam(tmp_path / "two.bam", sq))
     assert not profile.covered_positions  # the reads are on chrMT; chrM is first
+
+
+# Review of B16: a refused contig was passed over even when it held the reads, so a BAM
+# whose reads are on hg19's chrM, beside an empty rCRS chrMT, gave NA, status ok, exit 0
+# instead of the hg19 refusal. A contig that fails the rCRS check is passed over only if
+# no read is aligned to it; reads on it refuse the file, whether or not the rCRS contig
+# has reads too (reads split between two mtDNA references cannot be read as one sample).
+
+
+def _cram(path: Path, on: tuple) -> str:
+    fasta = path.with_suffix(".fa")
+    fasta.write_text(f">chrM\n{rcrs_sequence()}AC\n>chrMT\n{rcrs_sequence()}\n")
+    pysam.faidx(str(fasta))
+    cram = _two_contig_bam(path, mode="wc", on=on, reference_filename=str(fasta))
+    fasta.rename(path.with_suffix(".moved.fa"))
+    return cram
+
+
+def _alignments(tmp_path: Path, kind: str, on: tuple) -> str:
+    if kind == "cram":
+        return _cram(tmp_path / "reads.cram", on)
+    return _two_contig_bam(tmp_path / "reads.bam", on=on)
+
+
+@pytest.mark.parametrize("kind", ["bam", "cram"])
+@pytest.mark.parametrize("on", [(0,), (0, 1)], ids=["hg19-only", "both"])
+def test_reads_on_the_refused_contig_refuse_the_file(tmp_path: Path, kind: str, on: tuple) -> None:
+    path = _alignments(tmp_path, kind, on)
+    with pytest.raises(ValueError, match=r"contig 'chrM' is 16571 bp") as refused:
+        BAMAdapter().extract_profile(path)
+    assert str(refused.value).startswith(f"{path}: ")
+
+
+@pytest.mark.parametrize("kind", ["bam", "cram"])
+def test_classify_refuses_reads_on_the_refused_contig(tmp_path: Path, kind: str) -> None:
+    path = _alignments(tmp_path, kind, (0,))
+    result = CliRunner().invoke(main, ["classify", path, "--tree-type", "rcrs", "-q"])
+    assert result.exit_code == 1
+    row = result.stdout.splitlines()[1].split("\t")
+    assert row[-2] == "error"
+    assert f"{path}: the mtDNA contig 'chrM' is 16571 bp" in row[-1]
+
+
+@pytest.mark.parametrize("kind", ["bam", "cram"])
+def test_damage_refuses_reads_on_the_refused_contig(tmp_path: Path, kind: str) -> None:
+    path = _alignments(tmp_path, kind, (0,))
+    result = CliRunner().invoke(main, ["damage", path])
+    assert result.exit_code == 1
+    assert f"{path}: the mtDNA contig 'chrM' is 16571 bp" in result.stderr
+
+
+def test_a_cram_with_reads_on_the_rcrs_contig_only_is_still_read(tmp_path: Path) -> None:
+    profile = BAMAdapter().extract_profile(_cram(tmp_path / "reads.cram", (1,)))
+    assert len(profile.covered_positions) > 16000

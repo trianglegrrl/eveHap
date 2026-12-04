@@ -106,7 +106,11 @@ def find_rcrs_contig(
     names in the header, in that order, the first that passes ``check_rcrs_contig``.
 
     A header may carry hg19's 16,571-bp ``chrM`` beside an rCRS ``chrMT`` that holds the
-    reads; the first known name alone was refused (TASKS.md B16).
+    reads; the first known name alone was refused (TASKS.md B16). A candidate that fails
+    the check is passed over only if no read is aligned to it (``_has_reads``): reads on
+    it are reads on another mtDNA reference, and the file is refused with that contig's
+    refusal even if the rCRS contig has reads too, since reads split between two mtDNA
+    references cannot be read as one sample.
 
     Args:
         bam: Open pysam AlignmentFile
@@ -117,22 +121,54 @@ def find_rcrs_contig(
         Contig name, or None if no known mtDNA name is in the header
 
     Raises:
-        ValueError: The first candidate's refusal, if none is rCRS and ``refuse``
+        ValueError: The first candidate's refusal, if none is rCRS and ``refuse``; the
+            refusal of a candidate holding reads, if another is rCRS
     """
     references = set(bam.references)
     names = dict.fromkeys(([preferred] if preferred else []) + MTDNA_CONTIGS)
     candidates = [name for name in names if name in references]
-    refusals: List[ValueError] = []
+    refusals = {contig: _refusal(bam, contig) for contig in candidates}
+    accepted = [contig for contig in candidates if refusals[contig] is None]
+    if not accepted:
+        first = refusals[candidates[0]] if candidates else None
+        if first is not None and refuse:
+            raise first
+        return candidates[0] if candidates else None
     for contig in candidates:
-        try:
-            check_rcrs_contig(bam, contig)
-        except ValueError as refusal:
-            refusals.append(refusal)
-            continue
-        return contig
-    if refusals and refuse:
-        raise refusals[0]
-    return candidates[0] if candidates else None
+        refusal = refusals[contig]
+        if refusal is not None and _has_reads(bam, contig):
+            raise ValueError(
+                f"{refusal} {contig!r} holds reads, so the rCRS contig {accepted[0]!r} "
+                "beside it is not read instead."
+            )
+    return accepted[0]
+
+
+def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
+    """Why ``check_rcrs_contig`` refuses ``contig``; None if it is rCRS."""
+    try:
+        check_rcrs_contig(bam, contig)
+    except ValueError as refusal:
+        return refusal
+    return None
+
+
+def _has_reads(bam: pysam.AlignmentFile, contig: str) -> bool:
+    """Whether any read is aligned to ``contig``: the index is asked for its first
+    record. A CRAM is read with htslib's reference lookup off: if the index has a slice
+    on the contig, decoding it without the contig's reference fails (OSError), which
+    says that it holds reads. A file without an index cannot be asked: True, so that the
+    contig is refused rather than passed over unseen.
+    """
+    try:
+        if not bam.is_cram:
+            return next(bam.fetch(contig), None) is not None
+        with _no_reference_lookup():
+            return next(bam.fetch(contig), None) is not None
+    except ValueError:  # pysam: fetch called on a file without an index
+        return True
+    except OSError:  # htslib: a CRAM slice on the contig that cannot be decoded
+        return True
 
 
 @lru_cache(maxsize=None)
