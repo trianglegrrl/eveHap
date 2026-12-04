@@ -4,6 +4,9 @@ Extracts mtDNA allele profiles from VCF variant call files.
 Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
+import errno
+import gzip
+from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,13 +51,18 @@ MTDNA_CONTIGS = ["MT", "chrM", "chrMT", "M", "NC_012920.1", "rCRS"]
 # How many contig names to quote in an error message
 CONTIGS_SHOWN_IN_ERRORS = 10
 
-# File names read as VCF; bgzipped and BCF files may have an index beside them
+# File names read as VCF
 VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
-INDEX_SUFFIXES = (".tbi", ".csi")
 
-# htslib verbosity used while opening a file that has no index (pysam.set_verbosity:
-# 0 silent, 1 errors, 3 default). A failed open still raises in Python.
+# htslib verbosity while a VCF is open (pysam.set_verbosity: 0 silent, 1 errors, 3
+# default). A failure still raises in Python.
 HTSLIB_SILENT = 0
+
+# The first bytes of a gzip (and so a bgzip) file
+GZIP_MAGIC = b"\x1f\x8b"
+
+# Columns of a VCF's #CHROM line before the first sample: CHROM to FORMAT
+VCF_FIXED_COLUMNS = 9
 
 # Warning raised on the result when records outside rCRS 1-16569 were skipped
 OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
@@ -481,24 +489,62 @@ class VCFAdapter(InputAdapter):
 
 @contextmanager
 def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
-    """Open a VCF without htslib's "Could not retrieve index file" line on stderr.
+    """Open a VCF, htslib silenced while it is open (TASKS.md B12).
 
-    Opening a bgzipped VCF or a BCF makes htslib look for an index and log an error
-    when there is none, although none is needed (``_mtdna_records`` reads the whole
-    file then). When no index file sits beside the input, htslib is silenced for the
-    open call only; a file that cannot be read still raises.
+    htslib logs to stderr whatever -q says: "Could not retrieve index file" for a
+    bgzipped VCF or a BCF without one (none is needed: ``_mtdna_records`` reads the whole
+    file), and a line for each record it cannot parse. A file that cannot be opened, or a
+    record that cannot be read in the block, raises ValueError naming the file in plain
+    words instead of pysam's message.
     """
-    has_index = any(Path(file_path + suffix).exists() for suffix in INDEX_SUFFIXES)
-    if has_index:
-        vcf = pysam.VariantFile(file_path)
-    else:
-        previous = pysam.set_verbosity(HTSLIB_SILENT)
+    previous = pysam.set_verbosity(HTSLIB_SILENT)
+    try:
         try:
             vcf = pysam.VariantFile(file_path)
-        finally:
-            pysam.set_verbosity(previous)
-    with vcf:
-        yield vcf
+        except (OSError, ValueError) as e:
+            raise ValueError(_unopenable(file_path, e)) from e
+        with vcf:
+            yield vcf
+    except OSError as e:
+        if e.errno is not None:  # the file system's, not pysam's parse error
+            raise
+        raise ValueError(
+            f"{file_path}: a VCF record cannot be read: it is malformed, or the file is "
+            "truncated"
+        ) from e
+    finally:
+        pysam.set_verbosity(previous)
+
+
+def _unopenable(file_path: str, error: Exception) -> str:
+    """Why pysam could not open ``file_path``, in plain words: pysam quotes the path as
+    a byte string and says nothing of a sample named twice, which htslib refuses."""
+    if isinstance(error, OSError) and error.errno not in (None, errno.ENOEXEC):
+        return f"{file_path}: cannot be opened: {error.strerror}"
+    duplicated = _duplicated_samples(file_path)
+    if duplicated:
+        return f"{file_path}: the VCF header names sample {duplicated[0]!r} more than once"
+    return f"{file_path}: not a VCF or BCF file, or its header is malformed or truncated"
+
+
+def _duplicated_samples(file_path: str) -> List[str]:
+    """The sample names given more than once on a text or gzipped VCF's #CHROM line, in
+    order; none if that line cannot be read."""
+    line = ""
+    try:
+        with open(file_path, "rb") as probe:
+            gzipped = probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC
+        opener = gzip.open if gzipped else open
+        with opener(file_path, "rt", errors="replace") as handle:
+            for line in handle:
+                if not line.startswith("##"):
+                    break
+    except (OSError, EOFError):
+        return []
+    if not line.startswith("#CHROM"):
+        return []
+    names = line.rstrip("\n").split("\t")[VCF_FIXED_COLUMNS:]
+    return [name for name, n in Counter(names).items() if n > 1]
 
 
 def _check_contig_length(name: str, length: Optional[int]) -> None:

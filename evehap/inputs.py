@@ -204,6 +204,9 @@ def _file_rows(
     """The rows of ``file_results``, before their ``input`` is set."""
     if not quiet:
         click.echo(f"Processing: {input_file}", err=True)
+    if Path(input_file).is_dir():  # before htslib, which would log its own line
+        yield _failed("", f"{input_file}: is a directory, not an input file")
+        return
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt == "unknown":
@@ -215,9 +218,20 @@ def _file_rows(
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
             yield _classify_sample(input_file, sample, classifier, dmg_filter, quiet)
     except Exception as e:  # the file: OSError and ValueError are bad inputs, others bugs
-        reason = describe_error(e, FILE_ERRORS)
+        reason = file_error_reason(e)
         message = reason if input_file in reason else f"{input_file}: {reason}"
         yield _failed("", message)
+
+
+def file_error_reason(error: Exception) -> str:
+    """Why a file could not be read, in plain words (TASKS.md B12): an OSError's own
+    reason without "[Errno N]" and the path quoted again, a file that is not UTF-8 text
+    said so; any other as ``describe_error`` gives it."""
+    if isinstance(error, UnicodeDecodeError):
+        return f"not a text file: byte {error.start} is not UTF-8"
+    if isinstance(error, OSError) and error.strerror:
+        return f"cannot be read: {error.strerror}"
+    return describe_error(error, FILE_ERRORS)
 
 
 def _failed(sample_id: str, message: str) -> HaplogroupResult:
