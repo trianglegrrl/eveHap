@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "evehap"
-version = "0.1.2"
+# The version is written once, in evehap/__init__.py ([tool.setuptools.dynamic])
+dynamic = ["version"]
 description = "Universal mtDNA Haplogroup Classifier"
 readme = "README.md"
 license = {text = "PolyForm Noncommercial License 1.0.0"}
@@ -52,6 +53,9 @@ evehap = "evehap.cli:main"
 Homepage = "https://github.com/trianglegrrl/eveHap"
 Documentation = "https://github.com/trianglegrrl/eveHap#readme"
 Repository = "https://github.com/trianglegrrl/eveHap"
+
+[tool.setuptools.dynamic]
+version = {attr = "evehap.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["."]

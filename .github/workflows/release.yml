@@ -29,8 +29,9 @@ jobs:
           python -m build
           twine check dist/*
 
-      # The version is written once, in evehap/__init__.py; a tag that
-      # disagrees with it must not publish
+      # The version is written once, in evehap/__init__.py (pyproject.toml reads
+      # it); a tag that disagrees with the built wheel's metadata or with the
+      # installed package must not publish
       - name: The tag is the package's version
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -39,9 +40,12 @@ jobs:
           python -m venv /tmp/wheel
           /tmp/wheel/bin/pip install -q dist/*.whl
           cd /tmp
-          version=$(/tmp/wheel/bin/python -c "import evehap; print(evehap.__version__)")
-          test "v$version" = "$TAG" || {
-            echo "tag $TAG but evehap.__version__ is $version"; exit 1; }
+          package=$(/tmp/wheel/bin/python -c "import evehap; print(evehap.__version__)")
+          metadata=$(/tmp/wheel/bin/python -c "import importlib.metadata as m; print(m.version('evehap'))")
+          test "v$package" = "$TAG" || {
+            echo "tag $TAG but evehap.__version__ is $package"; exit 1; }
+          test "v$metadata" = "$TAG" || {
+            echo "tag $TAG but the wheel's metadata version is $metadata"; exit 1; }
 
       # The tests run against the checkout; this runs the built wheel, from
       # outside the source tree, with its data directory read-only

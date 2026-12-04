@@ -1005,6 +1005,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **L1** Write the version once _(all five; reviewer-verified; lead reproduced)_  
   `evehap/__init__.py:3` says 0.1.0 in the 0.1.1 wheel; so do `--version`, `version`, the Nextflow manifest
   and the validation output. Single-source it; test it against the package metadata; set 1.0.0.
+  _Note 2026-12-03 (a-fix-km, review-k 3):_ `pyproject.toml` no longer has a static `version`; it reads
+  `evehap.__version__` (setuptools `attr`), pinned by `tests/test_packaging.py`. `release.yml` compares
+  the tag with both `evehap.__version__` and the installed wheel's metadata version; a scratch build
+  with pyproject 0.1.3 and `__init__` 0.1.2 now fails the check. Setting 1.0.0 stands.
 - [ ] **L2** `CITATION.cff` _(SR, AI; reviewer-verified)_  
   Says MIT, cites a DOI that returns 404, has no version or date, and names no person. `pyproject.toml`
   has "eveHap Authors". Needs a named maintainer.
