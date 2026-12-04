@@ -43,6 +43,7 @@ from evehap.output.result import (
     coverage_text,
     format_confidence,
     format_depth,
+    one_line,
 )
 
 # Default data paths (relative to package)
@@ -427,9 +428,10 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
     else:  # text
         lines = []
         for r in results:
-            lines.extend(f"{k}: {v}" for k, v in (("Input", r.input), ("Sample", r.sample_id)) if v)
+            named = (("Input", r.input), ("Sample", r.sample_id))
+            lines.extend(f"{k}: {one_line(v)}" for k, v in named if v)
             if r.status == STATUS_ERROR:
-                lines.extend([f"  Status: {r.status}", f"  Error: {r.error}", ""])
+                lines.extend([f"  Status: {r.status}", f"  Error: {one_line(r.error)}", ""])
                 continue
             lines.append(f"  Haplogroup: {r.haplogroup}")
             lines.extend(backoff_text_lines(r))

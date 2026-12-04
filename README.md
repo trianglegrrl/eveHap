@@ -345,6 +345,10 @@ HGDP00582.bam	HGDP00582	H2a2a1g	1.000	high	1.00000	19004.10	kulczynski	HETEROPLA
 `input` is the file as given on the command line. A file that cannot be read at all has
 one row with an empty `sample_id`, status `error` and the reason in `error`.
 
+Every field is one line: a tab or line break in a path, a sample id or an error becomes
+a space in TSV, and in the text format's `Input:`, `Sample:` and `Error:` lines (JSON
+keeps them as they are).
+
 Every format prints the same numbers: the confidence to three decimals, the coverage (the
 share of the 16,569 positions called) to five, which tells every number of positions apart,
 and the mean depth to two, rounded down.

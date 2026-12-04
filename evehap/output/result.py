@@ -256,12 +256,13 @@ class HaplogroupResult:
 
         Returns:
             Tab-separated values string; a failed row has only ``input``, ``sample_id``
-            (empty when the whole file failed), ``status`` and ``error`` filled. Every field is one line without tabs (``_one_line``)
+            (empty when the whole file failed), ``status`` and ``error`` filled. Every
+            field is one line without tabs (``one_line``)
         """
-        return "\t".join(_one_line(field) for field in self._tsv_fields())
+        return "\t".join(one_line(field) for field in self._tsv_fields())
 
     def _tsv_fields(self) -> List[str]:
-        """The TSV fields as they are, before ``_one_line``."""
+        """The TSV fields as they are, before ``one_line``."""
         if self.status == STATUS_ERROR:
             middle = [""] * (len(TSV_COLUMNS) - 4)
             return [self.input or "", self.sample_id, *middle, self.status, self.error or ""]
@@ -310,8 +311,8 @@ TSV_COLUMNS = (
 )
 
 
-def _one_line(text: Optional[str]) -> str:
-    """``text`` for a TSV field: tabs and line breaks become spaces."""
+def one_line(text: Optional[str]) -> str:
+    """``text`` for a TSV field or a text line: tabs and line breaks become spaces."""
     return " ".join((text or "").split())
 
 

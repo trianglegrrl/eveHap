@@ -77,6 +77,17 @@ def test_a_tab_in_the_input_path_stays_in_one_field(tmp_path: Path) -> None:
     assert lines[1].split("\t")[:2] == [f"{tmp_path}/tab name.vcf", ""]
 
 
+def test_a_line_break_in_the_input_path_stays_on_the_text_rows_lines(tmp_path: Path) -> None:
+    """Review-p: text output wrote ``input`` raw, so a path with a line break split the
+    Input: line (and the error naming it) as TSV does not."""
+    junk = tmp_path / "two\nlines.vcf"
+    junk.write_text("not a vcf\n")
+    text = _run(str(junk), output_format="text").stdout
+    expected = f"{tmp_path}/two lines.vcf"
+    assert f"Input: {expected}\n" in text
+    assert all(line.startswith(("Input: ", "  ")) for line in text.splitlines() if line)
+
+
 def test_a_repeated_id_fails_every_row_with_it_unrenamed(in_tmp: Path) -> None:
     write_hsd(in_tmp / "dup.hsd", [("s1", haplotype("rcrs", "H1"))] * 2)
     rows = json.loads(_run("dup.hsd").stdout)
