@@ -563,12 +563,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   refuses a VCF with repeated ids), is not classified: stderr names the file, the sample and why, and the
   other samples are classified. HSD and FASTA are read one sample at a time; a VCF is read
   `SAMPLES_PER_PASS` (64) samples per pass over its records. A failed sample has a row since B6.
+  _Note 2026-12-04 (b-inputs-fix, review-n):_ a sample raising anything but ValueError ended its file
+  (later samples lost); every sample is now read and classified in its own catch (80b8b0f), and a
+  non-ValueError is reported as "unexpected error <Type>" (a bug, exit 1). `--sample-id` with a
+  BAM/CRAM or microarray input is a usage error (d9f7841). HSD `#` lines are comments (2701ceb).
 - [ ] **B4** FASTA: fragments, rotated and reverse-complemented sequences _(PD, PG, AI; reviewer-verified; lead reproduced)_  
   `fasta.py:119-201, 246-248`: global alignment records gaps as covered deletions, so a first-8,000-bp
   fragment prints coverage 0.9999 and a specific call; a 12-bp sequence and a protein get `H27e`; a rotated
   genome gets `H2a2a1g`; a reverse complement fails with a Biopython internal error. IUPAC `R` is read as
   `A`. Fix: semi-global alignment, unaligned ends uncovered, try reverse complement and rotation, treat
   ambiguity codes as missing.
+  _Note 2026-12-04 (b-inputs-fix, 46c5b74):_ a record more than 50 bp shorter than rCRS is aligned
+  semi-globally and only the positions it aligns to are observed (LOW_COVERAGE etc. then apply); a
+  reverse complement is read turned (REVERSE_COMPLEMENTED) and a record running past 16569 is read
+  around the origin (ROTATED), placed by 20-mer anchors; the aligner overflow is gone; a file of
+  records all under half the genome gets one stderr warning that they look like fragments. Remains:
+  the 12-bp sequence and a protein are still classified (fewer than 10 anchors: read as given);
+  IUPAC codes still split; a heavily masked reverse complement is not turned.
 - [ ] **B5** An unrelated or oversized FASTA uses gigabytes _(SR; reviewer-verified)_  
   `fasta.py:119-201`: 200 kb of random sequence reached 7.15 GB before being killed. Fix: reject lengths
   outside a plausible window before aligning; cap the alignment.
@@ -588,6 +599,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Rows are written before exit 1. `info` on an unreadable file exits 1. An HSD line with no tab (garbage)
   is a failed row, not a sample named after the line. Reasons stay on stderr under `-q`. Remains: typed
   exceptions caught only in the CLI (the broad `except` in `classify_file` and `info` stays; B10).
+  _Note 2026-12-04 (b-inputs-fix):_ Ctrl-C writes the rows finished (stdout or `-o`, valid in
+  every format), says how many inputs were not finished, exits 130 (630fe0a); failed JSON rows have
+  `warnings: []`, every TSV field is one line (2701ceb). Remains: Ctrl-C while the tree loads is
+  click's "Aborted!", exit 1.
 - [ ] **B7** Output-path errors give a traceback after the work is done _(SR, PD; reviewer-verified)_  
   `cli.py:387-389`: a missing directory or a directory as `-o` raises after classification; existing files
   are replaced without notice; the write is not atomic and has no trailing newline. Fix: validate first,
@@ -670,6 +685,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `--reference` the probe falls back to the first known name, as before (the adapter refuses it after).
   Classify, damage and a CRAM decoded without `--reference` now read the rCRS `chrMT`. When two known
   contigs are both rCRS, the first still wins even if the reads are on the other (not changed).
+  _Note 2026-12-04 (b-inputs-fix, fef2ef6):_ a contig failing the rCRS check is passed over only if
+  no read is aligned to it; reads on it refuse the file with its refusal (BAM, CRAM, classify,
+  damage), also when the rCRS contig has reads too. A file without an index counts as having reads.
 - [ ] **B17** The rCRS contig refusal does not name the file _(a-adapter; by reading)_  
   `check_rcrs_contig` says "The BAM's mtDNA contig 'chrM' has M5 ..." without the path, so with several
   inputs the user cannot tell which one was refused (seen on a CRAM written against another sequence).
