@@ -101,6 +101,16 @@ def test_a_rotated_genome_with_a_deletion_after_its_start_is_rotated_at_its_star
     assert {pos for pos, _, alt in forward.get_variants() if alt == "-"} == set(range(8281, 8290))
 
 
+@pytest.mark.parametrize("shift", [10, 8000])
+def test_a_rotated_genome_keeps_its_insertions_where_they_are(tmp_path: Path, shift: int) -> None:
+    """Inserted bases are anchored at their reference position, not at their place in
+    the rotated reference (review-p: a surviving mutant)."""
+    inserted = REF[:309] + "C" + REF[309:16193] + "C" + REF[16193:]
+    forward = _profile(tmp_path, inserted)
+    profile = _profile(tmp_path, inserted[shift:] + inserted[:shift])
+    assert profile.insertions == forward.insertions == {309: "C", 16193: "C"}
+
+
 @pytest.mark.parametrize(
     "record",
     [REF[24:], REF[:-30], "ACGTA" + REF, REF + "TTGCA", REF[3000:5000] + REF[4970:6000]],

@@ -78,6 +78,21 @@ def test_an_unexpected_error_fails_that_sample_only(
     assert result.exit_code == EXIT_INPUT_FAILED
 
 
+def test_an_unexpected_error_finishing_a_vcf_sample_fails_that_sample_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A VCF sample's calls are merged after every record is read (``_finish``); an
+    error there that is not a bad input still fails that sample only."""
+    path = WRITERS["vcf"](tmp_path / "multi.vcf", HAPS)
+    finish = _breaking(
+        VCFAdapter._finish, lambda self, state, *rest: state.profile.sample_id, KeyError("x")
+    )
+    monkeypatch.setattr(VCFAdapter, "_finish", finish)
+    rows = json.loads(_run(path).stdout)
+    assert [r["status"] for r in rows] == ["ok", "error", "ok"]
+    assert "unexpected error KeyError" in rows[1]["error"]
+
+
 @pytest.mark.parametrize("fmt", sorted(WRITERS))
 def test_a_bad_input_error_is_not_called_unexpected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fmt: str
