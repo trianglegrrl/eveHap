@@ -295,6 +295,9 @@ print(f"Quality: {result.quality}")
 | HSD | `.hsd` | Haplogrep polymorphism format |
 | Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA raw data |
 
+In an HSD file, a line starting with `#` is a comment and is skipped, so a sample whose id
+starts with `#` is not read.
+
 ## Classification Methods
 
 ### Kulczynski Scoring

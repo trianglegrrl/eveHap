@@ -119,7 +119,10 @@ def test_unknown_format_is_a_failed_row(tmp_path: Path) -> None:
     other.write_text("x\n")
     result = _run(str(_good_hsd(tmp_path)), str(other))
     assert result.exit_code == 1
-    assert [r["status"] for r in json.loads(result.stdout)] == ["ok", "error"]
+    rows = json.loads(result.stdout)
+    assert [r["status"] for r in rows] == ["ok", "error"]
+    # The whole file failed: no sample id, the path in input (review-p)
+    assert rows[1]["sample_id"] is None and rows[1]["input"] == str(other)
 
 
 def test_an_hsd_line_without_a_range_column_is_not_a_sample(tmp_path: Path) -> None:
@@ -181,3 +184,10 @@ def test_info_on_an_unreadable_file_exits_1(tmp_path: Path) -> None:
     result = CliRunner().invoke(main, ["info", str(junk)])
     assert result.exit_code == 1
     assert "Error reading file" in result.stderr
+
+
+def test_help_says_hsd_lines_starting_with_hash_are_comments() -> None:
+    """Owner's decision (TASKS.md B3): such a line is a comment, so a sample whose id
+    starts with # is not read; review-p found it dropped without a word."""
+    text = " ".join(CliRunner().invoke(main, ["classify", "--help"]).output.split())
+    assert "a line starting with # is a comment" in text

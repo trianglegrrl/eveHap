@@ -220,7 +220,8 @@ def classify(
 
     Every sample of every input has a row. A row's status is ok when the sample was
     classified (an NA call included) and error when the input or sample could not be read
-    or classified; its error field says why.
+    or classified; its error field says why. In an HSD file a line starting with # is a
+    comment, so a sample id must not start with #.
 
     \b
     Exit codes:
