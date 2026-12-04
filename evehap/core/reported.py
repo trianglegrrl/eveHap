@@ -17,7 +17,7 @@ The formula is A17's to change, the label G1's.
 """
 
 from dataclasses import replace
-from typing import List, Mapping, Optional, Sequence, Tuple
+from typing import List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 from evehap.core.backoff import (
     BranchEvidence,
@@ -142,14 +142,13 @@ def placed_result(
     # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
     backed_off = called not in placement.tied
     score = backed_off_score(own, scores[0][1]) if backed_off else node_score
-    confidence = round(coverage_adjusted(score, profile.coverage_fraction()), CONFIDENCE_DECIMALS)
     partly_shown = _partly_shown_root(placement)
-    capped = backed_off or partly_shown
-    if capped:
-        confidence = min(confidence, BACKED_OFF_MAX_CONFIDENCE)
-    # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)
-    label = backed_off_quality(confidence) if capped else quality(confidence)
-    result = HaplogroupResult(
+    confidence, label = _confidence_and_label(score, profile, backed_off or partly_shown)
+    described = _described_mutations(tree, node, profile)
+    flags = [ROOT_PARTLY_SHOWN] if partly_shown else []
+    if backed_off:
+        flags.append("BACKED_OFF")
+    return HaplogroupResult(
         sample_id=profile.sample_id,
         haplogroup=called,
         confidence=confidence,
@@ -158,15 +157,32 @@ def placed_result(
         alternative_haplogroups=[s for s in scores[:5] if s[0] != called][:4],
         coverage_fraction=profile.reported_coverage(),
         mean_depth=profile.mean_depth(),
-        warnings=[*_warnings(profile), *([ROOT_PARTLY_SHOWN] if partly_shown else [])],
+        warnings=[*_warnings(profile), *flags],
+        expected_mutations=described.expected,
+        found_mutations=described.found,
+        missing_mutations=described.missing,
+        extra_mutations=described.extra,
+        backed_off_from=_backed_off_from(placement, called) if backed_off else None,
+        best_haplogroups=list(placement.tied) if backed_off else [],
     )
-    _describe_mutations(result, tree, node, profile)
-    if backed_off:
-        result.warnings.append("BACKED_OFF")
-        # A tie resolved at its common ancestor started from the tied nodes themselves
-        result.backed_off_from = placement.start if placement.start != called else placement.best
-        result.best_haplogroups = list(placement.tied)
-    return result
+
+
+def _confidence_and_label(score: float, profile: AlleleProfile, capped: bool) -> Tuple[float, str]:
+    """The reported confidence (``score`` adjusted for coverage, rounded to the printed
+    step) and its quality label; a ``capped`` call (backed off, or a root partly shown)
+    at most BACKED_OFF_MAX_CONFIDENCE and BACKED_OFF_MAX_QUALITY."""
+    confidence = round(coverage_adjusted(score, profile.coverage_fraction()), CONFIDENCE_DECIMALS)
+    if capped:
+        confidence = min(confidence, BACKED_OFF_MAX_CONFIDENCE)
+    # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)
+    return confidence, backed_off_quality(confidence) if capped else quality(confidence)
+
+
+def _backed_off_from(placement: Placement, called: str) -> str:
+    """Where a backed-off call's back-off started: the common ancestor of the tied nodes,
+    or, for a tie resolved at that ancestor, the best-scoring node (the tied nodes
+    themselves are where it started)."""
+    return placement.start if placement.start != called else placement.best
 
 
 def unplaced_result(profile: AlleleProfile, placement: Placement) -> HaplogroupResult:
@@ -203,26 +219,32 @@ def _partly_shown_root(placement: Placement) -> bool:
     return sites is not None and sites[0] < sites[1]
 
 
-def _describe_mutations(
-    result: HaplogroupResult, tree: Phylotree, node: PhyloNode, profile: AlleleProfile
-) -> None:
-    """Fill the result's expected, found, missing and extra (private) mutations."""
-    expected_mutations = list(tree.expected_mutations(node))
-    result.expected_mutations = expected_mutations
+class _Described(NamedTuple):
+    """A placed node's expected mutations, and which the sample shows, lacks or adds."""
+
+    expected: List[Mutation]
+    found: List[Mutation]
+    missing: List[Mutation]
+    extra: List[Mutation]
+
+
+def _described_mutations(tree: Phylotree, node: PhyloNode, profile: AlleleProfile) -> _Described:
+    """The result's expected, found, missing and extra (private) mutations."""
+    expected = list(tree.expected_mutations(node))
     # An insertion is not an allele at its anchor, so it is left out here
-    expected_positions = {m.position: m.derived for m in expected_mutations if m.kind != INSERTION}
-    for mutation in expected_mutations:
-        match_result = mutation.matches(profile)
-        if match_result is True:
-            result.found_mutations.append(mutation)
-        elif match_result is False:
-            result.missing_mutations.append(mutation)
-    # Variants at unexpected positions, or with another allele than expected
-    for pos, ref, alt in profile.get_variants():
-        if expected_positions.get(pos) != alt:
-            result.extra_mutations.append(
-                Mutation(position=pos, ancestral=ref, derived=alt, weight=1.0)
-            )
+    expected_positions = {m.position: m.derived for m in expected if m.kind != INSERTION}
+    matches = [(mutation, mutation.matches(profile)) for mutation in expected]
+    return _Described(
+        expected=expected,
+        found=[m for m, matched in matches if matched is True],
+        missing=[m for m, matched in matches if matched is False],
+        # Variants at unexpected positions, or with another allele than expected
+        extra=[
+            Mutation(position=pos, ancestral=ref, derived=alt, weight=1.0)
+            for pos, ref, alt in profile.get_variants()
+            if expected_positions.get(pos) != alt
+        ],
+    )
 
 
 def _warnings(profile: AlleleProfile) -> List[str]:

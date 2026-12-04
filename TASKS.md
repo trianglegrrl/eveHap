@@ -1064,6 +1064,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `classifier._no_call` extends the warnings of a fresh result, and `Classifier.classify` sets
   `damage_filtered` and `damage_masked_bases` on every result after it is built. The back-off's NA row is
   built whole since 260524b; these two should be too. classifier.py is 785 lines.
+  _Note 2026-12-04 (a-root-fix3):_ classifier.py split (1157dca): `scorer.py` (KulczynskiScorer, 450
+  lines), `pruning.py` (tree-guided pruning, unused by classification, 130), `weights.py` (64);
+  classifier.py 179, still exporting `KulczynskiScorer` and `load_mutation_weights`. Results are now
+  built whole: `_no_call`, `classify()` (damage fields) and ROOT_ASSUMED use `dataclasses.replace`;
+  `reported.placed_result` constructs its result once (mutations from `_described_mutations`). 316 CLI
+  runs byte-identical, and every field of 24,000 review-c/review-g samples x 2 trees unchanged.
+  Left: `inputs.warn_on_library_mismatch` still appends LIBRARY_MISMATCH to the result it is given; the
+  pruning function is 85 lines, moved as it was.
 
 ## K. Tests
 

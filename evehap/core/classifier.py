@@ -6,6 +6,7 @@ Tree traversal was removed in 1.0.0 (TASKS.md A5): it returned wrong haplogroups
 error-free data.
 """
 
+from dataclasses import replace
 from functools import partial
 from typing import List, Optional, Tuple
 
@@ -100,9 +101,11 @@ class Classifier:
         else:
             result = self._classify_kulczynski(profile)
         # Damage is filtered on reads, by the BAM adapter (TASKS.md A7, A15)
-        result.damage_filtered = bool(profile.metadata.get(DAMAGE_FILTERED, False))
-        result.damage_masked_bases = profile.metadata.get(DAMAGE_MASKED_BASES)
-        return result
+        return replace(
+            result,
+            damage_filtered=bool(profile.metadata.get(DAMAGE_FILTERED, False)),
+            damage_masked_bases=profile.metadata.get(DAMAGE_MASKED_BASES),
+        )
 
     def _classify_kulczynski(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify using Kulczynski scoring, then back off to a supported node (TASKS.md A1).
@@ -124,7 +127,7 @@ class Classifier:
             self._rooting = root_tree(self.phylotree, self._scorer.expected_states)
         result = self._place(profile, scores, self._rooting)
         if self._rooting.root_assumed:
-            result.warnings.append(ROOT_ASSUMED)
+            return replace(result, warnings=[*result.warnings, ROOT_ASSUMED])
         return result
 
     def _place(
@@ -168,9 +171,8 @@ def check_method(method: str) -> None:
 
 def _no_call(profile: AlleleProfile, warning: str) -> HaplogroupResult:
     """The NA result for this profile, with its reported coverage and input warnings."""
-    result = HaplogroupResult.no_call(profile.sample_id, warning, profile.reported_coverage())
-    result.warnings.extend(profile.input_warnings)
-    return result
+    base = HaplogroupResult.no_call(profile.sample_id, warning, profile.reported_coverage())
+    return replace(base, warnings=[*base.warnings, *profile.input_warnings])
 
 
 def _no_data_warning(profile: AlleleProfile) -> str:
