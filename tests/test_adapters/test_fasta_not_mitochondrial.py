@@ -44,8 +44,15 @@ NOT_MITOCHONDRIAL = {
     "random-16k": _random(16569, 1),
     "random-1k": _random(1000, 2),
     "random-150": _random(150, 3),
+    "random-500": _random(500, 6),
     "reversed-rcrs": REF[::-1],
+    "complemented-rcrs": REF.translate(str.maketrans("ACGT", "TGCA")),
+    "shuffled-rcrs": "".join(random.Random(7).sample(REF, len(REF))),
     "rcrs-40pct-substituted": _diverged(0.40, 4),
+    "ACGT-repeat-500": "ACGT" * 125,
+    "AT-repeat-500": "AT" * 250,
+    "CA-repeat-500": "CA" * 250,
+    "poly-A-500": "A" * 500,
 }
 
 

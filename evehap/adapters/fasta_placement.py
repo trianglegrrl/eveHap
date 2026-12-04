@@ -9,30 +9,39 @@ Each ANCHOR_LENGTH-base stretch of the record that occurs once in the reference 
 where the record's first base would be; the strand with more such anchors is the
 record's, and its first anchor gives the start. The record is rotated when its anchors
 show that it runs across the origin, however close to it it starts. A record with fewer
-than MIN_ANCHORS anchors on both strands is refused as not human mtDNA if it has at least
-NOT_MITOCHONDRIAL_WINDOWS stretches free of N and ambiguity codes; one with fewer (short
-or heavily masked) is read as given.
+than MIN_ANCHORS anchors on both strands (a short one, or one whose variants lie closer
+together than ANCHOR_LENGTH) is judged by its best local alignment to the reference
+instead: it is turned if that is better on the other strand, and refused as not human
+mtDNA if it scores less than MIN_LOCAL_SCORE per base. One with fewer than
+MIN_CHECKED_BASES bases of A, C, G and T is read as given.
 """
 
 from collections import Counter
 from functools import lru_cache
-from typing import Dict, List, NamedTuple, Tuple
+from typing import Any, Dict, List, NamedTuple, Tuple
+
+from Bio.Align import PairwiseAligner
 
 #: Bases in an anchor. Every 16-base stretch of rCRS already occurs once in it (at 12
 #: bases, 58 do not); 20 leaves room, and a 20-base stretch of random DNA matches one by
 #: chance with probability 16,569 / 4**20 = 1.5e-8, so a random genome has none
 ANCHOR_LENGTH = 20
-#: Anchors a strand needs before the record is turned or rotated by it: with chance
-#: anchors that rare, 10 is little more than an error-free 29-base stretch. A record
-#: with fewer, too short or too masked to hold them, is read as given
+#: Anchors a strand needs before the record is turned or rotated by them alone: with
+#: chance anchors that rare, 10 is little more than an error-free 29-base stretch. A
+#: record with fewer is judged by its best local alignment instead
 MIN_ANCHORS = 10
-#: ANCHOR_LENGTH-base stretches of A, C, G and T a record needs before too few anchors
-#: mean it is not human mtDNA. Most stretches of a human record are anchors: at least
-#: 89% for every genome of both trees (L0f2b fewest), 63% over 300 bp of L0's HVS-I; so
-#: 100 stretches with fewer than MIN_ANCHORS anchors are not human. Random DNA,
-#: reversed rCRS and rCRS with 40% of its bases substituted have none; rCRS with 25%
-#: substituted still has 35-66, and is read as given
-NOT_MITOCHONDRIAL_WINDOWS = 100
+#: Bases of A, C, G and T a record needs before it is judged: random DNA of 50 bases
+#: scores at most 0.36 per base on either strand (2,000 seeds), still well below
+#: MIN_LOCAL_SCORE; shorter, chance matches weigh more. A shorter record is read as given
+MIN_CHECKED_BASES = 50
+#: Best local alignment score (+1 a match, -1 a mismatch, -4 to open a gap, -1 to
+#: extend it; N scores 0) per base of A, C, G and T that a record judged needs on one
+#: strand to be human mtDNA. Measured: every window of 100-200 bases of the 3,525
+#: distinct control regions of both trees with fewer than MIN_ANCHORS anchors scores at
+#: least 0.80, human 100-200 bp reads with 10% of their bases wrong at least 0.68
+#: (40,000 reads); random, shuffled, reversed or complemented DNA of 60-2,000 bases at
+#: most 0.32 (100 seeds each), rCRS with 40% of its bases substituted 0.20. Half lies between them
+MIN_LOCAL_SCORE = 0.5
 #: Bases of leeway for indels between anchors: an anchor whose start is within this of
 #: the most common start agrees with it. The indels between a record's first anchor and
 #: most of the others sum to far less: the largest common one, 8281-8289d, is 9 bases,
@@ -86,40 +95,66 @@ def _anchors(sequence: str, reference: str) -> List[Tuple[int, int]]:
 
 def place(sequence: str, reference: str) -> Placement:
     """How to read ``sequence`` against the circular ``reference``: as given, turned to
-    the reference's strand, and/or rotated so that it is read around the origin."""
+    the reference's strand, and/or rotated so that it is read around the origin.
+
+    Raises:
+        ValueError: If the record does not look like human mtDNA
+    """
     forward = _anchors(sequence, reference)
     turned = reverse_complement(sequence)
     backward = _anchors(turned, reference)
-    anchors = max(len(forward), len(backward))
-    if anchors < MIN_ANCHORS:
-        _refuse_if_not_mitochondrial(sequence, anchors)
-        return Placement(sequence, 0, ())
-    reverse = len(backward) > len(forward)
+    if max(len(forward), len(backward)) >= MIN_ANCHORS:
+        reverse = len(backward) > len(forward)
+    else:
+        reverse = _judged_reverse(sequence, turned, reference)
     read = turned if reverse else sequence
-    rotation = _rotation(backward if reverse else forward, len(reference))
+    anchors = backward if reverse else forward
+    rotation = _rotation(anchors, len(reference)) if anchors else 0
     warnings = (REVERSE_COMPLEMENTED,) * reverse + (ROTATED,) * bool(rotation)
     return Placement(read, rotation, warnings)
 
 
-def _refuse_if_not_mitochondrial(sequence: str, anchors: int) -> None:
-    """Raise ValueError if ``sequence`` has NOT_MITOCHONDRIAL_WINDOWS clean stretches
-    but only ``anchors`` (fewer than MIN_ANCHORS) of them occur in the reference."""
-    windows = _clean_windows(sequence)
-    if windows >= NOT_MITOCHONDRIAL_WINDOWS:
+def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:
+    """Whether a record with too few anchors to place it reads better turned, by its
+    best local alignment on each strand; False if it is too short to judge.
+
+    Raises:
+        ValueError: If neither strand scores MIN_LOCAL_SCORE per base
+    """
+    bases = sum(base in "ACGT" for base in sequence.upper())
+    if bases < MIN_CHECKED_BASES:
+        return False
+    forward, backward = _local_score(sequence, reference), _local_score(turned, reference)
+    best = max(forward, backward)
+    if best < MIN_LOCAL_SCORE * bases:
         raise ValueError(
-            f"does not look like human mtDNA: {anchors} of its {windows:,} "
-            f"{ANCHOR_LENGTH}-base stretches occur once in the reference on either strand "
-            f"(at least {MIN_ANCHORS} needed; a human sequence has most of them)"
+            f"does not look like human mtDNA: its best match to the reference on either "
+            f"strand scores {best:.0f} over its {bases:,} bases (+1 a matching base, -1 "
+            f"a mismatch; a human sequence scores at least {MIN_LOCAL_SCORE:.0%} of "
+            "its bases)"
         )
+    return backward > forward
 
 
-def _clean_windows(sequence: str) -> int:
-    """How many ANCHOR_LENGTH-base stretches of ``sequence`` hold only A, C, G and T."""
-    windows = run = 0
-    for base in sequence.upper():
-        run = run + 1 if base in "ACGT" else 0
-        windows += run >= ANCHOR_LENGTH
-    return windows
+def _local_score(sequence: str, reference: str) -> float:
+    """The best local alignment score of ``sequence`` (gaps removed) anywhere on the
+    circular ``reference``."""
+    record = sequence.upper().replace("-", "").replace(".", "")
+    circular = reference.upper() + reference[: len(record)].upper()
+    return float(_local_aligner().score(circular, record))
+
+
+@lru_cache(maxsize=1)
+def _local_aligner() -> Any:
+    """The aligner MIN_LOCAL_SCORE is measured with."""
+    aligner = PairwiseAligner()
+    aligner.mode = "local"
+    aligner.match_score = 1
+    aligner.mismatch_score = -1
+    aligner.open_gap_score = -4
+    aligner.extend_gap_score = -1
+    aligner.wildcard = "N"
+    return aligner
 
 
 def _rotation(anchors: List[Tuple[int, int]], reference_length: int) -> int:
