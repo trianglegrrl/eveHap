@@ -163,6 +163,16 @@ def test_parse_range_rejects_bad_ranges(text):
 
 
 @pytest.mark.parametrize(
+    "text", ["0 5", "0,5", "5 16570", "16570,16571", "1-576;0 5", "0, 5;1-576"]
+)
+def test_an_out_of_range_position_is_reported_as_out_of_range_not_a_lost_dash(text):
+    """``0 5`` has no range to restore: 0 is outside the genome, and that is the error
+    (review-k 2)."""
+    with pytest.raises(ValueError, match=f"is outside 1-{hsd.MTDNA_LENGTH}"):
+        hsd.parse_range(text)
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "16024 16569",

@@ -141,11 +141,14 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
 
 def _refuse_lost_dash(text: str, part: str) -> None:
     """Raise ValueError if ``part`` of the range field ``text`` is two single positions
-    joined by a space or comma (RANGE_LOST_DASH)."""
+    joined by a space or comma (RANGE_LOST_DASH). A position outside 1-16569 is left to
+    ``parse_range``'s range check: that, not a lost ``-``, is the error (``0 5``)."""
     lost_dash = RANGE_LOST_DASH.match(part)
     if lost_dash is None:
         return
     first, second = lost_dash.group(1), lost_dash.group(2)
+    if not all(1 <= int(position) <= MTDNA_LENGTH for position in (first, second)):
+        return
     raise ValueError(
         f"Cannot read HSD range {text!r}: two positions joined by a space or comma may be "
         f"a range that lost its '-'; write {first}-{second} for a range or "

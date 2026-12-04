@@ -239,6 +239,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `1-576;16024 16569` and `1-576;73,263` are refused again, same text; a segment of three or more positions
   or with a range beside its positions is a list. `16024,;16569`, refused before for its mixed separator,
   is now two one-position segments and read as two positions (owner to confirm).
+  _Note 2026-12-03 (a-fix-km, review-k 2):_ two positions joined by a space or comma of which one is
+  outside 1-16569 (`0 5`, `5 16570`, `1-576;0 5`) are reported as outside the range, not as a lost `-`.
 - [x] **A7** `--damage-filter` does nothing _(all five; reviewer-verified; lead reproduced)_  
   `cli.py:333, 360-363`, `classifier.py:716-718`, `damage.py:160-161`: the filter never reaches the BAM
   adapter and `filter_profile` returns the profile unchanged. Output is byte-identical with and without the
