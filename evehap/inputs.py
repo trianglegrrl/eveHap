@@ -173,6 +173,8 @@ def file_results(
             yield _failed(input_file, f"Cannot detect format for {input_file}")
             return
         adapter = get_adapter(fmt, *adapter_args)
+        for note in adapter.file_notes(input_file):  # under -q too: no row records it
+            click.echo(f"  Warning: {note}", err=True)
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
             yield _classify_sample(input_file, sample, classifier, dmg_filter, quiet)
     except Exception as e:  # the file: OSError and ValueError are bad inputs, others bugs

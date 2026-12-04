@@ -6,8 +6,6 @@ from __future__ import annotations
 import random
 from pathlib import Path
 
-import pytest
-
 from tests.truth.cli import classify
 from tests.truth.floors import placements
 from tests.truth.haplotype import DATA_DIR, all_haplotypes
@@ -72,8 +70,8 @@ def test_two_record_fasta_gives_two_rows(tmp_path):
     assert {row.sample_id: row.haplogroup for row in rows} == truths
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md B4: an 8,000-bp fragment reports coverage 0.9999")
 def test_fragment_fasta_reports_partial_coverage(tmp_path):
+    """TASKS.md B4: an 8,000-bp fragment reported coverage 0.9999."""
     sequence = all_haplotypes("rcrs")["J1c2"].sequence()[:8000]
     path = write_fasta(tmp_path / "frag.fasta", [("frag", sequence)])
     rows = classify([path], "rcrs").rows

@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Iterator, Optional
+from typing import TYPE_CHECKING, Any, Iterator, List, Optional
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -76,6 +76,11 @@ class InputAdapter(ABC):
         """
         profile = self.extract_profile(file_path, damage_filter=damage_filter)
         yield SampleProfile(profile.sample_id, profile)
+
+    def file_notes(self, file_path: str) -> List[str]:
+        """Warnings about the file as a whole, for stderr: none unless a format has some
+        (FASTA: records that look like fragments, TASKS.md B4)."""
+        return []
 
     @property
     @abstractmethod

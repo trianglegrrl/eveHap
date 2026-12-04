@@ -30,6 +30,13 @@ QC_WARNINGS = {
     ),
     "NO_MATCH": "No haplogroup in the tree matched the observed positions - no haplogroup called",
     "OUT_OF_RANGE_RECORDS": "VCF records outside rCRS positions 1-16569 were skipped",
+    "REVERSE_COMPLEMENTED": (
+        "The FASTA record is the reverse complement of the genome; it was read turned"
+    ),
+    "ROTATED": (
+        "The FASTA record starts elsewhere than rCRS position 1 and runs past 16569; it "
+        "was read around the origin"
+    ),
     "BACKED_OFF": (
         "The best-scoring haplogroup's own defining sites were not observed (or were tied "
         "with other branches); the call is the deepest ancestor the data supports"

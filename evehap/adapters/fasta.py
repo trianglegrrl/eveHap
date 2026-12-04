@@ -6,10 +6,11 @@ relative to the rCRS reference.
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterator, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.fasta_placement import place
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -42,6 +43,16 @@ IUPAC_CODES: Dict[str, str] = {
 
 # Characters an aligned FASTA uses for a gap
 ALIGNMENT_GAPS = ("-", ".")
+
+# A file whose records are all shorter than this share of the genome looks like the
+# fragments of one sample (TASKS.md B4); each is still classified as its own sample
+FRAGMENT_FRACTION = 0.5
+
+# A record within this many bases of the reference's length is a complete circular
+# genome: aligned end to end, and reference bases it lacks at its ends are deleted
+# (16569d). A shorter record is a fragment: aligned semi-globally, and the reference
+# positions beyond its ends are not observed (TASKS.md B4)
+COMPLETE_GENOME_SLACK = 50
 
 
 class FASTAAdapter(InputAdapter):
@@ -81,7 +92,7 @@ class FASTAAdapter(InputAdapter):
         self.force_alignment = force_alignment
         self.sample_id = sample_id
         self._ref_sequence: Optional[str] = None
-        self._aligner = None
+        self._aligners: Dict[bool, Any] = {}
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a FASTA."""
@@ -92,25 +103,31 @@ class FASTAAdapter(InputAdapter):
         """Return format name."""
         return "FASTA"
 
-    def _get_aligner(self):
+    def _get_aligner(self, fragment: bool = False) -> Any:
         """Get or create the pairwise aligner.
 
         Uses settings optimized for mtDNA comparison:
-        - Global alignment (end-to-end)
+        - Global alignment (end-to-end); for a ``fragment``, reference bases before or
+          after the sample are free (semi-global), so that it lies where it matches
+          (TASKS.md B4). Not for a complete genome: an N-masked one scores better as
+          one long insertion than as its N mismatches once the reference ends are free
         - Strong gap penalties (indels are rare in mtDNA)
         """
-        if self._aligner is None:
+        if fragment not in self._aligners:
             from Bio.Align import PairwiseAligner
 
-            self._aligner = PairwiseAligner()
+            aligner = PairwiseAligner()
             # Global alignment
-            self._aligner.mode = "global"
+            aligner.mode = "global"
             # Scoring: favor matches, penalize gaps heavily
-            self._aligner.match_score = 2
-            self._aligner.mismatch_score = -1
-            self._aligner.open_gap_score = -10
-            self._aligner.extend_gap_score = -0.5
-        return self._aligner
+            aligner.match_score = 2
+            aligner.mismatch_score = -1
+            aligner.open_gap_score = -10
+            aligner.extend_gap_score = -0.5
+            if fragment:
+                _free_reference_ends(aligner)
+            self._aligners = {**self._aligners, fragment: aligner}
+        return self._aligners[fragment]
 
     def _get_reference(self) -> str:
         """Get reference sequence, loading if needed."""
@@ -147,25 +164,24 @@ class FASTAAdapter(InputAdapter):
         naive_diffs = self._count_naive_differences(ref_sequence, sample_sequence)
         return naive_diffs > self.NAIVE_DIFF_THRESHOLD
 
-    def _align_sequences(self, ref: str, sample: str) -> Tuple[str, str]:
+    def _align_sequences(self, ref: str, sample: str, fragment: bool = False) -> Tuple[str, str]:
         """Align sample to reference using global pairwise alignment.
 
         Args:
             ref: Reference sequence
             sample: Sample sequence
+            fragment: Align semi-globally (free reference ends): the sample is a fragment
 
         Returns:
             Tuple of (aligned_ref, aligned_sample) with gaps inserted
         """
-        aligner = self._get_aligner()
+        aligner = self._get_aligner(fragment)
 
-        # Get best alignment
-        alignments = aligner.align(ref.upper(), sample.upper())
-        if not alignments:
+        # The first optimal alignment. Not len(alignments): that counts every optimal
+        # alignment, and raised OverflowError past 2**63 for a reverse complement (B4)
+        best = next(iter(aligner.align(ref.upper(), sample.upper())), None)
+        if best is None:
             raise ValueError("Failed to align sequences")
-
-        # Get the best alignment
-        best = alignments[0]
 
         # Extract aligned sequences
         # The alignment object can be indexed to get the aligned sequences
@@ -215,16 +231,24 @@ class FASTAAdapter(InputAdapter):
         aligned_ref: str,
         aligned_sample: str,
         sample_id: str,
+        rotation: int = 0,
+        fragment: bool = False,
     ) -> AlleleProfile:
         """Extract variants from aligned sequences.
 
         Walks through the alignment tracking reference positions,
-        and creates observations for each covered reference position.
+        and creates observations for each covered reference position. For a
+        ``fragment``, reference positions before the sample's first aligned base or
+        after its last are not observed, and sample bases beyond them are not
+        insertions: the record does not reach there (TASKS.md B4).
 
         Args:
             aligned_ref: Aligned reference sequence (with gaps)
             aligned_sample: Aligned sample sequence (with gaps)
             sample_id: Sample identifier
+            rotation: 0-based reference index at which ``aligned_ref`` starts (a
+                reference rotated for a record read around the origin)
+            fragment: The sample is a fragment, not a complete genome
 
         Returns:
             AlleleProfile with observations at reference positions
@@ -238,22 +262,30 @@ class FASTAAdapter(InputAdapter):
         inserted: Dict[int, str] = {}
         observed: Dict[int, AlleleObservation] = {}
 
-        ref_pos = 0  # 0-based reference position
+        ref_pos = 0  # 1-based position in aligned_ref of the last reference base seen
+        first, last = (
+            _aligned_span(aligned_ref, aligned_sample) if fragment else (0, len(aligned_ref))
+        )
+        length = len(aligned_ref) - aligned_ref.count("-")
 
         for i in range(len(aligned_ref)):
             ref_base = aligned_ref[i].upper()
             sample_base = aligned_sample[i].upper()
+            outside = not first <= i <= last
 
             # If reference has a gap, the sample base is inserted after the last
             # reference position (insertions before position 1 have no anchor)
             if ref_base == "-":
-                if ref_pos > 0 and sample_base != "-":
-                    inserted[ref_pos] = inserted.get(ref_pos, "") + sample_base
+                if ref_pos > 0 and sample_base != "-" and not outside:
+                    anchor = (ref_pos - 1 + rotation) % length + 1
+                    inserted[anchor] = inserted.get(anchor, "") + sample_base
                 continue
 
             # Increment reference position (1-based for output)
             ref_pos += 1
-            pos_1based = ref_pos
+            pos_1based = (ref_pos - 1 + rotation) % length + 1
+            if outside:
+                continue
 
             # Skip if reference is not a standard base
             if ref_base not in "ACGT":
@@ -428,16 +460,42 @@ class FASTAAdapter(InputAdapter):
             raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
 
     def _profile(self, sample_id: str, sample_sequence: str) -> AlleleProfile:
-        """The profile of one sample sequence, aligned to the reference if needed."""
+        """The profile of one sample sequence, aligned to the reference if needed.
+
+        A reverse-complemented record is read turned, and a record that runs past the
+        reference's end is aligned to the reference rotated to its start (``place``);
+        the profile's warnings say so (TASKS.md B4).
+        """
         ref_sequence = self._get_reference()
-        # Decide whether to use alignment
-        if self._needs_alignment(ref_sequence, sample_sequence):
-            # Use alignment-aware extraction
-            aligned_ref, aligned_sample = self._align_sequences(ref_sequence, sample_sequence)
-            return self._extract_variants_from_alignment(aligned_ref, aligned_sample, sample_id)
+        placement = place(sample_sequence, ref_sequence)
+        sequence, rotation = placement.sequence, placement.rotation
+        if rotation or self._needs_alignment(ref_sequence, sequence):
+            fragment = len(sequence) < len(ref_sequence) - COMPLETE_GENOME_SLACK
+            reference = ref_sequence[rotation:] + ref_sequence[:rotation]
+            aligned_ref, aligned_sample = self._align_sequences(reference, sequence, fragment)
+            profile = self._extract_variants_from_alignment(
+                aligned_ref, aligned_sample, sample_id, rotation, fragment
+            )
         else:
             # Use fast naive extraction
-            return self._extract_variants_naive(ref_sequence, sample_sequence, sample_id)
+            profile = self._extract_variants_naive(ref_sequence, sequence, sample_id)
+        profile.input_warnings.extend(placement.warnings)
+        return profile
+
+    def file_notes(self, file_path: str) -> List[str]:
+        """A warning when the file has several records and every one is shorter than
+        FRAGMENT_FRACTION of the genome: they look like the fragments of one sample.
+        Each is still classified as its own sample (TASKS.md B4)."""
+        lengths = [len(sequence) for _, sequence in self._fasta_records(file_path)]
+        genome = len(self._get_reference())
+        if len(lengths) < 2 or max(lengths) >= FRAGMENT_FRACTION * genome:
+            return []
+        return [
+            f"{file_path}: all {len(lengths)} records are shorter than "
+            f"{FRAGMENT_FRACTION:.0%} of the {genome:,}-bp genome; they look like "
+            "fragments. Each record is classified as its own sample: join the fragments "
+            "of one sample into one record to classify them together"
+        ]
 
     def _load_reference(self) -> str:
         """Load reference sequence from FASTA.
@@ -530,3 +588,23 @@ class FASTAAdapter(InputAdapter):
 
         sequences = self._parse_fasta(file_path)
         return list(sequences.keys())
+
+
+def _free_reference_ends(aligner: Any) -> None:
+    """Make reference bases before and after the sample free (Biopython 1.85 renamed
+    ``query_end_gap_score`` to ``end_deletion_score``)."""
+    try:
+        aligner.end_deletion_score = 0
+    except AttributeError:  # Biopython before the rename
+        aligner.query_end_gap_score = 0
+
+
+def _aligned_span(aligned_ref: str, aligned_sample: str) -> Tuple[int, int]:
+    """The first and last alignment columns where both sequences have a base; (0, -1)
+    if there is none."""
+    both = [
+        i
+        for i, (ref_base, sample_base) in enumerate(zip(aligned_ref, aligned_sample, strict=True))
+        if ref_base != "-" and sample_base != "-"
+    ]
+    return (both[0], both[-1]) if both else (0, -1)
