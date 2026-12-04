@@ -196,7 +196,9 @@ def fit_library(bam_path: str, *, max_reads: int = DEFAULT_MAX_READS) -> Library
 
     Raises:
         FileNotFoundError: If the file does not exist
-        ValueError: If there is no rCRS mtDNA contig
+        OSError: If pysam cannot open or read it (unreadable, truncated)
+        ValueError: If it holds no alignments, has no rCRS mtDNA contig, or cannot be
+            decoded
     """
     fit = _FitCounts()
     count_reads(bam_path, (fit,), max_reads)

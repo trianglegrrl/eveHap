@@ -93,6 +93,11 @@ def get_adapter(
         raise ValueError(f"Unknown format: {format_name}")
 
 
+#: What ``fit_library`` raises for a file it cannot fit: missing or unreadable (OSError,
+#: pysam's included), not alignments, no rCRS contig or not decodable (ValueError)
+FIT_ERRORS = (OSError, ValueError)
+
+
 def classify_file(
     input_file: str,
     input_format: str,
@@ -172,12 +177,17 @@ def warn_on_library_mismatch(
     was given, and a fit that cannot tell says nothing. Like the other per-sample lines
     (the call, the damage filter's count) the stderr line follows -q; the code stays in
     the result, as BACKED_OFF and the other QC codes do. A fit that could not be measured
-    is reported whatever -q says: nothing else records it. Any failure of the fit is caught
-    here: the sample is already classified, and the outer handler would drop its call."""
+    is reported whatever -q says: nothing else records it. A fit that fails on the file
+    (FIT_ERRORS) is caught here: the sample is already classified, and the outer handler
+    would drop its call. Any other exception is a bug and fails the sample."""
     try:
         fitted = fit_library(path).verdict
-    except Exception as e:  # advisory pass: the note names the error
-        click.echo(f"  Warning: library fit not measured: {e}", err=True)
+    except FIT_ERRORS as e:  # advisory pass: the note names the file, sample and error
+        reason = str(e) or type(e).__name__
+        click.echo(
+            f"  Warning: {path}: {result.sample_id}: library fit not measured: {reason}",
+            err=True,
+        )
         return
     if fitted in (CANNOT_TELL, library):
         return

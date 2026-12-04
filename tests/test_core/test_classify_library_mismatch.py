@@ -128,7 +128,11 @@ def test_err1341839_cannot_tell_and_no_run_warns() -> None:
 
 @pytest.mark.parametrize(
     "error",
-    [OSError("unreadable index"), ValueError("no rCRS contig"), RuntimeError("unexpected")],
+    [
+        OSError("unreadable index"),
+        FileNotFoundError("BAM file not found"),
+        ValueError("no rCRS contig"),
+    ],
 )
 @pytest.mark.parametrize("quiet", [False, True])
 def test_a_failing_fit_keeps_the_classification(
@@ -147,3 +151,56 @@ def test_a_failing_fit_keeps_the_classification(
     assert {k: row[k] for k in keys} == {k: expected[k] for k in keys}
     assert WARNING not in row["warnings"]
     assert f"library fit not measured: {error}" in stderr
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_a_failing_fit_note_names_the_file_and_sample(
+    bams: dict, monkeypatch: pytest.MonkeyPatch, quiet: bool
+) -> None:
+    """Two inputs whose fit fails give two notes that can be told apart (review-k 5)."""
+
+    def failing_fit(path: str) -> None:
+        raise OSError("boom")
+
+    monkeypatch.setattr("evehap.inputs.fit_library", failing_fit)
+    args = ["classify", str(bams["ss"]), str(bams["ds"]), "--tree-type", "rcrs"]
+    args += ["--output-format", "json", "--damage-filter"] + (["-q"] if quiet else [])
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, result.output
+    rows = json.loads(result.stdout)
+    notes = [line for line in result.stderr.splitlines() if "library fit not measured" in line]
+    assert len(notes) == 2
+    for bam, row, note in zip(("ss", "ds"), rows, notes, strict=True):
+        assert note == (
+            f"  Warning: {bams[bam]}: {row['sample_id']}: library fit not measured: boom"
+        )
+
+
+def test_a_failing_fit_with_no_message_is_named_by_its_type(
+    bams: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An exception with an empty message still says something after the colon."""
+
+    def failing_fit(path: str) -> None:
+        raise OSError()
+
+    monkeypatch.setattr("evehap.inputs.fit_library", failing_fit)
+    _, stderr = _classify(bams["ss"], DOUBLE_STRANDED, quiet=True)
+    assert stderr.rstrip().endswith("library fit not measured: OSError")
+
+
+def test_a_programming_error_in_the_fit_is_not_a_note(
+    bams: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the errors a bad or unreadable file raises are a note; anything else is the
+    sample's failure, as for any other step."""
+
+    def broken_fit(path: str) -> None:
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr("evehap.inputs.fit_library", broken_fit)
+    args = ["classify", str(bams["ss"]), "--tree-type", "rcrs", "--output-format", "json"]
+    result = CliRunner().invoke(main, args + ["--damage-filter", "-q"])
+    assert "library fit not measured" not in result.stderr
+    (row,) = json.loads(result.stdout)
+    assert row["status"] == "error" and "a bug" in row["error"]

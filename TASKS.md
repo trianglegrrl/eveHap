@@ -917,6 +917,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (a-lows, 2026-12-03):_ review-j F7: `library` was inserted before `max_reads`, so an old
   positional `measure_libraries(path, 5000)` would have named a library. `library` and `max_reads` of
   `measure_libraries`, and `max_reads` of `fit_library`, are keyword-only; callers updated.
+  _Note 2026-12-03 (a-fix-km, review-k 5):_ the "library fit not measured" line now names the file and
+  sample, and gives the exception's type when its message is empty; only `OSError` and `ValueError`
+  (what `fit_library` raises for a missing, unreadable, truncated, non-alignment or non-rCRS file) are
+  a note again, anything else fails the sample. No QC code was added (not decided).
 - [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
 
