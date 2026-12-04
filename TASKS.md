@@ -558,6 +558,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   before -> after at 75/50/20% shown: k=33 40/31/10 -> 21/14/7, k=34 40/32/6 -> 20/15/4, k=50 4/30/9 ->
   0/1/2, k=100 0/0/2 -> 0/0/0; k <= 20 unchanged but for 1 of 2 at 10% (k=20); k=0 unchanged everywhere;
   no other call. review-l probes: 18 root -> NA, nothing else. review-c + review-g sets: no change.
+  _Note 2026-12-04 (a-root-fix3, review-l):_ a `ROOT_TOO_DISTANT` row's text said "Back-off stopped at:
+  ROOT (not confirmed)" though the root was confirmed; it now says "(confirmed, but the sample is too far
+  from it)". JSON and TSV already carried the warning and are unchanged. The back-off lines moved from
+  cli.py to `result.backoff_text_lines` (cli.py 596 -> 591 lines).
 
 ## B. Crashes, silent failures and input handling
 

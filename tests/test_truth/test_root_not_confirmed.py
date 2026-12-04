@@ -89,3 +89,24 @@ def test_a_tie_that_spans_the_root_is_not_reported_as_backed_off_from_it(tmp_pat
     text = classify([path], tree_type, ["--output-format", "text"]).stdout
     assert f"Backed off from: {root}" not in text
     assert f"Back-off stopped at: {root} (not confirmed)" in text
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_a_root_too_far_from_the_sample_is_not_reported_as_unconfirmed(tmp_path, tree_type):
+    """The RSRS with 50 transitions: the root is confirmed (both branches below it shown
+    in its state), then refused because the sample is too far from it (TASKS.md A32).
+    Every format says so; none says the root was not confirmed (review-l)."""
+    from tests.test_core.test_backoff_root import _rsrs_with_changes
+
+    profile = _rsrs_with_changes(tree_type, 50)
+    sequence = "".join(profile.observations[p].major_allele for p in range(1, 16570))
+    path = write_fasta(tmp_path / "far.fasta", [("far", sequence)])
+    root = ROOTS[tree_type]
+    (row,) = json.loads(classify([path], tree_type, ["--output-format", "json"]).stdout)
+    assert (row["haplogroup"], row["backed_off_to"]) == ("NA", root)
+    assert row["warnings"] == ["ROOT_TOO_DISTANT"]
+    (tsv,) = classify([path], tree_type).rows
+    assert (tsv.haplogroup, tsv.warnings) == ("NA", "ROOT_TOO_DISTANT")
+    text = classify([path], tree_type, ["--output-format", "text"]).stdout
+    assert "not confirmed" not in text
+    assert f"Back-off stopped at: {root} (confirmed, but the sample is too far from it)" in text

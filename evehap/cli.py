@@ -39,6 +39,7 @@ from evehap.output.output_path import check_output_path, write_output
 from evehap.output.result import (
     STATUS_ERROR,
     HaplogroupResult,
+    backoff_text_lines,
     format_confidence,
     format_coverage,
 )
@@ -430,12 +431,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
                 lines.extend([f"  Status: {r.status}", f"  Error: {r.error}", ""])
                 continue
             lines.append(f"  Haplogroup: {r.haplogroup}")
-            if r.backed_off_from:
-                lines.append(f"  Backed off from: {r.backed_off_from}")
-            if r.best_haplogroups:
-                lines.append(f"  Best-scoring: {', '.join(r.best_haplogroups)}")
-            if r.backed_off_to:
-                lines.append(f"  Back-off stopped at: {r.backed_off_to} (not confirmed)")
+            lines.extend(backoff_text_lines(r))
             lines.append(f"  Confidence: {format_confidence(r.confidence)}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")

@@ -118,8 +118,8 @@ class HaplogroupResult:
         best_haplogroups: When the call is not a best-scoring haplogroup (warning
             BACKED_OFF), every haplogroup tied for the best score; empty otherwise
         backed_off_to: When the back-off reached the root and it is not confirmed (NA,
-            warning NO_SUPPORTED_NODE, or ROOT_TOO_DISTANT; TASKS.md A26), the root; None
-            otherwise. Such a row also has ``best_haplogroups``, and ``backed_off_from``
+            warning NO_SUPPORTED_NODE), or is confirmed but the sample is too far from it
+            (NA, warning ROOT_TOO_DISTANT; TASKS.md A26, A32), the root; None otherwise. Such a row also has ``best_haplogroups``, and ``backed_off_from``
             unless the back-off started at the root (the best-scoring node is the root).
         status: STATUS_OK if the sample was classified (``NA`` included), STATUS_ERROR if
             the input or sample could not be read or classified
@@ -301,6 +301,30 @@ def format_coverage(coverage_fraction: Optional[float]) -> str:
     if coverage_fraction is None:
         return UNKNOWN_COVERAGE_TEXT
     return f"{coverage_fraction:.1%}"
+
+
+#: Why a back-off that reached the root stopped there, for text output, by the warning
+#: that says so (TASKS.md A26, A32); any other warning means the root was not confirmed
+STOPPED_AT_REASONS = {"ROOT_TOO_DISTANT": "confirmed, but the sample is too far from it"}
+STOPPED_AT_UNCONFIRMED = "not confirmed"
+
+
+def backoff_text_lines(result: HaplogroupResult) -> List[str]:
+    """Text output's lines on the back-off: where it started, the best-scoring
+    haplogroups, and where it stopped at the root and why (the root was not confirmed, or
+    was confirmed and refused: STOPPED_AT_REASONS); only those the row has."""
+    lines = []
+    if result.backed_off_from:
+        lines.append(f"  Backed off from: {result.backed_off_from}")
+    if result.best_haplogroups:
+        lines.append(f"  Best-scoring: {', '.join(result.best_haplogroups)}")
+    if result.backed_off_to:
+        reason = next(
+            (STOPPED_AT_REASONS[w] for w in result.warnings if w in STOPPED_AT_REASONS),
+            STOPPED_AT_UNCONFIRMED,
+        )
+        lines.append(f"  Back-off stopped at: {result.backed_off_to} ({reason})")
+    return lines
 
 
 def format_confidence(confidence: float) -> str:
