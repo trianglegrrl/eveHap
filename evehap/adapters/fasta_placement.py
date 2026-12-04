@@ -18,9 +18,13 @@ from collections import Counter
 from functools import lru_cache
 from typing import Dict, List, NamedTuple, Tuple
 
-#: Bases in an anchor: long enough that almost every stretch of rCRS occurs once in it
+#: Bases in an anchor. Every 16-base stretch of rCRS already occurs once in it (at 12
+#: bases, 58 do not); 20 leaves room, and a 20-base stretch of random DNA matches one by
+#: chance with probability 16,569 / 4**20 = 1.5e-8, so a random genome has none
 ANCHOR_LENGTH = 20
-#: Anchors a strand needs before the record is turned or rotated by it
+#: Anchors a strand needs before the record is turned or rotated by it: with chance
+#: anchors that rare, 10 is little more than an error-free 29-base stretch. A record
+#: with fewer, too short or too masked to hold them, is read as given
 MIN_ANCHORS = 10
 #: ANCHOR_LENGTH-base stretches of A, C, G and T a record needs before too few anchors
 #: mean it is not human mtDNA. Most stretches of a human record are anchors: at least

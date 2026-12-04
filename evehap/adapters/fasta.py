@@ -52,7 +52,9 @@ FRAGMENT_FRACTION = 0.5
 # A record within this many bases of the reference's length is a complete circular
 # genome: aligned end to end, and reference bases it lacks at its ends are deleted
 # (16569d). A shorter record is a fragment: aligned semi-globally, and the reference
-# positions beyond its ends are not observed (TASKS.md B4)
+# positions beyond its ends are not observed (TASKS.md B4). Every genome of both trees
+# is 16,559-16,587 bases (-10 to +18 against rCRS); 50 keeps them all complete with
+# room for a few trimmed end bases, and a record missing more than 50 is a fragment
 COMPLETE_GENOME_SLACK = 50
 
 # Reference positions not observed at each end of a fragment. Its ends are free, so the
@@ -245,10 +247,8 @@ class FASTAAdapter(InputAdapter):
         rotation: int = 0,
         fragment: bool = False,
     ) -> AlleleProfile:
-        """Extract variants from aligned sequences.
-
-        Walks through the alignment tracking reference positions,
-        and creates observations for each covered reference position. For a
+        """The profile of an aligned sample: an observation for each reference position
+        it covers, deletion runs at their 3'-most placement, and its insertions. For a
         ``fragment``, reference positions before the sample's first aligned base or
         after its last are not observed, and sample bases beyond them are not
         insertions: the record does not reach there (TASKS.md B4); nor are the
@@ -261,92 +261,53 @@ class FASTAAdapter(InputAdapter):
             rotation: 0-based reference index at which ``aligned_ref`` starts (a
                 reference rotated for a record read around the origin)
             fragment: The sample is a fragment, not a complete genome
-
-        Returns:
-            AlleleProfile with observations at reference positions
         """
-        profile = AlleleProfile(
-            sample_id=sample_id,
-            source_format=self.format_name,
-        )
+        span = _aligned_span(aligned_ref, aligned_sample) if fragment else (0, len(aligned_ref))
+        observed, inserted = self._walk_alignment(aligned_ref, aligned_sample, rotation, span)
+        margins = _end_margins(aligned_ref, *span, rotation) if fragment else set()
+        profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
         # The alignment shows every inserted base, so no insertion means none
         profile.observes_insertions = True
-        inserted: Dict[int, str] = {}
-        observed: Dict[int, AlleleObservation] = {}
-
-        ref_pos = 0  # 1-based position in aligned_ref of the last reference base seen
-        first, last = (
-            _aligned_span(aligned_ref, aligned_sample) if fragment else (0, len(aligned_ref))
-        )
-        length = len(aligned_ref) - aligned_ref.count("-")
-
-        for i in range(len(aligned_ref)):
-            ref_base = aligned_ref[i].upper()
-            sample_base = aligned_sample[i].upper()
-            outside = not first <= i <= last
-
-            # If reference has a gap, the sample base is inserted after the last
-            # reference position (insertions before position 1 have no anchor)
-            if ref_base == "-":
-                if ref_pos > 0 and sample_base != "-" and not outside:
-                    anchor = (ref_pos - 1 + rotation) % length + 1
-                    inserted[anchor] = inserted.get(anchor, "") + sample_base
-                continue
-
-            # Increment reference position (1-based for output)
-            ref_pos += 1
-            pos_1based = (ref_pos - 1 + rotation) % length + 1
-            if outside:
-                continue
-
-            # Skip if reference is not a standard base
-            if ref_base not in "ACGT":
-                continue
-
-            # If sample has a gap, this is a deletion
-            if sample_base == "-":
-                alleles = {"-": 1.0}
-            else:
-                # Resolve IUPAC code
-                resolved_bases = IUPAC_CODES.get(sample_base, "")
-
-                if not resolved_bases:
-                    # Unknown base - skip this position
-                    continue
-
-                # Create observation
-                if len(resolved_bases) == 1:
-                    alleles = {resolved_bases: 1.0}
-                else:
-                    # Ambiguous - split equally
-                    freq = 1.0 / len(resolved_bases)
-                    alleles = dict.fromkeys(resolved_bases, freq)
-
-            observed[pos_1based] = AlleleObservation(
-                position=pos_1based,
-                ref_allele=ref_base,
-                alleles=alleles,
-                depth=None,
-                quality=None,
-                source=self.format_name,
-            )
-
-        margins = _end_margins(aligned_ref, first, last, rotation) if fragment else set()
         for obs in right_align_deleted(observed, rcrs_sequence()).values():
             if obs.position not in margins:
                 profile.add_observation(obs)
-        for anchor, bases in inserted.items():
-            stored = _stored_anchor(anchor, bases)
-            if stored in margins:
-                continue  # in an end margin: not observed
-            if set(bases) <= INSERTED_BASES and stored % length + 1 not in margins:
-                # Stored at its 3'-most placement (see AlleleProfile.add_insertion)
-                profile.add_insertion(anchor, bases)
-            else:
-                # With ambiguity codes, or just before an end margin: present, but its
-                # bases are unknown
-                profile.mark_unobserved(stored)
+        length = len(aligned_ref) - aligned_ref.count("-")
+        _add_insertions(profile, inserted, margins, length)
         return profile
+
+    def _walk_alignment(
+        self, aligned_ref: str, aligned_sample: str, rotation: int, span: Tuple[int, int]
+    ) -> Tuple[Dict[int, AlleleObservation], Dict[int, str]]:
+        """The observation at each reference position of the alignment columns in
+        ``span``, and the bases inserted after each (insertions before the first
+        reference position have no anchor), by 1-based position on the unrotated
+        reference."""
+        first, last = span
+        length = len(aligned_ref) - aligned_ref.count("-")
+        observed: Dict[int, AlleleObservation] = {}
+        inserted: Dict[int, str] = {}
+        ref_pos = 0  # 1-based position in aligned_ref of the last reference base seen
+        columns = zip(aligned_ref.upper(), aligned_sample.upper(), strict=True)
+        for i, (ref_base, sample_base) in enumerate(columns):
+            inside = first <= i <= last
+            if ref_base == "-":
+                if ref_pos > 0 and sample_base != "-" and inside:
+                    anchor = (ref_pos - 1 + rotation) % length + 1
+                    inserted[anchor] = inserted.get(anchor, "") + sample_base
+                continue
+            ref_pos += 1
+            alleles = _alleles(sample_base) if inside and ref_base in "ACGT" else None
+            if alleles is not None:
+                position = (ref_pos - 1 + rotation) % length + 1
+                observed[position] = AlleleObservation(
+                    position=position,
+                    ref_allele=ref_base,
+                    alleles=alleles,
+                    depth=None,
+                    quality=None,
+                    source=self.format_name,
+                )
+        return observed, inserted
 
     def _extract_variants_naive(
         self,
@@ -654,6 +615,34 @@ def _aligned_span(aligned_ref: str, aligned_sample: str) -> Tuple[int, int]:
         if ref_base != "-" and sample_base != "-"
     ]
     return (both[0], both[-1]) if both else (0, -1)
+
+
+def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
+    """The alleles a sample base (upper case) stands for: a gap is a deletion, an IUPAC
+    ambiguity code splits equally between its bases; None for N or an unknown code."""
+    if sample_base == "-":
+        return {"-": 1.0}
+    resolved = IUPAC_CODES.get(sample_base, "")
+    if not resolved:
+        return None
+    return dict.fromkeys(resolved, 1.0 / len(resolved))
+
+
+def _add_insertions(
+    profile: AlleleProfile, inserted: Dict[int, str], margins: Set[int], length: int
+) -> None:
+    """Add each insertion to ``profile`` at its 3'-most placement (see
+    AlleleProfile.add_insertion). One stored in an end margin is not observed; one with
+    ambiguity codes, or stored just before an end margin, is present but its bases are
+    unknown: its anchor is marked unobserved."""
+    for anchor, bases in inserted.items():
+        stored = _stored_anchor(anchor, bases)
+        if stored in margins:
+            continue
+        if set(bases) <= INSERTED_BASES and stored % length + 1 not in margins:
+            profile.add_insertion(anchor, bases)
+        else:
+            profile.mark_unobserved(stored)
 
 
 def _end_margins(aligned_ref: str, first: int, last: int, rotation: int) -> Set[int]:
