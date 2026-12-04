@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import random
 import warnings
-from functools import lru_cache
+from functools import cache
 
 import pytest
 
@@ -45,7 +45,7 @@ ROOTS = {"rcrs": "mt-MRCA", "rsrs": "mtMRCA"}
 TRANSITIONS = {"A": "G", "G": "A", "C": "T", "T": "C"}
 
 
-@lru_cache(maxsize=None)
+@cache
 def _classifier(tree_type: str) -> Classifier:
     config = TREE_TYPES[tree_type]
     with warnings.catch_warnings():

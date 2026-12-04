@@ -138,8 +138,9 @@ class HaplogroupResult:
             BACKED_OFF), every haplogroup tied for the best score; empty otherwise
         backed_off_to: When the back-off reached the root and it is not confirmed (NA,
             warning NO_SUPPORTED_NODE), or is confirmed but the sample is too far from it
-            (NA, warning ROOT_TOO_DISTANT; TASKS.md A26, A32), the root; None otherwise. Such a row also has ``best_haplogroups``, and ``backed_off_from``
-            unless the back-off started at the root (the best-scoring node is the root).
+            (NA, warning ROOT_TOO_DISTANT; TASKS.md A26, A32), the root; None otherwise.
+            Such a row also has ``best_haplogroups``, and ``backed_off_from`` unless the
+            back-off started at the root (the best-scoring node is the root).
         status: STATUS_OK if the sample was classified (``NA`` included), STATUS_ERROR if
             the input or sample could not be read or classified
         error: Why, when ``status`` is STATUS_ERROR; None otherwise

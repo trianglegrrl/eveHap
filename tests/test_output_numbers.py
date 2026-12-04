@@ -13,10 +13,13 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
 
-from evehap.cli import format_output
+from evehap.adapters.bam import BAMAdapter
+from evehap.cli import format_output, main
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.reported import LOW_COVERAGE, LOW_DEPTH
 from evehap.output.result import (
@@ -27,6 +30,8 @@ from evehap.output.result import (
     format_coverage,
     format_depth,
 )
+from tests.truth.bam_writer import write_damaged_bam
+from tests.truth.haplotype import all_haplotypes
 
 
 @pytest.mark.parametrize(
@@ -58,7 +63,8 @@ def test_depth_is_rounded_down(depth, printed):
 
 def _printed(result: HaplogroupResult) -> dict:
     (row,) = json.loads(format_output([result], "json"))
-    tsv = dict(zip(HaplogroupResult.tsv_header().split("\t"), result.to_tsv_row().split("\t")))
+    header, fields = HaplogroupResult.tsv_header().split("\t"), result.to_tsv_row().split("\t")
+    tsv = dict(zip(header, fields, strict=True))
     (text,) = re.findall(r"Coverage: (.+)", format_output([result], "text"))
     return {
         "json": (row["coverage_fraction"], row["mean_depth"]),
@@ -95,3 +101,15 @@ def test_json_prints_the_confidence_to_three_decimals():
     """A result built by hand with an unrounded confidence: JSON still prints the number
     every other format prints (review-o: nothing tested the JSON rounding)."""
     assert HaplogroupResult(confidence=0.12345).to_dict()["confidence"] == 0.123
+
+
+def test_info_prints_the_mean_depth_as_classify_does(tmp_path: Path) -> None:
+    """Review-q: ``evehap info``'s "Mean depth" line was untested (back to one decimal,
+    rounded, passed). It prints format_depth: two decimals, rounded down."""
+    hap = all_haplotypes("rcrs")["H2a2a1"]
+    bam = write_damaged_bam(tmp_path / "d.bam", hap, depth=3.0, seed=5, single_stranded=False)
+    depth = BAMAdapter().extract_profile(str(bam)).mean_depth()
+    assert depth is not None and 3.19 < depth < 3.195  # one decimal would print 3.2
+    output = CliRunner().invoke(main, ["info", str(bam)]).output
+    assert f"Mean depth: {format_depth(depth)}x" in output.splitlines()
+    assert "Mean depth: 3.19x" in output.splitlines()
