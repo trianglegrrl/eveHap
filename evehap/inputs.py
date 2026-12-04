@@ -56,6 +56,29 @@ def detect_format(file_path: str) -> str:
         return "unknown"
 
 
+#: Formats with one sample per file: --sample-id, which picks one sample of a VCF, HSD or
+#: FASTA, has nothing to pick in them (TASKS.md B3)
+SINGLE_SAMPLE_FORMATS = ("bam", "microarray")
+
+
+def refuse_sample_id(
+    sample_id: Optional[str], input_files: Sequence[str], input_format: str
+) -> None:
+    """Refuse --sample-id (when given) if any input has one sample per file: it was
+    ignored for them. An input whose format is unknown gets its failed row instead.
+
+    Raises:
+        click.UsageError: Naming the first such input and its format
+    """
+    for input_file in input_files if sample_id is not None else ():
+        fmt = input_format if input_format != "auto" else detect_format(input_file)
+        if fmt in SINGLE_SAMPLE_FORMATS:
+            raise click.UsageError(
+                f"--sample-id picks one sample of a multi-sample VCF, HSD or FASTA; "
+                f"{input_file} is {fmt}, which has one sample per file"
+            )
+
+
 def get_adapter(
     format_name: str,
     reference_path: Optional[str] = None,

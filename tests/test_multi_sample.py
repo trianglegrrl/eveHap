@@ -158,3 +158,18 @@ def test_vcf_samples_are_read_in_bounded_batches(
     for read in batched:
         assert read.error is None
         assert vars(read.profile) == vars(alone[read.sample_id])
+
+
+# --sample-id picks one sample of a multi-sample file; a BAM/CRAM or microarray file has
+# one sample, and the option was silently ignored for them. It is now a usage error.
+
+
+@pytest.mark.parametrize("name", ["s.bam", "s.cram", "s.txt", "s.csv"])
+def test_sample_id_is_refused_for_single_sample_formats(tmp_path: Path, name: str) -> None:
+    single = tmp_path / name
+    single.write_text("unread\n")
+    multi = _hsd(tmp_path / "multi.hsd", HAPS)
+    result = _run([multi, single], "--sample-id", "s1")
+    assert result.exit_code == 2
+    assert "--sample-id" in result.stderr and str(single) in result.stderr
+    assert result.stdout == ""

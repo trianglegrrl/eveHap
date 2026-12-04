@@ -32,6 +32,7 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     classify_inputs,
     detect_format,
     get_adapter,
+    refuse_sample_id,
 )
 from evehap.output import damage_report
 from evehap.output.output_path import check_output_path, write_output
@@ -167,7 +168,7 @@ def main() -> None:
 @click.option(
     "--sample-id",
     help="Classify only this sample of a multi-sample VCF, HSD or FASTA (default: every "
-    "sample, one row each, in file order)",
+    "sample, one row each, in file order); refused for BAM/CRAM and microarray input",
 )
 @click.option(
     "--include-filtered",
@@ -229,6 +230,7 @@ def classify(
     bam_options, dmg_filter = _read_options(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
+    refuse_sample_id(sample_id, input_files, input_format)
     classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
     adapter_args = (reference_path, sample_id, include_filtered, bam_options)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)

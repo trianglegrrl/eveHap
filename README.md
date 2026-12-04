@@ -93,7 +93,8 @@ Options:
                                   and not scored  [0.5<x<=1.0]
   --top-n INTEGER                 Number of alternatives to report
   --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA
-                                  (default: every sample, one row each, in file order)
+                                  (default: every sample, one row each, in file order); refused for
+                                  BAM/CRAM and microarray input
   --include-filtered              VCF: also read records whose FILTER is not PASS (skipped by
                                   default)
   -q, --quiet                     Suppress progress output
