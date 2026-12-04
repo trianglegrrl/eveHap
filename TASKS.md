@@ -997,6 +997,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   sample, and gives the exception's type when its message is empty; only `OSError` and `ValueError`
   (what `fit_library` raises for a missing, unreadable, truncated, non-alignment or non-rCRS file) are
   a note again, anything else fails the sample. No QC code was added (not decided).
+  _Note 2026-12-04 (a-root-fix3, review-l):_ when no library model counted anything, `evehap damage` said
+  "neither library model found a reference C or G at a read end", untrue for reads starting on a
+  reference G (no model counts a G at the left end; review-l's leftG.bam). It now says "no library model
+  counted a read-end base", true for any number of models; tested on both shapes and both models.
 - [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
 

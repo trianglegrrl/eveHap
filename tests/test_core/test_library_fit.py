@@ -291,14 +291,46 @@ def test_the_refusal_names_the_model_and_what_the_other_one_saw(tmp_path: Path) 
     assert "none with a reference C or G at a read end" not in message
 
 
+def _bam_starting_on_g(path: Path) -> str:
+    """Forward reads with a reference G at the left end and A or T at the right (review-l's
+    leftG.bam): no model counts a G at a read's left end, so neither measures anything,
+    although every read has a reference G at a read end."""
+    import pysam
+
+    from evehap.core.roots import rcrs_sequence
+
+    rcrs = rcrs_sequence()
+    starts = [
+        s
+        for s in range(0, len(rcrs) - READ_LENGTH)
+        if rcrs[s] == "G" and rcrs[s + READ_LENGTH - 1] in "AT"
+    ][:200]
+    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": len(rcrs)}]}
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for i, start in enumerate(starts):
+            read = _read(rcrs, start, {})
+            out.write(
+                pysam.AlignedSegment.from_dict({**read.to_dict(), "name": f"r{i}"}, out.header)
+            )
+    pysam.index(str(path))
+    return str(path)
+
+
+@pytest.mark.parametrize("ends", ["AT at both ends", "G at the left end"])
 @pytest.mark.parametrize("library", [DOUBLE_STRANDED, SINGLE_STRANDED])
-def test_the_refusal_says_plainly_when_neither_model_measured(tmp_path: Path, library) -> None:
-    bam = _bam_without_measurable_double_stranded_ends(tmp_path / "none.bam", right_end="AT")
+def test_the_refusal_says_plainly_when_no_model_measured(tmp_path: Path, library, ends) -> None:
+    """It said "neither library model found a reference C or G at a read end", untrue of
+    reads that start on a reference G, which no model counts there (review-l)."""
+    if ends == "G at the left end":
+        bam = _bam_starting_on_g(tmp_path / "leftG.bam")
+    else:
+        bam = _bam_without_measurable_double_stranded_ends(tmp_path / "none.bam", right_end="AT")
     with pytest.raises(ValueError) as refused:
         measure_libraries(bam, library=library)
     message = str(refused.value)
     assert f"the {library} model" in message
-    assert "neither library model" in message
+    assert message.endswith("; no library model counted a read-end base")
+    assert "reference C or G" not in message
     assert "--library-type" not in message
 
 
