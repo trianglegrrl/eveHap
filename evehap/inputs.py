@@ -6,7 +6,7 @@ and ``get_adapter``.
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Sequence
 
 import click
 
@@ -105,6 +105,38 @@ FIT_ERRORS = (OSError, ValueError)
 FILE_ERRORS = (OSError, ValueError)
 
 
+class Run(NamedTuple):
+    """The rows of a ``classify`` run, and where it was interrupted (TASKS.md B6)."""
+
+    results: List[HaplogroupResult]
+    #: The input being read when Ctrl-C came (None if the run finished)
+    interrupted_at: Optional[str]
+    #: Inputs not finished: the one interrupted and those not reached
+    not_finished: int
+
+
+def classify_inputs(
+    input_files: Sequence[str],
+    input_format: str,
+    adapter_args: tuple,
+    classifier: Classifier,
+    dmg_filter: Optional[DamageFilter],
+    quiet: bool,
+) -> Run:
+    """Classify every input in order. Ctrl-C stops the run but keeps every row finished
+    before it, the samples already classified of the input being read included."""
+    results: List[HaplogroupResult] = []
+    for done, path in enumerate(input_files):
+        try:
+            for result in file_results(
+                path, input_format, adapter_args, classifier, dmg_filter, quiet
+            ):
+                results.append(result)
+        except KeyboardInterrupt:
+            return Run(results, path, len(input_files) - done)
+    return Run(results, None, 0)
+
+
 def classify_file(
     input_file: str,
     input_format: str,
@@ -113,7 +145,20 @@ def classify_file(
     dmg_filter: Optional[DamageFilter],
     quiet: bool,
 ) -> List[HaplogroupResult]:
-    """Classify every sample of one input file, in file order (TASKS.md B3).
+    """Every row of one input file (``file_results``)."""
+    return list(file_results(input_file, input_format, adapter_args, classifier, dmg_filter, quiet))
+
+
+def file_results(
+    input_file: str,
+    input_format: str,
+    adapter_args: tuple,
+    classifier: Classifier,
+    dmg_filter: Optional[DamageFilter],
+    quiet: bool,
+) -> Iterator[HaplogroupResult]:
+    """Classify every sample of one input file, in file order (TASKS.md B3), one row at
+    a time.
 
     A sample that cannot be read gets a failed row (status error, TASKS.md B6) naming the
     file and the sample; the others are classified. A file that cannot be read stops
@@ -122,20 +167,18 @@ def classify_file(
     """
     if not quiet:
         click.echo(f"Processing: {input_file}", err=True)
-    results: List[HaplogroupResult] = []
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt == "unknown":
-            results.append(_failed(input_file, f"Cannot detect format for {input_file}"))
-            return results
+            yield _failed(input_file, f"Cannot detect format for {input_file}")
+            return
         adapter = get_adapter(fmt, *adapter_args)
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
-            results.append(_classify_sample(input_file, sample, classifier, dmg_filter, quiet))
+            yield _classify_sample(input_file, sample, classifier, dmg_filter, quiet)
     except Exception as e:  # the file: OSError and ValueError are bad inputs, others bugs
         reason = describe_error(e, FILE_ERRORS)
         message = reason if input_file in reason else f"{input_file}: {reason}"
-        results.append(_failed(input_file, message))
-    return results
+        yield _failed(input_file, message)
 
 
 def _failed(sample_id: str, message: str) -> HaplogroupResult:

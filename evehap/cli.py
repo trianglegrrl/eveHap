@@ -27,7 +27,9 @@ from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENC
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     LIBRARY_MISMATCH,
+    Run,
     classify_file,
+    classify_inputs,
     detect_format,
     get_adapter,
 )
@@ -229,18 +231,8 @@ def classify(
     )
     classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
     adapter_args = (reference_path, sample_id, include_filtered, bam_options)
-    try:
-        results = [
-            result
-            for path in input_files
-            for result in classify_file(
-                path, input_format, adapter_args, classifier, dmg_filter, quiet
-            )
-        ]
-    except KeyboardInterrupt:
-        click.echo("Interrupted", err=True)
-        sys.exit(EXIT_INTERRUPTED)
-    _write_results(results, output, output_format, quiet)
+    run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
+    _write_results(run, len(input_files), output, output_format, quiet)
 
 
 def _read_options(
@@ -364,11 +356,12 @@ def _load_classifier(
 
 
 def _write_results(
-    results: List[HaplogroupResult], output: Optional[str], output_format: str, quiet: bool
+    run: Run, inputs: int, output: Optional[str], output_format: str, quiet: bool
 ) -> None:
-    """Write the results to ``output`` or stdout; then exit 1 if any row failed (or
-    there is none)."""
-    if not results:
+    """Write the rows to ``output`` or stdout, those finished before Ctrl-C included;
+    then exit 130 if interrupted, 1 if any row failed (or there is none)."""
+    results = run.results
+    if not results and run.interrupted_at is None:
         click.echo("No samples successfully classified", err=True)
         sys.exit(EXIT_INPUT_FAILED)
     output_text = format_output(results, output_format)
@@ -378,6 +371,13 @@ def _write_results(
             click.echo(f"Results written to: {output}", err=True)
     else:
         click.echo(output_text)
+    if run.interrupted_at is not None:
+        click.echo(
+            f"Interrupted while reading {run.interrupted_at}: {run.not_finished} of {inputs} "
+            f"inputs not finished; the {len(results)} rows finished were written",
+            err=True,
+        )
+        sys.exit(EXIT_INTERRUPTED)
     failed = sum(1 for r in results if r.status == STATUS_ERROR)
     if failed:
         click.echo(f"{failed} of {len(results)} rows could not be classified", err=True)

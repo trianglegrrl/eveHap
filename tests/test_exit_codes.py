@@ -157,7 +157,7 @@ def test_an_interrupt_exits_130(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     def interrupted(*args: object) -> list:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("evehap.cli.classify_file", interrupted)
+    monkeypatch.setattr("evehap.inputs.file_results", interrupted)
     assert _run(str(_good_hsd(tmp_path))).exit_code == 130
 
 
