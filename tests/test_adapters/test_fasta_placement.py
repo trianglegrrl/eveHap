@@ -69,6 +69,47 @@ def test_a_rotated_genome_starts_where_it_starts() -> None:
     assert place(turned, REF) == (rotated, 8000, (REVERSE_COMPLEMENTED, ROTATED))
 
 
+#: Rotations near the origin from either side, a few and many bases (review-p B4 probe:
+#: a genome rotated by 1-50 was read as given, giving 1-50d and an insertion at 16569)
+ROTATIONS = (1, 2, 10, 49, 50, 51, 8000, 16540, 16568)
+
+
+@pytest.mark.parametrize("turn", [False, True], ids=["forward", "reverse-complement"])
+@pytest.mark.parametrize("shift", ROTATIONS)
+def test_a_genome_rotated_by_any_amount_reads_like_the_genome(
+    tmp_path: Path, shift: int, turn: bool
+) -> None:
+    forward = _profile(tmp_path, GENOME)
+    rotated = GENOME[shift:] + GENOME[:shift]
+    profile = _profile(tmp_path, reverse_complement(rotated) if turn else rotated)
+    assert sorted(profile.get_variants()) == sorted(forward.get_variants())
+    assert profile.insertions == forward.insertions
+    assert profile.covered_positions == forward.covered_positions
+    assert ROTATED in profile.input_warnings
+
+
+def test_a_rotated_genome_with_a_deletion_after_its_start_is_rotated_at_its_start(
+    tmp_path: Path,
+) -> None:
+    """The anchors before 8281-8289d say the record starts at 8000, the more numerous
+    ones after it say 8009: the first anchor agreeing with them within the indel slack
+    gives the start."""
+    deleted = REF[:8280] + REF[8289:]
+    forward = _profile(tmp_path, deleted)
+    profile = _profile(tmp_path, deleted[8000:] + deleted[:8000])
+    assert sorted(profile.get_variants()) == sorted(forward.get_variants())
+    assert {pos for pos, _, alt in forward.get_variants() if alt == "-"} == set(range(8281, 8290))
+
+
+@pytest.mark.parametrize(
+    "record",
+    [REF[24:], REF[:-30], "ACGTA" + REF, REF + "TTGCA", REF[3000:5000] + REF[4970:6000]],
+    ids=["trimmed-start", "trimmed-end", "junk-prefix", "junk-suffix", "duplication"],
+)
+def test_a_genome_that_does_not_cross_the_origin_is_not_rotated(record: str) -> None:
+    assert place(record, REF) == (record, 0, ())
+
+
 def test_a_record_without_anchors_is_read_as_given() -> None:
     masked = "".join("N" if i % 2 else base for i, base in enumerate(REF))
     assert place(masked, REF) == (masked, 0, ())
