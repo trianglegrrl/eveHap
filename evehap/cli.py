@@ -74,6 +74,10 @@ BUNDLED_TREE_RCRS: Path = Path(TREE_TYPES["rcrs"]["tree"])
 BUNDLED_REFERENCE: Path = Path(TREE_TYPES["rcrs"]["reference"])
 DEFAULT_WEIGHTS: Path = Path(TREE_TYPES["rsrs"]["weights"])
 
+#: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
+#: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)
+REFERENCE_ERRORS = (OSError, ValueError, IndexError)
+
 
 def _validate_method(ctx: click.Context, param: click.Parameter, value: str) -> str:
     """Accept METHODS; say why ``traversal`` is refused (TASKS.md A5)."""
@@ -327,7 +331,9 @@ def _load_phylotree(
             click.echo(f"Using reference: {Path(reference_path).name}", err=True)
             description = TREE_TYPES[tree_type]["description"]
             click.echo(f"Tree type: {tree_type} ({description})", err=True)
-    except Exception as e:
+    except Exception as e:  # boundary (B10): any tree that fails to load exits 3, and the
+        # parsers raise many types for a bad file (ParseError, ValueError, KeyError,
+        # AttributeError for a list-valued JSON, RecursionError for a deep one)
         click.echo(f"Error loading phylotree {tree_path}: {e}", err=True)
         click.echo("", err=True)
         click.echo("Make sure the tree file is valid XML or JSON format.", err=True)
@@ -342,7 +348,7 @@ def _load_reference_sequence(reference_path: str) -> str:
     try:
         with pysam.FastaFile(reference_path) as fasta:
             return str(fasta.fetch(fasta.references[0]))
-    except Exception as e:
+    except REFERENCE_ERRORS as e:
         click.echo(f"Error loading reference {reference_path}: {e}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
 
@@ -487,7 +493,8 @@ def info(input_file: str, reference: Optional[str]) -> None:
         variants = profile.get_variants()
         click.echo(f"Variants from reference: {len(variants)}")
 
-    except Exception as e:
+    except Exception as e:  # boundary (B10), as classify's per-file catch: any file that
+        # fails to read exits 1 with its reason, not a traceback
         click.echo(f"Error reading file: {e}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
 

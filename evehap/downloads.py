@@ -4,6 +4,7 @@ Moved out of ``evehap.cli`` unchanged (TASKS.md I8); ``evehap.cli`` registers th
 and re-exports the names below.
 """
 
+import http.client
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -12,6 +13,11 @@ import click
 
 # Where get_resource_path looks by default: the package's data directory, as evehap.cli's
 DATA_DIR = Path(__file__).parent / "data"
+
+#: What a download raises: no network, an HTTP error or a file not written (OSError,
+#: URLError included), a broken response (HTTPException) or a bad URL or size header
+#: (ValueError) (TASKS.md B10)
+DOWNLOAD_ERRORS = (OSError, http.client.HTTPException, ValueError)
 
 # Download resources configuration
 # Note: 'dest' is relative path within the download directory
@@ -103,7 +109,7 @@ def _get_remote_metadata(url: str) -> dict:
                 "content_length": response.headers.get("Content-Length"),
                 "etag": response.headers.get("ETag"),
             }
-    except Exception:
+    except DOWNLOAD_ERRORS:  # no metadata: the download itself reports the failure
         return {}
 
 
@@ -311,7 +317,7 @@ def download(
         except urllib.error.URLError as e:
             click.echo(f"  ✗ Failed: {e}", err=True)
             click.echo("     Check your network connection and try again.", err=True)
-        except Exception as e:
+        except DOWNLOAD_ERRORS as e:
             click.echo(f"  ✗ Error: {e}", err=True)
 
     # Show summary

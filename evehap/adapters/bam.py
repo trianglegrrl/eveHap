@@ -39,6 +39,10 @@ _RCRS_SEQUENCE: Optional[str] = None
 #: Placeholder distance for a base no read showed
 _NO_READ = 1 << 30
 
+#: What pysam raises for a file or region it cannot read: unreadable or truncated
+#: (OSError) or a region, contig or index it refuses (ValueError) (TASKS.md B10)
+PYSAM_READ_ERRORS = (OSError, ValueError)
+
 
 def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int) -> bool:
     """Whether a read counts in the consensus: a mapped primary alignment at the mapping
@@ -224,7 +228,7 @@ class BAMAdapter(InputAdapter):
                         effective_base_quality = 15
                         effective_mapping_quality = 15
                     # Otherwise use provided thresholds
-                except Exception:
+                except PYSAM_READ_ERRORS:
                     # If estimation fails, use provided thresholds
                     pass
 
@@ -335,7 +339,7 @@ class BAMAdapter(InputAdapter):
                         quality_threshold=base_qual_threshold,
                         read_callback=lambda read: _is_vote(read, map_qual_threshold),
                     )
-                except Exception as e:
+                except PYSAM_READ_ERRORS as e:
                     raise ValueError(f"Failed to count coverage for {mt_contig}: {e}") from e
 
                 # coverage is a tuple of 4 arrays: (A, C, G, T)
@@ -426,7 +430,7 @@ class BAMAdapter(InputAdapter):
                     if contig in fasta.references:
                         result: str = fasta.fetch(contig)
                         return result
-            except Exception:
+            except PYSAM_READ_ERRORS:  # unreadable reference: the data gives the bases
                 pass
 
         # Otherwise return None - we'll infer from the data

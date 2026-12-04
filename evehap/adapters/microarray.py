@@ -101,7 +101,7 @@ class MicroarrayAdapter(InputAdapter):
 
                     break
 
-        except Exception:
+        except OSError:  # unreadable (a directory, no permission); decoding ignores errors
             pass
 
         return None
