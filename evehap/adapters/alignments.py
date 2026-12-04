@@ -201,7 +201,9 @@ def open_alignments(
 
     Only errors raised while a record is decoded (a pysam iterator's ``__next__``) inside
     the ``with`` block are translated, so finish iterating inside the block: an iterator
-    consumed after it gets htslib's raw OSError, and the temporary FASTA is gone.
+    consumed after it gets htslib's raw OSError, and the temporary FASTA is gone. Read
+    only the yielded handle inside the block: another damaged pysam file decoded there
+    would be reported as this file's decoding error.
 
     Args:
         path: BAM or CRAM file

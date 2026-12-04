@@ -61,17 +61,43 @@ Classify mtDNA haplogroup from input files.
 evehap classify [OPTIONS] INPUT_FILES...
 
 Options:
-  --tree TEXT                     REQUIRED: 'rsrs', 'rcrs', or path to tree file
-  --reference TEXT                REQUIRED: 'rcrs' or path to reference FASTA
+  --tree-type [rcrs|rsrs]         REQUIRED: Phylotree type to use (rcrs=modern, rsrs=ancient DNA)
+                                  [required]
   --format TEXT                   Input format (auto, bam, vcf, fasta, hsd, microarray)
-  -o, --output PATH               Output file (default: stdout)
-  --output-format [json|tsv|text] Output format
-  --sample-id TEXT                Sample ID for multi-sample VCF/HSD files
-  --damage-filter                 Apply ancient DNA damage filtering
-  --method TEXT                   kulczynski (auto means the same; traversal was
-                                  removed in 1.0.0)
+  -o, --output FILE               Output file (default: stdout); its directory must exist and be
+                                  writable
+  --output-format [json|tsv|text]
+                                  Output format
+  --tree TEXT                     Override phylotree file path (default: auto-select based on
+                                  --tree-type)
+  --reference TEXT                Override reference FASTA path (default: bundled rCRS)
+  --damage-filter                 BAM/CRAM only: ignore read bases within 3 of a read end that may
+                                  be ancient DNA deamination, in the read's own orientation: a T at
+                                  the 5' end and an A at the 3' end (double-stranded library, the
+                                  default), or a T at either end (--library-type single-stranded).
+                                  Distances from a read end count soft-clipped bases as part of the
+                                  read
+  --library-type [double-stranded|single-stranded]
+                                  With --damage-filter: double-stranded (default; T at a read's 5'
+                                  end, A at its 3' end) or single-stranded (T near both ends of the
+                                  read as sequenced)
+  --method TEXT                   Classification method: kulczynski (auto means the same; traversal
+                                  was removed in 1.0.0)
+  --min-depth INTEGER RANGE       BAM/CRAM only: reads needed to call a position (default 1)  [x>=1]
+  --min-major-fraction FLOAT RANGE
+                                  BAM/CRAM only: share of the reads the commonest base needs for a
+                                  call (default 0.9). Below 1.0, one read disagreeing with all the
+                                  others is also tolerated from 4 reads up, whatever the share; at
+                                  1.0 every read must agree. A site not called (a tie, or more
+                                  discordant reads than this allows) is reported as heteroplasmic
+                                  and not scored  [0.5<x<=1.0]
   --top-n INTEGER                 Number of alternatives to report
+  --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA
+                                  (default: every sample, one row each, in file order)
+  --include-filtered              VCF: also read records whose FILTER is not PASS (skipped by
+                                  default)
   -q, --quiet                     Suppress progress output
+  --help                          Show this message and exit.
 ```
 
 **Tree Options:**

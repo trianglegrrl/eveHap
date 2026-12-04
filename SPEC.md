@@ -776,7 +776,7 @@ pysam>=0.21.0          # BAM/CRAM handling
 pyfaidx>=0.7.0         # FASTA indexing
 numpy>=1.24.0          # Numerical operations
 pandas>=2.0.0          # Data handling
-click>=8.0.0           # CLI framework
+click>=8.2             # CLI framework
 ```
 
 ### 10.2 Development Dependencies

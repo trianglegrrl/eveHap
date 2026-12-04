@@ -592,6 +592,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `cli.py:387-389`: a missing directory or a directory as `-o` raises after classification; existing files
   are replaced without notice; the write is not atomic and has no trailing newline. Fix: validate first,
   write to a temp file and `os.replace`.
+  _Note 2026-12-03 (a-fix-km):_ B18 duplicates this task (missing directory, `-o` a directory); both are
+  kept. A directory that is not writable, or an existing file that is not, is now refused when `-o` is
+  parsed too (exit 2, review-m). Still open here: replacing a file without notice, atomic write, newline.
 - [ ] **B8** Format detection is by extension only _(PD, AI; reviewer-verified)_  
   `cli.py:128-151`: `.bcf`, `.fas`, `.fasta.gz`, `.vcf.bgz`, `.sam` are unknown; every `.txt`/`.csv` is a
   microarray; `--format bogus` is accepted. Fix: sniff content; `click.Choice`.
@@ -681,6 +684,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   a directory that does not exist, or `-o` naming a directory, is a click usage error (exit 2) naming
   the path, before the classifier loads; nothing is created. A write that fails later is a
   `click.FileError` naming the path (exit 1).
+  _Note 2026-12-03 (a-fix-km, review-m):_ duplicates B7 (both kept). `-o` into a directory that is not
+  writable, or onto a file that is not, is now a usage error before any work (`os.access`; the test is
+  skipped as root). A write that still fails says "Could not write <path>: <reason>" (exit 1), not
+  click's "Could not open file".
 
 ## C. Validation
 
@@ -1041,6 +1048,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **L5** sdist contents _(SR; reviewer-verified)_  
   No `MANIFEST.in`: the sdist has 2 test files and no fixtures, and `pytest` passes there on 23 tests.
   Ship what the tests read, with a test that guards it.
+  _Note 2026-12-03 (a-fix-km, review-k 9):_ chose the other way for now: `MANIFEST.in` prunes `tests/`,
+  so the sdist is the package alone (the stray test files had grown to 7). Shipping a working suite
+  would mean shipping the repository's 6.9 MB `data/` and `tests/` helpers too; owner to confirm.
+  Checked with a real `uv build`: sdist has no tests/, the wheel built from it has the same 52 files.
 - [ ] **L6** CI _(SR, PD, AI; reviewer-verified)_  
   Zero recorded runs; mypy fails once dependencies are installed; coverage is uploaded from a file nothing
   writes; Ubuntu only; unpinned tools; actions pinned to tags; no `permissions:` block.

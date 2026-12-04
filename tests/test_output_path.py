@@ -5,6 +5,7 @@ FileNotFoundError traceback. The path is now checked when the option is parsed, 
 any work, and a write that still fails is a click error naming the path.
 """
 
+import os
 from pathlib import Path
 
 import click
@@ -49,9 +50,44 @@ def test_a_good_output_path_is_written(tmp_path: Path) -> None:
     assert "H2a2a1" in output.read_text()
 
 
+AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+READ_ONLY_DIRECTORY = 0o500
+READ_ONLY_FILE = 0o444
+
+
+@pytest.mark.skipif(AS_ROOT, reason="root writes whatever the permissions say")
+@pytest.mark.parametrize("where", ["read-only-directory", "read-only-file"])
+def test_an_unwritable_output_path_is_refused_before_any_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    """A path that cannot be written was found only after every sample was classified
+    (review-m): it is a usage error before any work, like a missing directory."""
+    if where == "read-only-directory":
+        directory = tmp_path / "ro"
+        directory.mkdir()
+        directory.chmod(READ_ONLY_DIRECTORY)
+        output = directory / "out.tsv"
+    else:
+        output = tmp_path / "ro.tsv"
+        output.write_text("kept")
+        output.chmod(READ_ONLY_FILE)
+    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    try:
+        result = _classify(output)
+    finally:
+        output.parent.chmod(0o700)
+    assert result.exit_code == USAGE_ERROR, result.output
+    error_lines = [line for line in result.output.splitlines() if line.startswith("Error")]
+    assert len(error_lines) == 1 and str(output) in error_lines[0]
+    assert "not writable" in error_lines[0]
+
+
 def test_a_write_that_fails_later_is_a_click_error_naming_the_path(tmp_path: Path) -> None:
-    """The directory can vanish between the check and the write."""
+    """The directory can vanish between the check and the write. The file was never
+    opened for the user to see, so the message says it could not be written."""
     output = tmp_path / "gone" / "out.tsv"
-    with pytest.raises(click.FileError) as err:
+    with pytest.raises(click.ClickException) as err:
         write_output(str(output), "text")
-    assert str(output) in err.value.format_message()
+    message = err.value.format_message()
+    assert str(output) in message
+    assert message.startswith("Could not write") and "Could not open" not in message

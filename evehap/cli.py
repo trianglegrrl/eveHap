@@ -107,7 +107,7 @@ def main() -> None:
     "-o",
     type=click.Path(dir_okay=False),
     callback=check_output_path,
-    help="Output file (default: stdout); its directory must exist",
+    help="Output file (default: stdout); its directory must exist and be writable",
 )
 @click.option(
     "--output-format",
