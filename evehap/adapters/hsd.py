@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, List, Optional
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
-from evehap.adapters.samples import select_samples
+from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.polys import DELETED
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -347,10 +347,7 @@ class HSDAdapter(InputAdapter):
         """The sample's profile, or ``error`` or the reason its line cannot be read."""
         if error is not None:
             return SampleProfile(sample_id, error=error)
-        try:
-            return SampleProfile(sample_id, self._profile(sample_id, sample_data))
-        except ValueError as e:
-            return SampleProfile(sample_id, error=str(e))
+        return read_sample(sample_id, lambda: self._profile(sample_id, sample_data))
 
     def _profile(self, target_id: str, sample_data: Dict) -> AlleleProfile:
         """The profile of one HSD line's sample.

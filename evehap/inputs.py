@@ -15,10 +15,12 @@ from evehap.adapters.base import SampleProfile
 from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.microarray import MicroarrayAdapter
+from evehap.adapters.samples import describe_error
 from evehap.adapters.vcf import VCFAdapter
 from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import CANNOT_TELL, fit_library
+from evehap.core.profile import AlleleProfile
 from evehap.output.result import HaplogroupResult, format_confidence
 
 # Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
@@ -97,6 +99,11 @@ def get_adapter(
 #: pysam's included), not alignments, no rCRS contig or not decodable (ValueError)
 FIT_ERRORS = (OSError, ValueError)
 
+#: What a file that cannot be read raises: missing or unreadable (OSError, pysam's
+#: included), or not the format it claims (ValueError). Any other exception from a file
+#: is a bug, and its row says "unexpected error" (``describe_error``)
+FILE_ERRORS = (OSError, ValueError)
+
 
 def classify_file(
     input_file: str,
@@ -124,8 +131,9 @@ def classify_file(
         adapter = get_adapter(fmt, *adapter_args)
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
             results.append(_classify_sample(input_file, sample, classifier, dmg_filter, quiet))
-    except Exception as e:
-        message = str(e) if input_file in str(e) else f"{input_file}: {e}"
+    except Exception as e:  # the file: OSError and ValueError are bad inputs, others bugs
+        reason = describe_error(e, FILE_ERRORS)
+        message = reason if input_file in reason else f"{input_file}: {reason}"
         results.append(_failed(input_file, message))
     return results
 
@@ -143,11 +151,27 @@ def _classify_sample(
     dmg_filter: Optional[DamageFilter],
     quiet: bool,
 ) -> HaplogroupResult:
-    """Classify one sample of ``input_file``, or its failed row if it could not be read."""
-    if sample.profile is None:
-        message = f"{input_file}: sample {sample.sample_id!r}: {sample.error}"
-        return _failed(sample.sample_id, message)
-    result = classifier.classify(sample.profile)
+    """Classify one sample of ``input_file``, or its failed row if it could not be read
+    or classified. An exception while classifying fails this sample only (TASKS.md B3);
+    not being a bad input, it is reported as an unexpected error."""
+    error = sample.error
+    if sample.profile is not None:
+        try:
+            return _classified(input_file, sample.profile, classifier, dmg_filter, quiet)
+        except Exception as e:  # per sample: the others go on
+            error = describe_error(e)
+    return _failed(sample.sample_id, f"{input_file}: sample {sample.sample_id!r}: {error}")
+
+
+def _classified(
+    input_file: str,
+    profile: AlleleProfile,
+    classifier: Classifier,
+    dmg_filter: Optional[DamageFilter],
+    quiet: bool,
+) -> HaplogroupResult:
+    """The classified row of one sample's profile, with its progress lines."""
+    result = classifier.classify(profile)
     if dmg_filter is not None:
         warn_on_library_mismatch(input_file, dmg_filter.library, result, quiet)
     if not quiet:

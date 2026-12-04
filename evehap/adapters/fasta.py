@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, Optional, Tuple
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
-from evehap.adapters.samples import select_samples
+from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -418,10 +418,7 @@ class FASTAAdapter(InputAdapter):
         """The sequence's profile, or ``error`` or the reason it cannot be read."""
         if error is not None:
             return SampleProfile(sample_id, error=error)
-        try:
-            return SampleProfile(sample_id, self._profile(sample_id, sequence))
-        except ValueError as e:
-            return SampleProfile(sample_id, error=str(e))
+        return read_sample(sample_id, lambda: self._profile(sample_id, sequence))
 
     def _check_paths(self, file_path: str) -> None:
         """Raise FileNotFoundError if the FASTA or the reference does not exist."""

@@ -24,7 +24,7 @@ import pysam
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
-from evehap.adapters.samples import SelectedSample, select_samples
+from evehap.adapters.samples import SelectedSample, describe_error, select_samples
 from evehap.adapters.vcf_callers import caller_from_header
 from evehap.adapters.vcf_calls import (
     HETEROPLASMIC,
@@ -251,8 +251,17 @@ class VCFAdapter(InputAdapter):
         filtered, out_of_range = self._read_records(vcf, mt_contig, caller, states)
         for state in states:
             if state.error is None:
-                self._finish(state, caller, filtered, out_of_range)
+                self._finish_state(state, caller, filtered, out_of_range)
         return states
+
+    def _finish_state(
+        self, state: _SampleState, caller: str, filtered: int, out_of_range: int
+    ) -> None:
+        """``_finish`` the sample; if it raises, set the sample's error, not the batch's."""
+        try:
+            self._finish(state, caller, filtered, out_of_range)
+        except Exception as e:  # per sample: the others go on (TASKS.md B3)
+            state.error = describe_error(e)
 
     def _new_profile(self, sample_id: str) -> AlleleProfile:
         """An empty profile for a sample, before its records are read."""
@@ -301,15 +310,15 @@ class VCFAdapter(InputAdapter):
 
     def _read_state(self, record: pysam.VariantRecord, caller: str, state: _SampleState) -> None:
         """Apply one record's call for the sample; a record the sample's call cannot be
-        read from sets its error."""
+        read from sets its error (``describe_error``: a bug is named as one)."""
         try:
             sample = record.samples[state.index]
             if self._read_sample(
                 record, sample, caller, state.profile, state.variant_positions, state.refused
             ):
                 state.called += 1
-        except ValueError as e:
-            state.error = str(e)
+        except Exception as e:  # per sample: the others go on (TASKS.md B3)
+            state.error = describe_error(e)
 
     def _finish(self, state: _SampleState, caller: str, filtered: int, out_of_range: int) -> None:
         """Add the sample's merged calls to its profile, with the record counts.

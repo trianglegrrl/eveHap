@@ -6,10 +6,45 @@ whose id occurs more than once is not classified: its rows could not be told apa
 """
 
 from collections import Counter
-from typing import List, NamedTuple, Optional, Sequence
+from typing import TYPE_CHECKING, Callable, List, NamedTuple, Optional, Sequence
+
+from evehap.adapters.base import SampleProfile
+
+if TYPE_CHECKING:
+    from evehap.core.profile import AlleleProfile
 
 # How many of a file's sample ids to quote in an error message
 SAMPLES_SHOWN_IN_ERRORS = 5
+
+#: What a bad input raises: its message is the reason, said as it is. Anything else
+#: raised while a sample is read or classified is a bug in eveHap (see describe_error)
+INPUT_ERRORS = (ValueError,)
+
+#: The start of the reason given for an exception that is not INPUT_ERRORS
+UNEXPECTED_ERROR = "unexpected error"
+
+
+def describe_error(error: Exception, input_errors: tuple = INPUT_ERRORS) -> str:
+    """Why a sample or file failed: the message of an ``input_errors`` exception; for
+    any other, "unexpected error <Type>: <message>", so that a bug is not taken for a bad
+    input (TASKS.md B3)."""
+    if isinstance(error, input_errors):
+        return str(error) or type(error).__name__
+    return f"{UNEXPECTED_ERROR} {type(error).__name__}: {error} (a bug in eveHap; please report it)"
+
+
+def read_sample(sample_id: str, read: Callable[[], "AlleleProfile"]) -> SampleProfile:
+    """The sample's profile from ``read()``, or the failed sample if it raises.
+
+    Every Exception is caught here, one sample at a time, so that a sample that fails
+    does not stop the file: the samples after it are still read (TASKS.md B3). The
+    reason says whether it was a bad input or a bug (``describe_error``).
+    KeyboardInterrupt and SystemExit are not caught.
+    """
+    try:
+        return SampleProfile(sample_id, read())
+    except Exception as e:  # per sample: the row names the type unless it is a bad input
+        return SampleProfile(sample_id, error=describe_error(e))
 
 
 class SelectedSample(NamedTuple):
