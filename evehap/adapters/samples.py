@@ -16,7 +16,7 @@ class SelectedSample(NamedTuple):
     """One sample to report: its place among the file's samples, its id, and why it
     cannot be classified (None if it can)."""
 
-    index: int
+    file_index: int
     sample_id: str
     error: Optional[str]
 
@@ -42,8 +42,8 @@ def select_samples(
         )
     counts = Counter(sample_ids)
     return [
-        SelectedSample(index, sample_id, _duplicate_error(counts[sample_id]))
-        for index, sample_id in enumerate(sample_ids)
+        SelectedSample(file_index, sample_id, _duplicate_error(counts[sample_id]))
+        for file_index, sample_id in enumerate(sample_ids)
         if wanted is None or sample_id == wanted
     ]
 

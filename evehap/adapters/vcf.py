@@ -209,7 +209,7 @@ class VCFAdapter(InputAdapter):
 
     def _read_batch(self, file_path: str, batch: Sequence[SelectedSample]) -> List[SampleProfile]:
         """The profiles of ``batch``, from one pass over the records."""
-        wanted = [(s.index, s.sample_id) for s in batch if s.error is None]
+        wanted = [(s.file_index, s.sample_id) for s in batch if s.error is None]
         with _open_vcf(file_path) as vcf:
             states = iter(self._read_profiles(vcf, wanted))
         reads = []

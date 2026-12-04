@@ -332,7 +332,7 @@ class HSDAdapter(InputAdapter):
         if not Path(file_path).exists():
             raise FileNotFoundError(f"HSD file not found: {file_path}")
         ids = [sample_id for sample_id, _ in self._hsd_entries(file_path)]
-        selected = {s.index: s for s in select_samples(file_path, ids, self.sample_id)}
+        selected = {s.file_index: s for s in select_samples(file_path, ids, self.sample_id)}
         for index, (sample_id, sample_data) in enumerate(self._hsd_entries(file_path)):
             chosen = selected.get(index)
             if chosen is not None:
