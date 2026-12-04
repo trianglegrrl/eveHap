@@ -27,6 +27,7 @@ from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENC
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     LIBRARY_MISMATCH,
+    SINGLE_SAMPLE_FORMATS,
     Run,
     classify_file,
     classify_inputs,
@@ -470,8 +471,11 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
     try:
         adapter = get_adapter(fmt, reference)
+        samples = _sample_count(adapter, fmt, input_file)
         profile = adapter.extract_profile(input_file)
 
+        shown = " (the lines below describe the first; classify reads every sample)"
+        click.echo(f"Samples: {samples}{shown if samples > 1 else ''}")
         click.echo(f"Sample ID: {profile.sample_id}")
         click.echo(f"Positions covered: {len(profile.covered_positions):,}")
         click.echo(f"Coverage: {coverage_text(profile.reported_coverage())}")
@@ -486,6 +490,16 @@ def info(input_file: str, reference: Optional[str]) -> None:
     except Exception as e:
         click.echo(f"Error reading file: {e}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
+
+
+def _sample_count(adapter: Any, fmt: str, input_file: str) -> int:
+    """How many samples ``input_file`` holds: 1 for a format with one per file, the
+    header's for a VCF or HSD, the sequences read for a FASTA."""
+    if fmt in SINGLE_SAMPLE_FORMATS:
+        return 1
+    if hasattr(adapter, "list_samples"):
+        return len(adapter.list_samples(input_file))
+    return sum(1 for _ in adapter.extract_profiles(input_file))
 
 
 def _tree_info(path: Path) -> None:
