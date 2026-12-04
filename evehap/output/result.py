@@ -63,6 +63,11 @@ QC_WARNINGS = {
         "tree knows (an outgroup or archaic sequence, another species, a mixture) - no "
         "haplogroup called"
     ),
+    "ROOT_PARTLY_SHOWN": (
+        "The call is the root, but only some of the sites that confirm it (sites of the "
+        "branches just below it that their descendants keep) were observed: its confidence "
+        "and quality are capped below high, as for a backed-off call"
+    ),
     "NO_SUPPORTED_NODE": (
         "No haplogroup on the best-scoring path has an observed defining site, or the "
         "path reached the root and it is not confirmed (fewer than two sites of a branch "

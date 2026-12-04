@@ -59,6 +59,9 @@ BACKED_OFF_MAX_CONFIDENCE = round(HIGH_QUALITY_SCORE - CONFIDENCE_PRINT_STEP, CO
 
 #: Warning of an NA from the back-off: no supported node, or a root not confirmed
 NO_SUPPORTED_NODE = "NO_SUPPORTED_NODE"
+#: Warning of a root call confirmed at only some of the kept sites of the branches just
+#: below it, and so capped as a backed-off call is (TASKS.md A26, ``_partly_shown_root``)
+ROOT_PARTLY_SHOWN = "ROOT_PARTLY_SHOWN"
 
 #: Mean read depth below which LOW_DEPTH is raised; coverage below which LOW_COVERAGE is
 LOW_DEPTH = 10
@@ -140,7 +143,8 @@ def placed_result(
     backed_off = called not in placement.tied
     score = backed_off_score(own, scores[0][1]) if backed_off else node_score
     confidence = round(coverage_adjusted(score, profile.coverage_fraction()), CONFIDENCE_DECIMALS)
-    capped = backed_off or _partly_shown_root(placement)
+    partly_shown = _partly_shown_root(placement)
+    capped = backed_off or partly_shown
     if capped:
         confidence = min(confidence, BACKED_OFF_MAX_CONFIDENCE)
     # From the coverage-adjusted value, so low coverage is never "high" (TASKS.md G1)
@@ -154,7 +158,7 @@ def placed_result(
         alternative_haplogroups=[s for s in scores[:5] if s[0] != called][:4],
         coverage_fraction=profile.reported_coverage(),
         mean_depth=profile.mean_depth(),
-        warnings=_warnings(profile),
+        warnings=[*_warnings(profile), *([ROOT_PARTLY_SHOWN] if partly_shown else [])],
     )
     _describe_mutations(result, tree, node, profile)
     if backed_off:

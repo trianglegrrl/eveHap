@@ -501,6 +501,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   "Best-scoring" and "Back-off stopped at" (260524b; review-j F6); the row is built whole. review-j's
   surviving mutants (own-state clause, weak support, weak=None, check_library) are killed (1eeda93).
   25 review-c + 8 review-g sets x 2 trees: no call changes in any of these commits.
+  _Note 2026-12-04 (a-root-fix3, review-l):_ a root call capped because it is shown at only some of its
+  kept sites (0.899, "medium") now carries the new warning `ROOT_PARTLY_SHOWN` (QC_WARNINGS, README), in
+  every format; nothing else on the row changes.
 - [ ] **A27** The damage estimate ignores base quality; the adapter uses Q20 _(a-damage2; reproduced)_  
   `damage.py` `_DamageCounts.add_read` counts every aligned base. A synthetic BAM whose reads all start
   with a Q2 `T` at a reference C reads 100% C>T, verdict ancient; the BAM adapter drops those bases.

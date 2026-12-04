@@ -36,7 +36,9 @@ from evehap.core.backoff import (
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.reported import ROOT_PARTLY_SHOWN
 from evehap.core.roots import rcrs_sequence
+from evehap.output.result import QC_WARNINGS
 from tests.truth.haplotype import all_haplotypes
 
 ROOTS = {"rcrs": "mt-MRCA", "rsrs": "mtMRCA"}
@@ -320,6 +322,7 @@ def test_the_full_rsrs_is_the_root_with_high_quality(tree_type):
     rsrs = all_haplotypes(tree_type)[ROOTS[tree_type]].sequence()
     result = _classifier(tree_type).classify(_full(rsrs))
     assert (result.haplogroup, result.quality) == (ROOTS[tree_type], "high")
+    assert ROOT_PARTLY_SHOWN not in result.warnings
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
@@ -333,3 +336,7 @@ def test_a_root_shown_at_only_some_kept_sites_is_not_high(tree_type):
     assert result.haplogroup == ROOTS[tree_type]
     assert result.quality == "medium"
     assert result.confidence < 0.9
+    # The cap is explained, in every format, by its own warning
+    assert ROOT_PARTLY_SHOWN in result.warnings
+    assert "BACKED_OFF" not in result.warnings
+    assert ROOT_PARTLY_SHOWN in QC_WARNINGS
