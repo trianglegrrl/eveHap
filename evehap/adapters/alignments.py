@@ -136,7 +136,16 @@ def find_rcrs_contig(
         return candidates[0] if candidates else None
     for contig in candidates:
         refusal = refusals[contig]
-        if refusal is not None and _has_reads(bam, contig):
+        if refusal is None:
+            continue
+        reads = _has_reads(bam, contig)
+        if reads is None:
+            raise ValueError(
+                f"{refusal} The file has no index, so whether any read is on {contig!r} cannot "
+                f"be told, and the rCRS contig {accepted[0]!r} beside it is not read: index "
+                "the file (samtools index) and run again."
+            )
+        if reads:
             raise ValueError(
                 f"{refusal} {contig!r} holds reads, so the rCRS contig {accepted[0]!r} "
                 "beside it is not read instead."
@@ -153,12 +162,12 @@ def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
     return None
 
 
-def _has_reads(bam: pysam.AlignmentFile, contig: str) -> bool:
+def _has_reads(bam: pysam.AlignmentFile, contig: str) -> Optional[bool]:
     """Whether any read is aligned to ``contig``: the index is asked for its first
     record. A CRAM is read with htslib's reference lookup off: if the index has a slice
     on the contig, decoding it without the contig's reference fails (OSError), which
-    says that it holds reads. A file without an index cannot be asked: True, so that the
-    contig is refused rather than passed over unseen.
+    says that it holds reads. A file without an index cannot be asked: None (reading
+    the whole file to find out would cost as much as a genome's worth of reads).
     """
     try:
         if not bam.is_cram:
@@ -166,7 +175,7 @@ def _has_reads(bam: pysam.AlignmentFile, contig: str) -> bool:
         with _no_reference_lookup():
             return next(bam.fetch(contig), None) is not None
     except ValueError:  # pysam: fetch called on a file without an index
-        return True
+        return None
     except OSError:  # htslib: a CRAM slice on the contig that cannot be decoded
         return True
 

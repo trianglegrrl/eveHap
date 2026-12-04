@@ -153,3 +153,24 @@ def test_damage_refuses_reads_on_the_refused_contig(tmp_path: Path, kind: str) -
 def test_a_cram_with_reads_on_the_rcrs_contig_only_is_still_read(tmp_path: Path) -> None:
     profile = BAMAdapter().extract_profile(_cram(tmp_path / "reads.cram", (1,)))
     assert len(profile.covered_positions) > 16000
+
+
+# Review-p: without an index, whether the refused contig holds reads cannot be told, and
+# "'chrM' holds reads ... Realign" was given even when only the rCRS contig had reads. The
+# refusal says to index the file instead.
+
+NO_INDEX = "has no index"
+
+
+@pytest.mark.parametrize("on", [(1,), (0,), (0, 1)], ids=["rcrs-only", "hg19-only", "both"])
+def test_an_unindexed_file_with_both_contigs_is_refused_until_indexed(
+    tmp_path: Path, on: tuple
+) -> None:
+    bam = _two_contig_bam(tmp_path / "reads.bam", on=on)
+    Path(f"{bam}.bai").unlink()
+    with pytest.raises(ValueError) as refused:
+        BAMAdapter().extract_profile(bam)
+    message = str(refused.value)
+    assert message.startswith(f"{bam}: ")
+    assert NO_INDEX in message and "samtools index" in message
+    assert "holds reads" not in message
