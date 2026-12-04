@@ -114,12 +114,14 @@ def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
     false variants (TASKS.md A18). A contig of rCRS's length without M5 is accepted.
 
     Raises:
-        ValueError: If the contig's length is not 16569, or its M5 is not rCRS's
+        ValueError: If the contig's length is not 16569, or its M5 is not rCRS's; the
+            message begins with the file's path (TASKS.md B17)
     """
+    path = os.fsdecode(bam.filename)
     length = bam.get_reference_length(contig)
     if length != MTDNA_LENGTH:
         raise ValueError(
-            f"The BAM's mtDNA contig {contig!r} is {length} bp, not {MTDNA_LENGTH} (rCRS, "
+            f"{path}: the mtDNA contig {contig!r} is {length} bp, not {MTDNA_LENGTH} (rCRS, "
             "NC_012920). Reads aligned to another mtDNA reference, such as hg19 chrM "
             "(Yoruba, NC_001807, 16571 bp), are shifted against rCRS. Realign to rCRS: "
             "chrM of hg38, or MT of GRCh37."
@@ -127,7 +129,7 @@ def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
     md5 = _header_md5(bam, contig)
     if md5 and md5 != rcrs_md5():
         raise ValueError(
-            f"The BAM's mtDNA contig {contig!r} has M5 {md5}, not rCRS's {rcrs_md5()}: it "
+            f"{path}: the mtDNA contig {contig!r} has M5 {md5}, not rCRS's {rcrs_md5()}: it "
             "is another sequence of rCRS's length. Realign to rCRS: chrM of hg38, or MT "
             "of GRCh37."
         )

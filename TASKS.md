@@ -660,6 +660,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **B17** The rCRS contig refusal does not name the file _(a-adapter; by reading)_  
   `check_rcrs_contig` says "The BAM's mtDNA contig 'chrM' has M5 ..." without the path, so with several
   inputs the user cannot tell which one was refused (seen on a CRAM written against another sequence).
+  _Progress (b-inputs, 2026-12-03):_ both refusals (length, M5) begin with the file's path, for BAM and
+  CRAM, from the adapter, `classify` and `evehap damage`; "The BAM's" became "the" (it is also said of a
+  CRAM). Since B6 `classify` named the file in its row anyway; the adapter and `damage` did not.
 - [ ] **B18** `classify -o` into a missing directory ends in a traceback _(lead; reproduced)_  
   The results were written with a bare `open` after every sample was classified: an uncaught
   FileNotFoundError, after all the work. `classify -o` is the only output-file option (`damage` writes
