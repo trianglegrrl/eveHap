@@ -18,7 +18,7 @@ from typing import List, Tuple
 import pytest
 from click.testing import CliRunner, Result
 
-from evehap.adapters.fasta import FASTAAdapter
+from evehap.adapters.fasta import FRAGMENT_END_MARGIN, FASTAAdapter
 from evehap.adapters.fasta_placement import (
     REVERSE_COMPLEMENTED,
     ROTATED,
@@ -116,7 +116,7 @@ def test_a_record_without_anchors_is_read_as_given() -> None:
     assert place("ACGTACGTACGT", REF) == ("ACGTACGTACGT", 0, ())
 
 
-# Fragments: only the positions a record aligns to are observed
+# Fragments: only the positions a record aligns to are observed, less the end margins
 
 
 def test_a_fragment_observes_only_its_own_positions(tmp_path: Path) -> None:
@@ -127,7 +127,8 @@ def test_a_fragment_observes_only_its_own_positions(tmp_path: Path) -> None:
 
 def test_a_middle_fragment_observes_only_its_own_positions(tmp_path: Path) -> None:
     profile = _profile(tmp_path, REF[6000:12000])
-    assert profile.covered_positions == set(range(6001, 12001))
+    margin = FRAGMENT_END_MARGIN
+    assert profile.covered_positions == set(range(6001 + margin, 12001 - margin))
 
 
 def test_fragments_of_one_genome_are_not_confident_full_coverage_rows(tmp_path: Path) -> None:
@@ -136,7 +137,8 @@ def test_fragments_of_one_genome_are_not_confident_full_coverage_rows(tmp_path: 
     rows, result = _rows(tmp_path, [(f"frag{k}", piece) for k, piece in enumerate(pieces)])
     assert [r["sample_id"] for r in rows] == ["frag0", "frag1", "frag2"]
     for row, piece in zip(rows, pieces, strict=True):
-        assert row["coverage_fraction"] == pytest.approx(len(piece) / len(REF), abs=0.002)
+        observed = len(piece) - 2 * FRAGMENT_END_MARGIN
+        assert row["coverage_fraction"] == pytest.approx(observed / len(REF), abs=0.002)
         assert "LOW_COVERAGE" in row["warnings"]
     assert result.stderr.count(FRAGMENT_NOTE) == 1
 
@@ -177,10 +179,11 @@ def test_turned_and_rotated_genomes_get_the_genomes_call(
 
 
 def test_a_control_region_read_across_the_origin(tmp_path: Path) -> None:
-    """16024-16569 then 1-576, as one record: every one of its positions is observed,
-    and no other."""
+    """16024-16569 then 1-576, as one record: every one of its positions but the end
+    margins is observed, and no other."""
     profile = _profile(tmp_path, REF[16023:] + REF[:576])
-    expected = set(range(16024, 16570)) | set(range(1, 577))
+    margin = FRAGMENT_END_MARGIN
+    expected = set(range(16024 + margin, 16570)) | set(range(1, 577 - margin))
     assert profile.covered_positions == expected
     assert not profile.get_variants()
     assert ROTATED in profile.input_warnings

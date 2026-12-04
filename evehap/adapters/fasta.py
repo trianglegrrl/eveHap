@@ -6,12 +6,13 @@ relative to the rCRS reference.
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Set, Tuple
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.fasta_placement import place
 from evehap.adapters.samples import read_sample, select_samples
+from evehap.core.indels import right_align_insertion
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -53,6 +54,16 @@ FRAGMENT_FRACTION = 0.5
 # (16569d). A shorter record is a fragment: aligned semi-globally, and the reference
 # positions beyond its ends are not observed (TASKS.md B4)
 COMPLETE_GENOME_SLACK = 50
+
+# Reference positions not observed at each end of a fragment. Its ends are free, so the
+# bases between an end and a nearby indel are cheaper to misplace than to open a gap for:
+# the 8281-8289 deletion read as reference from a record starting at 8271, or as 8279C
+# from one starting at 8270. Measured over fragments starting or ending 0-40 bases from
+# the common length variants (309.1C, 315.1C, 16193.1C, 8281-8289d, ...) and 200 random
+# indels of 1-10 bases (insertions as tandem duplications, the hardest kind): misreads
+# reached the 18th position from an end for the common variants and the 40th for a
+# 10-base duplication; with 40 none is left (17,138 fragments)
+FRAGMENT_END_MARGIN = 40
 
 
 class FASTAAdapter(InputAdapter):
@@ -240,7 +251,8 @@ class FASTAAdapter(InputAdapter):
         and creates observations for each covered reference position. For a
         ``fragment``, reference positions before the sample's first aligned base or
         after its last are not observed, and sample bases beyond them are not
-        insertions: the record does not reach there (TASKS.md B4).
+        insertions: the record does not reach there (TASKS.md B4); nor are the
+        FRAGMENT_END_MARGIN positions within each end, which may hide a nearby indel.
 
         Args:
             aligned_ref: Aligned reference sequence (with gaps)
@@ -319,15 +331,21 @@ class FASTAAdapter(InputAdapter):
                 source=self.format_name,
             )
 
+        margins = _end_margins(aligned_ref, first, last, rotation) if fragment else set()
         for obs in right_align_deleted(observed, rcrs_sequence()).values():
-            profile.add_observation(obs)
+            if obs.position not in margins:
+                profile.add_observation(obs)
         for anchor, bases in inserted.items():
-            if set(bases) <= INSERTED_BASES:
+            stored = _stored_anchor(anchor, bases)
+            if stored in margins:
+                continue  # in an end margin: not observed
+            if set(bases) <= INSERTED_BASES and stored % length + 1 not in margins:
                 # Stored at its 3'-most placement (see AlleleProfile.add_insertion)
                 profile.add_insertion(anchor, bases)
             else:
-                # An insertion with ambiguity codes: present, but its bases are unknown
-                profile.mark_unobserved(anchor)
+                # With ambiguity codes, or just before an end margin: present, but its
+                # bases are unknown
+                profile.mark_unobserved(stored)
         return profile
 
     def _extract_variants_naive(
@@ -608,3 +626,30 @@ def _aligned_span(aligned_ref: str, aligned_sample: str) -> Tuple[int, int]:
         if ref_base != "-" and sample_base != "-"
     ]
     return (both[0], both[-1]) if both else (0, -1)
+
+
+def _end_margins(aligned_ref: str, first: int, last: int, rotation: int) -> Set[int]:
+    """The reference positions within FRAGMENT_END_MARGIN of either end of a fragment's
+    aligned span (columns ``first`` to ``last``), counted on ``aligned_ref`` rotated by
+    ``rotation``."""
+    length = len(aligned_ref) - aligned_ref.count("-")
+    positions = []
+    ref_pos = 0
+    for i, base in enumerate(aligned_ref):
+        if base == "-":
+            continue
+        ref_pos += 1
+        if first <= i <= last:
+            positions.append((ref_pos - 1 + rotation) % length + 1)
+    return set(positions[:FRAGMENT_END_MARGIN]) | set(
+        positions[len(positions) - FRAGMENT_END_MARGIN :]
+    )
+
+
+def _stored_anchor(anchor: int, bases: str) -> int:
+    """Where AlleleProfile.add_insertion stores bases inserted after ``anchor``: their
+    3'-most placement, if they are bases it takes."""
+    if not set(bases) <= INSERTED_BASES:
+        return anchor
+    stored, _ = right_align_insertion(anchor, bases, rcrs_sequence())
+    return stored
