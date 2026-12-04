@@ -610,6 +610,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `s 1-16569 ? 73G 16600.1A` prints `Error: Insertion anchor 16600 out of range` and `No samples
   successfully classified`, exit 1. Fix: skip and report the poly, as out-of-range deletions are.
   _Progress:_ fixed with A6 (f1a60e1): skipped with `HSD_SKIPPED_POLYS`; the sample is classified.
+  _Progress (b-inputs, 2026-12-03):_ rechecked at 95dc881: the line above gives `H3+73`, HSD_SKIPPED_POLYS,
+  exit 0 (`0.1A` too); pinned by `test_hsd_range.py` (16600.1A). No change needed.
 - [x] **B14** `damage.filter_profile` and `core/reference.py` copy profiles without the new fields _(lead; by reading)_  
   `damage.py:164`, `reference.py:151` build a fresh `AlleleProfile` with id, format and metadata only:
   `insertions`, `observes_insertions`, `unobserved_positions`, `assumes_full_coverage`,
