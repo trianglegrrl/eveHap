@@ -7,8 +7,11 @@ than position 1 (a rotated genome, or a control-region fragment read across the 
 
 Each ANCHOR_LENGTH-base stretch of the record that occurs once in the reference says
 where the record's first base would be; the strand with more such anchors is the
-record's, and its first anchor gives the start. The record is rotated when its anchors
-show that it runs across the origin, however close to it it starts. A record with fewer
+record's. A fragment is rotated when its anchors show that it runs across the origin,
+its first anchor giving the start. A complete genome that does not start at the origin
+(rotated, or with bases before position 1, or a trimmed start) is cut at the anchor
+nearest the middle of the reference, so that its own start and end, wherever they lie,
+meet inside the alignment (``fasta_junction`` reads them there). A record with fewer
 than MIN_ANCHORS anchors on both strands (a short one, or one whose variants lie closer
 together than ANCHOR_LENGTH) is judged by its best local alignment to the reference
 instead: it is turned if that is better on the other strand, and refused as not human
@@ -18,7 +21,7 @@ MIN_CHECKED_BASES bases of A, C, G and T is read as given.
 
 from collections import Counter
 from functools import lru_cache
-from typing import Any, Dict, List, NamedTuple, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from Bio.Align import PairwiseAligner
 
@@ -40,13 +43,21 @@ MIN_CHECKED_BASES = 50
 #: distinct control regions of both trees with fewer than MIN_ANCHORS anchors scores at
 #: least 0.80, human 100-200 bp reads with 10% of their bases wrong at least 0.68
 #: (40,000 reads); random, shuffled, reversed or complemented DNA of 60-2,000 bases at
-#: most 0.32 (100 seeds each), rCRS with 40% of its bases substituted 0.20. Half lies between them
+#: most 0.32 (100 seeds each), rCRS with 40% of its bases substituted 0.20. Half lies
+#: between them
 MIN_LOCAL_SCORE = 0.5
 #: Bases of leeway for indels between anchors: an anchor whose start is within this of
 #: the most common start agrees with it. The indels between a record's first anchor and
 #: most of the others sum to far less: the largest common one, 8281-8289d, is 9 bases,
 #: and the control-region C-tract length variants a few more
 INDEL_SLACK = 50
+#: A record within this many bases of the reference's length is a complete circular
+#: genome: aligned end to end, and reference bases it lacks at its ends are deleted
+#: (16569d). A shorter record is a fragment: aligned semi-globally, and the reference
+#: positions beyond its ends are not observed (TASKS.md B4). Every genome of both trees
+#: is 16,559-16,587 bases (-10 to +18 against rCRS); 50 keeps them all complete with
+#: room for a few trimmed end bases, and a record missing more than 50 is a fragment
+COMPLETE_GENOME_SLACK = 50
 
 #: Warning code: the record was the reverse complement of the genome, and was read turned
 REVERSE_COMPLEMENTED = "REVERSE_COMPLEMENTED"
@@ -57,12 +68,16 @@ _COMPLEMENT = str.maketrans("ACGTUNRYKMSWBDHVacgtunrykmswbdhv", "TGCAANYRMKSWVHD
 
 
 class Placement(NamedTuple):
-    """A record as it is read: on the reference's strand, starting at reference index
-    ``rotation`` (0-based), and the warning codes saying what was done to it."""
+    """A record as it is read: on the reference's strand, aligned to the reference
+    started at index ``rotation`` (0-based), and the warning codes saying what was done
+    to it. For a complete genome cut at an anchor, ``cut`` is the index of the turned
+    record at which ``sequence`` starts (ROTATED is then decided by
+    ``fasta_junction.junction``)."""
 
     sequence: str
     rotation: int
     warnings: Tuple[str, ...]
+    cut: Optional[int] = None
 
 
 def reverse_complement(sequence: str) -> str:
@@ -109,9 +124,28 @@ def place(sequence: str, reference: str) -> Placement:
         reverse = _judged_reverse(sequence, turned, reference)
     read = turned if reverse else sequence
     anchors = backward if reverse else forward
-    rotation = _rotation(anchors, len(reference)) if anchors else 0
-    warnings = (REVERSE_COMPLEMENTED,) * reverse + (ROTATED,) * bool(rotation)
-    return Placement(read, rotation, warnings)
+    turn = (REVERSE_COMPLEMENTED,) * reverse
+    if not anchors:
+        return Placement(read, 0, turn)
+    if len(read) >= len(reference) - COMPLETE_GENOME_SLACK:
+        return _cut_genome(read, anchors, len(reference), turn)
+    rotation = _rotation(anchors, len(reference))
+    return Placement(read, rotation, turn + (ROTATED,) * bool(rotation))
+
+
+def _cut_genome(
+    read: str, anchors: List[Tuple[int, int]], reference_length: int, warnings: Tuple[str, ...]
+) -> Placement:
+    """A complete genome whose first agreeing anchor puts its start at the origin, as
+    given; any other cut at its agreeing anchor nearest the middle of the reference
+    (the same anchor however the record is rotated, and far from the origin)."""
+    agreeing = _agreeing(anchors, reference_length)
+    first_index, first_ref = agreeing[0]
+    if first_ref == first_index % reference_length:
+        return Placement(read, 0, warnings)
+    middle = reference_length // 2
+    cut, start = min(agreeing, key=lambda anchor: abs(anchor[1] - middle))
+    return Placement(read[cut:] + read[:cut], start, warnings, cut)
 
 
 def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:
@@ -161,16 +195,23 @@ def _rotation(anchors: List[Tuple[int, int]], reference_length: int) -> int:
     """Where to start the reference so that the record does not cross its end: the
     record's start, from its first anchor agreeing with most of the others, if those
     anchors run across the origin; else 0."""
-    starts = [(ref - i) % reference_length for i, ref in anchors]
-    common, _ = Counter(starts).most_common(1)[0]
-    agreeing = [
-        (start, ref)
-        for start, (_, ref) in zip(starts, anchors, strict=True)
-        if _distance(start, common, reference_length) <= INDEL_SLACK
-    ]
+    agreeing = _agreeing(anchors, reference_length)
     if not _crosses_origin([ref for _, ref in agreeing], reference_length):
         return 0
-    return agreeing[0][0]
+    index, ref = agreeing[0]
+    return (ref - index) % reference_length
+
+
+def _agreeing(anchors: List[Tuple[int, int]], reference_length: int) -> List[Tuple[int, int]]:
+    """The anchors, in record order, whose start (where they put the record's first
+    base) is within INDEL_SLACK of the most common one."""
+    starts = [(ref - i) % reference_length for i, ref in anchors]
+    common, _ = Counter(starts).most_common(1)[0]
+    return [
+        anchor
+        for start, anchor in zip(starts, anchors, strict=True)
+        if _distance(start, common, reference_length) <= INDEL_SLACK
+    ]
 
 
 def _crosses_origin(positions: List[int], reference_length: int) -> bool:

@@ -53,19 +53,27 @@ def _profile(tmp_path: Path, sequence: str):
 
 
 def test_a_forward_genome_or_fragment_is_read_as_given() -> None:
-    assert place(GENOME, REF) == (GENOME, 0, ())
-    assert place(GENOME[6000:12000], REF) == (GENOME[6000:12000], 0, ())
+    assert place(GENOME, REF) == (GENOME, 0, (), None)
+    assert place(GENOME[6000:12000], REF) == (GENOME[6000:12000], 0, (), None)
 
 
 def test_a_reverse_complement_is_turned() -> None:
-    assert place(reverse_complement(GENOME), REF) == (GENOME, 0, (REVERSE_COMPLEMENTED,))
+    assert place(reverse_complement(GENOME), REF) == (GENOME, 0, (REVERSE_COMPLEMENTED,), None)
 
 
-def test_a_rotated_genome_starts_where_it_starts() -> None:
+def test_a_rotated_genome_is_cut_where_its_anchor_is() -> None:
+    """Cut at the anchor nearest the reference's middle: record and reference then
+    start at the same base (ROTATED is decided once it is aligned)."""
     rotated = REF[8000:] + REF[:8000]
-    assert place(rotated, REF) == (rotated, 8000, (ROTATED,))
-    turned = reverse_complement(rotated)
-    assert place(turned, REF) == (rotated, 8000, (REVERSE_COMPLEMENTED, ROTATED))
+    sequence, rotation, warnings, cut = place(rotated, REF)
+    assert sequence == REF[rotation:] + REF[:rotation]
+    assert (rotation - 8000, warnings) == (cut, ())
+    assert place(reverse_complement(rotated), REF) == (
+        sequence,
+        rotation,
+        (REVERSE_COMPLEMENTED,),
+        cut,
+    )
 
 
 #: Rotations near the origin from either side, a few and many bases (review-p B4 probe:
@@ -112,17 +120,32 @@ def test_a_rotated_genome_keeps_its_insertions_where_they_are(tmp_path: Path, sh
 
 @pytest.mark.parametrize(
     "record",
-    [REF[24:], REF[:-30], "ACGTA" + REF, REF + "TTGCA", REF[3000:5000] + REF[4970:6000]],
-    ids=["trimmed-start", "trimmed-end", "junk-prefix", "junk-suffix", "duplication"],
+    [REF[:-30], REF + "TTGCA", REF[3000:5000] + REF[4970:6000]],
+    ids=["trimmed-end", "junk-suffix", "duplication"],
 )
-def test_a_genome_that_does_not_cross_the_origin_is_not_rotated(record: str) -> None:
-    assert place(record, REF) == (record, 0, ())
+def test_a_record_starting_at_its_start_is_read_as_given(record: str) -> None:
+    assert place(record, REF) == (record, 0, (), None)
+
+
+@pytest.mark.parametrize(
+    ("record", "deleted"),
+    [(REF[24:], set(range(1, 25))), ("ACGTA" + REF, set())],
+    ids=["trimmed-start", "junk-prefix"],
+)
+def test_a_genome_that_does_not_cross_the_origin_is_not_rotated(
+    tmp_path: Path, record: str, deleted: set[int]
+) -> None:
+    """Cut, as it does not start at the origin, but read as not running across it."""
+    profile = _profile(tmp_path, record)
+    assert {pos for pos, _, alt in profile.get_variants() if alt == "-"} == deleted
+    assert len(profile.get_variants()) == len(deleted)
+    assert ROTATED not in profile.input_warnings
 
 
 def test_a_record_without_anchors_is_read_as_given() -> None:
     masked = "".join("N" if i % 2 else base for i, base in enumerate(REF))
-    assert place(masked, REF) == (masked, 0, ())
-    assert place("ACGTACGTACGT", REF) == ("ACGTACGTACGT", 0, ())
+    assert place(masked, REF) == (masked, 0, (), None)
+    assert place("ACGTACGTACGT", REF) == ("ACGTACGTACGT", 0, (), None)
 
 
 # Fragments: only the positions a record aligns to are observed, less the end margins

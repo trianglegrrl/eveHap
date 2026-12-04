@@ -6,11 +6,28 @@ relative to the rCRS reference.
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    FrozenSet,
+    Iterator,
+    List,
+    NamedTuple,
+    Optional,
+    Set,
+    Tuple,
+)
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
-from evehap.adapters.fasta_placement import place
+from evehap.adapters.fasta_junction import junction
+from evehap.adapters.fasta_placement import (
+    COMPLETE_GENOME_SLACK,
+    ROTATED,
+    Placement,
+    place,
+)
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.indels import right_align_insertion
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
@@ -48,14 +65,6 @@ ALIGNMENT_GAPS = ("-", ".")
 # A file whose records are all shorter than this share of the genome looks like the
 # fragments of one sample (TASKS.md B4); each is still classified as its own sample
 FRAGMENT_FRACTION = 0.5
-
-# A record within this many bases of the reference's length is a complete circular
-# genome: aligned end to end, and reference bases it lacks at its ends are deleted
-# (16569d). A shorter record is a fragment: aligned semi-globally, and the reference
-# positions beyond its ends are not observed (TASKS.md B4). Every genome of both trees
-# is 16,559-16,587 bases (-10 to +18 against rCRS); 50 keeps them all complete with
-# room for a few trimmed end bases, and a record missing more than 50 is a fragment
-COMPLETE_GENOME_SLACK = 50
 
 # Reference positions not observed at each end of a fragment. Its ends are free, so the
 # bases between an end and a nearby indel are cheaper to misplace than to open a gap for:
@@ -246,6 +255,7 @@ class FASTAAdapter(InputAdapter):
         sample_id: str,
         rotation: int = 0,
         fragment: bool = False,
+        unknown: FrozenSet[int] = frozenset(),
     ) -> AlleleProfile:
         """The profile of an aligned sample: an observation for each reference position
         it covers, deletion runs at their 3'-most placement, and its insertions. For a
@@ -261,6 +271,7 @@ class FASTAAdapter(InputAdapter):
             rotation: 0-based reference index at which ``aligned_ref`` starts (a
                 reference rotated for a record read around the origin)
             fragment: The sample is a fragment, not a complete genome
+            unknown: Anchors whose inserted bases are unobserved, not an insertion
         """
         span = _aligned_span(aligned_ref, aligned_sample) if fragment else (0, len(aligned_ref))
         observed, inserted = self._walk_alignment(aligned_ref, aligned_sample, rotation, span)
@@ -272,7 +283,7 @@ class FASTAAdapter(InputAdapter):
             if obs.position not in margins:
                 profile.add_observation(obs)
         length = len(aligned_ref) - aligned_ref.count("-")
-        _add_insertions(profile, inserted, margins, length)
+        _add_insertions(profile, inserted, margins, length, unknown)
         return profile
 
     def _walk_alignment(
@@ -449,6 +460,8 @@ class FASTAAdapter(InputAdapter):
         ref_sequence = self._get_reference()
         placement = place(sample_sequence, ref_sequence)
         sequence, rotation = placement.sequence, placement.rotation
+        if placement.cut is not None:
+            return self._cut_genome_profile(sample_id, placement)
         if rotation or self._needs_alignment(ref_sequence, sequence):
             fragment = len(sequence) < len(ref_sequence) - COMPLETE_GENOME_SLACK
             reference = ref_sequence[rotation:] + ref_sequence[:rotation]
@@ -460,6 +473,21 @@ class FASTAAdapter(InputAdapter):
             # Use fast naive extraction
             profile = self._extract_variants_naive(ref_sequence, sequence, sample_id)
         profile.input_warnings.extend(placement.warnings)
+        return profile
+
+    def _cut_genome_profile(self, sample_id: str, placement: Placement) -> AlleleProfile:
+        """The profile of a complete genome cut at an anchor (``place``): its own start
+        and end meet inside the alignment, where bases inserted are not known to be the
+        genome's and are unobserved; ROTATED if it runs across the origin."""
+        ref_sequence, rotation = self._get_reference(), placement.rotation
+        reference = ref_sequence[rotation:] + ref_sequence[:rotation]
+        aligned_ref, aligned_sample = self._align_sequences(reference, placement.sequence)
+        start = (len(placement.sequence) - (placement.cut or 0)) % len(placement.sequence)
+        ends = junction(aligned_ref, aligned_sample, rotation, start)
+        profile = self._extract_variants_from_alignment(
+            aligned_ref, aligned_sample, sample_id, rotation, unknown=ends.insertions
+        )
+        profile.input_warnings.extend(placement.warnings + (ROTATED,) * ends.crosses)
         return profile
 
     def file_notes(self, file_path: str) -> List[str]:
@@ -629,17 +657,22 @@ def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
 
 
 def _add_insertions(
-    profile: AlleleProfile, inserted: Dict[int, str], margins: Set[int], length: int
+    profile: AlleleProfile,
+    inserted: Dict[int, str],
+    margins: Set[int],
+    length: int,
+    unknown: FrozenSet[int],
 ) -> None:
     """Add each insertion to ``profile`` at its 3'-most placement (see
     AlleleProfile.add_insertion). One stored in an end margin is not observed; one with
-    ambiguity codes, or stored just before an end margin, is present but its bases are
-    unknown: its anchor is marked unobserved."""
+    ambiguity codes, stored just before an end margin, or at an ``unknown`` anchor is
+    present but its bases are unknown: its anchor is marked unobserved."""
     for anchor, bases in inserted.items():
         stored = _stored_anchor(anchor, bases)
         if stored in margins:
             continue
-        if set(bases) <= INSERTED_BASES and stored % length + 1 not in margins:
+        known = anchor not in unknown and set(bases) <= INSERTED_BASES
+        if known and stored % length + 1 not in margins:
             profile.add_insertion(anchor, bases)
         else:
             profile.mark_unobserved(stored)
