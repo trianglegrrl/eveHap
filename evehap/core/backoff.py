@@ -25,6 +25,7 @@ states the node adds must be carried, and states of the parent it drops (a back 
 the reference) must not be.
 """
 
+import math
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Callable, Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
@@ -39,6 +40,8 @@ State = Tuple[int, str]
 Carries = Callable[[int, str], Optional[bool]]
 #: Sites at which the sample, as observed, differs from a node's expected states
 Differences = Callable[[Set[State]], int]
+#: Whether the sample is too far from a node's expected states to be at that node
+TooDistant = Callable[[Set[State]], bool]
 ExpectedStates = Callable[[PhyloNode], Set[State]]
 #: Whether what the sample shows at a position, read as a change from the given base, is too
 #: weak an observation to count for or against a branch on its own
@@ -121,14 +124,28 @@ MIN_ROOT_ANCESTRAL_SITES = 2
 #: 50% shown against 0.90 (32 against 36) for a tenth of the nodes one error away.
 MIN_KEPT_SHARE = 0.95
 
-#: Most sites at which a sample confirmed at the root may differ from it: root states it is
-#: seen not to carry, and substitutions it shows where the root has rCRS's base. The
-#: longest branch of either bundled tree changes 31 (rCRS tree) or 33 (RSRS tree) states;
-#: 99.5% change 17 or fewer. A sample further from the root than that is unlike any step
-#: the tree records between a haplogroup and its parent: an outgroup or archaic sequence,
-#: another species, or a mixture, not the human root (TASKS.md A26). The RSRS plus k
-#: random transitions is the root up to k = 33 and NA from k = 34. Not derived from real
-#: data.
+#: Most sites at which a sample confirmed at the root may differ from it, in a sample that
+#: shows the whole genome: root states it is seen not to carry, and substitutions it shows
+#: where the root has rCRS's base. The longest branch of either bundled tree changes 31
+#: (rCRS tree) or 33 (RSRS tree) states; 99.5% change 17 or fewer. A sample further from
+#: the root than that is unlike any step the tree records between a haplogroup and its
+#: parent: an outgroup or archaic sequence, another species, or a mixture, not the human
+#: root (TASKS.md A26). The RSRS plus k random transitions is the root up to k = 33 and NA
+#: from k = 34. Not derived from real data.
+#:
+#: A sample showing a share f of the genome can show only the differences that fall in
+#: it, about f of them, so the limit is on differences per base shown (TASKS.md A32,
+#: owner decision): MAX_ROOT_DIFFERENCES * f, rounded to the nearest whole site (half
+#: up), is the most it may show (``root_difference_limit``). f is the profile's
+#: ``coverage_fraction`` (positions with a call, over 16,569; every position for a VCF,
+#: less its no-calls): the positions where a difference could have been seen. Rounding
+#: to the nearest site, not down, because no input calls 3107 (rCRS's placeholder N): a
+#: full sequence shows 16,568 positions and 33 * f is 32.998, which must still allow 33.
+#: There is no floor: below f = 1/66 the limit is 0, but confirming the root needs two
+#: kept sites of each branch below it shown (13 sites in all), which a sample showing a
+#: few per cent of the genome almost never does; on the RSRS + k probes (40 seeds, both
+#: trees) a floor of one or two differences changed no call at any share shown. With the
+#: limit fixed at 33, RSRS + 50 at 50% shown was the root 30 of 40 times; scaled, 1.
 MAX_ROOT_DIFFERENCES = 33
 #: Warning of a sample at the root that differs from it at more than MAX_ROOT_DIFFERENCES
 ROOT_TOO_DISTANT = "ROOT_TOO_DISTANT"
@@ -500,23 +517,38 @@ def differences_from(profile: AlleleProfile, carries: Carries) -> Differences:
     return differences
 
 
+def root_difference_limit(shown: float) -> int:
+    """The most differences from the root a sample showing the share ``shown`` of the
+    genome may have: MAX_ROOT_DIFFERENCES * shown, to the nearest whole site, half up."""
+    return math.floor(MAX_ROOT_DIFFERENCES * shown + 0.5)
+
+
+def too_distant_from(profile: AlleleProfile, carries: Carries) -> TooDistant:
+    """The ``too_distant`` test for a profile: it differs from the states
+    (``differences_from``) at more than ``root_difference_limit`` of the share of the
+    genome it shows (TASKS.md A32)."""
+    differences = differences_from(profile, carries)
+    limit = root_difference_limit(profile.coverage_fraction())
+    return lambda states: differences(states) > limit
+
+
 def _at_root(
     tree: Phylotree,
     parents: Mapping[str, Optional[str]],
     placement: Placement,
-    checks: Tuple[ExpectedStates, Carries, Optional[Weak], Optional[Differences]],
+    checks: Tuple[ExpectedStates, Carries, Optional[Weak], Optional[TooDistant]],
     kept: Optional[Mapping[str, FrozenSet[State]]],
 ) -> Placement:
     """``placement``, whose node is the root, kept only if the root is confirmed and the
-    sample is no further from it than MAX_ROOT_DIFFERENCES; else no node, stopped at the
+    sample is not too far from it (``too_distant_from``); else no node, stopped at the
     root."""
     assert placement.node is not None
     root = placement.node.haplogroup
-    expected, carries, weak, differences = checks
+    expected, carries, weak, too_distant = checks
     support = root_support(tree, parents, root, expected, carries, weak, kept)
     if support is None:
         return replace(placement, node=None, stopped_at=root)
-    if differences is not None and differences(expected(placement.node)) > MAX_ROOT_DIFFERENCES:
+    if too_distant is not None and too_distant(expected(placement.node)):
         return replace(placement, node=None, stopped_at=root, refusal=ROOT_TOO_DISTANT)
     return replace(placement, root_sites=support)
 
@@ -529,7 +561,7 @@ def place(
     carries: Carries,
     weak: Optional[Weak] = None,
     kept: Optional[Mapping[str, FrozenSet[State]]] = None,
-    differences: Optional[Differences] = None,
+    too_distant: Optional[TooDistant] = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
@@ -541,8 +573,8 @@ def place(
         carries: Whether the sample carries a (position, state key)
         weak: Whether an observed change is too weak to count on its own
         kept: ``kept_root_child_states`` of the phylogenetic root, if already computed
-        differences: Sites where the sample differs from a node's states (a root call
-            further than MAX_ROOT_DIFFERENCES is refused); no limit if None
+        too_distant: Whether the sample is too far from a node's states (a root call it
+            holds for is refused, ``too_distant_from``); no limit if None
 
     Returns:
         The placement; its node is None when not even the root is supported, or the walk
@@ -568,6 +600,6 @@ def place(
     node = tree.nodes[current] if current is not None else None
     placement = Placement(node=node, start=start, best=scores[0][0], tied=tied)
     if current is not None and parents[current] is None:
-        checks = (expected, carries, weak, differences)
+        checks = (expected, carries, weak, too_distant)
         return _at_root(tree, parents, placement, checks, kept)
     return placement

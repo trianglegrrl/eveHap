@@ -31,6 +31,7 @@ from evehap.core.backoff import (
     branch_states,
     kept_root_child_states,
     phylogenetic_parents,
+    root_difference_limit,
 )
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
@@ -247,6 +248,71 @@ def test_a_sequence_further_from_the_root_than_any_branch_is_not_the_root(tree_t
     assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
     assert ROOT_TOO_DISTANT in result.warnings
     assert "NO_SUPPORTED_NODE" not in result.warnings
+
+
+def _rsrs_half_shown(tree_type: str, count: int) -> AlleleProfile:
+    """The RSRS with ``count`` transitions at even positions off the branches just below
+    the root, every odd position hidden except the root's own states and the sites of
+    those branches: about half the genome shown, every change among it (TASKS.md A32)."""
+    rsrs = all_haplotypes(tree_type)[ROOTS[tree_type]].sequence()
+    always = {p for p, _ in _child_sites_in_root_state(tree_type)} | {p for p, _ in _rsrs_states()}
+    candidates = [
+        p for p in range(2, len(rsrs) + 1, 2) if p not in always and rsrs[p - 1] in TRANSITIONS
+    ]
+    changed = set(random.Random(1).sample(candidates, count))
+    return _observed(
+        {
+            (p, TRANSITIONS[rsrs[p - 1]] if p in changed else rsrs[p - 1])
+            for p in range(1, len(rsrs) + 1)
+            if p % 2 == 0 or p in always
+        }
+    )
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+@pytest.mark.parametrize("count", [18, 20])
+def test_the_difference_limit_scales_with_the_share_shown(tree_type, count):
+    """Half the genome shown, 18 or 20 changes among it: as far from the root per base
+    shown as 36 or 40 changes in a full sequence, so NA, though both are under
+    MAX_ROOT_DIFFERENCES."""
+    profile = _rsrs_half_shown(tree_type, count)
+    assert 0.5 <= profile.coverage_fraction() < 0.51
+    result = _classifier(tree_type).classify(profile)
+    assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
+    assert ROOT_TOO_DISTANT in result.warnings
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_a_root_at_the_scaled_limit_is_the_root(tree_type):
+    """As many changes as MAX_ROOT_DIFFERENCES times the share shown, to the nearest
+    whole site (16.5-16.8 at about half: 17): still the root."""
+    profile = _rsrs_half_shown(tree_type, 17)
+    assert 16.5 <= MAX_ROOT_DIFFERENCES * profile.coverage_fraction() < 17
+    result = _classifier(tree_type).classify(profile)
+    assert result.haplogroup == ROOTS[tree_type]
+
+
+@pytest.mark.parametrize(
+    "shown, limit",
+    [(1.0, 33), (16568 / 16569, 33), (0.75, 25), (0.5, 17), (0.25, 8), (1 / 66, 1), (0.0, 0)],
+)
+def test_the_root_difference_limit_is_rounded_to_the_nearest_site(shown, limit):
+    assert MAX_ROOT_DIFFERENCES == 33
+    assert root_difference_limit(shown) == limit
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_a_full_sequence_at_the_limit_is_the_root(tree_type):
+    """A full sequence has no call at 3107 (rCRS's placeholder N), so it shows 16,568 of
+    16,569 positions: the limit, rounded to a whole site, is still MAX_ROOT_DIFFERENCES
+    (review-l: the RSRS + 33 FASTA must stay the root)."""
+    full = _rsrs_with_changes(tree_type, MAX_ROOT_DIFFERENCES)
+    profile = _observed(
+        {(p, obs.major_allele) for p, obs in full.observations.items() if p != 3107}
+    )
+    assert profile.coverage_fraction() == 16568 / 16569
+    result = _classifier(tree_type).classify(profile)
+    assert result.haplogroup == ROOTS[tree_type]
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])

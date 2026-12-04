@@ -17,11 +17,11 @@ from typing import Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tupl
 from evehap.core.backoff import (
     State,
     damage_like_on_few_reads,
-    differences_from,
     kept_root_child_states,
     phylogenetic_parents,
     place,
     rsrs_nodes,
+    too_distant_from,
 )
 from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
@@ -737,9 +737,9 @@ class Classifier:
         expected = self._scorer.expected_states
         carries = partial(self._scorer.carries, profile)
         weak = damage_like_on_few_reads(profile)
-        differences = differences_from(profile, carries)
+        too_distant = too_distant_from(profile, carries)
         placement = place(
-            self.phylotree, self._parents, scores, expected, carries, weak, self._kept, differences
+            self.phylotree, self._parents, scores, expected, carries, weak, self._kept, too_distant
         )
         if placement.node is None:
             return unplaced_result(profile, placement)

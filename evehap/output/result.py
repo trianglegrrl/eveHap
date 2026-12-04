@@ -57,8 +57,9 @@ QC_WARNINGS = {
         "--library-type (see evehap damage); the filter used --library-type as given"
     ),
     "ROOT_TOO_DISTANT": (
-        "The sample is on neither branch just below the root, but differs from the root "
-        "at more sites than any branch of the tree changes: it is unlike any lineage the "
+        "The sample is on neither branch just below the root, but differs from the root, "
+        "for the share of the genome it shows, at more sites than any branch of the tree "
+        "changes: it is unlike any lineage the "
         "tree knows (an outgroup or archaic sequence, another species, a mixture) - no "
         "haplogroup called"
     ),

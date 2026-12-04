@@ -550,6 +550,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   passes: RSRS + 50 random transitions at 50% shown is the root 15 of 20 times (differences 20-34). Scaling
   by the share shown would refuse it but turn a few errors in sparse data into a refusal. Decide with C3
   data (an archaic or non-human mtDNA, a mixture).
+  _Note 2026-12-04 (a-root-fix3):_ done as decided. A sample showing a share f of the genome
+  (`coverage_fraction`: positions with a call over 16,569) may differ from the root at
+  `root_difference_limit(f)` = 33 f to the nearest site, half up (a full FASTA shows 16,568, since no input
+  calls 3107, and must keep 33); no floor (a floor of 1 or 2 changed no probe: at low f the kept-site
+  requirement already refuses). RSRS + k off the root's child sites, 40 seeds, both trees alike, root
+  before -> after at 75/50/20% shown: k=33 40/31/10 -> 21/14/7, k=34 40/32/6 -> 20/15/4, k=50 4/30/9 ->
+  0/1/2, k=100 0/0/2 -> 0/0/0; k <= 20 unchanged but for 1 of 2 at 10% (k=20); k=0 unchanged everywhere;
+  no other call. review-l probes: 18 root -> NA, nothing else. review-c + review-g sets: no change.
 
 ## B. Crashes, silent failures and input handling
 
