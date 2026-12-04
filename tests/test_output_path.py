@@ -123,3 +123,29 @@ def test_a_symlink_to_a_writable_place_is_written(tmp_path: Path) -> None:
     result = _classify(output)
     assert result.exit_code == 0, result.output
     assert "H2a2a1" in (tmp_path / "out.tsv").read_text()
+
+
+def test_a_symlink_loop_is_a_usage_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review-q: resolving a symlink loop raised a RuntimeError traceback (Python 3.12;
+    3.13 raises OSError). Whatever is raised, the user gets one error line, exit 2."""
+    (tmp_path / "a").symlink_to(tmp_path / "b")
+    (tmp_path / "b").symlink_to(tmp_path / "a")
+    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    result = _classify(tmp_path / "a")
+    assert result.exit_code == USAGE_ERROR, result.output
+    assert isinstance(result.exception, SystemExit)
+    error_lines = [line for line in result.output.splitlines() if line.startswith("Error")]
+    assert len(error_lines) == 1 and str(tmp_path / "a") in error_lines[0]
+
+
+def test_a_symlink_loop_resolved_as_python_3_13_does_is_a_usage_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Python 3.13+ does not raise: resolve() returns the loop's link itself."""
+    (tmp_path / "a").symlink_to(tmp_path / "b")
+    (tmp_path / "b").symlink_to(tmp_path / "a")
+    monkeypatch.setattr(Path, "resolve", lambda self, strict=False: self.absolute())
+    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    result = _classify(tmp_path / "a")
+    assert result.exit_code == USAGE_ERROR, result.output
+    assert "loop of symbolic links" in result.output

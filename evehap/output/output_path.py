@@ -23,8 +23,7 @@ def check_output_path(
     command does any work."""
     if value is None:
         return None
-    # What the write would touch: a symlink's target, even one not yet created (review-o)
-    path = Path(value).resolve()
+    path = _write_target(value)
     parent = path.parent
     if not parent.is_dir():
         raise click.BadParameter(
@@ -36,6 +35,25 @@ def check_output_path(
     elif not os.access(parent, os.W_OK | os.X_OK):
         raise click.BadParameter(f"cannot write {value}: {parent} is not writable")
     return value
+
+
+def _write_target(value: str) -> Path:
+    """What a write to ``value`` would touch: a symlink's target, even one not yet
+    created (review-o).
+
+    Raises:
+        click.BadParameter: If ``value`` is a symlink loop. Python before 3.13 raises
+            RuntimeError resolving one; 3.13 and later return a path that is still a
+            symlink (a resolved path never is otherwise)
+    """
+    loop = f"cannot write {value}: it leads to a loop of symbolic links"
+    try:
+        path = Path(value).resolve()
+    except (RuntimeError, OSError) as e:
+        raise click.BadParameter(loop) from e
+    if path.is_symlink():
+        raise click.BadParameter(loop)
+    return path
 
 
 def write_output(path: str, text: str) -> None:
