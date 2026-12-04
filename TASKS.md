@@ -1036,6 +1036,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (a-py310):_ `release.yml` forward-ported from hotfix-0.1.2 (413a32a). Its smoke test
   asserted ERR1341839 is `K1a1b1*2`, untrue here; the installed wheel must now call the rCRS it ships
   `H2a2a1` "high", and write a row for the fixture BAM. Simulated locally; never run on GitHub.
+  _Note 2026-12-03 (a-fix-km, review-k 4):_ `release.yml` now runs ruff, black and mypy (as `ci.yml`'s
+  lint job) and the full suite before it builds; only a final PEP 440 release publishes (a, b, rc and dev
+  tags build and check only, read with `packaging.version`); third-party actions are pinned by commit
+  SHA (checkout v4.4.0, setup-python v5.6.0, upload-artifact v4.6.2, download-artifact v4.3.0,
+  gh-action-pypi-publish v1.14.3); `id-token: write` only on publish. YAML parsed and actionlint clean;
+  still never run on GitHub. The pip-installed tools (build, twine, ruff, black, mypy) stay unpinned.
 - [ ] **L8** CHANGELOG _(handoff)_
   _Note (a-py310):_ there is no CHANGELOG yet. Its first entry must say 1.0.0 requires Python 3.10 or
   newer and click 8.2 (was 3.8 and click 8.0).
