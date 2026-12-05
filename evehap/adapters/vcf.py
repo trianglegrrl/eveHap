@@ -484,7 +484,7 @@ class VCFAdapter(InputAdapter):
         names = {contig} if contig is not None else set(self._mtdna_names())
         other_contigs: List[str] = []
         found_mtdna = False
-        for record in vcf:
+        for record in _every_record(vcf):
             if record.chrom in names:
                 found_mtdna = True
                 yield record
@@ -502,12 +502,31 @@ class VCFAdapter(InputAdapter):
 
 
 class _UnreadableRecord(Exception):
-    """A record of ``contig`` that htslib could not parse, met through the index (pysam
-    raises ValueError there, OSError without an index)."""
+    """A record that htslib could not parse, pysam's ValueError: met through the index
+    among ``contig``'s records, or reading the whole file (``contig`` None). Without an
+    index pysam raises OSError for some faults, ValueError for others (a record with no
+    sample column: review-w)."""
 
-    def __init__(self, contig: str) -> None:
+    def __init__(self, contig: Optional[str]) -> None:
         super().__init__(contig)
         self.contig = contig
+
+
+def _every_record(vcf: pysam.VariantFile) -> Iterator[pysam.VariantRecord]:
+    """Every record of ``vcf`` in file order.
+
+    Raises:
+        _UnreadableRecord: For a record pysam refuses with ValueError
+    """
+    records = iter(vcf)
+    while True:
+        try:
+            record = next(records)
+        except StopIteration:
+            return
+        except ValueError as e:  # pysam's "Error(s) reading record: ..."
+            raise _UnreadableRecord(None) from e
+        yield record
 
 
 @contextmanager

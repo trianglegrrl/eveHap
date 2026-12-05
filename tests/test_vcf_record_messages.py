@@ -96,6 +96,26 @@ def test_a_record_with_too_few_sample_columns_is_named(
     assert "[E::" not in htslib and "[W::" not in htslib
 
 
+@pytest.mark.parametrize(
+    "write", [_plain, _bgzipped, _indexed], ids=["vcf", "vcf.gz", "indexed-vcf.gz"]
+)
+def test_a_record_with_no_sample_column_is_named_alike_with_or_without_an_index(
+    tmp_path: Path, capfd: pytest.CaptureFixture, write
+) -> None:
+    """review-w: pysam raises ValueError, not OSError, for a record with FORMAT but no
+    sample column, so without an index its own message was the row's error."""
+    text = HEAD + COLUMNS + FIVE_SAMPLES + GOOD_RECORD + "chrM	263	.	A	G	.	PASS	.	GT\n"
+    path = write(tmp_path, text)
+    result, rows, htslib = _classify(path, capfd)
+    assert result.exit_code == 1
+    error = rows[0]["error"]
+    assert error == (
+        f"{path}: a VCF record cannot be read: "
+        "line 6 (chrM:263): 0 sample columns where the header declares 5"
+    )
+    assert "[E::" not in htslib
+
+
 def test_an_indexed_file_names_the_mtdna_record_not_an_earlier_unread_one(
     tmp_path: Path, capfd: pytest.CaptureFixture
 ) -> None:
