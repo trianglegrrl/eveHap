@@ -140,6 +140,23 @@ Made by the owner on 2026-12-05, after the review of the `--tree-type` default:
   no record of the tree, and the pipelines hide the stderr line with `-q`. It is its own field, not part
   of `method`, which names the scoring method.
 
+Made by the owner on 2026-12-05, accepting the lead's recommendations on eight open questions:
+
+- **The root difference limit stays scaled by the share of the genome observed (A32).** The stricter
+  limit is kept.
+- **Coverage is printed to five decimals and depth to two decimals rounded down (G13).** The changelog
+  says so.
+- **A FASTA fragment loses 40 bases at each end.** The margin is counted in the sample's own bases.
+- **A sequence 10–25% diverged from every node is not refused.** The refusal rule is not tightened. A
+  warning for a sequence far from every node is wanted, and is not yet written.
+- **A damaged root gets a `DAMAGE_SUSPECTED` hint (A32).** The count of differences from the root is
+  not changed: every called non-rCRS base still counts.
+- **Indels are read in the tree's notation before scoring (A21).** This blocks 1.0.0.
+- **The BAM reader is to read insertions and deletions from reads (A21).** This is a 1.0.0 item.
+- **Smaller points:** the test files stay formatted with black; no Codecov upload for 1.0.0; the lost
+  hint "Make sure the tree file is valid…" is not restored; the Nextflow parameter is named `tree_type`;
+  JSON coverage may print as `6e-05`.
+
 Open, for the owner:
 
 - **Which reduced list gates 1.0.0.** yallHap shipped 2.0.0 after a reduced list; the same choice applies
