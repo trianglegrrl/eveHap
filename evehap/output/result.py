@@ -351,16 +351,39 @@ AS_TYPED_COLUMNS = frozenset({"input", "sample_id", "tree"})
 _LINE_BREAK_OR_TAB = re.compile("[\t\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
 
 
+#: A lone surrogate: what Python holds a path's byte that is not UTF-8 as (U+DC80 to
+#: U+DCFF, ``os.fsdecode``), or any other that no UTF-8 output can hold
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+#: The surrogates ``os.fsdecode`` makes of the bytes 0x80 to 0xFF
+_ESCAPED_BYTES = range(0xDC80, 0xDD00)
+
+
+def _escaped_surrogate(match: "re.Match[str]") -> str:
+    """``\\xNN`` for the byte a surrogate stands for, else ``\\uNNNN``."""
+    code = ord(match.group())
+    return f"\\x{code - 0xDC00:02x}" if code in _ESCAPED_BYTES else f"\\u{code:04x}"
+
+
+def printable(text: str) -> str:
+    """``text`` with each lone surrogate written out: a path that is not valid UTF-8
+    (possible on Linux) raised UnicodeEncodeError in TSV and text, losing every row
+    (review-y). Its other bytes print as ``\\xNN``; JSON escapes them itself."""
+    return _SURROGATE.sub(_escaped_surrogate, text)
+
+
 def as_typed_line(text: Optional[str]) -> str:
     """``text`` (a path as typed) for a TSV field or a text line: each tab or line break
-    becomes a space, and nothing else changes (``one_line`` also collapses runs of
-    spaces, which a path may hold)."""
-    return _LINE_BREAK_OR_TAB.sub(" ", text or "")
+    becomes a space, a byte that is not UTF-8 is written out (``printable``), and
+    nothing else changes (``one_line`` also collapses runs of spaces, which a path may
+    hold)."""
+    return printable(_LINE_BREAK_OR_TAB.sub(" ", text or ""))
 
 
 def one_line(text: Optional[str]) -> str:
-    """``text`` for a TSV field or a text line: tabs and line breaks become spaces."""
-    return " ".join((text or "").split())
+    """``text`` for a TSV field or a text line: tabs and line breaks become spaces, and
+    a byte that is not UTF-8 is written out (``printable``)."""
+    return printable(" ".join((text or "").split()))
 
 
 def format_coverage(coverage_fraction: float) -> str:
