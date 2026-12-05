@@ -42,6 +42,7 @@ from evehap.output.output_path import check_output_path, write_output
 from evehap.output.result import (
     STATUS_ERROR,
     HaplogroupResult,
+    as_typed_line,
     backoff_text_lines,
     coverage_text,
     finite_json,
@@ -342,7 +343,7 @@ def _tree_line(tree: Optional[str], tree_type: str) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
     --tree file with the weights it is scored with (TASKS.md D1)."""
     if tree:
-        return f"Tree: {one_line(tree)} (a custom tree, with the {tree_type} weights)"
+        return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
     return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
 
 
@@ -475,7 +476,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
         for r in results:
             named = (("Input", r.input), ("Sample", r.sample_id))
             lines.extend(f"{k}: {one_line(v)}" for k, v in named if v)
-            tree_text = f"  Tree: {one_line(r.tree)}"
+            tree_text = f"  Tree: {as_typed_line(r.tree)}"
             if r.status == STATUS_ERROR:
                 lines.extend(
                     [tree_text, f"  Status: {r.status}", f"  Error: {one_line(r.error)}", ""]

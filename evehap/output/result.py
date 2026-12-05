@@ -4,6 +4,7 @@ Stub module - to be implemented.
 """
 
 import math
+import re
 from dataclasses import dataclass, field
 from decimal import ROUND_FLOOR, Decimal, localcontext
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
@@ -275,9 +276,13 @@ class HaplogroupResult:
         Returns:
             Tab-separated values string; a failed row has only ``input``, ``sample_id``
             (empty when the whole file failed), ``tree``, ``status`` and ``error`` filled. Every
-            field is one line without tabs (``one_line``)
+            field is one line without tabs (``one_line``; ``as_typed_line`` for
+            AS_TYPED_COLUMNS)
         """
-        return "\t".join(one_line(field) for field in self._tsv_fields())
+        return "\t".join(
+            as_typed_line(field) if column in AS_TYPED_COLUMNS else one_line(field)
+            for column, field in zip(TSV_COLUMNS, self._tsv_fields(), strict=True)
+        )
 
     def _tsv_fields(self) -> List[str]:
         """The TSV fields as they are, before ``one_line``."""
@@ -336,6 +341,21 @@ TSV_COLUMNS = (
     "status",
     "error",
 )
+
+
+#: TSV columns printed as typed, only tabs and line breaks replaced (``as_typed_line``):
+#: a path keeps its runs of spaces (review-w)
+AS_TYPED_COLUMNS = frozenset({"tree"})
+
+#: What ``str.splitlines`` breaks a line at, and a tab: each becomes one space
+_LINE_BREAK_OR_TAB = re.compile("[\t\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
+def as_typed_line(text: Optional[str]) -> str:
+    """``text`` (a path as typed) for a TSV field or a text line: each tab or line break
+    becomes a space, and nothing else changes (``one_line`` also collapses runs of
+    spaces, which a path may hold)."""
+    return _LINE_BREAK_OR_TAB.sub(" ", text or "")
 
 
 def one_line(text: Optional[str]) -> str:
