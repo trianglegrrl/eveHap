@@ -211,3 +211,18 @@ def test_where_the_reads_write_the_deletion_does_not_matter(tmp_path: Path, left
     hap = all_haplotypes("rcrs")["B4"]
     path = write_bam(tmp_path / "b4.bam", hap, depth=10, left_align=left_align)
     assert _deleted(BAMAdapter().extract_profile(str(path))) == list(DELETED)
+
+
+def test_damage_masked_bases_counts_masked_inserted_bases(tmp_path: Path):
+    """An inserted T as a read's second base is masked like an aligned one, and counted."""
+    ref = rcrs_sequence()
+    reads = [(2099, [(0, 1), (1, 1), (0, 99)], ref[2099] + "T" + ref[2100:2199])] * 10
+    reads += [(2049, [(0, 120)], ref[2049:2169])] * 10
+    damage = DamageFilter()
+    expected = sum(
+        damage.should_filter(base, i, len(bases), False)
+        for _, _, bases in reads
+        for i, base in enumerate(bases)
+    )
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "m.bam", reads), damage_filter=damage)
+    assert profile.metadata["damage_masked_bases"] == expected

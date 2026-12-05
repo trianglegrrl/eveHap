@@ -55,6 +55,10 @@ _NO_READ = NO_READ
 #: (OSError) or a region, contig or index it refuses (ValueError) (TASKS.md B10)
 PYSAM_READ_ERRORS = (OSError, ValueError)
 
+# CIGAR operations (SAM specification): insertion, and those that consume query bases
+_CIGAR_INS = 1
+_CIGAR_QUERY_OPS = frozenset({0, 1, 4, 7, 8})  # M, I, S, =, X
+
 
 def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int) -> bool:
     """Whether a read counts in the consensus: a mapped primary alignment at the mapping
@@ -68,6 +72,32 @@ def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int) -> bool:
         or read.is_qcfail
         or read.mapping_quality < min_mapping_quality
     )
+
+
+def _masked_insertions(
+    read: pysam.AlignedSegment,
+    damage_filter: "DamageFilter",
+    min_base_quality: int,
+    read_end_length: Optional[int],
+) -> int:
+    """How many of the read's inserted bases the damage filter masks, of those passing
+    the base quality and read-end filters (as aligned bases are counted, TASKS.md A7)."""
+    sequence = read.query_sequence or ""
+    qualities = read.query_qualities
+    masked, query = 0, 0
+    for op, size in read.cigartuples or []:
+        for index in range(query, query + size) if op == _CIGAR_INS else ():
+            base = sequence[index].upper()
+            if base not in "ACGT" or (
+                qualities is not None and qualities[index] < min_base_quality
+            ):
+                continue
+            from_end = min(index, len(sequence) - 1 - index)
+            if read_end_length is not None and from_end < read_end_length:
+                continue
+            masked += damage_filter.should_filter(base, index, len(sequence), read.is_reverse)
+        query += size if op in _CIGAR_QUERY_OPS else 0
+    return masked
 
 
 def _load_rcrs_sequence() -> str:
@@ -325,6 +355,14 @@ class BAMAdapter(InputAdapter):
                         from_end = min(query_pos, read_len - 1 - query_pos)
                         if from_end < end_distances[ref_pos][base_idx]:
                             end_distances[ref_pos][base_idx] = from_end
+
+                    if damage_filter is not None:
+                        masked_bases += _masked_insertions(
+                            read,
+                            damage_filter,
+                            effective_base_quality,
+                            self.read_end_length if self.filter_read_ends else None,
+                        )
 
                 if damage_filter is not None:
                     profile.metadata[DAMAGE_FILTERED] = True
