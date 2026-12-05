@@ -1,11 +1,14 @@
-"""What ``evehap download`` says when it fails (review-y): a refused tree names its fault
-as ``--tree`` would, and a JSON body nested too deeply to read is refused, not a
-traceback. A local HTTP server only (127.0.0.1)."""
+"""What ``evehap download`` says and leaves when it fails (review-y): a refused tree names
+its fault as ``--tree`` would; a JSON body nested too deeply is refused, not a traceback;
+two downloads of one file at once do not share a temporary file; metadata that cannot be
+read is taken as missing; Ctrl-C while metadata is saved says the new file is in place;
+errors are plain words, not Python's. A local HTTP server only (127.0.0.1)."""
 
 from __future__ import annotations
 
 import io
 import json
+import socket
 from pathlib import Path
 
 import pytest
@@ -142,3 +145,40 @@ def test_metadata_is_saved_whole_or_not_at_all(
         downloads._save_metadata(dest, {"etag": "new"})
     assert (tmp_path / ".rCRS.fasta.meta").read_text() == '{"etag": "old"}'
     assert sorted(p.name for p in tmp_path.iterdir()) == [".rCRS.fasta.meta"]
+
+
+def _closed_port() -> int:
+    """A local port nothing listens on."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+def test_a_server_that_cannot_be_reached_is_said_in_plain_words(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    info = downloads.DOWNLOAD_RESOURCES["rcrs"]
+    url = f"http://127.0.0.1:{_closed_port()}/rCRS.fasta"
+    monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**info, "url": url}})
+    result = _download(tmp_path, "rcrs")
+    assert result.exit_code == 1, result.output
+    assert "✗ Failed: cannot reach the server: Connection refused" in result.stderr
+    assert "<urlopen error" not in result.stderr and "[Errno" not in result.stderr
+
+
+def test_a_directory_that_cannot_be_written_is_said_in_plain_words(
+    serve, tmp_path: Path  # noqa: F811
+) -> None:
+    serve({"rCRS.fasta": (200, FASTA, None)})
+    outdir = tmp_path / "read-only"
+    outdir.mkdir()
+    outdir.chmod(0o500)
+    try:
+        result = _download(outdir, "rcrs")
+    finally:
+        outdir.chmod(0o700)
+    assert result.exit_code == 1, result.output
+    assert f"✗ Error: {outdir / 'rCRS.fasta'} cannot be written: Permission denied" in (
+        result.stderr
+    )
+    assert "[Errno" not in result.stderr and ".part" not in result.stderr

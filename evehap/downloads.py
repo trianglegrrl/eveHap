@@ -606,19 +606,40 @@ def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> b
             declared = _content_length(response.headers.get("Content-Length"))
             _check_declared(declared)
             size = _save_body(dest, response, declared)
+    except urllib.error.HTTPError as e:
+        click.echo(f"  ✗ Failed: {e}", err=True)  # "HTTP Error 404: Not Found"
+        click.echo("     Check your network connection and try again.", err=True)
+        return False
     except urllib.error.URLError as e:
-        click.echo(f"  ✗ Failed: {e}", err=True)
+        click.echo(f"  ✗ Failed: cannot reach the server: {_reason(e.reason)}", err=True)
         click.echo("     Check your network connection and try again.", err=True)
         return False
     except DownloadFailed as e:
         click.echo(f"  ✗ Failed: {e}; nothing was saved", err=True)
         return False
     except DOWNLOAD_ERRORS as e:
-        click.echo(f"  ✗ Error: {e}", err=True)
+        click.echo(f"  ✗ Error: {_error_text(e, dest)}", err=True)
         return False
     click.echo(f"  ✓ Downloaded ({size / 1024:.1f} KB)")
     _record_metadata(name, dest, remote_meta)  # for update checking
     return True
+
+
+def _reason(reason: Any) -> str:
+    """A URLError's reason in plain words: an OSError's text without its errno, so
+    ``Connection refused``, not ``[Errno 61] Connection refused`` (review-y)."""
+    if isinstance(reason, OSError):
+        return reason.strerror or str(reason) or type(reason).__name__
+    return str(reason)
+
+
+def _error_text(error: Exception, dest: Path) -> str:
+    """A failed download's error in plain words (review-y: Python's own text named the
+    errno and the hidden temporary file). An error naming a file was met writing
+    ``dest``; any other is said as it is, without its errno."""
+    if isinstance(error, OSError) and error.filename is not None:
+        return f"{dest} cannot be written: {_reason(error)}"
+    return _reason(error) if isinstance(error, OSError) else str(error) or type(error).__name__
 
 
 def _print_summary(download_dir: Path) -> None:
