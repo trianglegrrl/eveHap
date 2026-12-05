@@ -134,23 +134,33 @@ def find_rcrs_contig(
         if first is not None and refuse:
             raise first
         return candidates[0] if candidates else None
-    for contig in candidates:
-        refusal = refusals[contig]
-        if refusal is None:
-            continue
-        reads = _has_reads(bam, contig)
-        if reads is None:
-            raise ValueError(
-                f"{refusal} The file has no index, so whether any read is on {contig!r} cannot "
-                f"be told, and the rCRS contig {accepted[0]!r} beside it is not read: index "
-                "the file (samtools index) and run again."
-            )
-        if reads:
-            raise ValueError(
-                f"{refusal} {contig!r} holds reads, so the rCRS contig {accepted[0]!r} "
-                "beside it is not read instead."
-            )
+    for contig, refusal in refusals.items():
+        if refusal is not None:
+            _refuse_if_read(bam, contig, refusal, accepted[0])
     return accepted[0]
+
+
+def _refuse_if_read(
+    bam: pysam.AlignmentFile, contig: str, refusal: ValueError, rcrs_contig: str
+) -> None:
+    """Raise ``refusal``, extended, unless no read is aligned to the refused ``contig``
+    beside the accepted ``rcrs_contig`` (``find_rcrs_contig``).
+
+    Raises:
+        ValueError: If ``contig`` holds reads, or the file has no index to tell
+    """
+    reads = _has_reads(bam, contig)
+    if reads is None:
+        raise ValueError(
+            f"{refusal} The file has no index, so whether any read is on {contig!r} cannot "
+            f"be told, and the rCRS contig {rcrs_contig!r} beside it is not read: index "
+            "the file (samtools index) and run again."
+        )
+    if reads:
+        raise ValueError(
+            f"{refusal} {contig!r} holds reads, so the rCRS contig {rcrs_contig!r} "
+            "beside it is not read instead."
+        )
 
 
 def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
