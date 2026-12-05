@@ -1,0 +1,136 @@
+"""Reads that show one molecule are one allele, wherever their CIGARs write its indels (A21).
+
+An aligner may write the same deletion or insertion at any of its equivalent placements
+in a repeat, and reads of one molecule may disagree about the placement. Reads of two
+molecules (length heteroplasmy: a run one base shorter in some of them) disagree about
+the run, but not about the bases beside it. Reads here are simulated: each read is a
+stretch of one spelling's alignment to rCRS (``tests.truth.bam_writer``).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import replace
+from pathlib import Path
+
+import pysam
+
+from evehap.adapters.bam import BAMAdapter
+from evehap.core.profile import AlleleProfile
+from tests.test_truth.test_tree_spellings_round_trip import _classifier
+from tests.truth.bam_writer import (
+    Column,
+    _header,
+    _trim,
+    _write_read,
+    alignment_columns,
+    left_aligned_columns,
+)
+from tests.truth.haplotype import Haplotype, all_haplotypes, rcrs_sequence
+
+READ_LENGTH = 150
+# A depth at which a 30% share is 9 of 30 reads
+DEPTH = 30
+
+
+def _hap(
+    substitutions: Sequence[tuple[int, str]] = (),
+    deletions: Sequence[int] = (),
+    insertions: Sequence[tuple[int, str]] = (),
+) -> Haplotype:
+    return Haplotype("s", tuple(substitutions), tuple(deletions), tuple(insertions), ())
+
+
+def _node(name: str, **changes: object) -> Haplotype:
+    return replace(all_haplotypes("rcrs")[name], **changes)
+
+
+def _columns(hap: Haplotype, left: bool) -> tuple[Column, ...]:
+    columns = alignment_columns(hap)
+    return left_aligned_columns(columns) if left else columns
+
+
+def _write(path: Path, windows: Sequence[Sequence[Column]]) -> str:
+    """One read per window of alignment columns, alternating strands."""
+    ordered = sorted((_trim(w) for w in windows), key=lambda w: w[0][0])
+    with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
+        for k, window in enumerate(ordered):
+            _write_read(out, k, window, bool(k % 2))
+    pysam.index(str(path))
+    return str(path)
+
+
+def _window(columns: Sequence[Column], first: int, length: int) -> Sequence[Column]:
+    start = next(i for i, (pos, _) in enumerate(columns) if pos == first)
+    return columns[start : start + length]
+
+
+def _local(path: Path, spellings: Sequence[Sequence[Column]], first: int) -> str:
+    """One read per spelling, every one from rCRS ``first`` on."""
+    return _write(path, [_window(columns, first, READ_LENGTH) for columns in spellings])
+
+
+def _tiled(path: Path, spellings: Sequence[Sequence[Column]]) -> str:
+    """Reads tiled over the genome at DEPTH, read k from spelling k modulo their number."""
+    step = READ_LENGTH // DEPTH
+    starts = range(1, len(rcrs_sequence()) - READ_LENGTH, step)
+    return _write(
+        path,
+        [
+            _window(spellings[k % len(spellings)], first, READ_LENGTH)
+            for k, first in enumerate(starts)
+        ],
+    )
+
+
+def _call(path: str) -> str:
+    return _classifier("rcrs").classify(BAMAdapter().extract_profile(path)).haplogroup
+
+
+def _near(profile: AlleleProfile, low: int, high: int) -> set[int]:
+    return {p for p in profile.unobserved_positions if low <= p <= high}
+
+
+# --- one molecule, its indel written at different placements ---
+
+
+def test_a_deletion_written_at_two_placements_is_one_deletion(tmp_path: Path):
+    """CZ's 249d: rCRS 248-249 is AA, and a read may delete either A."""
+    spellings = [_columns(_hap(deletions=[248]), False)] * 10
+    spellings += [_columns(_hap(deletions=[249]), False)] * 10
+    profile = BAMAdapter().extract_profile(_local(tmp_path / "d.bam", spellings, 150))
+    assert profile.get_allele(249) == "-" and profile.get_allele(248) == "A"
+    assert profile.heteroplasmic_sites == {}
+    assert _near(profile, 240, 260) == set()
+
+
+def test_an_insertion_written_across_a_substitution_is_one_insertion(tmp_path: Path):
+    """U4a1a1's 960.1C with 961C: eleven Cs, the extra one after 955 or after 965."""
+    sample = _hap(substitutions=[(961, "C")], insertions=[(960, "C")])
+    elsewhere = _hap(substitutions=[(961, "C")], insertions=[(965, "C")])
+    assert sample.sequence() == elsewhere.sequence()
+    spellings = [_columns(sample, True)] * 10 + [_columns(elsewhere, False)] * 10
+    profile = BAMAdapter().extract_profile(_local(tmp_path / "i.bam", spellings, 880))
+    assert _near(profile, 950, 970) == set()
+    assert profile.get_allele(961) == "C"
+    assert len(profile.insertions) == 1
+
+
+def test_b4_5_is_called_from_reads_placing_its_deletion_two_ways(tmp_path: Path):
+    hap = _node("B4'5")
+    spellings = [_columns(hap, True)] * 8 + [_columns(hap, False)] * 2
+    assert _call(_tiled(tmp_path / "b.bam", spellings)) == "B4'5"
+
+
+def test_cz_is_called_from_reads_placing_249d_two_ways(tmp_path: Path):
+    left = _columns(_node("CZ", deletions=(248,)), False)
+    spellings = [_columns(_node("CZ"), False)] * 8 + [left] * 2
+    assert _call(_tiled(tmp_path / "cz.bam", spellings)) == "CZ"
+
+
+def test_u4a1a1_is_called_from_reads_placing_960_1c_two_ways(tmp_path: Path):
+    hap = _node("U4a1a1")
+    elsewhere = replace(hap, insertions=((965, "C"),))
+    assert hap.sequence() == elsewhere.sequence()
+    spellings = [_columns(hap, True)] * 8 + [_columns(elsewhere, False)] * 2
+    assert _call(_tiled(tmp_path / "u.bam", spellings)) == "U4a1a1"

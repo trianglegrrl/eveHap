@@ -8,11 +8,14 @@ rCRS, and one position either side) is counted again from the reads that span al
 and only from them: a read that does not span it says nothing there, neither its bases
 nor the absence of an insertion.
 
-A spanning read gives each position in the region a base or a deletion (``-``, counted as
-a fifth allele beside A, C, G, T and called by the same majority rule and depth floor as
-bases, ``evehap.adapters.consensus``), and each insertion anchor in the region the bases
-it inserts there, ``""`` for none, every insertion moved to its 3'-most placement as
-``AlleleProfile.add_insertion`` stores it.
+A spanning read is read by its own sequence across the region, not by its CIGAR: reads
+with the same sequence are one allele wherever their CIGARs place its indels, and each
+distinct sequence is read once against rCRS (``evehap.adapters.region_alleles``). That
+gives each position in the region a base or a deletion (``-``, counted as a fifth allele
+beside A, C, G, T and called by the same majority rule and depth floor as bases,
+``evehap.adapters.consensus``), and each insertion anchor in the region the bases
+inserted there, ``""`` for none, at their 3'-most placement as
+``AlleleProfile.add_insertion`` stores them.
 
 What filters apply: the read filters of the bases (flags and mapping quality); base
 quality for each base and for every inserted base (a deletion has no quality); with the
@@ -21,6 +24,7 @@ with the damage filter, an inserted base it would mask. A filtered base is not c
 filtered insertion takes the read out of the vote at its anchor.
 """
 
+from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import (
@@ -30,7 +34,6 @@ from typing import (
     FrozenSet,
     Iterable,
     List,
-    Mapping,
     Optional,
     Set,
     Tuple,
@@ -39,6 +42,8 @@ from typing import (
 import pysam
 
 from evehap.adapters.consensus import major_base
+from evehap.adapters.region_alleles import DELETED as DELETED_BASE
+from evehap.adapters.region_alleles import RegionAllele, read_allele
 from evehap.core.indels import deletion_footprint, insertion_footprint, right_align_insertion
 from evehap.core.roots import rcrs_sequence
 
@@ -52,8 +57,17 @@ DELETION = ALLELES.index("-")
 NO_READ = 1 << 30
 # CIGAR operations (SAM specification)
 _MATCH_OPS = frozenset({0, 7, 8})  # M, =, X
-_INS, _DEL, _REF_SKIP, _SOFT_CLIP = 1, 2, 3, 4
+_INS, _DEL, _REF_SKIP = 1, 2, 3
 _INDEL_OPS = frozenset({_INS, _DEL})
+_REF_OPS = _MATCH_OPS | {_DEL, _REF_SKIP}
+_QUERY_OPS = _MATCH_OPS | {_INS, 4}  # and S
+
+#: A region, 1-based (first, last)
+Region = Tuple[int, int]
+#: A read's view of a region: (its sequence there, which of its bases pass the base
+#: filters (None: all), its query index at the region's first position, its length;
+#: the last two are 0 unless the read-end or damage filter needs them)
+ReadKey = Tuple[str, Optional[Tuple[bool, ...]], int, int]
 
 
 @dataclass(frozen=True)
@@ -65,18 +79,10 @@ class ReadFilters:
     read_end_length: Optional[int] = None
     damage_filter: Optional["DamageFilter"] = None
 
-
-@dataclass(frozen=True)
-class _Walk:
-    """A read's alignment: (0-based reference position, query index) of each aligned
-    base and deleted position (the query index of the base after the deletion), and
-    (0-based anchor, first query index, end query index) of each insertion. ``plain``
-    is False if an insertion or deletion is not between two aligned bases."""
-
-    bases: Tuple[Tuple[int, int], ...]
-    deletions: Tuple[Tuple[int, int], ...]
-    insertions: Tuple[Tuple[int, int, int], ...]
-    plain: bool
+    @property
+    def per_read(self) -> bool:
+        """Whether a base's filtering depends on where it is in its read."""
+        return self.read_end_length is not None or self.damage_filter is not None
 
 
 @dataclass
@@ -90,71 +96,37 @@ class IndelCounts:
     ``regions`` are the regions counted, 1-based (first, last).
     """
 
-    regions: List[Tuple[int, int]] = field(default_factory=list)
+    regions: List[Region] = field(default_factory=list)
     counts: Dict[int, List[int]] = field(default_factory=dict)
     end_distances: Dict[int, List[int]] = field(default_factory=dict)
     insertions: Dict[int, Counter] = field(default_factory=dict)
     filtered_anchors: Set[int] = field(default_factory=set)
 
 
-def _walk(read: pysam.AlignedSegment) -> _Walk:
-    """The read's aligned bases, deletions and insertions from its CIGAR (soft and hard
-    clips and reference skips (``N``) are neither)."""
-    ops = read.cigartuples or []
-    bases: List[Tuple[int, int]] = []
-    deletions: List[Tuple[int, int]] = []
-    insertions: List[Tuple[int, int, int]] = []
-    plain = True
-    ref, query = read.reference_start, 0
-    for i, (op, length) in enumerate(ops):
-        if op in _INDEL_OPS and not _between_bases(ops, i):
-            plain = False
-        elif op == _INS:
-            insertions.append((ref - 1, query, query + length))
-        elif op == _DEL:
-            deletions.extend((ref + k, query) for k in range(length))
-        elif op in _MATCH_OPS:
-            bases.extend((ref + k, query + k) for k in range(length))
-        ref += length if op in _MATCH_OPS or op in (_DEL, _REF_SKIP) else 0
-        query += length if op in _MATCH_OPS or op in (_INS, _SOFT_CLIP) else 0
-    return _Walk(tuple(bases), tuple(deletions), tuple(insertions), plain)
-
-
 def _between_bases(ops: List[Tuple[int, int]], i: int) -> bool:
     return 0 < i < len(ops) - 1 and ops[i - 1][0] in _MATCH_OPS and ops[i + 1][0] in _MATCH_OPS
 
 
-def _events(read: pysam.AlignedSegment, walk: _Walk) -> Iterable[Tuple[str, int, int, str]]:
-    """The read's indels as ("del", first, last, "") and ("ins", anchor, anchor, bases),
-    1-based."""
-    previous: Optional[int] = None
-    first = 0
-    for ref, _ in walk.deletions:
-        if previous is None or ref != previous + 1:
-            if previous is not None:
-                yield ("del", first + 1, previous + 1, "")
-            first = ref
-        previous = ref
-    if previous is not None:
-        yield ("del", first + 1, previous + 1, "")
-    sequence = read.query_sequence or ""
-    for anchor, start, end in walk.insertions:
-        yield ("ins", anchor + 1, anchor + 1, sequence[start:end].upper())
-
-
-def _region(event: Tuple[str, int, int, str], length: int) -> Tuple[int, int]:
-    """1-based (first, last) of the event's footprint and one position either side."""
-    kind, first, last, bases = event
+def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Region]:
+    """The region of each indel the read carries between two aligned bases: its
+    footprint and one position either side."""
+    ops = read.cigartuples or []
+    sequence = (read.query_sequence or "").upper()
     reference = rcrs_sequence()
-    if kind == "del":
-        low, high = deletion_footprint(first, last, reference)
-    else:
-        low, high = insertion_footprint(first, bases, reference)
-    return max(low - 1, 1), min(high + 1, length)
+    ref, query = read.reference_start, 0
+    for i, (op, size) in enumerate(ops):
+        if op in _INDEL_OPS and _between_bases(ops, i):
+            if op == _DEL:
+                low, high = deletion_footprint(ref + 1, ref + size, reference)
+            else:
+                low, high = insertion_footprint(ref, sequence[query : query + size], reference)
+            yield max(low - 1, 1), min(high + 1, length)
+        ref += size if op in _REF_OPS else 0
+        query += size if op in _QUERY_OPS else 0
 
 
-def _merged(regions: Iterable[Tuple[int, int]]) -> List[Tuple[int, int]]:
-    merged: List[Tuple[int, int]] = []
+def _merged(regions: Iterable[Region]) -> List[Region]:
+    merged: List[Region] = []
     for low, high in sorted(regions):
         if merged and low <= merged[-1][1] + 1:
             merged[-1] = (merged[-1][0], max(high, merged[-1][1]))
@@ -165,134 +137,200 @@ def _merged(regions: Iterable[Tuple[int, int]]) -> List[Tuple[int, int]]:
 
 def indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
-) -> Tuple[List[Tuple[int, int]], FrozenSet[int]]:
-    """The regions to count again (1-based, merged) and the anchors where reads insert
-    bases (at their 3'-most placement), from every read passing the read filters."""
-    regions: Set[Tuple[int, int]] = set()
-    anchors: Set[int] = set()
+) -> List[Region]:
+    """The regions to count again (1-based, merged), from every read passing the read
+    filters."""
+    regions: Set[Region] = set()
     for read in bam.fetch(contig, 0, length):
         ops = read.cigartuples
         if not ops or not any(op in _INDEL_OPS for op, _ in ops) or not filters.is_vote(read):
             continue
-        for event in _events(read, _walk(read)):
-            regions.add(_region(event, length))
-            if event[0] == "ins":
-                anchors.add(right_align_insertion(event[1], event[3], rcrs_sequence())[0])
-    return _merged(regions), frozenset(anchors)
+        regions.update(_event_regions(read, length))
+    return _merged(regions)
 
 
-def count_indel_regions(
-    bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
-) -> IndelCounts:
-    """Each indel region counted from the reads that span it (see the module docstring)."""
-    regions, anchors = indel_regions(bam, contig, length, filters)
-    result = IndelCounts(regions=regions)
-    for low, high in regions:
-        for position in range(low - 1, high):
-            result.counts[position] = [0] * len(ALLELES)
-            result.end_distances[position] = [NO_READ] * len(ALLELES)
-        local = sorted(a for a in anchors if low <= a <= high)
-        for anchor in local:
-            result.insertions[anchor] = Counter()
-        for read in bam.fetch(contig, low - 1, high):
-            if not filters.is_vote(read) or not read.query_sequence:
-                continue
-            walk = _walk(read)
-            if walk.plain and _spans(walk, low, high):
-                _count_read(result, read, walk, (low, high), local, filters)
-    return result
+def _query_span(read: pysam.AlignedSegment, low: int, high: int) -> Optional[Tuple[int, int]]:
+    """The query indices of the read's bases aligned at 0-based ``low`` and ``high``, if
+    it aligns a base at both and skips no reference between them; else None."""
+    ref, query = read.reference_start, 0
+    first: Optional[int] = None
+    for op, size in read.cigartuples or []:
+        if op in _MATCH_OPS and ref <= low < ref + size:
+            first = query + low - ref
+        if first is not None and op == _REF_SKIP:
+            return None
+        if op in _MATCH_OPS and ref <= high < ref + size:
+            return None if first is None else (first, query + high - ref)
+        ref += size if op in _REF_OPS else 0
+        query += size if op in _QUERY_OPS else 0
+        if ref > high:
+            return None
+    return None
 
 
-def _spans(walk: _Walk, low: int, high: int) -> bool:
-    """Whether the read shows every position low..high (1-based) as a base or deleted."""
-    shown = {ref for ref, _ in walk.bases} | {ref for ref, _ in walk.deletions}
-    return all(position in shown for position in range(low - 1, high))
+def _counted(read: pysam.AlignedSegment, query: int, filters: ReadFilters) -> bool:
+    """Whether the read's base at ``query`` passes the base filters."""
+    sequence = read.query_sequence or ""
+    base = sequence[query].upper()
+    qualities = read.query_qualities
+    if base not in ALLELES[:DELETION]:
+        return False
+    if qualities is not None and qualities[query] < filters.min_base_quality:
+        return False
+    if filters.read_end_length is not None:
+        if _from_end(query, len(sequence)) < filters.read_end_length:
+            return False
+    damage = filters.damage_filter
+    return damage is None or not damage.should_filter(base, query, len(sequence), read.is_reverse)
 
 
 def _from_end(query: int, read_length: int) -> int:
     return min(query, read_length - 1 - query)
 
 
-def _count_read(
+def _read_key(
+    read: pysam.AlignedSegment, region: Region, filters: ReadFilters
+) -> Optional[ReadKey]:
+    """The read's view of ``region`` if it spans it (``ReadKey``), else None."""
+    span = _query_span(read, region[0] - 1, region[1] - 1)
+    if span is None:
+        return None
+    first, last = span
+    sequence = (read.query_sequence or "")[first : last + 1].upper()
+    if filters.per_read:
+        mask = tuple(_counted(read, q, filters) for q in range(first, last + 1))
+        return sequence, mask, first, len(read.query_sequence or "")
+    qualities = read.query_qualities
+    passes = qualities is None or min(qualities[first : last + 1]) >= filters.min_base_quality
+    if passes and not sequence.strip("ACGT"):
+        return sequence, None, 0, 0
+    return sequence, tuple(_counted(read, q, filters) for q in range(first, last + 1)), 0, 0
+
+
+def _region_reads(
+    bam: pysam.AlignmentFile,
+    contig: str,
+    length: int,
+    regions: List[Region],
+    filters: ReadFilters,
+) -> List[Counter]:
+    """For each region, the spanning reads counted by ``ReadKey``."""
+    keys: List[Counter] = [Counter() for _ in regions]
+    if not regions:
+        return keys
+    highs = [high for _, high in regions]
+    for read in bam.fetch(contig, 0, length):
+        if not read.query_sequence or not filters.is_vote(read):
+            continue
+        end = read.reference_end or 0
+        k = bisect_left(highs, read.reference_start + 1)
+        while k < len(regions) and regions[k][0] <= end:
+            key = _read_key(read, regions[k], filters)
+            if key is not None:
+                keys[k][key] += 1
+            k += 1
+    return keys
+
+
+def count_indel_regions(
+    bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
+) -> IndelCounts:
+    """Each indel region counted from the reads that span it (see the module docstring)."""
+    regions = indel_regions(bam, contig, length, filters)
+    result = IndelCounts(regions=regions)
+    reads = _region_reads(bam, contig, length, regions, filters)
+    for region, keys in zip(regions, reads, strict=True):
+        _count_region(result, region, keys, filters)
+    return result
+
+
+def _count_region(result: IndelCounts, region: Region, keys: Counter, filters: ReadFilters) -> None:
+    """Add the votes of the reads spanning ``region`` (by ``ReadKey``) to ``result``."""
+    low, high = region
+    for position in range(low - 1, high):
+        result.counts[position] = [0] * len(ALLELES)
+        result.end_distances[position] = [NO_READ] * len(ALLELES)
+    if not keys:
+        return
+    by_sequence: Counter = Counter()
+    for (sequence, _, _, _), n in keys.items():
+        by_sequence[sequence] += n
+    major = min(by_sequence, key=lambda s: (-by_sequence[s], s))
+    reference = rcrs_sequence()[low - 1 : high]
+    alleles = {s: read_allele(reference, major, s) for s in by_sequence}
+    inserted = {key: _insertions(alleles[key[0]], key, low) for key in keys}
+    anchors = sorted({a for votes in inserted.values() for a in votes})
+    for anchor in anchors:
+        result.insertions.setdefault(anchor, Counter())
+    for key, n in keys.items():
+        _count_bases(result, alleles[key[0]], key, n, low, filters)
+        for anchor in anchors:
+            vote = inserted[key].get(anchor, "")
+            if vote is None:
+                result.filtered_anchors.add(anchor)
+            else:
+                result.insertions[anchor][vote] += n
+
+
+def _count_bases(
     result: IndelCounts,
-    read: pysam.AlignedSegment,
-    walk: _Walk,
-    region: Tuple[int, int],
-    anchors: List[int],
+    allele: RegionAllele,
+    key: ReadKey,
+    n: int,
+    low: int,
     filters: ReadFilters,
 ) -> None:
-    """Add one spanning read's alleles in ``region`` and its votes at ``anchors``."""
-    low, high = region
-    read_length = len(read.query_sequence or "")
-    for ref, query in walk.bases:
-        if low - 1 <= ref < high:
-            allele = _counted_base(read, query, filters)
-            if allele is not None:
-                _add(result, ref, allele, _from_end(query, read_length))
-    for ref, query in walk.deletions:
-        if low - 1 <= ref < high and not _near_end(query, read_length, filters):
-            _add(result, ref, DELETION, min(query, read_length - query))
-    inserted = _inserted(read, walk, region, filters)
-    for anchor in anchors:
-        vote = inserted.get(anchor, "")
-        if vote is None:
-            result.filtered_anchors.add(anchor)
-        else:
-            result.insertions[anchor][vote] += 1
+    """Add ``n`` reads' bases and deletions in the region."""
+    sequence, mask, first, read_length = key
+    for offset, base, index in allele.shown:
+        position = low - 1 + offset
+        query = first + index
+        if base == DELETED_BASE:
+            if _near_end(query, read_length, filters):
+                continue
+            _add(result, position, DELETION, n, min(query, read_length - query))
+        elif mask is None or mask[index]:
+            _add(result, position, ALLELES.index(base), n, _from_end(query, read_length))
 
 
-def _add(result: IndelCounts, ref: int, allele: int, from_end: int) -> None:
-    result.counts[ref][allele] += 1
-    distances = result.end_distances[ref]
+def _add(result: IndelCounts, position: int, allele: int, n: int, from_end: int) -> None:
+    result.counts[position][allele] += n
+    distances = result.end_distances[position]
     distances[allele] = min(distances[allele], from_end)
 
 
 def _near_end(query: int, read_length: int, filters: ReadFilters) -> bool:
-    """Whether the read-end filter drops the read's event at ``query`` (a deletion: the
-    base after it, so a deletion after the first base is one base from that end)."""
+    """Whether the read-end filter drops the read's deletion before ``query`` (a
+    deletion after the first base is one base from that end)."""
     if filters.read_end_length is None:
         return False
     return min(query, read_length - query) < filters.read_end_length
 
 
-def _counted_base(read: pysam.AlignedSegment, query: int, filters: ReadFilters) -> Optional[int]:
-    """The allele index of the read's base at ``query`` if it passes the base filters,
-    else None. (The adapter's count of masked bases is of the bases it counted itself.)"""
-    sequence = read.query_sequence or ""
-    base = sequence[query].upper()
-    qualities = read.query_qualities
-    if base not in ALLELES[:DELETION]:
-        return None
-    if qualities is not None and qualities[query] < filters.min_base_quality:
-        return None
-    if filters.read_end_length is not None:
-        if _from_end(query, len(sequence)) < filters.read_end_length:
-            return None
-    damage = filters.damage_filter
-    if damage is not None and damage.should_filter(base, query, len(sequence), read.is_reverse):
-        return None
-    return ALLELES.index(base)
-
-
-def _inserted(
-    read: pysam.AlignedSegment,
-    walk: _Walk,
-    region: Tuple[int, int],
-    filters: ReadFilters,
-) -> Mapping[int, Optional[str]]:
-    """The read's insertions in ``region`` by their 3'-most anchor: the bases, or None
-    if a base filter drops one of them."""
-    low, high = region
+def _insertions(allele: RegionAllele, key: ReadKey, low: int) -> Dict[int, Optional[str]]:
+    """The reads' insertions by their 3'-most anchor: the bases, or None if a base
+    filter drops a base the insertion may be written as (``_written_as``), or two
+    insertions share the anchor."""
+    sequence, mask, _, _ = key
     inserted: Dict[int, Optional[str]] = {}
-    sequence = (read.query_sequence or "").upper()
-    for anchor, start, end in walk.insertions:
-        if not low - 1 <= anchor < high:
-            continue
-        bases = sequence[start:end]
-        kept = [_counted_base(read, q, filters) for q in range(start, end)]
-        stored, rotated = right_align_insertion(anchor + 1, bases, rcrs_sequence())
-        inserted[stored] = None if None in kept or stored in inserted else rotated
+    for offset, indices in allele.inserted:
+        bases = "".join(sequence[i] for i in indices)
+        stored, rotated = right_align_insertion(low + offset, bases, rcrs_sequence())
+        kept = mask is None or all(mask[i] for i in _written_as(sequence, indices))
+        inserted[stored] = None if not kept or stored in inserted else rotated
     return inserted
+
+
+def _written_as(sequence: str, indices: Tuple[int, ...]) -> range:
+    """The bases of ``sequence`` an insertion of the bases at ``indices`` may be
+    written as: from its 5'-most placement in the sequence to ``indices`` (its 3'-most).
+    A low-quality base in a run makes the run's length unknown, whichever base of the
+    run the CIGAR calls inserted."""
+    first, last = indices[0], indices[-1]
+    size = last - first + 1
+    while first > 0 and sequence[first - 1] == sequence[first - 1 + size]:
+        first -= 1
+    return range(first, last + 1)
 
 
 def call_insertions(
