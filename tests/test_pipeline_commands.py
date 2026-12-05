@@ -5,6 +5,7 @@ built that way runs."""
 from __future__ import annotations
 
 import re
+import subprocess
 import shutil
 from pathlib import Path
 
@@ -48,3 +49,34 @@ def test_a_path_that_starts_with_a_dash_is_read_as_an_input(tmp_path: Path, monk
     assert rows[1].split("\t")[:2] == ["-x.bam", "-x"]
     damage = CliRunner().invoke(main, ["damage", "--", "-x.bam"])
     assert damage.exit_code == 0, damage.output
+
+
+def _summary_field_function() -> str:
+    """The Snakefile summary's shell function ``field``, as the shell runs it (Snakemake
+    writes ``{{`` and ``}}`` for braces)."""
+    text = SNAKEFILE.read_text()
+    match = re.search(r"field\(\) \{\{\n.*?\n\s*\}\}\n", text, re.DOTALL)
+    assert match, "no field() in the Snakefile"
+    return match.group(0).replace("{{", "{").replace("}}", "}")
+
+
+def _field(tmp_path: Path, name: str) -> subprocess.CompletedProcess:
+    table = tmp_path / "all.tsv"
+    table.write_text("input\thaplogroup\tstatus\na.bam\tH2a\tok\nb.bam\tL3\tok\n")
+    script = f'set -euo pipefail\n{_summary_field_function()}\nfield {name} "$1" | sort\n'
+    return subprocess.run(
+        ["bash", "-c", script, "bash", str(table)], capture_output=True, text=True, check=False
+    )
+
+
+def test_the_summary_reads_a_column_by_its_header_name(tmp_path: Path) -> None:
+    run = _field(tmp_path, "haplogroup")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split() == ["H2a", "L3"]
+
+
+def test_the_summary_says_which_column_is_missing(tmp_path: Path) -> None:
+    run = _field(tmp_path, "quality")
+    assert run.returncode != 0
+    assert "no column named quality" in run.stderr
+    assert "illegal field" not in run.stderr
