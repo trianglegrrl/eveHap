@@ -5,6 +5,7 @@ Provides a simple CLI for haplogroup classification from various input formats.
 
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -107,7 +108,8 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
 
     Every sample of every input has a row. A row's status is ok when the sample was
     classified (an NA call included) and error when the input or sample could not be read
-    or classified; its error field says why. In an HSD file a line starting with # is a
+    or classified; its error field says why. Its tree field names the tree used: rcrs,
+    rsrs, or the --tree path as given. In an HSD file a line starting with # is a
     comment, so a sample id must not start with #.
 
     \b
@@ -263,7 +265,8 @@ def classify(
         _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
     adapter_args = (reference_path, sample_id, include_filtered, bam_options)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
-    _write_results(run, len(input_files), output, output_format, quiet)
+    named = [replace(row, tree=tree or tree_type) for row in run.results]
+    _write_results(run._replace(results=named), len(input_files), output, output_format, quiet)
 
 
 def _read_options(
@@ -329,11 +332,19 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
     return reference_path
 
 
+def _tree_line(tree: Optional[str], tree_type: str) -> str:
+    """The progress line naming the tree used: the bundled one for --tree-type, or the
+    --tree file with the weights it is scored with (TASKS.md D1)."""
+    if tree:
+        return f"Tree: {one_line(tree)} (a custom tree, with the {tree_type} weights)"
+    return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
+
+
 def _load_phylotree(
-    tree_path: str, weights_path: Optional[str], reference_path: str, tree_type: str, quiet: bool
+    tree_path: str, weights_path: Optional[str], reference_path: str, tree_line: str, quiet: bool
 ) -> Phylotree:
-    """Load the tree and, unless ``quiet``, say which tree and reference are used; exit 3
-    if the tree cannot be read or has no haplogroup."""
+    """Load the tree and, unless ``quiet``, say which tree and reference are used
+    (``tree_line``); exit 3 if the tree cannot be read or has no haplogroup."""
     try:
         phylotree = Phylotree.load(tree_path, weights_path)
         if len(phylotree.nodes) <= 1:
@@ -345,8 +356,7 @@ def _load_phylotree(
                 err=True,
             )
             click.echo(f"Using reference: {Path(reference_path).name}", err=True)
-            description = TREE_TYPES[tree_type]["description"]
-            click.echo(f"Tree type: {tree_type} ({description})", err=True)
+            click.echo(tree_line, err=True)
     except Exception as e:  # boundary (B10): any tree that fails to load exits 3, and the
         # parsers raise many types for a bad file (ParseError, ValueError, KeyError); a
         # JSON tree's shape is checked first (core/mitoleaf_json.py)
@@ -375,7 +385,8 @@ def _load_classifier(
     reference_path = _reference_path(reference, tree_type)
     weights_file = Path(TREE_TYPES[tree_type]["weights"])
     weights_path = str(weights_file) if weights_file.exists() else None
-    phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_type, quiet)
+    tree_line = _tree_line(tree, tree_type)
+    phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet)
     reference_sequence = _load_reference_sequence(reference_path)
     classifier = Classifier(
         phylotree,
@@ -456,14 +467,18 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
         for r in results:
             named = (("Input", r.input), ("Sample", r.sample_id))
             lines.extend(f"{k}: {one_line(v)}" for k, v in named if v)
+            tree_text = f"  Tree: {one_line(r.tree)}"
             if r.status == STATUS_ERROR:
-                lines.extend([f"  Status: {r.status}", f"  Error: {one_line(r.error)}", ""])
+                lines.extend(
+                    [tree_text, f"  Status: {r.status}", f"  Error: {one_line(r.error)}", ""]
+                )
                 continue
             lines.append(f"  Haplogroup: {r.haplogroup}")
             lines.extend(backoff_text_lines(r))
             lines.append(f"  Confidence: {format_confidence(r.confidence)}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")
+            lines.append(tree_text)
             lines.append(f"  Coverage: {coverage_text(r.coverage_fraction)}")
             if r.warnings:
                 lines.append(f"  Warnings: {', '.join(r.warnings)}")

@@ -111,7 +111,7 @@ def test_tsv_rows_carry_status_and_error(tmp_path: Path) -> None:
 def test_text_marks_the_failed_row(tmp_path: Path) -> None:
     bad = _unreadable_vcf(tmp_path)
     out = _run(str(_good_hsd(tmp_path)), str(bad), output_format="text").stdout
-    assert f"Input: {bad}\n  Status: error\n  Error: " in out
+    assert f"Input: {bad}\n  Tree: rcrs\n  Status: error\n  Error: " in out
 
 
 def test_unknown_format_is_a_failed_row(tmp_path: Path) -> None:

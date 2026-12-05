@@ -143,7 +143,8 @@ rule merge_results:
         """
 
 
-# Summary statistics
+# Summary statistics; columns are chosen by their header name, not their number
+# (TASKS.md D1)
 rule summary:
     input:
         f"{OUTDIR}/all_haplogroups.tsv"
@@ -156,10 +157,13 @@ rule summary:
         echo "Total samples: $(tail -n +2 {input} | wc -l)" >> {output}
         echo "" >> {output}
         echo "Haplogroup distribution:" >> {output}
-        cut -f2 {input} | tail -n +2 | sort | uniq -c | sort -rn | head -20 >> {output}
+        field() {{
+            awk -F '\t' -v name="$1" 'NR == 1 {{ for (i = 1; i <= NF; i++) if ($i == name) c = i; next }} {{ print $c }}' "$2"
+        }}
+        field haplogroup {input} | sort | uniq -c | sort -rn | head -20 >> {output}
         echo "" >> {output}
         echo "Quality distribution:" >> {output}
-        cut -f4 {input} | tail -n +2 | sort | uniq -c | sort -rn >> {output}
+        field quality {input} | sort | uniq -c | sort -rn >> {output}
         """
 
 

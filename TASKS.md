@@ -1172,6 +1172,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **L8** CHANGELOG _(handoff)_
   _Note (a-py310):_ there is no CHANGELOG yet. Its first entry must say 1.0.0 requires Python 3.10 or
   newer and click 8.2 (was 3.8 and click 8.0).
+  - [ ] _Reminder (a-lows4, D1):_ the changelog must say every row now has a `tree` field (a
+    TSV column directly after `method`, a JSON key, a text `Tree:` line), and that TSV
+    readers who count columns past `method` must shift by one.
 - [ ] **L9** Bioconda recipe _(SR)_  
   Update for 1.0.0 and the licence after PyPI; extend its test beyond `--help` to one real classification.
 - [ ] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  

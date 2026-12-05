@@ -19,6 +19,7 @@ TSV_COLUMNS = (
     "coverage",
     "depth",
     "method",
+    "tree",
     "warnings",
     "status",
     "error",
@@ -35,6 +36,7 @@ class CallRow:
     coverage: str
     depth: str
     method: str
+    tree: str
     warnings: str
     status: str
     error: str

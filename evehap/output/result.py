@@ -156,6 +156,8 @@ class HaplogroupResult:
             the input or sample could not be read or classified
         error: Why, when ``status`` is STATUS_ERROR; None otherwise
         input: The input file the row came from, as given on the command line
+        tree: The tree used: ``rcrs``, ``rsrs``, or a custom tree's path as given on the
+            command line (TASKS.md D1); set on failed rows too
     """
 
     sample_id: str = ""
@@ -184,6 +186,7 @@ class HaplogroupResult:
     status: str = STATUS_OK
     error: Optional[str] = None
     input: Optional[str] = None
+    tree: Optional[str] = None
 
     @classmethod
     def failed(cls, sample_id: str, error: str) -> "HaplogroupResult":
@@ -222,7 +225,7 @@ class HaplogroupResult:
 
         Returns:
             Dictionary representation of the result; a failed row has every field but
-            ``input``, ``sample_id``, ``status`` and ``error`` null, and ``warnings``
+            ``input``, ``sample_id``, ``tree``, ``status`` and ``error`` null, and ``warnings``
             empty; ``sample_id`` is null too when the whole file failed
         """
         if self.status == STATUS_ERROR:
@@ -230,6 +233,7 @@ class HaplogroupResult:
             return {
                 **empty,
                 "input": self.input,
+                "tree": self.tree,
                 "warnings": [],
                 "sample_id": self.sample_id or None,
                 "status": self.status,
@@ -246,6 +250,7 @@ class HaplogroupResult:
             "confidence": float(format_confidence(self.confidence)),
             "quality": self.quality,
             "method": self.method,
+            "tree": self.tree,
             "coverage_fraction": _number(self.coverage_fraction, format_coverage),
             "mean_depth": _number(self.mean_depth, format_depth),
             "expected_mutations": [m.canonical for m in self.expected_mutations],
@@ -268,7 +273,7 @@ class HaplogroupResult:
 
         Returns:
             Tab-separated values string; a failed row has only ``input``, ``sample_id``
-            (empty when the whole file failed), ``status`` and ``error`` filled. Every
+            (empty when the whole file failed), ``tree``, ``status`` and ``error`` filled. Every
             field is one line without tabs (``one_line``)
         """
         return "\t".join(one_line(field) for field in self._tsv_fields())
@@ -276,8 +281,15 @@ class HaplogroupResult:
     def _tsv_fields(self) -> List[str]:
         """The TSV fields as they are, before ``one_line``."""
         if self.status == STATUS_ERROR:
-            middle = [""] * (len(TSV_COLUMNS) - 4)
-            return [self.input or "", self.sample_id, *middle, self.status, self.error or ""]
+            fields = dict.fromkeys(TSV_COLUMNS, "")
+            failed = {
+                "input": self.input or "",
+                "sample_id": self.sample_id,
+                "tree": self.tree or "",
+                "status": self.status,
+                "error": self.error or "",
+            }
+            return list({**fields, **failed}.values())
         return [
             self.input or "",
             self.sample_id,
@@ -291,6 +303,7 @@ class HaplogroupResult:
             ),
             format_depth(self.mean_depth) if self.mean_depth else "",
             self.method,
+            self.tree or "",
             ";".join(self.warnings) if self.warnings else "",
             self.status,
             "",
@@ -307,7 +320,7 @@ class HaplogroupResult:
 
 
 # TSV columns, in order; ``status`` and ``error`` were added last (TASKS.md B6), ``input``
-# first (B3, B6)
+# first (B3, B6), ``tree`` after ``method`` (D1)
 TSV_COLUMNS = (
     "input",
     "sample_id",
@@ -317,6 +330,7 @@ TSV_COLUMNS = (
     "coverage",
     "depth",
     "method",
+    "tree",
     "warnings",
     "status",
     "error",

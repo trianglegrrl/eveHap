@@ -348,15 +348,19 @@ Use `--damage-filter` to automatically detect and filter potentially damaged bas
 ### TSV (default)
 
 ```
-input	sample_id	haplogroup	confidence	quality	coverage	depth	method	warnings	status	error
-HGDP00582.bam	HGDP00582	H2a2a1g	1.000	high	1.00000	19004.10	kulczynski	HETEROPLASMY	ok	
+input	sample_id	haplogroup	confidence	quality	coverage	depth	method	tree	warnings	status	error
+HGDP00582.bam	HGDP00582	H2a2a1g	1.000	high	1.00000	19004.10	kulczynski	rcrs	HETEROPLASMY	ok	
 ```
 
 `input` is the file as given on the command line. A file that cannot be read at all has
 one row with an empty `sample_id`, status `error` and the reason in `error`.
 
+`tree` names the tree the row was classified with: `rcrs` or `rsrs` for a bundled tree
+(`--tree-type`), or the path of a `--tree` file as given on the command line. Every row
+has it, failed rows too. `method` names the scoring method, not the tree.
+
 Every field is one line: a tab or line break in a path, a sample id or an error becomes
-a space in TSV, and in the text format's `Input:`, `Sample:` and `Error:` lines (JSON
+a space in TSV, and in the text format's `Input:`, `Sample:`, `Tree:` and `Error:` lines (JSON
 keeps them as they are).
 
 Every format prints the same numbers: the confidence to three decimals, the coverage (the
@@ -372,6 +376,8 @@ and the mean depth to two, rounded down.
   "haplogroup": "H2a2a1g",
   "confidence": 1.0,
   "quality": "high",
+  "method": "kulczynski",
+  "tree": "rcrs",
   ...
 }
 ```
@@ -385,6 +391,7 @@ Sample: HGDP00582
   Confidence: 1.000
   Quality: high
   Method: kulczynski
+  Tree: rcrs
   Coverage: 1.00000
 ```
 
