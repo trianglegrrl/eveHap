@@ -78,9 +78,12 @@ FRAGMENT_FRACTION = 0.5
 FRAGMENT_END_MARGIN = 40
 # Matching bases a margin's gapless run starts with. A fragment end misplaced to avoid
 # a gap (shifted past a 20-30 base duplication, review-r p_frag.py) mismatches about
-# half its bases, so it rarely holds 12 matches in a row; human sequence nearly always
-# does within a few bases (at most 7 substitutions in any 40 positions of any tree node)
-MARGIN_SEED = 12
+# half its bases, so it rarely holds 8 matches in a row: none of 31,428 fragments with
+# an indel or duplication of 1-30 bases 0-80 bases from an end is misread at 8 or 12.
+# Human sequence with dense variants (L lineages' control region) holds 8 sooner than
+# 12: of 1,500 windows of 100-300 bases, 127 lose more than 5 positions beyond the
+# margins at 8, 245 at 12
+MARGIN_SEED = 8
 #: Warning code: every base of a fragment lay within FRAGMENT_END_MARGIN of an end
 FRAGMENT_ENDS_ONLY = "FRAGMENT_ENDS_ONLY"
 

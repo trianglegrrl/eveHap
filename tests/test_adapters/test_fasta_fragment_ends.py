@@ -18,6 +18,7 @@ from evehap.cli import BUNDLED_REFERENCE
 from evehap.core.indels import right_align_insertion
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_fasta
 
 REF = rcrs_sequence()
@@ -156,3 +157,19 @@ def test_a_duplication_near_a_fragment_end_is_not_misread(tmp_path: Path, name: 
             if wrong:
                 found[(end, t)] = wrong
     assert not found
+
+
+def test_a_window_with_dense_variants_near_its_end_keeps_them(tmp_path: Path) -> None:
+    """L0k1a3's HVS-I has a variant every few bases (16172C 16187T 16189C 16209C 16223T
+    16230G 16234T 16243C): a margin whose gapless run had to start with 12 matching bases
+    reached 82 positions in from the window's end and hid all four sites in its middle."""
+    window = haplotype("rcrs", "L0k1a3").sequence()[16100:16250]
+    path = write_fasta(tmp_path / "one.fasta", [("one", window)])
+    profile = FASTAAdapter(str(BUNDLED_REFERENCE)).extract_profile(str(path))
+    assert len(profile.covered_positions) == len(window) - 2 * FRAGMENT_END_MARGIN
+    assert {(p, alt) for p, _, alt in profile.get_variants()} >= {
+        (16172, "C"),
+        (16187, "T"),
+        (16189, "C"),
+        (16209, "C"),
+    }
