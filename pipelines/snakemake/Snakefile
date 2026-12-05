@@ -11,6 +11,7 @@ Usage:
 """
 
 import os
+import shlex
 import sys
 from pathlib import Path
 
@@ -73,13 +74,13 @@ print(f"Using tree: {TREE or 'bundled'}")
 print(f"Using reference: {REFERENCE or 'bundled rCRS'}")
 
 
-# Build evehap options
+# Build evehap options; every value is quoted for the shell (a path may hold a space)
 def get_evehap_opts(wildcards=None, extra=""):
-    opts = [f"--tree-type {TREE_TYPE}", f"--method {METHOD}"]
+    opts = [f"--tree-type {shlex.quote(TREE_TYPE)}", f"--method {shlex.quote(METHOD)}"]
     if TREE:
-        opts.append(f"--tree {TREE}")
+        opts.append(f"--tree {shlex.quote(TREE)}")
     if REFERENCE:
-        opts.append(f"--reference {REFERENCE}")
+        opts.append(f"--reference {shlex.quote(REFERENCE)}")
     if DAMAGE_FILTER:
         opts.append("--damage-filter")
     opts.append("-q")
@@ -109,8 +110,8 @@ rule classify:
         f"{OUTDIR}/logs/{{sample}}.classify.log"
     shell:
         """
-        evehap classify {input} {params.opts} --output-format tsv -o {output.tsv} 2> {log}
-        evehap classify {input} {params.opts} --output-format json -o {output.json} 2>> {log}
+        evehap classify {input:q} {params.opts} --output-format tsv -o {output.tsv:q} 2> {log:q}
+        evehap classify {input:q} {params.opts} --output-format json -o {output.json:q} 2>> {log:q}
         """
 
 
@@ -124,7 +125,7 @@ rule damage:
         f"{OUTDIR}/logs/{{sample}}.damage.log"
     shell:
         """
-        evehap damage {input} > {output} 2> {log}
+        evehap damage {input:q} > {output:q} 2> {log:q}
         """
 
 
@@ -136,9 +137,9 @@ rule merge_results:
         f"{OUTDIR}/all_haplogroups.tsv"
     shell:
         """
-        head -1 {input[0]} > {output}
-        for f in {input}; do
-            tail -n +2 "$f" >> {output}
+        head -1 {input[0]:q} > {output:q}
+        for f in {input:q}; do
+            tail -n +2 "$f" >> {output:q}
         done
         """
 
@@ -152,18 +153,18 @@ rule summary:
         f"{OUTDIR}/summary.txt"
     shell:
         """
-        echo "=== eveHap Classification Summary ===" > {output}
-        echo "" >> {output}
-        echo "Total samples: $(tail -n +2 {input} | wc -l)" >> {output}
-        echo "" >> {output}
-        echo "Haplogroup distribution:" >> {output}
+        echo "=== eveHap Classification Summary ===" > {output:q}
+        echo "" >> {output:q}
+        echo "Total samples: $(tail -n +2 {input:q} | wc -l)" >> {output:q}
+        echo "" >> {output:q}
+        echo "Haplogroup distribution:" >> {output:q}
         field() {{
             awk -F '\t' -v name="$1" 'NR == 1 {{ for (i = 1; i <= NF; i++) if ($i == name) c = i; next }} {{ print $c }}' "$2"
         }}
-        field haplogroup {input} | sort | uniq -c | sort -rn | head -20 >> {output}
-        echo "" >> {output}
-        echo "Quality distribution:" >> {output}
-        field quality {input} | sort | uniq -c | sort -rn >> {output}
+        field haplogroup {input:q} | sort | uniq -c | sort -rn | head -20 >> {output:q}
+        echo "" >> {output:q}
+        echo "Quality distribution:" >> {output:q}
+        field quality {input:q} | sort | uniq -c | sort -rn >> {output:q}
         """
 
 

@@ -24,6 +24,11 @@ params.method = 'auto'                       // Classification method
 params.damage_filter = false                 // Enable damage filtering
 params.sample_id = null                      // Sample ID for multi-sample VCF
 
+// A value quoted for the shell: a path or sample id may hold a space or a quote
+def shellQuote(value) {
+    "'" + value.toString().replace("'", "'\"'\"'") + "'"
+}
+
 // Validate inputs
 if (!params.input) {
     error """
@@ -82,16 +87,19 @@ process EVEHAP_CLASSIFY {
     path "${sample_id}.haplogroup.json", emit: json
 
     script:
-    def tree_type_opt = "--tree-type ${params.tree_type}"
-    def tree_opt = params.tree ? "--tree ${params.tree}" : ""
-    def ref_opt = params.reference ? "--reference ${params.reference}" : ""
-    def method_opt = "--method ${params.method}"
+    def tree_type_opt = "--tree-type ${shellQuote(params.tree_type)}"
+    def tree_opt = params.tree ? "--tree ${shellQuote(params.tree)}" : ""
+    def ref_opt = params.reference ? "--reference ${shellQuote(params.reference)}" : ""
+    def method_opt = "--method ${shellQuote(params.method)}"
     def damage_opt = params.damage_filter ? "--damage-filter" : ""
-    def sample_opt = params.sample_id ? "--sample-id ${params.sample_id}" : ""
+    def sample_opt = params.sample_id ? "--sample-id ${shellQuote(params.sample_id)}" : ""
+    def input_arg = shellQuote(input_file)
+    def tsv_out = shellQuote("${sample_id}.haplogroup.tsv")
+    def json_out = shellQuote("${sample_id}.haplogroup.json")
 
     """
     evehap classify \\
-        ${input_file} \\
+        ${input_arg} \\
         ${tree_type_opt} \\
         ${tree_opt} \\
         ${ref_opt} \\
@@ -99,11 +107,11 @@ process EVEHAP_CLASSIFY {
         ${damage_opt} \\
         ${sample_opt} \\
         --output-format tsv \\
-        -o ${sample_id}.haplogroup.tsv \\
+        -o ${tsv_out} \\
         -q
 
     evehap classify \\
-        ${input_file} \\
+        ${input_arg} \\
         ${tree_type_opt} \\
         ${tree_opt} \\
         ${ref_opt} \\
@@ -111,7 +119,7 @@ process EVEHAP_CLASSIFY {
         ${damage_opt} \\
         ${sample_opt} \\
         --output-format json \\
-        -o ${sample_id}.haplogroup.json \\
+        -o ${json_out} \\
         -q
     """
 }
@@ -131,7 +139,7 @@ process EVEHAP_DAMAGE {
 
     script:
     """
-    evehap damage ${bam_file} > ${sample_id}.damage.txt
+    evehap damage ${shellQuote(bam_file)} > ${shellQuote("${sample_id}.damage.txt")}
     """
 }
 
