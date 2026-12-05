@@ -100,7 +100,7 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 |-------------------|----------|-----------|-------------|---------|
 | `--tree-type` | `--tree_type` | `tree_type` | Bundled tree: `rcrs` or `rsrs` | `rcrs` |
 | `--tree` | `--tree` | `tree` | Path to a custom tree file | the bundled tree |
-| `--reference` | `--reference` | `reference` | Path to a reference FASTA | the bundled rCRS |
+| `--reference` | `--reference` | `reference` | Path to a reference FASTA, or `rcrs` for the bundled rCRS | the bundled rCRS |
 
 ### Optional Arguments
 
@@ -187,7 +187,8 @@ tail -f /scratch/results/reports/execution_report.html
 ### Choosing a tree
 
 Without options, `evehap classify` uses the bundled rCRS tree and reference. `--tree-type rsrs`
-selects the bundled RSRS tree; `--tree` and `--reference` take paths to other files:
+selects the bundled RSRS tree; `--tree` and `--reference` take paths to other files
+(`--reference rcrs` also names the bundled rCRS):
 
 ```bash
 # Use bundled resources (the rCRS tree)
@@ -199,8 +200,9 @@ evehap classify sample.bam --tree ./data/mitoleaf_tree.json --reference ./data/r
 
 ### "Tree file not found"
 
-`--tree` and `--reference` take paths, not names: make sure the path exists, or leave them
-out for the bundled files (`--tree-type rcrs` or `rsrs` chooses the bundled tree):
+`--tree` takes a path, not a name, and `--reference` a path or `rcrs` (the bundled rCRS):
+make sure the path exists, or leave them out for the bundled files (`--tree-type rcrs` or
+`rsrs` chooses the bundled tree):
 
 ```bash
 # Check what's bundled
