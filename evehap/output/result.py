@@ -351,25 +351,35 @@ AS_TYPED_COLUMNS = frozenset({"input", "sample_id", "tree"})
 _LINE_BREAK_OR_TAB = re.compile("[\t\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
 
 
-#: A lone surrogate: what Python holds a path's byte that is not UTF-8 as (U+DC80 to
-#: U+DCFF, ``os.fsdecode``), or any other that no UTF-8 output can hold
-_SURROGATE = re.compile("[\ud800-\udfff]")
+#: What TSV and text write out rather than print: a lone surrogate, which is what Python
+#: holds a path's byte that is not UTF-8 as (``os.fsdecode``), and which no UTF-8
+#: output can hold; and a control character, which a terminal would act on (an ESC
+#: starts a colour or title sequence)
+_UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
 
 #: The surrogates ``os.fsdecode`` makes of the bytes 0x80 to 0xFF
 _ESCAPED_BYTES = range(0xDC80, 0xDD00)
 
+#: Characters below this are written ``\\xNN``, as one byte
+_ONE_BYTE = 0x80
 
-def _escaped_surrogate(match: "re.Match[str]") -> str:
-    """``\\xNN`` for the byte a surrogate stands for, else ``\\uNNNN``."""
+
+def _written_out(match: "re.Match[str]") -> str:
+    """``\\xNN`` for an ASCII control character or the byte a surrogate stands for,
+    else ``\\uNNNN``."""
     code = ord(match.group())
-    return f"\\x{code - 0xDC00:02x}" if code in _ESCAPED_BYTES else f"\\u{code:04x}"
+    if code in _ESCAPED_BYTES:
+        return f"\\x{code - 0xDC00:02x}"
+    return f"\\x{code:02x}" if code < _ONE_BYTE else f"\\u{code:04x}"
 
 
 def printable(text: str) -> str:
-    """``text`` with each lone surrogate written out: a path that is not valid UTF-8
-    (possible on Linux) raised UnicodeEncodeError in TSV and text, losing every row
-    (review-y). Its other bytes print as ``\\xNN``; JSON escapes them itself."""
-    return _SURROGATE.sub(_escaped_surrogate, text)
+    """``text`` with each lone surrogate and control character written out (review-y):
+    a path that is not valid UTF-8 (possible on Linux) raised UnicodeEncodeError in TSV
+    and text, losing every row, and an ESC in one reached the terminal. A byte that is
+    not UTF-8 and an ASCII control character print as ``\\xNN``; JSON escapes them
+    itself."""
+    return _UNPRINTABLE.sub(_written_out, text)
 
 
 def as_typed_line(text: Optional[str]) -> str:

@@ -1,7 +1,8 @@
 """A path that is not valid UTF-8 (possible on Linux; Python holds each such byte as a
 lone surrogate) is printed in TSV and text as its valid characters with each other byte
 as ``\\xNN``, so the row is written instead of raising UnicodeEncodeError and losing
-every row (review-y). JSON keeps the value, escaped as JSON escapes it."""
+every row (review-y). A control character (an ESC) is written out the same way, so it
+does not reach the terminal. JSON keeps the value, escaped as JSON escapes it."""
 
 from __future__ import annotations
 
@@ -51,3 +52,21 @@ def test_tsv_and_text_print_an_undecodable_path_with_its_bytes_escaped(
 def test_json_keeps_the_undecodable_path(tmp_path: Path) -> None:
     rows = json.loads(format_output(_rows(), "json"))
     assert rows[0]["input"] == UNDECODABLE
+
+
+@pytest.mark.parametrize("fmt", ["tsv", "text"])
+def test_a_control_character_in_a_path_is_written_out(tmp_path: Path, fmt: str) -> None:
+    """review-y: an ESC in a path reached the terminal (``esc\\x1b[31mred`` turned the
+    rest of the output red)."""
+    row = HaplogroupResult(
+        sample_id="s\x1b[31m",
+        haplogroup="H1",
+        method="kulczynski",
+        input="esc\x1b[31mred\x07\x7f.bam",
+        tree="t\x1b]0;title\x07.json",
+    )
+    text = format_output([row], fmt)
+    assert "\x1b" not in text and "\x07" not in text and "\x7f" not in text
+    assert "esc\\x1b[31mred\\x07\\x7f.bam" in text
+    assert "t\\x1b]0;title\\x07.json" in text
+    assert "s\\x1b[31m" in text
