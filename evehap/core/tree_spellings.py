@@ -13,7 +13,7 @@ each cluster the sample's own local sequence is compared with the local sequence
 combination of states some tree node carries there. When it equals exactly one
 combination, the sample is read as that combination; otherwise it keeps the adapter's
 reading. A sample whose cluster is not fully shown (a position not observed, ambiguous or
-heteroplasmic, or an input that cannot show insertions or deletions, such as BAM) keeps
+heteroplasmic, or an input that cannot show insertions or deletions, such as a microarray) keeps
 its reading too. Nothing is invented: the sequence read is the same.
 """
 
@@ -22,7 +22,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Set, Tuple
 
-from evehap.core.indels import deletion_runs, right_align_deletion, right_align_insertion
+from evehap.core.indels import deletion_footprint, deletion_runs, insertion_footprint
 from evehap.core.polys import DELETED, split_insertion_key
 from evehap.core.profile import AlleleObservation, AlleleProfile
 
@@ -101,28 +101,9 @@ def _footprint(event: Tuple[str, int, int, str], reference: str) -> Tuple[int, i
     its 5'-most placement to the last of its 3'-most (an insertion: its anchor and the
     position after it)."""
     kind, first, last, bases = event
-    length = len(reference)
     if kind == "del":
-        left_first, _ = _left_aligned_deletion(first, last, reference)
-        _, right_last = right_align_deletion(first, last, reference)
-        return left_first, min(right_last, length)
-    left_anchor = _left_aligned_anchor(first, bases, reference)
-    right_anchor, _ = right_align_insertion(first, bases, reference)
-    return max(left_anchor, 1), min(right_anchor + 1, length)
-
-
-def _left_aligned_deletion(first: int, last: int, reference: str) -> Tuple[int, int]:
-    """The deletion of ``first..last`` at its 5'-most placement (not across position 1)."""
-    while first > 1 and reference[first - 2] == reference[last - 1]:
-        first, last = first - 1, last - 1
-    return first, last
-
-
-def _left_aligned_anchor(anchor: int, bases: str, reference: str) -> int:
-    """The anchor of bases inserted after ``anchor`` at their 5'-most placement."""
-    while anchor > 0 and reference[anchor - 1] == bases[-1]:
-        bases, anchor = bases[-1] + bases[:-1], anchor - 1
-    return anchor
+        return deletion_footprint(first, last, reference)
+    return insertion_footprint(first, bases, reference)
 
 
 def _cluster_windows(

@@ -66,6 +66,36 @@ def right_align_deletion(first: int, last: int, reference: str) -> Tuple[int, in
     return first, last
 
 
+def left_align_deletion(first: int, last: int, reference: str) -> Tuple[int, int]:
+    """The deletion of ``first..last`` at its 5'-most placement (not across position 1)."""
+    while first > 1 and reference[first - 2] == reference[last - 1]:
+        first, last = first - 1, last - 1
+    return first, last
+
+
+def left_align_anchor(anchor: int, bases: str, reference: str) -> int:
+    """The anchor of bases inserted after ``anchor`` at their 5'-most placement."""
+    while anchor > 0 and reference[anchor - 1] == bases[-1]:
+        bases, anchor = bases[-1] + bases[:-1], anchor - 1
+    return anchor
+
+
+def deletion_footprint(first: int, last: int, reference: str) -> Tuple[int, int]:
+    """The reference positions the deletion of ``first..last`` may be written at: the
+    first of its 5'-most placement to the last of its 3'-most (not past the end)."""
+    left_first, _ = left_align_deletion(first, last, reference)
+    _, right_last = right_align_deletion(first, last, reference)
+    return left_first, min(right_last, len(reference))
+
+
+def insertion_footprint(anchor: int, bases: str, reference: str) -> Tuple[int, int]:
+    """The reference positions bases inserted after ``anchor`` may be written between:
+    the anchor of their 5'-most placement to the position after their 3'-most anchor."""
+    left_anchor = left_align_anchor(anchor, bases, reference)
+    right_anchor, _ = right_align_insertion(anchor, bases, reference)
+    return max(left_anchor, 1), min(right_anchor + 1, len(reference))
+
+
 def deletion_runs(positions: Iterable[int]) -> Tuple[Tuple[int, int], ...]:
     """Group deleted positions into (first, last) runs of consecutive positions."""
     runs: List[Tuple[int, int]] = []

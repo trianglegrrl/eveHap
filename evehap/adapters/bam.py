@@ -3,8 +3,9 @@
 Extracts mtDNA allele profiles from aligned read files using pysam.
 """
 
+from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence
 
 import pysam
 
@@ -14,9 +15,20 @@ from evehap.adapters.alignments import (  # noqa: F401 (rcrs_md5: imported from 
     open_alignments,
     rcrs_md5,
 )
+from evehap.adapters.bam_indels import (
+    ALLELES,
+    NO_READ,
+    IndelCounts,
+    ReadFilters,
+    call_insertions,
+    count_indel_regions,
+    regions_holding,
+)
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.consensus import major_base
+from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
+from evehap.core.polys import DELETED
 from evehap.core.profile import (
     DAMAGE_FILTERED,
     DAMAGE_MASKED_BASES,
@@ -24,6 +36,7 @@ from evehap.core.profile import (
     AlleleObservation,
     AlleleProfile,
 )
+from evehap.core.roots import rcrs_sequence
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -37,7 +50,7 @@ _RCRS_SEQUENCE: Optional[str] = None
 
 
 #: Placeholder distance for a base no read showed
-_NO_READ = 1 << 30
+_NO_READ = NO_READ
 
 #: What pysam raises for a file or region it cannot read: unreadable or truncated
 #: (OSError) or a region, contig or index it refuses (ValueError) (TASKS.md B10)
@@ -317,8 +330,8 @@ class BAMAdapter(InputAdapter):
                 if damage_filter is not None:
                     profile.metadata[DAMAGE_FILTERED] = True
                     profile.metadata[DAMAGE_MASKED_BASES] = masked_bases
-
-                self._add_sites(profile, position_counts, ref_seq, end_distances)
+                counts: Sequence[Sequence[int]] = position_counts
+                distances: Optional[Sequence[Sequence[int]]] = end_distances
             else:
                 # Fast path: use count_coverage when no damage filter
                 # This returns 4 arrays (A, C, G, T) of coverage at each position
@@ -343,7 +356,19 @@ class BAMAdapter(InputAdapter):
                     raise ValueError(f"Failed to count coverage for {mt_contig}: {e}") from e
 
                 # coverage is a tuple of 4 arrays: (A, C, G, T)
-                self._add_sites(profile, zip(*coverage, strict=True), ref_seq)
+                counts, distances = list(zip(*coverage, strict=True)), None
+
+            filters = ReadFilters(
+                is_vote=lambda read: _is_vote(read, effective_mapping_quality),
+                min_base_quality=effective_base_quality,
+                read_end_length=self.read_end_length if self.filter_read_ends else None,
+                damage_filter=damage_filter,
+            )
+            try:
+                indels = count_indel_regions(bam, mt_contig, mt_length, filters)
+            except PYSAM_READ_ERRORS as e:
+                raise ValueError(f"Failed to read indels for {mt_contig}: {e}") from e
+            self._add_sites(profile, counts, ref_seq, distances, indels)
 
         return profile
 
@@ -352,38 +377,77 @@ class BAMAdapter(InputAdapter):
         profile: AlleleProfile,
         counts: Iterable[Sequence[int]],
         ref_seq: Optional[str],
-        end_distances: Optional[Sequence[Sequence[int]]] = None,
+        end_distances: Optional[Sequence[Sequence[int]]],
+        indels: IndelCounts,
     ) -> None:
-        """Call each position from its (A, C, G, T) read counts (TASKS.md A19).
+        """Call each position from its (A, C, G, T) read counts (TASKS.md A19), and the
+        insertions and deletions the reads carry (A21, ``evehap.adapters.bam_indels``).
 
-        A position below ``min_depth`` is left uncovered. A site ``major_base`` does not
-        call (a tie, or more discordant reads than ``min_major_fraction`` and the
-        one-read allowance permit) is recorded as heteroplasmic (reported, unobserved),
-        as in VCF input. ``end_distances`` (per position and base, the fewest bases to a
-        read end) gives a called site its ``read_end_distance``.
+        Where reads carry an indel, a position's counts are those of the reads spanning
+        the indel's region, with deleted reads as a fifth allele (``-``). A position below
+        ``min_depth`` is left uncovered. A site ``major_base`` does not call (a tie, or
+        more discordant reads than ``min_major_fraction`` and the one-read allowance
+        permit) is recorded as heteroplasmic (reported, unobserved), as in VCF input. A
+        run of deleted positions is moved to its 3'-most placement, as in FASTA and VCF
+        input. ``end_distances`` (per position and base, the fewest bases to a read end)
+        gives a called site its ``read_end_distance``.
         """
-        for pos_0based, site in enumerate(counts):
+        observed: Dict[int, AlleleObservation] = {}
+        mixed_deletions: List[int] = []
+        for pos_0based, bases in enumerate(counts):
+            site: Sequence[int] = indels.counts.get(pos_0based, (*bases, 0))
+            distances = None
+            if end_distances is not None:
+                distances = indels.end_distances.get(pos_0based, end_distances[pos_0based])
             total = sum(site)
             if total == 0 or total < self.min_depth:
                 continue
             called = major_base(site, self.min_major_fraction)
-            obs = AlleleObservation(
-                position=pos_0based + 1,
-                ref_allele=_ref_allele(ref_seq, pos_0based),
-                alleles={base: n / total for base, n in zip("ACGT", site, strict=True) if n},
-                depth=total,
-                quality=None,
-                source=self.format_name,
-                read_end_distance=(
-                    end_distances[pos_0based][called]
-                    if end_distances is not None and called is not None
-                    else None
-                ),
-            )
+            obs = self._observation(pos_0based, site, ref_seq)
             if called is None:
                 profile.add_heteroplasmic_site(obs, [obs.position])
+                mixed_deletions += [obs.position] if DELETED in obs.alleles else []
             else:
-                profile.add_observation(obs)
+                end_distance = distances[called] if distances is not None else None
+                observed[obs.position] = replace(obs, read_end_distance=end_distance)
+        self._add_called(profile, observed, indels, mixed_deletions)
+
+    def _add_called(
+        self,
+        profile: AlleleProfile,
+        observed: Dict[int, AlleleObservation],
+        indels: IndelCounts,
+        mixed_deletions: List[int],
+    ) -> None:
+        """Add the called sites, deletion runs at their 3'-most placement, and the
+        insertions. A region where the reads disagree about a deletion is unobserved
+        (``regions_holding``), as is an anchor whose insertion is not called."""
+        for position in regions_holding(indels, mixed_deletions):
+            profile.mark_unobserved(position)
+        kept = {p: o for p, o in observed.items() if p not in profile.unobserved_positions}
+        unobserved = frozenset(profile.unobserved_positions)
+        for obs in right_align_deleted(kept, rcrs_sequence(), unobserved=unobserved).values():
+            profile.add_observation(obs)
+        profile.observes_insertions = True
+        inserted, unknown = call_insertions(indels, self.min_depth, self.min_major_fraction)
+        for anchor, inserted_bases in inserted.items():
+            profile.add_insertion(anchor, inserted_bases)
+        for anchor in unknown:
+            profile.mark_unobserved(anchor)
+
+    def _observation(
+        self, pos_0based: int, site: Sequence[int], ref_seq: Optional[str]
+    ) -> AlleleObservation:
+        """The observation of a site from its reads per allele of ALLELES."""
+        total = sum(site)
+        return AlleleObservation(
+            position=pos_0based + 1,
+            ref_allele=_ref_allele(ref_seq, pos_0based),
+            alleles={allele: n / total for allele, n in zip(ALLELES, site, strict=True) if n},
+            depth=total,
+            quality=None,
+            source=self.format_name,
+        )
 
     def _cram_reference(self) -> Optional[str]:
         """The FASTA to decode a CRAM with: ``reference_path`` unless it is the bundled

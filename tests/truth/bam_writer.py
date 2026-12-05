@@ -27,6 +27,56 @@ def alignment_columns(hap: Haplotype) -> tuple[Column, ...]:
     return tuple(columns)
 
 
+def _is_match(column: Column) -> bool:
+    return column[0] is not None and column[1] is not None
+
+
+def _shifted_left(columns: Sequence[Column], i: int, j: int) -> list[Column] | None:
+    """Columns ``i - 1 .. j - 1`` with the gap block ``i .. j - 1`` moved one column left,
+    if an aligner would: it gives fewer mismatches, or as many and the same alignment score
+    with the reference bases equal (a plain left shift in a repeat). None otherwise."""
+    ref = rcrs_sequence()
+    anchor_pos, base = columns[i - 1]
+    assert anchor_pos is not None and base is not None
+    before = base != ref[anchor_pos - 1]
+    if columns[i][0] is None:  # insertion block: its last base takes the anchor's column
+        inserted = [str(b) for _, b in columns[i:j]]
+        after = inserted[-1] != ref[anchor_pos - 1]
+        if after > before or (after == before and inserted[-1] != base):
+            return None
+        return [(None, base), *((None, b) for b in inserted[:-1]), (anchor_pos, inserted[-1])]
+    last = columns[j - 1][0]
+    assert last is not None
+    after = base != ref[last - 1]
+    if after > before or (after == before and ref[anchor_pos - 1] != ref[last - 1]):
+        return None
+    return [(p, None) for p in range(anchor_pos, last)] + [(last, base)]
+
+
+def left_aligned_columns(columns: Sequence[Column]) -> tuple[Column, ...]:
+    """The alignment with each insertion and deletion moved 5' as far as an aligner such
+    as BWA moves it (it writes an indel in a repeat at its left end): across a repeat,
+    and across a substitution the move turns into a match (T2f's 8270T + 8281-8289d is
+    written 8270-8278d). An indel never moves past another or before position 2."""
+    out = list(columns)
+    i = 1
+    while i < len(out):
+        if _is_match(out[i]) or not _is_match(out[i - 1]) or i < 2:
+            i += 1
+            continue
+        insertion = out[i][0] is None
+        j = i
+        while j < len(out) and not _is_match(out[j]) and (out[j][0] is None) == insertion:
+            j += 1
+        shifted = _shifted_left(out, i, j)
+        if shifted is None:
+            i = j
+            continue
+        out[i - 1 : j] = shifted
+        i -= 1
+    return tuple(out)
+
+
 def _trim(window: Sequence[Column]) -> Sequence[Column]:
     """Drop leading and trailing columns that are not aligned bases (a read starts on a match)."""
     start, end = 0, len(window)
@@ -95,12 +145,17 @@ def _write_read(
     out.write(read)
 
 
-def write_bam(path: Path, hap: Haplotype, depth: int = 10, read_length: int = 100) -> Path:
+def write_bam(
+    path: Path, hap: Haplotype, depth: int = 10, read_length: int = 100, left_align: bool = False
+) -> Path:
     """Reads of ``read_length`` every ``read_length // depth`` columns, alternating strands.
 
-    The file stem is the sample id eveHap reports for a BAM.
+    The file stem is the sample id eveHap reports for a BAM. Indels are where the tree
+    writes them, or with ``left_align`` where an aligner writes them (``left_aligned_columns``).
     """
     columns = alignment_columns(hap)
+    if left_align:
+        columns = left_aligned_columns(columns)
     with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
         for k, start in enumerate(_starts(len(columns), read_length, depth)):
             _write_read(out, k, _trim(columns[start : start + read_length]), bool(k % 2))

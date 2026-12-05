@@ -150,7 +150,7 @@ class AlleleProfile:
         # Heteroplasmic sites left out of scoring, kept so they can be reported
         self.heteroplasmic_sites: Dict[int, AlleleObservation] = {}
         # Inserted bases after an anchor position. Only meaningful if the input can
-        # show insertions (observes_insertions); BAM and microarray input cannot.
+        # show insertions (observes_insertions); microarray input cannot.
         self.insertions: Dict[int, str] = {}
         self.observes_insertions = False
         # False when the input cannot say which positions were measured (a variant-only
