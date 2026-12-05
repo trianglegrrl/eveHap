@@ -4,8 +4,8 @@ Production-ready pipeline templates for batch mtDNA haplogroup classification.
 
 ## Features
 
-- **Pipeline-friendly**: Explicit file paths required - no hidden auto-downloads
-- **Offline-ready**: Use bundled `rsrs`/`rcrs` resources or pre-downloaded files
+- **Pipeline-friendly**: no hidden auto-downloads; custom files are given by path
+- **Offline-ready**: Use the bundled trees (`rcrs`, the default, or `rsrs`) and rCRS, or pre-downloaded files
 - **HPC-ready**: Profiles for SLURM, PBS, and other schedulers
 - **Container support**: Docker and Singularity configurations
 
@@ -14,8 +14,11 @@ Production-ready pipeline templates for batch mtDNA haplogroup classification.
 ### Using Bundled Resources (Offline-Ready)
 
 ```bash
-# Bundled resources require NO internet access
-evehap classify sample.bam --tree rsrs --reference rcrs
+# Bundled resources require NO internet access (the rCRS tree)
+evehap classify sample.bam
+
+# The bundled RSRS tree
+evehap classify sample.bam --tree-type rsrs
 ```
 
 ### Using Downloaded Resources
@@ -33,11 +36,9 @@ evehap classify sample.bam \
 ### Nextflow
 
 ```bash
-# Using bundled resources
+# Using bundled resources (the rCRS tree; --tree_type rsrs for the RSRS tree)
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
-    --tree rsrs \
-    --reference rcrs \
     --outdir results/
 
 # Using custom/downloaded resources
@@ -47,11 +48,10 @@ nextflow run pipelines/nextflow/main.nf \
     --reference /path/to/rCRS.fasta \
     --outdir results/
 
-# SLURM cluster
+# SLURM cluster, RSRS tree
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
-    --tree rsrs \
-    --reference rcrs \
+    --tree_type rsrs \
     -profile slurm
 ```
 
@@ -60,11 +60,9 @@ nextflow run pipelines/nextflow/main.nf \
 ```bash
 cd pipelines/snakemake
 
-# Using bundled resources
+# Using bundled resources (the rCRS tree; tree_type=rsrs for the RSRS tree)
 snakemake --cores 4 --config \
-    input_dir=../../samples \
-    tree=rsrs \
-    reference=rcrs
+    input_dir=../../samples
 
 # Using custom resources
 snakemake --cores 4 --config \
@@ -72,11 +70,10 @@ snakemake --cores 4 --config \
     tree=/path/to/mitoleaf_tree.json \
     reference=/path/to/rCRS.fasta
 
-# SLURM cluster
+# SLURM cluster, RSRS tree
 snakemake --profile profiles/slurm --config \
     input_dir=../../samples \
-    tree=rsrs \
-    reference=rcrs
+    tree_type=rsrs
 ```
 
 ## Download Resources for Offline Use
@@ -97,12 +94,13 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 
 ## Configuration Options
 
-### Required Arguments
+### Tree and Reference
 
-| Argument | Description | Examples |
-|----------|-------------|----------|
-| `--tree` | REQUIRED: Phylotree | `rsrs`, `rcrs`, `/path/to/tree.json` |
-| `--reference` | REQUIRED: Reference FASTA | `rcrs`, `/path/to/reference.fasta` |
+| `evehap classify` | Nextflow | Snakemake | Description | Default |
+|-------------------|----------|-----------|-------------|---------|
+| `--tree-type` | `--tree_type` | `tree_type` | Bundled tree: `rcrs` or `rsrs` | `rcrs` |
+| `--tree` | `--tree` | `tree` | Path to a custom tree file | the bundled tree |
+| `--reference` | `--reference` | `reference` | Path to a reference FASTA | the bundled rCRS |
 
 ### Optional Arguments
 
@@ -118,8 +116,8 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 
 | Name | Haplogroups | Type | Notes |
 |------|-------------|------|-------|
-| `rsrs` | ~5400 | Bundled | RSRS-rooted, offline-ready |
-| `rcrs` | ~2400 | Bundled | rCRS-rooted, offline-ready |
+| `rcrs` | 6,380 | Bundled | rCRS-rooted, offline-ready, the default |
+| `rsrs` | 5,435 | Bundled | RSRS-rooted, offline-ready |
 | `mitoleaf_tree.json` | ~6400 | Downloaded | Most complete, requires download |
 
 ## Output Files
@@ -143,28 +141,26 @@ results/
 # Nextflow
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
-    --tree rsrs \
-    --reference rcrs \
     -profile slurm
 
 # Snakemake
-snakemake --profile profiles/slurm --config tree=rsrs reference=rcrs
+snakemake --profile profiles/slurm
 ```
 
 ### PBS/Torque
 
 ```bash
-nextflow run pipelines/nextflow/main.nf --tree rsrs --reference rcrs -profile pbs
+nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' -profile pbs
 ```
 
 ### Docker/Singularity
 
 ```bash
 # Docker
-nextflow run pipelines/nextflow/main.nf --tree rsrs --reference rcrs -profile docker
+nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' -profile docker
 
 # Singularity (HPC-friendly)
-nextflow run pipelines/nextflow/main.nf --tree rsrs --reference rcrs -profile singularity
+nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' -profile singularity
 ```
 
 ## Example: Large-Scale Analysis
@@ -188,13 +184,14 @@ tail -f /scratch/results/reports/execution_report.html
 
 ## Troubleshooting
 
-### "Error: --tree is required"
+### Choosing a tree
 
-All runs require explicit `--tree` and `--reference` arguments:
+Without options, `evehap classify` uses the bundled rCRS tree and reference. `--tree-type rsrs`
+selects the bundled RSRS tree; `--tree` and `--reference` take paths to other files:
 
 ```bash
-# Use bundled resources
-evehap classify sample.bam --tree rsrs --reference rcrs
+# Use bundled resources (the rCRS tree)
+evehap classify sample.bam
 
 # Or use downloaded files
 evehap classify sample.bam --tree ./data/mitoleaf_tree.json --reference ./data/rCRS.fasta
@@ -202,7 +199,8 @@ evehap classify sample.bam --tree ./data/mitoleaf_tree.json --reference ./data/r
 
 ### "Tree file not found"
 
-Make sure the path exists or use bundled resource names (`rsrs`, `rcrs`):
+`--tree` and `--reference` take paths, not names: make sure the path exists, or leave them
+out for the bundled files (`--tree-type rcrs` or `rsrs` chooses the bundled tree):
 
 ```bash
 # Check what's bundled
@@ -218,5 +216,5 @@ evehap download --outdir ./evehap_data/
 Multi-sample VCFs are memory-intensive. Use `--sample-id` to extract one sample at a time:
 
 ```bash
-evehap classify large.vcf.gz --tree rsrs --reference rcrs --sample-id SAMPLE001
+evehap classify large.vcf.gz --sample-id SAMPLE001
 ```

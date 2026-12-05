@@ -83,3 +83,28 @@ def test_the_commands_version_suggests_run(tmp_path: Path) -> None:
     assert suggested
     for command in suggested:
         _check(command, tmp_path)
+
+
+PIPELINES_README = ROOT / "pipelines" / "README.md"
+PIPELINE_COMMANDS = sorted(set(_commands(PIPELINES_README.read_text())))
+#: Downloaded files the pipelines README names besides PARSE_ONLY's
+PIPELINE_DOWNLOADS = "./data/"
+
+
+@pytest.mark.parametrize("command", PIPELINE_COMMANDS)
+def test_a_pipelines_readme_command_runs(command: str, tmp_path: Path) -> None:
+    """Bundled-resource commands run (``--tree rsrs`` parses but exits 3); a command
+    naming downloaded files is parsed only."""
+    vcf = write_vcf(
+        tmp_path / "large.vcf.gz", ["SAMPLE001"], haplotype_records(haplotype("rcrs", "H1"))
+    )
+    args = _substitute(shlex.split(command)[1:], tmp_path)
+    args = [str(vcf) if arg == "large.vcf.gz" else arg for arg in args]
+    if PIPELINE_DOWNLOADS in command or any(word in command for word in PARSE_ONLY):
+        try:
+            _parse(args)
+        except click.UsageError as e:
+            pytest.fail(f"{command}: {e.format_message()}")
+        return
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, f"{command}: exit {result.exit_code}\n{result.output}"

@@ -74,6 +74,9 @@ BUNDLED_TREE_RCRS: Path = Path(TREE_TYPES["rcrs"]["tree"])
 BUNDLED_REFERENCE: Path = Path(TREE_TYPES["rcrs"]["reference"])
 DEFAULT_WEIGHTS: Path = Path(TREE_TYPES["rsrs"]["weights"])
 
+#: The bundled tree used without --tree-type (TASKS.md D1, owner decision 2026-12-02)
+DEFAULT_TREE_TYPE = "rcrs"
+
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
 #: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)
 REFERENCE_ERRORS = (OSError, ValueError, IndexError)
@@ -82,24 +85,24 @@ REFERENCE_ERRORS = (OSError, ValueError, IndexError)
 #: ``evehap classify --help``, kept out of the function so that it stays short
 CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
 
-    Requires --tree-type to specify which phylotree to use:
+    --tree-type chooses the bundled phylotree:
 
-      - rcrs: rCRS-rooted tree (matches Haplogrep3 default, recommended for modern DNA)
+      - rcrs (the default): rCRS-rooted tree (matches Haplogrep3, for modern DNA)
       - rsrs: RSRS-rooted tree (for ancient DNA and population genetics studies)
 
     Examples:
 
-        # Modern DNA with rCRS tree (matches Haplogrep3)
-        evehap classify sample.bam --tree-type rcrs
+        # Modern DNA with the rCRS tree (the default; matches Haplogrep3)
+        evehap classify sample.bam
 
         # Ancient DNA with RSRS tree and damage filtering
         evehap classify ancient.bam --tree-type rsrs --damage-filter
 
         # VCF file with specific sample
-        evehap classify population.vcf.gz --tree-type rcrs --sample-id NA12878
+        evehap classify population.vcf.gz --sample-id NA12878
 
-        # Custom tree file (overrides tree-type)
-        evehap classify sample.bam --tree-type rcrs --tree ./custom_tree.xml
+        # Custom tree file (overrides the bundled tree; rcrs weights and reference)
+        evehap classify sample.bam --tree ./custom_tree.xml
 
     Every sample of every input has a row. A row's status is ok when the sample was
     classified (an NA call included) and error when the input or sample could not be read
@@ -140,9 +143,11 @@ def main() -> None:
 @click.argument("input_files", type=click.Path(exists=True), nargs=-1, required=True)
 @click.option(
     "--tree-type",
-    required=True,
+    default=DEFAULT_TREE_TYPE,
+    show_default=True,
     type=click.Choice(["rcrs", "rsrs"]),
-    help="REQUIRED: Phylotree type to use (rcrs=modern, rsrs=ancient DNA)",
+    help="Bundled phylotree: rcrs (rCRS-rooted, matches Haplogrep3) or rsrs (RSRS-rooted, "
+    "for ancient DNA studies)",
 )
 @click.option(
     "--format",
@@ -608,12 +613,12 @@ def version() -> None:
 
     click.echo("\nExample usage:")
     click.echo("  # Using bundled resources (offline-ready):")
-    click.echo("  evehap classify sample.bam --tree-type rcrs")
+    click.echo("  evehap classify sample.bam")
     click.echo("")
     click.echo("  # Download and use mitoLeaf (6400+ haplogroups):")
     click.echo("  evehap download --outdir ./evehap_data/")
     click.echo(
-        "  evehap classify sample.bam --tree-type rcrs --tree ./evehap_data/mitoleaf_tree.json "
+        "  evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json "
         "--reference ./evehap_data/rCRS.fasta"
     )
 

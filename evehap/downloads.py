@@ -226,7 +226,7 @@ def download(
         evehap download --outdir ./data/ --check-updates
 
     Then use with classify:
-        evehap classify sample.bam --tree-type rcrs --tree ./evehap_data/mitoleaf_tree.json
+        evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json
             --reference ./evehap_data/rCRS.fasta
     """
     import urllib.error
@@ -340,11 +340,8 @@ def download(
     ref_file = download_dir / "rCRS.fasta"
 
     if tree_file.exists() and ref_file.exists():
-        click.echo(
-            f"  evehap classify sample.bam --tree-type rcrs --tree {tree_file} "
-            f"--reference {ref_file}"
-        )
+        click.echo(f"  evehap classify sample.bam --tree {tree_file} " f"--reference {ref_file}")
     elif tree_file.exists():
-        click.echo(f"  evehap classify sample.bam --tree-type rcrs --tree {tree_file}")
+        click.echo(f"  evehap classify sample.bam --tree {tree_file}")
     else:
-        click.echo("  evehap classify sample.bam --tree-type rcrs  # bundled resources")
+        click.echo("  evehap classify sample.bam  # bundled resources")

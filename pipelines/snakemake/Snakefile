@@ -5,7 +5,8 @@ Example Snakemake workflow for batch haplogroup classification.
 Designed for HPC and cloud environments.
 
 Usage:
-    snakemake --cores 4 --config input_dir=samples/ tree=rsrs reference=rcrs
+    snakemake --cores 4 --config input_dir=samples/
+    snakemake --cores 4 --config input_dir=samples/ tree_type=rsrs
     snakemake --cores 4 --config tree=/path/to/tree.json reference=/path/to/ref.fasta
 """
 
@@ -18,42 +19,25 @@ configfile: "config.yaml"
 
 INPUT_DIR = config.get("input_dir", "samples")
 OUTDIR = config.get("outdir", "results")
+TREE_TYPE = config.get("tree_type") or "rcrs"
 TREE = config.get("tree")
 REFERENCE = config.get("reference")
 METHOD = config.get("method", "auto")
 DAMAGE_FILTER = config.get("damage_filter", False)
 
-# Validate required parameters
-if not TREE:
-    print("""
+# Validate parameters
+if TREE_TYPE not in ("rcrs", "rsrs"):
+    print(f"""
 ════════════════════════════════════════════════════════════════════
-ERROR: 'tree' configuration is required
+ERROR: 'tree_type' must be rcrs or rsrs, not {TREE_TYPE!r}
 
 Options:
-  tree: rsrs              # Use bundled RSRS tree (~5400 haplogroups)
-  tree: rcrs              # Use bundled rCRS tree (~2400 haplogroups)
-  tree: /path/to/tree.json   # Use custom tree file
-
-Example:
-  snakemake --cores 4 --config tree=rsrs reference=rcrs input_dir=samples/
+  tree_type: rcrs            # Bundled rCRS tree (the default)
+  tree_type: rsrs            # Bundled RSRS tree
+  tree: /path/to/tree.json   # A custom tree file (rcrs weights unless tree_type: rsrs)
 
 To download the mitoLeaf tree (6400+ haplogroups):
   evehap download --outdir ./evehap_data/
-════════════════════════════════════════════════════════════════════
-""", file=sys.stderr)
-    sys.exit(1)
-
-if not REFERENCE:
-    print("""
-════════════════════════════════════════════════════════════════════
-ERROR: 'reference' configuration is required
-
-Options:
-  reference: rcrs         # Use bundled rCRS reference
-  reference: /path/to/reference.fasta   # Use custom reference
-
-Example:
-  snakemake --cores 4 --config tree=rsrs reference=rcrs input_dir=samples/
 ════════════════════════════════════════════════════════════════════
 """, file=sys.stderr)
     sys.exit(1)
@@ -78,23 +62,24 @@ ERROR: No input files found in {INPUT_DIR}
 Supported formats: {', '.join(INPUT_EXTENSIONS)}
 
 Example:
-  snakemake --cores 4 --config input_dir=/path/to/samples tree=rsrs reference=rcrs
+  snakemake --cores 4 --config input_dir=/path/to/samples
 ════════════════════════════════════════════════════════════════════
 """, file=sys.stderr)
     sys.exit(1)
 
 print(f"Found {len(SAMPLES)} samples: {list(SAMPLES.keys())[:5]}...")
-print(f"Using tree: {TREE}")
-print(f"Using reference: {REFERENCE}")
+print(f"Using tree type: {TREE_TYPE}")
+print(f"Using tree: {TREE or 'bundled'}")
+print(f"Using reference: {REFERENCE or 'bundled rCRS'}")
 
 
 # Build evehap options
 def get_evehap_opts(wildcards=None, extra=""):
-    opts = [
-        f"--tree {TREE}",
-        f"--reference {REFERENCE}",
-        f"--method {METHOD}",
-    ]
+    opts = [f"--tree-type {TREE_TYPE}", f"--method {METHOD}"]
+    if TREE:
+        opts.append(f"--tree {TREE}")
+    if REFERENCE:
+        opts.append(f"--reference {REFERENCE}")
     if DAMAGE_FILTER:
         opts.append("--damage-filter")
     opts.append("-q")

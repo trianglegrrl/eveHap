@@ -7,10 +7,12 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import classify
+from tests.truth.haplotype import haplotype
+from tests.truth.writers import write_hsd
 
 
 class TestTreeTypeOption:
-    """Tests for required --tree-type CLI option."""
+    """Tests for the --tree-type CLI option (default rcrs)."""
 
     @pytest.fixture
     def runner(self):
@@ -30,12 +32,28 @@ class TestTreeTypeOption:
         bam_path.touch()
         return str(bam_path)
 
-    def test_tree_type_is_required(self, runner, sample_bam):
-        """Test that --tree-type is required."""
-        result = runner.invoke(classify, [sample_bam])
+    @pytest.mark.parametrize("name", ["H1", "U5b1b1a"])
+    def test_tree_type_defaults_to_rcrs(self, runner, tmp_path, name):
+        """Without --tree-type the bundled rCRS tree is used (TASKS.md D1)."""
+        hsd = str(write_hsd(tmp_path / "one.hsd", [("s1", haplotype("rcrs", name))]))
+        default = runner.invoke(classify, [hsd])
+        explicit = runner.invoke(classify, [hsd, "--tree-type", "rcrs"])
+        assert default.exit_code == 0, default.output
+        assert default.stdout == explicit.stdout
+        assert default.stderr == explicit.stderr
+        assert "Tree type: rcrs (" in default.stderr
+        assert f"\t{name}\t" in default.stdout
 
-        assert result.exit_code != 0
-        assert "tree-type" in result.output.lower() or "required" in result.output.lower()
+    def test_tree_type_rsrs_is_not_the_default(self, runner, tmp_path):
+        hsd = str(write_hsd(tmp_path / "one.hsd", [("s1", haplotype("rsrs", "L0d1"))]))
+        result = runner.invoke(classify, [hsd, "--tree-type", "rsrs"])
+        assert "Tree type: rsrs (" in result.stderr
+        assert "Tree type: rsrs" not in runner.invoke(classify, [hsd]).stderr
+
+    def test_help_says_rcrs_is_the_default(self, runner):
+        result = runner.invoke(classify, ["--help"])
+        assert "[default: rcrs]" in result.output
+        assert "REQUIRED" not in result.output
 
     def test_tree_type_rcrs_valid(self, runner, sample_bam):
         """Test that --tree-type rcrs is accepted."""

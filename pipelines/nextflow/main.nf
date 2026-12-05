@@ -7,17 +7,19 @@
  * Designed for HPC and cloud environments.
  *
  * Usage:
- *   nextflow run main.nf --input 'samples/*.bam' --tree rsrs --reference rcrs --outdir results/
+ *   nextflow run main.nf --input 'samples/*.bam' --outdir results/
+ *   nextflow run main.nf --input 'samples/*.bam' --tree_type rsrs --outdir results/
  *   nextflow run main.nf --input 'samples/*.vcf.gz' --tree /path/to/tree.json --reference /path/to/ref.fasta
  */
 
 nextflow.enable.dsl=2
 
-// Parameters - tree and reference are REQUIRED
+// Parameters - only input is required
 params.input = null                          // Input files (glob pattern)
 params.outdir = 'results'                    // Output directory
-params.tree = null                           // REQUIRED: 'rsrs', 'rcrs', or path to file
-params.reference = null                      // REQUIRED: 'rcrs' or path to file
+params.tree_type = 'rcrs'                    // Bundled tree: 'rcrs' (default) or 'rsrs'
+params.tree = null                           // Optional: path to a custom tree file
+params.reference = null                      // Optional: path to a reference FASTA (default: bundled rCRS)
 params.method = 'auto'                       // Classification method
 params.damage_filter = false                 // Enable damage filtering
 params.sample_id = null                      // Sample ID for multi-sample VCF
@@ -29,39 +31,25 @@ if (!params.input) {
     ERROR: --input is required
 
     Please provide input files:
-      nextflow run main.nf --input 'samples/*.bam' --tree rsrs --reference rcrs
+      nextflow run main.nf --input 'samples/*.bam'
     ════════════════════════════════════════════════════════════════════
     """
 }
 
-if (!params.tree) {
+if (!(params.tree_type in ['rcrs', 'rsrs'])) {
     error """
     ════════════════════════════════════════════════════════════════════
-    ERROR: --tree is required
+    ERROR: --tree_type must be rcrs or rsrs, not '${params.tree_type}'
 
     Options:
-      --tree rsrs              Use bundled RSRS tree (~5400 haplogroups)
-      --tree rcrs              Use bundled rCRS tree (~2400 haplogroups)
-      --tree /path/to/tree.json   Use custom tree file
+      --tree_type rcrs            Bundled rCRS tree (the default)
+      --tree_type rsrs            Bundled RSRS tree
+      --tree /path/to/tree.json   A custom tree file (with the rcrs weights unless
+                                  --tree_type rsrs)
 
     To download the mitoLeaf tree (6400+ haplogroups):
       evehap download --outdir ./evehap_data/
       nextflow run main.nf --tree ./evehap_data/mitoleaf_tree.json ...
-    ════════════════════════════════════════════════════════════════════
-    """
-}
-
-if (!params.reference) {
-    error """
-    ════════════════════════════════════════════════════════════════════
-    ERROR: --reference is required
-
-    Options:
-      --reference rcrs         Use bundled rCRS reference
-      --reference /path/to/reference.fasta   Use custom reference
-
-    To download references:
-      evehap download --outdir ./evehap_data/
     ════════════════════════════════════════════════════════════════════
     """
 }
@@ -74,8 +62,9 @@ log.info """
 
 Input files  : ${params.input}
 Output dir   : ${params.outdir}
-Tree         : ${params.tree}
-Reference    : ${params.reference}
+Tree type    : ${params.tree_type}
+Tree         : ${params.tree ?: 'bundled'}
+Reference    : ${params.reference ?: 'bundled rCRS'}
 Method       : ${params.method}
 Damage filter: ${params.damage_filter}
 """
@@ -93,8 +82,9 @@ process EVEHAP_CLASSIFY {
     path "${sample_id}.haplogroup.json", emit: json
 
     script:
-    def tree_opt = "--tree ${params.tree}"
-    def ref_opt = "--reference ${params.reference}"
+    def tree_type_opt = "--tree-type ${params.tree_type}"
+    def tree_opt = params.tree ? "--tree ${params.tree}" : ""
+    def ref_opt = params.reference ? "--reference ${params.reference}" : ""
     def method_opt = "--method ${params.method}"
     def damage_opt = params.damage_filter ? "--damage-filter" : ""
     def sample_opt = params.sample_id ? "--sample-id ${params.sample_id}" : ""
@@ -102,6 +92,7 @@ process EVEHAP_CLASSIFY {
     """
     evehap classify \\
         ${input_file} \\
+        ${tree_type_opt} \\
         ${tree_opt} \\
         ${ref_opt} \\
         ${method_opt} \\
@@ -113,6 +104,7 @@ process EVEHAP_CLASSIFY {
 
     evehap classify \\
         ${input_file} \\
+        ${tree_type_opt} \\
         ${tree_opt} \\
         ${ref_opt} \\
         ${method_opt} \\

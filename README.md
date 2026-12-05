@@ -28,21 +28,24 @@ pip install -e .
 ## Quick Start
 
 ```bash
-# Classify using bundled resources (offline-ready, no download required)
+# Classify using bundled resources (offline-ready, no download required; the rCRS tree)
+evehap classify sample.bam
+
+# The same with the bundled RSRS-rooted tree
 evehap classify sample.bam --tree-type rsrs
 
 # Classify a VCF file with specific sample
-evehap classify samples.vcf.gz --tree-type rcrs --sample-id HG00096
+evehap classify samples.vcf.gz --sample-id HG00096
 
 # Classify multiple files with output to TSV
-evehap classify *.bam --tree-type rcrs -o results.tsv
+evehap classify *.bam -o results.tsv
 
 # Classify ancient DNA with damage filtering
 evehap classify ancient.bam --tree-type rsrs --damage-filter
 
 # Download mitoLeaf tree (more haplogroups) and use it
 evehap download --outdir ./evehap_data/
-evehap classify sample.bam --tree-type rcrs --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
+evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
 
 # Estimate ancient DNA damage rates
 evehap damage ancient.bam
@@ -61,8 +64,8 @@ Classify mtDNA haplogroup from input files.
 evehap classify [OPTIONS] INPUT_FILES...
 
 Options:
-  --tree-type [rcrs|rsrs]         REQUIRED: Phylotree type to use (rcrs=modern, rsrs=ancient DNA)
-                                  [required]
+  --tree-type [rcrs|rsrs]         Bundled phylotree: rcrs (rCRS-rooted, matches Haplogrep3) or rsrs
+                                  (RSRS-rooted, for ancient DNA studies)  [default: rcrs]
   --format TEXT                   Input format (auto, bam, vcf, fasta, hsd, microarray)
   -o, --output FILE               Output file (default: stdout); its directory must exist and be
                                   writable
@@ -105,20 +108,20 @@ Options:
 
 | Option | Description | Haplogroups | Requires Download |
 |------|-------------|-------------|-------------------|
+| `--tree-type rcrs` (the default) | Bundled rCRS-based XML tree | 6,380 | No (bundled) |
 | `--tree-type rsrs` | Bundled RSRS-based XML tree | 5,435 | No (bundled) |
-| `--tree-type rcrs` | Bundled rCRS-based XML tree | 6,380 | No (bundled) |
-| `--tree mitoleaf_tree.json` | mitoLeaf JSON tree (with a `--tree-type`) | ~6400 | Yes |
+| `--tree mitoleaf_tree.json` | mitoLeaf JSON tree (with the rcrs weights unless `--tree-type rsrs`) | ~6400 | Yes |
 
 ```bash
+# Use bundled rCRS tree (the default; offline-ready)
+evehap classify sample.bam
+
 # Use bundled RSRS tree (offline-ready)
 evehap classify sample.bam --tree-type rsrs
 
-# Use bundled rCRS tree
-evehap classify sample.bam --tree-type rcrs
-
 # Download and use mitoLeaf tree (most comprehensive)
 evehap download --outdir ./evehap_data/
-evehap classify sample.bam --tree-type rcrs --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
+evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
 ```
 
 ### download
@@ -259,11 +262,11 @@ Downloadable resources:
 
 Example usage:
   # Using bundled resources (offline-ready):
-  evehap classify sample.bam --tree-type rcrs
+  evehap classify sample.bam
 
   # Download and use mitoLeaf (6400+ haplogroups):
   evehap download --outdir ./evehap_data/
-  evehap classify sample.bam --tree-type rcrs --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
+  evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
 ```
 
 ## Python API
@@ -392,8 +395,8 @@ eveHap is designed to be pipeline-friendly for batch processing on HPC and cloud
 ### Using Bundled Resources (Offline-Ready)
 
 ```bash
-# Bundled resources work without internet access
-evehap classify sample.bam --tree-type rsrs
+# Bundled resources work without internet access (the rCRS tree; --tree-type rsrs for RSRS)
+evehap classify sample.bam
 ```
 
 ### Using Downloaded Resources
@@ -403,7 +406,7 @@ evehap classify sample.bam --tree-type rsrs
 evehap download --outdir ./evehap_data/
 
 # Use downloaded files explicitly
-evehap classify sample.bam --tree-type rcrs \
+evehap classify sample.bam \
     --tree ./evehap_data/mitoleaf_tree.json \
     --reference ./evehap_data/rCRS.fasta
 ```
@@ -411,11 +414,9 @@ evehap classify sample.bam --tree-type rcrs \
 ### Nextflow
 
 ```bash
-# Using bundled resources
+# Using bundled resources (the rCRS tree; --tree_type rsrs for the RSRS tree)
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
-    --tree rsrs \
-    --reference rcrs \
     --outdir results/
 
 # Using downloaded resources
@@ -425,11 +426,10 @@ nextflow run pipelines/nextflow/main.nf \
     --reference ./evehap_data/rCRS.fasta \
     --outdir results/
 
-# SLURM cluster
+# SLURM cluster, RSRS tree
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
-    --tree rsrs \
-    --reference rcrs \
+    --tree_type rsrs \
     -profile slurm
 ```
 
@@ -438,11 +438,11 @@ nextflow run pipelines/nextflow/main.nf \
 ```bash
 cd pipelines/snakemake
 
-# Using bundled resources
-snakemake --cores 4 --config input_dir=../../samples tree=rsrs reference=rcrs
+# Using bundled resources (the rCRS tree; tree_type=rsrs for the RSRS tree)
+snakemake --cores 4 --config input_dir=../../samples
 
-# SLURM cluster
-snakemake --profile profiles/slurm --config tree=rsrs reference=rcrs
+# SLURM cluster, RSRS tree
+snakemake --profile profiles/slurm --config tree_type=rsrs
 ```
 
 See `pipelines/README.md` for complete documentation.
