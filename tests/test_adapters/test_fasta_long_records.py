@@ -90,16 +90,17 @@ def test_a_long_record_without_anchorable_stretches_is_refused_without_judging(
 ) -> None:
     """An N every 15 bases leaves no stretch that can hold an anchor, so the length cap
     above did not apply and a 1-Mb record was judged for about 3 minutes. A record with
-    too few anchors and more than MAX_JUDGED_LENGTH bases is refused at once."""
+    too few anchors and more than MAX_JUDGED_LENGTH bases other than N is refused at once;
+    its Ns do not count (a masked genome padded with Ns is read)."""
     judged: list[int] = []
     monkeypatch.setattr(
         fasta_placement, "_local_score", lambda sequence, reference: judged.append(0) or 0.0
     )
     step = 14
-    for length, judged_times in ((MAX_JUDGED_LENGTH, 2), (MAX_JUDGED_LENGTH + 1, 0)):
-        bases = _random(length - length // (step + 1), 4)
+    for count, judged_times in ((MAX_JUDGED_LENGTH, 2), (MAX_JUDGED_LENGTH + 1, 0)):
+        bases = _random(count, 4)
         record = "N".join(bases[i : i + step] for i in range(0, len(bases), step))
-        record = (record + "N" * length)[:length]
+        assert len(record) > MAX_JUDGED_LENGTH
         judged.clear()
         with pytest.raises(ValueError, match=NOT_MT):
             place(record, REF)
@@ -113,3 +114,13 @@ def test_a_megabase_record_with_an_n_every_15_bases_is_refused_at_once() -> None
     with pytest.raises(ValueError, match=NOT_MT):
         place(record, REF)
     assert time.perf_counter() - start < REFUSAL_SECONDS
+
+
+def test_a_masked_genome_padded_with_ns_is_still_read() -> None:
+    """J1c with an N every 15 bases and 10 kb of N on each side: 36.5 kb, but no more
+    bases than one genome; the cap counts bases, not Ns (review X)."""
+    genome = haplotype("rcrs", "J1c").sequence()
+    masked = "".join("N" if i % 15 == 14 else b for i, b in enumerate(genome))
+    record = "N" * 10_000 + masked + "N" * 10_000
+    assert len(record) > MAX_JUDGED_LENGTH
+    assert place(record, REF).warnings == ()
