@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, List, Optional
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.samples import read_sample, select_samples
+from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -373,8 +374,8 @@ class HSDAdapter(InputAdapter):
         )
         # HSD lists insertions like any variant: an observed anchor without one has none
         profile.observes_insertions = True
-        for anchor, by_index in inserted.items():
-            profile.add_insertion(anchor, "".join(by_index[i] for i in sorted(by_index)))
+        for anchor, bases in _by_stored_anchor(inserted).items():
+            profile.add_insertion(anchor, bases)
 
         if observed_range is None:
             profile.input_warnings.append(NO_RANGE_WARNING)
@@ -541,3 +542,18 @@ class HSDAdapter(InputAdapter):
                 sequence_lines.append(line)
 
         return "".join(sequence_lines)
+
+
+def _by_stored_anchor(inserted: Dict[int, Dict[int, str]]) -> Dict[int, str]:
+    """Inserted bases by the anchor ``AlleleProfile.add_insertion`` stores them at (their
+    3'-most placement). Insertions written at two anchors of one repeat end at one
+    anchor (``59.1T`` and ``60.1T 60.2T`` at 60): their bases are joined, the 5'-most
+    anchor's first, so no inserted base is lost."""
+    rcrs = rcrs_sequence()
+    stored: Dict[int, str] = {}
+    for anchor in sorted(inserted):
+        by_index = inserted[anchor]
+        bases = "".join(by_index[i] for i in sorted(by_index)).upper()
+        moved, rotated = right_align_insertion(anchor, bases, rcrs)
+        stored[moved] = stored.get(moved, "") + rotated
+    return stored
