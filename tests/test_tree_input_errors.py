@@ -1,0 +1,100 @@
+"""A JSON tree that is not a mitoLeaf tree exits 3 with one line naming the file and what
+is wrong, never a raw Python message; numeric options refuse values out of range with
+exit 2 (TASKS.md B12)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from evehap.cli import main
+from tests.truth.haplotype import haplotype
+from tests.truth.writers import write_hsd
+
+#: Nesting json.load itself cannot read (it raises RecursionError)
+TOO_DEEP = 100_000
+#: Nodes in a chain that json.load reads, deeper than any phylogeny and than Python's
+#: recursion limit, which the tree parser's recursion would hit
+DEEP_TREE = 1000
+
+
+def _nested(depth: int) -> str:
+    """A chain of ``depth`` nodes, as JSON text (json.dumps recurses, so built by hand)."""
+    opening = "".join(f'{{"name": "n{level}", "HG": "", "children": [' for level in range(1, depth))
+    return f'{opening}{{"name": "n{depth}", "HG": "73G"}}' + "]}" * (depth - 1)
+
+
+#: case -> (JSON text, a phrase the error line must hold)
+BAD_TREES: dict[str, tuple[str, str]] = {
+    "list": ("[1, 2]", "the top level is a list, not an object"),
+    "scalar": ("42", "the top level is a number, not an object"),
+    "string": ('"tree"', "the top level is text, not an object"),
+    "child-not-object": (
+        json.dumps({"name": "L", "children": [{"name": "A"}, 7]}),
+        "node children[1] is a number, not an object",
+    ),
+    "children-not-list": (
+        json.dumps({"name": "L", "children": {"name": "A"}}),
+        "'children' of the top node is an object, not a list",
+    ),
+    "name-not-text": (
+        json.dumps({"name": "L", "children": [{"name": 5}]}),
+        "'name' of node children[0] is a number, not text",
+    ),
+    "hg-not-text": (
+        json.dumps({"name": "L", "HG": ["73G"]}),
+        "'HG' of the top node is a list, not text",
+    ),
+    "deep-tree": (_nested(DEEP_TREE), "nested deeper than"),
+    "deep-json": ("[" * TOO_DEEP + "]" * TOO_DEEP, "nested too deeply to read"),
+    "not-json": ("{not json", "not valid JSON"),
+}
+
+
+@pytest.fixture
+def hsd(tmp_path: Path) -> Path:
+    return write_hsd(tmp_path / "one.hsd", [("s1", haplotype("rcrs", "H1"))])
+
+
+@pytest.mark.parametrize("case", sorted(BAD_TREES))
+def test_a_bad_json_tree_exits_3_with_one_line(case: str, tmp_path: Path, hsd: Path) -> None:
+    text, phrase = BAD_TREES[case]
+    tree = tmp_path / "tree.json"
+    tree.write_text(text)
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(tree)])
+    assert result.exit_code == 3, result.output
+    lines = result.stderr.strip().splitlines()
+    assert len(lines) == 1, result.stderr
+    assert lines[0].startswith(f"Error loading phylotree {tree}: ")
+    assert phrase in lines[0]
+    assert "object has no attribute" not in lines[0]
+
+
+def test_a_good_json_tree_still_loads(tmp_path: Path, hsd: Path) -> None:
+    tree = tmp_path / "tree.json"
+    tree.write_text(_nested(30))
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(tree)])
+    assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize(
+    "option", [["--top-n", "0"], ["--top-n", "-5"], ["--min-depth", "0"]], ids=str
+)
+def test_a_count_option_below_1_exits_2(option: list[str], hsd: Path) -> None:
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", *option])
+    assert result.exit_code == 2
+    assert f"Invalid value for '{option[0]}'" in result.output
+
+
+@pytest.mark.parametrize("value", ["0.5", "1.01", "-1"])
+def test_a_major_fraction_out_of_range_exits_2(value: str, hsd: Path) -> None:
+    result = CliRunner().invoke(main, ["classify", str(hsd), "--min-major-fraction", value])
+    assert result.exit_code == 2
+
+
+def test_top_n_1_is_accepted(hsd: Path) -> None:
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--top-n", "1"])
+    assert result.exit_code == 0, result.output

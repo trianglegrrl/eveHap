@@ -13,6 +13,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from evehap.core.backmutations import unresolved_back_mutations
 from evehap.core.expected import Polarity, replay_path, union_of_path
 from evehap.core.hotspots import HAPLOGREP_HOTSPOTS
+from evehap.core.mitoleaf_json import load_tree_json
 from evehap.core.names import DuplicateHaplogroupError, lookup_key, normalise_name
 from evehap.core.polys import Mutation, UnrecognisedPolyError, parse_poly
 from evehap.core.roots import RootSequenceError, resolve_polarity, verify_polarity
@@ -225,14 +226,11 @@ class Phylotree:
         Returns:
             Loaded Phylotree
         """
-        import json
-
         tree_file = Path(tree_path)
         if not tree_file.exists():
             raise FileNotFoundError(f"Tree file not found: {tree_path}")
 
-        with open(tree_file) as f:
-            data = json.load(f)
+        data = load_tree_json(tree_path)
 
         phylotree = cls()
         phylotree.replays_paths = False

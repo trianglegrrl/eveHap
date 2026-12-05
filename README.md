@@ -94,7 +94,7 @@ Options:
                                   1.0 every read must agree. A site not called (a tie, or more
                                   discordant reads than this allows) is reported as heteroplasmic
                                   and not scored  [0.5<x<=1.0]
-  --top-n INTEGER                 Number of alternatives to report
+  --top-n INTEGER RANGE           Number of alternatives to report  [default: 5; x>=1]
   --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA
                                   (default: every sample, one row each, in file order); refused for
                                   BAM/CRAM and microarray input

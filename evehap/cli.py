@@ -214,7 +214,13 @@ def main() -> None:
     "reads up, whatever the share; at 1.0 every read must agree. A site not called (a tie, "
     "or more discordant reads than this allows) is reported as heteroplasmic and not scored",
 )
-@click.option("--top-n", default=5, help="Number of alternatives to report")
+@click.option(
+    "--top-n",
+    type=click.IntRange(min=1),
+    default=5,
+    show_default=True,
+    help="Number of alternatives to report",
+)
 @click.option(
     "--sample-id",
     help="Classify only this sample of a multi-sample VCF, HSD or FASTA (default: every "
@@ -341,11 +347,9 @@ def _load_phylotree(
             description = TREE_TYPES[tree_type]["description"]
             click.echo(f"Tree type: {tree_type} ({description})", err=True)
     except Exception as e:  # boundary (B10): any tree that fails to load exits 3, and the
-        # parsers raise many types for a bad file (ParseError, ValueError, KeyError,
-        # AttributeError for a list-valued JSON, RecursionError for a deep one)
+        # parsers raise many types for a bad file (ParseError, ValueError, KeyError); a
+        # JSON tree's shape is checked first (core/mitoleaf_json.py)
         click.echo(f"Error loading phylotree {tree_path}: {e}", err=True)
-        click.echo("", err=True)
-        click.echo("Make sure the tree file is valid XML or JSON format.", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
 
