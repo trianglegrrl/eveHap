@@ -633,9 +633,6 @@ QC_WARNINGS = {
     'LOW_COVERAGE': 'Coverage below 50% - reduced confidence',
     'LOW_DEPTH': 'Mean depth below 10x - may have errors',
     'HETEROPLASMY': 'Heteroplasmic positions detected',
-    'MISSING_KEY_MUTATIONS': 'Key defining mutations not covered',
-    'CONFLICTING_MUTATIONS': 'Multiple conflicting mutations found',
-    'DAMAGE_DETECTED': 'Ancient DNA damage patterns detected',
     'HOTSPOT_VARIANT': 'Variant at known hotspot position',
 }
 ```
