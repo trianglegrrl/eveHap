@@ -566,9 +566,17 @@ def _depth_notes(
         return ()
     field = header.formats["DP"]
     return (
-        f"{file_path}: FORMAT DP {odd!r} is not a depth (one number of zero or more; the "
+        f"{file_path}: FORMAT DP {_as_written(odd)} is not a depth (one number of zero or more; the "
         f"header declares DP Type={field.type}, Number={field.number}); it is not used",
     )
+
+
+def _as_written(value: Any) -> str:
+    """A FORMAT value as the VCF writes it: several values comma-separated (``.`` for a
+    missing one), text quoted, a number as it is; never a Python tuple (review-w)."""
+    if isinstance(value, tuple):
+        return ",".join("." if item is None else str(item) for item in value)
+    return repr(value) if isinstance(value, str) else str(value)
 
 
 def _unopenable(file_path: str, error: Exception) -> str:

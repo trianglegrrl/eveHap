@@ -83,7 +83,10 @@ def numeric_depth(value: Any) -> Optional[float]:
     """A FORMAT DP as a depth: an int (Type=Integer) or a float (Type=Float, which some
     callers write) of zero or more is used as it is; anything else (text, a list, a
     negative, infinite or NaN number, missing) is None (review-w: inf crashed the output
-    and nan printed as NaN, which is not JSON)."""
+    and nan printed as NaN, which is not JSON). One value declared Number=. is read by
+    pysam as a tuple of one, and is that value."""
+    if isinstance(value, tuple) and len(value) == 1:
+        return numeric_depth(value[0])
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     if not math.isfinite(value) or value < 0:

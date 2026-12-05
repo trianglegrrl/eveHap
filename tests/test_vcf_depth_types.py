@@ -102,3 +102,26 @@ def test_an_infinite_dp_in_one_file_loses_no_other_files_row(tmp_path: Path) -> 
     header, *rows = (line.split("\t") for line in result.stdout.splitlines())
     depths = [(row[header.index("input")], row[header.index("depth")]) for row in rows]
     assert depths == [(str(bad), ""), (str(bad), ""), (str(good), "30.00"), (str(good), "12.00")]
+
+
+def _vcf_number_dot(tmp_path: Path, depths: tuple[str, str]) -> Path:
+    path = _vcf(tmp_path, "Integer", depths)
+    path.write_text(path.read_text().replace("ID=DP,Number=1", "ID=DP,Number=."))
+    return path
+
+
+def test_a_single_dp_declared_number_dot_is_the_depth(tmp_path: Path) -> None:
+    result = _classify(_vcf_number_dot(tmp_path, ("30", "12")))
+    assert result.exit_code == 0, result.stderr
+    assert [row["mean_depth"] for row in json.loads(result.stdout)] == [30.0, 12.0]
+    assert result.stderr == ""
+
+
+def test_several_dp_values_are_named_as_written_not_as_a_python_tuple(tmp_path: Path) -> None:
+    result = _classify(_vcf_number_dot(tmp_path, ("30,40", "12,13")))
+    assert result.exit_code == 0, result.stderr
+    assert [row["mean_depth"] for row in json.loads(result.stdout)] == [None, None]
+    warnings = [line for line in result.stderr.splitlines() if "DP" in line]
+    assert len(warnings) == 1
+    assert "FORMAT DP 30,40 is not a depth" in warnings[0]
+    assert "(30, 40)" not in warnings[0]
