@@ -63,3 +63,12 @@ def test_a_bad_byte_in_a_reference_is_still_an_error(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="0xff"):
         adapter._get_reference()
     assert BUNDLED_REFERENCE.exists()
+
+
+@pytest.mark.parametrize("byte", [b"\x80", b"\xff"], ids=["lowest", "highest"])
+def test_every_byte_from_0x80_to_0xff_alone_fails_its_record(tmp_path: Path, byte: bytes) -> None:
+    """A lone byte of 0x80-0xFF is never UTF-8 text; both ends of that range are caught."""
+    path = _write(tmp_path / "bad.fasta", [(b"s1", GENOME[:10] + byte + GENOME[10:])])
+    rows = json.loads(_run(path).stdout)
+    assert rows[0]["status"] == "error"
+    assert f"byte 0x{byte.hex()} at column 11 is not UTF-8 text" in rows[0]["error"]
