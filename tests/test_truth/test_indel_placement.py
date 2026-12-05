@@ -36,9 +36,9 @@ NODES = {
 # The FASTA aligner describes these differently, not as a rotation of the tree's event:
 # T2f and M62b1a1 carry 8270T next to 8281-8289d, and the aligner deletes 8270-8278
 # instead (no substitution); N9b4's 16187d next to 16188T becomes 16189d; R0a+60.1T's
-# 57C + 60.1T becomes 56.1C. Not a placement question, so normalisation cannot fix it
-# (TASKS.md A21). All were wrong before normalisation too.
-FASTA_ALIGNER_DEFECTS = {
+# 57C + 60.1T becomes 56.1C. Normalisation cannot fix that; the classifier reads such a
+# sequence in the tree's notation (evehap.core.tree_spellings, TASKS.md A21).
+FASTA_ALIGNER_SPELLINGS = {
     "rcrs": ("R0a+60.1T", "T2f", "N9b4"),
     "rsrs": ("T2f", "M62b1a1", "N9b4"),
 }
@@ -61,16 +61,13 @@ def _fasta(path, sample_id, hap):
     "writer", [_right_vcf, _left_vcf, _fasta], ids=["vcf-phylotree", "vcf-left-aligned", "fasta"]
 )
 def test_indel_nodes_are_called_whatever_the_placement(tmp_path, tree_type, writer):
-    nodes = NODES[tree_type]
-    if writer is _fasta:
-        nodes = tuple(n for n in nodes if n not in FASTA_ALIGNER_DEFECTS[tree_type])
-    assert _wrong_calls(tmp_path, tree_type, writer, nodes) == {}
+    assert _wrong_calls(tmp_path, tree_type, writer, NODES[tree_type]) == {}
 
 
-@pytest.mark.xfail(strict=True, reason="TASKS.md A21: FASTA aligner absorbs a substitution")
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_fasta_aligner_describes_the_tree_event(tmp_path, tree_type):
-    assert _wrong_calls(tmp_path, tree_type, _fasta, FASTA_ALIGNER_DEFECTS[tree_type]) == {}
+def test_fasta_aligner_spelling_is_read_as_the_tree_event(tmp_path, tree_type):
+    assert set(FASTA_ALIGNER_SPELLINGS[tree_type]) <= set(NODES[tree_type])
+    assert _wrong_calls(tmp_path, tree_type, _fasta, FASTA_ALIGNER_SPELLINGS[tree_type]) == {}
 
 
 def _wrong_calls(tmp_path, tree_type, writer, nodes):

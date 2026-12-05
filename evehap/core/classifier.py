@@ -21,7 +21,9 @@ from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
 from evehap.core.reported import own_branch_evidence, placed_result, unplaced_result
+from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
+from evehap.core.tree_spellings import Cluster, read_in_tree_notation, tree_clusters
 from evehap.core.weights import load_mutation_weights
 from evehap.output.result import HaplogroupResult
 
@@ -83,6 +85,8 @@ class Classifier:
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
         # The tree rooted at its common ancestor, with the root's kept sites; on first use
         self._rooting: Optional[Rooting] = None
+        # Where the tree's indels cluster, and its spellings there; on first use
+        self._clusters: Optional[Tuple[Cluster, ...]] = None
 
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
@@ -93,6 +97,7 @@ class Classifier:
         Returns:
             HaplogroupResult with classification details
         """
+        profile = self.read_in_tree_notation(profile)
         # Haplogrep's recurrent hotspot polys say nothing about the haplogroup (TASKS.md A20)
         profile, _ = exclude_hotspots(profile, self.phylotree.hotspot_polys)
         # Nothing observed and nothing assumed: no basis for any call
@@ -106,6 +111,16 @@ class Classifier:
             damage_filtered=bool(profile.metadata.get(DAMAGE_FILTERED, False)),
             damage_masked_bases=profile.metadata.get(DAMAGE_MASKED_BASES),
         )
+
+    def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:
+        """``profile`` with a sequence the tree writes another way read in the tree's
+        notation (``evehap.core.tree_spellings``, TASKS.md A21); not changed itself."""
+        if self._clusters is None:
+            nodes = self.phylotree.nodes.values()
+            self._clusters = tree_clusters(
+                (self._scorer.expected_states(node) for node in nodes), rcrs_sequence()
+            )
+        return read_in_tree_notation(profile, self._clusters, rcrs_sequence())
 
     def _classify_kulczynski(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify using Kulczynski scoring, then back off to a supported node (TASKS.md A1).

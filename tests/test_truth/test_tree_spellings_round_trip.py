@@ -1,0 +1,125 @@
+"""A node's own sequence, read back through the FASTA adapter, is the node (TASKS.md A21).
+
+Before the tree-spelling step 98 rCRS-tree and 80 RSRS-tree nodes were read differently at
+a tree site, because the aligner writes an indel beside a substitution in a repeat another
+way (T2f's 8270T + 8281-8289d as 8270-8278d), and 31 and 22 were called as another node.
+The sample below covers every cluster where that happened (at least one node each, up to
+five), the wrongly called nodes first. The sweep over every node is marked ``integration``
+(deselected by default, about 5 minutes per tree on 16 cores).
+
+Two nodes stay read differently, because the tree's states give their sequence two ways:
+L2b3a*2 (rCRS tree; its 15944.1C is moved past its own 15945T when the tree's insertions
+are right-aligned, so the state the tree expects is L2b3's sequence, and it is called
+L2b3a) and L1c2b1c (RSRS tree; its 5894d + 5899.1C is the same sequence as B6a's 5894C;
+called as itself).
+"""
+
+from __future__ import annotations
+
+import os
+from concurrent.futures import ProcessPoolExecutor
+from functools import cache
+
+import pysam
+import pytest
+
+from evehap.adapters.fasta import FASTAAdapter
+from evehap.cli import TREE_TYPES
+from evehap.core.classifier import Classifier
+from evehap.core.phylotree import Phylotree
+from evehap.core.polys import split_insertion_key
+from evehap.core.profile import AlleleProfile
+from tests.truth.haplotype import all_haplotypes
+
+SAMPLE = {
+    "rcrs": (
+        "A2af1b2", "B2*1", "B4d3", "B4d3a", "B4d3a*", "C1f", "C5b1a1", "L0d2b1b",
+        "L0d2b1b*", "L1c1c", "L1c1c*1", "L1c1c*2", "L1c1c*3", "L1c2b1c", "L1c2b2*2",
+        "L3b1a*1", "L3f3", "L5a", "L5a1", "L5a1a", "L5a1b", "L5a1b*", "M1a1d", "M39",
+        "M62b1a", "M62b1a*", "M62b1a1", "N9b4", "R0a+60.1T", "T2f", "W5a1a1a", "W5b",
+    ),
+    "rsrs": (
+        "A2af1b2", "B4d3", "B4d3a", "B4d3a1", "C1f", "C5b1a1", "L0d2b1b", "L1c1c", "L3f3",
+        "L3f3a", "L3f3b", "L5a", "L5a1", "L5a1a", "L5a1b", "L5a1c", "L5b1", "L5b1a",
+        "L5b1b", "M1a1d", "M39", "M39a", "M62b1a", "M62b1a1", "N9b4", "R0a+60.1T", "R24",
+        "T2f", "T2f1", "W5a1a1a", "W5b", "W5b1",
+    ),
+}  # fmt: skip
+# Node: its call
+SPELLED_TWO_WAYS_BY_THE_TREE = {"rcrs": {"L2b3a*2": "L2b3a"}, "rsrs": {"L1c2b1c": "L1c2b1c"}}
+
+
+@cache
+def _classifier(tree_type: str) -> Classifier:
+    config = TREE_TYPES[tree_type]
+    tree = Phylotree.load(str(config["tree"]), str(config["weights"]))
+    with pysam.FastaFile(str(config["reference"])) as fasta:
+        reference = fasta.fetch(fasta.references[0])
+    return Classifier(tree, reference=reference, weights_path=str(config["weights"]))
+
+
+def _round_trip(tree_type: str, node: str) -> tuple[str, list[str]]:
+    """The call for the node's own sequence read through the FASTA adapter, and the tree
+    sites where the profile, in the tree's notation, differs from the node."""
+    classifier = _classifier(tree_type)
+    adapter = FASTAAdapter(reference_path=str(TREE_TYPES[tree_type]["reference"]))
+    profile = adapter._profile(node, all_haplotypes(tree_type)[node].sequence())
+    read = classifier.read_in_tree_notation(profile)
+    return classifier.classify(profile).haplogroup, _misread(classifier, node, read)
+
+
+def _misread(classifier: Classifier, node: str, profile: AlleleProfile) -> list[str]:
+    scorer = classifier._scorer
+    expected = scorer.expected_states(classifier.phylotree.get_haplogroup(node))
+    inserted: dict[int, str] = {}
+    for pos, key in sorted(expected):
+        insertion = split_insertion_key(key)
+        if insertion is not None:
+            index, bases = insertion
+            so_far = inserted.get(pos, "")
+            inserted[pos] = so_far[: index - 1] + bases + so_far[index - 1 + len(bases) :]
+    wrong = []
+    for pos, key in sorted(scorer._informative_states()):
+        if split_insertion_key(key) is not None:
+            shown = profile.inserted_bases(pos)
+            if shown is not None and shown != inserted.get(pos, ""):
+                wrong.append(f"{pos}.{shown}")
+            continue
+        carried = scorer.carries(profile, pos, key)
+        if carried is not None and carried != ((pos, key) in expected):
+            wrong.append(f"{pos}{key}")
+    return sorted(set(wrong))
+
+
+@pytest.mark.parametrize(
+    ("tree_type", "node"),
+    [(tree_type, node) for tree_type, nodes in SAMPLE.items() for node in nodes],
+)
+def test_node_sequence_reads_as_the_node(tree_type: str, node: str) -> None:
+    assert _round_trip(tree_type, node) == (node, [])
+
+
+@pytest.mark.parametrize(
+    ("tree_type", "node", "call"),
+    [(t, n, c) for t, nodes in SPELLED_TWO_WAYS_BY_THE_TREE.items() for n, c in nodes.items()],
+)
+def test_a_sequence_the_tree_spells_two_ways_stays_as_read(
+    tree_type: str, node: str, call: str
+) -> None:
+    called, misread = _round_trip(tree_type, node)
+    assert called == call and misread != []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_every_node_sequence_reads_as_the_node(tree_type: str) -> None:
+    tree = _classifier(tree_type).phylotree
+    nodes = [
+        node
+        for node, haplotype in sorted(all_haplotypes(tree_type).items())
+        if not haplotype.unresolved and tree.get_haplogroup(node) is not None
+    ]
+    with ProcessPoolExecutor(os.cpu_count()) as pool:
+        results = list(pool.map(_round_trip, [tree_type] * len(nodes), nodes, chunksize=8))
+    wrong = {node for node, result in zip(nodes, results, strict=True) if result != (node, [])}
+    assert wrong == set(SPELLED_TWO_WAYS_BY_THE_TREE[tree_type])
