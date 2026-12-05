@@ -125,3 +125,19 @@ def test_several_dp_values_are_named_as_written_not_as_a_python_tuple(tmp_path: 
     assert len(warnings) == 1
     assert "FORMAT DP 30,40 is not a depth" in warnings[0]
     assert "(30, 40)" not in warnings[0]
+
+
+def test_an_undeclared_dp_is_warned_of_once_not_also_as_an_unusable_depth(
+    tmp_path: Path,
+) -> None:
+    """The undeclared-field warning already says DP is not used; the depth warning must
+    not repeat it (review-w's surviving mutant)."""
+    path = _vcf(tmp_path, "Integer", ("30", "12"))
+    path.write_text(
+        "".join(line for line in path.read_text().splitlines(True) if "ID=DP" not in line)
+    )
+    result = _classify(path)
+    assert result.exit_code == 0, result.stderr
+    warnings = [line for line in result.stderr.splitlines() if "DP" in line]
+    assert len(warnings) == 1, result.stderr
+    assert "not declared in the header" in warnings[0]

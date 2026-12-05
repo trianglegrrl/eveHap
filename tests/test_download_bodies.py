@@ -144,3 +144,35 @@ def test_ctrl_c_exits_130_keeping_the_file_and_leaving_no_part(
     assert "Interrupted" in result.stderr and "rcrs" in result.stderr
     assert (tmp_path / "rCRS.fasta").read_bytes() == old
     assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]
+
+
+def test_a_body_one_byte_short_of_its_content_length_is_refused(serve, tmp_path: Path) -> None:
+    serve({"rCRS.fasta": (200, FASTA, str(len(FASTA) + 1))})
+    result = _download(tmp_path, "rcrs")
+    assert result.exit_code == 1, result.output
+    assert f"the server sent {len(FASTA)} of the {len(FASTA) + 1} bytes" in result.stderr
+    assert not (tmp_path / "rCRS.fasta").exists()
+
+
+def test_a_write_that_fails_partway_leaves_the_old_file_whole(
+    serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The body goes to a ``.part`` file moved into place: a disk filling up partway
+    through never leaves half a file where the old one was (review-w's surviving
+    mutant wrote straight to the destination)."""
+    old = b">old\nACGTACGT\n"
+    (tmp_path / "rCRS.fasta").write_bytes(old)
+    serve({"rCRS.fasta": (200, FASTA, None)})
+
+    def half_then_full(path: Path, data: bytes) -> int:
+        with open(path, "wb") as handle:
+            handle.write(data[: len(data) // 2])
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(Path, "write_bytes", half_then_full)
+    args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--force"]
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 1, result.output
+    assert "No space left on device" in result.stderr
+    assert (tmp_path / "rCRS.fasta").read_bytes() == old
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]
