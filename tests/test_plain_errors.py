@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
+import random
 from collections.abc import Callable
 from pathlib import Path
 
@@ -13,6 +15,7 @@ import pysam
 import pytest
 from click.testing import CliRunner
 
+from evehap.adapters.alignments import open_alignments
 from evehap.cli import main
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -53,6 +56,22 @@ def _headerless_bam(tmp: Path) -> Path:
     return path
 
 
+#: 200 bytes that are no format: what follows a file's magic in the garbage cases
+JUNK = bytes(random.Random(5).randrange(256) for _ in range(200))
+#: The header of a BGZF block (gzip with the BC extra field), as a BAM or BCF begins
+BGZF_BLOCK_HEADER = bytes([31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0, 27, 0])
+
+
+def _bgzipped(name: str, data: bytes) -> Callable[[Path], Path]:
+    def make(tmp: Path) -> Path:
+        path = tmp / name
+        with pysam.BGZFile(str(path), "wb") as handle:
+            handle.write(data)
+        return path
+
+    return make
+
+
 def _directory(name: str) -> Callable[[Path], Path]:
     def make(tmp: Path) -> Path:
         path = tmp / name
@@ -64,11 +83,16 @@ def _directory(name: str) -> Callable[[Path], Path]:
 
 #: name -> (writer, a phrase the row's error must hold)
 BROKEN: dict[str, tuple] = {
-    "truncated-bam": (_truncated_bam, "truncated"),
+    "truncated-bam": (_truncated_bam, "truncated: it has no end-of-file marker"),
     "headerless-bam": (_headerless_bam, "alignment"),
     "text-as-bam": (_write("text.bam", b"hello, not a BAM\n"), "alignment"),
     "empty-bam": (_write("empty.bam", b""), "alignment"),
     "text-as-cram": (_write("text.cram", b"not a CRAM\n"), "alignment"),
+    "cram-magic-garbage": (_write("garbage.cram", b"CRAM\x03\x00" + JUNK), "not a BAM or CRAM"),
+    "bam-bgzf-garbage": (_write("garbage.bam", BGZF_BLOCK_HEADER + JUNK), "not a BAM or CRAM"),
+    "bam-magic-garbage": (_bgzipped("magic.bam", b"BAM\x01" + JUNK), "not a BAM or CRAM"),
+    "bcf-magic-garbage": (_write("garbage.bcf", b"BCF\x02\x02" + JUNK), "not a VCF or BCF"),
+    "bcf-bgzf-garbage": (_bgzipped("magic.bcf", b"BCF\x02\x02" + JUNK), "not a VCF or BCF"),
     "vcf-bad-header": (_write("bad.vcf", b"##fileformat=VCFv4.2\n#CHROM\tPOS\n1\t2\n"), "VCF"),
     "vcf-binary": (_write("binary.vcf", b"\x00\x01binary\xff\xfe\n"), "not a VCF"),
     "vcf-duplicate-samples": (
@@ -107,3 +131,32 @@ def test_a_broken_input_fails_its_row_in_plain_words(
     assert "\n" not in error and "Traceback" not in error
     assert "b'" not in error and "[Errno" not in error and "mode=" not in error
     assert "[E::" not in htslib and "[W::" not in htslib
+
+
+def test_htslib_verbosity_is_restored_after_probing_an_alignment_file(tmp_path: Path) -> None:
+    garbage = _write("garbage.cram", b"CRAM\x03\x00" + JUNK)(tmp_path)
+    previous = pysam.set_verbosity(2)  # a level eveHap never sets
+    try:
+        for path in (garbage, GOOD_BAM):
+            try:
+                with open_alignments(str(path)):
+                    pass
+            except ValueError:
+                pass
+            assert pysam.get_verbosity() == 2
+    finally:
+        pysam.set_verbosity(previous)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a file without permission")
+def test_an_alignment_file_without_read_permission_raises_the_file_system_error(
+    tmp_path: Path,
+) -> None:
+    bam = _write("locked.bam", GOOD_BAM.read_bytes())(tmp_path)
+    bam.chmod(0)
+    try:
+        with pytest.raises(PermissionError):
+            with open_alignments(str(bam)):
+                pass
+    finally:
+        bam.chmod(0o600)

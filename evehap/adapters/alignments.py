@@ -81,6 +81,12 @@ class _LookupOverride:
 
 _LOOKUP_OVERRIDE = _LookupOverride()
 
+# htslib verbosity while a file's header is probed (pysam.set_verbosity: 0 silent)
+HTSLIB_SILENT = 0
+# In pysam's error for a BGZF file without its end-of-file block: "no BGZF EOF marker;
+# file may be truncated"
+TRUNCATED = "truncated"
+
 
 def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
     """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name.
@@ -274,7 +280,7 @@ def open_alignments(
             a ``reference`` without the contig or not the header's, or a file that cannot
             be decoded
     """
-    with pysam.AlignmentFile(path, "r") as probe:  # header only: no record is decoded
+    with _probe(path) as probe:  # header only: no record is decoded
         if not probe.is_cram:
             cram_contig = None
         else:
@@ -295,6 +301,33 @@ def open_alignments(
         with _no_reference_lookup(), _decoding_errors(path, label, bool(header_md5)):
             with pysam.AlignmentFile(path, "rc", reference_filename=fasta) as cram:
                 yield cram
+
+
+@contextmanager
+def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
+    """Open ``path``'s header with htslib silenced (its log goes to stderr whatever -q
+    says), and say in plain words why a file that is not a BAM or CRAM cannot be opened
+    (TASKS.md B12). An error with an errno (no permission, a directory) is the file
+    system's, and is raised as it is.
+
+    Raises:
+        ValueError: If htslib cannot read the file's header
+    """
+    previous = pysam.set_verbosity(HTSLIB_SILENT)
+    try:
+        handle = pysam.AlignmentFile(path, "r")
+    except (OSError, ValueError) as e:
+        if isinstance(e, OSError) and e.errno is not None:
+            raise
+        if TRUNCATED in str(e):
+            raise ValueError(f"{path}: the file is truncated: it has no end-of-file marker") from e
+        raise ValueError(
+            f"{path}: not a BAM or CRAM alignment file, or its header is damaged or truncated"
+        ) from e
+    finally:
+        pysam.set_verbosity(previous)
+    with handle:
+        yield handle
 
 
 def _mismatch(path: str, label: str, detail: str) -> ValueError:
