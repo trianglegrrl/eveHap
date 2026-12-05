@@ -133,6 +133,13 @@ Made by the owner on 2026-12-04, after the reviews of the input-handling and rel
 - **Text output prints the confidence as the same three-decimal number as TSV and JSON (G13)**, not as a
   percentage, so a number and its label cannot disagree in any format. The changelog says so.
 
+Made by the owner on 2026-12-05, after the review of the `--tree-type` default:
+
+- **Every row records which tree was used (D1):** a `tree` field in TSV, JSON and text, holding `rcrs`,
+  `rsrs`, or the path of a custom tree as typed. With the default in place the output otherwise carries
+  no record of the tree, and the pipelines hide the stderr line with `-q`. It is its own field, not part
+  of `method`, which names the scoring method.
+
 Open, for the owner:
 
 - **Which reduced list gates 1.0.0.** yallHap shipped 2.0.0 after a reduced list; the same choice applies
