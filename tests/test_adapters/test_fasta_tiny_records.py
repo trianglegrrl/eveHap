@@ -46,3 +46,14 @@ def test_a_record_of_no_bases_or_longer_than_the_margins_has_no_such_warning(
 ) -> None:
     warnings = _warnings(tmp_path, [("all-n", "N" * 80), ("s200", GENOME[4000:4200])])
     assert FRAGMENT_ENDS_ONLY not in warnings["all-n"] + warnings["s200"]
+
+
+def test_the_warning_is_true_of_a_longer_record_with_dense_variants(tmp_path: Path) -> None:
+    """Dense variants push an end margin past 40 bases (review-t: 162 of 9,840 L-lineage
+    windows of 90-100 bases): this 100-base record has bases more than 40 from either
+    end, none read. The text no longer says every base is within 40 of an end."""
+    record = haplotype("rcrs", "L1c1a1a1b").sequence()[2320:2420]
+    assert _warnings(tmp_path, [("s100", record)]) == {"s100": ["NO_DATA", FRAGMENT_ENDS_ONLY]}
+    text = QC_WARNINGS[FRAGMENT_ENDS_ONLY]
+    assert "within" not in text
+    assert "far enough from its ends" in text

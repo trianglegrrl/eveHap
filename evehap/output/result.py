@@ -39,8 +39,9 @@ QC_WARNINGS = {
         "was read around the origin"
     ),
     "FRAGMENT_ENDS_ONLY": (
-        "Every base of the FASTA record lies within 40 bases of its ends, which are not "
-        "read in a fragment (their alignment is uncertain): nothing was left to classify"
+        "No base of the FASTA record was far enough from its ends to be read: a "
+        "fragment's ends are not read up to the first 40 bases in a row aligned without "
+        "a gap (their alignment is uncertain), so nothing was left to classify"
     ),
     "BACKED_OFF": (
         "The best-scoring haplogroup's own defining sites were not observed (or were tied "

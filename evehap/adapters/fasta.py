@@ -84,7 +84,7 @@ FRAGMENT_END_MARGIN = 40
 # 12: of 1,500 windows of 100-300 bases, 127 lose more than 5 positions beyond the
 # margins at 8, 245 at 12
 MARGIN_SEED = 8
-#: Warning code: every base of a fragment lay within FRAGMENT_END_MARGIN of an end
+#: Warning code: no base of a fragment lay beyond its end margins
 FRAGMENT_ENDS_ONLY = "FRAGMENT_ENDS_ONLY"
 
 
