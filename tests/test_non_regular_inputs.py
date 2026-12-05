@@ -57,3 +57,21 @@ def test_info_refuses_a_named_pipe(fifo: Path) -> None:
     result = CliRunner().invoke(main, ["info", str(fifo)])
     assert result.exit_code == 1, result.output
     assert f"{fifo}: not a regular file (a pipe, socket or device)" in result.stderr
+
+
+@pytest.mark.parametrize("fifo", [".bam"], indirect=True)
+def test_damage_refuses_a_named_pipe_saying_what_it_is(fifo: Path) -> None:
+    """Review-u: damage said "BAM file not found" for a file that exists."""
+    result = CliRunner().invoke(main, ["damage", str(fifo)])
+    assert result.exit_code == 1, result.output
+    assert f"{fifo}: not a regular file (a pipe, socket or device)" in result.stderr
+    assert "not found" not in result.stderr
+
+
+def test_damage_refuses_a_directory_saying_what_it_is(tmp_path: Path) -> None:
+    directory = tmp_path / "dir.bam"
+    directory.mkdir()
+    result = CliRunner().invoke(main, ["damage", str(directory)])
+    assert result.exit_code == 1, result.output
+    assert f"{directory}: is a directory, not an input file" in result.stderr
+    assert "not found" not in result.stderr

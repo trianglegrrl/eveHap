@@ -583,8 +583,13 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
     or C->T (single-stranded), on both strands, against the bundled rCRS sequence, and
     subtracts the rate inside reads (true variants, errors). Also says which library type
     the damage fits, from the substitutions only one type makes, or "cannot tell"; that
-    never changes --library-type. Exits 1 if nothing could be measured.
+    never changes --library-type. Exits 1 if nothing could be measured, or if BAM_FILE is
+    not a regular file (a directory, a pipe or standard input).
     """
+    unreadable = not_a_file(bam_file)
+    if unreadable is not None:
+        click.echo(f"Error: could not estimate damage: {bam_file}: {unreadable}", err=True)
+        sys.exit(EXIT_INPUT_FAILED)
     if output_format == "text":
         click.echo(f"Analyzing: {bam_file}")
         click.echo(f"Library: {library_type}")
