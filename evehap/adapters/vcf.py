@@ -305,10 +305,18 @@ class VCFAdapter(InputAdapter):
         Returns:
             Records skipped because their FILTER is not PASS, and records skipped as
             out of range
+
+        Raises:
+            _UnreadableRecord: For a record with another number of samples than the header
         """
         filtered = 0
         out_of_range = 0
+        samples = len(vcf.header.samples)
         for record in self._mtdna_records(vcf, mt_contig):
+            if len(record.samples) != samples:
+                # htslib reads a record of 8 columns (no FORMAT, no sample) with no
+                # sample at all; reading one from it raised IndexError (review-y)
+                raise _UnreadableRecord(record.chrom)
             if not _in_genome(record):
                 out_of_range += 1
                 continue

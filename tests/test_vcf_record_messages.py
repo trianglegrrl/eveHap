@@ -116,6 +116,26 @@ def test_a_record_with_no_sample_column_is_named_alike_with_or_without_an_index(
     assert "[E::" not in htslib
 
 
+@pytest.mark.parametrize("end", ["\n", ""], ids=["eight-columns", "file-cut-after-info"])
+@pytest.mark.parametrize(
+    "write", [_plain, _bgzipped, _indexed], ids=["vcf", "vcf.gz", "indexed-vcf.gz"]
+)
+def test_a_record_with_no_format_and_no_sample_column_is_named(
+    tmp_path: Path, capfd: pytest.CaptureFixture, write, end: str
+) -> None:
+    """review-y: htslib reads an 8-column record with no sample, so reading a sample
+    from it raised IndexError, reported as a bug in eveHap with no line."""
+    text = HEAD + COLUMNS + FIVE_SAMPLES + GOOD_RECORD + "chrM\t263\t.\tA\tG\t.\tPASS\t." + end
+    path = write(tmp_path, text)
+    result, rows, htslib = _classify(path, capfd)
+    assert result.exit_code == 1
+    assert {row["error"] for row in rows} == {
+        f"{path}: a VCF record cannot be read: "
+        "line 6 (chrM:263): 0 sample columns where the header declares 5"
+    }
+    assert "[E::" not in htslib
+
+
 def test_an_indexed_file_names_the_mtdna_record_not_an_earlier_unread_one(
     tmp_path: Path, capfd: pytest.CaptureFixture
 ) -> None:
