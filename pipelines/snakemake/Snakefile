@@ -129,7 +129,8 @@ rule damage:
         """
 
 
-# Merge all results
+# Merge all results: the first file's header, then every file's rows. awk ends each line
+# with a newline, which a file written with -o lacks after its last row
 rule merge_results:
     input:
         expand(f"{OUTDIR}/{{sample}}.haplogroup.tsv", sample=SAMPLES.keys())
@@ -137,10 +138,7 @@ rule merge_results:
         f"{OUTDIR}/all_haplogroups.tsv"
     shell:
         """
-        head -1 {input[0]:q} > {output:q}
-        for f in {input:q}; do
-            tail -n +2 "$f" >> {output:q}
-        done
+        awk 'FNR > 1 || NR == 1' {input:q} > {output:q}
         """
 
 
