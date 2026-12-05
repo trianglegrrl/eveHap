@@ -151,10 +151,14 @@ def _refuse_if_read(
     """
     reads = _has_reads(bam, contig)
     if reads is None:
+        # The index instruction first: the refusal's own advice (realign) is wrong when
+        # the reads are on the rCRS contig only (review-r)
+        path = os.fsdecode(bam.filename)
         raise ValueError(
-            f"{refusal} The file has no index, so whether any read is on {contig!r} cannot "
-            f"be told, and the rCRS contig {rcrs_contig!r} beside it is not read: index "
-            "the file (samtools index) and run again."
+            f"{path}: the file has no index: index it (samtools index) and run again. "
+            f"Without one, whether any read is on {contig!r} cannot be told, so the rCRS "
+            f"contig {rcrs_contig!r} beside it is not read and {contig!r} is refused: "
+            f"{str(refusal).removeprefix(f'{path}: ')}"
         )
     if reads:
         raise ValueError(

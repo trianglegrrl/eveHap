@@ -157,7 +157,8 @@ def test_a_cram_with_reads_on_the_rcrs_contig_only_is_still_read(tmp_path: Path)
 
 # Review-p: without an index, whether the refused contig holds reads cannot be told, and
 # "'chrM' holds reads ... Realign" was given even when only the rCRS contig had reads. The
-# refusal says to index the file instead.
+# refusal says to index the file instead, and (review-r) says so first: the contig's own
+# "Realign to rCRS" advice is wrong when the reads are on the rCRS contig only.
 
 NO_INDEX = "has no index"
 
@@ -172,5 +173,6 @@ def test_an_unindexed_file_with_both_contigs_is_refused_until_indexed(
         BAMAdapter().extract_profile(bam)
     message = str(refused.value)
     assert message.startswith(f"{bam}: ")
-    assert NO_INDEX in message and "samtools index" in message
+    first = message.removeprefix(f"{bam}: ").split(". ")[0]
+    assert NO_INDEX in first and "samtools index" in first
     assert "holds reads" not in message
