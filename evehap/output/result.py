@@ -38,6 +38,10 @@ QC_WARNINGS = {
         "The FASTA record starts elsewhere than rCRS position 1 and runs past 16569; it "
         "was read around the origin"
     ),
+    "FRAGMENT_ENDS_ONLY": (
+        "Every base of the FASTA record lies within 40 bases of its ends, which are not "
+        "read in a fragment (their alignment is uncertain): nothing was left to classify"
+    ),
     "BACKED_OFF": (
         "The best-scoring haplogroup's own defining sites were not observed (or were tied "
         "with other branches); the call is the deepest ancestor the data supports"

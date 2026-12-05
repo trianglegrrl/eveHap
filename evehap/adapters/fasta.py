@@ -81,6 +81,8 @@ FRAGMENT_END_MARGIN = 40
 # half its bases, so it rarely holds 12 matches in a row; human sequence nearly always
 # does within a few bases (at most 7 substitutions in any 40 positions of any tree node)
 MARGIN_SEED = 12
+#: Warning code: every base of a fragment lay within FRAGMENT_END_MARGIN of an end
+FRAGMENT_ENDS_ONLY = "FRAGMENT_ENDS_ONLY"
 
 
 class FASTAAdapter(InputAdapter):
@@ -475,6 +477,8 @@ class FASTAAdapter(InputAdapter):
             profile = self._extract_variants_from_alignment(
                 aligned_ref, aligned_sample, sample_id, rotation, fragment
             )
+            ends_only = fragment and not profile.covered_positions and _has_bases(sequence)
+            profile.input_warnings.extend((FRAGMENT_ENDS_ONLY,) * ends_only)
         else:
             # Use fast naive extraction
             profile = self._extract_variants_naive(ref_sequence, sequence, sample_id)
@@ -628,6 +632,11 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
                 record = record._replace(error=f"line {number}: {_undecoded(line)}")
     if record is not None:
         yield record._replace(sequence="".join(parts))
+
+
+def _has_bases(sequence: str) -> bool:
+    """Whether ``sequence`` holds a base of A, C, G or T."""
+    return any(base in "ACGT" for base in sequence.upper())
 
 
 def _undecoded(line: str) -> Optional[str]:
