@@ -23,6 +23,7 @@ from evehap.adapters.bam_indels import (
     call_insertions,
     count_indel_regions,
 )
+from evehap.adapters.bam_insertion_evidence import unspanned_anchors
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.consensus import major_base
 from evehap.adapters.deletions import right_align_deleted
@@ -418,7 +419,9 @@ class BAMAdapter(InputAdapter):
         insertions. Where the reads disagree about a deletion, only the positions
         they disagree at are unobserved (heteroplasmic sites, ``_add_sites``), each
         sequence being read once against rCRS (``evehap.adapters.region_alleles``); so
-        is an anchor whose insertion is not called."""
+        is an anchor whose insertion is not called. Outside the regions, an anchor
+        too few reads span the repeat of is not known to have no insertion
+        (``evehap.adapters.bam_insertion_evidence``)."""
         kept = {p: o for p, o in observed.items() if p not in profile.unobserved_positions}
         unobserved = frozenset(profile.unobserved_positions)
         for obs in right_align_deleted(kept, rcrs_sequence(), unobserved=unobserved).values():
@@ -429,6 +432,9 @@ class BAMAdapter(InputAdapter):
             profile.add_insertion(anchor, inserted_bases)
         for anchor in unknown:
             profile.mark_unobserved(anchor)
+        in_regions = {p for low, high in indels.regions for p in range(low, high + 1)}
+        anchors = sorted(profile.covered_positions - in_regions)
+        profile.unknown_insertions = unspanned_anchors(indels.segments, anchors, self.min_depth)
 
     def _observation(
         self, pos_0based: int, site: Sequence[int], ref_seq: Optional[str]

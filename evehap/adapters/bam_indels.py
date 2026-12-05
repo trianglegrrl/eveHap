@@ -40,6 +40,7 @@ from typing import (
 
 import pysam
 
+from evehap.adapters.bam_insertion_evidence import Segment
 from evehap.adapters.consensus import major_base
 from evehap.adapters.region_alleles import DELETED as DELETED_BASE
 from evehap.adapters.region_alleles import RegionAllele, read_allele
@@ -92,7 +93,8 @@ class IndelCounts:
     per allele of ALLELES and the fewest bases to a read end per allele. ``insertions``
     holds, for each 1-based anchor where a read inserts bases, reads by inserted bases
     (``""``: none); ``filtered_anchors`` the anchors where a read's insertion was filtered.
-    ``regions`` are the regions counted, 1-based (first, last).
+    ``regions`` are the regions counted, 1-based (first, last); ``segments`` the
+    0-based reference stretches the reads passing the read filters align to.
     """
 
     regions: List[Region] = field(default_factory=list)
@@ -100,6 +102,7 @@ class IndelCounts:
     end_distances: Dict[int, List[int]] = field(default_factory=dict)
     insertions: Dict[int, Counter] = field(default_factory=dict)
     filtered_anchors: Set[int] = field(default_factory=set)
+    segments: List[Segment] = field(default_factory=list)
 
 
 def _between_bases(ops: List[Tuple[int, int]], i: int) -> bool:
@@ -158,16 +161,32 @@ def _merged(regions: Iterable[Region]) -> List[Region]:
 
 def indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
-) -> List[Region]:
+) -> Tuple[List[Region], List[Segment]]:
     """The regions to count again (1-based, merged), from every read passing the read
-    filters."""
+    filters, and the reference stretches those reads align to (``_segments``)."""
     regions: Set[Region] = set()
+    segments: List[Segment] = []
     for read in bam.fetch(contig, 0, length):
         ops = read.cigartuples
-        if not ops or not any(op in _INDEL_OPS for op, _ in ops) or not filters.is_vote(read):
+        if not ops or not filters.is_vote(read):
             continue
-        regions.update(_event_regions(read, length))
-    return _merged(regions)
+        segments.extend(_segments(read.reference_start, ops))
+        if any(op in _INDEL_OPS for op, _ in ops):
+            regions.update(_event_regions(read, length))
+    return _merged(regions), segments
+
+
+def _segments(start: int, ops: List[Tuple[int, int]]) -> List[Segment]:
+    """The 0-based (first, last) reference stretches a read aligns to without a skip
+    (``N``)."""
+    segments: List[Segment] = []
+    first = ref = start
+    for op, size in ops:
+        if op == _REF_SKIP:
+            segments += [(first, ref - 1)] if ref > first else []
+            first = ref + size
+        ref += size if op in _REF_OPS else 0
+    return segments + ([(first, ref - 1)] if ref > first else [])
 
 
 def _query_span(read: pysam.AlignedSegment, low: int, high: int) -> Optional[Tuple[int, int]]:
@@ -257,8 +276,8 @@ def count_indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
 ) -> IndelCounts:
     """Each indel region counted from the reads that span it (see the module docstring)."""
-    regions = indel_regions(bam, contig, length, filters)
-    result = IndelCounts(regions=regions)
+    regions, segments = indel_regions(bam, contig, length, filters)
+    result = IndelCounts(regions=regions, segments=segments)
     reads = _region_reads(bam, contig, length, regions, filters)
     for region, keys in zip(regions, reads, strict=True):
         _count_region(result, region, keys, filters)

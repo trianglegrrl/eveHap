@@ -153,6 +153,9 @@ class AlleleProfile:
         # show insertions (observes_insertions); microarray input cannot.
         self.insertions: Dict[int, str] = {}
         self.observes_insertions = False
+        # Anchors whose base is observed but whether bases are inserted after it is not
+        # (no read spans the repeat an insertion there may be written in)
+        self.unknown_insertions: Set[int] = set()
         # False when the input cannot say which positions were measured (a variant-only
         # VCF): coverage is then reported as unknown, see reported_coverage()
         self.coverage_is_measured = True
@@ -230,13 +233,14 @@ class AlleleProfile:
         """Bases inserted after ``anchor``: ``""`` if none, None if the input cannot tell.
 
         The input can tell if it shows insertions at all and the anchor is observed
-        (covered, or assumed reference and not marked unobserved).
+        (covered, or assumed reference and not marked unobserved), and its insertion is
+        not marked unknown (``unknown_insertions``).
         """
         if not self.observes_insertions:
             return None
         if anchor in self.insertions:
             return self.insertions[anchor]
-        if anchor in self.unobserved_positions:
+        if anchor in self.unobserved_positions or anchor in self.unknown_insertions:
             return None
         if anchor in self.covered_positions or self.assumes_full_coverage:
             return ""

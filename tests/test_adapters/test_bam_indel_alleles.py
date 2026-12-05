@@ -170,3 +170,29 @@ def test_r_16189_is_called_with_a_third_of_its_reads_one_c_shorter(tmp_path: Pat
     shorter = replace(hap, deletions=(16193,))
     spellings = [_columns(hap, True)] * 7 + [_columns(shorter, True)] * 3
     assert _call(_tiled(tmp_path / "r.bam", spellings)) == "R+16189"
+
+
+# --- reads that cannot tell whether a run holds one base more ---
+
+
+def _gapless(path: Path, reads: Sequence[tuple[int, str]]) -> str:
+    """Reads aligned without gaps: (first rCRS position, bases)."""
+    windows = [[(first + k, base) for k, base in enumerate(bases)] for first, bases in reads]
+    return _write(path, windows)
+
+
+def test_reads_ending_or_starting_inside_a_run_say_nothing_about_an_insertion(tmp_path: Path):
+    """The Cs at 16184-16188: one read ends on the last C, one starts on the second."""
+    ref = rcrs_sequence()
+    reads = [(16100, ref[16099:16188]), (16185, ref[16184:16284])]
+    profile = BAMAdapter().extract_profile(_gapless(tmp_path / "e.bam", reads))
+    assert profile.get_allele(16188) == "C" and 16188 not in profile.unobserved_positions
+    assert profile.inserted_bases(16188) is None
+    assert profile.inserted_bases(16150) == ""
+
+
+def test_a_read_spanning_the_run_shows_no_insertion_there(tmp_path: Path):
+    ref = rcrs_sequence()
+    reads = [(16100, ref[16099:16188]), (16150, ref[16149:16249])]
+    profile = BAMAdapter().extract_profile(_gapless(tmp_path / "s.bam", reads))
+    assert profile.inserted_bases(16188) == ""
