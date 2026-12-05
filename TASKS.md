@@ -1198,6 +1198,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - [ ] _Reminder (a-lows6, review-y):_ the changelog must say TSV and text now print `input`
     and `sample_id` as typed, keeping runs of spaces (`a  b.bam` was printed `a b.bam`); only a
     tab or line break still becomes one space, as in the `tree` field.
+  - [ ] _Reminder (a-lows6, review-y):_ the changelog must say text output on stdout no longer
+    ends with a blank line, so it is byte-identical to the same output written with `-o`.
 - [ ] **L9** Bioconda recipe _(SR)_  
   Update for 1.0.0 and the licence after PyPI; extend its test beyond `--help` to one real classification.
 - [ ] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  

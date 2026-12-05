@@ -419,8 +419,8 @@ def _write_results(
         write_output(output, output_text)
         if not quiet:
             click.echo(f"Results written to: {output}", err=True)
-    else:
-        click.echo(output_text)
+    else:  # one final newline, as write_output ends a file (review-y: text had two)
+        click.echo(output_text.rstrip("\n"))
     if run.interrupted_at is not None:
         click.echo(
             f"Interrupted while reading {run.interrupted_at}: {run.not_finished} of {inputs} "

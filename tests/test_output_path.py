@@ -163,3 +163,16 @@ def test_a_file_written_with_o_ends_with_exactly_one_newline(
     assert result.exit_code == 0, result.output
     text = output.read_text()
     assert text.endswith("\n") and not text.endswith("\n\n")
+
+
+@pytest.mark.parametrize("output_format", ["tsv", "json", "text"])
+def test_stdout_and_a_file_written_with_o_are_byte_identical(
+    tmp_path: Path, output_format: str
+) -> None:
+    """review-y: text on stdout ended with a blank line the -o file did not have."""
+    output = tmp_path / f"out.{output_format}"
+    args = ["classify", RCRS_FASTA, RCRS_FASTA, "-q", "--output-format", output_format]
+    to_file = CliRunner().invoke(main, [*args, "-o", str(output)])
+    to_stdout = CliRunner().invoke(main, args)
+    assert to_file.exit_code == to_stdout.exit_code == 0, to_stdout.output
+    assert to_stdout.stdout_bytes == output.read_bytes()
