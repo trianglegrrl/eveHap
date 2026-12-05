@@ -40,9 +40,15 @@ def text_lines(file_path: str) -> Iterator[str]:
         yield from handle
 
 
-def record_fault(file_path: str) -> Optional[str]:
+def record_fault(file_path: str, contig: Optional[str] = None) -> Optional[str]:
     """The first record of a text VCF that htslib cannot read, in plain words: its line,
-    position and fault. None if none is found (a BCF, or a fault not looked for)."""
+    position and fault. None if none is found (a BCF, or a fault not looked for).
+
+    Args:
+        file_path: The VCF
+        contig: Only this contig's records are looked at (the header always is): with an
+            index htslib reads no other, so a fault elsewhere was never met; None for all
+    """
     samples: Optional[int] = None
     try:
         for number, line in enumerate(text_lines(file_path), start=1):
@@ -54,6 +60,8 @@ def record_fault(file_path: str) -> Optional[str]:
                 continue
             if samples is None:
                 return None
+            if contig is not None and columns[0] != contig:
+                continue
             fault = _fault(columns, samples)
             if fault is not None:
                 return f"line {number}{fault}"

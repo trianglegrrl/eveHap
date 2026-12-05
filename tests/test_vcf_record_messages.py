@@ -66,13 +66,21 @@ def _bgzipped(tmp_path: Path, text: str) -> Path:
     return out
 
 
+def _indexed(tmp_path: Path, text: str) -> Path:
+    out = _bgzipped(tmp_path, text)
+    pysam.tabix_index(str(out), preset="vcf")
+    return out
+
+
 def _plain(tmp_path: Path, text: str) -> Path:
     path = tmp_path / "records.vcf"
     path.write_text(text)
     return path
 
 
-@pytest.mark.parametrize("write", [_plain, _bgzipped], ids=["vcf", "vcf.gz"])
+@pytest.mark.parametrize(
+    "write", [_plain, _bgzipped, _indexed], ids=["vcf", "vcf.gz", "indexed-vcf.gz"]
+)
 def test_a_record_with_too_few_sample_columns_is_named(
     tmp_path: Path, capfd: pytest.CaptureFixture, write
 ) -> None:
@@ -84,6 +92,42 @@ def test_a_record_with_too_few_sample_columns_is_named(
     assert "line 6 (chrM:263)" in error
     assert "1 sample column where the header declares 5" in error
     assert "[E::" not in htslib and "[W::" not in htslib
+
+
+def test_an_indexed_file_names_the_mtdna_record_not_an_earlier_unread_one(
+    tmp_path: Path, capfd: pytest.CaptureFixture
+) -> None:
+    """With an index htslib reads only the mtDNA contig's records: a short chr1 record
+    before them is never read, so the fault named is the chrM one (review-u)."""
+    text = (
+        HEAD.replace("##contig", "##contig=<ID=chr1,length=1000>\n##contig", 1)
+        + COLUMNS
+        + FIVE_SAMPLES
+        + "chr1\t100\t.\tA\tG\t.\tPASS\t.\tGT\t1\t1\n"
+        + SHORT_RECORD_VCF.split(FIVE_SAMPLES, 1)[1]
+    )
+    path = _indexed(tmp_path, text)
+    result, rows, htslib = _classify(path, capfd)
+    assert result.exit_code == 1
+    error = rows[0]["error"]
+    assert "line 8 (chrM:263): 1 sample column where the header declares 5" in error
+    assert "vcf_parse" not in error and "chr1" not in error
+    assert "[E::" not in htslib
+
+
+def test_an_indexed_file_with_a_fault_only_off_mtdna_is_classified(
+    tmp_path: Path, capfd: pytest.CaptureFixture
+) -> None:
+    text = (
+        HEAD.replace("##contig", "##contig=<ID=chr1,length=1000>\n##contig", 1)
+        + COLUMNS
+        + FIVE_SAMPLES
+        + "chr1\t100\t.\tA\tG\t.\tPASS\t.\tGT\t1\t1\n"
+        + GOOD_RECORD
+    )
+    result, rows, _ = _classify(_indexed(tmp_path, text), capfd)
+    assert result.exit_code == 0, rows
+    assert {row["status"] for row in rows} == {"ok"}
 
 
 def test_a_record_whose_position_is_not_a_number_is_named(

@@ -475,7 +475,10 @@ class VCFAdapter(InputAdapter):
         if contig is not None and vcf.index is not None:
             # An index lists only contigs that have records
             if contig in vcf.index:
-                yield from vcf.fetch(contig)
+                try:
+                    yield from vcf.fetch(contig)
+                except ValueError as e:  # pysam's "error in vcf_parse": a bad record
+                    raise _UnreadableRecord(contig) from e
             return
 
         names = {contig} if contig is not None else set(self._mtdna_names())
@@ -498,6 +501,15 @@ class VCFAdapter(InputAdapter):
             )
 
 
+class _UnreadableRecord(Exception):
+    """A record of ``contig`` that htslib could not parse, met through the index (pysam
+    raises ValueError there, OSError without an index)."""
+
+    def __init__(self, contig: str) -> None:
+        super().__init__(contig)
+        self.contig = contig
+
+
 @contextmanager
 def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
     """Open a VCF, htslib silenced while it is open (TASKS.md B12).
@@ -516,13 +528,21 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
             raise ValueError(_unopenable(file_path, e)) from e
         with vcf:
             yield vcf
+    except _UnreadableRecord as e:
+        raise _record_error(file_path, e.contig) from e
     except OSError as e:
         if e.errno is not None:  # the file system's, not pysam's parse error
             raise
-        fault = record_fault(file_path) or "it is malformed, or the file is truncated"
-        raise ValueError(f"{file_path}: a VCF record cannot be read: {fault}") from e
+        raise _record_error(file_path, None) from e
     finally:
         pysam.set_verbosity(previous)
+
+
+def _record_error(file_path: str, contig: Optional[str]) -> ValueError:
+    """The error for a record htslib could not read, naming it when ``record_fault``
+    finds it among ``contig``'s records (every record's for None)."""
+    fault = record_fault(file_path, contig) or "it is malformed, or the file is truncated"
+    return ValueError(f"{file_path}: a VCF record cannot be read: {fault}")
 
 
 def _undeclared_notes(file_path: str, names: Sequence[str]) -> Tuple[str, ...]:
