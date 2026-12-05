@@ -22,13 +22,11 @@ from evehap.adapters.bam_indels import (
     ReadFilters,
     call_insertions,
     count_indel_regions,
-    regions_holding,
 )
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.consensus import major_base
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
-from evehap.core.polys import DELETED
 from evehap.core.profile import (
     DAMAGE_FILTERED,
     DAMAGE_MASKED_BASES,
@@ -393,7 +391,6 @@ class BAMAdapter(InputAdapter):
         gives a called site its ``read_end_distance``.
         """
         observed: Dict[int, AlleleObservation] = {}
-        mixed_deletions: List[int] = []
         for pos_0based, bases in enumerate(counts):
             site: Sequence[int] = indels.counts.get(pos_0based, (*bases, 0))
             distances = None
@@ -406,24 +403,22 @@ class BAMAdapter(InputAdapter):
             obs = self._observation(pos_0based, site, ref_seq)
             if called is None:
                 profile.add_heteroplasmic_site(obs, [obs.position])
-                mixed_deletions += [obs.position] if DELETED in obs.alleles else []
             else:
                 end_distance = distances[called] if distances is not None else None
                 observed[obs.position] = replace(obs, read_end_distance=end_distance)
-        self._add_called(profile, observed, indels, mixed_deletions)
+        self._add_called(profile, observed, indels)
 
     def _add_called(
         self,
         profile: AlleleProfile,
         observed: Dict[int, AlleleObservation],
         indels: IndelCounts,
-        mixed_deletions: List[int],
     ) -> None:
         """Add the called sites, deletion runs at their 3'-most placement, and the
-        insertions. A region where the reads disagree about a deletion is unobserved
-        (``regions_holding``), as is an anchor whose insertion is not called."""
-        for position in regions_holding(indels, mixed_deletions):
-            profile.mark_unobserved(position)
+        insertions. Where the reads disagree about a deletion, only the positions
+        they disagree at are unobserved (heteroplasmic sites, ``_add_sites``), each
+        sequence being read once against rCRS (``evehap.adapters.region_alleles``); so
+        is an anchor whose insertion is not called."""
         kept = {p: o for p, o in observed.items() if p not in profile.unobserved_positions}
         unobserved = frozenset(profile.unobserved_positions)
         for obs in right_align_deleted(kept, rcrs_sequence(), unobserved=unobserved).values():

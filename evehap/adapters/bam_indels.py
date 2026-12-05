@@ -31,7 +31,6 @@ from typing import (
     TYPE_CHECKING,
     Callable,
     Dict,
-    FrozenSet,
     Iterable,
     List,
     Optional,
@@ -108,21 +107,43 @@ def _between_bases(ops: List[Tuple[int, int]], i: int) -> bool:
 
 
 def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Region]:
-    """The region of each indel the read carries between two aligned bases: its
-    footprint and one position either side."""
+    """The region of each indel the read carries between two aligned bases: where the
+    indel may be written, on rCRS and in the read's own sequence (a sample's run may be
+    longer than rCRS's: 16184-16193 is ten Cs with 16189C), across the repeat of the
+    indel's bases and, for a deletion, across a run the read shows on both sides of it
+    (BWA writes one C fewer in those ten as 16189d), and one position either side."""
     ops = read.cigartuples or []
     sequence = (read.query_sequence or "").upper()
     reference = rcrs_sequence()
     ref, query = read.reference_start, 0
     for i, (op, size) in enumerate(ops):
         if op in _INDEL_OPS and _between_bases(ops, i):
+            end = query + (size if op == _INS else 0)
+            before = sequence[max(query - ops[i - 1][1], 0) : query]
+            after = sequence[end : end + ops[i + 1][1]]
             if op == _DEL:
+                unit = reference[ref : ref + size]
                 low, high = deletion_footprint(ref + 1, ref + size, reference)
+                first, last = ref + 1, ref + size
             else:
-                low, high = insertion_footprint(ref, sequence[query : query + size], reference)
+                unit = sequence[query:end]
+                low, high = insertion_footprint(ref, unit, reference)
+                first, last = ref, ref + 1
+            joined = before[-1:] if op == _DEL and before[-1:] == after[:1] else unit
+            low = min(low, first - _repeated(before[::-1], unit[::-1]))
+            low = min(low, first - _repeated(before[::-1], joined))
+            high = max(high, last + _repeated(after, unit), last + _repeated(after, joined))
             yield max(low - 1, 1), min(high + 1, length)
         ref += size if op in _REF_OPS else 0
         query += size if op in _QUERY_OPS else 0
+
+
+def _repeated(bases: str, unit: str) -> int:
+    """How many of ``bases`` continue ``unit`` repeated (the indel may move across them)."""
+    count = 0
+    while count < len(bases) and bases[count] == unit[count % len(unit)]:
+        count += 1
+    return count
 
 
 def _merged(regions: Iterable[Region]) -> List[Region]:
@@ -358,19 +379,3 @@ def call_insertions(
         elif options[index]:
             called[anchor] = options[index]
     return called, unknown
-
-
-def regions_holding(counts: IndelCounts, positions: Iterable[int]) -> FrozenSet[int]:
-    """Every position of the regions that hold any of ``positions`` (1-based).
-
-    A site where the reads disagree about a deletion leaves the whole region unobserved:
-    the deletion may be written anywhere in it, so a position the reads show as present
-    there (PhyloTree's 8281-8289 beside BWA's 8271-8279) says nothing either.
-    """
-    wanted = set(positions)
-    return frozenset(
-        position
-        for low, high in counts.regions
-        if any(low <= p <= high for p in wanted)
-        for position in range(low, high + 1)
-    )

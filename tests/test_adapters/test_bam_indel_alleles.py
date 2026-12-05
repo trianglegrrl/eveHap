@@ -14,6 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pysam
+import pytest
 
 from evehap.adapters.bam import BAMAdapter
 from evehap.core.profile import AlleleProfile
@@ -134,3 +135,38 @@ def test_u4a1a1_is_called_from_reads_placing_960_1c_two_ways(tmp_path: Path):
     assert hap.sequence() == elsewhere.sequence()
     spellings = [_columns(hap, True)] * 8 + [_columns(elsewhere, False)] * 2
     assert _call(_tiled(tmp_path / "u.bam", spellings)) == "U4a1a1"
+
+
+# --- two molecules: a run one base shorter, or longer, in some of the reads ---
+
+# A sample with 16189C: Cs from 16184 to 16193
+R16189 = _hap(substitutions=[(16189, "C")])
+
+
+@pytest.mark.parametrize("left", [False, True])
+def test_a_shorter_run_in_some_reads_leaves_only_the_base_it_lacks_unobserved(
+    tmp_path: Path, left: bool
+):
+    shorter = _hap(substitutions=[(16189, "C")], deletions=[16193])
+    spellings = ([_columns(R16189, left)] * 7 + [_columns(shorter, left)] * 3) * 3
+    profile = BAMAdapter().extract_profile(_local(tmp_path / "s.bam", spellings, 16100))
+    assert profile.get_allele(16189) == "C"
+    assert _near(profile, 16170, 16210) == {16193}
+    assert set(profile.heteroplasmic_sites[16193].alleles) == {"C", "-"}
+
+
+@pytest.mark.parametrize("left", [False, True])
+def test_a_longer_run_in_some_reads_leaves_only_its_anchor_unobserved(tmp_path: Path, left: bool):
+    longer = _hap(substitutions=[(16189, "C")], insertions=[(16193, "C")])
+    spellings = ([_columns(R16189, left)] * 7 + [_columns(longer, left)] * 3) * 3
+    profile = BAMAdapter().extract_profile(_local(tmp_path / "l.bam", spellings, 16100))
+    assert profile.get_allele(16189) == "C"
+    assert _near(profile, 16170, 16210) == {16193}
+    assert profile.inserted_bases(16193) is None
+
+
+def test_r_16189_is_called_with_a_third_of_its_reads_one_c_shorter(tmp_path: Path):
+    hap = _node("R+16189")
+    shorter = replace(hap, deletions=(16193,))
+    spellings = [_columns(hap, True)] * 7 + [_columns(shorter, True)] * 3
+    assert _call(_tiled(tmp_path / "r.bam", spellings)) == "R+16189"
