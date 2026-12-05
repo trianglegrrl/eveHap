@@ -79,6 +79,9 @@ DEFAULT_WEIGHTS: Path = Path(TREE_TYPES["rsrs"]["weights"])
 #: The bundled tree used without --tree-type (TASKS.md D1, owner decision 2026-12-02)
 DEFAULT_TREE_TYPE = "rcrs"
 
+#: Added to the error of a tree that is not JSON and cannot be read
+TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
+
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
 #: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)
 REFERENCE_ERRORS = (OSError, ValueError, IndexError)
@@ -360,7 +363,8 @@ def _load_phylotree(
     except Exception as e:  # boundary (B10): any tree that fails to load exits 3, and the
         # parsers raise many types for a bad file (ParseError, ValueError, KeyError); a
         # JSON tree's shape is checked first (core/mitoleaf_json.py)
-        click.echo(f"Error loading phylotree {tree_path}: {e}", err=True)
+        hint = "" if tree_path.lower().endswith(".json") else f"; {TREE_FORMATS_HINT}"
+        click.echo(f"Error loading phylotree {tree_path}: {e}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
 

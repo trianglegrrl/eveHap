@@ -51,6 +51,24 @@ BAD_TREES: dict[str, tuple[str, str]] = {
     "deep-tree": (_nested(DEEP_TREE), "nested deeper than"),
     "deep-json": ("[" * TOO_DEEP + "]" * TOO_DEEP, "nested too deeply to read"),
     "not-json": ("{not json", "not valid JSON"),
+    "empty-object": ("{}", "holds no haplogroups"),
+    "no-named-node": (
+        json.dumps({"HG": "73G", "children": [{"HG": "263G"}]}),
+        "holds no haplogroups",
+    ),
+    "duplicate-name": (
+        json.dumps(
+            {
+                "name": "L",
+                "children": [
+                    {"name": "A", "children": [{"name": "B"}]},
+                    {"name": "B"},
+                    {"name": "A"},
+                ],
+            }
+        ),
+        "the name 'B' is given to more than one node",
+    ),
 }
 
 
@@ -71,6 +89,37 @@ def test_a_bad_json_tree_exits_3_with_one_line(case: str, tmp_path: Path, hsd: P
     assert lines[0].startswith(f"Error loading phylotree {tree}: ")
     assert phrase in lines[0]
     assert "object has no attribute" not in lines[0]
+
+
+def test_a_json_tree_that_is_not_utf8_says_so(tmp_path: Path, hsd: Path) -> None:
+    tree = tmp_path / "tree.json"
+    tree.write_bytes(b'{"name": "L\xff"}')
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(tree)])
+    assert result.exit_code == 3, result.output
+    assert result.stderr.strip().splitlines() == [
+        f"Error loading phylotree {tree}: not valid JSON: the file is not UTF-8 text"
+    ]
+
+
+def test_a_json_tree_starting_with_a_utf8_bom_loads(tmp_path: Path, hsd: Path) -> None:
+    tree = tmp_path / "tree.json"
+    tree.write_bytes(b"\xef\xbb\xbf" + _nested(30).encode())
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(tree)])
+    assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize("text", ["<phylotree><unclosed>", "not xml at all"])
+def test_an_xml_tree_error_says_what_a_tree_must_be(tmp_path: Path, hsd: Path, text: str) -> None:
+    tree = tmp_path / "tree.xml"
+    tree.write_text(text)
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(tree)])
+    assert result.exit_code == 3, result.output
+    lines = result.stderr.strip().splitlines()
+    assert len(lines) == 1, result.stderr
+    assert lines[0].startswith(f"Error loading phylotree {tree}: ")
+    assert lines[0].endswith(
+        "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
+    )
 
 
 def test_a_good_json_tree_still_loads(tmp_path: Path, hsd: Path) -> None:

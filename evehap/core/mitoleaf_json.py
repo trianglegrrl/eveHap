@@ -2,13 +2,13 @@
 words (TASKS.md B12).
 
 A mitoLeaf node is an object with optional ``name`` and ``HG`` (text) and ``children``
-(a list of nodes). A file that is a list, a scalar, a node of the wrong type or nested
+(a list of nodes). A haplogroup is a named node: a tree must have one, and no name twice. A file that is a list, a scalar, a node of the wrong type or nested
 too deeply gave Python's own message (``'list' object has no attribute 'get'``) or hit
 the recursion limit; ``load_tree_json`` checks the whole tree first, without recursion.
 """
 
 import json
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, Optional, Set, Tuple
 
 #: Deepest node accepted, counting the top node as 1. The deepest path of the
 #: PhyloTree-based trees is under 60 nodes; this leaves room and stays well below
@@ -37,15 +37,17 @@ def load_tree_json(path: str) -> dict:
         ValueError: If the file is not JSON, or not a mitoLeaf tree (says what is wrong)
     """
     try:
-        with open(path, encoding="utf-8") as handle:
+        with open(path, encoding="utf-8-sig") as handle:  # a UTF-8 BOM is read past
             data = json.load(handle)
     except RecursionError as e:
         raise ValueError("the JSON is nested too deeply to read") from e
     except json.JSONDecodeError as e:
         raise ValueError(f"not valid JSON: {e}") from e
+    except UnicodeDecodeError as e:
+        raise ValueError("not valid JSON: the file is not UTF-8 text") from e
     if not isinstance(data, dict):
         raise ValueError(f"the top level is {_kind(data)}, not an object (a mitoLeaf node)")
-    fault = _tree_fault(data)
+    fault = _tree_fault(data) or _names_fault(data)
     if fault is not None:
         raise ValueError(fault)
     return data
@@ -74,6 +76,25 @@ def _tree_fault(top: dict) -> Optional[str]:
             (child, f"{prefix}children[{index}]", depth + 1)
             for index, child in reversed(list(enumerate(children)))
         )
+    return None
+
+
+def _names_fault(top: dict) -> Optional[str]:
+    """What is wrong with the names of a tree whose shape is right (``_tree_fault``): no
+    node named, or a name given twice (the first repeated, in file order); None if
+    nothing. A repeated name would replace the earlier node's place in the tree."""
+    seen: Set[str] = set()
+    pending = [top]
+    while pending:
+        node = pending.pop()
+        name = node.get("name")
+        if name is not None:
+            if name in seen:
+                return f"the name {name!r} is given to more than one node"
+            seen.add(name)
+        pending.extend(reversed(node.get("children", [])))
+    if not seen:
+        return "the tree holds no haplogroups: no node has a 'name'"
     return None
 
 
