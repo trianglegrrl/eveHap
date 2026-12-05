@@ -15,6 +15,7 @@ import pytest
 
 from evehap.adapters.fasta import FRAGMENT_END_MARGIN, FASTAAdapter
 from evehap.cli import BUNDLED_REFERENCE
+from evehap.core.indels import right_align_insertion
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from tests.truth.writers import write_fasta
@@ -130,3 +131,28 @@ def test_an_insertion_is_reported_only_between_two_observed_positions(
             profile = _profile(tmp_path, fragment)
             for anchor in profile.insertions:
                 assert {anchor, anchor + 1} <= profile.covered_positions
+
+
+#: Tandem duplications of 20-30 bases that the free ends misplaced while the margin
+#: counted reference positions (review-r p_frag.py, b-fasta3 p_margin.py): a false gap
+#: at an end used the margin up, so they were misread up to 46 bases from an end
+DUPLICATIONS = {"dup20": (2540, 20), "dup24": (7722, 24), "dup27": (14214, 27), "dup30": (8028, 30)}
+
+
+@pytest.mark.parametrize("name", list(DUPLICATIONS))
+def test_a_duplication_near_a_fragment_end_is_not_misread(tmp_path: Path, name: str) -> None:
+    """The margin counts the record's own bases, so a false gap does not use it up."""
+    anchor, size = DUPLICATIONS[name]
+    stored, bases = right_align_insertion(anchor, REF[anchor - size : anchor], REF)
+    deleted, inserted = frozenset(), {stored: bases}
+    genome = REF[:anchor] + REF[anchor - size : anchor] + REF[anchor:]
+    found = {}
+    for t in range(0, 61, 2):
+        for end, fragment in (
+            ("start", genome[anchor - t :][:500]),
+            ("end", genome[: anchor + size + t][-500:]),
+        ):
+            wrong = _misreads(_profile(tmp_path, fragment), deleted, inserted)
+            if wrong:
+                found[(end, t)] = wrong
+    assert not found

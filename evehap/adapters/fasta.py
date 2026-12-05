@@ -75,6 +75,11 @@ FRAGMENT_FRACTION = 0.5
 # reached the 18th position from an end for the common variants and the 40th for a
 # 10-base duplication; with 40 none is left (17,138 fragments)
 FRAGMENT_END_MARGIN = 40
+# Matching bases a margin's gapless run starts with. A fragment end misplaced to avoid
+# a gap (shifted past a 20-30 base duplication, review-r p_frag.py) mismatches about
+# half its bases, so it rarely holds 12 matches in a row; human sequence nearly always
+# does within a few bases (at most 7 substitutions in any 40 positions of any tree node)
+MARGIN_SEED = 12
 
 
 class FASTAAdapter(InputAdapter):
@@ -275,7 +280,7 @@ class FASTAAdapter(InputAdapter):
         """
         span = _aligned_span(aligned_ref, aligned_sample) if fragment else (0, len(aligned_ref))
         observed, inserted = self._walk_alignment(aligned_ref, aligned_sample, rotation, span)
-        margins = _end_margins(aligned_ref, *span, rotation) if fragment else set()
+        margins = _end_margins(aligned_ref, aligned_sample, span, rotation) if fragment else set()
         profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
         # The alignment shows every inserted base, so no insertion means none
         profile.observes_insertions = True
@@ -678,22 +683,48 @@ def _add_insertions(
             profile.mark_unobserved(stored)
 
 
-def _end_margins(aligned_ref: str, first: int, last: int, rotation: int) -> Set[int]:
-    """The reference positions within FRAGMENT_END_MARGIN of either end of a fragment's
-    aligned span (columns ``first`` to ``last``), counted on ``aligned_ref`` rotated by
-    ``rotation``."""
+def _end_margins(
+    aligned_ref: str, aligned_sample: str, span: Tuple[int, int], rotation: int
+) -> Set[int]:
+    """The reference positions at either end of a fragment's aligned span (columns
+    ``span``, on ``aligned_ref`` rotated by ``rotation``) up to the end of its first
+    FRAGMENT_END_MARGIN consecutive columns without a gap that start with MARGIN_SEED
+    matching ones. Counted in the record's own aligned bases, and restarted after a gap
+    or a misplaced stretch of mismatches, a false gap or shift at a free end does not
+    use the margin up."""
+    first, last = span
+    columns = _columns(aligned_ref, aligned_sample, rotation)[first : last + 1]
+    return _margin(columns) | _margin(columns[::-1])
+
+
+def _columns(
+    aligned_ref: str, aligned_sample: str, rotation: int
+) -> List[Tuple[Optional[int], Optional[bool]]]:
+    """For each alignment column: the 1-based position on the unrotated reference (None
+    at an insertion), and whether the sample base differs from the reference's (None
+    for a gap; N and ambiguity codes do not)."""
     length = len(aligned_ref) - aligned_ref.count("-")
-    positions = []
+    columns: List[Tuple[Optional[int], Optional[bool]]] = []
     ref_pos = 0
-    for i, base in enumerate(aligned_ref):
-        if base == "-":
-            continue
-        ref_pos += 1
-        if first <= i <= last:
-            positions.append((ref_pos - 1 + rotation) % length + 1)
-    return set(positions[:FRAGMENT_END_MARGIN]) | set(
-        positions[len(positions) - FRAGMENT_END_MARGIN :]
-    )
+    for ref_base, sample_base in zip(aligned_ref.upper(), aligned_sample.upper(), strict=True):
+        ref_pos += ref_base != "-"
+        position = None if ref_base == "-" else (ref_pos - 1 + rotation) % length + 1
+        gap = position is None or sample_base == "-"
+        differs = None if gap else sample_base in "ACGT" and sample_base != ref_base
+        columns.append((position, differs))
+    return columns
+
+
+def _margin(columns: List[Tuple[Optional[int], Optional[bool]]]) -> Set[int]:
+    """The reference positions of ``columns`` up to and including their first
+    FRAGMENT_END_MARGIN consecutive ones without a gap (``None``) whose first
+    MARGIN_SEED match the reference."""
+    run = end = 0
+    while end < len(columns) and run < FRAGMENT_END_MARGIN:
+        differs = columns[end][1]
+        run = run + 1 if differs is not None and (run >= MARGIN_SEED or not differs) else 0
+        end += 1
+    return {position for position, _ in columns[:end] if position is not None}
 
 
 def _stored_anchor(anchor: int, bases: str) -> int:
