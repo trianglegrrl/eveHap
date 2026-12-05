@@ -19,6 +19,8 @@ DATA_DIR = Path(__file__).parent / "data"
 #: (ValueError) (TASKS.md B10)
 DOWNLOAD_ERRORS = (OSError, http.client.HTTPException, ValueError)
 
+BYTES_PER_MB = 1024 * 1024
+
 # Download resources configuration
 # Note: 'dest' is relative path within the download directory
 DOWNLOAD_RESOURCES = {
@@ -111,6 +113,15 @@ def _get_remote_metadata(url: str) -> dict:
             }
     except DOWNLOAD_ERRORS:  # no metadata: the download itself reports the failure
         return {}
+
+
+def _size_mb(metadata: dict) -> Optional[float]:
+    """The size in MB from a HEAD reply's Content-Length; None if the server sent none
+    or not a whole number (a download goes on without a size line)."""
+    length = metadata.get("content_length")
+    if length is None or not str(length).strip().isdigit():
+        return None
+    return int(length) / BYTES_PER_MB
 
 
 def _save_metadata(dest: Path, metadata: dict) -> None:
@@ -299,8 +310,8 @@ def download(
         try:
             # Get metadata first
             remote_meta = _get_remote_metadata(url)
-            size_mb = int(remote_meta.get("content_length", 0)) / (1024 * 1024)
-            if size_mb > 1:
+            size_mb = _size_mb(remote_meta)
+            if size_mb is not None and size_mb > 1:
                 click.echo(f"   Size: {size_mb:.1f} MB")
 
             with urllib.request.urlopen(url, timeout=60) as response:
