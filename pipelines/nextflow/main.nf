@@ -93,13 +93,13 @@ process EVEHAP_CLASSIFY {
     def method_opt = "--method ${shellQuote(params.method)}"
     def damage_opt = params.damage_filter ? "--damage-filter" : ""
     def sample_opt = params.sample_id ? "--sample-id ${shellQuote(params.sample_id)}" : ""
+    // After "--": an input staged as -x.bam is a path, not an option
     def input_arg = shellQuote(input_file)
     def tsv_out = shellQuote("${sample_id}.haplogroup.tsv")
     def json_out = shellQuote("${sample_id}.haplogroup.json")
 
     """
     evehap classify \\
-        ${input_arg} \\
         ${tree_type_opt} \\
         ${tree_opt} \\
         ${ref_opt} \\
@@ -108,10 +108,10 @@ process EVEHAP_CLASSIFY {
         ${sample_opt} \\
         --output-format tsv \\
         -o ${tsv_out} \\
-        -q
+        -q \\
+        -- ${input_arg}
 
     evehap classify \\
-        ${input_arg} \\
         ${tree_type_opt} \\
         ${tree_opt} \\
         ${ref_opt} \\
@@ -120,7 +120,8 @@ process EVEHAP_CLASSIFY {
         ${sample_opt} \\
         --output-format json \\
         -o ${json_out} \\
-        -q
+        -q \\
+        -- ${input_arg}
     """
 }
 
@@ -139,7 +140,7 @@ process EVEHAP_DAMAGE {
 
     script:
     """
-    evehap damage ${shellQuote(bam_file)} > ${shellQuote("${sample_id}.damage.txt")}
+    evehap damage -- ${shellQuote(bam_file)} > ${shellQuote("${sample_id}.damage.txt")}
     """
 }
 

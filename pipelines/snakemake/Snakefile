@@ -97,7 +97,7 @@ rule all:
         f"{OUTDIR}/summary.txt"
 
 
-# Classify haplogroups
+# Classify haplogroups; the input comes after "--", so a file named -x.bam is a path
 rule classify:
     input:
         lambda wildcards: SAMPLES[wildcards.sample]
@@ -110,8 +110,8 @@ rule classify:
         f"{OUTDIR}/logs/{{sample}}.classify.log"
     shell:
         """
-        evehap classify {input:q} {params.opts} --output-format tsv -o {output.tsv:q} 2> {log:q}
-        evehap classify {input:q} {params.opts} --output-format json -o {output.json:q} 2>> {log:q}
+        evehap classify {params.opts} --output-format tsv -o {output.tsv:q} -- {input:q} 2> {log:q}
+        evehap classify {params.opts} --output-format json -o {output.json:q} -- {input:q} 2>> {log:q}
         """
 
 
@@ -125,7 +125,7 @@ rule damage:
         f"{OUTDIR}/logs/{{sample}}.damage.log"
     shell:
         """
-        evehap damage {input:q} > {output:q} 2> {log:q}
+        evehap damage -- {input:q} > {output:q} 2> {log:q}
         """
 
 
