@@ -72,3 +72,14 @@ def test_every_byte_from_0x80_to_0xff_alone_fails_its_record(tmp_path: Path, byt
     rows = json.loads(_run(path).stdout)
     assert rows[0]["status"] == "error"
     assert f"byte 0x{byte.hex()} at column 11 is not UTF-8 text" in rows[0]["error"]
+
+
+def test_an_id_holding_a_bad_byte_is_shown_once_escaped(tmp_path: Path) -> None:
+    """The id is already shown as t\\xffwo; quoting it again doubled the backslash
+    (review-r: "sample 't\\\\xffwo'")."""
+    path = _write(tmp_path / "bad.fasta", [(b"t\xffwo", GENOME)])
+    result = _run(path)
+    rows = json.loads(result.stdout)
+    assert rows[0]["sample_id"] == "t\\xffwo"
+    assert "sample 't\\xffwo': line 1:" in rows[0]["error"]
+    assert "\\\\" not in rows[0]["error"] + result.stderr

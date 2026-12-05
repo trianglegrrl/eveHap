@@ -256,7 +256,9 @@ def _classify_sample(
             return _classified(input_file, sample.profile, classifier, dmg_filter, quiet)
         except Exception as e:  # per sample: the others go on
             error = describe_error(e)
-    return _failed(sample.sample_id, f"{input_file}: sample {sample.sample_id!r}: {error}")
+    # Quoted as it is: an id is already shown readable (a FASTA byte as \xff), and repr
+    # would double its backslash
+    return _failed(sample.sample_id, f"{input_file}: sample '{sample.sample_id}': {error}")
 
 
 def _classified(
