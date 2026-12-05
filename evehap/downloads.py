@@ -14,6 +14,9 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import click
 
+from evehap.core.mitoleaf_json import tree_fault
+from evehap.exit_codes import EXIT_INTERRUPTED
+
 # Where get_resource_path looks by default: the package's data directory, as evehap.cli's
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -26,6 +29,11 @@ BYTES_PER_MB = 1024 * 1024
 
 #: Seconds to wait for the server before a download fails
 DOWNLOAD_TIMEOUT = 60
+
+#: Largest body a download accepts: 64 times the largest resource (the mitoLeaf tree,
+#: about 16 MB). A Content-Length above it is refused before reading: http.client
+#: raised OverflowError for one too large for an index (review-w)
+MAX_DOWNLOAD_BYTES = 1024 * BYTES_PER_MB
 
 # Download resources configuration
 # Note: 'dest' is relative path within the download directory
@@ -140,9 +148,14 @@ class DownloadFailed(Exception):
     format (an HTML error page served with 200)."""
 
 
+def _text(content: bytes) -> str:
+    """``content`` as text, past a UTF-8 BOM (review-w: a FASTA with one was refused)."""
+    return content.decode("utf-8-sig", errors="replace")
+
+
 def _is_fasta(content: bytes) -> bool:
     """A '>' header line first, then at least one line of sequence."""
-    lines = content.decode("utf-8", errors="replace").splitlines()
+    lines = _text(content).splitlines()
     return (
         bool(lines)
         and lines[0].startswith(">")
@@ -150,18 +163,35 @@ def _is_fasta(content: bytes) -> bool:
     )
 
 
-def _is_json(content: bytes) -> bool:
-    """Parses as JSON (``json.loads`` reads a UTF-8 BOM too)."""
+def _json(content: bytes) -> Any:
+    """``content`` parsed as JSON (``json.loads`` reads a UTF-8 BOM too); None if it is
+    not JSON, which no resource is either."""
     try:
-        json.loads(content)
+        return json.loads(content)
     except ValueError:  # JSONDecodeError and UnicodeDecodeError both are
-        return False
-    return True
+        return None
+
+
+def _is_json(content: bytes) -> bool:
+    """Parses as a JSON object or list: no resource is a bare value (review-w)."""
+    return isinstance(_json(content), (dict, list))
+
+
+def _is_tree_json(content: bytes) -> bool:
+    """A mitoLeaf tree, as ``--tree`` reads one (``tree_fault``)."""
+    data = _json(content)
+    return data is not None and tree_fault(data) is None
+
+
+def _is_motifs_json(content: bytes) -> bool:
+    """An object naming at least one haplogroup, each with its motif as text."""
+    data = _json(content)
+    return isinstance(data, dict) and bool(data) and all(isinstance(v, str) for v in data.values())
 
 
 def _is_csv(content: bytes) -> bool:
     """Text whose first line has a comma and is not markup."""
-    first = content.decode("utf-8", errors="replace").lstrip().partition("\n")[0]
+    first = _text(content).lstrip().partition("\n")[0]
     return "," in first and not first.startswith("<")
 
 
@@ -173,6 +203,16 @@ FORMAT_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
     ".csv": (_is_csv, "a CSV file (a header line with commas)"),
 }
 
+#: What a resource's body must be, by its file name, where the suffix says too little:
+#: checked instead of FORMAT_CHECKS (shapes of the files mitoLeaf serves)
+RESOURCE_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
+    "mitoleaf_tree.json": (_is_tree_json, "a mitoLeaf tree (a JSON object: named nodes)"),
+    "mitoleaf_motifs.json": (
+        _is_motifs_json,
+        "mitoLeaf motifs (a JSON object giving each haplogroup's motif as text)",
+    ),
+}
+
 
 def _check_body(filename: str, content: bytes, declared: Optional[int]) -> None:
     """Raise DownloadFailed if ``content`` is shorter than the ``declared`` length,
@@ -181,7 +221,7 @@ def _check_body(filename: str, content: bytes, declared: Optional[int]) -> None:
         raise DownloadFailed(f"the server sent {len(content)} of the {declared} bytes it announced")
     if not content:
         raise DownloadFailed("the server returned an empty file")
-    check = FORMAT_CHECKS.get(Path(filename).suffix)
+    check = RESOURCE_CHECKS.get(filename) or FORMAT_CHECKS.get(Path(filename).suffix)
     if check is not None and not check[0](content):
         raise DownloadFailed(
             "the server returned something that is not the expected format: "
@@ -200,19 +240,51 @@ def _write_atomically(dest: Path, content: bytes) -> None:
         part.unlink(missing_ok=True)
 
 
+def _check_declared(declared: Optional[int]) -> None:
+    """Raise DownloadFailed if the server announced more than MAX_DOWNLOAD_BYTES."""
+    if declared is not None and declared > MAX_DOWNLOAD_BYTES:
+        raise DownloadFailed(
+            f"the server announced {declared} bytes, more than the {MAX_DOWNLOAD_BYTES} "
+            "a resource can be"
+        )
+
+
+def _meta_path(dest: Path) -> Path:
+    """Where the metadata of ``dest`` is kept."""
+    return dest.parent / f".{dest.name}.meta"
+
+
 def _save_metadata(dest: Path, metadata: dict) -> None:
     """Save download metadata alongside the file."""
     from datetime import datetime
 
-    meta_file = dest.parent / f".{dest.name}.meta"
-    metadata["downloaded_at"] = datetime.now().isoformat()
-    with open(meta_file, "w") as f:
-        json.dump(metadata, f, indent=2)
+    saved = {**metadata, "downloaded_at": datetime.now().isoformat()}
+    with open(_meta_path(dest), "w") as f:
+        json.dump(saved, f, indent=2)
+
+
+def _record_metadata(name: str, dest: Path, metadata: dict) -> None:
+    """Save the metadata of ``dest``, just replaced; if that fails, the download still
+    succeeded (review-w: it was reported as failed with the new file in place), so say
+    so and remove the old metadata, which describes the file replaced."""
+    try:
+        _save_metadata(dest, metadata)
+    except OSError as e:
+        reason = e.strerror or str(e) or type(e).__name__
+        click.echo(
+            f"  ! {name}: downloaded, but its metadata could not be saved ({reason}); "
+            "--check-updates will report it as needing an update",
+            err=True,
+        )
+        try:
+            _meta_path(dest).unlink(missing_ok=True)
+        except OSError:  # nothing more to do: the warning above already stands
+            pass
 
 
 def _load_metadata(dest: Path) -> Dict[str, Any]:
     """Load saved metadata for a file."""
-    meta_file = dest.parent / f".{dest.name}.meta"
+    meta_file = _meta_path(dest)
     if meta_file.exists():
         with open(meta_file) as f:
             result: Dict[str, Any] = json.load(f)
@@ -315,16 +387,31 @@ def download(
     # Ensure download directory exists
     download_dir.mkdir(parents=True, exist_ok=True)
 
-    # Download resources; one that fails does not stop the others
-    failed = [
-        name
-        for name, info in resources_to_download.items()
-        if not _download_one(name, info, download_dir / info["filename"], force)
-    ]
+    failed = _download_all(resources_to_download, download_dir, force)
     _print_summary(download_dir)
     if failed:
         click.echo(f"\nFailed: {', '.join(failed)}", err=True)
         sys.exit(1)
+
+
+def _download_all(
+    resources: Dict[str, Dict[str, str]], download_dir: Path, force: bool
+) -> List[str]:
+    """Download each resource; one that fails does not stop the others. The names of
+    those that failed. Ctrl-C exits EXIT_INTERRUPTED (review-w: click's "Aborted!" exited
+    1); the resource being fetched keeps the file it had, and no ``.part`` is left."""
+    failed = []
+    for name, info in resources.items():
+        try:
+            if not _download_one(name, info, download_dir / info["filename"], force):
+                failed.append(name)
+        except KeyboardInterrupt:
+            click.echo(
+                f"\nInterrupted while downloading {name}; its file, if it had one, was kept",
+                err=True,
+            )
+            sys.exit(EXIT_INTERRUPTED)
+    return failed
 
 
 def _list_resources(download_dir: Path) -> None:
@@ -404,13 +491,13 @@ def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> b
             click.echo(f"   Size: {size_mb:.1f} MB")
         with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response:
             declared = _content_length(response.headers.get("Content-Length"))
+            _check_declared(declared)
             try:
                 content = response.read()
             except http.client.IncompleteRead as e:  # cut short: _check_body says so
                 content = e.partial
         _check_body(dest.name, content, declared)
         _write_atomically(dest, content)
-        _save_metadata(dest, remote_meta)  # for update checking
     except urllib.error.URLError as e:
         click.echo(f"  ✗ Failed: {e}", err=True)
         click.echo("     Check your network connection and try again.", err=True)
@@ -422,6 +509,7 @@ def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> b
         click.echo(f"  ✗ Error: {e}", err=True)
         return False
     click.echo(f"  ✓ Downloaded ({len(content) / 1024:.1f} KB)")
+    _record_metadata(name, dest, remote_meta)  # for update checking
     return True
 
 

@@ -45,12 +45,19 @@ def load_tree_json(path: str) -> dict:
         raise ValueError(f"not valid JSON: {e}") from e
     except UnicodeDecodeError as e:
         raise ValueError("not valid JSON: the file is not UTF-8 text") from e
-    if not isinstance(data, dict):
-        raise ValueError(f"the top level is {_kind(data)}, not an object (a mitoLeaf node)")
-    fault = _tree_fault(data) or _names_fault(data)
+    fault = tree_fault(data)
     if fault is not None:
         raise ValueError(fault)
-    return data
+    tree: dict = data  # tree_fault refuses anything but an object
+    return tree
+
+
+def tree_fault(data: Any) -> Optional[str]:
+    """What is wrong with parsed JSON as a mitoLeaf tree (its shape, then its names);
+    None if it is one."""
+    if not isinstance(data, dict):
+        return f"the top level is {_kind(data)}, not an object (a mitoLeaf node)"
+    return _tree_fault(data) or _names_fault(data)
 
 
 def _kind(value: Any) -> str:
