@@ -152,3 +152,29 @@ def test_junk_after_a_genome_is_not_an_insertion(tmp_path: Path, junk: int, turn
     assert 16569 not in profile.insertions
     assert sorted(profile.get_variants()) == sorted(_profile(tmp_path, genome).get_variants())
     assert ROTATED not in profile.input_warnings
+
+
+@pytest.mark.parametrize("side", ["before", "after"])
+@pytest.mark.parametrize("junk", [8, 13, 30])
+def test_junk_longer_than_the_rotation_keeps_rotated(tmp_path: Path, junk: int, side: str) -> None:
+    """A genome rotated by 9 with more junk than that at one end runs across the origin
+    all the same (review-t: ROTATED was lost)."""
+    rotated = _rotated(_planted("H1"), 9)
+    record = _junk(junk, 3) + rotated if side == "before" else rotated + _junk(junk, 3)
+    assert ROTATED in _profile(tmp_path, record).input_warnings
+
+
+@pytest.mark.parametrize("shift", range(1, 11))
+def test_a_genome_starting_just_before_the_origin_is_rotated(tmp_path: Path, shift: int) -> None:
+    profile = _profile(tmp_path, _rotated(_planted("U5b1"), -shift))
+    assert ROTATED in profile.input_warnings
+
+
+@pytest.mark.parametrize("trim", [1, 2, 5])
+def test_a_genome_trimmed_at_its_start_is_not_rotated(tmp_path: Path, trim: int) -> None:
+    """Without its first base, the genome's last base G can be aligned to position 1 (also
+    G) as well as to 16569: that is not a record running across the origin (review-t)."""
+    genome = _planted("H1")
+    profile = _profile(tmp_path, genome[trim:])
+    assert ROTATED not in profile.input_warnings
+    assert profile.get_allele(16569) == "G"

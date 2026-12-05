@@ -8,8 +8,11 @@ the start of its first run of ANCHOR_LENGTH aligned matching bases to the end of
 last) are therefore not known to be the genome's, and are reported unobserved: junk
 there is never an insertion, at the price of a real insertion within about
 ANCHOR_LENGTH bases of the record's own start or end (315.1C in a record starting at
-298-315) being unobserved too. Whether the record runs across the origin is read
-leaving out as many aligned bases at each end as there are such inserted bases.
+298-315) being unobserved too. The record runs across the origin when the reference
+positions of its aligned bases fall back by more than half the genome, and neither side
+of that fall can be read as well on the other side of it, by the reference or by those
+untrusted bases (review-t: a genome without its first base, whose last base G aligns to
+position 1 as well as to 16569, does not; a genome rotated by 9 with 13 junk bases does).
 """
 
 from typing import FrozenSet, List, NamedTuple, Tuple
@@ -27,13 +30,14 @@ class Junction(NamedTuple):
 
 class Column(NamedTuple):
     """A record base in its alignment: its offset in the record as given, the 1-based
-    reference position it is aligned to (an inserted base: the one before it), and
-    whether it is inserted or matches the reference."""
+    reference position it is aligned to (an inserted base: the one before it), whether
+    it is inserted or matches the reference, and the base."""
 
     offset: int
     position: int
     inserted: bool
     matches: bool
+    base: str
 
 
 def junction(aligned_ref: str, aligned_sample: str, rotation: int, start: int) -> Junction:
@@ -42,11 +46,40 @@ def junction(aligned_ref: str, aligned_sample: str, rotation: int, start: int) -
     columns = _columns(aligned_ref, aligned_sample, rotation, start)
     first, last = _trusted_span(columns)
     outside = [c for c in columns if c.inserted and not first <= c.offset <= last]
-    skip = len(outside)
+    head = "".join(c.base for c in outside if c.offset < first)
+    tail = "".join(c.base for c in outside if c.offset > last)
     aligned = [c for c in columns if not c.inserted]
-    inner = [c.position for c in aligned[skip : len(aligned) - skip]]
-    crosses = bool(inner) and inner[0] > inner[-1]
+    reference = _reference(aligned_ref, rotation)
+    crosses = _crosses(aligned, reference, head, tail)
     return Junction(crosses, frozenset(c.position for c in outside))
+
+
+def _reference(aligned_ref: str, rotation: int) -> str:
+    """The unrotated reference of an alignment to the reference started at ``rotation``."""
+    rotated = aligned_ref.replace("-", "").upper()
+    turn = len(rotated) - rotation
+    return rotated[turn:] + rotated[:turn]
+
+
+def _crosses(aligned: List[Column], reference: str, head: str, tail: str) -> bool:
+    """Whether the aligned bases, in record order, run across the origin: their position
+    falls back by more than half the genome, and neither side of the fall can be read
+    on the other side as well: by the reference just across the fall, or by the
+    untrusted bases inserted at the record's other end (``head`` before the trusted span,
+    ``tail`` after it), which an aligner may swap for identical genome bases."""
+    falls = [
+        i
+        for i in range(1, len(aligned))
+        if aligned[i].position < aligned[i - 1].position - len(reference) // 2
+    ]
+    if not falls:
+        return False
+    before = "".join(c.base for c in aligned[: falls[0]])
+    after = "".join(c.base for c in aligned[falls[0] :])
+    end, start = aligned[falls[0] - 1].position, aligned[falls[0]].position
+    after_fits = after == reference[end : end + len(after)] or head.endswith(after)
+    before_fits = before == reference[max(start - 1 - len(before), 0) : start - 1]
+    return not (after_fits or before_fits or tail.startswith(before))
 
 
 def _columns(aligned_ref: str, aligned_sample: str, rotation: int, start: int) -> List[Column]:
@@ -61,7 +94,8 @@ def _columns(aligned_ref: str, aligned_sample: str, rotation: int, start: int) -
             continue
         index = (sample_pos - start) % bases
         position = (ref_pos - 1 + rotation) % length + 1
-        columns.append(Column(index, position, ref_base == "-", ref_base == sample_base))
+        inserted, matches = ref_base == "-", ref_base == sample_base
+        columns.append(Column(index, position, inserted, matches, sample_base))
         sample_pos += 1
     return sorted(columns)
 
