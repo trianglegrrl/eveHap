@@ -12,11 +12,13 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import click
 
 from evehap import __version__
+from evehap.adapters.base import InputAdapter
 from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.library_fit import measure_libraries
 from evehap.core.phylotree import Phylotree
+from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     DOWNLOAD_RESOURCES,
@@ -520,7 +522,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
     try:
         adapter = get_adapter(fmt, reference)
         samples = _sample_count(adapter, fmt, input_file)
-        profile = adapter.extract_profile(input_file)
+        profile = _first_profile(adapter, input_file)
 
         shown = " (the lines below describe the first; classify reads every sample)"
         click.echo(f"Samples: {samples}{shown if samples > 1 else ''}")
@@ -540,6 +542,23 @@ def info(input_file: str, reference: Optional[str]) -> None:
         # fails to read exits 1 with its reason, not a traceback
         click.echo(f"Error reading file: {e}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
+
+
+def _first_profile(adapter: InputAdapter, input_file: str) -> AlleleProfile:
+    """The first sample's profile, its warnings printed as classify prints them
+    (review-y: ``info`` dropped a VCF depth that is not one without a word).
+
+    Raises:
+        ValueError: If the file has no sample, or the first cannot be read (its error)
+    """
+    first = next(iter(adapter.extract_profiles(input_file)), None)
+    if first is None:
+        raise ValueError(f"{input_file}: no sample to show")
+    for note in first.notes:
+        click.echo(f"  Warning: {note}", err=True)
+    if first.profile is None:
+        raise ValueError(first.error)
+    return first.profile
 
 
 def _sample_count(adapter: Any, fmt: str, input_file: str) -> int:

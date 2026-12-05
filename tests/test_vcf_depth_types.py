@@ -164,3 +164,14 @@ def test_a_dp_that_is_not_a_depth_is_named_as_the_file_wrote_it(
     warnings = [line for line in result.stderr.splitlines() if "DP" in line]
     assert len(warnings) == 1, result.stderr
     assert named in warnings[0]
+
+
+def test_info_warns_of_a_dp_that_is_not_a_depth_as_classify_does(tmp_path: Path) -> None:
+    """review-y: ``info`` dropped it without a word."""
+    path = _vcf(tmp_path, "Float", ("inf", "30"))
+    result = CliRunner().invoke(main, ["info", str(path)])
+    assert result.exit_code == 0, result.output
+    warnings = [line for line in result.stderr.splitlines() if "DP" in line]
+    assert len(warnings) == 1, result.stderr
+    assert "FORMAT DP inf is not a depth" in warnings[0]
+    assert "Mean depth" not in result.stdout
