@@ -147,3 +147,24 @@ def test_a_major_fraction_out_of_range_exits_2(value: str, hsd: Path) -> None:
 def test_top_n_1_is_accepted(hsd: Path) -> None:
     result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--top-n", "1"])
     assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize("name", ["rsrs", "rcrs"])
+def test_a_bundled_tree_name_given_to_tree_suggests_tree_type(
+    name: str, tmp_path: Path, hsd: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review-u: --tree takes a path only; the old spelling --tree rsrs said only that
+    the file was not found."""
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", name])
+    assert result.exit_code == 3, result.output
+    assert result.stderr.strip().splitlines() == [
+        f"Error: Tree file not found: {name} (did you mean --tree-type {name}?)"
+    ]
+
+
+def test_a_missing_tree_path_gets_no_tree_type_hint(tmp_path: Path, hsd: Path) -> None:
+    missing = tmp_path / "rsrs.json"
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(missing)])
+    assert result.exit_code == 3, result.output
+    assert result.stderr.strip() == f"Error: Tree file not found: {missing}"

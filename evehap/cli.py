@@ -307,7 +307,9 @@ def _tree_path(tree: Optional[str], tree_type: str) -> str:
     if tree:
         if Path(tree).exists():
             return tree
-        click.echo(f"Error: Tree file not found: {tree}", err=True)
+        # --tree takes a path; a bundled tree's name is chosen with --tree-type
+        hint = f" (did you mean --tree-type {tree}?)" if tree in TREE_TYPES else ""
+        click.echo(f"Error: Tree file not found: {tree}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     tree_path = str(TREE_TYPES[tree_type]["tree"])
     if not Path(tree_path).exists():
