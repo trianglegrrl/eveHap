@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import shlex
 from pathlib import Path
 
 import pytest
@@ -111,3 +112,14 @@ def test_a_compressed_fasta_named_so_says_how_to_decompress_it(tmp_path: Path, n
         f"{path} is gzip-compressed: decompress it (gunzip -c {path} > {decompressed}) "
         "and classify the decompressed file"
     )
+
+
+def test_the_decompress_command_quotes_the_path(tmp_path: Path) -> None:
+    """A path with a space or shell character was pasted into the command as is."""
+    path = tmp_path / "my run; $HOME" / "s 1.fasta.gz"
+    path.parent.mkdir()
+    path.write_bytes(gzip.compress(b">s1\n" + GENOME + b"\n"))
+    error = json.loads(_run(path).stdout)[0]["error"]
+    command = error.split("decompress it (", 1)[1].rsplit(") and classify", 1)[0]
+    decompressed = path.parent / "s 1-decompressed.fasta"
+    assert shlex.split(command) == ["gunzip", "-c", str(path), ">", str(decompressed)]

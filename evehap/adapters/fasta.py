@@ -5,6 +5,7 @@ Uses alignment-aware comparison to handle insertions/deletions
 relative to the rCRS reference.
 """
 
+import shlex
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -615,8 +616,9 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
             path = Path(file_path)
             plain = path.with_name(f"{path.name.split('.')[0] or 'sample'}-decompressed.fasta")
             raise ValueError(
-                f"{file_path} is gzip-compressed: decompress it (gunzip -c {file_path} > "
-                f"{plain}) and classify the decompressed file"
+                f"{file_path} is gzip-compressed: decompress it (gunzip -c "
+                f"{shlex.quote(file_path)} > {shlex.quote(str(plain))}) and classify the "
+                "decompressed file"
             )
     record: Optional[FastaRecord] = None
     parts: List[str] = []
