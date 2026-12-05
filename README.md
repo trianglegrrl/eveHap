@@ -409,9 +409,6 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `LOW_COVERAGE` | Coverage below 50% - reduced confidence. |
 | `LOW_DEPTH` | Mean depth below 10x - may have errors. |
 | `HETEROPLASMY` | Heteroplasmic positions detected. |
-| `MISSING_KEY_MUTATIONS` | Key defining mutations not covered. |
-| `CONFLICTING_MUTATIONS` | Multiple conflicting mutations found. |
-| `DAMAGE_DETECTED` | Ancient DNA damage patterns detected. |
 | `HOTSPOT_VARIANT` | Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) were left out of classification. |
 | `NO_DATA` | No mtDNA position observed - no haplogroup called. |
 | `NO_CALLED_RECORDS` | The VCF has no called mtDNA record - no haplogroup called. A sample identical to rCRS produces the same file; supply an all-sites VCF or gVCF to call it. |

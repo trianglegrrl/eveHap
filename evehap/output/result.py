@@ -17,9 +17,6 @@ QC_WARNINGS = {
     "LOW_COVERAGE": "Coverage below 50% - reduced confidence",
     "LOW_DEPTH": "Mean depth below 10x - may have errors",
     "HETEROPLASMY": "Heteroplasmic positions detected",
-    "MISSING_KEY_MUTATIONS": "Key defining mutations not covered",
-    "CONFLICTING_MUTATIONS": "Multiple conflicting mutations found",
-    "DAMAGE_DETECTED": "Ancient DNA damage patterns detected",
     "HOTSPOT_VARIANT": (
         "Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) "
         "were left out of classification"
