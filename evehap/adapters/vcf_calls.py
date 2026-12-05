@@ -78,6 +78,14 @@ def whole_number(value: Any) -> Optional[int]:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def numeric_depth(value: Any) -> Optional[float]:
+    """A FORMAT DP as a depth: an int (Type=Integer) or a float (Type=Float, which some
+    callers write) is used as it is; anything else (text, a list, missing) is None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
 def _depth_fractions(ad: Any, n_alleles: int) -> Optional[tuple]:
     depths = _complete(ad, n_alleles)
     # An undeclared AD is one string, whose characters are not depths
@@ -150,7 +158,7 @@ def allele_observations(
     ref: str,
     allele: str,
     freq: float,
-    depth: Optional[int],
+    depth: Optional[float],
     quality: Optional[float],
     source: str,
 ) -> Tuple[AlleleObservation, ...]:

@@ -37,7 +37,8 @@ class AlleleObservation:
         position: 1-based position in mtDNA (1-16569)
         ref_allele: rCRS reference allele at this position
         alleles: Dictionary mapping allele to frequency (e.g., {'G': 0.98, 'A': 0.02})
-        depth: Read depth at position (None for FASTA/microarray)
+        depth: Read depth at position (None for FASTA/microarray); a VCF's FORMAT DP
+            declared Type=Float is a float
         quality: Mean base quality (None if unavailable)
         source: Source format identifier ('bam', 'vcf', 'fasta', etc.)
         read_end_distance: Fewest bases between the called base and its read's nearer end,
@@ -49,7 +50,7 @@ class AlleleObservation:
     position: int
     ref_allele: str
     alleles: Dict[str, float]
-    depth: Optional[int] = None
+    depth: Optional[float] = None
     quality: Optional[float] = None
     source: str = "unknown"
     read_end_distance: Optional[int] = None

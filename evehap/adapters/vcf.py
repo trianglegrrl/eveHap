@@ -35,8 +35,8 @@ from evehap.adapters.vcf_calls import (
     heteroplasmic_observation,
     inserted_bases,
     interpret_sample,
+    numeric_depth,
     record_passes,
-    whole_number,
 )
 from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py imports it here)
     GZIP_MAGIC,
@@ -94,6 +94,8 @@ class _SampleState:
     refused: Dict[int, Set[str]] = field(default_factory=dict)
     called: int = 0
     error: Optional[str] = None
+    #: The first FORMAT DP of the sample that is not a number, which is not used
+    odd_depth: Optional[Any] = None
 
 
 class VCFAdapter(InputAdapter):
@@ -220,8 +222,12 @@ class VCFAdapter(InputAdapter):
         """The profiles of ``batch``, from one pass over the records."""
         wanted = [(s.file_index, s.sample_id) for s in batch if s.error is None]
         with _open_vcf(file_path) as vcf:
-            states = iter(self._read_profiles(vcf, wanted))
-            notes = _undeclared_notes(file_path, undeclared_formats(vcf.header))
+            read = self._read_profiles(vcf, wanted)
+            undeclared = undeclared_formats(vcf.header)
+            notes = _undeclared_notes(file_path, undeclared) + _depth_notes(
+                file_path, read, vcf.header, undeclared
+            )
+            states = iter(read)
         reads = []
         for sample in batch:
             if sample.error is not None:
@@ -323,6 +329,9 @@ class VCFAdapter(InputAdapter):
         read from sets its error (``describe_error``: a bug is named as one)."""
         try:
             sample = record.samples[state.index]
+            depth = sample.get("DP")
+            if state.odd_depth is None and depth is not None and numeric_depth(depth) is None:
+                state.odd_depth = depth
             if self._read_sample(
                 record, sample, caller, state.profile, state.variant_positions, state.refused
             ):
@@ -399,7 +408,7 @@ class VCFAdapter(InputAdapter):
                 ref,
                 alleles[call.allele_index],
                 call.fraction,
-                whole_number(sample.get("DP")),
+                numeric_depth(sample.get("DP")),
                 record.qual,
                 self.format_name,
             )
@@ -523,6 +532,22 @@ def _undeclared_notes(file_path: str, names: Sequence[str]) -> Tuple[str, ...]:
         f"{file_path}: FORMAT field {name!r} is not declared in the header; htslib reads "
         "it as text, so a number in it (such as a depth) is not used"
         for name in names
+    )
+
+
+def _depth_notes(
+    file_path: str, states: Sequence[_SampleState], header: Any, undeclared: Sequence[str]
+) -> Tuple[str, ...]:
+    """A warning naming the first FORMAT DP that is not one number (declared as text, or
+    as several values), which is not used; none if DP is undeclared, which
+    ``_undeclared_notes`` already says."""
+    odd = next((s.odd_depth for s in states if s.odd_depth is not None), None)
+    if odd is None or "DP" in undeclared:
+        return ()
+    field = header.formats["DP"]
+    return (
+        f"{file_path}: FORMAT DP {odd!r} is not one number (the header declares DP "
+        f"Type={field.type}, Number={field.number}); the depth is not used",
     )
 
 
