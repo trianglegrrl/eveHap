@@ -325,8 +325,14 @@ def _save_metadata(dest: Path, metadata: dict) -> None:
     from datetime import datetime
 
     saved = {**metadata, "downloaded_at": datetime.now().isoformat()}
-    with open(_meta_path(dest), "w") as f:
-        json.dump(saved, f, indent=2)
+    meta = _meta_path(dest)
+    part = meta.with_name(f"{meta.name}.{uuid.uuid4().hex}.part")
+    try:  # whole or not at all, as the file it describes (review-y)
+        with open(part, "x", encoding="utf-8") as f:
+            json.dump(saved, f, indent=2)
+        os.replace(part, meta)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def _record_metadata(name: str, dest: Path, metadata: dict) -> None:
@@ -335,6 +341,9 @@ def _record_metadata(name: str, dest: Path, metadata: dict) -> None:
     so and remove the old metadata, which describes the file replaced."""
     try:
         _save_metadata(dest, metadata)
+    except KeyboardInterrupt:
+        _drop_metadata(dest)
+        raise InterruptedAfterSaving from None
     except OSError as e:
         reason = e.strerror or str(e) or type(e).__name__
         click.echo(
@@ -342,10 +351,21 @@ def _record_metadata(name: str, dest: Path, metadata: dict) -> None:
             "--check-updates will report it as needing an update",
             err=True,
         )
-        try:
-            _meta_path(dest).unlink(missing_ok=True)
-        except OSError:  # nothing more to do: the warning above already stands
-            pass
+        _drop_metadata(dest)
+
+
+def _drop_metadata(dest: Path) -> None:
+    """Remove the metadata of ``dest``, which describes the file just replaced; if that
+    fails, the caller's message already stands."""
+    try:
+        _meta_path(dest).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+class InterruptedAfterSaving(KeyboardInterrupt):
+    """Ctrl-C after a download's new file was moved into place, while its metadata was
+    saved: the old file is gone, unlike a Ctrl-C earlier (review-y)."""
 
 
 def _load_metadata(dest: Path) -> Dict[str, Any]:
@@ -478,12 +498,20 @@ def _download_all(
 ) -> List[str]:
     """Download each resource; one that fails does not stop the others. The names of
     those that failed. Ctrl-C exits EXIT_INTERRUPTED (review-w: click's "Aborted!" exited
-    1); the resource being fetched keeps the file it had, and no ``.part`` is left."""
+    1); the resource being fetched keeps the file it had (unless only its metadata was
+    still being saved: InterruptedAfterSaving), and no ``.part`` is left."""
     failed = []
     for name, info in resources.items():
         try:
             if not _download_one(name, info, download_dir / info["filename"], force):
                 failed.append(name)
+        except InterruptedAfterSaving:
+            click.echo(
+                f"\nInterrupted after downloading {name}: its new file is in place, but not "
+                "its metadata, so --check-updates will report it as needing an update",
+                err=True,
+            )
+            sys.exit(EXIT_INTERRUPTED)
         except KeyboardInterrupt:
             click.echo(
                 f"\nInterrupted while downloading {name}; its file, if it had one, was kept",

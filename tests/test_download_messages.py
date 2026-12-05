@@ -4,6 +4,7 @@ traceback. A local HTTP server only (127.0.0.1)."""
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
@@ -102,3 +103,42 @@ def test_metadata_that_cannot_be_read_is_treated_as_missing(
     assert f"rcrs: its saved metadata cannot be read ({reason}); taken as missing" in (
         result.stderr
     )
+
+
+def test_ctrl_c_while_saving_the_metadata_says_the_file_was_replaced(
+    serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    """review-y: it said the old file was kept, though the new one was in place."""
+    (tmp_path / "rCRS.fasta").write_bytes(OTHER_FASTA)
+    (tmp_path / ".rCRS.fasta.meta").write_text('{"etag": "old"}')
+    serve({"rCRS.fasta": (200, FASTA, None)})
+
+    def interrupted(dest: Path, metadata: dict) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(downloads, "_save_metadata", interrupted)
+    args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--force"]
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 130, result.output
+    assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA
+    assert "was kept" not in result.stderr
+    assert "Interrupted after downloading rcrs: its new file is in place" in result.stderr
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]
+
+
+def test_metadata_is_saved_whole_or_not_at_all(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A write that fails partway leaves the old metadata whole, no temporary file."""
+    dest = tmp_path / "rCRS.fasta"
+    (tmp_path / ".rCRS.fasta.meta").write_text('{"etag": "old"}')
+
+    def half_then_full(data: object, handle: io.TextIOBase, **kwargs: object) -> None:
+        handle.write('{"etag": "ne')
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(downloads.json, "dump", half_then_full)
+    with pytest.raises(OSError):
+        downloads._save_metadata(dest, {"etag": "new"})
+    assert (tmp_path / ".rCRS.fasta.meta").read_text() == '{"etag": "old"}'
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".rCRS.fasta.meta"]
