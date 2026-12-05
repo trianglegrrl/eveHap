@@ -190,8 +190,14 @@ def _is_json(content: bytes) -> bool:
 
 def _is_tree_json(content: bytes) -> bool:
     """A mitoLeaf tree, as ``--tree`` reads one (``tree_fault``)."""
+    return _tree_json_fault(content) is None
+
+
+def _tree_json_fault(content: bytes) -> Optional[str]:
+    """What ``--tree`` would say is wrong with ``content`` as a mitoLeaf tree; None if
+    nothing is (review-y: a refused download did not say)."""
     data = _json(content)
-    return data is not None and tree_fault(data) is None
+    return "it is not JSON" if data is None else tree_fault(data)
 
 
 def _is_motifs_json(content: bytes) -> bool:
@@ -225,6 +231,13 @@ RESOURCE_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
 }
 
 
+#: What is wrong with a refused body, by its file name, where more can be said than
+#: RESOURCE_CHECKS' description: the fault ``--tree`` names
+FAULT_DETAILS: Dict[str, Callable[[bytes], Optional[str]]] = {
+    "mitoleaf_tree.json": _tree_json_fault,
+}
+
+
 def _check_body(filename: str, content: bytes, declared: Optional[int]) -> None:
     """Raise DownloadFailed if ``content`` is shorter than the ``declared`` length,
     empty, or not the format FORMAT_CHECKS gives for ``filename``."""
@@ -234,9 +247,10 @@ def _check_body(filename: str, content: bytes, declared: Optional[int]) -> None:
         raise DownloadFailed("the server returned an empty file")
     check = RESOURCE_CHECKS.get(filename) or FORMAT_CHECKS.get(Path(filename).suffix)
     if check is not None and not check[0](content):
+        detail = FAULT_DETAILS.get(filename, lambda _: None)(content)
         raise DownloadFailed(
             "the server returned something that is not the expected format: "
-            f"{filename} must be {check[1]}"
+            f"{filename} must be {check[1]}" + ("" if detail is None else f": {detail}")
         )
 
 
