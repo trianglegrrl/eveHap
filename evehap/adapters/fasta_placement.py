@@ -13,12 +13,13 @@ its first anchor giving the start. A complete genome that does not start at the 
 nearest the middle of the reference, so that its own start and end, wherever they lie,
 meet inside the alignment (``fasta_junction`` reads them there). A record with fewer
 than MIN_ANCHORS anchors on both strands (a short one, or one whose variants lie closer
-together than ANCHOR_LENGTH) is judged by its best local alignment to the reference
-instead: it is turned if that is better on the other strand, and refused as not human
+together than ANCHOR_LENGTH) is refused at once if it is long (MAX_JUDGED_BASES), else
+judged by its best local alignment to the reference instead: it is turned if that is better on the other strand, and refused as not human
 mtDNA if it scores less than MIN_LOCAL_SCORE per base. One with fewer than
 MIN_CHECKED_BASES bases of A, C, G and T is read as given.
 """
 
+import re
 from collections import Counter
 from functools import lru_cache
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
@@ -46,6 +47,15 @@ MIN_CHECKED_BASES = 50
 #: most 0.32 (100 seeds each), rCRS with 40% of its bases substituted 0.20. Half lies
 #: between them
 MIN_LOCAL_SCORE = 0.5
+#: Bases in stretches of A, C, G and T long enough to hold an anchor (ANCHOR_LENGTH or
+#: more without another character) above which a record with fewer than MIN_ANCHORS
+#: anchors is refused without being judged: judging aligns it against the whole circular
+#: reference, which took 168 s for a random 1-Mb record. Human records (windows of
+#: 200-16,500 bases of the 6,454 distinct node sequences, clean or with 10% errors
+#: including indels, N-masked in islands or base by base; 27,816 records) with more than
+#: 1,000 such bases have at least 11 anchors, with more than 2,000 at least 52. Judging a
+#: 2,000-base record takes 0.2 s
+MAX_JUDGED_BASES = 2000
 #: Bases of leeway for indels between anchors: an anchor whose start is within this of
 #: the most common start agrees with it. The indels between a record's first anchor and
 #: most of the others sum to far less: the largest common one, 8281-8289d, is 9 bases,
@@ -64,6 +74,7 @@ REVERSE_COMPLEMENTED = "REVERSE_COMPLEMENTED"
 #: Warning code: the record started elsewhere than position 1 and was read around the origin
 ROTATED = "ROTATED"
 
+_ANCHORABLE = re.compile(f"[ACGT]{{{ANCHOR_LENGTH},}}")
 _COMPLEMENT = str.maketrans("ACGTUNRYKMSWBDHVacgtunrykmswbdhv", "TGCAANYRMKSWVHDBtgcaanyrmkswvhdb")
 
 
@@ -121,6 +132,7 @@ def place(sequence: str, reference: str) -> Placement:
     if max(len(forward), len(backward)) >= MIN_ANCHORS:
         reverse = len(backward) > len(forward)
     else:
+        _check_unanchored_length(sequence, max(len(forward), len(backward)))
         reverse = _judged_reverse(sequence, turned, reference)
     read = turned if reverse else sequence
     anchors = backward if reverse else forward
@@ -146,6 +158,23 @@ def _cut_genome(
     middle = reference_length // 2
     cut, start = min(agreeing, key=lambda anchor: abs(anchor[1] - middle))
     return Placement(read[cut:] + read[:cut], start, warnings, cut)
+
+
+def _check_unanchored_length(sequence: str, anchors: int) -> None:
+    """Refuse a record with too few anchors to place it whose stretches that could hold
+    one sum to more than MAX_JUDGED_BASES: a human record that long has dozens.
+
+    Raises:
+        ValueError: If the record has more than MAX_JUDGED_BASES such bases
+    """
+    anchorable = sum(len(stretch) for stretch in _ANCHORABLE.findall(sequence.upper()))
+    if anchorable > MAX_JUDGED_BASES:
+        raise ValueError(
+            f"does not look like human mtDNA: {anchorable:,} of its {len(sequence):,} bases "
+            f"lie in stretches of {ANCHOR_LENGTH} or more without an N, but only {anchors} "
+            f"of its {ANCHOR_LENGTH}-base stretches occur in the reference (a human record "
+            f"with more than {MAX_JUDGED_BASES:,} such bases has dozens)"
+        )
 
 
 def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:

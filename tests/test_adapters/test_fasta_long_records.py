@@ -1,0 +1,80 @@
+"""A long record with too few anchors is refused without a local alignment (review-t).
+
+A record with fewer than MIN_ANCHORS anchors was judged by its best local alignment to
+the circular reference, whatever its length: a random 1-Mb record took 168 s, and a
+nuclear chromosome given by mistake would have run for hours. A human record with more
+than MAX_JUDGED_BASES bases in stretches without an N has dozens of anchors, so such a
+record is refused at once. A sparsely N-masked genome (no stretch long enough to hold an
+anchor) is still judged and read.
+"""
+
+from __future__ import annotations
+
+import random
+import time
+
+import pytest
+
+from evehap.adapters import fasta_placement
+from evehap.adapters.fasta_placement import ANCHOR_LENGTH, MAX_JUDGED_BASES, place
+from evehap.core.roots import rcrs_sequence
+from tests.truth.haplotype import haplotype
+
+REF = rcrs_sequence()
+NOT_MT = "does not look like human mtDNA"
+#: Seconds a 1-Mb record may take to be refused (the anchor scan of both strands takes
+#: about 2 s; the local alignment it replaced took 168 s)
+REFUSAL_SECONDS = 15
+
+
+def _random(length: int, seed: int) -> str:
+    rng = random.Random(seed)
+    return "".join(rng.choice("ACGT") for _ in range(length))
+
+
+def _judged(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Records the lengths judged by local alignment from now on."""
+    judged: list[int] = []
+    real = fasta_placement._local_score
+
+    def counting(sequence: str, reference: str) -> float:
+        judged.append(len(sequence))
+        return real(sequence, reference)
+
+    monkeypatch.setattr(fasta_placement, "_local_score", counting)
+    return judged
+
+
+def test_a_megabase_record_without_anchors_is_refused_at_once() -> None:
+    record = _random(1_000_000, 5)
+    start = time.perf_counter()
+    with pytest.raises(ValueError, match=NOT_MT) as error:
+        place(record, REF)
+    assert time.perf_counter() - start < REFUSAL_SECONDS
+    assert "1,000,000 bases" in str(error.value)
+
+
+def test_records_up_to_the_bound_are_judged_and_longer_ones_are_not(monkeypatch) -> None:
+    judged = _judged(monkeypatch)
+    for length in (MAX_JUDGED_BASES, MAX_JUDGED_BASES + 1):
+        with pytest.raises(ValueError, match=NOT_MT):
+            place(_random(length, 9), REF)
+    assert judged == [MAX_JUDGED_BASES, MAX_JUDGED_BASES]
+
+
+def test_only_stretches_that_can_hold_an_anchor_count(monkeypatch) -> None:
+    """3,000 random bases with an N after every ANCHOR_LENGTH - 1: no stretch can hold an
+    anchor, so the record is judged (and refused by its score) as before."""
+    step = ANCHOR_LENGTH - 1
+    record = "N".join(_random(3000, 2)[i : i + step] for i in range(0, 3000, step))
+    judged = _judged(monkeypatch)
+    with pytest.raises(ValueError, match=NOT_MT):
+        place(record, REF)
+    assert judged == [len(record), len(record)]
+
+
+def test_a_sparsely_masked_genome_is_still_read() -> None:
+    """H1 with half its bases N one by one: no anchor, judged, read as given."""
+    rng = random.Random(1)
+    genome = "".join(b if rng.random() < 0.5 else "N" for b in haplotype("rcrs", "H1").sequence())
+    assert place(genome, REF).warnings == ()
