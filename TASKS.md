@@ -168,7 +168,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## A. Wrong results (P0)
 
-- [ ] **A1** Missing data is rewarded; the scorer never declines to call _(PR, PG, PD, AI; reviewer-verified)_  
+- [x] **A1** Missing data is rewarded; the scorer never declines to call _(PR, PG, PD, AI; reviewer-verified)_  
   `classifier.py:273-290, 323-329, 371-373, 749-753`: an expected mutation at an uncovered position leaves
   both numerator and denominator, the depth bonus prefers the node with the longest mutation list, and
   `min(1.0, score)` creates exact ties. Error-free data at 60% breadth: 21% wrong, confidence 1.000, 100%
@@ -211,7 +211,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the measured values with small margins (859d07b); always-NA, always-root, one-level-up, tolerance-off and
   damage-rule-off classifiers fail 449, 421, 413, 6 and 6 tests. Not done: contradicted ancestors (A30),
   the 10-base cut-off and mask width (A31).
-- [ ] **A2** A VCF that cannot be fetched is classified as all-reference _(all five; reviewer-verified; lead reproduced)_  
+- [x] **A2** A VCF that cannot be fetched is classified as all-reference _(all five; reviewer-verified; lead reproduced)_  
   `vcf.py:141-143, 235-237`: `fetch` raises "fetch requires an index" for every plain `.vcf`, unindexed
   `.vcf.gz`, unindexed BCF or unrecognised contig name (including `rCRS`, the name in the bundled FASTA);
   the handler swallows it. Result: `H2a2a1 0.9579 high` (rsrs) or `H77 0.0713 low` (rcrs), coverage 1.0,
@@ -220,7 +220,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ unindexed files are read whole; a header that declares other contigs but not the mtDNA one
   falls back to matching record names; `.bcf` and `.vcf.bgz` are detected; htslib's missing-index line is
   no longer printed.
-- [ ] **A3** VCF no-calls and absent records count as reference; coverage is always 1.0 _(PR, PG, PD, AI; reviewer-verified)_  
+- [x] **A3** VCF no-calls and absent records count as reference; coverage is always 1.0 _(PR, PG, PD, AI; reviewer-verified)_  
   `vcf.py:128-132, 151-161`, `profile.py:190-191`: `./.` is skipped, then read as reference because
   `assumes_full_coverage=True`. An all-no-call sample, an empty VCF and a VCF with records only on `chr1`
   all give `H2a2a1 0.9579 high`. Fix: a missing genotype is an unobserved position; report coverage as
@@ -232,7 +232,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   "unknown (variant-only VCF)" in text and `info`); scoring still assumes unlisted positions are reference.
   Records outside 1-16569 are skipped with `OUT_OF_RANGE_RECORDS`. Honouring gVCF blocks or a callable BED
   remains H1.
-- [ ] **A4** Any ALT allele in a VCF becomes the call, whatever its fraction or FILTER _(PR, PG, PD, AI; reviewer-verified; lead reproduced)_  
+- [x] **A4** Any ALT allele in a VCF becomes the call, whatever its fraction or FILTER _(PR, PG, PD, AI; reviewer-verified; lead reproduced)_  
   `vcf.py:159-187, 268-280`: only non-reference alleles are stored, so a 3% allele is the major allele and
   no `HETEROPLASMY` warning can fire. A homoplasmic U5a1a1 sample with J1c2 variants at AD 970,30 is called
   `J1c2`; a 98% rCRS sample is called `U5b1 1.0 high`. `FILTER` is never read; `*` and `<NON_REF>` become
@@ -242,14 +242,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   in `vcf_callers.py`), else GT; AF from an unrecognised caller is not read. FILTER honoured
   (`--include-filtered`). Records that name different alleles at one position leave it unobserved; a
   `GT 0` and a `GT 1` record for the same allele do too (A23).
-- [ ] **A5** `--method traversal` returns wrong haplogroups on error-free data _(all five; reviewer-verified; lead reproduced)_  
+- [x] **A5** `--method traversal` returns wrong haplogroups on error-free data _(all five; reviewer-verified; lead reproduced)_  
   `classifier.py:523-641`. Exact recovery 13.0% (rcrs VCF, 797 of 870 wrong calls "high") and 3.5% (rsrs
   VCF) (PD); `L1b1a8 -> H2a2a1g 1.0 high` (PG). `README.md:42` recommends it for ancient DNA, and
   `classifier.py:652-656` already says it "returns wrong haplogroup". Fix: remove the option and the README recipe (decided).
   _Progress:_ removed (5064f44): `TreeTraverser`, `auto` selection, the README recipe and the Nextflow
   `ancient` profile's `method`. `--method` accepts `kulczynski` and `auto` (the same); `--method traversal`
   exits 2 saying it was removed in 1.0.0. The `method` column stays. SPEC.md still describes it (D5).
-- [ ] **A6** HSD input ignores the range column and over-calls _(PG, PR, PD, AI; reviewer-verified; lead reproduced)_  
+- [x] **A6** HSD input ignores the range column and over-calls _(PG, PR, PD, AI; reviewer-verified; lead reproduced)_  
   `cli.py:177-178`, `hsd.py:84-96, 266-286`: `fill_reference=False`, so only listed polymorphisms are
   observed and A1 applies in full. 2,920 of 6,380 rcrs nodes wrong with quality "high", confidence 0.30
   (PD); `H -> L0a2c high` (PG). `--sample-id` is ignored for HSD and unparseable tokens are dropped
@@ -297,7 +297,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   8.06 -> 0.73 (rsrs 8.19 -> 0.82): the filter alone, at c6dfe16. The figure above, 8.06 -> 0.29 (rsrs
   0.32), was measured at c526f9f, after A19's 90% consensus rule and A20's hotspot exclusion were also
   in; without the flag that state gives 3.17 (rsrs 3.16).
-- [ ] **A8** Back mutations are dropped from every tree _(PG, PR, PD, AI; reviewer-verified; lead reproduced)_  
+- [x] **A8** Back mutations are dropped from every tree _(PG, PR, PD, AI; reviewer-verified; lead reproduced)_  
   `phylotree.py:36-38, 66-74, 396-398`: the parser tests for a leading `!`; the XML writes a trailing one,
   the regex fails and `except ValueError: pass` hides it. 623-626 of 17,590 polys on rcrs and 1,179-1,182
   of 13,384 on rsrs; 57 and 215 nodes are left with no mutations. Also dropped: 15 IUPAC and 28
@@ -325,7 +325,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   can show them. Insertions in the tree and in every adapter are now right-aligned to one placement
   (8082455). Left: BAM still never reports insertions (A13); `.X` insertions are unscored and the depth
   bonus still counts them (A22).
-- [ ] **A11** The rCRS sequence cannot be called `H2a2a1` on the rCRS tree _(PR, PG, PD, AI; reviewer-verified; lead reproduced)_  
+- [x] **A11** The rCRS sequence cannot be called `H2a2a1` on the rCRS tree _(PR, PG, PD, AI; reviewer-verified; lead reproduced)_  
   `classifier.py:251-252`: a node with no expected mutations scores 0. The bundled `rCRS.fasta` gives
   `H77 0.0713 low`. Fix: score an empty expected set by the sample's unexplained variants. Do with A10.
   _Progress:_ done (b9115c5): the root (no expected states) is scored on evidence, the weighted fraction of
@@ -384,7 +384,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   entirely for both alleles. Do before A7 turns the flag on.
   _Progress:_ done with A7 (c6dfe16): `filter_profile` and `filter_profile_strict` are deleted; filtering
   is read-level only. The Classifier no longer takes a damage filter.
-- [ ] **A16** RSRS tree: the sample is compared with rCRS while the tree is RSRS-polarised _(PG, PR; reviewer-verified)_  
+- [x] **A16** RSRS tree: the sample is compared with rCRS while the tree is RSRS-polarised _(PG, PR; reviewer-verified)_  
   `classifier.py:199-224, 263-310`, `reference.py` (no callers): `mtMRCA -> L3d3a`, `L3 -> W3a1d 0.887
   medium`; no sample can reach confidence 1.0 and the quality label tracks distance from rCRS.
   `README.md:300` says translation is automatic; nothing does it. Fix: convert the sample to RSRS-relative
@@ -409,7 +409,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   BAM half done (2b0e7ae): an mtDNA `@SQ` with LN other than 16,569, or an M5 other than rCRS's
   (c68f52674c9fb33aef52dcf399755519, computed from the bundled FASTA), is an error naming NC_001807 and
   telling the user to realign to rCRS (hg38 chrM, GRCh37 MT); `evehap damage` checks it too. No lift-over.
-- [ ] **A19** BAM consensus has no depth or allele-fraction rule _(PR; reviewer-verified for the consequences)_  
+- [x] **A19** BAM consensus has no depth or allele-fraction rule _(PR; reviewer-verified for the consequences)_  
   `bam.py:54, 283-295`, `profile.py:50-62`: one read is a call; ties go to the alphabetically first base;
   `adaptive_quality` lowers quality thresholds where coverage is lowest. With 1% read error: 79% exact at
   mean depth 1, 90% at 2, 97% at 3. None of it is exposed on the CLI. Fix: `--min-depth` and a minimum
@@ -448,7 +448,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Also not FASTA-only (reviewer): sample-side and tree-side placement diverge whenever a substitution or a
   no-call sits inside the repeat (L3f3 15944d, N9b4, B4d3, R24; a no-call inside 8271-8289), in VCF too;
   M1a1d, M39 and W5a1a1a are further FASTA cases. Fix: compare locally reconstructed sequences.
-- [ ] **A22** The depth bonus counts polys the profile cannot evaluate _(lead; found in A11/A13 work)_  
+- [x] **A22** The depth bonus counts polys the profile cannot evaluate _(lead; found in A11/A13 work)_  
   `classifier.py` adds 0.00001 per path mutation, including unscored `.X` insertions and insertions on BAM
   or array input. A child defined only by those ties its parent on evidence and wins on depth: U5a2b (both
   trees) and U4a1a (rsrs) from indexed VCF; on BAM or array input the same happens to insertion-defined
@@ -456,13 +456,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ fixed (494cf51): no depth bonus; ties on score break on evaluated states, then the shallower
   node. Children defined only by unevaluated states (`.X`, or insertions on BAM) are now called as the
   parent: the evidence cannot tell them apart.
-- [ ] **A23** A GT 0 and a GT 1 record at one VCF position: ALT wins _(lead; reproduced)_  
+- [x] **A23** A GT 0 and a GT 1 record at one VCF position: ALT wins _(lead; reproduced)_  
   Two records at 73 (A>G), one GT 0 and one GT 1, give `{'G': 1.0}` in either order. Fix: a conflict
   makes the position unobserved, as for an SNP inside a called deletion.
   _Progress:_ fixed (59f24d0): a GT 0 record refuses its own ALT; a GT 1 record for that allele at the same
   position makes it unobserved and counts in `vcf_conflicting_positions`. A GT 0 record for a different ALT
   (a multi-allelic site split by `bcftools norm -m-`) does not conflict.
-- [ ] **A24** HSD deletions are placed as if every unlisted position were reference _(reviewer; by reading)_  
+- [x] **A24** HSD deletions are placed as if every unlisted position were reference _(reviewer; by reading)_  
   `hsd.py` calls `right_align_deleted(..., absent_is_reference=True)`. Since A6 that holds only inside the
   range: a deletion next to the range's edge, or on a line without a range, can be moved across positions
   that were not observed. Fix: pass the positions outside the range (all, without one) as unobserved.
@@ -486,7 +486,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   damage rule applies only with the flag. On every BAM it gives 6/5 wrong on damaged ~0.1x but costs 51
   and 42 exact calls on undamaged 1x and 0.1x BAMs (rCRS tree). Needs a damage signal that does not depend
   on the user's flag, or a hotspot-aware branch rule (A17 weights).
-- [ ] **A26** Decide whether the root is a call _(a-backoff; owner decision)_  
+- [x] **A26** Decide whether the root is a call _(a-backoff; owner decision)_  
   A sample with too little evidence for any branch below the root is reported as the root (mt-MRCA on the
   rCRS tree, mtMRCA on the RSRS tree): e.g. 323 of 400 on the reviewer's 30-probe chip (rCRS tree), 51
   of 400 on 2% FASTA. Both trees behave alike (ba939ec). `NA` was tried and breaks
@@ -539,7 +539,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `damage.py` `_DamageCounts.add_read` counts every aligned base. A synthetic BAM whose reads all start
   with a Q2 `T` at a reference C reads 100% C>T, verdict ancient; the BAM adapter drops those bases.
   Fix: apply the adapter's base-quality threshold in the estimate.
-- [ ] **A28** Duplicate and QC-fail reads are independent votes in the BAM consensus _(a-damage2; reproduced)_  
+- [x] **A28** Duplicate and QC-fail reads are independent votes in the BAM consensus _(a-damage2; reproduced)_  
   `bam.py` read filters (both the `count_coverage` callback and the read loop) skip unmapped, secondary,
   supplementary and low-MAPQ reads only; the damage estimate also skips duplicates and QC-fail. One
   primary `G` read and nine duplicate-flagged (or QC-fail-flagged) `A` reads: the site is called `A`,
@@ -548,7 +548,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `count_coverage` path, the read loop and the adaptive-quality pass. 1 primary G + 9 duplicate (or
   QC-fail) A: called A at depth 10 before, G at depth 1 now, on both paths; heteroplasmy and
   `read_end_distance` come from the same reads (tested).
-- [ ] **A29** Soft-clipped bases count towards the distance from a read end _(a-damage2; convention to confirm)_  
+- [x] **A29** Soft-clipped bases count towards the distance from a read end _(a-damage2; convention to confirm)_  
   Both the estimate and `--damage-filter` measure distance on the stored read, soft clips included (by
   reading: `damage.py` `add_read`, `should_filter`; `bam.py` read loop), so a base just inside a 5-bp
   clip is 5 from the end, not 0. Right if the clip is part of the molecule (adapter remnant trimming
@@ -564,7 +564,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   A2 descendants backed off to A and similar hotspot-defined branches; over all 64 set/tree combinations
   1,330 fewer exact, 80 fewer wrong, 621 more NA. Not implemented. Needs a rule that tells a recurrent
   or back-mutated site from a contradicted branch (with A17's weights).
-- [ ] **A31** Confirm the damage-like cut-off and the mask width _(review round 2; owner decision)_  
+- [x] **A31** Confirm the damage-like cut-off and the mask width _(review round 2; owner decision)_  
   A one-read C>T/G>A change is weak within 10 bases of a read end (`MAX_DAMAGE_LIKE_END_DISTANCE`, see A1
   round 2). 5 bases gave more exact calls (1,850 against 1,775) for 2 more wrong (20 against 18); the
   simulators damage only the last 5 bases, so 10 was chosen as the conservative value. Widening the
@@ -579,7 +579,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   L3'4'6. An end-aware rule (a one-read T counts as damage-like only near the end where the library makes
   C>T, an A only near the G>A end) gave, at 20, 1775/1585/24/16 and 865/621/14/0: more exact on every set
   but more wrong on 7 of 16 set/tree pairs, so not implemented. Mask width unchanged (3).
-- [ ] **A32** The root's difference limit counts only what is shown _(a-root-fix2; measured)_  
+- [x] **A32** The root's difference limit counts only what is shown _(a-root-fix2; measured)_  
   `MAX_ROOT_DIFFERENCES` (33) compares the differences observed; an outgroup-like sequence shown in part
   passes: RSRS + 50 random transitions at 50% shown is the root 15 of 20 times (differences 20-34). Scaling
   by the share shown would refuse it but turn a few errors in sparse data into a refusal. Decide with C3
@@ -606,7 +606,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   package that drops a top-level `data/` into site-packages changes the reference. **This is the released
   0.1.1.** Fix: `importlib.resources` only; match the reference by length, not name; raise when there is no
   reference; CI installs the wheel and runs a truth test (K3).
-- [ ] **B2** A read-only install cannot run _(SR, PD; reviewer-verified)_  
+- [x] **B2** A read-only install cannot run _(SR, PD; reviewer-verified)_  
   `pyproject.toml:61-66`: `rCRS.fasta.fai` is not packaged; pysam writes it into site-packages on first
   use, and fails with "Permission denied" in a container or shared environment. Fix: read the 16.5 kb
   reference in plain Python, or ship the index.
@@ -693,7 +693,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   htslib messages reach stderr under `-q`; a list-valued JSON tree gives `'list' object has no attribute
   'get'`; a deep JSON hits the recursion limit; `--top-n -5` is accepted. Fix: validate, translate, add
   `--debug`.
-- [ ] **B13** An HSD insertion anchor out of range drops the sample _(lead; reproduced)_  
+- [x] **B13** An HSD insertion anchor out of range drops the sample _(lead; reproduced)_  
   `s 1-16569 ? 73G 16600.1A` prints `Error: Insertion anchor 16600 out of range` and `No samples
   successfully classified`, exit 1. Fix: skip and report the poly, as out-of-range deletions are.
   _Progress:_ fixed with A6 (f1a60e1): skipped with `HSD_SKIPPED_POLYS`; the sample is classified.
@@ -707,7 +707,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ done (08570fd): `AlleleProfile.copy_with(**changes)` copies every attribute (containers
   copied; unknown names refused), tested over `vars(profile)`. `core/reference.py` was dead (I2) and is
   deleted. `filter_profile` went with A15; `copy_with` is used by the hotspot exclusion (A20).
-- [ ] **B15** `evehap damage` cannot read CRAM _(lead; by reading, found in A14 work)_  
+- [x] **B15** `evehap damage` cannot read CRAM _(lead; by reading, found in A14 work)_  
   `estimate_damage` opens the file without a reference, so a CRAM needs htslib to find the reference
   itself, and the command has no `--reference`. Fix: pass the reference as `classify` does.
   _Progress (a-damage2):_ done (23b8606): a CRAM whose mtDNA contig passes the rCRS check is decoded
@@ -742,7 +742,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   header has an M5; a reheadered `embed_ref` CRAM without one decodes with any `--reference`
   (checked: 663 reads with a changed chrM). `open_alignments`'s docstring now says so; behaviour
   unchanged.
-- [ ] **B16** A header with both a 16,571-bp `chrM` and an rCRS `chrMT` is refused _(a-damage2; reproduced)_  
+- [x] **B16** A header with both a 16,571-bp `chrM` and an rCRS `chrMT` is refused _(a-damage2; reproduced)_  
   `find_mtdna_contig` takes the first known name (`chrM`), and `check_rcrs_contig` then refuses the
   file ("16571 bp, not 16569"), although `chrMT` is rCRS and holds the reads (synthetic BAM, one read on
   `chrMT`). Fix: among the known names, prefer one that passes the rCRS check.
@@ -755,13 +755,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Note 2026-12-04 (b-inputs-fix, fef2ef6):_ a contig failing the rCRS check is passed over only if
   no read is aligned to it; reads on it refuse the file with its refusal (BAM, CRAM, classify,
   damage), also when the rCRS contig has reads too. A file without an index counts as having reads.
-- [ ] **B17** The rCRS contig refusal does not name the file _(a-adapter; by reading)_  
+- [x] **B17** The rCRS contig refusal does not name the file _(a-adapter; by reading)_  
   `check_rcrs_contig` says "The BAM's mtDNA contig 'chrM' has M5 ..." without the path, so with several
   inputs the user cannot tell which one was refused (seen on a CRAM written against another sequence).
   _Progress (b-inputs, 2026-12-03):_ both refusals (length, M5) begin with the file's path, for BAM and
   CRAM, from the adapter, `classify` and `evehap damage`; "The BAM's" became "the" (it is also said of a
   CRAM). Since B6 `classify` named the file in its row anyway; the adapter and `damage` did not.
-- [ ] **B18** `classify -o` into a missing directory ends in a traceback _(lead; reproduced)_  
+- [x] **B18** `classify -o` into a missing directory ends in a traceback _(lead; reproduced)_  
   The results were written with a bare `open` after every sample was classified: an uncaught
   FileNotFoundError, after all the work. `classify -o` is the only output-file option (`damage` writes
   to stdout; `download --outdir` is a directory it creates on purpose).
@@ -837,7 +837,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Content-Length aborts; a trickling server holds it open; mitoLeaf is an unversioned "latest";
   `--check-updates` says "Up to date" offline. Fix: immutable URLs with sha256 and size, `.part` then
   rename, a deadline, non-zero exit.
-- [ ] **E3** Strip and normalise node names at load _(PD, PG; reviewer-verified)_  
+- [x] **E3** Strip and normalise node names at load _(PD, PG; reviewer-verified)_  
   214 RSRS names end in a space (`'L3b1a+152C! '`); some carry typographic quotes (`M4’’67`).
   _Progress:_ done (e89f859); `Phylotree.get_haplogroup` now applies the same normalisation to its
   argument (e47183b). Output mutation lists use one notation (`73G`, `8281d`, `2232.1A`, no `!`). Left:
@@ -899,16 +899,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **G5** Record provenance in the output _(SR, PG)_  
   Input path, eveHap version, tree name, version and sha256, reference, parameters: in JSON and as TSV
   comment lines.
-- [ ] **G6** Output is not reproducible to the last digit _(PD, PR, AI, PG; reviewer-verified)_  
+- [x] **G6** Output is not reproducible to the last digit _(PD, PR, AI, PG; reviewer-verified)_  
   `classifier.py:189-196, 273-304`: float sums over a `set` vary with `PYTHONHASHSEED`; alternatives swap
   order. Sort before summing, round, define the tie rule.
 - [ ] **G7** Output details _(PD, SR, AI)_  
   Unrounded depth; depth 0.0 printed as empty; `info` on a VCF prints "27 positions / 100.0%"; sample ids
   starting with `=`, `+`, `-`, `@` pass through to a table opened in Excel. Since A3, `info x.vcf` prints
   "Positions covered: 30" beside "Coverage: unknown" (reviewer).
-- [ ] **G8** `rsrs` and `rcrs` disagree on the same sparse data with no indication _(PG, PD; reviewer-verified)_  
+- [x] **G8** `rsrs` and `rcrs` disagree on the same sparse data with no indication _(PG, PD; reviewer-verified)_  
   Fixture `ERR1341839`: `K1a1b1*2` against `H5a2a`. Resolved by A1 and A16; add an equivalence test.
-- [ ] **G9** A backed-off call can print confidence 0.0000 _(lead; found in A1 work)_  
+- [x] **G9** A backed-off call can print confidence 0.0000 _(lead; found in A1 work)_  
   The reported confidence is the called node's own score; an ancestor with nothing observed on its path but
   its own supported branch can score 0 (fixture `ERR1341839`: `L3'4'6 0.0000 low`). Report the evidence for
   the called node instead, with G1/G2.
@@ -950,7 +950,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **G12** `damage_masked_bases` is in JSON only _(a-damage2; by reading)_  
   The TSV and text outputs do not show it (and TSV does not show `damage_filtered`); the only other
   trace is the non-quiet stderr line. Fix with G2 (status and evidence in every row).
-- [ ] **G13** JSON scores differ in the last digit between runs _(a-py310)_  
+- [x] **G13** JSON scores differ in the last digit between runs _(a-py310)_  
   An alternative's score in `--output-format json` depends on Python's string hash seed: the same FASTA
   gives `J1c2f` 0.9871010056843028 with PYTHONHASHSEED=1 and ...027 with 3 (cause not traced; likely a
   sum in set order). TSV and text round it away. Output should be byte-reproducible.
@@ -990,7 +990,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
-- [ ] **H6** Single-stranded library option for damage _(PG)_  
+- [x] **H6** Single-stranded library option for damage _(PG)_  
   _Progress (a-damage2):_ done (1827c87): `--library-type double-stranded|single-stranded` on `damage`
   and on `classify` (with `--damage-filter` only, else exit 2; BAM/CRAM only). Single-stranded: C>T
   counted at both molecule ends; the filter drops T near either end of a forward read and A near either
@@ -1063,7 +1063,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `profile.py` `copy_with` copies each container shallowly; the observations (mutable dataclasses with
   an `alleles` dict) are the same objects in both profiles, while the docstring says changing the copy
   leaves the original as it was. Nothing mutates them today. Fix: freeze `AlleleObservation`, or say so.
-- [ ] **I8** `cli.py` is over 800 lines _(a-adapter)_  
+- [x] **I8** `cli.py` is over 800 lines _(a-adapter)_  
   914 lines after the damage report moved to `output/damage_report.py`; `classify` and the download
   helpers could move out the same way.
   _Note (a-backoff3):_ 939 lines after the library-mismatch warning (H6).
@@ -1084,7 +1084,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   checked in `make_polarity`; pysam references/lengths; count_coverage's 4 arrays; a site's 4 counts;
   Biopython's two block lists; the two read ends; VCF alleles and their fractions, built at
   `len(alleles)`), False for 2 (the spine's consecutive pairs; REF and an allele of another length).
-- [ ] **I10** The remaining no-call results are built by mutation _(a-root-fix2; by reading)_  
+- [x] **I10** The remaining no-call results are built by mutation _(a-root-fix2; by reading)_  
   `classifier._no_call` extends the warnings of a fresh result, and `Classifier.classify` sets
   `damage_filtered` and `damage_masked_bases` on every result after it is built. The back-off's NA row is
   built whole since 260524b; these two should be too. classifier.py is 785 lines.
@@ -1099,7 +1099,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## K. Tests
 
-- [ ] **K1** No test asserts a haplogroup on the bundled trees; 24 of 32 mutants survive _(AI, PD, PR, PG; reviewer-verified)_  
+- [x] **K1** No test asserts a haplogroup on the bundled trees; 24 of 32 mutants survive _(AI, PD, PR, PG; reviewer-verified)_  
   A classifier that always answers `H2a2a1`, a loader that drops every mutation, and a VCF adapter that
   skips every record all pass. Coverage 62% (`vcf.py` 20%, `cli.py` 30%). Fix: golden fixtures built from
   the tree, asserted through the CLI for every format and both trees; every A and B task lands with its
@@ -1124,7 +1124,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   34, UP035 27, UP033 11, B905 7, UP045 6), then F841 7, E741 2, C401 2, B007 2. `black --check tests/`:
   2 files (`test_cram.py`, `test_cram_reference.py`); `ruff format --check tests/`: 10, as ruff format and
   black disagree. Pick one formatter.
-- [ ] **K7** The left-aligned VCF writer can shift a deletion across the sample's own SNP _(lead; found in A1 work)_  
+- [x] **K7** The left-aligned VCF writer can shift a deletion across the sample's own SNP _(lead; found in A1 work)_  
   `tests/truth/writers.left_aligned_deletion` moves a deletion left past a neighbouring substitution of the
   same sample, so the file is not the node: L0d2b1b (both trees), L1c1c*1 and L1c2b2*2 (rcrs) are called
   their parent. Stop the shift at the sample's own variants.
@@ -1150,7 +1150,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (a-py310):_ `requires-python >=3.10`, `click>=8.2`, classifiers 3.10-3.14 (9026eab); the
   full suite passes on 3.10.19 (1128), and the CLI tests on it with click 8.2.0 exactly. `requirements.txt`
   got `click>=8.2.0` only; the rest of this task stands.
-- [ ] **L5** sdist contents _(SR; reviewer-verified)_  
+- [x] **L5** sdist contents _(SR; reviewer-verified)_  
   No `MANIFEST.in`: the sdist has 2 test files and no fixtures, and `pytest` passes there on 23 tests.
   Ship what the tests read, with a test that guards it.
   _Note 2026-12-03 (a-fix-km, review-k 9):_ chose the other way for now: `MANIFEST.in` prunes `tests/`,
