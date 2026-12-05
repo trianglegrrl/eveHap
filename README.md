@@ -388,6 +388,38 @@ Sample: HGDP00582
   Coverage: 1.00000
 ```
 
+### Warning codes
+
+The `warnings` field lists the codes below: separated by `;` in TSV, by `, ` on the text
+format's `Warnings:` line, and as a list in JSON. A row can carry several.
+
+| Code | Meaning |
+|------|---------|
+| `LOW_COVERAGE` | Coverage below 50% - reduced confidence. |
+| `LOW_DEPTH` | Mean depth below 10x - may have errors. |
+| `HETEROPLASMY` | Heteroplasmic positions detected. |
+| `MISSING_KEY_MUTATIONS` | Key defining mutations not covered. |
+| `CONFLICTING_MUTATIONS` | Multiple conflicting mutations found. |
+| `DAMAGE_DETECTED` | Ancient DNA damage patterns detected. |
+| `HOTSPOT_VARIANT` | Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) were left out of classification. |
+| `NO_DATA` | No mtDNA position observed - no haplogroup called. |
+| `NO_CALLED_RECORDS` | The VCF has no called mtDNA record - no haplogroup called. A sample identical to rCRS produces the same file; supply an all-sites VCF or gVCF to call it. |
+| `NO_MATCH` | No haplogroup in the tree matched the observed positions - no haplogroup called. |
+| `OUT_OF_RANGE_RECORDS` | VCF records outside rCRS positions 1-16569 were skipped. |
+| `REVERSE_COMPLEMENTED` | The FASTA record is the reverse complement of the genome; it was read turned. |
+| `ROTATED` | The FASTA record starts elsewhere than rCRS position 1 and runs past 16569; it was read around the origin. |
+| `FRAGMENT_ENDS_ONLY` | No base of the FASTA record was far enough from its ends to be read: a fragment's ends are not read up to the first 40 bases in a row aligned without a gap (their alignment is uncertain), so nothing was left to classify. |
+| `BACKED_OFF` | The best-scoring haplogroup's own defining sites were not observed (or were tied with other branches); the call is the deepest ancestor the data supports. |
+| `HSD_NO_RANGE` | The HSD line gives no range: only its listed polymorphisms are read as observed. |
+| `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
+| `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
+| `ROOT_ASSUMED` | The tree has no node equal to the RSRS, so it was rooted at its top node; ancestors and back-off follow the file's own rooting. |
+| `LIBRARY_MISMATCH` | With --damage-filter: the read-end damage fits the other library type than --library-type (see evehap damage); the filter used --library-type as given. |
+| `ROOT_TOO_DISTANT` | The sample is on neither branch just below the root, but differs from the root, for the share of the genome it shows, at more sites than any branch of the tree changes: it is unlike any lineage the tree knows (an outgroup or archaic sequence, another species, a mixture) - no haplogroup called. |
+| `DAMAGE_SUSPECTED` | Refused as too far from the root (ROOT_TOO_DISTANT), but at least 80% of the read sample's differences from the root are C>T or G>A, the changes ancient-DNA damage makes, and the run did not use --damage-filter: rerun with --damage-filter (and the matching --library-type). |
+| `ROOT_PARTLY_SHOWN` | The call is the root, but only some of the sites that confirm it (sites of the branches just below it that their descendants keep) were observed: its confidence and quality are capped below high, as for a backed-off call. |
+| `NO_SUPPORTED_NODE` | No haplogroup on the best-scoring path has an observed defining site, or the path reached the root and it is not confirmed (fewer than two sites of a branch just below it, among those the branch's descendants keep, were observed in the root's state) - no haplogroup called. |
+
 ## Pipeline Integration
 
 eveHap is designed to be pipeline-friendly for batch processing on HPC and cloud environments. All resource paths must be explicitly specified - no hidden auto-downloads.
