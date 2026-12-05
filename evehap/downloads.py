@@ -4,6 +4,7 @@ Moved out of ``evehap.cli`` unchanged (TASKS.md I8); ``evehap.cli`` registers th
 and re-exports the names below.
 """
 
+import glob
 import http.client
 import json
 import os
@@ -46,6 +47,11 @@ READ_CHUNK_BYTES = 64 * 1024
 #: the largest resource, takes seconds on an ordinary connection. A read already
 #: waiting when the time runs out can add up to DOWNLOAD_TIMEOUT more.
 DOWNLOAD_DEADLINE = 600
+
+#: Seconds after which a download's temporary file left unchanged is one a killed
+#: download left: twice as long as any download can read (DOWNLOAD_DEADLINE, then one
+#: read), leaving the format check after it as long again
+STALE_PART_SECONDS = 2 * (DOWNLOAD_DEADLINE + DOWNLOAD_TIMEOUT)
 
 # Download resources configuration
 # Note: 'dest' is relative path within the download directory
@@ -295,6 +301,7 @@ def _save_body(dest: Path, response: Any, declared: Optional[int]) -> int:
     leaves a partial ``dest`` or replaces the one there. The temporary file's name is
     this download's own, so two downloads into one directory do not share it
     (review-y); it is created with the permissions any new file gets."""
+    _remove_stale_parts(dest)
     part = dest.with_name(f".{dest.name}.{uuid.uuid4().hex}.part")
     try:
         with open(part, "xb") as handle:
@@ -304,6 +311,19 @@ def _save_body(dest: Path, response: Any, declared: Optional[int]) -> int:
     finally:
         part.unlink(missing_ok=True)
     return size
+
+
+def _remove_stale_parts(dest: Path) -> None:
+    """Remove the temporary files of downloads of ``dest`` killed before they could
+    (review-y): those unchanged for longer than any download can run, so not one
+    another download is still writing. One that cannot be removed is left."""
+    oldest = time.time() - STALE_PART_SECONDS
+    for part in dest.parent.glob(f".{glob.escape(dest.name)}.*part"):
+        try:
+            if part.stat().st_mtime < oldest:
+                part.unlink()
+        except OSError:  # gone already, or not ours to remove: the download goes on
+            pass
 
 
 def _check_declared(declared: Optional[int]) -> None:

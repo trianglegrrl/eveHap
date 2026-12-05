@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import socket
+import time
 from pathlib import Path
 
 import pytest
@@ -182,3 +184,26 @@ def test_a_directory_that_cannot_be_written_is_said_in_plain_words(
         result.stderr
     )
     assert "[Errno" not in result.stderr and ".part" not in result.stderr
+
+
+def test_a_temporary_file_left_by_a_killed_download_is_removed(
+    serve, tmp_path: Path  # noqa: F811
+) -> None:
+    """review-y: one left by SIGKILL stayed; with a name per download it would stay for
+    good. Only one older than any download can run is removed: a newer one may be
+    another download's, still running."""
+    stale = tmp_path / ".rCRS.fasta.0123abcd.part"
+    old_name = tmp_path / ".rCRS.fasta.part"
+    running = tmp_path / ".rCRS.fasta.89abcdef.part"
+    for path in (stale, old_name, running):
+        path.write_bytes(b">half")
+    recent = time.time() - downloads.STALE_PART_SECONDS + 60
+    os.utime(running, (recent, recent))
+    long_ago = time.time() - downloads.STALE_PART_SECONDS - 1
+    for path in (stale, old_name):
+        os.utime(path, (long_ago, long_ago))
+    serve({"rCRS.fasta": (200, FASTA, None)})
+    result = _download(tmp_path, "rcrs")
+    assert result.exit_code == 0, result.output
+    names = sorted(p.name for p in tmp_path.iterdir())
+    assert names == [".rCRS.fasta.89abcdef.part", ".rCRS.fasta.meta", "rCRS.fasta"]
