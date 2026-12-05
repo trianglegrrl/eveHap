@@ -215,12 +215,23 @@ def _file_rows(
         adapter = get_adapter(fmt, *adapter_args)
         for note in adapter.file_notes(input_file):  # under -q too: no row records it
             click.echo(f"  Warning: {note}", err=True)
+        noted: frozenset = frozenset()
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
+            noted = _warn_once(sample.notes, noted)
             yield _classify_sample(input_file, sample, classifier, dmg_filter, quiet)
     except Exception as e:  # the file: OSError and ValueError are bad inputs, others bugs
         reason = file_error_reason(e)
         message = reason if input_file in reason else f"{input_file}: {reason}"
         yield _failed("", message)
+
+
+def _warn_once(notes: Sequence[str], noted: frozenset) -> frozenset:
+    """Print each of ``notes`` not in ``noted`` (under -q too: no row records it); the
+    notes printed so far."""
+    for note in notes:
+        if note not in noted:
+            click.echo(f"  Warning: {note}", err=True)
+    return noted | frozenset(notes)
 
 
 def file_error_reason(error: Exception) -> str:

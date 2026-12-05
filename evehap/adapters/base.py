@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Iterator, List, Optional
+from typing import TYPE_CHECKING, Any, Iterator, List, Optional, Tuple
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -17,11 +17,14 @@ class SampleProfile:
         sample_id: The sample's id in the file
         profile: The sample's profile; None if it could not be read
         error: Why the sample could not be read; None if it was
+        notes: Warnings about the file met while the sample was read, for stderr; the
+            same note may come with every sample of the file
     """
 
     sample_id: str
     profile: Optional["AlleleProfile"] = None
     error: Optional[str] = None
+    notes: Tuple[str, ...] = ()
 
 
 class InputAdapter(ABC):

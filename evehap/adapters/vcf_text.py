@@ -1,0 +1,87 @@
+"""What is wrong with a VCF, said in plain words where htslib would log it (TASKS.md B12).
+
+htslib is silenced while a VCF is open (``vcf._open_vcf``). pysam (0.24) has no way to
+capture htslib's log: its only logging functions are ``pysam.set_verbosity`` and
+``pysam.get_verbosity`` (``pysam/libchtslib.pyi``), and htslib's ``hts_log``
+(``htslib/hts_log.h``) writes to the process's stderr, which only a process-wide file
+descriptor swap could catch. So what htslib would have said is found here instead: a
+record it cannot read by reading the text (``record_fault``), and a FORMAT field the
+header does not declare from the placeholder line htslib adds to the header when it
+meets one (``undeclared_formats``).
+"""
+
+import gzip
+from typing import Any, Iterator, List, Optional, Tuple
+
+# The first bytes of a gzip (and so a bgzip) file
+GZIP_MAGIC = b"\x1f\x8b"
+
+# Columns of a VCF's #CHROM line before the first sample: CHROM to FORMAT
+VCF_FIXED_COLUMNS = 9
+
+# Columns a record needs: CHROM to INFO
+VCF_REQUIRED_COLUMNS = 8
+
+# The Description of the header line htslib adds for a field the header does not
+# declare, with Type=String (seen with pysam 0.24.1, htslib 1.24)
+HTSLIB_PLACEHOLDER = "Dummy"
+
+
+def text_lines(file_path: str) -> Iterator[str]:
+    """The lines of a plain or gzipped text file, undecodable bytes replaced.
+
+    Raises:
+        OSError: If the file cannot be read; EOFError if a gzip stream is truncated
+    """
+    with open(file_path, "rb") as probe:
+        gzipped = probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC
+    opener = gzip.open if gzipped else open
+    with opener(file_path, "rt", errors="replace") as handle:
+        yield from handle
+
+
+def record_fault(file_path: str) -> Optional[str]:
+    """The first record of a text VCF that htslib cannot read, in plain words: its line,
+    position and fault. None if none is found (a BCF, or a fault not looked for)."""
+    samples: Optional[int] = None
+    try:
+        for number, line in enumerate(text_lines(file_path), start=1):
+            if line.startswith("##"):
+                continue
+            columns = line.rstrip("\r\n").split("\t")
+            if line.startswith("#"):
+                samples = max(len(columns) - VCF_FIXED_COLUMNS, 0)
+                continue
+            if samples is None:
+                return None
+            fault = _fault(columns, samples)
+            if fault is not None:
+                return f"line {number}{fault}"
+    except (OSError, EOFError):
+        return None
+    return None
+
+
+def _fault(columns: List[str], samples: int) -> Optional[str]:
+    """What is wrong with one record's ``columns``, as the rest of a sentence that
+    begins with its line number; None if nothing this module looks for."""
+    if len(columns) > 1 and not columns[1].isdigit():
+        return f": the position {columns[1]!r} is not a whole number"
+    where = f" ({columns[0]}:{columns[1]})" if len(columns) > 1 else ""
+    if len(columns) < VCF_REQUIRED_COLUMNS:
+        return (
+            f"{where}: {len(columns)} columns where a record needs at least {VCF_REQUIRED_COLUMNS}"
+        )
+    found = max(len(columns) - VCF_FIXED_COLUMNS, 0)
+    if samples and found != samples:
+        plural = "" if found == 1 else "s"
+        return f"{where}: {found} sample column{plural} where the header declares {samples}"
+    return None
+
+
+def undeclared_formats(header: Any) -> Tuple[str, ...]:
+    """The FORMAT fields htslib met in the records read so far that the header does not
+    declare: htslib reads each as text (Type=String) and adds a placeholder line."""
+    return tuple(
+        name for name, field in header.formats.items() if field.description == HTSLIB_PLACEHOLDER
+    )

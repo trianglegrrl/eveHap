@@ -72,9 +72,16 @@ def _complete(values: Optional[Sequence[Optional[Any]]], length: int) -> Optiona
     return present if len(present) == len(values) == length else None
 
 
-def _depth_fractions(ad: Optional[Sequence[Optional[int]]], n_alleles: int) -> Optional[tuple]:
+def whole_number(value: Any) -> Optional[int]:
+    """``value`` if it is an int, else None: a FORMAT field the header does not declare
+    is read by htslib as text (TASKS.md B12), and its digits are not a count."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _depth_fractions(ad: Any, n_alleles: int) -> Optional[tuple]:
     depths = _complete(ad, n_alleles)
-    if depths is None:
+    # An undeclared AD is one string, whose characters are not depths
+    if depths is None or any(whole_number(depth) is None for depth in depths):
         return None
     total = sum(depths)
     if total <= 0:

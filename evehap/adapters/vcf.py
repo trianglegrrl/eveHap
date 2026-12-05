@@ -5,7 +5,6 @@ Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
 import errno
-import gzip
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -37,6 +36,14 @@ from evehap.adapters.vcf_calls import (
     inserted_bases,
     interpret_sample,
     record_passes,
+    whole_number,
+)
+from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py imports it here)
+    GZIP_MAGIC,
+    VCF_FIXED_COLUMNS,
+    record_fault,
+    text_lines,
+    undeclared_formats,
 )
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -57,12 +64,6 @@ VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
 # htslib verbosity while a VCF is open (pysam.set_verbosity: 0 silent, 1 errors, 3
 # default). A failure still raises in Python.
 HTSLIB_SILENT = 0
-
-# The first bytes of a gzip (and so a bgzip) file
-GZIP_MAGIC = b"\x1f\x8b"
-
-# Columns of a VCF's #CHROM line before the first sample: CHROM to FORMAT
-VCF_FIXED_COLUMNS = 9
 
 # Warning raised on the result when records outside rCRS 1-16569 were skipped
 OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
@@ -220,14 +221,15 @@ class VCFAdapter(InputAdapter):
         wanted = [(s.file_index, s.sample_id) for s in batch if s.error is None]
         with _open_vcf(file_path) as vcf:
             states = iter(self._read_profiles(vcf, wanted))
+            notes = _undeclared_notes(file_path, undeclared_formats(vcf.header))
         reads = []
         for sample in batch:
             if sample.error is not None:
-                reads.append(SampleProfile(sample.sample_id, error=sample.error))
+                reads.append(SampleProfile(sample.sample_id, error=sample.error, notes=notes))
                 continue
             state = next(states)
             profile = state.profile if state.error is None else None
-            reads.append(SampleProfile(sample.sample_id, profile, state.error))
+            reads.append(SampleProfile(sample.sample_id, profile, state.error, notes))
         return reads
 
     def _check_paths(self, file_path: str) -> None:
@@ -397,7 +399,7 @@ class VCFAdapter(InputAdapter):
                 ref,
                 alleles[call.allele_index],
                 call.fraction,
-                sample.get("DP"),
+                whole_number(sample.get("DP")),
                 record.qual,
                 self.format_name,
             )
@@ -508,12 +510,20 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
     except OSError as e:
         if e.errno is not None:  # the file system's, not pysam's parse error
             raise
-        raise ValueError(
-            f"{file_path}: a VCF record cannot be read: it is malformed, or the file is "
-            "truncated"
-        ) from e
+        fault = record_fault(file_path) or "it is malformed, or the file is truncated"
+        raise ValueError(f"{file_path}: a VCF record cannot be read: {fault}") from e
     finally:
         pysam.set_verbosity(previous)
+
+
+def _undeclared_notes(file_path: str, names: Sequence[str]) -> Tuple[str, ...]:
+    """A warning for each FORMAT field in ``names`` that the header does not declare
+    (htslib's own warning is silenced, TASKS.md B12)."""
+    return tuple(
+        f"{file_path}: FORMAT field {name!r} is not declared in the header; htslib reads "
+        "it as text, so a number in it (such as a depth) is not used"
+        for name in names
+    )
 
 
 def _unopenable(file_path: str, error: Exception) -> str:
@@ -532,13 +542,9 @@ def _duplicated_samples(file_path: str) -> List[str]:
     order; none if that line cannot be read."""
     line = ""
     try:
-        with open(file_path, "rb") as probe:
-            gzipped = probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC
-        opener = gzip.open if gzipped else open
-        with opener(file_path, "rt", errors="replace") as handle:
-            for line in handle:
-                if not line.startswith("##"):
-                    break
+        for line in text_lines(file_path):
+            if not line.startswith("##"):
+                break
     except (OSError, EOFError):
         return []
     if not line.startswith("#CHROM"):
