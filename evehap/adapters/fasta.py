@@ -29,6 +29,7 @@ from evehap.adapters.fasta_placement import (
     place,
 )
 from evehap.adapters.samples import read_sample, select_samples
+from evehap.adapters.vcf import GZIP_MAGIC
 from evehap.core.indels import right_align_insertion
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -597,7 +598,19 @@ class FastaRecord(NamedTuple):
 def _records(file_path: str) -> Iterator[FastaRecord]:
     """Each record of a FASTA file in order, one sequence held at a time. The id is the
     header's first word; lines before the first header are ignored. A byte that is not
-    UTF-8 text fails its record only (an id shows it as \\xff)."""
+    UTF-8 text fails its record only (an id shows it as \\xff).
+
+    Raises:
+        ValueError: If the file is gzip-compressed (it holds no text header)
+    """
+    with open(file_path, "rb") as probe:
+        if probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC:
+            name = Path(file_path).name
+            plain = name.split(".")[0] or "sample"
+            raise ValueError(
+                f"{file_path} is gzip-compressed: decompress it (gunzip -c {name} > "
+                f"{plain}-decompressed.fasta) and classify the decompressed file"
+            )
     record: Optional[FastaRecord] = None
     parts: List[str] = []
     with open(file_path, encoding="utf-8", errors="surrogateescape") as handle:

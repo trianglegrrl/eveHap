@@ -8,6 +8,7 @@ note) before the first record was. Each record is now decoded on its own: record
 
 from __future__ import annotations
 
+import gzip
 import json
 from pathlib import Path
 
@@ -83,3 +84,14 @@ def test_an_id_holding_a_bad_byte_is_shown_once_escaped(tmp_path: Path) -> None:
     assert rows[0]["sample_id"] == "t\\xffwo"
     assert "sample 't\\xffwo': line 1:" in rows[0]["error"]
     assert "\\\\" not in rows[0]["error"] + result.stderr
+
+
+def test_a_gzip_compressed_fasta_says_so(tmp_path: Path) -> None:
+    """It said "No samples found" (review-r): the compressed bytes hold no '>' header."""
+    path = tmp_path / "gz.fasta"
+    path.write_bytes(gzip.compress(b">s1\n" + GENOME + b"\n"))
+    result = _run(path)
+    rows = json.loads(result.stdout)
+    assert result.exit_code == EXIT_INPUT_FAILED
+    assert rows[0]["status"] == "error"
+    assert "is gzip-compressed" in rows[0]["error"] and "gunzip" in rows[0]["error"]
