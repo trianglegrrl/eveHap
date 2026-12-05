@@ -1192,6 +1192,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - [ ] _Reminder (a-lows4, D1):_ the changelog must say every row now has a `tree` field (a
     TSV column directly after `method`, a JSON key, a text `Tree:` line), and that TSV
     readers who count columns past `method` must shift by one.
+  - [ ] _Reminder (a-lows5, review-w):_ the changelog must say a file written with `-o` (TSV,
+    JSON, text) now ends with exactly one newline, as stdout does; before, TSV and JSON files
+    had none, so `wc -l` counted one line fewer.
 - [ ] **L9** Bioconda recipe _(SR)_  
   Update for 1.0.0 and the licence after PyPI; extend its test beyond `--help` to one real classification.
 - [ ] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  

@@ -149,3 +149,17 @@ def test_a_symlink_loop_resolved_as_python_3_13_does_is_a_usage_error(
     result = _classify(tmp_path / "a")
     assert result.exit_code == USAGE_ERROR, result.output
     assert "loop of symbolic links" in result.output
+
+
+@pytest.mark.parametrize("output_format", ["tsv", "json", "text"])
+def test_a_file_written_with_o_ends_with_exactly_one_newline(
+    tmp_path: Path, output_format: str
+) -> None:
+    """review-w: a file written with -o had no final newline, though stdout has one;
+    ``wc -l`` undercounted it and ``cat a b`` joined two files' lines."""
+    output = tmp_path / f"out.{output_format}"
+    args = ["classify", RCRS_FASTA, RCRS_FASTA, "-q", "--output-format", output_format]
+    result = CliRunner().invoke(main, [*args, "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    text = output.read_text()
+    assert text.endswith("\n") and not text.endswith("\n\n")

@@ -155,7 +155,7 @@ process MERGE_RESULTS {
     script:
     """
     # Merge all TSV files, keeping header from first file only. awk ends each line with
-    # a newline, which a file written with -o lacks after its last row
+    # a newline, whether or not a file ends with one
     awk 'FNR > 1 || NR == 1' *.haplogroup.tsv > all_haplogroups.tsv
     """
 }

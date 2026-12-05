@@ -57,14 +57,15 @@ def _write_target(value: str) -> Path:
 
 
 def write_output(path: str, text: str) -> None:
-    """Write ``text`` to ``path``.
+    """Write ``text`` to ``path``, ending with exactly one newline, as stdout does
+    (review-w: a TSV or JSON file had none, so ``wc -l`` undercounted it).
 
     Raises:
         click.ClickException: If the file cannot be written (the message names it)
     """
     try:
         with open(path, "w") as handle:
-            handle.write(text)
+            handle.write(text.rstrip("\n") + "\n")
     except OSError as e:
         reason = e.strerror or str(e) or type(e).__name__
         raise click.ClickException(f"Could not write {path}: {reason}") from e
