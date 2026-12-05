@@ -173,3 +173,18 @@ def test_a_window_with_dense_variants_near_its_end_keeps_them(tmp_path: Path) ->
         (16189, "C"),
         (16209, "C"),
     }
+
+
+@pytest.mark.parametrize("code", ["N", "R"])
+def test_an_unread_base_near_a_fragment_end_does_not_lengthen_its_margin(
+    tmp_path: Path, code: str
+) -> None:
+    """N and ambiguity codes are not mismatches: one among the first MARGIN_SEED bases
+    leaves the margin where it was (review-t: counting it a mismatch survived, which
+    restarts the margin after it and drops up to MARGIN_SEED more positions)."""
+    start = 5000
+    clean = REF[start : start + FRAGMENT]
+    masked = clean[:3] + code + clean[4:-4] + code + clean[-3:]
+    assert _profile(tmp_path, masked).covered_positions == (
+        _profile(tmp_path, clean).covered_positions
+    )
