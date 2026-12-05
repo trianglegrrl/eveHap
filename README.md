@@ -155,6 +155,10 @@ evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 evehap download --outdir ./evehap_data/ --check-updates
 ```
 
+Each file is checked before it is saved: a reply that is cut short, empty, or not the
+file's format (an HTML error page, say) is refused and leaves no file. A failed resource
+does not stop the others; `download` then names the ones that failed and exits 1.
+
 ### info
 
 Show information about an input file.

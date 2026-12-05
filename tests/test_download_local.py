@@ -16,8 +16,8 @@ from evehap import downloads
 from evehap.cli import main
 
 BODY = b">rCRS\nACGT\n"
-#: A body over 1 MB, so the size line is printed: 1.5 MB
-LARGE_BODY = b"A" * (3 * 512 * 1024)
+#: A FASTA body over 1 MB, so the size line is printed: 1.5 MB
+LARGE_BODY = b">big\n" + b"A" * (3 * 512 * 1024)
 
 
 def _handler(
@@ -120,8 +120,8 @@ def test_a_truncated_body_is_reported_and_nothing_written(serve, tmp_path: Path)
     # an HTTPException that is not an OSError
     serve(_handler(_head_with(""), BODY, str(len(BODY) + 100)))
     result = _download(tmp_path)
-    assert result.exit_code == 0
-    assert "✗ Error: IncompleteRead" in result.stderr
+    assert result.exit_code == 1  # review-u: a failed download exits 1
+    assert f"the server sent {len(BODY)} of the {len(BODY) + 100} bytes" in result.stderr
     assert not (tmp_path / "rCRS.fasta").exists()
 
 

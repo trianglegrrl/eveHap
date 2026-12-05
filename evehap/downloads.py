@@ -5,9 +5,12 @@ and re-exports the names below.
 """
 
 import http.client
+import json
+import os
+import shlex
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import click
 
@@ -20,6 +23,9 @@ DATA_DIR = Path(__file__).parent / "data"
 DOWNLOAD_ERRORS = (OSError, http.client.HTTPException, ValueError)
 
 BYTES_PER_MB = 1024 * 1024
+
+#: Seconds to wait for the server before a download fails
+DOWNLOAD_TIMEOUT = 60
 
 # Download resources configuration
 # Note: 'dest' is relative path within the download directory
@@ -115,18 +121,87 @@ def _get_remote_metadata(url: str) -> dict:
         return {}
 
 
+def _content_length(value: Any) -> Optional[int]:
+    """A Content-Length header as a whole number; None if there is none or it is not
+    ASCII digits (``"\u00b2".isdigit()`` is True, but ``int`` refuses it)."""
+    text = "" if value is None else str(value).strip()
+    return int(text) if text.isascii() and text.isdigit() else None
+
+
 def _size_mb(metadata: dict) -> Optional[float]:
     """The size in MB from a HEAD reply's Content-Length; None if the server sent none
     or not a whole number (a download goes on without a size line)."""
-    length = metadata.get("content_length")
-    if length is None or not str(length).strip().isdigit():
-        return None
-    return int(length) / BYTES_PER_MB
+    length = _content_length(metadata.get("content_length"))
+    return None if length is None else length / BYTES_PER_MB
+
+
+class DownloadFailed(Exception):
+    """A download that arrived but is not the resource: cut short, empty, or another
+    format (an HTML error page served with 200)."""
+
+
+def _is_fasta(content: bytes) -> bool:
+    """A '>' header line first, then at least one line of sequence."""
+    lines = content.decode("utf-8", errors="replace").splitlines()
+    return (
+        bool(lines)
+        and lines[0].startswith(">")
+        and any(line.strip() and not line.startswith(">") for line in lines[1:])
+    )
+
+
+def _is_json(content: bytes) -> bool:
+    """Parses as JSON (``json.loads`` reads a UTF-8 BOM too)."""
+    try:
+        json.loads(content)
+    except ValueError:  # JSONDecodeError and UnicodeDecodeError both are
+        return False
+    return True
+
+
+def _is_csv(content: bytes) -> bool:
+    """Text whose first line has a comma and is not markup."""
+    first = content.decode("utf-8", errors="replace").lstrip().partition("\n")[0]
+    return "," in first and not first.startswith("<")
+
+
+#: What a resource's body must be, by its file's suffix: the check and the description
+#: the refusal gives. No resource is gzipped, so no gzip magic is checked.
+FORMAT_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
+    ".fasta": (_is_fasta, "a FASTA file (a '>' line, then sequence)"),
+    ".json": (_is_json, "a JSON file"),
+    ".csv": (_is_csv, "a CSV file (a header line with commas)"),
+}
+
+
+def _check_body(filename: str, content: bytes, declared: Optional[int]) -> None:
+    """Raise DownloadFailed if ``content`` is shorter than the ``declared`` length,
+    empty, or not the format FORMAT_CHECKS gives for ``filename``."""
+    if declared is not None and len(content) < declared:
+        raise DownloadFailed(f"the server sent {len(content)} of the {declared} bytes it announced")
+    if not content:
+        raise DownloadFailed("the server returned an empty file")
+    check = FORMAT_CHECKS.get(Path(filename).suffix)
+    if check is not None and not check[0](content):
+        raise DownloadFailed(
+            "the server returned something that is not the expected format: "
+            f"{filename} must be {check[1]}"
+        )
+
+
+def _write_atomically(dest: Path, content: bytes) -> None:
+    """Write ``content`` to a temporary file beside ``dest``, then move it into place:
+    a failed write never leaves a partial ``dest`` or replaces the one there."""
+    part = dest.with_name(f".{dest.name}.part")
+    try:
+        part.write_bytes(content)
+        os.replace(part, dest)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def _save_metadata(dest: Path, metadata: dict) -> None:
     """Save download metadata alongside the file."""
-    import json
     from datetime import datetime
 
     meta_file = dest.parent / f".{dest.name}.meta"
@@ -137,8 +212,6 @@ def _save_metadata(dest: Path, metadata: dict) -> None:
 
 def _load_metadata(dest: Path) -> Dict[str, Any]:
     """Load saved metadata for a file."""
-    import json
-
     meta_file = dest.parent / f".{dest.name}.meta"
     if meta_file.exists():
         with open(meta_file) as f:
@@ -229,119 +302,138 @@ def download(
         evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json
             --reference ./evehap_data/rCRS.fasta
     """
-    import urllib.error
-    import urllib.request
-
     download_dir = Path(outdir)
 
-    # List mode
     if list_resources:
-        click.echo("Available resources for download:\n")
-        for cat in ["reference", "phylotree"]:
-            click.echo(f"[{cat}]")
-            for name, info in DOWNLOAD_RESOURCES.items():
-                if info["category"] == cat:
-                    dest = download_dir / info["filename"]
-                    status = "✓" if dest.exists() else "✗"
-                    click.echo(f"  {status} {name}: {info['description']}")
-                    click.echo(f"      → {info['filename']}")
-            click.echo()
+        _list_resources(download_dir)
         return
-
-    # Determine which resources to download
-    if resource:
-        # Specific resources requested
-        resources_to_download = {
-            name: info for name, info in DOWNLOAD_RESOURCES.items() if name in resource
-        }
-        missing = set(resource) - set(resources_to_download.keys())
-        if missing:
-            click.echo(f"Error: Unknown resources: {', '.join(missing)}", err=True)
-            click.echo("", err=True)
-            click.echo("Use --list to see available resources:", err=True)
-            click.echo(f"  evehap download --outdir {outdir} --list", err=True)
-            sys.exit(1)
-    else:
-        # Filter by category
-        resources_to_download = {
-            name: info
-            for name, info in DOWNLOAD_RESOURCES.items()
-            if category == "all" or info["category"] == category
-        }
-
-    # Check updates mode
+    resources_to_download = _chosen_resources(resource, category, outdir)
     if check_updates:
-        click.echo(f"Checking for updates in {download_dir}...\n")
-        updates_available = []
-        for name, info in resources_to_download.items():
-            dest = download_dir / info["filename"]
-            if not dest.exists():
-                click.echo(f"  ✗ {name}: Not downloaded")
-                updates_available.append(name)
-            elif _check_update_available(dest, info["url"]):
-                click.echo(f"  ↑ {name}: Update available")
-                updates_available.append(name)
-            else:
-                click.echo(f"  ✓ {name}: Up to date")
-
-        if updates_available:
-            resources_arg = " --resource ".join(updates_available)
-            click.echo("\nTo update, run:")
-            click.echo(f"  evehap download --outdir {outdir} --resource {resources_arg} --force")
+        _check_updates(resources_to_download, download_dir, outdir)
         return
 
     # Ensure download directory exists
     download_dir.mkdir(parents=True, exist_ok=True)
 
-    # Download resources
-    downloaded_files = []
-    for name, info in resources_to_download.items():
+    # Download resources; one that fails does not stop the others
+    failed = [
+        name
+        for name, info in resources_to_download.items()
+        if not _download_one(name, info, download_dir / info["filename"], force)
+    ]
+    _print_summary(download_dir)
+    if failed:
+        click.echo(f"\nFailed: {', '.join(failed)}", err=True)
+        sys.exit(1)
+
+
+def _list_resources(download_dir: Path) -> None:
+    """``--list``: every resource by category, marked if it is in ``download_dir``."""
+    click.echo("Available resources for download:\n")
+    for cat in ["reference", "phylotree"]:
+        click.echo(f"[{cat}]")
+        for name, info in DOWNLOAD_RESOURCES.items():
+            if info["category"] == cat:
+                dest = download_dir / info["filename"]
+                status = "✓" if dest.exists() else "✗"
+                click.echo(f"  {status} {name}: {info['description']}")
+                click.echo(f"      → {info['filename']}")
+        click.echo()
+
+
+def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, Dict[str, str]]:
+    """The resources named with --resource, else those of --category; exit 1 naming any
+    unknown name."""
+    if not resource:
+        return {
+            name: info
+            for name, info in DOWNLOAD_RESOURCES.items()
+            if category == "all" or info["category"] == category
+        }
+    chosen = {name: info for name, info in DOWNLOAD_RESOURCES.items() if name in resource}
+    missing = set(resource) - set(chosen.keys())
+    if missing:
+        click.echo(f"Error: Unknown resources: {', '.join(missing)}", err=True)
+        click.echo("", err=True)
+        click.echo("Use --list to see available resources:", err=True)
+        click.echo(f"  evehap download --outdir {shlex.quote(outdir)} --list", err=True)
+        sys.exit(1)
+    return chosen
+
+
+def _check_updates(resources: Dict[str, Dict[str, str]], download_dir: Path, outdir: str) -> None:
+    """``--check-updates``: say which resources are missing or have a newer version, and
+    the command that fetches them."""
+    click.echo(f"Checking for updates in {download_dir}...\n")
+    updates_available = []
+    for name, info in resources.items():
         dest = download_dir / info["filename"]
-        url = info["url"]
+        if not dest.exists():
+            click.echo(f"  ✗ {name}: Not downloaded")
+            updates_available.append(name)
+        elif _check_update_available(dest, info["url"]):
+            click.echo(f"  ↑ {name}: Update available")
+            updates_available.append(name)
+        else:
+            click.echo(f"  ✓ {name}: Up to date")
+    if updates_available:
+        resources_arg = " --resource ".join(updates_available)
+        click.echo("\nTo update, run:")
+        click.echo(
+            f"  evehap download --outdir {shlex.quote(outdir)} --resource {resources_arg} "
+            "--force"
+        )
 
-        if dest.exists() and not force:
-            click.echo(f"✓ {name}: Already exists at {dest}")
-            downloaded_files.append((name, dest))
-            continue
 
-        click.echo(f"↓ Downloading {name}...")
-        click.echo(f"   {url}")
+def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> bool:
+    """Download one resource to ``dest`` (kept if it exists, unless ``force``), saying
+    how it went; False if it failed, and then ``dest`` is as it was."""
+    import urllib.error
+    import urllib.request
 
-        try:
-            # Get metadata first
-            remote_meta = _get_remote_metadata(url)
-            size_mb = _size_mb(remote_meta)
-            if size_mb is not None and size_mb > 1:
-                click.echo(f"   Size: {size_mb:.1f} MB")
-
-            with urllib.request.urlopen(url, timeout=60) as response:
+    if dest.exists() and not force:
+        click.echo(f"✓ {name}: Already exists at {dest}")
+        return True
+    url = info["url"]
+    click.echo(f"↓ Downloading {name}...")
+    click.echo(f"   {url}")
+    try:
+        remote_meta = _get_remote_metadata(url)
+        size_mb = _size_mb(remote_meta)
+        if size_mb is not None and size_mb > 1:
+            click.echo(f"   Size: {size_mb:.1f} MB")
+        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response:
+            declared = _content_length(response.headers.get("Content-Length"))
+            try:
                 content = response.read()
+            except http.client.IncompleteRead as e:  # cut short: _check_body says so
+                content = e.partial
+        _check_body(dest.name, content, declared)
+        _write_atomically(dest, content)
+        _save_metadata(dest, remote_meta)  # for update checking
+    except urllib.error.URLError as e:
+        click.echo(f"  ✗ Failed: {e}", err=True)
+        click.echo("     Check your network connection and try again.", err=True)
+        return False
+    except DownloadFailed as e:
+        click.echo(f"  ✗ Failed: {e}; nothing was saved", err=True)
+        return False
+    except DOWNLOAD_ERRORS as e:
+        click.echo(f"  ✗ Error: {e}", err=True)
+        return False
+    click.echo(f"  ✓ Downloaded ({len(content) / 1024:.1f} KB)")
+    return True
 
-            with open(dest, "wb") as f:
-                f.write(content)
 
-            # Save metadata for update checking
-            _save_metadata(dest, remote_meta)
-
-            click.echo(f"  ✓ Downloaded ({len(content) / 1024:.1f} KB)")
-            downloaded_files.append((name, dest))
-
-        except urllib.error.URLError as e:
-            click.echo(f"  ✗ Failed: {e}", err=True)
-            click.echo("     Check your network connection and try again.", err=True)
-        except DOWNLOAD_ERRORS as e:
-            click.echo(f"  ✗ Error: {e}", err=True)
-
-    # Show summary
+def _print_summary(download_dir: Path) -> None:
+    """Where the files are, and the classify command that uses them (paths quoted)."""
     click.echo(f"\nDownloaded to: {download_dir.absolute()}")
     click.echo("\nUse with classify:")
-
-    tree_file = download_dir / "mitoleaf_tree.json"
-    ref_file = download_dir / "rCRS.fasta"
-
-    if tree_file.exists() and ref_file.exists():
-        click.echo(f"  evehap classify sample.bam --tree {tree_file} " f"--reference {ref_file}")
-    elif tree_file.exists():
+    tree_file = shlex.quote(str(download_dir / "mitoleaf_tree.json"))
+    ref_file = shlex.quote(str(download_dir / "rCRS.fasta"))
+    if (download_dir / "mitoleaf_tree.json").exists() and (download_dir / "rCRS.fasta").exists():
+        click.echo(f"  evehap classify sample.bam --tree {tree_file} --reference {ref_file}")
+    elif (download_dir / "mitoleaf_tree.json").exists():
         click.echo(f"  evehap classify sample.bam --tree {tree_file}")
     else:
         click.echo("  evehap classify sample.bam  # bundled resources")
