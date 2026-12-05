@@ -45,6 +45,9 @@ PYSAM_DECODING_METHOD = "__next__"
 # AlignmentFile (Cython passes it as text: "pysam.libcalignmentfile.AlignmentFile.__dealloc__")
 PYSAM_DEALLOC = "AlignmentFile.__dealloc__"
 
+#: Held while ``_no_dealloc_report`` has the process's error hooks swapped
+_HOOKS_LOCK = threading.Lock()
+
 
 class _LookupOverride:
     """The process-wide REF_PATH/REF_CACHE override, shared by every open CRAM.
@@ -344,22 +347,29 @@ def _no_dealloc_report() -> Iterator[None]:
     Closing failed", "Exception ignored in: ... AlignmentFile.__dealloc__" and a
     traceback before the plain message). Cython prints such an error twice: through
     sys.excepthook, then sys.unraisablehook. The opening error itself is raised; any
-    other unraisable error is reported as before."""
-    previous_unraisable, previous_except = sys.unraisablehook, sys.excepthook
+    other unraisable error is reported as before.
 
-    def unraisable_hook(unraisable: Any) -> None:
-        if PYSAM_DEALLOC not in repr(unraisable.object):
-            previous_unraisable(unraisable)
+    The hooks are the process's: one thread swaps them at a time (_HOOKS_LOCK), so two
+    threads opening BAMs at once cannot leave them replaced for good, and they drop
+    only what the opening thread reports (review-y)."""
+    with _HOOKS_LOCK:
+        previous_unraisable, previous_except = sys.unraisablehook, sys.excepthook
+        opening = threading.get_ident()
 
-    def except_hook(kind: Any, value: BaseException, tb: Any) -> None:
-        if not isinstance(value, OSError):
-            previous_except(kind, value, tb)
+        def unraisable_hook(unraisable: Any) -> None:
+            ours = threading.get_ident() == opening
+            if not ours or PYSAM_DEALLOC not in repr(unraisable.object):
+                previous_unraisable(unraisable)
 
-    sys.unraisablehook, sys.excepthook = unraisable_hook, except_hook
-    try:
-        yield
-    finally:
-        sys.unraisablehook, sys.excepthook = previous_unraisable, previous_except
+        def except_hook(kind: Any, value: BaseException, tb: Any) -> None:
+            if threading.get_ident() != opening or not isinstance(value, OSError):
+                previous_except(kind, value, tb)
+
+        sys.unraisablehook, sys.excepthook = unraisable_hook, except_hook
+        try:
+            yield
+        finally:
+            sys.unraisablehook, sys.excepthook = previous_unraisable, previous_except
 
 
 @contextmanager
