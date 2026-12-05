@@ -7,9 +7,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner, Result
 
 from evehap.cli import main
+from evehap.inputs import _echo_result
+from evehap.output.result import HaplogroupResult
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
 
@@ -74,3 +77,19 @@ def test_the_output_file_is_named_on_stderr(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.stderr
     assert f"Results written to: {out}" in result.stderr.splitlines()
     assert json.loads(out.read_text())[0]["status"] == "ok"
+
+
+def test_each_input_is_named_as_it_is_processed(tmp_path: Path) -> None:
+    hsd = _hsd(tmp_path)
+    result = _run(str(hsd))
+    assert result.exit_code == 0, result.stderr
+    assert f"Processing: {hsd}" in result.stderr.splitlines()
+
+
+def test_the_damage_count_has_thousands_separators(capsys: pytest.CaptureFixture) -> None:
+    result = HaplogroupResult(
+        sample_id="s1", haplogroup="H1", damage_filtered=True, damage_masked_bases=12345
+    )
+    _echo_result(result)
+    lines = capsys.readouterr().err.splitlines()
+    assert "  Damage filter: 12,345 terminal read bases ignored" in lines

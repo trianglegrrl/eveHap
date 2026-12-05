@@ -5,6 +5,8 @@ raw htslib line is printed, and htslib's verbosity is restored after every read.
 
 from __future__ import annotations
 
+import errno
+import gzip
 import json
 from pathlib import Path
 
@@ -12,8 +14,9 @@ import pysam
 import pytest
 from click.testing import CliRunner
 
-from evehap.adapters.vcf import VCFAdapter
+from evehap.adapters.vcf import VCFAdapter, _open_vcf
 from evehap.cli import BUNDLED_REFERENCE, main
+from evehap.inputs import file_error_reason
 
 HEAD = (
     "##fileformat=VCFv4.2\n##contig=<ID=chrM,length=16569>\n"
@@ -141,3 +144,26 @@ def test_htslib_verbosity_is_restored_after_a_read(tmp_path: Path, text: str) ->
             assert pysam.get_verbosity() == CALLER_VERBOSITY
     finally:
         pysam.set_verbosity(previous)
+
+
+def test_a_file_system_error_while_reading_is_raised_as_it_is(tmp_path: Path) -> None:
+    # An error with an errno is the file system's, not a malformed record
+    path = str(_plain(tmp_path, UNDECLARED_VCF))
+    with pytest.raises(OSError) as raised:
+        with _open_vcf(path):
+            raise OSError(errno.EIO, "Input/output error")
+    assert raised.type is OSError and raised.value.errno == errno.EIO
+
+
+def test_a_sample_named_twice_in_a_gzipped_vcf_is_named(tmp_path: Path) -> None:
+    twice = UNDECLARED_VCF.replace("\tS1\n", "\tS1\tS2\tS1\n")
+    path = tmp_path / "twice.vcf.gz"
+    path.write_bytes(gzip.compress(twice.encode()))
+    result = CliRunner().invoke(main, ["classify", str(path), "-q"])
+    assert result.exit_code == 1
+    assert "the VCF header names sample 'S1' more than once" in result.stdout
+
+
+def test_a_file_system_error_reads_as_its_reason() -> None:
+    error = PermissionError(errno.EACCES, "Permission denied", "/data/x.hsd")
+    assert file_error_reason(error) == "cannot be read: Permission denied"

@@ -107,14 +107,13 @@ class TestTreeTypeOption:
         # Should not complain about missing --tree
         assert "--tree is required" not in result.output.lower()
 
-    def test_reference_still_required(self, runner, sample_bam):
-        """Test that --reference is still required with --tree-type."""
-        runner.invoke(classify, [sample_bam, "--tree-type", "rcrs"])
-
-        # Should still require reference (or use a sensible default)
-        # This test verifies the transition behavior
-        # Note: We may auto-default reference based on tree-type
-        pass  # Placeholder - behavior TBD
+    @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+    def test_reference_defaults_to_the_bundled_rcrs(self, runner, tmp_path, tree_type):
+        """Without --reference, both trees use the bundled rCRS FASTA."""
+        hsd = str(write_hsd(tmp_path / "one.hsd", [("s1", haplotype(tree_type, "H1"))]))
+        result = runner.invoke(classify, [hsd, "--tree-type", tree_type])
+        assert result.exit_code == 0, result.output
+        assert "Using reference: rCRS.fasta" in result.stderr.splitlines()
 
 
 class TestTreeTypeIntegration:
