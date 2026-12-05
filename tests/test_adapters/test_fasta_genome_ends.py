@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from evehap.adapters.fasta import FASTAAdapter
+from evehap.adapters.fasta_junction import Column, _trusted_span
 from evehap.adapters.fasta_placement import ROTATED, place, reverse_complement
 from evehap.cli import BUNDLED_REFERENCE
 from evehap.core.profile import AlleleProfile
@@ -178,3 +179,13 @@ def test_a_genome_trimmed_at_its_start_is_not_rotated(tmp_path: Path, trim: int)
     profile = _profile(tmp_path, genome[trim:])
     assert ROTATED not in profile.input_warnings
     assert profile.get_allele(16569) == "G"
+
+
+def test_the_trusted_span_starts_where_its_first_anchor_run_starts() -> None:
+    """From the first base of the first ANCHOR_LENGTH matching bases in a row to the last
+    of the last (review-t: starting it at the run's end survived; no inserted base can
+    lie inside a run, so only this pins it)."""
+    junk = [Column(offset, 100, True, False, "A") for offset in range(3)]
+    run = [Column(offset, 98 + offset, False, True, "C") for offset in range(3, 3 + 25)]
+    assert _trusted_span([*junk, *run]) == (3, 27)
+    assert _trusted_span(junk) == (0, 2)
