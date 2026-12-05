@@ -98,6 +98,14 @@ def test_a_size_header_missing_or_not_a_number_still_downloads(
     assert "Error" not in result.output
 
 
+def test_a_size_header_under_1_mb_is_not_printed(serve, tmp_path: Path) -> None:
+    serve(_handler(_head_with(str(len(BODY))), BODY, str(len(BODY))))
+    result = _download(tmp_path)
+    assert result.exit_code == 0
+    assert "Size:" not in result.output
+    assert (tmp_path / "rCRS.fasta").read_bytes() == BODY
+
+
 def test_a_size_header_over_1_mb_is_printed(serve, tmp_path: Path) -> None:
     length = str(len(LARGE_BODY))
     serve(_handler(_head_with(length), LARGE_BODY, length))
