@@ -141,3 +141,26 @@ def test_an_undeclared_dp_is_warned_of_once_not_also_as_an_unusable_depth(
     warnings = [line for line in result.stderr.splitlines() if "DP" in line]
     assert len(warnings) == 1, result.stderr
     assert "not declared in the header" in warnings[0]
+
+
+@pytest.mark.parametrize(
+    ("dp_type", "number", "value", "named"),
+    [
+        ("String", "1", "a'b\"c", "FORMAT DP 'a'b\"c' is not a depth"),
+        ("Float", ".", "30,40", "FORMAT DP 30,40 is not a depth"),
+        ("Float", "1", "-5", "FORMAT DP -5 is not a depth"),
+    ],
+    ids=["text-with-quotes", "float-values", "float-below-zero"],
+)
+def test_a_dp_that_is_not_a_depth_is_named_as_the_file_wrote_it(
+    tmp_path: Path, dp_type: str, number: str, value: str, named: str
+) -> None:
+    """review-y: text was named as a Python repr (``'a\\'b"c'``), a Float as Python
+    prints it (``30.0,40.0``, ``-5.0``)."""
+    path = _vcf(tmp_path, dp_type, (value, value))
+    path.write_text(path.read_text().replace("ID=DP,Number=1", f"ID=DP,Number={number}"))
+    result = _classify(path)
+    assert result.exit_code == 0, result.stderr
+    warnings = [line for line in result.stderr.splitlines() if "DP" in line]
+    assert len(warnings) == 1, result.stderr
+    assert named in warnings[0]

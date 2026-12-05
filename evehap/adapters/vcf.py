@@ -94,8 +94,9 @@ class _SampleState:
     refused: Dict[int, Set[str]] = field(default_factory=dict)
     called: int = 0
     error: Optional[str] = None
-    #: The first FORMAT DP of the sample that is not a number, which is not used
-    odd_depth: Optional[Any] = None
+    #: The first FORMAT DP of the sample that is not a depth, which is not used, as the
+    #: warning names it (``_depth_as_written``)
+    odd_depth: Optional[str] = None
 
 
 class VCFAdapter(InputAdapter):
@@ -339,7 +340,7 @@ class VCFAdapter(InputAdapter):
             sample = record.samples[state.index]
             depth = sample.get("DP")
             if state.odd_depth is None and depth is not None and numeric_depth(depth) is None:
-                state.odd_depth = depth
+                state.odd_depth = _depth_as_written(record, state.index, depth)
             if self._read_sample(
                 record, sample, caller, state.profile, state.variant_positions, state.refused
             ):
@@ -593,18 +594,30 @@ def _depth_notes(
         return ()
     field = header.formats["DP"]
     return (
-        f"{file_path}: FORMAT DP {_as_written(odd)} is not a depth (one number of zero or "
+        f"{file_path}: FORMAT DP {odd} is not a depth (one number of zero or "
         f"more; the header declares DP Type={field.type}, Number={field.number}); it is not "
         "used",
     )
 
 
+def _depth_as_written(record: pysam.VariantRecord, index: int, depth: Any) -> str:
+    """The sample's FORMAT DP ``depth`` as the record writes it, text in quotes: ``30,40``,
+    not Python's ``30.0,40.0`` (review-y). From htslib's text of the record, which is the
+    file's except that a Float too large for 32 bits is ``inf``; ``_as_written`` if that
+    has no DP for the sample."""
+    columns = str(record).rstrip("\n").split("\t")
+    keys = columns[8].split(":") if len(columns) > 8 else []
+    values = columns[9 + index].split(":") if len(columns) > 9 + index else []
+    written = values[keys.index("DP")] if "DP" in keys[: len(values)] else _as_written(depth)
+    return f"'{written}'" if isinstance(depth, str) else written
+
+
 def _as_written(value: Any) -> str:
     """A FORMAT value as the VCF writes it: several values comma-separated (``.`` for a
-    missing one), text quoted, a number as it is; never a Python tuple (review-w)."""
+    missing one); never a Python tuple (review-w)."""
     if isinstance(value, tuple):
         return ",".join("." if item is None else str(item) for item in value)
-    return repr(value) if isinstance(value, str) else str(value)
+    return str(value)
 
 
 def _unopenable(file_path: str, error: Exception) -> str:
