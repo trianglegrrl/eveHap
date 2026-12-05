@@ -11,6 +11,7 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
+from evehap.core.mitoleaf_json import MAX_TREE_DEPTH, load_tree_json
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
 
@@ -120,6 +121,22 @@ def test_an_xml_tree_error_says_what_a_tree_must_be(tmp_path: Path, hsd: Path, t
     assert lines[0].endswith(
         "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
     )
+
+
+def test_a_tree_exactly_max_depth_deep_loads_and_one_deeper_is_refused(tmp_path: Path) -> None:
+    deepest, too_deep = tmp_path / "deepest.json", tmp_path / "too_deep.json"
+    deepest.write_text(_nested(MAX_TREE_DEPTH))
+    too_deep.write_text(_nested(MAX_TREE_DEPTH + 1))
+    assert load_tree_json(str(deepest))["name"] == "n1"
+    with pytest.raises(ValueError, match=f"nested deeper than {MAX_TREE_DEPTH} nodes"):
+        load_tree_json(str(too_deep))
+
+
+def test_of_two_bad_siblings_the_first_in_the_file_is_named(tmp_path: Path) -> None:
+    tree = tmp_path / "tree.json"
+    tree.write_text(json.dumps({"name": "L", "children": [7, "text"]}))
+    with pytest.raises(ValueError, match=r"^node children\[0\] is a number, not an object$"):
+        load_tree_json(str(tree))
 
 
 def test_a_good_json_tree_still_loads(tmp_path: Path, hsd: Path) -> None:

@@ -14,7 +14,9 @@ import pysam
 import pytest
 from click.testing import CliRunner
 
+from evehap.adapters.samples import SelectedSample
 from evehap.adapters.vcf import VCFAdapter, _open_vcf
+from evehap.adapters.vcf_text import record_fault
 from evehap.cli import BUNDLED_REFERENCE, main
 from evehap.inputs import file_error_reason
 
@@ -168,6 +170,46 @@ def test_two_samples_of_a_file_warn_once(tmp_path: Path) -> None:
     result = CliRunner().invoke(main, ["classify", str(path), "-q"])
     assert result.exit_code == 0, result.output
     assert result.stderr.count("'DP' is not declared") == 1
+
+
+def test_a_sites_only_vcf_with_sample_columns_on_a_record_is_not_faulted_for_them(
+    tmp_path: Path,
+) -> None:
+    """A header with no sample declares no sample count to check: extra columns on a
+    record are not the fault; the short record after it is."""
+    text = (
+        HEAD.replace('##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n', "")
+        + COLUMNS.replace("\tFORMAT", "")
+        + "\n"
+        + "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT\t1\n"
+        + "chrM\t263\t.\tA\n"
+    )
+    path = _plain(tmp_path, text)
+    assert record_fault(str(path)) == "line 5 (chrM:263): 4 columns where a record needs at least 8"
+
+
+def test_a_gzipped_vcf_cut_short_has_no_record_fault_found(tmp_path: Path) -> None:
+    """The text ends early (EOFError): no fault is named rather than an error raised."""
+    records = "".join(
+        f"chrM\t{pos}\t.\tA\tG\t.\tPASS\t.\tGT\t1\t1\t1\t1\t1\n" for pos in range(1, 3000)
+    )
+    data = gzip.compress((HEAD + COLUMNS + FIVE_SAMPLES + records).encode())
+    path = tmp_path / "cut.vcf.gz"
+    path.write_bytes(data[: len(data) // 2])
+    assert record_fault(str(path)) is None
+
+
+def test_a_sample_that_cannot_be_classified_still_carries_the_files_notes(
+    tmp_path: Path,
+) -> None:
+    """The notes reach stderr from whichever sample comes first, so a sample with an
+    error must carry them too (htslib refuses a VCF naming a sample twice, so such a
+    sample is built here)."""
+    path = _plain(tmp_path, UNDECLARED_VCF)
+    adapter = VCFAdapter(reference_path=str(BUNDLED_REFERENCE))
+    (read,) = adapter._read_batch(str(path), [SelectedSample(0, "S1", "refused")])
+    assert read.error == "refused"
+    assert any("'DP' is not declared" in note for note in read.notes)
 
 
 @pytest.mark.parametrize(
