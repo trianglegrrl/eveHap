@@ -204,8 +204,9 @@ def _file_rows(
     """The rows of ``file_results``, before their ``input`` is set."""
     if not quiet:
         click.echo(f"Processing: {input_file}", err=True)
-    if Path(input_file).is_dir():  # before htslib, which would log its own line
-        yield _failed("", f"{input_file}: is a directory, not an input file")
+    unreadable = not_a_file(input_file)  # before htslib, which would log its own line
+    if unreadable is not None:
+        yield _failed("", f"{input_file}: {unreadable}")
         return
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
@@ -223,6 +224,18 @@ def _file_rows(
         reason = file_error_reason(e)
         message = reason if input_file in reason else f"{input_file}: {reason}"
         yield _failed("", message)
+
+
+def not_a_file(input_file: str) -> Optional[str]:
+    """Why ``input_file`` is not read: a directory, or not a regular file (a named pipe
+    or a device would block a reader waiting for data); None for a file. eveHap does not
+    read standard input."""
+    path = Path(input_file)
+    if path.is_dir():
+        return "is a directory, not an input file"
+    if not path.is_file():
+        return "not a regular file (a pipe, socket or device)"
+    return None
 
 
 def _warn_once(notes: Sequence[str], noted: frozenset) -> frozenset:

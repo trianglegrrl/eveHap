@@ -33,6 +33,7 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     classify_inputs,
     detect_format,
     get_adapter,
+    not_a_file,
     refuse_sample_id,
 )
 from evehap.output import damage_report
@@ -479,6 +480,10 @@ def info(input_file: str, reference: Optional[str]) -> None:
     Displays format, sample count, coverage, and other metadata.
     """
     path = Path(input_file)
+    unreadable = not_a_file(input_file)
+    if unreadable is not None:
+        click.echo(f"Error reading file: {input_file}: {unreadable}", err=True)
+        sys.exit(EXIT_INPUT_FAILED)
     if path.suffix.lower() == ".xml":
         _tree_info(path)
         return
