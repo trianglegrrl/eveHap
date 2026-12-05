@@ -68,6 +68,12 @@ QC_WARNINGS = {
         "tree knows (an outgroup or archaic sequence, another species, a mixture) - no "
         "haplogroup called"
     ),
+    "DAMAGE_SUSPECTED": (
+        "Refused as too far from the root (ROOT_TOO_DISTANT), but at least 80% of the "
+        "read sample's differences from the root are C>T or G>A, the changes ancient-DNA "
+        "damage makes, and the run did not use --damage-filter: rerun with --damage-filter "
+        "(and the matching --library-type)"
+    ),
     "ROOT_PARTLY_SHOWN": (
         "The call is the root, but only some of the sites that confirm it (sites of the "
         "branches just below it that their descendants keep) were observed: its confidence "

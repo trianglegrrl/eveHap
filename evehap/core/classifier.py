@@ -11,6 +11,9 @@ from functools import partial
 from typing import List, Optional, Tuple
 
 from evehap.core.backoff import (
+    ROOT_TOO_DISTANT,
+    Carries,
+    Placement,
     Rooting,
     damage_like_on_few_reads,
     place,
@@ -21,6 +24,7 @@ from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
 from evehap.core.reported import own_branch_evidence, placed_result, unplaced_result
+from evehap.core.root_damage import DAMAGE_SUSPECTED, damage_suspected
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
 from evehap.core.tree_spellings import Cluster, read_in_tree_notation, tree_clusters
@@ -164,7 +168,8 @@ class Classifier:
             too_distant,
         )
         if placement.node is None:
-            return unplaced_result(profile, placement)
+            result = unplaced_result(profile, placement)
+            return self._with_damage_hint(result, profile, placement, carries)
 
         node = placement.node
         score = dict(scores).get(node.haplogroup)
@@ -174,6 +179,23 @@ class Classifier:
             self.phylotree, rooting.parents, node.haplogroup, expected, carries, weak
         )
         return placed_result(profile, self.phylotree, placement, scores, score, own)
+
+    def _with_damage_hint(
+        self,
+        result: HaplogroupResult,
+        profile: AlleleProfile,
+        placement: Placement,
+        carries: Carries,
+    ) -> HaplogroupResult:
+        """``result`` with DAMAGE_SUSPECTED when the sample was refused as too far from
+        the root and its differences from it look like damage (TASKS.md A32)."""
+        root = self.phylotree.get_haplogroup(placement.stopped_at or "")
+        if placement.refusal != ROOT_TOO_DISTANT or root is None:
+            return result
+        states = sorted(self._scorer.expected_states(root))
+        if not damage_suspected(profile, carries, states):
+            return result
+        return replace(result, warnings=[*result.warnings, DAMAGE_SUSPECTED])
 
 
 def check_method(method: str) -> None:
