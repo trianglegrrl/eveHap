@@ -558,16 +558,16 @@ def _undeclared_notes(file_path: str, names: Sequence[str]) -> Tuple[str, ...]:
 def _depth_notes(
     file_path: str, states: Sequence[_SampleState], header: Any, undeclared: Sequence[str]
 ) -> Tuple[str, ...]:
-    """A warning naming the first FORMAT DP that is not one number (declared as text, or
-    as several values), which is not used; none if DP is undeclared, which
-    ``_undeclared_notes`` already says."""
+    """A warning naming the first FORMAT DP that is not a depth (text, several values, or
+    a number below zero, infinite or NaN), which is not used; none if DP is undeclared,
+    which ``_undeclared_notes`` already says."""
     odd = next((s.odd_depth for s in states if s.odd_depth is not None), None)
     if odd is None or "DP" in undeclared:
         return ()
     field = header.formats["DP"]
     return (
-        f"{file_path}: FORMAT DP {odd!r} is not one number (the header declares DP "
-        f"Type={field.type}, Number={field.number}); the depth is not used",
+        f"{file_path}: FORMAT DP {odd!r} is not a depth (one number of zero or more; the "
+        f"header declares DP Type={field.type}, Number={field.number}); it is not used",
     )
 
 

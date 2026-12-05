@@ -44,6 +44,7 @@ from evehap.output.result import (
     HaplogroupResult,
     backoff_text_lines,
     coverage_text,
+    finite_json,
     format_confidence,
     format_depth,
     one_line,
@@ -460,7 +461,8 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
         Formatted output string
     """
     if fmt == "json":
-        return json.dumps([r.to_dict() for r in results], indent=2)
+        rows = [finite_json(r.to_dict()) for r in results]
+        return json.dumps(rows, indent=2, allow_nan=False)
 
     elif fmt == "tsv":
         lines = [HaplogroupResult.tsv_header()]
@@ -526,8 +528,9 @@ def info(input_file: str, reference: Optional[str]) -> None:
         click.echo(f"Coverage: {coverage_text(profile.reported_coverage())}")
 
         mean_depth = profile.mean_depth()
-        if mean_depth:
-            click.echo(f"Mean depth: {format_depth(mean_depth)}x")
+        shown_depth = format_depth(mean_depth) if mean_depth else ""
+        if shown_depth:
+            click.echo(f"Mean depth: {shown_depth}x")
 
         variants = profile.get_variants()
         click.echo(f"Variants from reference: {len(variants)}")

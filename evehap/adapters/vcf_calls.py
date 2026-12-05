@@ -10,6 +10,7 @@ A record gives one of three answers for the sample:
   deletion or symbolic allele as the majority).
 """
 
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Optional, Sequence, Tuple
@@ -80,8 +81,12 @@ def whole_number(value: Any) -> Optional[int]:
 
 def numeric_depth(value: Any) -> Optional[float]:
     """A FORMAT DP as a depth: an int (Type=Integer) or a float (Type=Float, which some
-    callers write) is used as it is; anything else (text, a list, missing) is None."""
+    callers write) of zero or more is used as it is; anything else (text, a list, a
+    negative, infinite or NaN number, missing) is None (review-w: inf crashed the output
+    and nan printed as NaN, which is not JSON)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value < 0:
         return None
     return value
 

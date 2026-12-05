@@ -3,8 +3,9 @@
 Stub module - to be implemented.
 """
 
+import math
 from dataclasses import dataclass, field
-from decimal import ROUND_FLOOR, Decimal
+from decimal import ROUND_FLOOR, Decimal, localcontext
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:
@@ -101,6 +102,9 @@ COVERAGE_DECIMALS = 5
 #: never reaches it. Two decimals: a mean of whole read counts per position, so 0.01x
 #: is finer than any QC decision made on it.
 DEPTH_DECIMALS = 2
+#: Significant digits ``format_depth`` rounds with: the largest float has 309 digits
+#: before the point, and the default 28 made quantize raise for a depth of 1e29 or more
+DEPTH_DIGITS = 309 + DEPTH_DECIMALS
 
 # Haplogroup reported when no call can be made
 NO_CALL = "NA"
@@ -354,14 +358,33 @@ def coverage_text(coverage_fraction: Optional[float]) -> str:
 
 def format_depth(mean_depth: float) -> str:
     """A mean read depth as every output prints it: DEPTH_DECIMALS decimals, rounded down
-    (from its shortest decimal form, so 2.3 is 2.30, not 2.29)."""
+    (from its shortest decimal form, so 2.3 is 2.30, not 2.29); empty, as an unknown
+    depth is, for one that is not finite (review-w: inf raised and lost every row)."""
+    if not math.isfinite(mean_depth):
+        return ""
     step = Decimal(1).scaleb(-DEPTH_DECIMALS)
-    return str(Decimal(repr(mean_depth)).quantize(step, rounding=ROUND_FLOOR))
+    with localcontext() as context:
+        context.prec = DEPTH_DIGITS
+        return str(Decimal(repr(mean_depth)).quantize(step, rounding=ROUND_FLOOR))
 
 
 def _number(value: Optional[float], formatter: Callable[[float], str]) -> Optional[float]:
-    """``value`` for JSON, as ``formatter`` prints it, still a number; None stays None."""
-    return None if value is None else float(formatter(value))
+    """``value`` for JSON, as ``formatter`` prints it, still a number; None stays None,
+    and a value the formatter prints as nothing (one that is not finite) is None."""
+    shown = None if value is None else formatter(value)
+    return float(shown) if shown else None
+
+
+def finite_json(value: Any) -> Any:
+    """``value`` (a row's ``to_dict``, or a part of one) with every float that is not
+    finite replaced by None: JSON has no NaN or Infinity, and Python's writer prints them."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {key: finite_json(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [finite_json(item) for item in value]
+    return value
 
 
 #: Why a back-off that reached the root stopped there, for text output, by the warning

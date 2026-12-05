@@ -62,6 +62,43 @@ def test_a_dp_that_is_not_a_number_is_ignored_with_one_warning(tmp_path: Path) -
     assert [(row["status"], row["mean_depth"]) for row in rows] == [("ok", None), ("ok", None)]
     warnings = [line for line in result.stderr.splitlines() if "DP" in line]
     assert len(warnings) == 1
-    assert "'deep'" in warnings[0] and "not one number" in warnings[0]
+    assert "'deep'" in warnings[0] and "is not a depth" in warnings[0]
     assert "Type=String" in warnings[0]
     assert "depth.vcf" in warnings[0]
+
+
+def _strict_json(text: str) -> list:
+    """Parse ``text`` as JSON refusing NaN and Infinity, which JSON does not have."""
+
+    def refuse(constant: str) -> None:
+        raise ValueError(f"not JSON: {constant}")
+
+    return json.loads(text, parse_constant=refuse)
+
+
+@pytest.mark.parametrize("value", ["inf", "-inf", "nan", "-5.5"])
+def test_a_float_dp_that_is_not_a_depth_is_ignored_with_one_warning(
+    tmp_path: Path, value: str
+) -> None:
+    result = _classify(_vcf(tmp_path, "Float", (value, value)))
+    assert result.exit_code == 0, result.stderr
+    rows = _strict_json(result.stdout)
+    assert [(row["status"], row["mean_depth"]) for row in rows] == [("ok", None), ("ok", None)]
+    warnings = [line for line in result.stderr.splitlines() if "DP" in line]
+    assert len(warnings) == 1, result.stderr
+    assert "depth.vcf" in warnings[0] and "is not a depth" in warnings[0]
+
+
+def test_an_infinite_dp_in_one_file_loses_no_other_files_row(tmp_path: Path) -> None:
+    bad_dir, good_dir = tmp_path / "bad", tmp_path / "good"
+    bad_dir.mkdir()
+    good_dir.mkdir()
+    bad = _vcf(bad_dir, "Float", ("inf", "inf"))
+    good = _vcf(good_dir, "Integer", ("30", "12"))
+    result = CliRunner().invoke(
+        main, ["classify", str(bad), str(good), "-q", "--output-format", "tsv"]
+    )
+    assert result.exit_code == 0, result.stderr
+    header, *rows = (line.split("\t") for line in result.stdout.splitlines())
+    depths = [(row[header.index("input")], row[header.index("depth")]) for row in rows]
+    assert depths == [(str(bad), ""), (str(bad), ""), (str(good), "30.00"), (str(good), "12.00")]
