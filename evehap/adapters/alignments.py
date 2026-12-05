@@ -12,6 +12,7 @@ own contig name in a temporary directory.
 import hashlib
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import traceback
@@ -39,6 +40,10 @@ PYSAM_FRAME = "pysam/"
 # file") is a decoding error. One raised elsewhere in pysam, such as opening another file
 # in the caller's block (FastaFile._open), is not.
 PYSAM_DECODING_METHOD = "__next__"
+
+# What pysam names, in the unraisable error it reports, the method that frees an
+# AlignmentFile (Cython passes it as text: "pysam.libcalignmentfile.AlignmentFile.__dealloc__")
+PYSAM_DEALLOC = "AlignmentFile.__dealloc__"
 
 
 class _LookupOverride:
@@ -316,7 +321,8 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
     """
     previous = pysam.set_verbosity(HTSLIB_SILENT)
     try:
-        handle = pysam.AlignmentFile(path, "r")
+        with _no_dealloc_report():
+            handle = pysam.AlignmentFile(path, "r")
     except (OSError, ValueError) as e:
         if isinstance(e, OSError) and e.errno is not None:
             raise
@@ -329,6 +335,31 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
         pysam.set_verbosity(previous)
     with handle:
         yield handle
+
+
+@contextmanager
+def _no_dealloc_report() -> Iterator[None]:
+    """Drop the error pysam raises freeing an AlignmentFile it failed to open (review-w:
+    a BAM cut inside its header but given an end-of-file marker printed "OSError: ...
+    Closing failed", "Exception ignored in: ... AlignmentFile.__dealloc__" and a
+    traceback before the plain message). Cython prints such an error twice: through
+    sys.excepthook, then sys.unraisablehook. The opening error itself is raised; any
+    other unraisable error is reported as before."""
+    previous_unraisable, previous_except = sys.unraisablehook, sys.excepthook
+
+    def unraisable_hook(unraisable: Any) -> None:
+        if PYSAM_DEALLOC not in repr(unraisable.object):
+            previous_unraisable(unraisable)
+
+    def except_hook(kind: Any, value: BaseException, tb: Any) -> None:
+        if not isinstance(value, OSError):
+            previous_except(kind, value, tb)
+
+    sys.unraisablehook, sys.excepthook = unraisable_hook, except_hook
+    try:
+        yield
+    finally:
+        sys.unraisablehook, sys.excepthook = previous_unraisable, previous_except
 
 
 @contextmanager
