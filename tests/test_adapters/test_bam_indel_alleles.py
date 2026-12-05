@@ -196,3 +196,75 @@ def test_a_read_spanning_the_run_shows_no_insertion_there(tmp_path: Path):
     reads = [(16100, ref[16099:16188]), (16150, ref[16149:16249])]
     profile = BAMAdapter().extract_profile(_gapless(tmp_path / "s.bam", reads))
     assert profile.inserted_bases(16188) == ""
+
+
+# --- what the surviving mutants of the code above changed ---
+
+
+def test_a_run_shorter_than_the_majority_by_less_lacks_the_runs_last_bases(tmp_path: Path):
+    """Most reads lack two of the Cs at 16184-16188, some only one: both lack 16188."""
+    spellings = [_columns(_hap(deletions=[16187, 16188]), False)] * 7
+    spellings += [_columns(_hap(deletions=[16188]), False)] * 3
+    profile = BAMAdapter().extract_profile(_local(tmp_path / "d.bam", spellings * 3, 16100))
+    assert profile.get_allele(16188) == "-"
+    assert _near(profile, 16170, 16210) == {16187}
+
+
+def test_the_read_end_filter_drops_a_deletion_two_bases_from_a_read_end(tmp_path: Path):
+    """Reads from 247 deleting 249 (their third base), and reads without the deletion."""
+    ref = rcrs_sequence()
+    deleting = [(247, ref[246:248] + ref[249:347])] * 10
+    windows = [[(247, ref[246]), (248, ref[247]), (249, None)] for _ in deleting]
+    windows = [w + [(250 + k, b) for k, b in enumerate(ref[249:347])] for w in windows]
+    windows += [[(150 + k, b) for k, b in enumerate(ref[149:289])]] * 10
+    path = _write(tmp_path / "d.bam", windows)
+    assert BAMAdapter().extract_profile(path).heteroplasmic_sites != {}
+    filtered = BAMAdapter(filter_read_ends=True, read_end_length=3).extract_profile(path)
+    assert filtered.get_allele(249) == "A" and filtered.heteroplasmic_sites == {}
+
+
+def test_a_short_read_inside_a_run_does_not_hide_a_read_spanning_it(tmp_path: Path):
+    ref = rcrs_sequence()
+    reads = [(16100, ref[16099:16249]), (16185, ref[16184:16187])]
+    profile = BAMAdapter().extract_profile(_gapless(tmp_path / "s.bam", reads))
+    assert profile.inserted_bases(16188) == ""
+
+
+def test_a_read_skipping_a_run_says_nothing_about_an_insertion_in_it(tmp_path: Path):
+    ref = rcrs_sequence()
+    path = tmp_path / "n.bam"
+    with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
+        for k, (start, cigar, bases) in enumerate(
+            [
+                (16099, [(0, 70), (3, 30), (0, 60)], ref[16099:16169] + ref[16199:16259]),
+                (16119, [(0, 69)], ref[16119:16188]),
+            ]
+        ):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.query_sequence = f"r{k}", bases
+            read.reference_id, read.reference_start = 0, start
+            read.mapping_quality, read.cigartuples = 60, cigar
+            read.query_qualities = pysam.qualitystring_to_array("I" * len(bases))
+            out.write(read)
+    pysam.index(str(path))
+    profile = BAMAdapter().extract_profile(str(path))
+    assert profile.get_allele(16188) == "C"
+    assert profile.inserted_bases(16188) is None
+
+
+def test_reads_failing_the_read_filters_carry_no_indel(tmp_path: Path):
+    """Secondary and low mapping quality reads deleting 249 beside ten reads that do not."""
+    spellings = [_columns(_hap(deletions=[249]), False)] * 4 + [_columns(_hap(), False)] * 10
+    path = Path(_local(tmp_path / "d.bam", spellings, 150))
+    kept = tmp_path / "f.bam"
+    with (
+        pysam.AlignmentFile(str(path)) as bam,
+        pysam.AlignmentFile(str(kept), "wb", template=bam) as out,
+    ):
+        for k, read in enumerate(bam):
+            if read.cigartuples and len(read.cigartuples) > 1:
+                read.is_secondary, read.mapping_quality = k % 2 == 0, 5
+            out.write(read)
+    pysam.index(str(kept))
+    profile = BAMAdapter().extract_profile(str(kept))
+    assert profile.get_allele(249) == "A" and profile.heteroplasmic_sites == {}
