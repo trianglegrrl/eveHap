@@ -190,6 +190,13 @@ def test_a_record_with_too_few_bases_is_read_as_given() -> None:
     assert _refused(_random(MIN_CHECKED_BASES, 3))
 
 
+def test_the_fewest_bases_judged_is_the_measured_50() -> None:
+    """Pinned as a number (review-t: 30 for MIN_CHECKED_BASES survived, as the test above
+    moves with it): 49 random bases and an N are read as given, 50 random bases refused."""
+    assert place(_random(49, 3) + "N", REF).warnings == ()
+    assert _refused(_random(50, 3))
+
+
 def _half_reference(matching: int) -> str:
     """``matching`` bases of rCRS (fewer than MIN_ANCHORS anchors), then random bases up
     to 56 in all; the seed is one where the best local alignment is the rCRS stretch."""
