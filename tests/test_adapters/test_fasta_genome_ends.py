@@ -135,3 +135,20 @@ def test_junk_before_a_rotated_genome_is_not_read_as_variants(tmp_path: Path, ju
     profile = _profile(tmp_path, record)
     _assert_reads_like(profile, _profile(tmp_path, genome))
     assert ROTATED in profile.input_warnings
+
+
+def _junk(count: int, seed: int) -> str:
+    return "".join(random.Random(seed).choice("ACGT") for _ in range(count))
+
+
+@pytest.mark.parametrize("turn", [False, True], ids=["forward", "reverse-complement"])
+@pytest.mark.parametrize("junk", [1, 2, 13, 40])
+def test_junk_after_a_genome_is_not_an_insertion(tmp_path: Path, junk: int, turn: bool) -> None:
+    """Junk after a genome that starts at the origin was read as bases inserted after
+    16569 (review-t): it is now cut like junk anywhere else, and unobserved."""
+    genome = _planted("H1")
+    record = genome + _junk(junk, junk)
+    profile = _profile(tmp_path, reverse_complement(record) if turn else record)
+    assert 16569 not in profile.insertions
+    assert sorted(profile.get_variants()) == sorted(_profile(tmp_path, genome).get_variants())
+    assert ROTATED not in profile.input_warnings

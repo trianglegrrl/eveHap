@@ -148,12 +148,16 @@ def place(sequence: str, reference: str) -> Placement:
 def _cut_genome(
     read: str, anchors: List[Tuple[int, int]], reference_length: int, warnings: Tuple[str, ...]
 ) -> Placement:
-    """A complete genome whose first agreeing anchor puts its start at the origin, as
-    given; any other cut at its agreeing anchor nearest the middle of the reference
-    (the same anchor however the record is rotated, and far from the origin)."""
+    """A complete genome whose first agreeing anchor puts its start at the origin and
+    whose last leaves no more bases after it than the reference has, as given; any other
+    (rotated, or with bases before or after the genome) cut at its agreeing anchor
+    nearest the middle of the reference (the same anchor however the record is rotated,
+    and far from the origin)."""
     agreeing = _agreeing(anchors, reference_length)
     first_index, first_ref = agreeing[0]
-    if first_ref == first_index % reference_length:
+    last_index, last_ref = agreeing[-1]
+    runs_on = len(read) - last_index > reference_length - last_ref
+    if first_ref == first_index % reference_length and not runs_on:
         return Placement(read, 0, warnings)
     middle = reference_length // 2
     cut, start = min(agreeing, key=lambda anchor: abs(anchor[1] - middle))

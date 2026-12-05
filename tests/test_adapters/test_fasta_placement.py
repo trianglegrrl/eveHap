@@ -120,10 +120,11 @@ def test_a_rotated_genome_keeps_its_insertions_where_they_are(tmp_path: Path, sh
 
 @pytest.mark.parametrize(
     "record",
-    [REF[:-30], REF + "TTGCA", REF[3000:5000] + REF[4970:6000]],
-    ids=["trimmed-end", "junk-suffix", "duplication"],
+    [REF[:-30], REF[3000:5000] + REF[4970:6000]],
+    ids=["trimmed-end", "duplication"],
 )
 def test_a_record_starting_at_its_start_is_read_as_given(record: str) -> None:
+    """(A genome with junk after it is cut like any other: test_fasta_genome_ends.py.)"""
     assert place(record, REF) == (record, 0, (), None)
 
 
