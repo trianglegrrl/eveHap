@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pysam
@@ -55,32 +55,57 @@ def variant_alleles(hap: Haplotype) -> tuple[tuple[int, str, str], ...]:
     return tuple(sorted(alleles))
 
 
-def left_aligned_deletion(first: int, last: int) -> VcfRecord:
+def left_aligned_deletion(
+    first: int, last: int, blocked: frozenset[int] = frozenset()
+) -> VcfRecord:
     """The deletion of rCRS ``first..last`` shifted as far left as the sequence allows,
-    as a normalising variant caller (``bcftools norm``) would write it."""
+    as a normalising variant caller (``bcftools norm``) would write it. It does not take
+    in a ``blocked`` position (the sample's own substitution or insertion anchor there):
+    the sample's sequence is the reference's only up to it."""
     ref = rcrs_sequence()
-    while first > 2 and ref[first - 2] == ref[last - 1]:
+    while first > 2 and first - 1 not in blocked and ref[first - 2] == ref[last - 1]:
         first, last = first - 1, last - 1
     anchor = first - 1
     return VcfRecord(anchor, ref[anchor - 1 : last], ref[anchor - 1], ("1",))
 
 
-def left_aligned_insertion(anchor: int, bases: str) -> VcfRecord:
+def left_aligned_insertion(
+    anchor: int, bases: str, blocked: frozenset[int] = frozenset()
+) -> VcfRecord:
     """The insertion of ``bases`` after rCRS ``anchor`` moved as far left as the sequence
-    allows (rotating the bases), anchored on the base before it, as ``bcftools norm`` writes."""
+    allows (rotating the bases), anchored on the base before it, as ``bcftools norm`` writes.
+    It does not take in, or come to rest after, a ``blocked`` position (substituted or
+    deleted)."""
     ref = rcrs_sequence()
-    while anchor > 1 and ref[anchor - 1] == bases[-1]:
+    while anchor > 1 and not {anchor, anchor - 1} & blocked and ref[anchor - 1] == bases[-1]:
         bases, anchor = bases[-1] + bases[:-1], anchor - 1
     return VcfRecord(anchor, ref[anchor - 1], ref[anchor - 1] + bases, ("1",))
 
 
 def left_aligned_records(hap: Haplotype) -> tuple[VcfRecord, ...]:
-    """The haplotype's records with every insertion and deletion left-aligned."""
+    """The haplotype's records with every insertion and deletion left-aligned across the
+    positions where the sample is the reference, so the file spells the node's sequence
+    (a deletion does not move across the sample's substitution: L0d2b1b's 15944d stays
+    beside its 15941C). A substitution at an indel's anchor is written in that record."""
     ref = rcrs_sequence()
-    records = [VcfRecord(pos, ref[pos - 1], alt, ("1",)) for pos, alt in hap.substitutions]
-    records += [left_aligned_deletion(first, last) for first, last in deletion_runs(hap.deletions)]
-    records += [left_aligned_insertion(pos, bases) for pos, bases in hap.insertions]
-    return tuple(records)
+    subs = dict(hap.substitutions)
+    anchors = frozenset(pos for pos, _ in hap.insertions)
+    indels = [
+        left_aligned_deletion(first, last, frozenset(subs) | anchors)
+        for first, last in deletion_runs(hap.deletions)
+    ]
+    indels += [
+        left_aligned_insertion(pos, bases, frozenset(subs) | frozenset(hap.deletions))
+        for pos, bases in hap.insertions
+    ]
+    merged = [replace(r, alt=subs[r.pos] + r.alt[1:]) if r.pos in subs else r for r in indels]
+    taken = {r.pos for r in merged}
+    plain = [
+        VcfRecord(pos, ref[pos - 1], alt, ("1",))
+        for pos, alt in hap.substitutions
+        if pos not in taken
+    ]
+    return tuple(sorted([*plain, *merged], key=lambda r: (r.pos, len(r.ref))))
 
 
 def haplotype_records(hap: Haplotype, genotype: str = "1") -> tuple[VcfRecord, ...]:
