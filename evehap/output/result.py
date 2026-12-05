@@ -344,8 +344,8 @@ TSV_COLUMNS = (
 
 
 #: TSV columns printed as typed, only tabs and line breaks replaced (``as_typed_line``):
-#: a path keeps its runs of spaces (review-w)
-AS_TYPED_COLUMNS = frozenset({"tree"})
+#: a path or a sample name keeps its runs of spaces, as JSON does (review-w, review-y)
+AS_TYPED_COLUMNS = frozenset({"input", "sample_id", "tree"})
 
 #: What ``str.splitlines`` breaks a line at, and a tab: each becomes one space
 _LINE_BREAK_OR_TAB = re.compile("[\t\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")

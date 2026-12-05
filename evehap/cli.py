@@ -475,7 +475,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
         lines = []
         for r in results:
             named = (("Input", r.input), ("Sample", r.sample_id))
-            lines.extend(f"{k}: {one_line(v)}" for k, v in named if v)
+            lines.extend(f"{k}: {as_typed_line(v)}" for k, v in named if v)
             tree_text = f"  Tree: {as_typed_line(r.tree)}"
             if r.status == STATUS_ERROR:
                 lines.extend(
