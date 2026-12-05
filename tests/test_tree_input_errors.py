@@ -57,6 +57,22 @@ BAD_TREES: dict[str, tuple[str, str]] = {
         json.dumps({"HG": "73G", "children": [{"HG": "263G"}]}),
         "holds no haplogroups",
     ),
+    "unnamed-node": (
+        json.dumps({"name": "L", "children": [{"name": "A"}, {"HG": "263G"}, {"HG": "750G"}]}),
+        "node children[1] has no 'name'",
+    ),
+    "blank-name": (
+        json.dumps({"name": "L", "children": [{"name": " "}]}),
+        "node children[0] has no 'name'",
+    ),
+    "unnamed-top-node": (
+        json.dumps({"HG": "73G", "children": [{"name": "A"}]}),
+        "the top node has no 'name'",
+    ),
+    "node-named-root": (
+        json.dumps({"name": "L", "children": [{"name": "root"}]}),
+        "node children[0] is named 'root'",
+    ),
     "duplicate-name": (
         json.dumps(
             {

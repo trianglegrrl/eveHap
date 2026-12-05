@@ -1,10 +1,12 @@
 """Reading a mitoLeaf JSON tree file: what is wrong with one that is not a tree, in plain
 words (TASKS.md B12).
 
-A mitoLeaf node is an object with optional ``name`` and ``HG`` (text) and ``children``
-(a list of nodes). A haplogroup is a named node: a tree must have one, and no name twice. A file that is a list, a scalar, a node of the wrong type or nested
-too deeply gave Python's own message (``'list' object has no attribute 'get'``) or hit
-the recursion limit; ``load_tree_json`` checks the whole tree first, without recursion.
+A mitoLeaf node is an object with ``name`` and optional ``HG`` (text) and ``children``
+(a list of nodes). Every node is a haplogroup, named once; ``root`` is reserved for the
+root eveHap adds above the tree. A file that is a list, a scalar, a node of the wrong
+type or nested too deeply gave Python's own message (``'list' object has no attribute
+'get'``) or hit the recursion limit; ``load_tree_json`` checks the whole tree first,
+without recursion.
 """
 
 import json
@@ -28,6 +30,10 @@ JSON_TYPE_NAMES = {
 
 #: Fields of a node that hold text
 TEXT_FIELDS = ("name", "HG")
+
+#: The name of the root ``Phylotree.load_mitoleaf`` adds above the tree's top node: a
+#: node of that name would take its place among the tree's nodes (review-w)
+RESERVED_NAME = "root"
 
 
 def load_tree_json(path: str) -> dict:
@@ -69,7 +75,7 @@ def _tree_fault(top: dict) -> Optional[str]:
     pending: List[Tuple[Any, str, int]] = [(top, "", 1)]
     while pending:
         node, where, depth = pending.pop()
-        label = f"node {where}" if where else "the top node"
+        label = _label(where)
         if not isinstance(node, dict):
             return f"{label} is {_kind(node)}, not an object"
         if depth > MAX_TREE_DEPTH:
@@ -86,22 +92,40 @@ def _tree_fault(top: dict) -> Optional[str]:
     return None
 
 
+def _label(where: str) -> str:
+    """How a message names the node at ``where`` (its path of children indices)."""
+    return f"node {where}" if where else "the top node"
+
+
 def _names_fault(top: dict) -> Optional[str]:
-    """What is wrong with the names of a tree whose shape is right (``_tree_fault``): no
-    node named, or a name given twice (the first repeated, in file order); None if
-    nothing. A repeated name would replace the earlier node's place in the tree."""
+    """What is wrong with the names of a tree whose shape is right (``_tree_fault``), in
+    file order: a name given twice or the reserved name, else no node named, else the
+    first node without a name (blank counts); None if nothing. A repeated name would
+    replace the earlier node's place in the tree; nodes without one all became the
+    haplogroup ``unknown`` (review-w)."""
     seen: Set[str] = set()
-    pending = [top]
+    unnamed: Optional[str] = None
+    pending: List[Tuple[dict, str]] = [(top, "")]
     while pending:
-        node = pending.pop()
+        node, where = pending.pop()
         name = node.get("name")
-        if name is not None:
-            if name in seen:
-                return f"the name {name!r} is given to more than one node"
+        if name is None or not name.strip():
+            unnamed = where if unnamed is None else unnamed
+        elif name == RESERVED_NAME:
+            return f"{_label(where)} is named {name!r}, which eveHap keeps for the tree's root"
+        elif name in seen:
+            return f"the name {name!r} is given to more than one node"
+        else:
             seen.add(name)
-        pending.extend(reversed(node.get("children", [])))
+        prefix = f"{where}." if where else ""
+        children = node.get("children", [])
+        pending.extend(
+            (child, f"{prefix}children[{i}]") for i, child in reversed(list(enumerate(children)))
+        )
     if not seen:
         return "the tree holds no haplogroups: no node has a 'name'"
+    if unnamed is not None:
+        return f"{_label(unnamed)} has no 'name': every node is a haplogroup and needs one"
     return None
 
 
