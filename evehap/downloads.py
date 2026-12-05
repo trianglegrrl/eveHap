@@ -181,6 +181,8 @@ def _json(content: bytes) -> Any:
         return json.loads(content)
     except ValueError:  # JSONDecodeError and UnicodeDecodeError both are
         return None
+    except RecursionError:  # nested deeper than Python's reader goes (review-y)
+        return None
 
 
 def _is_json(content: bytes) -> bool:
