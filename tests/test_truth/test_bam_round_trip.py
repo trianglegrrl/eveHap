@@ -12,10 +12,12 @@ default, about 2 minutes per tree on 16 cores). Before, of 6,110 rCRS-tree and 5
 RSRS-tree nodes, 1,194 and 959 were read differently at a tree site and 103 and 98 were
 called as another node.
 
-One node stays read differently: L1c2b1c (RSRS tree; its 5894d + 5899.1C is the same
-sequence as B6a's 5894C; called as itself), as from FASTA. The FASTA round trip's other
-exception, L2b3a*2, is read as itself from BAM: BWA's placement of its 15944.1C does not
-cross its 15945T.
+Two nodes stay read differently, as from FASTA: L1c2b1c (RSRS tree; its 5894d + 5899.1C
+is the same sequence as B6a's 5894C; called as itself) and L2b3a*2 (rCRS tree; the state
+the tree expects moves its 15944.1C past its own 15945T, so its sequence, read right, is
+called L2b3a). L2b3a*2 was read as itself from BAM while the reader stored each read's
+insertion where its CIGAR put it; it now reads each sequence across the region once, as
+FASTA does (``evehap.adapters.region_alleles``).
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ from tests.truth.writers import write_fasta, write_indexed_vcf
 
 DEPTH = 10
 # Node: its call
-SPELLED_TWO_WAYS_BY_THE_TREE = {"rcrs": {}, "rsrs": {"L1c2b1c": "L1c2b1c"}}
+SPELLED_TWO_WAYS_BY_THE_TREE = {"rcrs": {"L2b3a*2": "L2b3a"}, "rsrs": {"L1c2b1c": "L1c2b1c"}}
 
 
 def _bam_round_trip(tree_type: str, node: str) -> tuple[str, list[str]]:
