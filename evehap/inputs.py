@@ -31,6 +31,10 @@ LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
 BUNDLED_REFERENCE = Path(__file__).parent / "data" / "reference" / "rCRS.fasta"
 
 
+FASTA_SUFFIXES = (".fasta", ".fa", ".fna")
+GZIPPED_FASTA_SUFFIXES = tuple(f"{suffix}.gz" for suffix in FASTA_SUFFIXES)
+
+
 def detect_format(file_path: str) -> str:
     """Detect input file format from extension.
 
@@ -47,8 +51,8 @@ def detect_format(file_path: str) -> str:
         return "bam"
     elif suffix in (".vcf", ".bcf") or path.name.lower().endswith((".vcf.gz", ".vcf.bgz")):
         return "vcf"
-    elif suffix in (".fasta", ".fa", ".fna"):
-        return "fasta"
+    elif suffix in FASTA_SUFFIXES or path.name.lower().endswith(GZIPPED_FASTA_SUFFIXES):
+        return "fasta"  # a gzipped one is refused with how to decompress it
     elif suffix == ".hsd":
         return "hsd"
     elif suffix in (".txt", ".csv"):

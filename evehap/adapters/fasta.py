@@ -612,11 +612,11 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
     """
     with open(file_path, "rb") as probe:
         if probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC:
-            name = Path(file_path).name
-            plain = name.split(".")[0] or "sample"
+            path = Path(file_path)
+            plain = path.with_name(f"{path.name.split('.')[0] or 'sample'}-decompressed.fasta")
             raise ValueError(
-                f"{file_path} is gzip-compressed: decompress it (gunzip -c {name} > "
-                f"{plain}-decompressed.fasta) and classify the decompressed file"
+                f"{file_path} is gzip-compressed: decompress it (gunzip -c {file_path} > "
+                f"{plain}) and classify the decompressed file"
             )
     record: Optional[FastaRecord] = None
     parts: List[str] = []

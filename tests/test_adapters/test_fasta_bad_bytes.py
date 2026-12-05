@@ -95,3 +95,19 @@ def test_a_gzip_compressed_fasta_says_so(tmp_path: Path) -> None:
     assert result.exit_code == EXIT_INPUT_FAILED
     assert rows[0]["status"] == "error"
     assert "is gzip-compressed" in rows[0]["error"] and "gunzip" in rows[0]["error"]
+
+
+@pytest.mark.parametrize("name", ["gz.fasta.gz", "gz.fa.gz", "gz.fna.gz", "GZ.FASTA.GZ"])
+def test_a_compressed_fasta_named_so_says_how_to_decompress_it(tmp_path: Path, name: str) -> None:
+    """A .fasta.gz or .fa.gz said "Cannot detect format" (review-t); the command now
+    names the file as typed, in its own folder."""
+    path = tmp_path / "in" / name
+    path.parent.mkdir()
+    path.write_bytes(gzip.compress(b">s1\n" + GENOME + b"\n"))
+    error = json.loads(_run(path).stdout)[0]["error"]
+    stem = name.split(".")[0]
+    decompressed = tmp_path / "in" / f"{stem}-decompressed.fasta"
+    assert error == (
+        f"{path} is gzip-compressed: decompress it (gunzip -c {path} > {decompressed}) "
+        "and classify the decompressed file"
+    )
