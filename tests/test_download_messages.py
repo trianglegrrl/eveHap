@@ -9,9 +9,12 @@ from pathlib import Path
 
 import pytest
 
+from evehap import downloads
 from tests.test_download_bodies import serve  # noqa: F401  (a fixture)
-from tests.test_download_failures import _download
+from tests.test_download_failures import FASTA, _download
 
+#: Another rCRS body, saved by a second download of the same file
+OTHER_FASTA = b">other\nACGT\n"
 #: A tree whose first child has no name
 UNNAMED_CHILD = json.dumps({"name": "mt-MRCA", "children": [{"HG": "263G"}]}).encode()
 #: Deeper than Python's JSON reader can go
@@ -39,3 +42,41 @@ def test_a_json_body_nested_too_deeply_is_refused(
     assert result.exit_code == 1, result.output
     assert "not the expected format" in result.stderr
     assert not (tmp_path / filename).exists()
+
+
+class _SavesAnotherFirst:
+    """A response that, before its own body, lets a second download of the same file
+    run to the end: two downloads into one directory at once (review-y)."""
+
+    def __init__(self, dest: Path) -> None:
+        self._dest = dest
+        self._pieces = [FASTA]
+
+    def read1(self, size: int) -> bytes:
+        if self._pieces and not self._dest.exists():
+            downloads._save_body(self._dest, _Body(OTHER_FASTA), None)
+        return self._pieces.pop(0) if self._pieces else b""
+
+
+class _Body:
+    def __init__(self, body: bytes) -> None:
+        self._pieces = [body]
+
+    def read1(self, size: int) -> bytes:
+        return self._pieces.pop(0) if self._pieces else b""
+
+
+def test_two_downloads_of_one_file_at_once_both_succeed(tmp_path: Path) -> None:
+    """They shared one ``.part`` name: the second moved it into place under the first,
+    which then failed (4 of 8 parallel runs, review-y)."""
+    dest = tmp_path / "rCRS.fasta"
+    assert downloads._save_body(dest, _SavesAnotherFirst(dest), None) == len(FASTA)
+    assert dest.read_bytes() == FASTA
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]
+
+
+def test_the_temporary_file_is_removed_when_the_check_fails(tmp_path: Path) -> None:
+    dest = tmp_path / "rCRS.fasta"
+    with pytest.raises(downloads.DownloadFailed):
+        downloads._save_body(dest, _Body(b"<html>"), None)
+    assert list(tmp_path.iterdir()) == []

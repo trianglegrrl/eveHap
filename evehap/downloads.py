@@ -10,6 +10,7 @@ import os
 import shlex
 import sys
 import time
+import uuid
 from pathlib import Path
 from typing import Any, BinaryIO, Callable, Dict, List, Optional, Tuple
 
@@ -291,10 +292,12 @@ def _stream_body(response: Any, handle: BinaryIO, declared: Optional[int]) -> in
 def _save_body(dest: Path, response: Any, declared: Optional[int]) -> int:
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
     (``_check_body``), then move it into place; the bytes saved. A failure never
-    leaves a partial ``dest`` or replaces the one there."""
-    part = dest.with_name(f".{dest.name}.part")
+    leaves a partial ``dest`` or replaces the one there. The temporary file's name is
+    this download's own, so two downloads into one directory do not share it
+    (review-y); it is created with the permissions any new file gets."""
+    part = dest.with_name(f".{dest.name}.{uuid.uuid4().hex}.part")
     try:
-        with open(part, "wb") as handle:
+        with open(part, "xb") as handle:
             size = _stream_body(response, handle, declared)
         _check_body(dest.name, part.read_bytes(), declared)
         os.replace(part, dest)
