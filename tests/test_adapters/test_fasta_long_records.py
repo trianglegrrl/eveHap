@@ -16,7 +16,12 @@ import time
 import pytest
 
 from evehap.adapters import fasta_placement
-from evehap.adapters.fasta_placement import ANCHOR_LENGTH, MAX_JUDGED_BASES, place
+from evehap.adapters.fasta_placement import (
+    ANCHOR_LENGTH,
+    MAX_JUDGED_BASES,
+    MAX_JUDGED_LENGTH,
+    place,
+)
 from evehap.core.roots import rcrs_sequence
 from tests.truth.haplotype import haplotype
 
@@ -78,3 +83,33 @@ def test_a_sparsely_masked_genome_is_still_read() -> None:
     rng = random.Random(1)
     genome = "".join(b if rng.random() < 0.5 else "N" for b in haplotype("rcrs", "H1").sequence())
     assert place(genome, REF).warnings == ()
+
+
+def test_a_long_record_without_anchorable_stretches_is_refused_without_judging(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An N every 15 bases leaves no stretch that can hold an anchor, so the length cap
+    above did not apply and a 1-Mb record was judged for about 3 minutes. A record with
+    too few anchors and more than MAX_JUDGED_LENGTH bases is refused at once."""
+    judged: list[int] = []
+    monkeypatch.setattr(
+        fasta_placement, "_local_score", lambda sequence, reference: judged.append(0) or 0.0
+    )
+    step = 14
+    for length, judged_times in ((MAX_JUDGED_LENGTH, 2), (MAX_JUDGED_LENGTH + 1, 0)):
+        bases = _random(length - length // (step + 1), 4)
+        record = "N".join(bases[i : i + step] for i in range(0, len(bases), step))
+        record = (record + "N" * length)[:length]
+        judged.clear()
+        with pytest.raises(ValueError, match=NOT_MT):
+            place(record, REF)
+        assert len(judged) == judged_times
+
+
+def test_a_megabase_record_with_an_n_every_15_bases_is_refused_at_once() -> None:
+    bases = _random(1_000_000, 6)
+    record = "N".join(bases[i : i + 14] for i in range(0, len(bases), 14))
+    start = time.perf_counter()
+    with pytest.raises(ValueError, match=NOT_MT):
+        place(record, REF)
+    assert time.perf_counter() - start < REFUSAL_SECONDS

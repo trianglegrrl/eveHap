@@ -13,7 +13,8 @@ its first anchor giving the start. A complete genome that does not start at the 
 nearest the middle of the reference, so that its own start and end, wherever they lie,
 meet inside the alignment (``fasta_junction`` reads them there). A record with fewer
 than MIN_ANCHORS anchors on both strands (a short one, or one whose variants lie closer
-together than ANCHOR_LENGTH) is refused at once if it is long (MAX_JUDGED_BASES), else
+together than ANCHOR_LENGTH) is refused at once if it is long (MAX_JUDGED_LENGTH,
+MAX_JUDGED_BASES), else
 judged by its best local alignment to the reference instead: it is turned if that is better on the other strand, and refused as not human
 mtDNA if it scores less than MIN_LOCAL_SCORE per base. One with fewer than
 MIN_CHECKED_BASES bases of A, C, G and T is read as given.
@@ -25,6 +26,8 @@ from functools import lru_cache
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from Bio.Align import PairwiseAligner
+
+from evehap.core.profile import MTDNA_LENGTH
 
 #: Bases in an anchor. Every 16-base stretch of rCRS already occurs once in it (at 12
 #: bases, 58 do not); 20 leaves room, and a 20-base stretch of random DNA matches one by
@@ -56,6 +59,12 @@ MIN_LOCAL_SCORE = 0.5
 #: 1,000 such bases have at least 11 anchors, with more than 2,000 at least 52. Judging a
 #: 2,000-base record takes 0.2 s
 MAX_JUDGED_BASES = 2000
+#: Length above which a record with fewer than MIN_ANCHORS anchors is refused without
+#: being judged, whatever its bases: two genomes. One with an N every 15 bases has no
+#: stretch MAX_JUDGED_BASES counts, and judging took about 3 minutes per Mb; a genome
+#: N-masked base by base, the longest record judged and read, is one genome. Judging
+#: this length takes about 6 s
+MAX_JUDGED_LENGTH = 2 * MTDNA_LENGTH
 #: Bases of leeway for indels between anchors: an anchor whose start is within this of
 #: the most common start agrees with it. The indels between a record's first anchor and
 #: most of the others sum to far less: the largest common one, 8281-8289d, is 9 bases,
@@ -165,12 +174,20 @@ def _cut_genome(
 
 
 def _check_unanchored_length(sequence: str, anchors: int) -> None:
-    """Refuse a record with too few anchors to place it whose stretches that could hold
-    one sum to more than MAX_JUDGED_BASES: a human record that long has dozens.
+    """Refuse a record with too few anchors to place it that is longer than
+    MAX_JUDGED_LENGTH, or whose stretches that could hold one sum to more than
+    MAX_JUDGED_BASES: a human record that long has dozens.
 
     Raises:
-        ValueError: If the record has more than MAX_JUDGED_BASES such bases
+        ValueError: If the record is that long, or has more than MAX_JUDGED_BASES such
+            bases
     """
+    if len(sequence) > MAX_JUDGED_LENGTH:
+        raise ValueError(
+            f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
+            f"stretches occur in the reference, and at {len(sequence):,} bases it is longer "
+            f"than any mtDNA record ({MAX_JUDGED_LENGTH:,})"
+        )
     anchorable = sum(len(stretch) for stretch in _ANCHORABLE.findall(sequence.upper()))
     if anchorable > MAX_JUDGED_BASES:
         raise ValueError(
