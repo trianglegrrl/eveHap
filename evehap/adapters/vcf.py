@@ -585,8 +585,9 @@ def _depth_notes(
         return ()
     field = header.formats["DP"]
     return (
-        f"{file_path}: FORMAT DP {_as_written(odd)} is not a depth (one number of zero or more; the "
-        f"header declares DP Type={field.type}, Number={field.number}); it is not used",
+        f"{file_path}: FORMAT DP {_as_written(odd)} is not a depth (one number of zero or "
+        f"more; the header declares DP Type={field.type}, Number={field.number}); it is not "
+        "used",
     )
 
 
