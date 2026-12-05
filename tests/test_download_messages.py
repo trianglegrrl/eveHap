@@ -8,8 +8,10 @@ import json
 from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
 
 from evehap import downloads
+from evehap.cli import main
 from tests.test_download_bodies import serve  # noqa: F401  (a fixture)
 from tests.test_download_failures import FASTA, _download
 
@@ -80,3 +82,23 @@ def test_the_temporary_file_is_removed_when_the_check_fails(tmp_path: Path) -> N
     with pytest.raises(downloads.DownloadFailed):
         downloads._save_body(dest, _Body(b"<html>"), None)
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("meta", "reason"),
+    [('{"etag": "abc', "it is not JSON"), ("[1, 2]", "it is not a JSON object")],
+    ids=["cut-short", "a-list"],
+)
+def test_metadata_that_cannot_be_read_is_treated_as_missing(
+    tmp_path: Path, meta: str, reason: str
+) -> None:
+    (tmp_path / "rCRS.fasta").write_bytes(FASTA)
+    (tmp_path / ".rCRS.fasta.meta").write_text(meta)
+    args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--check-updates"]
+    result = CliRunner().invoke(main, args)
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert result.exit_code == 0, result.output
+    assert "↑ rcrs: Update available" in result.stdout
+    assert f"rcrs: its saved metadata cannot be read ({reason}); taken as missing" in (
+        result.stderr
+    )

@@ -349,13 +349,26 @@ def _record_metadata(name: str, dest: Path, metadata: dict) -> None:
 
 
 def _load_metadata(dest: Path) -> Dict[str, Any]:
-    """Load saved metadata for a file."""
+    """Load saved metadata for a file: empty if there is none or it cannot be read."""
+    return _read_metadata(dest)[0]
+
+
+def _read_metadata(dest: Path) -> Tuple[Dict[str, Any], Optional[str]]:
+    """The saved metadata of ``dest`` (empty if there is none), and why it could not be
+    read, if it could not: then it is empty too (review-y: a file cut short raised)."""
     meta_file = _meta_path(dest)
-    if meta_file.exists():
-        with open(meta_file) as f:
-            result: Dict[str, Any] = json.load(f)
-            return result
-    return {}
+    if not meta_file.exists():
+        return {}, None
+    try:
+        with open(meta_file, encoding="utf-8") as f:
+            data = json.load(f)
+    except OSError as e:
+        return {}, e.strerror or type(e).__name__
+    except (ValueError, RecursionError):  # JSONDecodeError and UnicodeDecodeError are
+        return {}, "it is not JSON"
+    if not isinstance(data, dict):
+        return {}, "it is not a JSON object"
+    return data, None
 
 
 def _check_update_available(dest: Path, url: str) -> bool:
@@ -521,6 +534,12 @@ def _check_updates(resources: Dict[str, Dict[str, str]], download_dir: Path, out
     updates_available = []
     for name, info in resources.items():
         dest = download_dir / info["filename"]
+        unreadable = _read_metadata(dest)[1]
+        if unreadable is not None:
+            click.echo(
+                f"  ! {name}: its saved metadata cannot be read ({unreadable}); taken as missing",
+                err=True,
+            )
         if not dest.exists():
             click.echo(f"  ✗ {name}: Not downloaded")
             updates_available.append(name)
