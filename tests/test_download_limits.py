@@ -185,3 +185,33 @@ def test_a_body_longer_than_its_content_length_is_refused(
     assert result.exit_code == 1, result.output
     assert f"more than the {len(HEADER)} bytes it announced" in result.stderr
     assert not (tmp_path / "mitoleaf_representatives.csv").exists()
+
+
+def test_a_declared_length_one_byte_past_the_limit_is_refused_before_reading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """review-y's surviving mutant moved the limit to twice MAX_DOWNLOAD_BYTES."""
+
+    class Announced(_LongerThanDeclared):
+        headers = {"Content-Length": str(SMALL_LIMIT + 1)}
+
+        def read1(self, size: int) -> bytes:
+            raise AssertionError("the body was read")
+
+    monkeypatch.setattr(downloads, "MAX_DOWNLOAD_BYTES", SMALL_LIMIT)
+    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda url: {})
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Announced())
+    result = _download(tmp_path)
+    assert result.exit_code == 1, result.output
+    assert f"the server announced {SMALL_LIMIT + 1} bytes" in result.stderr
+
+
+def test_a_body_without_a_length_one_byte_past_the_limit_is_refused(
+    serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    body = HEADER + b"x" * (SMALL_LIMIT - len(HEADER)) + b"\n"
+    monkeypatch.setattr(downloads, "MAX_DOWNLOAD_BYTES", SMALL_LIMIT)
+    serve(_handler(_send_chunked, [body]))
+    result = _download(tmp_path)
+    assert result.exit_code == 1, result.output
+    assert f"more than the {SMALL_LIMIT} bytes" in result.stderr

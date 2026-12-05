@@ -45,3 +45,17 @@ def test_tsv_and_text_keep_every_row_when_a_depth_is_not_finite(depth: float) ->
     assert [row.split("\t")[6] for row in rows[1:]] == ["", "12.00"]
     text = format_output([_row(depth), _row(12.0)], "text")
     assert "nan" not in text.lower() and "inf" not in text.lower()
+
+
+@pytest.mark.parametrize("score", NOT_FINITE)
+def test_json_has_no_score_for_an_alternative_that_is_not_finite(score: float) -> None:
+    """The --top-n alternatives are (haplogroup, score) tuples: finite_json must look
+    inside tuples too (review-y's surviving mutant dropped them)."""
+    row = HaplogroupResult(
+        sample_id="S1",
+        haplogroup="H",
+        method="kulczynski",
+        alternative_haplogroups=[("H1", score), ("H2", 0.5)],
+    )
+    (parsed,) = json.loads(format_output([row], "json"), parse_constant=_refuse)
+    assert parsed["alternative_haplogroups"] == [["H1", None], ["H2", 0.5]]

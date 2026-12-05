@@ -175,3 +175,14 @@ def test_info_warns_of_a_dp_that_is_not_a_depth_as_classify_does(tmp_path: Path)
     assert len(warnings) == 1, result.stderr
     assert "FORMAT DP inf is not a depth" in warnings[0]
     assert "Mean depth" not in result.stdout
+
+
+def test_a_dp_of_zero_is_a_depth(tmp_path: Path) -> None:
+    """Zero reads is a count, the lowest: kept as a depth, as the rest of the code keeps
+    an observation's depth 0 (the mean counts it; back-off reads it as too few reads to
+    support a damage-like change), not dropped with a warning as a negative one is
+    (review-y's surviving mutant dropped it)."""
+    result = _classify(_vcf(tmp_path, "Integer", ("0", "30")))
+    assert result.exit_code == 0, result.stderr
+    assert [row["mean_depth"] for row in json.loads(result.stdout)] == [0.0, 30.0]
+    assert result.stderr == ""
