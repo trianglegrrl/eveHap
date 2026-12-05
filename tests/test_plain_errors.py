@@ -44,6 +44,17 @@ def _truncated_bam(tmp: Path) -> Path:
     return _write("truncated.bam", data[: len(data) // 2])(tmp)
 
 
+def _damaged_bam(tmp: Path) -> Path:
+    """The good BAM with 64 bytes of its body overwritten, its index kept: the header
+    reads, and htslib stops partway through the reads (review-u)."""
+    data = bytearray(GOOD_BAM.read_bytes())
+    middle = len(data) // 2
+    data[middle : middle + 64] = b"\x55" * 64
+    path = _write("damaged.bam", bytes(data))(tmp)
+    (tmp / "damaged.bam.bai").write_bytes(Path(f"{GOOD_BAM}.bai").read_bytes())
+    return path
+
+
 def _truncated_vcf_gz(tmp: Path) -> Path:
     data = gzip.compress(DUPLICATE_SAMPLES_VCF.encode() * 50)
     return _write("truncated.vcf.gz", data[: len(data) // 2])(tmp)
@@ -84,6 +95,7 @@ def _directory(name: str) -> Callable[[Path], Path]:
 #: name -> (writer, a phrase the row's error must hold)
 BROKEN: dict[str, tuple] = {
     "truncated-bam": (_truncated_bam, "truncated: it has no end-of-file marker"),
+    "damaged-bam-body": (_damaged_bam, "the file is damaged or cut short after"),
     "headerless-bam": (_headerless_bam, "alignment"),
     "text-as-bam": (_write("text.bam", b"hello, not a BAM\n"), "alignment"),
     "empty-bam": (_write("empty.bam", b""), "alignment"),
@@ -131,6 +143,37 @@ def test_a_broken_input_fails_its_row_in_plain_words(
     assert "\n" not in error and "Traceback" not in error
     assert "b'" not in error and "[Errno" not in error and "mode=" not in error
     assert "[E::" not in htslib and "[W::" not in htslib
+
+
+@pytest.mark.parametrize("make", [_damaged_bam, _truncated_bam], ids=["damaged", "truncated"])
+@pytest.mark.parametrize("command", ["info", "damage"])
+def test_info_and_damage_say_a_broken_bam_is_damaged_in_plain_words(
+    command: str, make: Callable[[Path], Path], tmp_path: Path, capfd: pytest.CaptureFixture
+) -> None:
+    path = make(tmp_path)
+    result = CliRunner().invoke(main, [command, str(path)])
+    htslib = capfd.readouterr().err
+    assert result.exit_code == 1, result.output
+    assert f"{path}: the file is" in result.stderr
+    assert "No such file" not in result.stderr and "[Errno" not in result.stderr
+    assert "[E::" not in htslib and "[W::" not in htslib
+
+
+def test_a_damaged_bam_names_how_many_reads_were_read(tmp_path: Path) -> None:
+    path = _damaged_bam(tmp_path)
+    readable = 0
+    previous = pysam.set_verbosity(0)
+    try:
+        with pysam.AlignmentFile(str(path)) as bam:
+            readable = sum(1 for _ in bam.fetch(until_eof=True))
+    except OSError:
+        pass
+    finally:
+        pysam.set_verbosity(previous)
+    with pytest.raises(ValueError, match=f"damaged or cut short after {readable:,} reads$"):
+        with open_alignments(str(path)) as bam:
+            for _ in bam.fetch(until_eof=True):
+                pass
 
 
 def test_htslib_verbosity_is_restored_after_probing_an_alignment_file(tmp_path: Path) -> None:

@@ -289,8 +289,9 @@ def open_alignments(
                 raise ValueError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
             header_md5 = _header_md5(probe, cram_contig)
     if cram_contig is None:
-        with pysam.AlignmentFile(path, "rb", reference_filename=reference) as bam:
-            yield bam
+        with _bam_read_errors(path):
+            with pysam.AlignmentFile(path, "rb", reference_filename=reference) as bam:
+                yield bam
         return
     with tempfile.TemporaryDirectory(prefix="evehap-ref-") as tmp:
         fasta = reference or _bundled_rcrs_as(cram_contig, tmp)
@@ -328,6 +329,48 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
         pysam.set_verbosity(previous)
     with handle:
         yield handle
+
+
+@contextmanager
+def _bam_read_errors(path: str) -> Iterator[None]:
+    """Keep htslib silent while a BAM is read, and say in plain words that its body is
+    damaged (review-u). htslib stops at a damaged block as if the reads ended, and pysam
+    raises only on closing, with a stray errno ("Closing failed: No such file or
+    directory"): an OSError raised inside pysam is that, and is raised as a ValueError
+    naming how many reads could be read. Errors the caller raises pass through.
+
+    Raises:
+        ValueError: If pysam fails while reading or closing the file
+    """
+    previous = pysam.set_verbosity(HTSLIB_SILENT)
+    try:
+        yield
+    except OSError as e:
+        if not _raised_in_pysam(e):
+            raise
+        reads = _readable_reads(path)
+        raise ValueError(f"{path}: the file is damaged or cut short after {reads:,} reads") from e
+    finally:
+        pysam.set_verbosity(previous)
+
+
+def _raised_in_pysam(error: BaseException) -> bool:
+    """Whether ``error``'s innermost frame is in pysam, not the caller's code."""
+    frames = traceback.extract_tb(error.__traceback__)
+    return bool(frames) and PYSAM_FRAME in frames[-1].filename.replace(os.sep, "/")
+
+
+def _readable_reads(path: str) -> int:
+    """How many reads of the BAM at ``path`` htslib reads, in file order, before it
+    stops (htslib silenced by the caller)."""
+    count = 0
+    try:
+        with pysam.AlignmentFile(path, "rb") as bam:
+            for _ in bam.fetch(until_eof=True):
+                count += 1
+    except (OSError, ValueError):  # the damage itself, met again: the count stands
+        pass
+    return count
 
 
 def _mismatch(path: str, label: str, detail: str) -> ValueError:
