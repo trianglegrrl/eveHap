@@ -9,8 +9,9 @@ import json
 import os
 import shlex
 import sys
+import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, BinaryIO, Callable, Dict, List, Optional, Tuple
 
 import click
 
@@ -34,6 +35,16 @@ DOWNLOAD_TIMEOUT = 60
 #: about 16 MB). A Content-Length above it is refused before reading: http.client
 #: raised OverflowError for one too large for an index (review-w)
 MAX_DOWNLOAD_BYTES = 1024 * BYTES_PER_MB
+
+#: Bytes read from the server at a time: the body goes to disk a piece at a time, so a
+#: download never holds more than this in memory before the format check (review-y)
+READ_CHUNK_BYTES = 64 * 1024
+
+#: Seconds one download may take in all. DOWNLOAD_TIMEOUT bounds each read only, so a
+#: server sending a little at a time was never stopped (review-y); the mitoLeaf tree,
+#: the largest resource, takes seconds on an ordinary connection. A read already
+#: waiting when the time runs out can add up to DOWNLOAD_TIMEOUT more.
+DOWNLOAD_DEADLINE = 600
 
 # Download resources configuration
 # Note: 'dest' is relative path within the download directory
@@ -229,15 +240,51 @@ def _check_body(filename: str, content: bytes, declared: Optional[int]) -> None:
         )
 
 
-def _write_atomically(dest: Path, content: bytes) -> None:
-    """Write ``content`` to a temporary file beside ``dest``, then move it into place:
-    a failed write never leaves a partial ``dest`` or replaces the one there."""
+def _check_received(total: int, declared: Optional[int]) -> None:
+    """Raise DownloadFailed once ``total`` bytes are more than the server announced or
+    than MAX_DOWNLOAD_BYTES (review-y: a body with no Content-Length had no limit)."""
+    if declared is not None and total > declared:
+        raise DownloadFailed(f"the server sent more than the {declared} bytes it announced")
+    if total > MAX_DOWNLOAD_BYTES:
+        raise DownloadFailed(
+            f"the server sent more than the {MAX_DOWNLOAD_BYTES} bytes a resource can be"
+        )
+
+
+def _stream_body(response: Any, handle: BinaryIO, declared: Optional[int]) -> int:
+    """Copy the body of ``response`` to ``handle`` a piece at a time; the bytes copied.
+    Raise DownloadFailed past the limits of ``_check_received``, if the server stops
+    partway through a chunked body, or once the copy takes longer than
+    DOWNLOAD_DEADLINE."""
+    deadline = time.monotonic() + DOWNLOAD_DEADLINE
+    total = 0
+    while True:
+        try:
+            piece = response.read1(READ_CHUNK_BYTES)
+        except http.client.IncompleteRead as e:
+            raise DownloadFailed(f"the server stopped after sending {total} bytes") from e
+        if not piece:
+            return total
+        total += len(piece)
+        _check_received(total, declared)
+        if time.monotonic() > deadline:
+            raise DownloadFailed(f"the download took longer than {DOWNLOAD_DEADLINE} seconds")
+        handle.write(piece)
+
+
+def _save_body(dest: Path, response: Any, declared: Optional[int]) -> int:
+    """Copy the body of ``response`` to a temporary file beside ``dest``, check it
+    (``_check_body``), then move it into place; the bytes saved. A failure never
+    leaves a partial ``dest`` or replaces the one there."""
     part = dest.with_name(f".{dest.name}.part")
     try:
-        part.write_bytes(content)
+        with open(part, "wb") as handle:
+            size = _stream_body(response, handle, declared)
+        _check_body(dest.name, part.read_bytes(), declared)
         os.replace(part, dest)
     finally:
         part.unlink(missing_ok=True)
+    return size
 
 
 def _check_declared(declared: Optional[int]) -> None:
@@ -492,12 +539,7 @@ def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> b
         with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response:
             declared = _content_length(response.headers.get("Content-Length"))
             _check_declared(declared)
-            try:
-                content = response.read()
-            except http.client.IncompleteRead as e:  # cut short: _check_body says so
-                content = e.partial
-        _check_body(dest.name, content, declared)
-        _write_atomically(dest, content)
+            size = _save_body(dest, response, declared)
     except urllib.error.URLError as e:
         click.echo(f"  ✗ Failed: {e}", err=True)
         click.echo("     Check your network connection and try again.", err=True)
@@ -508,7 +550,7 @@ def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> b
     except DOWNLOAD_ERRORS as e:
         click.echo(f"  ✗ Error: {e}", err=True)
         return False
-    click.echo(f"  ✓ Downloaded ({len(content) / 1024:.1f} KB)")
+    click.echo(f"  ✓ Downloaded ({size / 1024:.1f} KB)")
     _record_metadata(name, dest, remote_meta)  # for update checking
     return True
 

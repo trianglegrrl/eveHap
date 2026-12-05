@@ -11,6 +11,7 @@ import json
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import BinaryIO
 
 import pytest
 from click.testing import CliRunner
@@ -164,12 +165,11 @@ def test_a_write_that_fails_partway_leaves_the_old_file_whole(
     (tmp_path / "rCRS.fasta").write_bytes(old)
     serve({"rCRS.fasta": (200, FASTA, None)})
 
-    def half_then_full(path: Path, data: bytes) -> int:
-        with open(path, "wb") as handle:
-            handle.write(data[: len(data) // 2])
+    def half_then_full(response: object, handle: BinaryIO, declared: object) -> int:
+        handle.write(FASTA[: len(FASTA) // 2])
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(Path, "write_bytes", half_then_full)
+    monkeypatch.setattr(downloads, "_stream_body", half_then_full)
     args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--force"]
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 1, result.output
