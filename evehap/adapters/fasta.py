@@ -694,11 +694,13 @@ def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
 
 
 def _placed_deletions(observed: Dict[int, AlleleObservation]) -> Iterable[AlleleObservation]:
-    """``observed`` with its deletions at their 3'-most placement. An ambiguity code is a
-    mixed site, unobserved, before the deletions move: one moved across it read it as its
-    first base, rCRS's, and lost the site (review-ee A1: 248-249 AA written R read 248A)."""
+    """``observed`` with its deletions at their 3'-most placement. An ambiguity code is
+    not a call there: one holding the base the repeat needs is crossed and carried with
+    the shift, staying a mixed site; one without stops the deletion (review-ee A1: one
+    read as its first base was lost; review-ff H1: one never crossed left the deletion
+    inside the repeat, 8272-8280 for 8281-8289d)."""
     mixed = {position for position, obs in observed.items() if len(obs.alleles) > 1}
-    return right_align_deleted(observed, rcrs_sequence(), unobserved=mixed).values()
+    return right_align_deleted(observed, rcrs_sequence(), mixed=mixed).values()
 
 
 def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]) -> None:
