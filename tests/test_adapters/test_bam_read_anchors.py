@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pysam
+import pytest
 
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.bam_indels import READ_ANCHOR
@@ -26,6 +27,7 @@ from tests.test_adapters.test_bam_indel_alleles import (
     _window,
     _write,
 )
+from tests.test_adapters.test_bam_indels import _manual
 from tests.truth.bam_writer import Column, _header, _trim, _write_read
 from tests.truth.haplotype import rcrs_sequence
 
@@ -141,3 +143,36 @@ def test_reads_ending_inside_a_run_a_substitution_lengthens_say_nothing_there(
     profile = BAMAdapter().extract_profile(_write(tmp_path / "a5b.bam", windows))
     assert profile.get_allele(961) == "C"
     assert profile.inserted_bases(960) is None
+
+
+# --- reads at the origin, soft- or hard-clipped across it (review Z) ---
+
+ACROSS_ORIGIN = 30
+
+
+@pytest.mark.parametrize("clip", [4, 5])  # soft, hard
+@pytest.mark.parametrize("deleted", [3, 12, 16555, 16567])
+def test_a_deletion_near_the_origin_is_read_from_reads_clipped_across_it(
+    tmp_path: Path, clip: int, deleted: int
+):
+    """Reads ending at 16569 or starting at 1, the rest of the molecule (across the
+    origin) clipped: a deletion fewer than READ_ANCHOR bases from the contig's end is
+    anchored by the end itself; clipped bases are no anchor, and a hard clip leaves the
+    query indices as they are."""
+    ref = rcrs_sequence()
+    length = len(ref)
+    clipped = ref[:ACROSS_ORIGIN] if deleted > length // 2 else ref[-ACROSS_ORIGIN:]
+    shown = clipped if clip == 4 else ""
+    if deleted > length // 2:
+        start, end = length - 120, length
+    else:
+        start, end = 0, 120
+    bases = ref[start : deleted - 1] + ref[deleted:end]
+    aligned = [(0, deleted - 1 - start), (2, 1), (0, end - deleted)]
+    if deleted > length // 2:
+        read = (start, aligned + [(clip, ACROSS_ORIGIN)], bases + shown)
+    else:
+        read = (start, [(clip, ACROSS_ORIGIN)] + aligned, shown + bases)
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "o.bam", [read] * 10))
+    assert profile.get_allele(deleted) == "-"
+    assert profile.heteroplasmic_sites == {}
