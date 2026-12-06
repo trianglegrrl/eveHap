@@ -14,6 +14,7 @@ Reads are simulated as in ``test_bam_indel_width``.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -21,6 +22,7 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.adapters.bam import BAMAdapter
+from evehap.adapters.bam_indels import _agreed, _applied, _spelled
 from evehap.cli import main
 from evehap.core.indels import right_align_deletion
 from tests.test_adapters.test_bam_indel_width import B_DELETION, PLACEMENTS, _write
@@ -68,3 +70,44 @@ def test_b4_5_with_a_private_deletion_5_of_b_s_stays_in_the_b_lineage(
     result = CliRunner().invoke(main, ["classify", path, "--output-format", "json", "-q"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)[0]["haplogroup"].startswith("B")
+
+
+# A region wider than MAX_REGION_WIDTH, from 8270: B's 8281-8289d spells sequences in it
+LOW = 8270
+REGION = rcrs_sequence()[LOW - 1 : LOW + 34]
+B_EVENT = ("-", 8289, "CCCCCTCTA")
+
+
+def _with(events: list) -> str:
+    applied = _applied(REGION, LOW, events)
+    assert applied is not None
+    return applied[1]
+
+
+def test_a_joined_region_is_spelled_with_the_fewest_indels_the_reads_carry() -> None:
+    """Deleting the C at 8297 and inserting a C after 8296 gives the same sequence: the
+    reads' B deletion alone spells it, as an aligner would score it."""
+    events = [B_EVENT, ("-", 8297, "C"), ("+", 8296, "C")]
+    assert _spelled(REGION, LOW, _with([B_EVENT]), events) == _applied(REGION, LOW, [B_EVENT])[0]
+
+
+def test_a_joined_region_is_not_spelled_with_more_mismatches_than_the_cap() -> None:
+    major = "GTAA" + _with([B_EVENT])[4:]
+    assert _spelled(REGION, LOW, major, [B_EVENT]) is None
+
+
+def test_a_joined_region_is_not_spelled_with_deletions_that_meet() -> None:
+    """8281-8285d and 8283-8289d together delete what B's deletion does, but no
+    molecule deletes a position twice."""
+    events = [("-", 8285, "CCCCC"), ("-", 8289, "CCCTCTA")]
+    assert _spelled(REGION, LOW, _with([B_EVENT]), events) is None
+
+
+def test_a_joined_region_is_not_spelled_with_an_indel_outside_it() -> None:
+    """8268-8272d starts before the region: its part inside would explain a sequence
+    without the region's first three bases, though the region holds no such indel."""
+    assert _spelled(REGION, LOW, REGION[3:], [("-", 8272, "AGCAC")]) is None
+
+
+def test_an_indel_s_region_edge_no_reads_agree_on_is_the_nearest() -> None:
+    assert _agreed(Counter({5: 1, 9: 1}), 20) == 5
