@@ -2,11 +2,17 @@
 
 An aligner writes an indel in a repeat at one of several equivalent places (BWA: its 5'
 end; PhyloTree: its 3' end), and a read that starts or ends inside the repeat cannot tell
-how long the repeat is. So wherever a read carries an insertion or deletion, the region
+how long the repeat is. So wherever reads carry an insertion or deletion, the region
 the event may be written in (its footprint, from its 5'-most to its 3'-most placement on
 rCRS, and one position either side) is counted again from the reads that span all of it
 with READ_ANCHOR aligned bases beyond it on each side, and only from them: any other read
 says nothing there, neither its bases nor the absence of an insertion.
+
+Only an indel enough reads carry seeds a region (``MIN_INDEL_READS``, ``MIN_INDEL_SHARE``
+of the reads covering it); one fewer reads carry is a sequencing error in them,
+whose other bases the pileup counts as before. A region is never wider than
+``MAX_REGION_WIDTH``: regions that would join wider are read apart, and one wider alone is
+left to the pileup.
 
 A spanning read is read by its own sequence across the region, not by its CIGAR: reads
 with the same sequence are one allele wherever their CIGARs place its indels, and each
@@ -72,6 +78,21 @@ JOINED_REGION_GAP = 10
 #: 8281-8289 copy), so with 5 aligned bases past it every placement is at least 5 bases
 #: from the read's end, whatever the unit; soft-clipped bases are not aligned
 READ_ANCHOR = 5
+#: An indel seeds a region if at least this many reads carry it (where more than
+#: SINGLE_READ_DEPTH reads cover it) and at least MIN_INDEL_SHARE of the reads covering
+#: it. Sequencing indels are random, so two reads rarely share one by chance; at depth 1
+#: and 2 (``--min-depth`` is 1, and low-depth ancient samples must keep their indels)
+#: one read is all there is. The share is above the 10% minor a call at the default
+#: ``--min-major-fraction`` of 0.9 tolerates, and above the length errors of Illumina
+#: runs (0.1% to a few % of reads at each run), so an indel below it is read as the
+#: pileup reads it: its reads' bases counted, its insertion not
+MIN_INDEL_READS = 2
+SINGLE_READ_DEPTH = 2
+MIN_INDEL_SHARE = 0.15
+#: Widest region read (the widest any tree node needs is 24, A2af1b2's 92-115):
+#: with READ_ANCHOR bases each side, a 40-base stretch of a read, under the 50 bases of
+#: the shortest reads the reader is checked with
+MAX_REGION_WIDTH = 30
 # CIGAR operations (SAM specification)
 _MATCH_OPS = frozenset({0, 7, 8})  # M, =, X
 _INS, _DEL, _REF_SKIP = 1, 2, 3
@@ -81,6 +102,9 @@ _QUERY_OPS = _MATCH_OPS | {_INS, 4}  # and S
 
 #: A region, 1-based (first, last)
 Region = Tuple[int, int]
+#: An indel as it changes rCRS: ("-", last position of its 3'-most placement, the bases
+#: deleted there) for a deletion; ("+", anchor of its 3'-most placement, the bases inserted there)
+Event = Tuple[str, int, str]
 #: A read's view of a region: (its sequence there, which of its bases pass the base
 #: filters (None: all), its query index at the region's first position, its length;
 #: the last two are 0 unless the read-end or damage filter needs them)
@@ -127,12 +151,12 @@ def _between_bases(ops: List[Tuple[int, int]], i: int) -> bool:
     return 0 < i < len(ops) - 1 and ops[i - 1][0] in _MATCH_OPS and ops[i + 1][0] in _MATCH_OPS
 
 
-def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Region]:
-    """The region of each indel the read carries between two aligned bases: where the
-    indel may be written, on rCRS and in the read's own sequence (a sample's run may be
-    longer than rCRS's: 16184-16193 is ten Cs with 16189C), across the repeat of the
-    indel's bases and, for a deletion, across a run the read shows on both sides of it
-    (BWA writes one C fewer in those ten as 16189d), and one position either side."""
+def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Tuple[Event, Region]]:
+    """Each indel the read carries between two aligned bases (``Event``), and its region:
+    where the indel may be written, on rCRS and in the read's own sequence (a sample's
+    run may be longer than rCRS's: 16184-16193 is ten Cs with 16189C), across the repeat
+    of the indel's bases and, for a deletion, across a run the read shows on both sides
+    of it (BWA writes one C fewer in those ten as 16189d), and one position either side."""
     ops = read.cigartuples or []
     sequence = (read.query_sequence or "").upper()
     reference = rcrs_sequence()
@@ -146,15 +170,17 @@ def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Region]:
                 unit = reference[ref : ref + size]
                 low, high = deletion_footprint(ref + 1, ref + size, reference)
                 first, last = ref + 1, ref + size
+                event: Event = ("-", high, reference[high - size : high])
             else:
                 unit = sequence[query:end]
                 low, high = insertion_footprint(ref, unit, reference)
                 first, last = ref, ref + 1
+                event = ("+", *right_align_insertion(ref, unit, reference))
             joined = before[-1:] if op == _DEL and before[-1:] == after[:1] else unit
             low = min(low, first - _repeated(before[::-1], unit[::-1]))
             low = min(low, first - _repeated(before[::-1], joined))
             high = max(high, last + _repeated(after, unit), last + _repeated(after, joined))
-            yield max(low - 1, 1), min(high + 1, length)
+            yield event, (max(low - 1, 1), min(high + 1, length))
         ref += size if op in _REF_OPS else 0
         query += size if op in _QUERY_OPS else 0
 
@@ -169,22 +195,52 @@ def _repeated(bases: str, unit: str) -> int:
 
 def _merged(regions: Iterable[Region]) -> List[Region]:
     """The regions, those overlapping or at most JOINED_REGION_GAP positions apart read
-    as one."""
+    as one if no wider than MAX_REGION_WIDTH; apart, those that do not overlap, if
+    wider; any wider alone dropped (its positions read as the pileup reads them)."""
     merged: List[Region] = []
     for low, high in sorted(regions):
         if merged and low <= merged[-1][1] + 1 + JOINED_REGION_GAP:
-            merged[-1] = (merged[-1][0], max(high, merged[-1][1]))
-        else:
-            merged.append((low, high))
-    return merged
+            joined = (merged[-1][0], max(high, merged[-1][1]))
+            if low <= merged[-1][1] or _width(joined) <= MAX_REGION_WIDTH:
+                merged[-1] = joined
+                continue
+        merged.append((low, high))
+    return [region for region in merged if _width(region) <= MAX_REGION_WIDTH]
+
+
+def _width(region: Region) -> int:
+    return region[1] - region[0] + 1
+
+
+def _is_supported(reads: int, depth: int) -> bool:
+    """Whether an indel ``reads`` of the ``depth`` reads covering it carry seeds a
+    region (MIN_INDEL_READS, MIN_INDEL_SHARE)."""
+    needed = 1 if depth <= SINGLE_READ_DEPTH else MIN_INDEL_READS
+    return reads >= needed and reads >= MIN_INDEL_SHARE * depth
+
+
+def _depths(segments: Counter, length: int) -> List[int]:
+    """For each 0-based position, the reads whose segments cover it."""
+    steps = [0] * (length + 1)
+    for (first, last), n in segments.items():
+        steps[max(first, 0)] += n
+        steps[min(last + 1, length)] -= n
+    depths: List[int] = []
+    running = 0
+    for step in steps[:length]:
+        running += step
+        depths.append(running)
+    return depths
 
 
 def indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
 ) -> Tuple[List[Region], Counter]:
-    """The regions to count again (1-based, merged), from every read passing the read
-    filters, and the reference stretches those reads align to, counted (``_segments``)."""
-    regions: Set[Region] = set()
+    """The regions to count again (1-based, merged), from the indels enough of the reads
+    passing the read filters carry (``_is_supported``), and the reference stretches
+    those reads align to, counted (``_segments``)."""
+    regions: Dict[Event, Region] = {}
+    carried: Counter = Counter()
     segments: Counter = Counter()
     for read in bam.fetch(contig, 0, length):
         ops = read.cigartuples
@@ -192,8 +248,18 @@ def indel_regions(
             continue
         segments.update(_segments(read.reference_start, ops))
         if any(op in _INDEL_OPS for op, _ in ops):
-            regions.update(_event_regions(read, length))
-    return _merged(regions), segments
+            events = dict(_event_regions(read, length))
+            carried.update(events.keys())
+            for event, (low, high) in events.items():
+                seen = regions.get(event, (low, high))
+                regions[event] = (min(low, seen[0]), max(high, seen[1]))
+    depths = _depths(segments, length)
+    supported = [
+        region
+        for event, region in regions.items()
+        if _is_supported(carried[event], depths[min(max(event[1], 1), length) - 1])
+    ]
+    return _merged(supported), segments
 
 
 def _segments(start: int, ops: List[Tuple[int, int]]) -> List[Segment]:

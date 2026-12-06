@@ -6,7 +6,7 @@ start of the repeat it would lengthen) to the base after the anchor. A read that
 or starts inside the run of Cs at 16184-16188 shows the same bases whether or not the
 run has one C more, so it says nothing about an insertion there, in either direction.
 
-Where a read carries an indel, its region is read from the reads spanning it
+Where enough reads carry an indel, its region is read from the reads spanning it
 (``evehap.adapters.bam_indels``). Elsewhere, the insertion after a covered anchor is
 unknown when fewer than ``min_depth`` reads span the anchor's window.
 """
