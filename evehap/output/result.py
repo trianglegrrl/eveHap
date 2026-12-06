@@ -307,7 +307,7 @@ class HaplogroupResult:
                 if self.coverage_fraction is None
                 else format_coverage(self.coverage_fraction)
             ),
-            format_depth(self.mean_depth) if self.mean_depth else "",
+            "" if self.mean_depth is None else format_depth(self.mean_depth),
             self.method,
             self.tree or "",
             ";".join(self.warnings) if self.warnings else "",

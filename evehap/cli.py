@@ -537,7 +537,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
         click.echo(f"Coverage: {coverage_text(profile.reported_coverage())}")
 
         mean_depth = profile.mean_depth()
-        shown_depth = format_depth(mean_depth) if mean_depth else ""
+        shown_depth = "" if mean_depth is None else format_depth(mean_depth)  # 0 is one
         if shown_depth:
             click.echo(f"Mean depth: {shown_depth}x")
 

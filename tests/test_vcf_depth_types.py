@@ -197,3 +197,26 @@ def test_the_second_sample_s_dp_is_named_as_it_writes_it(tmp_path: Path) -> None
     warnings = [line for line in result.stderr.splitlines() if "DP" in line]
     assert len(warnings) == 1
     assert "FORMAT DP 12,13 is not a depth" in warnings[0]
+
+
+def test_a_depth_of_zero_is_printed_as_measured_in_every_format(tmp_path: Path) -> None:
+    """review-aa: TSV printed an empty depth and ``info`` no depth line for a mean depth
+    of 0, which is measured: empty means not measured."""
+    path = _vcf(tmp_path, "Integer", ("0", "0"))
+    assert [row["mean_depth"] for row in json.loads(_classify(path).stdout)] == [0.0, 0.0]
+    header, *rows = (line.split("\t") for line in _classify(path, "tsv").stdout.splitlines())
+    assert [row[header.index("depth")] for row in rows] == ["0.00", "0.00"]
+    info = CliRunner().invoke(main, ["info", str(path)])
+    assert info.exit_code == 0, info.output
+    assert "Mean depth: 0.00x" in info.output.splitlines()
+
+
+def test_a_depth_not_measured_is_empty_in_every_format(tmp_path: Path) -> None:
+    path = _vcf(tmp_path, "Integer", ("30", "12"))
+    path.write_text(path.read_text().replace("GT:DP", "GT").replace(":30", "").replace(":12", ""))
+    assert [row["mean_depth"] for row in json.loads(_classify(path).stdout)] == [None, None]
+    header, *rows = (line.split("\t") for line in _classify(path, "tsv").stdout.splitlines())
+    assert [row[header.index("depth")] for row in rows] == ["", ""]
+    info = CliRunner().invoke(main, ["info", str(path)])
+    assert info.exit_code == 0, info.output
+    assert "Mean depth" not in info.output

@@ -1200,6 +1200,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     tab or line break still becomes one space, as in the `tree` field.
   - [ ] _Reminder (a-lows6, review-y):_ the changelog must say text output on stdout no longer
     ends with a blank line, so it is byte-identical to the same output written with `-o`.
+  - [ ] _Reminder (a-lows7, review-aa):_ the changelog must say a mean depth of 0 is now
+    printed as measured: TSV `depth` is `0.00` (was empty) and `info` prints `Mean depth: 0.00x`
+    (was no line); an empty TSV field, a JSON `null` and no `info` line mean "not measured".
 - [ ] **L9** Bioconda recipe _(SR)_  
   Update for 1.0.0 and the licence after PyPI; extend its test beyond `--help` to one real classification.
 - [ ] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  
