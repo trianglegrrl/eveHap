@@ -10,9 +10,11 @@ import pytest
 from evehap.cli import format_output
 from evehap.core.backoff import BranchEvidence, Placement
 from evehap.core.classifier import KulczynskiScorer
+from evehap.core.polys import DELETED, parse_poly
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.reported import (
     BACKED_OFF_MAX_CONFIDENCE,
+    _carried,
     backed_off_quality,
     backed_off_score,
     branch_score,
@@ -236,3 +238,30 @@ def test_the_label_is_that_of_the_confidence_printed(score, covered, label):
     printed = float(result.to_tsv_row().split("\t")[3])
     assert json.loads(format_output([result], "json"))[0]["confidence"] == printed
     assert quality(printed) == label
+
+
+RANGE_DELETION = parse_poly("8281-8289d")
+
+
+@pytest.mark.parametrize(
+    ("states", "carried"),
+    [
+        ({}, True),
+        ({8285: False}, False),
+        ({8285: None}, None),
+        ({8282: None, 8285: False}, False),
+    ],
+    ids=["all-deleted", "one-not-deleted", "one-unknown", "unknown-and-not-deleted"],
+)
+def test_a_range_deletion_with_one_position_not_deleted_is_missing(
+    states: dict[int, bool | None], carried: bool | None
+) -> None:
+    """Review CC: returning None (unknown) for a range with a position not deleted
+    survived; such a deletion is missing, even beside a position not known."""
+    assert RANGE_DELETION.end == 8289
+
+    def carries(position: int, state: str) -> bool | None:
+        assert state == DELETED
+        return states.get(position, True)
+
+    assert _carried(RANGE_DELETION, carries) is carried
