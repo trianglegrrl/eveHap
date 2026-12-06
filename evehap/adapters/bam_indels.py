@@ -282,8 +282,10 @@ def _depths(segments: Counter, length: int) -> List[int]:
 
 
 def _spanning(segments: Counter, length: int, regions: Sequence[Region]) -> List[int]:
-    """For each region (1-based), the reads whose segments cover all of it: a read
-    ending or starting inside an indel's region cannot tell it (``Segment`` counts)."""
+    """For each region (1-based, no wider than MAX_REGION_WIDTH), the reads whose
+    segments cover all of it: a read ending or starting inside an indel's region cannot
+    tell it (``Segment`` counts). Each region is checked against the segments shorter
+    than it, so the cap bounds the work."""
     covering = _depths(segments, length)
     ending = [0] * (length + 1)
     for (_, last), n in segments.items():
@@ -291,14 +293,32 @@ def _spanning(segments: Counter, length: int, regions: Sequence[Region]) -> List
     ended = [0]
     for n in ending[1:]:
         ended.append(ended[-1] + n)
-    widest = max((high - low for low, high in regions), default=0)
-    short = [(s, n) for s, n in segments.items() if s[1] - s[0] < widest]
+    short = [(s, n) for s, n in segments.items() if s[1] - s[0] < MAX_REGION_WIDTH - 1]
     spans: List[int] = []
     for low, high in regions:
         first, last = max(low - 1, 0), min(high - 1, length - 1)
         inside = sum(n for (a, b), n in short if a > first and b < last)
         spans.append(covering[first] - (ended[last] - ended[first]) + inside)
     return spans
+
+
+def _support_depths(
+    segments: Counter, length: int, regions: Dict[Event, Region]
+) -> Dict[Event, int]:
+    """For each indel, the reads its share is taken of (``_is_supported``): those
+    spanning its region (``_spanning``); for a region wider than MAX_REGION_WIDTH, those
+    covering its shallower end. No read without the indel spans such a region (one
+    4977-base deletion read in 2000 would be all the reads that can tell it), and it is
+    not read (``_merged``): its support only decides whether the positions its
+    placements disagree about are left unobserved (``_unread``)."""
+    narrow = [event for event, region in regions.items() if _width(region) <= MAX_REGION_WIDTH]
+    depths = dict(
+        zip(narrow, _spanning(segments, length, [regions[e] for e in narrow]), strict=True)
+    )
+    covering = _depths(segments, length)
+    for event, (low, high) in regions.items():
+        depths.setdefault(event, min(covering[low - 1], covering[high - 1]))
+    return depths
 
 
 def indel_regions(
@@ -322,13 +342,10 @@ def indel_regions(
             for event, (low, high) in own.items():
                 seen = regions.get(event, (low, high))
                 regions[event] = (min(low, seen[0]), max(high, seen[1]))
-    events = list(regions)
-    spans = _spanning(segments, length, [regions[event] for event in events])
+    spans = _support_depths(segments, length, regions)
     expected = filters.expected()
     kept = [
-        event
-        for event, span in zip(events, spans, strict=True)
-        if _is_supported(min(carried[event], span), span)
+        event for event, span in spans.items() if _is_supported(min(carried[event], span), span)
     ]
     supported = [_widened(regions[event], expected) for event in kept]
     counted, dropped = _merged(supported)

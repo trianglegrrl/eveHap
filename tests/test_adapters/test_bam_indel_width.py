@@ -16,6 +16,7 @@ writes it (right), where BWA writes it (left), or one read in two each way (mixe
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -23,8 +24,11 @@ import pysam
 import pytest
 from click.testing import CliRunner
 
+from evehap.adapters import bam_indels
 from evehap.adapters.bam import BAMAdapter
+from evehap.adapters.bam_indels import MAX_REGION_WIDTH
 from evehap.cli import main
+from evehap.core.profile import AlleleProfile
 from tests.test_adapters.test_bam_indels import _manual
 from tests.truth.bam_writer import (
     _header,
@@ -102,22 +106,63 @@ COMMON_DELETION = (8470, 13446)
 FRINGE = (*range(8470, 8483), *range(13447, 13460))
 
 
+def _common_deletion_reads(starts: range) -> list:
+    """Reads carrying the common deletion as one ``D``, 60 bases aligned each side."""
+    reference = rcrs_sequence()
+    first, last = COMMON_DELETION
+    return [
+        (
+            s,
+            [(0, first - 1 - s), (2, last - first + 1), (0, 60)],
+            reference[s : first - 1] + reference[last : last + 60],
+        )
+        for s in starts
+    ]
+
+
+def _plain_reads() -> list:
+    reference = rcrs_sequence()
+    return [(s, [(0, 150)], reference[s : s + 150]) for s in range(8300, 13600, 5)]
+
+
+def _calls(profile: AlleleProfile) -> dict:
+    return {p: profile.get_allele(p) for p in range(8300, 13700)}
+
+
+@pytest.mark.parametrize("carrying", [1, 2])
+def test_reads_with_a_long_deletion_too_few_to_be_one_change_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, carrying: int
+) -> None:
+    """Below MIN_INDEL_SHARE of the reads at its ends (here 10 deep), a long deletion is
+    an error in its reads: every call is as without them, and no region wider than
+    MAX_REGION_WIDTH is checked for the reads spanning it. That check tests every read
+    against every region no wider than the widest; one 4977-base region made it test
+    them all (70 times slower)."""
+    widths: list[int] = []
+    spanning = bam_indels._spanning
+
+    def recorded(segments: Counter, length: int, regions: list) -> list[int]:
+        widths.extend(high - low + 1 for low, high in regions)
+        return spanning(segments, length, regions)
+
+    monkeypatch.setattr(bam_indels, "_spanning", recorded)
+    without = BAMAdapter().extract_profile(_manual(tmp_path / "a.bam", _plain_reads()))
+    reads = _plain_reads() + _common_deletion_reads(range(8410, 8410 + carrying))
+    with_deletion = BAMAdapter().extract_profile(_manual(tmp_path / "b.bam", reads))
+    assert _calls(with_deletion) == _calls(without)
+    assert max(widths, default=0) <= MAX_REGION_WIDTH
+
+
 def test_a_long_deletion_leaves_only_its_placements_disagreement_unobserved(
     tmp_path: Path,
 ) -> None:
-    """Half the molecules carry the common deletion. Its region is far too wide to read,
-    so the pileup reads it: where every placement deletes, the other molecules' bases
-    are the sample's; across the repeat, the reads placing the deletion at its 5' end
-    show the 3' copy as rCRS, so those positions are unobserved."""
-    reference = rcrs_sequence()
-    first, last = COMMON_DELETION
-    plain = [(s, [(0, 150)], reference[s : s + 150]) for s in range(8300, 13600, 15)]
-    deleting = [
-        (s, [(0, first - 1 - s), (2, last - first + 1), (0, 60)], reference[s : first - 1])
-        for s in range(first - 61, first - 51)
-    ]
-    deleting = [(s, cigar, bases + reference[last : last + 60]) for s, cigar, bases in deleting]
-    profile = BAMAdapter().extract_profile(_manual(tmp_path / "s.bam", plain + deleting))
+    """A quarter of the reads carry the common deletion. Its region is far too wide to
+    read, so the pileup reads it: where every placement deletes, the other molecules'
+    bases are the sample's; across the repeat, the reads placing the deletion at its 5'
+    end show the 3' copy as rCRS, so those positions are unobserved."""
+    reads = _plain_reads() + _common_deletion_reads(range(8405, 8415))
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "s.bam", reads))
     assert [p for p in FRINGE if p in profile.covered_positions] == []
+    reference = rcrs_sequence()
     for position in (8400, 8483, 10398, 13446, 13500):
         assert profile.get_allele(position) == reference[position - 1]
