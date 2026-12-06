@@ -187,3 +187,37 @@ def test_regions_near_but_apart_are_read_apart(tmp_path: Path, depth: int, place
     )
     assert [profile.get_allele(p) for p in B_DELETION] == ["-"] * len(B_DELETION)
     assert profile.insertions == {INSERTION[0]: INSERTION[1]}
+
+
+# H2a2a1g (16189C: a run of ten Cs, 16184-16193) with a private 16170-16186d: its
+# placements span 16163-16186 and every one deletes 16170-16179. Widened across the
+# sample's run its region is 16161-16194, too wide to read
+RUN_NEIGHBOUR = tuple(range(16170, 16187))
+
+
+@pytest.mark.parametrize("placement", PLACEMENTS)
+@pytest.mark.parametrize("depth", [30, 300])
+def test_a_region_too_wide_to_read_leaves_the_pileup_its_widened_flanks(
+    tmp_path: Path, depth: int, placement: str
+) -> None:
+    """Only the positions the deletion's placements disagree about (16163-16169,
+    16180-16186) are left unobserved; the run the region was widened across is read by
+    the pileup, 16189C with it."""
+    hap = all_haplotypes("rcrs")["H2a2a1g"]
+    hap = replace(hap, deletions=tuple(sorted({*hap.deletions, *RUN_NEIGHBOUR})))
+    path = _write(tmp_path / "s.bam", hap, depth, placement, slice(15800, None))
+    profile = BAMAdapter().extract_profile(path)
+    disputed = {*range(16163, 16170), *range(16180, 16187)}
+    assert [p for p in disputed if p in profile.covered_positions] == []
+    reference = rcrs_sequence()
+    flanks = {**{p: reference[p - 1] for p in (16161, 16162, *range(16187, 16195))}, 16189: "C"}
+    assert {p: profile.get_allele(p) for p in flanks} == flanks
+
+
+def test_h2a2a1g_with_a_private_deletion_beside_its_run_stays_h2a2a1g(tmp_path: Path) -> None:
+    hap = all_haplotypes("rcrs")["H2a2a1g"]
+    hap = replace(hap, deletions=tuple(sorted({*hap.deletions, *RUN_NEIGHBOUR})))
+    path = _write(tmp_path / "s.bam", hap, 30, "left", slice(None))
+    result = CliRunner().invoke(main, ["classify", path, "--output-format", "json", "-q"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)[0]["haplogroup"].startswith("H2a2a1g")

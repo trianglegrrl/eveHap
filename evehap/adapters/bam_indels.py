@@ -237,23 +237,27 @@ def _merged(regions: Iterable[Region]) -> Tuple[List[Region], List[Region]]:
 
 
 def _unread(events: Iterable[Event], regions: Iterable[Region], dropped: List[Region]) -> Set[int]:
-    """The 0-based positions of the regions too wide to read (``dropped``) that the
-    placements of their indels disagree about: all but those every placement of a
-    deletion deletes. The pileup reads a deletion in a repeat as rCRS (reads placing it
-    at one end show the repeat's other copy), so these are left unobserved; the
-    positions every placement deletes are read by the pileup (a heteroplasmic long
-    deletion's other molecules still show their bases there)."""
+    """The 0-based positions the placements of the indels in the regions too wide to
+    read (``dropped``) disagree about: each indel's footprint (from its 5'-most to its
+    3'-most placement) but the positions every placement of a deletion deletes. The
+    pileup reads a deletion in a repeat as rCRS (reads placing it at one end show the
+    repeat's other copy), so these are left unobserved. The rest of the region (what it
+    was widened by, across the sample's runs) is read by the pileup, as are the
+    positions every placement deletes (a heteroplasmic long deletion's other molecules
+    still show their bases there)."""
     reference = rcrs_sequence()
     unread: Set[int] = set()
     for event, (low, high) in zip(events, regions, strict=True):
         if not any(first <= low and high <= last for first, last in dropped):
             continue
-        kind, last_deleted, bases = event
+        kind, at, bases = event
         always: range = range(0)
         if kind == "-":
-            first, last = deletion_footprint(last_deleted - len(bases) + 1, last_deleted, reference)
+            first, last = deletion_footprint(at - len(bases) + 1, at, reference)
             always = range(last - len(bases) + 1, first + len(bases))
-        unread.update(p - 1 for p in range(low, high + 1) if p not in always)
+        else:
+            first, last = insertion_footprint(at, bases, reference)
+        unread.update(p - 1 for p in range(first, last + 1) if p not in always)
     return unread
 
 
