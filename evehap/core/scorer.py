@@ -197,21 +197,10 @@ class KulczynskiScorer:
             index, bases = insertion
             return profile.has_insertion(pos, index, bases)
 
-        obs = profile.get_observation(pos)
-        if obs is not None:
-            # Position is covered in profile
-            return obs.major_allele == key
-        if (
-            uses_reference
-            and self.reference is not None
-            and pos <= len(self.reference)
-            and pos not in profile.unobserved_positions
-        ):
-            # VCF mode: position not in profile means reference allele, unless the
-            # input marked it unobserved (no-call, ambiguous or heteroplasmic site)
-            return self.reference[pos - 1].upper() == key
-        # If position is not covered and not VCF mode, skip it
-        return None
+        # VCF mode: a position not in the profile is the reference allele, unless the
+        # input marked it unobserved (no-call, ambiguous or heteroplasmic site)
+        called = profile.called_allele(pos, self.reference if uses_reference else None)
+        return None if called is None else called == key
 
     def expected_states(self, node: PhyloNode) -> Set[Tuple[int, str]]:
         """The node's expected (position, state key) pairs."""
@@ -272,10 +261,8 @@ class KulczynskiScorer:
         Compared with rCRS itself, not the observation's ``ref_allele``: an adapter that
         does not know the reference base may not have set it.
         """
-        obs = profile.get_observation(pos)
-        if obs is not None:
-            return obs.major_allele == rcrs_sequence()[pos - 1]
-        return uses_reference and pos not in profile.unobserved_positions
+        rcrs = rcrs_sequence()
+        return profile.called_allele(pos, rcrs if uses_reference else None) == rcrs[pos - 1]
 
     def _expected_weights(
         self, profile: AlleleProfile, expected: Sequence[Tuple[int, str]]

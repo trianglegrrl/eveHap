@@ -12,9 +12,10 @@ and 3'-most placement, and every tree state within CLUSTER_REACH bases of it, ch
 each cluster the sample's own local sequence is compared with the local sequence of each
 combination of states some tree node carries there. When it equals exactly one
 combination, the sample is read as that combination; otherwise it keeps the adapter's
-reading. A sample whose cluster is not fully shown (a position not observed, ambiguous or
-heteroplasmic, or an input that cannot show insertions or deletions, such as a microarray) keeps
-its reading too. Nothing is invented: the sequence read is the same.
+reading. A sample whose cluster is not fully shown (a position not called as the scorer
+reads it, ``AlleleProfile.called_allele``, or heteroplasmic; or an input that cannot show
+insertions or deletions, such as a microarray) keeps its reading too. A called position
+is read as its call, whatever minor alleles below the heteroplasmy threshold it lists. Nothing is invented: the sequence read is the same.
 """
 
 from bisect import bisect_left, bisect_right
@@ -230,7 +231,8 @@ def _shown_combination(
     profile: AlleleProfile, cluster: Cluster, reference: str
 ) -> Optional[Tuple[str, Combination]]:
     """The sample's local sequence in the cluster and what it reads there as a
-    Combination; None if any position or insertion there is not shown as one base."""
+    Combination; None if any position there is not called (``_allele``) or any
+    insertion there is not known."""
     alleles: Dict[int, str] = {}
     insertions: Dict[int, str] = {}
     for position in range(cluster.first, cluster.last + 1):
@@ -247,16 +249,13 @@ def _shown_combination(
 
 
 def _allele(profile: AlleleProfile, position: int, reference: str) -> Optional[str]:
-    """The one allele the profile shows at ``position`` (the reference's where it is
-    assumed); None if it is not shown, or shows more than one."""
-    if position in profile.unobserved_positions:
-        return None
+    """The allele the scorer reads at ``position`` (``AlleleProfile.called_allele``);
+    None where it reads none, or the observation is heteroplasmic (an ambiguity code in
+    FASTA input): such a site is not one sequence."""
     observation = profile.observations.get(position)
-    if observation is None:
-        return reference[position - 1] if profile.assumes_full_coverage else None
-    if len(observation.alleles) != 1:
+    if observation is not None and observation.is_heteroplasmic:
         return None
-    return observation.major_allele
+    return profile.called_allele(position, reference)
 
 
 def _apply(

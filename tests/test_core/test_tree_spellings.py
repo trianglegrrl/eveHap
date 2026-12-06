@@ -144,6 +144,18 @@ def test_an_ambiguous_or_unobserved_position_keeps_its_reading() -> None:
     assert read_in_tree_notation(mixed, _clusters(), REF) is mixed
 
 
+def test_a_called_position_with_a_minor_allele_is_read_as_its_call() -> None:
+    """One read in thirty misreads 8278: the scorer reads it deleted, and so is it here."""
+    sample = _profile({**_deleted(8270, 8277)})
+    sample.add_observation(AlleleObservation(8278, "C", {DELETED: 29 / 30, "A": 1 / 30}))
+    read = read_in_tree_notation(sample, _clusters(), REF)
+    assert _shown(read, 8270, 8289) == {
+        8270: "T",
+        **{p: REF[p - 1] for p in range(8271, 8279)},
+        **_deleted(8281, 8289),
+    }
+
+
 def test_a_sequence_two_tree_combinations_give_is_left_as_read() -> None:
     # 57.1C as its own node: the sequence of R0a's 58C + 60.1T is now written two ways
     clusters = tree_clusters([*TREE, {(57, ".1C")}], REF)

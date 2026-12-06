@@ -274,6 +274,28 @@ class AlleleProfile:
             return None
         return obs.major_allele
 
+    def called_allele(self, position: int, reference: Optional[str]) -> Optional[str]:
+        """The allele the sample is read as at ``position`` when it is scored.
+
+        An observation is a call (the adapter called it by its own rule; a site it could
+        not call is not an observation), read as its major allele, whatever minor alleles
+        it lists. A position without one is read as ``reference``'s base if the profile
+        assumes full coverage and the position is not marked unobserved; otherwise None.
+
+        Args:
+            position: 1-based mtDNA position
+            reference: The sequence positions without an observation are read from, or
+                None if none is
+        """
+        obs = self.observations.get(position)
+        if obs is not None:
+            return obs.major_allele
+        if reference is None or not self.assumes_full_coverage:
+            return None
+        if position in self.unobserved_positions or position > len(reference):
+            return None
+        return reference[position - 1].upper()
+
     def get_observation(self, position: int) -> Optional[AlleleObservation]:
         """Get full observation at position.
 
