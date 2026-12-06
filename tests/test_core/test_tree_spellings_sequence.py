@@ -23,7 +23,12 @@ from evehap.core.phylotree import Phylotree
 from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
-from evehap.core.tree_spellings import Cluster, Combination, read_in_tree_notation
+from evehap.core.tree_spellings import (
+    Cluster,
+    Combination,
+    read_in_tree_notation,
+    read_placeholder_base,
+)
 from tests.truth.bam_writer import Column, left_aligned_columns
 
 REF = rcrs_sequence()
@@ -128,6 +133,8 @@ def _samples(tree_type: str) -> Iterator[tuple[Cluster, AlleleProfile]]:
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_a_rewrite_keeps_the_sample_sequence(tree_type: str) -> None:
+    """Compared with the sample as read at rCRS's placeholder 3107, where a base is
+    unobserved (``read_placeholder_base``, tests/test_core/test_placeholder_3107.py)."""
     clusters = _clusters(tree_type)
     rewritten = 0
     changed = []
@@ -138,7 +145,8 @@ def test_a_rewrite_keeps_the_sample_sequence(tree_type: str) -> None:
         rewritten += 1
         assert set(read.observations) <= read.covered_positions
         window = _window(cluster)
-        if spelled(read, window) != spelled(sample, window):
-            changed.append((cluster.first, cluster.last, spelled(sample, window)))
+        shown = read_placeholder_base(sample, REF)
+        if spelled(read, window) != spelled(shown, window):
+            changed.append((cluster.first, cluster.last, spelled(shown, window)))
     assert rewritten > 100
     assert changed == []

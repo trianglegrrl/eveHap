@@ -42,8 +42,8 @@ from evehap.core.profile import AlleleObservation, AlleleProfile
 CLUSTER_REACH = 3
 #: A reference position no molecule has a base at (rCRS 3107)
 PLACEHOLDER = "N"
-#: Bases a placeholder's base may be read as inserted
-INSERTED_BASES = frozenset("ACGT")
+#: Bases a sample may show at a placeholder
+PLACEHOLDER_BASES = frozenset("ACGT")
 
 State = Tuple[int, str]
 
@@ -238,31 +238,40 @@ def read_in_tree_notation(
 
 
 def read_placeholder_base(profile: AlleleProfile, reference: str) -> AlleleProfile:
-    """``profile`` with a base called at a placeholder of ``reference`` (rCRS's ``N``
-    at 3107, which no molecule has) read as inserted beside it, at its 3'-most
-    placement in the reference without the placeholder, and the placeholder as
-    deleted, as a molecule without the base reads (L3*'s real molecule shows 3107T for
-    the tree's 3109.1T, review BB M1). The same profile if there is none, or the site
-    is heteroplasmic or its anchor holds an insertion already."""
+    """``profile`` with a base called at a placeholder of ``reference`` (rCRS's ``N`` at
+    3107, which no molecule has) left unobserved, and the insertion where the base
+    would be stored if it were one (its 3'-most placement in the reference without the
+    placeholder: 3109.1T for a T, 3106.1C for a C) unknown. The same profile if there
+    is none, or the site is heteroplasmic (unobserved already).
+
+    Such a base cannot be read either way. A molecule one base longer than rCRS without
+    the ``N`` aligns base to base, its extra base against the ``N`` (L3*'s 3109.1T shows
+    as 3107T); but a base there also comes from the aligner or the reference used (the
+    CRS had a C there; data lifted from it, or aligned to a sequence with a base there,
+    shows one). Read as an insertion, every sample with a T there was read as carrying
+    L3*'s 3109.1T: H2a2a1, rCRS without the ``N``, was called L3 from all four input
+    formats and every sample warned of a hotspot at 3107."""
     observations = dict(profile.observations)
-    insertions = dict(profile.insertions)
+    unobserved = set(profile.unobserved_positions)
+    unknown = set(profile.unknown_insertions)
     for position in [p for p, base in enumerate(reference, 1) if base == PLACEHOLDER]:
         observation = observations.get(position)
         if observation is None or observation.is_heteroplasmic:
             continue
-        base = observation.major_allele
-        if base not in INSERTED_BASES:
+        if observation.major_allele not in PLACEHOLDER_BASES:
             continue
         without = reference[: position - 1] + reference[position:]
-        anchor, bases = right_align_insertion(position - 1, base, without)
+        anchor, _ = right_align_insertion(position - 1, observation.major_allele, without)
         anchor += anchor >= position
-        if anchor in insertions:
-            continue
-        observations[position] = replace(observation, alleles={DELETED: 1.0})
-        insertions[anchor] = bases
-    if insertions == profile.insertions:
+        del observations[position]
+        unobserved.add(position)
+        if anchor not in profile.insertions:
+            unknown.add(anchor)
+    if observations == profile.observations:
         return profile
-    return profile.copy_with(observations=observations, insertions=insertions)
+    return profile.copy_with(
+        observations=observations, unobserved_positions=unobserved, unknown_insertions=unknown
+    )
 
 
 def _shown_combination(

@@ -1,13 +1,14 @@
-"""A base a sample shows at rCRS's placeholder 3107 is the run's extra base (review BB M1).
+"""A base a sample shows at rCRS's placeholder 3107 is unobserved (review BB M1, DD).
 
 rCRS keeps an ``N`` at 3107 that no molecule has, so a real molecule reads one base
 shorter there: H2a2a1 is rCRS without that ``N``. PhyloTree's L3* carries ``3109.1T``,
 one T more in the T run of 3108-3109; its real molecule (``ACTTTCA`` at 3105-3111) has
 the length of rCRS (``ACNTTCA``), so it aligns base to base, the extra T against the
-``N``, and reads as 3107T with no insertion. Every adapter read it so, and fell back to
-L3. The classifier reads a base at 3107 as the bases inserted in the run instead, at
-their 3'-most placement in rCRS without its ``N``, and 3107 as deleted, as other
-molecules read (``evehap.core.tree_spellings``).
+``N``, and reads as 3107T with no insertion. Read as a base, its 3109.1T was absent and
+every adapter fell back to L3; read as the run's extra base, every sample with a T
+there (an aligner's or a reference's base against the ``N``) carried 3109.1T, and
+H2a2a1 was called L3. The classifier leaves 3107 unobserved and the insertion the base
+may be unknown (``evehap.core.tree_spellings``): L3* is called from its other states.
 Only L3* in the rCRS tree carries such a state; the RSRS tree none.
 """
 
@@ -27,6 +28,7 @@ from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.vcf import VCFAdapter
 from evehap.cli import TREE_TYPES
 from evehap.core.classifier import Classifier
+from evehap.core.hotspots import HOTSPOT_WARNING
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from tests.truth.bam_writer import write_bam
@@ -89,6 +91,12 @@ READERS: dict[str, Callable[[Path, Haplotype], AlleleProfile]] = {
 }
 
 
+def _with_base(node: str, base: str) -> Haplotype:
+    """The node's molecule as an aligner may show it with ``base`` against the ``N``."""
+    hap = all_haplotypes("rcrs")[node]
+    return replace(hap, substitutions=tuple(sorted([*hap.substitutions, (PLACEHOLDER, base)])))
+
+
 @pytest.mark.parametrize("reader", sorted(READERS))
 @pytest.mark.parametrize("node", ["L3*", "H2a2a1", "L3b"])
 def test_a_real_molecule_reads_as_its_node(tmp_path: Path, node: str, reader: str) -> None:
@@ -96,15 +104,32 @@ def test_a_real_molecule_reads_as_its_node(tmp_path: Path, node: str, reader: st
     assert _classifier().classify(profile).haplogroup == node
 
 
+@pytest.mark.parametrize("reader", sorted(READERS))
 @pytest.mark.parametrize("base", ["T", "C", "A"])
-def test_a_base_at_3107_reads_as_inserted_where_the_tree_writes_it(base: str) -> None:
-    """A T lengthens 3108-3109 (3109.1T); a C the C at 3106 (3106.1C); an A, beside
-    neither, is inserted after 3106 (3106.1A)."""
+def test_a_base_at_3107_changes_no_call(tmp_path: Path, reader: str, base: str) -> None:
+    """H2a2a1 is rCRS without the ``N``; with a base against it, it is still H2a2a1,
+    as sure, and nothing is a hotspot (a T was read as 3109.1T and called L3)."""
+    result = _classifier().classify(READERS[reader](tmp_path, _with_base("H2a2a1", base)))
+    plain = _classifier().classify(READERS[reader](tmp_path, _real("H2a2a1")))
+    assert result.haplogroup == "H2a2a1"
+    assert result.confidence == plain.confidence
+    assert not any(HOTSPOT_WARNING in warning for warning in result.warnings)
+
+
+@pytest.mark.parametrize("base", ["T", "C", "A"])
+def test_a_base_at_3107_is_unobserved_and_the_run_s_insertion_unknown(base: str) -> None:
+    """A T may be the T run's extra base (3109.1T), a C the C at 3106's (3106.1C), an A
+    one inserted after 3106 (3106.1A), or a base the aligner shows against the ``N``:
+    3107 is unobserved, and the insertion where the base would be stored unknown."""
     profile = AlleleProfile(sample_id="s", source_format="FASTA")
-    hap = Haplotype("s", ((PLACEHOLDER, base),), (), (), ())
-    for position, allele in hap.substitutions:
-        profile.add_observation(AlleleObservation(position, "N", {allele: 1.0}))
+    profile.observes_insertions = True
+    profile.add_observation(AlleleObservation(PLACEHOLDER, "N", {base: 1.0}))
+    profile.add_observation(AlleleObservation(3109, "T", {"T": 1.0}))
+    profile.add_observation(AlleleObservation(3106, "C", {"C": 1.0}))
     read = _classifier().read_in_tree_notation(profile)
     anchor = 3109 if base == "T" else 3106
-    assert read.insertions == {anchor: base}
-    assert read.get_allele(PLACEHOLDER) == "-"
+    assert read.insertions == {}
+    assert read.get_allele(PLACEHOLDER) is None
+    assert PLACEHOLDER in read.unobserved_positions
+    assert read.inserted_bases(anchor) is None
+    assert read.inserted_bases(3109 + 3106 - anchor) == ""
