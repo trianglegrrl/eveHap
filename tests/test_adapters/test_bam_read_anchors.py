@@ -180,7 +180,7 @@ def test_a_deletion_near_the_origin_is_read_from_reads_clipped_across_it(
     assert profile.heteroplasmic_sites == {}
 
 
-# Review BB M3: a sample deleting 16187 and inserting T after 16193 has the length of
+# A sample deleting 16187 and inserting T after 16193 has the length of
 # rCRS there (16184-16195 reads CCCCTCCCCTA, FASTA: 16188T, 16189C, 16193T)
 RUN_SAMPLE = Haplotype("s", (), (16187,), ((16193, "T"),), ())
 # Where its reads start (0-based): most across the run, some misaligned from 16178

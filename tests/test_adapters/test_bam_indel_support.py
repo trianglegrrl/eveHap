@@ -1,4 +1,4 @@
-"""An indel few reads carry is an error in those reads, not a region (review BB H1).
+"""An indel few reads carry is an error in those reads, not a region.
 
 The reader counts a region around an indel again from the reads spanning it
 (``evehap.adapters.bam_indels``). Seeded from every read carrying any indel, random

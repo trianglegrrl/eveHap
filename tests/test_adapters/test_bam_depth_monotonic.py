@@ -1,4 +1,4 @@
-"""More reads of one molecule never read less of it (review BB H1, P4).
+"""More reads of one molecule never read less of it.
 
 Before, each sequencing indel seeded a region read only from the reads spanning it, so
 the more reads, the more such regions chained, until none spanned them: a node called at

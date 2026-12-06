@@ -94,7 +94,8 @@ READ_ANCHOR = 5
 MIN_INDEL_READS = 2
 SINGLE_READ_DEPTH = 2
 MIN_INDEL_SHARE = 0.15
-#: Widest region read (the widest any tree node needs is 24, A2af1b2's 92-115):
+#: Widest region read (the widest any tree node needs is 25, 8269-8293 for T2f-type
+#: nodes' 8281-8289d beside 8270T; one private substitution widens it to at most 29):
 #: with READ_ANCHOR bases each side, a 40-base stretch of a read, under the 50 bases of
 #: the shortest reads the reader is checked with
 MAX_REGION_WIDTH = 30
@@ -356,7 +357,7 @@ def _widened(region: Region, sample: str) -> Region:
     """The region widened, if an edge continues a repeat of the sample's (a unit of 1
     to MAX_REPEAT_UNIT bases repeated at least once more), across it and one position
     more. A read misaligned in a run shows the run's bases shifted: anchored inside the
-    run, it would count (review BB M3)."""
+    run, it would count."""
     low, high = region[0] - 1, region[1] - 1
     first = min(_repeat_end(sample, low, unit, -1) for unit in range(1, MAX_REPEAT_UNIT + 1))
     last = max(_repeat_end(sample, high, unit, 1) for unit in range(1, MAX_REPEAT_UNIT + 1))

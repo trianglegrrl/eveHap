@@ -1,4 +1,4 @@
-"""Edges of the indel reading review BB's mutants survived (review BB, low).
+"""Edges of the indel reading that no other test pinned.
 
 Each test fails with the mutant it names (``bbmut.py``) and passes without it. Two
 survivors are equivalent and have no test: M5 (``region_alleles._rotated`` with

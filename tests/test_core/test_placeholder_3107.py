@@ -1,4 +1,4 @@
-"""A base a sample shows at rCRS's placeholder 3107 is unobserved (review BB M1, DD).
+"""A base a sample shows at rCRS's placeholder 3107 is unobserved.
 
 rCRS keeps an ``N`` at 3107 that no molecule has, so a real molecule reads one base
 shorter there: H2a2a1 is rCRS without that ``N``. PhyloTree's L3* carries ``3109.1T``,

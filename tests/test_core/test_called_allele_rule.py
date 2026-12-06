@@ -1,4 +1,4 @@
-"""Where the scorer and back-off read an observation directly, it is the call (review BB).
+"""Where the scorer and back-off read an observation directly, it is the call.
 
 ``scorer.py`` (sample variants), ``backoff.py`` (damage-like support, extra bases),
 ``root_damage.py`` and ``hotspots.py`` read ``obs.major_allele`` of an observed position;

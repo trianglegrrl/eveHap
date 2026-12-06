@@ -291,7 +291,7 @@ def test_an_anchor_inside_a_region_is_read_from_the_region(
     from 296 span it by READ_ANCHOR bases, so they show that 309 has no C more; the
     window check, for anchors outside regions, must not make it unknown (review Z
     mutant M9). Reads from 304 start inside the run, so they cannot tell its length:
-    both anchors are unknown (review BB M3)."""
+    both anchors are unknown."""
     hap = _hap(insertions=[(310, "A")])
     profile = BAMAdapter().extract_profile(
         _write(tmp_path / "a.bam", [(hap, first, READ_LENGTH)] * 6)
