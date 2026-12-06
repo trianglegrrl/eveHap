@@ -19,6 +19,7 @@ import pysam
 import pytest
 
 from evehap.adapters.bam import BAMAdapter
+from evehap.adapters.bam_indels import IndelCounts
 from evehap.core.damage import DamageFilter
 from evehap.core.profile import AlleleProfile
 from tests.truth.bam_writer import (
@@ -322,3 +323,13 @@ def test_inserted_bases_with_an_n_or_ambiguity_code_leave_the_insertion_unknown(
     assert profile.insertions == {}
     assert profile.inserted_bases(anchor) is None
     assert anchor in profile.unknown_insertions
+
+
+def test_adding_the_called_sites_keeps_insertions_already_unknown() -> None:
+    """An anchor marked unknown before the sites are added stays unknown."""
+    profile = AlleleProfile(sample_id="s", source_format="BAM")
+    profile.unknown_insertions = {8289}
+    before = profile.unknown_insertions
+    BAMAdapter()._add_called(profile, {}, IndelCounts())
+    assert 8289 in profile.unknown_insertions
+    assert before == {8289}

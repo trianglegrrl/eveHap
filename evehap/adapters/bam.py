@@ -488,8 +488,10 @@ class BAMAdapter(InputAdapter):
             for p, o in profile.observations.items()
             if o.major_allele != rcrs[p - 1]
         }
-        profile.unknown_insertions = unknown | unspanned_anchors(
-            indels.segments, anchors, self.min_depth, changed
+        profile.unknown_insertions = (
+            profile.unknown_insertions
+            | unknown
+            | unspanned_anchors(indels.segments, anchors, self.min_depth, changed)
         )
 
     def _observation(
