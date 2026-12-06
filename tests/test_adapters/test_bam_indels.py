@@ -297,3 +297,28 @@ def test_an_anchor_inside_a_region_is_read_from_the_region(
         _write(tmp_path / "a.bam", [(hap, first, READ_LENGTH)] * 6)
     )
     assert (profile.inserted_bases(310), profile.inserted_bases(309)) == shown
+
+
+@pytest.mark.parametrize(
+    ("anchor", "inserted"), [(3000, "N"), (3000, "n"), (309, "N"), (309, "CN"), (3000, "AR")]
+)
+def test_inserted_bases_with_an_n_or_ambiguity_code_leave_the_insertion_unknown(
+    tmp_path: Path, anchor: int, inserted: str
+) -> None:
+    """As in VCF, HSD and FASTA input: a base that is not A, C, G or T among the inserted
+    bases says the reads have an insertion there but not what it is. The read's base
+    fails the base filters, so its insertion is not a vote: nothing is inserted, and the
+    insertion is unknown, not absent."""
+    reference = rcrs_sequence()
+    reads = [
+        (
+            s,
+            [(0, anchor - s), (1, len(inserted)), (0, 60)],
+            reference[s:anchor] + inserted + reference[anchor : anchor + 60],
+        )
+        for s in range(anchor - 60, anchor - 50)
+    ]
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "s.bam", reads))
+    assert profile.insertions == {}
+    assert profile.inserted_bases(anchor) is None
+    assert anchor in profile.unknown_insertions
