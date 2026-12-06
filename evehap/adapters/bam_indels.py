@@ -252,29 +252,35 @@ def _merged(regions: Iterable[Region]) -> Tuple[List[Region], List[Region]]:
     )
 
 
-def _unread(events: Iterable[Event], regions: Iterable[Region], dropped: List[Region]) -> Set[int]:
-    """The 0-based positions the placements of the indels in the regions too wide to
-    read (``dropped``) disagree about: each indel's footprint (from its 5'-most to its
-    3'-most placement) but the positions every placement of a deletion deletes. The
+def _unread(
+    events: Iterable[Event], regions: Iterable[Region], dropped: List[Region]
+) -> Tuple[Set[int], Set[int]]:
+    """What the regions too wide to read (``dropped``) leave unread: the 0-based
+    positions their deletions' placements disagree about (each deletion's footprint,
+    from its 5'-most to its 3'-most placement, but the positions every placement
+    deletes), and the 1-based anchors across their insertions' regions (the sample's
+    run may be longer than rCRS's: 16188.1C with 16189C may be written 16193.1C). The
     pileup reads a deletion in a repeat as rCRS (reads placing it at one end show the
-    repeat's other copy), so these are left unobserved. The rest of the region (what it
-    was widened by, across the sample's runs) is read by the pileup, as are the
-    positions every placement deletes (a heteroplasmic long deletion's other molecules
-    still show their bases there)."""
+    repeat's other copy), so those positions are left unobserved; it reads the bases
+    beside an insertion wherever a read places it, but not the insertion, which is left
+    unknown. The rest
+    of the region (what it was widened by, across the sample's runs) is read by the
+    pileup, as are the positions every placement of a deletion deletes (a heteroplasmic
+    long deletion's other molecules still show their bases there)."""
     reference = rcrs_sequence()
-    unread: Set[int] = set()
+    positions: Set[int] = set()
+    anchors: Set[int] = set()
     for event, (low, high) in zip(events, regions, strict=True):
         if not any(first <= low and high <= last for first, last in dropped):
             continue
         kind, at, bases = event
-        always: range = range(0)
-        if kind == "-":
-            first, last = deletion_footprint(at - len(bases) + 1, at, reference)
-            always = range(last - len(bases) + 1, first + len(bases))
-        else:
-            first, last = insertion_footprint(at, bases, reference)
-        unread.update(p - 1 for p in range(first, last + 1) if p not in always)
-    return unread
+        if kind == "+":
+            anchors.update(range(low, high + 1))
+            continue
+        first, last = deletion_footprint(at - len(bases) + 1, at, reference)
+        always = range(last - len(bases) + 1, first + len(bases))
+        positions.update(p - 1 for p in range(first, last + 1) if p not in always)
+    return positions, anchors
 
 
 def _width(region: Region) -> int:
@@ -344,11 +350,12 @@ def _support_depths(
 
 def indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
-) -> Tuple[List[Region], Counter, Set[int], List[Event]]:
+) -> Tuple[List[Region], Counter, Set[int], Set[int], List[Event]]:
     """The regions to count again (1-based, merged), from the indels enough of the reads
     passing the read filters carry (``_is_supported``); the reference stretches those
     reads align to, counted (``_segments``); the 0-based positions to leave unobserved
-    in the regions too wide to read (``_unread``); and those indels."""
+    and the anchors whose insertion is unknown in the regions too wide to read
+    (``_unread``); and those indels."""
     lows: Dict[Event, Counter] = {}
     highs: Dict[Event, Counter] = {}
     carried: Counter = Counter()
@@ -375,7 +382,8 @@ def indel_regions(
     ]
     supported = [_widened(regions[event], expected) for event in kept]
     counted, dropped = _merged(supported)
-    return counted, segments, _unread(kept, supported, dropped), kept
+    unread, unknown = _unread(kept, supported, dropped)
+    return counted, segments, unread, unknown, kept
 
 
 def _agreed(edges: Counter, reads: int) -> int:
@@ -545,11 +553,14 @@ def count_indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
 ) -> IndelCounts:
     """Each indel region counted from the reads that span it (see the module docstring)."""
-    regions, segments, unread, events = indel_regions(bam, contig, length, filters)
+    regions, segments, unread, unknown, events = indel_regions(bam, contig, length, filters)
     result = IndelCounts(regions=regions, segments=segments)
     for position in unread:
         result.counts[position] = [0] * len(ALLELES)
         result.end_distances[position] = [NO_READ] * len(ALLELES)
+    for anchor in unknown:
+        result.insertions[anchor] = Counter()
+        result.filtered_anchors.add(anchor)
     reads = _region_reads(bam, contig, length, regions, filters)
     for region, keys in zip(regions, reads, strict=True):
         _count_region(result, region, keys, filters, events)

@@ -222,3 +222,25 @@ def test_h2a2a1g_with_a_private_deletion_beside_its_run_stays_h2a2a1g(tmp_path: 
     result = CliRunner().invoke(main, ["classify", path, "--output-format", "json", "-q"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)[0]["haplogroup"].startswith("H2a2a1g")
+
+
+@pytest.mark.parametrize("placement", PLACEMENTS)
+def test_an_insertion_in_a_region_too_wide_to_read_is_unknown_and_its_run_read(
+    tmp_path: Path, placement: str
+) -> None:
+    """With a C inserted in the run too (eleven Cs; stored as 16188.1C, as FASTA
+    stores it), the run is read (16189C with it): wherever a read places the insertion,
+    its bases align to the same positions. The insertion is not read as absent."""
+    hap = all_haplotypes("rcrs")["H2a2a1g"]
+    hap = replace(
+        hap,
+        deletions=tuple(sorted({*hap.deletions, *RUN_NEIGHBOUR})),
+        insertions=(*hap.insertions, (16193, "C")),
+    )
+    path = _write(tmp_path / "s.bam", hap, 30, placement, slice(15800, None))
+    profile = BAMAdapter().extract_profile(path)
+    reference = rcrs_sequence()
+    run = {**{p: reference[p - 1] for p in range(16187, 16195)}, 16189: "C"}
+    assert {p: profile.get_allele(p) for p in run} == run
+    assert profile.insertions == {}
+    assert profile.inserted_bases(16188) is None
