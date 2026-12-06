@@ -46,6 +46,7 @@ from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py impor
     text_lines,
     undeclared_formats,
 )
+from evehap.core.polys import UNKNOWN_BASE
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -418,8 +419,7 @@ class VCFAdapter(InputAdapter):
                 record.qual,
                 self.format_name,
             )
-            for obs in observations:
-                variant_positions.setdefault(obs.position, []).append(obs)
+            _keep_called(profile, observations, variant_positions)
             insertion = inserted_bases(record.pos, ref, alleles[call.allele_index])
             if insertion is not None:
                 profile.add_insertion(*insertion)
@@ -660,6 +660,21 @@ def _check_contig_length(name: str, length: Optional[int]) -> None:
 def _in_genome(record: pysam.VariantRecord) -> bool:
     """True if the record's REF lies within rCRS 1-16569."""
     return record.pos >= 1 and record.pos + len(_ref(record)) - 1 <= MTDNA_LENGTH
+
+
+def _keep_called(
+    profile: AlleleProfile,
+    observations: Sequence[AlleleObservation],
+    variant_positions: Dict[int, List[AlleleObservation]],
+) -> None:
+    """Add each of ``observations`` to ``variant_positions`` by position; one calling N
+    marks its position unobserved instead (review-cc: an ALT of N was scored as a base
+    against the tree, where a no-call is not)."""
+    for obs in observations:
+        if obs.major_allele == UNKNOWN_BASE:
+            profile.mark_unobserved(obs.position)
+        else:
+            variant_positions.setdefault(obs.position, []).append(obs)
 
 
 def _ref_span(record: pysam.VariantRecord) -> range:
