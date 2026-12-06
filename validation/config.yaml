@@ -31,7 +31,8 @@ evehap:
   # Classification method: kulczynski (traversal was removed in 1.0.0)
   method: auto
 
-# Validation datasets
+# Validation datasets. A relative path is read against the eveHap root: the data sets
+# live in a data directory beside the repository (as the integration tests expect)
 datasets:
   # 1000 Genomes - high quality VCF data
   1kg:
@@ -39,9 +40,9 @@ datasets:
     type: vcf
     description: "1000 Genomes mtDNA variants"
     # Path to VCF file
-    vcf: /home/a/mtdna_poc/data/raw/1kg_chrMT.vcf.gz
+    vcf: ../data/raw/1kg_chrMT.vcf.gz
     # Path to ground truth CSV (columns: SampleID, Haplogroup)
-    ground_truth: /home/a/mtdna_poc/data/haplogroups/1kg_haplogroups_simple.csv
+    ground_truth: ../data/haplogroups/1kg_haplogroups_simple.csv
     # Sample ID column in ground truth
     sample_column: SampleID
     # Haplogroup column in ground truth
@@ -57,9 +58,9 @@ datasets:
     type: bam
     description: "Human Genome Diversity Project mtDNA"
     # Path to BAM directory
-    bam_dir: /home/a/mtdna_poc/data/hgdp/bams
+    bam_dir: ../data/hgdp/bams
     # Path to ground truth CSV
-    ground_truth: /home/a/mtdna_poc/data/hgdp/haplogroups/haplogroups.csv
+    ground_truth: ../data/hgdp/haplogroups/haplogroups.csv
     sample_column: sample_id
     haplogroup_column: haplogroup
     # File pattern for BAMs (sample ID extracted from filename)
@@ -74,7 +75,7 @@ datasets:
     enabled: false  # No ground truth currently matched
     type: bam
     description: "Allen Ancient DNA Resource"
-    bam_dir: /home/a/mtdna_poc/data/aadr_bams
+    bam_dir: ../data/aadr_bams
     ground_truth: null  # No matched ground truth
     file_pattern: "*.bam"
     sample_regex: "^([^.]+)"
@@ -88,7 +89,7 @@ datasets:
     enabled: true
     type: microarray
     description: "Real 23andMe consumer genotyping files"
-    microarray_dir: /home/a/mtdna_poc/data/23andme
+    microarray_dir: ../data/23andme
     # No ground truth - compare against Haplogrep3 instead
     ground_truth: null
     file_pattern: "*.txt"
