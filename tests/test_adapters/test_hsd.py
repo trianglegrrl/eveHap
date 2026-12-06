@@ -86,12 +86,8 @@ class TestHSDAdapterExtractProfile:
 
     @pytest.fixture
     def haplogrep_hsd(self) -> Path:
-        """Return Haplogrep example HSD file."""
-        # Use the example HSD from haplogrep3
-        hsd_path = Path("/home/a/mtdna_poc/haplogrep3/data/examples/evaluation-data.hsd")
-        if not hsd_path.exists():
-            pytest.skip("Haplogrep HSD file not available")
-        return hsd_path
+        """Return a small HSD file of synthetic samples (Africa01, Africa02, Asia01, Europe01)."""
+        return Path(__file__).parent.parent / "fixtures" / "synthetic_samples.hsd"
 
     @pytest.fixture
     def reference_fasta(self, evehap_data_dir: Path) -> Path:
@@ -119,7 +115,7 @@ class TestHSDAdapterExtractProfile:
         profile = adapter.extract_profile(str(haplogrep_hsd))
 
         assert profile.sample_id is not None
-        # First sample in evaluation-data.hsd starts with "Africa"
+        # The first sample in the fixture is Africa01
         assert profile.sample_id.startswith("Africa")
 
     def test_extract_profile_specific_sample(
@@ -167,7 +163,7 @@ class TestHSDAdapterExtractProfile:
 
         assert isinstance(samples, list)
         assert len(samples) > 0
-        # evaluation-data.hsd has Africa and Asia samples
+        # The fixture has Africa and Asia samples
         assert "Africa01" in samples
         assert "Asia01" in samples
 

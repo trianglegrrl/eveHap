@@ -14,13 +14,15 @@ from pathlib import Path
 
 import pytest
 
+from tests.external_data import HAPLOGREP3_CMD, ONEKG_VCF, readable
+from tests.external_data import HGDP_BAM_DIR as HGDP_BAM_PATH
+
 # Test configuration
-VCF_PATH = "/home/a/mtdna_poc/data/raw/1kg_chrMT.vcf.gz"
-HGDP_BAM_DIR = "/home/a/mtdna_poc/data/hgdp/bams"
-HAPLOGREP3_CMD = "/home/a/anaconda3/envs/haplogrep3/bin/haplogrep3"
+VCF_PATH = str(ONEKG_VCF)
+HGDP_BAM_DIR = str(HGDP_BAM_PATH)
 
 # Skip if test data not available
-pytestmark = pytest.mark.skipif(not Path(VCF_PATH).exists(), reason="Test data not available")
+pytestmark = pytest.mark.skipif(not readable(ONEKG_VCF), reason="Test data not available")
 
 
 @cache
@@ -58,7 +60,7 @@ def run_haplogrep3(variants: list, tree_type: str) -> str:
     try:
         subprocess.run(
             [
-                HAPLOGREP3_CMD,
+                str(HAPLOGREP3_CMD),
                 "classify",
                 "--tree",
                 hp3_tree,
@@ -137,6 +139,7 @@ class TestVCFWithTreeTypes:
         return classify
 
     @pytest.mark.integration
+    @pytest.mark.skipif(HAPLOGREP3_CMD is None, reason="haplogrep3 not on PATH")
     def test_vcf_rcrs_matches_haplogrep3(self, evehap_classify):
         """Test VCF with rCRS tree matches Haplogrep3."""
         samples = ["HG00096", "HG00097", "HG00099"]
@@ -202,7 +205,7 @@ class TestBAMWithTreeTypes:
         return classify
 
     @pytest.mark.integration
-    @pytest.mark.skipif(not Path(HGDP_BAM_DIR).exists(), reason="HGDP BAM files not available")
+    @pytest.mark.skipif(not readable(HGDP_BAM_PATH), reason="HGDP BAM files not available")
     def test_bam_rcrs_works(self, evehap_classify_bam):
         """Test BAM with rCRS tree produces valid results."""
         import glob
@@ -217,7 +220,7 @@ class TestBAMWithTreeTypes:
             assert evehap_hg in _node_names("rcrs")
 
     @pytest.mark.integration
-    @pytest.mark.skipif(not Path(HGDP_BAM_DIR).exists(), reason="HGDP BAM files not available")
+    @pytest.mark.skipif(not readable(HGDP_BAM_PATH), reason="HGDP BAM files not available")
     def test_bam_rsrs_works(self, evehap_classify_bam):
         """Test BAM with RSRS tree produces valid results."""
         import glob

@@ -5,9 +5,7 @@ from pathlib import Path
 
 import pytest
 
-# Project root directories
-EVEHAP_ROOT = Path(__file__).parent.parent
-MTDNA_POC_ROOT = EVEHAP_ROOT.parent
+from tests.external_data import EVEHAP_ROOT, EXTERNAL_DATA_DIR, readable
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -79,8 +77,10 @@ def evehap_data_dir() -> Path:
 
 @pytest.fixture
 def mtdna_poc_data_dir() -> Path:
-    """Return the parent mtdna_poc data directory."""
-    return MTDNA_POC_ROOT / "data"
+    """Return the data directory beside the repository; skip when it is absent or unreadable."""
+    if not readable(EXTERNAL_DATA_DIR):
+        pytest.skip(f"external data directory not available: {EXTERNAL_DATA_DIR}")
+    return EXTERNAL_DATA_DIR
 
 
 @pytest.fixture
