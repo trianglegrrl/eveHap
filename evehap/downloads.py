@@ -15,7 +15,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, BinaryIO, Callable, Dict, List, Optional, Tuple
+from typing import Any, BinaryIO, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 import click
 
@@ -35,11 +35,6 @@ BYTES_PER_MB = 1024 * 1024
 
 #: Seconds to wait for the server before a download fails
 DOWNLOAD_TIMEOUT = 60
-
-#: Largest body a download accepts: 64 times the largest resource (the mitoLeaf tree,
-#: about 16 MB). A Content-Length above it is refused before reading: http.client
-#: raised OverflowError for one too large for an index (review-w)
-MAX_DOWNLOAD_BYTES = 1024 * BYTES_PER_MB
 
 #: Bytes read from the server at a time: the body goes to disk a piece at a time, so a
 #: download never holds more than this in memory before the format check (review-y)
@@ -62,21 +57,34 @@ IDENTITY = "identity"
 #: A uuid4's hex, as in the name of a download's temporary file
 UUID_HEX_PATTERN = "[0-9a-f]{32}"
 
+#: Largest body each resource may be ("max_bytes" below), far above the file served
+#: (FASTA 17 KB, tree 16 MB, motifs 1.6 MB, CSV 0.8 MB) and checked while it streams in:
+#: one limit of 1 GiB for all let a 500 MB FASTA through, and its format check, which
+#: reads the whole body, took 1.76 GB of memory (review-aa). A Content-Length above it
+#: is refused before reading: http.client raised OverflowError for one too large for an
+#: index (review-w)
+MAX_FASTA_BYTES = 1 * BYTES_PER_MB
+MAX_TREE_JSON_BYTES = 64 * BYTES_PER_MB
+MAX_MOTIFS_JSON_BYTES = 16 * BYTES_PER_MB
+MAX_CSV_BYTES = 16 * BYTES_PER_MB
+
 # Download resources configuration
 # Note: 'dest' is relative path within the download directory
-DOWNLOAD_RESOURCES = {
+DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
     # Reference sequences from phylotree.org
     "rsrs": {
         "url": "https://www.phylotree.org/resources/RSRS.fasta",
         "filename": "RSRS.fasta",
         "category": "reference",
         "description": "Reconstructed Sapiens Reference Sequence",
+        "max_bytes": MAX_FASTA_BYTES,
     },
     "rcrs": {
         "url": "https://www.phylotree.org/resources/rCRS.fasta",
         "filename": "rCRS.fasta",
         "category": "reference",
         "description": "Revised Cambridge Reference Sequence",
+        "max_bytes": MAX_FASTA_BYTES,
     },
     # mitoLeaf phylotree data from forensicgenomics.github.io
     "mitoleaf-tree": {
@@ -84,18 +92,21 @@ DOWNLOAD_RESOURCES = {
         "filename": "mitoleaf_tree.json",
         "category": "phylotree",
         "description": "Complete phylotree (JSON format, ~15MB)",
+        "max_bytes": MAX_TREE_JSON_BYTES,
     },
     "mitoleaf-motifs": {
         "url": "https://forensicgenomics.github.io/mitoLeaf/data/hgmotifs.json",
         "filename": "mitoleaf_motifs.json",
         "category": "phylotree",
         "description": "Haplogroup defining mutations",
+        "max_bytes": MAX_MOTIFS_JSON_BYTES,
     },
     "mitoleaf-representatives": {
         "url": "https://forensicgenomics.github.io/mitoLeaf/data/mito_representatives.csv",
         "filename": "mitoleaf_representatives.csv",
         "category": "phylotree",
         "description": "Representative sequences per haplogroup",
+        "max_bytes": MAX_CSV_BYTES,
     },
 }
 
@@ -116,7 +127,7 @@ def get_resource_path(resource_name: str, download_dir: Optional[Path] = None) -
     info = DOWNLOAD_RESOURCES[resource_name]
     base_dir = download_dir or DATA_DIR
 
-    return base_dir / info["filename"]
+    return base_dir / str(info["filename"])
 
 
 def check_for_updates(download_dir: Optional[Path] = None, quiet: bool = True) -> List[str]:
@@ -277,18 +288,29 @@ def _check_body(filename: str, content: bytes, declared: Optional[int]) -> None:
         )
 
 
-def _check_received(total: int, declared: Optional[int]) -> None:
+class BodySize(NamedTuple):
+    """What a body may be: the length the server announced (None: none), and the most
+    bytes the resource saved as ``filename`` can be (its "max_bytes")."""
+
+    declared: Optional[int]
+    most: int
+    filename: str
+
+    def limit_text(self) -> str:
+        """The limit as a refusal names it."""
+        return f"the {self.most} bytes {self.filename} can be ({self.most / BYTES_PER_MB:g} MiB)"
+
+
+def _check_received(total: int, size: BodySize) -> None:
     """Raise DownloadFailed once ``total`` bytes are more than the server announced or
-    than MAX_DOWNLOAD_BYTES (review-y: a body with no Content-Length had no limit)."""
-    if declared is not None and total > declared:
-        raise DownloadFailed(f"the server sent more than the {declared} bytes it announced")
-    if total > MAX_DOWNLOAD_BYTES:
-        raise DownloadFailed(
-            f"the server sent more than the {MAX_DOWNLOAD_BYTES} bytes a resource can be"
-        )
+    than the resource can be (review-y: a body with no Content-Length had no limit)."""
+    if size.declared is not None and total > size.declared:
+        raise DownloadFailed(f"the server sent more than the {size.declared} bytes it announced")
+    if total > size.most:
+        raise DownloadFailed(f"the server sent more than {size.limit_text()}")
 
 
-def _stream_body(response: Any, handle: BinaryIO, declared: Optional[int]) -> int:
+def _stream_body(response: Any, handle: BinaryIO, size: BodySize) -> int:
     """Copy the body of ``response`` to ``handle`` a piece at a time; the bytes copied.
     Raise DownloadFailed past the limits of ``_check_received``, if the server stops
     partway through a chunked body, or once the copy takes longer than
@@ -303,13 +325,13 @@ def _stream_body(response: Any, handle: BinaryIO, declared: Optional[int]) -> in
         if not piece:
             return total
         total += len(piece)
-        _check_received(total, declared)
+        _check_received(total, size)
         if time.monotonic() > deadline:
             raise DownloadFailed(f"the download took longer than {DOWNLOAD_DEADLINE} seconds")
         handle.write(piece)
 
 
-def _save_body(dest: Path, response: Any, declared: Optional[int]) -> int:
+def _save_body(dest: Path, response: Any, size: BodySize) -> int:
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
     (``_check_body``), then move it into place; the bytes saved. A failure never
     leaves a partial ``dest`` or replaces the one there. The temporary file's name is
@@ -319,12 +341,12 @@ def _save_body(dest: Path, response: Any, declared: Optional[int]) -> int:
     part = dest.with_name(f".{dest.name}.{uuid.uuid4().hex}.part")
     try:
         with open(part, "xb") as handle:
-            size = _stream_body(response, handle, declared)
-        _check_body(dest.name, part.read_bytes(), declared)
+            saved = _stream_body(response, handle, size)
+        _check_body(dest.name, part.read_bytes(), size.declared)
         os.replace(part, dest)
     finally:
         part.unlink(missing_ok=True)
-    return size
+    return saved
 
 
 def _is_our_part(name: str, dest: Path) -> bool:
@@ -366,12 +388,11 @@ def _check_encoding(headers: Any) -> None:
         )
 
 
-def _check_declared(declared: Optional[int]) -> None:
-    """Raise DownloadFailed if the server announced more than MAX_DOWNLOAD_BYTES."""
-    if declared is not None and declared > MAX_DOWNLOAD_BYTES:
+def _check_declared(size: BodySize) -> None:
+    """Raise DownloadFailed if the server announced more than the resource can be."""
+    if size.declared is not None and size.declared > size.most:
         raise DownloadFailed(
-            f"the server announced {declared} bytes, more than the {MAX_DOWNLOAD_BYTES} "
-            "a resource can be"
+            f"the server announced {size.declared} bytes, more than {size.limit_text()}"
         )
 
 
@@ -554,7 +575,7 @@ def download(
 
 
 def _download_all(
-    resources: Dict[str, Dict[str, str]], download_dir: Path, force: bool
+    resources: Dict[str, Dict[str, Any]], download_dir: Path, force: bool
 ) -> List[str]:
     """Download each resource; one that fails does not stop the others. The names of
     those that failed. Ctrl-C exits EXIT_INTERRUPTED (review-w: click's "Aborted!" exited
@@ -595,7 +616,7 @@ def _list_resources(download_dir: Path) -> None:
         click.echo()
 
 
-def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, Dict[str, str]]:
+def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, Dict[str, Any]]:
     """The resources named with --resource, else those of --category; exit 1 naming any
     unknown name."""
     if not resource:
@@ -617,7 +638,7 @@ def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, 
     return chosen
 
 
-def _check_updates(resources: Dict[str, Dict[str, str]], download_dir: Path, outdir: str) -> None:
+def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, outdir: str) -> None:
     """``--check-updates``: say which resources are missing or have a newer version, and
     the command that fetches them."""
     click.echo(f"Checking for updates in {as_typed_line(str(download_dir))}...\n")
@@ -648,7 +669,7 @@ def _check_updates(resources: Dict[str, Dict[str, str]], download_dir: Path, out
         )
 
 
-def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> bool:
+def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> bool:
     """Download one resource to ``dest`` (kept if it exists, unless ``force``), saying
     how it went; False if it failed, and then ``dest`` is as it was."""
     import urllib.error
@@ -669,8 +690,9 @@ def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> b
         with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
             _check_encoding(response.headers)
             declared = _content_length(response.headers.get("Content-Length"))
-            _check_declared(declared)
-            size = _save_body(dest, response, declared)
+            limits = BodySize(declared, info["max_bytes"], dest.name)
+            _check_declared(limits)
+            size = _save_body(dest, response, limits)
     except urllib.error.HTTPError as e:
         # "HTTP Error 404: Not Found": the reason is the server's
         click.echo(f"  ✗ Failed: {as_typed_line(str(e))}", err=True)

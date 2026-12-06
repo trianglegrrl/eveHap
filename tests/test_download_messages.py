@@ -27,6 +27,8 @@ OTHER_FASTA = b">other\nACGT\n"
 UNNAMED_CHILD = json.dumps({"name": "mt-MRCA", "children": [{"HG": "263G"}]}).encode()
 #: Deeper than Python's JSON reader can go
 TOO_DEEP = b"[" * 100_000
+#: What an rCRS body may be, announced with no length
+_SIZE = downloads.BodySize(None, downloads.MAX_FASTA_BYTES, "rCRS.fasta")
 
 
 def test_a_refused_tree_names_its_fault(serve, tmp_path: Path) -> None:  # noqa: F811
@@ -62,7 +64,7 @@ class _SavesAnotherFirst:
 
     def read1(self, size: int) -> bytes:
         if self._pieces and not self._dest.exists():
-            downloads._save_body(self._dest, _Body(OTHER_FASTA), None)
+            downloads._save_body(self._dest, _Body(OTHER_FASTA), _SIZE)
         return self._pieces.pop(0) if self._pieces else b""
 
 
@@ -78,7 +80,7 @@ def test_two_downloads_of_one_file_at_once_both_succeed(tmp_path: Path) -> None:
     """They shared one ``.part`` name: the second moved it into place under the first,
     which then failed (4 of 8 parallel runs, review-y)."""
     dest = tmp_path / "rCRS.fasta"
-    assert downloads._save_body(dest, _SavesAnotherFirst(dest), None) == len(FASTA)
+    assert downloads._save_body(dest, _SavesAnotherFirst(dest), _SIZE) == len(FASTA)
     assert dest.read_bytes() == FASTA
     assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]
 
@@ -86,7 +88,7 @@ def test_two_downloads_of_one_file_at_once_both_succeed(tmp_path: Path) -> None:
 def test_the_temporary_file_is_removed_when_the_check_fails(tmp_path: Path) -> None:
     dest = tmp_path / "rCRS.fasta"
     with pytest.raises(downloads.DownloadFailed):
-        downloads._save_body(dest, _Body(b"<html>"), None)
+        downloads._save_body(dest, _Body(b"<html>"), _SIZE)
     assert list(tmp_path.iterdir()) == []
 
 

@@ -95,6 +95,12 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[type], None]]:
         server.server_close()
 
 
+def _limit(monkeypatch: pytest.MonkeyPatch, most: int) -> None:
+    """Set the representatives CSV's size limit to ``most`` bytes."""
+    info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
+    monkeypatch.setitem(info, "max_bytes", most)
+
+
 def _download(outdir: Path) -> Result:
     args = ["download", "--outdir", str(outdir), "--resource", "mitoleaf-representatives"]
     return CliRunner().invoke(main, args)
@@ -110,7 +116,7 @@ def _rows(size: int) -> list[bytes]:
 def test_a_body_without_a_length_past_the_limit_is_refused(
     serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
 ) -> None:
-    monkeypatch.setattr(downloads, "MAX_DOWNLOAD_BYTES", SMALL_LIMIT)
+    _limit(monkeypatch, SMALL_LIMIT)
     serve(_handler(SENDERS[how], _rows(4 * SMALL_LIMIT)))
     result = _download(tmp_path)
     assert result.exit_code == 1, result.output
@@ -122,7 +128,7 @@ def test_a_body_without_a_length_past_the_limit_is_refused(
 def test_a_body_without_a_length_within_the_limit_is_saved(
     serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
 ) -> None:
-    monkeypatch.setattr(downloads, "MAX_DOWNLOAD_BYTES", SMALL_LIMIT)
+    _limit(monkeypatch, SMALL_LIMIT)
     pieces = [HEADER, ROW * 10]
     serve(_handler(SENDERS[how], pieces))
     result = _download(tmp_path)
@@ -135,7 +141,7 @@ def test_a_body_exactly_at_the_limit_is_saved(
     serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     body = HEADER + b"x" * (SMALL_LIMIT - len(HEADER) - 1) + b"\n"
-    monkeypatch.setattr(downloads, "MAX_DOWNLOAD_BYTES", len(body))
+    _limit(monkeypatch, len(body))
     serve(_handler(_send_chunked, [body]))
     result = _download(tmp_path)
     assert result.exit_code == 0, result.output
@@ -190,7 +196,7 @@ def test_a_body_longer_than_its_content_length_is_refused(
 def test_a_declared_length_one_byte_past_the_limit_is_refused_before_reading(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """review-y's surviving mutant moved the limit to twice MAX_DOWNLOAD_BYTES."""
+    """review-y's surviving mutant moved the limit to twice the resource's."""
 
     class Announced(_LongerThanDeclared):
         headers = {"Content-Length": str(SMALL_LIMIT + 1)}
@@ -198,7 +204,7 @@ def test_a_declared_length_one_byte_past_the_limit_is_refused_before_reading(
         def read1(self, size: int) -> bytes:
             raise AssertionError("the body was read")
 
-    monkeypatch.setattr(downloads, "MAX_DOWNLOAD_BYTES", SMALL_LIMIT)
+    _limit(monkeypatch, SMALL_LIMIT)
     monkeypatch.setattr(downloads, "_get_remote_metadata", lambda url: {})
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Announced())
     result = _download(tmp_path)
@@ -210,7 +216,7 @@ def test_a_body_without_a_length_one_byte_past_the_limit_is_refused(
     serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     body = HEADER + b"x" * (SMALL_LIMIT - len(HEADER)) + b"\n"
-    monkeypatch.setattr(downloads, "MAX_DOWNLOAD_BYTES", SMALL_LIMIT)
+    _limit(monkeypatch, SMALL_LIMIT)
     serve(_handler(_send_chunked, [body]))
     result = _download(tmp_path)
     assert result.exit_code == 1, result.output

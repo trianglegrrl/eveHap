@@ -106,7 +106,11 @@ def test_a_size_header_under_1_mb_is_not_printed(serve, tmp_path: Path) -> None:
     assert (tmp_path / "rCRS.fasta").read_bytes() == BODY
 
 
-def test_a_size_header_over_1_mb_is_printed(serve, tmp_path: Path) -> None:
+def test_a_size_header_over_1_mb_is_printed(
+    serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A FASTA is limited to 1 MiB (review-aa): this one is let through to be larger."""
+    monkeypatch.setitem(downloads.DOWNLOAD_RESOURCES["rcrs"], "max_bytes", 2 * len(LARGE_BODY))
     length = str(len(LARGE_BODY))
     serve(_handler(_head_with(length), LARGE_BODY, length))
     result = _download(tmp_path)
