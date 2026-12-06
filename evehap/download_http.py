@@ -162,9 +162,10 @@ def origin(url: str) -> Tuple[str, Optional[str], Optional[int]]:
 
 
 class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Follows a redirect only to the resource's own scheme, host and port (review-aa:
-    urllib refuses ``file:`` but follows ``ftp:``; review-cc: any host was followed;
-    review-ee: any port on the host was). The real resources are not redirected at all."""
+    """Follows a redirect only to the resource's own scheme, host and port, with no
+    user name or password in it (review-aa: urllib refuses ``file:`` but follows
+    ``ftp:``; review-cc: any host was followed; review-ee: any port on the host was;
+    review-ff: ``user@host`` was). The real resources are not redirected at all."""
 
     def __init__(self, url: str) -> None:
         super().__init__()
@@ -175,7 +176,8 @@ class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
     ) -> Optional[urllib.request.Request]:
         scheme, host, port = origin(newurl)
         refused = f"{msg} - Redirection to url {newurl!r} is not allowed"
-        if scheme != self._scheme:
+        if scheme != self._scheme or "@" in urllib.parse.urlsplit(newurl).netloc:
+            # another scheme, or user names or passwords (review-ff): not the resource
             raise urllib.error.HTTPError(newurl, code, refused, headers, fp)
         if (host, port) != (self._host, self._port):
             reason = f"{refused}: a download is redirected only to {self._host}:{self._port}"

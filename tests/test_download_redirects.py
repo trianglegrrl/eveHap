@@ -157,3 +157,25 @@ def test_a_redirect_to_another_port_on_the_same_host_is_refused(
     assert "only to 127.0.0.1:" in result.stderr
     assert "Connection refused" not in result.stderr
     assert sorted(p.name for p in tmp_path.iterdir()) == []
+
+
+def test_an_https_url_is_not_redirected_to_http_on_the_same_explicit_port() -> None:
+    """Review FF M14: with the port checked, https to http was refused only because the
+    default ports differ; on one explicit port only the scheme check refuses it."""
+    with pytest.raises(urllib.error.HTTPError, match="is not allowed"):
+        _redirect("https://example.org:8443/a", "http://example.org:8443/b")
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://user@example.org/b",
+        "https://user:pw@example.org/b",
+        "https://:@example.org/b",
+        "https://evil.test@example.org/b",
+    ],
+)
+def test_a_redirect_carrying_userinfo_is_refused(location: str) -> None:
+    """Review FF: a redirect to ``user@host`` on the same host and port was followed."""
+    with pytest.raises(urllib.error.HTTPError, match="is not allowed"):
+        _redirect("https://example.org/a", location)
