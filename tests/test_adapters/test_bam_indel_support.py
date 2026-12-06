@@ -26,9 +26,13 @@ from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.bam_indels import (
     JOINED_REGION_WIDTH,
     MAX_REGION_WIDTH,
+    IndelCounts,
     ReadFilters,
     _merged,
+    _spanning,
+    _support_depths,
     _widened,
+    count_indel_regions,
     indel_regions,
 )
 from evehap.core.profile import AlleleProfile
@@ -287,3 +291,56 @@ def test_one_read_s_errors_do_not_widen_an_indel_s_region(tmp_path: Path) -> Non
         with pysam.AlignmentFile(_manual(tmp_path / f"{errors}.bam", _gg_reads(errors))) as bam:
             regions.append(indel_regions(bam, "chrM", 16569, filters)[0])
     assert regions[1] == regions[0] == [(2999, 3004)]
+
+
+def test_a_region_s_spanning_reads_count_those_shorter_than_it_inside_it() -> None:
+    """``_spanning`` takes the reads ending inside a region out of those covering its
+    first position, and adds back those starting and ending inside it, which are not
+    among them; the longest such read is 2 shorter than the region."""
+    segments = Counter({(0, 200): 3, (101, 128): 2, (105, 115): 1, (50, 120): 4})
+    assert _spanning(segments, 16569, [(101, 130)]) == [3]
+
+
+def test_a_region_too_wide_to_read_takes_its_share_of_its_shallower_end() -> None:
+    event = ("-", 200, "A" * 101)
+    segments = Counter({(0, 300): 10, (150, 300): 90})
+    assert _support_depths(segments, 16569, {event: (100, 200)}) == {event: 10}
+
+
+def _region_reads(changed: tuple[list, str], reads: int, carrying: int) -> list:
+    """``reads`` reads deleting 3001-3002 (GG, seeding region 2999-3004), ``carrying``
+    of them as ``changed`` says from 3001 on (CIGAR, bases)."""
+    reference = rcrs_sequence()
+    plain = ([(2, 2), (0, 60)], reference[3002:3062])
+    out = []
+    for k in range(reads):
+        start = 2940 + k % 20
+        cigar, after = changed if k < carrying else plain
+        out.append((start, [(0, 3000 - start), *cigar], reference[start:3000] + after))
+    return out
+
+
+def _counted(tmp_path: Path, reads: list) -> IndelCounts:
+    path = _manual(tmp_path / "s.bam", reads)
+    with pysam.AlignmentFile(path) as bam:
+        return count_indel_regions(bam, "chrM", 16569, ReadFilters(lambda _: True, 0))
+
+
+def test_an_insertion_too_few_of_a_region_s_reads_carry_is_dropped(tmp_path: Path) -> None:
+    """One read of 20 inserting a G after 3003 inside the region: an error, and the
+    read is out of the vote there."""
+    after = rcrs_sequence()[3002:3062]
+    inserted = ([(2, 2), (0, 1), (1, 1), (0, 59)], after[0] + "G" + after[1:])
+    counts = _counted(tmp_path, _region_reads(inserted, 20, 1))
+    assert counts.regions == [(2999, 3004)]
+    assert {a: dict(v) for a, v in counts.insertions.items()} == {3003: {"": 19}}
+
+
+def test_a_deletion_below_the_share_of_a_region_s_reads_is_dropped(tmp_path: Path) -> None:
+    """Three reads of 21 delete 3001-3003 (GGA): the A at 3003 is deleted by 3 reads,
+    below MIN_INDEL_SHARE of the 21 reads there (3.15), though not of the 18 that show
+    a base (2.7)."""
+    longer = ([(2, 3), (0, 59)], rcrs_sequence()[3003:3062])
+    counts = _counted(tmp_path, _region_reads(longer, 21, 3))
+    assert counts.regions == [(2999, 3004)]
+    assert counts.counts[3002] == [18, 0, 0, 0, 0]
