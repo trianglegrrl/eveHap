@@ -192,9 +192,9 @@ def test_a_temporary_file_left_by_a_killed_download_is_removed(
     """review-y: one left by SIGKILL stayed; with a name per download it would stay for
     good. Only one older than any download can run is removed: a newer one may be
     another download's, still running."""
-    stale = tmp_path / ".rCRS.fasta.0123abcd.part"
+    stale = tmp_path / f".rCRS.fasta.{'0123abcd' * 4}.part"
     old_name = tmp_path / ".rCRS.fasta.part"
-    running = tmp_path / ".rCRS.fasta.89abcdef.part"
+    running = tmp_path / f".rCRS.fasta.{'89abcdef' * 4}.part"
     for path in (stale, old_name, running):
         path.write_bytes(b">half")
     recent = time.time() - downloads.STALE_PART_SECONDS + 60
@@ -206,4 +206,4 @@ def test_a_temporary_file_left_by_a_killed_download_is_removed(
     result = _download(tmp_path, "rcrs")
     assert result.exit_code == 0, result.output
     names = sorted(p.name for p in tmp_path.iterdir())
-    assert names == [".rCRS.fasta.89abcdef.part", ".rCRS.fasta.meta", "rCRS.fasta"]
+    assert names == [running.name, ".rCRS.fasta.meta", "rCRS.fasta"]

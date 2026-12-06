@@ -8,7 +8,9 @@ import glob
 import http.client
 import json
 import os
+import re
 import shlex
+import stat
 import sys
 import time
 import uuid
@@ -52,6 +54,9 @@ DOWNLOAD_DEADLINE = 600
 #: download left: twice as long as any download can read (DOWNLOAD_DEADLINE, then one
 #: read), leaving the format check after it as long again
 STALE_PART_SECONDS = 2 * (DOWNLOAD_DEADLINE + DOWNLOAD_TIMEOUT)
+
+#: A uuid4's hex, as in the name of a download's temporary file
+UUID_HEX_PATTERN = "[0-9a-f]{32}"
 
 # Download resources configuration
 # Note: 'dest' is relative path within the download directory
@@ -313,14 +318,29 @@ def _save_body(dest: Path, response: Any, declared: Optional[int]) -> int:
     return size
 
 
+def _is_our_part(name: str, dest: Path) -> bool:
+    """Whether ``name`` is one eveHap gives a temporary file of ``dest``: the body's
+    ``.<dest>.<uuid hex>.part``, the metadata's ``.<dest>.meta.<uuid hex>.part``, or
+    the single ``.<dest>.part`` of older versions (review-aa: a glob also matched a
+    user's ``.<dest>.counterpart``)."""
+    own = rf"\.{re.escape(dest.name)}(?:\.(?:meta\.)?{UUID_HEX_PATTERN})?\.part"
+    return re.fullmatch(own, name) is not None
+
+
 def _remove_stale_parts(dest: Path) -> None:
     """Remove the temporary files of downloads of ``dest`` killed before they could
-    (review-y): those unchanged for longer than any download can run, so not one
-    another download is still writing. One that cannot be removed is left."""
+    (review-y): regular files eveHap names (``_is_our_part``) unchanged for longer than
+    any download can run, so not one another download is still writing. One that
+    cannot be removed is left."""
     oldest = time.time() - STALE_PART_SECONDS
-    for part in dest.parent.glob(f".{glob.escape(dest.name)}.*part"):
+    for part in dest.parent.glob(f".{glob.escape(dest.name)}.*"):
         try:
-            if part.stat().st_mtime < oldest:
+            status = part.lstat()
+            if (
+                _is_our_part(part.name, dest)
+                and stat.S_ISREG(status.st_mode)
+                and status.st_mtime < oldest
+            ):
                 part.unlink()
         except OSError:  # gone already, or not ours to remove: the download goes on
             pass
