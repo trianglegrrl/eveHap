@@ -510,7 +510,11 @@ class HSDAdapter(InputAdapter):
                     source=self.format_name,
                 )
             elif ptype == "insertion" and alt:
-                inserted.setdefault(pos, {})[insertion_index(poly)] = alt
+                # an N or code at an index is kept over a base there, in either order
+                at_anchor = inserted.setdefault(pos, {})
+                index = insertion_index(poly)
+                if set(at_anchor.get(index, "")) <= set("ACGT"):
+                    at_anchor[index] = alt
             elif ptype == "deletion":
                 deleted.extend(span)
         # Each run of deleted positions at its 3'-most placement in rCRS, where the tree's

@@ -156,6 +156,9 @@ class AlleleProfile:
         # Anchors whose base is observed but whether bases are inserted after it is not
         # (no read spans the repeat an insertion there may be written in)
         self.unknown_insertions: Set[int] = set()
+        # Anchors an insertion holding N or an ambiguity code may be stored at
+        # (add_unknown_insertion): no insertion is known there, whatever else is added
+        self.unknown_insertion_anchors: Set[int] = set()
         # False when the input cannot say which positions were measured (a variant-only
         # VCF): coverage is then reported as unknown, see reported_coverage()
         self.coverage_is_measured = True
@@ -227,13 +230,16 @@ class AlleleProfile:
         if not bases or not set(bases) <= INSERTED_BASES:
             raise ValueError(f"Inserted bases must be A, C, G, T or N, got {bases!r}")
         anchor, bases = right_align_insertion(anchor, bases, rcrs_sequence())
-        self.insertions[anchor] = bases
+        if anchor not in self.unknown_insertion_anchors:
+            self.insertions[anchor] = bases
 
     def add_unknown_insertion(self, anchor: int, bases: str) -> None:
         """Record bases inserted after ``anchor`` that are not all A, C, G or T (an N or an
         ambiguity code): bases are inserted, but not which, so the insertion is unknown
         at every anchor they may be stored at (``evehap.core.indels.insertion_anchors``),
         not read as a base that matches nothing. The anchors' own bases stay observed.
+        A known insertion at one of those anchors, added before or after, is unknown too:
+        it may be all of what is inserted there or part of it (review-ff).
 
         Raises:
             ValueError: If the anchor is out of range or no bases are given
@@ -245,6 +251,7 @@ class AlleleProfile:
         for stored in insertion_anchors(anchor, bases.upper(), rcrs_sequence()):
             self.insertions.pop(stored, None)
             self.unknown_insertions.add(stored)
+            self.unknown_insertion_anchors.add(stored)
 
     def inserted_bases(self, anchor: int) -> Optional[str]:
         """Bases inserted after ``anchor``: ``""`` if none, None if the input cannot tell.

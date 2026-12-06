@@ -130,3 +130,91 @@ def test_insertion_anchors_of_known_bases_end_where_they_are_stored(
     anchor: int, bases: str
 ) -> None:
     assert insertion_anchors(anchor, bases, REF)[-1] == right_align_insertion(anchor, bases, REF)[0]
+
+
+# --- a known insertion where an unknown one may land (review-ff item 3) ---
+#
+# The rule: an anchor an unknown insertion may be stored at is unknown, whatever else the
+# input inserts there and in whatever order. A known base there may be all the insertion
+# or part of it; the input cannot say which.
+
+
+@pytest.mark.parametrize("unknown_first", [True, False])
+def test_a_profile_s_unknown_insertion_hides_a_known_one_in_either_order(
+    unknown_first: bool,
+) -> None:
+    from evehap.core.profile import AlleleProfile
+
+    profile = AlleleProfile("s", "VCF")
+    profile.observes_insertions = True
+    profile.assumes_full_coverage = True
+    steps = [
+        lambda: profile.add_unknown_insertion(310, "N"),
+        lambda: profile.add_insertion(315, "C"),
+    ]
+    for step in steps if unknown_first else steps[::-1]:
+        step()
+    assert profile.inserted_bases(315) is None
+    assert profile.inserted_bases(16) == ""  # an anchor no insertion reaches
+
+
+def _vcf_records(tmp_path: Path, records: list[tuple[int, str, str]]) -> Path:
+    rows = [VcfRecord(pos, ref, alt, ("1",)) for pos, ref, alt in records]
+    return write_vcf(tmp_path / "s.vcf", ["s"], rows)
+
+
+@pytest.mark.parametrize(
+    "records",
+    [
+        [(310, "T", "TN"), (315, "C", "CC")],
+        [(315, "C", "CC"), (310, "T", "TN")],
+        [(315, "C", "CN"), (315, "C", "CC")],
+        [(315, "C", "CC"), (315, "C", "CN")],
+    ],
+    ids=["N-at-310-first", "C-at-315-first", "two-records-N-first", "two-records-C-first"],
+)
+def test_a_vcf_known_insertion_where_an_n_may_land_is_unknown(
+    tmp_path: Path, records: list[tuple[int, str, str]]
+) -> None:
+    path = _vcf_records(tmp_path, records)
+    profile = VCFAdapter(reference_path=REFERENCE).extract_profile(str(path))
+    assert profile.inserted_bases(315) is None
+
+
+@pytest.mark.parametrize(
+    "tokens",
+    [["310.1N", "315.1C"], ["315.1C", "310.1N"], ["315.1C", "315.1N"], ["315.1N", "315.1C"]],
+)
+def test_an_hsd_known_insertion_where_an_n_may_land_is_unknown(
+    tmp_path: Path, tokens: list[str]
+) -> None:
+    path = tmp_path / "s.hsd"
+    path.write_text("\t".join(["s", "1-16569", "?", *tokens]) + "\n")
+    assert HSDAdapter().extract_profile(str(path)).inserted_bases(315) is None
+
+
+def test_a_known_insertion_no_unknown_one_reaches_stays_known(tmp_path: Path) -> None:
+    path = tmp_path / "s.hsd"
+    path.write_text("s\t1-16569\t?\t2156.1N\t315.1C\n")
+    profile = HSDAdapter().extract_profile(str(path))
+    assert profile.inserted_bases(315) == "C"
+    assert profile.inserted_bases(2156) is None
+
+
+@pytest.mark.parametrize("code", ["R", "y", "N"])
+def test_a_fasta_inserted_code_leaves_the_insertion_unknown_and_the_anchor_observed(
+    tmp_path: Path, code: str
+) -> None:
+    """Review-ff M3: an inserted code was only ever tested as N."""
+    from evehap.adapters.fasta import FASTAAdapter
+
+    sequence = haplotype("rcrs", NODE).sequence()
+    edited = sequence[:ANCHOR] + code + sequence[ANCHOR + 1 :]
+    profile = FASTAAdapter(reference_path=REFERENCE)._profile("s", edited)
+    assert profile.has_insertion(ANCHOR, 1, "A") is None
+    assert profile.called_allele(ANCHOR, REF) == "A"
+    assert ANCHOR not in profile.unobserved_positions
+    assert ANCHOR in profile.unknown_insertions
+    _assert_called_with_insertion_unknown(
+        _classify(write_fasta(tmp_path / "s.fasta", [("s", edited)]))
+    )
