@@ -186,3 +186,14 @@ def test_a_dp_of_zero_is_a_depth(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.stderr
     assert [row["mean_depth"] for row in json.loads(result.stdout)] == [0.0, 30.0]
     assert result.stderr == ""
+
+
+def test_the_second_sample_s_dp_is_named_as_it_writes_it(tmp_path: Path) -> None:
+    """The warning quotes the sample's own DP, not the first sample's (review-aa's
+    surviving mutant read column 9 for every sample)."""
+    result = _classify(_vcf_number_dot(tmp_path, ("30", "12,13")))
+    assert result.exit_code == 0, result.stderr
+    assert [row["mean_depth"] for row in json.loads(result.stdout)] == [30.0, None]
+    warnings = [line for line in result.stderr.splitlines() if "DP" in line]
+    assert len(warnings) == 1
+    assert "FORMAT DP 12,13 is not a depth" in warnings[0]
