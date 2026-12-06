@@ -13,7 +13,7 @@ unknown when fewer than ``min_depth`` reads span the anchor's window.
 
 from bisect import bisect_left, bisect_right
 from functools import lru_cache
-from typing import Iterable, List, Mapping, Set, Tuple
+from typing import Dict, Iterable, List, Mapping, Set, Tuple
 
 from evehap.core.indels import left_align_anchor, right_align_insertion
 from evehap.core.roots import rcrs_sequence
@@ -90,7 +90,7 @@ def _windows(anchors: Iterable[int], bases: Mapping[int, str]) -> List[Tuple[int
 
 
 def unspanned_anchors(
-    segments: Iterable[Segment],
+    segments: Mapping[Segment, int],
     anchors: Iterable[int],
     min_depth: int,
     bases: Mapping[int, str],
@@ -98,20 +98,34 @@ def unspanned_anchors(
     """The ``anchors`` (1-based) fewer than ``min_depth`` read segments span the window
     of: from its first position to the base after the last anchor an insertion stored
     there may be written at, in the sample's own sequence (``_windows``; ``bases``: the
-    sample's called bases that differ from rCRS)."""
-    spans = list(segments)
-    firsts = sorted(first for first, _ in spans)
-    lasts = sorted(last for _, last in spans)
+    sample's called bases that differ from rCRS). ``segments``: each distinct segment
+    and the reads aligning to it."""
+    firsts, first_reads = _cumulative(segments, 0)
+    lasts, last_reads = _cumulative(segments, 1)
     anchors = list(anchors)
     windows = _windows(anchors, bases)
     longest = max((high - low for low, high in windows), default=0) + 1
-    short = [(first, last) for first, last in spans if last - first < longest]
+    short = [(s, n) for s, n in segments.items() if s[1] - s[0] < longest]
     unspanned: Set[int] = set()
     for anchor, (low, high) in zip(anchors, windows, strict=True):
         # reads starting by low, less those ending before high (a read inside the
         # window is in both counts only if it starts after low: added back)
-        inside = sum(1 for first, last in short if first > low and last < high)
-        spanning = bisect_right(firsts, low) - bisect_left(lasts, high) + inside
-        if spanning < min_depth:
+        inside = sum(n for (first, last), n in short if first > low and last < high)
+        started = first_reads[bisect_right(firsts, low)]
+        ended = last_reads[bisect_left(lasts, high)]
+        if started - ended + inside < min_depth:
             unspanned.add(anchor)
     return unspanned
+
+
+def _cumulative(segments: Mapping[Segment, int], end: int) -> Tuple[List[int], List[int]]:
+    """The segments' distinct firsts (``end`` 0) or lasts (1), sorted, and for each
+    index k the reads whose segment's value is among the first k."""
+    reads: Dict[int, int] = {}
+    for segment, n in segments.items():
+        reads[segment[end]] = reads.get(segment[end], 0) + n
+    values = sorted(reads)
+    totals = [0]
+    for value in values:
+        totals.append(totals[-1] + reads[value])
+    return values, totals

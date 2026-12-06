@@ -111,7 +111,8 @@ class IndelCounts:
     holds, for each 1-based anchor where a read inserts bases, reads by inserted bases
     (``""``: none); ``filtered_anchors`` the anchors where a read's insertion was filtered.
     ``regions`` are the regions counted, 1-based (first, last); ``segments`` the
-    0-based reference stretches the reads passing the read filters align to.
+    0-based reference stretches the reads passing the read filters align to, each with
+    the number of reads aligning to it.
     """
 
     regions: List[Region] = field(default_factory=list)
@@ -119,7 +120,7 @@ class IndelCounts:
     end_distances: Dict[int, List[int]] = field(default_factory=dict)
     insertions: Dict[int, Counter] = field(default_factory=dict)
     filtered_anchors: Set[int] = field(default_factory=set)
-    segments: List[Segment] = field(default_factory=list)
+    segments: Counter = field(default_factory=Counter)
 
 
 def _between_bases(ops: List[Tuple[int, int]], i: int) -> bool:
@@ -180,16 +181,16 @@ def _merged(regions: Iterable[Region]) -> List[Region]:
 
 def indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
-) -> Tuple[List[Region], List[Segment]]:
+) -> Tuple[List[Region], Counter]:
     """The regions to count again (1-based, merged), from every read passing the read
-    filters, and the reference stretches those reads align to (``_segments``)."""
+    filters, and the reference stretches those reads align to, counted (``_segments``)."""
     regions: Set[Region] = set()
-    segments: List[Segment] = []
+    segments: Counter = Counter()
     for read in bam.fetch(contig, 0, length):
         ops = read.cigartuples
         if not ops or not filters.is_vote(read):
             continue
-        segments.extend(_segments(read.reference_start, ops))
+        segments.update(_segments(read.reference_start, ops))
         if any(op in _INDEL_OPS for op, _ in ops):
             regions.update(_event_regions(read, length))
     return _merged(regions), segments

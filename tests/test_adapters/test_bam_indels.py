@@ -227,3 +227,14 @@ def test_damage_masked_bases_counts_masked_inserted_bases(tmp_path: Path):
     )
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "m.bam", reads), damage_filter=damage)
     assert profile.metadata["damage_masked_bases"] == expected
+
+
+def test_identical_read_stretches_are_stored_once_with_their_count(tmp_path: Path):
+    """Each read's aligned stretch was kept, one per read (review Z 5b): 5,000 reads
+    held 5,000 tuples where a few distinct ones do."""
+    from evehap.adapters.bam_indels import ReadFilters, count_indel_regions
+
+    path = _write(tmp_path / "d.bam", [(_hap(DELETED), 8200, READ_LENGTH)] * 6)
+    with pysam.AlignmentFile(path) as bam:
+        counts = count_indel_regions(bam, "chrM", 16569, ReadFilters(lambda _: True, 0))
+    assert dict(counts.segments) == {(8199, 8199 + READ_LENGTH - 1): 6}
