@@ -456,10 +456,10 @@ class BAMAdapter(InputAdapter):
         """Add the called sites, deletion runs at their 3'-most placement, and the
         insertions. Where the reads disagree about a deletion, only the positions
         they disagree at are unobserved (heteroplasmic sites, ``_add_sites``), each
-        sequence being read once against rCRS (``evehap.adapters.region_alleles``); so
-        is an anchor whose insertion is not called. Outside the regions, an anchor
-        too few reads span the repeat of is not known to have no insertion
-        (``evehap.adapters.bam_insertion_evidence``)."""
+        sequence being read once against rCRS (``evehap.adapters.region_alleles``). An
+        anchor whose insertion is not called keeps its base, its insertion unknown
+        (``unknown_insertions``); so, outside the regions, does an anchor too few reads
+        span the repeat of (``evehap.adapters.bam_insertion_evidence``)."""
         kept = {p: o for p, o in observed.items() if p not in profile.unobserved_positions}
         unobserved = frozenset(profile.unobserved_positions)
         for obs in right_align_deleted(kept, rcrs_sequence(), unobserved=unobserved).values():
@@ -468,8 +468,6 @@ class BAMAdapter(InputAdapter):
         inserted, unknown = call_insertions(indels, self.min_depth, self.min_major_fraction)
         for anchor, inserted_bases in inserted.items():
             profile.add_insertion(anchor, inserted_bases)
-        for anchor in unknown:
-            profile.mark_unobserved(anchor)
         in_regions = {p for low, high in indels.regions for p in range(low, high + 1)}
         anchors = sorted(profile.covered_positions - in_regions)
         rcrs = rcrs_sequence()
@@ -478,7 +476,7 @@ class BAMAdapter(InputAdapter):
             for p, o in profile.observations.items()
             if o.major_allele != rcrs[p - 1]
         }
-        profile.unknown_insertions = unspanned_anchors(
+        profile.unknown_insertions = unknown | unspanned_anchors(
             indels.segments, anchors, self.min_depth, changed
         )
 

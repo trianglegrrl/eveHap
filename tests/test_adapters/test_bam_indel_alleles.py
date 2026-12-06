@@ -156,14 +156,15 @@ def test_a_shorter_run_in_some_reads_leaves_only_the_base_it_lacks_unobserved(
 
 
 @pytest.mark.parametrize("left", [False, True])
-def test_a_longer_run_in_some_reads_leaves_only_its_anchor_unobserved(tmp_path: Path, left: bool):
+def test_a_longer_run_in_some_reads_leaves_only_its_insertion_unknown(tmp_path: Path, left: bool):
     """The longer molecule reads 16188.1C, as from FASTA: the extra C is stored at its
-    3'-most placement in rCRS, which 16189T ends."""
+    3'-most placement in rCRS, which 16189T ends. Every read shows C at 16188 itself."""
     longer = _hap(substitutions=[(16189, "C")], insertions=[(16193, "C")])
     spellings = ([_columns(R16189, left)] * 7 + [_columns(longer, left)] * 3) * 3
     profile = BAMAdapter().extract_profile(_local(tmp_path / "l.bam", spellings, 16100))
     assert profile.get_allele(16189) == "C"
-    assert _near(profile, 16170, 16210) == {16188}
+    assert _near(profile, 16170, 16210) == set()
+    assert profile.get_allele(16188) == "C"
     assert profile.inserted_bases(16188) is None
 
 
