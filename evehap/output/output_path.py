@@ -13,6 +13,8 @@ from typing import Optional
 
 import click
 
+from evehap.output.result import as_typed_line
+
 
 def check_output_path(
     ctx: click.Context, param: click.Parameter, value: Optional[str]
@@ -27,13 +29,18 @@ def check_output_path(
     parent = path.parent
     if not parent.is_dir():
         raise click.BadParameter(
-            f"cannot write {value}: {parent} is not an existing directory (it is not created)"
+            f"cannot write {as_typed_line(value)}: {as_typed_line(str(parent))} is not an "
+            "existing directory (it is not created)"
         )
     if path.exists():
         if not os.access(path, os.W_OK):
-            raise click.BadParameter(f"cannot write {value}: the file is not writable")
+            raise click.BadParameter(
+                f"cannot write {as_typed_line(value)}: the file is not writable"
+            )
     elif not os.access(parent, os.W_OK | os.X_OK):
-        raise click.BadParameter(f"cannot write {value}: {parent} is not writable")
+        raise click.BadParameter(
+            f"cannot write {as_typed_line(value)}: {as_typed_line(str(parent))} is not writable"
+        )
     return value
 
 
@@ -46,7 +53,7 @@ def _write_target(value: str) -> Path:
             RuntimeError resolving one; 3.13 and later return a path that is still a
             symlink (a resolved path never is otherwise)
     """
-    loop = f"cannot write {value}: it leads to a loop of symbolic links"
+    loop = f"cannot write {as_typed_line(value)}: it leads to a loop of symbolic links"
     try:
         path = Path(value).resolve()
     except (RuntimeError, OSError) as e:
@@ -68,4 +75,4 @@ def write_output(path: str, text: str) -> None:
             handle.write(text.rstrip("\n") + "\n")
     except OSError as e:
         reason = e.strerror or str(e) or type(e).__name__
-        raise click.ClickException(f"Could not write {path}: {reason}") from e
+        raise click.ClickException(f"Could not write {as_typed_line(path)}: {reason}") from e

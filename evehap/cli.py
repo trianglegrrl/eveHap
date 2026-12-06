@@ -313,11 +313,13 @@ def _tree_path(tree: Optional[str], tree_type: str) -> str:
             return tree
         # --tree takes a path; a bundled tree's name is chosen with --tree-type
         hint = f" (did you mean --tree-type {tree}?)" if tree in TREE_TYPES else ""
-        click.echo(f"Error: Tree file not found: {tree}{hint}", err=True)
+        click.echo(f"Error: Tree file not found: {as_typed_line(tree)}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     tree_path = str(TREE_TYPES[tree_type]["tree"])
     if not Path(tree_path).exists():
-        click.echo(f"Error: Bundled {tree_type} tree not found at {tree_path}", err=True)
+        click.echo(
+            f"Error: Bundled {tree_type} tree not found at {as_typed_line(tree_path)}", err=True
+        )
         click.echo("This may indicate a corrupted installation.", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return tree_path
@@ -331,11 +333,13 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
             return str(BUNDLED_REFERENCE)
         if Path(reference).exists():
             return reference
-        click.echo(f"Error: Reference file not found: {reference}", err=True)
+        click.echo(f"Error: Reference file not found: {as_typed_line(reference)}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     reference_path = str(TREE_TYPES[tree_type]["reference"])
     if not Path(reference_path).exists():
-        click.echo(f"Error: Bundled reference not found at {reference_path}", err=True)
+        click.echo(
+            f"Error: Bundled reference not found at {as_typed_line(reference_path)}", err=True
+        )
         click.echo("This may indicate a corrupted installation.", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return reference_path
@@ -357,20 +361,21 @@ def _load_phylotree(
     try:
         phylotree = Phylotree.load(tree_path, weights_path)
         if len(phylotree.nodes) <= 1:
-            click.echo(f"Error: the tree {tree_path} has no haplogroups", err=True)
+            click.echo(f"Error: the tree {as_typed_line(tree_path)} has no haplogroups", err=True)
             sys.exit(EXIT_REFERENCE_DATA)
         if not quiet:
+            shown_tree = as_typed_line(Path(tree_path).name)
             click.echo(
-                f"Using phylotree: {Path(tree_path).name} ({len(phylotree.nodes)} haplogroups)",
-                err=True,
+                f"Using phylotree: {shown_tree} ({len(phylotree.nodes)} haplogroups)", err=True
             )
-            click.echo(f"Using reference: {Path(reference_path).name}", err=True)
+            click.echo(f"Using reference: {as_typed_line(Path(reference_path).name)}", err=True)
             click.echo(tree_line, err=True)
     except Exception as e:  # boundary (B10): any tree that fails to load exits 3, and the
         # parsers raise many types for a bad file (ParseError, ValueError, KeyError); a
         # JSON tree's shape is checked first (core/mitoleaf_json.py)
         hint = "" if tree_path.lower().endswith(".json") else f"; {TREE_FORMATS_HINT}"
-        click.echo(f"Error loading phylotree {tree_path}: {e}{hint}", err=True)
+        reason = as_typed_line(f"{tree_path}: {e}")
+        click.echo(f"Error loading phylotree {reason}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
 
@@ -383,7 +388,7 @@ def _load_reference_sequence(reference_path: str) -> str:
         with pysam.FastaFile(reference_path) as fasta:
             return str(fasta.fetch(fasta.references[0]))
     except REFERENCE_ERRORS as e:
-        click.echo(f"Error loading reference {reference_path}: {e}", err=True)
+        click.echo(f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
 
 
@@ -418,12 +423,13 @@ def _write_results(
     if output:
         write_output(output, output_text)
         if not quiet:
-            click.echo(f"Results written to: {output}", err=True)
+            click.echo(f"Results written to: {as_typed_line(output)}", err=True)
     else:  # one final newline, as write_output ends a file (review-y: text had two)
         click.echo(output_text.rstrip("\n"))
     if run.interrupted_at is not None:
         click.echo(
-            f"Interrupted while reading {run.interrupted_at}: {run.not_finished} of {inputs} "
+            f"Interrupted while reading {as_typed_line(run.interrupted_at)}: "
+            f"{run.not_finished} of {inputs} "
             f"inputs not finished; the {len(results)} rows finished were written",
             err=True,
         )
@@ -449,7 +455,7 @@ def _require_reads(option: str, input_files: tuple, input_format: str) -> None:
         if fmt != "bam":
             raise click.UsageError(
                 f"{option} needs reads: it works on BAM/CRAM input only, and "
-                f"{input_file} is {fmt}"
+                f"{as_typed_line(input_file)} is {fmt}"
             )
 
 
@@ -484,7 +490,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
                     [tree_text, f"  Status: {r.status}", f"  Error: {one_line(r.error)}", ""]
                 )
                 continue
-            lines.append(f"  Haplogroup: {r.haplogroup}")
+            lines.append(f"  Haplogroup: {as_typed_line(r.haplogroup)}")
             lines.extend(backoff_text_lines(r))
             lines.append(f"  Confidence: {format_confidence(r.confidence)}")
             lines.append(f"  Quality: {r.quality}")
@@ -508,14 +514,14 @@ def info(input_file: str, reference: Optional[str]) -> None:
     path = Path(input_file)
     unreadable = not_a_file(input_file)
     if unreadable is not None:
-        click.echo(f"Error reading file: {input_file}: {unreadable}", err=True)
+        click.echo(f"Error reading file: {as_typed_line(input_file)}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
     if path.suffix.lower() == ".xml":
         _tree_info(path)
         return
     fmt = detect_format(input_file)
 
-    click.echo(f"File: {path.name}")
+    click.echo(f"File: {as_typed_line(path.name)}")
     click.echo(f"Format: {fmt}")
     click.echo(f"Size: {path.stat().st_size:,} bytes")
 
@@ -526,7 +532,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
         shown = " (the lines below describe the first; classify reads every sample)"
         click.echo(f"Samples: {samples}{shown if samples > 1 else ''}")
-        click.echo(f"Sample ID: {profile.sample_id}")
+        click.echo(f"Sample ID: {as_typed_line(profile.sample_id)}")
         click.echo(f"Positions covered: {len(profile.covered_positions):,}")
         click.echo(f"Coverage: {coverage_text(profile.reported_coverage())}")
 
@@ -540,7 +546,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
     except Exception as e:  # boundary (B10), as classify's per-file catch: any file that
         # fails to read exits 1 with its reason, not a traceback
-        click.echo(f"Error reading file: {e}", err=True)
+        click.echo(f"Error reading file: {as_typed_line(str(e))}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
 
 
@@ -555,7 +561,7 @@ def _first_profile(adapter: InputAdapter, input_file: str) -> AlleleProfile:
     if first is None:
         raise ValueError(f"{input_file}: no sample to show")
     for note in first.notes:
-        click.echo(f"  Warning: {note}", err=True)
+        click.echo(f"  Warning: {as_typed_line(note)}", err=True)
     if first.profile is None:
         raise ValueError(first.error)
     return first.profile
@@ -576,7 +582,7 @@ def _tree_info(path: Path) -> None:
     tree = Phylotree.load(str(path))
     root = tree.polarity.root if tree.polarity else ""
     names = {rcrs_sequence(): "rCRS", rsrs_root_sequence(): "RSRS"}
-    click.echo(f"File: {path.name}")
+    click.echo(f"File: {as_typed_line(path.name)}")
     click.echo("Format: PhyloTree XML")
     click.echo(f"Haplogroups: {len(tree.nodes) - 1:,}")
     click.echo(f"Root: {names.get(root, 'given sequence')}")
@@ -585,7 +591,7 @@ def _tree_info(path: Path) -> None:
     unresolved = tree.unresolved_back_mutations
     click.echo(f"Back mutations with nothing to revert: {len(unresolved)}")
     for haplogroup, notation in unresolved:
-        click.echo(f"  {haplogroup} {notation}")
+        click.echo(f"  {as_typed_line(haplogroup)} {as_typed_line(str(notation))}")
 
 
 @main.command()
@@ -617,15 +623,16 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
     """
     unreadable = not_a_file(bam_file)
     if unreadable is not None:
-        click.echo(f"Error: could not estimate damage: {bam_file}: {unreadable}", err=True)
+        shown = as_typed_line(bam_file)
+        click.echo(f"Error: could not estimate damage: {shown}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
     if output_format == "text":
-        click.echo(f"Analyzing: {bam_file}")
+        click.echo(f"Analyzing: {as_typed_line(bam_file)}")
         click.echo(f"Library: {library_type}")
     try:
         stats, fit = measure_libraries(bam_file, library=library_type)
     except (OSError, ValueError) as e:
-        click.echo(f"Error: could not estimate damage: {e}", err=True)
+        click.echo(f"Error: could not estimate damage: {as_typed_line(str(e))}", err=True)
         sys.exit(1)
     if output_format == "json":
         report = damage_report.json_report(bam_file, stats, fit, library_type)
@@ -642,7 +649,7 @@ main.add_command(download)
 def version() -> None:
     """Show version information and bundled resources."""
     click.echo(f"eveHap v{__version__}")
-    click.echo(f"Package directory: {PACKAGE_DIR}")
+    click.echo(f"Package directory: {as_typed_line(str(PACKAGE_DIR))}")
 
     # Show bundled resources (always available, no download required)
     click.echo("\nBundled resources (offline-ready):")

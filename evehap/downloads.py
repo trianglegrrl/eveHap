@@ -21,6 +21,7 @@ import click
 
 from evehap.core.mitoleaf_json import tree_fault
 from evehap.exit_codes import EXIT_INTERRUPTED
+from evehap.output.result import as_typed_line
 
 # Where get_resource_path looks by default: the package's data directory, as evehap.cli's
 DATA_DIR = Path(__file__).parent / "data"
@@ -606,10 +607,12 @@ def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, 
     chosen = {name: info for name, info in DOWNLOAD_RESOURCES.items() if name in resource}
     missing = set(resource) - set(chosen.keys())
     if missing:
-        click.echo(f"Error: Unknown resources: {', '.join(missing)}", err=True)
+        unknown = as_typed_line(", ".join(sorted(missing)))
+        click.echo(f"Error: Unknown resources: {unknown}", err=True)
         click.echo("", err=True)
         click.echo("Use --list to see available resources:", err=True)
-        click.echo(f"  evehap download --outdir {shlex.quote(outdir)} --list", err=True)
+        shown = as_typed_line(shlex.quote(outdir))
+        click.echo(f"  evehap download --outdir {shown} --list", err=True)
         sys.exit(1)
     return chosen
 
@@ -617,7 +620,7 @@ def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, 
 def _check_updates(resources: Dict[str, Dict[str, str]], download_dir: Path, outdir: str) -> None:
     """``--check-updates``: say which resources are missing or have a newer version, and
     the command that fetches them."""
-    click.echo(f"Checking for updates in {download_dir}...\n")
+    click.echo(f"Checking for updates in {as_typed_line(str(download_dir))}...\n")
     updates_available = []
     for name, info in resources.items():
         dest = download_dir / info["filename"]
@@ -639,7 +642,8 @@ def _check_updates(resources: Dict[str, Dict[str, str]], download_dir: Path, out
         resources_arg = " --resource ".join(updates_available)
         click.echo("\nTo update, run:")
         click.echo(
-            f"  evehap download --outdir {shlex.quote(outdir)} --resource {resources_arg} "
+            f"  evehap download --outdir {as_typed_line(shlex.quote(outdir))} "
+            f"--resource {resources_arg} "
             "--force"
         )
 
@@ -651,11 +655,11 @@ def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> b
     import urllib.request
 
     if dest.exists() and not force:
-        click.echo(f"✓ {name}: Already exists at {dest}")
+        click.echo(f"✓ {name}: Already exists at {as_typed_line(str(dest))}")
         return True
     url = info["url"]
     click.echo(f"↓ Downloading {name}...")
-    click.echo(f"   {url}")
+    click.echo(f"   {as_typed_line(url)}")
     try:
         remote_meta = _get_remote_metadata(url)
         size_mb = _size_mb(remote_meta)
@@ -668,18 +672,20 @@ def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> b
             _check_declared(declared)
             size = _save_body(dest, response, declared)
     except urllib.error.HTTPError as e:
-        click.echo(f"  ✗ Failed: {e}", err=True)  # "HTTP Error 404: Not Found"
+        # "HTTP Error 404: Not Found": the reason is the server's
+        click.echo(f"  ✗ Failed: {as_typed_line(str(e))}", err=True)
         click.echo("     Check your network connection and try again.", err=True)
         return False
     except urllib.error.URLError as e:
-        click.echo(f"  ✗ Failed: cannot reach the server: {_reason(e.reason)}", err=True)
+        reason = as_typed_line(_reason(e.reason))
+        click.echo(f"  ✗ Failed: cannot reach the server: {reason}", err=True)
         click.echo("     Check your network connection and try again.", err=True)
         return False
     except DownloadFailed as e:
-        click.echo(f"  ✗ Failed: {e}; nothing was saved", err=True)
+        click.echo(f"  ✗ Failed: {as_typed_line(str(e))}; nothing was saved", err=True)
         return False
     except DOWNLOAD_ERRORS as e:
-        click.echo(f"  ✗ Error: {_error_text(e, dest)}", err=True)
+        click.echo(f"  ✗ Error: {as_typed_line(_error_text(e, dest))}", err=True)
         return False
     click.echo(f"  ✓ Downloaded ({size / 1024:.1f} KB)")
     _record_metadata(name, dest, remote_meta)  # for update checking
@@ -705,10 +711,10 @@ def _error_text(error: Exception, dest: Path) -> str:
 
 def _print_summary(download_dir: Path) -> None:
     """Where the files are, and the classify command that uses them (paths quoted)."""
-    click.echo(f"\nDownloaded to: {download_dir.absolute()}")
+    click.echo(f"\nDownloaded to: {as_typed_line(str(download_dir.absolute()))}")
     click.echo("\nUse with classify:")
-    tree_file = shlex.quote(str(download_dir / "mitoleaf_tree.json"))
-    ref_file = shlex.quote(str(download_dir / "rCRS.fasta"))
+    tree_file = as_typed_line(shlex.quote(str(download_dir / "mitoleaf_tree.json")))
+    ref_file = as_typed_line(shlex.quote(str(download_dir / "rCRS.fasta")))
     if (download_dir / "mitoleaf_tree.json").exists() and (download_dir / "rCRS.fasta").exists():
         click.echo(f"  evehap classify sample.bam --tree {tree_file} --reference {ref_file}")
     elif (download_dir / "mitoleaf_tree.json").exists():

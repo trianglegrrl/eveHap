@@ -22,7 +22,7 @@ from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import CANNOT_TELL, fit_library
 from evehap.core.profile import AlleleProfile
-from evehap.output.result import HaplogroupResult, format_confidence
+from evehap.output.result import HaplogroupResult, as_typed_line, format_confidence
 
 # Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
 LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
@@ -80,7 +80,7 @@ def refuse_sample_id(
         if fmt in SINGLE_SAMPLE_FORMATS:
             raise click.UsageError(
                 f"--sample-id picks one sample of a multi-sample VCF, HSD or FASTA; "
-                f"{input_file} is {fmt}, which has one sample per file"
+                f"{as_typed_line(input_file)} is {fmt}, which has one sample per file"
             )
 
 
@@ -207,7 +207,7 @@ def _file_rows(
 ) -> Iterator[HaplogroupResult]:
     """The rows of ``file_results``, before their ``input`` is set."""
     if not quiet:
-        click.echo(f"Processing: {input_file}", err=True)
+        click.echo(f"Processing: {as_typed_line(input_file)}", err=True)
     unreadable = not_a_file(input_file)  # before htslib, which would log its own line
     if unreadable is not None:
         yield _failed("", f"{input_file}: {unreadable}")
@@ -219,7 +219,7 @@ def _file_rows(
             return
         adapter = get_adapter(fmt, *adapter_args)
         for note in adapter.file_notes(input_file):  # under -q too: no row records it
-            click.echo(f"  Warning: {note}", err=True)
+            click.echo(f"  Warning: {as_typed_line(note)}", err=True)
         noted: frozenset = frozenset()
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
             noted = _warn_once(sample.notes, noted)
@@ -247,7 +247,7 @@ def _warn_once(notes: Sequence[str], noted: frozenset) -> frozenset:
     notes printed so far."""
     for note in notes:
         if note not in noted:
-            click.echo(f"  Warning: {note}", err=True)
+            click.echo(f"  Warning: {as_typed_line(note)}", err=True)
     return noted | frozenset(notes)
 
 
@@ -264,7 +264,7 @@ def file_error_reason(error: Exception) -> str:
 
 def _failed(sample_id: str, message: str) -> HaplogroupResult:
     """The failed row for ``sample_id``, with ``message`` on stderr."""
-    click.echo(f"  Error: {message}", err=True)
+    click.echo(f"  Error: {as_typed_line(message)}", err=True)
     return HaplogroupResult.failed(sample_id, message)
 
 
@@ -313,7 +313,7 @@ def _echo_result(result: HaplogroupResult) -> None:
             err=True,
         )
     click.echo(
-        f"  → {result.haplogroup} "
+        f"  → {as_typed_line(result.haplogroup)} "
         f"(confidence: {format_confidence(result.confidence)}, quality: {result.quality})",
         err=True,
     )
@@ -334,10 +334,8 @@ def warn_on_library_mismatch(
         fitted = fit_library(path).verdict
     except FIT_ERRORS as e:  # advisory pass: the note names the file, sample and error
         reason = str(e) or type(e).__name__
-        click.echo(
-            f"  Warning: {path}: {result.sample_id}: library fit not measured: {reason}",
-            err=True,
-        )
+        shown = as_typed_line(f"{path}: {result.sample_id}: library fit not measured: {reason}")
+        click.echo(f"  Warning: {shown}", err=True)
         return result
     if fitted in (CANNOT_TELL, library):
         return result
@@ -345,7 +343,7 @@ def warn_on_library_mismatch(
     if quiet:
         return mismatched
     click.echo(
-        f"  Warning: {result.sample_id}: the damage fits a {fitted} library, not "
+        f"  Warning: {as_typed_line(result.sample_id)}: the damage fits a {fitted} library, not "
         f"--library-type {library}; filtered as {library} (see evehap damage)",
         err=True,
     )

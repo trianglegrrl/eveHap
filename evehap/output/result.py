@@ -452,15 +452,15 @@ def backoff_text_lines(result: HaplogroupResult) -> List[str]:
     was confirmed and refused: STOPPED_AT_REASONS); only those the row has."""
     lines = []
     if result.backed_off_from:
-        lines.append(f"  Backed off from: {result.backed_off_from}")
+        lines.append(f"  Backed off from: {as_typed_line(result.backed_off_from)}")
     if result.best_haplogroups:
-        lines.append(f"  Best-scoring: {', '.join(result.best_haplogroups)}")
+        lines.append(f"  Best-scoring: {as_typed_line(', '.join(result.best_haplogroups))}")
     if result.backed_off_to:
         reason = next(
             (STOPPED_AT_REASONS[w] for w in result.warnings if w in STOPPED_AT_REASONS),
             STOPPED_AT_UNCONFIRMED,
         )
-        lines.append(f"  Back-off stopped at: {result.backed_off_to} ({reason})")
+        lines.append(f"  Back-off stopped at: {as_typed_line(result.backed_off_to)} ({reason})")
     return lines
 
 
