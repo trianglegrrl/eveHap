@@ -22,6 +22,7 @@ from typing import Any, Dict, Iterator, List, Optional
 
 import pysam
 
+from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
 
@@ -89,8 +90,6 @@ class _LookupOverride:
 
 _LOOKUP_OVERRIDE = _LookupOverride()
 
-# htslib verbosity while a file's header is probed (pysam.set_verbosity: 0 silent)
-HTSLIB_SILENT = 0
 # In pysam's error for a BGZF file without its end-of-file block: "no BGZF EOF marker;
 # file may be truncated"
 TRUNCATED = "truncated"
@@ -322,9 +321,8 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
     Raises:
         ValueError: If htslib cannot read the file's header
     """
-    previous = pysam.set_verbosity(HTSLIB_SILENT)
     try:
-        with _no_dealloc_report():
+        with htslib_silenced(), _no_dealloc_report():
             handle = pysam.AlignmentFile(path, "r")
     except (OSError, ValueError) as e:
         if isinstance(e, OSError) and e.errno is not None:
@@ -334,8 +332,6 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
         raise ValueError(
             f"{path}: not a BAM or CRAM alignment file, or its header is damaged or truncated"
         ) from e
-    finally:
-        pysam.set_verbosity(previous)
     with handle:
         yield handle
 
@@ -383,16 +379,16 @@ def _bam_read_errors(path: str) -> Iterator[None]:
     Raises:
         ValueError: If pysam fails while reading or closing the file
     """
-    previous = pysam.set_verbosity(HTSLIB_SILENT)
-    try:
-        yield
-    except OSError as e:
-        if not _raised_in_pysam(e):
-            raise
-        reads = _readable_reads(path)
-        raise ValueError(f"{path}: the file is damaged or cut short after {reads:,} reads") from e
-    finally:
-        pysam.set_verbosity(previous)
+    with htslib_silenced():  # _readable_reads too
+        try:
+            yield
+        except OSError as e:
+            if not _raised_in_pysam(e):
+                raise
+            reads = _readable_reads(path)
+            raise ValueError(
+                f"{path}: the file is damaged or cut short after {reads:,} reads"
+            ) from e
 
 
 def _raised_in_pysam(error: BaseException) -> bool:

@@ -26,6 +26,7 @@ import pysam
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.adapters.samples import SelectedSample, describe_error, select_samples
 from evehap.adapters.vcf_callers import caller_from_header
 from evehap.adapters.vcf_calls import (
@@ -60,10 +61,6 @@ CONTIGS_SHOWN_IN_ERRORS = 10
 
 # File names read as VCF
 VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
-
-# htslib verbosity while a VCF is open (pysam.set_verbosity: 0 silent, 1 errors, 3
-# default). A failure still raises in Python.
-HTSLIB_SILENT = 0
 
 # Warning raised on the result when records outside rCRS 1-16569 were skipped
 OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
@@ -548,22 +545,20 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
     record that cannot be read in the block, raises ValueError naming the file in plain
     words instead of pysam's message.
     """
-    previous = pysam.set_verbosity(HTSLIB_SILENT)
     try:
-        try:
-            vcf = pysam.VariantFile(file_path)
-        except (OSError, ValueError) as e:
-            raise ValueError(_unopenable(file_path, e)) from e
-        with vcf:
-            yield vcf
+        with htslib_silenced():  # a failure still raises in Python
+            try:
+                vcf = pysam.VariantFile(file_path)
+            except (OSError, ValueError) as e:
+                raise ValueError(_unopenable(file_path, e)) from e
+            with vcf:
+                yield vcf
     except _UnreadableRecord as e:
         raise _record_error(file_path, e.contig) from e
     except OSError as e:
         if e.errno is not None:  # the file system's, not pysam's parse error
             raise
         raise _record_error(file_path, None) from e
-    finally:
-        pysam.set_verbosity(previous)
 
 
 def _record_error(file_path: str, contig: Optional[str]) -> ValueError:
