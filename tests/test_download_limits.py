@@ -185,8 +185,8 @@ class _LongerThanDeclared:
 def test_a_body_longer_than_its_content_length_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda url: {})
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _LongerThanDeclared())
+    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {})
+    monkeypatch.setattr(downloads, "_open_url", lambda *a, **k: _LongerThanDeclared())
     result = _download(tmp_path)
     assert result.exit_code == 1, result.output
     assert f"more than the {len(HEADER)} bytes it announced" in result.stderr
@@ -205,8 +205,8 @@ def test_a_declared_length_one_byte_past_the_limit_is_refused_before_reading(
             raise AssertionError("the body was read")
 
     _limit(monkeypatch, SMALL_LIMIT)
-    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda url: {})
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Announced())
+    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {})
+    monkeypatch.setattr(downloads, "_open_url", lambda *a, **k: Announced())
     result = _download(tmp_path)
     assert result.exit_code == 1, result.output
     assert f"the server announced {SMALL_LIMIT + 1} bytes" in result.stderr

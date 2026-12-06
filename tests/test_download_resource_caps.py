@@ -55,8 +55,8 @@ def test_a_fasta_past_its_limit_stops_streaming_and_names_the_limit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     endless = _Endless()
-    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda url: {})
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: endless)
+    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {})
+    monkeypatch.setattr(downloads, "_open_url", lambda *a, **k: endless)
     result = _download(tmp_path, "rcrs")
     assert result.exit_code == 1, result.output
     assert endless.read <= MIB + downloads.READ_CHUNK_BYTES

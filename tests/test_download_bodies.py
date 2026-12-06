@@ -136,7 +136,7 @@ def test_ctrl_c_exits_130_keeping_the_file_and_leaving_no_part(
     (tmp_path / "rCRS.fasta").write_bytes(old)
     serve({"rCRS.fasta": (200, FASTA, None)})
     if where == "urlopen":
-        monkeypatch.setattr("urllib.request.urlopen", _interrupt)
+        monkeypatch.setattr(downloads, "_open_url", _interrupt)
     else:
         monkeypatch.setattr(downloads.os, "replace", _interrupt)
     args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--force"]
@@ -165,7 +165,7 @@ def test_a_write_that_fails_partway_leaves_the_old_file_whole(
     (tmp_path / "rCRS.fasta").write_bytes(old)
     serve({"rCRS.fasta": (200, FASTA, None)})
 
-    def half_then_full(response: object, handle: BinaryIO, declared: object) -> int:
+    def half_then_full(response: object, handle: BinaryIO, *limits: object) -> int:
         handle.write(FASTA[: len(FASTA) // 2])
         raise OSError(28, "No space left on device")
 

@@ -159,7 +159,7 @@ def test_a_size_header_that_is_not_ascii_digits_does_not_abort(
 ) -> None:
     """``"²".isdigit()`` is True but ``int("²")`` raises."""
     serve({"rCRS.fasta": (200, FASTA, None)})
-    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda url: {"content_length": "²"})
+    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {"content_length": "²"})
     result = _download(tmp_path, "rcrs")
     assert result.exit_code == 0, result.output
     assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA

@@ -38,7 +38,7 @@ def test_a_reference_pysam_cannot_read_exits_3(tmp_path: Path, content: bytes) -
 
 
 def test_remote_metadata_is_empty_when_the_network_fails(monkeypatch) -> None:
-    monkeypatch.setattr(urllib.request, "urlopen", _raise(urllib.error.URLError("offline")))
+    monkeypatch.setattr(downloads, "_open_url", _raise(urllib.error.URLError("offline")))
     assert downloads._get_remote_metadata("https://example.invalid/x") == {}
 
 
@@ -48,7 +48,7 @@ def test_remote_metadata_of_a_url_urllib_refuses_is_empty() -> None:
 
 
 def test_remote_metadata_lets_a_bug_through(monkeypatch) -> None:
-    monkeypatch.setattr(urllib.request, "urlopen", _raise(RuntimeError("a bug")))
+    monkeypatch.setattr(downloads, "_open_url", _raise(RuntimeError("a bug")))
     with pytest.raises(RuntimeError, match="a bug"):
         downloads._get_remote_metadata("https://example.invalid/x")
 

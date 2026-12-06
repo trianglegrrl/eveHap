@@ -20,6 +20,7 @@ from typing import Any, BinaryIO, Callable, Dict, List, NamedTuple, Optional, Tu
 import click
 
 from evehap.core.mitoleaf_json import tree_fault
+from evehap.download_http import Deadline, opener
 from evehap.exit_codes import EXIT_INTERRUPTED
 from evehap.output.result import as_typed_line
 
@@ -35,6 +36,12 @@ BYTES_PER_MB = 1024 * 1024
 
 #: Seconds to wait for the server before a download fails
 DOWNLOAD_TIMEOUT = 60
+
+#: Seconds to wait for a reply to the HEAD request that reads a resource's metadata,
+#: and the most that request may take in all when it is not part of a download
+#: (``--check-updates``)
+METADATA_TIMEOUT = 10
+METADATA_DEADLINE = 60
 
 #: Bytes read from the server at a time: the body goes to disk a piece at a time, so a
 #: download never holds more than this in memory before the format check (review-y)
@@ -151,13 +158,23 @@ def check_for_updates(download_dir: Optional[Path] = None, quiet: bool = True) -
     return updates
 
 
-def _get_remote_metadata(url: str) -> dict:
-    """Get remote file metadata (Last-Modified, Content-Length, ETag)."""
+def _open_url(request: Any, deadline: Deadline, timeout: float = DOWNLOAD_TIMEOUT) -> Any:
+    """The response to ``request``, its connections cut at ``deadline`` (review-aa: the
+    deadline covered the body only)."""
+    return opener(deadline).open(request, timeout=timeout)
+
+
+def _get_remote_metadata(url: str, deadline: Optional[Deadline] = None) -> dict:
+    """Get remote file metadata (Last-Modified, Content-Length, ETag), within
+    ``deadline`` (a download's), or METADATA_DEADLINE when there is none."""
     import urllib.request
 
+    if deadline is None:
+        with Deadline(METADATA_DEADLINE) as own:
+            return _get_remote_metadata(url, own)
     try:
         req = urllib.request.Request(url, method="HEAD")
-        with urllib.request.urlopen(req, timeout=10) as response:
+        with _open_url(req, deadline, METADATA_TIMEOUT) as response:
             return {
                 "last_modified": response.headers.get("Last-Modified"),
                 "content_length": response.headers.get("Content-Length"),
@@ -310,28 +327,33 @@ def _check_received(total: int, size: BodySize) -> None:
         raise DownloadFailed(f"the server sent more than {size.limit_text()}")
 
 
-def _stream_body(response: Any, handle: BinaryIO, size: BodySize) -> int:
+def _check_deadline(deadline: Deadline) -> None:
+    """Raise DownloadFailed if ``deadline`` has passed: a body that ends then may have
+    been cut short by it."""
+    if deadline.expired:
+        raise DownloadFailed(f"the download took longer than {deadline.seconds:g} seconds")
+
+
+def _stream_body(response: Any, handle: BinaryIO, size: BodySize, deadline: Deadline) -> int:
     """Copy the body of ``response`` to ``handle`` a piece at a time; the bytes copied.
     Raise DownloadFailed past the limits of ``_check_received``, if the server stops
-    partway through a chunked body, or once the copy takes longer than
-    DOWNLOAD_DEADLINE."""
-    deadline = time.monotonic() + DOWNLOAD_DEADLINE
+    partway through a chunked body, or once ``deadline`` has passed."""
     total = 0
     while True:
         try:
             piece = response.read1(READ_CHUNK_BYTES)
         except http.client.IncompleteRead as e:
+            _check_deadline(deadline)
             raise DownloadFailed(f"the server stopped after sending {total} bytes") from e
+        _check_deadline(deadline)
         if not piece:
             return total
         total += len(piece)
         _check_received(total, size)
-        if time.monotonic() > deadline:
-            raise DownloadFailed(f"the download took longer than {DOWNLOAD_DEADLINE} seconds")
         handle.write(piece)
 
 
-def _save_body(dest: Path, response: Any, size: BodySize) -> int:
+def _save_body(dest: Path, response: Any, size: BodySize, deadline: Deadline) -> int:
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
     (``_check_body``), then move it into place; the bytes saved. A failure never
     leaves a partial ``dest`` or replaces the one there. The temporary file's name is
@@ -341,7 +363,7 @@ def _save_body(dest: Path, response: Any, size: BodySize) -> int:
     part = dest.with_name(f".{dest.name}.{uuid.uuid4().hex}.part")
     try:
         with open(part, "xb") as handle:
-            saved = _stream_body(response, handle, size)
+            saved = _stream_body(response, handle, size, deadline)
         _check_body(dest.name, part.read_bytes(), size.declared)
         os.replace(part, dest)
     finally:
@@ -673,26 +695,15 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
     """Download one resource to ``dest`` (kept if it exists, unless ``force``), saying
     how it went; False if it failed, and then ``dest`` is as it was."""
     import urllib.error
-    import urllib.request
 
     if dest.exists() and not force:
         click.echo(f"✓ {name}: Already exists at {as_typed_line(str(dest))}")
         return True
-    url = info["url"]
     click.echo(f"↓ Downloading {name}...")
-    click.echo(f"   {as_typed_line(url)}")
+    click.echo(f"   {as_typed_line(info['url'])}")
     try:
-        remote_meta = _get_remote_metadata(url)
-        size_mb = _size_mb(remote_meta)
-        if size_mb is not None and size_mb > 1:
-            click.echo(f"   Size: {size_mb:.1f} MB")
-        request = urllib.request.Request(url, headers={"Accept-Encoding": IDENTITY})
-        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
-            _check_encoding(response.headers)
-            declared = _content_length(response.headers.get("Content-Length"))
-            limits = BodySize(declared, info["max_bytes"], dest.name)
-            _check_declared(limits)
-            size = _save_body(dest, response, limits)
+        with Deadline(DOWNLOAD_DEADLINE) as deadline:
+            size, remote_meta = _fetch(info, dest, deadline)
     except urllib.error.HTTPError as e:
         # "HTTP Error 404: Not Found": the reason is the server's
         click.echo(f"  ✗ Failed: {as_typed_line(str(e))}", err=True)
@@ -712,6 +723,29 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
     click.echo(f"  ✓ Downloaded ({size / 1024:.1f} KB)")
     _record_metadata(name, dest, remote_meta)  # for update checking
     return True
+
+
+def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> Tuple[int, dict]:
+    """Download ``info``'s URL to ``dest`` within ``deadline``: the bytes saved and the
+    remote metadata. An error once the deadline has passed is DownloadFailed saying so:
+    it cut the connection (review-aa)."""
+    import urllib.request
+
+    try:
+        remote_meta = _get_remote_metadata(info["url"], deadline)
+        size_mb = _size_mb(remote_meta)
+        if size_mb is not None and size_mb > 1:
+            click.echo(f"   Size: {size_mb:.1f} MB")
+        request = urllib.request.Request(info["url"], headers={"Accept-Encoding": IDENTITY})
+        with _open_url(request, deadline) as response:
+            _check_encoding(response.headers)
+            declared = _content_length(response.headers.get("Content-Length"))
+            limits = BodySize(declared, info["max_bytes"], dest.name)
+            _check_declared(limits)
+            return _save_body(dest, response, limits, deadline), remote_meta
+    except DOWNLOAD_ERRORS:
+        _check_deadline(deadline)
+        raise
 
 
 def _reason(reason: Any) -> str:
