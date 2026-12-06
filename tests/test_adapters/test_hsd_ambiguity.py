@@ -6,6 +6,7 @@ unobserved."""
 
 from __future__ import annotations
 
+import signal
 from pathlib import Path
 
 import pytest
@@ -100,3 +101,19 @@ def test_a_base_and_an_n_at_one_position_are_the_base(tmp_path: Path, tokens: li
     profile = _profile(tmp_path, tokens)
     assert profile.called_allele(188, REF) == "G"
     assert 188 not in profile.unobserved_positions
+
+
+def test_a_junk_token_with_a_huge_span_is_clamped_before_it_is_walked(tmp_path: Path) -> None:
+    """``1-99999999X`` took 1.3 s, as the span was built before positions past 16569 were
+    dropped (review-ff); 20 digits would never end. Its positions are 1-16569, at once."""
+    signal.signal(signal.SIGALRM, _too_slow)
+    signal.alarm(10)  # unclamped, the span holds 10**20 positions
+    try:
+        profile = _profile(tmp_path, ["1-99999999999999999999X"])
+    finally:
+        signal.alarm(0)
+    assert profile.unobserved_positions == set(range(1, 16570))
+
+
+def _too_slow(*_: object) -> None:
+    raise TimeoutError("the span was walked, not clamped")

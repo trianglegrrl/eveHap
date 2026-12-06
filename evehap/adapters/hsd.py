@@ -228,7 +228,8 @@ def _unreadable_positions(polymorphisms: List[str]) -> Set[int]:
         if match is not None:
             start = int(match.group(1))
             end = int(match.group(2)) if match.group(2) else start
-            positions.update(p for p in range(start, end + 1) if 1 <= p <= MTDNA_LENGTH)
+            # clamped first: a junk span may be far longer than the genome (review-ff)
+            positions.update(range(max(start, 1), min(end, MTDNA_LENGTH) + 1))
     return positions
 
 
