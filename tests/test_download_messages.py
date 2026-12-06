@@ -212,3 +212,14 @@ def test_a_temporary_file_left_by_a_killed_download_is_removed(
     assert result.exit_code == 0, result.output
     names = sorted(p.name for p in tmp_path.iterdir())
     assert names == [running.name, ".rCRS.fasta.meta", "rCRS.fasta"]
+
+
+def test_a_tree_nested_too_deeply_is_said_as_tree_says_it(
+    serve, tmp_path: Path  # noqa: F811
+) -> None:
+    """review-aa: the download said "it is not JSON", --tree "nested too deeply"."""
+    serve({"mitoleaf_tree.json": (200, TOO_DEEP + b"]" * 100_000, None)})
+    result = _download(tmp_path, "mitoleaf-tree")
+    assert result.exit_code == 1, result.output
+    assert "mitoLeaf tree" in result.stderr
+    assert ": the JSON is nested too deeply to read" in result.stderr

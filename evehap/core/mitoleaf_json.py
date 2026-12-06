@@ -42,9 +42,19 @@ def load_tree_json(path: str) -> dict:
     Raises:
         ValueError: If the file is not JSON, or not a mitoLeaf tree (says what is wrong)
     """
+    with open(path, "rb") as handle:
+        return tree_from_bytes(handle.read())
+
+
+def tree_from_bytes(content: bytes) -> dict:
+    """The top node of the mitoLeaf JSON tree ``content``, checked: what ``--tree``
+    reads and ``evehap download`` accepts, refused in the same words (review-aa).
+
+    Raises:
+        ValueError: If it is not JSON, or not a mitoLeaf tree (says what is wrong)
+    """
     try:
-        with open(path, encoding="utf-8-sig") as handle:  # a UTF-8 BOM is read past
-            data = json.load(handle)
+        data = json.loads(content.decode("utf-8-sig"))  # a UTF-8 BOM is read past
     except RecursionError as e:
         raise ValueError("the JSON is nested too deeply to read") from e
     except json.JSONDecodeError as e:

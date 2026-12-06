@@ -19,7 +19,7 @@ from typing import Any, BinaryIO, Callable, Dict, List, NamedTuple, Optional, Tu
 
 import click
 
-from evehap.core.mitoleaf_json import tree_fault
+from evehap.core.mitoleaf_json import tree_from_bytes
 from evehap.download_http import Deadline, opener
 from evehap.exit_codes import EXIT_INTERRUPTED
 from evehap.output.result import as_typed_line
@@ -235,15 +235,18 @@ def _is_json(content: bytes) -> bool:
 
 
 def _is_tree_json(content: bytes) -> bool:
-    """A mitoLeaf tree, as ``--tree`` reads one (``tree_fault``)."""
+    """A mitoLeaf tree, as ``--tree`` reads one (``tree_from_bytes``)."""
     return _tree_json_fault(content) is None
 
 
 def _tree_json_fault(content: bytes) -> Optional[str]:
     """What ``--tree`` would say is wrong with ``content`` as a mitoLeaf tree; None if
     nothing is (review-y: a refused download did not say)."""
-    data = _json(content)
-    return "it is not JSON" if data is None else tree_fault(data)
+    try:
+        tree_from_bytes(content)
+    except ValueError as e:
+        return str(e)
+    return None
 
 
 def _is_motifs_json(content: bytes) -> bool:
