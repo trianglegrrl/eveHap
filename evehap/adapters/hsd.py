@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, List, Optional
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.fasta import IUPAC_CODES
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
@@ -25,6 +26,12 @@ if TYPE_CHECKING:
 # Regular expressions for polymorphism parsing
 # Substitution: optional ref base, position, alt base (e.g., "73G" or "A73G")
 SUBST_PATTERN = re.compile(r"^([ACGT])?(\d+)([ACGT])$", re.IGNORECASE)
+
+#: The adapter's format name, and the source of the observations it makes
+HSD_FORMAT = "HSD"
+
+# Substitution to an IUPAC ambiguity code or N: no clear call (e.g. "16519Y", "188N")
+AMBIGUOUS_PATTERN = re.compile(r"^([ACGT])?(\d+)([RYSWKMBDHVN])$", re.IGNORECASE)
 
 # Insertion: position.index, bases (e.g., "315.1C" or "309.1CC")
 INSERT_PATTERN = re.compile(r"^(\d+)\.(\d+)([ACGT]+)$", re.IGNORECASE)
@@ -185,6 +192,39 @@ def insertion_index(poly_str: str) -> int:
     return int(match.group(2))
 
 
+def _unclear_calls(polymorphisms: List[str]) -> Tuple[List[str], Dict[int, str]]:
+    """The tokens other than an ambiguity code or N (``AMBIGUOUS_PATTERN``), and the
+    bases each of those stands for by position ("" for N)."""
+    kept: List[str] = []
+    unclear: Dict[int, str] = {}
+    for token in polymorphisms:
+        match = AMBIGUOUS_PATTERN.match(token.strip())
+        position = int(match.group(2)) if match else 0
+        if match and 1 <= position <= MTDNA_LENGTH:
+            unclear[position] = IUPAC_CODES[match.group(3).upper()]
+        else:
+            kept.append(token)
+    return kept, unclear
+
+
+def _add_unclear(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
+    """Each position of ``unclear`` unobserved: an ambiguity code a mixed site, reported
+    (HETEROPLASMY) but not scored, as a FASTA's is; N unobserved only (review-cc: both
+    were skipped, and inside the range read as the reference base, a guess)."""
+    rcrs = rcrs_sequence()
+    for position, bases in unclear.items():
+        if not bases:
+            profile.mark_unobserved(position)
+            continue
+        site = AlleleObservation(
+            position=position,
+            ref_allele=rcrs[position - 1],
+            alleles=dict.fromkeys(bases, 1.0 / len(bases)),
+            source=HSD_FORMAT,
+        )
+        profile.add_heteroplasmic_site(site, [position])
+
+
 def _is_polymorphism_column(column: List[str]) -> bool:
     """True if the third column of an HSD line holds polymorphisms, not a haplogroup: the
     line has no haplogroup column. A haplogroup is one name beginning with a letter; a
@@ -235,7 +275,7 @@ class HSDAdapter(InputAdapter):
     @property
     def format_name(self) -> str:
         """Return format name."""
-        return "HSD"
+        return HSD_FORMAT
 
     def list_samples(self, file_path: str) -> List[str]:
         """List all samples in the HSD file.
@@ -369,8 +409,11 @@ class HSDAdapter(InputAdapter):
             observed_range = frozenset(range(1, MTDNA_LENGTH + 1))
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
+        polymorphisms, unclear = _unclear_calls(sample_data.get("polymorphisms", []))
+        if observed_range is not None:
+            observed_range = observed_range - unclear.keys()
         variant_positions, inserted, skipped = self._read_polymorphisms(
-            sample_data.get("polymorphisms", []), observed_range
+            polymorphisms, observed_range
         )
         # HSD lists insertions like any variant: an observed anchor without one has none
         profile.observes_insertions = True
@@ -381,6 +424,7 @@ class HSDAdapter(InputAdapter):
             profile.input_warnings.append(NO_RANGE_WARNING)
         for obs in self._observations(variant_positions, observed_range):
             profile.add_observation(obs)
+        _add_unclear(profile, unclear)
         if skipped:
             profile.input_warnings.append(SKIPPED_WARNING)
         return profile
