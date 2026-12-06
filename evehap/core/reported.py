@@ -28,7 +28,7 @@ from evehap.core.backoff import (
     branch_evidence,
 )
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import INSERTION, Mutation
+from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
 from evehap.core.profile import AlleleProfile
 from evehap.output.result import CONFIDENCE_DECIMALS, HaplogroupResult
 
@@ -124,6 +124,7 @@ def placed_result(
     scores: Sequence[Tuple[str, float]],
     node_score: float,
     own: BranchEvidence,
+    carries: Carries,
 ) -> HaplogroupResult:
     """The result for a sample placed at ``placement.node`` (which must not be None).
 
@@ -134,6 +135,7 @@ def placed_result(
         scores: (node name, score), best first
         node_score: The reported node's Kulczynski score
         own: The reported node's ``own_branch_evidence``
+        carries: Whether the sample carries a state, as it was scored
     """
     node = placement.node
     if node is None:
@@ -144,7 +146,7 @@ def placed_result(
     score = backed_off_score(own, scores[0][1]) if backed_off else node_score
     partly_shown = _partly_shown_root(placement)
     confidence, label = _confidence_and_label(score, profile, backed_off or partly_shown)
-    described = _described_mutations(tree, node, profile)
+    described = _described_mutations(tree, node, profile, carries)
     flags = [ROOT_PARTLY_SHOWN] if partly_shown else []
     if backed_off:
         flags.append("BACKED_OFF")
@@ -228,12 +230,17 @@ class _Described(NamedTuple):
     extra: List[Mutation]
 
 
-def _described_mutations(tree: Phylotree, node: PhyloNode, profile: AlleleProfile) -> _Described:
-    """The result's expected, found, missing and extra (private) mutations."""
+def _described_mutations(
+    tree: Phylotree, node: PhyloNode, profile: AlleleProfile, carries: Carries
+) -> _Described:
+    """The result's expected, found, missing and extra (private) mutations; found and
+    missing as ``carries`` reads the sample, so as it was scored (TASKS.md G10: a
+    variant-only VCF's position without a record is the reference, which
+    ``Mutation.matches`` read as not shown)."""
     expected = list(tree.expected_mutations(node))
     # An insertion is not an allele at its anchor, so it is left out here
     expected_positions = {m.position: m.derived for m in expected if m.kind != INSERTION}
-    matches = [(mutation, mutation.matches(profile)) for mutation in expected]
+    matches = [(mutation, _carried(mutation, carries)) for mutation in expected]
     return _Described(
         expected=expected,
         found=[m for m, matched in matches if matched is True],
@@ -245,6 +252,20 @@ def _described_mutations(tree: Phylotree, node: PhyloNode, profile: AlleleProfil
             if expected_positions.get(pos) != alt
         ],
     )
+
+
+def _carried(mutation: Mutation, carries: Carries) -> Optional[bool]:
+    """Whether the sample carries ``mutation``, as ``Mutation.matches`` asks it (a
+    deletion of a range: every position deleted; None if it cannot tell) but read
+    through ``carries``."""
+    if not mutation.is_scored:
+        return None
+    if mutation.kind == DELETION and mutation.end is not None and mutation.end > mutation.position:
+        found = [carries(p, DELETED) for p in range(mutation.position, mutation.end + 1)]
+        if False in found:
+            return False
+        return None if None in found else True
+    return carries(mutation.position, mutation.state_key)
 
 
 def _warnings(profile: AlleleProfile) -> List[str]:

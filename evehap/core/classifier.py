@@ -178,7 +178,7 @@ class Classifier:
         own = own_branch_evidence(
             self.phylotree, rooting.parents, node.haplogroup, expected, carries, weak
         )
-        return placed_result(profile, self.phylotree, placement, scores, score, own)
+        return placed_result(profile, self.phylotree, placement, scores, score, own, carries)
 
     def _with_damage_hint(
         self,

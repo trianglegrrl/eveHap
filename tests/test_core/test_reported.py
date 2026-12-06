@@ -30,6 +30,11 @@ from tests.test_core.test_backoff import _tree_and_parents
 NO_EVIDENCE = BranchEvidence(support=0, conflict=0, unobserved=0)
 
 
+def _not_shown(pos: int, key: str) -> None:
+    """A sample read as showing no state (these tests do not look at found or missing)."""
+    return None
+
+
 @pytest.mark.parametrize(
     ("support", "conflict", "unobserved", "score"),
     [(2, 0, 9, 1.0), (3, 1, 0, 0.75), (0, 0, 5, 0.0), (0, 2, 0, 0.0)],
@@ -104,7 +109,9 @@ def test_every_backed_off_call_names_where_the_back_off_started(
     tree, _ = _tree_and_parents("rcrs")
     placement = Placement(node=tree.nodes[called], start=start, best=best, tied=tied)
     profile = AlleleProfile(sample_id="s", source_format="BAM")
-    result = placed_result(profile, tree, placement, [(n, 0.5) for n in tied], 0.0, NO_EVIDENCE)
+    result = placed_result(
+        profile, tree, placement, [(n, 0.5) for n in tied], 0.0, NO_EVIDENCE, _not_shown
+    )
     assert "BACKED_OFF" in result.warnings
     assert result.backed_off_from == backed_off_from
     assert result.best_haplogroups == list(tied)
@@ -123,7 +130,7 @@ def test_a_backed_off_confidence_prints_below_high_in_every_format(own_support):
         profile.add_observation(AlleleObservation(pos, rcrs[pos - 1], {rcrs[pos - 1]: 1.0}))
     placement = Placement(node=tree.nodes["H"], start="H1a", best="H1a", tied=("H1a",))
     own = BranchEvidence(support=own_support, conflict=0, unobserved=0)
-    result = placed_result(profile, tree, placement, [("H1a", 1.0)], 0.0, own)
+    result = placed_result(profile, tree, placement, [("H1a", 1.0)], 0.0, own, _not_shown)
     assert result.quality == "medium"
     assert result.confidence < 0.9
     assert float(result.to_tsv_row().split("\t")[3]) < 0.9
@@ -190,7 +197,7 @@ def test_the_printed_confidence_and_its_label_agree_in_every_format(
     start = "H1a" if backed_off else "H"
     placement = Placement(node=tree.nodes["H"], start=start, best=start, tied=(start,))
     own = BranchEvidence(support=1, conflict=0, unobserved=0)
-    result = placed_result(profile, tree, placement, [(start, score)], score, own)
+    result = placed_result(profile, tree, placement, [(start, score)], score, own, _not_shown)
     printed = _printed_confidences(result, capsys)
     # A JSON number drops trailing zeros (0.7 for 0.700): it must be the same number
     json_value = printed["json"]
@@ -224,7 +231,7 @@ def test_the_label_is_that_of_the_confidence_printed(score, covered, label):
     for pos in range(1, covered + 1):
         profile.add_observation(AlleleObservation(pos, rcrs[pos - 1], {rcrs[pos - 1]: 1.0}))
     placement = Placement(node=tree.nodes["H"], start="H", best="H", tied=("H",))
-    result = placed_result(profile, tree, placement, [("H", score)], score, NO_EVIDENCE)
+    result = placed_result(profile, tree, placement, [("H", score)], score, NO_EVIDENCE, _not_shown)
     assert result.quality == label
     printed = float(result.to_tsv_row().split("\t")[3])
     assert json.loads(format_output([result], "json"))[0]["confidence"] == printed
