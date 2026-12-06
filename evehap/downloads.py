@@ -161,7 +161,7 @@ def check_for_updates(download_dir: Optional[Path] = None, quiet: bool = True) -
 def _open_url(request: Any, deadline: Deadline, timeout: float = DOWNLOAD_TIMEOUT) -> Any:
     """The response to ``request``, its connections cut at ``deadline`` (review-aa: the
     deadline covered the body only)."""
-    return opener(deadline).open(request, timeout=timeout)
+    return opener(deadline, request.full_url).open(request, timeout=timeout)
 
 
 def _get_remote_metadata(url: str, deadline: Optional[Deadline] = None) -> dict:

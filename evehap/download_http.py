@@ -11,9 +11,15 @@ import http.client
 import socket
 import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from types import TracebackType
-from typing import Any, List, Optional, Type
+from typing import Any, FrozenSet, List, Optional, Type
+
+#: The schemes a download may be redirected to (``redirect_schemes``)
+HTTPS = "https"
+HTTP = "http"
 
 
 class Deadline:
@@ -104,8 +110,36 @@ class _DeadlineHTTPSHandler(urllib.request.HTTPSHandler):
         return super().do_open(_tracked(self._deadline, http_class), req, **kwargs)
 
 
-def opener(deadline: Deadline) -> urllib.request.OpenerDirector:
-    """An opener whose HTTP and HTTPS connections are cut at ``deadline``."""
+class _SchemeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to a URL of one of ``schemes`` (review-aa: urllib
+    refuses ``file:`` but follows ``ftp:``)."""
+
+    def __init__(self, schemes: FrozenSet[str]) -> None:
+        super().__init__()
+        self._schemes = schemes
+
+    def redirect_request(
+        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> Optional[urllib.request.Request]:
+        if urllib.parse.urlsplit(newurl).scheme.lower() not in self._schemes:
+            raise urllib.error.HTTPError(
+                newurl, code, f"{msg} - Redirection to url {newurl!r} is not allowed", headers, fp
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def redirect_schemes(url: str) -> FrozenSet[str]:
+    """The schemes a request for ``url`` may be redirected to: https, and http too if
+    ``url`` is http."""
+    scheme = urllib.parse.urlsplit(url).scheme.lower()
+    return frozenset({HTTPS, HTTP}) if scheme == HTTP else frozenset({HTTPS})
+
+
+def opener(deadline: Deadline, url: str) -> urllib.request.OpenerDirector:
+    """An opener for ``url`` whose HTTP and HTTPS connections are cut at ``deadline``
+    and whose redirects stay within ``redirect_schemes``."""
     return urllib.request.build_opener(
-        _DeadlineHTTPHandler(deadline), _DeadlineHTTPSHandler(deadline)
+        _DeadlineHTTPHandler(deadline),
+        _DeadlineHTTPSHandler(deadline),
+        _SchemeRedirectHandler(redirect_schemes(url)),
     )

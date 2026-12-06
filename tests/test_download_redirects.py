@@ -1,0 +1,108 @@
+"""Where ``evehap download`` follows a redirect (review-aa): only to https, or to http
+when the resource's own URL is http. urllib refused ``file:`` but followed ``ftp:``.
+A local HTTP server only (127.0.0.1)."""
+
+from __future__ import annotations
+
+import email.message
+import http.server
+import io
+import threading
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+
+from evehap import downloads
+from evehap.download_http import Deadline, opener
+from tests.test_download_failures import FASTA, _download
+
+
+def _handler(location: str) -> type:
+    """``/rCRS.fasta`` redirects to ``location`` (a path is on this server); ``/real``
+    serves the FASTA."""
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_HEAD(self) -> None:
+            self.send_response(405)
+            self.end_headers()
+
+        def do_GET(self) -> None:
+            if self.path == "/real":
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(FASTA)))
+                self.end_headers()
+                self.wfile.write(FASTA)
+                return
+            self.send_response(302)
+            self.send_header("Location", location)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    return Handler
+
+
+@pytest.fixture
+def redirect_to(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], None]]:
+    servers = []
+
+    def start(location: str) -> None:
+        server = http.server.HTTPServer(("127.0.0.1", 0), _handler(location))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        info = downloads.DOWNLOAD_RESOURCES["rcrs"]
+        url = f"http://127.0.0.1:{server.server_port}/rCRS.fasta"
+        monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**info, "url": url}})
+
+    yield start
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("location", ["ftp://127.0.0.1:1/x", "file:///etc/hosts"])
+def test_a_redirect_to_another_scheme_is_refused(
+    redirect_to, tmp_path: Path, location: str
+) -> None:
+    redirect_to(location)
+    result = _download(tmp_path, "rcrs")
+    assert result.exit_code == 1, result.output
+    assert f"Redirection to url '{location}' is not allowed" in result.stderr
+    assert "Connection refused" not in result.stderr
+    assert sorted(p.name for p in tmp_path.iterdir()) == []
+
+
+def test_a_redirect_within_http_is_followed_for_an_http_url(redirect_to, tmp_path: Path) -> None:
+    redirect_to("/real")
+    result = _download(tmp_path, "rcrs")
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA
+
+
+def _redirect(opened: str, location: str) -> urllib.request.Request | None:
+    """What the opener for ``opened`` makes of a 302 to ``location``."""
+    handler = next(
+        h
+        for h in opener(Deadline(60), opened).handlers
+        if isinstance(h, urllib.request.HTTPRedirectHandler)
+    )
+    request = urllib.request.Request(opened)
+    headers = email.message.Message()
+    return handler.redirect_request(request, io.BytesIO(), 302, "Found", headers, location)
+
+
+def test_an_https_url_is_not_redirected_to_http() -> None:
+    with pytest.raises(urllib.error.HTTPError, match="is not allowed"):
+        _redirect("https://example.org/a", "http://example.org/b")
+
+
+def test_an_https_url_is_redirected_to_https() -> None:
+    followed = _redirect("https://example.org/a", "https://example.org/b")
+    assert followed is not None and followed.full_url == "https://example.org/b"
