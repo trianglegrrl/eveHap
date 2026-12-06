@@ -109,5 +109,12 @@ def test_a_joined_region_is_not_spelled_with_an_indel_outside_it() -> None:
     assert _spelled(REGION, LOW, REGION[3:], [("-", 8272, "AGCAC")]) is None
 
 
-def test_an_indel_s_region_edge_no_reads_agree_on_is_the_nearest() -> None:
-    assert _agreed(Counter({5: 1, 9: 1}), 20) == 5
+@pytest.mark.parametrize(("far", "agreed"), [(1, 7), (2, 8), (3, 9), (4, 9)])
+def test_an_indel_s_region_edge_is_the_furthest_enough_of_its_reads_reach(
+    far: int, agreed: int
+) -> None:
+    """Of 20 reads, ``far`` reach 9, one reaches 8 and the rest (the first among them)
+    7: the furthest edge at least 3 reach (MIN_INDEL_SHARE of 20)."""
+    event = ("-", 100, "A")
+    edges = Counter({(event, 9): far, (event, 8): 1})
+    assert _agreed(edges, Counter({event: 20}), lambda _: 7) == {event: agreed}

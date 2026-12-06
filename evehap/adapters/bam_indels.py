@@ -372,7 +372,8 @@ def indel_regions(
     and the anchors whose insertion is unknown in the regions too wide to read
     (``_unread``); and those indels."""
     first_seen: Dict[Event, Region] = {}
-    edges: Dict[Event, Tuple[Counter, Counter]] = {}
+    lows: Counter = Counter()
+    highs: Counter = Counter()
     carried: Counter = Counter()
     segments: Counter = Counter()
     for read in bam.fetch(contig, 0, length):
@@ -384,10 +385,13 @@ def indel_regions(
             own = dict(_event_regions(read, length))
             carried.update(own.keys())
             for event, region in own.items():
-                _add_edges(event, region, first_seen, edges)
+                _add_edges(event, region, first_seen, lows, highs)
     regions = first_seen  # each indel's region: its one read's, or agreed by its reads
-    for event, (lows, highs) in edges.items():
-        regions[event] = (-_agreed(lows, carried[event]), _agreed(highs, carried[event]))
+    agreed_lows = _agreed(lows, carried, lambda event: -first_seen[event][0])
+    for event, low in agreed_lows.items():
+        regions[event] = (-low, regions[event][1])
+    for event, high in _agreed(highs, carried, lambda event: first_seen[event][1]).items():
+        regions[event] = (regions[event][0], high)
     spans = _support_depths(segments, length, regions)
     expected = filters.expected()
     kept = [
@@ -403,33 +407,41 @@ def _add_edges(
     event: Event,
     region: Region,
     first_seen: Dict[Event, Region],
-    edges: Dict[Event, Tuple[Counter, Counter]],
+    lows: Counter,
+    highs: Counter,
 ) -> None:
-    """Record a read's own region for an indel: the first read's as it is, and from the
-    second read on the count of each edge (``_agreed``). Most indels at high depth are
-    one read's errors, which a count per indel made 31 MB of a d20000 run."""
-    if event not in first_seen:
-        first_seen[event] = region
-        return
-    if event not in edges:
-        low, high = first_seen[event]
-        edges[event] = (Counter({-low: 1}), Counter({high: 1}))
-    lows, highs = edges[event]
-    lows[-region[0]] += 1
-    highs[region[1]] += 1
+    """Record a read's own region for an indel: the first read's, and the reads per
+    (indel, edge) at each edge another read shows on either side (``lows`` by the
+    negated first position, so larger is further; ``highs`` by the last). Most reads
+    of an indel show its first read's edges, so most indels cost no count: errors at
+    depth 20000 are indels a few reads each carry, and a count of edges per indel made
+    them 31 MB."""
+    first = first_seen.setdefault(event, region)
+    if region[0] != first[0]:
+        lows[event, -region[0]] += 1
+    if region[1] != first[1]:
+        highs[event, region[1]] += 1
 
 
-def _agreed(edges: Counter, reads: int) -> int:
-    """The furthest an indel's region reaches on one side (``edges``: its reads' own
-    edges, larger further) that enough of its ``reads`` reach (``_is_supported``): a
-    run one read shows beside an indel by its errors does not widen the region. The
-    nearest edge if none is."""
-    reaching = 0
-    for edge in sorted(edges, reverse=True):
-        reaching += edges[edge]
-        if _is_supported(reaching, reads):
-            return int(edge)
-    return int(min(edges))
+def _agreed(edges: Counter, carried: Counter, first: Callable[[Event], int]) -> Dict[Event, int]:
+    """For each indel some read places an edge of other than its first read does
+    (``edges``: reads per (indel, edge) on one side, larger further; ``first``: the
+    first read's edge, which the rest of the ``carried`` reads show), the furthest edge
+    enough of its reads reach (``_is_supported``): a run one read shows beside an indel
+    by its errors does not widen the region. Every read reaches the nearest edge."""
+    by_event: Dict[Event, Dict[int, int]] = {}
+    for (event, edge), n in edges.items():
+        by_event.setdefault(event, {})[edge] = n
+    agreed: Dict[Event, int] = {}
+    for event, others in by_event.items():
+        counts = {**others, first(event): carried[event] - sum(others.values())}
+        reaching = 0
+        for edge in sorted(counts, reverse=True):
+            reaching += counts[edge]
+            if _is_supported(reaching, carried[event]):
+                agreed[event] = edge
+                break
+    return agreed
 
 
 def _widened(region: Region, sample: str) -> Region:

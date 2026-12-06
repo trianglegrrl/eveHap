@@ -378,3 +378,28 @@ def test_an_indel_one_read_carries_costs_little_memory(tmp_path: Path) -> None:
     ]
     extra = _peak_bytes(tmp_path, "d", deleting) - _peak_bytes(tmp_path, "p", plain)
     assert extra / len(deleting) < 450
+
+
+def test_an_indel_a_few_reads_carry_costs_little_memory(tmp_path: Path) -> None:
+    """Sequencing errors at depth 20000 repeat: one deletion error is carried by a few
+    reads, each placing it with its own edges. Here each of about 1900 deletions is
+    carried by three reads: under 600 bytes each over the same reads without
+    (f054219: 381; with two counts of edges per indel: 1083)."""
+    reference = rcrs_sequence()
+    starts = [
+        s
+        for s in range(100, 6100)
+        if reference[s + 49] != reference[s + 50] != reference[s + 51] != reference[s + 49]
+    ]
+    plain = [(s - k, [(0, 100)], reference[s - k : s - k + 100]) for s in starts for k in range(3)]
+    deleting = [
+        (
+            s - k,
+            [(0, 50 + k), (2, 1), (0, 50 - k)],
+            reference[s - k : s + 50] + reference[s + 51 : s + 101 - k],
+        )
+        for s in starts
+        for k in range(3)
+    ]
+    extra = _peak_bytes(tmp_path, "d", deleting) - _peak_bytes(tmp_path, "p", plain)
+    assert extra / len(starts) < 600
