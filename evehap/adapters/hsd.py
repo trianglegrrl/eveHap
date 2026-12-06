@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, List, Optional, Set, Tuple
 
 from evehap.adapters.base import InputAdapter, SampleProfile
-from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.deletions import placements_across_codes, right_align_deleted
 from evehap.adapters.fasta import IUPAC_CODES
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.indels import right_align_insertion
@@ -263,6 +263,19 @@ def _add_unclear(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
         profile.add_heteroplasmic_site(site, [position])
 
 
+def _keep_placements(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
+    """Each placement of a deletion the sample's sequence lets cross a listed ambiguity
+    code, kept for the tree's states to choose between, as a FASTA's are
+    (``evehap.core.deletion_placement``). The deletion stops at the code, a listed
+    token: ``248d 249R`` read 248d, not F's 249d, and ``8272-8280d 8281Y`` 8272-8280d,
+    where the same sequence from FASTA found 8281-8289d (review-ff re-review)."""
+    codes = {p: profile.heteroplasmic_sites[p] for p, bases in unclear.items() if bases}
+    if codes:
+        profile.deletion_placements = placements_across_codes(
+            {**profile.observations, **codes}, rcrs_sequence(), codes.keys()
+        )
+
+
 def _is_polymorphism_column(column: List[str]) -> bool:
     """True if the third column of an HSD line holds polymorphisms, not a haplogroup: the
     line has no haplogroup column. A haplogroup is one name beginning with a letter; a
@@ -472,6 +485,7 @@ class HSDAdapter(InputAdapter):
         _add_unclear(profile, unclear)
         for position in unreadable - variant_positions.keys():
             profile.mark_unobserved(position)
+        _keep_placements(profile, unclear)
         if skipped:
             profile.input_warnings.append(SKIPPED_WARNING)
         return profile
