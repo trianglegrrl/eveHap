@@ -124,3 +124,20 @@ def test_soft_clipped_bases_are_not_an_anchor(tmp_path: Path):
     profile = BAMAdapter().extract_profile(str(path))
     assert profile.get_allele(249) == "-"
     assert profile.heteroplasmic_sites == {}
+
+
+# --- an insertion's window in the sample's own run (review Z finding 4) ---
+
+
+def test_reads_ending_inside_a_run_a_substitution_lengthens_say_nothing_there(
+    tmp_path: Path,
+):
+    """A5b's 961C lengthens the Cs at 956-960 to 956-965 (and 960.1C adds one): two
+    reads ending on rCRS 961, the sixth C, cannot tell whether the run has a C more."""
+    sample = _hap(substitutions=[(961, "C")], insertions=[(960, "C")]).sequence()
+    # rCRS has no deletion before 961, so the sample's first 961 bases end on that C
+    window = [(862 + k, base) for k, base in enumerate(sample[861:961])]
+    windows = [window, window]
+    profile = BAMAdapter().extract_profile(_write(tmp_path / "a5b.bam", windows))
+    assert profile.get_allele(961) == "C"
+    assert profile.inserted_bases(960) is None

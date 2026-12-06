@@ -472,7 +472,15 @@ class BAMAdapter(InputAdapter):
             profile.mark_unobserved(anchor)
         in_regions = {p for low, high in indels.regions for p in range(low, high + 1)}
         anchors = sorted(profile.covered_positions - in_regions)
-        profile.unknown_insertions = unspanned_anchors(indels.segments, anchors, self.min_depth)
+        rcrs = rcrs_sequence()
+        changed = {
+            p: o.major_allele
+            for p, o in profile.observations.items()
+            if o.major_allele != rcrs[p - 1]
+        }
+        profile.unknown_insertions = unspanned_anchors(
+            indels.segments, anchors, self.min_depth, changed
+        )
 
     def _observation(
         self, pos_0based: int, site: Sequence[int], ref_seq: Optional[str]
