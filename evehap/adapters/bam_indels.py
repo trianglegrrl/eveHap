@@ -55,6 +55,14 @@ ALLELES = "ACGT-"
 DELETION = ALLELES.index("-")
 #: Placeholder distance for an allele no read showed
 NO_READ = 1 << 30
+#: Regions this many positions apart or fewer are read as one. FASTA input aligns the
+#: whole genome, so two indels close together may be read there as one gap with
+#: substitutions (A2af1b2's 93.1T + 106-111d as 94-98d with three substitutions, M39's
+#: 55.1T + 59-60d + 65.1T as seven): read apart, each region would be aligned alone.
+#: The widest such gap in either tree is 7 positions; an alignment joining regions
+#: further apart must read the bases between them shifted with at most 3 mismatches
+#: (an extra gap costs 10, a mismatch 3 over a match)
+JOINED_REGION_GAP = 10
 # CIGAR operations (SAM specification)
 _MATCH_OPS = frozenset({0, 7, 8})  # M, =, X
 _INS, _DEL, _REF_SKIP = 1, 2, 3
@@ -150,9 +158,11 @@ def _repeated(bases: str, unit: str) -> int:
 
 
 def _merged(regions: Iterable[Region]) -> List[Region]:
+    """The regions, those overlapping or at most JOINED_REGION_GAP positions apart read
+    as one."""
     merged: List[Region] = []
     for low, high in sorted(regions):
-        if merged and low <= merged[-1][1] + 1:
+        if merged and low <= merged[-1][1] + 1 + JOINED_REGION_GAP:
             merged[-1] = (merged[-1][0], max(high, merged[-1][1]))
         else:
             merged.append((low, high))
