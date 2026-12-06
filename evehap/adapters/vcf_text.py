@@ -100,7 +100,7 @@ def _genotype_fault(columns: List[str], samples: List[str], where: str) -> Optio
     if "GT" not in keys:
         return None
     slot = keys.index("GT")
-    for name, field in zip(samples, columns[VCF_FIXED_COLUMNS:]):
+    for name, field in zip(samples, columns[VCF_FIXED_COLUMNS:], strict=False):
         values = field.split(":")
         if slot < len(values) and not GENOTYPE.fullmatch(values[slot]):
             return f"{where}: sample {name!r} has GT {values[slot]!r}, not a genotype"
