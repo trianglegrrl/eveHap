@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from decimal import ROUND_FLOOR, Decimal, localcontext
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
+from evehap.core.unprintable import is_unprintable
+
 if TYPE_CHECKING:
     from evehap.core.damage import DamageStats
     from evehap.core.phylotree import Mutation
@@ -351,35 +353,41 @@ AS_TYPED_COLUMNS = frozenset({"input", "sample_id", "tree"})
 _LINE_BREAK_OR_TAB = re.compile("[\t\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
 
 
-#: What TSV and text write out rather than print: a lone surrogate, which is what Python
-#: holds a path's byte that is not UTF-8 as (``os.fsdecode``), and which no UTF-8
-#: output can hold; and a control character, which a terminal would act on (an ESC
-#: starts a colour or title sequence)
-_UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
+#: Each character ``printable`` looks at: one outside printable ASCII. Whether it is
+#: written out is ``is_unprintable``'s rule (Unicode category)
+_NOT_PRINTABLE_ASCII = re.compile("[^\x20-\x7e]")
 
 #: The surrogates ``os.fsdecode`` makes of the bytes 0x80 to 0xFF
 _ESCAPED_BYTES = range(0xDC80, 0xDD00)
 
-#: Characters below this are written ``\\xNN``, as one byte
+#: Characters below this are written ``\\xNN``, as one byte; above _BMP_END, ``\\UNNNNNNNN``
 _ONE_BYTE = 0x80
+_BMP_END = 0xFFFF
 
 
 def _written_out(match: "re.Match[str]") -> str:
-    """``\\xNN`` for an ASCII control character or the byte a surrogate stands for,
-    else ``\\uNNNN``."""
-    code = ord(match.group())
+    """The character matched, as it is if it prints (``is_unprintable``); else
+    ``\\xNN`` for an ASCII control character or the byte a surrogate stands for,
+    ``\\uNNNN`` or ``\\UNNNNNNNN`` for any other."""
+    char = match.group()
+    if not is_unprintable(char):
+        return char
+    code = ord(char)
     if code in _ESCAPED_BYTES:
         return f"\\x{code - 0xDC00:02x}"
-    return f"\\x{code:02x}" if code < _ONE_BYTE else f"\\u{code:04x}"
+    if code < _ONE_BYTE:
+        return f"\\x{code:02x}"
+    return f"\\u{code:04x}" if code <= _BMP_END else f"\\U{code:08x}"
 
 
 def printable(text: str) -> str:
-    """``text`` with each lone surrogate and control character written out (review-y):
-    a path that is not valid UTF-8 (possible on Linux) raised UnicodeEncodeError in TSV
-    and text, losing every row, and an ESC in one reached the terminal. A byte that is
-    not UTF-8 and an ASCII control character print as ``\\xNN``; JSON escapes them
-    itself."""
-    return _UNPRINTABLE.sub(_written_out, text)
+    """``text`` with each character a terminal would act on or hide written out
+    (``is_unprintable``: Unicode categories Cc, Cf, Cs, Zl, Zp). A path that is not
+    valid UTF-8 (possible on Linux) raised UnicodeEncodeError in TSV and text, losing
+    every row, and an ESC in one reached the terminal (review-y); a right-to-left
+    override made a name read backwards (review-cc). A byte that is not UTF-8 and an
+    ASCII control character print as ``\\xNN``; JSON escapes them itself."""
+    return _NOT_PRINTABLE_ASCII.sub(_written_out, text)
 
 
 def as_typed_line(text: Optional[str]) -> str:

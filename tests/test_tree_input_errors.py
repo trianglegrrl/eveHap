@@ -101,15 +101,15 @@ BAD_TREES: dict[str, tuple[str, str]] = {
     ),
     "escape-in-name": (
         json.dumps({"name": "L", "children": [{"name": "H\x1b]0;x\x07"}]}),
-        "node children[0] is named 'H\\x1b]0;x\\x07': a name must not hold a control character",
+        "node children[0] is named 'H\\x1b]0;x\\x07': a name must not hold a control or format character",
     ),
     "tab-in-name": (
         json.dumps({"name": "L\tH"}),
-        "the top node is named 'L\\tH': a name must not hold a control character",
+        "the top node is named 'L\\tH': a name must not hold a control or format character",
     ),
     "c1-in-name": (
         json.dumps({"name": "L", "children": [{"name": "H\u009b1"}]}),
-        "a name must not hold a control character",
+        "a name must not hold a control or format character",
     ),
 }
 

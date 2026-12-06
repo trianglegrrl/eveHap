@@ -13,10 +13,11 @@ from typing import Dict, List, Optional, Set, Tuple
 from evehap.core.backmutations import unresolved_back_mutations
 from evehap.core.expected import Polarity, replay_path, union_of_path
 from evehap.core.hotspots import HAPLOGREP_HOTSPOTS
-from evehap.core.mitoleaf_json import load_tree_json
+from evehap.core.mitoleaf_json import UNPRINTABLE_NAME, load_tree_json
 from evehap.core.names import DuplicateHaplogroupError, lookup_key, normalise_name
 from evehap.core.polys import Mutation, UnrecognisedPolyError, parse_poly
 from evehap.core.roots import RootSequenceError, resolve_polarity, verify_polarity
+from evehap.core.unprintable import has_unprintable
 
 __all__ = [
     "DuplicateHaplogroupError",
@@ -151,6 +152,17 @@ class PhyloNode:
             current = current.parent
 
         return self_dist + other_dist
+
+
+def _placed(parent: PhyloNode) -> str:
+    """Where a node whose parent is ``parent`` is, for a message: the names on the path
+    to it (``under 'L0' > 'L0a'``), or at the top of the tree."""
+    names: List[str] = []
+    node: Optional[PhyloNode] = parent
+    while node is not None and node.parent is not None:  # the synthetic root is left out
+        names = [node.haplogroup, *names]
+        node = node.parent
+    return "under " + " > ".join(map(repr, names)) if names else "at the top of the tree"
 
 
 class Phylotree:
@@ -373,6 +385,8 @@ class Phylotree:
         """
         raw_name = element.get("name", "unknown")
         haplogroup_name = normalise_name(raw_name)
+        if has_unprintable(haplogroup_name):
+            raise ValueError(f"haplogroup {raw_name!r} {_placed(parent)}: {UNPRINTABLE_NAME}")
         if haplogroup_name in self.nodes:
             raise DuplicateHaplogroupError(
                 f"duplicate haplogroup name {haplogroup_name!r} (read as {raw_name!r})"
