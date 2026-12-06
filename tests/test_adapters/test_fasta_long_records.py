@@ -124,3 +124,27 @@ def test_a_masked_genome_padded_with_ns_is_still_read() -> None:
     record = "N" * 10_000 + masked + "N" * 10_000
     assert len(record) > MAX_JUDGED_LENGTH
     assert place(record, REF).warnings == ()
+
+
+# --- Ns padding a record (review Z finding 2) ---
+
+
+def test_a_record_padded_with_more_ns_than_a_genome_is_refused_without_judging(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MAX_JUDGED_LENGTH random bases with an N every 15, and 500 kb of N on each side:
+    judged, it took 154 s before being refused (review Z, znpad.py)."""
+    judged = _judged(monkeypatch)
+    bases = _random(MAX_JUDGED_LENGTH, 4)
+    masked = "N".join(bases[i : i + 14] for i in range(0, len(bases), 14))
+    with pytest.raises(ValueError, match=NOT_MT):
+        place("N" * 500_000 + masked + "N" * 500_000, REF)
+    assert judged == []
+
+
+def test_the_ns_at_a_records_ends_are_not_judged(monkeypatch: pytest.MonkeyPatch) -> None:
+    genome = haplotype("rcrs", "J1c").sequence()
+    masked = "".join("N" if i % 15 == 14 else b for i, b in enumerate(genome))
+    judged = _judged(monkeypatch)
+    assert place("N" * 10_000 + masked + "N" * 10_000, REF).warnings == ()
+    assert judged == [len(masked), len(masked)]

@@ -13,8 +13,8 @@ its first anchor giving the start. A complete genome that does not start at the 
 nearest the middle of the reference, so that its own start and end, wherever they lie,
 meet inside the alignment (``fasta_junction`` reads them there). A record with fewer
 than MIN_ANCHORS anchors on both strands (a short one, or one whose variants lie closer
-together than ANCHOR_LENGTH) is refused at once if it is long (MAX_JUDGED_LENGTH,
-MAX_JUDGED_BASES), else
+together than ANCHOR_LENGTH) is refused at once if it is long (MAX_UNANCHORED_LENGTH,
+MAX_JUDGED_LENGTH, MAX_JUDGED_BASES), else
 judged by its best local alignment to the reference instead: it is turned if that is better on the other strand, and refused as not human
 mtDNA if it scores less than MIN_LOCAL_SCORE per base. One with fewer than
 MIN_CHECKED_BASES bases of A, C, G and T is read as given.
@@ -60,11 +60,17 @@ MIN_LOCAL_SCORE = 0.5
 #: 2,000-base record takes 0.2 s
 MAX_JUDGED_BASES = 2000
 #: Bases other than N above which a record with fewer than MIN_ANCHORS anchors is refused
-#: without being judged: two genomes (Ns padding a masked genome do not count). One with an N every 15 bases has no
-#: stretch MAX_JUDGED_BASES counts, and judging took about 3 minutes per Mb; a genome
-#: N-masked base by base, the longest record judged and read, is one genome. Judging
-#: this length takes about 6 s
+#: without being judged: two genomes (Ns padding a masked genome do not count). One with
+#: an N every 15 bases has no stretch MAX_JUDGED_BASES counts, and judging took about 3
+#: minutes per Mb; a genome N-masked base by base, the longest record judged and read, is
+#: one genome. Judging this length takes about 6 s
 MAX_JUDGED_LENGTH = 2 * MTDNA_LENGTH
+#: Length, Ns included, above which a record with fewer than MIN_ANCHORS anchors is
+#: refused without being judged: three genomes. A masked genome with 10 kb of N on each
+#: side (36.5 kb) is judged and read; one with 500 kb on each side was judged for 155 s
+#: (review Z), and reading it would align a megabase. The Ns at a record's ends are not
+#: judged (``_judged_reverse``)
+MAX_UNANCHORED_LENGTH = 3 * MTDNA_LENGTH
 #: Bases of leeway for indels between anchors: an anchor whose start is within this of
 #: the most common start agrees with it. The indels between a record's first anchor and
 #: most of the others sum to far less: the largest common one, 8281-8289d, is 9 bases,
@@ -174,14 +180,21 @@ def _cut_genome(
 
 
 def _check_unanchored_length(sequence: str, anchors: int) -> None:
-    """Refuse a record with too few anchors to place it that has more than
-    MAX_JUDGED_LENGTH bases other than N (Ns padding a masked genome do not count), or whose stretches that could hold one sum to more than
-    MAX_JUDGED_BASES: a human record that long has dozens.
+    """Refuse a record with too few anchors to place it that is longer than
+    MAX_UNANCHORED_LENGTH, or has more than MAX_JUDGED_LENGTH bases other than N, or
+    whose stretches that could hold one sum to more than MAX_JUDGED_BASES: a human record
+    that long has dozens.
 
     Raises:
-        ValueError: If the record has that many bases, or has more than MAX_JUDGED_BASES such
-            bases
+        ValueError: If the record is that long, has that many bases, or has more than
+            MAX_JUDGED_BASES such bases
     """
+    if len(sequence) > MAX_UNANCHORED_LENGTH:
+        raise ValueError(
+            f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
+            f"stretches occur in the reference, and at {len(sequence):,} bases, Ns "
+            f"included, it is longer than any mtDNA record ({MAX_UNANCHORED_LENGTH:,})"
+        )
     bases = len(sequence) - sequence.upper().count("N")
     if bases > MAX_JUDGED_LENGTH:
         raise ValueError(
@@ -209,7 +222,9 @@ def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:
     bases = sum(base in "ACGT" for base in sequence.upper())
     if bases < MIN_CHECKED_BASES:
         return False
-    forward, backward = _local_score(sequence, reference), _local_score(turned, reference)
+    # The Ns at its ends score nothing in a local alignment, and are not aligned
+    forward = _local_score(sequence.upper().strip("N"), reference)
+    backward = _local_score(turned.upper().strip("N"), reference)
     best = max(forward, backward)
     if best < MIN_LOCAL_SCORE * bases:
         raise ValueError(
