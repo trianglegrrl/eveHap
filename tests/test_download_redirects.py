@@ -106,3 +106,25 @@ def test_an_https_url_is_not_redirected_to_http() -> None:
 def test_an_https_url_is_redirected_to_https() -> None:
     followed = _redirect("https://example.org/a", "https://example.org/b")
     assert followed is not None and followed.full_url == "https://example.org/b"
+
+
+def test_a_redirect_to_another_host_is_refused(redirect_to, tmp_path: Path) -> None:
+    """Review CC: only the scheme was checked, so a server could send a download to any
+    host. The real resources are not redirected at all (checked 2026-12-06)."""
+    redirect_to("http://localhost:1/real")
+    result = _download(tmp_path, "rcrs")
+    assert result.exit_code == 1, result.output
+    assert "Redirection to url 'http://localhost:1/real' is not allowed" in result.stderr
+    assert "only to 127.0.0.1" in result.stderr
+    assert sorted(p.name for p in tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("location", ["https://example.org.evil.test/b", "https://evil.test/b"])
+def test_an_https_url_is_not_redirected_to_another_host(location: str) -> None:
+    with pytest.raises(urllib.error.HTTPError, match="only to example.org"):
+        _redirect("https://example.org/a", location)
+
+
+def test_a_redirect_to_the_same_host_in_another_case_is_followed() -> None:
+    followed = _redirect("https://example.org/a", "https://EXAMPLE.org:443/b")
+    assert followed is not None and followed.full_url == "https://EXAMPLE.org:443/b"

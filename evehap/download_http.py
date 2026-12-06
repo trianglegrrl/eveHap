@@ -152,19 +152,24 @@ class _DeadlineHTTPSHandler(urllib.request.HTTPSHandler):
 
 class _SchemeRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Follows a redirect only to a URL of one of ``schemes`` (review-aa: urllib
-    refuses ``file:`` but follows ``ftp:``)."""
+    refuses ``file:`` but follows ``ftp:``) on ``host``, the resource's own (review-cc:
+    any host was followed; the real resources are not redirected at all)."""
 
-    def __init__(self, schemes: FrozenSet[str]) -> None:
+    def __init__(self, schemes: FrozenSet[str], host: Optional[str]) -> None:
         super().__init__()
         self._schemes = schemes
+        self._host = host
 
     def redirect_request(
         self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
     ) -> Optional[urllib.request.Request]:
-        if urllib.parse.urlsplit(newurl).scheme.lower() not in self._schemes:
-            raise urllib.error.HTTPError(
-                newurl, code, f"{msg} - Redirection to url {newurl!r} is not allowed", headers, fp
-            )
+        target = urllib.parse.urlsplit(newurl)
+        refused = f"{msg} - Redirection to url {newurl!r} is not allowed"
+        if target.scheme.lower() not in self._schemes:
+            raise urllib.error.HTTPError(newurl, code, refused, headers, fp)
+        if target.hostname != self._host:
+            reason = f"{refused}: a download is redirected only to {self._host}"
+            raise urllib.error.HTTPError(newurl, code, reason, headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -177,9 +182,9 @@ def redirect_schemes(url: str) -> FrozenSet[str]:
 
 def opener(deadline: Deadline, url: str) -> urllib.request.OpenerDirector:
     """An opener for ``url`` whose HTTP and HTTPS connections are cut at ``deadline``
-    and whose redirects stay within ``redirect_schemes``."""
+    and whose redirects stay within ``redirect_schemes`` and on ``url``'s host."""
     return urllib.request.build_opener(
         _DeadlineHTTPHandler(deadline),
         _DeadlineHTTPSHandler(deadline),
-        _SchemeRedirectHandler(redirect_schemes(url)),
+        _SchemeRedirectHandler(redirect_schemes(url), urllib.parse.urlsplit(url).hostname),
     )
