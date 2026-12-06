@@ -53,3 +53,50 @@ def test_a_d_is_a_deletion_not_the_ambiguity_code_d(tmp_path: Path, mark: str) -
     profile = _profile(tmp_path, [f"{SITE}{mark}"])
     assert profile.called_allele(SITE, REF) == DELETED
     assert SITE not in profile.heteroplasmic_sites
+
+
+# --- other tokens eveHap cannot read (review-ee A2) ---
+
+
+@pytest.mark.parametrize(
+    "token, position",
+    [("73G!", 73), ("16129A!", 16129), ("(16519C)", 16519), ("188U", 188), ("2706G!!", 2706)],
+)
+def test_a_token_that_cannot_be_read_leaves_its_position_unobserved(
+    tmp_path: Path, token: str, position: int
+) -> None:
+    """Skipped, it left the position in the range read as the reference base."""
+    profile = _profile(tmp_path, ["263G", token])
+    assert position not in profile.observations
+    assert profile.called_allele(position, REF) is None
+    assert position in profile.unobserved_positions
+    assert SKIPPED_WARNING in profile.input_warnings
+    assert profile.called_allele(position + 1, REF) == REF[position]
+    assert profile.observations[263].major_allele == "G"
+
+
+def test_a_token_naming_no_position_changes_no_position(tmp_path: Path) -> None:
+    profile = _profile(tmp_path, ["263G", "xyz"])
+    assert SKIPPED_WARNING in profile.input_warnings
+    assert profile.unobserved_positions == set()
+
+
+@pytest.mark.parametrize("tokens", [["188R", "188G"], ["188G", "188R"], ["188Y", "188G"]])
+def test_a_code_and_a_base_at_one_position_are_a_mixed_site(
+    tmp_path: Path, tokens: list[str]
+) -> None:
+    """``188R 188G`` read 188 as G and as a mixed site, unobserved, at once. A code says
+    the site is mixed and the base is one reading of it or against it: no clear call, in
+    either order. The site is reported, not scored."""
+    profile = _profile(tmp_path, tokens)
+    assert 188 not in profile.observations
+    assert profile.called_allele(188, REF) is None
+    assert 188 in profile.heteroplasmic_sites
+
+
+@pytest.mark.parametrize("tokens", [["188N", "188G"], ["188G", "188N"]])
+def test_a_base_and_an_n_at_one_position_are_the_base(tmp_path: Path, tokens: list[str]) -> None:
+    """N says nothing; the base is the call, as a VCF's G record beside an N record is."""
+    profile = _profile(tmp_path, tokens)
+    assert profile.called_allele(188, REF) == "G"
+    assert 188 not in profile.unobserved_positions

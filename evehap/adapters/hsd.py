@@ -209,6 +209,41 @@ def _unclear_calls(polymorphisms: List[str]) -> Tuple[List[str], Dict[int, str]]
     return kept, unclear
 
 
+#: The position, or start-end span, a token names wherever it stands in the token
+NAMED_SPAN = re.compile(r"(\d+)(?:-(\d+))?")
+
+
+def _unreadable_positions(polymorphisms: List[str]) -> Set[int]:
+    """Positions in 1-16569 named by tokens that cannot be read (``73G!``, a back
+    mutation; ``(16519C)``; ``188U``). They are skipped (HSD_SKIPPED_POLYS) and say nothing
+    usable: unobserved, not read as the reference base inside the range (review-ee A2)."""
+    positions: Set[int] = set()
+    for token in polymorphisms:
+        try:
+            parse_polymorphism(token)
+            continue
+        except ValueError:
+            pass
+        match = NAMED_SPAN.search(token)
+        if match is not None:
+            start = int(match.group(1))
+            end = int(match.group(2)) if match.group(2) else start
+            positions.update(p for p in range(start, end + 1) if 1 <= p <= MTDNA_LENGTH)
+    return positions
+
+
+def _beside_calls(
+    variants: Dict[int, AlleleObservation], unclear: Dict[int, str]
+) -> Tuple[Dict[int, AlleleObservation], Dict[int, str]]:
+    """(variants, unclear) where a position has both a call and an unclear token. An
+    ambiguity code beside a call (``188R 188G``) leaves a mixed site and no call: the call
+    is one reading of the code, or against it. An N beside a call leaves the call: N says
+    nothing, as a VCF's N record beside a G record (review-ee A2)."""
+    mixed = {p for p, bases in unclear.items() if bases}
+    kept = {p: obs for p, obs in variants.items() if p not in mixed}
+    return kept, {p: bases for p, bases in unclear.items() if bases or p not in variants}
+
+
 def _add_unclear(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
     """Each position of ``unclear`` unobserved: an ambiguity code a mixed site, reported
     (HETEROPLASMY) but not scored, as a FASTA's is; N unobserved only (review-cc: both
@@ -412,11 +447,13 @@ class HSDAdapter(InputAdapter):
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
         polymorphisms, unclear = _unclear_calls(sample_data.get("polymorphisms", []))
+        unreadable = _unreadable_positions(polymorphisms)
         if observed_range is not None:
-            observed_range = observed_range - unclear.keys()
+            observed_range = observed_range - unclear.keys() - unreadable
         variant_positions, inserted, skipped = self._read_polymorphisms(
             polymorphisms, observed_range
         )
+        variant_positions, unclear = _beside_calls(variant_positions, unclear)
         # HSD lists insertions like any variant: an observed anchor without one has none
         profile.observes_insertions = True
         stored = _by_stored_anchor(inserted)
@@ -432,6 +469,8 @@ class HSDAdapter(InputAdapter):
         for obs in self._observations(variant_positions, observed_range):
             profile.add_observation(obs)
         _add_unclear(profile, unclear)
+        for position in unreadable - variant_positions.keys():
+            profile.mark_unobserved(position)
         if skipped:
             profile.input_warnings.append(SKIPPED_WARNING)
         return profile
