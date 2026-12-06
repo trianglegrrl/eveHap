@@ -16,7 +16,7 @@ from typing import BinaryIO
 import pytest
 from click.testing import CliRunner
 
-from evehap import downloads
+from evehap import download_metadata, downloads
 from evehap.cli import main
 from tests.test_download_failures import FASTA, JSON, Reply, _download, _handler
 
@@ -114,7 +114,7 @@ def test_a_file_in_place_whose_metadata_cannot_be_saved_is_downloaded(
     stale = tmp_path / ".rCRS.fasta.meta"
     stale.write_text('{"etag": "old"}')
     serve({"rCRS.fasta": (200, FASTA, None)})
-    monkeypatch.setattr(downloads, "_save_metadata", _fail_metadata)
+    monkeypatch.setattr(download_metadata, "save_metadata", _fail_metadata)
     result = _download(tmp_path, "rcrs")
     assert result.exit_code == 0, result.output
     assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA

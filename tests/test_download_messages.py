@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from evehap import downloads
+from evehap import download_metadata, downloads
 from evehap.cli import main
 from evehap.download_http import Deadline
 from tests.test_download_bodies import serve  # noqa: F401  (a fixture)
@@ -126,7 +126,7 @@ def test_ctrl_c_while_saving_the_metadata_says_the_file_was_replaced(
     def interrupted(dest: Path, metadata: dict) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(downloads, "_save_metadata", interrupted)
+    monkeypatch.setattr(download_metadata, "save_metadata", interrupted)
     args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--force"]
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 130, result.output
@@ -147,9 +147,9 @@ def test_metadata_is_saved_whole_or_not_at_all(
         handle.write('{"etag": "ne')
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(downloads.json, "dump", half_then_full)
+    monkeypatch.setattr(download_metadata.json, "dump", half_then_full)
     with pytest.raises(OSError):
-        downloads._save_metadata(dest, {"etag": "new"})
+        download_metadata.save_metadata(dest, {"etag": "new"})
     assert (tmp_path / ".rCRS.fasta.meta").read_text() == '{"etag": "old"}'
     assert sorted(p.name for p in tmp_path.iterdir()) == [".rCRS.fasta.meta"]
 
@@ -232,13 +232,13 @@ def test_check_updates_reads_each_saved_metadata_once(
     (tmp_path / "rCRS.fasta").write_bytes(FASTA)
     (tmp_path / ".rCRS.fasta.meta").write_text('{"etag": "a"}')
     read = []
-    real = downloads._read_metadata
+    real = downloads.read_metadata
 
     def counted(dest: Path) -> tuple:
         read.append(dest.name)
         return real(dest)
 
-    monkeypatch.setattr(downloads, "_read_metadata", counted)
+    monkeypatch.setattr(downloads, "read_metadata", counted)
     monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {"etag": "a"})
     args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--check-updates"]
     result = CliRunner().invoke(main, args)

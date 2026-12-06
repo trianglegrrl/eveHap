@@ -6,7 +6,6 @@ and re-exports the names below.
 
 import glob
 import http.client
-import json
 import os
 import re
 import shlex
@@ -15,12 +14,18 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, BinaryIO, Callable, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, BinaryIO, Dict, List, NamedTuple, Optional, Tuple
 
 import click
 
-from evehap.core.mitoleaf_json import tree_from_bytes
+from evehap.download_checks import DownloadFailed, check_body
 from evehap.download_http import Deadline, opener
+from evehap.download_metadata import (
+    InterruptedAfterSaving,
+    load_metadata,
+    read_metadata,
+    record_metadata,
+)
 from evehap.exit_codes import EXIT_INTERRUPTED
 from evehap.output.result import as_typed_line
 
@@ -198,116 +203,6 @@ def _size_mb(metadata: dict) -> Optional[float]:
     return None if length is None else length / BYTES_PER_MB
 
 
-class DownloadFailed(Exception):
-    """A download that arrived but is not the resource: cut short, empty, or another
-    format (an HTML error page served with 200)."""
-
-
-def _text(content: bytes) -> str:
-    """``content`` as text, past a UTF-8 BOM (review-w: a FASTA with one was refused)."""
-    return content.decode("utf-8-sig", errors="replace")
-
-
-def _is_fasta(content: bytes) -> bool:
-    """A '>' header line first, then at least one line of sequence."""
-    lines = _text(content).splitlines()
-    return (
-        bool(lines)
-        and lines[0].startswith(">")
-        and any(line.strip() and not line.startswith(">") for line in lines[1:])
-    )
-
-
-def _json(content: bytes) -> Any:
-    """``content`` parsed as JSON (``json.loads`` reads a UTF-8 BOM too); None if it is
-    not JSON, which no resource is either."""
-    try:
-        return json.loads(content)
-    except ValueError:  # JSONDecodeError and UnicodeDecodeError both are
-        return None
-    except RecursionError:  # nested deeper than Python's reader goes (review-y)
-        return None
-
-
-def _is_json(content: bytes) -> bool:
-    """Parses as a JSON object or list: no resource is a bare value (review-w)."""
-    return isinstance(_json(content), (dict, list))
-
-
-def _is_tree_json(content: bytes) -> bool:
-    """A mitoLeaf tree, as ``--tree`` reads one (``tree_from_bytes``)."""
-    return _tree_json_fault(content) is None
-
-
-def _tree_json_fault(content: bytes) -> Optional[str]:
-    """What ``--tree`` would say is wrong with ``content`` as a mitoLeaf tree; None if
-    nothing is (review-y: a refused download did not say)."""
-    try:
-        tree_from_bytes(content)
-    except ValueError as e:
-        return str(e)
-    return None
-
-
-def _is_motifs_json(content: bytes) -> bool:
-    """An object naming at least one haplogroup, each with its motif as text."""
-    data = _json(content)
-    return isinstance(data, dict) and bool(data) and all(isinstance(v, str) for v in data.values())
-
-
-def _is_csv(content: bytes) -> bool:
-    """UTF-8 text without NUL (review-aa: gzip bytes passed) whose first line has a
-    comma and is not markup."""
-    try:
-        text = content.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return False
-    first = text.lstrip().partition("\n")[0]
-    return "\x00" not in text and "," in first and not first.startswith("<")
-
-
-#: What a resource's body must be, by its file's suffix: the check and the description
-#: the refusal gives. No resource is gzipped, so no gzip magic is checked.
-FORMAT_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
-    ".fasta": (_is_fasta, "a FASTA file (a '>' line, then sequence)"),
-    ".json": (_is_json, "a JSON file"),
-    ".csv": (_is_csv, "a CSV file (a header line with commas)"),
-}
-
-#: What a resource's body must be, by its file name, where the suffix says too little:
-#: checked instead of FORMAT_CHECKS (shapes of the files mitoLeaf serves)
-RESOURCE_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
-    "mitoleaf_tree.json": (_is_tree_json, "a mitoLeaf tree (a JSON object: named nodes)"),
-    "mitoleaf_motifs.json": (
-        _is_motifs_json,
-        "mitoLeaf motifs (a JSON object giving each haplogroup's motif as text)",
-    ),
-}
-
-
-#: What is wrong with a refused body, by its file name, where more can be said than
-#: RESOURCE_CHECKS' description: the fault ``--tree`` names
-FAULT_DETAILS: Dict[str, Callable[[bytes], Optional[str]]] = {
-    "mitoleaf_tree.json": _tree_json_fault,
-}
-
-
-def _check_body(filename: str, content: bytes, declared: Optional[int]) -> None:
-    """Raise DownloadFailed if ``content`` is shorter than the ``declared`` length,
-    empty, or not the format FORMAT_CHECKS gives for ``filename``."""
-    if declared is not None and len(content) < declared:
-        raise DownloadFailed(f"the server sent {len(content)} of the {declared} bytes it announced")
-    if not content:
-        raise DownloadFailed("the server returned an empty file")
-    check = RESOURCE_CHECKS.get(filename) or FORMAT_CHECKS.get(Path(filename).suffix)
-    if check is not None and not check[0](content):
-        detail = FAULT_DETAILS.get(filename, lambda _: None)(content)
-        raise DownloadFailed(
-            "the server returned something that is not the expected format: "
-            f"{filename} must be {check[1]}" + ("" if detail is None else f": {detail}")
-        )
-
-
 class BodySize(NamedTuple):
     """What a body may be: the length the server announced (None: none), and the most
     bytes the resource saved as ``filename`` can be (its "max_bytes")."""
@@ -358,7 +253,7 @@ def _stream_body(response: Any, handle: BinaryIO, size: BodySize, deadline: Dead
 
 def _save_body(dest: Path, response: Any, size: BodySize, deadline: Deadline) -> int:
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
-    (``_check_body``), then move it into place; the bytes saved. A failure never
+    (``check_body``), then move it into place; the bytes saved. A failure never
     leaves a partial ``dest`` or replaces the one there. The temporary file's name is
     this download's own, so two downloads into one directory do not share it
     (review-y); it is created with the permissions any new file gets."""
@@ -367,7 +262,7 @@ def _save_body(dest: Path, response: Any, size: BodySize, deadline: Deadline) ->
     try:
         with open(part, "xb") as handle:
             saved = _stream_body(response, handle, size, deadline)
-        _check_body(dest.name, part.read_bytes(), size.declared)
+        check_body(dest.name, part.read_bytes(), size.declared)
         os.replace(part, dest)
     finally:
         part.unlink(missing_ok=True)
@@ -422,85 +317,9 @@ def _check_declared(size: BodySize) -> None:
         )
 
 
-def _meta_path(dest: Path) -> Path:
-    """Where the metadata of ``dest`` is kept."""
-    return dest.parent / f".{dest.name}.meta"
-
-
-def _save_metadata(dest: Path, metadata: dict) -> None:
-    """Save download metadata alongside the file."""
-    from datetime import datetime
-
-    saved = {**metadata, "downloaded_at": datetime.now().isoformat()}
-    meta = _meta_path(dest)
-    part = meta.with_name(f"{meta.name}.{uuid.uuid4().hex}.part")
-    try:  # whole or not at all, as the file it describes (review-y)
-        with open(part, "x", encoding="utf-8") as f:
-            json.dump(saved, f, indent=2)
-        os.replace(part, meta)
-    finally:
-        part.unlink(missing_ok=True)
-
-
-def _record_metadata(name: str, dest: Path, metadata: dict) -> None:
-    """Save the metadata of ``dest``, just replaced; if that fails, the download still
-    succeeded (review-w: it was reported as failed with the new file in place), so say
-    so and remove the old metadata, which describes the file replaced."""
-    try:
-        _save_metadata(dest, metadata)
-    except KeyboardInterrupt:
-        _drop_metadata(dest)
-        raise InterruptedAfterSaving from None
-    except OSError as e:
-        reason = e.strerror or str(e) or type(e).__name__
-        click.echo(
-            f"  ! {name}: downloaded, but its metadata could not be saved ({reason}); "
-            "--check-updates will report it as needing an update",
-            err=True,
-        )
-        _drop_metadata(dest)
-
-
-def _drop_metadata(dest: Path) -> None:
-    """Remove the metadata of ``dest``, which describes the file just replaced; if that
-    fails, the caller's message already stands."""
-    try:
-        _meta_path(dest).unlink(missing_ok=True)
-    except OSError:
-        pass
-
-
-class InterruptedAfterSaving(KeyboardInterrupt):
-    """Ctrl-C after a download's new file was moved into place, while its metadata was
-    saved: the old file is gone, unlike a Ctrl-C earlier (review-y)."""
-
-
-def _load_metadata(dest: Path) -> Dict[str, Any]:
-    """Load saved metadata for a file: empty if there is none or it cannot be read."""
-    return _read_metadata(dest)[0]
-
-
-def _read_metadata(dest: Path) -> Tuple[Dict[str, Any], Optional[str]]:
-    """The saved metadata of ``dest`` (empty if there is none), and why it could not be
-    read, if it could not: then it is empty too (review-y: a file cut short raised)."""
-    meta_file = _meta_path(dest)
-    if not meta_file.exists():
-        return {}, None
-    try:
-        with open(meta_file, encoding="utf-8") as f:
-            data = json.load(f)
-    except OSError as e:
-        return {}, e.strerror or type(e).__name__
-    except (ValueError, RecursionError):  # JSONDecodeError and UnicodeDecodeError are
-        return {}, "it is not JSON"
-    if not isinstance(data, dict):
-        return {}, "it is not a JSON object"
-    return data, None
-
-
 def _check_update_available(dest: Path, url: str) -> bool:
     """Check if remote file is newer than local."""
-    return _update_available(_load_metadata(dest), url)
+    return _update_available(load_metadata(dest), url)
 
 
 def _update_available(local_meta: Dict[str, Any], url: str) -> bool:
@@ -676,7 +495,7 @@ def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, out
     updates_available = []
     for name, info in resources.items():
         dest = download_dir / info["filename"]
-        local_meta, unreadable = _read_metadata(dest)
+        local_meta, unreadable = read_metadata(dest)
         if unreadable is not None:
             click.echo(
                 f"  ! {name}: its saved metadata cannot be read ({unreadable}); taken as missing",
@@ -730,7 +549,7 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
         click.echo(f"  ✗ Error: {as_typed_line(_error_text(e, dest))}", err=True)
         return False
     click.echo(f"  ✓ Downloaded ({size / 1024:.1f} KB)")
-    _record_metadata(name, dest, remote_meta)  # for update checking
+    record_metadata(name, dest, remote_meta)  # for update checking
     return True
 
 
