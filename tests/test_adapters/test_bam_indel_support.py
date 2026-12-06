@@ -23,11 +23,17 @@ import pysam
 import pytest
 
 from evehap.adapters.bam import BAMAdapter
-from evehap.adapters.bam_indels import JOINED_REGION_WIDTH, MAX_REGION_WIDTH, _merged
+from evehap.adapters.bam_indels import JOINED_REGION_WIDTH, MAX_REGION_WIDTH, _merged, _widened
 from evehap.core.profile import AlleleProfile
 from tests.test_adapters.test_bam_indels import _manual
-from tests.truth.bam_writer import Column, _header, _write_read, alignment_columns
-from tests.truth.haplotype import Haplotype
+from tests.truth.bam_writer import (
+    Column,
+    _header,
+    _write_read,
+    alignment_columns,
+    left_aligned_columns,
+)
+from tests.truth.haplotype import Haplotype, all_haplotypes
 
 # The stretch of rCRS the reads cover (1-based, inclusive), and their length
 FIRST, LAST = 1000, 1600
@@ -200,3 +206,47 @@ def test_one_read_of_those_that_can_tell_is_evidence_at_low_depth(tmp_path: Path
     inside = [(start, [(0, 963 - start)], sample[start:963]) for start in (880, 885)]
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "s.bam", [spanning, *inside]))
     assert profile.inserted_bases(960) == "C"
+
+
+def _set(window: list[Column], position: int, base: str | None) -> None:
+    window[next(i for i, (pos, _) in enumerate(window) if pos == position)] = (position, base)
+
+
+def test_an_indel_too_few_reads_in_a_region_carry_is_an_error_there_too(tmp_path: Path) -> None:
+    """T2f read from 13 reads spanning its region, its deletion written where BWA writes
+    it (8270-8278d) or where the tree does (8281-8289d), so the region is 8269-8293. One
+    read has a C fewer in the run of Cs 8281-8285 and one a G at 8285. One read of 13
+    is below MIN_INDEL_SHARE: as outside a region, its deletion is an error in it and not
+    a vote, so 8285 is C (11 of 12 votes), not a mixture that kept T2f from being read
+    in the tree's notation (it was called T2+16189)."""
+    tree = alignment_columns(all_haplotypes("rcrs")["T2f"])
+    left = left_aligned_columns(tree)
+    start = next(i for i, (pos, _) in enumerate(tree) if pos == 8200)
+    windows = [list((left if k % 2 else tree)[start + k : start + k + 150]) for k in range(13)]
+    _set(windows[1], 8285, None)
+    _set(windows[3], 8285, "G")
+    profile = BAMAdapter().extract_profile(_write(tmp_path / "s.bam", windows))
+    assert profile.get_allele(8285) == "C"
+    assert profile.observations[8285].depth == 12
+
+
+@pytest.mark.parametrize(
+    ("sample", "region", "widened"),
+    [
+        # the region's last base is in the run CACACA: widened across it and one more
+        ("AGTCAGTCACACATTGG", (2, 9), (2, 14)),
+        # the mirror: its first base is in the run ACACAC
+        ("GGTTACACACTGACTGA", (9, 16), (4, 16)),
+        # no repeat at either edge
+        ("AGTCAGTCATGCATTGA", (4, 9), (4, 9)),
+    ],
+)
+def test_a_region_is_widened_across_a_run_at_either_edge(
+    sample: str, region: tuple, widened: tuple
+) -> None:
+    """A read misaligned in a run beside a region shows the run's bases shifted, and
+    anchored inside the run it would count. On the 3' side this is AGAG at 8289-8292
+    beside the 9-base deletion of T2f and M1a1d: with no widening there, reads misaligned
+    in it counted for the region, and M1a1d (RSRS tree, long reads at depth 30) was
+    called M1a1+16093; no test failed."""
+    assert _widened(region, sample) == widened

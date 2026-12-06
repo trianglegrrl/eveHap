@@ -543,6 +543,26 @@ def _count_region(result: IndelCounts, region: Region, keys: Counter, filters: R
                 result.filtered_anchors.add(anchor)
             else:
                 result.insertions[anchor][vote] += n
+    _drop_errors(result, region, anchors)
+
+
+def _drop_errors(result: IndelCounts, region: Region, anchors: Iterable[int]) -> None:
+    """Take out of the vote the reads deleting a position, or inserting bases at an
+    anchor, that too few of the region's reads show to be supported
+    (``_is_supported``): as outside a region, such an indel is an error in those reads,
+    and the pileup does not count a deleted base. A one-base error in a run (T2f's
+    8281-8285, one read of 13) otherwise made the position a mixture."""
+    low, high = region
+    for position in range(low - 1, high):
+        site = result.counts[position]
+        if site[DELETION] and not _is_supported(site[DELETION], sum(site)):
+            site[DELETION] = 0
+            result.end_distances[position][DELETION] = NO_READ
+    for anchor in anchors:
+        votes = result.insertions[anchor]
+        total = sum(votes.values())
+        for bases in [b for b in votes if b and not _is_supported(votes[b], total)]:
+            del votes[bases]
 
 
 def _count_bases(
