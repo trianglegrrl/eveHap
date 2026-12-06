@@ -252,3 +252,45 @@ def test_two_insertions_of_one_read_stored_at_one_anchor_leave_it_unknown():
     allele = read_allele(rcrs_sequence()[low - 1 : 16401], "GGGGGTCCCTTGACC", sequence)
     assert len(allele.inserted) == 2
     assert _insertions(allele, (sequence, None, 0, 0), low) == {16391: None}
+
+
+def _region_summary(profile: AlleleProfile, low: int, high: int) -> tuple:
+    return (
+        {a: b for a, b in profile.insertions.items() if low <= a <= high},
+        sorted(a for a in profile.unknown_insertions if low <= a <= high),
+        sorted(p for p in profile.unobserved_positions if low <= p <= high),
+        {p: o.major_allele for p, o in profile.observations.items() if low <= p <= high},
+    )
+
+
+def test_a_tie_between_two_sequences_reads_the_same_whichever_comes_first(tmp_path: Path):
+    """Five reads with 3291.1T (a T more in 3290-3291) and five with 3292T: each read
+    as the major reads the other differently (3293 deleted, or 3293.1C), so a tie for
+    the major is broken by the sequence, not by which reads the BAM holds first. The
+    alphabetically first across the region 3288-3293 (3292T's AATTTC, before AATTTCC)
+    is the major, so 3292T is called, and the other's T more is read as a C inserted
+    after 3293 in half the reads: unknown. Review Z mutant M4 (the alphabetically last)
+    calls 3291.1T instead."""
+    inserted = _hap(insertions=[(3291, "T")])
+    substituted = Haplotype("s", ((3292, "T"),), (), (), ())
+    first = [(inserted, 3200, READ_LENGTH)] * 5 + [(substituted, 3200, READ_LENGTH)] * 5
+    second = first[5:] + first[:5]
+    one = BAMAdapter().extract_profile(_write(tmp_path / "a.bam", first))
+    other = BAMAdapter().extract_profile(_write(tmp_path / "b.bam", second))
+    assert _region_summary(one, 3280, 3300) == _region_summary(other, 3280, 3300)
+    assert one.get_allele(3292) == "T" and one.inserted_bases(3291) == ""
+    assert one.unknown_insertions & set(range(3280, 3301)) == {3293}
+
+
+def test_an_anchor_inside_a_region_is_read_from_the_region(tmp_path: Path):
+    """Reads from 304 carry an A inserted after 310: the region around it (309-312)
+    holds anchor 309, the last C of 303-309, whose window runs from 302. The reads
+    span the region by READ_ANCHOR bases, so they show that 309 has no C more; the
+    window check, for anchors outside regions, must not make it unknown (review Z
+    mutant M9)."""
+    hap = _hap(insertions=[(310, "A")])
+    profile = BAMAdapter().extract_profile(
+        _write(tmp_path / "a.bam", [(hap, 304, READ_LENGTH)] * 6)
+    )
+    assert profile.inserted_bases(310) == "A"
+    assert profile.inserted_bases(309) == ""
