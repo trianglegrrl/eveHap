@@ -404,13 +404,14 @@ def _remove_stale_parts(dest: Path) -> None:
 
 def _check_encoding(headers: Any) -> None:
     """Raise DownloadFailed if the body is sent with a Content-Encoding other than
-    identity: urllib does not decode it, so the compressed bytes would be saved
-    (review-aa: a gzipped CSV replaced a good one)."""
-    encoding = (headers.get("Content-Encoding") or IDENTITY).strip()
-    if encoding.lower() != IDENTITY:
-        raise DownloadFailed(
-            f"the server sent the file with Content-Encoding {encoding!r}, not as it is"
-        )
+    identity in any of its Content-Encoding headers: urllib does not decode it, so the
+    compressed bytes would be saved (review-aa: a gzipped CSV replaced a good one)."""
+    for value in headers.get_all("Content-Encoding") or ():  # each header (review-cc)
+        encoding = (value or IDENTITY).strip()
+        if encoding.lower() != IDENTITY:
+            raise DownloadFailed(
+                f"the server sent the file with Content-Encoding {encoding!r}, not as it is"
+            )
 
 
 def _check_declared(size: BodySize) -> None:

@@ -6,6 +6,7 @@ server only (127.0.0.1)."""
 
 from __future__ import annotations
 
+import http.client
 from pathlib import Path
 
 import pytest
@@ -35,7 +36,7 @@ def test_each_resource_has_its_own_limit() -> None:
 class _Endless:
     """A response with no Content-Length whose body never ends: it counts what is read."""
 
-    headers: dict[str, str] = {}
+    headers = http.client.HTTPMessage()  # none, as http.client gives them
 
     def __init__(self) -> None:
         self.read = 0

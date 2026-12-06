@@ -5,6 +5,7 @@ A local HTTP server only (127.0.0.1)."""
 
 from __future__ import annotations
 
+import http.client
 import http.server
 import threading
 import time
@@ -163,11 +164,19 @@ def test_a_download_still_trickling_at_the_deadline_stops(
     assert sorted(p.name for p in tmp_path.iterdir()) == []
 
 
+def _headers(fields: dict[str, str]) -> http.client.HTTPMessage:
+    """Response headers as http.client gives them (``get_all`` reads every one)."""
+    message = http.client.HTTPMessage()
+    for name, value in fields.items():
+        message[name] = value
+    return message
+
+
 class _LongerThanDeclared:
     """A response whose body runs past its Content-Length (http.client stops at the
     length, so only a stand-in can send it)."""
 
-    headers = {"Content-Length": str(len(HEADER))}
+    headers = _headers({"Content-Length": str(len(HEADER))})
 
     def __init__(self) -> None:
         self._pieces = [HEADER, ROW]
@@ -199,7 +208,7 @@ def test_a_declared_length_one_byte_past_the_limit_is_refused_before_reading(
     """review-y's surviving mutant moved the limit to twice the resource's."""
 
     class Announced(_LongerThanDeclared):
-        headers = {"Content-Length": str(SMALL_LIMIT + 1)}
+        headers = _headers({"Content-Length": str(SMALL_LIMIT + 1)})
 
         def read1(self, size: int) -> bytes:
             raise AssertionError("the body was read")

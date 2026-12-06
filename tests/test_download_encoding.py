@@ -22,9 +22,11 @@ from tests.test_download_failures import CSV
 OLD = b"haplogroup,accession\nOLD,KEEP\n"
 
 
-def _handler(body: bytes, encoding: str | None, seen: list[str | None]) -> type:
+def _handler(body: bytes, encoding: str | tuple[str, ...] | None, seen: list[str | None]) -> type:
     """Answer GET with ``body``, sent with ``encoding`` as its Content-Encoding (None:
-    no header); record each request's Accept-Encoding in ``seen``."""
+    no header; a tuple: one header each); record each request's Accept-Encoding in
+    ``seen``."""
+    encodings = (encoding,) if isinstance(encoding, str) else encoding or ()
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"
@@ -37,8 +39,8 @@ def _handler(body: bytes, encoding: str | None, seen: list[str | None]) -> type:
             seen.append(self.headers.get("Accept-Encoding"))
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
-            if encoding is not None:
-                self.send_header("Content-Encoding", encoding)
+            for value in encodings:
+                self.send_header("Content-Encoding", value)
             self.end_headers()
             self.wfile.write(body)
 
@@ -53,7 +55,7 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., list[str | 
     """Serve one body for the representatives CSV; the Accept-Encoding headers seen."""
     servers = []
 
-    def start(body: bytes, encoding: str | None = None) -> list[str | None]:
+    def start(body: bytes, encoding: str | tuple[str, ...] | None = None) -> list[str | None]:
         seen: list[str | None] = []
         server = http.server.HTTPServer(("127.0.0.1", 0), _handler(body, encoding, seen))
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -89,9 +91,21 @@ def test_a_compressed_body_is_refused_and_the_old_file_kept(
     assert sorted(p.name for p in tmp_path.iterdir()) == ["mitoleaf_representatives.csv"]
 
 
-@pytest.mark.parametrize("encoding", [None, "identity", "Identity"])
+@pytest.mark.parametrize("encodings", [("identity", "gzip"), ("identity", "identity", "br")])
+def test_every_content_encoding_header_is_checked(
+    serve, tmp_path: Path, encodings: tuple[str, ...]
+) -> None:
+    """Only the first header was read (review-cc): identity then gzip passed."""
+    serve(CSV, encodings)
+    code, stderr = _download_csv(tmp_path)
+    assert code == 1
+    assert f"Content-Encoding {encodings[-1]!r}" in stderr
+    assert (tmp_path / "mitoleaf_representatives.csv").read_bytes() == OLD
+
+
+@pytest.mark.parametrize("encoding", [None, "identity", "Identity", ("identity", "identity")])
 def test_an_uncompressed_body_is_saved_and_identity_asked_for(
-    serve, tmp_path: Path, encoding: str | None
+    serve, tmp_path: Path, encoding: str | tuple[str, ...] | None
 ) -> None:
     seen = serve(CSV, encoding)
     code, stderr = _download_csv(tmp_path)
