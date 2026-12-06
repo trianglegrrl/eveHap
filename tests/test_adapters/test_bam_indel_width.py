@@ -166,3 +166,24 @@ def test_a_long_deletion_leaves_only_its_placements_disagreement_unobserved(
     reference = rcrs_sequence()
     for position in (8400, 8483, 10398, 13446, 13500):
         assert profile.get_allele(position) == reference[position - 1]
+
+
+# B4'5 with a private 12-base insertion after 8299: its region starts fewer than
+# READ_ANCHOR positions past B's (8270-8293)
+INSERTION = (8299, "GATTACAGATTA")
+
+
+@pytest.mark.parametrize("placement", PLACEMENTS)
+@pytest.mark.parametrize("depth", [30, 300])
+def test_regions_near_but_apart_are_read_apart(tmp_path: Path, depth: int, placement: str) -> None:
+    """Read as one, the two indels are aligned together, and the alignment writes them as
+    their net change: three bases inserted after 8280 with B's 8281-8289 read as rCRS
+    (called R+16189). Read apart, each is read. Joining regions this close would give
+    reads an anchor past the first (A2af1b2 with a private 120-127d leaves none, and 93,
+    106 and 111 go unobserved), but a position read wrong is worse than one unobserved."""
+    hap = replace(all_haplotypes("rcrs")["B4'5"], insertions=(INSERTION,))
+    profile = BAMAdapter().extract_profile(
+        _write(tmp_path / "s.bam", hap, depth, placement, slice(7900, 8700))
+    )
+    assert [profile.get_allele(p) for p in B_DELETION] == ["-"] * len(B_DELETION)
+    assert profile.insertions == {INSERTION[0]: INSERTION[1]}
