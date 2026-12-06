@@ -319,7 +319,9 @@ class FASTAAdapter(InputAdapter):
                     inserted[anchor] = inserted.get(anchor, "") + sample_base
                 continue
             ref_pos += 1
-            alleles = _alleles(sample_base) if inside and ref_base in "ACGT" else None
+            # a base at rCRS's placeholder N (3107) is kept: core/tree_spellings.py
+            known = ref_base in "ACGT" or sample_base in "ACGT"
+            alleles = _alleles(sample_base) if inside and known else None
             if alleles is not None:
                 position = (ref_pos - 1 + rotation) % length + 1
                 observed[position] = AlleleObservation(
@@ -368,8 +370,9 @@ class FASTAAdapter(InputAdapter):
             ref_base = ref_sequence[pos_0based].upper()
             sample_base = sample_sequence[pos_0based].upper()
 
-            # Skip if reference is not a standard base
-            if ref_base not in "ACGT":
+            # Skip a reference that is not a standard base, but for a base at rCRS's
+            # placeholder N (3107): core/tree_spellings.py
+            if ref_base not in "ACGT" and sample_base not in "ACGT":
                 continue
 
             # Handle deletion marker

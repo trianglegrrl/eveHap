@@ -23,7 +23,12 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Set, Tuple
 
-from evehap.core.indels import deletion_footprint, deletion_runs, insertion_footprint
+from evehap.core.indels import (
+    deletion_footprint,
+    deletion_runs,
+    insertion_footprint,
+    right_align_insertion,
+)
 from evehap.core.polys import DELETED, split_insertion_key
 from evehap.core.profile import AlleleObservation, AlleleProfile
 
@@ -35,6 +40,10 @@ from evehap.core.profile import AlleleObservation, AlleleProfile
 # outside the corrected cluster (9,443 trials), 7,686 are still read in the tree's
 # notation at 3, 7,341 at 5, 4,986 at 10, 1,419 at 20
 CLUSTER_REACH = 3
+#: A reference position no molecule has a base at (rCRS 3107)
+PLACEHOLDER = "N"
+#: Bases a placeholder's base may be read as inserted
+INSERTED_BASES = frozenset("ACGT")
 
 State = Tuple[int, str]
 
@@ -205,6 +214,7 @@ def read_in_tree_notation(
     """``profile`` with each cluster whose local sequence equals exactly one tree
     combination read as that combination; the same profile if none changes. The profile
     given is not changed."""
+    profile = read_placeholder_base(profile, reference)
     observations = dict(profile.observations)
     insertions = dict(profile.insertions)
     changed = False
@@ -225,6 +235,34 @@ def read_in_tree_notation(
         covered_positions=profile.covered_positions | set(observations),
         insertions=insertions,
     )
+
+
+def read_placeholder_base(profile: AlleleProfile, reference: str) -> AlleleProfile:
+    """``profile`` with a base called at a placeholder of ``reference`` (rCRS's ``N``
+    at 3107, which no molecule has) read as inserted beside it, at its 3'-most
+    placement in the reference without the placeholder, and the placeholder as
+    deleted, as a molecule without the base reads (L3*'s real molecule shows 3107T for
+    the tree's 3109.1T, review BB M1). The same profile if there is none, or the site
+    is heteroplasmic or its anchor holds an insertion already."""
+    observations = dict(profile.observations)
+    insertions = dict(profile.insertions)
+    for position in [p for p, base in enumerate(reference, 1) if base == PLACEHOLDER]:
+        observation = observations.get(position)
+        if observation is None or observation.is_heteroplasmic:
+            continue
+        base = observation.major_allele
+        if base not in INSERTED_BASES:
+            continue
+        without = reference[: position - 1] + reference[position:]
+        anchor, bases = right_align_insertion(position - 1, base, without)
+        anchor += anchor >= position
+        if anchor in insertions:
+            continue
+        observations[position] = replace(observation, alleles={DELETED: 1.0})
+        insertions[anchor] = bases
+    if insertions == profile.insertions:
+        return profile
+    return profile.copy_with(observations=observations, insertions=insertions)
 
 
 def _shown_combination(
