@@ -258,6 +258,16 @@ def test_info_on_an_xml_that_is_not_a_tree_says_so_in_one_line(tmp_path: Path, c
     assert "‮" not in result.output + result.stderr
 
 
+def test_info_says_a_too_deeply_nested_tree_is_nested_too_deeply(tmp_path: Path) -> None:
+    """Review FF: the line gave Python's "maximum recursion depth exceeded"."""
+    tree = tmp_path / "deep.xml"
+    tree.write_text(NOT_TREES["deep-nested"], encoding="utf-8")
+    result = CliRunner().invoke(main, ["info", str(tree)])
+    assert result.exit_code == 1, result.output
+    assert f"{tree}: the tree is nested too deeply to read;" in result.stderr
+    assert "recursion" not in result.stderr
+
+
 @pytest.mark.parametrize("case", sorted(NOT_TREES))
 def test_the_same_xml_is_refused_by_classify_tree_and_damage(
     tmp_path: Path, hsd: Path, case: str

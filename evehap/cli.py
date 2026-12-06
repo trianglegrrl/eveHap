@@ -91,6 +91,8 @@ TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf)
 #: KeyError or OSError from a file it cannot otherwise read; RecursionError from nodes
 #: nested deeper than Python's recursion goes (review-ee B9)
 TREE_INFO_ERRORS = (ValueError, KeyError, OSError, RecursionError)
+#: What ``info`` says of a tree nested deeper than Python's recursion goes (review-ff)
+TOO_DEEP = "the tree is nested too deeply to read"
 
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
 #: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)
@@ -526,7 +528,8 @@ def info(input_file: str, reference: Optional[str]) -> None:
         try:
             tree = Phylotree.load(input_file)
         except TREE_INFO_ERRORS as e:  # not a tree (review-cc: this was a traceback)
-            reason = as_typed_line(f"{input_file}: {e}")
+            detail = TOO_DEEP if isinstance(e, RecursionError) else e
+            reason = as_typed_line(f"{input_file}: {detail}")
             click.echo(f"Error reading file: {reason}; {TREE_FORMATS_HINT}", err=True)
             sys.exit(EXIT_INPUT_FAILED)
         _tree_info(path, tree)
