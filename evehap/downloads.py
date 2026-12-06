@@ -55,6 +55,9 @@ DOWNLOAD_DEADLINE = 600
 #: read), leaving the format check after it as long again
 STALE_PART_SECONDS = 2 * (DOWNLOAD_DEADLINE + DOWNLOAD_TIMEOUT)
 
+#: The Content-Encoding a download asks for and accepts: the bytes as they are
+IDENTITY = "identity"
+
 #: A uuid4's hex, as in the name of a download's temporary file
 UUID_HEX_PATTERN = "[0-9a-f]{32}"
 
@@ -221,9 +224,14 @@ def _is_motifs_json(content: bytes) -> bool:
 
 
 def _is_csv(content: bytes) -> bool:
-    """Text whose first line has a comma and is not markup."""
-    first = _text(content).lstrip().partition("\n")[0]
-    return "," in first and not first.startswith("<")
+    """UTF-8 text without NUL (review-aa: gzip bytes passed) whose first line has a
+    comma and is not markup."""
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return False
+    first = text.lstrip().partition("\n")[0]
+    return "\x00" not in text and "," in first and not first.startswith("<")
 
 
 #: What a resource's body must be, by its file's suffix: the check and the description
@@ -344,6 +352,17 @@ def _remove_stale_parts(dest: Path) -> None:
                 part.unlink()
         except OSError:  # gone already, or not ours to remove: the download goes on
             pass
+
+
+def _check_encoding(headers: Any) -> None:
+    """Raise DownloadFailed if the body is sent with a Content-Encoding other than
+    identity: urllib does not decode it, so the compressed bytes would be saved
+    (review-aa: a gzipped CSV replaced a good one)."""
+    encoding = (headers.get("Content-Encoding") or IDENTITY).strip()
+    if encoding.lower() != IDENTITY:
+        raise DownloadFailed(
+            f"the server sent the file with Content-Encoding {encoding!r}, not as it is"
+        )
 
 
 def _check_declared(declared: Optional[int]) -> None:
@@ -642,7 +661,9 @@ def _download_one(name: str, info: Dict[str, str], dest: Path, force: bool) -> b
         size_mb = _size_mb(remote_meta)
         if size_mb is not None and size_mb > 1:
             click.echo(f"   Size: {size_mb:.1f} MB")
-        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as response:
+        request = urllib.request.Request(url, headers={"Accept-Encoding": IDENTITY})
+        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
+            _check_encoding(response.headers)
             declared = _content_length(response.headers.get("Content-Length"))
             _check_declared(declared)
             size = _save_body(dest, response, declared)
