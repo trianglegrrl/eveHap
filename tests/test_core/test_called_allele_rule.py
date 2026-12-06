@@ -4,9 +4,10 @@
 ``root_damage.py`` and ``hotspots.py`` read ``obs.major_allele`` of an observed position;
 ``tree_spellings`` reads ``AlleleProfile.called_allele``. They agree because they never
 read a position without an observation, and at an observed one ``called_allele`` is its
-major allele, whatever minor alleles it lists: an ambiguity code in FASTA input (a tie,
-read as the alphabetically first base), and a BAM site with one discordant read. Pinned
-here for profiles the adapters make.
+major allele, whatever minor alleles it lists: a BAM site with one discordant read. An
+ambiguity code in FASTA input is not an observation (review-cc: it was read as the
+alphabetically first of its bases, a guess); it is a mixed site, uncalled. Pinned here
+for profiles the adapters make.
 """
 
 from __future__ import annotations
@@ -30,12 +31,13 @@ def _agree(profile: AlleleProfile) -> bool:
     )
 
 
-def test_an_ambiguity_code_is_called_as_its_major_allele() -> None:
+def test_an_ambiguity_code_is_not_called() -> None:
     sequence = REF[:72] + "R" + REF[73:16188] + "Y" + REF[16189:]
     reference = str(TREE_TYPES["rcrs"]["reference"])
     profile = FASTAAdapter(reference_path=reference)._profile("s", sequence)
-    assert profile.observations[73].alleles == {"A": 0.5, "G": 0.5}
-    assert profile.called_allele(73, REF) == "A"
+    assert profile.heteroplasmic_sites[73].alleles == {"A": 0.5, "G": 0.5}
+    assert profile.called_allele(73, REF) is None
+    assert profile.called_allele(16189, REF) is None
     assert _agree(profile)
 
 

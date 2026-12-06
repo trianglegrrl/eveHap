@@ -12,6 +12,7 @@ from typing import (
     Any,
     Dict,
     FrozenSet,
+    Iterable,
     Iterator,
     List,
     NamedTuple,
@@ -292,9 +293,8 @@ class FASTAAdapter(InputAdapter):
         profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
         # The alignment shows every inserted base, so no insertion means none
         profile.observes_insertions = True
-        for obs in right_align_deleted(observed, rcrs_sequence()).values():
-            if obs.position not in margins:
-                profile.add_observation(obs)
+        aligned = right_align_deleted(observed, rcrs_sequence()).values()
+        _add_calls(profile, [obs for obs in aligned if obs.position not in margins])
         length = len(aligned_ref) - aligned_ref.count("-")
         _add_insertions(profile, inserted, margins, length, unknown)
         return profile
@@ -401,8 +401,7 @@ class FASTAAdapter(InputAdapter):
                 source=self.format_name,
             )
 
-        for obs in right_align_deleted(observed, rcrs_sequence()).values():
-            profile.add_observation(obs)
+        _add_calls(profile, right_align_deleted(observed, rcrs_sequence()).values())
         return profile
 
     def extract_profile(
@@ -692,6 +691,17 @@ def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
     if not resolved:
         return None
     return dict.fromkeys(resolved, 1.0 / len(resolved))
+
+
+def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]) -> None:
+    """Add each of ``observations`` to ``profile``: one base or a deletion as a call; an
+    ambiguity code (two or three bases) as a mixed site, reported but unobserved, as a
+    VCF's or BAM's is (review-cc: R was read as A, the first of its bases, a guess)."""
+    for obs in observations:
+        if len(obs.alleles) > 1:
+            profile.add_heteroplasmic_site(obs, [obs.position])
+        else:
+            profile.add_observation(obs)
 
 
 def _add_insertions(

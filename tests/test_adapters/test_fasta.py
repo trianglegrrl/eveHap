@@ -164,7 +164,7 @@ class TestFASTAAdapterIUPAC:
         return ref_path
 
     def test_iupac_r_code(self, reference_fasta: Path, tmp_path: Path) -> None:
-        """Test IUPAC R (A/G) code is converted to heteroplasmy."""
+        """Test IUPAC R (A/G) code is a heteroplasmic site, left unobserved."""
         # Create test FASTA with R at position 73 (rCRS is A at 73)
         test_fasta = tmp_path / "test.fasta"
 
@@ -186,12 +186,9 @@ class TestFASTAAdapterIUPAC:
         adapter = FASTAAdapter(reference_path=str(reference_fasta))
         profile = adapter.extract_profile(str(test_fasta))
 
-        # Position 73 should have A and G
-        obs = profile.observations.get(73)
-        assert obs is not None, "Position 73 should be covered"
-        assert (
-            "A" in obs.alleles or "G" in obs.alleles
-        ), f"Expected A and/or G at position 73, got {obs.alleles}"
+        # Position 73 is a mixed site, A and G, and not a call (review-cc)
+        assert 73 not in profile.observations
+        assert profile.heteroplasmic_sites[73].alleles == {"A": 0.5, "G": 0.5}
 
     def test_iupac_n_code(self, reference_fasta: Path, tmp_path: Path) -> None:
         """Test IUPAC N (any base) code is handled as missing."""
