@@ -23,7 +23,7 @@ import pysam
 import pytest
 
 from evehap.adapters.bam import BAMAdapter
-from evehap.adapters.bam_indels import MAX_REGION_WIDTH, _merged
+from evehap.adapters.bam_indels import JOINED_REGION_WIDTH, MAX_REGION_WIDTH, _merged
 from evehap.core.profile import AlleleProfile
 from tests.test_adapters.test_bam_indels import _manual
 from tests.truth.bam_writer import Column, _header, _write_read, alignment_columns
@@ -173,17 +173,19 @@ def rcrs_base(position: int) -> str:
 
 
 @pytest.mark.parametrize(
-    ("regions", "expected"),
+    ("regions", "read", "too_wide"),
     [
-        ([(100, 115), (120, 129)], [(100, 129)]),  # near: read as one, 30 wide
-        ([(100, 115), (121, 130)], [(100, 115), (121, 130)]),  # one would be 31 wide
-        ([(100, 120), (110, 135)], []),  # overlapping, 36 wide together: the pileup
-        ([(100, 140)], []),  # one alone wider than the cap
+        ([(100, 115), (120, 129)], [(100, 129)], []),  # near: read as one, 30 wide
+        ([(100, 115), (121, 130)], [(100, 115), (121, 130)], []),  # one would be 31 wide
+        ([(100, 120), (110, 135)], [(100, 135)], []),  # overlapping: cannot be read apart
+        ([(100, 129), (125, 154), (150, 165)], [], [(100, 165)]),  # overlapping, 66 wide
+        ([(100, 140)], [], [(100, 140)]),  # one alone wider than the cap
+        ([(100, 140), (130, 135)], [], [(100, 140)]),  # joined with one wider than the cap
     ],
 )
-def test_no_region_is_wider_than_the_cap(regions: list, expected: list) -> None:
-    assert MAX_REGION_WIDTH == 30
-    assert _merged(regions) == expected
+def test_no_region_is_wider_than_the_caps(regions: list, read: list, too_wide: list) -> None:
+    assert (MAX_REGION_WIDTH, JOINED_REGION_WIDTH) == (30, 60)
+    assert _merged(regions) == (read, too_wide)
 
 
 def test_one_read_of_those_that_can_tell_is_evidence_at_low_depth(tmp_path: Path) -> None:

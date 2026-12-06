@@ -10,9 +10,12 @@ says nothing there, neither its bases nor the absence of an insertion.
 
 Only an indel enough reads carry seeds a region (``MIN_INDEL_READS``, ``MIN_INDEL_SHARE``
 of the reads spanning its region, which alone can tell it); one fewer reads carry is a
-sequencing error in them, whose other bases the pileup counts as before. A region is never wider than
-``MAX_REGION_WIDTH``: regions that would join wider are read apart, and one wider alone is
-left to the pileup.
+sequencing error in them, whose other bases the pileup counts as before. Regions near
+each other that would join wider than ``MAX_REGION_WIDTH`` are read apart; overlapping
+ones are read as one up to ``JOINED_REGION_WIDTH``. A region too wide to read (one
+indel's wider than ``MAX_REGION_WIDTH``, or a joined one wider than
+``JOINED_REGION_WIDTH``) is left to the pileup but for the positions its indels'
+placements disagree about, which are left unobserved: the pileup would read them as rCRS.
 
 A spanning read is read by its own sequence across the region, not by its CIGAR: reads
 with the same sequence are one allele wherever their CIGARs place its indels, and each
@@ -95,6 +98,11 @@ MIN_INDEL_SHARE = 0.15
 #: with READ_ANCHOR bases each side, a 40-base stretch of a read, under the 50 bases of
 #: the shortest reads the reader is checked with
 MAX_REGION_WIDTH = 30
+#: Widest region read where regions overlap. Overlapping regions cannot be read apart
+#: (a read's sequence across one is cut by the other's indel), and the pileup cannot
+#: read them: B's 8281-8289d with a private 8296-8303d is 8270-8304, 35 wide. A read too
+#: short to span the joined region says nothing there, so the positions go unobserved
+JOINED_REGION_WIDTH = 2 * MAX_REGION_WIDTH
 # CIGAR operations (SAM specification)
 _MATCH_OPS = frozenset({0, 7, 8})  # M, =, X
 _INS, _DEL, _REF_SKIP = 1, 2, 3
@@ -202,19 +210,50 @@ def _repeated(bases: str, unit: str) -> int:
     return count
 
 
-def _merged(regions: Iterable[Region]) -> List[Region]:
-    """The regions, those overlapping or at most JOINED_REGION_GAP positions apart read
-    as one if no wider than MAX_REGION_WIDTH; apart, those that do not overlap, if
-    wider; any wider alone dropped (its positions read as the pileup reads them)."""
-    merged: List[Region] = []
+def _merged(regions: Iterable[Region]) -> Tuple[List[Region], List[Region]]:
+    """(the regions to read, those too wide to read). Overlapping regions are one;
+    regions at most JOINED_REGION_GAP positions apart are one if no wider than
+    MAX_REGION_WIDTH, else read apart. A region is too wide to read if one of the
+    regions it joins is wider than MAX_REGION_WIDTH, or it is wider than
+    JOINED_REGION_WIDTH."""
+    merged: List[Tuple[Region, int]] = []
     for low, high in sorted(regions):
-        if merged and low <= merged[-1][1] + 1 + JOINED_REGION_GAP:
-            joined = (merged[-1][0], max(high, merged[-1][1]))
-            if low <= merged[-1][1] or _width(joined) <= MAX_REGION_WIDTH:
-                merged[-1] = joined
+        if merged and low <= merged[-1][0][1] + 1 + JOINED_REGION_GAP:
+            (first, last), widest = merged[-1]
+            joined = (first, max(high, last))
+            if low <= last or _width(joined) <= MAX_REGION_WIDTH:
+                merged[-1] = (joined, max(widest, _width((low, high))))
                 continue
-        merged.append((low, high))
-    return [region for region in merged if _width(region) <= MAX_REGION_WIDTH]
+        merged.append(((low, high), _width((low, high))))
+    readable = [
+        widest <= MAX_REGION_WIDTH and _width(region) <= JOINED_REGION_WIDTH
+        for region, widest in merged
+    ]
+    return (
+        [region for (region, _), ok in zip(merged, readable, strict=True) if ok],
+        [region for (region, _), ok in zip(merged, readable, strict=True) if not ok],
+    )
+
+
+def _unread(events: Iterable[Event], regions: Iterable[Region], dropped: List[Region]) -> Set[int]:
+    """The 0-based positions of the regions too wide to read (``dropped``) that the
+    placements of their indels disagree about: all but those every placement of a
+    deletion deletes. The pileup reads a deletion in a repeat as rCRS (reads placing it
+    at one end show the repeat's other copy), so these are left unobserved; the
+    positions every placement deletes are read by the pileup (a heteroplasmic long
+    deletion's other molecules still show their bases there)."""
+    reference = rcrs_sequence()
+    unread: Set[int] = set()
+    for event, (low, high) in zip(events, regions, strict=True):
+        if not any(first <= low and high <= last for first, last in dropped):
+            continue
+        kind, last_deleted, bases = event
+        always: range = range(0)
+        if kind == "-":
+            first, last = deletion_footprint(last_deleted - len(bases) + 1, last_deleted, reference)
+            always = range(last - len(bases) + 1, first + len(bases))
+        unread.update(p - 1 for p in range(low, high + 1) if p not in always)
+    return unread
 
 
 def _width(region: Region) -> int:
@@ -264,10 +303,11 @@ def _spanning(segments: Counter, length: int, regions: Sequence[Region]) -> List
 
 def indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
-) -> Tuple[List[Region], Counter]:
+) -> Tuple[List[Region], Counter, Set[int]]:
     """The regions to count again (1-based, merged), from the indels enough of the reads
-    passing the read filters carry (``_is_supported``), and the reference stretches
-    those reads align to, counted (``_segments``)."""
+    passing the read filters carry (``_is_supported``); the reference stretches those
+    reads align to, counted (``_segments``); and the 0-based positions to leave
+    unobserved in the regions too wide to read (``_unread``)."""
     regions: Dict[Event, Region] = {}
     carried: Counter = Counter()
     segments: Counter = Counter()
@@ -285,12 +325,14 @@ def indel_regions(
     events = list(regions)
     spans = _spanning(segments, length, [regions[event] for event in events])
     expected = filters.expected()
-    supported = [
-        _widened(regions[event], expected)
+    kept = [
+        event
         for event, span in zip(events, spans, strict=True)
         if _is_supported(min(carried[event], span), span)
     ]
-    return _merged(supported), segments
+    supported = [_widened(regions[event], expected) for event in kept]
+    counted, dropped = _merged(supported)
+    return counted, segments, _unread(kept, supported, dropped)
 
 
 def _widened(region: Region, sample: str) -> Region:
@@ -447,8 +489,11 @@ def count_indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
 ) -> IndelCounts:
     """Each indel region counted from the reads that span it (see the module docstring)."""
-    regions, segments = indel_regions(bam, contig, length, filters)
+    regions, segments, unread = indel_regions(bam, contig, length, filters)
     result = IndelCounts(regions=regions, segments=segments)
+    for position in unread:
+        result.counts[position] = [0] * len(ALLELES)
+        result.end_distances[position] = [NO_READ] * len(ALLELES)
     reads = _region_reads(bam, contig, length, regions, filters)
     for region, keys in zip(regions, reads, strict=True):
         _count_region(result, region, keys, filters)
