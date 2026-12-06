@@ -238,3 +238,17 @@ def test_identical_read_stretches_are_stored_once_with_their_count(tmp_path: Pat
     with pysam.AlignmentFile(path) as bam:
         counts = count_indel_regions(bam, "chrM", 16569, ReadFilters(lambda _: True, 0))
     assert dict(counts.segments) == {(8199, 8199 + READ_LENGTH - 1): 6}
+
+
+def test_two_insertions_of_one_read_stored_at_one_anchor_leave_it_unknown():
+    """A read's sequence across 16388-16401 (rCRS GGGGTCCCTTGACC) read through a major
+    with one G more: a G inserted before 16388 and TT after 16391 are both stored at
+    16391 (right-aligned in rCRS). Neither is that anchor's insertion (review Z 5c: the
+    guard is reachable; a fuzz of random edited regions hit it 209 times in 200,000)."""
+    from evehap.adapters.bam_indels import _insertions
+    from evehap.adapters.region_alleles import read_allele
+
+    low, sequence = 16388, "GGGGGGTTCCCTTGACC"
+    allele = read_allele(rcrs_sequence()[low - 1 : 16401], "GGGGGTCCCTTGACC", sequence)
+    assert len(allele.inserted) == 2
+    assert _insertions(allele, (sequence, None, 0, 0), low) == {16391: None}
