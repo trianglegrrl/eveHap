@@ -5,7 +5,17 @@ Extracts mtDNA allele profiles from aligned read files using pysam.
 
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    Iterable,
+    List,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 import pysam
 
@@ -54,6 +64,16 @@ _NO_READ = NO_READ
 #: What pysam raises for a file or region it cannot read: unreadable or truncated
 #: (OSError) or a region, contig or index it refuses (ValueError) (TASKS.md B10)
 PYSAM_READ_ERRORS = (OSError, ValueError)
+
+#: Suffixes dropped from a file name to give the sample ID
+SAMPLE_SUFFIXES = (".chrM", ".MT", ".chrMT", ".mito")
+#: Base and mapping quality the adaptive-quality coverage estimate counts reads at
+ESTIMATE_QUALITY = 5
+#: Adaptive quality: below each share of covered positions, the base and mapping
+#: quality used instead of those given
+ADAPTIVE_THRESHOLDS = ((0.25, 10), (0.50, 15))
+#: Index of each base in a position's counts
+BASE_INDEX = {"A": 0, "C": 1, "G": 2, "T": 3}
 
 # CIGAR operations (SAM specification): insertion, and those that consume query bases
 _CIGAR_INS = 1
@@ -125,6 +145,92 @@ def _ref_allele(ref_seq: Optional[str], pos_0based: int) -> str:
     source = ref_seq if ref_seq and pos_0based < len(ref_seq) else _load_rcrs_sequence()
     base = source[pos_0based].upper() if pos_0based < len(source) else "N"
     return base if base in "ACGT" else "N"
+
+
+class Thresholds(NamedTuple):
+    """Base and mapping quality a base and its read need to be counted."""
+
+    base: int
+    mapping: int
+
+
+def _sample_id(path: Path) -> str:
+    """The sample ID: the file name without its extension or a contig suffix."""
+    stem = path.stem
+    for suffix in SAMPLE_SUFFIXES:
+        if stem.endswith(suffix):
+            return stem[: -len(suffix)]
+    return stem
+
+
+def _covered_fraction(bam: pysam.AlignmentFile, contig: str, length: int) -> Optional[float]:
+    """The share of positions any read covers at the lowest thresholds
+    (ESTIMATE_QUALITY); None if the BAM cannot be counted."""
+    try:
+        coverage = bam.count_coverage(
+            contig,
+            start=0,
+            stop=length,
+            quality_threshold=ESTIMATE_QUALITY,
+            read_callback=lambda read: _is_vote(read, ESTIMATE_QUALITY),
+        )
+    except PYSAM_READ_ERRORS:
+        return None
+    covered = sum(1 for bases in zip(*coverage, strict=True) if sum(bases) > 0)
+    return covered / length
+
+
+def _count_coverage(
+    bam: pysam.AlignmentFile, contig: str, length: int, thresholds: Thresholds
+) -> List[Tuple[int, ...]]:
+    """For each position the reads per base (A, C, G, T), by pysam's count_coverage.
+
+    Raises:
+        ValueError: If the BAM cannot be counted
+    """
+    try:
+        coverage = bam.count_coverage(
+            contig,
+            start=0,
+            stop=length,
+            quality_threshold=thresholds.base,
+            read_callback=lambda read: _is_vote(read, thresholds.mapping),
+        )
+    except PYSAM_READ_ERRORS as e:
+        raise ValueError(f"Failed to count coverage for {contig}: {e}") from e
+    return list(zip(*coverage, strict=True))
+
+
+def _count_read(
+    read: pysam.AlignedSegment,
+    counts: List[List[int]],
+    distances: List[List[int]],
+    min_base_quality: int,
+    read_end_length: Optional[int],
+    damage_filter: Optional["DamageFilter"],
+) -> int:
+    """Add the read's aligned bases passing the filters to ``counts`` and
+    ``distances`` (this run's accumulators); return how many the damage filter masked."""
+    sequence = read.query_sequence or ""
+    qualities = read.query_qualities
+    masked = 0
+    for query_pos, ref_pos in read.get_aligned_pairs(matches_only=True):
+        if ref_pos >= len(counts):
+            continue
+        base = sequence[query_pos].upper()
+        if (qualities and qualities[query_pos] < min_base_quality) or base not in BASE_INDEX:
+            continue
+        from_end = min(query_pos, len(sequence) - 1 - query_pos)
+        if read_end_length is not None and from_end < read_end_length:
+            continue
+        if damage_filter is not None and damage_filter.should_filter(
+            base, query_pos, len(sequence), read.is_reverse
+        ):
+            masked += 1
+            continue
+        counts[ref_pos][BASE_INDEX[base]] += 1
+        distances[ref_pos][BASE_INDEX[base]] = min(distances[ref_pos][BASE_INDEX[base]], from_end)
+    return masked
 
 
 class BAMAdapter(InputAdapter):
@@ -216,198 +322,86 @@ class BAMAdapter(InputAdapter):
         bam_path = Path(file_path)
         if not bam_path.exists():
             raise FileNotFoundError(f"BAM file not found: {file_path}")
-
-        # Extract sample ID from filename
-        sample_id = bam_path.stem
-        # Remove common suffixes like .chrM
-        for suffix in [".chrM", ".MT", ".chrMT", ".mito"]:
-            if sample_id.endswith(suffix):
-                sample_id = sample_id[: -len(suffix)]
-                break
-
-        profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
-
+        profile = AlleleProfile(sample_id=_sample_id(bam_path), source_format=self.format_name)
         with open_alignments(file_path, self._cram_reference(), region) as bam:
-            # Find the mtDNA contig
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
                 raise ValueError(f"Could not find mtDNA contig. Tried: {region}, {MTDNA_CONTIGS}")
-
-            # Get reference length
             ref_lengths = dict(zip(bam.references, bam.lengths, strict=True))
             mt_length = ref_lengths.get(mt_contig, MTDNA_LENGTH)
-
-            # Get reference sequence for determining ref allele
             ref_seq = self._get_reference_sequence(bam, mt_contig, mt_length)
-
-            # If adaptive quality is enabled, estimate coverage first to adjust thresholds
-            effective_base_quality = self.min_base_quality
-            effective_mapping_quality = self.min_mapping_quality
-            if self.adaptive_quality:
-                # Quick pass with low thresholds to estimate coverage
-                try:
-                    quick_coverage = bam.count_coverage(
-                        mt_contig,
-                        start=0,
-                        stop=mt_length,
-                        quality_threshold=5,  # Very low threshold for estimation
-                        read_callback=lambda read: _is_vote(read, 5),
-                    )
-                    # Calculate coverage fraction
-                    a_quick, c_quick, g_quick, t_quick = quick_coverage
-                    covered_positions = sum(
-                        1
-                        for i in range(mt_length)
-                        if (a_quick[i] + c_quick[i] + g_quick[i] + t_quick[i]) > 0
-                    )
-                    coverage_fraction = covered_positions / mt_length
-
-                    # Adjust thresholds based on coverage
-                    if coverage_fraction < 0.25:
-                        effective_base_quality = 10
-                        effective_mapping_quality = 10
-                    elif coverage_fraction < 0.50:
-                        effective_base_quality = 15
-                        effective_mapping_quality = 15
-                    # Otherwise use provided thresholds
-                except PYSAM_READ_ERRORS:
-                    # If estimation fails, use provided thresholds
-                    pass
-
-            # If damage filter is provided or read-end filtering is enabled,
-            # we need to iterate through reads to track read position and strand
+            thresholds = self._thresholds(bam, mt_contig, mt_length)
+            counts: Sequence[Sequence[int]]
+            distances: Optional[Sequence[Sequence[int]]]
             if damage_filter is not None or self.filter_read_ends:
-                # Initialize position counters: [A, C, G, T] counts for each position
-                position_counts: List[List[int]] = [[0, 0, 0, 0] for _ in range(mt_length)]
-                # Bases the damage filter ignored, reported with the result (TASKS.md A7)
-                masked_bases = 0
-                # Per position and base, the fewest bases to a read end among the reads
-                # counted for that base (core/backoff.py: damage-like support)
-                end_distances: List[List[int]] = [[_NO_READ] * 4 for _ in range(mt_length)]
-
-                # Iterate through reads to count alleles with damage filtering
-                for read in bam.fetch(mt_contig, 0, mt_length):
-                    # Apply read-level filters (use effective threshold if adaptive)
-                    map_qual_threshold = (
-                        effective_mapping_quality
-                        if self.adaptive_quality
-                        else self.min_mapping_quality
-                    )
-                    if not _is_vote(read, map_qual_threshold):
-                        continue
-
-                    query_seq = read.query_sequence
-                    query_quals = read.query_qualities
-                    if not query_seq:
-                        continue
-
-                    read_len = len(query_seq)
-                    is_reverse = read.is_reverse
-
-                    # Get aligned pairs (query_pos, ref_pos)
-                    aligned_pairs = read.get_aligned_pairs(matches_only=False)
-
-                    for query_pos, ref_pos in aligned_pairs:
-                        if ref_pos is None or ref_pos < 0 or ref_pos >= mt_length:
-                            continue
-                        if query_pos is None or query_pos < 0 or query_pos >= len(query_seq):
-                            continue
-
-                        # Check base quality (use effective threshold if adaptive)
-                        base_qual_threshold = (
-                            effective_base_quality
-                            if self.adaptive_quality
-                            else self.min_base_quality
-                        )
-                        if query_quals and query_quals[query_pos] < base_qual_threshold:
-                            continue
-
-                        base = query_seq[query_pos].upper()
-                        if base not in "ACGT":
-                            continue
-
-                        # Check if this base should be filtered due to read-end position
-                        if self.filter_read_ends:
-                            # Calculate distance from read ends
-                            if is_reverse:
-                                dist_from_5prime = read_len - 1 - query_pos
-                                dist_from_3prime = query_pos
-                            else:
-                                dist_from_5prime = query_pos
-                                dist_from_3prime = read_len - 1 - query_pos
-
-                            # Filter bases within read_end_length of either end
-                            if (
-                                dist_from_5prime < self.read_end_length
-                                or dist_from_3prime < self.read_end_length
-                            ):
-                                continue  # Skip this base (at read end)
-
-                        # Check if this base should be filtered due to damage
-                        if damage_filter is not None:
-                            if damage_filter.should_filter(base, query_pos, read_len, is_reverse):
-                                masked_bases += 1
-                                continue  # Skip this base (damage pattern)
-
-                        # Count this base
-                        base_idx = {"A": 0, "C": 1, "G": 2, "T": 3}[base]
-                        position_counts[ref_pos][base_idx] += 1
-                        from_end = min(query_pos, read_len - 1 - query_pos)
-                        if from_end < end_distances[ref_pos][base_idx]:
-                            end_distances[ref_pos][base_idx] = from_end
-
-                    if damage_filter is not None:
-                        masked_bases += _masked_insertions(
-                            read,
-                            damage_filter,
-                            effective_base_quality,
-                            self.read_end_length if self.filter_read_ends else None,
-                        )
-
+                counted = self._count_reads(bam, mt_contig, mt_length, thresholds, damage_filter)
+                counts, distances, masked = counted
                 if damage_filter is not None:
                     profile.metadata[DAMAGE_FILTERED] = True
-                    profile.metadata[DAMAGE_MASKED_BASES] = masked_bases
-                counts: Sequence[Sequence[int]] = position_counts
-                distances: Optional[Sequence[Sequence[int]]] = end_distances
+                    profile.metadata[DAMAGE_MASKED_BASES] = masked
             else:
-                # Fast path: use count_coverage when no damage filter
-                # This returns 4 arrays (A, C, G, T) of coverage at each position
-                try:
-                    # Use effective thresholds if adaptive quality is enabled
-                    base_qual_threshold = (
-                        effective_base_quality if self.adaptive_quality else self.min_base_quality
-                    )
-                    map_qual_threshold = (
-                        effective_mapping_quality
-                        if self.adaptive_quality
-                        else self.min_mapping_quality
-                    )
-                    coverage = bam.count_coverage(
-                        mt_contig,
-                        start=0,
-                        stop=mt_length,
-                        quality_threshold=base_qual_threshold,
-                        read_callback=lambda read: _is_vote(read, map_qual_threshold),
-                    )
-                except PYSAM_READ_ERRORS as e:
-                    raise ValueError(f"Failed to count coverage for {mt_contig}: {e}") from e
-
-                # coverage is a tuple of 4 arrays: (A, C, G, T)
-                counts, distances = list(zip(*coverage, strict=True)), None
-
-            filters = ReadFilters(
-                is_vote=lambda read: _is_vote(read, effective_mapping_quality),
-                min_base_quality=effective_base_quality,
-                read_end_length=self.read_end_length if self.filter_read_ends else None,
-                damage_filter=damage_filter,
-            )
-            try:
-                indels = count_indel_regions(bam, mt_contig, mt_length, filters)
-            except PYSAM_READ_ERRORS as e:
-                raise ValueError(f"Failed to read indels for {mt_contig}: {e}") from e
+                counts, distances = _count_coverage(bam, mt_contig, mt_length, thresholds), None
+            indels = self._count_indels(bam, mt_contig, mt_length, thresholds, damage_filter)
             self._add_sites(profile, counts, ref_seq, distances, indels)
-
         return profile
+
+    def _thresholds(self, bam: pysam.AlignmentFile, contig: str, length: int) -> Thresholds:
+        """The base and mapping quality thresholds: as given, or with adaptive quality
+        lowered where few positions are covered (ADAPTIVE_THRESHOLDS)."""
+        given = Thresholds(self.min_base_quality, self.min_mapping_quality)
+        if not self.adaptive_quality:
+            return given
+        fraction = _covered_fraction(bam, contig, length)
+        if fraction is None:  # estimation failed: the thresholds given
+            return given
+        for below, quality in ADAPTIVE_THRESHOLDS:
+            if fraction < below:
+                return Thresholds(quality, quality)
+        return given
+
+    def _count_reads(
+        self,
+        bam: pysam.AlignmentFile,
+        contig: str,
+        length: int,
+        thresholds: Thresholds,
+        damage_filter: Optional["DamageFilter"],
+    ) -> Tuple[List[List[int]], List[List[int]], int]:
+        """Read by read, for each position the reads per base (A, C, G, T) and the
+        fewest bases to a read end per base (core/backoff.py: damage-like support), and
+        the bases the damage filter masked (TASKS.md A7), with the read-end and damage
+        filters applied."""
+        counts: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
+        distances: List[List[int]] = [[_NO_READ] * 4 for _ in range(length)]
+        read_end = self.read_end_length if self.filter_read_ends else None
+        masked = 0
+        for read in bam.fetch(contig, 0, length):
+            if not _is_vote(read, thresholds.mapping) or not read.query_sequence:
+                continue
+            masked += _count_read(read, counts, distances, thresholds.base, read_end, damage_filter)
+            if damage_filter is not None:
+                masked += _masked_insertions(read, damage_filter, thresholds.base, read_end)
+        return counts, distances, masked
+
+    def _count_indels(
+        self,
+        bam: pysam.AlignmentFile,
+        contig: str,
+        length: int,
+        thresholds: Thresholds,
+        damage_filter: Optional["DamageFilter"],
+    ) -> IndelCounts:
+        """The indel regions counted from the reads (``evehap.adapters.bam_indels``)."""
+        filters = ReadFilters(
+            is_vote=lambda read: _is_vote(read, thresholds.mapping),
+            min_base_quality=thresholds.base,
+            read_end_length=self.read_end_length if self.filter_read_ends else None,
+            damage_filter=damage_filter,
+        )
+        try:
+            return count_indel_regions(bam, contig, length, filters)
+        except PYSAM_READ_ERRORS as e:
+            raise ValueError(f"Failed to read indels for {contig}: {e}") from e
 
     def _add_sites(
         self,
