@@ -226,10 +226,14 @@ def _repeated(bases: str, unit: str) -> int:
     return count
 
 
-def _merged(regions: Iterable[Region]) -> Tuple[List[Region], List[Region]]:
-    """(the regions to read, those too wide to read). Regions that overlap or are
-    fewer than READ_ANCHOR positions apart are one: a read carrying both indels has too
-    few aligned bases between them to span either alone. Regions at most
+def _merged(
+    regions: Iterable[Region], spanned: Callable[[Region], bool] = lambda _: True
+) -> Tuple[List[Region], List[Region]]:
+    """(the regions to read, those too wide to read). Overlapping regions are one.
+    Regions fewer than READ_ANCHOR positions apart are one if enough reads span the
+    joined region (``spanned``): a read carrying both indels has too few aligned bases
+    between them to span either alone, but reads too short to span both (50 bases
+    across B's 8270-8293 and an insertion at 8299) are read apart. Regions at most
     JOINED_REGION_GAP positions apart are one if no wider than MAX_REGION_WIDTH, else
     read apart. A region is too wide to read if one of the regions it joins is wider
     than MAX_REGION_WIDTH, or it is wider than JOINED_REGION_WIDTH."""
@@ -238,7 +242,8 @@ def _merged(regions: Iterable[Region]) -> Tuple[List[Region], List[Region]]:
         if merged and low <= merged[-1][0][1] + 1 + JOINED_REGION_GAP:
             (first, last), widest = merged[-1]
             joined = (first, max(high, last))
-            if low <= last + READ_ANCHOR or _width(joined) <= MAX_REGION_WIDTH:
+            near = low <= last + READ_ANCHOR and spanned(joined)
+            if low <= last or near or _width(joined) <= MAX_REGION_WIDTH:
                 merged[-1] = (joined, max(widest, _width((low, high))))
                 continue
         merged.append(((low, high), _width((low, high))))
@@ -329,6 +334,16 @@ def _spanning(segments: Counter, length: int, regions: Sequence[Region]) -> List
     return spans
 
 
+def _is_spanned(segments: Counter, length: int, region: Region) -> bool:
+    """Whether enough of the reads covering the region's ends span all of it with
+    READ_ANCHOR aligned bases each side to be read (``_is_supported``)."""
+    low, high = region
+    first, last = max(low - 1 - READ_ANCHOR, 0), min(high - 1 + READ_ANCHOR, length - 1)
+    spans = sum(n for (a, b), n in segments.items() if a <= first and b >= last)
+    covering = _depths(segments, length)
+    return _is_supported(spans, min(covering[low - 1], covering[high - 1]))
+
+
 def _support_depths(
     segments: Counter, length: int, regions: Dict[Event, Region]
 ) -> Dict[Event, int]:
@@ -381,7 +396,7 @@ def indel_regions(
         event for event, span in spans.items() if _is_supported(min(carried[event], span), span)
     ]
     supported = [_widened(regions[event], expected) for event in kept]
-    counted, dropped = _merged(supported)
+    counted, dropped = _merged(supported, lambda region: _is_spanned(segments, length, region))
     unread, unknown = _unread(kept, supported, dropped)
     return counted, segments, unread, unknown, kept
 

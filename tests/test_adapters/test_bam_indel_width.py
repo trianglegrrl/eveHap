@@ -54,17 +54,24 @@ def _sample() -> Haplotype:
     return replace(hap, deletions=tuple(sorted({*hap.deletions, *PRIVATE_DELETION})))
 
 
-def _write(path: Path, hap: Haplotype, depth: int, placement: str, span: slice) -> str:
-    """Reads tiled at ``depth`` over the columns in ``span``, each indel placed as
-    ``placement`` says."""
+def _write(
+    path: Path,
+    hap: Haplotype,
+    depth: int,
+    placement: str,
+    span: slice,
+    read_length: int = READ_LENGTH,
+) -> str:
+    """Reads ``read_length`` long tiled at ``depth`` over the columns in ``span``, each
+    indel placed as ``placement`` says."""
     tree = alignment_columns(hap)
     left = left_aligned_columns(tree)
     assert len(tree) == len(left)
     tree, left = tree[span], left[span]
     windows = []
-    for k, start in enumerate(_starts(len(tree), READ_LENGTH, depth)):
+    for k, start in enumerate(_starts(len(tree), read_length, depth)):
         use_left = placement == "left" or (placement == "mixed" and k % 2 == 0)
-        windows.append(_trim((left if use_left else tree)[start : start + READ_LENGTH]))
+        windows.append(_trim((left if use_left else tree)[start : start + read_length]))
     windows.sort(key=lambda window: window[0][0] or 0)
     with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
         for k, window in enumerate(windows):
@@ -188,6 +195,20 @@ def test_an_insertion_just_3_of_b_s_deletion_leaves_both_read(
     )
     assert [profile.get_allele(p) for p in B_DELETION] == ["-"] * len(B_DELETION)
     assert profile.insertions == {INSERTION[0]: INSERTION[1]}
+
+
+@pytest.mark.parametrize("placement", PLACEMENTS)
+@pytest.mark.parametrize("depth", [30, 300])
+def test_with_reads_too_short_to_span_both_near_regions_they_are_read_apart(
+    tmp_path: Path, depth: int, placement: str
+) -> None:
+    """Joined, B's region and the insertion's (8270-8304) need 57-base reads to span
+    them with READ_ANCHOR bases each side; no 50-base read does, and 8270-8300 went
+    unobserved (called R+16189). Read apart, B's deletion is read (review GG)."""
+    hap = replace(all_haplotypes("rcrs")["B4'5"], insertions=(INSERTION,))
+    path = _write(tmp_path / "s.bam", hap, depth, placement, slice(7900, 8700), 50)
+    profile = BAMAdapter().extract_profile(path)
+    assert [profile.get_allele(p) for p in B_DELETION] == ["-"] * len(B_DELETION)
 
 
 # H2a2a1g (16189C: a run of ten Cs, 16184-16193) with a private 16170-16186d: its
