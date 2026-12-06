@@ -175,12 +175,13 @@ INSERTION = (8299, "GATTACAGATTA")
 
 @pytest.mark.parametrize("placement", PLACEMENTS)
 @pytest.mark.parametrize("depth", [30, 300])
-def test_regions_near_but_apart_are_read_apart(tmp_path: Path, depth: int, placement: str) -> None:
-    """Read as one, the two indels are aligned together, and the alignment writes them as
-    their net change: three bases inserted after 8280 with B's 8281-8289 read as rCRS
-    (called R+16189). Read apart, each is read. Joining regions this close would give
-    reads an anchor past the first (A2af1b2 with a private 120-127d leaves none, and 93,
-    106 and 111 go unobserved), but a position read wrong is worse than one unobserved."""
+def test_an_insertion_just_3_of_b_s_deletion_leaves_both_read(
+    tmp_path: Path, depth: int, placement: str
+) -> None:
+    """Too close for a read to be anchored between them, the two regions are read as
+    one. Aligned together, the indels are written as their net change: three bases
+    inserted after 8280 with B's 8281-8289 read as rCRS (called R+16189). Spelled with
+    the indels the reads carry (``_spelled``), each is read."""
     hap = replace(all_haplotypes("rcrs")["B4'5"], insertions=(INSERTION,))
     profile = BAMAdapter().extract_profile(
         _write(tmp_path / "s.bam", hap, depth, placement, slice(7900, 8700))

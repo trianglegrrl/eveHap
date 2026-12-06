@@ -189,7 +189,10 @@ def rcrs_base(position: int) -> str:
     ("regions", "read", "too_wide"),
     [
         ([(100, 115), (120, 129)], [(100, 129)], []),  # near: read as one, 30 wide
-        ([(100, 115), (121, 130)], [(100, 115), (121, 130)], []),  # one would be 31 wide
+        ([(100, 115), (121, 130)], [(100, 115), (121, 130)], []),  # 5 apart: 31 wide joined
+        ([(100, 115), (120, 135)], [(100, 135)], []),  # 4 apart: no anchor between
+        ([(100, 120), (120, 140)], [(100, 140)], []),  # touching
+        ([(100, 110), (105, 140)], [], [(100, 140)]),  # joined with a wider one after it
         ([(100, 120), (110, 135)], [(100, 135)], []),  # overlapping: cannot be read apart
         ([(100, 129), (125, 154), (150, 165)], [], [(100, 165)]),  # overlapping, 66 wide
         ([(100, 140)], [], [(100, 140)]),  # one alone wider than the cap

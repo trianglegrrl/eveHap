@@ -12,7 +12,8 @@ Only an indel enough reads carry seeds a region (``MIN_INDEL_READS``, ``MIN_INDE
 of the reads spanning its region, which alone can tell it); one fewer reads carry is a
 sequencing error in them, whose other bases the pileup counts as before. Regions near
 each other that would join wider than ``MAX_REGION_WIDTH`` are read apart; overlapping
-ones are read as one up to ``JOINED_REGION_WIDTH``. A region too wide to read (one
+ones, and ones too close for a read to be anchored between them, are read as one up to
+``JOINED_REGION_WIDTH``, spelled with the indels the reads carry. A region too wide to read (one
 indel's wider than ``MAX_REGION_WIDTH``, or a joined one wider than
 ``JOINED_REGION_WIDTH``) is left to the pileup but for the positions its indels'
 placements disagree about, which are left unobserved: the pileup would read them as rCRS.
@@ -36,6 +37,7 @@ filtered insertion takes the read out of the vote at its anchor.
 from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass, field
+from itertools import combinations
 from typing import (
     TYPE_CHECKING,
     Callable,
@@ -53,7 +55,15 @@ import pysam
 from evehap.adapters.bam_insertion_evidence import MAX_REPEAT_UNIT, Segment
 from evehap.adapters.consensus import major_base
 from evehap.adapters.region_alleles import DELETED as DELETED_BASE
-from evehap.adapters.region_alleles import RegionAllele, read_allele
+from evehap.adapters.region_alleles import (
+    MATCH_SCORE,
+    MAX_GAPLESS_MISMATCHES,
+    MISMATCH_SCORE,
+    OPEN_GAP_SCORE,
+    Column,
+    RegionAllele,
+    read_allele,
+)
 from evehap.core.indels import deletion_footprint, insertion_footprint, right_align_insertion
 from evehap.core.roots import rcrs_sequence
 
@@ -99,11 +109,16 @@ MIN_INDEL_SHARE = 0.15
 #: with READ_ANCHOR bases each side, a 40-base stretch of a read, under the 50 bases of
 #: the shortest reads the reader is checked with
 MAX_REGION_WIDTH = 30
-#: Widest region read where regions overlap. Overlapping regions cannot be read apart
-#: (a read's sequence across one is cut by the other's indel), and the pileup cannot
-#: read them: B's 8281-8289d with a private 8296-8303d is 8270-8304, 35 wide. A read too
-#: short to span the joined region says nothing there, so the positions go unobserved
+#: Widest region read where regions overlap or are fewer than READ_ANCHOR positions
+#: apart. Such regions cannot be read apart (a read's sequence across one is cut by the
+#: other's indel, or has no anchor beyond it), and the pileup cannot read them: B's
+#: 8281-8289d with a private 8296-8303d is 8270-8304, 35 wide; with a private
+#: 8250-8268d, 8248-8293, 46 wide. A read too short to span the joined region says
+#: nothing there, so the positions go unobserved
 JOINED_REGION_WIDTH = 2 * MAX_REGION_WIDTH
+#: Most indels a region's major sequence is spelled with (``_spelled``: every subset
+#: of them is tried; a region rarely holds more than two)
+MAX_SPELLED_INDELS = 6
 # CIGAR operations (SAM specification)
 _MATCH_OPS = frozenset({0, 7, 8})  # M, =, X
 _INS, _DEL, _REF_SKIP = 1, 2, 3
@@ -212,17 +227,18 @@ def _repeated(bases: str, unit: str) -> int:
 
 
 def _merged(regions: Iterable[Region]) -> Tuple[List[Region], List[Region]]:
-    """(the regions to read, those too wide to read). Overlapping regions are one;
-    regions at most JOINED_REGION_GAP positions apart are one if no wider than
-    MAX_REGION_WIDTH, else read apart. A region is too wide to read if one of the
-    regions it joins is wider than MAX_REGION_WIDTH, or it is wider than
-    JOINED_REGION_WIDTH."""
+    """(the regions to read, those too wide to read). Regions that overlap or are
+    fewer than READ_ANCHOR positions apart are one: a read carrying both indels has too
+    few aligned bases between them to span either alone. Regions at most
+    JOINED_REGION_GAP positions apart are one if no wider than MAX_REGION_WIDTH, else
+    read apart. A region is too wide to read if one of the regions it joins is wider
+    than MAX_REGION_WIDTH, or it is wider than JOINED_REGION_WIDTH."""
     merged: List[Tuple[Region, int]] = []
     for low, high in sorted(regions):
         if merged and low <= merged[-1][0][1] + 1 + JOINED_REGION_GAP:
             (first, last), widest = merged[-1]
             joined = (first, max(high, last))
-            if low <= last or _width(joined) <= MAX_REGION_WIDTH:
+            if low <= last + READ_ANCHOR or _width(joined) <= MAX_REGION_WIDTH:
                 merged[-1] = (joined, max(widest, _width((low, high))))
                 continue
         merged.append(((low, high), _width((low, high))))
@@ -328,11 +344,11 @@ def _support_depths(
 
 def indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
-) -> Tuple[List[Region], Counter, Set[int]]:
+) -> Tuple[List[Region], Counter, Set[int], List[Event]]:
     """The regions to count again (1-based, merged), from the indels enough of the reads
     passing the read filters carry (``_is_supported``); the reference stretches those
-    reads align to, counted (``_segments``); and the 0-based positions to leave
-    unobserved in the regions too wide to read (``_unread``)."""
+    reads align to, counted (``_segments``); the 0-based positions to leave unobserved
+    in the regions too wide to read (``_unread``); and those indels."""
     lows: Dict[Event, Counter] = {}
     highs: Dict[Event, Counter] = {}
     carried: Counter = Counter()
@@ -359,7 +375,7 @@ def indel_regions(
     ]
     supported = [_widened(regions[event], expected) for event in kept]
     counted, dropped = _merged(supported)
-    return counted, segments, _unread(kept, supported, dropped)
+    return counted, segments, _unread(kept, supported, dropped), kept
 
 
 def _agreed(edges: Counter, reads: int) -> int:
@@ -529,19 +545,26 @@ def count_indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
 ) -> IndelCounts:
     """Each indel region counted from the reads that span it (see the module docstring)."""
-    regions, segments, unread = indel_regions(bam, contig, length, filters)
+    regions, segments, unread, events = indel_regions(bam, contig, length, filters)
     result = IndelCounts(regions=regions, segments=segments)
     for position in unread:
         result.counts[position] = [0] * len(ALLELES)
         result.end_distances[position] = [NO_READ] * len(ALLELES)
     reads = _region_reads(bam, contig, length, regions, filters)
     for region, keys in zip(regions, reads, strict=True):
-        _count_region(result, region, keys, filters)
+        _count_region(result, region, keys, filters, events)
     return result
 
 
-def _count_region(result: IndelCounts, region: Region, keys: Counter, filters: ReadFilters) -> None:
-    """Add the votes of the reads spanning ``region`` (by ``ReadKey``) to ``result``."""
+def _count_region(
+    result: IndelCounts,
+    region: Region,
+    keys: Counter,
+    filters: ReadFilters,
+    events: Sequence[Event],
+) -> None:
+    """Add the votes of the reads spanning ``region`` (by ``ReadKey``) to ``result``;
+    ``events``: the indels seeding regions (``indel_regions``)."""
     low, high = region
     for position in range(low - 1, high):
         result.counts[position] = [0] * len(ALLELES)
@@ -553,7 +576,8 @@ def _count_region(result: IndelCounts, region: Region, keys: Counter, filters: R
         by_sequence[sequence] += n
     major = min(by_sequence, key=lambda s: (-by_sequence[s], s))
     reference = rcrs_sequence()[low - 1 : high]
-    alleles = {s: read_allele(reference, major, s) for s in by_sequence}
+    spelled = _spelled(reference, low, major, events)
+    alleles = {s: read_allele(reference, major, s, spelled) for s in by_sequence}
     inserted = {key: _insertions(alleles[key[0]], key, low) for key in keys}
     anchors = sorted({a for votes in inserted.values() for a in votes})
     for anchor in anchors:
@@ -567,6 +591,77 @@ def _count_region(result: IndelCounts, region: Region, keys: Counter, filters: R
             else:
                 result.insertions[anchor][vote] += n
     _drop_errors(result, region, anchors)
+
+
+def _spelled(
+    reference: str, low: int, major: str, events: Sequence[Event]
+) -> Optional[Tuple[Column, ...]]:
+    """In a region wider than MAX_REGION_WIDTH (regions joined because they overlap or
+    are too close to be read apart), the major's alignment to the region's rCRS bases
+    (``reference``, from ``low``) as the indels the reads carry spell it: of the sets of
+    at most MAX_SPELLED_INDELS of those placed in the region that give the major's length
+    with at most MAX_GAPLESS_MISMATCHES other bases, the one an aligner would score best
+    (each indel costs OPEN_GAP_SCORE, each mismatch MISMATCH_SCORE less a match).
+    Aligned together, the indels may be written as one gap and a mismatch (B's
+    8281-8289d with a private 8250-8268d as 8251-8278d and 8279C), though each read wrote
+    them apart. None (the aligner's alignment, as FASTA's: ``read_allele``) if no set
+    gives the major, or in a narrower region (every tree cluster's, read as FASTA
+    reads it and put in the tree's notation by ``evehap.core.tree_spellings``)."""
+    high = low + len(reference) - 1
+    inside = [e for e in events if _placed_in(e, low, high)]
+    if len(reference) <= MAX_REGION_WIDTH or len(inside) > MAX_SPELLED_INDELS:
+        return None
+    best: Optional[Tuple[float, Tuple[Column, ...]]] = None
+    for count in range(len(inside) + 1):
+        for chosen in combinations(inside, count):
+            applied = _applied(reference, low, chosen)
+            if applied is None or len(applied[1]) != len(major):
+                continue
+            columns, shown = applied
+            mismatches = sum(a != b for a, b in zip(shown, major, strict=True))
+            cost = -OPEN_GAP_SCORE * count + (MATCH_SCORE - MISMATCH_SCORE) * mismatches
+            if mismatches <= MAX_GAPLESS_MISMATCHES and (best is None or cost < best[0]):
+                best = cost, columns
+    return None if best is None else best[1]
+
+
+def _placed_in(event: Event, low: int, high: int) -> bool:
+    """Whether the indel's 3'-most placement is in the region ``low..high``."""
+    kind, at, bases = event
+    if kind == "-":
+        return low <= at - len(bases) + 1 and at <= high
+    return low - 1 <= at <= high
+
+
+def _applied(
+    reference: str, low: int, chosen: Sequence[Event]
+) -> Optional[Tuple[Tuple[Column, ...], str]]:
+    """The region's rCRS bases with the ``chosen`` indels at their 3'-most placements:
+    their alignment to the bases that gives, and those bases; None if two indels meet."""
+    deleted: Set[int] = set()
+    inserted: Dict[int, str] = {}
+    for kind, at, bases in chosen:
+        if kind == "-":
+            span = set(range(at - len(bases) + 1 - low, at + 1 - low))
+            if span & deleted:
+                return None
+            deleted |= span
+        elif at - low in inserted:
+            return None
+        else:
+            inserted[at - low] = bases
+    columns: List[Column] = []
+    shown: List[str] = []
+    for offset in range(-1, len(reference)):
+        if offset in deleted:
+            columns.append((offset, None))
+        elif offset >= 0:
+            columns.append((offset, len(shown)))
+            shown.append(reference[offset])
+        for base in inserted.get(offset, ""):
+            columns.append((None, len(shown)))
+            shown.append(base)
+    return tuple(columns), "".join(shown)
 
 
 def _drop_errors(result: IndelCounts, region: Region, anchors: Iterable[int]) -> None:

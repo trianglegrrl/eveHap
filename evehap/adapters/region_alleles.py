@@ -297,10 +297,18 @@ class _Reading:
         self.insertion(extra[len(deleted) :])
 
 
-def read_allele(reference: str, major: str, sequence: str) -> RegionAllele:
+def read_allele(
+    reference: str,
+    major: str,
+    sequence: str,
+    major_columns: Optional[Sequence[Column]] = None,
+) -> RegionAllele:
     """``sequence`` read against the region's rCRS bases ``reference`` through the
-    region's major sequence (see the module docstring)."""
-    against_reference = align(reference, major, as_fasta=True)
+    region's major sequence (see the module docstring); ``major_columns``: the major's
+    alignment to ``reference``, if known (else the aligner's, as FASTA's)."""
+    against_reference = (
+        tuple(major_columns) if major_columns is not None else align(reference, major, True)
+    )
     shape = _major_shape(reference, major, against_reference)
     at, before = _against_major(major, sequence, shape)
     reading = _Reading(sequence, [], {})
