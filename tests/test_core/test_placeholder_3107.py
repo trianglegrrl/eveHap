@@ -32,7 +32,7 @@ from evehap.core.hotspots import HOTSPOT_WARNING
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from tests.truth.bam_writer import write_bam
-from tests.truth.haplotype import Haplotype, all_haplotypes
+from tests.truth.haplotype import Haplotype, all_haplotypes, rcrs_sequence
 from tests.truth.writers import write_fasta, write_hsd, write_indexed_vcf
 
 PLACEHOLDER = 3107
@@ -133,3 +133,25 @@ def test_a_base_at_3107_is_unobserved_and_the_run_s_insertion_unknown(base: str)
     assert PLACEHOLDER in read.unobserved_positions
     assert read.inserted_bases(anchor) is None
     assert read.inserted_bases(3109 + 3106 - anchor) == ""
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_a_base_at_3107_does_not_count_as_coverage(full: bool) -> None:
+    """Left unobserved, 3107 is not covered: a sample observed everywhere but at 3107
+    covers 16568 positions of 16569, with or without a base there."""
+    covered = []
+    for base in (None, "T"):
+        profile = AlleleProfile(sample_id="s", source_format="FASTA")
+        profile.observes_insertions = True
+        profile.assumes_full_coverage = full
+        for position, ref in enumerate(rcrs_sequence(), 1):
+            if position != PLACEHOLDER:
+                profile.add_observation(AlleleObservation(position, ref, {ref: 1.0}))
+        if base is not None:
+            profile.add_observation(AlleleObservation(PLACEHOLDER, "N", {base: 1.0}))
+        else:
+            profile.mark_unobserved(PLACEHOLDER)
+        read = _classifier().read_in_tree_notation(profile)
+        assert PLACEHOLDER not in read.covered_positions
+        covered.append(read.coverage_fraction())
+    assert covered == [16568 / 16569] * 2

@@ -239,7 +239,7 @@ def read_in_tree_notation(
 
 def read_placeholder_base(profile: AlleleProfile, reference: str) -> AlleleProfile:
     """``profile`` with a base called at a placeholder of ``reference`` (rCRS's ``N`` at
-    3107, which no molecule has) left unobserved, and the insertion where the base
+    3107, which no molecule has) left unobserved and not covered, and the insertion where the base
     would be stored if it were one (its 3'-most placement in the reference without the
     placeholder: 3109.1T for a T, 3106.1C for a C) unknown. The same profile if there
     is none, or the site is heteroplasmic (unobserved already).
@@ -252,6 +252,7 @@ def read_placeholder_base(profile: AlleleProfile, reference: str) -> AlleleProfi
     L3*'s 3109.1T: H2a2a1, rCRS without the ``N``, was called L3 from all four input
     formats and every sample warned of a hotspot at 3107."""
     observations = dict(profile.observations)
+    covered = set(profile.covered_positions)
     unobserved = set(profile.unobserved_positions)
     unknown = set(profile.unknown_insertions)
     for position in [p for p, base in enumerate(reference, 1) if base == PLACEHOLDER]:
@@ -264,13 +265,17 @@ def read_placeholder_base(profile: AlleleProfile, reference: str) -> AlleleProfi
         anchor, _ = right_align_insertion(position - 1, observation.major_allele, without)
         anchor += anchor >= position
         del observations[position]
+        covered.discard(position)
         unobserved.add(position)
         if anchor not in profile.insertions:
             unknown.add(anchor)
     if observations == profile.observations:
         return profile
     return profile.copy_with(
-        observations=observations, unobserved_positions=unobserved, unknown_insertions=unknown
+        observations=observations,
+        covered_positions=covered,
+        unobserved_positions=unobserved,
+        unknown_insertions=unknown,
     )
 
 
