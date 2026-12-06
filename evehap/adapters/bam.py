@@ -147,6 +147,18 @@ def _ref_allele(ref_seq: Optional[str], pos_0based: int) -> str:
     return base if base in "ACGT" else "N"
 
 
+def _consensus(counts: Sequence[Sequence[int]]) -> str:
+    """The commonest base at each position of the pileup's (A, C, G, T) counts, rCRS's
+    where no read shows one (the first of a tie)."""
+    reference = _load_rcrs_sequence().upper()
+    bases = []
+    for position, site in enumerate(counts):
+        best = max(range(len(BASE_INDEX)), key=lambda k: site[k])
+        fallback = reference[position] if position < len(reference) else "N"
+        bases.append("ACGT"[best] if site[best] else fallback)
+    return "".join(bases)
+
+
 class Thresholds(NamedTuple):
     """Base and mapping quality a base and its read need to be counted."""
 
@@ -341,7 +353,10 @@ class BAMAdapter(InputAdapter):
                     profile.metadata[DAMAGE_MASKED_BASES] = masked
             else:
                 counts, distances = _count_coverage(bam, mt_contig, mt_length, thresholds), None
-            indels = self._count_indels(bam, mt_contig, mt_length, thresholds, damage_filter)
+            consensus = _consensus(counts)
+            indels = self._count_indels(
+                bam, mt_contig, mt_length, thresholds, damage_filter, consensus
+            )
             self._add_sites(profile, counts, ref_seq, distances, indels)
         return profile
 
@@ -390,13 +405,16 @@ class BAMAdapter(InputAdapter):
         length: int,
         thresholds: Thresholds,
         damage_filter: Optional["DamageFilter"],
+        consensus: str,
     ) -> IndelCounts:
-        """The indel regions counted from the reads (``evehap.adapters.bam_indels``)."""
+        """The indel regions counted from the reads (``evehap.adapters.bam_indels``),
+        ``consensus`` the sample's bases by the pileup (``_consensus``)."""
         filters = ReadFilters(
             is_vote=lambda read: _is_vote(read, thresholds.mapping),
             min_base_quality=thresholds.base,
             read_end_length=self.read_end_length if self.filter_read_ends else None,
             damage_filter=damage_filter,
+            consensus=consensus,
         )
         try:
             return count_indel_regions(bam, contig, length, filters)

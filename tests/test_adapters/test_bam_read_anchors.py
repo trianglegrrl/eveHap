@@ -17,6 +17,8 @@ import pytest
 
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.bam_indels import READ_ANCHOR
+from evehap.adapters.fasta import FASTAAdapter
+from evehap.cli import TREE_TYPES
 from tests.test_adapters.test_bam_indel_alleles import (
     READ_LENGTH,
     _call,
@@ -29,7 +31,7 @@ from tests.test_adapters.test_bam_indel_alleles import (
 )
 from tests.test_adapters.test_bam_indels import _manual
 from tests.truth.bam_writer import Column, _header, _trim, _write_read
-from tests.truth.haplotype import rcrs_sequence
+from tests.truth.haplotype import Haplotype, rcrs_sequence
 
 # How close to a read end an aligner writes an indel as mismatches here
 NEAR_END = 5
@@ -176,3 +178,33 @@ def test_a_deletion_near_the_origin_is_read_from_reads_clipped_across_it(
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "o.bam", [read] * 10))
     assert profile.get_allele(deleted) == "-"
     assert profile.heteroplasmic_sites == {}
+
+
+# Review BB M3: a sample deleting 16187 and inserting T after 16193 has the length of
+# rCRS there (16184-16195 reads CCCCTCCCCTA, FASTA: 16188T, 16189C, 16193T)
+RUN_SAMPLE = Haplotype("s", (), (16187,), ((16193, "T"),), ())
+# Where its reads start (0-based): most across the run, some misaligned from 16178
+SPANNING_STARTS = range(16100, 16180, 5)
+MISALIGNED_START = 16177
+
+
+@pytest.mark.parametrize("misaligned", [3, 4, 5])
+def test_a_read_anchored_inside_the_run_says_nothing_about_the_region(
+    tmp_path: Path, misaligned: int
+):
+    """The aligner clipped a read's first 6 bases and wrote it from 16185 with the T
+    inserted after 16193 (``6S9M1I66M``): its 9 aligned bases before the insertion lie
+    in the run of Cs, and 16188-16189 there are not the molecule's. Such reads, enough
+    of them to read the insertion's region, are not counted for it: the region is
+    widened across the run, so they are not anchored beyond it."""
+    sample = RUN_SAMPLE.sequence()
+    plain = [(s, [(0, 120)], sample[s : s + 120]) for s in SPANNING_STARTS]
+    bases = sample[MISALIGNED_START : MISALIGNED_START + 82]
+    wrong = (16184, [(4, 6), (0, 9), (1, 1), (0, 66)], bases)
+    profile = BAMAdapter().extract_profile(
+        _manual(tmp_path / "m.bam", plain + [wrong] * misaligned)
+    )
+    reference = str(TREE_TYPES["rcrs"]["reference"])
+    fasta = FASTAAdapter(reference_path=reference)._profile("s", sample)
+    shown = [(p, profile.get_allele(p), profile.inserted_bases(p)) for p in range(16180, 16200)]
+    assert shown == [(p, fasta.get_allele(p), fasta.inserted_bases(p)) for p in range(16180, 16200)]

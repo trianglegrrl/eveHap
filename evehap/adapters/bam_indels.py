@@ -46,7 +46,7 @@ from typing import (
 
 import pysam
 
-from evehap.adapters.bam_insertion_evidence import Segment
+from evehap.adapters.bam_insertion_evidence import MAX_REPEAT_UNIT, Segment
 from evehap.adapters.consensus import major_base
 from evehap.adapters.region_alleles import DELETED as DELETED_BASE
 from evehap.adapters.region_alleles import RegionAllele, read_allele
@@ -119,6 +119,13 @@ class ReadFilters:
     min_base_quality: int
     read_end_length: Optional[int] = None
     damage_filter: Optional["DamageFilter"] = None
+    #: The sample's base at each 0-based position by the pileup (its commonest; rCRS's
+    #: where no read shows one); None: rCRS. A region is widened across its runs
+    consensus: Optional[str] = None
+
+    def expected(self) -> str:
+        """The sample's bases by the pileup (``consensus``), or rCRS."""
+        return self.consensus if self.consensus is not None else rcrs_sequence()
 
     @property
     def per_read(self) -> bool:
@@ -254,12 +261,38 @@ def indel_regions(
                 seen = regions.get(event, (low, high))
                 regions[event] = (min(low, seen[0]), max(high, seen[1]))
     depths = _depths(segments, length)
+    expected = filters.expected()
     supported = [
-        region
+        _widened(region, expected)
         for event, region in regions.items()
         if _is_supported(carried[event], depths[min(max(event[1], 1), length) - 1])
     ]
     return _merged(supported), segments
+
+
+def _widened(region: Region, sample: str) -> Region:
+    """The region widened, if an edge continues a repeat of the sample's (a unit of 1
+    to MAX_REPEAT_UNIT bases repeated at least once more), across it and one position
+    more. A read misaligned in a run shows the run's bases shifted: anchored inside the
+    run, it would count (review BB M3)."""
+    low, high = region[0] - 1, region[1] - 1
+    first = min(_repeat_end(sample, low, unit, -1) for unit in range(1, MAX_REPEAT_UNIT + 1))
+    last = max(_repeat_end(sample, high, unit, 1) for unit in range(1, MAX_REPEAT_UNIT + 1))
+    first = max(first - 1, 0) if first < low else low
+    last = min(last + 1, len(sample) - 1) if last > high else high
+    return first + 1, last + 1
+
+
+def _repeat_end(sample: str, edge: int, unit: int, step: int) -> int:
+    """The 0-based position past ``edge`` (``step`` -1: before it, 1: after it) the
+    bases ``unit`` apart continue the same to, if at least ``unit`` of them; else
+    ``edge``."""
+    at = edge
+    while 0 <= at + step < len(sample) and 0 <= at + step + unit * -step < len(sample):
+        if sample[at + step] != sample[at + step - unit * step]:
+            break
+        at += step
+    return at if abs(at - edge) >= unit else edge
 
 
 def _segments(start: int, ops: List[Tuple[int, int]]) -> List[Segment]:

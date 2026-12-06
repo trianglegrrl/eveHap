@@ -282,15 +282,18 @@ def test_a_tie_between_two_sequences_reads_the_same_whichever_comes_first(tmp_pa
     assert one.unknown_insertions & set(range(3280, 3301)) == {3293}
 
 
-def test_an_anchor_inside_a_region_is_read_from_the_region(tmp_path: Path):
-    """Reads from 304 carry an A inserted after 310: the region around it (309-312)
-    holds anchor 309, the last C of 303-309, whose window runs from 302. The reads
-    span the region by READ_ANCHOR bases, so they show that 309 has no C more; the
+@pytest.mark.parametrize(("first", "shown"), [(296, ("A", "")), (304, (None, None))])
+def test_an_anchor_inside_a_region_is_read_from_the_region(
+    tmp_path: Path, first: int, shown: tuple
+):
+    """Reads carry an A inserted after 310: the region around it (309-312) holds
+    anchor 309, the last C of 303-309, and is widened across that run (302-312). Reads
+    from 296 span it by READ_ANCHOR bases, so they show that 309 has no C more; the
     window check, for anchors outside regions, must not make it unknown (review Z
-    mutant M9)."""
+    mutant M9). Reads from 304 start inside the run, so they cannot tell its length:
+    both anchors are unknown (review BB M3)."""
     hap = _hap(insertions=[(310, "A")])
     profile = BAMAdapter().extract_profile(
-        _write(tmp_path / "a.bam", [(hap, 304, READ_LENGTH)] * 6)
+        _write(tmp_path / "a.bam", [(hap, first, READ_LENGTH)] * 6)
     )
-    assert profile.inserted_bases(310) == "A"
-    assert profile.inserted_bases(309) == ""
+    assert (profile.inserted_bases(310), profile.inserted_bases(309)) == shown
