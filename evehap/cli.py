@@ -86,6 +86,11 @@ DEFAULT_TREE_TYPE = "rcrs"
 #: Added to the error of a tree that is not JSON and cannot be read
 TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
 
+#: What reading an XML tree for ``info`` raises for a file that is not one: load_xml
+#: says what is wrong as a ValueError (not XML, another root, a bad name or poly); a
+#: KeyError or OSError from a file it cannot otherwise read
+TREE_INFO_ERRORS = (ValueError, KeyError, OSError)
+
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
 #: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)
 REFERENCE_ERRORS = (OSError, ValueError, IndexError)
@@ -517,7 +522,13 @@ def info(input_file: str, reference: Optional[str]) -> None:
         click.echo(f"Error reading file: {as_typed_line(input_file)}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
     if path.suffix.lower() == ".xml":
-        _tree_info(path)
+        try:
+            tree = Phylotree.load(input_file)
+        except TREE_INFO_ERRORS as e:  # not a tree (review-cc: this was a traceback)
+            reason = as_typed_line(f"{input_file}: {e}")
+            click.echo(f"Error reading file: {reason}; {TREE_FORMATS_HINT}", err=True)
+            sys.exit(EXIT_INPUT_FAILED)
+        _tree_info(path, tree)
         return
     fmt = detect_format(input_file)
 
@@ -577,9 +588,9 @@ def _sample_count(adapter: Any, fmt: str, input_file: str) -> int:
     return sum(1 for _ in adapter.extract_profiles(input_file))
 
 
-def _tree_info(path: Path) -> None:
-    """Print a PhyloTree XML file's metadata: size, root, polys and their oddities."""
-    tree = Phylotree.load(str(path))
+def _tree_info(path: Path, tree: Phylotree) -> None:
+    """Print a PhyloTree XML file's metadata (``tree``, read from ``path``): size, root,
+    polys and their oddities."""
     root = tree.polarity.root if tree.polarity else ""
     names = {rcrs_sequence(): "rCRS", rsrs_root_sequence(): "RSRS"}
     click.echo(f"File: {as_typed_line(path.name)}")

@@ -226,3 +226,40 @@ def test_a_missing_tree_path_gets_no_tree_type_hint(tmp_path: Path, hsd: Path) -
     result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(missing)])
     assert result.exit_code == 3, result.output
     assert result.stderr.strip() == f"Error: Tree file not found: {missing}"
+
+
+#: XML files that are not trees: no <phylotree> root, not XML, and a node named with a
+#: right-to-left override (refused, and written out in the message)
+NOT_TREES = {
+    "other-root": "<x/>",
+    "not-xml": "not xml at all",
+    "rlo-name": '<phylotree><haplogroup name="H‮1"/></phylotree>',
+}
+
+
+@pytest.mark.parametrize("case", sorted(NOT_TREES))
+def test_info_on_an_xml_that_is_not_a_tree_says_so_in_one_line(tmp_path: Path, case: str) -> None:
+    """Review CC: ``info`` printed a traceback (ValueError from load_xml)."""
+    tree = tmp_path / f"bad‮{case}.xml"
+    tree.write_text(NOT_TREES[case], encoding="utf-8")
+    result = CliRunner().invoke(main, ["info", str(tree)])
+    assert result.exit_code == 1, result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    lines = result.stderr.strip().splitlines()
+    assert len(lines) == 1, result.stderr
+    assert lines[0].startswith(f"Error reading file: {tmp_path}/bad\\u202e{case}.xml: ")
+    assert "‮" not in result.output + result.stderr
+
+
+@pytest.mark.parametrize("case", sorted(NOT_TREES))
+def test_the_same_xml_is_refused_by_classify_tree_and_damage(
+    tmp_path: Path, hsd: Path, case: str
+) -> None:
+    tree = tmp_path / f"{case}.xml"
+    tree.write_text(NOT_TREES[case], encoding="utf-8")
+    classify = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(tree)])
+    assert classify.exit_code == 3, classify.output
+    assert len(classify.stderr.strip().splitlines()) == 1, classify.stderr
+    damage = CliRunner().invoke(main, ["damage", str(tree)])
+    assert damage.exit_code == 1, damage.output
+    assert damage.exception is None or isinstance(damage.exception, SystemExit)
