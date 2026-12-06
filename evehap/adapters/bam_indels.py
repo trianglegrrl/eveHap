@@ -333,7 +333,8 @@ def indel_regions(
     passing the read filters carry (``_is_supported``); the reference stretches those
     reads align to, counted (``_segments``); and the 0-based positions to leave
     unobserved in the regions too wide to read (``_unread``)."""
-    regions: Dict[Event, Region] = {}
+    lows: Dict[Event, Counter] = {}
+    highs: Dict[Event, Counter] = {}
     carried: Counter = Counter()
     segments: Counter = Counter()
     for read in bam.fetch(contig, 0, length):
@@ -345,8 +346,12 @@ def indel_regions(
             own = dict(_event_regions(read, length))
             carried.update(own.keys())
             for event, (low, high) in own.items():
-                seen = regions.get(event, (low, high))
-                regions[event] = (min(low, seen[0]), max(high, seen[1]))
+                lows.setdefault(event, Counter())[-low] += 1
+                highs.setdefault(event, Counter())[high] += 1
+    regions = {
+        event: (-_agreed(lows[event], carried[event]), _agreed(highs[event], carried[event]))
+        for event in carried
+    }
     spans = _support_depths(segments, length, regions)
     expected = filters.expected()
     kept = [
@@ -355,6 +360,19 @@ def indel_regions(
     supported = [_widened(regions[event], expected) for event in kept]
     counted, dropped = _merged(supported)
     return counted, segments, _unread(kept, supported, dropped)
+
+
+def _agreed(edges: Counter, reads: int) -> int:
+    """The furthest an indel's region reaches on one side (``edges``: its reads' own
+    edges, larger further) that enough of its ``reads`` reach (``_is_supported``): a
+    run one read shows beside an indel by its errors does not widen the region. The
+    nearest edge if none is."""
+    reaching = 0
+    for edge in sorted(edges, reverse=True):
+        reaching += edges[edge]
+        if _is_supported(reaching, reads):
+            return int(edge)
+    return int(min(edges))
 
 
 def _widened(region: Region, sample: str) -> Region:

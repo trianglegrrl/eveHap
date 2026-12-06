@@ -23,7 +23,14 @@ import pysam
 import pytest
 
 from evehap.adapters.bam import BAMAdapter
-from evehap.adapters.bam_indels import JOINED_REGION_WIDTH, MAX_REGION_WIDTH, _merged, _widened
+from evehap.adapters.bam_indels import (
+    JOINED_REGION_WIDTH,
+    MAX_REGION_WIDTH,
+    ReadFilters,
+    _merged,
+    _widened,
+    indel_regions,
+)
 from evehap.core.profile import AlleleProfile
 from tests.test_adapters.test_bam_indels import _manual
 from tests.truth.bam_writer import (
@@ -33,7 +40,7 @@ from tests.truth.bam_writer import (
     alignment_columns,
     left_aligned_columns,
 )
-from tests.truth.haplotype import Haplotype, all_haplotypes
+from tests.truth.haplotype import Haplotype, all_haplotypes, rcrs_sequence
 
 # The stretch of rCRS the reads cover (1-based, inclusive), and their length
 FIRST, LAST = 1000, 1600
@@ -250,3 +257,30 @@ def test_a_region_is_widened_across_a_run_at_either_edge(
     in it counted for the region, and M1a1d (RSRS tree, long reads at depth 30) was
     called M1a1+16093; no test failed."""
     assert _widened(region, sample) == widened
+
+
+def _gg_reads(errors: int) -> list:
+    """Twenty reads deleting 3001-3002 (GG, between A and A), ``errors`` of them with
+    3003-3008 misread as GGGGGG: the deleted GG then seems to repeat 3' of it."""
+    reference = rcrs_sequence()
+    reads = []
+    for k in range(20):
+        after = reference[3002:3062]
+        if k < errors:
+            after = "GGGGGG" + after[6:]
+        start = 2940 + k
+        reads.append((start, [(0, 3000 - start), (2, 2), (0, 60)], reference[start:3000] + after))
+    return reads
+
+
+def test_one_read_s_errors_do_not_widen_an_indel_s_region(tmp_path: Path) -> None:
+    """A read's own run beside an indel widens its region, but only where enough of the
+    reads carrying the indel show it (``_is_supported``). Read errors in one read in
+    20000 widened 16195-16200d's region at d20000 past MAX_REGION_WIDTH, and 23
+    positions went unobserved (review GG)."""
+    filters = ReadFilters(lambda _: True, 0)
+    regions = []
+    for errors in (0, 1):
+        with pysam.AlignmentFile(_manual(tmp_path / f"{errors}.bam", _gg_reads(errors))) as bam:
+            regions.append(indel_regions(bam, "chrM", 16569, filters)[0])
+    assert regions[1] == regions[0] == [(2999, 3004)]
