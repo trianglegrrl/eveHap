@@ -277,9 +277,9 @@ def indel_regions(
             continue
         segments.update(_segments(read.reference_start, ops))
         if any(op in _INDEL_OPS for op, _ in ops):
-            events = dict(_event_regions(read, length))
-            carried.update(events.keys())
-            for event, (low, high) in events.items():
+            own = dict(_event_regions(read, length))
+            carried.update(own.keys())
+            for event, (low, high) in own.items():
                 seen = regions.get(event, (low, high))
                 regions[event] = (min(low, seen[0]), max(high, seen[1]))
     events = list(regions)
