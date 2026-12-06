@@ -223,3 +223,25 @@ def test_a_tree_nested_too_deeply_is_said_as_tree_says_it(
     assert result.exit_code == 1, result.output
     assert "mitoLeaf tree" in result.stderr
     assert ": the JSON is nested too deeply to read" in result.stderr
+
+
+def test_check_updates_reads_each_saved_metadata_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """review-aa: a 300 MB ``.meta`` was read twice (651 MB of memory)."""
+    (tmp_path / "rCRS.fasta").write_bytes(FASTA)
+    (tmp_path / ".rCRS.fasta.meta").write_text('{"etag": "a"}')
+    read = []
+    real = downloads._read_metadata
+
+    def counted(dest: Path) -> tuple:
+        read.append(dest.name)
+        return real(dest)
+
+    monkeypatch.setattr(downloads, "_read_metadata", counted)
+    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {"etag": "a"})
+    args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--check-updates"]
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, result.output
+    assert "✓ rcrs: Up to date" in result.output
+    assert read == ["rCRS.fasta"]

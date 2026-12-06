@@ -499,7 +499,12 @@ def _read_metadata(dest: Path) -> Tuple[Dict[str, Any], Optional[str]]:
 
 def _check_update_available(dest: Path, url: str) -> bool:
     """Check if remote file is newer than local."""
-    local_meta = _load_metadata(dest)
+    return _update_available(_load_metadata(dest), url)
+
+
+def _update_available(local_meta: Dict[str, Any], url: str) -> bool:
+    """Whether the file at ``url`` differs from the one ``local_meta`` describes (saved
+    metadata, read once: review-aa); True if there is none."""
     if not local_meta:
         return True  # No metadata = needs download
 
@@ -670,7 +675,7 @@ def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, out
     updates_available = []
     for name, info in resources.items():
         dest = download_dir / info["filename"]
-        unreadable = _read_metadata(dest)[1]
+        local_meta, unreadable = _read_metadata(dest)
         if unreadable is not None:
             click.echo(
                 f"  ! {name}: its saved metadata cannot be read ({unreadable}); taken as missing",
@@ -679,7 +684,7 @@ def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, out
         if not dest.exists():
             click.echo(f"  ✗ {name}: Not downloaded")
             updates_available.append(name)
-        elif _check_update_available(dest, info["url"]):
+        elif _update_available(local_meta, info["url"]):
             click.echo(f"  ↑ {name}: Update available")
             updates_available.append(name)
         else:
