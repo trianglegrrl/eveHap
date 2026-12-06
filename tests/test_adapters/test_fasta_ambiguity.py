@@ -84,3 +84,48 @@ def test_a_code_at_a_site_off_the_tree_is_not_an_extra_mutation(tmp_path: Path) 
     row = _classify(tmp_path, {SITE: "M"})
     assert row["haplogroup"] == "J1c2"
     assert row["extra_mutations"] == []
+
+
+# --- a code beside a deletion (review-ee A1) ---
+
+#: Codes holding A, rCRS's base at 248 and 249 (a homopolymer AA)
+CODES_HOLDING_A = [code for code in AMBIGUITY_CODES if "A" in IUPAC_CODES[code]]
+
+
+@pytest.mark.parametrize("code", CODES_HOLDING_A + [c.lower() for c in CODES_HOLDING_A])
+def test_a_code_written_for_two_bases_of_a_homopolymer_is_not_read_as_a_base(code: str) -> None:
+    """rCRS with 248-249 (AA) written as one code: the deletion was placed first and moved
+    3' across the code, whose alphabetically first base is A, so the code was read as
+    248A, a plain reference call, and no mixed site was left. The code is placed as a
+    mixed site before the deletion moves, so the deletion stops beside it."""
+    profile = _profile(REF[:247] + code + REF[249:])
+    sites = {248, 249}
+    assert all(profile.called_allele(p, REF) in (None, "-") for p in sites)
+    assert len(sites & set(profile.heteroplasmic_sites)) == 1
+    assert sum(profile.called_allele(p, REF) == "-" for p in sites) == 1
+
+
+@pytest.mark.parametrize("code", CODES_HOLDING_A)
+def test_a_pre_aligned_deletion_does_not_move_across_a_code(code: str) -> None:
+    """Gapped and of rCRS length (the naive reading): 248 deleted, 249 a code holding A.
+    The deletion moved across the code to 249 and 248 was read as A."""
+    profile = _profile(REF[:247] + "-" + code + REF[249:])
+    assert profile.called_allele(248, REF) == "-"
+    assert 249 not in profile.observations
+    assert set(profile.heteroplasmic_sites[249].alleles) == set(IUPAC_CODES[code])
+
+
+def test_a_code_after_a_deletion_is_reported_not_read_as_the_reference(tmp_path: Path) -> None:
+    """M2a2 (8502G, rCRS 8501-8502 AA) with 8501 deleted and 8502 written R: read as
+    8502d with 8502G missing and no HETEROPLASMY. Now 8501d, 8502 unobserved, as with N."""
+    sequence = haplotype("rcrs", "M2a2").sequence()
+    assert REF[8500:8502] == "AA" and sequence[8501] == "G"
+    edited = sequence[:8500] + "R" + sequence[8502:]
+    fasta = write_fasta(tmp_path / "s.fasta", [("s", edited)])
+    result = CliRunner().invoke(main, ["classify", str(fasta), "--output-format", "json", "-q"])
+    assert result.exit_code == 0, result.output
+    row = json.loads(result.stdout)[0]
+    assert row["haplogroup"] == "M2a2"
+    assert "8502G" not in row["missing_mutations"]
+    assert "8502d" not in row["extra_mutations"]
+    assert "HETEROPLASMY" in row["warnings"]

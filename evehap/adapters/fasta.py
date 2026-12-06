@@ -293,7 +293,7 @@ class FASTAAdapter(InputAdapter):
         profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
         # The alignment shows every inserted base, so no insertion means none
         profile.observes_insertions = True
-        aligned = right_align_deleted(observed, rcrs_sequence()).values()
+        aligned = _placed_deletions(observed)
         _add_calls(profile, [obs for obs in aligned if obs.position not in margins])
         length = len(aligned_ref) - aligned_ref.count("-")
         _add_insertions(profile, inserted, margins, length, unknown)
@@ -401,7 +401,7 @@ class FASTAAdapter(InputAdapter):
                 source=self.format_name,
             )
 
-        _add_calls(profile, right_align_deleted(observed, rcrs_sequence()).values())
+        _add_calls(profile, _placed_deletions(observed))
         return profile
 
     def extract_profile(
@@ -691,6 +691,14 @@ def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
     if not resolved:
         return None
     return dict.fromkeys(resolved, 1.0 / len(resolved))
+
+
+def _placed_deletions(observed: Dict[int, AlleleObservation]) -> Iterable[AlleleObservation]:
+    """``observed`` with its deletions at their 3'-most placement. An ambiguity code is a
+    mixed site, unobserved, before the deletions move: one moved across it read it as its
+    first base, rCRS's, and lost the site (review-ee A1: 248-249 AA written R read 248A)."""
+    mixed = {position for position, obs in observed.items() if len(obs.alleles) > 1}
+    return right_align_deleted(observed, rcrs_sequence(), unobserved=mixed).values()
 
 
 def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]) -> None:
