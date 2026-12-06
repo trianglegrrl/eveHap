@@ -293,3 +293,26 @@ def test_a_sample_named_twice_in_a_gzipped_vcf_is_named(tmp_path: Path) -> None:
 def test_a_file_system_error_reads_as_its_reason() -> None:
     error = PermissionError(errno.EACCES, "Permission denied", "/data/x.hsd")
     assert file_error_reason(error) == "cannot be read: Permission denied"
+
+
+@pytest.mark.parametrize("genotype", ["-1", "x", "1/x", "-1/0", "1/", "", "1 ", "1e0"])
+def test_a_genotype_htslib_cannot_read_names_its_line_and_sample(
+    tmp_path: Path, capfd: pytest.CaptureFixture, genotype: str
+) -> None:
+    """review-aa: GT ``-1`` or ``x`` said only that a record cannot be read."""
+    path = tmp_path / "gt.vcf"
+    bad = f"chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT:DP\t1:5\t{genotype}:5\t1:5\t1:5\t1:5\n"
+    path.write_text(HEAD + COLUMNS + FIVE_SAMPLES + GOOD_RECORD + bad)
+    result, rows, htslib = _classify(path, capfd)
+    assert result.exit_code == 1
+    error = rows[0]["error"]
+    assert f"line 6 (chrM:263): sample 'S2' has GT {genotype!r}, not a genotype" in error
+    assert "[E::" not in htslib
+
+
+@pytest.mark.parametrize("genotype", ["0/1", "1|0", ".", "./.", ".|1", "01", "+1", "1/2/3"])
+def test_a_genotype_htslib_reads_is_no_fault(tmp_path: Path, genotype: str) -> None:
+    path = tmp_path / "gt.vcf"
+    bad = f"chrM\t263\t.\tA\tG,C\t.\tPASS\t.\tGT\t1\t{genotype}\t1\t1\t1\n"
+    path.write_text(HEAD + COLUMNS + FIVE_SAMPLES + GOOD_RECORD + bad)
+    assert record_fault(str(path)) is None

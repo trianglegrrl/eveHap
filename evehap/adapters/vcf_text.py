@@ -11,6 +11,7 @@ meets one (``undeclared_formats``).
 """
 
 import gzip
+import re
 from typing import Any, Iterator, List, Optional, Tuple
 
 # The first bytes of a gzip (and so a bgzip) file
@@ -21,6 +22,10 @@ VCF_FIXED_COLUMNS = 9
 
 # Columns a record needs: CHROM to INFO
 VCF_REQUIRED_COLUMNS = 8
+
+# A GT htslib reads: alleles ("." or a number, which strtol may sign with "+") joined by
+# "/" or "|". It refuses "-1", "x", "1/" and an empty field (pysam 0.24.1, htslib 1.24)
+GENOTYPE = re.compile(r"(?:\.|\+?[0-9]+)(?:[/|](?:\.|\+?[0-9]+))*")
 
 # The Description of the header line htslib adds for a field the header does not
 # declare, with Type=String (seen with pysam 0.24.1, htslib 1.24)
@@ -49,14 +54,14 @@ def record_fault(file_path: str, contig: Optional[str] = None) -> Optional[str]:
         contig: Only this contig's records are looked at (the header always is): with an
             index htslib reads no other, so a fault elsewhere was never met; None for all
     """
-    samples: Optional[int] = None
+    samples: Optional[List[str]] = None
     try:
         for number, line in enumerate(text_lines(file_path), start=1):
             if line.startswith("##"):
                 continue
             columns = line.rstrip("\r\n").split("\t")
             if line.startswith("#"):
-                samples = max(len(columns) - VCF_FIXED_COLUMNS, 0)
+                samples = columns[VCF_FIXED_COLUMNS:]
                 continue
             if samples is None:
                 return None
@@ -70,9 +75,10 @@ def record_fault(file_path: str, contig: Optional[str] = None) -> Optional[str]:
     return None
 
 
-def _fault(columns: List[str], samples: int) -> Optional[str]:
-    """What is wrong with one record's ``columns``, as the rest of a sentence that
-    begins with its line number; None if nothing this module looks for."""
+def _fault(columns: List[str], samples: List[str]) -> Optional[str]:
+    """What is wrong with one record's ``columns`` in a VCF of the sample columns
+    ``samples``, as the rest of a sentence that begins with its line number; None if
+    nothing this module looks for."""
     if len(columns) > 1 and not columns[1].isdigit():
         return f": the position {columns[1]!r} is not a whole number"
     where = f" ({columns[0]}:{columns[1]})" if len(columns) > 1 else ""
@@ -81,9 +87,23 @@ def _fault(columns: List[str], samples: int) -> Optional[str]:
             f"{where}: {len(columns)} columns where a record needs at least {VCF_REQUIRED_COLUMNS}"
         )
     found = max(len(columns) - VCF_FIXED_COLUMNS, 0)
-    if samples and found != samples:
+    if samples and found != len(samples):
         plural = "" if found == 1 else "s"
-        return f"{where}: {found} sample column{plural} where the header declares {samples}"
+        return f"{where}: {found} sample column{plural} where the header declares {len(samples)}"
+    return _genotype_fault(columns, samples, where)
+
+
+def _genotype_fault(columns: List[str], samples: List[str], where: str) -> Optional[str]:
+    """The first sample of a record whose GT htslib cannot read (review-aa: ``-1`` or
+    ``x`` gave no line), as ``_fault`` says it; None if every GT reads or there is none."""
+    keys = columns[VCF_FIXED_COLUMNS - 1].split(":")
+    if "GT" not in keys:
+        return None
+    slot = keys.index("GT")
+    for name, field in zip(samples, columns[VCF_FIXED_COLUMNS:]):
+        values = field.split(":")
+        if slot < len(values) and not GENOTYPE.fullmatch(values[slot]):
+            return f"{where}: sample {name!r} has GT {values[slot]!r}, not a genotype"
     return None
 
 
