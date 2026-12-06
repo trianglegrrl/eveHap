@@ -11,7 +11,8 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
-from evehap.core.mitoleaf_json import MAX_TREE_DEPTH, load_tree_json
+from evehap.core import mitoleaf_json
+from evehap.core.mitoleaf_json import MAX_TREE_DEPTH, MAX_TREE_NODES, load_tree_json
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
 
@@ -263,3 +264,27 @@ def test_the_same_xml_is_refused_by_classify_tree_and_damage(
     damage = CliRunner().invoke(main, ["damage", str(tree)])
     assert damage.exit_code == 1, damage.output
     assert damage.exception is None or isinstance(damage.exception, SystemExit)
+
+
+def _flat_tree(nodes: int) -> bytes:
+    """A top node and ``nodes - 1`` children under it: ``nodes`` in all."""
+    children = ",".join(f'{{"name":"N{i}","HG":"73G"}}' for i in range(nodes - 1))
+    return f'{{"name":"top","HG":"","children":[{children}]}}'.encode()
+
+
+def test_a_tree_of_max_tree_nodes_loads_and_one_more_is_refused_before_parsing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review CC: a dense tree of 1.39M flat nodes under the 64 MiB download cap took
+    1.2 GB to check; the real tree has 6,409 nodes."""
+    tree = tmp_path / "tree.json"
+    tree.write_bytes(_flat_tree(MAX_TREE_NODES))
+    assert load_tree_json(str(tree))["name"] == "top"
+    tree.write_bytes(_flat_tree(MAX_TREE_NODES + 1))
+
+    def unparsed(*args: object, **kwargs: object) -> None:
+        raise AssertionError("parsed")
+
+    monkeypatch.setattr(mitoleaf_json.json, "loads", unparsed)
+    with pytest.raises(ValueError, match=f"more than {MAX_TREE_NODES:,} nodes"):
+        load_tree_json(str(tree))

@@ -74,9 +74,10 @@ UUID_HEX_PATTERN = "[0-9a-f]{32}"
 #: one limit of 1 GiB for all let a 500 MB FASTA through, and its format check, which
 #: reads the whole body, took 1.76 GB of memory (review-aa). A Content-Length above it
 #: is refused before reading: http.client raised OverflowError for one too large for an
-#: index (review-w)
+#: index (review-w). The tree's is twice the real file (review-cc: at 64 MiB a dense tree
+#: took 1.2 GB to check); its node count is capped too (``MAX_TREE_NODES``)
 MAX_FASTA_BYTES = 1 * BYTES_PER_MB
-MAX_TREE_JSON_BYTES = 64 * BYTES_PER_MB
+MAX_TREE_JSON_BYTES = 32 * BYTES_PER_MB
 MAX_MOTIFS_JSON_BYTES = 16 * BYTES_PER_MB
 MAX_CSV_BYTES = 16 * BYTES_PER_MB
 

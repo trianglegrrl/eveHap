@@ -21,7 +21,7 @@ MIB = 1024 * 1024
 LIMITS = {
     "rsrs": 1 * MIB,
     "rcrs": 1 * MIB,
-    "mitoleaf-tree": 64 * MIB,
+    "mitoleaf-tree": 32 * MIB,
     "mitoleaf-motifs": 16 * MIB,
     "mitoleaf-representatives": 16 * MIB,
 }

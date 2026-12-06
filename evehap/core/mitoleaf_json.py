@@ -19,6 +19,11 @@ from evehap.core.unprintable import has_unprintable
 #: Python's recursion limit, which the parser's recursion must not reach.
 MAX_TREE_DEPTH = 300
 
+#: Most nodes accepted: the mitoLeaf tree has 6,409 (2026-12); this leaves fifteen times
+#: that. Counted as the JSON objects in the file (each node is one) before it is parsed:
+#: a dense tree of 1.39M flat nodes in 64 MiB took 1.2 GB to parse and check (review-cc)
+MAX_TREE_NODES = 100_000
+
 #: What each JSON type is called in a message
 JSON_TYPE_NAMES = {
     dict: "an object",
@@ -59,6 +64,8 @@ def tree_from_bytes(content: bytes) -> dict:
     Raises:
         ValueError: If it is not JSON, or not a mitoLeaf tree (says what is wrong)
     """
+    if content.count(b"{") > MAX_TREE_NODES:  # each node is an object
+        raise ValueError(f"the tree holds more than {MAX_TREE_NODES:,} nodes (JSON objects)")
     try:
         data = json.loads(content.decode("utf-8-sig"))  # a UTF-8 BOM is read past
     except RecursionError as e:
