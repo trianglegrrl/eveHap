@@ -25,6 +25,7 @@ import pytest
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.bam_indels import MAX_REGION_WIDTH, _merged
 from evehap.core.profile import AlleleProfile
+from tests.test_adapters.test_bam_indels import _manual
 from tests.truth.bam_writer import Column, _header, _write_read, alignment_columns
 from tests.truth.haplotype import Haplotype
 
@@ -183,3 +184,17 @@ def rcrs_base(position: int) -> str:
 def test_no_region_is_wider_than_the_cap(regions: list, expected: list) -> None:
     assert MAX_REGION_WIDTH == 30
     assert _merged(regions) == expected
+
+
+def test_one_read_of_those_that_can_tell_is_evidence_at_low_depth(tmp_path: Path) -> None:
+    """A5b's 960.1C with 961C (a run of Cs 956-965): of three reads covering 960, two
+    end inside the run, aligned without a gap (a mismatch at 961), and cannot tell its
+    length. The one that spans it is all the evidence there is, so the insertion is
+    read from it: the share counted is of the reads spanning the indel's region, not of
+    those covering it."""
+    hap = Haplotype("s", ((961, "C"),), (), ((960, "C"),), ())
+    sample = hap.sequence()
+    spanning = (900, [(0, 60), (1, 1), (0, 70)], sample[900:1031])
+    inside = [(start, [(0, 963 - start)], sample[start:963]) for start in (880, 885)]
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "s.bam", [spanning, *inside]))
+    assert profile.inserted_bases(960) == "C"

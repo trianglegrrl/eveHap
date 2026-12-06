@@ -9,8 +9,8 @@ with READ_ANCHOR aligned bases beyond it on each side, and only from them: any o
 says nothing there, neither its bases nor the absence of an insertion.
 
 Only an indel enough reads carry seeds a region (``MIN_INDEL_READS``, ``MIN_INDEL_SHARE``
-of the reads covering it); one fewer reads carry is a sequencing error in them,
-whose other bases the pileup counts as before. A region is never wider than
+of the reads spanning its region, which alone can tell it); one fewer reads carry is a
+sequencing error in them, whose other bases the pileup counts as before. A region is never wider than
 ``MAX_REGION_WIDTH``: regions that would join wider are read apart, and one wider alone is
 left to the pileup.
 
@@ -40,6 +40,7 @@ from typing import (
     Iterable,
     List,
     Optional,
+    Sequence,
     Set,
     Tuple,
 )
@@ -79,8 +80,9 @@ JOINED_REGION_GAP = 10
 #: from the read's end, whatever the unit; soft-clipped bases are not aligned
 READ_ANCHOR = 5
 #: An indel seeds a region if at least this many reads carry it (where more than
-#: SINGLE_READ_DEPTH reads cover it) and at least MIN_INDEL_SHARE of the reads covering
-#: it. Sequencing indels are random, so two reads rarely share one by chance; at depth 1
+#: SINGLE_READ_DEPTH reads span its region) and at least MIN_INDEL_SHARE of the reads
+#: spanning it (``_spanning``; no more carrying reads are counted than span it).
+#: Sequencing indels are random, so two reads rarely share one by chance; at depth 1
 #: and 2 (``--min-depth`` is 1, and low-depth ancient samples must keep their indels)
 #: one read is all there is. The share is above the 10% minor a call at the default
 #: ``--min-major-fraction`` of 0.9 tolerates, and above the length errors of Illumina
@@ -220,7 +222,7 @@ def _width(region: Region) -> int:
 
 
 def _is_supported(reads: int, depth: int) -> bool:
-    """Whether an indel ``reads`` of the ``depth`` reads covering it carry seeds a
+    """Whether an indel ``reads`` of the ``depth`` reads spanning it carry seeds a
     region (MIN_INDEL_READS, MIN_INDEL_SHARE)."""
     needed = 1 if depth <= SINGLE_READ_DEPTH else MIN_INDEL_READS
     return reads >= needed and reads >= MIN_INDEL_SHARE * depth
@@ -238,6 +240,26 @@ def _depths(segments: Counter, length: int) -> List[int]:
         running += step
         depths.append(running)
     return depths
+
+
+def _spanning(segments: Counter, length: int, regions: Sequence[Region]) -> List[int]:
+    """For each region (1-based), the reads whose segments cover all of it: a read
+    ending or starting inside an indel's region cannot tell it (``Segment`` counts)."""
+    covering = _depths(segments, length)
+    ending = [0] * (length + 1)
+    for (_, last), n in segments.items():
+        ending[min(last + 1, length)] += n
+    ended = [0]
+    for n in ending[1:]:
+        ended.append(ended[-1] + n)
+    widest = max((high - low for low, high in regions), default=0)
+    short = [(s, n) for s, n in segments.items() if s[1] - s[0] < widest]
+    spans: List[int] = []
+    for low, high in regions:
+        first, last = max(low - 1, 0), min(high - 1, length - 1)
+        inside = sum(n for (a, b), n in short if a > first and b < last)
+        spans.append(covering[first] - (ended[last] - ended[first]) + inside)
+    return spans
 
 
 def indel_regions(
@@ -260,12 +282,13 @@ def indel_regions(
             for event, (low, high) in events.items():
                 seen = regions.get(event, (low, high))
                 regions[event] = (min(low, seen[0]), max(high, seen[1]))
-    depths = _depths(segments, length)
+    events = list(regions)
+    spans = _spanning(segments, length, [regions[event] for event in events])
     expected = filters.expected()
     supported = [
-        _widened(region, expected)
-        for event, region in regions.items()
-        if _is_supported(carried[event], depths[min(max(event[1], 1), length) - 1])
+        _widened(regions[event], expected)
+        for event, span in zip(events, spans, strict=True)
+        if _is_supported(min(carried[event], span), span)
     ]
     return _merged(supported), segments
 
