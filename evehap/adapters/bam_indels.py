@@ -371,8 +371,8 @@ def indel_regions(
     reads align to, counted (``_segments``); the 0-based positions to leave unobserved
     and the anchors whose insertion is unknown in the regions too wide to read
     (``_unread``); and those indels."""
-    lows: Dict[Event, Counter] = {}
-    highs: Dict[Event, Counter] = {}
+    first_seen: Dict[Event, Region] = {}
+    edges: Dict[Event, Tuple[Counter, Counter]] = {}
     carried: Counter = Counter()
     segments: Counter = Counter()
     for read in bam.fetch(contig, 0, length):
@@ -383,13 +383,11 @@ def indel_regions(
         if any(op in _INDEL_OPS for op, _ in ops):
             own = dict(_event_regions(read, length))
             carried.update(own.keys())
-            for event, (low, high) in own.items():
-                lows.setdefault(event, Counter())[-low] += 1
-                highs.setdefault(event, Counter())[high] += 1
-    regions = {
-        event: (-_agreed(lows[event], carried[event]), _agreed(highs[event], carried[event]))
-        for event in carried
-    }
+            for event, region in own.items():
+                _add_edges(event, region, first_seen, edges)
+    regions = first_seen  # each indel's region: its one read's, or agreed by its reads
+    for event, (lows, highs) in edges.items():
+        regions[event] = (-_agreed(lows, carried[event]), _agreed(highs, carried[event]))
     spans = _support_depths(segments, length, regions)
     expected = filters.expected()
     kept = [
@@ -399,6 +397,26 @@ def indel_regions(
     counted, dropped = _merged(supported, lambda region: _is_spanned(segments, length, region))
     unread, unknown = _unread(kept, supported, dropped)
     return counted, segments, unread, unknown, kept
+
+
+def _add_edges(
+    event: Event,
+    region: Region,
+    first_seen: Dict[Event, Region],
+    edges: Dict[Event, Tuple[Counter, Counter]],
+) -> None:
+    """Record a read's own region for an indel: the first read's as it is, and from the
+    second read on the count of each edge (``_agreed``). Most indels at high depth are
+    one read's errors, which a count per indel made 31 MB of a d20000 run."""
+    if event not in first_seen:
+        first_seen[event] = region
+        return
+    if event not in edges:
+        low, high = first_seen[event]
+        edges[event] = (Counter({-low: 1}), Counter({high: 1}))
+    lows, highs = edges[event]
+    lows[-region[0]] += 1
+    highs[region[1]] += 1
 
 
 def _agreed(edges: Counter, reads: int) -> int:

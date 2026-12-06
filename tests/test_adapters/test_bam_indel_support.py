@@ -15,6 +15,7 @@ carrying its own random one-base indels (``_sprinkled``).
 from __future__ import annotations
 
 import random
+import tracemalloc
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
@@ -344,3 +345,36 @@ def test_a_deletion_below_the_share_of_a_region_s_reads_is_dropped(tmp_path: Pat
     counts = _counted(tmp_path, _region_reads(longer, 21, 3))
     assert counts.regions == [(2999, 3004)]
     assert counts.counts[3002] == [18, 0, 0, 0, 0]
+
+
+def _peak_bytes(tmp_path: Path, name: str, reads: list) -> int:
+    path = _manual(tmp_path / f"{name}.bam", reads)
+    with pysam.AlignmentFile(path) as bam:
+        tracemalloc.start()
+        try:
+            indel_regions(bam, "chrM", 16569, ReadFilters(lambda _: True, 0))
+            return tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+
+
+def test_an_indel_one_read_carries_costs_little_memory(tmp_path: Path) -> None:
+    """At depth 20000 with sequencing errors, most indels are carried by one read and
+    never seed a region; what is kept per indel for its region's edges (``_agreed``)
+    cost 31 MB there when each kept a count of edges. Here thousands of reads each carry
+    a different one-base deletion (of a base unlike both its neighbours): under 450
+    bytes each over the same reads without (f054219, before the counts: 314; with a
+    count per indel: 892)."""
+    reference = rcrs_sequence()
+    starts = [
+        s
+        for s in range(100, 15100)
+        if reference[s + 49] != reference[s + 50] != reference[s + 51] != reference[s + 49]
+    ]
+    plain = [(s, [(0, 100)], reference[s : s + 100]) for s in starts]
+    deleting = [
+        (s, [(0, 50), (2, 1), (0, 50)], reference[s : s + 50] + reference[s + 51 : s + 101])
+        for s in starts
+    ]
+    extra = _peak_bytes(tmp_path, "d", deleting) - _peak_bytes(tmp_path, "p", plain)
+    assert extra / len(deleting) < 450
