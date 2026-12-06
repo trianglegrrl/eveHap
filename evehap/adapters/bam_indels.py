@@ -4,9 +4,9 @@ An aligner writes an indel in a repeat at one of several equivalent places (BWA:
 end; PhyloTree: its 3' end), and a read that starts or ends inside the repeat cannot tell
 how long the repeat is. So wherever a read carries an insertion or deletion, the region
 the event may be written in (its footprint, from its 5'-most to its 3'-most placement on
-rCRS, and one position either side) is counted again from the reads that span all of it,
-and only from them: a read that does not span it says nothing there, neither its bases
-nor the absence of an insertion.
+rCRS, and one position either side) is counted again from the reads that span all of it
+with READ_ANCHOR aligned bases beyond it on each side, and only from them: any other read
+says nothing there, neither its bases nor the absence of an insertion.
 
 A spanning read is read by its own sequence across the region, not by its CIGAR: reads
 with the same sequence are one allele wherever their CIGARs place its indels, and each
@@ -63,6 +63,15 @@ NO_READ = 1 << 30
 #: further apart must read the bases between them shifted with at most 3 mismatches
 #: (an extra gap costs 10, a mismatch 3 over a match)
 JOINED_REGION_GAP = 10
+#: Aligned bases a read needs beyond a region on each side (or to the contig's end) to
+#: count for it. An aligner writes an indel within a few bases of a read end as
+#: mismatches or a soft clip (Bowtie2 allows no gap within 4 bases of an end; for
+#: BWA-MEM two mismatches cost more than a gap), so such a read spans the region by its
+#: coordinates with a sequence there that is not the molecule's. The region already
+#: holds every placement of its indels across their repeats (units up to 9 bases, the
+#: 8281-8289 copy), so with 5 aligned bases past it every placement is at least 5 bases
+#: from the read's end, whatever the unit; soft-clipped bases are not aligned
+READ_ANCHOR = 5
 # CIGAR operations (SAM specification)
 _MATCH_OPS = frozenset({0, 7, 8})  # M, =, X
 _INS, _DEL, _REF_SKIP = 1, 2, 3
@@ -199,23 +208,51 @@ def _segments(start: int, ops: List[Tuple[int, int]]) -> List[Segment]:
     return segments + ([(first, ref - 1)] if ref > first else [])
 
 
-def _query_span(read: pysam.AlignedSegment, low: int, high: int) -> Optional[Tuple[int, int]]:
-    """The query indices of the read's bases aligned at 0-based ``low`` and ``high``, if
-    it aligns a base at both and skips no reference between them; else None."""
+#: An ungapped stretch of aligned bases: (first reference position, last, the query
+#: index of the first), 0-based
+Stretch = Tuple[int, int, int]
+
+
+def _stretches(read: pysam.AlignedSegment) -> List[Optional[Stretch]]:
+    """The read's ungapped stretches of aligned bases in order, None for each skip
+    (``N``) between them."""
+    stretches: List[Optional[Stretch]] = []
     ref, query = read.reference_start, 0
-    first: Optional[int] = None
+    current: Optional[Stretch] = None
     for op, size in read.cigartuples or []:
-        if op in _MATCH_OPS and ref <= low < ref + size:
-            first = query + low - ref
-        if first is not None and op == _REF_SKIP:
-            return None
-        if op in _MATCH_OPS and ref <= high < ref + size:
-            return None if first is None else (first, query + high - ref)
+        if op in _MATCH_OPS:
+            start = current if current is not None else (ref, ref, query)
+            current = (start[0], ref + size - 1, start[2])
+        elif current is not None:
+            stretches.append(current)
+            current = None
+        if op == _REF_SKIP:
+            stretches.append(None)
         ref += size if op in _REF_OPS else 0
         query += size if op in _QUERY_OPS else 0
-        if ref > high:
-            return None
-    return None
+    return stretches + ([current] if current is not None else [])
+
+
+def _query_span(
+    read: pysam.AlignedSegment, low: int, high: int, length: int
+) -> Optional[Tuple[int, int]]:
+    """The query indices of the read's bases aligned at 0-based ``low`` and ``high``,
+    if it is anchored beyond both (``READ_ANCHOR``) and skips no reference between
+    them; else None."""
+    stretches = _stretches(read)
+    found = [(k, s) for k, s in enumerate(stretches) if s is not None and s[0] <= low <= s[1]] + [
+        (k, s) for k, s in enumerate(stretches) if s is not None and s[0] <= high <= s[1]
+    ]
+    if len(found) != 2:
+        return None
+    (k_low, s_low), (k_high, s_high) = found
+    if None in stretches[k_low:k_high]:
+        return None
+    if low - s_low[0] < min(READ_ANCHOR, low):
+        return None
+    if s_high[1] - high < min(READ_ANCHOR, length - 1 - high):
+        return None
+    return s_low[2] + low - s_low[0], s_high[2] + high - s_high[0]
 
 
 def _counted(read: pysam.AlignedSegment, query: int, filters: ReadFilters) -> bool:
@@ -239,10 +276,11 @@ def _from_end(query: int, read_length: int) -> int:
 
 
 def _read_key(
-    read: pysam.AlignedSegment, region: Region, filters: ReadFilters
+    read: pysam.AlignedSegment, region: Region, length: int, filters: ReadFilters
 ) -> Optional[ReadKey]:
-    """The read's view of ``region`` if it spans it (``ReadKey``), else None."""
-    span = _query_span(read, region[0] - 1, region[1] - 1)
+    """The read's view of ``region`` if it spans it, anchored (``_query_span``), else
+    None."""
+    span = _query_span(read, region[0] - 1, region[1] - 1, length)
     if span is None:
         return None
     first, last = span
@@ -275,7 +313,7 @@ def _region_reads(
         end = read.reference_end or 0
         k = bisect_left(highs, read.reference_start + 1)
         while k < len(regions) and regions[k][0] <= end:
-            key = _read_key(read, regions[k], filters)
+            key = _read_key(read, regions[k], length, filters)
             if key is not None:
                 keys[k][key] += 1
             k += 1

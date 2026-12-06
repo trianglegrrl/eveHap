@@ -147,10 +147,11 @@ def _anchor_without_repeat() -> int:
 def test_read_end_filter_drops_an_insertion_near_a_read_end(tmp_path: Path):
     anchor = _anchor_without_repeat()
     hap = _hap(insertions=[(anchor, "A")])
-    # Each read ends two bases after the anchor: the inserted A is 2 bases from its end
-    path = _write(tmp_path / "i.bam", [(hap, anchor - 97, 101)] * 6)
+    # Each read ends eight bases after the anchor (anchored five bases past the region
+    # anchor - 1 .. anchor + 2): the inserted A is 8 bases from its end
+    path = _write(tmp_path / "i.bam", [(hap, anchor - 91, 101)] * 6)
     assert BAMAdapter().extract_profile(path).insertions == {anchor: "A"}
-    filtered = BAMAdapter(filter_read_ends=True, read_end_length=3).extract_profile(path)
+    filtered = BAMAdapter(filter_read_ends=True, read_end_length=9).extract_profile(path)
     assert filtered.insertions == {}
     assert filtered.inserted_bases(anchor) is None
 

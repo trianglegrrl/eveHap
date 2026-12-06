@@ -212,16 +212,16 @@ def test_a_run_shorter_than_the_majority_by_less_lacks_the_runs_last_bases(tmp_p
     assert _near(profile, 16170, 16210) == {16187}
 
 
-def test_the_read_end_filter_drops_a_deletion_two_bases_from_a_read_end(tmp_path: Path):
-    """Reads from 247 deleting 249 (their third base), and reads without the deletion."""
+def test_the_read_end_filter_drops_a_deletion_seven_bases_from_a_read_end(tmp_path: Path):
+    """Reads from 242 deleting 249 (after their seventh base: a read anchored five bases
+    before the region 247-250), and reads without the deletion."""
     ref = rcrs_sequence()
-    deleting = [(247, ref[246:248] + ref[249:347])] * 10
-    windows = [[(247, ref[246]), (248, ref[247]), (249, None)] for _ in deleting]
-    windows = [w + [(250 + k, b) for k, b in enumerate(ref[249:347])] for w in windows]
+    head = [(242 + k, b) for k, b in enumerate(ref[241:248])]
+    windows = [[*head, (249, None), *((250 + k, b) for k, b in enumerate(ref[249:347]))]] * 10
     windows += [[(150 + k, b) for k, b in enumerate(ref[149:289])]] * 10
     path = _write(tmp_path / "d.bam", windows)
     assert BAMAdapter().extract_profile(path).heteroplasmic_sites != {}
-    filtered = BAMAdapter(filter_read_ends=True, read_end_length=3).extract_profile(path)
+    filtered = BAMAdapter(filter_read_ends=True, read_end_length=8).extract_profile(path)
     assert filtered.get_allele(249) == "A" and filtered.heteroplasmic_sites == {}
 
 

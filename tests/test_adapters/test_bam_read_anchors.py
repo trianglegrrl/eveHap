@@ -1,0 +1,126 @@
+"""A read is evidence for an indel region only if it is anchored beyond it (A21).
+
+Aligners do not write an indel within a few bases of a read end: they write the bases
+after it as mismatches, or soft-clip them. Such a read spans the region by its
+coordinates, but its sequence there is not the molecule's. A read counts for a region
+only with READ_ANCHOR aligned bases beyond it on each side (review Z finding 1c).
+Reads are simulated (``tests.truth.bam_writer``).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+
+import pysam
+
+from evehap.adapters.bam import BAMAdapter
+from evehap.adapters.bam_indels import READ_ANCHOR
+from tests.test_adapters.test_bam_indel_alleles import (
+    READ_LENGTH,
+    _call,
+    _columns,
+    _hap,
+    _near,
+    _node,
+    _window,
+    _write,
+)
+from tests.truth.bam_writer import Column, _header, _trim, _write_read
+from tests.truth.haplotype import rcrs_sequence
+
+# How close to a read end an aligner writes an indel as mismatches here
+NEAR_END = 5
+
+
+def _is_gap(column: Column) -> bool:
+    return column[0] is None or column[1] is None
+
+
+def _as_mismatches(window: Sequence[Column], near: int = NEAR_END) -> list[Column]:
+    """The read with an indel within ``near`` bases of either end written as
+    mismatches: its bases from that indel to the end aligned base to base."""
+    return _start_as_mismatches(_end_as_mismatches(list(_trim(window)), near), near)
+
+
+def _end_as_mismatches(window: list[Column], near: int) -> list[Column]:
+    gaps = [k for k, c in enumerate(window) if _is_gap(c)]
+    late = [k for k in gaps if sum(c[1] is not None for c in window[k:]) <= near]
+    if not late:
+        return window
+    head = window[: late[0]]
+    last = max(pos for pos, _ in head if pos is not None)
+    tail = [base for _, base in window[late[0] :] if base is not None]
+    return head + [(last + 1 + k, base) for k, base in enumerate(tail)]
+
+
+def _start_as_mismatches(window: list[Column], near: int) -> list[Column]:
+    gaps = [k for k, c in enumerate(window) if _is_gap(c)]
+    early = [k for k in gaps if sum(c[1] is not None for c in window[: k + 1]) <= near]
+    if not early:
+        return window
+    rest = window[early[-1] + 1 :]
+    first = min(pos for pos, _ in rest if pos is not None)
+    head = [base for _, base in window[: early[-1] + 1] if base is not None]
+    return [(first - len(head) + k, base) for k, base in enumerate(head)] + rest
+
+
+def test_m39_is_called_with_a_read_writing_an_indel_near_its_start_as_mismatches(
+    tmp_path: Path,
+):
+    """Nine reads over M39's 55.1T, 59-60d and 65.1T from position 1, and one from 50
+    whose 55.1T, five bases in, is written as mismatches (review Z, ``ends`` style)."""
+    columns = _columns(_node("M39"), True)
+    late = _as_mismatches(_window(columns, 51, READ_LENGTH))
+    assert late[0][0] == 50
+    path = _write(tmp_path / "m39.bam", [_window(columns, 1, READ_LENGTH)] * 9 + [late])
+    profile = BAMAdapter().extract_profile(path)
+    # 52, before the region, shows the read's misaligned base: the pileup counts it
+    assert [p for p in range(53, 80) if len(profile.observations[p].alleles) > 1] == []
+    assert _call(path) == "M39"
+
+
+def test_a_read_ending_just_past_an_insertion_says_nothing_there(tmp_path: Path):
+    """Ten reads carry 309.1C (in the Cs at 303-309) and run on; three more end three
+    bases past 309, with the insertion written as mismatches."""
+    columns = _columns(_hap(insertions=[(309, "C")]), False)
+    windows = [_window(columns, 200, READ_LENGTH)] * 10
+    ends = [_as_mismatches(_window(columns, 309 + 3 - 99, 100))] * 3
+    assert all(not _is_gap(c) for w in ends for c in w)
+    profile = BAMAdapter().extract_profile(_write(tmp_path / "e.bam", windows + ends))
+    assert profile.inserted_bases(309) == "C"
+    assert _near(profile, 290, 330) == set()
+
+
+def test_a_read_with_fewer_anchor_bases_than_needed_is_not_counted(tmp_path: Path):
+    """Reads of rCRS ending READ_ANCHOR - 1 bases past a region where most reads delete
+    249: the deletion is called from the anchored reads alone."""
+    deleting = _columns(_hap(deletions=[249]), False)
+    reference = _columns(_hap(), False)
+    windows = [_window(deleting, 150, READ_LENGTH)] * 10
+    short = [_window(reference, 250 + READ_ANCHOR - 1 - 99, 100)] * 4
+    profile = BAMAdapter().extract_profile(_write(tmp_path / "s.bam", windows + short))
+    assert profile.get_allele(249) == "-"
+    assert profile.heteroplasmic_sites == {}
+
+
+def test_soft_clipped_bases_are_not_an_anchor(tmp_path: Path):
+    """Reads of rCRS aligned to two bases past a region where most reads delete 249, and
+    soft-clipped after: the clipped bases match rCRS, but are not aligned."""
+    ref = rcrs_sequence()
+    deleting = _columns(_hap(deletions=[249]), False)
+    path = tmp_path / "c.bam"
+    with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
+        for k in range(10):
+            _write_read(out, k, _window(deleting, 150, READ_LENGTH), bool(k % 2))
+        for k in range(10, 14):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.query_sequence = f"r{k}", ref[199:282]
+            read.reference_id, read.reference_start = 0, 199
+            read.mapping_quality, read.cigartuples = 60, [(0, 53), (4, 30)]
+            read.query_qualities = pysam.qualitystring_to_array("I" * 83)
+            out.write(read)
+    pysam.index(str(path))
+    profile = BAMAdapter().extract_profile(str(path))
+    assert profile.get_allele(249) == "-"
+    assert profile.heteroplasmic_sites == {}
