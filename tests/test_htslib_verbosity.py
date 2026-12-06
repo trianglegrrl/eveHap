@@ -15,7 +15,7 @@ import pytest
 
 from evehap.adapters import alignments
 from evehap.adapters.alignments import _bam_read_errors, _probe
-from evehap.adapters.htslib_quiet import HTSLIB_SILENT
+from evehap.adapters.htslib_quiet import HTSLIB_SILENT, htslib_silenced
 
 GOOD_BAM = str(Path(__file__).parent / "fixtures" / "ERR1341839.chrM.bam")
 #: How long a slowed open takes, so the second starts inside the first and ends after
@@ -97,3 +97,13 @@ def test_htslib_is_silent_while_a_probe_runs(
     monkeypatch.setattr(alignments.pysam, "AlignmentFile", opened)
     _probe_once()
     assert seen == [HTSLIB_SILENT]
+
+
+def test_htslib_stays_silent_while_another_reader_is_still_inside(user_level: None) -> None:
+    """Review CC: a leave that put the user's level back on every exit (not only the
+    last) survived, as the tests checked only the level at the end."""
+    with htslib_silenced():
+        with htslib_silenced():
+            pass
+        assert pysam.get_verbosity() == HTSLIB_SILENT
+    assert pysam.get_verbosity() == USER_LEVEL
