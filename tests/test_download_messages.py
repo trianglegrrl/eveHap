@@ -245,3 +245,13 @@ def test_check_updates_reads_each_saved_metadata_once(
     assert result.exit_code == 0, result.output
     assert "✓ rcrs: Up to date" in result.output
     assert read == ["rCRS.fasta"]
+
+
+def test_a_tree_with_a_name_spaced_around_is_refused(serve, tmp_path: Path) -> None:  # noqa: F811
+    """review-aa: ' L0' was taken as a node apart from 'L0'."""
+    tree = {"name": "mt-MRCA", "children": [{"name": "L0"}, {"name": " L0"}]}
+    serve({"mitoleaf_tree.json": (200, json.dumps(tree).encode(), None)})
+    result = _download(tmp_path, "mitoleaf-tree")
+    assert result.exit_code == 1, result.output
+    assert "node children[1] is named ' L0': a name must not start or end" in result.stderr
+    assert not (tmp_path / "mitoleaf_tree.json").exists()

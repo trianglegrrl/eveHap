@@ -10,6 +10,7 @@ without recursion.
 """
 
 import json
+import re
 from typing import Any, List, Optional, Set, Tuple
 
 #: Deepest node accepted, counting the top node as 1. The deepest path of the
@@ -30,6 +31,9 @@ JSON_TYPE_NAMES = {
 
 #: Fields of a node that hold text
 TEXT_FIELDS = ("name", "HG")
+
+#: A control character (C0, DEL or C1), which a node's name must not hold
+CONTROL_CHARACTER = re.compile("[\x00-\x1f\x7f-\x9f]")
 
 #: The name of the root ``Phylotree.load_mitoleaf`` adds above the tree's top node: a
 #: node of that name would take its place among the tree's nodes (review-w)
@@ -121,6 +125,8 @@ def _names_fault(top: dict) -> Optional[str]:
         name = node.get("name")
         if name is None or not name.strip():
             unnamed = where if unnamed is None else unnamed
+        elif (fault := _name_fault(name)) is not None:
+            return f"{_label(where)} is named {name!r}: {fault}"
         elif name == RESERVED_NAME:
             return f"{_label(where)} is named {name!r}, which eveHap keeps for the tree's root"
         elif name in seen:
@@ -136,6 +142,17 @@ def _names_fault(top: dict) -> Optional[str]:
         return "the tree holds no haplogroups: no node has a 'name'"
     if unnamed is not None:
         return f"{_label(unnamed)} has no 'name': every node is a haplogroup and needs one"
+    return None
+
+
+def _name_fault(name: str) -> Optional[str]:
+    """What is wrong with a node's name as text: whitespace around it (``' L0'`` was a
+    node apart from ``'L0'``, and ``' root '`` passed the reserved check: review-aa) or
+    a control character, which would reach the terminal; None if nothing."""
+    if name != name.strip():
+        return "a name must not start or end with whitespace"
+    if CONTROL_CHARACTER.search(name):
+        return "a name must not hold a control character"
     return None
 
 

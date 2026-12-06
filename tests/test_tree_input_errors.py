@@ -86,6 +86,31 @@ BAD_TREES: dict[str, tuple[str, str]] = {
         ),
         "the name 'B' is given to more than one node",
     ),
+    # review-aa: ' L0' was a node apart from 'L0', and ' root ' passed the reserved check
+    "leading-space": (
+        json.dumps({"name": "L", "children": [{"name": "L0"}, {"name": " L0"}]}),
+        "node children[1] is named ' L0': a name must not start or end with whitespace",
+    ),
+    "trailing-space": (
+        json.dumps({"name": "L", "children": [{"name": "L0 "}]}),
+        "node children[0] is named 'L0 ': a name must not start or end with whitespace",
+    ),
+    "spaced-root": (
+        json.dumps({"name": "L", "children": [{"name": " root "}]}),
+        "node children[0] is named ' root ': a name must not start or end with whitespace",
+    ),
+    "escape-in-name": (
+        json.dumps({"name": "L", "children": [{"name": "H\x1b]0;x\x07"}]}),
+        "node children[0] is named 'H\\x1b]0;x\\x07': a name must not hold a control character",
+    ),
+    "tab-in-name": (
+        json.dumps({"name": "L\tH"}),
+        "the top node is named 'L\\tH': a name must not hold a control character",
+    ),
+    "c1-in-name": (
+        json.dumps({"name": "L", "children": [{"name": "H\u009b1"}]}),
+        "a name must not hold a control character",
+    ),
 }
 
 
