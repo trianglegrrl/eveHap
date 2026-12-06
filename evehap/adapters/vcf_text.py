@@ -23,9 +23,17 @@ VCF_FIXED_COLUMNS = 9
 # Columns a record needs: CHROM to INFO
 VCF_REQUIRED_COLUMNS = 8
 
-# A GT htslib reads: alleles ("." or a number, which strtol may sign with "+") joined by
-# "/" or "|". It refuses "-1", "x", "1/" and an empty field (pysam 0.24.1, htslib 1.24)
-GENOTYPE = re.compile(r"(?:\.|\+?[0-9]+)(?:[/|](?:\.|\+?[0-9]+))*")
+# A GT htslib reads, as text: alleles ("." or a number, which may start with "+"; "+"
+# alone reads as 0) joined by "/" or "|". It refuses "-1", "x", "1/" and an empty field
+# (pysam 0.24.1, htslib 1.24; tests/test_vcf_genotype_probe.py compares the two)
+GENOTYPE = re.compile(r"(?:\.|\+[0-9]*|[0-9]+)(?:[/|](?:\.|\+[0-9]*|[0-9]+))*")
+GT_SEPARATOR = re.compile("[/|]")
+
+# The largest allele number htslib reads in a GT: it keeps (allele + 1) << 1 in an int32.
+# A longer number wraps: htslib reads its value modulo 2**32 (so 4294967296 reads as 0
+# and 2147483647 is refused), as probed (review-cc)
+GT_ALLELE_MAX = 2**30 - 2
+GT_ALLELE_WRAP = 2**32
 
 # The Description of the header line htslib adds for a field the header does not
 # declare, with Type=String (seen with pysam 0.24.1, htslib 1.24)
@@ -102,9 +110,18 @@ def _genotype_fault(columns: List[str], samples: List[str], where: str) -> Optio
     slot = keys.index("GT")
     for name, field in zip(samples, columns[VCF_FIXED_COLUMNS:], strict=False):
         values = field.split(":")
-        if slot < len(values) and not GENOTYPE.fullmatch(values[slot]):
+        if slot < len(values) and not _htslib_reads_gt(values[slot]):
             return f"{where}: sample {name!r} has GT {values[slot]!r}, not a genotype"
     return None
+
+
+def _htslib_reads_gt(value: str) -> bool:
+    """Whether htslib reads ``value`` as a GT: its form (GENOTYPE), and each allele
+    number within GT_ALLELE_MAX once wrapped (GT_ALLELE_WRAP)."""
+    if not GENOTYPE.fullmatch(value):
+        return False
+    numbers = (allele.lstrip("+") for allele in GT_SEPARATOR.split(value) if allele != ".")
+    return all(int(number or "0") % GT_ALLELE_WRAP <= GT_ALLELE_MAX for number in numbers)
 
 
 def undeclared_formats(header: Any) -> Tuple[str, ...]:
