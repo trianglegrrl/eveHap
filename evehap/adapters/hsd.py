@@ -30,8 +30,9 @@ SUBST_PATTERN = re.compile(r"^([ACGT])?(\d+)([ACGT])$", re.IGNORECASE)
 #: The adapter's format name, and the source of the observations it makes
 HSD_FORMAT = "HSD"
 
-# Substitution to an IUPAC ambiguity code or N: no clear call (e.g. "16519Y", "188N")
-AMBIGUOUS_PATTERN = re.compile(r"^([ACGT])?(\d+)([RYSWKMBDHVN])$", re.IGNORECASE)
+# Substitution to an IUPAC ambiguity code or N: no clear call (e.g. "16519Y", "188N").
+# Not D (A/G/T): in HSD "568d" or "568D" is a deletion (DELETE_PATTERN)
+AMBIGUOUS_PATTERN = re.compile(r"^([ACGT])?(\d+)([RYSWKMBHVN])$", re.IGNORECASE)
 
 # Insertion: position.index, bases (e.g., "315.1C" or "309.1CC")
 INSERT_PATTERN = re.compile(r"^(\d+)\.(\d+)([ACGT]+)$", re.IGNORECASE)
