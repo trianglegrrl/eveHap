@@ -88,8 +88,9 @@ TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf)
 
 #: What reading an XML tree for ``info`` raises for a file that is not one: load_xml
 #: says what is wrong as a ValueError (not XML, another root, a bad name or poly); a
-#: KeyError or OSError from a file it cannot otherwise read
-TREE_INFO_ERRORS = (ValueError, KeyError, OSError)
+#: KeyError or OSError from a file it cannot otherwise read; RecursionError from nodes
+#: nested deeper than Python's recursion goes (review-ee B9)
+TREE_INFO_ERRORS = (ValueError, KeyError, OSError, RecursionError)
 
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
 #: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)

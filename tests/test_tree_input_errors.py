@@ -229,12 +229,18 @@ def test_a_missing_tree_path_gets_no_tree_type_hint(tmp_path: Path, hsd: Path) -
     assert result.stderr.strip() == f"Error: Tree file not found: {missing}"
 
 
-#: XML files that are not trees: no <phylotree> root, not XML, and a node named with a
-#: right-to-left override (refused, and written out in the message)
+#: XML files that are not trees: no <phylotree> root, not XML, a node named with a
+#: right-to-left override (refused, and written out in the message), and 5,000 nested
+#: nodes, deeper than Python's recursion goes (review-ee B9: ``info`` printed a
+#: RecursionError traceback)
 NOT_TREES = {
     "other-root": "<x/>",
     "not-xml": "not xml at all",
     "rlo-name": '<phylotree><haplogroup name="H‮1"/></phylotree>',
+    "deep-nested": "<phylotree>"
+    + "".join(f'<haplogroup name="a{i}">' for i in range(5000))
+    + "</haplogroup>" * 5000
+    + "</phylotree>",
 }
 
 
