@@ -7,11 +7,17 @@ The sample below covers every cluster where that happened (at least one node eac
 five), the wrongly called nodes first. The sweep over every node is marked ``integration``
 (deselected by default, about 5 minutes per tree on 16 cores).
 
-Two nodes stay read differently, because the tree's states give their sequence two ways:
-L2b3a*2 (rCRS tree; its 15944.1C is moved past its own 15945T when the tree's insertions
-are right-aligned, so the state the tree expects is L2b3's sequence, and it is called
-L2b3a) and L1c2b1c (RSRS tree; its 5894d + 5899.1C is the same sequence as B6a's 5894C;
-called as itself).
+One node stays read differently, because the tree's states give its sequence two ways:
+L1c2b1c (RSRS tree; its 5894d + 5899.1C is the same sequence as B6a's 5894C; called as
+itself).
+
+L2b3a*2 (rCRS tree) is read wrongly for a defect not yet fixed, and is a strict expected
+failure (MOVED_PAST_ITS_OWN_STATE): its sequence is TTTTTCTC at 15940-15946, 15944.1C
+with 15945T, but every insertion, the tree's and the sample's, is stored at its 3'-most
+placement in rCRS without regard to the node's or sample's own substitutions
+(``evehap.core.expected``, ``AlleleProfile.add_insertion``), so the tree expects 15946.1C
+with 15945T, another sequence. FASTA reads the sample as 15945.1T, which no tree
+combination spells, and calls L2b3a (missing its 15944.1T, with 207A extra).
 """
 
 from __future__ import annotations
@@ -46,7 +52,13 @@ SAMPLE = {
     ),
 }  # fmt: skip
 # Node: its call
-SPELLED_TWO_WAYS_BY_THE_TREE = {"rcrs": {"L2b3a*2": "L2b3a"}, "rsrs": {"L1c2b1c": "L1c2b1c"}}
+SPELLED_TWO_WAYS_BY_THE_TREE = {"rcrs": {}, "rsrs": {"L1c2b1c": "L1c2b1c"}}
+# Nodes whose insertion is stored past one of their own substitutions (module docstring)
+MOVED_PAST_ITS_OWN_STATE = {"rcrs": ("L2b3a*2",), "rsrs": ()}
+MOVED_PAST_ITS_OWN_STATE_REASON = (
+    "an insertion is stored at its 3'-most placement in rCRS, past the node's own "
+    "substitution (15944.1C past 15945T), in the tree and in samples"
+)
 
 
 @cache
@@ -110,6 +122,17 @@ def test_a_sequence_the_tree_spells_two_ways_stays_as_read(
     assert called == call and misread != []
 
 
+@pytest.mark.xfail(strict=True, reason=MOVED_PAST_ITS_OWN_STATE_REASON)
+@pytest.mark.parametrize(
+    ("tree_type", "node"),
+    [(tree_type, node) for tree_type, nodes in MOVED_PAST_ITS_OWN_STATE.items() for node in nodes],
+)
+def test_a_node_whose_insertion_is_moved_past_its_own_state_reads_as_the_node(
+    tree_type: str, node: str
+) -> None:
+    assert _round_trip(tree_type, node) == (node, [])
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_every_node_sequence_reads_as_the_node(tree_type: str) -> None:
@@ -122,4 +145,5 @@ def test_every_node_sequence_reads_as_the_node(tree_type: str) -> None:
     with ProcessPoolExecutor(os.cpu_count()) as pool:
         results = list(pool.map(_round_trip, [tree_type] * len(nodes), nodes, chunksize=8))
     wrong = {node for node, result in zip(nodes, results, strict=True) if result != (node, [])}
-    assert wrong == set(SPELLED_TWO_WAYS_BY_THE_TREE[tree_type])
+    defects = set(MOVED_PAST_ITS_OWN_STATE[tree_type])
+    assert wrong - defects == set(SPELLED_TWO_WAYS_BY_THE_TREE[tree_type])

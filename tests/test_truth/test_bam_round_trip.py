@@ -12,12 +12,10 @@ default, about 2 minutes per tree on 16 cores). Before, of 6,110 rCRS-tree and 5
 RSRS-tree nodes, 1,194 and 959 were read differently at a tree site and 103 and 98 were
 called as another node.
 
-Two nodes stay read differently, as from FASTA: L1c2b1c (RSRS tree; its 5894d + 5899.1C
-is the same sequence as B6a's 5894C; called as itself) and L2b3a*2 (rCRS tree; the state
-the tree expects moves its 15944.1C past its own 15945T, so its sequence, read right, is
-called L2b3a). L2b3a*2 was read as itself from BAM while the reader stored each read's
-insertion where its CIGAR put it; it now reads each sequence across the region once, as
-FASTA does (``evehap.adapters.region_alleles``).
+One node stays read differently, as from FASTA: L1c2b1c (RSRS tree; its 5894d + 5899.1C
+is the same sequence as B6a's 5894C; called as itself). L2b3a*2 (rCRS tree) is read
+wrongly from BAM as from FASTA for a defect not yet fixed, and is a strict expected
+failure (``test_tree_spellings_round_trip.MOVED_PAST_ITS_OWN_STATE``).
 """
 
 from __future__ import annotations
@@ -32,6 +30,8 @@ import pytest
 
 from evehap.adapters.bam import BAMAdapter
 from tests.test_truth.test_tree_spellings_round_trip import (
+    MOVED_PAST_ITS_OWN_STATE,
+    MOVED_PAST_ITS_OWN_STATE_REASON,
     SAMPLE,
     _classifier,
     _misread,
@@ -43,7 +43,7 @@ from tests.truth.writers import write_fasta, write_indexed_vcf
 
 DEPTH = 10
 # Node: its call
-SPELLED_TWO_WAYS_BY_THE_TREE = {"rcrs": {"L2b3a*2": "L2b3a"}, "rsrs": {"L1c2b1c": "L1c2b1c"}}
+SPELLED_TWO_WAYS_BY_THE_TREE = {"rcrs": {}, "rsrs": {"L1c2b1c": "L1c2b1c"}}
 
 
 def _bam_round_trip(tree_type: str, node: str) -> tuple[str, list[str]]:
@@ -75,6 +75,17 @@ def test_a_sequence_the_tree_spells_two_ways_stays_as_read_from_bam(
 ) -> None:
     called, misread = _bam_round_trip(tree_type, node)
     assert called == call and misread != []
+
+
+@pytest.mark.xfail(strict=True, reason=MOVED_PAST_ITS_OWN_STATE_REASON)
+@pytest.mark.parametrize(
+    ("tree_type", "node"),
+    [(tree_type, node) for tree_type, nodes in MOVED_PAST_ITS_OWN_STATE.items() for node in nodes],
+)
+def test_a_node_whose_insertion_is_moved_past_its_own_state_reads_as_the_node_from_bam(
+    tree_type: str, node: str
+) -> None:
+    assert _bam_round_trip(tree_type, node) == (node, [])
 
 
 @pytest.mark.parametrize("left_align", [False, True])
@@ -114,4 +125,5 @@ def sweep(tree_type: str) -> dict[str, tuple[str, list[str]]]:
 def test_every_node_sequence_reads_as_the_node_from_bam(tree_type: str) -> None:
     results = sweep(tree_type)
     wrong = {node for node, result in results.items() if result != (node, [])}
-    assert wrong == set(SPELLED_TWO_WAYS_BY_THE_TREE[tree_type])
+    defects = set(MOVED_PAST_ITS_OWN_STATE[tree_type])
+    assert wrong - defects == set(SPELLED_TWO_WAYS_BY_THE_TREE[tree_type])
