@@ -151,17 +151,27 @@ def test_a_record_padded_with_more_ns_than_a_genome_is_refused_fast(
     assert judged[0] == masked
 
 
-def test_a_masked_genome_padded_with_more_ns_than_a_genome_is_read_fast() -> None:
+def test_a_masked_genome_padded_with_more_ns_than_a_genome_is_read_fast(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Read with its end Ns, J1c with an N every 15 and 500 kb of N on each side took
-    64 s to align; its end Ns are not aligned (review BB M2)."""
+    64 s to align; its end Ns are not aligned (review BB M2). Checked by what is handed to
+    the aligner, not by a wall-clock bound (12 s of 15 on the VM, review FF)."""
     genome = haplotype("rcrs", "J1c").sequence()
     masked = "".join("N" if i % 15 == 14 else b for i, b in enumerate(genome))
     reference = str(TREE_TYPES["rcrs"]["reference"])
-    start = time.perf_counter()
+    aligned: list[str] = []
+    real = FASTAAdapter._align_sequences
+
+    def recording(self: FASTAAdapter, ref: str, sample: str, *args: object) -> object:
+        aligned.append(sample)
+        return real(self, ref, sample, *args)
+
+    monkeypatch.setattr(FASTAAdapter, "_align_sequences", recording)
     profile = FASTAAdapter(reference_path=reference)._profile(
         "s", "N" * 500_000 + masked + "N" * 500_000
     )
-    assert time.perf_counter() - start < REFUSAL_SECONDS
+    assert [len(sample) for sample in aligned] == [len(masked)]
     assert profile.get_allele(16069) == "T"  # J1c's 16069T
 
 
