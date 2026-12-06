@@ -109,6 +109,11 @@ class AlleleObservation:
         return self.alleles.get(allele, 0.0)
 
 
+#: One placement of a deletion beside ambiguity codes: the observation at each position
+#: it may cover, None for one with none
+DeletionReading = Dict[int, Optional[AlleleObservation]]
+
+
 class AlleleProfile:
     """Complete mtDNA allele profile for a sample.
 
@@ -159,6 +164,10 @@ class AlleleProfile:
         # Anchors an insertion holding N or an ambiguity code may be stored at
         # (add_unknown_insertion): no insertion is known there, whatever else is added
         self.unknown_insertion_anchors: Set[int] = set()
+        # For each deletion beside an ambiguity code that the sample's sequence lets
+        # sit at several placements, its reading at each (5' to 3'); the profile holds
+        # the 3'-most until the tree's states choose (evehap.core.deletion_placement)
+        self.deletion_placements: List[Tuple[DeletionReading, ...]] = []
         # False when the input cannot say which positions were measured (a variant-only
         # VCF): coverage is then reported as unknown, see reported_coverage()
         self.coverage_is_measured = True

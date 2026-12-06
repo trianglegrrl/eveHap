@@ -163,9 +163,12 @@ def test_a_code_beside_16184d_leaves_the_deletion_3_prime(site: int) -> None:
 
 
 def test_a_code_beside_a_deletion_in_a_repeat_is_reported(tmp_path: Path) -> None:
-    """M2a2 (8502G, rCRS 8501-8502 AA) with 8501-8502 written as one R: the deletion at
-    its 3'-most placement, 8502, and the R at 8501, reported (HETEROPLASMY). Before
-    review-ee the R was read as 8501A, a reference call, and not reported."""
+    """M2a2 (8502G, rCRS 8501-8502 AA) with 8501-8502 written as one R: 8501d with
+    8502R, or 8502d with 8501R, the same sequence. The adapter holds the 3'-most (the R
+    at 8501); the tree's states fit neither better (``evehap.core.deletion_placement``),
+    so 8501-8502 are unobserved and the R reported (HETEROPLASMY). Before review-ee the
+    R was read as 8501A, a reference call, and not reported; always crossing read 8502d
+    with 8502G missing (review-ff re-review)."""
     sequence = haplotype("rcrs", "M2a2").sequence()
     assert REF[8500:8502] == "AA" and sequence[8501] == "G"
     edited = sequence[:8500] + "R" + sequence[8502:]
@@ -175,5 +178,6 @@ def test_a_code_beside_a_deletion_in_a_repeat_is_reported(tmp_path: Path) -> Non
     assert result.exit_code == 0, result.output
     row = json.loads(result.stdout)[0]
     assert row["haplogroup"] == "M2a2"
-    assert "8502d" in row["extra_mutations"]
+    assert "8502G" not in row["missing_mutations"]
+    assert "8502d" not in row["extra_mutations"]
     assert "HETEROPLASMY" in row["warnings"]

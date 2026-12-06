@@ -20,6 +20,7 @@ from evehap.core.backoff import (
     root_tree,
     too_distant_from,
 )
+from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
@@ -91,6 +92,9 @@ class Classifier:
         self._rooting: Optional[Rooting] = None
         # Where the tree's indels cluster, and its spellings there; on first use
         self._clusters: Optional[Tuple[Cluster, ...]] = None
+        # Each node's states at bases and deletions, for placing a deletion beside an
+        # ambiguity code; on first use
+        self._node_alleles: Optional[List[NodeAlleles]] = None
 
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
@@ -118,7 +122,16 @@ class Classifier:
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:
         """``profile`` with a sequence the tree writes another way read in the tree's
-        notation (``evehap.core.tree_spellings``, TASKS.md A21); not changed itself."""
+        notation (``evehap.core.tree_spellings``, TASKS.md A21), and a deletion beside an
+        ambiguity code where the tree's states place it (``evehap.core.deletion_placement``);
+        not changed itself."""
+        if profile.deletion_placements:
+            if self._node_alleles is None:
+                self._node_alleles = [
+                    node_alleles(self._scorer.expected_states(node))
+                    for node in self.phylotree.nodes.values()
+                ]
+            profile = place_deletions(profile, self._node_alleles, rcrs_sequence())
         if self._clusters is None:
             nodes = self.phylotree.nodes.values()
             self._clusters = tree_clusters(

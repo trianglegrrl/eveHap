@@ -22,7 +22,7 @@ from typing import (
 )
 
 from evehap.adapters.base import InputAdapter, SampleProfile
-from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.deletions import placements_across_codes, right_align_deleted
 from evehap.adapters.fasta_junction import junction
 from evehap.adapters.fasta_placement import (
     COMPLETE_GENOME_SLACK,
@@ -293,7 +293,7 @@ class FASTAAdapter(InputAdapter):
         profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
         # The alignment shows every inserted base, so no insertion means none
         profile.observes_insertions = True
-        aligned = _placed_deletions(observed)
+        aligned = _placed_deletions(profile, observed)
         _add_calls(profile, [obs for obs in aligned if obs.position not in margins])
         length = len(aligned_ref) - aligned_ref.count("-")
         _add_insertions(profile, inserted, margins, length, unknown)
@@ -401,7 +401,7 @@ class FASTAAdapter(InputAdapter):
                 source=self.format_name,
             )
 
-        _add_calls(profile, _placed_deletions(observed))
+        _add_calls(profile, _placed_deletions(profile, observed))
         return profile
 
     def extract_profile(
@@ -693,14 +693,21 @@ def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
     return dict.fromkeys(resolved, 1.0 / len(resolved))
 
 
-def _placed_deletions(observed: Dict[int, AlleleObservation]) -> Iterable[AlleleObservation]:
+def _placed_deletions(
+    profile: AlleleProfile, observed: Dict[int, AlleleObservation]
+) -> Iterable[AlleleObservation]:
     """``observed`` with its deletions at their 3'-most placement. An ambiguity code is
     not a call there: one holding the base the repeat needs is crossed and carried with
     the shift, staying a mixed site; one without stops the deletion (review-ee A1: one
     read as its first base was lost; review-ff H1: one never crossed left the deletion
-    inside the repeat, 8272-8280 for 8281-8289d)."""
+    inside the repeat, 8272-8280 for 8281-8289d). Crossing or not is the same sequence,
+    so each placement is kept in ``profile.deletion_placements`` for the tree's states
+    to choose between (``evehap.core.deletion_placement``; the review-ff re-review:
+    always crossing read M2a2's 8501-8502 written R as 8502d, against its 8502G)."""
     mixed = {position for position, obs in observed.items() if len(obs.alleles) > 1}
-    return right_align_deleted(observed, rcrs_sequence(), mixed=mixed).values()
+    reference = rcrs_sequence()
+    profile.deletion_placements = placements_across_codes(observed, reference, mixed)
+    return right_align_deleted(observed, reference, mixed=mixed).values()
 
 
 def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]) -> None:

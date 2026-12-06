@@ -5,11 +5,11 @@ the placement rule is in ``evehap.core.indels``.
 """
 
 from dataclasses import replace
-from typing import AbstractSet, Dict, Set, Tuple
+from typing import AbstractSet, Dict, List, Set, Tuple
 
 from evehap.core.indels import deletion_runs, right_align_deletion, wrap_position
 from evehap.core.polys import DELETED
-from evehap.core.profile import AlleleObservation
+from evehap.core.profile import AlleleObservation, DeletionReading
 
 
 def right_align_deleted(
@@ -146,3 +146,30 @@ def _carried_codes(
     }
     placed.update(carried)
     return placed
+
+
+def placements_across_codes(
+    observed: Dict[int, AlleleObservation], reference: str, mixed: AbstractSet[int]
+) -> List[Tuple[DeletionReading, ...]]:
+    """For each deletion run whose 3' move crosses a code (``mixed``), its reading at each
+    placement it may take, from where it is (5') to its 3'-most: each the same sequence,
+    a crossed code carried as ``right_align_deleted`` carries it. The last is the one
+    ``right_align_deleted`` gives. Runs crossing no code have no entry."""
+    found: List[Tuple[DeletionReading, ...]] = []
+    deleted = [p for p, obs in observed.items() if obs.major_allele == DELETED]
+    for first, last in deletion_runs(deleted):
+        end = _shifted_end(first, last, observed, reference, False, frozenset(), mixed)
+        crossed = {wrap_position(p, len(reference)) for p in range(last + 1, end + 1)}
+        if not crossed & set(mixed):
+            continue
+        span = [wrap_position(p, len(reference)) for p in range(first, end + 1)]
+        readings = []
+        for stop in range(last, end + 1):
+            reading: DeletionReading = {p: observed.get(p) for p in span}
+            if stop != last:
+                _, placed = _moved_run(observed, reference, first, last, stop, False)
+                placed.update(_carried_codes(observed, reference, first, last, stop, mixed))
+                reading.update({p: obs for p, obs in placed.items() if p in reading})
+            readings.append(reading)
+        found.append(tuple(readings))
+    return found
