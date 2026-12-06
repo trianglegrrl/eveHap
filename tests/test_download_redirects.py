@@ -128,3 +128,32 @@ def test_an_https_url_is_not_redirected_to_another_host(location: str) -> None:
 def test_a_redirect_to_the_same_host_in_another_case_is_followed() -> None:
     followed = _redirect("https://example.org/a", "https://EXAMPLE.org:443/b")
     assert followed is not None and followed.full_url == "https://EXAMPLE.org:443/b"
+
+
+@pytest.mark.parametrize(
+    "location",
+    ["https://example.org:8443/b", "https://example.org:80/b", "https://example.org:99999/b"],
+)
+def test_an_https_url_is_not_redirected_to_another_port(location: str) -> None:
+    """Review EE B8: the port was not checked, so a redirect to the same host on another
+    port (another service) was followed."""
+    with pytest.raises(urllib.error.HTTPError, match="only to example.org:443"):
+        _redirect("https://example.org/a", location)
+
+
+def test_an_http_url_is_not_redirected_to_https() -> None:
+    """Same scheme, host and port: an http resource stays on http (default port 80)."""
+    with pytest.raises(urllib.error.HTTPError, match="is not allowed"):
+        _redirect("http://example.org/a", "https://example.org/b")
+
+
+def test_a_redirect_to_another_port_on_the_same_host_is_refused(
+    redirect_to, tmp_path: Path
+) -> None:
+    redirect_to("http://127.0.0.1:1/real")
+    result = _download(tmp_path, "rcrs")
+    assert result.exit_code == 1, result.output
+    assert "Redirection to url 'http://127.0.0.1:1/real' is not allowed" in result.stderr
+    assert "only to 127.0.0.1:" in result.stderr
+    assert "Connection refused" not in result.stderr
+    assert sorted(p.name for p in tmp_path.iterdir()) == []
