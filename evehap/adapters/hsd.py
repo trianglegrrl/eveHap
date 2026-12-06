@@ -34,8 +34,9 @@ HSD_FORMAT = "HSD"
 # Not D (A/G/T): in HSD "568d" or "568D" is a deletion (DELETE_PATTERN)
 AMBIGUOUS_PATTERN = re.compile(r"^([ACGT])?(\d+)([RYSWKMBHVN])$", re.IGNORECASE)
 
-# Insertion: position.index, bases (e.g., "315.1C" or "309.1CC")
-INSERT_PATTERN = re.compile(r"^(\d+)\.(\d+)([ACGT]+)$", re.IGNORECASE)
+# Insertion: position.index, bases (e.g., "315.1C" or "309.1CC"). An inserted N or
+# ambiguity code ("2156.1N") says bases are inserted but not which: the insertion is unknown
+INSERT_PATTERN = re.compile(r"^(\d+)\.(\d+)([ACGTRYSWKMBDHVN]+)$", re.IGNORECASE)
 
 # Deletion: position(s) + d/del/DEL (e.g., "523d", "523DEL", "8281-8289d")
 DELETE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?[dD](?:EL)?$", re.IGNORECASE)
@@ -418,8 +419,13 @@ class HSDAdapter(InputAdapter):
         )
         # HSD lists insertions like any variant: an observed anchor without one has none
         profile.observes_insertions = True
-        for anchor, bases in _by_stored_anchor(inserted).items():
-            profile.add_insertion(anchor, bases)
+        stored = _by_stored_anchor(inserted)
+        for anchor, bases in stored.items():
+            if set(bases) <= set("ACGT"):
+                profile.add_insertion(anchor, bases)
+        for anchor, bases in stored.items():
+            if not set(bases) <= set("ACGT"):
+                profile.add_unknown_insertion(anchor, bases)
 
         if observed_range is None:
             profile.input_warnings.append(NO_RANGE_WARNING)

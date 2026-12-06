@@ -37,6 +37,33 @@ def right_align_insertion(anchor: int, bases: str, reference: str) -> Tuple[int,
     return anchor, bases
 
 
+def insertion_anchors(anchor: int, bases: str, reference: str) -> range:
+    """Every anchor bases inserted after ``anchor`` may be stored at, a base other than
+    A, C, G or T (N, an ambiguity code) standing for any base.
+
+    ``right_align_insertion`` moves the bases one anchor at a time while the next
+    reference base equals the first inserted base, rotating them: after k steps the
+    reference bases passed are the inserted bases repeated. An unknown base matches any
+    reference base, but the same one each time it comes round. Over all readings of the
+    unknown bases, the stored anchor is any from ``anchor`` to the furthest such step.
+
+    Args:
+        anchor: 1-based reference position the bases are inserted after
+        bases: Inserted bases (upper case)
+        reference: Reference sequence (rCRS)
+    """
+    reading = list(bases)
+    end = anchor
+    while end < len(reference):
+        i = (end - anchor) % len(bases)
+        if reading[i] not in "ACGT":
+            reading[i] = reference[end]
+        elif reading[i] != reference[end]:
+            break
+        end += 1
+    return range(anchor, end + 1)
+
+
 def wrap_position(position: int, length: int) -> int:
     """A 1-based position on the circular genome: ``length + 1`` is 1."""
     return (position - 1) % length + 1

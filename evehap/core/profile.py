@@ -8,7 +8,7 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from evehap.core.indels import right_align_insertion
+from evehap.core.indels import insertion_anchors, right_align_insertion
 from evehap.core.roots import rcrs_sequence
 
 # mtDNA genome length (rCRS)
@@ -228,6 +228,23 @@ class AlleleProfile:
             raise ValueError(f"Inserted bases must be A, C, G, T or N, got {bases!r}")
         anchor, bases = right_align_insertion(anchor, bases, rcrs_sequence())
         self.insertions[anchor] = bases
+
+    def add_unknown_insertion(self, anchor: int, bases: str) -> None:
+        """Record bases inserted after ``anchor`` that are not all A, C, G or T (an N or an
+        ambiguity code): bases are inserted, but not which, so the insertion is unknown
+        at every anchor they may be stored at (``evehap.core.indels.insertion_anchors``),
+        not read as a base that matches nothing. The anchors' own bases stay observed.
+
+        Raises:
+            ValueError: If the anchor is out of range or no bases are given
+        """
+        if not 1 <= anchor <= MTDNA_LENGTH:
+            raise ValueError(f"Insertion anchor {anchor} out of range [1, {MTDNA_LENGTH}]")
+        if not bases:
+            raise ValueError("No inserted bases given")
+        for stored in insertion_anchors(anchor, bases.upper(), rcrs_sequence()):
+            self.insertions.pop(stored, None)
+            self.unknown_insertions.add(stored)
 
     def inserted_bases(self, anchor: int) -> Optional[str]:
         """Bases inserted after ``anchor``: ``""`` if none, None if the input cannot tell.

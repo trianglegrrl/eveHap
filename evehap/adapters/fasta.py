@@ -720,18 +720,21 @@ def _add_insertions(
     unknown: FrozenSet[int],
 ) -> None:
     """Add each insertion to ``profile`` at its 3'-most placement (see
-    AlleleProfile.add_insertion). One stored in an end margin is not observed; one with
-    ambiguity codes, stored just before an end margin, or at an ``unknown`` anchor is
-    present but its bases are unknown: its anchor is marked unobserved."""
+    AlleleProfile.add_insertion). One stored in an end margin is not observed; one
+    stored just before an end margin, or at an ``unknown`` anchor, is present but its
+    bases are unknown: its anchor is marked unobserved. One holding N or an ambiguity
+    code is inserted bases, but not which: the insertion is unknown wherever they may be
+    stored (AlleleProfile.add_unknown_insertion), not N matching nothing."""
     for anchor, bases in inserted.items():
         stored = _stored_anchor(anchor, bases)
         if stored in margins:
             continue
-        known = anchor not in unknown and set(bases) <= INSERTED_BASES
-        if known and stored % length + 1 not in margins:
+        if anchor in unknown or stored % length + 1 in margins:
+            profile.mark_unobserved(stored)
+        elif set(bases) <= INSERTED_BASES - {"N"}:
             profile.add_insertion(anchor, bases)
         else:
-            profile.mark_unobserved(stored)
+            profile.add_unknown_insertion(anchor, bases)
 
 
 def _end_margins(
