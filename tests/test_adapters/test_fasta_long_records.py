@@ -16,12 +16,14 @@ import time
 import pytest
 
 from evehap.adapters import fasta_placement
+from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.fasta_placement import (
     ANCHOR_LENGTH,
     MAX_JUDGED_BASES,
     MAX_JUDGED_LENGTH,
     place,
 )
+from evehap.cli import TREE_TYPES
 from evehap.core.roots import rcrs_sequence
 from tests.truth.haplotype import haplotype
 
@@ -129,17 +131,34 @@ def test_a_masked_genome_padded_with_ns_is_still_read() -> None:
 # --- Ns padding a record (review Z finding 2) ---
 
 
-def test_a_record_padded_with_more_ns_than_a_genome_is_refused_without_judging(
+def test_a_record_padded_with_more_ns_than_a_genome_is_refused_fast(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """MAX_JUDGED_LENGTH random bases with an N every 15, and 500 kb of N on each side:
-    judged, it took 154 s before being refused (review Z, znpad.py)."""
+    judged with its end Ns, it took 154 s before being refused (review Z, znpad.py).
+    Only the record between its end Ns is judged."""
     judged = _judged(monkeypatch)
     bases = _random(MAX_JUDGED_LENGTH, 4)
     masked = "N".join(bases[i : i + 14] for i in range(0, len(bases), 14))
+    start = time.perf_counter()
     with pytest.raises(ValueError, match=NOT_MT):
         place("N" * 500_000 + masked + "N" * 500_000, REF)
-    assert judged == []
+    assert time.perf_counter() - start < REFUSAL_SECONDS
+    assert judged == [len(masked), len(masked)]
+
+
+def test_a_masked_genome_padded_with_more_ns_than_a_genome_is_read_fast() -> None:
+    """Read with its end Ns, J1c with an N every 15 and 500 kb of N on each side took
+    64 s to align; its end Ns are not aligned (review BB M2)."""
+    genome = haplotype("rcrs", "J1c").sequence()
+    masked = "".join("N" if i % 15 == 14 else b for i, b in enumerate(genome))
+    reference = str(TREE_TYPES["rcrs"]["reference"])
+    start = time.perf_counter()
+    profile = FASTAAdapter(reference_path=reference)._profile(
+        "s", "N" * 500_000 + masked + "N" * 500_000
+    )
+    assert time.perf_counter() - start < REFUSAL_SECONDS
+    assert profile.get_allele(16069) == "T"  # J1c's 16069T
 
 
 def test_the_ns_at_a_records_ends_are_not_judged(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -148,3 +167,14 @@ def test_the_ns_at_a_records_ends_are_not_judged(monkeypatch: pytest.MonkeyPatch
     judged = _judged(monkeypatch)
     assert place("N" * 10_000 + masked + "N" * 10_000, REF).warnings == ()
     assert judged == [len(masked), len(masked)]
+
+
+def test_the_ns_at_a_records_ends_do_not_count_towards_its_length() -> None:
+    """J1c with an N every 15 bases and 20 kb of N on each side: 56,568 bases, Ns
+    included, more than MAX_UNANCHORED_LENGTH, but the Ns at its ends are not judged,
+    so it is read (bdc39d0 refused it; review BB M2)."""
+    genome = haplotype("rcrs", "J1c").sequence()
+    masked = "".join("N" if i % 15 == 14 else b for i, b in enumerate(genome))
+    record = "N" * 20_000 + masked + "N" * 20_000
+    assert len(record) > fasta_placement.MAX_UNANCHORED_LENGTH
+    assert place(record, REF).warnings == ()

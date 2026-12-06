@@ -25,6 +25,7 @@ from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.fasta_junction import junction
 from evehap.adapters.fasta_placement import (
     COMPLETE_GENOME_SLACK,
+    MAX_UNANCHORED_LENGTH,
     ROTATED,
     Placement,
     place,
@@ -473,6 +474,8 @@ class FASTAAdapter(InputAdapter):
         the profile's warnings say so (TASKS.md B4).
         """
         ref_sequence = self._get_reference()
+        if len(sample_sequence) > MAX_UNANCHORED_LENGTH:  # end Ns show nothing: not aligned
+            sample_sequence = sample_sequence.strip("Nn")
         placement = place(sample_sequence, ref_sequence)
         sequence, rotation = placement.sequence, placement.rotation
         if placement.cut is not None:

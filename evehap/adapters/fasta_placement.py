@@ -65,11 +65,12 @@ MAX_JUDGED_BASES = 2000
 #: minutes per Mb; a genome N-masked base by base, the longest record judged and read, is
 #: one genome. Judging this length takes about 6 s
 MAX_JUDGED_LENGTH = 2 * MTDNA_LENGTH
-#: Length, Ns included, above which a record with fewer than MIN_ANCHORS anchors is
-#: refused without being judged: three genomes. A masked genome with 10 kb of N on each
-#: side (36.5 kb) is judged and read; one with 500 kb on each side was judged for 155 s
-#: (review Z), and reading it would align a megabase. The Ns at a record's ends are not
-#: judged (``_judged_reverse``)
+#: Length, Ns between its first and last other base included, above which a record with
+#: fewer than MIN_ANCHORS anchors is refused without being judged: three genomes. The
+#: Ns at a record's ends are neither counted nor judged (``_judged_reverse``), nor, in
+#: a record longer than this, aligned when it is read: a masked genome with 500 kb of N
+#: on each side is judged and read in seconds (review BB M2; it took 155 s to judge
+#: and 64 s to read with them)
 MAX_UNANCHORED_LENGTH = 3 * MTDNA_LENGTH
 #: Bases of leeway for indels between anchors: an anchor whose start is within this of
 #: the most common start agrees with it. The indels between a record's first anchor and
@@ -181,19 +182,21 @@ def _cut_genome(
 
 def _check_unanchored_length(sequence: str, anchors: int) -> None:
     """Refuse a record with too few anchors to place it that is longer than
-    MAX_UNANCHORED_LENGTH, or has more than MAX_JUDGED_LENGTH bases other than N, or
-    whose stretches that could hold one sum to more than MAX_JUDGED_BASES: a human record
-    that long has dozens.
+    MAX_UNANCHORED_LENGTH without the Ns at its ends (they are not judged), or has more
+    than MAX_JUDGED_LENGTH bases other than N, or whose stretches that could hold one
+    sum to more than MAX_JUDGED_BASES: a human record that long has dozens.
 
     Raises:
         ValueError: If the record is that long, has that many bases, or has more than
             MAX_JUDGED_BASES such bases
     """
-    if len(sequence) > MAX_UNANCHORED_LENGTH:
+    judged = len(sequence.strip("Nn"))  # the Ns at its ends are not judged
+    if judged > MAX_UNANCHORED_LENGTH:
         raise ValueError(
             f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
-            f"stretches occur in the reference, and at {len(sequence):,} bases, Ns "
-            f"included, it is longer than any mtDNA record ({MAX_UNANCHORED_LENGTH:,})"
+            f"stretches occur in the reference, and at {judged:,} bases from its first "
+            f"base other than N to its last, Ns between included, it is longer than any "
+            f"mtDNA record ({MAX_UNANCHORED_LENGTH:,})"
         )
     bases = len(sequence) - sequence.upper().count("N")
     if bases > MAX_JUDGED_LENGTH:
