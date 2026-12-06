@@ -75,3 +75,25 @@ def test_only_an_oserror_of_the_opening_thread_is_dropped(recorded: list[str]) -
         sys.excepthook(OSError, OSError("pysam closing"), None)
         sys.excepthook(RuntimeError, RuntimeError("a bug"), None)
     assert recorded == ["except RuntimeError('a bug')"]
+
+
+class _Unraisable:
+    """What sys.unraisablehook is given: an error and the object being freed."""
+
+    def __init__(self, obj: object) -> None:
+        self.exc_value = OSError("Closing failed")
+        self.object = obj
+
+
+def test_a_pysam_free_error_of_another_thread_during_an_open_is_reported(
+    recorded: list[str],
+) -> None:
+    """Only the opening thread's is dropped (review-aa's surviving mutant dropped every
+    thread's)."""
+    freed = alignments.PYSAM_DEALLOC
+    with _no_dealloc_report():
+        other = threading.Thread(target=lambda: sys.unraisablehook(_Unraisable(freed)))
+        other.start()
+        other.join()
+        sys.unraisablehook(_Unraisable(freed))
+    assert recorded == ["unraisable Closing failed"]
