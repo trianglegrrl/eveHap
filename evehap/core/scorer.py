@@ -345,7 +345,9 @@ class KulczynskiScorer:
         else:
             # No variants = reference sequence = sample_weight based on haplogroup coverage
             sample_weight = haplogroup_weight
-        score = _kulczynski(profile, haplogroup_weight, sample_weight)
+        # One formula whatever the input: both terms are taken over observed states only,
+        # so a VCF and a FASTA of one sample score alike (TASKS.md A17)
+        score = 0.5 * (haplogroup_weight + sample_weight)
         # No depth bonus: a node outranks its ancestor only on evaluated states, and
         # equal scores are ordered in score_all (TASKS.md A22)
         return max(0.0, min(1.0, score)), evaluated
@@ -425,21 +427,6 @@ class KulczynskiScorer:
         """Score using tree-guided pruning instead of exhaustive search
         (``evehap.core.pruning.score_with_pruning``)."""
         return score_with_pruning(self, profile, min_score=min_score, top_n=top_n)
-
-
-#: Fewer observations than this is sparse data (a microarray): the sample weight counts 2:1
-SPARSE_OBSERVATIONS = 1000
-#: Weights of (haplogroup weight, sample weight) for sparse data
-SPARSE_WEIGHTS = (0.33, 0.67)
-
-
-def _kulczynski(profile: AlleleProfile, haplogroup_weight: float, sample_weight: float) -> float:
-    """Kulczynski measure with adaptive weighting: for microarray data (sparse
-    observations, many uninformative variants) the sample weight counts more, as 100%
-    haplogroup match cannot be reached; for VCF/BAM data (full coverage), 50/50."""
-    if len(profile.observations) < SPARSE_OBSERVATIONS:
-        return SPARSE_WEIGHTS[0] * haplogroup_weight + SPARSE_WEIGHTS[1] * sample_weight
-    return 0.5 * (haplogroup_weight + sample_weight)
 
 
 def _path_length(node: PhyloNode) -> int:

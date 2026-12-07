@@ -3,11 +3,11 @@
 from pathlib import Path
 from typing import Dict, Optional
 
-#: Weights files tried, in order, when no path is given
-DEFAULT_WEIGHTS_NAMES = ("weights-rsrs.txt", "weights-rcrs.txt", "weights.txt")
-
 #: Marks a back mutation in a weights file's mutation column
 BACK_MUTATION_MARK = "!"
+
+#: Weights files tried, in order, when no path is given
+DEFAULT_WEIGHTS_NAMES = ("weights-rsrs.txt", "weights-rcrs.txt", "weights.txt")
 
 
 def load_mutation_weights(weights_path: Optional[str] = None) -> Dict[str, float]:
@@ -46,9 +46,12 @@ def _default_weights_path() -> Optional[str]:
 
 
 def _read_weights(path: Path) -> Dict[str, float]:
-    """Each mutation's first weight. A back mutation (``!``) is stored both with and
-    without its mark; a line without a weight, or whose weight is not a number, is
-    skipped, as are blank and ``#`` lines."""
+    """Each mutation's weight: the first weight column of its line, or of its last line if
+    it has several. A back mutation (``X!``) is its own key: it does not
+    overwrite its forward mutation's weight (``X``, TASKS.md A17), but gives ``X`` its
+    weight when ``X`` has no line of its own (the RSRS tree's file lists 152C! and 146C!
+    only). A line without a weight, or whose weight is not a number, is skipped, as are
+    blank and ``#`` lines."""
     weights: Dict[str, float] = {}
     with open(path) as f:
         for line in f:
@@ -63,8 +66,8 @@ def _read_weights(path: Path) -> Dict[str, float]:
                 weight = float(parts[1])
             except ValueError:
                 continue
-            # Remove backmutation marker (!) for lookup
-            weights[mutation.rstrip(BACK_MUTATION_MARK)] = weight
-            if mutation.endswith(BACK_MUTATION_MARK):
-                weights[mutation] = weight
+            weights[mutation] = weight
+    for mutation, weight in list(weights.items()):
+        if mutation.endswith(BACK_MUTATION_MARK):
+            weights.setdefault(mutation[: -len(BACK_MUTATION_MARK)], weight)
     return weights

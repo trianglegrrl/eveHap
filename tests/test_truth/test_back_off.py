@@ -16,7 +16,7 @@ from pathlib import Path
 import pysam
 import pytest
 
-from evehap.core.reported import CONFIDENCE_DECIMALS
+from evehap.core.reported import CONFIDENCE_DECIMALS, HIGH_QUALITY_SCORE
 from tests.truth.bam_writer import write_bam
 from tests.truth.cli import CallRow, classify
 from tests.truth.floors import placements
@@ -40,20 +40,26 @@ FRAGMENT = 60
 #: 0/8/7.0. Margin: one exact call (none below 1), one call made on 12 samples (none on 4),
 #: half a level; a classifier one level more cautious fails every row. After A26 (an
 #: unconfirmed root is NA) one row moved: rsrs fasta 0.1 0/4/5.8 -> 0/3/3.7 (a root call
-#: became NA), floor set to 0/3/4.2.
+#: became NA), floor set to 0/3/4.2. With two states required below an unobserved branch
+#: in read input (TASKS.md A25) the BAM rows moved: rcrs 6/12/2.8, 0/11/8.1, 0/2/10.5;
+#: rsrs 7/12/2.8, 0/11/9.1, 0/1/11.0; floors set with the same margins, except rsrs 0.02,
+#: whose one call made is kept as its floor: with the margin it would be 0, and a
+#: classifier answering NA for all would pass. The inputs are seeded, so only a change to
+#: the classifier moves these counts. Wrong calls need no ceiling here: the test allows
+#: none (``_misplaced``).
 FLOORS = {
     ("rcrs", "fasta", 0.5): (1, 4, 3.0),
     ("rcrs", "fasta", 0.1): (0, 4, 5.5),
     ("rcrs", "fasta", 0.02): (0, 3, 10.2),
-    ("rcrs", "bam", 0.5): (6, 11, 1.9),
-    ("rcrs", "bam", 0.1): (1, 11, 7.1),
-    ("rcrs", "bam", 0.02): (1, 5, 7.9),
+    ("rcrs", "bam", 0.5): (5, 11, 3.3),
+    ("rcrs", "bam", 0.1): (0, 10, 8.6),
+    ("rcrs", "bam", 0.02): (0, 1, 11.0),
     ("rsrs", "fasta", 0.5): (2, 4, 1.5),
     ("rsrs", "fasta", 0.1): (0, 3, 4.2),
     ("rsrs", "fasta", 0.02): (0, 3, 8.9),
-    ("rsrs", "bam", 0.5): (7, 11, 2.5),
-    ("rsrs", "bam", 0.1): (0, 11, 5.5),
-    ("rsrs", "bam", 0.02): (0, 7, 7.5),
+    ("rsrs", "bam", 0.5): (6, 11, 3.3),
+    ("rsrs", "bam", 0.1): (0, 10, 9.6),
+    ("rsrs", "bam", 0.02): (0, 1, 11.5),
 }
 
 
@@ -152,13 +158,17 @@ def test_a_backed_off_call_says_so(tmp_path, tree_type):
 #: first two printed the lineage's fraction as expected, 0.96 "high", above the best-scoring
 #: node's own score (0.73 for H22, 0.85 for H5a7). The last two have their own branch well
 #: supported and the best node scoring over 0.9: "high" until backed-off calls were capped
-#: at "medium" (0.954 and 0.994).
+#: at "medium" (0.954 and 0.994). Since a VCF is scored with the same 0.5/0.5 formula as
+#: any input (TASKS.md A17), the first two are no longer backed off: H and H5a themselves
+#: score best (0.747 and 0.813), so the same calls are "medium" on their own scores.
 PERTURBED = [
     ("rcrs", "H22", (15326, 16227), (1990, 12727, 14564), "H"),
     ("rsrs", "H5a7", (15175, 750), (1772, 5784, 4896), "H5a"),
     ("rcrs", "B5b3", (2626, 189), (3720, 15054, 4959), "B5b"),
     ("rsrs", "L1c2b2", (12705, 13269), (9453, 10378, 6130), "L1c2b"),
 ]
+#: Of PERTURBED, the calls that are the best-scoring node, not backed off
+BEST_SCORING = ("H22", "H5a7")
 TRANSITIONS = {"A": "G", "G": "A", "C": "T", "T": "C"}
 
 
@@ -178,6 +188,11 @@ def test_a_backed_off_call_is_no_more_certain_than_the_best_scoring_node(
     path = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", perturbed)
     (result,) = json.loads(classify([path], tree_type, ["--output-format", "json"]).stdout)
     assert result["haplogroup"] == call
+    if node in BEST_SCORING:
+        assert "BACKED_OFF" not in result["warnings"]
+        assert 0 < result["confidence"] < HIGH_QUALITY_SCORE
+        assert result["quality"] == "medium"
+        return
     assert "BACKED_OFF" in result["warnings"]
     best = max(score for _, score in result["alternative_haplogroups"])
     # The confidence is reported at the step it is printed in (TASKS.md G13)

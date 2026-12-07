@@ -27,12 +27,16 @@ from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import DAMAGE_FILTERED, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
-from tests.truth.tree import load_tree
+from tests.truth.haplotype import all_haplotypes
 
 #: G1a1b's own branch is 12178T alone; the parent's state there is rCRS's C
 DAMAGE_LIKE = (12178, "T")
-#: rCRS bases at 2000-2999 give the input more than the minimum of informative sites
+#: G1a1's bases at 2000-2999 give the input more than the minimum of informative sites
 SHOWN = range(2000, 3000)
+#: G1a1's own branch, also shown (neither change is damage-like): in read input a node
+#: below a branch with nothing observed needs two strong states of its own
+#: (MIN_SUPPORT_BELOW_UNOBSERVED), which would decide these calls before the damage rule
+PARENT = {15860: "G", 16325: "C"}
 
 
 @cache
@@ -45,18 +49,20 @@ def _classifier(tree_type: str) -> Classifier:
 
 
 def _profile(depth: int, ancient: bool = True, end_distance: int | None = None) -> AlleleProfile:
-    """rCRS bases at SHOWN and DAMAGE_LIKE's T, on ``depth`` reads; the T's read has it
-    ``end_distance`` bases from its nearer end (None: not recorded)."""
+    """G1a1's bases at SHOWN and PARENT, and DAMAGE_LIKE's T, on ``depth`` reads; the T's
+    read has it ``end_distance`` bases from its nearer end (None: not recorded)."""
     profile = AlleleProfile(sample_id="s", source_format="BAM")
     profile.metadata[DAMAGE_FILTERED] = ancient
     rcrs = rcrs_sequence()
-    for pos in [*SHOWN, DAMAGE_LIKE[0]]:
+    own = dict(all_haplotypes("rcrs")["G1a1"].substitutions)
+    bases = {pos: own.get(pos, rcrs[pos - 1]) for pos in SHOWN} | PARENT
+    for pos, base in sorted({**bases, DAMAGE_LIKE[0]: DAMAGE_LIKE[1]}.items()):
         damaged = pos == DAMAGE_LIKE[0]
         profile.add_observation(
             AlleleObservation(
                 position=pos,
                 ref_allele=rcrs[pos - 1],
-                alleles={DAMAGE_LIKE[1] if damaged else rcrs[pos - 1]: 1.0},
+                alleles={base: 1.0},
                 depth=depth,
                 read_end_distance=end_distance if damaged else None,
             )
@@ -66,10 +72,10 @@ def _profile(depth: int, ancient: bool = True, end_distance: int | None = None) 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_one_read_with_a_c_to_t_does_not_place_the_sample(tree_type):
-    """The sample is rCRS (H2a2a1) apart from the damaged base: the call must be one of
-    rCRS's ancestors, supported by the rCRS bases shown, not G1a1b."""
+    """The sample is G1a1 apart from the damaged base: the call must be G1a1, supported by
+    its own branch shown, not G1a1b."""
     result = _classifier(tree_type).classify(_profile(depth=1))
-    assert result.haplogroup in load_tree(tree_type).phylogenetic_ancestors_or_self("H2a2a1")
+    assert result.haplogroup == "G1a1"
     assert result.backed_off_from == "G1a1b"
 
 

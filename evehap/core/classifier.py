@@ -23,8 +23,18 @@ from evehap.core.backoff import (
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
-from evehap.core.reported import own_branch_evidence, placed_result, unplaced_result
+from evehap.core.profile import (
+    DAMAGE_FILTERED,
+    DAMAGE_MASKED_BASES,
+    READS_FORMAT,
+    AlleleProfile,
+)
+from evehap.core.reported import (
+    own_branch_evidence,
+    placed_result,
+    supported_only_at_hotspots,
+    unplaced_result,
+)
 from evehap.core.root_damage import DAMAGE_SUSPECTED, damage_suspected
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
@@ -192,6 +202,8 @@ class Classifier:
             weak,
             rooting.kept,
             too_distant,
+            reads=profile.source_format == READS_FORMAT,
+            recurrence=rooting.recurrence,
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)
@@ -204,7 +216,17 @@ class Classifier:
         own = own_branch_evidence(
             self.phylotree, rooting.parents, node.haplogroup, expected, carries, weak
         )
-        return placed_result(profile, self.phylotree, placement, scores, score, own, carries)
+        hotspots_only = supported_only_at_hotspots(
+            self.phylotree,
+            rooting.parents,
+            node.haplogroup,
+            expected,
+            (carries, weak),
+            rooting.recurrence,
+        )
+        return placed_result(
+            profile, self.phylotree, placement, scores, score, own, carries, hotspots_only
+        )
 
     def _with_damage_hint(
         self,
