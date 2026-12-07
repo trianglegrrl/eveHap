@@ -49,7 +49,7 @@ Commit: 75fde97f82642daf1c7e619a643eaa94dd6b98ca
 SHA-256: 07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be
 Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
 Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Dür A, Huber N, Parson W. Fine-Tuning Phylogenetic Alignment and Haplogrouping of mtDNA Sequences. Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
-Note: PhyloTree 17 Forensic Update (rCRS). Byte-identical to the upstream file.
+Note: PhyloTree 17 Forensic Update (rCRS). The upstream src/tree.yaml names it "PhyloTree 17 - Forensic Update", version 17.0, lastUpdate 2021/11/29. Byte-identical to the upstream file.
 
 File: phylotree/weights-rcrs.txt
 Source: https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/weights.txt

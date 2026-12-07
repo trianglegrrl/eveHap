@@ -131,7 +131,7 @@ alternatives.
 
 | Option | Tree | Haplogroups |
 |------|------|-------------|
-| `--tree-type rcrs` (the default) | PhyloTree-FU 1.2, rooted at rCRS | 6,380 |
+| `--tree-type rcrs` (the default) | PhyloTree 17 Forensic Update (genepi/phylotree-fu-rcrs at commit 75fde97), rooted at rCRS | 6,380 |
 | `--tree-type rsrs` | PhyloTree Build 17, rooted at RSRS | 5,435 |
 
 Both are bundled and work offline. [Phylogenetic trees](#phylogenetic-trees) says where they
@@ -357,7 +357,7 @@ The tree-traversal method (`--method traversal`) was removed in 1.0.0: it return
 ### Simulation
 
 These figures come from simulated inputs, not real samples. For each tree, 400 nodes were chosen across
-the tree, and the sample was built from the node's haplotype: 800 samples per row below (400 per
+the tree, and the sample was built from the node's haplotype: 800 per cell (one condition, depth and read length) below (400 per
 tree). Each call is one of:
 
 - **Exact**: the node itself.
@@ -390,7 +390,7 @@ tree). Each call is one of:
 Damage falls by a factor of 0.7 for each base inward. If you suspect damage, use
 `--damage-filter`: it gives up some exact calls for far fewer wrong ones.
 
-**Other inputs** (800 samples per row; the whole genome unless said)
+**Other inputs** (800 samples per cell; the whole genome unless said)
 
 | Input | Exact | Less specific | Wrong | NA |
 |---|---|---|---|---|
@@ -432,10 +432,10 @@ The values come from simulations, not real data, unless a note says otherwise.
 | Value | Meaning | Option |
 |---|---|---|
 | 1 read | Reads needed to call a BAM/CRAM position | `--min-depth` |
-| 0.9 | Share of reads (BAM/CRAM) or of the allele fraction (VCF) the commonest base needs; below it the site is heteroplasmic and not scored | `--min-major-fraction` |
+| 0.9 | Share of reads the commonest base needs in a BAM/CRAM (`--min-major-fraction`); below it the site is heteroplasmic and not scored. Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
 | 10% | A minor allele at this share or more is heteroplasmic (`HETEROPLASMY`) | none |
 | Q20 | Lowest base quality and mapping quality counted in a BAM | none |
-| 15% | Read share a minor allele needs to be read as an insertion or deletion in a BAM | none |
+| 15% and 2 reads | Read share a minor allele needs to be read as an insertion or deletion in a BAM, and the reads that must carry it (1 read when depth is 2 or less) | none |
 | 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
 | 40 bases | A FASTA fragment's ends are not read until 40 bases in a row align without a gap | none |
 
@@ -487,7 +487,7 @@ Under `--tree-type rsrs` you give rCRS-aligned files as before; you do not conve
 
 | `--tree-type` | Tree | Rooted at | Haplogroups |
 |---|---|---|---|
-| `rcrs` (default) | PhyloTree-FU 1.2, the Forensic Update of PhyloTree Build 17 (Dür et al. 2021) | rCRS | 6,380 |
+| `rcrs` (default) | PhyloTree 17 Forensic Update (genepi/phylotree-fu-rcrs at commit 75fde97; Dür et al. 2021) | rCRS | 6,380 |
 | `rsrs` | PhyloTree Build 17, RSRS version (van Oven and Kayser 2009; Behar et al. 2012) | RSRS | 5,435 |
 | mitoLeaf | mitoLeaf tree, downloaded: see `evehap download` | | |
 
