@@ -1,0 +1,42 @@
+"""The README's Python example runs and gives the call ``evehap classify`` gives
+(TASKS.md D3)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from evehap.cli import main
+
+ROOT = Path(__file__).parent.parent
+FIXTURES = Path(__file__).parent / "fixtures"
+PYTHON_BLOCK = re.compile(r"```python\n(.*?)```", re.S)
+
+
+def _example() -> str:
+    blocks = PYTHON_BLOCK.findall((ROOT / "README.md").read_text())
+    assert len(blocks) == 1, "the README has one Python example"
+    return blocks[0]
+
+
+def _cli_call(bam: Path) -> tuple[str, str]:
+    result = CliRunner().invoke(main, ["classify", str(bam), "-q"])
+    assert result.exit_code == 0, result.output
+    header, line = (text.split("\t") for text in result.output.splitlines()[:2])
+    row = dict(zip(header, line, strict=True))
+    return row["haplogroup"], row["quality"]
+
+
+@pytest.mark.parametrize("name", ["ERR1341839.chrM.bam", "ERR1341819.chrM.bam"])
+def test_the_readme_python_example_matches_the_cli(
+    name: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bam = FIXTURES / name
+    code = _example()
+    assert '"sample.bam"' in code
+    exec(compile(code.replace('"sample.bam"', repr(str(bam))), "README.md", "exec"), {})
+    haplogroup, quality = _cli_call(bam)
+    assert capsys.readouterr().out == f"Haplogroup: {haplogroup}\nQuality: {quality}\n"

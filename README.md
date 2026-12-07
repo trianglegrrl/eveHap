@@ -287,26 +287,42 @@ Example usage:
 
 ## Python API
 
+The command line loads the tree, its weights and the reference, then classifies each input. This
+does the same for one BAM file with the bundled rCRS tree:
+
 ```python
+from pathlib import Path
+
+import pysam
+
+import evehap
+from evehap import Classifier, Phylotree
 from evehap.adapters.bam import BAMAdapter
-from evehap.core.classifier import Classifier
-from evehap.core.phylotree import Phylotree
 
-# Load phylotree (mitoLeaf JSON or Haplogrep XML - auto-detected)
-phylotree = Phylotree.load("data/phylotree/mitoleaf/tree.json")
+data = Path(evehap.__file__).parent / "data"
+tree_file = data / "phylotree" / "tree-rcrs.xml"
+weights_file = data / "phylotree" / "weights-rcrs.txt"
+reference_file = data / "reference" / "rCRS.fasta"
 
-# Extract profile from BAM
-adapter = BAMAdapter(reference_path="data/reference/rCRS.fasta")
-profile = adapter.extract_profile("sample.bam")
+# The tree must be loaded with its own weights, as the command line does
+phylotree = Phylotree.load(str(tree_file), str(weights_file))
+with pysam.FastaFile(str(reference_file)) as fasta:
+    reference = fasta.fetch(fasta.references[0])
+
+# Read the BAM file into a profile of the bases seen at each position
+profile = BAMAdapter(reference_path=str(reference_file)).extract_profile("sample.bam")
 
 # Classify
-classifier = Classifier(phylotree)
+classifier = Classifier(phylotree, reference=reference, weights_path=str(weights_file))
 result = classifier.classify(profile)
 
 print(f"Haplogroup: {result.haplogroup}")
-print(f"Confidence: {result.confidence:.1%}")
 print(f"Quality: {result.quality}")
 ```
+
+For the RSRS tree use `tree-rsrs.xml` and `weights-rsrs.txt`. Passing a tree without its weights, or
+leaving out `reference`, gives results that differ from `evehap classify`. The other adapters
+(`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`) are in `evehap.adapters`.
 
 ## Supported Input Formats
 
