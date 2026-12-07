@@ -38,7 +38,7 @@ def test_248d_249r_finds_f_s_249d(tmp_path: Path) -> None:
     row = _classify(tmp_path, "H20a1", {"249d"}, ["248d", "249R"])
     assert row["haplogroup"] == "H20a1"
     assert _near(row["missing_mutations"] + row["extra_mutations"], 240, 260) == []
-    assert "HETEROPLASMY" in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]
 
 
 def test_8272_8280d_8281y_finds_8281_8289d(tmp_path: Path) -> None:
@@ -54,7 +54,7 @@ def test_16184d_16185y_reports_nothing_the_data_cannot_place(tmp_path: Path) -> 
     row = _classify(tmp_path, "H2a2a1", set(), ["16184d", "16185Y"])
     assert row["haplogroup"] == "H2a2a1"
     assert _near(row["missing_mutations"] + row["extra_mutations"], 16180, 16192) == []
-    assert "HETEROPLASMY" in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]
 
 
 def test_a_code_fits_its_second_base_as_well_as_its_first(tmp_path: Path) -> None:
@@ -65,7 +65,7 @@ def test_a_code_fits_its_second_base_as_well_as_its_first(tmp_path: Path) -> Non
     row = _classify(tmp_path, "T1a1k", {"11719A"}, ["11718d", "11719R"])
     assert row["haplogroup"] == "T1a1k"
     assert _near(row["missing_mutations"] + row["extra_mutations"], 11710, 11725) == []
-    assert "HETEROPLASMY" in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]
 
 
 def test_a_position_the_tree_does_not_list_fits_the_rcrs_base(tmp_path: Path) -> None:
@@ -112,7 +112,7 @@ def test_a_json_tree_s_unlisted_position_fits_the_rcrs_base(tmp_path: Path) -> N
     row = _classify_json(tmp_path, ["73G", "263G", "249d", "16222d", "16223Y"])
     assert row["haplogroup"] == "X1"
     assert _near(row["missing_mutations"] + row["extra_mutations"], 16218, 16228) == []
-    assert "HETEROPLASMY" in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]
 
 
 def test_a_json_tree_s_deletion_places_one_beside_a_code(tmp_path: Path) -> None:
@@ -121,4 +121,4 @@ def test_a_json_tree_s_deletion_places_one_beside_a_code(tmp_path: Path) -> None
     assert row["haplogroup"] == "X1"
     assert "249d" in row["found_mutations"]
     assert _near(row["missing_mutations"] + row["extra_mutations"], 240, 260) == []
-    assert "HETEROPLASMY" in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]

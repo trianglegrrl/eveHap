@@ -19,6 +19,7 @@ from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.output.result import AMBIGUOUS_BASE
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -247,7 +248,7 @@ def _beside_calls(
 
 def _add_unclear(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
     """Each position of ``unclear`` unobserved: an ambiguity code a mixed site, reported
-    (HETEROPLASMY) but not scored, as a FASTA's is; N unobserved only (both
+    (AMBIGUOUS_BASE) but not scored, as a FASTA's is; N unobserved only (both
     were skipped, and inside the range read as the reference base, a guess)."""
     rcrs = rcrs_sequence()
     for position, bases in unclear.items():
@@ -460,6 +461,7 @@ class HSDAdapter(InputAdapter):
             observed_range = frozenset(range(1, MTDNA_LENGTH + 1))
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
+        profile.mixed_site_warning = AMBIGUOUS_BASE
         polymorphisms, unclear = _unclear_calls(sample_data.get("polymorphisms", []))
         unreadable = _unreadable_positions(polymorphisms)
         if observed_range is not None:

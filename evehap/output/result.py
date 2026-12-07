@@ -16,11 +16,20 @@ if TYPE_CHECKING:
     from evehap.core.phylotree import Mutation
 
 
+# The codes a mixed site raises: reads or a genotype that show a mixture, or an ambiguity
+# code written in the input (FASTA, HSD)
+HETEROPLASMY = "HETEROPLASMY"
+AMBIGUOUS_BASE = "AMBIGUOUS_BASE"
+
 # QC warning codes and messages
 QC_WARNINGS = {
     "LOW_COVERAGE": "Coverage below 50% - reduced confidence",
     "LOW_DEPTH": "Mean depth below 10x - may have errors",
-    "HETEROPLASMY": "Heteroplasmic positions detected",
+    HETEROPLASMY: "Heteroplasmic positions detected",
+    AMBIGUOUS_BASE: (
+        "Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence "
+        "were left out of classification"
+    ),
     "HOTSPOT_VARIANT": (
         "Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) "
         "were left out of classification"

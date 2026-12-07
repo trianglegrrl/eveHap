@@ -10,6 +10,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from evehap.core.indels import insertion_anchors, right_align_insertion
 from evehap.core.roots import rcrs_sequence
+from evehap.output.result import HETEROPLASMY
 
 # mtDNA genome length (rCRS)
 MTDNA_LENGTH = 16569
@@ -154,6 +155,9 @@ class AlleleProfile:
         self.unobserved_positions: Set[int] = set()
         # Heteroplasmic sites left out of scoring, kept so they can be reported
         self.heteroplasmic_sites: Dict[int, AlleleObservation] = {}
+        # The QC warning a mixed site raises: HETEROPLASMY for reads or a genotype that
+        # show a mixture, AMBIGUOUS_BASE where the input wrote an ambiguity code (FASTA, HSD)
+        self.mixed_site_warning = HETEROPLASMY
         # Inserted bases after an anchor position. Only meaningful if the input can
         # show insertions (observes_insertions); microarray input cannot.
         self.insertions: Dict[int, str] = {}

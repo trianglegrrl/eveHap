@@ -9,6 +9,7 @@ reads up.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -19,7 +20,8 @@ from click.testing import CliRunner
 from evehap.adapters.bam import BAMAdapter
 from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
-from tests.truth.haplotype import all_haplotypes
+from tests.truth.bam_writer import write_bam
+from tests.truth.haplotype import all_haplotypes, haplotype
 from tests.truth.writers import write_indexed_vcf
 
 # The site the reads disagree at (rCRS G); the reads cover 1001-1100
@@ -60,6 +62,29 @@ def test_mixed_site_below_the_fraction_is_reported_not_scored(tmp_path: Path) ->
     assert profile.get_allele(SITE) is None
     assert SITE in profile.unobserved_positions
     assert profile.heteroplasmic_sites[SITE].alleles == pytest.approx({"A": 2 / 3, "G": 1 / 3})
+
+
+def test_a_mixed_site_in_the_reads_is_heteroplasmy_not_an_ambiguous_base(tmp_path: Path) -> None:
+    """Reads that disagree are a mixture of molecules (HETEROPLASMY); AMBIGUOUS_BASE is
+    for an ambiguity code written in a FASTA or HSD sequence."""
+    whole = write_bam(tmp_path / "whole.bam", haplotype("rcrs", "H2a2a1"), depth=10)
+    path = tmp_path / "mixed.bam"
+    with (
+        pysam.AlignmentFile(str(whole)) as reads,
+        pysam.AlignmentFile(str(path), "wb", template=reads) as out,
+    ):
+        for k, read in enumerate(reads):
+            at = {ref: query for query, ref in read.get_aligned_pairs(matches_only=True)}
+            if k % 3 == 0 and SITE - 1 in at:
+                bases, quals = list(read.query_sequence), read.query_qualities
+                bases[at[SITE - 1]] = "A"
+                read.query_sequence, read.query_qualities = "".join(bases), quals
+            out.write(read)
+    pysam.index(str(path))
+    result = CliRunner().invoke(main, ["classify", str(path), "--output-format", "json", "-q"])
+    assert result.exit_code == 0, result.output
+    warnings = json.loads(result.stdout)[0]["warnings"]
+    assert "HETEROPLASMY" in warnings and "AMBIGUOUS_BASE" not in warnings
 
 
 def test_clear_majority_is_called(tmp_path: Path) -> None:
