@@ -32,6 +32,7 @@ from evehap.core.backoff import (
     branch_of,
     branch_outcomes,
 )
+from evehap.core.mixed_sites import LOW_DEPTH, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
 from evehap.core.profile import AlleleProfile
@@ -80,8 +81,8 @@ NO_SUPPORTED_NODE = "NO_SUPPORTED_NODE"
 #: below it, and so capped as a backed-off call is (TASKS.md A26, ``_partly_shown_root``)
 ROOT_PARTLY_SHOWN = "ROOT_PARTLY_SHOWN"
 
-#: Mean read depth below which LOW_DEPTH is raised; coverage below which LOW_COVERAGE is
-LOW_DEPTH = 10
+#: Coverage below which LOW_COVERAGE is raised (LOW_DEPTH's threshold is
+#: ``evehap.core.mixed_sites.LOW_DEPTH``)
 LOW_COVERAGE = 0.5
 
 
@@ -310,7 +311,8 @@ def _carried(mutation: Mutation, carries: Carries) -> Optional[bool]:
 
 def _warnings(profile: AlleleProfile) -> List[str]:
     """QC warnings from the input: its own, low coverage, low depth, and heteroplasmy
-    or an ambiguity code (the profile's ``mixed_site_warning``)."""
+    or an ambiguity code (the profile's ``mixed_site_warning``; for reads only sites deep
+    enough to be heteroplasmy, ``evehap.core.mixed_sites``)."""
     warnings = list(profile.input_warnings)
     # An unknown coverage is not a low one
     coverage = profile.reported_coverage()
@@ -319,9 +321,6 @@ def _warnings(profile: AlleleProfile) -> List[str]:
     mean_depth = profile.mean_depth()
     if mean_depth is not None and mean_depth < LOW_DEPTH:
         warnings.append("LOW_DEPTH")
-    heteroplasmic_count = len(profile.heteroplasmic_sites) + sum(
-        1 for obs in profile.observations.values() if obs.is_heteroplasmic
-    )
-    if heteroplasmic_count > 0:
+    if mixed_site_counts(profile).mixed > 0:
         warnings.append(profile.mixed_site_warning)
     return warnings

@@ -24,8 +24,16 @@ AMBIGUOUS_BASE = "AMBIGUOUS_BASE"
 # QC warning codes and messages
 QC_WARNINGS = {
     "LOW_COVERAGE": "Coverage below 50% - reduced confidence",
-    "LOW_DEPTH": "Mean depth below 10x - may have errors",
-    HETEROPLASMY: "Heteroplasmic positions detected",
+    "LOW_DEPTH": (
+        "Mean read depth over the observed positions below 10x - single reads may be "
+        "errors; low_depth_positions counts the positions read by fewer than 10 reads"
+    ),
+    HETEROPLASMY: (
+        "Sites where the reads disagree or a genotype has two alleles were left out of "
+        "classification; for reads, only sites at least 10 reads deep with at least 3 "
+        "reads of the minor allele count (mixed_sites; shallower ones are "
+        "unresolved_mixed_sites)"
+    ),
     AMBIGUOUS_BASE: (
         "Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence "
         "were left out of classification"
@@ -179,6 +187,12 @@ class HaplogroupResult:
         input: The input file the row came from, as given on the command line
         tree: The tree used: ``rcrs``, ``rsrs``, or a custom tree's path as given on the
             command line (TASKS.md D1); set on failed rows too
+        mixed_sites: Sites behind HETEROPLASMY or AMBIGUOUS_BASE
+            (``evehap.core.mixed_sites``); None on a failed row
+        unresolved_mixed_sites: Read sites left out of scoring as mixed, too shallow or
+            with too few minor-allele reads to be heteroplasmy; None on a failed row
+        low_depth_positions: Observed positions read by fewer reads than LOW_DEPTH's
+            threshold; None without read depth
     """
 
     sample_id: str = ""
@@ -208,6 +222,9 @@ class HaplogroupResult:
     error: Optional[str] = None
     input: Optional[str] = None
     tree: Optional[str] = None
+    mixed_sites: Optional[int] = None
+    unresolved_mixed_sites: Optional[int] = None
+    low_depth_positions: Optional[int] = None
 
     @classmethod
     def failed(cls, sample_id: str, error: str) -> "HaplogroupResult":
@@ -287,6 +304,9 @@ class HaplogroupResult:
             "damage_masked_bases": self.damage_masked_bases,
             "status": self.status,
             "error": self.error,
+            "mixed_sites": self.mixed_sites,
+            "unresolved_mixed_sites": self.unresolved_mixed_sites,
+            "low_depth_positions": self.low_depth_positions,
         }
 
     def to_tsv_row(self) -> str:
@@ -332,6 +352,9 @@ class HaplogroupResult:
             ";".join(self.warnings) if self.warnings else "",
             self.status,
             "",
+            _count(self.mixed_sites),
+            _count(self.unresolved_mixed_sites),
+            _count(self.low_depth_positions),
         ]
 
     @staticmethod
@@ -345,7 +368,8 @@ class HaplogroupResult:
 
 
 # TSV columns, in order; ``status`` and ``error`` were added last (TASKS.md B6), ``input``
-# first (B3, B6), ``tree`` after ``method`` (D1)
+# first (B3, B6), ``tree`` after ``method`` (D1); the columns after ``error`` were added
+# after it (G2, G4, G5, G12), so that a reader counting columns keeps working
 TSV_COLUMNS = (
     "input",
     "sample_id",
@@ -359,6 +383,9 @@ TSV_COLUMNS = (
     "warnings",
     "status",
     "error",
+    "mixed_sites",
+    "unresolved_mixed_sites",
+    "low_depth_positions",
 )
 
 
@@ -444,6 +471,11 @@ def format_depth(mean_depth: float) -> str:
     with localcontext() as context:
         context.prec = DEPTH_DIGITS
         return str(Decimal(repr(mean_depth)).quantize(step, rounding=ROUND_FLOOR))
+
+
+def _count(value: Optional[int]) -> str:
+    """A count for TSV: empty when there is none."""
+    return "" if value is None else str(value)
 
 
 def _number(value: Optional[float], formatter: Callable[[float], str]) -> Optional[float]:

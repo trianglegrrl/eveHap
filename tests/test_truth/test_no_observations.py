@@ -9,8 +9,8 @@ import pytest
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
-from evehap.output.result import QC_WARNINGS
-from tests.truth.cli import TSV_COLUMNS, classify
+from evehap.output.result import QC_WARNINGS, TSV_COLUMNS
+from tests.truth.cli import classify
 from tests.truth.writers import RCRS_LENGTH, VcfRecord, write_fasta, write_vcf
 
 # 5 is rCRS C; no PhyloTree mutation sits there

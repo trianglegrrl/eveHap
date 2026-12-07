@@ -94,8 +94,9 @@ Options:
                                   call (default 0.9). Below 1.0, one read disagreeing with all the
                                   others is also tolerated from 4 reads up, whatever the share; at
                                   1.0 every read must agree. A site not called (a tie, or more
-                                  discordant reads than this allows) is reported as heteroplasmic
-                                  and not scored  [0.5<x<=1.0]
+                                  discordant reads than this allows) is not scored; it is
+                                  HETEROPLASMY when at least 10 reads deep with 3 reads of the minor
+                                  allele, else counted in unresolved_mixed_sites  [0.5<x<=1.0]
   --top-n INTEGER RANGE           Number of alternatives to report  [default: 5; x>=1]
   --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA
                                   (default: every sample, one row each, in file order); refused for
@@ -389,6 +390,15 @@ Every format prints the same numbers: the confidence to three decimals, the cove
 share of the 16,569 positions called) to five, which tells every number of positions apart,
 and the mean depth to two, rounded down.
 
+The columns after `error` (in JSON, keys of the same names) count what the row rests on.
+They are empty on a failed row.
+
+| Field | Meaning |
+|-------|---------|
+| `mixed_sites` | Sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`. For reads, a site counts only when it is at least 10 reads deep and at least 3 reads show the minor allele; any VCF genotype with two alleles, array call with two bases or ambiguity code counts. |
+| `unresolved_mixed_sites` | BAM/CRAM only (0 otherwise): sites left out of scoring because the reads disagree, but too shallow or with too few minor-allele reads to call heteroplasmy. |
+| `low_depth_positions` | Observed positions read by fewer than 10 reads; empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`). |
+
 ### JSON
 
 ```json
@@ -425,8 +435,8 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | Code | Meaning |
 |------|---------|
 | `LOW_COVERAGE` | Coverage below 50% - reduced confidence. |
-| `LOW_DEPTH` | Mean depth below 10x - may have errors. |
-| `HETEROPLASMY` | Heteroplasmic positions detected. |
+| `LOW_DEPTH` | Mean read depth over the observed positions below 10x - single reads may be errors; `low_depth_positions` counts the positions read by fewer than 10 reads. |
+| `HETEROPLASMY` | Sites where the reads disagree or a genotype has two alleles were left out of classification; for reads, only sites at least 10 reads deep with at least 3 reads of the minor allele count (`mixed_sites`; shallower ones are `unresolved_mixed_sites`). |
 | `AMBIGUOUS_BASE` | Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence were left out of classification. |
 | `HOTSPOT_VARIANT` | Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) were left out of classification. |
 | `NO_DATA` | No mtDNA position observed - no haplogroup called. |

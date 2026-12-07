@@ -138,6 +138,10 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - VCF takes `--include-filtered` for records whose FILTER is not PASS.
 - `HETEROPLASMY` is raised for reads that disagree and for a VCF or array genotype with two alleles.
   An IUPAC code in a FASTA or an HSD line raises the new `AMBIGUOUS_BASE` warning instead.
+- `HETEROPLASMY` from reads needs a site at least 10 reads deep with at least 3 reads of the minor
+  allele. A 1:1 split at depth 2, or one stray read in five, raised it on nearly every low-depth BAM.
+  Shallower mixed sites are still left out of scoring, and are counted in `unresolved_mixed_sites`.
+  Which sites are scored, and so every call, is unchanged.
 - A tree file that is not valid names what is wrong. A node name with leading or trailing spaces, a
   control character or a format character is refused.
 - Every `evehap` command in the README runs, and a test checks it. The rest of the README is still
@@ -154,6 +158,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   `LIBRARY_MISMATCH` and `DAMAGE_SUSPECTED`. The README explains each one.
 - A call that was backed off to an ancestor reports its lineage evidence, and a JSON field
   `backed_off_to` names an unconfirmed root.
+- Row fields `mixed_sites` (the sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`),
+  `unresolved_mixed_sites` and `low_depth_positions` (positions read by fewer than 10 reads, which
+  `LOW_DEPTH` now names). TSV has them as columns after `error`.
 - A truth simulation test suite: samples built from the bundled trees, read through every input
   format, with floors for degraded input.
 

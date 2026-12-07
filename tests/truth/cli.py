@@ -58,11 +58,13 @@ class ClassifyRun:
 
 
 def _parse_tsv(stdout: str) -> tuple[CallRow, ...]:
-    lines = [line for line in stdout.splitlines() if line.strip()]
+    """The rows, by the header's column names: TSV_COLUMNS must all be there, in order;
+    columns added after them are not read here."""
+    lines = [line for line in stdout.splitlines() if line]
     if not lines or not lines[0].startswith(TSV_COLUMNS[0]):
         return ()
     header = tuple(lines[0].split("\t"))
-    if header != TSV_COLUMNS:
+    if header[: len(TSV_COLUMNS)] != TSV_COLUMNS:
         raise AssertionError(f"unexpected TSV header: {header}")
     rows = []
     for line in lines[1:]:

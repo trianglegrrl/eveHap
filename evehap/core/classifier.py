@@ -22,6 +22,7 @@ from evehap.core.backoff import (
 )
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots
+from evehap.core.mixed_sites import low_depth_positions, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.profile import (
     DAMAGE_FILTERED,
@@ -125,11 +126,15 @@ class Classifier:
             result = _no_call(profile, _no_data_warning(profile))
         else:
             result = self._classify_kulczynski(profile)
+        mixed = mixed_site_counts(profile)
         # Damage is filtered on reads, by the BAM adapter (TASKS.md A7, A15)
         return replace(
             result,
             damage_filtered=bool(profile.metadata.get(DAMAGE_FILTERED, False)),
             damage_masked_bases=profile.metadata.get(DAMAGE_MASKED_BASES),
+            mixed_sites=mixed.mixed,
+            unresolved_mixed_sites=mixed.unresolved,
+            low_depth_positions=low_depth_positions(profile),
         )
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:

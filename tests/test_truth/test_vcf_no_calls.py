@@ -6,7 +6,8 @@ import pytest
 
 from evehap.adapters.vcf import VCFAdapter
 from evehap.cli import BUNDLED_REFERENCE as REFERENCE
-from tests.truth.cli import TSV_COLUMNS, classify
+from evehap.output.result import TSV_COLUMNS
+from tests.truth.cli import classify
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.writers import VcfRecord, haplotype_records, index_vcf, write_vcf
 

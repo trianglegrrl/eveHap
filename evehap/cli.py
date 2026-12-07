@@ -245,7 +245,9 @@ def main(debug: bool) -> None:
     help="BAM/CRAM only: share of the reads the commonest base needs for a call (default "
     "0.9). Below 1.0, one read disagreeing with all the others is also tolerated from 4 "
     "reads up, whatever the share; at 1.0 every read must agree. A site not called (a tie, "
-    "or more discordant reads than this allows) is reported as heteroplasmic and not scored",
+    "or more discordant reads than this allows) is not scored; it is HETEROPLASMY when at "
+    "least 10 reads deep with 3 reads of the minor allele, else counted in "
+    "unresolved_mixed_sites",
 )
 @click.option(
     "--top-n",
