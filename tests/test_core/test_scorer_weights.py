@@ -63,13 +63,32 @@ def test_a_back_mutation_does_not_overwrite_its_forward_weight(tmp_path):
     assert weights == {"152C": 1.0, "152C!": 4.1, "195C": 1.9, "195C!": 5.4}
 
 
+def test_a_back_mutation_weighs_its_forward_mutation_only_when_that_has_no_line(tmp_path):
+    """The RSRS tree's file lists 120 back mutations (152C!, 146C!) with no line for the
+    forward mutation, which the scorer looks up: they keep that weight, not the 5.0
+    default."""
+    path = tmp_path / "weights.txt"
+    path.write_text("152C!\t1.0\t1\n195C!\t5.4\t1\n195C\t1.9\t1\n")
+    weights = load_mutation_weights(str(path))
+    assert weights == {"152C": 1.0, "152C!": 1.0, "195C": 1.9, "195C!": 5.4}
+
+
+def test_152c_weighs_1_on_the_rsrs_tree():
+    weights = load_mutation_weights(str(TREE_TYPES["rsrs"]["weights"]))
+    assert weights["152C"] == 1.0
+
+
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_every_forward_weight_of_a_bundled_file_is_its_own(tree_type):
-    """Each mutation's weight is its own line's first weight, ``X`` and ``X!`` apart."""
+    """Each mutation's weight is its own line's weight, ``X`` and ``X!`` apart; ``X``
+    without a line of its own has ``X!``'s."""
     path = TREE_TYPES[tree_type]["weights"]
     expected = {}
     for line in path.read_text().splitlines():
         parts = line.strip().split("\t")
         if len(parts) >= 2 and not parts[0].startswith("#"):
             expected[parts[0].strip()] = float(parts[1])
+    for mutation, weight in list(expected.items()):
+        if mutation.endswith("!"):
+            expected.setdefault(mutation[:-1], weight)
     assert load_mutation_weights(str(path)) == expected
