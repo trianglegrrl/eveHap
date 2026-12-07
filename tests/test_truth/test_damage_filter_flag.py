@@ -41,12 +41,13 @@ SIM_NODES = 40
 #: With the damage-like cut-off at 20 bases rather than 10 (TASKS.md A31) rsrs filtered is
 #: 35 (three more samples back off one level); the rest unchanged. With two states required
 #: below an unobserved branch in read input (TASKS.md A25): rcrs 37 and 36, rsrs 36 and 31,
-#: every sample called, 1.25-1.75.
+#: every sample called, 1.25-1.75. With no node reported below an ancestor branch the
+#: sample is off (TASKS.md A30): rsrs plain 2.25 levels, the rest unchanged.
 #: Margin: two exact calls, one call made, half a level.
 SIM_MIN_EXACT = {("rcrs", "plain"): 35, ("rcrs", "filtered"): 34}
 SIM_MIN_EXACT.update({("rsrs", "plain"): 34, ("rsrs", "filtered"): 29})
 SIM_MIN_CALLED = 39
-SIM_MAX_LEVELS = 1.8
+SIM_MAX_LEVELS = 2.75
 
 
 def _classify_json(inputs: Sequence[Path], tree_type: str, *extra: str) -> list:

@@ -194,6 +194,7 @@ class Classifier:
             rooting.kept,
             too_distant,
             reads=profile.source_format == READS_FORMAT,
+            recurrence=rooting.recurrence,
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)

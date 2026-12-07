@@ -12,6 +12,11 @@ In read input (BAM or CRAM), a node whose parent's branch changes something and 
 observed at all also needs MIN_SUPPORT_BELOW_UNOBSERVED strong states of its own
 (TASKS.md A25): at low depth one erroneous or deaminated base is otherwise enough.
 
+Nothing is reported below an ancestor whose branch the sample is off (TASKS.md A30): no
+state of it observed as expected, other than weakly, and one observed against at a state
+the tree changes on fewer than STABLE_CONFLICT_BRANCHES branches, which the node keeps (no
+later branch on its path changes the position again). The back-off goes on above it.
+
 The root is every sample's ancestor, so a sample with no evidence below it reached it.
 It is reported only when positively supported (TASKS.md A26, owner decision): each branch
 just below it has at least MIN_ROOT_ANCESTRAL_SITES sites observed in the root's state and
@@ -166,6 +171,20 @@ MAX_ROOT_DIFFERENCES = 33
 #: sparse FASTA, HSD and VCF it would cost 79-103 exact calls per 800 for no wrong one, so
 #: it is limited to reads. Not derived from real data.
 MIN_SUPPORT_BELOW_UNOBSERVED = 2
+
+#: Branches of the tree on which a state must change fewer times than this for a conflict
+#: there to show the sample is off a branch (TASKS.md A30, owner decision). A node is not
+#: reported below an ancestor whose branch has no strong support and such a conflict; the
+#: back-off goes on above that ancestor. A state changed on many branches (3010A on 20,
+#: 16311C on 182) is often lost again by a private back mutation, so a conflict there says
+#: little; so does one a later branch on the node's path undoes. On the simulated sets
+#: (400 nodes per tree, both trees; complete, perturbed, sparse and read input), with
+#: MIN_SUPPORT_BELOW_UNOBSERVED in place, it took wrong calls from 201 to 156 (34 of the 45
+#: in BAM at 0.1x) for 122 exact calls, none on complete data. Counting every conflict,
+#: undone ones included, cost 34 exact calls per 800 on complete data (mostly descendants
+#: of A2 backed off to A); counting only those at states on fewer than 10 branches, 6.
+#: Not derived from real data.
+STABLE_CONFLICT_BRANCHES = 10
 #: Warning of a sample at the root that differs from it at more than MAX_ROOT_DIFFERENCES
 ROOT_TOO_DISTANT = "ROOT_TOO_DISTANT"
 
@@ -347,6 +366,21 @@ def branch_evidence(
     dropped state takes the node back to rCRS's base at its position). A weak observation
     against the branch counts as unobserved, as a weak one for it counts only beside others.
     """
+    flags = [(outcome, is_weak) for outcome, is_weak, _ in _outcomes(own, parent, carries, weak)]
+    return BranchEvidence(
+        support=sum(1 for o, _ in flags if o is True),
+        conflict=sum(1 for o, w in flags if o is False and not w),
+        unobserved=sum(1 for o, w in flags if o is None or (o is False and w)),
+        weak_support=sum(1 for o, w in flags if o is True and w),
+    )
+
+
+def _outcomes(
+    own: Set[State], parent: Set[State], carries: Carries, weak: Optional[Weak]
+) -> List[Tuple[Optional[bool], bool, State]]:
+    """Each state the branch from ``parent`` to ``own`` changes: (whether the sample is on
+    the branch there, True, False or None if unobserved; whether that observation is weak;
+    the change, as (position, the node's state there))."""
     added, dropped = branch_states(own, parent)
     # (outcome, position, parent's state, node's state); a dropped state supports the node
     # when the sample does not carry it
@@ -360,13 +394,50 @@ def branch_evidence(
             return False
         return weak(pos, before if outcome else after)
 
-    flags = [(o[0], is_weak(*o)) for o in outcomes]
-    return BranchEvidence(
-        support=sum(1 for o, _ in flags if o is True),
-        conflict=sum(1 for o, w in flags if o is False and not w),
-        unobserved=sum(1 for o, w in flags if o is None or (o is False and w)),
-        weak_support=sum(1 for o, w in flags if o is True and w),
+    return [(o[0], is_weak(*o), (o[1], o[3])) for o in outcomes]
+
+
+def branch_recurrence(
+    tree: Phylotree, parents: Mapping[str, Optional[str]], expected: ExpectedStates
+) -> Mapping[State, int]:
+    """How many branches of the tree change to each state: (position, the node's state
+    there) for every state a branch adds or drops, as ``_outcomes`` names the change."""
+    counts: Dict[State, int] = {}
+    for name in parents:
+        own, before = _branch_of(tree, parents, expected, name)
+        for _, _, change in _outcomes(own, before, lambda pos, key: None, None):
+            counts[change] = counts.get(change, 0) + 1
+    return MappingProxyType(counts)
+
+
+def stable_conflicts(
+    own: Set[State],
+    parent: Set[State],
+    observed: Tuple[Carries, Optional[Weak]],
+    recurrence: Mapping[State, int],
+) -> FrozenSet[State]:
+    """The changes of the branch from ``parent`` to ``own`` observed against (not weakly)
+    at states the tree changes on fewer than STABLE_CONFLICT_BRANCHES branches, when no
+    state of the branch is observed as expected other than weakly; none otherwise."""
+    carries, weak = observed
+    outcomes = _outcomes(own, parent, carries, weak)
+    if any(outcome is True and not is_weak for outcome, is_weak, _ in outcomes):
+        return frozenset()
+    return frozenset(
+        change
+        for outcome, is_weak, change in outcomes
+        if outcome is False and not is_weak and recurrence.get(change, 0) < STABLE_CONFLICT_BRANCHES
     )
+
+
+def keeps_change(states: Set[State], change: State) -> bool:
+    """Whether a node with ``states`` still has a branch's ``change`` (as
+    ``branch_outcomes`` names it): no later branch on its path changed the position
+    again."""
+    pos, key = change
+    if split_insertion_key(key) is not None:
+        return change in states
+    return _base_at(states, pos) == key
 
 
 def damage_like_on_few_reads(profile: AlleleProfile) -> Weak:
@@ -491,11 +562,13 @@ class Rooting:
         kept: ``kept_root_child_states`` of the root
         root_assumed: True if no node equals the RSRS and the tree was rooted at its top
             node (TASKS.md E8)
+        recurrence: ``branch_recurrence``
     """
 
     parents: Mapping[str, Optional[str]]
     kept: Mapping[str, FrozenSet[State]]
     root_assumed: bool
+    recurrence: Mapping[State, int]
 
 
 def root_tree(tree: Phylotree, expected: ExpectedStates) -> Rooting:
@@ -506,6 +579,7 @@ def root_tree(tree: Phylotree, expected: ExpectedStates) -> Rooting:
         parents=parents,
         kept=kept_root_child_states(tree, parents, root, expected),
         root_assumed=not rsrs_nodes(tree, expected),
+        recurrence=branch_recurrence(tree, parents, expected),
     )
 
 
@@ -647,6 +721,26 @@ def _below_unobserved_branch(
     return above.support + above.conflict == 0 and above.unobserved > 0
 
 
+def _below_contradicted_branch(
+    parents: Mapping[str, Optional[str]],
+    name: str,
+    states: Set[State],
+    conflicts_of: Callable[[str], FrozenSet[State]],
+) -> bool:
+    """Whether the sample is off the branch of an ancestor of ``name`` (whose expected
+    states are ``states``): the ancestor's ``stable_conflicts`` include a change ``name``
+    keeps (``keeps_change``). A change a later branch undoes says nothing against
+    ``name``: its samples show the later state. The root has no parent branch: its branch
+    is its difference from rCRS, which an rCRS sample contradicts at every state, so it is
+    not asked."""
+    ancestor = parents[name]
+    while ancestor is not None and parents[ancestor] is not None:
+        if any(keeps_change(states, change) for change in conflicts_of(ancestor)):
+            return True
+        ancestor = parents[ancestor]
+    return False
+
+
 def place(
     tree: Phylotree,
     parents: Mapping[str, Optional[str]],
@@ -657,6 +751,7 @@ def place(
     kept: Optional[Mapping[str, FrozenSet[State]]] = None,
     too_distant: Optional[TooDistant] = None,
     reads: bool = False,
+    recurrence: Optional[Mapping[State, int]] = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
@@ -672,6 +767,7 @@ def place(
             holds for is refused, ``too_distant_from``); no limit if None
         reads: Whether the input is reads (BAM or CRAM): a node whose parent's branch was
             not observed then needs MIN_SUPPORT_BELOW_UNOBSERVED strong states
+        recurrence: ``branch_recurrence`` of the tree, if already computed
 
     Returns:
         The placement; its node is None when not even the root is supported, or the walk
@@ -685,13 +781,30 @@ def place(
         raise ValueError("no scores to place")
     tied = _tied_names(scores)
     start = common_ancestor(tied, parents)
+    if recurrence is None:
+        recurrence = branch_recurrence(tree, parents, expected)
+    conflicts: Dict[str, FrozenSet[State]] = {}
+
+    def conflicts_of(name: str) -> FrozenSet[State]:
+        if name not in conflicts:
+            own, before = _branch_of(tree, parents, expected, name)
+            conflicts[name] = stable_conflicts(own, before, (carries, weak), recurrence)
+        return conflicts[name]
+
     current: Optional[str] = start
     while current is not None:
         evidence = branch_evidence(*_branch_of(tree, parents, expected, current), carries, weak)
-        if evidence.is_supported and not (
-            reads
-            and _below_unobserved_branch(
-                tree, parents, expected, current, evidence, (carries, weak)
+        if (
+            evidence.is_supported
+            and not (
+                reads
+                and _below_unobserved_branch(
+                    tree, parents, expected, current, evidence, (carries, weak)
+                )
+            )
+            # Nothing below an ancestor the sample is off is reported (TASKS.md A30)
+            and not _below_contradicted_branch(
+                parents, current, expected(tree.nodes[current]), conflicts_of
             )
         ):
             break
