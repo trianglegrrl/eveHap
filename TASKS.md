@@ -776,8 +776,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Broad `except` at `cli.py:316, 328, 376, 460, 504, 712`, `bam.py:178, 447`, `vcf.py:235`,
   `microarray.py:103`, `damage.py:294, 341`, `phylotree.py:292, 396`, `hsd.py:262`. A2, A8, A14 and B1 are
   instances. Fix: a small exception hierarchy; count and report anything skipped on purpose.
-- [ ] **B11** BAM sample id comes from the file name _(PD, AI; reviewer-verified)_  
+- [x] **B11** BAM sample id comes from the file name _(PD, AI; reviewer-verified)_  
   `bam.py:116-121`: `@RG SM` is ignored. Fix: use `SM`, fall back to the stem.
+  _Progress (errs19, 2026-12-07):_ done (this commit). A BAM or CRAM whose read groups name one sample
+  (`SM`, on one or several groups) is that sample; with no `SM`, or several samples pooled in one file,
+  the file name without its suffix is used, as before (`test_bam_sample_id.py`).
 - [ ] **B12** Raw library errors and no debug switch _(SR; reviewer-verified)_  
   htslib messages reach stderr under `-q`; a list-valued JSON tree gives `'list' object has no attribute
   'get'`; a deep JSON hits the recursion limit; `--top-n -5` is accepted. Fix: validate, translate, add

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pysam
 import pytest
 
 from evehap.adapters.bam import BAMAdapter
@@ -88,12 +89,17 @@ class TestBAMAdapterExtractProfile:
         profile = adapter.extract_profile(str(sample_bam))
 
         assert isinstance(profile, AlleleProfile)
-        # Sample ID strips common suffixes like .chrM
+        # Sample ID: the read groups' one SM (TASKS.md B11), else the file name without
+        # common suffixes like .chrM
         expected_id = sample_bam.stem
         for suffix in [".chrM", ".MT", ".chrMT", ".mito"]:
             if expected_id.endswith(suffix):
                 expected_id = expected_id[: -len(suffix)]
                 break
+        with pysam.AlignmentFile(str(sample_bam)) as bam:
+            samples = {g["SM"] for g in bam.header.to_dict().get("RG", []) if g.get("SM")}
+        if len(samples) == 1:
+            expected_id = samples.pop()
         assert profile.sample_id == expected_id
         assert profile.source_format == "BAM"
         assert len(profile.covered_positions) > 0

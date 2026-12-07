@@ -62,6 +62,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - Errors are in plain words and name the file and sample: a damaged BAM, a bad VCF record, a tree that
   is not a tree, an unreadable path. `--top-n` below 1 is refused. A file that cannot be read gives a
   row, not a traceback.
+- A BAM or CRAM sample is named by its read groups' `SM` when they name one sample, not by the file
+  name. The file name is still used when there is no `SM` or several.
 - Control and invisible characters in a file name or sample id are written escaped in TSV and text.
 - The validation scripts start and print `--help`. Their output and the Nextflow manifest named version 0.1.0;
   they now report the package's version.

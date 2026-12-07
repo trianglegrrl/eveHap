@@ -167,8 +167,13 @@ class Thresholds(NamedTuple):
     mapping: int
 
 
-def _sample_id(path: Path) -> str:
-    """The sample ID: the file name without its extension or a contig suffix."""
+def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
+    """The sample ID: the ``SM`` of the header's read groups when they name exactly one
+    sample (TASKS.md B11); otherwise (none, or several pooled in one file) the file name
+    without its extension or a contig suffix."""
+    samples = {group["SM"] for group in (header or {}).get("RG", []) if group.get("SM")}
+    if len(samples) == 1:
+        return str(samples.pop())
     stem = path.stem
     for suffix in SAMPLE_SUFFIXES:
         if stem.endswith(suffix):
@@ -335,8 +340,9 @@ class BAMAdapter(InputAdapter):
         bam_path = Path(file_path)
         if not bam_path.exists():
             raise FileNotFoundError(f"BAM file not found: {file_path}")
-        profile = AlleleProfile(sample_id=_sample_id(bam_path), source_format=self.format_name)
         with open_alignments(file_path, self._cram_reference(), region) as bam:
+            sample_id = _sample_id(bam_path, bam.header.to_dict())
+            profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
                 raise ValueError(f"Could not find mtDNA contig. Tried: {region}, {MTDNA_CONTIGS}")
