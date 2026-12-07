@@ -29,6 +29,7 @@ from evehap.adapters.bam_indels import (
     MAX_REGION_WIDTH,
     IndelCounts,
     ReadFilters,
+    _is_spanned,
     _merged,
     _spanning,
     _support_depths,
@@ -336,6 +337,28 @@ def test_a_region_s_spanning_reads_count_those_shorter_than_it_inside_it() -> No
     among them; the longest such read is 2 shorter than the region."""
     segments = Counter({(0, 200): 3, (101, 128): 2, (105, 115): 1, (50, 120): 4})
     assert _spanning(segments, 16569, [(101, 130)]) == [3]
+
+
+@pytest.mark.parametrize(
+    ("segments", "spanned"),
+    [
+        # reads covering the region's first and last positions, but not READ_ANCHOR beyond
+        ({(100, 129): 10}, False),
+        ({(95, 134): 10}, True),
+        # four reads span it, the only ones at its last position; a hundred end inside it
+        ({(0, 300): 4, (50, 110): 100}, True),
+        # one long read spans it; the 36-base reads covering either end cannot
+        ({(0, 300): 1, (75, 110): 20, (120, 155): 20}, False),
+        ({(0, 300): 4, (75, 110): 20, (120, 155): 20}, True),
+    ],
+)
+def test_a_region_is_spanned_by_a_share_of_the_reads_at_its_shallower_end(
+    segments: dict, spanned: bool
+) -> None:
+    """``_is_spanned`` (0-based segments; the region 101-130, 1-based): the reads
+    reaching READ_ANCHOR positions beyond both ends, as a share (``_is_supported``) of
+    those covering its shallower end."""
+    assert _is_spanned(Counter(segments), 16569, (101, 130)) is spanned
 
 
 def test_a_region_too_wide_to_read_takes_its_share_of_its_shallower_end() -> None:
