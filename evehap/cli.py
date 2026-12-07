@@ -407,8 +407,8 @@ def _load_classifier(
     """The classifier for the tree and reference chosen, and the reference's path."""
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
-    weights_file = Path(TREE_TYPES[tree_type]["weights"])
-    weights_path = str(weights_file) if weights_file.exists() else None
+    # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
+    weights_path = str(TREE_TYPES[tree_type]["weights"])
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet)
     reference_sequence = _load_reference_sequence(reference_path)

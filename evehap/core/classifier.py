@@ -87,10 +87,12 @@ class Classifier:
             method: 'kulczynski', or 'auto' (the same); kept for compatibility
             reference: Optional reference sequence (rCRS). If provided, missing
                       positions in VCF profiles will be assumed to match reference.
-            weights_path: Optional path to mutation weights file. If None, uses bundled default.
+            weights_path: Weights file to score with instead of the tree's own
+                (``Phylotree.weights_path``); see ``KulczynskiScorer``.
 
         Raises:
             ValueError: If ``method`` is not one of METHODS (``traversal`` was removed)
+            FileNotFoundError: If the weights file does not exist
         """
         check_method(method)
         self.phylotree = phylotree

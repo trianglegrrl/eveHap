@@ -435,7 +435,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   repeat the state already present (rcrs tree 20 of 16,429 vs 1,337; rsrs 0 of 11,801 vs 216); a tree
   fitting neither (over 0.5%) fails the load. The RSRS differences ship as `RSRS_ROOT_DIFFERENCES`
   (e83374c). Left: a tree without H2a2a1 still cannot be verified (warning).
-- [ ] **A17** The score is not the documented Kulczynski measure, and differs by input format _(PR, PD, AI; reviewer-verified)_  
+- [x] **A17** The score is not the documented Kulczynski measure, and differs by input format _(PR, PD, AI; reviewer-verified)_  
   `classifier.py:316-321`: fewer than 1,000 observations selects 0.33/0.67, so every VCF and HSD is scored
   as "microarray". `:73-80`: `rstrip("!")` overwrites 151 forward weights with back-mutation weights
   (`152C` 1.0 becomes 4.1). `:129`: 160-491 mutations get a default 5.0. `:48`: `Classifier(phylotree)`
@@ -449,6 +449,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Decided (2026-12-07):_ the scoring fix follows the owner's list in the decisions block "Made by the owner on 2026-12-07": A17's literal fixes,
   remeasured on the VM, and a call supported only by hotspot states (on 20 or more branches) is never "high",
   instead of the rec20 rule.
+  _Progress (a-wrong18, 2026-12-07):_ done. A tree carries its weights (`Phylotree.weights_path`): a bundled
+  tree its own bundled file, any other tree the file it is loaded with, or none (every mutation weighs the
+  same); `Classifier`/`KulczynskiScorer` score with the tree's weights unless given a path. A custom `--tree`
+  on the CLI is scored with the `--tree-type` weights (rcrs by default), as the progress line says. A
+  missing weights file raises `FileNotFoundError` (CLI: exit 3); the repo-root `data/` fallback is gone
+  (`core/weights.py`, B1). The CLI already passed each bundled tree its own weights, so CLI calls do not move
+  (`tests/test_core/test_tree_weights.py`).
 - [x] **A18** No check that the input is in rCRS coordinates _(PG, PD; reviewer-verified)_  
   `bam.py:136-141`, `vcf.py:306-327`: an hg19 `chrM` BAM (NC_001807, 16,571 bp) is classified in shifted
   coordinates: truth `L3e2b1a1`, called `H2a2a1e`, "11,574 variants", no warning. Fix: check `@SQ LN` and
@@ -683,6 +690,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `release.yml` classifies a FASTA and a BAM from the built wheel with its data read-only. Left: the CI truth
   test on the installed wheel (K3); `weights.py` still falls back to a repo-root `data/` and returns `{}` for
   a missing file (A17).
+  _Progress (a-wrong18, 2026-12-07):_ the `weights.py` fallback is gone and a missing weights file raises (A17).
+  Left: K3.
 - [x] **B2** A read-only install cannot run _(SR, PD; reviewer-verified)_  
   `pyproject.toml:61-66`: `rCRS.fasta.fai` is not packaged; pysam writes it into site-packages on first
   use, and fails with "Permission denied" in a container or shared environment. Fix: read the 16.5 kb

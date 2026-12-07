@@ -18,6 +18,7 @@ from evehap.core.names import DuplicateHaplogroupError, lookup_key, normalise_na
 from evehap.core.polys import Mutation, UnrecognisedPolyError, parse_poly
 from evehap.core.roots import RootSequenceError, resolve_polarity, verify_polarity
 from evehap.core.unprintable import has_unprintable
+from evehap.core.weights import bundled_weights_path, load_mutation_weights
 
 __all__ = [
     "DuplicateHaplogroupError",
@@ -191,6 +192,9 @@ class Phylotree:
         self.polarity: Optional[Polarity] = None
         # (haplogroup, poly) back mutations with nothing to revert (core/backmutations.py)
         self.unresolved_back_mutations: Tuple[Tuple[str, str], ...] = ()
+        # The weights file the tree is scored with; None: every mutation weighs the same
+        # (core/weights.py, TASKS.md A17)
+        self.weights_path: Optional[str] = None
 
     @classmethod
     def load(
@@ -203,14 +207,16 @@ class Phylotree:
 
         Args:
             tree_path: Path to tree file (.xml or .json)
-            weights_path: Optional path to weights.txt file (XML only)
+            weights_path: The weights file the tree is scored with. Default: a bundled
+                tree's own weights (``evehap.core.weights``); none for any other tree,
+                every mutation then weighing the same
             root_sequence: Root sequence of an XML tree (see ``load_xml``)
 
         Returns:
             Loaded Phylotree
 
         Raises:
-            FileNotFoundError: If tree file doesn't exist
+            FileNotFoundError: If the tree file, or the weights file given, doesn't exist
             ValueError: If tree file cannot be parsed
         """
         tree_file = Path(tree_path)
@@ -219,9 +225,12 @@ class Phylotree:
 
         # Auto-detect format
         if tree_file.suffix.lower() == ".json":
-            return cls.load_mitoleaf(tree_path)
-        else:
-            return cls.load_xml(tree_path, weights_path, root_sequence)
+            phylotree = cls.load_mitoleaf(tree_path)
+            if weights_path is not None:
+                load_mutation_weights(weights_path)  # raises if it is missing
+                phylotree.weights_path = weights_path
+            return phylotree
+        return cls.load_xml(tree_path, weights_path, root_sequence)
 
     @classmethod
     def load_mitoleaf(cls, tree_path: str) -> "Phylotree":
@@ -317,7 +326,8 @@ class Phylotree:
 
         Args:
             tree_path: Path to tree.xml file
-            weights_path: Optional path to weights.txt file
+            weights_path: Optional path to weights.txt file; a missing file raises.
+                Default: a bundled tree's own weights, none for any other tree
             root_sequence: Sequence at the tree's root. Default: rCRS or RSRS,
                 whichever the tree's substitutions fit, see ``evehap.core.roots``.
 
@@ -336,10 +346,13 @@ class Phylotree:
 
         phylotree = cls()
 
-        # Load weights if provided
+        # Load weights if provided, or a bundled tree's own; a missing file raises
+        if weights_path is None:
+            weights_path = bundled_weights_path(tree_path)
         weights: Dict[str, float] = {}
-        if weights_path:
-            weights = cls._load_weights(weights_path)
+        if weights_path is not None:
+            weights = load_mutation_weights(weights_path)
+            phylotree.weights_path = weights_path
 
         # Parse XML tree
         try:
@@ -445,44 +458,6 @@ class Phylotree:
     def poly_counts(self) -> Counter:
         """Number of defining mutations of each kind (``Mutation.label``) in the tree."""
         return Counter(m.label for n in self.nodes.values() for m in n.defining_mutations)
-
-    @staticmethod
-    def _load_weights(weights_path: str) -> Dict[str, float]:
-        """Load mutation weights from weights.txt file.
-
-        The weights file format is:
-        mutation<tab>weight1<tab>weight2<tab>weight3<tab>weight4<tab>count
-        e.g.: 152C	1.0	1.0	1.0	1.0	275.0
-
-        Args:
-            weights_path: Path to weights.txt file
-
-        Returns:
-            Dictionary mapping mutation string to weight
-        """
-        weights: Dict[str, float] = {}
-        weights_file = Path(weights_path)
-
-        if not weights_file.exists():
-            return weights
-
-        with open(weights_file) as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith("#"):
-                    continue
-
-                parts = line.split("\t")
-                if len(parts) >= 2:
-                    mutation = parts[0]
-                    try:
-                        # Use the first weight column
-                        weight = float(parts[1])
-                        weights[mutation] = weight
-                    except ValueError:
-                        pass
-
-        return weights
 
     def get_haplogroup(self, name: str) -> Optional[PhyloNode]:
         """Get node by haplogroup name.

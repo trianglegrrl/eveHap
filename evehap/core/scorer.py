@@ -48,7 +48,12 @@ class KulczynskiScorer:
             phylotree: Phylotree reference
             reference: Optional reference sequence (rCRS) for filling missing positions.
                       If provided, missing positions will be assumed to match reference.
-            weights_path: Optional path to weights file. If None, uses bundled default.
+            weights_path: Weights file to score with instead of the tree's own
+                (``Phylotree.weights_path``). With neither, every mutation weighs the
+                same (TASKS.md A17).
+
+        Raises:
+            FileNotFoundError: If the weights file does not exist
         """
         self.phylotree = phylotree
         self.reference = reference
@@ -57,7 +62,9 @@ class KulczynskiScorer:
         self._ordered: Dict[str, Tuple[Tuple[int, str], ...]] = {}
         self._informative: Optional[Set[Tuple[int, str]]] = None
         self._informative_ordered: Tuple[Tuple[int, str], ...] = ()
-        self.weights = load_mutation_weights(weights_path)
+        if weights_path is None:
+            weights_path = phylotree.weights_path
+        self.weights = {} if weights_path is None else load_mutation_weights(weights_path)
 
     def _get_mutation_weight(self, position: int, derived: str) -> float:
         """Get weight for a mutation.

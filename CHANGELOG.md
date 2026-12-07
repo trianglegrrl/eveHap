@@ -32,6 +32,10 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   The RSRS tree is read in rCRS polarity, so RSRS and rCRS trees agree on the same data.
 - Back mutations no longer overwrite the weight of their forward mutation. 151 weights of the rCRS
   tree were wrong.
+- A tree is scored with its own weights. In the Python API, `Classifier(phylotree)` scored the rCRS
+  tree with the RSRS tree's weights; a bundled tree now carries its own, and a tree loaded without
+  weights is unweighted. A missing weights file is an error (exit 3 from `classify`), not a silent
+  run with every mutation weighed the same, and weights are no longer looked for outside the package.
 - The BAM consensus needs a major allele of at least 90% of the reads. A tie is no longer broken by
   the alphabet. Duplicate and QC-fail reads no longer vote.
 - Recurrent hotspot sites are left out of scoring and reported as `HOTSPOT_VARIANT`.

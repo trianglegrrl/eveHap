@@ -1,4 +1,9 @@
-"""Haplogrep3-format mutation weights (phylogenetic weights) for the Kulczynski scorer."""
+"""Haplogrep3-format mutation weights (phylogenetic weights) for the Kulczynski scorer.
+
+Weights belong to a tree (TASKS.md A17): each bundled tree has its own bundled weights
+file (``BUNDLED_TREE_WEIGHTS``); any other tree is scored with the weights it is loaded
+with, or with none, every mutation then weighing the same.
+"""
 
 from pathlib import Path
 from typing import Dict, Optional
@@ -6,43 +11,45 @@ from typing import Dict, Optional
 #: Marks a back mutation in a weights file's mutation column
 BACK_MUTATION_MARK = "!"
 
-#: Weights files tried, in order, when no path is given
-DEFAULT_WEIGHTS_NAMES = ("weights-rsrs.txt", "weights-rcrs.txt", "weights.txt")
+#: The package's tree and weights directory
+BUNDLED_PHYLOTREE_DIR = Path(__file__).resolve().parent.parent / "data" / "phylotree"
+
+#: Each bundled tree file's weights file, both in BUNDLED_PHYLOTREE_DIR
+BUNDLED_TREE_WEIGHTS = {
+    "tree-rcrs.xml": "weights-rcrs.txt",
+    "tree-rsrs.xml": "weights-rsrs.txt",
+}
 
 
-def load_mutation_weights(weights_path: Optional[str] = None) -> Dict[str, float]:
+def bundled_weights_path(tree_path: str) -> Optional[str]:
+    """The weights file of ``tree_path`` if it is one of the package's own trees, else
+    None. A copy of a bundled tree elsewhere is a custom tree."""
+    tree = Path(tree_path).resolve()
+    weights_name = BUNDLED_TREE_WEIGHTS.get(tree.name)
+    if weights_name is None or tree.parent != BUNDLED_PHYLOTREE_DIR:
+        return None
+    return str(BUNDLED_PHYLOTREE_DIR / weights_name)
+
+
+def load_mutation_weights(weights_path: str) -> Dict[str, float]:
     """Load mutation weights from Haplogrep3-format weights file.
 
     Format: MUTATION<tab>WEIGHT1<tab>WEIGHT2<tab>...
     We use the first weight column.
 
     Args:
-        weights_path: Path to weights file. If None, uses bundled default.
+        weights_path: Path to the weights file
 
     Returns:
         Dict mapping mutation strings (e.g., "73G", "263G") to weights.
+
+    Raises:
+        FileNotFoundError: If there is no file at ``weights_path``
     """
-    if weights_path is None:
-        weights_path = _default_weights_path()
-    if weights_path is None:
-        return {}
     path = Path(weights_path)
-    if not path.exists():
-        return {}
+    if not path.is_file():
+        raise FileNotFoundError(f"Weights file not found: {weights_path}")
     return _read_weights(path)
-
-
-def _default_weights_path() -> Optional[str]:
-    """The bundled weights file: the first of DEFAULT_WEIGHTS_NAMES found in the package
-    data directory, then the project data directory; None if there is none."""
-    module_dir = Path(__file__).parent.parent
-    project_dir = Path(__file__).parent.parent.parent
-    for weights_name in DEFAULT_WEIGHTS_NAMES:
-        for base_dir in [module_dir, project_dir]:
-            candidate = base_dir / "data" / "phylotree" / weights_name
-            if candidate.exists():
-                return str(candidate)
-    return None
 
 
 def _read_weights(path: Path) -> Dict[str, float]:
