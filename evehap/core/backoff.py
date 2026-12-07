@@ -366,7 +366,9 @@ def branch_evidence(
     dropped state takes the node back to rCRS's base at its position). A weak observation
     against the branch counts as unobserved, as a weak one for it counts only beside others.
     """
-    flags = [(outcome, is_weak) for outcome, is_weak, _ in _outcomes(own, parent, carries, weak)]
+    flags = [
+        (outcome, is_weak) for outcome, is_weak, _ in branch_outcomes(own, parent, carries, weak)
+    ]
     return BranchEvidence(
         support=sum(1 for o, _ in flags if o is True),
         conflict=sum(1 for o, w in flags if o is False and not w),
@@ -375,7 +377,7 @@ def branch_evidence(
     )
 
 
-def _outcomes(
+def branch_outcomes(
     own: Set[State], parent: Set[State], carries: Carries, weak: Optional[Weak]
 ) -> List[Tuple[Optional[bool], bool, State]]:
     """Each state the branch from ``parent`` to ``own`` changes: (whether the sample is on
@@ -401,11 +403,11 @@ def branch_recurrence(
     tree: Phylotree, parents: Mapping[str, Optional[str]], expected: ExpectedStates
 ) -> Mapping[State, int]:
     """How many branches of the tree change to each state: (position, the node's state
-    there) for every state a branch adds or drops, as ``_outcomes`` names the change."""
+    there) for every state a branch adds or drops, as ``branch_outcomes`` names the change."""
     counts: Dict[State, int] = {}
     for name in parents:
         own, before = _branch_of(tree, parents, expected, name)
-        for _, _, change in _outcomes(own, before, lambda pos, key: None, None):
+        for _, _, change in branch_outcomes(own, before, lambda pos, key: None, None):
             counts[change] = counts.get(change, 0) + 1
     return MappingProxyType(counts)
 
@@ -420,7 +422,7 @@ def stable_conflicts(
     at states the tree changes on fewer than STABLE_CONFLICT_BRANCHES branches, when no
     state of the branch is observed as expected other than weakly; none otherwise."""
     carries, weak = observed
-    outcomes = _outcomes(own, parent, carries, weak)
+    outcomes = branch_outcomes(own, parent, carries, weak)
     if any(outcome is True and not is_weak for outcome, is_weak, _ in outcomes):
         return frozenset()
     return frozenset(

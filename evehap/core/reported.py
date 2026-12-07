@@ -13,6 +13,8 @@ reviewer's damaged ~1x BAMs). Two caps keep the call from looking more certain t
 evidence that ranked the candidates: the score is at most the best-scoring node's own
 score, and the quality is at most "medium", since the best-scoring node was not supported;
 the number is kept below the "high" threshold too, so a filter on it agrees with the label.
+A call whose own branch is supported only at hotspot states (``HOTSPOT_BRANCHES``) is
+capped the same way.
 The formula is A17's to change, the label G1's.
 """
 
@@ -24,8 +26,10 @@ from evehap.core.backoff import (
     Carries,
     ExpectedStates,
     Placement,
+    State,
     Weak,
     branch_evidence,
+    branch_outcomes,
 )
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
@@ -57,6 +61,18 @@ CONFIDENCE_PRINT_STEP = 10**-CONFIDENCE_DECIMALS
 #: the number, like its label, never reads as "high" in any output format (TASKS.md G9)
 BACKED_OFF_MAX_CONFIDENCE = round(HIGH_QUALITY_SCORE - CONFIDENCE_PRINT_STEP, CONFIDENCE_DECIMALS)
 
+#: Branches of the tree on which a state must change at least this many times to be a
+#: hotspot: a call whose own branch is supported only at hotspot states is capped as a
+#: backed-off call is, at most BACKED_OFF_MAX_QUALITY (TASKS.md A17, owner decision). Such
+#: twigs (16311C on 182 branches of the rCRS tree, 16189C, 152C, 195C) score within a few
+#: hundredths of their parent, so one wrong base at the site is a confident wrong call: on
+#: the simulated sets (400 nodes per tree, both trees; complete, perturbed, sparse and read
+#: input) this cap took wrong calls labelled "high" from 20 to 10 and changed no call; about
+#: 2,300 exact calls (54-55 of 800 on complete data) are "medium" instead. Counting such support
+#: as weak in the back-off instead made 54 of 800 exact calls on complete data ancestors.
+#: Not derived from real data.
+HOTSPOT_BRANCHES = 20
+
 #: Warning of an NA from the back-off: no supported node, or a root not confirmed
 NO_SUPPORTED_NODE = "NO_SUPPORTED_NODE"
 #: Warning of a root call confirmed at only some of the kept sites of the branches just
@@ -81,6 +97,28 @@ def own_branch_evidence(
     parent = parents[name]
     before = expected(tree.nodes[parent]) if parent is not None else set()
     return branch_evidence(expected(tree.nodes[name]), before, carries, weak)
+
+
+def supported_only_at_hotspots(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    name: str,
+    expected: ExpectedStates,
+    observed: Tuple[Carries, Optional[Weak]],
+    recurrence: Mapping[State, int],
+) -> bool:
+    """Whether some state of ``name``'s own branch is observed as expected, and every such
+    state is one the tree changes on at least HOTSPOT_BRANCHES branches (``recurrence``,
+    ``branch_recurrence``)."""
+    parent = parents[name]
+    before = expected(tree.nodes[parent]) if parent is not None else set()
+    carries, weak = observed
+    supporting = [
+        change
+        for outcome, _, change in branch_outcomes(expected(tree.nodes[name]), before, carries, weak)
+        if outcome is True
+    ]
+    return bool(supporting) and all(recurrence.get(c, 0) >= HOTSPOT_BRANCHES for c in supporting)
 
 
 def branch_score(evidence: BranchEvidence) -> float:
@@ -125,6 +163,7 @@ def placed_result(
     node_score: float,
     own: BranchEvidence,
     carries: Carries,
+    hotspots_only: bool = False,
 ) -> HaplogroupResult:
     """The result for a sample placed at ``placement.node`` (which must not be None).
 
@@ -136,6 +175,8 @@ def placed_result(
         node_score: The reported node's Kulczynski score
         own: The reported node's ``own_branch_evidence``
         carries: Whether the sample carries a state, as it was scored
+        hotspots_only: Whether the node's own branch is supported only at hotspot states
+            (``supported_only_at_hotspots``): capped as a backed-off call is
     """
     node = placement.node
     if node is None:
@@ -145,7 +186,8 @@ def placed_result(
     backed_off = called not in placement.tied
     score = backed_off_score(own, scores[0][1]) if backed_off else node_score
     partly_shown = _partly_shown_root(placement)
-    confidence, label = _confidence_and_label(score, profile, backed_off or partly_shown)
+    capped = backed_off or partly_shown or hotspots_only
+    confidence, label = _confidence_and_label(score, profile, capped)
     described = _described_mutations(tree, node, profile, carries)
     flags = [ROOT_PARTLY_SHOWN] if partly_shown else []
     if backed_off:
