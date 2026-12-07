@@ -30,9 +30,10 @@ QC_WARNINGS = {
         "errors; low_depth_positions counts the positions read by fewer than 10 reads"
     ),
     HETEROPLASMY: (
-        "Sites where the reads disagree or a genotype has two alleles were left out of "
-        "classification; for reads, only sites at least 10 reads deep with at least 3 "
-        "reads of the minor allele count (mixed_sites; shallower ones are "
+        "Sites where the reads disagree or a genotype has two alleles: a site not called "
+        "was left out of classification, a called one with a minor allele was scored on "
+        "its major allele. For reads, only sites at least 10 reads deep with at least 3 "
+        "reads of the minor allele count (mixed_sites; shallower sites not called are "
         "unresolved_mixed_sites)"
     ),
     AMBIGUOUS_BASE: (

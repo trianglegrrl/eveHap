@@ -424,7 +424,7 @@ before any input is read; a file that cannot be read stops the run with exit cod
 
 | Field | Meaning |
 |-------|---------|
-| `mixed_sites` | Sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`. For reads, a site counts only when it is at least 10 reads deep and at least 3 reads show the minor allele; any VCF genotype with two alleles, array call with two bases or ambiguity code counts. |
+| `mixed_sites` | Sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`: sites left out of scoring because the input shows two alleles, and called sites whose minor allele is listed at 10% or more (scored on their major allele). For reads, a site counts only when it is at least 10 reads deep and at least 3 reads show the minor allele; any VCF genotype with two alleles, array call with two bases or ambiguity code counts. |
 | `unresolved_mixed_sites` | BAM/CRAM only (0 otherwise): sites left out of scoring because the reads disagree, but too shallow or with too few minor-allele reads to call heteroplasmy. |
 | `low_depth_positions` | Observed positions read by fewer than 10 reads; empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`). |
 | `damage_filtered` | `true` when `--damage-filter` ran on the sample's reads, else `false`. |
@@ -491,7 +491,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 |------|---------|
 | `LOW_COVERAGE` | Coverage below 50% - the score is scaled down. |
 | `LOW_DEPTH` | Mean read depth over the observed positions below 10x - single reads may be errors; `low_depth_positions` counts the positions read by fewer than 10 reads. |
-| `HETEROPLASMY` | Sites where the reads disagree or a genotype has two alleles were left out of classification; for reads, only sites at least 10 reads deep with at least 3 reads of the minor allele count (`mixed_sites`; shallower ones are `unresolved_mixed_sites`). |
+| `HETEROPLASMY` | Sites where the reads disagree or a genotype has two alleles: a site not called was left out of classification, a called one with a minor allele was scored on its major allele. For reads, only sites at least 10 reads deep with at least 3 reads of the minor allele count (`mixed_sites`; shallower sites not called are `unresolved_mixed_sites`). |
 | `AMBIGUOUS_BASE` | Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence were left out of classification. |
 | `HOTSPOT_VARIANT` | Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) were left out of classification. |
 | `NO_DATA` | No mtDNA position observed - no haplogroup called. |

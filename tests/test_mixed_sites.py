@@ -23,7 +23,7 @@ from evehap.core.mixed_sites import (
 )
 from evehap.core.profile import READS_FORMAT, AlleleObservation, AlleleProfile
 from evehap.core.reported import LOW_DEPTH, _warnings
-from evehap.output.result import AMBIGUOUS_BASE, HETEROPLASMY, TSV_COLUMNS
+from evehap.output.result import AMBIGUOUS_BASE, HETEROPLASMY, QC_WARNINGS, TSV_COLUMNS
 from tests.test_adapters.test_bam_consensus import _bam
 
 SITE = 1050
@@ -119,3 +119,13 @@ def test_the_counts_are_in_every_format(tmp_path: Path) -> None:
     fields = dict(zip(header, values, strict=True))
     assert (fields["mixed_sites"], fields["unresolved_mixed_sites"]) == ("0", "1")
     assert fields["low_depth_positions"] == "99"
+
+
+def test_the_message_says_a_called_mixed_site_was_scored() -> None:
+    """A 27:3 site is called and scored on its major allele, and counted: the warning
+    must not say every counted site was left out."""
+    message = QC_WARNINGS[HETEROPLASMY]
+    assert "major allele" in message and "not called" in message
+    readme = (Path(__file__).parents[1] / "README.md").read_text()
+    (row,) = [line for line in readme.splitlines() if line.startswith("| `mixed_sites` |")]
+    assert "major allele" in row
