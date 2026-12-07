@@ -23,6 +23,7 @@ from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from tests.test_core.test_backoff_contradicted_ancestor import _whole
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.tree import load_tree
 
@@ -92,3 +93,15 @@ def test_two_states_below_an_unobserved_parent_branch_place_a_bam_sample(tree_ty
 def test_other_formats_keep_one_state_below_an_unobserved_parent_branch(tree_type, source_format):
     profile = _profile(tree_type, OWN, source_format)
     assert _classifier(tree_type).classify(profile).haplogroup == "G1a1b"
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_a_parent_with_an_empty_branch_is_looked_through(tree_type):
+    """U5a2b1's branch changes nothing; above it, U5a2b's is 9548A alone. A BAM of
+    U5a2b1a showing every position but 9548: U5a2b1a's one state, 12441C, below them is
+    not enough, and the call is U5a2; with 9548 shown it is U5a2b1a."""
+    classifier = _classifier(tree_type)
+    hidden = classifier.classify(_whole(tree_type, "U5a2b1a", {9548: "N"}, "BAM"))
+    assert (hidden.haplogroup, hidden.backed_off_from) == ("U5a2", "U5a2b1a")
+    shown = classifier.classify(_whole(tree_type, "U5a2b1a", {}, "BAM"))
+    assert shown.haplogroup == "U5a2b1a"

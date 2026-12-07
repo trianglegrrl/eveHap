@@ -721,14 +721,20 @@ def _below_unobserved_branch(
     observed: Tuple[Carries, Optional[Weak]],
 ) -> bool:
     """Whether ``name``'s branch, with ``evidence``, has fewer than
-    MIN_SUPPORT_BELOW_UNOBSERVED strong states while its parent's branch changes something
-    and none of it was observed (a weak observation against it counts as unobserved)."""
-    parent = parents[name]
-    if parent is None or evidence.support - evidence.weak_support >= MIN_SUPPORT_BELOW_UNOBSERVED:
+    MIN_SUPPORT_BELOW_UNOBSERVED strong states while the branch above it was not observed
+    at all (a weak observation against it counts as unobserved). The branch above is the
+    nearest ancestor's that changes something: a parent whose branch changes nothing
+    (U5a2b1) is looked through."""
+    if evidence.support - evidence.weak_support >= MIN_SUPPORT_BELOW_UNOBSERVED:
         return False
     carries, weak = observed
-    above = branch_evidence(*_branch_of(tree, parents, expected, parent), carries, weak)
-    return above.support + above.conflict == 0 and above.unobserved > 0
+    ancestor = parents[name]
+    while ancestor is not None:
+        above = branch_evidence(*_branch_of(tree, parents, expected, ancestor), carries, weak)
+        if above.support + above.conflict + above.unobserved:
+            return above.support + above.conflict == 0
+        ancestor = parents[ancestor]
+    return False
 
 
 def _below_contradicted_branch(
