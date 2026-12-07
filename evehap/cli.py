@@ -141,6 +141,7 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
       2    usage error
       3    the tree or the reference cannot be found or read
       130  interrupted
+      141  the output pipe was closed early (as by | head)
 """
 
 

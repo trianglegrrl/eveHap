@@ -7,12 +7,16 @@ that could not be read) left no way to see where it came from.
 
 from __future__ import annotations
 
+import shlex
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
+from evehap.exit_codes import EXIT_BROKEN_PIPE
 
 RCRS_FASTA = str(Path(__file__).parent.parent / "evehap" / "data" / "reference" / "rCRS.fasta")
 
@@ -65,3 +69,38 @@ def test_a_tree_that_cannot_be_read_shows_its_traceback_with_debug(tmp_path: Pat
     assert plain.exit_code == debug.exit_code == 3
     assert "Traceback" not in plain.stderr
     assert "Traceback (most recent call last)" in debug.stderr
+
+
+# Review of B12: output piped into a reader that stops early (``| head``) raised
+# BrokenPipeError, which was reported as "a bug in eveHap". It ends quietly with the
+# shell's code for SIGPIPE.
+
+
+def _broken_pipe(*args: object, **kwargs: object) -> None:
+    raise BrokenPipeError(32, "Broken pipe")
+
+
+@pytest.mark.parametrize("debug", [[], ["--debug"]])
+def test_a_closed_output_pipe_ends_quietly(monkeypatch: pytest.MonkeyPatch, debug: list) -> None:
+    monkeypatch.setattr("evehap.cli.format_output", _broken_pipe)
+    result = CliRunner().invoke(main, [*debug, "classify", RCRS_FASTA, "-q"])
+    assert result.exit_code == EXIT_BROKEN_PIPE
+    assert "bug" not in result.stderr and "Traceback" not in result.stderr
+
+
+def test_piping_into_head_ends_quietly(tmp_path: Path) -> None:
+    """The real thing: thousands of rows into a reader that stops after 10 bytes."""
+    script = (
+        "import sys; from evehap.cli import main; "
+        "sys.argv = ['evehap', 'classify', sys.argv[1], '-q', '--output-format', 'json']; main()"
+    )
+    fasta = tmp_path / "many.fasta"
+    fasta.write_text("".join(f">s{k}\nACGTACGTACGT\n" for k in range(3000)))
+    reader = subprocess.run(
+        f"{shlex.quote(sys.executable)} -c {shlex.quote(script)} {shlex.quote(str(fasta))} | head -c 10",
+        shell=True,
+        capture_output=True,
+        text=True,
+        cwd=Path(__file__).parent.parent,
+    )
+    assert "bug" not in reader.stderr and "Traceback" not in reader.stderr, reader.stderr

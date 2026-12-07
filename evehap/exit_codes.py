@@ -11,3 +11,6 @@ EXIT_USAGE = 2
 EXIT_REFERENCE_DATA = 3
 #: Interrupted (128 + SIGINT, as shells report it)
 EXIT_INTERRUPTED = 130
+#: The output pipe was closed before everything was written (``| head``): 128 + SIGPIPE,
+#: as shells report a process ended by it
+EXIT_BROKEN_PIPE = 141

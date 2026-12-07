@@ -6,10 +6,14 @@ bug. With it, the traceback of each such error goes to stderr as well, and an
 unexpected error is raised as it is.
 """
 
+import os
+import sys
 import traceback
 from typing import Any
 
 import click
+
+from evehap.exit_codes import EXIT_BROKEN_PIPE
 
 #: The ``evehap`` option that shows tracebacks
 DEBUG_OPTION = "--debug"
@@ -32,7 +36,8 @@ def echo_traceback(error: BaseException) -> None:
 
 class DebugGroup(click.Group):
     """The ``evehap`` group: an exception no command handled is one line on stderr, exit
-    1 (click's own error), unless ``--debug`` lets it through with its traceback."""
+    1 (click's own error), unless ``--debug`` lets it through with its traceback. Output
+    piped into a reader that stopped (BrokenPipeError) ends quietly, EXIT_BROKEN_PIPE."""
 
     def invoke(self, ctx: click.Context) -> Any:
         """Run the command; turn an unexpected exception into a ClickException."""
@@ -40,9 +45,26 @@ class DebugGroup(click.Group):
             return super().invoke(ctx)
         except (click.ClickException, click.exceptions.Exit, click.Abort):
             raise
+        except BrokenPipeError:  # the reader stopped (| head): not an error of ours
+            _silence_stdout()
+            sys.exit(EXIT_BROKEN_PIPE)
         except Exception as e:  # boundary: anything a command did not handle is a bug
             if ctx.params.get("debug"):
                 raise
             raise click.ClickException(
                 f"unexpected error {type(e).__name__}: {e} ({REPORT_HINT})"
             ) from e
+
+
+def _silence_stdout() -> None:
+    """Point stdout at the null device, so that Python's flush of it at exit does not
+    raise BrokenPipeError again (the recipe of the Python documentation, "Note on
+    SIGPIPE"). A stdout without a file descriptor (a test's) has nothing to flush there.
+    """
+    try:
+        descriptor = sys.stdout.fileno()
+    except (AttributeError, OSError, ValueError):  # io.UnsupportedOperation is both
+        return
+    null = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null, descriptor)
+    os.close(null)
