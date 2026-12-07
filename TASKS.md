@@ -1366,11 +1366,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   released version and its biocontainer; run both in CI; treat `NA` as success.
 - [ ] **L11** Repository hygiene _(AI, SR)_  
   `mtdna_poc.code-workspace` is tracked; `scripts/verify_cli.py` and the rsid scripts depend on `/home/a/`.
-- [ ] **L12** History rewrite and identities _(owner decision; SR P2-7)_  
+- [x] **L12** History rewrite and identities _(owner decision; SR P2-7)_  
   Two author identities, one a work address. Rewrite and force-push with the release only, with the
   owner's explicit go-ahead; add `.mailmap`. Note there is no `v0.1.0` tag for the yanked release.
   _Decided (2026-12-07):_ a `.mailmap` only, with no history rewrite and no force-push. Published commits and the tags PyPI was
   built from stay as they are, so this task's rewrite is not done (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (a-lic16):_ done. `.mailmap` maps `VerbalCant <verbalcant@gmail.com>` and `Alaina Hardie
+  <alaina@precisionnutrition.com>` to `Alaina Hardie <alainahardie@gmail.com>`; `git shortlog -sne` now gives one line (413 commits over all refs).
 - [ ] **L13** Consider yanking or superseding 0.1.1 _(lead; follows from B1)_  
   The released wheel and bioconda package give wrong BAM calls at "high" quality. Decided: publish a 0.1.2 with the B1 fix
   alone, from a `hotfix-0.1.2` branch off `v0.1.1`.
