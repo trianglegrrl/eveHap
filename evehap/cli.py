@@ -89,6 +89,9 @@ DEFAULT_TREE_TYPE = "rcrs"
 #: tree whatever --tree-type says, because the bundled weights belong to the bundled trees
 MITOLEAF_TREE_TYPE = "mitoleaf"
 
+#: Tree file suffixes ``info`` reads as trees, and the format each names
+TREE_SUFFIXES = {".xml": "PhyloTree XML", ".json": "mitoLeaf JSON"}
+
 #: Added to the error of a tree that is not JSON and cannot be read
 TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
 
@@ -401,7 +404,9 @@ def _load_phylotree(
         if not quiet:
             shown_tree = as_typed_line(Path(tree_path).name)
             click.echo(
-                f"Using phylotree: {shown_tree} ({len(phylotree.nodes)} haplogroups)", err=True
+                f"Using phylotree: {shown_tree} ({len(phylotree.nodes)} haplogroups"
+                f"{_unscored_text(phylotree)})",
+                err=True,
             )
             click.echo(f"Using reference: {as_typed_line(Path(reference_path).name)}", err=True)
             click.echo(tree_line, err=True)
@@ -413,6 +418,12 @@ def _load_phylotree(
         click.echo(f"Error loading phylotree {reason}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
+
+
+def _unscored_text(phylotree: Phylotree) -> str:
+    """``, N polys unscored`` for a tree with polys it never scores, else nothing."""
+    unscored = phylotree.unscored_poly_count()
+    return f", {unscored:,} polys unscored" if unscored else ""
 
 
 def _load_reference_sequence(reference_path: str) -> str:
@@ -551,7 +562,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
     if unreadable is not None:
         click.echo(f"Error reading file: {as_typed_line(input_file)}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
-    if path.suffix.lower() == ".xml":
+    if path.suffix.lower() in TREE_SUFFIXES:
         try:
             tree = Phylotree.load(input_file)
         except TREE_INFO_ERRORS as e:  # not a tree (this was a traceback)
@@ -620,16 +631,17 @@ def _sample_count(adapter: Any, fmt: str, input_file: str) -> int:
 
 
 def _tree_info(path: Path, tree: Phylotree) -> None:
-    """Print a PhyloTree XML file's metadata (``tree``, read from ``path``): size, root,
-    polys and their oddities."""
+    """Print a tree file's metadata (``tree``, read from ``path``): size, root, polys and
+    their oddities, among them the polys never scored."""
     root = tree.polarity.root if tree.polarity else ""
     names = {rcrs_sequence(): "rCRS", rsrs_root_sequence(): "RSRS"}
     click.echo(f"File: {as_typed_line(path.name)}")
-    click.echo("Format: PhyloTree XML")
+    click.echo(f"Format: {TREE_SUFFIXES[path.suffix.lower()]}")
     click.echo(f"Haplogroups: {len(tree.nodes) - 1:,}")
     click.echo(f"Root: {names.get(root, 'given sequence')}")
     counts = ", ".join(f"{kind} {n:,}" for kind, n in sorted(tree.poly_counts().items()))
     click.echo(f"Polys: {counts}")
+    click.echo(f"Unscored polys: {tree.unscored_poly_count():,}")
     unresolved = tree.unresolved_back_mutations
     click.echo(f"Back mutations with nothing to revert: {len(unresolved)}")
     for haplogroup, notation in unresolved:

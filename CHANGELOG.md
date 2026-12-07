@@ -36,6 +36,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   `--tree-type mitoleaf` names it; a JSON tree is scored without weights, since the bundled weights
   belong to the bundled trees. `evehap download` fetches the tree from one mitoLeaf commit and
   refuses a file whose sha256 differs.
+- `evehap info` reads a mitoLeaf JSON tree as it does an XML tree, and both report how many polys
+  are never scored (IUPAC codes, mitoLeaf's lower-case polys, insertions of unknown length). The
+  `classify` progress line gives the same count.
 - The tree is read with every poly parsed: back mutations and range deletions are no longer dropped.
   The RSRS tree is read in rCRS polarity, so RSRS and rCRS trees agree on the same data.
 - Back mutations no longer overwrite the weight of their forward mutation. 151 weights of the rCRS

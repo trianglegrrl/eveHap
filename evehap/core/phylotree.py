@@ -406,6 +406,12 @@ class Phylotree:
             return self.expected_mutations(node)
         return replay_sequence(node.get_all_expected_mutations(), self.polarity)
 
+    def unscored_poly_count(self) -> int:
+        """Defining mutations that state no definite sequence change and are never scored
+        (an IUPAC code, a bare position, an insertion of unspecified length; in a mitoLeaf
+        tree also its lower-case polys and a lost insertion with nothing to lose)."""
+        return sum(not m.is_scored for n in self.nodes.values() for m in n.defining_mutations)
+
     def poly_counts(self) -> Counter:
         """Number of defining mutations of each kind (``Mutation.label``) in the tree."""
         return Counter(m.label for n in self.nodes.values() for m in n.defining_mutations)

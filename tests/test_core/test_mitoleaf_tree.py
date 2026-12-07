@@ -147,3 +147,30 @@ def test_tree_type_mitoleaf_needs_a_tree_file(tmp_path):
     result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree-type", "mitoleaf"])
     assert result.exit_code == 2
     assert "--tree-type mitoleaf needs --tree" in result.output
+
+
+def _unscored(tree: Phylotree) -> int:
+    return sum(not m.is_scored for node in tree.nodes.values() for m in node.defining_mutations)
+
+
+def test_info_reads_a_json_tree_and_counts_its_unscored_polys(tree):
+    result = CliRunner().invoke(main, ["info", str(FRAGMENT)])
+    assert result.exit_code == 0, result.output
+    assert "Format: mitoLeaf JSON" in result.output
+    assert tree.unscored_poly_count() == _unscored(tree) > 0
+    assert f"Unscored polys: {_unscored(tree)}" in result.output
+
+
+def test_info_counts_an_xml_tree_s_unscored_polys_too():
+    result = CliRunner().invoke(
+        main, ["info", str(BUNDLED_REFERENCE.parent.parent / "phylotree" / "tree-rcrs.xml")]
+    )
+    assert result.exit_code == 0, result.output
+    assert "Unscored polys: " in result.output
+
+
+def test_classify_says_how_many_polys_of_the_tree_are_unscored(tree, tmp_path):
+    fasta = write_fasta(tmp_path / "h.fasta", [("s", haplotype("rcrs", "HV").sequence())])
+    result = CliRunner().invoke(main, ["classify", str(fasta), "--tree", str(FRAGMENT)])
+    assert result.exit_code == 0, result.output
+    assert f"(57 haplogroups, {_unscored(tree)} polys unscored)" in result.stderr
