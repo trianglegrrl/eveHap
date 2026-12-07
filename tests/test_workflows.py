@@ -74,3 +74,46 @@ def test_ci_tests_on_macos_as_well() -> None:
 def test_every_job_has_a_timeout(workflow: dict[str, Any]) -> None:
     for name, job in workflow["jobs"].items():
         assert "timeout-minutes" in job, name
+
+
+# --- TASKS.md L7: the release workflow ---
+
+
+def _release_step(job: str, starts: str) -> dict[str, Any]:
+    steps = _load("release.yml")["jobs"][job]["steps"]
+    return next(step for step in steps if step.get("name", "").startswith(starts))
+
+
+def test_release_builds_the_tag_and_publishes_only_from_a_tag_push() -> None:
+    release = _load("release.yml")
+    assert release[True]["push"]["tags"] == ["v*"]  # YAML reads the key `on` as True
+    publish = release["jobs"]["publish"]
+    assert "refs/tags/v" in publish["if"] and "github.event_name == 'push'" in publish["if"]
+    assert "build" in publish["needs"]
+
+
+def test_release_publishes_by_trusted_publishing_with_no_token() -> None:
+    release = _load("release.yml")
+    publish = release["jobs"]["publish"]
+    assert publish["permissions"] == {"id-token": "write"}
+    assert publish["environment"]["name"] == "pypi"
+    for name, job in release["jobs"].items():
+        if name != "publish":
+            assert "id-token" not in job.get("permissions", {}), name
+    text = (WORKFLOWS / "release.yml").read_text()
+    assert "PYPI_API_TOKEN" not in text and "password:" not in text
+
+
+def test_release_checks_the_tag_against_the_wheel_the_package_and_the_citation() -> None:
+    script = _release_step("build", "The tag is the package's version")["run"]
+    for source in ("evehap.__version__", "importlib.metadata", "CITATION.cff"):
+        assert source in script, source
+    assert "exit 1" in script
+
+
+def test_release_smoke_test_runs_the_wheel_not_the_checkout() -> None:
+    script = _release_step("build", "The installed wheel classifies")["run"]
+    assert "python -I" in script  # the current directory (the checkout) is off the import path
+    assert "classify" in script and "chmod -R a-w" in script
+    # the TSV columns have moved before; the smoke test reads them by name
+    assert "cut -f" not in script

@@ -1355,6 +1355,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   still never run on GitHub. The pip-installed tools (build, twine, ruff, black, mypy) stay unpinned.
   _Decided (2026-12-07):_ the owner added the PyPI trusted publisher (release.yml, environment `pypi`); the failed v0.1.2 release run
   was rerun and uploaded the wheel and sdist with provenance (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (a-pkg17):_ reviewed against the task: it builds from the tag (checkout of the tag ref), refuses a tag that is not a final PEP 440
+  version, checks the tag against `evehap.__version__`, the wheel's metadata and now `CITATION.cff` (run locally against a built 1.0.0 wheel:
+  `v1.0.0` passes, `v1.0.1` fails), runs the wheel smoke test, and publishes only on a tag push by trusted publishing (`id-token: write` on the
+  publish job alone, environment `pypi`, no token). Two defects fixed. The smoke test read TSV columns by number (`cut -f1,2,4`), which broke when
+  `input` became the first column: it now reads them by name (run against a built wheel: rCRS H2a2a1 high, ERR1341839 row). And `python -c` from
+  the checkout imported the checkout's `evehap`, not the wheel, and then `chmod -R a-w` hit the checkout: it is now `python -I` and fails if the
+  import is not from the venv. `tests/test_workflows.py` pins these. Never run on GitHub; the first real run is the first v1.0.0 tag, or a
+  `workflow_dispatch` run (which builds and checks but does not publish), so run one of those first.
 - [ ] **L8** CHANGELOG _(handoff)_
   _Note (a-py310):_ there is no CHANGELOG yet. Its first entry must say 1.0.0 requires Python 3.10 or
   newer and click 8.2 (was 3.8 and click 8.0).
