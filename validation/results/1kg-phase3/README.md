@@ -1,0 +1,97 @@
+# 1000 Genomes phase 3 mtDNA: eveHap against Haplogrep 3
+
+**This is concordance with Haplogrep 3, not accuracy.** Both tools read the same input with the
+same tree and weights. Where they agree, both may still be wrong. Where they disagree, either one
+may be wrong.
+
+Run on 2026-12-07 on a GCP VM (`popmix-fast`) from fresh public downloads. The eveHap code is commit
+`a4a6dff49aadc2b56147a2ccd96b966f5d6eabca`, eveHap 0.1.2 by its version string, installed
+non-editable in its own virtualenv.
+
+## Inputs
+
+| File | URL | Bytes | sha256 | Last-Modified |
+|---|---|---|---|---|
+| chrMT VCF | https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/ALL.chrMT.phase3_callmom-v0_4.20130502.genotypes.vcf.gz | 206,142 | `ab1a8264c49c15728905d60dd11c881697ffcfe88f0437cfe01ad07a4e74c726` | 2016-05-05 |
+| chrMT FASTA | https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/MT/chrMT_sequences_2534.20160505.fasta.gz | 2,529,808 | `43751e522a83b79de11347669d35a6f9ea52abdb8da17dfc66e4e3614dad3f39` | 2016-05-05 |
+
+`MANIFEST.tsv` lists every file fetched for this run: the READMEs, the index, the tools, the time
+each was fetched and its MD5. EBI publishes no checksum for these files, so the sha256 values are
+ours, taken at download. Terms: IGSR data reuse, under the Fort Lauderdale principles.
+
+The FASTA holds the curated sequences of 2,534 people (`README_20160505_chrMT_calls`). The VCF was
+made from them with callMom. Every VCF record has FILTER `fa`, not `PASS`, so eveHap is run with
+`--include-filtered`. The FASTA is aligned to rCRS: 16,569 columns, `-` for a deletion, CRLF line
+ends and a few lower-case bases. It cannot hold insertions. Haplogrep 3 refuses `-`, so both tools
+read the same copy with the gaps removed, upper case and LF line ends (sha256
+`6df01302aaa70a594c3c8e544529f3b5bd200839f82f32691815d833c1db07e4`; see `run.sh`).
+
+## Tools
+
+- **Haplogrep 3.3.2.** Downloaded `haplogrep3-3.3.2-linux.tar.gz`. Its sha256
+  `957165143ddd7d6ad9f34cc3af56b784fc236081e031c99bea4a574d6ad70959` matches the GitHub release
+  digest. It ran on Temurin JRE 21.0.13.1+2, whose sha256
+  `18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0` matches the Adoptium API.
+- **The same trees as eveHap.** Haplogrep 3 was given trees installed from
+  `genepi/phylotree-fu-rcrs` at `75fde97f82642daf1c7e619a643eaa94dd6b98ca` and
+  `genepi/phylotree-rsrs-17` at `1b6e6778b836ec2dacceb03c8322f24e8dcca6d9`. In each,
+  `id` and `version` in `tree.yaml` were renamed so that no stock tree is used by mistake. Their
+  `tree.xml` and `weights.txt` are byte-identical to eveHap's bundled files:
+
+  | Tree | `tree.xml` sha256 | `weights.txt` sha256 |
+  |---|---|---|
+  | rcrs | `07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be` | `5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23` |
+  | rsrs | `6f517e79d3148abee3cb670017caa919f507d531d0493b6bd7f3f83140294de8` | `c58538f6cb76cf5359833336c46f7a973cb8600ee5eaf185fe016bf742686164` |
+
+  On its first run Haplogrep 3 also downloaded its stock trees, without checksums. None of them
+  was used.
+- **eveHap.** `python -m validation.run_validation` ran the installed `evehap classify` with 14
+  workers. The VCF was split by sample (`bcftools view -S`) and the FASTA by record, one share
+  per worker.
+
+`run.sh` holds every command. `../../fetch.sh` downloads files and writes the manifest. The
+results JSON files record the full arguments and each `evehap classify` command. In them, `~`
+stands for the VM user's home directory.
+
+## Results
+
+Each cell gives n, %, and the 95% Wilson interval. The categories are where eveHap's call lies
+relative to Haplogrep 3's:
+
+- ancestor: eveHap is less specific.
+- descendant: eveHap is more specific.
+
+All 2,534 samples have both a row and an expected call. No row failed and no expected name was
+missing from the tree.
+
+| Input | Tree | Exact | Ancestor | Descendant | Other lineage | No call |
+|---|---|---|---|---|---|---|
+| FASTA | rcrs | 2357 (93.0%, 92.0–93.9) | 172 (6.8%, 5.9–7.8) | 1 (0.0%, 0.0–0.2) | 4 (0.2%, 0.1–0.4) | 0 (0.0–0.2) |
+| VCF | rcrs | 2183 (86.1%, 84.7–87.4) | 342 (13.5%, 12.2–14.9) | 1 (0.0%, 0.0–0.2) | 8 (0.3%, 0.2–0.6) | 0 (0.0–0.2) |
+| FASTA | rsrs | 2323 (91.7%, 90.5–92.7) | 165 (6.5%, 5.6–7.5) | 38 (1.5%, 1.1–2.1) | 8 (0.3%, 0.2–0.6) | 0 (0.0–0.2) |
+| VCF | rsrs | *not a valid comparison, see below* | | | | |
+
+Files: `{fasta,vcf}.{rcrs,rsrs}.json` hold the results, one row per sample.
+`haplogrep3.{fasta,vcf}.{rcrs,rsrs}.txt` are Haplogrep 3's outputs, used as the expected files.
+
+### What the rows show
+
+- **Disagreements are mostly eveHap calling less specifically.** Other-lineage disagreements are
+  at most 0.3%. In the ancestor rows eveHap reports `BACKED_OFF`, a `HOTSPOT_VARIANT`
+  warning, or both: all 172 FASTA rows and 288 of the 342 VCF rows (rcrs).
+- **The VCF loses more than the FASTA.** On rcrs eveHap's VCF and FASTA calls differ for 189 of
+  2,534 people, while Haplogrep 3's differ for 5. The commonest VCF-only pairs (eveHap → Haplogrep 3)
+  are:
+  - `R` → `R+16189` (14)
+  - `A2` → `A2+(64)` (12)
+  - `L3e2` → `L3e2b+152` (8)
+  - `M3a1` → `M3a1+204` (7)
+  - `H1` → `H1+16189` (6)
+
+  These are branches named for a hotspot or a recurrent position. This needs a look on the eveHap
+  side: how the VCF reader or the hotspot handling treats these positions.
+- **The VCF on the rsrs tree is not a valid comparison.** Given this rCRS-based VCF with the RSRS
+  tree, Haplogrep 3 returns `mtMRCA` for 836 of 2,534 samples. It agrees with its own FASTA call
+  for only 1,454 of 2,534. eveHap's VCF and FASTA calls on rsrs agree for 2,328. eveHap's scored
+  file `vcf.rsrs.json` is kept as a record, but it measures Haplogrep 3's input handling, not
+  eveHap.
