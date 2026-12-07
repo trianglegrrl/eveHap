@@ -29,7 +29,12 @@ from typing import Iterator, List, Optional, Protocol, Sequence, Tuple
 
 import pysam
 
-from evehap.adapters.alignments import find_mtdna_contig, find_rcrs_contig, open_alignments
+from evehap.adapters.alignments import (
+    find_mtdna_contig,
+    find_rcrs_contig,
+    is_counted_base,
+    open_alignments,
+)
 from evehap.core.library import DOUBLE_STRANDED, check_library, end_substitutions
 from evehap.core.roots import rcrs_sequence
 
@@ -376,7 +381,8 @@ class DamageCounts:
         self.ga: List[List[int]] = [[0, 0] for _ in range(ESTIMATE_POSITIONS + 1)]
 
     def add_read(self, read: pysam.AlignedSegment, reference: str) -> None:
-        """Count one read's 5'-end and 3'-end substitutions (evehap.core.library)."""
+        """Count one read's 5'-end and 3'-end substitutions (evehap.core.library), at the
+        adapter's base quality (``is_counted_base``)."""
         seq = read.query_sequence
         if not seq:
             return
@@ -386,7 +392,7 @@ class DamageCounts:
             zip((self.ct, self.ga), end_substitutions(self.library, read.is_reverse), strict=True)
         )
         for qpos, rpos in read.get_aligned_pairs(matches_only=True):
-            if rpos >= len(reference):
+            if rpos >= len(reference) or not is_counted_base(read, qpos):
                 continue
             ref, base = reference[rpos], seq[qpos].upper()
             for rows, end in rows_and_ends:

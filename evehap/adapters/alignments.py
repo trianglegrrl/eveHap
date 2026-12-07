@@ -29,6 +29,10 @@ from evehap.core.roots import rcrs_sequence
 # Common mtDNA contig names to try
 MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
 
+#: Lowest base quality a base is counted at: by the BAM adapter (its default), the damage
+#: estimate and the library fit alike (TASKS.md A27)
+MIN_BASE_QUALITY = 20
+
 # htslib's reference lookup. While any CRAM is decoded both point at one empty temporary
 # directory: a contig missing from the FASTA is then never downloaded (REF_PATH's default
 # is the EBI server) and nothing is written to the user's REF_CACHE.
@@ -487,3 +491,10 @@ def _no_reference_lookup() -> Iterator[None]:
         yield
     finally:
         _LOOKUP_OVERRIDE.release()
+
+
+def is_counted_base(read: pysam.AlignedSegment, query_position: int) -> bool:
+    """Whether the base at ``query_position`` of ``read`` is at MIN_BASE_QUALITY or above
+    (a read without qualities has every base counted, as in the adapter)."""
+    qualities = read.query_qualities
+    return qualities is None or qualities[query_position] >= MIN_BASE_QUALITY

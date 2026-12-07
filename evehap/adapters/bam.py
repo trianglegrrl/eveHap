@@ -20,6 +20,7 @@ from typing import (
 import pysam
 
 from evehap.adapters.alignments import (  # noqa: F401 (rcrs_md5: imported from here)
+    MIN_BASE_QUALITY,
     MTDNA_CONTIGS,
     find_rcrs_contig,
     open_alignments,
@@ -256,7 +257,7 @@ class BAMAdapter(InputAdapter):
     def __init__(
         self,
         reference_path: Optional[str] = None,
-        min_base_quality: int = 20,
+        min_base_quality: int = MIN_BASE_QUALITY,
         min_mapping_quality: int = 20,
         min_depth: int = 1,
         adaptive_quality: bool = False,

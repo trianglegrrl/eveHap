@@ -617,10 +617,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   exclusion; `>` for `>=` at exactly 19/20). The counts come from the new `branch_keeping`; the
   classifier holds one `Rooting` (parents, kept sites, root assumed) built whole, so parents without kept
   sites cannot occur. Outputs identical.
-- [ ] **A27** The damage estimate ignores base quality; the adapter uses Q20 _(a-damage2; reproduced)_  
+- [x] **A27** The damage estimate ignores base quality; the adapter uses Q20 _(a-damage2; reproduced)_  
   `damage.py` `_DamageCounts.add_read` counts every aligned base. A synthetic BAM whose reads all start
   with a Q2 `T` at a reference C reads 100% C>T, verdict ancient; the BAM adapter drops those bases.
   Fix: apply the adapter's base-quality threshold in the estimate.
+  _Progress (a-wrong18, 2026-12-07):_ done. One constant, `MIN_BASE_QUALITY` (20, `adapters/alignments.py`), is
+  the adapter's default and the rule of the estimate and of the library fit (`core/library_fit.py`, which counts
+  bases the same way): a base below it is not counted (`is_counted_base`). Reads with a Q2 `T` at a reference C
+  at the 5' end and a Q2 `A` at a G at the 3' end, interleaved with clean Q40 reads: 50% C>T and G>A before, 0%
+  now, both counters (`tests/test_core/test_damage_base_quality.py`).
 - [x] **A28** Duplicate and QC-fail reads are independent votes in the BAM consensus _(a-damage2; reproduced)_  
   `bam.py` read filters (both the `count_coverage` callback and the read loop) skip unmapped, secondary,
   supplementary and low-MAPQ reads only; the damage estimate also skips duplicates and QC-fail. One

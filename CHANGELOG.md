@@ -50,6 +50,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - Reads are counted in reference orientation, so the damage estimate and `--damage-filter` work on
   reverse-strand reads. The estimate reports counts, intervals and a verdict, and exits 1 when nothing
   was measured.
+- The damage estimate (`evehap damage`, `DAMAGE_SUSPECTED`) and the library-type fit count a base only
+  at base quality 20 or above, as the BAM consensus does. Low-quality read ends no longer read as damage.
 - A genome in hg19 coordinates (`chrM`, NC_001807, 16,571 bp) is refused with a message. So is a BAM
   or VCF whose mtDNA contig is not rCRS.
 - A file with both a 16,571-bp `chrM` and an rCRS `chrMT` is read on `chrMT`.
