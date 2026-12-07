@@ -1,0 +1,148 @@
+# Changelog
+
+All notable changes to eveHap are written here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Results change
+
+Classification results are different from 0.1.2. Expect these shifts when you compare runs.
+
+- Wrong calls on low-depth BAM fall sharply. On the project's simulated sets (70,400 samples, both
+  trees) they fell from 1,308 to 156. Nearly all of the gain is in BAM below 2x.
+- Some calls are now less specific or `NA`. The sample is placed on the deepest branch the data
+  supports, and a call with too little evidence is `NA` instead of a guess. The root (`mt-MRCA`,
+  `mtMRCA`) is reported only when the sites that define it were seen.
+- A call that rests only on hotspot sites (16311C, 16189C, 152C, 195C and similar) is never labelled
+  `high`.
+- Confidence is on one scale for every input. A VCF and a FASTA of the same sample now score alike.
+- A damaged read sample that sits too far from the root gets a `DAMAGE_SUSPECTED` hint that suggests
+  `--damage-filter`.
+
+### Fixed
+
+- BAM calls from the installed package now match calls from a checkout. 0.1.1 and a broken load of
+  the bundled reference gave wrong calls at `high` quality. The reference is read from inside the
+  package, and a missing one is an error.
+- The package ships its rCRS index, so a read-only install (a container, a shared environment) runs.
+- Insertions and deletions are read from BAM and CRAM reads. They were ignored before.
+- Insertions and deletions are moved to one placement before scoring. A left-aligned VCF, a FASTA
+  aligned another way and an HSD range deletion now give the same call as the tree's own spelling.
+- Insertions are scored as their own events, and only where the input can show them. Children defined
+  by an insertion were called as their parent, or the other way round.
+- A deletion beside an ambiguity code or another variant is placed by the sample's own states.
+- The tree is read with every poly parsed: back mutations and range deletions are no longer dropped.
+  The RSRS tree is read in rCRS polarity, so RSRS and rCRS trees agree on the same data.
+- Back mutations no longer overwrite the weight of their forward mutation. 151 weights of the rCRS
+  tree were wrong.
+- The BAM consensus needs a major allele of at least 90% of the reads. A tie is no longer broken by
+  the alphabet. Duplicate and QC-fail reads no longer vote.
+- Recurrent hotspot sites are left out of scoring and reported as `HOTSPOT_VARIANT`.
+- A no-call in a VCF is unobserved, not reference. A VCF with no called record is `NA`.
+- A VCF record whose GT is 0 and one whose GT is 1 at the same position make the position unobserved.
+- Reads are counted in reference orientation, so the damage estimate and `--damage-filter` work on
+  reverse-strand reads. The estimate reports counts, intervals and a verdict, and exits 1 when nothing
+  was measured.
+- A genome in hg19 coordinates (`chrM`, NC_001807, 16,571 bp) is refused with a message. So is a BAM
+  or VCF whose mtDNA contig is not rCRS.
+- A file with both a 16,571-bp `chrM` and an rCRS `chrMT` is read on `chrMT`.
+- A CRAM is decoded with the bundled rCRS, with no download and no change to your cache.
+- FASTA fragments, reverse complements and records that run past position 16569 are read. A record
+  that is not human mtDNA, a protein or a sequence too long to judge is refused before it uses memory.
+- A FASTA ambiguity code (R, Y and others) is left out, not read as one base. So is an N or an
+  ambiguity code in an HSD line, and an `N` allele in a VCF.
+- Every sample of a multi-sample VCF, HSD or FASTA is classified. Before, only the first was.
+  `--sample-id` picks one in all three. One bad sample no longer stops the rest of its file.
+- A two-base genotype in a consumer array (`AG`, `A/G`) is unobserved, not one base. Array positions
+  are compared with rCRS, so an rCRS chip is `H2a2a1`.
+- HSD ranges as Haplogrep writes them are read, and the sites outside the range are unobserved.
+- `missing_mutations` lists what the score counted as missing, also for a variant-only VCF.
+- Output no longer depends on the Python hash seed. Equal scores are ordered by evidence, then depth,
+  then name.
+- Downloads are bounded: a deadline over the whole request, a size limit as the body arrives,
+  redirects only to the same host, and no compressed or wrong-shaped body. A failed download exits 1
+  and leaves no half file.
+- Errors are in plain words and name the file and sample: a damaged BAM, a bad VCF record, a tree that
+  is not a tree, an unreadable path. `--top-n` below 1 is refused. A file that cannot be read gives a
+  row, not a traceback.
+- Control and invisible characters in a file name or sample id are written escaped in TSV and text.
+- Pipelines: each input is passed after `--`, paths are quoted, `--tree-type` is passed, and a
+  per-sample TSV with no final newline is merged.
+
+### Changed
+
+- Python 3.10 or newer and click 8.2 or newer are required. 0.1.2 needed Python 3.8 and click 8.0.
+  CI tests 3.10 to 3.14.
+- `--tree-type` defaults to `rcrs`. The README commands run as written.
+- Every row has new fields. TSV has `input` as its first column, and `tree`, `status` and `error` as
+  columns. `tree` sits directly after `method`, so readers that count columns past `method` must shift
+  by one. JSON has the same keys. Text has `Input:`, `Tree:`, `Status:` and `Error:` lines.
+- Exit codes are documented in `classify --help`: 0 when every input and sample was classified (`NA`
+  counts), 1 when any was not, 2 for a usage error, 3 when the tree or reference cannot be read, 130
+  after Ctrl-C. Rows finished before Ctrl-C are written.
+- Confidence prints to three decimals in every format, and `quality` is read from that printed value.
+  Text no longer prints a percentage. Coverage prints to five decimals and mean depth to two decimals
+  rounded down. A mean depth of 0 prints as `0.00`; an empty field now means "not measured".
+- A file written with `-o` ends with exactly one newline, as stdout does. Text on stdout no longer
+  ends with a blank line.
+- `input` and `sample_id` print as typed, with runs of spaces kept. A tab or line break still becomes
+  one space.
+- `-o` is checked before any work: a missing directory, a directory or an unwritable path is a usage
+  error.
+- `--damage-filter` works on reads, not on the profile. It masks terminal bases in reads by the
+  library's damage pattern. `--library-type double-stranded|single-stranded` sets it, and a mismatch
+  gives `LIBRARY_MISMATCH`.
+- `evehap damage` prints rates by read position and a verdict: ancient, no terminal damage
+  detected, or inconclusive. It names the library type that fits the reads.
+- BAM and CRAM take `--min-depth` and `--min-major-fraction`.
+- VCF takes `--include-filtered` for records whose FILTER is not PASS.
+- `HETEROPLASMY` is raised for reads that disagree and for a VCF or array genotype with two alleles.
+  An IUPAC code in a FASTA or an HSD line raises the new `AMBIGUOUS_BASE` warning instead.
+- A tree file that is not valid names what is wrong. A node name with leading or trailing spaces, a
+  control character or a format character is refused.
+- The README and pipeline docs match the program, and every README command is tested.
+
+### Added
+
+- Warning `AMBIGUOUS_BASE`: an ambiguity code in a FASTA or HSD sample was left out.
+- Other warnings: `BACKED_OFF`, `NO_DATA`, `NO_CALLED_RECORDS`, `NO_MATCH`, `OUT_OF_RANGE_RECORDS`,
+  `REVERSE_COMPLEMENTED`, `ROTATED`, `FRAGMENT_ENDS_ONLY`, `HSD_NO_RANGE`, `HSD_SKIPPED_POLYS`,
+  `TOO_FEW_SITES`, `ROOT_ASSUMED`, `ROOT_PARTLY_SHOWN`, `ROOT_TOO_DISTANT`, `NO_SUPPORTED_NODE`,
+  `LIBRARY_MISMATCH` and `DAMAGE_SUSPECTED`. The README explains each one.
+- A call that was backed off to an ancestor reports its lineage evidence, and a JSON field
+  `backed_off_to` names an unconfirmed root.
+- A truth simulation test suite: samples built from the bundled trees, read through every input
+  format, with floors for degraded input.
+
+### Removed
+
+- `--method traversal`. `kulczynski` is the only method.
+- The warnings `MISSING_KEY_MUTATIONS`, `CONFLICTING_MUTATIONS` and `DAMAGE_DETECTED`. Nothing raised
+  them.
+- `filter_profile` and `filter_profile_strict`, which deleted true variants. Filtering is on reads.
+- The `TreeTraverser` and `auto` method selection that the README recipe used.
+- The broken validation pipeline of scripts that do not exist. The validation scripts now start.
+
+## [0.1.2] - 2026-12-02
+
+### Fixed
+
+- BAM calls from the installed package now match a checkout. The fallback reference path pointed at
+  a repository-root `data/` directory that a wheel or conda package does not have, so the adapter
+  used an empty reference. 0.1.1 gave wrong calls at `high` quality (J1c2 as L3, B4a1a1 as R).
+  Upgrade from 0.1.1.
+- The rCRS FASTA index ships in the package, so a read-only install runs.
+- `--version` and `evehap version` report the real version. 0.1.1 printed 0.1.0.
+
+### Added
+
+- A tagged release is published to PyPI by trusted publishing.
+
+## [0.1.1] - 2026-01-19
+
+- First tagged release. Its package reported its version as 0.1.0.
+
+[Unreleased]: https://github.com/trianglegrrl/eveHap/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/trianglegrrl/eveHap/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/trianglegrrl/eveHap/releases/tag/v0.1.1
