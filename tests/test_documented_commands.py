@@ -50,6 +50,7 @@ def _substitute(args: list[str], tmp: Path) -> list[str]:
     """Placeholder files replaced by fixtures in ``tmp``."""
     vcf = write_vcf(tmp / "samples.vcf.gz", ["HG00096"], haplotype_records(haplotype("rcrs", "H1")))
     named = {"sample.bam": str(BAMS[0]), "ancient.bam": str(BAMS[0]), "samples.vcf.gz": str(vcf)}
+    named["population.vcf.gz"] = str(vcf)
     named["results.tsv"] = str(tmp / "results.tsv")
     out: list[str] = []
     for arg in args:
@@ -108,3 +109,30 @@ def test_a_pipelines_readme_command_runs(command: str, tmp_path: Path) -> None:
         return
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 0, f"{command}: exit {result.exit_code}\n{result.output}"
+
+
+def _help_commands(command: str) -> list[str]:
+    """The ``evehap`` example lines in the help of ``command``, an option-only line
+    after one taken as its continuation (click rewraps the rendered help, so the
+    command's own text is read)."""
+    examples: list[str] = []
+    for line in (main.get_command(click.Context(main), command).help or "").splitlines():
+        line = line.strip()
+        if line.startswith("evehap "):
+            examples.append(line)
+        elif examples and line.startswith("--") and examples[-1].count(" --") % 2 == 1:
+            examples[-1] += " " + line
+    return sorted(set(examples))
+
+
+@pytest.mark.parametrize("command", ["classify", "download"])
+def test_the_examples_in_help_parse(command: str, tmp_path: Path) -> None:
+    """Every example in a command's own help is a valid command line (parsed only: the
+    files they name do not exist)."""
+    examples = _help_commands(command)
+    assert examples
+    for example in examples:
+        try:
+            _parse(_substitute(shlex.split(example)[1:], tmp_path))
+        except click.UsageError as e:
+            pytest.fail(f"{example}: {e.format_message()}")
