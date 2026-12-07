@@ -118,3 +118,18 @@ def test_the_slurm_profile_parses_on_this_snakemake(tmp_path: Path) -> None:
         f"outdir={tmp_path / 'out'}",
     )
     assert run.returncode == 0, run.stderr
+
+
+@needs_snakemake
+def test_snakemake_sample_wildcard_is_only_a_discovered_id(tmp_path: Path) -> None:
+    samples = _samples(tmp_path, "a.damage.bam", "b.bam")
+    out = tmp_path / "out"
+    config = ["--config", f"input_dir={samples}", f"outdir={out}"]
+    asked = _snakemake("--dry-run", "--cores", "1", f"{out}/damage/a.damage.damage.txt", *config)
+    assert asked.returncode == 0, asked.stderr
+    assert "rule damage" in asked.stdout
+    unknown = _snakemake("--dry-run", "--cores", "1", f"{out}/zzz.haplogroup.tsv", *config)
+    assert unknown.returncode != 0
+    output = unknown.stdout + unknown.stderr
+    assert "KeyError" not in output
+    assert "MissingRuleException" in output

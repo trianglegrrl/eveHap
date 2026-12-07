@@ -11,6 +11,7 @@ Usage:
 """
 
 import os
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -109,6 +110,12 @@ def get_evehap_opts(wildcards=None, extra=""):
     if extra:
         opts.append(extra)
     return " ".join(opts)
+
+
+# A sample is one of the discovered ids: a dotted id, or a path, cannot match another rule's
+# output, and a target no input makes is "no rule", not a KeyError
+wildcard_constraints:
+    sample="|".join(re.escape(s) for s in SAMPLES),
 
 
 # Target rule
