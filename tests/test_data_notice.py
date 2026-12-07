@@ -107,3 +107,12 @@ def test_version_lines_are_short() -> None:
             assert "Copyright" not in line
             # The permalink in the source URL holds the full sha once; the commit is not repeated in full
             assert len(re.findall(r"[0-9a-f]{40}", line)) <= 1
+
+
+def test_the_readme_names_the_third_party_test_fixture_and_its_licence():
+    """The mitoLeaf fragment (MPL-2.0) is in the source tree, not the packages; the README
+    says so where the source archive's readers look (review of A9)."""
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
+    section = readme.split("### Third-party files in the source tree", 1)[1].split("\n## ", 1)[0]
+    assert "tests/fixtures/mitoleaf/tree-fragment.json" in section
+    assert "Mozilla Public License 2.0" in section

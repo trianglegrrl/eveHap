@@ -28,10 +28,30 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - Insertions are scored as their own events, and only where the input can show them. Children defined
   by an insertion were called as their parent, or the other way round.
 - A deletion beside an ambiguity code or another variant is placed by the sample's own states.
+- A FASTA or BAM sample whose insertion sits next to its own substitution in a repeat is read as the
+  tree's spelling of that sequence. L2b3a*2 (rCRS tree) was called L2b from FASTA and BAM.
+- The mitoLeaf tree is read in its own notation and replayed from rCRS like the bundled trees. Before,
+  1,484 of its 18,114 polys were dropped or misread (`A263`, `8281-`, `-5899.1`, `315.1c`) and a
+  range deletion such as `522-523d` was read as one position, so rCRS was not called `H2a2a1`.
+  `--tree-type mitoleaf` names it, and a `.json` `--tree` without `--tree-type` is read as it, scored
+  without weights, since the bundled weights belong to the bundled trees. `--tree-type mitoleaf` with a
+  file that is not `.json`, or `rcrs`/`rsrs` with a `.json` file, is refused. `evehap download` fetches the tree from one mitoLeaf commit and
+  refuses a file whose sha256 differs. A tree already downloaded that is not the pinned one is fetched
+  again, and `classify` warns when a file named `mitoleaf_tree.json` is not it.
+- A mitoLeaf JSON tree leaves Haplogrep's hotspot polys out of every sample, as the bundled trees do.
+- `evehap info` reads a mitoLeaf JSON tree as it does an XML tree, and both report how many polys
+  are never scored (IUPAC codes, mitoLeaf's lower-case polys, insertions of unknown length). The
+  `classify` progress line gives the same count.
 - The tree is read with every poly parsed: back mutations and range deletions are no longer dropped.
   The RSRS tree is read in rCRS polarity, so RSRS and rCRS trees agree on the same data.
 - Back mutations no longer overwrite the weight of their forward mutation. 151 weights of the rCRS
   tree were wrong.
+- A tree is scored with its own weights. In the Python API, `Classifier(phylotree)` scored the rCRS
+  tree with the RSRS tree's weights; a bundled tree now carries its own, and a tree loaded without
+  weights is unweighted. A missing weights file is an error (exit 3 from `classify`), not a silent
+  run with every mutation weighed the same, and weights are no longer looked for outside the package.
+  In the Python API another XML tree loaded without a weights file is unweighted and raises an
+  `UnweightedTreeWarning` (`classify --tree` uses the `--tree-type` weights).
 - The BAM consensus needs a major allele of at least 90% of the reads. A tie is no longer broken by
   the alphabet. Duplicate and QC-fail reads no longer vote.
 - Recurrent hotspot sites are left out of scoring and reported as `HOTSPOT_VARIANT`.
@@ -40,6 +60,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - Reads are counted in reference orientation, so the damage estimate and `--damage-filter` work on
   reverse-strand reads. The estimate reports counts, intervals and a verdict, and exits 1 when nothing
   was measured.
+- The damage estimate (`evehap damage`, `DAMAGE_SUSPECTED`) and the library-type fit count a base only
+  at base quality 20 or above, as the BAM consensus does. Low-quality read ends no longer read as damage.
 - A genome in hg19 coordinates (`chrM`, NC_001807, 16,571 bp) is refused with a message. So is a BAM
   or VCF whose mtDNA contig is not rCRS.
 - A file with both a 16,571-bp `chrM` and an rCRS `chrMT` is read on `chrMT`.

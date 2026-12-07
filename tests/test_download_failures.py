@@ -46,6 +46,12 @@ def _handler(replies: dict[str, Reply]) -> type:
     return Handler
 
 
+def _unpinned(info: dict) -> dict:
+    """A resource without its sha256 pin: the bodies served here stand in for the real
+    files (the pin is tested in test_download_pinned_tree.py)."""
+    return {key: value for key, value in info.items() if key != "sha256"}
+
+
 @pytest.fixture
 def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[dict[str, Reply]], None]]:
     """Serve ``replies`` by file name; every resource named in them points at it."""
@@ -56,7 +62,10 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[dict[str, Reply
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
         resources = {
-            name: {**info, "url": f"http://127.0.0.1:{server.server_port}/{info['filename']}"}
+            name: {
+                **_unpinned(info),
+                "url": f"http://127.0.0.1:{server.server_port}/{info['filename']}",
+            }
             for name, info in downloads.DOWNLOAD_RESOURCES.items()
             if info["filename"] in replies
         }

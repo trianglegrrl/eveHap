@@ -336,7 +336,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   revert are listed once at load as `Phylotree.unresolved_back_mutations` and printed by `evehap info
   tree.xml`, with no warning: none on rcrs; 8 on rsrs (16233C! x6, 1438A! on D5a2, 5899.1C! on L3x1a1).
   Replay reads them as setting their letter. Left: whether those 8 are tree errors (ask PhyloTree).
-- [ ] **A9** The mitoLeaf tree is mis-parsed _(PG, PD, AI; reviewer-verified)_  
+- [x] **A9** The mitoLeaf tree is mis-parsed _(PG, PD, AI; reviewer-verified)_  
   `phylotree.py:217-300`: 1,484 of 18,114 tokens dropped (688 `A263` reversions, 339 `8281-` deletions,
   about 450 IUPAC); `-5899.1` becomes position -5899; `315.1c` becomes an insertion of `1c`. Truth `H`,
   `HV`, `R0` are called `L3y`; rCRS itself is called `M39`. It is reachable only as `--tree-type rcrs
@@ -344,6 +344,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   weights or none, the downloaded tree pinned and recorded, gated on the truth simulation.
   _Note 2026-12-07 (a-cleanup10):_ the JSON parser also reads a range deletion such as `522-523d` as its
   first position only. The parser fix must read the whole range.
+  _Progress (a-wrong18, 2026-12-07):_ done. `core/mitoleaf_polys.py` reads mitoLeaf notation (`A263` a return to
+  the rCRS base, all 688 of them; `8281-` one deleted position; `-5899.1` the loss of the insertion set above it
+  on the path; lower case, 12 polys whose meaning mitoLeaf does not document, unscored; IUPAC unscored) and
+  PhyloTree notation otherwise (`522-523d` is the whole range); an unknown poly is an error. The tree is replayed
+  from rCRS with Haplogrep's hotspots, like the XML trees; H2a2a1 replays to rCRS (checked on load). The
+  union-of-path reading is gone. `--tree-type mitoleaf` (needs `--tree`); a JSON tree is unweighted.
+  `evehap download` takes the tree from mitoLeaf commit 25b6076 and checks its sha256. Gate: the truth FASTA
+  (bundled rCRS tree) of every node whose states both trees agree on, 3,855 of 5,429 shared names, classified
+  on the downloaded mitoLeaf tree: 3,851 of 3,851 resolved nodes exact (4 unresolved in the truth); at fa4c1da
+  6 of 7 checked (H2a2a1, H, HV, R0, H1, U5b1) were NA. rCRS is `H2a2a1`. Fixture: a 56-node fragment
+  (`tests/fixtures/mitoleaf/`, MPL-2.0, source recorded).
+  _Progress (a-wrong18, review fixes, 2026-12-07):_ `info` reads a JSON tree and both formats report unscored polys,
+  as does the classify progress line (4e0c1f6; 469 in the pinned tree); an existing `mitoleaf_tree.json` that is
+  not the pinned file is fetched again, and classify warns of one (3d3b14c); `--tree-type mitoleaf` refuses a
+  non-.json tree and rcrs/rsrs a .json one (f34b7c1); the hotspot comment and CHANGELOG (ba10e3b); a lost insertion
+  matches its own node's earlier polys and never a slot already lost, else it is unscored and counted (136b3ea);
+  the fixture is listed in the README's third-party section (4649e88).
 - [x] **A10** Insertions are matched against the anchor base _(PG, PR, PD; reviewer-verified)_  
   `phylotree.py:53-63`, `profile.py:166-180`: `12310.1A` is stored as "A at 12310", which every sample has.
   Parents of insertion-defined nodes are called as the child in 8/8 (rcrs), 9/9 (rsrs) and 10/10 (mitoLeaf)
@@ -435,7 +452,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   repeat the state already present (rcrs tree 20 of 16,429 vs 1,337; rsrs 0 of 11,801 vs 216); a tree
   fitting neither (over 0.5%) fails the load. The RSRS differences ship as `RSRS_ROOT_DIFFERENCES`
   (e83374c). Left: a tree without H2a2a1 still cannot be verified (warning).
-- [ ] **A17** The score is not the documented Kulczynski measure, and differs by input format _(PR, PD, AI; reviewer-verified)_  
+- [x] **A17** The score is not the documented Kulczynski measure, and differs by input format _(PR, PD, AI; reviewer-verified)_  
   `classifier.py:316-321`: fewer than 1,000 observations selects 0.33/0.67, so every VCF and HSD is scored
   as "microarray". `:73-80`: `rstrip("!")` overwrites 151 forward weights with back-mutation weights
   (`152C` 1.0 becomes 4.1). `:129`: 160-491 mutations get a default 5.0. `:48`: `Classifier(phylotree)`
@@ -449,6 +466,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Decided (2026-12-07):_ the scoring fix follows the owner's list in the decisions block "Made by the owner on 2026-12-07": A17's literal fixes,
   remeasured on the VM, and a call supported only by hotspot states (on 20 or more branches) is never "high",
   instead of the rec20 rule.
+  _Progress (a-wrong18, 2026-12-07):_ done. A tree carries its weights (`Phylotree.weights_path`): a bundled
+  tree its own bundled file, any other tree the file it is loaded with, or none (every mutation weighs the
+  same); `Classifier`/`KulczynskiScorer` score with the tree's weights unless given a path. A custom `--tree`
+  on the CLI is scored with the `--tree-type` weights (rcrs by default), as the progress line says. A
+  missing weights file raises `FileNotFoundError` (CLI: exit 3); the repo-root `data/` fallback is gone
+  (`core/weights.py`, B1). The CLI already passed each bundled tree its own weights, so CLI calls do not move
+  (`tests/test_core/test_tree_weights.py`).
+  _Progress (a-wrong18, review fixes, 2026-12-07):_ a missing weights file is named in its own message (14986e1);
+  `Phylotree.load` of a non-bundled XML tree without weights raises an `UnweightedTreeWarning`, documented in the
+  load docstring and the README API section (1e26557); the bundled weights file names live only in
+  `core/weights.py` (9863079).
 - [x] **A18** No check that the input is in rCRS coordinates _(PG, PD; reviewer-verified)_  
   `bam.py:136-141`, `vcf.py:306-327`: an hg19 `chrM` BAM (NC_001807, 16,571 bp) is classified in shifted
   coordinates: truth `L3e2b1a1`, called `H2a2a1e`, "11,574 variants", no warning. Fix: check `@SQ LN` and
@@ -489,7 +517,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `HOTSPOT_VARIANT`. rCRS + 16519C + 315.1C: H2a2a1 0.9998 -> 1.0000. None of the 13 is in either bundled
   tree. The reviewer's toggled sites (152, 195, 146, 16311, 16189, 16129, 150) are recurrent tree positions,
   not on the list: they remain A17's (weights).
-- [ ] **A21** FASTA: the aligner's indel placement is not always equivalent to the tree's _(lead; found in A13 work)_  
+- [x] **A21** FASTA: the aligner's indel placement is not always equivalent to the tree's _(lead; found in A13 work)_  
   Around 57/60 and 309/315 the alignment of a node's sequence puts a gap or insertion where no shift of the
   tree's indel reproduces it, so normalisation cannot meet: R0a+60.1T (rcrs), T2f, M62b1a1 (rsrs) and N9b4
   are not exact from FASTA (`tests/test_truth/test_indel_placement.py`, strict xfail). Fix: realign
@@ -503,6 +531,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`test_indel_placement.py`). Left: L2b3a*2 on the rCRS tree, whose insertion is stored past its own 15945T in
   the tree and in samples, so FASTA calls L2b3a (a strict expected failure,
   `test_tree_spellings_round_trip.py`, `MOVED_PAST_ITS_OWN_STATE`).
+  _Progress (a-wrong18, 2026-12-07):_ done (owner's lead chose option B). Keys are unchanged: the tree and samples
+  still store an insertion at its 3'-most rCRS placement. The tree-spelling step now reads each tree combination's
+  sequence from states whose insertions stop before the node's own states (`expected.replay_sequence`,
+  `Phylotree.sequence_mutations`) and writes the keys; a sample already in a keyed combination keeps it (L2b3a*2's
+  keys 15945T + 15946.1C spell L2b3a's sequence). L2b3a*2 is the only node of either tree whose keys and sequence
+  states differ. It is called L2b3a*2 from FASTA, VCF, HSD and BAM (FASTA and BAM called L2b before; the strict
+  xfails are now plain tests, plus a four-input round trip). The alternative (option A: no insertion moved past
+  a node's or sample's own state, on both sides) was not taken.
   _Decided (2026-12-07):_ the BAM indel thresholds are accepted as they are: a 15% read share for a minor allele, reads under 50
   bases not used to set an indel's region, and a read starting inside a run not counted toward its length
   (the decisions block "Made by the owner on 2026-12-07").
@@ -600,10 +636,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   exclusion; `>` for `>=` at exactly 19/20). The counts come from the new `branch_keeping`; the
   classifier holds one `Rooting` (parents, kept sites, root assumed) built whole, so parents without kept
   sites cannot occur. Outputs identical.
-- [ ] **A27** The damage estimate ignores base quality; the adapter uses Q20 _(a-damage2; reproduced)_  
+- [x] **A27** The damage estimate ignores base quality; the adapter uses Q20 _(a-damage2; reproduced)_  
   `damage.py` `_DamageCounts.add_read` counts every aligned base. A synthetic BAM whose reads all start
   with a Q2 `T` at a reference C reads 100% C>T, verdict ancient; the BAM adapter drops those bases.
   Fix: apply the adapter's base-quality threshold in the estimate.
+  _Progress (a-wrong18, 2026-12-07):_ done. One constant, `MIN_BASE_QUALITY` (20, `adapters/alignments.py`), is
+  the adapter's default and the rule of the estimate and of the library fit (`core/library_fit.py`, which counts
+  bases the same way): a base below it is not counted (`is_counted_base`). Reads with a Q2 `T` at a reference C
+  at the 5' end and a Q2 `A` at a G at the 3' end, interleaved with clean Q40 reads: 50% C>T and G>A before, 0%
+  now, both counters (`tests/test_core/test_damage_base_quality.py`).
+  _Progress (a-wrong18, review fixes, 2026-12-07):_ the one divergence, `adaptive_quality` (off, not on the CLI)
+  lowering the adapter to Q10/Q15 while the estimate stays Q20, is written at both constants (07b5f42).
 - [x] **A28** Duplicate and QC-fail reads are independent votes in the BAM consensus _(a-damage2; reproduced)_  
   `bam.py` read filters (both the `count_coverage` callback and the read loop) skip unmapped, secondary,
   supplementary and low-MAPQ reads only; the damage estimate also skips duplicates and QC-fail. One
@@ -687,6 +730,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `cli`, `bam`, `roots`, `notice` read `evehap/data/` beside their module); the BAM contig is matched by
   length and M5, not name (B16, and B9 for a contig of another name). Left: K3 (1.x) and the `weights.py`
   fallback, removed on wrong18.
+  _Progress (a-wrong18, 2026-12-07):_ the `weights.py` fallback is gone and a missing weights file raises (A17).
+  Left: K3.
 - [x] **B2** A read-only install cannot run _(SR, PD; reviewer-verified)_  
   `pyproject.toml:61-66`: `rCRS.fasta.fai` is not packaged; pysam writes it into site-packages on first
   use, and fails with "Permission denied" in a container or shared environment. Fix: read the 16.5 kb

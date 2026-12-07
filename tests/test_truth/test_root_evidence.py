@@ -102,7 +102,7 @@ def test_root_score_is_the_covered_informative_weight_seen_as_reference(tmp_path
     """Scored, like any node, only where the sample was observed: one informative position
     seen as rCRS is full agreement; the other seen derived halves it."""
     tree = _two_node_tree(tmp_path)
-    scorer = KulczynskiScorer(tree, weights_path=str(tmp_path / "none.txt"))
+    scorer = KulczynskiScorer(tree)  # a custom tree loaded without weights is unweighted
     profile = AlleleProfile("s", "FASTA")
     _observe(profile, 73, "A", "A")
     assert scorer.score(profile, tree.nodes["H2a2a1"]) == pytest.approx(1.0)

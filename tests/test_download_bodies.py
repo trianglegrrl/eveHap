@@ -18,7 +18,7 @@ from click.testing import CliRunner
 
 from evehap import download_metadata, downloads
 from evehap.cli import main
-from tests.test_download_failures import FASTA, JSON, Reply, _download, _handler
+from tests.test_download_failures import FASTA, JSON, Reply, _download, _handler, _unpinned
 
 MOTIFS = json.dumps({"mt-MRCA": "73G 263G", "L0": "73G 1048T"}).encode()
 
@@ -33,7 +33,10 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[dict[str, Reply
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
         resources = {
-            name: {**info, "url": f"http://127.0.0.1:{server.server_port}/{info['filename']}"}
+            name: {
+                **_unpinned(info),
+                "url": f"http://127.0.0.1:{server.server_port}/{info['filename']}",
+            }
             for name, info in downloads.DOWNLOAD_RESOURCES.items()
             if info["filename"] in replies
         }

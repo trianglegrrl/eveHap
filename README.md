@@ -81,8 +81,10 @@ Classify mtDNA haplogroup from input files.
 evehap classify [OPTIONS] INPUT_FILES...
 
 Options:
-  --tree-type [rcrs|rsrs]         Bundled phylotree: rcrs (rCRS-rooted, matches Haplogrep3) or rsrs
-                                  (RSRS-rooted, for ancient DNA studies)  [default: rcrs]
+  --tree-type [rcrs|rsrs|mitoleaf]
+                                  Phylotree: rcrs (rCRS-rooted, matches Haplogrep3), rsrs
+                                  (RSRS-rooted, for ancient DNA) or mitoleaf (downloaded; needs
+                                  --tree)  [default: rcrs]
   --format [auto|bam|vcf|fasta|hsd|microarray]
                                   Input format; auto reads a .txt, .csv or unknown extension to
                                   tell its format
@@ -133,8 +135,9 @@ alternatives.
 |------|------|-------------|
 | `--tree-type rcrs` (the default) | PhyloTree 17 Forensic Update (genepi/phylotree-fu-rcrs at commit 75fde97), rooted at rCRS | 6,380 |
 | `--tree-type rsrs` | PhyloTree Build 17, rooted at RSRS | 5,435 |
+| `--tree-type mitoleaf --tree mitoleaf_tree.json` | mitoLeaf JSON tree, downloaded with `evehap download`, pinned to mitoLeaf commit 25b6076 (2026-08-19) and checked by sha256; scored without weights | 6,409 |
 
-Both are bundled and work offline. [Phylogenetic trees](#phylogenetic-trees) says where they
+The first two are bundled and work offline. [Phylogenetic trees](#phylogenetic-trees) says where they
 come from and how to read the names they produce. The mitoLeaf tree is downloaded
 with `evehap download`.
 
@@ -304,6 +307,10 @@ data = Path(evehap.__file__).parent / "data"
 tree_file = data / "phylotree" / "tree-rcrs.xml"
 weights_file = data / "phylotree" / "weights-rcrs.txt"
 reference_file = data / "reference" / "rCRS.fasta"
+# A bundled tree is loaded with its own weights file, as here. Any other XML tree is
+# unweighted unless you pass its weights file, and says so with an UnweightedTreeWarning
+# (`evehap classify --tree` uses the --tree-type's weights); a mitoLeaf JSON tree is
+# unweighted by design.
 
 # The tree must be loaded with its own weights, as the command line does
 phylotree = Phylotree.load(str(tree_file), str(weights_file))
@@ -718,6 +725,14 @@ eveHap/
 MIT. See [LICENSE](LICENSE). The bundled phylotrees and weights are MIT-licensed work of the Institute of Genetic Epidemiology; their notice, and the source of every bundled data file, are in [evehap/data/NOTICE](evehap/data/NOTICE).
 
 Releases up to 0.1.2 were published under the PolyForm Noncommercial License 1.0.0; 1.0.0 and later are MIT.
+
+### Third-party files in the source tree
+
+These are in the git repository and the source archive, not in the wheel or the sdist:
+
+- `tests/fixtures/mitoleaf/tree-fragment.json`: 56 nodes of the mitoLeaf tree (forensicgenomics/mitoLeaf,
+  commit 25b6076), under the Mozilla Public License 2.0, copyright 2024 Noah Hurmer & mitoLEAF. Its
+  source, sha256 and what was kept are in [tests/fixtures/mitoleaf/README.md](tests/fixtures/mitoleaf/README.md).
 
 ## Citation
 

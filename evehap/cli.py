@@ -5,6 +5,7 @@ Provides a simple CLI for haplogroup classification from various input formats.
 
 import json
 import sys
+import warnings
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -17,15 +18,17 @@ from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.library_fit import measure_libraries
-from evehap.core.phylotree import Phylotree
+from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
+from evehap.core.weights import BUNDLED_TREE_WEIGHTS
 from evehap.debug import DEBUG_OPTION, DebugGroup, echo_traceback
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     DOWNLOAD_RESOURCES,
     check_for_updates,
     download,
     get_resource_path,
+    pinned_mismatch,
 )
 from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
@@ -67,13 +70,14 @@ DATA_DIR = PACKAGE_DIR / "data"
 TREE_TYPES: Dict[str, Dict[str, Union[Path, str]]] = {
     "rcrs": {
         "tree": DATA_DIR / "phylotree" / "tree-rcrs.xml",
-        "weights": DATA_DIR / "phylotree" / "weights-rcrs.txt",
+        # Each bundled tree's weights file is named once, in evehap.core.weights
+        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rcrs.xml"],
         "reference": _BUNDLED_RCRS,
         "description": "rCRS-rooted phylotree (matches Haplogrep3 default)",
     },
     "rsrs": {
         "tree": DATA_DIR / "phylotree" / "tree-rsrs.xml",
-        "weights": DATA_DIR / "phylotree" / "weights-rsrs.txt",
+        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rsrs.xml"],
         "reference": _BUNDLED_RCRS,
         "description": "RSRS-rooted phylotree (for ancient DNA studies)",
     },
@@ -87,6 +91,15 @@ DEFAULT_WEIGHTS: Path = Path(TREE_TYPES["rsrs"]["weights"])
 
 #: The bundled tree used without --tree-type (TASKS.md D1, owner decision 2026-12-02)
 DEFAULT_TREE_TYPE = "rcrs"
+
+#: The --tree-type of a mitoLeaf JSON tree (TASKS.md A9): not bundled, so it needs
+#: --tree, a .json file (``evehap download`` fetches it); scored without weights, because
+#: the bundled weights belong to the bundled trees. A .json --tree without --tree-type is
+#: read as this type; with rcrs or rsrs it is refused, as is any other file with this type
+MITOLEAF_TREE_TYPE = "mitoleaf"
+
+#: Tree file suffixes ``info`` reads as trees, and the format each names
+TREE_SUFFIXES = {".xml": "PhyloTree XML", ".json": "mitoLeaf JSON"}
 
 #: Added to the error of a tree that is not JSON and cannot be read
 TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
@@ -112,6 +125,9 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
 
       - rcrs (the default): rCRS-rooted tree (matches Haplogrep3, for modern DNA)
       - rsrs: RSRS-rooted tree (for ancient DNA and population genetics studies)
+      - mitoleaf: the mitoLeaf tree, given with --tree (download it with evehap
+        download); scored without weights. A .json --tree is read as mitoleaf
+        when --tree-type is not given
 
     Examples:
 
@@ -177,9 +193,9 @@ def main(debug: bool) -> None:
     "--tree-type",
     default=DEFAULT_TREE_TYPE,
     show_default=True,
-    type=click.Choice(["rcrs", "rsrs"]),
-    help="Bundled phylotree: rcrs (rCRS-rooted, matches Haplogrep3) or rsrs (RSRS-rooted, "
-    "for ancient DNA studies)",
+    type=click.Choice(["rcrs", "rsrs", MITOLEAF_TREE_TYPE]),
+    help="Phylotree: rcrs (rCRS-rooted, matches Haplogrep3), rsrs (RSRS-rooted, for "
+    "ancient DNA) or mitoleaf (downloaded; needs --tree)",
 )
 @click.option(
     "--format",
@@ -288,6 +304,7 @@ def classify(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
+    tree_type = _tree_type_for(tree, tree_type)
     try:
         classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
@@ -330,7 +347,16 @@ def _read_options(
 
 
 def _tree_path(tree: Optional[str], tree_type: str) -> str:
-    """The --tree override, or the bundled tree for --tree-type; exit 3 if it is missing."""
+    """The --tree override, or the bundled tree for --tree-type; exit 3 if it is missing.
+
+    Raises:
+        click.UsageError: For --tree-type mitoleaf without --tree
+    """
+    if tree_type == MITOLEAF_TREE_TYPE and not tree:
+        raise click.UsageError(
+            "--tree-type mitoleaf needs --tree PATH, the mitoLeaf tree file "
+            "(evehap download fetches it)"
+        )
     if tree:
         if Path(tree).exists():
             return tree
@@ -358,7 +384,7 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
             return reference
         click.echo(f"Error: Reference file not found: {as_typed_line(reference)}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
-    reference_path = str(TREE_TYPES[tree_type]["reference"])
+    reference_path = str(TREE_TYPES.get(tree_type, TREE_TYPES[DEFAULT_TREE_TYPE])["reference"])
     if not Path(reference_path).exists():
         click.echo(
             f"Error: Bundled reference not found at {as_typed_line(reference_path)}", err=True
@@ -368,9 +394,54 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
     return reference_path
 
 
+def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
+    """The tree type a --tree file is read as: ``mitoleaf`` for a JSON file when
+    --tree-type was not given, else --tree-type.
+
+    Raises:
+        click.UsageError: For --tree-type mitoleaf with a file that is not .json, or
+            --tree-type rcrs or rsrs with a .json file
+    """
+    if not tree:
+        return tree_type
+    is_json = tree.lower().endswith(".json")
+    source = click.get_current_context().get_parameter_source("tree_type")
+    if is_json and source == click.core.ParameterSource.DEFAULT:
+        return MITOLEAF_TREE_TYPE
+    if tree_type == MITOLEAF_TREE_TYPE and not is_json:
+        raise click.UsageError(
+            "--tree-type mitoleaf reads a mitoLeaf JSON tree (a .json file); "
+            f"{as_typed_line(tree)} is not one"
+        )
+    if tree_type != MITOLEAF_TREE_TYPE and is_json:
+        raise click.UsageError(
+            f"--tree-type {tree_type} reads a PhyloTree XML tree; {as_typed_line(tree)} is a "
+            "JSON tree: give --tree-type mitoleaf, or leave --tree-type out"
+        )
+    return tree_type
+
+
+def _weights_path(tree_type: str) -> Optional[str]:
+    """The weights file a tree is scored with: the --tree-type's, for a bundled or a
+    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``). Exit 3, naming
+    the file, if it is missing (a tree error's hint about tree formats does not apply)."""
+    if tree_type == MITOLEAF_TREE_TYPE:
+        return None
+    weights_path = str(TREE_TYPES[tree_type]["weights"])
+    if not Path(weights_path).is_file():
+        shown = as_typed_line(weights_path)
+        click.echo(
+            f"Error: Weights file not found: {shown} (the {tree_type} tree's weights)", err=True
+        )
+        sys.exit(EXIT_REFERENCE_DATA)
+    return weights_path
+
+
 def _tree_line(tree: Optional[str], tree_type: str) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
     --tree file with the weights it is scored with (TASKS.md D1)."""
+    if tree and tree_type == MITOLEAF_TREE_TYPE:
+        return f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, unweighted)"
     if tree:
         return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
     return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
@@ -386,10 +457,13 @@ def _load_phylotree(
         if len(phylotree.nodes) <= 1:
             click.echo(f"Error: the tree {as_typed_line(tree_path)} has no haplogroups", err=True)
             sys.exit(EXIT_REFERENCE_DATA)
+        _warn_if_not_pinned(tree_path)
         if not quiet:
             shown_tree = as_typed_line(Path(tree_path).name)
             click.echo(
-                f"Using phylotree: {shown_tree} ({len(phylotree.nodes)} haplogroups)", err=True
+                f"Using phylotree: {shown_tree} ({len(phylotree.nodes)} haplogroups"
+                f"{_unscored_text(phylotree)})",
+                err=True,
             )
             click.echo(f"Using reference: {as_typed_line(Path(reference_path).name)}", err=True)
             click.echo(tree_line, err=True)
@@ -402,6 +476,27 @@ def _load_phylotree(
         click.echo(f"Error loading phylotree {reason}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
+
+
+def _warn_if_not_pinned(tree_path: str) -> None:
+    """Warn when a file named as ``evehap download`` names the mitoLeaf tree is not the
+    tree it pins (an older eveHap downloaded whatever the site served)."""
+    resource = DOWNLOAD_RESOURCES["mitoleaf-tree"]
+    if Path(tree_path).name != resource["filename"]:
+        return
+    stale = pinned_mismatch(Path(tree_path), resource["sha256"])
+    if stale is not None:
+        click.echo(
+            f"Warning: {as_typed_line(tree_path)} is not the pinned mitoLeaf tree ({stale}); "
+            "evehap download fetches it",
+            err=True,
+        )
+
+
+def _unscored_text(phylotree: Phylotree) -> str:
+    """``, N polys unscored`` for a tree with polys it never scores, else nothing."""
+    unscored = phylotree.unscored_poly_count()
+    return f", {unscored:,} polys unscored" if unscored else ""
 
 
 def _load_reference_sequence(reference_path: str) -> str:
@@ -423,8 +518,8 @@ def _load_classifier(
     """The classifier for the tree and reference chosen, and the reference's path."""
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
-    weights_file = Path(TREE_TYPES[tree_type]["weights"])
-    weights_path = str(weights_file) if weights_file.exists() else None
+    # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
+    weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet)
     reference_sequence = _load_reference_sequence(reference_path)
@@ -543,9 +638,11 @@ def info(input_file: str, reference: Optional[str]) -> None:
     if unreadable is not None:
         click.echo(f"Error reading file: {as_typed_line(input_file)}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
-    if path.suffix.lower() == ".xml":
+    if path.suffix.lower() in TREE_SUFFIXES:
         try:
-            tree = Phylotree.load(input_file)
+            with warnings.catch_warnings():  # info scores nothing: weights do not matter
+                warnings.simplefilter("ignore", UnweightedTreeWarning)
+                tree = Phylotree.load(input_file)
         except TREE_INFO_ERRORS as e:  # not a tree (this was a traceback)
             echo_traceback(e)
             detail = TOO_DEEP if isinstance(e, RecursionError) else e
@@ -616,16 +713,17 @@ def _sample_count(adapter: Any, fmt: str, input_file: str) -> int:
 
 
 def _tree_info(path: Path, tree: Phylotree) -> None:
-    """Print a PhyloTree XML file's metadata (``tree``, read from ``path``): size, root,
-    polys and their oddities."""
+    """Print a tree file's metadata (``tree``, read from ``path``): size, root, polys and
+    their oddities, among them the polys never scored."""
     root = tree.polarity.root if tree.polarity else ""
     names = {rcrs_sequence(): "rCRS", rsrs_root_sequence(): "RSRS"}
     click.echo(f"File: {as_typed_line(path.name)}")
-    click.echo("Format: PhyloTree XML")
+    click.echo(f"Format: {TREE_SUFFIXES[path.suffix.lower()]}")
     click.echo(f"Haplogroups: {len(tree.nodes) - 1:,}")
     click.echo(f"Root: {names.get(root, 'given sequence')}")
     counts = ", ".join(f"{kind} {n:,}" for kind, n in sorted(tree.poly_counts().items()))
     click.echo(f"Polys: {counts}")
+    click.echo(f"Unscored polys: {tree.unscored_poly_count():,}")
     unresolved = tree.unresolved_back_mutations
     click.echo(f"Back mutations with nothing to revert: {len(unresolved)}")
     for haplogroup, notation in unresolved:

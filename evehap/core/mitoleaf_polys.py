@@ -1,0 +1,117 @@
+"""The poly notation of mitoLeaf JSON trees (TASKS.md A9).
+
+mitoLeaf (https://github.com/forensicgenomics/mitoLeaf) writes each node's polys in the
+notation of its EMPOP-derived source, read against rCRS from an rCRS root: the top node
+(``mt-MRCA``) lists the RSRS's differences from rCRS, and each node below lists what
+changes on its branch. Every form found in the tree (2026-08-19, 18,114 polys):
+
+- ``73G``: substitution; the letter is the state reached (never the rCRS base).
+- ``A263``: the letter first: the position returns to that base, which is always the
+  rCRS base (688 polys; the PhyloTree XML trees write the same event ``263G!``).
+- ``8281-``: deletion of that one position (a run is written one position at a time).
+- ``573.1C``: insertion after the anchor, with the index of the first inserted base.
+- ``-5899.1``: the insertion at that slot, set higher up the path, is lost.
+- ``16519Y``: an IUPAC code; no definite state, never scored.
+- A lower-case base: 12 polys, 9 insertions (``315.1c``, ``573.1c``, ``60.1t``) and 3
+  substitutions (``16193c``, ``965c``, ``16195t``): an extended IUPAC uncertainty, ``c``
+  meaning C or a deletion (Huber et al. 2025, the mitoLEAF paper, PMC12153335: "we reserve
+  lowercase letters solely for expressing extended IUPAC uncertainties"). Unscored, as
+  any IUPAC code is. The PhyloTree XML tree has a deletion at two of them (``16193d``,
+  ``965d``).
+
+Sources: the paper (above) states that variants are written relative to rCRS, writes a
+deletion ``16183-`` and uses the letter-first form (``C16187``) in its Table 2, but defines
+neither the letter-first form nor ``-5899.1``. Their readings here rest on the data: all
+688 letter-first polys name the rCRS base, H2a2a1 replays to rCRS, and 3,851 of 3,851
+PhyloTree truth sequences whose states both trees share are called as themselves
+(TASKS.md A9).
+
+Any other text is read as PhyloTree notation (``evehap.core.polys``: ``522-523d``,
+``152C!``, ``5899.XC``), which eveHap JSON trees may use; text neither reads raises
+``UnrecognisedPolyError``.
+"""
+
+import re
+from dataclasses import replace
+
+from evehap.core.polys import (
+    DELETED,
+    DELETION,
+    INSERTION,
+    SUBSTITUTION,
+    UNKNOWN_BASE,
+    UNSCORED_INSERTION,
+    UNSCORED_POSITION,
+    Mutation,
+    UnrecognisedPolyError,
+    parse_poly,
+)
+
+_REVERSION = re.compile(r"(?P<base>[ACGT])(?P<pos>\d+)")
+_DELETION = re.compile(r"(?P<pos>\d+)-")
+_LOST_INSERTION = re.compile(r"-(?P<pos>\d+)\.(?P<index>\d+)")
+_LOWER_CASE = re.compile(r"(?P<pos>\d+)(?:\.(?P<index>\d+))?(?P<bases>[acgt]+)")
+
+
+def parse_mitoleaf_poly(text: str) -> Mutation:
+    """Parse one poly of a mitoLeaf JSON tree's ``HG`` text.
+
+    A lost insertion (``-5899.1``) is returned as a back insertion with no bases
+    (``derived`` empty); the tree loader fills them in from the node's path.
+
+    Raises:
+        UnrecognisedPolyError: If the text is neither mitoLeaf nor PhyloTree notation
+    """
+    stripped = text.strip()
+    match = _REVERSION.fullmatch(stripped)
+    if match:
+        position = int(match.group("pos"))
+        return Mutation(
+            position=position,
+            ancestral=UNKNOWN_BASE,
+            derived=match.group("base"),
+            kind=SUBSTITUTION,
+            notation=stripped,
+        )
+    match = _DELETION.fullmatch(stripped)
+    if match:
+        position = int(match.group("pos"))
+        return Mutation(
+            position=position,
+            ancestral=UNKNOWN_BASE,
+            derived=DELETED,
+            kind=DELETION,
+            end=position,
+            notation=stripped,
+        )
+    match = _LOST_INSERTION.fullmatch(stripped)
+    if match:
+        return Mutation(
+            position=int(match.group("pos")),
+            ancestral=UNKNOWN_BASE,
+            derived="",
+            is_backmutation=True,
+            kind=INSERTION,
+            insertion_index=int(match.group("index")),
+            notation=stripped,
+        )
+    match = _LOWER_CASE.fullmatch(stripped)
+    if match:
+        kind = UNSCORED_INSERTION if match.group("index") else UNSCORED_POSITION
+        derived = match.group("bases").upper()
+        return Mutation(
+            position=int(match.group("pos")),
+            ancestral=UNKNOWN_BASE,
+            derived=derived,
+            kind=kind,
+            notation=stripped,
+        )
+    try:
+        return parse_poly(stripped)
+    except UnrecognisedPolyError:
+        raise UnrecognisedPolyError(f"unrecognised mitoLeaf poly notation: {text!r}") from None
+
+
+def with_lost_bases(lost: Mutation, inserted: Mutation) -> Mutation:
+    """``lost`` (``-5899.1``) naming the bases of ``inserted``, the insertion it undoes."""
+    return replace(lost, derived=inserted.derived, ancestral=DELETED)

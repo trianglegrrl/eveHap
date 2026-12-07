@@ -87,10 +87,12 @@ class Classifier:
             method: 'kulczynski', or 'auto' (the same); kept for compatibility
             reference: Optional reference sequence (rCRS). If provided, missing
                       positions in VCF profiles will be assumed to match reference.
-            weights_path: Optional path to mutation weights file. If None, uses bundled default.
+            weights_path: Weights file to score with instead of the tree's own
+                (``Phylotree.weights_path``); see ``KulczynskiScorer``.
 
         Raises:
             ValueError: If ``method`` is not one of METHODS (``traversal`` was removed)
+            FileNotFoundError: If the weights file does not exist
         """
         check_method(method)
         self.phylotree = phylotree
@@ -136,9 +138,11 @@ class Classifier:
         """``profile`` with a sequence the tree writes another way read in the tree's
         notation (``evehap.core.tree_spellings``, TASKS.md A21); not changed itself."""
         if self._clusters is None:
-            nodes = self.phylotree.nodes.values()
+            nodes = list(self.phylotree.nodes.values())
             self._clusters = tree_clusters(
-                (self._scorer.expected_states(node) for node in nodes), rcrs_sequence()
+                [self._scorer.expected_states(node) for node in nodes],
+                rcrs_sequence(),
+                sequence_states=[self._scorer.sequence_states(node) for node in nodes],
             )
         return read_in_tree_notation(profile, self._clusters, rcrs_sequence())
 

@@ -32,6 +32,13 @@ from evehap.errors import InputError
 # mtDNA contig names to try (one list for every reader, TASKS.md B9)
 MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
+#: Lowest base quality a base is counted at: by the BAM adapter (its default), the damage
+#: estimate and the library fit alike (TASKS.md A27). One divergence: the adapter's
+#: ``adaptive_quality`` (off by default, not reachable from the CLI) lowers the adapter to
+#: Q10 or Q15 on sparse data (``bam.ADAPTIVE_THRESHOLDS``), while the estimate and the fit
+#: stay at this threshold
+MIN_BASE_QUALITY = 20
+
 # htslib's reference lookup. While any CRAM is decoded both point at one empty temporary
 # directory: a contig missing from the FASTA is then never downloaded (REF_PATH's default
 # is the EBI server) and nothing is written to the user's REF_CACHE.
@@ -495,3 +502,10 @@ def _no_reference_lookup() -> Iterator[None]:
         yield
     finally:
         _LOOKUP_OVERRIDE.release()
+
+
+def is_counted_base(read: pysam.AlignedSegment, query_position: int) -> bool:
+    """Whether the base at ``query_position`` of ``read`` is at MIN_BASE_QUALITY or above
+    (a read without qualities has every base counted, as in the adapter)."""
+    qualities = read.query_qualities
+    return qualities is None or qualities[query_position] >= MIN_BASE_QUALITY

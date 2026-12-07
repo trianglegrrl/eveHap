@@ -30,6 +30,7 @@ from typing import Dict, List, Tuple
 
 import pysam
 
+from evehap.adapters.alignments import is_counted_base
 from evehap.core.damage import (
     ANCIENT_EXCESS,
     DEFAULT_MAX_READS,
@@ -139,7 +140,7 @@ class _FitCounts:
         last = len(seq) - 1
         ends = [(self.rows[lib], only[read.is_reverse]) for lib, only in _LIBRARY_ONLY.items()]
         for qpos, rpos in read.get_aligned_pairs(matches_only=True):
-            if rpos >= len(reference):
+            if rpos >= len(reference) or not is_counted_base(read, qpos):
                 continue
             ref, base = reference[rpos], seq[qpos].upper()
             for rows, end in ends:
