@@ -1337,11 +1337,6 @@ Examples:
         action="store_true",
         help="Output HSD files and summaries for ground truth disagreements",
     )
-    parser.add_argument(
-        "--run-full-analysis",
-        action="store_true",
-        help="Run complete analysis pipeline: matrix validation + AADR reports + mismatch analysis + individual vs merged + supplementary material",
-    )
 
     # 1KG HSD and FASTA directories
     parser.add_argument(
@@ -1405,79 +1400,6 @@ Examples:
 
     if args.output_disagreements:
         save_disagreement_files(result, args.output_dir)
-
-    # Run full analysis pipeline if requested
-    if args.run_full_analysis:
-        print("\n" + "=" * 70)
-        print("RUNNING FULL ANALYSIS PIPELINE")
-        print("=" * 70)
-
-        project_root = Path(__file__).parent.parent.parent
-        scripts_dir = project_root / "scripts"
-        validation_results_dir = project_root / "evehap" / "validation_results"
-
-        # Step 1: Generate comprehensive AADR report (individual)
-        print("\n[1/5] Generating comprehensive AADR report (individual BAMs)...")
-        subprocess.run([
-            "python", str(scripts_dir / "generate_aadr_validation_report.py"),
-            "--output", str(validation_results_dir / "aadr_comprehensive_calls.tsv"),
-            "--generate-missing",
-            "--workers", str(args.workers),
-        ], cwd=project_root, check=False)
-
-        # Step 2: Generate comprehensive AADR report (merged)
-        print("\n[2/5] Generating comprehensive AADR report (merged BAMs)...")
-        subprocess.run([
-            "python", str(scripts_dir / "generate_aadr_validation_report.py"),
-            "--output", str(validation_results_dir / "aadr_comprehensive_calls_merged.tsv"),
-            "--use-merged",
-            "--generate-missing",
-            "--workers", str(args.workers),
-        ], cwd=project_root, check=False)
-
-        # Step 3: Run mismatch analysis
-        print("\n[3/5] Running mismatch analysis...")
-        subprocess.run([
-            "python", str(scripts_dir / "analyze_bam_mismatches.py"),
-            "--input", str(validation_results_dir / "aadr_comprehensive_calls.tsv"),
-            "--output-dir", str(validation_results_dir / "mismatch_analysis"),
-        ], cwd=project_root, check=False)
-
-        # Step 4: Run individual vs merged analysis
-        print("\n[4/5] Running individual vs merged analysis...")
-        individual_metadata = project_root / "data" / "aadr_individual_metadata.tsv"
-        if individual_metadata.exists():
-            subprocess.run([
-                "python", str(scripts_dir / "analyze_individual_vs_merged.py"),
-                "--individual-calls", str(validation_results_dir / "aadr_comprehensive_calls.tsv"),
-                "--merged-calls", str(validation_results_dir / "aadr_comprehensive_calls_merged.tsv"),
-                "--individual-metadata", str(individual_metadata),
-                "--output-dir", str(validation_results_dir / "individual_vs_merged_analysis"),
-            ], cwd=project_root, check=False)
-        else:
-            print(f"  Skipping: {individual_metadata} not found (run merge_bams_by_individual.py first)")
-
-        # Step 5: Generate supplementary material
-        print("\n[5/5] Generating supplementary material...")
-        docs_dir = project_root / "docs"
-        docs_dir.mkdir(exist_ok=True)
-        subprocess.run([
-            "python", str(scripts_dir / "generate_validation_supplementary.py"),
-            "--output", str(docs_dir / "supplementary_validation.md"),
-            "--mismatch-dir", str(validation_results_dir / "mismatch_analysis"),
-            "--individual-dir", str(validation_results_dir / "individual_vs_merged_analysis"),
-        ], cwd=project_root, check=False)
-
-        print("\n" + "=" * 70)
-        print("FULL ANALYSIS PIPELINE COMPLETE")
-        print("=" * 70)
-        print(f"Results:")
-        print(f"  - Matrix validation: {args.output_dir}/matrix_validation_*.json")
-        print(f"  - AADR comprehensive calls: {validation_results_dir}/aadr_comprehensive_calls*.tsv")
-        print(f"  - Mismatch analysis: {validation_results_dir}/mismatch_analysis/")
-        print(f"  - Individual vs merged: {validation_results_dir}/individual_vs_merged_analysis/")
-        print(f"  - Supplementary material: {docs_dir}/supplementary_validation.md")
-        print("=" * 70)
 
     print("\n" + "=" * 70)
     print(f"Completed in {result.total_time_seconds:.1f}s")

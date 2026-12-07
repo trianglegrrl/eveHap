@@ -56,3 +56,18 @@ def test_the_matrix_validation_prints_its_help() -> None:
     )
     assert result.returncode == 0, result.stderr
     assert "--bam-dir-rsrs" in result.stdout
+
+
+def test_the_matrix_validation_offers_no_pipeline_of_missing_scripts() -> None:
+    """``--run-full-analysis`` ran four scripts that are not in the repository, each
+    failing without a word, and made a ``docs`` directory beside the repository."""
+    pytest.importorskip("pysam")
+    result = subprocess.run(
+        [sys.executable, "-m", "validation.run_matrix_validation", "--help"],
+        cwd=EVEHAP_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--run-full-analysis" not in result.stdout
