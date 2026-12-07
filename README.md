@@ -239,6 +239,7 @@ evehap version
 Output shows:
 - Package version and directory
 - Bundled phylotrees and reference with sizes
+- The source of each bundled data file (full notices in `evehap/data/NOTICE`)
 - Downloadable resources, and example commands
 
 **Example:**
@@ -256,6 +257,10 @@ Bundled resources (offline-ready):
 
   References:
     ✓ --reference rcrs  (rCRS.fasta, 16.7 KB)
+
+  Sources (full notices: evehap/data/NOTICE):
+    Source: tree-rcrs.xml  https://github.com/genepi/phylotree-fu-rcrs/...  (commit 75fde97...; MIT ...)
+    ...
 
 Downloadable resources:
     rsrs: Reconstructed Sapiens Reference Sequence

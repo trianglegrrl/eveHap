@@ -923,11 +923,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## E. Reference data
 
-- [ ] **E1** Ship the upstream notices and record provenance _(SR; reviewer-verified)_  
+- [x] **E1** Ship the upstream notices and record provenance _(SR; reviewer-verified)_  
   Trees and weights are byte-identical to `genepi/phylotree-fu-rcrs` (commit `75fde97`) and
   `genepi/phylotree-rsrs-17` (`1b6e677`), both MIT; their copyright notice must ship and does not. Add
   `evehap/data/NOTICE` with sources, commits, sha256 and citations; print them in `evehap version`. Needed
   under the current licence too.
+  _Progress (a-lic16):_ done. `evehap/data/NOTICE` carries the upstream MIT notice ("Copyright (c) 2022 Institute of Genetic
+  Epidemiology", identical in both repositories) and a record for each bundled file: source, commit, sha256, licence,
+  citation. Trees and weights re-verified byte-identical at the two commits. `rCRS.fasta` has the same sequence as
+  NC_012920.1 and the upstream `rcrs.fasta` but is not byte-identical (CRLF), and where this copy came from is not
+  recorded; NOTICE says so. `evehap version` prints one source line per file; `tests/test_data_notice.py` checks every
+  file has a record with its sha256. NOTICE ships in the wheel and the sdist (built and listed).
   _Decided (2026-12-07):_ still before 1.0.0, because L3's relicense to MIT needs the notices first, although E moves to 1.x
   otherwise (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **E2** `evehap download` has no pinning, no checksums and exits 0 on failure _(SR, PD, AI; reviewer-verified)_  

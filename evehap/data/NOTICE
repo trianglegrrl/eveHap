@@ -1,0 +1,92 @@
+eveHap bundles third-party data. This file lists each bundled file under
+evehap/data, where it came from, and the notice its licence requires.
+
+The trees and weights are the work of the Institute of Genetic Epidemiology,
+taken unchanged from the two repositories
+below. Both are released under the MIT licence, whose text and copyright
+notice follow. The notice applies to the files that name it in "Licence".
+
+  https://github.com/genepi/phylotree-fu-rcrs   (commit 75fde97f82642daf1c7e619a643eaa94dd6b98ca)
+  https://github.com/genepi/phylotree-rsrs-17   (commit 1b6e6778b836ec2dacceb03c8322f24e8dcca6d9)
+
+Both repositories carry this identical LICENSE (sha256
+c35c3f85abd262564b4ddb72db42767c7b3b66e6a64495a6ad646ae24d8df405):
+
+-----------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2022 Institute of Genetic Epidemiology
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-----------------------------------------------------------------------
+
+Bundled files
+=============
+
+One record per file, separated by blank lines. "File" is relative to
+evehap/data. A test checks that every file there has a record and that its
+SHA-256 matches.
+
+File: phylotree/tree-rcrs.xml
+Source: https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/tree.xml
+Commit: 75fde97f82642daf1c7e619a643eaa94dd6b98ca
+SHA-256: 07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Dür A, Huber N, Parson W. Fine-Tuning Phylogenetic Alignment and Haplogrouping of mtDNA Sequences. Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: PhyloTree 17 Forensic Update (rCRS). Byte-identical to the upstream file.
+
+File: phylotree/weights-rcrs.txt
+Source: https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/weights.txt
+Commit: 75fde97f82642daf1c7e619a643eaa94dd6b98ca
+SHA-256: 5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Dür A, Huber N, Parson W. Fine-Tuning Phylogenetic Alignment and Haplogrouping of mtDNA Sequences. Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: Byte-identical to the upstream file.
+
+File: phylotree/tree-rsrs.xml
+Source: https://github.com/genepi/phylotree-rsrs-17/blob/1b6e6778b836ec2dacceb03c8322f24e8dcca6d9/src/tree.xml
+Commit: 1b6e6778b836ec2dacceb03c8322f24e8dcca6d9
+SHA-256: 6f517e79d3148abee3cb670017caa919f507d531d0493b6bd7f3f83140294de8
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: PhyloTree 17 (RSRS), build of 18 Feb 2016. Byte-identical to the upstream file.
+
+File: phylotree/weights-rsrs.txt
+Source: https://github.com/genepi/phylotree-rsrs-17/blob/1b6e6778b836ec2dacceb03c8322f24e8dcca6d9/src/weights.txt
+Commit: 1b6e6778b836ec2dacceb03c8322f24e8dcca6d9
+SHA-256: c58538f6cb76cf5359833336c46f7a973cb8600ee5eaf185fe016bf742686164
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: Byte-identical to the upstream file.
+
+File: reference/rCRS.fasta
+Source: https://www.ncbi.nlm.nih.gov/nuccore/NC_012920.1 (sequence); https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/rcrs.fasta (same sequence)
+Commit: not established
+SHA-256: 56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5
+Licence: Public sequence record (GenBank NC_012920.1); the upstream copy is MIT as above
+Citation: Andrews RM, Kubacka I, Chinnery PF, Lightowlers RN, Turnbull DM, Howell N. Reanalysis and revision of the Cambridge reference sequence for human mitochondrial DNA. Nat Genet 1999;23(2):147. doi:10.1038/13779
+Note: The nucleotide sequence (16,569 bases) is identical to NC_012920.1 and to the upstream rcrs.fasta (sha256 of the sequence without header or line breaks: f156ff3f65bbcc80c7ebb9936dceb96b1477b4f8f535c4e1dbe7baea225cbc66). This file is NOT byte-identical to the upstream one (CRLF line endings), and where this exact copy came from was not recorded in the repository, so its source is not established.
+
+File: reference/rCRS.fasta.fai
+Source: generated from reference/rCRS.fasta (samtools faidx format)
+Commit: not applicable
+SHA-256: 82633ec493c42898b0207cafa2163a402bdeec5abef178973fea7cf1b25c79a5
+Licence: same as rCRS.fasta (an index of it, no third-party text)
+Citation: Andrews RM, Kubacka I, Chinnery PF, Lightowlers RN, Turnbull DM, Howell N. Reanalysis and revision of the Cambridge reference sequence for human mitochondrial DNA. Nat Genet 1999;23(2):147. doi:10.1038/13779
+Note: Index of the file above; not taken from an upstream repository.
