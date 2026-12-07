@@ -1360,6 +1360,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the checkout imported the checkout's `evehap`, not the wheel, and then `chmod -R a-w` hit the checkout: it is now `python -I` and fails if the
   import is not from the venv. `tests/test_workflows.py` pins these. Never run on GitHub; the first real run is the first v1.0.0 tag, or a
   `workflow_dispatch` run (which builds and checks but does not publish), so run one of those first.
+  _Release checklist (a-pkg17; the release commit and what follows, in order):_
+  1. In the release commit set `1.0.0` (from `1.0.0.dev0`) in: `evehap/__init__.py` (`__version__`, the one source); `CITATION.cff` (`version`, plus `date-released` and the Zenodo
+     `doi` from C5); `pipelines/nextflow/nextflow.config` (**both** `evehap_version` in `params` and `manifest.version`); `pipelines/snakemake/envs/evehap.yaml` (the conda pin).
+     `tests/test_packaging.py` and `tests/test_pipelines.py` fail if any of these disagree with `__version__`; also check by grep for `dev0`.
+  2. Run `release.yml` once by `workflow_dispatch` (builds, runs the wheel smoke test, does not publish).
+  3. **Owner, a GitHub setting, not done:** add required reviewers to the `pypi` environment (Settings, Environments), so a tag cannot publish without a human approving.
+  4. Tag `v1.0.0` on a commit that is on `main` (the workflow refuses any other), push the tag; approve the `pypi` deployment.
+  5. After PyPI has it: fill `packaging/bioconda/meta.yaml` (`version`, sdist `sha256`) and submit it (owner's go-ahead); once bioconda builds, pass its biocontainer as `--container`.
 - [ ] **L8** CHANGELOG _(handoff)_
   _Note (a-py310):_ there is no CHANGELOG yet. Its first entry must say 1.0.0 requires Python 3.10 or
   newer and click 8.2 (was 3.8 and click 8.0).

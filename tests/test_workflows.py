@@ -123,3 +123,42 @@ def test_release_smoke_test_runs_the_wheel_not_the_checkout() -> None:
     assert "classify" in script and "chmod -R a-w" in script
     # the TSV columns have moved before; the smoke test reads them by name
     assert "cut -f" not in script
+
+
+def test_release_refuses_a_tag_that_is_not_on_main(tmp_path: Path) -> None:
+    """Run the workflow's own step against a throwaway origin: a tag on main passes, a
+    tag on a side branch fails."""
+    import os
+    import subprocess
+
+    script = _release_step("build", "The tag is on main")["run"]
+
+    def git(cwd: Path, *args: str) -> str:
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
+        env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        done = subprocess.run(
+            ["git", *args], cwd=cwd, env=env, capture_output=True, text=True, check=True
+        )
+        return done.stdout.strip()
+
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    git(origin, "commit", "-q", "--allow-empty", "-m", "on main")
+    git(origin, "checkout", "-q", "-b", "side")
+    git(origin, "commit", "-q", "--allow-empty", "-m", "only on side")
+    side = git(origin, "rev-parse", "HEAD")
+    git(origin, "checkout", "-q", "main")
+    main = git(origin, "rev-parse", "HEAD")
+    work = tmp_path / "work"
+    git(tmp_path, "clone", "-q", str(origin), str(work))
+
+    def run(sha: str) -> subprocess.CompletedProcess:
+        env = {**os.environ, "GITHUB_SHA": sha, "GITHUB_REF_NAME": "v9"}
+        return subprocess.run(
+            ["bash", "-e", "-c", script], cwd=work, env=env, capture_output=True, text=True
+        )
+
+    assert run(main).returncode == 0
+    refused = run(side)
+    assert refused.returncode == 1 and "is not on main" in refused.stdout
