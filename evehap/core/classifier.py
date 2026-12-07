@@ -138,9 +138,11 @@ class Classifier:
         """``profile`` with a sequence the tree writes another way read in the tree's
         notation (``evehap.core.tree_spellings``, TASKS.md A21); not changed itself."""
         if self._clusters is None:
-            nodes = self.phylotree.nodes.values()
+            nodes = list(self.phylotree.nodes.values())
             self._clusters = tree_clusters(
-                (self._scorer.expected_states(node) for node in nodes), rcrs_sequence()
+                [self._scorer.expected_states(node) for node in nodes],
+                rcrs_sequence(),
+                sequence_states=[self._scorer.sequence_states(node) for node in nodes],
             )
         return read_in_tree_notation(profile, self._clusters, rcrs_sequence())
 

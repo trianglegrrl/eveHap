@@ -28,6 +28,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - Insertions are scored as their own events, and only where the input can show them. Children defined
   by an insertion were called as their parent, or the other way round.
 - A deletion beside an ambiguity code or another variant is placed by the sample's own states.
+- A FASTA or BAM sample whose insertion sits next to its own substitution in a repeat is read as the
+  tree's spelling of that sequence. L2b3a*2 (rCRS tree) was called L2b from FASTA and BAM.
 - The mitoLeaf tree is read in its own notation and replayed from rCRS like the bundled trees. Before,
   1,484 of its 18,114 polys were dropped or misread (`A263`, `8281-`, `-5899.1`, `315.1c`) and a
   range deletion such as `522-523d` was read as one position, so rCRS was not called `H2a2a1`.

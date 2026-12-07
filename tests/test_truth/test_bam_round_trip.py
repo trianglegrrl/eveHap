@@ -13,9 +13,9 @@ RSRS-tree nodes, 1,194 and 959 were read differently at a tree site and 103 and 
 called as another node.
 
 One node stays read differently, as from FASTA: L1c2b1c (RSRS tree; its 5894d + 5899.1C
-is the same sequence as B6a's 5894C; called as itself). L2b3a*2 (rCRS tree) is read
-wrongly from BAM as from FASTA for a defect not yet fixed, and is a strict expected
-failure (``test_tree_spellings_round_trip.MOVED_PAST_ITS_OWN_STATE``).
+is the same sequence as B6a's 5894C; called as itself). L2b3a*2 (rCRS tree), whose insertion
+the tree stores past its own substitution, is read in the tree's keys as from FASTA
+(``test_tree_spellings_round_trip.MOVED_PAST_ITS_OWN_STATE``).
 """
 
 from __future__ import annotations
@@ -31,7 +31,6 @@ import pytest
 from evehap.adapters.bam import BAMAdapter
 from tests.test_truth.test_tree_spellings_round_trip import (
     MOVED_PAST_ITS_OWN_STATE,
-    MOVED_PAST_ITS_OWN_STATE_REASON,
     SAMPLE,
     _classifier,
     _misread,
@@ -77,7 +76,6 @@ def test_a_sequence_the_tree_spells_two_ways_stays_as_read_from_bam(
     assert called == call and misread != []
 
 
-@pytest.mark.xfail(strict=True, reason=MOVED_PAST_ITS_OWN_STATE_REASON)
 @pytest.mark.parametrize(
     ("tree_type", "node"),
     [(tree_type, node) for tree_type, nodes in MOVED_PAST_ITS_OWN_STATE.items() for node in nodes],
@@ -125,5 +123,4 @@ def sweep(tree_type: str) -> dict[str, tuple[str, list[str]]]:
 def test_every_node_sequence_reads_as_the_node_from_bam(tree_type: str) -> None:
     results = sweep(tree_type)
     wrong = {node for node, result in results.items() if result != (node, [])}
-    defects = set(MOVED_PAST_ITS_OWN_STATE[tree_type])
-    assert wrong - defects == set(SPELLED_TWO_WAYS_BY_THE_TREE[tree_type])
+    assert wrong == set(SPELLED_TWO_WAYS_BY_THE_TREE[tree_type])

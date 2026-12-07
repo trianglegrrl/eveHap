@@ -205,6 +205,11 @@ class KulczynskiScorer:
         """The node's expected (position, state key) pairs."""
         return self._get_expected_positions(node)
 
+    def sequence_states(self, node: PhyloNode) -> Set[Tuple[int, str]]:
+        """The node's (position, state key) pairs that spell its sequence
+        (``Phylotree.sequence_mutations``), for comparing sequences, not for scoring."""
+        return {(m.position, m.state_key) for m in self.phylotree.sequence_mutations(node)}
+
     def carries(self, profile: AlleleProfile, pos: int, key: str) -> Optional[bool]:
         """Whether the profile carries a state; None if it does not show the position."""
         return self._carries(profile, pos, key, self._uses_reference(profile))

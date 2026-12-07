@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from evehap.core.backmutations import unresolved_back_mutations
-from evehap.core.expected import Polarity, replay_path
+from evehap.core.expected import Polarity, replay_path, replay_sequence
 from evehap.core.hotspots import HAPLOGREP_HOTSPOTS
 from evehap.core.mitoleaf_json import UNPRINTABLE_NAME, load_tree_json
 from evehap.core.mitoleaf_polys import parse_mitoleaf_poly, with_lost_bases
@@ -397,6 +397,14 @@ class Phylotree:
         """
         path = node.get_all_expected_mutations()
         return replay_path(path, self.polarity)
+
+    def sequence_mutations(self, node: PhyloNode) -> Tuple[Mutation, ...]:
+        """The node's expected states, with each insertion placed where it spells the
+        node's sequence (``evehap.core.expected.replay_sequence``); differs from
+        ``expected_mutations`` only where an insertion's key passes the node's own state."""
+        if self.polarity is None:
+            return self.expected_mutations(node)
+        return replay_sequence(node.get_all_expected_mutations(), self.polarity)
 
     def poly_counts(self) -> Counter:
         """Number of defining mutations of each kind (``Mutation.label``) in the tree."""

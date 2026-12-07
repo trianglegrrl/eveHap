@@ -507,7 +507,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `HOTSPOT_VARIANT`. rCRS + 16519C + 315.1C: H2a2a1 0.9998 -> 1.0000. None of the 13 is in either bundled
   tree. The reviewer's toggled sites (152, 195, 146, 16311, 16189, 16129, 150) are recurrent tree positions,
   not on the list: they remain A17's (weights).
-- [ ] **A21** FASTA: the aligner's indel placement is not always equivalent to the tree's _(lead; found in A13 work)_  
+- [x] **A21** FASTA: the aligner's indel placement is not always equivalent to the tree's _(lead; found in A13 work)_  
   Around 57/60 and 309/315 the alignment of a node's sequence puts a gap or insertion where no shift of the
   tree's indel reproduces it, so normalisation cannot meet: R0a+60.1T (rcrs), T2f, M62b1a1 (rsrs) and N9b4
   are not exact from FASTA (`tests/test_truth/test_indel_placement.py`, strict xfail). Fix: realign
@@ -521,6 +521,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`test_indel_placement.py`). Left: L2b3a*2 on the rCRS tree, whose insertion is stored past its own 15945T in
   the tree and in samples, so FASTA calls L2b3a (a strict expected failure,
   `test_tree_spellings_round_trip.py`, `MOVED_PAST_ITS_OWN_STATE`).
+  _Progress (a-wrong18, 2026-12-07):_ done (owner's lead chose option B). Keys are unchanged: the tree and samples
+  still store an insertion at its 3'-most rCRS placement. The tree-spelling step now reads each tree combination's
+  sequence from states whose insertions stop before the node's own states (`expected.replay_sequence`,
+  `Phylotree.sequence_mutations`) and writes the keys; a sample already in a keyed combination keeps it (L2b3a*2's
+  keys 15945T + 15946.1C spell L2b3a's sequence). L2b3a*2 is the only node of either tree whose keys and sequence
+  states differ. It is called L2b3a*2 from FASTA, VCF, HSD and BAM (FASTA and BAM called L2b before; the strict
+  xfails are now plain tests, plus a four-input round trip). The alternative (option A: no insertion moved past
+  a node's or sample's own state, on both sides) was not taken.
   _Decided (2026-12-07):_ the BAM indel thresholds are accepted as they are: a 15% read share for a minor allele, reads under 50
   bases not used to set an indel's region, and a read starting inside a run not counted toward its length
   (the decisions block "Made by the owner on 2026-12-07").
