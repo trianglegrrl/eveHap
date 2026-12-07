@@ -97,3 +97,13 @@ def test_a_duplicate_file_record_is_an_error(
     _notice_with(tmp_path, monkeypatch, RECORD + "\n" + RECORD)
     with pytest.raises(ValueError, match="twice"):
         bundled_sources()
+
+
+def test_version_lines_are_short() -> None:
+    output = CliRunner().invoke(main, ["version"]).output
+    for line in output.splitlines():
+        if line.strip().startswith("Source: "):
+            assert len(line) < 200, line
+            assert "Copyright" not in line
+            # The permalink in the source URL holds the full sha once; the commit is not repeated in full
+            assert len(re.findall(r"[0-9a-f]{40}", line)) <= 1

@@ -691,7 +691,7 @@ def version() -> None:
     click.echo("\n  Sources (full notices: evehap/data/NOTICE):")
     for source in bundled_sources():
         click.echo(
-            f"    Source: {source.file}  {source.source}  (commit {source.commit}; {source.licence})"
+            f"    Source: {source.file}  {source.source}  ({source.short_commit}; {source.short_licence})"
         )
 
     click.echo("\nDownloadable resources:")

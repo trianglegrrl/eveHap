@@ -76,12 +76,12 @@ Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of globa
 Note: Byte-identical to the upstream file.
 
 File: reference/rCRS.fasta
-Source: https://www.ncbi.nlm.nih.gov/nuccore/NC_012920.1 (sequence); https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/rcrs.fasta (same sequence)
+Source: https://www.ncbi.nlm.nih.gov/nuccore/NC_012920.1
 Commit: not established
 SHA-256: 56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5
 Licence: Public sequence record (GenBank NC_012920.1); the upstream copy is MIT as above
 Citation: Andrews RM, Kubacka I, Chinnery PF, Lightowlers RN, Turnbull DM, Howell N. Reanalysis and revision of the Cambridge reference sequence for human mitochondrial DNA. Nat Genet 1999;23(2):147. doi:10.1038/13779
-Note: The nucleotide sequence (16,569 bases) is identical to NC_012920.1 and to the upstream rcrs.fasta (sha256 of the sequence without header or line breaks: f156ff3f65bbcc80c7ebb9936dceb96b1477b4f8f535c4e1dbe7baea225cbc66). This file is NOT byte-identical to the upstream one (CRLF line endings), and where this exact copy came from was not recorded in the repository, so its source is not established.
+Note: Upstream copy of the same sequence: https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/rcrs.fasta. The nucleotide sequence (16,569 bases) is identical to NC_012920.1 and to the upstream rcrs.fasta (sha256 of the sequence without header or line breaks: f156ff3f65bbcc80c7ebb9936dceb96b1477b4f8f535c4e1dbe7baea225cbc66). This file is NOT byte-identical to the upstream one (CRLF line endings), and where this exact copy came from was not recorded in the repository, so its source is not established.
 
 File: reference/rCRS.fasta.fai
 Source: generated from reference/rCRS.fasta (samtools faidx format)

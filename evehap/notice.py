@@ -1,10 +1,12 @@
 """Provenance of the bundled data, read from ``evehap/data/NOTICE`` (TASKS.md E1)."""
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 NOTICE_FILE = Path(__file__).parent / "data" / "NOTICE"
 #: The keys of a record, in NOTICE's spelling; a record starts at "File" and ends at a blank line
+SHORT_COMMIT = 7
 FIELDS = ("File", "Source", "Commit", "SHA-256", "Licence", "Citation")
 OPTIONAL_FIELDS = ("Note",)
 
@@ -19,6 +21,18 @@ class DataSource:
     sha256: str
     licence: str
     citation: str
+
+    @property
+    def short_commit(self) -> str:
+        """The commit as seven characters, or NOTICE's words when there is none."""
+        if re.fullmatch(r"[0-9a-f]{40}", self.commit):
+            return f"commit {self.commit[:SHORT_COMMIT]}"
+        return self.commit
+
+    @property
+    def short_licence(self) -> str:
+        """The licence name without NOTICE's parenthesised detail."""
+        return self.licence.split(" (")[0]
 
 
 def bundled_sources() -> list[DataSource]:
