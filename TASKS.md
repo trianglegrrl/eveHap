@@ -806,6 +806,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   position genotype`) is not a comment was read as HSD, each SNP row a sample. The array check skips one
   `rsid` header line, and HSD needs more than half its sample lines (a header aside) to have a range and
   polymorphisms of which more than half parse.
+  _Final review fixes (errs19, 2026-12-07):_ (97d0907) the HSD check reads a range with `parse_range`
+  (segments split on `;`, `,` or spaces, as the reader does) and splits a polymorphism column on spaces
+  (`73G 263G 315.1C`).
 - [x] **B9** Contig naming differs between adapters _(PG; reviewer-verified)_  
   `vcf.py:19`, `bam.py:18`, `damage.py:272`: three lists; `damage` rejects `NC_012920.1`. Fix: one resolver
   (names plus "the only contig of length 16,569") that raises when nothing matches.
@@ -820,6 +823,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   case) is refused when no rCRS contig is there (`refuse_rsrs`); the length fallback is for BAM/CRAM only
   (checked by M5 when present), a VCF contig needs a known name; a VCF record whose REF differs from rCRS
   (A/C/G/T only; N and codes not compared) refuses the file (`test_rsrs_contig.py`).
+  _Final review fixes (errs19, 2026-12-07):_ (0a80106) a contig name is matched in any case (`chrm`, `mt`)
+  and a name holding NC_012920 (`gi|251831106|ref|NC_012920.1|`) is the mtDNA, in a header and on undeclared
+  VCF records; RSRS refusal unchanged. (96c891d) the REF refusal names the first mismatching record, counts
+  them, and suggests lifting hg19/Yoruba chrM calls over to rCRS; one mismatch still refuses.
 - [ ] **B10** Errors are swallowed at every layer _(AI, PD, SR; reviewer-verified by reading)_  
   Broad `except` at `cli.py:316, 328, 376, 460, 504, 712`, `bam.py:178, 447`, `vcf.py:235`,
   `microarray.py:103`, `damage.py:294, 341`, `phylotree.py:292, 396`, `hsd.py:262`. A2, A8, A14 and B1 are
@@ -870,6 +877,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Review fixes (errs19, 2026-12-07):_ (d111444) output piped into a reader that stops (`| head`) raised
   BrokenPipeError, reported as a bug: it now ends quietly with exit 141 (128 + SIGPIPE, `EXIT_BROKEN_PIPE`,
   listed in `classify --help`), stdout pointed at the null device so the exit flush does not raise again.
+  _Final review fixes (errs19, 2026-12-07):_ (6c362e4) a closed pipe while `info` prints is no longer caught
+  as a file error ("Error reading file: Broken pipe", exit 1): it reaches the quiet exit 141.
 - [x] **B13** An HSD insertion anchor out of range drops the sample _(lead; reproduced)_  
   `s 1-16569 ? 73G 16600.1A` prints `Error: Insertion anchor 16600 out of range` and `No samples
   successfully classified`, exit 1. Fix: skip and report the poly, as out-of-range deletions are.
