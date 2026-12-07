@@ -1382,6 +1382,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     (was no line); an empty TSV field, a JSON `null` and no `info` line mean "not measured".
 - [ ] **L9** Bioconda recipe _(SR)_  
   Update for 1.0.0 and the licence after PyPI; extend its test beyond `--help` to one real classification.
+  _Progress (a-pkg17):_ drafted, not submitted: `packaging/bioconda/meta.yaml` is the updated recipe (MIT, `license_file` LICENSE and `evehap/data/NOTICE`,
+  python >=3.10, click >=8.2, setuptools >=77, and tests that run `--version` against the recipe version and classify the shipped rCRS to H2a2a1; the
+  test commands were run against a built wheel). Version (`X.Y.Z`) and sdist sha256 (`FILL_AT_RELEASE`) are placeholders, with the steps in the file's header.
+  `tests/test_bioconda_recipe.py` keeps the rest equal to `pyproject.toml`. **Submitting it to bioconda-recipes awaits the owner's go-ahead**, after the PyPI release.
 - [x] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  
   `main.nf:96-123`, `Snakefile:92-103`: no `--tree-type`. Also: BAM and VCF indexes not staged (Nextflow);
   no container or conda package; unquoted interpolation; sample-id collisions on the stem; the SLURM

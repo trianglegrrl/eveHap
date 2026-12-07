@@ -1,0 +1,69 @@
+# Draft of recipes/evehap/meta.yaml for bioconda/bioconda-recipes, for the 1.0.0 release.
+# NOT submitted: submitting it awaits the owner's go-ahead (TASKS.md L9), and only after
+# the release is on PyPI. At release, in the bioconda-recipes pull request:
+#   1. set `version` below to the released version (PyPI, tag without the v);
+#   2. set `sha256` to the sha256 of the PyPI sdist
+#      (https://pypi.org/pypi/evehap/<version>/json, `urls`, the sdist's `digests.sha256`);
+#   3. keep `number: 0` for a new version (bump it only to rebuild the same version).
+# tests/test_bioconda_recipe.py keeps the rest of this file in line with pyproject.toml.
+{% set name = "evehap" %}
+{% set version = "X.Y.Z" %}  # FILL AT RELEASE
+
+package:
+  name: {{ name|lower }}
+  version: {{ version }}
+
+source:
+  url: https://pypi.io/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
+  sha256: FILL_AT_RELEASE
+
+build:
+  noarch: python
+  number: 0
+  script: {{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  entry_points:
+    - evehap = evehap.cli:main
+  run_exports:
+    - {{ pin_subpackage(name, max_pin="x") }}
+
+requirements:
+  host:
+    - python >=3.10
+    - pip
+    - setuptools >=77
+  run:
+    - python >=3.10
+    - click >=8.2
+    - pysam >=0.21.0
+    - biopython >=1.80
+
+test:
+  imports:
+    - evehap
+  commands:
+    - evehap --help
+    - evehap version
+    - test "$(evehap --version)" = "evehap, version {{ version }}"
+    # One real classification: the rCRS the package ships is H2a2a1, called with full coverage
+    - evehap classify "$(python -c "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent / 'data' / 'reference' / 'rCRS.fasta')")" --tree-type rcrs -q --output-format json | grep -q '"haplogroup":.*"H2a2a1"'
+
+about:
+  home: https://github.com/trianglegrrl/eveHap
+  license: MIT
+  license_family: MIT
+  license_file:
+    - LICENSE
+    - evehap/data/NOTICE
+  summary: Universal mtDNA haplogroup classifier for ancient and modern DNA
+  description: |
+    eveHap is a universal mtDNA (mitochondrial DNA) haplogroup classifier.
+    It classifies ancient and modern DNA samples against the Phylotree haplogroup
+    tree (rCRS and RSRS rooted, bundled), from BAM, CRAM, VCF, FASTA, HSD and
+    consumer microarray input, with scoring that copes with low coverage and
+    ancient DNA damage. The bundled data's upstream licences are in evehap/data/NOTICE.
+  dev_url: https://github.com/trianglegrrl/eveHap
+  doc_url: https://github.com/trianglegrrl/eveHap#readme
+
+extra:
+  recipe-maintainers:
+    - trianglegrrl
