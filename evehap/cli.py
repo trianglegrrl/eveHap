@@ -20,15 +20,19 @@ from evehap.core.library_fit import measure_libraries
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
+from evehap.debug import DEBUG_OPTION, DebugGroup, echo_traceback
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     DOWNLOAD_RESOURCES,
     check_for_updates,
     download,
     get_resource_path,
 )
+from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
+from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
+    FILE_ERRORS,
     LIBRARY_MISMATCH,
     SINGLE_SAMPLE_FORMATS,
     Run,
@@ -87,10 +91,11 @@ DEFAULT_TREE_TYPE = "rcrs"
 #: Added to the error of a tree that is not JSON and cannot be read
 TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
 
-#: What reading an XML tree for ``info`` raises for a file that is not one: load_xml
-#: says what is wrong as a ValueError (not XML, another root, a bad name or poly); a
-#: KeyError or OSError from a file it cannot otherwise read; RecursionError from nodes
-#: nested deeper than Python's recursion goes
+#: What loading a tree (``classify``, ``info``) raises for a file that is not one:
+#: load_xml and the JSON reader say what is wrong as a ValueError (not XML or JSON,
+#: another root or shape, a bad name or poly); a KeyError or OSError from a file it
+#: cannot otherwise read; RecursionError from nodes nested deeper than Python's
+#: recursion goes
 TREE_INFO_ERRORS = (ValueError, KeyError, OSError, RecursionError)
 #: What ``info`` says of a tree nested deeper than Python's recursion goes
 TOO_DEEP = "the tree is nested too deeply to read"
@@ -131,10 +136,12 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
     \b
     Exit codes:
       0    every input and sample classified (an NA call is classified)
-      1    at least one input or sample could not be read or classified
+      1    at least one input or sample could not be read or classified, or an
+           unexpected error (evehap --debug classify ... prints its traceback)
       2    usage error
       3    the tree or the reference cannot be found or read
       130  interrupted
+      141  the output pipe was closed early (as by | head)
 """
 
 
@@ -147,15 +154,21 @@ def _validate_method(ctx: click.Context, param: click.Parameter, value: str) -> 
     return value
 
 
-@click.group()
+@click.group(cls=DebugGroup)
 @click.version_option(version=__version__)
-def main() -> None:
+@click.option(
+    DEBUG_OPTION,
+    "debug",
+    is_flag=True,
+    help="Print the traceback of every error (an input that cannot be read, a tree that "
+    "cannot be loaded, an unexpected error) as well as its message",
+)
+def main(debug: bool) -> None:
     """eveHap - Universal mtDNA haplogroup classifier.
 
     Classify mitochondrial DNA haplogroups from various input formats
     including BAM, VCF, FASTA, HSD, and consumer genotyping files.
     """
-    pass
 
 
 @main.command(help=CLASSIFY_HELP)
@@ -172,7 +185,8 @@ def main() -> None:
     "--format",
     "input_format",
     default="auto",
-    help="Input format (auto, bam, vcf, fasta, hsd, microarray)",
+    type=click.Choice(FORMAT_CHOICES),
+    help="Input format; auto reads a .txt, .csv or unknown extension to tell its format",
 )
 @click.option(
     "--output",
@@ -379,9 +393,10 @@ def _load_phylotree(
             )
             click.echo(f"Using reference: {as_typed_line(Path(reference_path).name)}", err=True)
             click.echo(tree_line, err=True)
-    except Exception as e:  # boundary (B10): any tree that fails to load exits 3, and the
-        # parsers raise many types for a bad file (ParseError, ValueError, KeyError); a
-        # JSON tree's shape is checked first (core/mitoleaf_json.py)
+    except TREE_INFO_ERRORS as e:  # a bad tree exits 3 (B10); the parsers say what is
+        # wrong as ValueError, a JSON tree's shape is checked first (core/mitoleaf_json.py);
+        # anything else is a bug, reported as an unexpected error (evehap.debug)
+        echo_traceback(e)
         hint = "" if tree_path.lower().endswith(".json") else f"; {TREE_FORMATS_HINT}"
         reason = as_typed_line(f"{tree_path}: {e}")
         click.echo(f"Error loading phylotree {reason}{hint}", err=True)
@@ -397,6 +412,7 @@ def _load_reference_sequence(reference_path: str) -> str:
         with pysam.FastaFile(reference_path) as fasta:
             return str(fasta.fetch(fasta.references[0]))
     except REFERENCE_ERRORS as e:
+        echo_traceback(e)
         click.echo(f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
 
@@ -430,7 +446,9 @@ def _write_results(
     results = run.results
     output_text = format_output(results, output_format)
     if output:
-        write_output(output, output_text)
+        replaced = write_output(output, output_text)
+        if replaced and not quiet:
+            click.echo(f"Replaced the existing file {as_typed_line(output)}", err=True)
         if not quiet:
             click.echo(f"Results written to: {as_typed_line(output)}", err=True)
     else:  # one final newline, as write_output ends a file (text had two)
@@ -529,6 +547,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
         try:
             tree = Phylotree.load(input_file)
         except TREE_INFO_ERRORS as e:  # not a tree (this was a traceback)
+            echo_traceback(e)
             detail = TOO_DEEP if isinstance(e, RecursionError) else e
             reason = as_typed_line(f"{input_file}: {detail}")
             click.echo(f"Error reading file: {reason}; {TREE_FORMATS_HINT}", err=True)
@@ -560,8 +579,11 @@ def info(input_file: str, reference: Optional[str]) -> None:
         variants = profile.get_variants()
         click.echo(f"Variants from reference: {len(variants)}")
 
-    except Exception as e:  # boundary (B10), as classify's per-file catch: any file that
-        # fails to read exits 1 with its reason, not a traceback
+    except BrokenPipeError:  # stdout closed (| head): the group ends quietly, exit 141
+        raise
+    except FILE_ERRORS as e:  # a file that cannot be read exits 1 with its reason (B10);
+        # anything else is a bug, reported as an unexpected error (evehap.debug)
+        echo_traceback(e)
         click.echo(f"Error reading file: {as_typed_line(str(e))}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
 
@@ -571,15 +593,15 @@ def _first_profile(adapter: InputAdapter, input_file: str) -> AlleleProfile:
     (``info`` dropped a VCF depth that is not one without a word).
 
     Raises:
-        ValueError: If the file has no sample, or the first cannot be read (its error)
+        InputError: If the file has no sample, or the first cannot be read (its error)
     """
     first = next(iter(adapter.extract_profiles(input_file)), None)
     if first is None:
-        raise ValueError(f"{input_file}: no sample to show")
+        raise InputError(f"{input_file}: no sample to show")
     for note in first.notes:
         click.echo(f"  Warning: {as_typed_line(note)}", err=True)
     if first.profile is None:
-        raise ValueError(first.error)
+        raise InputError(first.error)
     return first.profile
 
 
@@ -648,6 +670,7 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
     try:
         stats, fit = measure_libraries(bam_file, library=library_type)
     except (OSError, ValueError) as e:
+        echo_traceback(e)
         click.echo(f"Error: could not estimate damage: {as_typed_line(str(e))}", err=True)
         sys.exit(1)
     if output_format == "json":

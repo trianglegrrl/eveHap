@@ -5,6 +5,7 @@ Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
 import errno
+import os
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -25,6 +26,8 @@ from typing import (
 import pysam
 
 from evehap.adapters.base import InputAdapter, SampleProfile
+from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
+from evehap.adapters.contigs import is_mtdna_name, mtdna_candidates, refuse_rsrs
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.adapters.samples import SelectedSample, describe_error, select_samples
@@ -49,19 +52,23 @@ from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py impor
 from evehap.core.polys import UNKNOWN_BASE
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
 
-# Contig names recognised as mtDNA, in order of preference after the requested one.
-# "rCRS" is the contig name in the bundled reference FASTA.
-MTDNA_CONTIGS = ["MT", "chrM", "chrMT", "M", "NC_012920.1", "rCRS"]
+# Contig names recognised as mtDNA, in order of preference after the requested one: the
+# list every reader shares (TASKS.md B9)
+MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
 # How many contig names to quote in an error message
 CONTIGS_SHOWN_IN_ERRORS = 10
 
 # File names read as VCF
 VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
+
+#: Bases a REF is compared with rCRS on; N and ambiguity codes are not compared
+PLAIN_BASES = frozenset("ACGT")
 
 # Warning raised on the result when records outside rCRS 1-16569 were skipped
 OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
@@ -181,13 +188,13 @@ class VCFAdapter(InputAdapter):
             # Determine sample to extract
             samples = list(vcf.header.samples)
             if not samples:
-                raise ValueError("VCF file contains no samples")
+                raise InputError("VCF file contains no samples")
 
             if self.sample_id is None:
                 target_sample = samples[0]
             else:
                 if self.sample_id not in samples:
-                    raise ValueError(
+                    raise InputError(
                         f"Sample '{self.sample_id}' not found in VCF. "
                         f"Available samples: {samples[:5]}..."
                     )
@@ -196,7 +203,7 @@ class VCFAdapter(InputAdapter):
             sample_idx = samples.index(target_sample)
             (state,) = self._read_profiles(vcf, [(sample_idx, target_sample)])
         if state.error is not None:
-            raise ValueError(state.error)
+            raise InputError(state.error)
         return state.profile
 
     def extract_profiles(
@@ -307,10 +314,14 @@ class VCFAdapter(InputAdapter):
 
         Raises:
             _UnreadableRecord: For a record with another number of samples than the header
+            InputError: If any record's REF is not rCRS's bases (``_ref_refusal``)
         """
         filtered = 0
         out_of_range = 0
         samples = len(vcf.header.samples)
+        rcrs = rcrs_sequence()
+        mismatches = 0
+        first_mismatch: Optional[Tuple[str, int, str, str]] = None
         for record in self._mtdna_records(vcf, mt_contig):
             if len(record.samples) != samples:
                 # htslib reads a record of 8 columns (no FORMAT, no sample) with no
@@ -318,6 +329,16 @@ class VCFAdapter(InputAdapter):
                 raise _UnreadableRecord(record.chrom)
             if not _in_genome(record):
                 out_of_range += 1
+                continue
+            expected = _ref_mismatch(record, rcrs)
+            if expected is not None:  # counted through the file, then refused
+                mismatches += 1
+                first_mismatch = first_mismatch or (
+                    record.chrom,
+                    record.pos,
+                    _ref(record).upper(),
+                    expected,
+                )
                 continue
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
@@ -329,6 +350,8 @@ class VCFAdapter(InputAdapter):
             for state in states:
                 if state.error is None:
                     self._read_state(record, caller, state)
+        if first_mismatch is not None:
+            raise _ref_refusal(os.fsdecode(vcf.filename), first_mismatch, mismatches)
         return filtered, out_of_range
 
     def _read_state(self, record: pysam.VariantRecord, caller: str, state: _SampleState) -> None:
@@ -442,7 +465,8 @@ class VCFAdapter(InputAdapter):
         return tuple(dict.fromkeys([self.mt_contig, *MTDNA_CONTIGS]))
 
     def _find_mtdna_contig(self, vcf: pysam.VariantFile) -> Optional[str]:
-        """Find the mtDNA contig name declared in the VCF header.
+        """Find the mtDNA contig name declared in the VCF header: a known name
+        (``mtdna_candidates``, TASKS.md B9); a contig named RSRS is refused.
 
         Args:
             vcf: Open VariantFile
@@ -455,12 +479,15 @@ class VCFAdapter(InputAdapter):
             ValueError: If the header declares the mtDNA contig with a length other
                 than rCRS
         """
-        declared = list(vcf.header.contigs.keys())
-        for name in self._mtdna_names():
-            if name in declared:
-                _check_contig_length(name, vcf.header.contigs[name].length)
-                return name
-        return None
+        declared = {str(name): contig.length for name, contig in vcf.header.contigs.items()}
+        refuse_rsrs(os.fsdecode(vcf.filename), declared)
+        # By name only: a VCF header has no checksum to tell rCRS from another 16,569-bp
+        # sequence, such as the RSRS
+        candidates = mtdna_candidates(declared, self.mt_contig, by_length=False)
+        if not candidates:
+            return None
+        _check_contig_length(candidates[0], declared[candidates[0]])
+        return candidates[0]
 
     def _mtdna_records(
         self, vcf: pysam.VariantFile, contig: Optional[str]
@@ -490,19 +517,27 @@ class VCFAdapter(InputAdapter):
             return
 
         names = {contig} if contig is not None else set(self._mtdna_names())
+
+        def on_mtdna(chrom: str) -> bool:
+            # Undeclared: any name that is the mtDNA's (another case, the accession)
+            return chrom in names or (contig is None and is_mtdna_name(chrom))
+
         other_contigs: List[str] = []
         found_mtdna = False
         for record in _every_record(vcf):
-            if record.chrom in names:
+            if on_mtdna(record.chrom):
                 found_mtdna = True
                 yield record
             elif record.chrom not in other_contigs:
                 other_contigs.append(record.chrom)
 
         declared = list(vcf.header.contigs.keys())
+        if not found_mtdna and contig is None:
+            refuse_rsrs(os.fsdecode(vcf.filename), other_contigs)
         if not found_mtdna and contig is None and (other_contigs or declared):
-            raise ValueError(
-                "No mtDNA records in the VCF. No mtDNA contig in the VCF header either. "
+            raise InputError(
+                f"{os.fsdecode(vcf.filename)}: no mtDNA contig: no record is on an mtDNA "
+                "contig and the header declares none by name. "
                 f"Declared contigs: {declared[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"contigs with records: {other_contigs[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"expected one of {list(self._mtdna_names())}"
@@ -552,7 +587,7 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
             try:
                 vcf = pysam.VariantFile(file_path)
             except (OSError, ValueError) as e:
-                raise ValueError(_unopenable(file_path, e)) from e
+                raise InputError(_unopenable(file_path, e)) from e
             with vcf:
                 yield vcf
     except _UnreadableRecord as e:
@@ -563,11 +598,11 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
         raise _record_error(file_path, None) from e
 
 
-def _record_error(file_path: str, contig: Optional[str]) -> ValueError:
+def _record_error(file_path: str, contig: Optional[str]) -> InputError:
     """The error for a record htslib could not read, naming it when ``record_fault``
     finds it among ``contig``'s records (every record's for None)."""
     fault = record_fault(file_path, contig) or "it is malformed, or the file is truncated"
-    return ValueError(f"{file_path}: a VCF record cannot be read: {fault}")
+    return InputError(f"{file_path}: a VCF record cannot be read: {fault}")
 
 
 def _undeclared_notes(file_path: str, names: Sequence[str]) -> Tuple[str, ...]:
@@ -651,12 +686,38 @@ def _check_contig_length(name: str, length: Optional[int]) -> None:
     NC_001807, 16571 bp) are shifted against rCRS and would be read as wrong alleles.
     """
     if length is not None and length != MTDNA_LENGTH:
-        raise ValueError(
+        raise InputError(
             f"The VCF declares mtDNA contig {name!r} with length {length}, not "
             f"{MTDNA_LENGTH} (rCRS, NC_012920). Coordinates on another mtDNA reference, "
             "such as hg19 chrM (Yoruba, NC_001807, 16571 bp), are shifted against rCRS. "
             "Call the variants against rCRS or lift them over first."
         )
+
+
+def _ref_mismatch(record: pysam.VariantRecord, rcrs: str) -> Optional[str]:
+    """rCRS's bases under the record's REF if the REF differs from them (the VCF was
+    called against another sequence: the RSRS differs at about 52 positions, and every
+    position it does not list would be read as rCRS's base); None if it agrees. N and
+    ambiguity codes on either side are not compared (rCRS has N at 3107)."""
+    ref = _ref(record).upper()
+    expected = rcrs[record.pos - 1 : record.pos - 1 + len(ref)]
+    for given, base in zip(ref, expected, strict=True):
+        if given != base and given in PLAIN_BASES and base in PLAIN_BASES:
+            return expected
+    return None
+
+
+def _ref_refusal(path: str, first: Tuple[str, int, str, str], count: int) -> InputError:
+    """The refusal of a VCF with ``count`` records whose REF is not rCRS's, ``first``
+    (contig, position, REF, rCRS's bases) the first of them."""
+    chrom, pos, ref, expected = first
+    others = f" ({count} records differ)" if count > 1 else ""
+    return InputError(
+        f"{path}: the REF of the record at {chrom}:{pos} is {ref}, but rCRS has {expected} "
+        f"there{others}: the VCF was not called against rCRS (NC_012920). Call the variants "
+        "against rCRS (chrM of hg38, MT of GRCh37), or lift the calls over from hg19/Yoruba "
+        "chrM to rCRS."
+    )
 
 
 def _in_genome(record: pysam.VariantRecord) -> bool:
@@ -691,7 +752,7 @@ def _ref(record: pysam.VariantRecord) -> str:
         ValueError: If the record has none (htslib parses a VCF line without REF)
     """
     if record.ref is None:
-        raise ValueError(f"VCF record at {record.chrom}:{record.pos} has no REF allele")
+        raise InputError(f"VCF record at {record.chrom}:{record.pos} has no REF allele")
     return record.ref
 
 

@@ -1,6 +1,6 @@
 """Read and classify each input file given to ``evehap classify``.
 
-Format detection, the adapter for a format, and the per-file classification with its
+The adapter for a format (detected by ``evehap.formats``), and the per-file classification with its
 progress lines on stderr. Moved out of ``evehap.cli``, which re-exports ``detect_format``
 and ``get_adapter``.
 """
@@ -22,6 +22,9 @@ from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import CANNOT_TELL, fit_library
 from evehap.core.profile import AlleleProfile
+from evehap.debug import echo_traceback
+from evehap.errors import InputError
+from evehap.formats import SAM, UNKNOWN, detect_format
 from evehap.output.result import HaplogroupResult, as_typed_line, format_confidence
 
 # Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
@@ -29,36 +32,6 @@ LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
 
 # The bundled rCRS, used when no reference path is given
 BUNDLED_REFERENCE = Path(__file__).parent / "data" / "reference" / "rCRS.fasta"
-
-
-FASTA_SUFFIXES = (".fasta", ".fa", ".fna")
-GZIPPED_FASTA_SUFFIXES = tuple(f"{suffix}.gz" for suffix in FASTA_SUFFIXES)
-
-
-def detect_format(file_path: str) -> str:
-    """Detect input file format from extension.
-
-    Args:
-        file_path: Path to input file
-
-    Returns:
-        Format name ('bam', 'vcf', 'fasta', 'hsd', 'microarray')
-    """
-    path = Path(file_path)
-    suffix = path.suffix.lower()
-
-    if suffix in (".bam", ".cram"):
-        return "bam"
-    elif suffix in (".vcf", ".bcf") or path.name.lower().endswith((".vcf.gz", ".vcf.bgz")):
-        return "vcf"
-    elif suffix in FASTA_SUFFIXES or path.name.lower().endswith(GZIPPED_FASTA_SUFFIXES):
-        return "fasta"  # a gzipped one is refused with how to decompress it
-    elif suffix == ".hsd":
-        return "hsd"
-    elif suffix in (".txt", ".csv"):
-        return "microarray"
-    else:
-        return "unknown"
 
 
 #: Formats with one sample per file: --sample-id, which picks one sample of a VCF, HSD or
@@ -119,18 +92,27 @@ def get_adapter(
         return HSDAdapter(reference_path=ref_path, sample_id=sample_id)
     elif format_name == "microarray":
         return MicroarrayAdapter()
+    elif format_name == SAM:
+        raise InputError(SAM_REFUSAL)
     else:
-        raise ValueError(f"Unknown format: {format_name}")
+        raise InputError(f"Unknown format: {format_name}")
 
+
+#: Why a SAM file is not read: reads are fetched by region, which needs an index
+SAM_REFUSAL = (
+    "a SAM file cannot be indexed, so its reads cannot be fetched; convert it to an "
+    "indexed BAM: samtools sort -o reads.bam reads.sam && samtools index reads.bam"
+)
 
 #: What ``fit_library`` raises for a file it cannot fit: missing or unreadable (OSError,
 #: pysam's included), not alignments, no rCRS contig or not decodable (ValueError)
 FIT_ERRORS = (OSError, ValueError)
 
 #: What a file that cannot be read raises: missing or unreadable (OSError, pysam's
-#: included), or not the format it claims (ValueError). Any other exception from a file
-#: is a bug, and its row says "unexpected error" (``describe_error``)
-FILE_ERRORS = (OSError, ValueError)
+#: included), or refused by its reader (InputError, TASKS.md B10). Any other exception
+#: from a file, a plain ValueError included, is a bug, and its row says "unexpected
+#: error" (``describe_error``)
+FILE_ERRORS = (OSError, InputError)
 
 
 class Run(NamedTuple):
@@ -214,7 +196,7 @@ def _file_rows(
         return
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
-        if fmt == "unknown":
+        if fmt == UNKNOWN:
             yield _failed("", f"Cannot detect format for {input_file}")
             return
         adapter = get_adapter(fmt, *adapter_args)
@@ -224,7 +206,7 @@ def _file_rows(
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
             noted = _warn_once(sample.notes, noted)
             yield _classify_sample(input_file, sample, classifier, dmg_filter, quiet)
-    except Exception as e:  # the file: OSError and ValueError are bad inputs, others bugs
+    except Exception as e:  # the file: FILE_ERRORS are bad inputs, others bugs
         reason = file_error_reason(e)
         message = reason if input_file in reason else f"{input_file}: {reason}"
         yield _failed("", message)
@@ -256,8 +238,10 @@ def file_error_reason(error: Exception) -> str:
     reason without "[Errno N]" and the path quoted again, a file that is not UTF-8 text
     said so; any other as ``describe_error`` gives it."""
     if isinstance(error, UnicodeDecodeError):
+        echo_traceback(error)
         return f"not a text file: byte {error.start} is not UTF-8"
     if isinstance(error, OSError) and error.strerror:
+        echo_traceback(error)
         return f"cannot be read: {error.strerror}"
     return describe_error(error, FILE_ERRORS)
 

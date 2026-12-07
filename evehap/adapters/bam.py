@@ -14,6 +14,7 @@ from typing import (
     NamedTuple,
     Optional,
     Sequence,
+    Set,
     Tuple,
 )
 
@@ -36,6 +37,7 @@ from evehap.adapters.bam_indels import (
 from evehap.adapters.bam_insertion_evidence import unspanned_anchors
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.consensus import major_base
+from evehap.adapters.contigs import no_mtdna_contig
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.profile import (
@@ -47,6 +49,7 @@ from evehap.core.profile import (
     AlleleProfile,
 )
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -66,6 +69,11 @@ _NO_READ = NO_READ
 #: (OSError) or a region, contig or index it refuses (ValueError) (TASKS.md B10)
 PYSAM_READ_ERRORS = (OSError, ValueError)
 
+#: Read-group sample names (SM) that name no sample, compared in lower case: a BAM with
+#: only these is named after its file
+PLACEHOLDER_SAMPLE_NAMES = frozenset({"", "sample", "sm", "unknown", "na"})
+#: Warning: the read groups name several samples; the reads of all were classified as one
+POOLED_SAMPLES = "POOLED_SAMPLES"
 #: Suffixes dropped from a file name to give the sample ID
 SAMPLE_SUFFIXES = (".chrM", ".MT", ".chrMT", ".mito")
 #: Base and mapping quality the adaptive-quality coverage estimate counts reads at
@@ -167,8 +175,20 @@ class Thresholds(NamedTuple):
     mapping: int
 
 
-def _sample_id(path: Path) -> str:
-    """The sample ID: the file name without its extension or a contig suffix."""
+def _read_group_samples(header: Dict[str, Any]) -> Set[str]:
+    """The sample names of the header's read groups, placeholders left out."""
+    names = {str(group.get("SM", "")).strip() for group in header.get("RG", [])}
+    return {name for name in names if name.lower() not in PLACEHOLDER_SAMPLE_NAMES}
+
+
+def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
+    """The sample ID: the ``SM`` of the header's read groups when they name exactly one
+    sample (TASKS.md B11), a placeholder (PLACEHOLDER_SAMPLE_NAMES) not counted;
+    otherwise (none, or several pooled in one file: POOLED_SAMPLES) the file name
+    without its extension or a contig suffix."""
+    samples = _read_group_samples(header or {})
+    if len(samples) == 1:
+        return samples.pop()
     stem = path.stem
     for suffix in SAMPLE_SUFFIXES:
         if stem.endswith(suffix):
@@ -210,7 +230,7 @@ def _count_coverage(
             read_callback=lambda read: _is_vote(read, thresholds.mapping),
         )
     except PYSAM_READ_ERRORS as e:
-        raise ValueError(f"Failed to count coverage for {contig}: {e}") from e
+        raise InputError(f"Failed to count coverage for {contig}: {e}") from e
     return list(zip(*coverage, strict=True))
 
 
@@ -335,11 +355,16 @@ class BAMAdapter(InputAdapter):
         bam_path = Path(file_path)
         if not bam_path.exists():
             raise FileNotFoundError(f"BAM file not found: {file_path}")
-        profile = AlleleProfile(sample_id=_sample_id(bam_path), source_format=self.format_name)
         with open_alignments(file_path, self._cram_reference(), region) as bam:
+            header = bam.header.to_dict()
+            profile = AlleleProfile(
+                sample_id=_sample_id(bam_path, header), source_format=self.format_name
+            )
+            if len(_read_group_samples(header)) > 1:
+                profile.input_warnings.append(POOLED_SAMPLES)
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
-                raise ValueError(f"Could not find mtDNA contig. Tried: {region}, {MTDNA_CONTIGS}")
+                raise no_mtdna_contig(file_path, list(bam.references))
             ref_lengths = dict(zip(bam.references, bam.lengths, strict=True))
             mt_length = ref_lengths.get(mt_contig, MTDNA_LENGTH)
             ref_seq = self._get_reference_sequence(bam, mt_contig, mt_length)
@@ -420,7 +445,7 @@ class BAMAdapter(InputAdapter):
         try:
             return count_indel_regions(bam, contig, length, filters)
         except PYSAM_READ_ERRORS as e:
-            raise ValueError(f"Failed to read indels for {contig}: {e}") from e
+            raise InputError(f"Failed to read indels for {contig}: {e}") from e
 
     def _add_sites(
         self,

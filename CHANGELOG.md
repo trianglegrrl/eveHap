@@ -62,6 +62,30 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - Errors are in plain words and name the file and sample: a damaged BAM, a bad VCF record, a tree that
   is not a tree, an unreadable path. `--top-n` below 1 is refused. A file that cannot be read gives a
   row, not a traceback.
+- A BAM or CRAM sample is named by its read groups' `SM` when they name one sample, not by the file
+  name. The file name is still used when there is no `SM`, only a placeholder (`SM`, `sample`, `unknown`,
+  `NA`), or several; several also give the warning `POOLED_SAMPLES`.
+- The input format is read from the file when the extension does not say it: an HSD, FASTA or VCF
+  saved as `.txt` is read as one, and a `.txt` or `.csv` that is not an array export is refused, not
+  read as an array. An array export whose column header is not a comment line is read as one. `.fas` and `.fsa` are FASTA. A SAM file is refused with how to convert it.
+  `--format` accepts only the formats listed.
+- BAM, CRAM, VCF and `evehap damage` recognise the same mtDNA contig names (`rCRS` and `NC_012920` were
+  known to some only). In a BAM or CRAM a contig of another name is read when it is the only one of
+  16,569 bp (its M5 is checked); a VCF's contig must have a known name, in any case, or hold
+  the accession NC_012920. A file with no mtDNA contig is
+  refused, naming the file. A contig named RSRS is refused, and so is a VCF record whose REF is not
+  rCRS's base: the VCF was called against another sequence.
+  The message names the first such record and how many there are.
+- `evehap --debug` prints the traceback of each error. Without it an unexpected error is one line
+  asking for a report, exit 1, not a Python traceback.
+- Output piped into a reader that stops early (`| head`) ends quietly with exit 141, as a shell
+  reports SIGPIPE, not with an error.
+- A FASTA record of more than 10,000,000 bases (a nuclear chromosome or genome given by mistake) is
+  refused as it is read, a piece at a time even on one unwrapped line, without holding it in memory. The other records of the file are read.
+- An error inside eveHap while the tree loads, while an input is read or classified, or in `evehap
+  info`, is reported as an unexpected error (exit 1) that asks for a report, not as a bad tree (exit 3) or
+  a bad file. Array rows on the mtDNA chromosome with a position
+  that cannot be read are counted: `ARRAY_SKIPPED_ROWS` and a note on stderr.
 - Control and invisible characters in a file name or sample id are written escaped in TSV and text.
 - The validation scripts start and print `--help`. Their output and the Nextflow manifest named version 0.1.0;
   they now report the package's version.
@@ -92,10 +116,13 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   by one. JSON has the same keys. Text has `Input:`, `Tree:`, `Status:` and `Error:` lines.
 - Exit codes are documented in `classify --help`: 0 when every input and sample was classified (`NA`
   counts), 1 when any was not, 2 for a usage error, 3 when the tree or reference cannot be read, 130
-  after Ctrl-C. Rows finished before Ctrl-C are written. Ctrl-C while the tree loads still exits 1.
+  after Ctrl-C. Rows finished before Ctrl-C are written, also when Ctrl-C comes while the tree loads. Ctrl-C in `info` and
+  `damage` also exits 130.
 - Confidence prints to three decimals in every format, and `quality` is read from that printed value.
   Text no longer prints a percentage. Coverage prints to five decimals and mean depth to two decimals
   rounded down. A mean depth of 0 prints as `0.00`; an empty field now means "not measured".
+- A file written with `-o` is written whole or not at all: a failed write or Ctrl-C leaves the old file
+  as it was. Replacing a file is said on stderr, and its directory must be writable.
 - A file written with `-o` ends with exactly one newline, as stdout does. Text on stdout no longer
   ends with a blank line.
 - `input` and `sample_id` print as typed, with runs of spaces kept. A tab or line break still becomes

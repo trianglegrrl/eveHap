@@ -1,0 +1,88 @@
+"""A BAM's sample id comes from its read groups' SM, not its file name (TASKS.md B11).
+
+``bam.py`` named every sample after the file, so ``sample.chrM.bam`` with ``@RG SM:NA12878``
+was ``sample``. The SM is used when the read groups name one sample; the file name is the
+fallback when they name none or several.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+
+import pysam
+import pytest
+
+from evehap.adapters.bam import POOLED_SAMPLES, BAMAdapter
+from evehap.core.roots import rcrs_sequence
+
+
+def _bam(path: Path, read_groups: Sequence[dict]) -> str:
+    """A small indexed rCRS BAM whose header has ``read_groups``."""
+    header = {
+        "HD": {"VN": "1.6", "SO": "coordinate"},
+        "SQ": [{"SN": "chrM", "LN": 16569}],
+        **({"RG": [dict(group) for group in read_groups]} if read_groups else {}),
+    }
+    ref = rcrs_sequence()
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for k, start in enumerate(range(1000, 5000, 100)):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name = f"r{k}"
+            read.query_sequence = ref[start : start + 100]
+            read.reference_id, read.reference_start = 0, start
+            read.mapping_quality, read.cigartuples = 60, [(0, 100)]
+            read.query_qualities = pysam.qualitystring_to_array("I" * 100)
+            out.write(read)
+    pysam.index(str(path))
+    return str(path)
+
+
+def test_the_read_group_sample_names_the_profile(tmp_path: Path) -> None:
+    bam = _bam(tmp_path / "run42.chrM.bam", [{"ID": "a", "SM": "NA12878"}])
+    assert BAMAdapter().extract_profile(bam).sample_id == "NA12878"
+
+
+def test_read_groups_of_one_sample_name_it(tmp_path: Path) -> None:
+    groups = [{"ID": "lane1", "SM": "NA12878"}, {"ID": "lane2", "SM": "NA12878"}]
+    bam = _bam(tmp_path / "run42.bam", groups)
+    assert BAMAdapter().extract_profile(bam).sample_id == "NA12878"
+
+
+def test_without_a_read_group_sample_the_file_name_is_used(tmp_path: Path) -> None:
+    no_sm = _bam(tmp_path / "run42.chrM.bam", [{"ID": "a"}])
+    no_rg = _bam(tmp_path / "run43.bam", [])
+    assert BAMAdapter().extract_profile(no_sm).sample_id == "run42"
+    assert BAMAdapter().extract_profile(no_rg).sample_id == "run43"
+
+
+def test_read_groups_of_several_samples_fall_back_to_the_file_name(tmp_path: Path) -> None:
+    groups = [{"ID": "a", "SM": "one"}, {"ID": "b", "SM": "two"}]
+    bam = _bam(tmp_path / "pooled.bam", groups)
+    assert BAMAdapter().extract_profile(bam).sample_id == "pooled"
+
+
+# Review of B11: a placeholder SM (``SM``, ``sample``, ``unknown``, ``NA``) named every
+# such BAM alike, and a pooled BAM was named after its file without a word.
+
+
+@pytest.mark.parametrize("placeholder", ["SM", "sm", "Sample", "unknown", "NA", " "])
+def test_a_placeholder_sample_name_falls_back_to_the_file_name(
+    tmp_path: Path, placeholder: str
+) -> None:
+    bam = _bam(tmp_path / "run42.chrM.bam", [{"ID": "a", "SM": placeholder}])
+    profile = BAMAdapter().extract_profile(bam)
+    assert profile.sample_id == "run42"
+    assert POOLED_SAMPLES not in profile.input_warnings
+
+
+def test_a_pooled_bam_is_warned_about(tmp_path: Path) -> None:
+    groups = [{"ID": "a", "SM": "one"}, {"ID": "b", "SM": "two"}]
+    profile = BAMAdapter().extract_profile(_bam(tmp_path / "pooled.bam", groups))
+    assert profile.sample_id == "pooled"
+    assert POOLED_SAMPLES in profile.input_warnings
+
+
+def test_one_sample_has_no_pooled_warning(tmp_path: Path) -> None:
+    bam = _bam(tmp_path / "run42.bam", [{"ID": "a", "SM": "NA12878"}])
+    assert POOLED_SAMPLES not in BAMAdapter().extract_profile(bam).input_warnings

@@ -65,7 +65,7 @@ def test_header_without_an_mtdna_contig_is_an_error(tmp_path, indexed):
     run = classify([path], "rcrs")
     assert run.exit_code != 0
     assert [row.status for row in run.rows] == ["error"]  # its row says why (B6)
-    assert "No mtDNA contig" in run.stderr
+    assert "no mtDNA contig" in run.stderr
 
 
 def test_records_on_no_mtdna_contig_without_header_contigs_is_an_error(tmp_path):
@@ -73,7 +73,7 @@ def test_records_on_no_mtdna_contig_without_header_contigs_is_an_error(tmp_path)
     run = classify([path], "rcrs")
     assert run.exit_code != 0
     assert [row.status for row in run.rows] == ["error"]  # its row says why (B6)
-    assert "No mtDNA records" in run.stderr
+    assert "no mtDNA contig" in run.stderr
 
 
 def test_requested_sample_missing_is_an_error(tmp_path):
@@ -157,7 +157,7 @@ def test_declared_contigs_without_mtdna_and_no_records_is_an_error(tmp_path):
     path = write_vcf(tmp_path / "s.vcf", ("s",), [], contigs=("chr1",))
     run = classify([path], "rcrs")
     assert run.exit_code != 0
-    assert "No mtDNA contig" in run.stderr
+    assert "no mtDNA contig" in run.stderr
 
 
 def test_csi_index_is_used(tmp_path):

@@ -22,12 +22,15 @@ from typing import Any, Dict, Iterator, List, Optional
 
 import pysam
 
+from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
+from evehap.adapters.contigs import mtdna_candidates, refuse_rsrs
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 
-# Common mtDNA contig names to try
-MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
+# mtDNA contig names to try (one list for every reader, TASKS.md B9)
+MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
 # htslib's reference lookup. While any CRAM is decoded both point at one empty temporary
 # directory: a contig missing from the FASTA is then never downloaded (REF_PATH's default
@@ -96,27 +99,32 @@ TRUNCATED = "truncated"
 
 
 def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
-    """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name.
+    """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name,
+    else the only contig of rCRS's length (``mtdna_candidates``).
 
     Args:
         bam: Open pysam AlignmentFile
         preferred: Contig name to try first
 
     Returns:
-        Contig name, or None if no known mtDNA name is in the header
+        Contig name, or None if no contig of the header can be the mtDNA
     """
-    references = set(bam.references)
-    for contig in ([preferred] if preferred else []) + MTDNA_CONTIGS:
-        if contig in references:
-            return contig
-    return None
+    refuse_rsrs(os.fsdecode(bam.filename), bam.references)
+    candidates = mtdna_candidates(_contig_lengths(bam), preferred)
+    return candidates[0] if candidates else None
+
+
+def _contig_lengths(bam: pysam.AlignmentFile) -> Dict[str, Optional[int]]:
+    """Each contig of the header and its length."""
+    return dict(zip(bam.references, bam.lengths, strict=True))
 
 
 def find_rcrs_contig(
     bam: pysam.AlignmentFile, preferred: Optional[str] = None, refuse: bool = True
 ) -> Optional[str]:
     """The mtDNA contig of an open BAM that is rCRS: among ``preferred`` and the known
-    names in the header, in that order, the first that passes ``check_rcrs_contig``.
+    names in the header, in that order (or the only contig of rCRS's length, if none is
+    there: ``mtdna_candidates``), the first that passes ``check_rcrs_contig``.
 
     A header may carry hg19's 16,571-bp ``chrM`` beside an rCRS ``chrMT`` that holds the
     reads; the first known name alone was refused (TASKS.md B16). A candidate that fails
@@ -131,15 +139,15 @@ def find_rcrs_contig(
         refuse: If no candidate is rCRS, raise (True) or return the first (False)
 
     Returns:
-        Contig name, or None if no known mtDNA name is in the header
+        Contig name, or None if no contig of the header can be the mtDNA
 
     Raises:
+        InputError: If a contig is named RSRS and none is rCRS (``refuse_rsrs``)
         ValueError: The first candidate's refusal, if none is rCRS and ``refuse``; the
             refusal of a candidate holding reads, if another is rCRS
     """
-    references = set(bam.references)
-    names = dict.fromkeys(([preferred] if preferred else []) + MTDNA_CONTIGS)
-    candidates = [name for name in names if name in references]
+    refuse_rsrs(os.fsdecode(bam.filename), bam.references)
+    candidates = mtdna_candidates(_contig_lengths(bam), preferred)
     refusals = {contig: _refusal(bam, contig) for contig in candidates}
     accepted = [contig for contig in candidates if refusals[contig] is None]
     if not accepted:
@@ -167,14 +175,14 @@ def _refuse_if_read(
         # The index instruction first: the refusal's own advice (realign) is wrong when
         # the reads are on the rCRS contig only
         path = os.fsdecode(bam.filename)
-        raise ValueError(
+        raise InputError(
             f"{path}: the file has no index: index it (samtools index) and run again. "
             f"Without one, whether any read is on {contig!r} cannot be told, so the rCRS "
             f"contig {rcrs_contig!r} beside it is not read and {contig!r} is refused: "
             f"{str(refusal).removeprefix(f'{path}: ')}"
         )
     if reads:
-        raise ValueError(
+        raise InputError(
             f"{refusal} {contig!r} holds reads, so the rCRS contig {rcrs_contig!r} "
             "beside it is not read instead."
         )
@@ -184,7 +192,7 @@ def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
     """Why ``check_rcrs_contig`` refuses ``contig``; None if it is rCRS."""
     try:
         check_rcrs_contig(bam, contig)
-    except ValueError as refusal:
+    except InputError as refusal:
         return refusal
     return None
 
@@ -228,7 +236,7 @@ def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
     path = os.fsdecode(bam.filename)
     length = bam.get_reference_length(contig)
     if length != MTDNA_LENGTH:
-        raise ValueError(
+        raise InputError(
             f"{path}: the mtDNA contig {contig!r} is {length} bp, not {MTDNA_LENGTH} (rCRS, "
             "NC_012920). Reads aligned to another mtDNA reference, such as hg19 chrM "
             "(Yoruba, NC_001807, 16571 bp), are shifted against rCRS. Realign to rCRS: "
@@ -236,7 +244,7 @@ def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
         )
     md5 = _header_md5(bam, contig)
     if md5 and md5 != rcrs_md5():
-        raise ValueError(
+        raise InputError(
             f"{path}: the mtDNA contig {contig!r} has M5 {md5}, not rCRS's {rcrs_md5()}: it "
             "is another sequence of rCRS's length. Realign to rCRS: chrM of hg38, or MT "
             "of GRCh37."
@@ -293,7 +301,7 @@ def open_alignments(
         else:
             cram_contig = find_rcrs_contig(probe, preferred, refuse=reference is None)
             if cram_contig is None:
-                raise ValueError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
+                raise InputError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
             header_md5 = _header_md5(probe, cram_contig)
     if cram_contig is None:
         with _bam_read_errors(path):
@@ -328,8 +336,8 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
         if isinstance(e, OSError) and e.errno is not None:
             raise
         if TRUNCATED in str(e):
-            raise ValueError(f"{path}: the file is truncated: it has no end-of-file marker") from e
-        raise ValueError(
+            raise InputError(f"{path}: the file is truncated: it has no end-of-file marker") from e
+        raise InputError(
             f"{path}: not a BAM or CRAM alignment file, or its header is damaged or truncated"
         ) from e
     with handle:
@@ -386,7 +394,7 @@ def _bam_read_errors(path: str) -> Iterator[None]:
             if not _raised_in_pysam(e):
                 raise
             reads = _readable_reads(path)
-            raise ValueError(
+            raise InputError(
                 f"{path}: the file is damaged or cut short after {reads:,} reads"
             ) from e
 
@@ -410,9 +418,9 @@ def _readable_reads(path: str) -> int:
     return count
 
 
-def _mismatch(path: str, label: str, detail: str) -> ValueError:
+def _mismatch(path: str, label: str, detail: str) -> InputError:
     """The error for a CRAM that ``label`` cannot decode."""
-    return ValueError(
+    return InputError(
         f"Cannot decode CRAM {path}: the reference ({label}) does not match the one the file "
         f"was written with ({detail}), or the file is damaged. Decode it with the FASTA it "
         "was written with (classify --reference), or realign to rCRS."
@@ -446,7 +454,7 @@ def _decoding_errors(path: str, label: str, header_checked: bool) -> Iterator[No
             raise
         if not header_checked:
             raise _mismatch(path, label, "decoding failed; the header has no M5") from e
-        raise ValueError(
+        raise InputError(
             f"Cannot decode CRAM {path}: the file is damaged or truncated (its header M5 "
             f"matches {label}, so the reference is right): {cause}"
         ) from e
@@ -469,9 +477,9 @@ def _require_contig(fasta: str, contig: str, path: str) -> str:
             names = list(handle.references)
             sequence = handle.fetch(contig).upper() if contig in names else ""
     except (OSError, ValueError) as e:
-        raise ValueError(f"Cannot read the reference {fasta} to decode CRAM {path}: {e}") from e
+        raise InputError(f"Cannot read the reference {fasta} to decode CRAM {path}: {e}") from e
     if contig not in names:
-        raise ValueError(
+        raise InputError(
             f"Cannot decode CRAM {path}: the reference {fasta} has no sequence named "
             f"{contig!r} (it has {names[:5]}). Pass --reference with a FASTA whose rCRS "
             f"sequence is named {contig!r}, or leave --reference out to use the bundled rCRS."

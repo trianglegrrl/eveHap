@@ -28,6 +28,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 from Bio.Align import PairwiseAligner
 
 from evehap.core.profile import MTDNA_LENGTH
+from evehap.errors import InputError
 
 #: Bases in an anchor. Every 16-base stretch of rCRS already occurs once in it (at 12
 #: bases, 58 do not); 20 leaves room, and a 20-base stretch of random DNA matches one by
@@ -192,7 +193,7 @@ def _check_unanchored_length(sequence: str, anchors: int) -> None:
     """
     judged = len(sequence.strip("Nn"))  # the Ns at its ends are not judged
     if judged > MAX_UNANCHORED_LENGTH:
-        raise ValueError(
+        raise InputError(
             f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
             f"stretches occur in the reference, and at {judged:,} bases from its first "
             f"base other than N to its last, Ns between included, it is longer than any "
@@ -200,14 +201,14 @@ def _check_unanchored_length(sequence: str, anchors: int) -> None:
         )
     bases = len(sequence) - sequence.upper().count("N")
     if bases > MAX_JUDGED_LENGTH:
-        raise ValueError(
+        raise InputError(
             f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
             f"stretches occur in the reference, and with {bases:,} bases other than N it is "
             f"longer than any mtDNA record ({MAX_JUDGED_LENGTH:,})"
         )
     anchorable = sum(len(stretch) for stretch in _ANCHORABLE.findall(sequence.upper()))
     if anchorable > MAX_JUDGED_BASES:
-        raise ValueError(
+        raise InputError(
             f"does not look like human mtDNA: {anchorable:,} of its {len(sequence):,} bases "
             f"lie in stretches of {ANCHOR_LENGTH} or more without an N, but only {anchors} "
             f"of its {ANCHOR_LENGTH}-base stretches occur in the reference (a human record "
@@ -230,7 +231,7 @@ def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:
     backward = _local_score(turned.upper().strip("N"), reference)
     best = max(forward, backward)
     if best < MIN_LOCAL_SCORE * bases:
-        raise ValueError(
+        raise InputError(
             f"does not look like human mtDNA: its best match to the reference on either "
             f"strand scores {best:.0f} over its {bases:,} bases (+1 a matching base, -1 "
             f"a mismatch; a human sequence scores at least {MIN_LOCAL_SCORE:.0%} of "
