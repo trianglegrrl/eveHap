@@ -27,7 +27,7 @@ import pysam
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
-from evehap.adapters.contigs import mtdna_candidates, refuse_rsrs
+from evehap.adapters.contigs import is_mtdna_name, mtdna_candidates, refuse_rsrs
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.adapters.samples import SelectedSample, describe_error, select_samples
@@ -503,10 +503,15 @@ class VCFAdapter(InputAdapter):
             return
 
         names = {contig} if contig is not None else set(self._mtdna_names())
+
+        def on_mtdna(chrom: str) -> bool:
+            # Undeclared: any name that is the mtDNA's (another case, the accession)
+            return chrom in names or (contig is None and is_mtdna_name(chrom))
+
         other_contigs: List[str] = []
         found_mtdna = False
         for record in _every_record(vcf):
-            if record.chrom in names:
+            if on_mtdna(record.chrom):
                 found_mtdna = True
                 yield record
             elif record.chrom not in other_contigs:

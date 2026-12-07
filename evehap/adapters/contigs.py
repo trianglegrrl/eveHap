@@ -13,6 +13,10 @@ from evehap.errors import InputError
 
 #: mtDNA contig names, in the order tried
 MTDNA_CONTIGS = ("chrM", "MT", "chrMT", "M", "NC_012920.1", "NC_012920", "rCRS")
+#: The known names in lower case, to match a name in any case
+KNOWN_LOWER = frozenset(name.lower() for name in MTDNA_CONTIGS)
+#: rCRS's accession: a contig name holding it (any case) is the mtDNA
+RCRS_ACCESSION = "nc_012920"
 #: A contig of this name (any case) holds RSRS coordinates, refused
 RSRS_NAME = "rsrs"
 #: Contig names quoted in an error message
@@ -24,7 +28,9 @@ def mtdna_candidates(
 ) -> List[str]:
     """The header's contigs that may be the mtDNA, in the order to try them.
 
-    ``preferred`` first, then the known names (MTDNA_CONTIGS) in the header. If none is
+    ``preferred`` first, then the known names (MTDNA_CONTIGS) in the header, then any
+    other name that is one of them in another case or holds the accession NC_012920
+    (``is_mtdna_name``). If none is
     there and ``by_length``, the only contig of rCRS's length (16,569 bp), whatever its
     name; two or more of that length cannot be told apart, and none is returned. A
     contig named RSRS is never one: it is the same length as rCRS with other bases
@@ -36,8 +42,10 @@ def mtdna_candidates(
         preferred: A contig name to try first
         by_length: Whether to fall back on the only contig of rCRS's length
     """
-    names = dict.fromkeys(([preferred] if preferred else []) + list(MTDNA_CONTIGS))
-    known = [name for name in names if name in lengths and not _is_rsrs(name)]
+    exact = dict.fromkeys(([preferred] if preferred else []) + list(MTDNA_CONTIGS))
+    named = [name for name in exact if name in lengths]
+    named += [name for name in lengths if is_mtdna_name(name) and name not in named]
+    known = [name for name in named if not _is_rsrs(name)]
     if known or not by_length:
         return known
     of_rcrs_length = [
@@ -63,6 +71,13 @@ def refuse_rsrs(path: str, contigs: Iterable[str]) -> None:
             "MT of GRCh37) and classify again; --tree-type rsrs chooses the tree, not the "
             "input's reference."
         )
+
+
+def is_mtdna_name(name: str) -> bool:
+    """Whether ``name`` names the rCRS mtDNA: one of MTDNA_CONTIGS in any case (chrm,
+    mt), or a name holding the accession NC_012920 (gi|251831106|ref|NC_012920.1|)."""
+    lowered = name.lower()
+    return lowered in KNOWN_LOWER or RCRS_ACCESSION in lowered
 
 
 def _is_rsrs(name: str) -> bool:

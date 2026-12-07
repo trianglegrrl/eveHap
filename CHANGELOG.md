@@ -71,7 +71,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   `--format` accepts only the formats listed.
 - BAM, CRAM, VCF and `evehap damage` recognise the same mtDNA contig names (`rCRS` and `NC_012920` were
   known to some only). In a BAM or CRAM a contig of another name is read when it is the only one of
-  16,569 bp (its M5 is checked); a VCF's contig must have a known name. A file with no mtDNA contig is
+  16,569 bp (its M5 is checked); a VCF's contig must have a known name, in any case, or hold
+  the accession NC_012920. A file with no mtDNA contig is
   refused, naming the file. A contig named RSRS is refused, and so is a VCF record whose REF is not
   rCRS's base: the VCF was called against another sequence.
 - `evehap --debug` prints the traceback of each error. Without it an unexpected error is one line

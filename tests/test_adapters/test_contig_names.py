@@ -95,3 +95,35 @@ def test_rcrs_sequence_is_the_test_reads(tmp_path: Path) -> None:
     bam = _bam(tmp_path / "s.bam", ("mito", 16569))
     profile = BAMAdapter().extract_profile(bam)
     assert all(profile.get_allele(p) == rcrs_sequence()[p - 1] for p in (73, 263, 8000))
+
+
+# Final review of B9: a VCF contig is matched by name in any case (chrm, mt), and a name
+# holding the accession NC_012920 (as NCBI writes it, gi|251831106|ref|NC_012920.1|) is
+# the mtDNA too.
+
+GI_NAME = "gi|251831106|ref|NC_012920.1|"
+
+
+@pytest.mark.parametrize("name", ["chrm", "mt", "Chrmt", GI_NAME])
+def test_a_vcf_contig_in_another_case_or_with_the_accession_is_read(
+    tmp_path: Path, name: str
+) -> None:
+    declared = _vcf(tmp_path / "declared.vcf", (name, 16569), ("chr1", 1000))
+    assert VCFAdapter(BUNDLED_RCRS).extract_profile(declared).get_allele(73) == "G"
+
+
+@pytest.mark.parametrize("name", ["chrm", GI_NAME])
+def test_records_on_such_a_contig_are_read_without_a_header_line(tmp_path: Path, name: str) -> None:
+    path = tmp_path / "s.vcf"
+    path.write_text(
+        "##fileformat=VCFv4.2\n"
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n"
+        f"{name}\t73\t.\tA\tG\t.\tPASS\t.\tGT\t1\n"
+    )
+    assert VCFAdapter(BUNDLED_RCRS).extract_profile(str(path)).get_allele(73) == "G"
+
+
+def test_names_in_another_case_are_candidates() -> None:
+    assert mtdna_candidates({"chr1": 1000, "chrm": 16569}, by_length=False) == ["chrm"]
+    assert mtdna_candidates({GI_NAME: 16569}, by_length=False) == [GI_NAME]
