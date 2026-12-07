@@ -445,41 +445,83 @@ before any input is read; a file that cannot be read stops the run with exit cod
 
 ### JSON
 
+A list with one object per row (this row is `ERR1341839.chrM.bam` from the test fixtures;
+its mutation lists are cut to three entries and its alternatives to two):
+
 ```json
-{
-  "input": "HGDP00582.bam",
-  "sample_id": "HGDP00582",
-  "haplogroup": "H2a2a1g",
-  "score": 1.0,
-  "confidence": 1.0,
-  "quality": "high",
-  "method": "kulczynski",
-  "tree": "rcrs",
-  ...
-  "call_status": "called",
-  ...
-  "provenance": {
-    "evehap_version": "1.0.0",
-    "tree_sha256": "07275e7a...",
-    "weights_sha256": "5328a963...",
-    "reference": "rcrs",
-    "reference_sha256": "56272590...",
-    "options": "format=auto;method=kulczynski;damage_filter=off;..."
+[
+  {
+    "input": "ERR1341839.chrM.bam",
+    "sample_id": "ERR1341839",
+    "haplogroup": "L3'4'6",
+    "score": 0.178,
+    "confidence": 0.178,
+    "quality": "low",
+    "method": "kulczynski",
+    "tree": "rcrs",
+    "coverage_fraction": 0.07731,
+    "mean_depth": 1.2,
+    "expected_mutations": ["73G", "182T", "263G"],
+    "found_mutations": [],
+    "missing_mutations": [],
+    "extra_mutations": ["664A", "3171T", "3310T"],
+    "alternative_haplogroups": [
+      [
+        "H5a2a",
+        0.5925925925925926
+      ],
+      [
+        "L4b1",
+        0.5925925925925926
+      ]
+    ],
+    "warnings": ["LOW_COVERAGE", "LOW_DEPTH", "BACKED_OFF"],
+    "backed_off_from": "L3'4",
+    "best_haplogroups": ["H5a2a", "L4b1", "K1a1b1*2"],
+    "backed_off_to": null,
+    "damage_filtered": false,
+    "damage_masked_bases": null,
+    "status": "ok",
+    "error": null,
+    "mixed_sites": 0,
+    "unresolved_mixed_sites": 8,
+    "low_depth_positions": 1281,
+    "call_status": "resolved_to_ancestor",
+    "path_sites": 27,
+    "path_observed": 2,
+    "path_supporting": 2,
+    "path_conflicting": 0,
+    "branch_sites": 2,
+    "branch_observed": 1,
+    "branch_supporting": 1,
+    "branch_conflicting": 0,
+    "tied_nodes": 3,
+    "provenance": {
+      "evehap_version": "1.0.0.dev0",
+      "tree_sha256": "07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be",
+      "weights_sha256": "5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23",
+      "reference": "rcrs",
+      "reference_sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5",
+      "options": "format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off"
+    }
   }
-}
+]
 ```
 
 ### Text
 
 ```
-Input: HGDP00582.bam
-Sample: HGDP00582
-  Haplogroup: H2a2a1g
-  Score: 1.000
-  Quality: high
+Input: ERR1341839.chrM.bam
+Sample: ERR1341839
+  Haplogroup: L3'4'6
+  Backed off from: L3'4
+  Best-scoring: H5a2a, L4b1, K1a1b1*2
+  Score: 0.178
+  Quality: low
   Method: kulczynski
   Tree: rcrs
-  Coverage: 1.00000
+  Coverage: 0.07731
+  Warnings: LOW_COVERAGE, LOW_DEPTH, BACKED_OFF
 ```
 
 ### Warning codes
