@@ -98,6 +98,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - Confidence prints to three decimals in every format, and `quality` is read from that printed value.
   Text no longer prints a percentage. Coverage prints to five decimals and mean depth to two decimals
   rounded down. A mean depth of 0 prints as `0.00`; an empty field now means "not measured".
+- A file written with `-o` is written whole or not at all: a failed write or Ctrl-C leaves the old file
+  as it was. Replacing a file is said on stderr, and its directory must be writable.
 - A file written with `-o` ends with exactly one newline, as stdout does. Text on stdout no longer
   ends with a blank line.
 - `input` and `sample_id` print as typed, with runs of spaces kept. A tab or line break still becomes

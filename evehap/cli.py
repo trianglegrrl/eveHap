@@ -430,7 +430,9 @@ def _write_results(
     results = run.results
     output_text = format_output(results, output_format)
     if output:
-        write_output(output, output_text)
+        replaced = write_output(output, output_text)
+        if replaced and not quiet:
+            click.echo(f"Replaced the existing file {as_typed_line(output)}", err=True)
         if not quiet:
             click.echo(f"Results written to: {as_typed_line(output)}", err=True)
     else:  # one final newline, as write_output ends a file (text had two)

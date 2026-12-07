@@ -759,13 +759,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Note 2026-12-04 (b-inputs-fix, item 7):_ the whole-file failure row moved its path from
   `sample_id` to the new `input` column; a tree that loads with only the "root cannot be verified"
   warning exits 0 when its inputs are classified (pinned by a test).
-- [ ] **B7** Output-path errors give a traceback after the work is done _(SR, PD; reviewer-verified)_  
+- [x] **B7** Output-path errors give a traceback after the work is done _(SR, PD; reviewer-verified)_  
   `cli.py:387-389`: a missing directory or a directory as `-o` raises after classification; existing files
   are replaced without notice; the write is not atomic and has no trailing newline. Fix: validate first,
   write to a temp file and `os.replace`.
   _Note 2026-12-03 (a-fix-km):_ B18 duplicates this task (missing directory, `-o` a directory); both are
   kept. A directory that is not writable, or an existing file that is not, is now refused when `-o` is
   parsed too (exit 2, review-m). Still open here: replacing a file without notice, atomic write, newline.
+  _Progress (errs19, 2026-12-07):_ done (this commit; the newline came with B18). `-o` is written to a
+  temporary file beside the target and moved over it (`os.replace`): a failed write or Ctrl-C leaves the
+  old file whole and no temporary. A replaced file keeps its permissions and a symlink stays; a path that is
+  not a regular file (`/dev/null`) is written in place. Replacing a file prints "Replaced the existing file
+  <path>" (not under `-q`). The directory must be writable for any regular file now (a writable file in a
+  read-only directory is a usage error before any work).
 - [ ] **B8** Format detection is by extension only _(PD, AI; reviewer-verified)_  
   `cli.py:128-151`: `.bcf`, `.fas`, `.fasta.gz`, `.vcf.bgz`, `.sam` are unknown; every `.txt`/`.csv` is a
   microarray; `--format bogus` is accepted. Fix: sniff content; `click.Choice`.
