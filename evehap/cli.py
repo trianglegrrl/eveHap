@@ -86,8 +86,9 @@ DEFAULT_WEIGHTS: Path = Path(TREE_TYPES["rsrs"]["weights"])
 DEFAULT_TREE_TYPE = "rcrs"
 
 #: The --tree-type of a mitoLeaf JSON tree (TASKS.md A9): not bundled, so it needs
-#: --tree, the file ``evehap download`` fetches; scored without weights, as is any JSON
-#: tree whatever --tree-type says, because the bundled weights belong to the bundled trees
+#: --tree, a .json file (``evehap download`` fetches it); scored without weights, because
+#: the bundled weights belong to the bundled trees. A .json --tree without --tree-type is
+#: read as this type; with rcrs or rsrs it is refused, as is any other file with this type
 MITOLEAF_TREE_TYPE = "mitoleaf"
 
 #: Tree file suffixes ``info`` reads as trees, and the format each names
@@ -117,7 +118,8 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
       - rcrs (the default): rCRS-rooted tree (matches Haplogrep3, for modern DNA)
       - rsrs: RSRS-rooted tree (for ancient DNA and population genetics studies)
       - mitoleaf: the mitoLeaf tree, given with --tree (download it with evehap
-        download); a JSON tree is always read as mitoLeaf, without weights
+        download); scored without weights. A .json --tree is read as mitoleaf
+        when --tree-type is not given
 
     Examples:
 
@@ -285,6 +287,7 @@ def classify(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
+    tree_type = _tree_type_for(tree, tree_type)
     try:
         classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
@@ -374,10 +377,37 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
     return reference_path
 
 
-def _weights_path(tree: Optional[str], tree_type: str) -> Optional[str]:
+def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
+    """The tree type a --tree file is read as: ``mitoleaf`` for a JSON file when
+    --tree-type was not given, else --tree-type.
+
+    Raises:
+        click.UsageError: For --tree-type mitoleaf with a file that is not .json, or
+            --tree-type rcrs or rsrs with a .json file
+    """
+    if not tree:
+        return tree_type
+    is_json = tree.lower().endswith(".json")
+    source = click.get_current_context().get_parameter_source("tree_type")
+    if is_json and source == click.core.ParameterSource.DEFAULT:
+        return MITOLEAF_TREE_TYPE
+    if tree_type == MITOLEAF_TREE_TYPE and not is_json:
+        raise click.UsageError(
+            "--tree-type mitoleaf reads a mitoLeaf JSON tree (a .json file); "
+            f"{as_typed_line(tree)} is not one"
+        )
+    if tree_type != MITOLEAF_TREE_TYPE and is_json:
+        raise click.UsageError(
+            f"--tree-type {tree_type} reads a PhyloTree XML tree; {as_typed_line(tree)} is a "
+            "JSON tree: give --tree-type mitoleaf, or leave --tree-type out"
+        )
+    return tree_type
+
+
+def _weights_path(tree_type: str) -> Optional[str]:
     """The weights file a tree is scored with: the --tree-type's, for a bundled or a
     custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``)."""
-    if tree_type == MITOLEAF_TREE_TYPE or (tree and tree.lower().endswith(".json")):
+    if tree_type == MITOLEAF_TREE_TYPE:
         return None
     return str(TREE_TYPES[tree_type]["weights"])
 
@@ -385,7 +415,7 @@ def _weights_path(tree: Optional[str], tree_type: str) -> Optional[str]:
 def _tree_line(tree: Optional[str], tree_type: str) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
     --tree file with the weights it is scored with (TASKS.md D1)."""
-    if tree and _weights_path(tree, tree_type) is None:
+    if tree and tree_type == MITOLEAF_TREE_TYPE:
         return f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, unweighted)"
     if tree:
         return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
@@ -462,7 +492,7 @@ def _load_classifier(
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
-    weights_path = _weights_path(tree, tree_type)
+    weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet)
     reference_sequence = _load_reference_sequence(reference_path)

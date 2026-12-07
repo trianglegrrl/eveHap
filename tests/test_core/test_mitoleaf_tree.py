@@ -174,3 +174,24 @@ def test_classify_says_how_many_polys_of_the_tree_are_unscored(tree, tmp_path):
     result = CliRunner().invoke(main, ["classify", str(fasta), "--tree", str(FRAGMENT)])
     assert result.exit_code == 0, result.output
     assert f"(57 haplogroups, {_unscored(tree)} polys unscored)" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("tree_type", "suffix", "phrase"),
+    [
+        ("mitoleaf", ".xml", "--tree-type mitoleaf reads a mitoLeaf JSON tree"),
+        ("rcrs", ".json", "--tree-type rcrs reads a PhyloTree XML tree"),
+        ("rsrs", ".json", "--tree-type rsrs reads a PhyloTree XML tree"),
+    ],
+)
+def test_a_tree_file_of_the_other_kind_than_tree_type_is_refused(
+    tmp_path, tree_type, suffix, phrase
+):
+    tree = tmp_path / f"t{suffix}"
+    tree.write_bytes(FRAGMENT.read_bytes() if suffix == ".json" else b"<phylotree/>")
+    hsd = write_hsd(tmp_path / "s.hsd", [("s1", haplotype("rcrs", "H1"))])
+    result = CliRunner().invoke(
+        main, ["classify", str(hsd), "-q", "--tree-type", tree_type, "--tree", str(tree)]
+    )
+    assert result.exit_code == 2, result.output
+    assert phrase in result.output
