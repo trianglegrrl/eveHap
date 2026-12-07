@@ -32,6 +32,7 @@ from evehap.core.profile import (
 )
 from evehap.core.reported import (
     own_branch_evidence,
+    path_evidence,
     placed_result,
     supported_only_at_hotspots,
     unplaced_result,
@@ -229,8 +230,11 @@ class Classifier:
             (carries, weak),
             rooting.recurrence,
         )
+        path = path_evidence(
+            self.phylotree, rooting.parents, node.haplogroup, expected, carries, weak
+        )
         return placed_result(
-            profile, self.phylotree, placement, scores, score, own, carries, hotspots_only
+            profile, self.phylotree, placement, scores, score, own, carries, hotspots_only, path
         )
 
     def _with_damage_hint(

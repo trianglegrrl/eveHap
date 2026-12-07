@@ -142,6 +142,48 @@ NO_CALL = "NA"
 STATUS_OK = "ok"
 STATUS_ERROR = "error"
 
+# What kind of call a row is (TASKS.md G2): a best-scoring node, an ancestor the back-off
+# settled on (BACKED_OFF), or no haplogroup
+CALL_CALLED = "called"
+CALL_ANCESTOR = "resolved_to_ancestor"
+CALL_NO_CALL = "no_call"
+
+
+@dataclass(frozen=True)
+class CallEvidence:
+    """The states that define a call, and how the sample bears on them (TASKS.md G2).
+
+    The path is what the call differs from the root at, net of changes reverted on the
+    way (back mutations); the branch is the call's own (the states it changes from its
+    parent). A state is supporting when observed as the
+    call expects, conflicting when observed otherwise; a damage-like observation against
+    it on few reads counts as not observed, as the back-off counts it.
+    """
+
+    path_sites: int
+    path_observed: int
+    path_supporting: int
+    path_conflicting: int
+    branch_sites: int
+    branch_observed: int
+    branch_supporting: int
+    branch_conflicting: int
+
+
+#: The evidence fields of a row, in TSV order: CallEvidence's, then ``tied_nodes``
+EVIDENCE_FIELDS = (
+    "path_sites",
+    "path_observed",
+    "path_supporting",
+    "path_conflicting",
+    "branch_sites",
+    "branch_observed",
+    "branch_supporting",
+    "branch_conflicting",
+    "tied_nodes",
+)
+
+
 # Text and TSV shown for a coverage that was not measured (only a variant-only VCF)
 UNKNOWN_COVERAGE_TEXT = "unknown (variant-only VCF)"
 UNKNOWN_COVERAGE_TSV = ""
@@ -193,6 +235,10 @@ class HaplogroupResult:
             with too few minor-allele reads to be heteroplasmy; None on a failed row
         low_depth_positions: Observed positions read by fewer reads than LOW_DEPTH's
             threshold; None without read depth
+        call_status: CALL_CALLED, CALL_ANCESTOR or CALL_NO_CALL; empty when not known
+            (a failed row, or a result built by hand)
+        evidence: The called node's CallEvidence; None for a no-call
+        tied_nodes: Nodes tied for the best score; None when no node was scored
     """
 
     sample_id: str = ""
@@ -225,6 +271,9 @@ class HaplogroupResult:
     mixed_sites: Optional[int] = None
     unresolved_mixed_sites: Optional[int] = None
     low_depth_positions: Optional[int] = None
+    call_status: str = ""
+    evidence: Optional[CallEvidence] = None
+    tied_nodes: Optional[int] = None
 
     @classmethod
     def failed(cls, sample_id: str, error: str) -> "HaplogroupResult":
@@ -256,6 +305,7 @@ class HaplogroupResult:
             method="none",
             coverage_fraction=coverage_fraction,
             warnings=[warning],
+            call_status=CALL_NO_CALL,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -307,7 +357,17 @@ class HaplogroupResult:
             "mixed_sites": self.mixed_sites,
             "unresolved_mixed_sites": self.unresolved_mixed_sites,
             "low_depth_positions": self.low_depth_positions,
+            "call_status": self.call_status or None,
+            **self._evidence_values(),
         }
+
+    def _evidence_values(self) -> Dict[str, Optional[int]]:
+        """EVIDENCE_FIELDS and their values (None where there is no evidence)."""
+        values: Dict[str, Optional[int]] = dict.fromkeys(EVIDENCE_FIELDS)
+        if self.evidence is not None:
+            values.update(vars(self.evidence))
+        values["tied_nodes"] = self.tied_nodes
+        return values
 
     def to_tsv_row(self) -> str:
         """Convert to TSV row string.
@@ -357,6 +417,8 @@ class HaplogroupResult:
             _count(self.low_depth_positions),
             "true" if self.damage_filtered else "false",
             _count(self.damage_masked_bases),
+            self.call_status,
+            *(_count(value) for value in self._evidence_values().values()),
         ]
 
     @staticmethod
@@ -390,6 +452,8 @@ TSV_COLUMNS = (
     "low_depth_positions",
     "damage_filtered",
     "damage_masked_bases",
+    "call_status",
+    *EVIDENCE_FIELDS,
 )
 
 

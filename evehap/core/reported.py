@@ -36,7 +36,13 @@ from evehap.core.mixed_sites import LOW_DEPTH, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
 from evehap.core.profile import AlleleProfile
-from evehap.output.result import CONFIDENCE_DECIMALS, HaplogroupResult
+from evehap.output.result import (
+    CALL_ANCESTOR,
+    CALL_CALLED,
+    CONFIDENCE_DECIMALS,
+    CallEvidence,
+    HaplogroupResult,
+)
 
 #: Score thresholds of the quality label (unchanged; G1 replaces the label)
 HIGH_QUALITY_SCORE = 0.9
@@ -97,6 +103,36 @@ def own_branch_evidence(
     """Evidence on the branch from ``name``'s parent to ``name`` (the root's branch is its
     difference from rCRS), as the back-off judged it."""
     return branch_evidence(*branch_of(tree, parents, expected, name), carries, weak)
+
+
+def path_evidence(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    name: str,
+    expected: ExpectedStates,
+    carries: Carries,
+    weak: Optional[Weak] = None,
+) -> BranchEvidence:
+    """Evidence on the path from the root down to ``name``: the states ``name`` differs
+    from the root at, net of changes reverted on the way (a back mutation), judged as a
+    branch from the root to ``name`` is. For the root itself, its own branch."""
+    root, parent = name, parents[name]
+    while parent is not None:
+        root, parent = parent, parents[parent]
+    if root == name:
+        return own_branch_evidence(tree, parents, name, expected, carries, weak)
+    states = expected(tree.nodes[name]), expected(tree.nodes[root])
+    return branch_evidence(*states, carries, weak)
+
+
+def call_evidence(path: BranchEvidence, own: BranchEvidence) -> CallEvidence:
+    """The row's CallEvidence from the path's and the own branch's evidence."""
+
+    def counts(evidence: BranchEvidence) -> Tuple[int, int, int, int]:
+        observed = evidence.support + evidence.conflict
+        return observed + evidence.unobserved, observed, evidence.support, evidence.conflict
+
+    return CallEvidence(*counts(path), *counts(own))
 
 
 def supported_only_at_hotspots(
@@ -163,6 +199,7 @@ def placed_result(
     own: BranchEvidence,
     carries: Carries,
     hotspots_only: bool = False,
+    path: Optional[BranchEvidence] = None,
 ) -> HaplogroupResult:
     """The result for a sample placed at ``placement.node`` (which must not be None).
 
@@ -176,6 +213,7 @@ def placed_result(
         carries: Whether the sample carries a state, as it was scored
         hotspots_only: Whether the node's own branch is supported only at hotspot states
             (``supported_only_at_hotspots``): capped as a backed-off call is
+        path: The reported node's ``path_evidence``; None leaves the row without evidence
     """
     node = placement.node
     if node is None:
@@ -207,6 +245,9 @@ def placed_result(
         extra_mutations=described.extra,
         backed_off_from=_backed_off_from(placement, called) if backed_off else None,
         best_haplogroups=list(placement.tied) if backed_off else [],
+        call_status=CALL_ANCESTOR if backed_off else CALL_CALLED,
+        evidence=None if path is None else call_evidence(path, own),
+        tied_nodes=len(placement.tied),
     )
 
 
@@ -242,7 +283,7 @@ def unplaced_result(profile: AlleleProfile, placement: Placement) -> HaplogroupR
     warnings = [*base.warnings, *profile.input_warnings]
     root = placement.stopped_at
     if root is None:
-        return replace(base, warnings=warnings)
+        return replace(base, warnings=warnings, tied_nodes=len(placement.tied))
     started = next((name for name in (placement.start, placement.best) if name != root), None)
     return replace(
         base,
@@ -250,6 +291,7 @@ def unplaced_result(profile: AlleleProfile, placement: Placement) -> HaplogroupR
         backed_off_from=started,
         backed_off_to=root,
         best_haplogroups=list(placement.tied),
+        tied_nodes=len(placement.tied),
     )
 
 

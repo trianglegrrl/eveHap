@@ -163,6 +163,10 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   `LOW_DEPTH` now names). TSV has them as columns after `error`.
 - TSV columns `damage_filtered` and `damage_masked_bases`, and a `Damage filter:` line in text
   output. They were in JSON only.
+- Every row says what kind of call it is and what it rests on: `call_status` (`called`,
+  `resolved_to_ancestor`, `no_call`), the call's defining states on the path from the root and on its
+  own branch (`path_sites`, `path_observed`, `path_supporting`, `path_conflicting` and the `branch_`
+  four), and `tied_nodes`.
 - A truth simulation test suite: samples built from the bundled trees, read through every input
   format, with floors for degraded input.
 
