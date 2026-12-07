@@ -34,7 +34,7 @@ from evehap.adapters.fasta_placement import (
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.adapters.vcf import GZIP_MAGIC
 from evehap.core.indels import right_align_insertion
-from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
+from evehap.core.profile import INSERTED_BASES, MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.output.result import AMBIGUOUS_BASE
 
@@ -66,6 +66,11 @@ IUPAC_CODES: Dict[str, str] = {
 
 # Characters an aligned FASTA uses for a gap
 ALIGNMENT_GAPS = ("-", ".")
+
+#: Most bases of one record kept while a FASTA is read (TASKS.md B5): about 600 mtDNA
+#: genomes, far above a genome padded with a megabase of N (still read), far below a
+#: nuclear chromosome (46 Mb and up) given by mistake, whose bases are then not held
+MAX_RECORD_BASES = 10_000_000
 
 # A file whose records are all shorter than this share of the genome looks like the
 # fragments of one sample (TASKS.md B4); each is still classified as its own sample
@@ -630,6 +635,7 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
             )
     record: Optional[FastaRecord] = None
     parts: List[str] = []
+    length = 0
     with open(file_path, encoding="utf-8", errors="surrogateescape") as handle:
         for number, raw in enumerate(handle, start=1):
             line = raw.strip()
@@ -638,13 +644,26 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
                     yield record._replace(sequence="".join(parts))
                 header = line[1:].split()
                 record = FastaRecord(_readable(header[0]) if header else "unknown", "", None)
-                parts = []
-            elif line and record is not None:
+                parts, length = [], 0
+            elif line and record is not None and length <= MAX_RECORD_BASES:
                 parts.append(line)
+                length += len(line)
+                if length > MAX_RECORD_BASES:  # its bases are dropped, not held
+                    parts = []
+                    record = record._replace(error=_too_long())
             if record is not None and record.error is None and _undecoded(line):
                 record = record._replace(error=f"line {number}: {_undecoded(line)}")
     if record is not None:
         yield record._replace(sequence="".join(parts))
+
+
+def _too_long() -> str:
+    """Why a record over MAX_RECORD_BASES is not read."""
+    return (
+        f"the record has more than {MAX_RECORD_BASES:,} bases; an mtDNA genome has "
+        f"{MTDNA_LENGTH:,}: it is not an mtDNA sequence (a nuclear chromosome or a whole "
+        "genome?), and was not read"
+    )
 
 
 def _has_bases(sequence: str) -> bool:

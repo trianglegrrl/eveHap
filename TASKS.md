@@ -736,6 +736,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (ticks15, 2026-12-07):_ an unrelated or oversized record is refused before any alignment (98d6a00, c184a00, cac9d82): 200 kb of
   random sequence is refused in 0.3 s. Left: the alignment itself is uncapped. A 3-genome record (about 50 kb)
   of rCRS with a base changed every 50 positions took 5 s and 1.7 GB; this is F1.
+  _Progress (errs19, 2026-12-07):_ a record is read with at most `MAX_RECORD_BASES` (10,000,000) bases
+  kept (`fasta.py`); past it its bases are dropped as they are read and the record fails with "more than
+  10,000,000 bases; an mtDNA genome has 16,569 ... not read", the other records read
+  (`test_fasta_record_size.py`). A nuclear chromosome or genome FASTA no longer fills memory before it is
+  refused. Left: the alignment itself is uncapped (F1, 1.x).
 - [ ] **B6** Exit codes do not separate success from failure _(SR, PD, AI; reviewer-verified)_  
   `cli.py:355-357, 376-383, 460-461`: partial failure exits 0 with no row for the failed input; `info` on
   an unreadable file exits 0; a garbage HSD and an empty tree give `unknown`, exit 0; per-file reasons

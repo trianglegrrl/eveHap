@@ -73,6 +73,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   no mtDNA contig is refused, naming the file.
 - `evehap --debug` prints the traceback of each error. Without it an unexpected error is one line
   asking for a report, exit 1, not a Python traceback.
+- A FASTA record of more than 10,000,000 bases (a nuclear chromosome or genome given by mistake) is
+  refused as it is read, without holding it in memory. The other records of the file are read.
 - Control and invisible characters in a file name or sample id are written escaped in TSV and text.
 - The validation scripts start and print `--help`. Their output and the Nextflow manifest named version 0.1.0;
   they now report the package's version.
