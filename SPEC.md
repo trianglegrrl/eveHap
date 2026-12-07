@@ -1,4 +1,10 @@
-# eveHap - Technical Specification
+# eveHap - Technical Specification (historical)
+
+> **Historical design note.** This is the specification written before eveHap 0.1.0. It does not
+> describe the program. Several things it lists were never built or were removed: `evehap validate`,
+> `--parallel`, the exception hierarchy, FASTQ input on the command line, the tree-traversal method, and the acceptance
+> targets (such as ">90% test coverage"; measured 62%). For what eveHap does, read
+> [README.md](README.md) and `evehap --help`.
 
 ## Version 0.1.0
 
