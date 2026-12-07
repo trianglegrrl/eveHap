@@ -71,6 +71,19 @@ QC_WARNINGS = {
         "Array rows on the mtDNA chromosome whose position is not a number or lies outside "
         "1-16569 were skipped (stderr says how many)"
     ),
+    "ARRAY_HALF_CALLS": (
+        "Array genotypes with one base and one missing allele (A-, AN, G and 0) were read as "
+        "the one base (stderr says how many)"
+    ),
+    "ARRAY_COORDINATES_SHIFTED": (
+        "The array export's mtDNA positions fit another sequence than rCRS (the Yoruba "
+        "sequence of hg18 and hg19 chrM, in older exports) and were moved to rCRS (stderr "
+        "names the table and the share of bases that match rCRS under each)"
+    ),
+    "ARRAY_REFERENCE_MISMATCH": (
+        "Fewer than 80% of the array export's mtDNA bases match rCRS under any known "
+        "coordinate table: its positions or alleles may be on another reference or strand"
+    ),
     "TOO_FEW_SITES": "Too few informative tree positions observed - no haplogroup called",
     "ROOT_ASSUMED": (
         "The tree has no node equal to the RSRS, so it was rooted at its top node; "

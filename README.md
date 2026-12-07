@@ -346,6 +346,12 @@ A `.txt` or `.csv` file, or one with another extension, is read to tell its form
 FASTA or VCF saved as `.txt` is read as one, and a file that is none of these is refused. A SAM
 file is refused with how to convert it to an indexed BAM.
 
+A consumer-array export is read tab- or comma-separated, with the chromosome named `MT`, `M`,
+`chrM` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included. Its
+positions are placed on rCRS by the coordinate table that most of its bases fit: rCRS, or the
+Yoruba sequence (hg18 and hg19 chrM) that older 23andMe exports use. stderr reports the rows
+read, used and skipped by reason, and the share of bases matching rCRS under each table.
+
 In an HSD file, a line starting with `#` is a comment and is skipped, so a sample whose id
 starts with `#` is not read.
 
@@ -615,6 +621,9 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `HSD_NO_RANGE` | The HSD line gives no range: only its listed polymorphisms are read as observed. |
 | `POOLED_SAMPLES` | The BAM/CRAM read groups name several samples: their reads were classified together as one, named after the file. |
 | `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped; stderr says how many. |
+| `ARRAY_HALF_CALLS` | Array genotypes with one base and one missing allele (A-, AN, G and 0) were read as the one base; stderr says how many. |
+| `ARRAY_COORDINATES_SHIFTED` | The array export's mtDNA positions fit another sequence than rCRS (the Yoruba sequence of hg18 and hg19 chrM, in older exports) and were moved to rCRS; stderr names the table and the share of bases that match rCRS under each. |
+| `ARRAY_REFERENCE_MISMATCH` | Fewer than 80% of the array export's mtDNA bases match rCRS under any known coordinate table: its positions or alleles may be on another reference or strand. |
 | `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
 | `ROOT_ASSUMED` | The tree has no node equal to the RSRS, so it was rooted at its top node; ancestors and back-off follow the file's own rooting. |
