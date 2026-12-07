@@ -69,11 +69,18 @@ def test_a_bam_with_no_mtdna_contig_is_refused_naming_it(tmp_path: Path) -> None
     assert str(refused.value).startswith(f"{bam}: ")
 
 
-@pytest.mark.parametrize("name", ["NC_012920", "mito"])
-def test_a_vcf_contig_of_another_name_is_read(tmp_path: Path, name: str) -> None:
-    vcf = _vcf(tmp_path / "s.vcf", (name, 16569), ("chr1", 1000))
+def test_a_vcf_contig_named_nc_012920_is_read(tmp_path: Path) -> None:
+    vcf = _vcf(tmp_path / "s.vcf", ("NC_012920", 16569), ("chr1", 1000))
     profile = VCFAdapter(BUNDLED_RCRS).extract_profile(vcf)
     assert profile.get_allele(73) == "G"
+
+
+def test_a_vcf_contig_is_not_taken_by_its_length(tmp_path: Path) -> None:
+    """A VCF header has no checksum to tell rCRS from another 16,569-bp sequence (the
+    RSRS), so only a known name is the mtDNA in a VCF (review of B9)."""
+    vcf = _vcf(tmp_path / "s.vcf", ("mito", 16569), ("chr1", 1000))
+    with pytest.raises(ValueError, match="no mtDNA contig"):
+        VCFAdapter(BUNDLED_RCRS).extract_profile(vcf)
 
 
 def test_a_vcf_with_no_mtdna_contig_is_refused_naming_it(tmp_path: Path) -> None:

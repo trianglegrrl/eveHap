@@ -27,7 +27,7 @@ import pysam
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
-from evehap.adapters.contigs import mtdna_candidates
+from evehap.adapters.contigs import mtdna_candidates, refuse_rsrs
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.adapters.samples import SelectedSample, describe_error, select_samples
@@ -66,6 +66,9 @@ CONTIGS_SHOWN_IN_ERRORS = 10
 
 # File names read as VCF
 VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
+
+#: Bases a REF is compared with rCRS on; N and ambiguity codes are not compared
+PLAIN_BASES = frozenset("ACGT")
 
 # Warning raised on the result when records outside rCRS 1-16569 were skipped
 OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
@@ -315,6 +318,7 @@ class VCFAdapter(InputAdapter):
         filtered = 0
         out_of_range = 0
         samples = len(vcf.header.samples)
+        rcrs = rcrs_sequence()
         for record in self._mtdna_records(vcf, mt_contig):
             if len(record.samples) != samples:
                 # htslib reads a record of 8 columns (no FORMAT, no sample) with no
@@ -323,6 +327,7 @@ class VCFAdapter(InputAdapter):
             if not _in_genome(record):
                 out_of_range += 1
                 continue
+            _check_ref(record, rcrs, os.fsdecode(vcf.filename))
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
                 filtered += 1
@@ -446,8 +451,8 @@ class VCFAdapter(InputAdapter):
         return tuple(dict.fromkeys([self.mt_contig, *MTDNA_CONTIGS]))
 
     def _find_mtdna_contig(self, vcf: pysam.VariantFile) -> Optional[str]:
-        """Find the mtDNA contig name declared in the VCF header: a known name, or else
-        the only contig of rCRS's length (``mtdna_candidates``, TASKS.md B9).
+        """Find the mtDNA contig name declared in the VCF header: a known name
+        (``mtdna_candidates``, TASKS.md B9); a contig named RSRS is refused.
 
         Args:
             vcf: Open VariantFile
@@ -461,7 +466,10 @@ class VCFAdapter(InputAdapter):
                 than rCRS
         """
         declared = {str(name): contig.length for name, contig in vcf.header.contigs.items()}
-        candidates = mtdna_candidates(declared, self.mt_contig)
+        refuse_rsrs(os.fsdecode(vcf.filename), declared)
+        # By name only: a VCF header has no checksum to tell rCRS from another 16,569-bp
+        # sequence, such as the RSRS
+        candidates = mtdna_candidates(declared, self.mt_contig, by_length=False)
         if not candidates:
             return None
         _check_contig_length(candidates[0], declared[candidates[0]])
@@ -505,11 +513,12 @@ class VCFAdapter(InputAdapter):
                 other_contigs.append(record.chrom)
 
         declared = list(vcf.header.contigs.keys())
+        if not found_mtdna and contig is None:
+            refuse_rsrs(os.fsdecode(vcf.filename), other_contigs)
         if not found_mtdna and contig is None and (other_contigs or declared):
             raise InputError(
                 f"{os.fsdecode(vcf.filename)}: no mtDNA contig: no record is on an mtDNA "
-                "contig and the header declares none (not by name, and not exactly one "
-                f"{MTDNA_LENGTH:,} bp long). "
+                "contig and the header declares none by name. "
                 f"Declared contigs: {declared[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"contigs with records: {other_contigs[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"expected one of {list(self._mtdna_names())}"
@@ -664,6 +673,26 @@ def _check_contig_length(name: str, length: Optional[int]) -> None:
             "such as hg19 chrM (Yoruba, NC_001807, 16571 bp), are shifted against rCRS. "
             "Call the variants against rCRS or lift them over first."
         )
+
+
+def _check_ref(record: pysam.VariantRecord, rcrs: str, path: str) -> None:
+    """Refuse a record whose REF differs from rCRS's bases: the VCF was called against
+    another sequence (the RSRS differs at about 52 positions), and every position it does
+    not list would be read as rCRS's base. N and ambiguity codes on either side are not
+    compared (rCRS has N at 3107).
+
+    Raises:
+        InputError: Naming the file, the record, its REF and rCRS's bases
+    """
+    ref = _ref(record).upper()
+    expected = rcrs[record.pos - 1 : record.pos - 1 + len(ref)]
+    for given, base in zip(ref, expected, strict=True):
+        if given != base and given in PLAIN_BASES and base in PLAIN_BASES:
+            raise InputError(
+                f"{path}: the REF of the record at {record.chrom}:{record.pos} is {ref}, but "
+                f"rCRS has {expected} at {record.pos}: the VCF was not called against rCRS "
+                "(NC_012920). Call the variants against rCRS (chrM of hg38, MT of GRCh37)."
+            )
 
 
 def _in_genome(record: pysam.VariantRecord) -> bool:

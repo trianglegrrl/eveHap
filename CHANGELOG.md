@@ -69,8 +69,10 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   read as an array. `.fas` and `.fsa` are FASTA. A SAM file is refused with how to convert it.
   `--format` accepts only the formats listed.
 - BAM, CRAM, VCF and `evehap damage` recognise the same mtDNA contig names (`rCRS` and `NC_012920` were
-  known to some only). A contig of another name is read when it is the only one of 16,569 bp; a file with
-  no mtDNA contig is refused, naming the file.
+  known to some only). In a BAM or CRAM a contig of another name is read when it is the only one of
+  16,569 bp (its M5 is checked); a VCF's contig must have a known name. A file with no mtDNA contig is
+  refused, naming the file. A contig named RSRS is refused, and so is a VCF record whose REF is not
+  rCRS's base: the VCF was called against another sequence.
 - `evehap --debug` prints the traceback of each error. Without it an unexpected error is one line
   asking for a report, exit 1, not a Python traceback.
 - A FASTA record of more than 10,000,000 bases (a nuclear chromosome or genome given by mistake) is

@@ -23,7 +23,7 @@ from typing import Any, Dict, Iterator, List, Optional
 import pysam
 
 from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
-from evehap.adapters.contigs import mtdna_candidates
+from evehap.adapters.contigs import mtdna_candidates, refuse_rsrs
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
@@ -109,6 +109,7 @@ def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None)
     Returns:
         Contig name, or None if no contig of the header can be the mtDNA
     """
+    refuse_rsrs(os.fsdecode(bam.filename), bam.references)
     candidates = mtdna_candidates(_contig_lengths(bam), preferred)
     return candidates[0] if candidates else None
 
@@ -141,9 +142,11 @@ def find_rcrs_contig(
         Contig name, or None if no contig of the header can be the mtDNA
 
     Raises:
+        InputError: If a contig is named RSRS and none is rCRS (``refuse_rsrs``)
         ValueError: The first candidate's refusal, if none is rCRS and ``refuse``; the
             refusal of a candidate holding reads, if another is rCRS
     """
+    refuse_rsrs(os.fsdecode(bam.filename), bam.references)
     candidates = mtdna_candidates(_contig_lengths(bam), preferred)
     refusals = {contig: _refusal(bam, contig) for contig in candidates}
     accepted = [contig for contig in candidates if refusals[contig] is None]

@@ -6,36 +6,68 @@ else. They share this one resolver: a known name, or else the only contig of rCR
 length.
 """
 
-from typing import List, Mapping, Optional
+from typing import Iterable, List, Mapping, Optional
 
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.errors import InputError
 
 #: mtDNA contig names, in the order tried
 MTDNA_CONTIGS = ("chrM", "MT", "chrMT", "M", "NC_012920.1", "NC_012920", "rCRS")
+#: A contig of this name (any case) holds RSRS coordinates, refused
+RSRS_NAME = "rsrs"
 #: Contig names quoted in an error message
 CONTIGS_SHOWN = 10
 
 
 def mtdna_candidates(
-    lengths: Mapping[str, Optional[int]], preferred: Optional[str] = None
+    lengths: Mapping[str, Optional[int]], preferred: Optional[str] = None, by_length: bool = True
 ) -> List[str]:
     """The header's contigs that may be the mtDNA, in the order to try them.
 
     ``preferred`` first, then the known names (MTDNA_CONTIGS) in the header. If none is
-    there, the only contig of rCRS's length (16,569 bp), whatever its name; two or more
-    of that length cannot be told apart, and none is returned.
+    there and ``by_length``, the only contig of rCRS's length (16,569 bp), whatever its
+    name; two or more of that length cannot be told apart, and none is returned. A
+    contig named RSRS is never one: it is the same length as rCRS with other bases
+    (``refuse_rsrs``). The length fallback is for BAM and CRAM, whose contig is then
+    checked by its M5; a VCF header has no checksum, so a VCF passes ``by_length=False``.
 
     Args:
         lengths: Each contig of the header and its length (None if not declared)
         preferred: A contig name to try first
+        by_length: Whether to fall back on the only contig of rCRS's length
     """
     names = dict.fromkeys(([preferred] if preferred else []) + list(MTDNA_CONTIGS))
-    known = [name for name in names if name in lengths]
-    if known:
+    known = [name for name in names if name in lengths and not _is_rsrs(name)]
+    if known or not by_length:
         return known
-    of_rcrs_length = [name for name, length in lengths.items() if length == MTDNA_LENGTH]
+    of_rcrs_length = [
+        name for name, length in lengths.items() if length == MTDNA_LENGTH and not _is_rsrs(name)
+    ]
     return of_rcrs_length if len(of_rcrs_length) == 1 else []
+
+
+def refuse_rsrs(path: str, contigs: Iterable[str]) -> None:
+    """Refuse a file with a contig named RSRS (any case) and no rCRS contig to read
+    instead: its coordinates are the RSRS's, which differs from rCRS at about 52
+    positions, and an unlisted position would be read as rCRS's base.
+
+    Raises:
+        InputError: Naming the file and the contig
+    """
+    names = list(contigs)
+    rsrs = [name for name in names if _is_rsrs(name)]
+    if rsrs and not mtdna_candidates(dict.fromkeys(names), by_length=False):
+        raise InputError(
+            f"{path}: the mtDNA contig {rsrs[0]!r} is the RSRS, not rCRS (NC_012920): "
+            "eveHap reads rCRS coordinates only. Call or align against rCRS (chrM of hg38, "
+            "MT of GRCh37) and classify again; --tree-type rsrs chooses the tree, not the "
+            "input's reference."
+        )
+
+
+def _is_rsrs(name: str) -> bool:
+    """Whether a contig is named RSRS, in any case."""
+    return name.lower() == RSRS_NAME
 
 
 def no_mtdna_contig(path: str, contigs: List[str]) -> InputError:
