@@ -63,7 +63,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   is not a tree, an unreadable path. `--top-n` below 1 is refused. A file that cannot be read gives a
   row, not a traceback.
 - Control and invisible characters in a file name or sample id are written escaped in TSV and text.
-- The validation scripts start and print `--help`.
+- The validation scripts start and print `--help`. Their output and the Nextflow manifest named version 0.1.0;
+  they now report the package's version.
 - Pipelines: each input is passed after `--`, paths are quoted, `--tree-type` is passed, and a
   per-sample TSV with no final newline is merged.
 

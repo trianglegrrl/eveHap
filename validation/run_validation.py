@@ -42,6 +42,7 @@ from typing import Any, Dict, List, Optional, Tuple
 # Add parent to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from evehap import __version__
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.vcf import VCFAdapter
 from evehap.core.classifier import Classifier
@@ -212,7 +213,7 @@ class ValidationResult:
 
     # System info
     workers: int = 1
-    evehap_version: str = "0.1.0"
+    evehap_version: str = __version__
     phylotree_nodes: int = 0
 
 
@@ -724,7 +725,7 @@ def save_results(
     json_path = output_dir / f"validation_{timestamp}.json"
     json_data = {
         "generated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "evehap_version": "0.1.0",
+        "evehap_version": __version__,
         "datasets": [],
     }
 

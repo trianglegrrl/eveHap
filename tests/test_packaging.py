@@ -102,3 +102,40 @@ def test_license_file_is_the_mit_text_naming_the_owner() -> None:
     assert text.startswith("MIT License\n")
     assert re.search(r"^Copyright \(c\) 2026 Alaina Hardie$", text, re.M)
     assert "PolyForm" not in text
+
+
+# --- TASKS.md L1: every place that states the version reads it from __init__.py ---
+
+
+def _source_file(*parts: str) -> Path:
+    path = CHECKOUT.joinpath(*parts)
+    if not path.is_file():
+        pytest.skip(f"{path} is only present in a source tree")
+    return path
+
+
+def test_cli_version_commands_print_the_package_version() -> None:
+    from click.testing import CliRunner
+
+    from evehap.cli import main
+
+    runner = CliRunner()
+    flag = runner.invoke(main, ["--version"])
+    sub = runner.invoke(main, ["version"])
+    assert flag.exit_code == 0 and sub.exit_code == 0
+    assert evehap.__version__ in flag.output
+    assert sub.output.startswith(f"eveHap v{evehap.__version__}\n")
+
+
+def test_nextflow_manifest_states_the_package_version() -> None:
+    config = _source_file("pipelines", "nextflow", "nextflow.config").read_text()
+    match = re.search(r"^\s*version\s*=\s*'([^']+)'", config, re.M)
+    assert match is not None, "nextflow.config has no manifest version"
+    assert match.group(1) == evehap.__version__
+
+
+@pytest.mark.parametrize("script", ["run_validation.py", "run_matrix_validation.py"])
+def test_validation_scripts_do_not_hard_code_a_version(script: str) -> None:
+    text = _source_file("validation", script).read_text()
+    assert re.search(r"""evehap_version\W+["']\d""", text) is None
+    assert re.search(r"""evehap_version[^\n]*=\s*["']\d""", text) is None
