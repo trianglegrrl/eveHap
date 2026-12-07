@@ -159,10 +159,12 @@ Made by the owner on 2026-12-05, accepting the lead's recommendations on eight o
 
 Made by the owner on 2026-12-07, accepting the lead's recommendations unless noted:
 
-- **Scoring fix (A17, A25, A30):** for BAM input only, a call may not skip two or more unobserved branches
-  (gap2), and a node is refused under an ancestor contradicted by 10% or more of its sites (a30r10;
-  replaces A30's earlier wording). A17's literal fixes follow, remeasured on the VM. A call supported
-  only by hotspot sites is never labelled "high" (instead of the rec20 rule).
+- **Scoring fix (A17, A25, A30):** for BAM input, a node whose parent branch is wholly unobserved needs
+  at least 2 strong supporting states of its own (gap2). For every input, a node is refused below an
+  ancestor branch with no support and a conflict, counting conflicts only at states on fewer than 10
+  branches (a30r10; replaces A30's rule as written). A17's literal fixes follow, remeasured on the VM. A
+  call supported only by hotspot states (on 20 or more branches) is never labelled "high", instead of
+  the rec20 rule.
 - **BAM indel thresholds are accepted as they are:** a 15% read share for a minor allele, reads under
   50 bases not used to set an indel's region, and a read starting inside a run not counted toward its length.
 - **Warnings are split:** `AMBIGUOUS_BASE` for an IUPAC code in FASTA or HSD, `HETEROPLASMY` for a VCF
