@@ -211,6 +211,37 @@ def test_with_reads_too_short_to_span_both_near_regions_they_are_read_apart(
     assert [profile.get_allele(p) for p in B_DELETION] == ["-"] * len(B_DELETION)
 
 
+# A private 8297-8301d: its region (8295-8302) and B's (8270-8290), each widened into the
+# run AGAG between them, overlap (8292-8304 and 8270-8293)
+OVERLAPPING_DELETION = tuple(range(8297, 8302))
+
+
+@pytest.mark.parametrize("placement", PLACEMENTS)
+def test_with_reads_too_short_to_span_regions_overlapping_where_widened_they_are_read_apart(
+    tmp_path: Path, placement: str
+) -> None:
+    """Joined, the regions (8270-8304, 35 wide) need 45-base reads to span them; no
+    36-base read does, the few that happened to were all the region was read from, and
+    at 1% errors B's deletion was spelled 8279-8286d (called R+16189, review GG). The
+    indels' own regions do not overlap, so they are read apart, as near regions are:
+    each from the reads spanning it (with both placed at one end, none span B's)."""
+    hap = all_haplotypes("rcrs")["B4'5"]
+    hap = replace(hap, deletions=tuple(sorted({*hap.deletions, *OVERLAPPING_DELETION})))
+    path = _write(tmp_path / "s.bam", hap, 36, placement, slice(7900, 8700), 36)
+    with pysam.AlignmentFile(path) as bam:
+        filters = bam_indels.ReadFilters(lambda _: True, 0)
+        assert bam_indels.indel_regions(bam, "chrM", 16569, filters)[0] == [
+            (8270, 8291),
+            (8292, 8304),
+        ]
+    profile = BAMAdapter().extract_profile(path)
+    truth = {p: base or "-" for p, base in alignment_columns(hap) if p and 8270 <= p <= 8304}
+    read = {p: profile.get_allele(p) for p in truth if p in profile.observations}
+    assert read == {p: truth[p] for p in read}
+    if placement == "mixed":
+        assert set(read) == set(truth)
+
+
 # H2a2a1g (16189C: a run of ten Cs, 16184-16193) with a private 16170-16186d: its
 # placements span 16163-16186 and every one deletes 16170-16179. Widened across the
 # sample's run its region is 16161-16194, too wide to read

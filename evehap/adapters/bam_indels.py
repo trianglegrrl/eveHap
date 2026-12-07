@@ -14,8 +14,8 @@ sequencing error in them, whose other bases the pileup counts as before. Regions
 each other that would join wider than ``MAX_REGION_WIDTH`` are read apart; overlapping
 ones, and ones too close for a read to be anchored between them, are read as one up to
 ``JOINED_REGION_WIDTH``, spelled with the indels the reads carry. A region too wide to read (one
-indel's wider than ``MAX_REGION_WIDTH``, or a joined one wider than
-``JOINED_REGION_WIDTH``) is left to the pileup but for the positions its indels'
+indel's wider than ``MAX_REGION_WIDTH``, a joined one wider than
+``JOINED_REGION_WIDTH``, or one wider than ``MAX_REGION_WIDTH`` too few reads span) is left to the pileup but for the positions its indels'
 placements disagree about, which are left unobserved: the pileup would read them as rCRS.
 
 A spanning read is read by its own sequence across the region, not by its CIGAR: reads
@@ -227,33 +227,48 @@ def _repeated(bases: str, unit: str) -> int:
 
 
 def _merged(
-    regions: Iterable[Region], spanned: Callable[[Region], bool] = lambda _: True
+    regions: Iterable[Region],
+    spanned: Callable[[Region], bool] = lambda _: True,
+    core: Callable[[Region], Region] = lambda region: region,
 ) -> Tuple[List[Region], List[Region]]:
     """(the regions to read, those too wide to read). Overlapping regions are one.
     Regions fewer than READ_ANCHOR positions apart are one if enough reads span the
     joined region (``spanned``): a read carrying both indels has too few aligned bases
     between them to span either alone, but reads too short to span both (50 bases
-    across B's 8270-8293 and an insertion at 8299) are read apart. Regions at most
-    JOINED_REGION_GAP positions apart are one if no wider than MAX_REGION_WIDTH, else
-    read apart. A region is too wide to read if one of the regions it joins is wider
-    than MAX_REGION_WIDTH, or it is wider than JOINED_REGION_WIDTH."""
-    merged: List[Tuple[Region, int]] = []
+    across B's 8270-8293 and an insertion at 8299) are read apart. So are regions that
+    overlap only where they were widened across a run (``core``: a region before
+    ``_widened``), the earlier keeping the positions both were widened over. Regions at
+    most JOINED_REGION_GAP positions apart are one if no wider than MAX_REGION_WIDTH,
+    else read apart. A region is too wide to read if one of the regions it joins is
+    wider than MAX_REGION_WIDTH, if it is wider than JOINED_REGION_WIDTH, or if it is
+    wider than MAX_REGION_WIDTH and too few reads span it (36-base reads across B's
+    8270-8293 and 8297-8301d's 8292-8304)."""
+    merged: List[Tuple[Region, int, int]] = []
     for low, high in sorted(regions):
+        own = core((low, high))
         if merged and low <= merged[-1][0][1] + 1 + JOINED_REGION_GAP:
-            (first, last), widest = merged[-1]
+            (first, last), widest, core_high = merged[-1]
             joined = (first, max(high, last))
             near = low <= last + READ_ANCHOR and spanned(joined)
+            if low <= last and not near and _width(joined) > MAX_REGION_WIDTH:
+                if core_high < own[0]:
+                    cut = max(core_high, low - 1)
+                    merged[-1] = ((first, cut), widest, core_high)
+                    merged.append(((cut + 1, high), _width((low, high)), own[1]))
+                    continue
             if low <= last or near or _width(joined) <= MAX_REGION_WIDTH:
-                merged[-1] = (joined, max(widest, _width((low, high))))
+                merged[-1] = (joined, max(widest, _width((low, high))), max(core_high, own[1]))
                 continue
-        merged.append(((low, high), _width((low, high))))
+        merged.append(((low, high), _width((low, high)), own[1]))
     readable = [
-        widest <= MAX_REGION_WIDTH and _width(region) <= JOINED_REGION_WIDTH
-        for region, widest in merged
+        widest <= MAX_REGION_WIDTH
+        and _width(region) <= JOINED_REGION_WIDTH
+        and (_width(region) <= MAX_REGION_WIDTH or spanned(region))
+        for region, widest, _ in merged
     ]
     return (
-        [region for (region, _), ok in zip(merged, readable, strict=True) if ok],
-        [region for (region, _), ok in zip(merged, readable, strict=True) if not ok],
+        [region for (region, _, _), ok in zip(merged, readable, strict=True) if ok],
+        [region for (region, _, _), ok in zip(merged, readable, strict=True) if not ok],
     )
 
 
@@ -398,7 +413,13 @@ def indel_regions(
         event for event, span in spans.items() if _is_supported(min(carried[event], span), span)
     ]
     supported = [_widened(regions[event], expected) for event in kept]
-    counted, dropped = _merged(supported, lambda region: _is_spanned(segments, length, region))
+    cores: Dict[Region, Region] = {}
+    for widened, (low, high) in zip(supported, (regions[event] for event in kept), strict=True):
+        known = cores.get(widened, (low, high))
+        cores[widened] = (min(low, known[0]), max(high, known[1]))
+    counted, dropped = _merged(
+        supported, lambda region: _is_spanned(segments, length, region), cores.__getitem__
+    )
     unread, unknown = _unread(kept, supported, dropped)
     return counted, segments, unread, unknown, kept
 
