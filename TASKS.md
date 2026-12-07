@@ -1125,6 +1125,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   runs byte-identical, and every field of 24,000 review-c/review-g samples x 2 trees unchanged.
   Left: `inputs.warn_on_library_mismatch` still appends LIBRARY_MISMATCH to the result it is given; the
   pruning function is 85 lines, moved as it was.
+- [ ] **I11** `PhyloNode.distance_to` counts every distance through the root _(a-valid14; checked)_  
+  `evehap/core/phylotree.py:125-154` walks the other node's path from the root and stops at the first
+  node it shares with this one, which is always the root: siblings b and c under a, under the root, are
+  4 apart instead of 2. The tests (`tests/test_core/test_phylotree.py:115-136`) use only the root's
+  children, where the answer is right. Nothing in `evehap/` calls it and the validation scorer does not
+  use it. Fix the walk (the deepest shared node) or delete it with I2.
 
 ## K. Tests
 
