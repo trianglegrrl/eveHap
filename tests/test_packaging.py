@@ -206,3 +206,10 @@ def test_python_classifiers_cover_every_tested_version() -> None:
     declared = set(re.findall(r"Programming Language :: Python :: (3\.\d+)", table))
     assert declared == {"3.10", "3.11", "3.12", "3.13", "3.14"}
     assert re.search(r'^requires-python\s*=\s*">=3\.10"', table, re.M)
+
+
+def test_the_readme_example_output_states_no_version() -> None:
+    """The `evehap version` example said v0.1.2 after the release moved on."""
+    readme = _source_file("README.md").read_text(encoding="utf-8")
+    assert re.search(r"eveHap v\d", readme) is None
+    assert "eveHap v<version>" in readme
