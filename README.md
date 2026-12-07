@@ -2,9 +2,10 @@
 
 **Universal mtDNA Haplogroup Classifier**
 
-eveHap is a Python implementation of mtDNA haplogroup classification, inspired by and building upon 
-[Haplogrep 3](https://haplogrep.readthedocs.io/). It brings haplogroup classification into the Python 
-ecosystem with support for modern high-coverage sequencing data as well as ancient DNA with damage filtering.
+eveHap classifies mitochondrial DNA (mtDNA) haplogroups. It is a Python program inspired by
+[Haplogrep 3](https://haplogrep.readthedocs.io/) and uses the same phylogenetic trees and weights.
+It reads modern and ancient DNA, including low-depth BAM files, and says how much of its call the
+data supports.
 
 ## Features
 
@@ -13,17 +14,34 @@ ecosystem with support for modern high-coverage sequencing data as well as ancie
 - **Multiple Input Formats**: BAM, CRAM, VCF, FASTA, HSD, and consumer genotyping files (23andMe, AncestryDNA)
 - **Kulczynski scoring** as in Haplogrep 3; with incomplete data the call backs off to the
   deepest ancestor the data supports, or `NA`
-- **mitoLeaf Phylotree**: Optionally download the complete mitoLeaf phylotree (6400+ haplogroups)
-- **Ancient DNA Support**: Damage pattern detection and filtering for C→T/G→A substitutions
-- **Quality Metrics**: Confidence scores, coverage statistics, and QC warnings
+- **mitoLeaf phylotree**: optional download; see `evehap download`
+- **Ancient DNA**: `evehap damage` measures deamination; `--damage-filter` drops likely damaged bases at read ends
+- **Quality metrics**: a quality label, coverage and depth, and QC warnings
 - **Flexible Output**: TSV, JSON, or human-readable text
 
 ## Installation
 
+From PyPI:
+
 ```bash
-cd evehap
+pip install evehap
+```
+
+From Bioconda (once the 1.0.0 package is built there):
+
+```bash
+conda install -c bioconda evehap
+```
+
+From source:
+
+```bash
+git clone https://github.com/trianglegrrl/eveHap
+cd eveHap
 pip install -e .
 ```
+
+eveHap needs Python 3.10 or later.
 
 ## Quick Start
 
@@ -43,11 +61,10 @@ evehap classify *.bam -o results.tsv
 # Classify ancient DNA with damage filtering
 evehap classify ancient.bam --tree-type rsrs --damage-filter
 
-# Download mitoLeaf tree (more haplogroups) and use it
+# Download the mitoLeaf tree and other resources (see evehap download --help)
 evehap download --outdir ./evehap_data/
-evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
 
-# Estimate ancient DNA damage rates
+# Measure ancient DNA damage
 evehap damage ancient.bam
 
 # Show version and bundled resources
@@ -106,24 +123,26 @@ Options:
   --help                          Show this message and exit.
 ```
 
-**Tree Options:**
+`--top-n` is accepted but does not change the output yet: every result lists the same
+alternatives.
 
-| Option | Description | Haplogroups | Requires Download |
-|------|-------------|-------------|-------------------|
-| `--tree-type rcrs` (the default) | Bundled rCRS-based XML tree | 6,380 | No (bundled) |
-| `--tree-type rsrs` | Bundled RSRS-based XML tree | 5,435 | No (bundled) |
-| `--tree mitoleaf_tree.json` | mitoLeaf JSON tree (with the rcrs weights unless `--tree-type rsrs`) | ~6400 | Yes |
+**Trees:**
+
+| Option | Tree | Haplogroups |
+|------|------|-------------|
+| `--tree-type rcrs` (the default) | PhyloTree-FU 1.2, rooted at rCRS | 6,380 |
+| `--tree-type rsrs` | PhyloTree Build 17, rooted at RSRS | 5,435 |
+
+Both are bundled and work offline. [Phylogenetic trees](#phylogenetic-trees) says where they
+come from and how to read the names they produce. The mitoLeaf tree is downloaded
+with `evehap download`.
 
 ```bash
-# Use bundled rCRS tree (the default; offline-ready)
+# The rCRS tree (the default)
 evehap classify sample.bam
 
-# Use bundled RSRS tree (offline-ready)
+# The RSRS tree
 evehap classify sample.bam --tree-type rsrs
-
-# Download and use mitoLeaf tree (most comprehensive)
-evehap download --outdir ./evehap_data/
-evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
 ```
 
 An error is one line on stderr that names the file. `--debug`, given before the command, also
@@ -131,57 +150,6 @@ prints each error's traceback, for a bug report:
 
 ```bash
 evehap --debug classify sample.bam
-```
-
-### download
-
-Download phylotree and reference resources.
-
-```bash
-evehap download --outdir ./evehap_data/
-
-Options:
-  -o, --outdir PATH               REQUIRED: Directory to save downloaded files
-  --category [all|reference|phylotree]
-                                  Category to download (default: all)
-  --resource TEXT                 Specific resource(s) to download
-  --force                         Overwrite existing files
-  --check-updates                 Check for updates without downloading
-  --list                          List available resources
-```
-
-```bash
-# Download all resources
-evehap download --outdir ./evehap_data/
-
-# List available resources
-evehap download --outdir ./evehap_data/ --list
-
-# Download only the mitoLeaf tree
-evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
-
-# Check for updates
-evehap download --outdir ./evehap_data/ --check-updates
-```
-
-Each file is checked before it is saved: a reply that is cut short, empty, or not the
-file's format (an HTML error page, say) is refused and leaves no file. A failed resource
-does not stop the others; `download` then names the ones that failed and exits 1.
-
-### info
-
-Show information about an input file.
-
-```bash
-evehap info sample.bam
-```
-
-### damage
-
-Estimate ancient DNA damage rates from BAM file.
-
-```bash
-evehap damage ancient.bam
 ```
 
 ### download
@@ -200,19 +168,21 @@ Options:
   --list                                List available resources
 ```
 
-**Available Resources:**
+Each file is checked before it is saved: a reply that is cut short, empty, or not the
+file's format (an HTML error page, say) is refused and leaves no file. A failed resource
+does not stop the others; `download` then names the ones that failed and exits 1.
+
+**Available resources:**
 
 | Resource | Source | Description |
 |----------|--------|-------------|
-| **Reference Sequences** | | |
+| **Reference sequences** | | |
 | `rsrs` | [phylotree.org](https://www.phylotree.org/resources/RSRS.fasta) | Reconstructed Sapiens Reference Sequence |
 | `rcrs` | [phylotree.org](https://www.phylotree.org/resources/rCRS.fasta) | Revised Cambridge Reference Sequence |
-| **mitoLeaf Phylotree Data** | | |
+| **mitoLeaf phylotree data** | | |
 | `mitoleaf-tree` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/tree.json) | Complete phylotree in JSON format (~15MB) |
 | `mitoleaf-motifs` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/hgmotifs.json) | Haplogroup defining mutations |
 | `mitoleaf-representatives` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/mito_representatives.csv) | Representative sequences per haplogroup |
-
-**Examples:**
 
 ```bash
 # Download all resources
@@ -224,7 +194,7 @@ evehap download --outdir ./evehap_data/ --category reference
 # Download only phylotree data
 evehap download --outdir ./evehap_data/ --category phylotree
 
-# Download specific resource
+# Download the mitoLeaf tree only
 evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 
 # Check for updates to installed resources
@@ -236,6 +206,39 @@ evehap download --outdir ./evehap_data/ --force
 # List all available resources
 evehap download --outdir ./evehap_data/ --list
 ```
+
+### info
+
+Show information about an input file.
+
+```bash
+evehap info sample.bam
+```
+
+### damage
+
+Estimate ancient DNA damage from a BAM file aligned to rCRS.
+
+```bash
+evehap damage [OPTIONS] BAM_FILE
+
+Options:
+  --library-type [double-stranded|single-stranded]   [default: double-stranded]
+  --output-format [text|json]                        [default: text]
+```
+
+It counts C to T changes at the 5' end of reads and, at the 3' end, G to A changes
+(double-stranded library) or C to T changes (single-stranded library). It subtracts the rate
+inside reads, which is the background of true variants and errors. For each of the first five
+positions it prints the rate, a 95% interval and the counts. It then prints a verdict:
+
+- `damage patterns suggest ANCIENT DNA`: the excess at either end is above 3% with 95% confidence.
+- `no terminal damage detected`: it is below 3% at both ends. A UDG-treated ancient library shows none either.
+- `too few reads, or rates too uncertain, to decide`: otherwise.
+
+It also says which library type the damage fits, from the changes only one type makes, or
+"cannot tell". That never changes `--library-type`. `--output-format json` gives both library
+models and the `classify` options it suggests. It exits 1 if nothing could be measured.
 
 ### version
 
@@ -253,7 +256,7 @@ Output shows:
 
 **Example:**
 
-```bash
+```
 $ evehap version
 eveHap v<version>
 Package directory: /path/to/evehap
@@ -268,7 +271,7 @@ Bundled resources (offline-ready):
     ✓ --reference rcrs  (rCRS.fasta, 16.7 KB)
 
   Sources (full notices: evehap/data/NOTICE):
-    Source: tree-rcrs.xml  https://github.com/genepi/phylotree-fu-rcrs/...  (commit 75fde97...; MIT ...)
+    Source: phylotree/tree-rcrs.xml  https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97.../src/tree.xml  (commit 75fde97; MIT)
     ...
 
 Downloadable resources:
@@ -279,12 +282,7 @@ Downloadable resources:
     mitoleaf-representatives: Representative sequences per haplogroup
 
 Example usage:
-  # Using bundled resources (offline-ready):
-  evehap classify sample.bam
-
-  # Download and use mitoLeaf (6400+ haplogroups):
-  evehap download --outdir ./evehap_data/
-  evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
+  ...
 ```
 
 ## Python API
@@ -337,33 +335,64 @@ The reported haplogroup must have an observed defining site on its own branch. W
 
 The tree-traversal method (`--method traversal`) was removed in 1.0.0: it returned wrong haplogroups on error-free data.
 
-## Reference Sequences
+## Reference sequences
 
-eveHap supports two mtDNA reference sequences:
+Input is always read against rCRS: positions and bases are rCRS's, whichever tree you use. The
+bundled reference is `rCRS.fasta`. rCRS (the Revised Cambridge Reference Sequence, GenBank
+NC_012920.1) is the reference most BAM, VCF and FASTA files are aligned to. RSRS (the
+Reconstructed Sapiens Reference Sequence) is the ancestral sequence the `rsrs` tree is rooted at.
+Under `--tree-type rsrs` you give rCRS-aligned files as before; you do not convert anything.
+`evehap download` can fetch both sequences from phylotree.org.
 
-### RSRS (Reconstructed Sapiens Reference Sequence)
+## Phylogenetic trees
 
-The ancestral human mtDNA sequence reconstructed from phylogenetic analysis. The RSRS-based phylotree has the complete haplogroup structure starting from mtMRCA (mitochondrial Most Recent Common Ancestor).
+| `--tree-type` | Tree | Rooted at | Haplogroups |
+|---|---|---|---|
+| `rcrs` (default) | PhyloTree-FU 1.2, the Forensic Update of PhyloTree Build 17 (Dür et al. 2021) | rCRS | 6,380 |
+| `rsrs` | PhyloTree Build 17, RSRS version (van Oven and Kayser 2009; Behar et al. 2012) | RSRS | 5,435 |
+| mitoLeaf | mitoLeaf tree, downloaded: see `evehap download` | | |
 
-- **Use for**: Phylotree structure, haplogroup classification
-- **Source**: [phylotree.org/resources/RSRS.fasta](https://www.phylotree.org/resources/RSRS.fasta)
+The files and weights are the ones Haplogrep 3 uses, taken unchanged from the
+Institute of Genetic Epidemiology's repositories; `evehap/data/NOTICE` gives each file's source
+URL, commit, checksum and licence. The `rcrs` tree is the Forensic Update, not
+PhyloTree Build 17 itself.
 
-### rCRS (Revised Cambridge Reference Sequence)
+**Names in the output.** Most names are ordinary haplogroups (`H1`, `U5b1b1a`). The trees also
+carry a few kinds of name that are not published haplogroups:
 
-The standard reference for modern mtDNA sequencing. Most BAM/VCF files are aligned to rCRS. It represents haplogroup H2a2a1 (a European lineage).
+- `*`, as in `H1*1` or `H2a*` (945 names in the `rcrs` tree): a cluster that the Forensic Update
+  defines from individual sequences, not a lineage with a published name. The `rsrs` tree has none.
+- `+`, as in `H2+152+16311` or `H1+16189`: a branch named for its parent plus the sites after the
+  `+`, which are the branch's defining differences (271 names in `rcrs`, 253 in `rsrs`).
+- `+@`, as in `V+@16298`: the same kind of branch, named by one site; 34 names in the `rcrs`
+  tree, most of them defined only by a back mutation.
+- `!`: a back mutation, a site that changes back to an earlier state, as `198C!` in
+  `L1c1a+198C!`. It appears in site lists, and in 154 names in the `rsrs` tree.
 
-- **Use for**: Sequence alignment, variant calling
-- **Source**: [phylotree.org/resources/rCRS.fasta](https://www.phylotree.org/resources/rCRS.fasta)
+A call can be one of these names. It is a node of the tree like any other.
 
-**Note**: eveHap automatically handles the translation between rCRS-aligned input files and the RSRS-based phylotree.
+**Citing the trees.**
+van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA
+variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921.
+Dür A, Huber N, Parson W. Fine-tuning phylogenetic alignment and haplogrouping of mtDNA sequences.
+Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747 (the `rcrs` tree).
+Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial
+DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002 (the `rsrs` tree).
+Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3. Nucleic Acids Res
+2023;51(W1):W263-W268. doi:10.1093/nar/gkad284.
+The mitoLeaf tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
 
-## Ancient DNA Damage Filtering
+## Ancient DNA damage filtering
 
-Ancient DNA exhibits characteristic damage patterns:
-- C→T substitutions at 5' read ends
-- G→A substitutions at 3' read ends
+Ancient DNA is deaminated: C reads as T near the 5' end of a read, and G as A near the 3' end
+(for a double-stranded library; a single-stranded library shows C to T at both ends).
+`evehap damage` measures it; `--damage-filter` acts on it.
 
-Use `--damage-filter` to automatically detect and filter potentially damaged bases.
+`--damage-filter` (BAM and CRAM only) ignores a base within 3 of a read end when it shows the
+damage base: T at the 5' end and A at the 3' end for a double-stranded library, or T at either
+end with `--library-type single-stranded`. Distances count soft-clipped bases as read. With the filter
+on, a change that looks like damage and rests on fewer than two reads within 20 bases of a read end
+does not count as support for a haplogroup.
 
 ## Output Formats
 
@@ -521,46 +550,29 @@ pytest tests/ -m "not slow"
 pytest tests/ -v
 ```
 
-## Project Structure
+## Project structure
 
 ```
-evehap/
+eveHap/
 ├── evehap/
-│   ├── adapters/       # Input format adapters
-│   │   ├── bam.py      # BAM/CRAM adapter
-│   │   ├── vcf.py      # VCF adapter
-│   │   ├── fasta.py    # FASTA adapter
-│   │   ├── hsd.py      # HSD adapter
-│   │   └── microarray.py  # 23andMe/Ancestry adapter
-│   ├── core/           # Core classification logic
-│   │   ├── classifier.py  # Classifier algorithms
-│   │   ├── damage.py   # Ancient DNA damage filtering
-│   │   ├── phylotree.py   # Phylotree parser
-│   │   └── profile.py  # AlleleProfile data structures
-│   ├── output/         # Output formatting
-│   │   ├── report.py   # Report generation
-│   │   └── result.py   # Result data structures
-│   └── cli.py          # Command-line interface
-├── data/
-│   ├── phylotree/      # Phylotree data files
-│   │   ├── tree-rsrs.xml  # RSRS-based tree (default, complete phylogeny)
-│   │   ├── tree.xml       # rCRS-based tree
-│   │   └── mitoleaf/      # mitoLeaf data (downloaded)
-│   │       ├── tree.json          # Complete phylotree (JSON)
-│   │       ├── hgmotifs.json      # Haplogroup motifs
-│   │       └── mito_representatives.csv
-│   └── reference/      # Reference sequences (downloaded)
-│       ├── RSRS.fasta  # Reconstructed Sapiens Reference Sequence
-│       └── rCRS.fasta  # Revised Cambridge Reference Sequence
-└── tests/              # Test suite
+│   ├── cli.py          # Command-line interface
+│   ├── adapters/       # One reader per input format (BAM/CRAM, VCF, FASTA, HSD, microarray)
+│   ├── core/           # Scoring, back-off, damage estimate, tree loading
+│   ├── output/         # Result rows, reports
+│   └── data/           # Bundled trees, weights, rCRS reference, and NOTICE
+├── tests/              # Test suite
+├── pipelines/          # Nextflow and Snakemake workflows
+├── validation/         # Validation scripts
+├── packaging/          # Bioconda recipe
+└── TASKS.md            # Release task list
 ```
 
 ## Requirements
 
-- Python 3.10+
-- pysam
-- click
-- numpy
+- Python 3.10 or later
+- click 8.2 or later
+- pysam 0.21 or later
+- biopython 1.80 or later
 
 ## License
 
@@ -572,7 +584,7 @@ Releases up to 0.1.2 were published under the PolyForm Noncommercial License 1.0
 
 If you use eveHap in your research, please cite both eveHap and the foundational Haplogrep 3 work:
 
-**Haplogrep 3** (classification methodology and phylotree data):
+**Haplogrep 3** (classification methodology and phylotree data), and the trees (see [Phylogenetic trees](#phylogenetic-trees)):
 > Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive 
 > haplogroup classification and analysis platform. Nucleic Acids Res. 2023. 
 > https://doi.org/10.1093/nar/gkad284
