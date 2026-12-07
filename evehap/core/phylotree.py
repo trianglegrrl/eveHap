@@ -155,7 +155,8 @@ class Phylotree:
         self.mutations: Dict[int, List[Mutation]] = {}
         self.hotspots: Set[int] = set()
         # Polys left out of every sample before classifying (core/hotspots.py, TASKS.md
-        # A20): Haplogrep's list for PhyloTree XML trees, none for other formats
+        # A20): Haplogrep's list for PhyloTree XML and mitoLeaf JSON trees alike (A9);
+        # none for a tree built in code
         self.hotspot_polys: Tuple[str, ...] = ()
         # Root and reference sequences the replayed states are read against
         self.polarity: Optional[Polarity] = None

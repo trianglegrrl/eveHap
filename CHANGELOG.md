@@ -38,6 +38,7 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   file that is not `.json`, or `rcrs`/`rsrs` with a `.json` file, is refused. `evehap download` fetches the tree from one mitoLeaf commit and
   refuses a file whose sha256 differs. A tree already downloaded that is not the pinned one is fetched
   again, and `classify` warns when a file named `mitoleaf_tree.json` is not it.
+- A mitoLeaf JSON tree leaves Haplogrep's hotspot polys out of every sample, as the bundled trees do.
 - `evehap info` reads a mitoLeaf JSON tree as it does an XML tree, and both report how many polys
   are never scored (IUPAC codes, mitoLeaf's lower-case polys, insertions of unknown length). The
   `classify` progress line gives the same count.

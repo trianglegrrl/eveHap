@@ -195,3 +195,9 @@ def test_a_tree_file_of_the_other_kind_than_tree_type_is_refused(
     )
     assert result.exit_code == 2, result.output
     assert phrase in result.output
+
+
+def test_a_mitoleaf_tree_leaves_haplogrep_s_hotspots_out_as_the_xml_trees_do(tree):
+    from evehap.core.hotspots import HAPLOGREP_HOTSPOTS
+
+    assert tree.hotspot_polys == HAPLOGREP_HOTSPOTS
