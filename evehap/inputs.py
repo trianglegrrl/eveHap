@@ -95,7 +95,7 @@ def get_adapter(
     elif format_name == SAM:
         raise InputError(SAM_REFUSAL)
     else:
-        raise ValueError(f"Unknown format: {format_name}")
+        raise InputError(f"Unknown format: {format_name}")
 
 
 #: Why a SAM file is not read: reads are fetched by region, which needs an index
@@ -109,9 +109,10 @@ SAM_REFUSAL = (
 FIT_ERRORS = (OSError, ValueError)
 
 #: What a file that cannot be read raises: missing or unreadable (OSError, pysam's
-#: included), or not the format it claims (ValueError). Any other exception from a file
-#: is a bug, and its row says "unexpected error" (``describe_error``)
-FILE_ERRORS = (OSError, ValueError)
+#: included), or refused by its reader (InputError, TASKS.md B10). Any other exception
+#: from a file, a plain ValueError included, is a bug, and its row says "unexpected
+#: error" (``describe_error``)
+FILE_ERRORS = (OSError, InputError)
 
 
 class Run(NamedTuple):
@@ -205,7 +206,7 @@ def _file_rows(
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
             noted = _warn_once(sample.notes, noted)
             yield _classify_sample(input_file, sample, classifier, dmg_filter, quiet)
-    except Exception as e:  # the file: OSError and ValueError are bad inputs, others bugs
+    except Exception as e:  # the file: FILE_ERRORS are bad inputs, others bugs
         reason = file_error_reason(e)
         message = reason if input_file in reason else f"{input_file}: {reason}"
         yield _failed("", message)

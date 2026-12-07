@@ -48,6 +48,7 @@ from evehap.core.profile import (
     AlleleProfile,
 )
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -216,7 +217,7 @@ def _count_coverage(
             read_callback=lambda read: _is_vote(read, thresholds.mapping),
         )
     except PYSAM_READ_ERRORS as e:
-        raise ValueError(f"Failed to count coverage for {contig}: {e}") from e
+        raise InputError(f"Failed to count coverage for {contig}: {e}") from e
     return list(zip(*coverage, strict=True))
 
 
@@ -427,7 +428,7 @@ class BAMAdapter(InputAdapter):
         try:
             return count_indel_regions(bam, contig, length, filters)
         except PYSAM_READ_ERRORS as e:
-            raise ValueError(f"Failed to read indels for {contig}: {e}") from e
+            raise InputError(f"Failed to read indels for {contig}: {e}") from e
 
     def _add_sites(
         self,

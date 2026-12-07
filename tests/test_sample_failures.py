@@ -22,6 +22,7 @@ from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.vcf import VCFAdapter
 from evehap.cli import main
 from evehap.core.classifier import Classifier
+from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED
 from tests.test_multi_sample import WRITERS
 from tests.truth.haplotype import haplotype
@@ -101,7 +102,8 @@ def test_a_bad_input_error_is_not_called_unexpected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fmt: str
 ) -> None:
     path = WRITERS[fmt](tmp_path / f"multi.{fmt}", HAPS)
-    _break_reading(monkeypatch, fmt, ValueError("bad line"))
+    # a reader's refusal is an InputError; a plain ValueError is a bug (TASKS.md B10)
+    _break_reading(monkeypatch, fmt, InputError("bad line"))
     rows = json.loads(_run(path).stdout)
     assert [r["status"] for r in rows] == ["ok", "error", "ok"]
     assert "bad line" in rows[1]["error"]

@@ -36,6 +36,7 @@ from evehap.adapters.vcf import GZIP_MAGIC
 from evehap.core.indels import right_align_insertion
 from evehap.core.profile import INSERTED_BASES, MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 from evehap.output.result import AMBIGUOUS_BASE
 
 if TYPE_CHECKING:
@@ -540,7 +541,7 @@ class FASTAAdapter(InputAdapter):
         """
         sequences = self._parse_fasta(self.reference_path)
         if not sequences:
-            raise ValueError(f"No sequences found in reference: {self.reference_path}")
+            raise InputError(f"No sequences found in reference: {self.reference_path}")
 
         # Return first sequence
         return list(sequences.values())[0]
@@ -556,7 +557,7 @@ class FASTAAdapter(InputAdapter):
         """
         sequences = self._parse_fasta(file_path)
         if not sequences:
-            raise ValueError(f"No sequences found in: {file_path}")
+            raise InputError(f"No sequences found in: {file_path}")
 
         # Get sequence by index
         sample_ids = list(sequences.keys())
@@ -587,7 +588,7 @@ class FASTAAdapter(InputAdapter):
         """
         for record in _records(file_path):
             if record.error is not None:
-                raise ValueError(f"{file_path}: record {record.id!r}: {record.error}")
+                raise InputError(f"{file_path}: record {record.id!r}: {record.error}")
             yield record.id, record.sequence
 
     def list_sequences(self, file_path: str) -> list:
@@ -628,7 +629,7 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
         if probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC:
             path = Path(file_path)
             plain = path.with_name(f"{path.name.split('.')[0] or 'sample'}-decompressed.fasta")
-            raise ValueError(
+            raise InputError(
                 f"{file_path} is gzip-compressed: decompress it (gunzip -c "
                 f"{shlex.quote(file_path)} > {shlex.quote(str(plain))}) and classify the "
                 "decompressed file"

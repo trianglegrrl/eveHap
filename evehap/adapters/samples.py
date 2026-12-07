@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Callable, List, NamedTuple, Optional, Sequence
 
 from evehap.adapters.base import SampleProfile
 from evehap.debug import REPORT_HINT, echo_traceback
+from evehap.errors import InputError
 
 if TYPE_CHECKING:
     from evehap.core.profile import AlleleProfile
@@ -17,9 +18,10 @@ if TYPE_CHECKING:
 # How many of a file's sample ids to quote in an error message
 SAMPLES_SHOWN_IN_ERRORS = 5
 
-#: What a bad input raises: its message is the reason, said as it is. Anything else
-#: raised while a sample is read or classified is a bug in eveHap (see describe_error)
-INPUT_ERRORS = (ValueError,)
+#: What a bad input raises: an eveHap refusal (InputError), or text that is not UTF-8;
+#: its message is the reason, said as it is. Anything else raised while a sample is read
+#: or classified, a plain ValueError included, is a bug in eveHap (see describe_error)
+INPUT_ERRORS = (InputError, UnicodeDecodeError)
 
 #: The start of the reason given for an exception that is not INPUT_ERRORS
 UNEXPECTED_ERROR = "unexpected error"
@@ -70,11 +72,11 @@ def select_samples(
         ValueError: If the file has no samples, or none with the id ``wanted``
     """
     if not sample_ids:
-        raise ValueError(f"No samples found in {file_path}")
+        raise InputError(f"No samples found in {file_path}")
     if wanted is not None and wanted not in sample_ids:
         shown = list(sample_ids[:SAMPLES_SHOWN_IN_ERRORS])
         more = ", ..." if len(sample_ids) > SAMPLES_SHOWN_IN_ERRORS else ""
-        raise ValueError(
+        raise InputError(
             f"Sample {wanted!r} not found in {file_path}; its {len(sample_ids)} "
             f"sample(s) are {shown}{more}"
         )

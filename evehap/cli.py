@@ -27,6 +27,7 @@ from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     download,
     get_resource_path,
 )
+from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
 from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
@@ -589,15 +590,15 @@ def _first_profile(adapter: InputAdapter, input_file: str) -> AlleleProfile:
     (``info`` dropped a VCF depth that is not one without a word).
 
     Raises:
-        ValueError: If the file has no sample, or the first cannot be read (its error)
+        InputError: If the file has no sample, or the first cannot be read (its error)
     """
     first = next(iter(adapter.extract_profiles(input_file)), None)
     if first is None:
-        raise ValueError(f"{input_file}: no sample to show")
+        raise InputError(f"{input_file}: no sample to show")
     for note in first.notes:
         click.echo(f"  Warning: {as_typed_line(note)}", err=True)
     if first.profile is None:
-        raise ValueError(first.error)
+        raise InputError(first.error)
     return first.profile
 
 

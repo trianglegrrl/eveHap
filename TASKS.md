@@ -817,10 +817,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   number or outside 1-16569 were dropped silently: now counted, `ARRAY_SKIPPED_ROWS` and a stderr note with
   the count (`test_error_types.py`, `test_microarray_skipped_rows.py`). The other narrow catches were read:
   each records what it skipped (HSD_SKIPPED_POLYS, VCF filtered and out-of-range counts) or falls back to
-  data it then reads anyway (BAM coverage estimate, `--reference` already checked by the CLI). Left: 89
-  `raise ValueError` refusals in the package are not yet `InputError`, so a ValueError from a bug still
-  reads as a bad input; once they are, `INPUT_ERRORS` and `FILE_ERRORS` can become `InputError` and
-  `OSError` only.
+  data it then reads anyway (BAM coverage estimate, `--reference` already checked by the CLI).
+  _Progress (errs19, 2026-12-07, follow-up):_ every refusal in `evehap/adapters` (46: alignments, bam,
+  fasta, fasta_placement, hsd, microarray, samples, vcf) and `inputs.py`/`cli.py info` raises `InputError`;
+  `INPUT_ERRORS` is `(InputError, UnicodeDecodeError)` and `FILE_ERRORS` `(OSError, InputError)`, and the
+  HSD poly and contig-refusal catches take `InputError`. A plain ValueError from inside reading or
+  classifying is now "unexpected error ValueError" (exit 1), an `InputError` a bad input
+  (`test_error_types.py`; `test_sample_failures.py` now breaks a reader with `InputError`). Kept as
+  ValueError on purpose: argument checks (`BAMAdapter` `min_depth`/`min_major_fraction`, `check_method`,
+  `library`), broken invariants (`AlleleObservation`, insertions, `region_alleles` columns, "Failed to align",
+  "Reference path not set", `reported`), and catches of pysam's own ValueError (`PYSAM_READ_ERRORS`,
+  `REFERENCE_ERRORS`, the VCF record catches). Left, in files skipped because another branch edits them:
+  `core/damage.py` refusals ("No mtDNA contig in ...") and so `FIT_ERRORS` and `evehap damage`'s catch
+  still take ValueError; the tree loaders (`core/mitoleaf_json.py`, and `core/phylotree.py`,
+  `core/expected.py`, `core/hotspots.py`, `core/names.py`, `core/roots.py` that it reaches) raise
+  ValueError, so `TREE_INFO_ERRORS` still takes ValueError. B10 is done apart from those.
 - [x] **B11** BAM sample id comes from the file name _(PD, AI; reviewer-verified)_  
   `bam.py:116-121`: `@RG SM` is ignored. Fix: use `SM`, fall back to the stem.
   _Progress (errs19, 2026-12-07):_ done (this commit). A BAM or CRAM whose read groups name one sample

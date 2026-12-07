@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -147,7 +148,7 @@ class MicroarrayAdapter(InputAdapter):
         if detected_format == "auto":
             detected_format = self._detect_format(file_path)
             if detected_format is None:
-                raise ValueError(f"Cannot detect format of: {file_path}")
+                raise InputError(f"Cannot detect format of: {file_path}")
 
         # At this point detected_format is guaranteed to be a valid string
         assert detected_format is not None
@@ -167,7 +168,7 @@ class MicroarrayAdapter(InputAdapter):
         elif detected_format == "ancestry":
             self._parse_ancestry(file_path, profile)
         else:
-            raise ValueError(f"Unknown format: {detected_format}")
+            raise InputError(f"Unknown format: {detected_format}")
 
         return profile
 

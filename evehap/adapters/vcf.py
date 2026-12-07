@@ -52,6 +52,7 @@ from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py impor
 from evehap.core.polys import UNKNOWN_BASE
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -184,13 +185,13 @@ class VCFAdapter(InputAdapter):
             # Determine sample to extract
             samples = list(vcf.header.samples)
             if not samples:
-                raise ValueError("VCF file contains no samples")
+                raise InputError("VCF file contains no samples")
 
             if self.sample_id is None:
                 target_sample = samples[0]
             else:
                 if self.sample_id not in samples:
-                    raise ValueError(
+                    raise InputError(
                         f"Sample '{self.sample_id}' not found in VCF. "
                         f"Available samples: {samples[:5]}..."
                     )
@@ -199,7 +200,7 @@ class VCFAdapter(InputAdapter):
             sample_idx = samples.index(target_sample)
             (state,) = self._read_profiles(vcf, [(sample_idx, target_sample)])
         if state.error is not None:
-            raise ValueError(state.error)
+            raise InputError(state.error)
         return state.profile
 
     def extract_profiles(
@@ -505,7 +506,7 @@ class VCFAdapter(InputAdapter):
 
         declared = list(vcf.header.contigs.keys())
         if not found_mtdna and contig is None and (other_contigs or declared):
-            raise ValueError(
+            raise InputError(
                 f"{os.fsdecode(vcf.filename)}: no mtDNA contig: no record is on an mtDNA "
                 "contig and the header declares none (not by name, and not exactly one "
                 f"{MTDNA_LENGTH:,} bp long). "
@@ -558,7 +559,7 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
             try:
                 vcf = pysam.VariantFile(file_path)
             except (OSError, ValueError) as e:
-                raise ValueError(_unopenable(file_path, e)) from e
+                raise InputError(_unopenable(file_path, e)) from e
             with vcf:
                 yield vcf
     except _UnreadableRecord as e:
@@ -569,11 +570,11 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
         raise _record_error(file_path, None) from e
 
 
-def _record_error(file_path: str, contig: Optional[str]) -> ValueError:
+def _record_error(file_path: str, contig: Optional[str]) -> InputError:
     """The error for a record htslib could not read, naming it when ``record_fault``
     finds it among ``contig``'s records (every record's for None)."""
     fault = record_fault(file_path, contig) or "it is malformed, or the file is truncated"
-    return ValueError(f"{file_path}: a VCF record cannot be read: {fault}")
+    return InputError(f"{file_path}: a VCF record cannot be read: {fault}")
 
 
 def _undeclared_notes(file_path: str, names: Sequence[str]) -> Tuple[str, ...]:
@@ -657,7 +658,7 @@ def _check_contig_length(name: str, length: Optional[int]) -> None:
     NC_001807, 16571 bp) are shifted against rCRS and would be read as wrong alleles.
     """
     if length is not None and length != MTDNA_LENGTH:
-        raise ValueError(
+        raise InputError(
             f"The VCF declares mtDNA contig {name!r} with length {length}, not "
             f"{MTDNA_LENGTH} (rCRS, NC_012920). Coordinates on another mtDNA reference, "
             "such as hg19 chrM (Yoruba, NC_001807, 16571 bp), are shifted against rCRS. "
@@ -697,7 +698,7 @@ def _ref(record: pysam.VariantRecord) -> str:
         ValueError: If the record has none (htslib parses a VCF line without REF)
     """
     if record.ref is None:
-        raise ValueError(f"VCF record at {record.chrom}:{record.pos} has no REF allele")
+        raise InputError(f"VCF record at {record.chrom}:{record.pos} has no REF allele")
     return record.ref
 
 

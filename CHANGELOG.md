@@ -75,8 +75,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   asking for a report, exit 1, not a Python traceback.
 - A FASTA record of more than 10,000,000 bases (a nuclear chromosome or genome given by mistake) is
   refused as it is read, without holding it in memory. The other records of the file are read.
-- An error inside eveHap while the tree loads, or in `evehap info`, is reported as an unexpected error
-  (exit 1), not as a bad tree (exit 3) or a bad file. Array rows on the mtDNA chromosome with a position
+- An error inside eveHap while the tree loads, while an input is read or classified, or in `evehap
+  info`, is reported as an unexpected error (exit 1) that asks for a report, not as a bad tree (exit 3) or
+  a bad file. Array rows on the mtDNA chromosome with a position
   that cannot be read are counted: `ARRAY_SKIPPED_ROWS` and a note on stderr.
 - Control and invisible characters in a file name or sample id are written escaped in TSV and text.
 - The validation scripts start and print `--help`. Their output and the Nextflow manifest named version 0.1.0;

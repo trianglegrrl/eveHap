@@ -58,3 +58,45 @@ def test_a_bad_file_in_info_is_still_said_plainly(tmp_path: Path) -> None:
     assert result.exit_code == 1
     assert "Error reading file" in result.stderr
     assert "unexpected" not in result.stderr
+
+
+# A plain ValueError was taken for a bad input wherever it came from, so a bug raising one
+# (int() of a bad string, a failed check) was reported as a problem with the user's file.
+# Only InputError, which the readers raise on purpose, is a bad input now.
+
+
+def _raise(error: Exception):  # type: ignore[no-untyped-def]
+    def raising(*args: object, **kwargs: object) -> None:
+        raise error
+
+    return raising
+
+
+@pytest.mark.parametrize(
+    "where", ["evehap.core.classifier.Classifier.classify", "evehap.inputs.get_adapter"]
+)
+def test_a_plain_value_error_is_an_unexpected_error(
+    monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    monkeypatch.setattr(where, _raise(ValueError("a bug")))
+    result = CliRunner().invoke(main, ["classify", RCRS_FASTA, "-q"])
+    assert result.exit_code == 1
+    assert "unexpected error ValueError: a bug" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "where", ["evehap.core.classifier.Classifier.classify", "evehap.inputs.get_adapter"]
+)
+def test_an_input_error_is_a_bad_input(monkeypatch: pytest.MonkeyPatch, where: str) -> None:
+    monkeypatch.setattr(where, _raise(InputError("the file is bad")))
+    result = CliRunner().invoke(main, ["classify", RCRS_FASTA, "-q"])
+    assert result.exit_code == 1
+    assert "the file is bad" in result.stderr
+    assert "unexpected" not in result.stderr
+
+
+def test_a_plain_value_error_in_info_is_unexpected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("evehap.cli._first_profile", _raise(ValueError("a bug")))
+    result = CliRunner().invoke(main, ["info", RCRS_FASTA])
+    assert result.exit_code == 1
+    assert "unexpected error ValueError: a bug" in result.stderr
