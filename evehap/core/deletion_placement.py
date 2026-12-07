@@ -6,8 +6,9 @@ way, so the sample cannot choose. Always crossing read M2a2's 8501-8502, written
 R, as 8502d with 8501R, the deletion on the node's own 8502G; never crossing left
 8281-8289d at 8272-8280 when a Y sat in the repeat (review-ff re-review).
 
-So each placement is compared with the states the tree's nodes carry at the positions
-where the placements differ, a code fitting any of its bases: a placement's misfit is
+So each placement is compared with the states the nodes of the sample's own branch carry
+(the classifier's, ``Classifier._place_deletions``) at the positions where the placements
+differ, a code fitting any of its bases: a placement's misfit is
 the fewest of those positions at which some node's state is not what it shows. The one
 placement with the least misfit is read; when several share it, the sample says nothing
 about those positions, which are left unobserved (the code is still reported). Nothing

@@ -8,7 +8,7 @@ error-free data.
 
 from dataclasses import replace
 from functools import partial
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from evehap.core.backoff import (
     ROOT_TOO_DISTANT,
@@ -22,7 +22,7 @@ from evehap.core.backoff import (
 )
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots
-from evehap.core.phylotree import Phylotree
+from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
 from evehap.core.reported import own_branch_evidence, placed_result, unplaced_result
 from evehap.core.root_damage import DAMAGE_SUSPECTED, damage_suspected
@@ -94,7 +94,7 @@ class Classifier:
         self._clusters: Optional[Tuple[Cluster, ...]] = None
         # Each node's states at bases and deletions, for placing a deletion beside an
         # ambiguity code; on first use
-        self._node_alleles: Optional[List[NodeAlleles]] = None
+        self._node_alleles: Optional[Dict[str, NodeAlleles]] = None
 
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
@@ -105,6 +105,8 @@ class Classifier:
         Returns:
             HaplogroupResult with classification details
         """
+        if profile.deletion_placements:
+            profile = self._place_deletions(profile)
         profile = self.read_in_tree_notation(profile)
         # Haplogrep's recurrent hotspot polys say nothing about the haplogroup (TASKS.md A20)
         profile, _ = exclude_hotspots(profile, self.phylotree.hotspot_polys)
@@ -122,22 +124,34 @@ class Classifier:
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:
         """``profile`` with a sequence the tree writes another way read in the tree's
-        notation (``evehap.core.tree_spellings``, TASKS.md A21), and a deletion beside an
-        ambiguity code where the tree's states place it (``evehap.core.deletion_placement``);
-        not changed itself."""
-        if profile.deletion_placements:
-            if self._node_alleles is None:
-                self._node_alleles = [
-                    node_alleles(self._scorer.expected_states(node))
-                    for node in self.phylotree.nodes.values()
-                ]
-            profile = place_deletions(profile, self._node_alleles, rcrs_sequence())
+        notation (``evehap.core.tree_spellings``, TASKS.md A21); not changed itself."""
         if self._clusters is None:
             nodes = self.phylotree.nodes.values()
             self._clusters = tree_clusters(
                 (self._scorer.expected_states(node) for node in nodes), rcrs_sequence()
             )
         return read_in_tree_notation(profile, self._clusters, rcrs_sequence())
+
+    def _place_deletions(self, profile: AlleleProfile) -> AlleleProfile:
+        """``profile`` with each deletion beside an ambiguity code read where the states
+        of the sample's own branch place it (``evehap.core.deletion_placement``): the
+        node called with the disputed positions unobserved, its ancestors and its
+        descendants. Every node's states would let another lineage's choose (review-ff
+        re-review: L0d2b1b*'s placed B5a1d*1's deletion on its 16261T); not changed
+        itself."""
+        reference = rcrs_sequence()
+        unplaced = place_deletions(profile, [], reference)
+        called = self.phylotree.get_haplogroup(self.classify(unplaced).haplogroup)
+        if called is None:
+            return unplaced
+        if self._node_alleles is None:
+            self._node_alleles = {
+                node.haplogroup: node_alleles(self._scorer.expected_states(node))
+                for node in self.phylotree.nodes.values()
+            }
+        branch = [*called.get_path_from_root(), *_descendants(called)]
+        nodes = [self._node_alleles[node.haplogroup] for node in branch]
+        return place_deletions(profile, nodes, reference)
 
     def _classify_kulczynski(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify using Kulczynski scoring, then back off to a supported node (TASKS.md A1).
@@ -229,3 +243,14 @@ def _no_data_warning(profile: AlleleProfile) -> str:
     """Why a profile with no data gets no call: a VCF says so in its own words, because
     a variant-only VCF with no called record is also what an rCRS-identical sample gives."""
     return "NO_CALLED_RECORDS" if profile.source_format == VCF_FORMAT else "NO_DATA"
+
+
+def _descendants(node: PhyloNode) -> List[PhyloNode]:
+    """Every node below ``node``."""
+    found: List[PhyloNode] = []
+    stack = list(node.children)
+    while stack:
+        child = stack.pop()
+        found.append(child)
+        stack.extend(child.children)
+    return found

@@ -68,6 +68,16 @@ def test_a_code_at_a_node_s_site_does_not_change_the_call(tmp_path: Path) -> Non
     assert "13708d" not in row["extra_mutations"]
 
 
+def test_a_state_of_another_lineage_does_not_place_the_deletion(tmp_path: Path) -> None:
+    """Delamb d54: B5a1d*1 (16261T, rCRS 16259-16262 CCCC) with 16260 deleted and 16261
+    written Y. The 3'-most placement (16262d, 16261C) fits L0d2b1b*'s states there, so
+    choosing among every node's read 16261T missing; only B5a1d*1's branch counts."""
+    row = _classify(tmp_path, _edited("B5a1d*1", {16260}, {16261: "Y"}))
+    assert row["haplogroup"] == "B5a1d*1"
+    assert _near(row["missing_mutations"] + row["extra_mutations"], 16255, 16265) == []
+    assert "HETEROPLASMY" in row["warnings"]
+
+
 def test_a_y_in_the_9bp_repeat_leaves_8281_8289d_where_the_tree_has_it(tmp_path: Path) -> None:
     """A2d1 (8281-8289d) with Y at 8272: not crossing read 8272-8280d (A2d1 -> A2d)."""
     row = _classify(tmp_path, _edited("A2d1", set(), {8272: "Y"}))
