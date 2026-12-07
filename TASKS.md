@@ -175,10 +175,17 @@ Made by the owner on 2026-12-07, accepting the lead's recommendations unless not
   exports are. Only a summary (haplogroup, counts, warnings) leaves it; the files and genotypes never go
   to the VM or into the repository.
 
-Open, for the owner (with the release go-aheads, at the end):
+- **1.0.0 is gated on A, B, C and G:** every wrong-results, crash and input-handling, validation and
+  honest-reporting task, plus the D and L tasks needed to publish. E, F, H, I and K go to 1.x unless one
+  blocks a gating task.
+- **0.1.2 is published (L13):** the owner added the PyPI trusted publisher (release.yml, environment
+  `pypi`); the failed v0.1.2 release run was rerun and uploaded the wheel and sdist with provenance.
+- **1.0.0 is relicensed to MIT (L3)**, after E1 ships the upstream notices.
+- **Author identities (L12): a `.mailmap` only, no history rewrite.** Published commits and the tags
+  PyPI was built from stay as they are.
 
-- **Which reduced list gates 1.0.0.** yallHap shipped 2.0.0 after a reduced list; the same choice applies
-  here once A is done.
+Still to be agreed with the owner at the end: the go-aheads to push, archive on Zenodo, tag, release and
+update bioconda.
 
 Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and input handling B;
 (3) reference data E; (4) validation C; (5) honest reporting G; (6) structure I and performance F;
