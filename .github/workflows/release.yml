@@ -86,6 +86,14 @@ jobs:
           python -m build
           twine check dist/*
 
+      # Unconditional, so a workflow_dispatch dry run catches a stale CITATION.cff too
+      - name: CITATION.cff is the package's version
+        run: |
+          package=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' evehap/__init__.py)
+          citation=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' CITATION.cff)
+          test -n "$package" && test "$package" = "$citation" || {
+            echo "evehap.__version__ is '$package' but CITATION.cff says '$citation'"; exit 1; }
+
       # Only a final release publishes: PEP 440 pre-releases (a, b, rc) and
       # dev releases do not; a local version (v1.0.0+local) is refused
       # (.github/scripts/release_tag.py, tested by tests/test_release_tag.py)

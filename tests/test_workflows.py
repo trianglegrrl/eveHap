@@ -162,3 +162,22 @@ def test_release_refuses_a_tag_that_is_not_on_main(tmp_path: Path) -> None:
     assert run(main).returncode == 0
     refused = run(side)
     assert refused.returncode == 1 and "is not on main" in refused.stdout
+
+
+def test_release_compares_citation_with_the_version_on_every_run(tmp_path: Path) -> None:
+    import subprocess
+
+    step = _release_step("build", "CITATION.cff is the package's version")
+    assert "if" not in step  # not only on tag refs: a dry run must catch it
+    (tmp_path / "evehap").mkdir()
+
+    def run(package: str, citation: str) -> subprocess.CompletedProcess:
+        (tmp_path / "evehap" / "__init__.py").write_text(f'"""x"""\n\n__version__ = "{package}"\n')
+        (tmp_path / "CITATION.cff").write_text(f'cff-version: 1.2.0\nversion: "{citation}"\n')
+        return subprocess.run(
+            ["bash", "-e", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True
+        )
+
+    assert run("1.0.0.dev0", "1.0.0.dev0").returncode == 0
+    stale = run("1.0.0", "1.0.0.dev0")
+    assert stale.returncode == 1 and "CITATION.cff says" in stale.stdout
