@@ -12,15 +12,19 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from evehap import __version__
+from evehap import __version__, cli
 from evehap.cli import main
+from evehap.exit_codes import EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
 from evehap.notice import bundled_sources
+from evehap.output import provenance
 from evehap.output.provenance import PROVENANCE_COLUMNS
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
 
 BAM = Path(__file__).parent / "fixtures" / "ERR1341839.chrM.bam"
-REFERENCE = Path(__file__).parents[1] / "evehap" / "data" / "reference" / "rCRS.fasta"
+DATA = Path(__file__).parents[1] / "evehap" / "data"
+REFERENCE = DATA / "reference" / "rCRS.fasta"
+TREE = DATA / "phylotree" / "tree-rcrs.xml"
 
 
 def _notice_sha256(name: str) -> str:
@@ -81,3 +85,51 @@ def test_tsv_has_the_same_values_on_every_row_failed_ones_too(tmp_path: Path) ->
     assert [r["status"] for r in rows] == ["ok", "error"]
     for row in rows:
         assert {name: row[name] for name in PROVENANCE_COLUMNS} == json_row["provenance"]
+
+
+def test_a_file_replaced_during_the_run_records_the_tree_that_was_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hashes are taken before any input is read, not after every one was."""
+    tree = tmp_path / "tree.xml"
+    tree.write_bytes(TREE.read_bytes())
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    real = cli.classify_inputs
+
+    def replace_tree_then_classify(*args, **kwargs):
+        tree.write_bytes(tree.read_bytes() + b"\n<!-- changed -->\n")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(cli, "classify_inputs", replace_tree_then_classify)
+    (row,) = _json_rows(str(hsd), "--tree", str(tree))
+    assert row["provenance"]["tree_sha256"] == _notice_sha256("phylotree/tree-rcrs.xml")
+
+
+def test_ctrl_c_while_hashing_exits_130_before_any_input_is_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hashing after classifying lost every finished row to a Ctrl-C."""
+    read: list = []
+
+    def interrupted(path):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(provenance, "file_sha256", interrupted)
+    monkeypatch.setattr(cli, "classify_inputs", lambda *a, **k: read.append(a))
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q"])
+    assert result.exit_code == EXIT_INTERRUPTED, result.output
+    assert read == []
+
+
+def test_a_file_that_cannot_be_hashed_exits_3(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unreadable(path):
+        raise PermissionError(13, "Permission denied", path)
+
+    monkeypatch.setattr(provenance, "file_sha256", unreadable)
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q"])
+    assert result.exit_code == EXIT_REFERENCE_DATA, result.output
+    assert "Permission denied" in result.stderr

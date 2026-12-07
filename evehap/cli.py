@@ -305,13 +305,6 @@ def classify(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
-    try:
-        classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
-    except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
-        run = Run([], "the tree", len(input_files))
-        _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
-    adapter_args = (reference_path, sample_id, include_filtered, bam_options)
-    run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
     options = (
         ("format", input_format),
         ("method", "kulczynski"),  # auto is the same
@@ -321,7 +314,16 @@ def classify(
         ("min_major_fraction", bam_options.get("min_major_fraction", MIN_MAJOR_ALLELE_FRACTION)),
         ("include_filtered", include_filtered),
     )
-    provenance = _provenance(tree, tree_type, reference, reference_path, options)
+    try:
+        # Hashed before anything is read, so the rows name the files as they were loaded
+        # and a Ctrl-C here loses no finished row (TASKS.md G5)
+        provenance = _provenance(tree, tree_type, reference, options)
+        classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
+    except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
+        run = Run([], "the tree", len(input_files))
+        _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
+    adapter_args = (reference_path, sample_id, include_filtered, bam_options)
+    run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
     named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
     _write_results(run._replace(results=named), len(input_files), output, output_format, quiet)
 
@@ -330,16 +332,21 @@ def _provenance(
     tree: Optional[str],
     tree_type: str,
     reference: Optional[str],
-    reference_path: str,
     options: Tuple[Tuple[str, object], ...],
 ) -> Provenance:
-    """The run's provenance (TASKS.md G5): the files ``_load_classifier`` read, hashed,
-    and ``options``."""
+    """The run's provenance (TASKS.md G5): the files ``_load_classifier`` reads, hashed,
+    and ``options``; exit 3, as for a file that cannot be loaded, if one cannot be read."""
     weights_file = Path(TREE_TYPES[tree_type]["weights"])
     weights_path = str(weights_file) if weights_file.exists() else None
     shown = reference_name(reference, BUNDLED_REFERENCE)
     tree_path = _tree_path(tree, tree_type)
-    return run_provenance(tree_path, weights_path, shown, reference_path, options)
+    reference_path = _reference_path(reference, tree_type)
+    try:
+        return run_provenance(tree_path, weights_path, shown, reference_path, options)
+    except OSError as e:
+        echo_traceback(e)
+        click.echo(f"Error reading {as_typed_line(str(e))}", err=True)
+        sys.exit(EXIT_REFERENCE_DATA)
 
 
 def _read_options(

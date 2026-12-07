@@ -419,7 +419,8 @@ disagree.
 The columns after `error` (in JSON, keys of the same names) count what the row rests on,
 then record what the run was made with. The counts are empty on a failed row; the
 provenance columns are filled on every row, so rows merged from several runs keep theirs.
-In JSON the provenance fields are an object under `provenance`.
+In JSON the provenance fields are an object under `provenance`. The files are hashed once,
+before any input is read; a file that cannot be read stops the run with exit code 3.
 
 | Field | Meaning |
 |-------|---------|
