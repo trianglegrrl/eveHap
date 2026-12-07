@@ -252,7 +252,7 @@ def main(debug: bool) -> None:
     type=click.IntRange(min=1),
     default=5,
     show_default=True,
-    help="Number of alternatives to report",
+    help="Currently has no effect: the list of alternatives is fixed (tracked as H5)",
 )
 @click.option(
     "--sample-id",
