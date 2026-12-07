@@ -13,7 +13,7 @@ from typing import Any
 
 import click
 
-from evehap.exit_codes import EXIT_BROKEN_PIPE
+from evehap.exit_codes import EXIT_BROKEN_PIPE, EXIT_INTERRUPTED
 
 #: The ``evehap`` option that shows tracebacks
 DEBUG_OPTION = "--debug"
@@ -37,7 +37,10 @@ def echo_traceback(error: BaseException) -> None:
 class DebugGroup(click.Group):
     """The ``evehap`` group: an exception no command handled is one line on stderr, exit
     1 (click's own error), unless ``--debug`` lets it through with its traceback. Output
-    piped into a reader that stopped (BrokenPipeError) ends quietly, EXIT_BROKEN_PIPE."""
+    piped into a reader that stopped (BrokenPipeError) ends quietly, EXIT_BROKEN_PIPE;
+    Ctrl-C in a command that does not handle it itself (``classify`` and ``download`` write
+    what they finished first) says so and exits EXIT_INTERRUPTED, not click's "Aborted!"
+    and 1."""
 
     def invoke(self, ctx: click.Context) -> Any:
         """Run the command; turn an unexpected exception into a ClickException."""
@@ -45,6 +48,9 @@ class DebugGroup(click.Group):
             return super().invoke(ctx)
         except (click.ClickException, click.exceptions.Exit, click.Abort):
             raise
+        except KeyboardInterrupt:  # a command without its own handling (info, damage)
+            click.echo("\nInterrupted", err=True)
+            sys.exit(EXIT_INTERRUPTED)
         except BrokenPipeError:  # the reader stopped (| head): not an error of ours
             _silence_stdout()
             sys.exit(EXIT_BROKEN_PIPE)

@@ -114,7 +114,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   by one. JSON has the same keys. Text has `Input:`, `Tree:`, `Status:` and `Error:` lines.
 - Exit codes are documented in `classify --help`: 0 when every input and sample was classified (`NA`
   counts), 1 when any was not, 2 for a usage error, 3 when the tree or reference cannot be read, 130
-  after Ctrl-C. Rows finished before Ctrl-C are written, also when Ctrl-C comes while the tree loads.
+  after Ctrl-C. Rows finished before Ctrl-C are written, also when Ctrl-C comes while the tree loads. Ctrl-C in `info` and
+  `damage` also exits 130.
 - Confidence prints to three decimals in every format, and `quality` is read from that printed value.
   Text no longer prints a percentage. Coverage prints to five decimals and mean depth to two decimals
   rounded down. A mean depth of 0 prints as `0.00`; an empty field now means "not measured".

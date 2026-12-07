@@ -21,6 +21,8 @@ from evehap.exit_codes import EXIT_INTERRUPTED
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
 
+BAM = Path(__file__).parent / "fixtures" / "ERR1341839.chrM.bam"
+
 NODES = ["H1", "J1c2", "U5b1", "L3"]
 
 
@@ -127,3 +129,24 @@ def test_an_interrupt_while_the_tree_loads_exits_130(
     assert result.exit_code == EXIT_INTERRUPTED
     assert json.loads(result.stdout) == []
     assert "Interrupted while reading the tree: 4 of 4 inputs not finished" in result.stderr
+
+
+# Review of B6: Ctrl-C in ``info`` or ``damage`` was click's "Aborted!", exit 1; it now
+# exits 130 as ``classify`` and ``download`` do.
+
+
+def _interrupt(*args: object, **kwargs: object) -> None:
+    raise KeyboardInterrupt
+
+
+@pytest.mark.parametrize(
+    ("command", "where"),
+    [("info", "evehap.cli.get_adapter"), ("damage", "evehap.cli.measure_libraries")],
+)
+def test_ctrl_c_in_info_and_damage_exits_130(
+    monkeypatch: pytest.MonkeyPatch, command: str, where: str
+) -> None:
+    monkeypatch.setattr(where, _interrupt)
+    result = CliRunner().invoke(main, [command, str(BAM)])
+    assert result.exit_code == EXIT_INTERRUPTED, result.output
+    assert "Interrupted" in result.stderr and "Aborted" not in result.stderr
