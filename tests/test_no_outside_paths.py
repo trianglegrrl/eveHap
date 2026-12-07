@@ -13,8 +13,8 @@ from pathlib import Path
 
 TESTS_DIR = Path(__file__).parent
 REPOSITORY = TESTS_DIR.parent
-#: Python sources scanned: the tests and the repository's scripts
-SCANNED = (TESTS_DIR, REPOSITORY / "scripts")
+#: Python sources scanned: the tests, the repository's scripts and its validation runners
+SCANNED = (TESTS_DIR, REPOSITORY / "scripts", REPOSITORY / "validation")
 #: Hidden directories scanned for YAML (others hold tool state or a virtualenv)
 SCANNED_HIDDEN = frozenset({".github"})
 

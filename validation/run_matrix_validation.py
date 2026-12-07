@@ -16,6 +16,7 @@ Usage:
 import argparse
 import json
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -50,9 +51,13 @@ from evehap.core.phylotree import Phylotree
 # Constants
 VALIDATION_ROOT = Path(__file__).parent
 EVEHAP_ROOT = VALIDATION_ROOT.parent
+#: The validation data sets, in a data directory beside the repository (as the integration
+#: tests and validation/config.yaml expect)
+DATA_DIR = EVEHAP_ROOT.parent / "data"
 
 # Haplogrep3 configuration
-HAPLOGREP3_CMD = "/home/a/anaconda3/envs/haplogrep3/bin/haplogrep3"
+#: Haplogrep3 on PATH, or None when it is not installed
+HAPLOGREP3_CMD = shutil.which("haplogrep3")
 HAPLOGREP3_TREES = {
     "rcrs": "phylotree-fu-rcrs@1.2",
     "rsrs": "phylotree-rsrs@17.0",  # Fixed: use 17.0 (available version)
@@ -64,9 +69,9 @@ MITOLEAF_TREE_PATH = EVEHAP_ROOT / "data" / "phylotree" / "mitoleaf" / "tree.jso
 MITOLEAF_REFERENCE_PATH = EVEHAP_ROOT / "data" / "reference" / "rCRS.fasta"
 
 # Ground truth file paths
-AADR_GROUND_TRUTH = Path("/home/a/mtdna_poc/data/aadr_ground_truth.csv")
-KG_GROUND_TRUTH = Path("/home/a/mtdna_poc/data/haplogroups/1kg_haplogroups_simple.csv")
-HGDP_GROUND_TRUTH = Path("/home/a/mtdna_poc/data/hgdp/haplogroups/haplogroups.csv")
+AADR_GROUND_TRUTH = DATA_DIR / "aadr_ground_truth.csv"
+KG_GROUND_TRUTH = DATA_DIR / "haplogroups/1kg_haplogroups_simple.csv"
+HGDP_GROUND_TRUTH = DATA_DIR / "hgdp/haplogroups/haplogroups.csv"
 
 
 def load_ground_truth() -> Dict[str, str]:
@@ -207,7 +212,7 @@ def run_haplogrep3(variants: List[str], tree_type: str) -> Optional[str]:
     Returns:
         Haplogroup called by Haplogrep3, or None on error
     """
-    if not Path(HAPLOGREP3_CMD).exists():
+    if HAPLOGREP3_CMD is None:
         return None
 
     tree = HAPLOGREP3_TREES.get(tree_type)
@@ -1176,32 +1181,32 @@ Examples:
 
     # RSRS-only validation with AADR data
     python -m validation.run_matrix_validation --formats bam hsd --tree-types rsrs \\
-        --bam-dir-rsrs /home/a/mtdna_poc/data/aadr_bams_rsrs
+        --bam-dir-rsrs ../data/aadr_bams_rsrs
         """,
     )
     # rCRS data sources
     parser.add_argument(
         "--vcf", "-v",
         type=str,
-        default="/home/a/mtdna_poc/data/raw/1kg_chrMT.vcf.gz",
+        default=str(DATA_DIR / "raw/1kg_chrMT.vcf.gz"),
         help="Path to VCF file for rCRS (can be multi-sample VCF or directory)",
     )
     parser.add_argument(
         "--bam-dir", "-b",
         type=str,
-        default="/home/a/mtdna_poc/data/aadr_bams",
+        default=str(DATA_DIR / "aadr_bams"),
         help="Directory containing rCRS-aligned BAM files",
     )
     parser.add_argument(
         "--hsd-dir",
         type=str,
-        default="/home/a/mtdna_poc/data/aadr_bams_hsd",
+        default=str(DATA_DIR / "aadr_bams_hsd"),
         help="Directory containing rCRS HSD files",
     )
     parser.add_argument(
         "--fasta-dir",
         type=str,
-        default="/home/a/mtdna_poc/data/aadr_bams_fasta",
+        default=str(DATA_DIR / "aadr_bams_fasta"),
         help="Directory containing rCRS FASTA files",
     )
 
@@ -1209,25 +1214,25 @@ Examples:
     parser.add_argument(
         "--vcf-rsrs",
         type=str,
-        default="/home/a/mtdna_poc/data/aadr_bams_rsrs_vcf",
+        default=str(DATA_DIR / "aadr_bams_rsrs_vcf"),
         help="Path to VCF file/dir for RSRS-aligned data",
     )
     parser.add_argument(
         "--bam-dir-rsrs",
         type=str,
-        default="/home/a/mtdna_poc/data/aadr_bams_rsrs",
+        default=str(DATA_DIR / "aadr_bams_rsrs"),
         help="Directory containing RSRS-aligned BAM files",
     )
     parser.add_argument(
         "--hsd-dir-rsrs",
         type=str,
-        default="/home/a/mtdna_poc/data/aadr_bams_rsrs_hsd",
+        default=str(DATA_DIR / "aadr_bams_rsrs_hsd"),
         help="Directory containing RSRS HSD files",
     )
     parser.add_argument(
         "--fasta-dir-rsrs",
         type=str,
-        default="/home/a/mtdna_poc/data/aadr_bams_rsrs_fasta",
+        default=str(DATA_DIR / "aadr_bams_rsrs_fasta"),
         help="Directory containing RSRS FASTA files",
     )
 
@@ -1235,25 +1240,25 @@ Examples:
     parser.add_argument(
         "--hgdp-dir",
         type=str,
-        default="/home/a/mtdna_poc/data/hgdp/bams",
+        default=str(DATA_DIR / "hgdp/bams"),
         help="Directory containing HGDP BAM files (rCRS only)",
     )
     parser.add_argument(
         "--hgdp-vcf",
         type=str,
-        default="/home/a/mtdna_poc/data/hgdp/vcfs/hgdp_chrM.vcf.gz",
+        default=str(DATA_DIR / "hgdp/vcfs/hgdp_chrM.vcf.gz"),
         help="Path to HGDP merged VCF file (rCRS only)",
     )
     parser.add_argument(
         "--hgdp-hsd-dir",
         type=str,
-        default="/home/a/mtdna_poc/data/hgdp/hsd",
+        default=str(DATA_DIR / "hgdp/hsd"),
         help="Directory containing HGDP HSD files (rCRS only)",
     )
     parser.add_argument(
         "--hgdp-fasta-dir",
         type=str,
-        default="/home/a/mtdna_poc/data/hgdp/fasta",
+        default=str(DATA_DIR / "hgdp/fasta"),
         help="Directory containing HGDP FASTA files (rCRS only)",
     )
     parser.add_argument(
@@ -1265,19 +1270,19 @@ Examples:
     parser.add_argument(
         "--aadr-vcf-dir",
         type=str,
-        default="/home/a/mtdna_poc/data/aadr_bams_vcf",
+        default=str(DATA_DIR / "aadr_bams_vcf"),
         help="Directory containing AADR VCF files (rCRS-aligned)",
     )
     parser.add_argument(
         "--aadr-vcf-dir-rsrs",
         type=str,
-        default="/home/a/mtdna_poc/data/aadr_bams_rsrs_vcf",
+        default=str(DATA_DIR / "aadr_bams_rsrs_vcf"),
         help="Directory containing AADR VCF files (RSRS-aligned)",
     )
     parser.add_argument(
         "--microarray-dir", "-m",
         type=str,
-        default="/home/a/mtdna_poc/data/23andme",
+        default=str(DATA_DIR / "23andme"),
         help="Directory containing 23andMe files (rCRS only)",
     )
 
@@ -1342,14 +1347,14 @@ Examples:
     parser.add_argument(
         "--1kg-hsd-dir",
         type=str,
-        default="/home/a/mtdna_poc/data/1kg_hsd",
+        default=str(DATA_DIR / "1kg_hsd"),
         dest="kg_hsd_dir",
         help="Directory containing 1KG HSD files",
     )
     parser.add_argument(
         "--1kg-fasta-dir",
         type=str,
-        default="/home/a/mtdna_poc/data/1kg_fasta",
+        default=str(DATA_DIR / "1kg_fasta"),
         dest="kg_fasta_dir",
         help="Directory containing 1KG FASTA files",
     )
