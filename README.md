@@ -438,6 +438,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `FRAGMENT_ENDS_ONLY` | No base of the FASTA record was far enough from its ends to be read: a fragment's ends are not read up to the first 40 bases in a row aligned without a gap (their alignment is uncertain), so nothing was left to classify. |
 | `BACKED_OFF` | The best-scoring haplogroup's own defining sites were not observed (or were tied with other branches); the call is the deepest ancestor the data supports. |
 | `HSD_NO_RANGE` | The HSD line gives no range: only its listed polymorphisms are read as observed. |
+| `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped; stderr says how many. |
 | `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
 | `ROOT_ASSUMED` | The tree has no node equal to the RSRS, so it was rooted at its top node; ancestors and back-off follow the file's own rooting. |

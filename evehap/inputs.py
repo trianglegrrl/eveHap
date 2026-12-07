@@ -23,6 +23,7 @@ from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import CANNOT_TELL, fit_library
 from evehap.core.profile import AlleleProfile
 from evehap.debug import echo_traceback
+from evehap.errors import InputError
 from evehap.formats import SAM, UNKNOWN, detect_format
 from evehap.output.result import HaplogroupResult, as_typed_line, format_confidence
 
@@ -92,7 +93,7 @@ def get_adapter(
     elif format_name == "microarray":
         return MicroarrayAdapter()
     elif format_name == SAM:
-        raise ValueError(SAM_REFUSAL)
+        raise InputError(SAM_REFUSAL)
     else:
         raise ValueError(f"Unknown format: {format_name}")
 

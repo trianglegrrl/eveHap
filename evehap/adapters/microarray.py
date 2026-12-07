@@ -13,14 +13,20 @@ File Formats:
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional
 
-from evehap.adapters.base import InputAdapter
+from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
+
+#: Warning: rows on the mtDNA chromosome whose position is not a number or lies outside
+#: 1-16569 were skipped (TASKS.md B10)
+ARRAY_SKIPPED_ROWS = "ARRAY_SKIPPED_ROWS"
+#: Profile metadata key: how many such rows were skipped
+SKIPPED_ROWS_KEY = "array_skipped_rows"
 
 
 class MicroarrayAdapter(InputAdapter):
@@ -165,6 +171,23 @@ class MicroarrayAdapter(InputAdapter):
 
         return profile
 
+    def extract_profiles(
+        self, file_path: str, damage_filter: Optional["DamageFilter"] = None
+    ) -> Iterator[SampleProfile]:
+        """The file's one sample, with a note on stderr of how many mtDNA rows were
+        skipped (ARRAY_SKIPPED_ROWS)."""
+        profile = self.extract_profile(file_path, damage_filter=damage_filter)
+        skipped = profile.metadata.get(SKIPPED_ROWS_KEY, 0)
+        notes = (
+            (
+                f"{file_path}: {skipped} mtDNA rows skipped: position not a number or "
+                f"outside 1-{MTDNA_LENGTH}",
+            )
+            if skipped
+            else ()
+        )
+        yield SampleProfile(profile.sample_id, profile, notes=notes)
+
     def _parse_23andme(self, file_path: str, profile: AlleleProfile) -> None:
         """Parse 23andMe format file.
 
@@ -192,6 +215,7 @@ class MicroarrayAdapter(InputAdapter):
                 if not line.startswith("#"):
                     break
 
+        skipped = 0
         with open(file_path, encoding="utf-8", errors="ignore") as f:
             for line in f:
                 line = line.strip()
@@ -215,16 +239,13 @@ class MicroarrayAdapter(InputAdapter):
                 if self.rsid_only and not rsid.startswith("rs"):
                     continue
 
-                try:
-                    position = int(pos_str)
-                except ValueError:
-                    continue
-
+                position = _position(pos_str)
                 # Apply coordinate adjustment for build 36/37 to rCRS
                 # Position > 310 in build 36/37 are offset by +1 from rCRS
-                if is_build36 and position > 310:
+                if position is not None and is_build36 and position > 310:
                     position = position - 1
-                if not 1 <= position <= MTDNA_LENGTH:
+                if position is None or not 1 <= position <= MTDNA_LENGTH:
+                    skipped += 1
                     continue
 
                 # Parse genotype
@@ -235,6 +256,7 @@ class MicroarrayAdapter(InputAdapter):
                 # For mtDNA, genotype is typically a single base
                 # (haploid) but can be two bases if heteroplasmic
                 self._add_genotype(profile, position, list(genotype))
+        _note_skipped(profile, skipped)
 
     def _parse_ancestry(self, file_path: str, profile: AlleleProfile) -> None:
         """Parse AncestryDNA format file.
@@ -246,6 +268,7 @@ class MicroarrayAdapter(InputAdapter):
             file_path: Path to file
             profile: AlleleProfile to add observations to
         """
+        skipped = 0
         with open(file_path, encoding="utf-8", errors="ignore") as f:
             for line in f:
                 line = line.strip()
@@ -268,11 +291,9 @@ class MicroarrayAdapter(InputAdapter):
                 if chrom != "26":
                     continue
 
-                try:
-                    position = int(pos_str)
-                except ValueError:
-                    continue
-                if not 1 <= position <= MTDNA_LENGTH:
+                position = _position(pos_str)
+                if position is None or not 1 <= position <= MTDNA_LENGTH:
+                    skipped += 1
                     continue
 
                 # Parse alleles
@@ -280,6 +301,7 @@ class MicroarrayAdapter(InputAdapter):
                 allele2 = allele2.strip().upper()
 
                 self._add_genotype(profile, position, [allele1, allele2])
+        _note_skipped(profile, skipped)
 
     def _add_genotype(self, profile: AlleleProfile, position: int, calls: List[str]) -> None:
         """Add one position's genotype calls (single bases; others are ignored).
@@ -307,3 +329,18 @@ class MicroarrayAdapter(InputAdapter):
             profile.add_heteroplasmic_site(obs, [position])
         else:
             profile.add_observation(obs)
+
+
+def _position(text: str) -> Optional[int]:
+    """A row's position, or None if it is not a whole number."""
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+def _note_skipped(profile: AlleleProfile, skipped: int) -> None:
+    """Record on ``profile`` that ``skipped`` mtDNA rows could not be read, if any."""
+    if skipped:
+        profile.metadata[SKIPPED_ROWS_KEY] = skipped
+        profile.input_warnings.append(ARRAY_SKIPPED_ROWS)

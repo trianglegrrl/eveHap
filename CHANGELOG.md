@@ -75,6 +75,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   asking for a report, exit 1, not a Python traceback.
 - A FASTA record of more than 10,000,000 bases (a nuclear chromosome or genome given by mistake) is
   refused as it is read, without holding it in memory. The other records of the file are read.
+- An error inside eveHap while the tree loads, or in `evehap info`, is reported as an unexpected error
+  (exit 1), not as a bad tree (exit 3) or a bad file. Array rows on the mtDNA chromosome with a position
+  that cannot be read are counted: `ARRAY_SKIPPED_ROWS` and a note on stderr.
 - Control and invisible characters in a file name or sample id are written escaped in TSV and text.
 - The validation scripts start and print `--help`. Their output and the Nextflow manifest named version 0.1.0;
   they now report the package's version.
@@ -105,7 +108,7 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   by one. JSON has the same keys. Text has `Input:`, `Tree:`, `Status:` and `Error:` lines.
 - Exit codes are documented in `classify --help`: 0 when every input and sample was classified (`NA`
   counts), 1 when any was not, 2 for a usage error, 3 when the tree or reference cannot be read, 130
-  after Ctrl-C. Rows finished before Ctrl-C are written. Ctrl-C while the tree loads still exits 1.
+  after Ctrl-C. Rows finished before Ctrl-C are written, also when Ctrl-C comes while the tree loads.
 - Confidence prints to three decimals in every format, and `quality` is read from that printed value.
   Text no longer prints a percentage. Coverage prints to five decimals and mean depth to two decimals
   rounded down. A mean depth of 0 prints as `0.00`; an empty field now means "not measured".

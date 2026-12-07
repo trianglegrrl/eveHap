@@ -683,6 +683,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `release.yml` classifies a FASTA and a BAM from the built wheel with its data read-only. Left: the CI truth
   test on the installed wheel (K3); `weights.py` still falls back to a repo-root `data/` and returns `{}` for
   a missing file (A17).
+  _Progress (errs19, 2026-12-07):_ rechecked: no reader but `weights.py` looks outside the package (`inputs`,
+  `cli`, `bam`, `roots`, `notice` read `evehap/data/` beside their module); the BAM contig is matched by
+  length and M5, not name (B16, and B9 for a contig of another name). Left: K3 (1.x) and the `weights.py`
+  fallback, removed on wrong18.
 - [x] **B2** A read-only install cannot run _(SR, PD; reviewer-verified)_  
   `pyproject.toml:61-66`: `rCRS.fasta.fai` is not packaged; pysam writes it into site-packages on first
   use, and fails with "Permission denied" in a container or shared environment. Fix: read the 16.5 kb
@@ -741,7 +745,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   10,000,000 bases; an mtDNA genome has 16,569 ... not read", the other records read
   (`test_fasta_record_size.py`). A nuclear chromosome or genome FASTA no longer fills memory before it is
   refused. Left: the alignment itself is uncapped (F1, 1.x).
-- [ ] **B6** Exit codes do not separate success from failure _(SR, PD, AI; reviewer-verified)_  
+- [x] **B6** Exit codes do not separate success from failure _(SR, PD, AI; reviewer-verified)_  
   `cli.py:355-357, 376-383, 460-461`: partial failure exits 0 with no row for the failed input; `info` on
   an unreadable file exits 0; a garbage HSD and an empty tree give `unknown`, exit 0; per-file reasons
   vanish under `-q`. Fix: documented codes (0, 1 any input failed, 2 usage, 3 reference data, 130), a row
@@ -764,6 +768,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Note 2026-12-04 (b-inputs-fix, item 7):_ the whole-file failure row moved its path from
   `sample_id` to the new `input` column; a tree that loads with only the "root cannot be verified"
   warning exits 0 when its inputs are classified (pinned by a test).
+  _Progress (errs19, 2026-12-07):_ done. Ctrl-C while the tree loads already wrote no rows, said
+  "Interrupted while reading the tree" and exited 130 (`test_interrupt.py`); the CHANGELOG line saying it
+  exits 1 is corrected. Typed exceptions: the CLI's tree and `info` catches take only the errors a bad file
+  raises (this commit, B10); an exception no command handles is one line and exit 1 (`evehap --debug` for
+  the traceback, B12). The per-file and per-sample boundaries stay (B3).
 - [x] **B7** Output-path errors give a traceback after the work is done _(SR, PD; reviewer-verified)_  
   `cli.py:387-389`: a missing directory or a directory as `-o` raises after classification; existing files
   are replaced without notice; the write is not atomic and has no trailing newline. Fix: validate first,
@@ -799,6 +808,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Broad `except` at `cli.py:316, 328, 376, 460, 504, 712`, `bam.py:178, 447`, `vcf.py:235`,
   `microarray.py:103`, `damage.py:294, 341`, `phylotree.py:292, 396`, `hsd.py:262`. A2, A8, A14 and B1 are
   instances. Fix: a small exception hierarchy; count and report anything skipped on purpose.
+  _Progress (errs19, 2026-12-07):_ `evehap/errors.py`: `EveHapError` and `InputError` (a ValueError, so the
+  per-file and per-sample catches still read it as a bad input); the contig refusal and the SAM refusal raise
+  it. `classify`'s tree load catches `TREE_INFO_ERRORS` and `info` catches `FILE_ERRORS`, not `Exception`: a
+  bug there is an unexpected error (exit 1, `--debug` for the traceback), not "a bad tree" (exit 3) or "a bad
+  file". The broad catches left are the per-file and per-sample boundaries of B3, which report anything but a
+  bad input as "unexpected error <Type>". Array rows on the mtDNA chromosome with a position that is not a
+  number or outside 1-16569 were dropped silently: now counted, `ARRAY_SKIPPED_ROWS` and a stderr note with
+  the count (`test_error_types.py`, `test_microarray_skipped_rows.py`). The other narrow catches were read:
+  each records what it skipped (HSD_SKIPPED_POLYS, VCF filtered and out-of-range counts) or falls back to
+  data it then reads anyway (BAM coverage estimate, `--reference` already checked by the CLI). Left: 89
+  `raise ValueError` refusals in the package are not yet `InputError`, so a ValueError from a bug still
+  reads as a bad input; once they are, `INPUT_ERRORS` and `FILE_ERRORS` can become `InputError` and
+  `OSError` only.
 - [x] **B11** BAM sample id comes from the file name _(PD, AI; reviewer-verified)_  
   `bam.py:116-121`: `@RG SM` is ignored. Fix: use `SM`, fall back to the stem.
   _Progress (errs19, 2026-12-07):_ done (this commit). A BAM or CRAM whose read groups name one sample

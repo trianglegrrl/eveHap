@@ -31,6 +31,7 @@ from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENC
 from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
+    FILE_ERRORS,
     LIBRARY_MISMATCH,
     SINGLE_SAMPLE_FORMATS,
     Run,
@@ -89,10 +90,11 @@ DEFAULT_TREE_TYPE = "rcrs"
 #: Added to the error of a tree that is not JSON and cannot be read
 TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
 
-#: What reading an XML tree for ``info`` raises for a file that is not one: load_xml
-#: says what is wrong as a ValueError (not XML, another root, a bad name or poly); a
-#: KeyError or OSError from a file it cannot otherwise read; RecursionError from nodes
-#: nested deeper than Python's recursion goes
+#: What loading a tree (``classify``, ``info``) raises for a file that is not one:
+#: load_xml and the JSON reader say what is wrong as a ValueError (not XML or JSON,
+#: another root or shape, a bad name or poly); a KeyError or OSError from a file it
+#: cannot otherwise read; RecursionError from nodes nested deeper than Python's
+#: recursion goes
 TREE_INFO_ERRORS = (ValueError, KeyError, OSError, RecursionError)
 #: What ``info`` says of a tree nested deeper than Python's recursion goes
 TOO_DEEP = "the tree is nested too deeply to read"
@@ -389,9 +391,9 @@ def _load_phylotree(
             )
             click.echo(f"Using reference: {as_typed_line(Path(reference_path).name)}", err=True)
             click.echo(tree_line, err=True)
-    except Exception as e:  # boundary (B10): any tree that fails to load exits 3, and the
-        # parsers raise many types for a bad file (ParseError, ValueError, KeyError); a
-        # JSON tree's shape is checked first (core/mitoleaf_json.py)
+    except TREE_INFO_ERRORS as e:  # a bad tree exits 3 (B10); the parsers say what is
+        # wrong as ValueError, a JSON tree's shape is checked first (core/mitoleaf_json.py);
+        # anything else is a bug, reported as an unexpected error (evehap.debug)
         echo_traceback(e)
         hint = "" if tree_path.lower().endswith(".json") else f"; {TREE_FORMATS_HINT}"
         reason = as_typed_line(f"{tree_path}: {e}")
@@ -575,8 +577,8 @@ def info(input_file: str, reference: Optional[str]) -> None:
         variants = profile.get_variants()
         click.echo(f"Variants from reference: {len(variants)}")
 
-    except Exception as e:  # boundary (B10), as classify's per-file catch: any file that
-        # fails to read exits 1 with its reason, not a traceback
+    except FILE_ERRORS as e:  # a file that cannot be read exits 1 with its reason (B10);
+        # anything else is a bug, reported as an unexpected error (evehap.debug)
         echo_traceback(e)
         click.echo(f"Error reading file: {as_typed_line(str(e))}", err=True)
         sys.exit(EXIT_INPUT_FAILED)

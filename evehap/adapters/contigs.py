@@ -9,6 +9,7 @@ length.
 from typing import List, Mapping, Optional
 
 from evehap.core.profile import MTDNA_LENGTH
+from evehap.errors import InputError
 
 #: mtDNA contig names, in the order tried
 MTDNA_CONTIGS = ("chrM", "MT", "chrMT", "M", "NC_012920.1", "NC_012920", "rCRS")
@@ -37,11 +38,11 @@ def mtdna_candidates(
     return of_rcrs_length if len(of_rcrs_length) == 1 else []
 
 
-def no_mtdna_contig(path: str, contigs: List[str]) -> ValueError:
+def no_mtdna_contig(path: str, contigs: List[str]) -> InputError:
     """The error for a header with no mtDNA contig, naming the file and its contigs."""
     shown = contigs[:CONTIGS_SHOWN]
     more = ", ..." if len(contigs) > CONTIGS_SHOWN else ""
-    return ValueError(
+    return InputError(
         f"{path}: no mtDNA contig: none of its contigs ({', '.join(shown)}{more}) is named "
         f"{', '.join(MTDNA_CONTIGS)}, and not exactly one is {MTDNA_LENGTH:,} bp long"
     )
