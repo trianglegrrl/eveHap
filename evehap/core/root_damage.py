@@ -11,13 +11,11 @@ most differences are the changes damage makes, C>T and G>A against the root's ba
 from typing import Callable, Dict, List, Optional, Tuple
 
 from evehap.core.polys import split_insertion_key
-from evehap.core.profile import DAMAGE_FILTERED, AlleleProfile
+from evehap.core.profile import DAMAGE_FILTERED, READS_FORMAT, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
 #: Warning code: refused as too far from the root, and most differences look like damage
 DAMAGE_SUSPECTED = "DAMAGE_SUSPECTED"
-#: source_format of profiles read from BAM or CRAM reads (BAMAdapter.format_name)
-READS_FORMAT = "BAM"
 #: The changes deamination makes on either strand: C>T, and G>A on the other strand
 DAMAGE_CHANGES = frozenset({("C", "T"), ("G", "A")})
 #: Share of a sample's differences from the root that must be damage changes. Simulated

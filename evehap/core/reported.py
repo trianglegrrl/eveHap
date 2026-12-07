@@ -29,6 +29,7 @@ from evehap.core.backoff import (
     State,
     Weak,
     branch_evidence,
+    branch_of,
     branch_outcomes,
 )
 from evehap.core.phylotree import PhyloNode, Phylotree
@@ -94,9 +95,7 @@ def own_branch_evidence(
 ) -> BranchEvidence:
     """Evidence on the branch from ``name``'s parent to ``name`` (the root's branch is its
     difference from rCRS), as the back-off judged it."""
-    parent = parents[name]
-    before = expected(tree.nodes[parent]) if parent is not None else set()
-    return branch_evidence(expected(tree.nodes[name]), before, carries, weak)
+    return branch_evidence(*branch_of(tree, parents, expected, name), carries, weak)
 
 
 def supported_only_at_hotspots(
@@ -110,12 +109,11 @@ def supported_only_at_hotspots(
     """Whether some state of ``name``'s own branch is observed as expected, and every such
     state is one the tree changes on at least HOTSPOT_BRANCHES branches (``recurrence``,
     ``branch_recurrence``)."""
-    parent = parents[name]
-    before = expected(tree.nodes[parent]) if parent is not None else set()
+    own, before = branch_of(tree, parents, expected, name)
     carries, weak = observed
     supporting = [
         change
-        for outcome, _, change in branch_outcomes(expected(tree.nodes[name]), before, carries, weak)
+        for outcome, _, change in branch_outcomes(own, before, carries, weak)
         if outcome is True
     ]
     return bool(supporting) and all(recurrence.get(c, 0) >= HOTSPOT_BRANCHES for c in supporting)

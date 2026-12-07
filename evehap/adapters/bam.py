@@ -42,6 +42,7 @@ from evehap.core.profile import (
     DAMAGE_FILTERED,
     DAMAGE_MASKED_BASES,
     MTDNA_LENGTH,
+    READS_FORMAT,
     AlleleObservation,
     AlleleProfile,
 )
@@ -305,7 +306,7 @@ class BAMAdapter(InputAdapter):
     @property
     def format_name(self) -> str:
         """Return format name."""
-        return "BAM"
+        return READS_FORMAT
 
     def extract_profile(
         self,

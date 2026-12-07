@@ -23,14 +23,19 @@ from evehap.core.backoff import (
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
+from evehap.core.profile import (
+    DAMAGE_FILTERED,
+    DAMAGE_MASKED_BASES,
+    READS_FORMAT,
+    AlleleProfile,
+)
 from evehap.core.reported import (
     own_branch_evidence,
     placed_result,
     supported_only_at_hotspots,
     unplaced_result,
 )
-from evehap.core.root_damage import DAMAGE_SUSPECTED, READS_FORMAT, damage_suspected
+from evehap.core.root_damage import DAMAGE_SUSPECTED, damage_suspected
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
 from evehap.core.tree_spellings import Cluster, read_in_tree_notation, tree_clusters

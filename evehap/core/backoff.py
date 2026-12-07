@@ -412,7 +412,7 @@ def branch_recurrence(
     there) for every state a branch adds or drops, as ``branch_outcomes`` names the change."""
     counts: Dict[State, int] = {}
     for name in parents:
-        own, before = _branch_of(tree, parents, expected, name)
+        own, before = branch_of(tree, parents, expected, name)
         for _, _, change in branch_outcomes(own, before, lambda pos, key: None, None):
             counts[change] = counts.get(change, 0) + 1
     return MappingProxyType(counts)
@@ -511,9 +511,7 @@ def branch_keeping(
     ``name``), or None for a state at a hotspot poly (in the branch's or the parent's
     state), which can never confirm anything: those polys are left out of every sample
     (TASKS.md A20)."""
-    own = expected(tree.nodes[name])
-    parent = parents[name]
-    before = expected(tree.nodes[parent]) if parent is not None else set()
+    own, before = branch_of(tree, parents, expected, name)
     added, dropped = branch_states(own, before)
     hotspots = frozenset(tree.hotspot_polys)
     below = [expected(tree.nodes[n]) for n in _below(name, parents)]
@@ -702,7 +700,7 @@ def _at_root(
     return replace(placement, root_sites=support)
 
 
-def _branch_of(
+def branch_of(
     tree: Phylotree, parents: Mapping[str, Optional[str]], expected: ExpectedStates, name: str
 ) -> Tuple[Set[State], Set[State]]:
     """(``name``'s expected states, its parent's). The root's branch is its difference
@@ -730,7 +728,7 @@ def _below_unobserved_branch(
     carries, weak = observed
     ancestor = parents[name]
     while ancestor is not None:
-        above = branch_evidence(*_branch_of(tree, parents, expected, ancestor), carries, weak)
+        above = branch_evidence(*branch_of(tree, parents, expected, ancestor), carries, weak)
         if above.support + above.conflict + above.unobserved:
             return above.support + above.conflict == 0
         ancestor = parents[ancestor]
@@ -803,13 +801,13 @@ def place(
 
     def conflicts_of(name: str) -> FrozenSet[State]:
         if name not in conflicts:
-            own, before = _branch_of(tree, parents, expected, name)
+            own, before = branch_of(tree, parents, expected, name)
             conflicts[name] = stable_conflicts(own, before, (carries, weak), recurrence)
         return conflicts[name]
 
     current: Optional[str] = start
     while current is not None:
-        evidence = branch_evidence(*_branch_of(tree, parents, expected, current), carries, weak)
+        evidence = branch_evidence(*branch_of(tree, parents, expected, current), carries, weak)
         if (
             evidence.is_supported
             and not (

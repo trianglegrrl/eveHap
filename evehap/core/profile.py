@@ -25,6 +25,9 @@ INSERTED_BASES = frozenset("ACGTN")
 DAMAGE_FILTERED = "damage_filtered"
 DAMAGE_MASKED_BASES = "damage_masked_bases"
 
+#: source_format of profiles read from BAM or CRAM reads (BAMAdapter.format_name)
+READS_FORMAT = "BAM"
+
 
 @dataclass
 class AlleleObservation:
