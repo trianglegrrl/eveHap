@@ -900,7 +900,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   still take ValueError; the tree loaders (`core/mitoleaf_json.py`, and `core/phylotree.py`,
   `core/expected.py`, `core/hotspots.py`, `core/names.py`, `core/roots.py` that it reaches) raise
   ValueError, so `TREE_INFO_ERRORS` still takes ValueError. B10 is done apart from those.
-  _Progress (trees23, 2026-12-07):_ (HASH10) `TreeError` (an `InputError`): the tree loaders (`phylotree`, `mitoleaf_json`,
+  _Progress (trees23, 2026-12-07):_ (7dbb470) `TreeError` (an `InputError`): the tree loaders (`phylotree`, `mitoleaf_json`,
   `names`, `roots`, `expected`, `polys`) and `core/damage.py` (via `no_mtdna_contig`, and `require_measured`) raise it
   or `InputError` for a bad file. `TREE_INFO_ERRORS`, `FIT_ERRORS` and `evehap damage`'s catch take those, not
   ValueError: a ValueError is now an unexpected error (exit 1). Kept ValueError: `make_polarity` lengths, hotspot
