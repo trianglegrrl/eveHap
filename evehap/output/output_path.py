@@ -103,7 +103,7 @@ def write_output(path: str, text: str) -> bool:
 
 def _replace_atomically(target: Path, content: str) -> None:
     """Write ``content`` to a temporary file beside ``target`` with ``target``'s
-    permissions (or a new file's), then move it over ``target``; the temporary file is
+    permissions (or a new file's), sync it to disk, then move it over ``target``; the temporary file is
     removed if anything fails, Ctrl-C included."""
     mode = target.stat().st_mode & PERMISSION_BITS if target.exists() else _new_file_mode()
     descriptor, temporary = tempfile.mkstemp(
@@ -112,6 +112,8 @@ def _replace_atomically(target: Path, content: str) -> None:
     try:
         with os.fdopen(descriptor, "w") as handle:
             handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())  # on disk before the rename makes it the target
         os.chmod(temporary, mode)
         os.replace(temporary, target)
     except BaseException:

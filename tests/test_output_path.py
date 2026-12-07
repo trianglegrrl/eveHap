@@ -255,3 +255,25 @@ def test_a_writable_file_in_a_read_only_directory_is_refused_before_any_work(
     assert result.exit_code == USAGE_ERROR, result.output
     assert "not writable" in result.stderr
     assert output.read_text() == "kept"
+
+
+def test_the_temporary_file_is_synced_before_it_replaces_the_target(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without an fsync a crash after the rename can leave an empty file in place of
+    both the old and the new results (review of B7)."""
+    calls: list[str] = []
+    real_fsync, real_replace = os.fsync, os.replace
+
+    def fsync(fd: int) -> None:
+        calls.append("fsync")
+        real_fsync(fd)
+
+    def replace(src: str, dst: str) -> None:
+        calls.append("replace")
+        real_replace(src, dst)
+
+    monkeypatch.setattr("evehap.output.output_path.os.fsync", fsync)
+    monkeypatch.setattr("evehap.output.output_path.os.replace", replace)
+    write_output(str(tmp_path / "out.tsv"), "new")
+    assert calls[:2] == ["fsync", "replace"]
