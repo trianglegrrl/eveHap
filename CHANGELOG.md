@@ -140,6 +140,11 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   counts), 1 when any was not, 2 for a usage error, 3 when the tree or reference cannot be read, 130
   after Ctrl-C. Rows finished before Ctrl-C are written, also when Ctrl-C comes while the tree loads. Ctrl-C in `info` and
   `damage` also exits 130.
+- **`confidence` is renamed `score`**, and documented as a score in [0, 1], not a probability. The
+  TSV column and the text line are `score` / `Score:`, and so are the progress line and the QC report;
+  JSON has `score` and keeps `confidence` as the same number for older readers. `quality` is read from
+  the printed score by fixed thresholds (0.9, 0.7), with capped calls at most 0.899, so the two never
+  disagree. Readers of the TSV `confidence` column must use `score`.
 - Confidence prints to three decimals in every format, and `quality` is read from that printed value.
   Text no longer prints a percentage. Coverage prints to five decimals and mean depth to two decimals
   rounded down. A mean depth of 0 prints as `0.00`; an empty field now means "not measured".
@@ -160,6 +165,10 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - VCF takes `--include-filtered` for records whose FILTER is not PASS.
 - `HETEROPLASMY` is raised for reads that disagree and for a VCF or array genotype with two alleles.
   An IUPAC code in a FASTA or an HSD line raises the new `AMBIGUOUS_BASE` warning instead.
+- `HETEROPLASMY` from reads needs a site at least 10 reads deep with at least 3 reads of the minor
+  allele. A 1:1 split at depth 2, or one stray read in five, raised it on nearly every low-depth BAM.
+  Shallower mixed sites are still left out of scoring, and are counted in `unresolved_mixed_sites`.
+  Which sites are scored, and so every call, is unchanged.
 - A tree file that is not valid names what is wrong. A node name with leading or trailing spaces, a
   control character or a format character is refused.
 - Every `evehap` command in the README runs, and a test checks it. The rest of the README is still
@@ -176,6 +185,25 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   `LIBRARY_MISMATCH` and `DAMAGE_SUSPECTED`. The README explains each one.
 - A call that was backed off to an ancestor reports its lineage evidence, and a JSON field
   `backed_off_to` names an unconfirmed root.
+- Row fields `mixed_sites` (the sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`),
+  `unresolved_mixed_sites` and `low_depth_positions` (positions read by fewer than 10 reads, which
+  `LOW_DEPTH` now names). TSV has them as columns after `error`.
+- TSV columns `damage_filtered` and `damage_masked_bases`, and a `Damage filter:` line in text
+  output. They were in JSON only.
+- Every row says what kind of call it is and what it rests on: `call_status` (`called`,
+  `resolved_to_ancestor`, `no_call`), the call's defining states on the path from the root and on its
+  own branch (`path_sites`, `path_observed`, `path_supporting`, `path_conflicting` and the `branch_`
+  four), and `tied_nodes`.
+- `coverage` is defined once for every input (the share of the 16,569 positions the input gives a base
+  or deletion for) and documented per format in the README; a VCF reports none, not 1.0. The share of
+  the call's own defining sites seen is `path_observed / path_sites`.
+- A TSV field a spreadsheet would run as a formula (starting with `=` or `@`, or with `+` or `-` and
+  holding `(`, `!`, `|`, `=` or `@`) is written with a leading `'`; `-1` and `+ctrl` are kept as
+  they are. An `NA` row from reads reports its mean depth. `evehap info` on
+  a VCF says "Positions with a record", not "Positions covered", beside its unknown coverage.
+- Every row records what it was made with: the eveHap version, the sha256 of the tree, weights and
+  reference files, the reference's name, and the options that can change a call. TSV has them as the
+  last columns, JSON as an object under `provenance`; failed rows carry them too.
 - A truth simulation test suite: samples built from the bundled trees, read through every input
   format, with floors for degraded input.
 

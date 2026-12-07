@@ -138,10 +138,10 @@ def test_a_backed_off_confidence_prints_below_high_in_every_format(own_support):
     assert float(result.to_tsv_row().split("\t")[3]) < 0.9
     assert json.loads(format_output([result], "json"))[0]["confidence"] < 0.9
     text = format_output([result], "text")
-    (line,) = [ln for ln in text.splitlines() if "Confidence:" in ln]
+    (line,) = [ln for ln in text.splitlines() if "Score:" in ln]
     assert float(line.split()[-1].rstrip("%")) < 90.0
     (report_line,) = [ln for ln in QCReport([result]).to_text().splitlines() if ln.startswith("s:")]
-    assert f"confidence: {format_confidence(result.confidence)}," in report_line
+    assert f"score: {format_confidence(result.confidence)}," in report_line
 
 
 def test_every_text_output_prints_a_confidence_alike():
@@ -151,17 +151,17 @@ def test_every_text_output_prints_a_confidence_alike():
     result = HaplogroupResult(
         sample_id="s", haplogroup="H", confidence=BACKED_OFF_MAX_CONFIDENCE, quality="medium"
     )
-    assert "confidence: 0.899," in QCReport([result]).to_text()
-    assert "Confidence: 0.899" in format_output([result], "text")
+    assert "score: 0.899," in QCReport([result]).to_text()
+    assert "Score: 0.899" in format_output([result], "text")
 
 
 def _printed_confidences(result: HaplogroupResult, capsys: pytest.CaptureFixture) -> dict:
     """The confidence as every output prints it: TSV, JSON, text, QCReport, progress line."""
     (json_value,) = re.findall(r'"confidence": ([^,\n]+)', format_output([result], "json"))
-    (text_value,) = re.findall(r"Confidence: (\S+)", format_output([result], "text"))
-    (report_value,) = re.findall(r"\(confidence: ([^,]+),", QCReport([result]).to_text())
+    (text_value,) = re.findall(r"Score: (\S+)", format_output([result], "text"))
+    (report_value,) = re.findall(r"\(score: ([^,]+),", QCReport([result]).to_text())
     _echo_result(result)
-    (progress_value,) = re.findall(r"\(confidence: ([^,]+),", capsys.readouterr().err)
+    (progress_value,) = re.findall(r"\(score: ([^,]+),", capsys.readouterr().err)
     return {
         "tsv": result.to_tsv_row().split("\t")[3],
         "json": json_value,

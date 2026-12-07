@@ -22,6 +22,7 @@ from evehap.core.backoff import (
 )
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots
+from evehap.core.mixed_sites import low_depth_positions, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.profile import (
     DAMAGE_FILTERED,
@@ -31,6 +32,7 @@ from evehap.core.profile import (
 )
 from evehap.core.reported import (
     own_branch_evidence,
+    path_evidence,
     placed_result,
     supported_only_at_hotspots,
     unplaced_result,
@@ -127,11 +129,17 @@ class Classifier:
             result = _no_call(profile, _no_data_warning(profile))
         else:
             result = self._classify_kulczynski(profile)
+        mixed = mixed_site_counts(profile)
         # Damage is filtered on reads, by the BAM adapter (TASKS.md A7, A15)
         return replace(
             result,
             damage_filtered=bool(profile.metadata.get(DAMAGE_FILTERED, False)),
             damage_masked_bases=profile.metadata.get(DAMAGE_MASKED_BASES),
+            mixed_sites=mixed.mixed,
+            unresolved_mixed_sites=mixed.unresolved,
+            low_depth_positions=low_depth_positions(profile),
+            # An NA from reads has a depth too (TASKS.md G7)
+            mean_depth=profile.mean_depth(),
         )
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:
@@ -228,8 +236,11 @@ class Classifier:
             (carries, weak),
             rooting.recurrence,
         )
+        path = path_evidence(
+            self.phylotree, rooting.parents, node.haplogroup, expected, carries, weak
+        )
         return placed_result(
-            profile, self.phylotree, placement, scores, score, own, carries, hotspots_only
+            profile, self.phylotree, placement, scores, score, own, carries, hotspots_only, path
         )
 
     def _with_damage_hint(

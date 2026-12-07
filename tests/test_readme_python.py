@@ -22,12 +22,12 @@ def _example() -> str:
     return blocks[0]
 
 
-def _cli_call(bam: Path) -> tuple[str, str]:
+def _cli_call(bam: Path) -> tuple[str, str, str]:
     result = CliRunner().invoke(main, ["classify", str(bam), "-q"])
     assert result.exit_code == 0, result.output
     header, line = (text.split("\t") for text in result.output.splitlines()[:2])
     row = dict(zip(header, line, strict=True))
-    return row["haplogroup"], row["quality"]
+    return row["haplogroup"], row["score"], row["quality"]
 
 
 @pytest.mark.parametrize("name", ["ERR1341839.chrM.bam", "ERR1341819.chrM.bam"])
@@ -38,5 +38,6 @@ def test_the_readme_python_example_matches_the_cli(
     code = _example()
     assert '"sample.bam"' in code
     exec(compile(code.replace('"sample.bam"', repr(str(bam))), "README.md", "exec"), {})
-    haplogroup, quality = _cli_call(bam)
-    assert capsys.readouterr().out == f"Haplogroup: {haplogroup}\nQuality: {quality}\n"
+    haplogroup, score, quality = _cli_call(bam)
+    expected = f"Haplogroup: {haplogroup}\nScore: {score}\nQuality: {quality}\n"
+    assert capsys.readouterr().out == expected

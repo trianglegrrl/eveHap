@@ -25,7 +25,12 @@ from evehap.core.profile import AlleleProfile
 from evehap.debug import echo_traceback
 from evehap.errors import InputError
 from evehap.formats import SAM, UNKNOWN, detect_format
-from evehap.output.result import HaplogroupResult, as_typed_line, format_confidence
+from evehap.output.result import (
+    HaplogroupResult,
+    as_typed_line,
+    damage_text,
+    format_confidence,
+)
 
 # Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
 LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
@@ -291,14 +296,12 @@ def _classified(
 
 def _echo_result(result: HaplogroupResult) -> None:
     """The per-sample progress lines: the damage filter's count and the call."""
-    if result.damage_filtered:
-        click.echo(
-            f"  Damage filter: {result.damage_masked_bases:,} terminal read bases ignored",
-            err=True,
-        )
+    damage_line = damage_text(result)
+    if damage_line:
+        click.echo(damage_line, err=True)
     click.echo(
         f"  → {as_typed_line(result.haplogroup)} "
-        f"(confidence: {format_confidence(result.confidence)}, quality: {result.quality})",
+        f"(score: {format_confidence(result.confidence)}, quality: {result.quality})",
         err=True,
     )
 

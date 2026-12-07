@@ -60,7 +60,7 @@ class QCReport:
         for result in self.results:
             lines.append(
                 f"{result.sample_id}: {result.haplogroup} "
-                f"(confidence: {format_confidence(result.confidence)}, quality: {result.quality})"
+                f"(score: {format_confidence(result.confidence)}, quality: {result.quality})"
             )
             if result.warnings:
                 for warning in result.warnings:

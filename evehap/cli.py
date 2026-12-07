@@ -13,7 +13,9 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import click
 
 from evehap import __version__
+from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
@@ -49,12 +51,14 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
 from evehap.notice import bundled_sources
 from evehap.output import damage_report
 from evehap.output.output_path import check_output_path, write_output
+from evehap.output.provenance import Provenance, reference_name, run_provenance
 from evehap.output.result import (
     STATUS_ERROR,
     HaplogroupResult,
     as_typed_line,
     backoff_text_lines,
     coverage_text,
+    damage_text,
     finite_json,
     format_confidence,
     format_depth,
@@ -146,7 +150,19 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
     Every sample of every input has a row. A row's status is ok when the sample was
     classified (an NA call included) and error when the input or sample could not be read
     or classified; its error field says why. Its tree field names the tree used: rcrs,
-    rsrs, or the --tree path as given. In an HSD file a line starting with # is a
+    rsrs, or the --tree path as given.
+
+    A row's score (JSON also keeps it as confidence) is in [0, 1] and is not a
+    probability: it is how well the sample matches the call (the Kulczynski similarity,
+    or for a call backed off to an ancestor the share of its own branch's observed sites
+    seen as expected), scaled down below 50% coverage. quality is read from the printed
+    score: high at 0.9 or more, medium at 0.7 or more, low below. A call backed off to an
+    ancestor, a root partly shown, or a call resting only on hotspot sites is at most
+    0.899 and medium. call_status and the path_ and branch_ counts say what the call
+    rests on. coverage is the share of the 16,569 rCRS positions the input gives a base
+    or deletion for (empty for a VCF, which does not say).
+
+    In an HSD file a line starting with # is a
     comment, so a sample id must not start with #.
 
     \b
@@ -261,7 +277,9 @@ def main(debug: bool) -> None:
     help="BAM/CRAM only: share of the reads the commonest base needs for a call (default "
     "0.9). Below 1.0, one read disagreeing with all the others is also tolerated from 4 "
     "reads up, whatever the share; at 1.0 every read must agree. A site not called (a tie, "
-    "or more discordant reads than this allows) is reported as heteroplasmic and not scored",
+    "or more discordant reads than this allows) is not scored; it is HETEROPLASMY when at "
+    "least 10 reads deep with 3 reads of the minor allele, else counted in "
+    "unresolved_mixed_sites",
 )
 @click.option(
     "--top-n",
@@ -305,15 +323,47 @@ def classify(
     )
     refuse_sample_id(sample_id, input_files, input_format)
     tree_type = _tree_type_for(tree, tree_type)
+    options = (
+        ("format", input_format),
+        ("method", "kulczynski"),  # auto is the same
+        ("damage_filter", damage_filter),
+        ("library_type", dmg_filter.library if dmg_filter is not None else None),
+        ("min_depth", bam_options.get("min_depth", DEFAULT_MIN_DEPTH)),
+        ("min_major_fraction", bam_options.get("min_major_fraction", MIN_MAJOR_ALLELE_FRACTION)),
+        ("include_filtered", include_filtered),
+    )
     try:
+        # Hashed before anything is read, so the rows name the files as they were loaded
+        # and a Ctrl-C here loses no finished row (TASKS.md G5)
+        provenance = _provenance(tree, tree_type, reference, options)
         classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
         _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
     adapter_args = (reference_path, sample_id, include_filtered, bam_options)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
-    named = [replace(row, tree=tree or tree_type) for row in run.results]
+    named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
     _write_results(run._replace(results=named), len(input_files), output, output_format, quiet)
+
+
+def _provenance(
+    tree: Optional[str],
+    tree_type: str,
+    reference: Optional[str],
+    options: Tuple[Tuple[str, object], ...],
+) -> Provenance:
+    """The run's provenance (TASKS.md G5): the files ``_load_classifier`` reads, hashed,
+    and ``options``; exit 3, as for a file that cannot be loaded, if one cannot be read."""
+    weights_path = _weights_path(tree_type)
+    shown = reference_name(reference, BUNDLED_REFERENCE)
+    tree_path = _tree_path(tree, tree_type)
+    reference_path = _reference_path(reference, tree_type)
+    try:
+        return run_provenance(tree_path, weights_path, shown, reference_path, options)
+    except OSError as e:
+        echo_traceback(e)
+        click.echo(f"Error reading {as_typed_line(str(e))}", err=True)
+        sys.exit(EXIT_REFERENCE_DATA)
 
 
 def _read_options(
@@ -423,7 +473,8 @@ def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
 
 def _weights_path(tree_type: str) -> Optional[str]:
     """The weights file a tree is scored with: the --tree-type's, for a bundled or a
-    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``). Exit 3, naming
+    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``). It is what
+    ``_load_classifier`` loads and ``_provenance`` hashes. Exit 3, naming
     the file, if it is missing (a tree error's hint about tree formats does not apply)."""
     if tree_type == MITOLEAF_TREE_TYPE:
         return None
@@ -614,11 +665,14 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
                 continue
             lines.append(f"  Haplogroup: {as_typed_line(r.haplogroup)}")
             lines.extend(backoff_text_lines(r))
-            lines.append(f"  Confidence: {format_confidence(r.confidence)}")
+            lines.append(f"  Score: {format_confidence(r.confidence)}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")
             lines.append(tree_text)
             lines.append(f"  Coverage: {coverage_text(r.coverage_fraction)}")
+            damage_line = damage_text(r)
+            if damage_line:
+                lines.append(damage_line)
             if r.warnings:
                 lines.append(f"  Warnings: {', '.join(r.warnings)}")
             lines.append("")
@@ -665,7 +719,9 @@ def info(input_file: str, reference: Optional[str]) -> None:
         shown = " (the lines below describe the first; classify reads every sample)"
         click.echo(f"Samples: {samples}{shown if samples > 1 else ''}")
         click.echo(f"Sample ID: {as_typed_line(profile.sample_id)}")
-        click.echo(f"Positions covered: {len(profile.covered_positions):,}")
+        # A variant-only VCF's records are not the positions it covers (TASKS.md G7)
+        covered = "Positions covered" if profile.coverage_is_measured else "Positions with a record"
+        click.echo(f"{covered}: {len(profile.covered_positions):,}")
         click.echo(f"Coverage: {coverage_text(profile.reported_coverage())}")
 
         mean_depth = profile.mean_depth()
