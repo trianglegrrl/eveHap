@@ -71,6 +71,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - BAM, CRAM, VCF and `evehap damage` recognise the same mtDNA contig names (`rCRS` and `NC_012920` were
   known to some only). A contig of another name is read when it is the only one of 16,569 bp; a file with
   no mtDNA contig is refused, naming the file.
+- `evehap --debug` prints the traceback of each error. Without it an unexpected error is one line
+  asking for a report, exit 1, not a Python traceback.
 - Control and invisible characters in a file name or sample id are written escaped in TSV and text.
 - The validation scripts start and print `--help`. Their output and the Nextflow manifest named version 0.1.0;
   they now report the package's version.

@@ -22,6 +22,7 @@ from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import CANNOT_TELL, fit_library
 from evehap.core.profile import AlleleProfile
+from evehap.debug import echo_traceback
 from evehap.formats import SAM, UNKNOWN, detect_format
 from evehap.output.result import HaplogroupResult, as_typed_line, format_confidence
 
@@ -235,8 +236,10 @@ def file_error_reason(error: Exception) -> str:
     reason without "[Errno N]" and the path quoted again, a file that is not UTF-8 text
     said so; any other as ``describe_error`` gives it."""
     if isinstance(error, UnicodeDecodeError):
+        echo_traceback(error)
         return f"not a text file: byte {error.start} is not UTF-8"
     if isinstance(error, OSError) and error.strerror:
+        echo_traceback(error)
         return f"cannot be read: {error.strerror}"
     return describe_error(error, FILE_ERRORS)
 

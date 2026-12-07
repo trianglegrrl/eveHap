@@ -9,6 +9,7 @@ from collections import Counter
 from typing import TYPE_CHECKING, Callable, List, NamedTuple, Optional, Sequence
 
 from evehap.adapters.base import SampleProfile
+from evehap.debug import REPORT_HINT, echo_traceback
 
 if TYPE_CHECKING:
     from evehap.core.profile import AlleleProfile
@@ -27,10 +28,12 @@ UNEXPECTED_ERROR = "unexpected error"
 def describe_error(error: Exception, input_errors: tuple = INPUT_ERRORS) -> str:
     """Why a sample or file failed: the message of an ``input_errors`` exception; for
     any other, "unexpected error <Type>: <message>", so that a bug is not taken for a bad
-    input (TASKS.md B3)."""
+    input (TASKS.md B3). Every caught error is described here, so its traceback goes to
+    stderr here under ``evehap --debug`` (TASKS.md B12)."""
+    echo_traceback(error)
     if isinstance(error, input_errors):
         return str(error) or type(error).__name__
-    return f"{UNEXPECTED_ERROR} {type(error).__name__}: {error} (a bug in eveHap; please report it)"
+    return f"{UNEXPECTED_ERROR} {type(error).__name__}: {error} ({REPORT_HINT})"
 
 
 def read_sample(sample_id: str, read: Callable[[], "AlleleProfile"]) -> SampleProfile:

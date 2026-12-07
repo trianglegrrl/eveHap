@@ -126,6 +126,13 @@ evehap download --outdir ./evehap_data/
 evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
 ```
 
+An error is one line on stderr that names the file. `--debug`, given before the command, also
+prints each error's traceback, for a bug report:
+
+```bash
+evehap --debug classify sample.bam
+```
+
 ### download
 
 Download phylotree and reference resources.

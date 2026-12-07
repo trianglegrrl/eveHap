@@ -799,10 +799,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (errs19, 2026-12-07):_ done (this commit). A BAM or CRAM whose read groups name one sample
   (`SM`, on one or several groups) is that sample; with no `SM`, or several samples pooled in one file,
   the file name without its suffix is used, as before (`test_bam_sample_id.py`).
-- [ ] **B12** Raw library errors and no debug switch _(SR; reviewer-verified)_  
+- [x] **B12** Raw library errors and no debug switch _(SR; reviewer-verified)_  
   htslib messages reach stderr under `-q`; a list-valued JSON tree gives `'list' object has no attribute
   'get'`; a deep JSON hits the recursion limit; `--top-n -5` is accepted. Fix: validate, translate, add
   `--debug`.
+  _Progress (errs19, 2026-12-07):_ done (this commit). Rechecked: htslib is silenced while files are read
+  (`htslib_quiet.py`), a list-valued JSON tree and a deeply nested one are one-line errors (exit 3), and
+  `--top-n` is `IntRange(min=1)`; these came earlier. New: `evehap --debug` (`evehap/debug.py`) prints the
+  traceback of every caught error (`describe_error`, the file, tree, reference, `info` and `damage`
+  catches) and lets an unexpected error through; without it an exception no command handled is one line,
+  "unexpected error <Type>: ... (a bug in eveHap; please report it with what evehap --debug prints)",
+  exit 1 (documented under exit code 1) (`test_debug_switch.py`).
 - [x] **B13** An HSD insertion anchor out of range drops the sample _(lead; reproduced)_  
   `s 1-16569 ? 73G 16600.1A` prints `Error: Insertion anchor 16600 out of range` and `No samples
   successfully classified`, exit 1. Fix: skip and report the poly, as out-of-range deletions are.
