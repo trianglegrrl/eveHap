@@ -13,12 +13,13 @@ from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, List, Optional
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import placements_across_codes, right_align_deleted
-from evehap.adapters.fasta import AMBIGUOUS_BASE, IUPAC_CODES
+from evehap.adapters.fasta import IUPAC_CODES
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.output.result import AMBIGUOUS_BASE
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter

@@ -36,6 +36,7 @@ from evehap.adapters.vcf import GZIP_MAGIC
 from evehap.core.indels import right_align_insertion
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.output.result import AMBIGUOUS_BASE
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -62,10 +63,6 @@ IUPAC_CODES: Dict[str, str] = {
     "-": "",  # gap - treat as missing
     ".": "",  # gap - treat as missing
 }
-
-# The warning an ambiguity code raises (the profile's mixed_site_warning); HETEROPLASMY
-# is for reads or a genotype that show a mixture
-AMBIGUOUS_BASE = "AMBIGUOUS_BASE"
 
 # Characters an aligned FASTA uses for a gap
 ALIGNMENT_GAPS = ("-", ".")

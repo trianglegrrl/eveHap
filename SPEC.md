@@ -633,7 +633,7 @@ QC_WARNINGS = {
     'LOW_COVERAGE': 'Coverage below 50% - reduced confidence',
     'LOW_DEPTH': 'Mean depth below 10x - may have errors',
     'HETEROPLASMY': 'Heteroplasmic positions detected',
-    'AMBIGUOUS_BASE': 'Ambiguity codes in the sequence were left out of classification',
+    'AMBIGUOUS_BASE': 'Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence were left out of classification',
     'HOTSPOT_VARIANT': 'Variant at known hotspot position',
 }
 ```
