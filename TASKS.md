@@ -388,7 +388,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   rCRS chip was `NA` (59cd78f, now H2a2a1 with 263 probed, else an ancestor); the root was scored over
   uncovered states too, so 90% reference-only coverage was H2a2a1 `0.8782 medium` (851130d, now `1.0000
   high`, with the A1 floor and back-off applying to it as to every node).
-- [ ] **A12** Consumer-array input discards most probes and over-calls _(PD, PG, AI; reviewer-verified on synthetic files)_  
+- [x] **A12** Consumer-array input discards most probes and over-calls _(PD, PG, AI; reviewer-verified on synthetic files)_  
   `microarray.py:184-225, 248`: `rsid_only=True` drops every `i*` probe and the CLI cannot change it;
   `ref_allele="N"` makes every genotyped position a variant; a comma-separated file or a `chrM` chromosome
   column gives `unknown`, exit 0; AncestryDNA reads chromosome `26` only. Suspected: the build-36 "-1 above
@@ -403,6 +403,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Decided (2026-12-07):_ consumer arrays are checked on Razorback, where the owner's real 23andMe and AncestryDNA exports
   are. Only a summary (haplogroup, counts, warnings) leaves it; the files and genotypes never go to the VM or
   into the repository (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (array24, 2026-12-07):_ done (e90fbda). Every probe is kept (`i*` too); tab- and
+  comma-separated files and chromosomes `MT`, `M`, `chrM`, `26` are read; positions go to rCRS by the
+  table most bases fit (rCRS, Yoruba NC_001807, or the old -1 above 310 shift), not the header's
+  build; half-calls are read with `ARRAY_HALF_CALLS`; disagreeing probes leave a position unobserved;
+  stderr reports rows read, used and skipped by reason. On Razorback, two real 23andMe exports (build
+  36 header, chromosome MT, ~2,500 mtDNA rows each) fit Yoruba: 98.3% and 98.7% of bases match rCRS,
+  against 84.5%/84.9% under the old shift and 28% unshifted. Positions read 438 -> 2,422 and 536 -> 2,404;
+  both calls became more specific (`low`, LOW_COVERAGE). No AncestryDNA export was
+  available; its layout is tested on synthetic files only.
 - [x] **A13** Deletions are lost outside PhyloTree placement, and BAM never sees indels _(PG, PD, PR; reviewer-verified)_  
   `vcf.py:213-223`, `fasta.py:229-248`, `hsd.py:245-260`, `bam.py:334-345`: a left-aligned VCF or a FASTA
   puts the 9-bp deletion at 8271-8280 and B4 is called `R+16189 high`. `count_coverage` ignores CIGAR `D`
