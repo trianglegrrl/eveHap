@@ -5,6 +5,8 @@ read against the repository's root, as the configuration's ``evehap.tree`` is, a
 absolute one is kept.
 """
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -39,3 +41,18 @@ def test_the_shipped_configuration_reads_data_beside_the_repository() -> None:
     assert len(beside) == 6
     # gnomAD's is a placeholder to fill in
     assert sorted(set(found) - set(beside)) == [Path("/path/to/gnomad.chrM.vcf.gz")]
+
+
+def test_the_matrix_validation_prints_its_help() -> None:
+    """``run_matrix_validation --help`` exits 0: a ``Path`` imported again inside
+    ``main`` made every earlier use of it there raise UnboundLocalError."""
+    pytest.importorskip("pysam")
+    result = subprocess.run(
+        [sys.executable, "-m", "validation.run_matrix_validation", "--help"],
+        cwd=EVEHAP_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--bam-dir-rsrs" in result.stdout

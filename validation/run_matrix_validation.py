@@ -1412,9 +1412,6 @@ Examples:
         print("RUNNING FULL ANALYSIS PIPELINE")
         print("=" * 70)
 
-        import subprocess
-        from pathlib import Path
-
         project_root = Path(__file__).parent.parent.parent
         scripts_dir = project_root / "scripts"
         validation_results_dir = project_root / "evehap" / "validation_results"
