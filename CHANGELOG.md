@@ -10,7 +10,7 @@ All notable changes to eveHap are written here. The format follows
 Classification results are different from 0.1.2. Expect these shifts when you compare runs.
 
 - Wrong calls on low-depth BAM fall sharply. On the project's simulated sets (70,400 samples, both
-  trees) they fell from 1,308 to 156. Nearly all of the gain is in BAM below 2x.
+  trees) they fell from 1,308 to 171. Nearly all of the gain is in BAM below 2x.
 - Some calls are now less specific or `NA`. The sample is placed on the deepest branch the data
   supports, and a call with too little evidence is `NA` instead of a guess. The root (`mt-MRCA`,
   `mtMRCA`) is reported only when the sites that define it were seen.
@@ -22,10 +22,6 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Fixed
 
-- BAM calls from the installed package now match calls from a checkout. 0.1.1 and a broken load of
-  the bundled reference gave wrong calls at `high` quality. The reference is read from inside the
-  package, and a missing one is an error.
-- The package ships its rCRS index, so a read-only install (a container, a shared environment) runs.
 - Insertions and deletions are read from BAM and CRAM reads. They were ignored before.
 - Insertions and deletions are moved to one placement before scoring. A left-aligned VCF, a FASTA
   aligned another way and an HSD range deletion now give the same call as the tree's own spelling.
@@ -67,6 +63,7 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   is not a tree, an unreadable path. `--top-n` below 1 is refused. A file that cannot be read gives a
   row, not a traceback.
 - Control and invisible characters in a file name or sample id are written escaped in TSV and text.
+- The validation scripts start and print `--help`.
 - Pipelines: each input is passed after `--`, paths are quoted, `--tree-type` is passed, and a
   per-sample TSV with no final newline is merged.
 
@@ -80,7 +77,7 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   by one. JSON has the same keys. Text has `Input:`, `Tree:`, `Status:` and `Error:` lines.
 - Exit codes are documented in `classify --help`: 0 when every input and sample was classified (`NA`
   counts), 1 when any was not, 2 for a usage error, 3 when the tree or reference cannot be read, 130
-  after Ctrl-C. Rows finished before Ctrl-C are written.
+  after Ctrl-C. Rows finished before Ctrl-C are written. Ctrl-C while the tree loads still exits 1.
 - Confidence prints to three decimals in every format, and `quality` is read from that printed value.
   Text no longer prints a percentage. Coverage prints to five decimals and mean depth to two decimals
   rounded down. A mean depth of 0 prints as `0.00`; an empty field now means "not measured".
@@ -121,10 +118,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - The warnings `MISSING_KEY_MUTATIONS`, `CONFLICTING_MUTATIONS` and `DAMAGE_DETECTED`. Nothing raised
   them.
 - `filter_profile` and `filter_profile_strict`, which deleted true variants. Filtering is on reads.
-- The `TreeTraverser` and `auto` method selection that the README recipe used.
-- The broken validation pipeline of scripts that do not exist. The validation scripts now start.
+- The `TreeTraverser` and `auto` method selection (still described in SPEC.md and a classifier docstring).
 
-## [0.1.2] - 2026-12-02
+## [0.1.2] - 2026-12-07 (tagged 2026-12-02; published to PyPI on 2026-12-07)
 
 ### Fixed
 

@@ -357,7 +357,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (ticks15, 2026-12-07):_ done. The two items that were left are done: BAM reports insertions (9d7e096, A21) and the
   depth bonus is gone (494cf51, A22). An insertion is keyed (anchor, index, bases) and scored only where the
   input can show it (3c59c58, 8082455); VCF, FASTA, HSD and BAM round-trips of C4a'b'c and H1c15 are tested
-  (`tests/test_truth/test_indel_placement.py`, `test_bam_round_trip.py`).
+  (`tests/test_truth/test_indel_placement.py`; BAM: `tests/test_truth/test_unevaluated_depth.py::
+  test_bam_tells_an_insertion_child_from_its_parent`; HSD: `tests/test_insertions.py:34`).
 - [x] **A11** The rCRS sequence cannot be called `H2a2a1` on the rCRS tree _(PR, PG, PD, AI; reviewer-verified; lead reproduced)_  
   `classifier.py:251-252`: a node with no expected mutations scores 0. The bundled `rCRS.fasta` gives
   `H77 0.0713 low`. Fix: score an empty expected set by the sample's unexplained variants. Do with A10.
@@ -547,7 +548,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   node whose parent's branch is wholly unobserved needs two strong states of its own (gap2, 6d60a27), and a node
   is refused below an ancestor branch the sample is off (a30r10, cda8a0b). On the simulated sets (70,400
   samples, both trees) wrong calls fell from 1,308 to 201 after gap2, nearly all in BAM below 2x, then to 156
-  with a30r10. The "damage signal that does not depend on the flag" option was not taken.
+  with a30r10, and 171 after the one formula (68baff9), the final figure. The "damage signal that does not depend on the flag" option was not taken.
   _Decided (2026-12-07):_ settled by gap2: for BAM input a node whose parent branch is wholly unobserved needs at least 2 strong
   states of its own (the decisions block "Made by the owner on 2026-12-07"). No damage signal independent of the flag was added.
 - [x] **A26** Decide whether the root is a call _(a-backoff; owner decision)_  
@@ -633,7 +634,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   strong support and a conflict at a state the tree changes on fewer than 10 branches; a conflict at a recurrent
   state, at a change a later branch on the path undoes, or on the root's branch refuses nothing. rCRS with
   5459T is no longer D4a1g, nor rCRS with 73G H3+73. Wrong calls fell from 201 to 156 for 122 exact calls,
-  none on complete data.
+  none on complete data. The final figure is 171, after the one formula (68baff9).
   _Decided (2026-12-07):_ the rule above is replaced by a30r10: refuse a node below an ancestor branch with no support and a
   conflict, counting conflicts only at states on fewer than 10 branches (the decisions block "Made by the owner on 2026-12-07").
 - [x] **A31** Confirm the damage-like cut-off and the mask width _(review round 2; owner decision)_  
@@ -678,7 +679,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   package that drops a top-level `data/` into site-packages changes the reference. **This is the released
   0.1.1.** Fix: `importlib.resources` only; match the reference by length, not name; raise when there is no
   reference; CI installs the wheel and runs a truth test (K3).
-  _Progress (ticks15, 2026-12-07):_ the reference is read from inside the package and a missing one raises (e04d8a5); the rCRS index ships (3d6a515);
+  _Progress (ticks15, 2026-12-07):_ the reference is read from inside the package and a missing one raises, and the rCRS index ships (forward-ported from hotfix-0.1.2: e04d8a5, 3d6a515);
   `release.yml` classifies a FASTA and a BAM from the built wheel with its data read-only. Left: the CI truth
   test on the installed wheel (K3); `weights.py` still falls back to a repo-root `data/` and returns `{}` for
   a missing file (A17).
