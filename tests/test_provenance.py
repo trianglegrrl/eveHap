@@ -6,6 +6,7 @@ copy of the tree or weights, the reference, or the options that change calls.
 
 from __future__ import annotations
 
+import inspect
 import json
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import pytest
 from click.testing import CliRunner
 
 from evehap import __version__, cli
+from evehap.adapters.bam import DEFAULT_MIN_DEPTH, BAMAdapter
 from evehap.cli import main
 from evehap.exit_codes import EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
 from evehap.notice import bundled_sources
@@ -133,3 +135,33 @@ def test_a_file_that_cannot_be_hashed_exits_3(
     result = CliRunner().invoke(main, ["classify", str(hsd), "-q"])
     assert result.exit_code == EXIT_REFERENCE_DATA, result.output
     assert "Permission denied" in result.stderr
+
+
+def test_the_defaults_recorded_are_the_adapters_own(tmp_path: Path) -> None:
+    defaults = inspect.signature(BAMAdapter).parameters
+    assert defaults["min_depth"].default == DEFAULT_MIN_DEPTH
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    (row,) = _json_rows(str(hsd))
+    options = row["provenance"]["options"].split(";")
+    assert f"min_depth={DEFAULT_MIN_DEPTH}" in options
+    assert f"min_major_fraction={defaults['min_major_fraction'].default}" in options
+
+
+def test_the_weights_hashed_are_the_weights_loaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One lookup serves the classifier and the provenance: without a weights file,
+    neither has one."""
+    loaded: list = []
+    real = cli.Classifier
+
+    def recording(*args, **kwargs):
+        loaded.append(kwargs.get("weights_path"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(cli, "_weights_path", lambda tree_type: None)
+    monkeypatch.setattr(cli, "Classifier", recording)
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    (row,) = _json_rows(str(hsd))
+    assert loaded == [None]
+    assert row["provenance"]["weights_sha256"] is None

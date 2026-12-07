@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import click
 
 from evehap import __version__
+from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.classifier import Classifier, check_method
@@ -310,7 +311,7 @@ def classify(
         ("method", "kulczynski"),  # auto is the same
         ("damage_filter", damage_filter),
         ("library_type", dmg_filter.library if dmg_filter is not None else None),
-        ("min_depth", bam_options.get("min_depth", 1)),
+        ("min_depth", bam_options.get("min_depth", DEFAULT_MIN_DEPTH)),
         ("min_major_fraction", bam_options.get("min_major_fraction", MIN_MAJOR_ALLELE_FRACTION)),
         ("include_filtered", include_filtered),
     )
@@ -336,8 +337,7 @@ def _provenance(
 ) -> Provenance:
     """The run's provenance (TASKS.md G5): the files ``_load_classifier`` reads, hashed,
     and ``options``; exit 3, as for a file that cannot be loaded, if one cannot be read."""
-    weights_file = Path(TREE_TYPES[tree_type]["weights"])
-    weights_path = str(weights_file) if weights_file.exists() else None
+    weights_path = _weights_path(tree_type)
     shown = reference_name(reference, BUNDLED_REFERENCE)
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
@@ -347,6 +347,14 @@ def _provenance(
         echo_traceback(e)
         click.echo(f"Error reading {as_typed_line(str(e))}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
+
+
+def _weights_path(tree_type: str) -> Optional[str]:
+    """The weights file for ``tree_type``'s scoring (a --tree file is scored with them
+    too), or None if it is missing: what ``_load_classifier`` loads and ``_provenance``
+    hashes."""
+    weights_file = Path(TREE_TYPES[tree_type]["weights"])
+    return str(weights_file) if weights_file.exists() else None
 
 
 def _read_options(
@@ -473,8 +481,7 @@ def _load_classifier(
     """The classifier for the tree and reference chosen, and the reference's path."""
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
-    weights_file = Path(TREE_TYPES[tree_type]["weights"])
-    weights_path = str(weights_file) if weights_file.exists() else None
+    weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet)
     reference_sequence = _load_reference_sequence(reference_path)

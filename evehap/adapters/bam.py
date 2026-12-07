@@ -61,6 +61,9 @@ DEFAULT_REFERENCE = PACKAGE_DIR / "data" / "reference" / "rCRS.fasta"
 # Cached rCRS sequence
 _RCRS_SEQUENCE: Optional[str] = None
 
+#: Reads needed to call a position unless --min-depth says otherwise
+DEFAULT_MIN_DEPTH = 1
+
 
 #: Placeholder distance for a base no read showed
 _NO_READ = NO_READ
@@ -278,7 +281,7 @@ class BAMAdapter(InputAdapter):
         reference_path: Optional[str] = None,
         min_base_quality: int = 20,
         min_mapping_quality: int = 20,
-        min_depth: int = 1,
+        min_depth: int = DEFAULT_MIN_DEPTH,
         adaptive_quality: bool = False,
         filter_read_ends: bool = False,
         read_end_length: int = 3,
