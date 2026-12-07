@@ -1,0 +1,8 @@
+# Used with `snakemake --use-conda` (or software-deployment-method: conda): the bioconda
+# release this pipeline file came with. tests/test_packaging.py keeps it equal to the
+# package version.
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::evehap=1.0.0

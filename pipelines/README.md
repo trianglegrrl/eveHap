@@ -111,6 +111,7 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 | `--sample-id` | Sample ID for multi-sample VCF | none |
 | `-o, --output` | Output file | stdout |
 | `--output-format` | Output format: json, tsv, text | tsv |
+| `--json` (Nextflow), `json` (Snakemake) | Also write `{sample}.haplogroup.json`: a second run of evehap per sample | false |
 
 ### Available Trees
 
@@ -125,7 +126,7 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 ```
 results/
 ├── {sample}.haplogroup.tsv   # Per-sample TSV results
-├── {sample}.haplogroup.json  # Per-sample JSON results
+├── {sample}.haplogroup.json  # Per-sample JSON results (only with --json / json: true)
 ├── all_haplogroups.tsv       # Merged results
 ├── summary.txt               # Distribution statistics
 ├── damage/                   # Damage analysis (BAM only)
@@ -143,7 +144,7 @@ nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
     -profile slurm
 
-# Snakemake
+# Snakemake 8 or newer, with: pip install snakemake-executor-plugin-slurm
 snakemake --profile profiles/slurm
 ```
 
@@ -153,14 +154,22 @@ snakemake --profile profiles/slurm
 nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' -profile pbs
 ```
 
+### Conda
+
+Both pipelines can install the evehap release they came with from bioconda: `-profile conda`
+(Nextflow, `params.evehap_version`) or `--use-conda` (Snakemake, `envs/evehap.yaml`).
+
 ### Docker/Singularity
+
+The profiles need the image: `--container IMAGE`, for example the biocontainer of the release you
+want (`quay.io/biocontainers/evehap`).
 
 ```bash
 # Docker
-nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' -profile docker
+nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' --container IMAGE -profile docker
 
 # Singularity (HPC-friendly)
-nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' -profile singularity
+nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' --container IMAGE -profile singularity
 ```
 
 ## Example: Large-Scale Analysis

@@ -66,10 +66,15 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - The validation scripts start and print `--help`. Their output and the Nextflow manifest named version 0.1.0;
   they now report the package's version.
 - Pipelines: each input is passed after `--`, paths are quoted, `--tree-type` is passed, and a
-  per-sample TSV with no final newline is merged.
+  per-sample TSV with no final newline is merged. Nextflow stages the BAM, CRAM and VCF index beside the
+  input. Two inputs with one sample id are refused, not overwritten. The Snakemake SLURM profile works on
+  Snakemake 8 and newer (needs `snakemake-executor-plugin-slurm`).
 
 ### Changed
 
+- Pipelines classify each sample once. The per-sample JSON file is now written only with `--json` (Nextflow)
+  or `json: true` (Snakemake). Both can install the matching release from bioconda (`-profile conda`,
+  `--use-conda`); the docker and singularity profiles need `--container IMAGE`.
 - CI also tests on macOS, runs mypy with the dependencies installed, and every workflow pins its actions and
   has read-only permissions. The manual validation workflow no longer runs on every release.
 - Dependencies: `requirements.txt` lists what eveHap imports (click, pysam, biopython), not pyfaidx, numpy and

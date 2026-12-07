@@ -1382,11 +1382,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     (was no line); an empty TSV field, a JSON `null` and no `info` line mean "not measured".
 - [ ] **L9** Bioconda recipe _(SR)_  
   Update for 1.0.0 and the licence after PyPI; extend its test beyond `--help` to one real classification.
-- [ ] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  
+- [x] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  
   `main.nf:96-123`, `Snakefile:92-103`: no `--tree-type`. Also: BAM and VCF indexes not staged (Nextflow);
   no container or conda package; unquoted interpolation; sample-id collisions on the stem; the SLURM
   profile does not parse on Snakemake 8+; `damage` never fails; each sample classified twice. Pin to the
   released version and its biocontainer; run both in CI; treat `NA` as success.
+  _Progress (a-pkg17):_ done, except the biocontainer tag. Already done before this pass (checked): `--tree-type`, quoting, `--`, `NA` is exit 0
+  (`tests/test_exit_codes.py`), `damage` exits 1 when nothing could be measured. Now: Nextflow stages the BAM/CRAM/VCF index beside the input; two inputs with one
+  sample id (a.chrM.bam and a.fasta) are refused naming the files, in both pipelines (Snakemake also stripped `.vcf`/`.MT` from the middle of a name); each sample is
+  classified once (the JSON result, a second run, is opt-in: `--json`, `json: true`); the SLURM profile uses `executor: slurm` (Snakemake 8+; the old `cluster:` fails
+  with "Resource definition must start with a valid identifier, but found --cluster" on 9.27.2, reproduced); both pipelines pin the release (`envs/evehap.yaml`,
+  `params.evehap_version`, `-profile conda`, tests keep them equal to `__version__`); `-profile docker`/`singularity` take `--container IMAGE`. Run for real on the built 1.0.0
+  wheel: Snakemake 9.27.2 locally; Nextflow 25.04.6 in an amd64 container (BAMs with indexes, a FASTA, an `NA` call, `--json`, a sample-id clash, the missing
+  `--container` error). ci.yml has a `pipelines` job running both (Nextflow's release file checked by sha256), not yet run on GitHub. `tests/test_pipelines.py`.
+  Left: the biocontainer tag (`quay.io/biocontainers/evehap:1.0.0--<build>`) exists only after bioconda builds 1.0.0 (L9); until then `--container` is explicit.
 - [ ] **L11** Repository hygiene _(AI, SR)_  
   `mtdna_poc.code-workspace` is tracked; `scripts/verify_cli.py` and the rsid scripts depend on `/home/a/`.
 - [x] **L12** History rewrite and identities _(owner decision; SR P2-7)_  
