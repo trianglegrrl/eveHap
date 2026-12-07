@@ -171,7 +171,8 @@ def test_vcf_samples_are_read_in_bounded_batches(
 @pytest.mark.parametrize("name", ["s.bam", "s.cram", "s.txt", "s.csv"])
 def test_sample_id_is_refused_for_single_sample_formats(tmp_path: Path, name: str) -> None:
     single = tmp_path / name
-    single.write_text("unread\n")
+    # a .txt or .csv is a microarray export only when it reads as one (TASKS.md B8)
+    single.write_text("rs1\tMT\t73\tG\n" if name.endswith((".txt", ".csv")) else "unread\n")
     multi = _hsd(tmp_path / "multi.hsd", HAPS)
     result = _run([multi, single], "--sample-id", "s1")
     assert result.exit_code == 2

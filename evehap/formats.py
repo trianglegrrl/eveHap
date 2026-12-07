@@ -1,0 +1,132 @@
+"""Which input format a file is: by a specific extension, otherwise by its content
+(TASKS.md B8).
+
+A specific extension (``.bam``, ``.vcf.gz``, ``.fasta``, ``.hsd``, ``.sam``) is taken at
+its word, so that the format's own reader says what is wrong with a bad file. ``.txt``,
+``.csv`` and any other name are read: an HSD, FASTA or VCF saved as ``.txt`` is that
+format, a consumer array export is ``microarray``, and anything else is ``unknown``.
+"""
+
+import gzip
+import re
+import zlib
+from pathlib import Path
+from typing import Optional
+
+from evehap.adapters.microarray import MicroarrayAdapter
+
+#: Formats ``--format`` accepts, ``auto`` included
+FORMAT_CHOICES = ("auto", "bam", "vcf", "fasta", "hsd", "microarray")
+#: What ``detect_format`` returns for a file it cannot tell
+UNKNOWN = "unknown"
+#: A SAM file: named so that it is refused with how to convert it (it cannot be indexed)
+SAM = "sam"
+
+FASTA_SUFFIXES = (".fasta", ".fa", ".fna", ".fas", ".fsa")
+GZIPPED_FASTA_SUFFIXES = tuple(f"{suffix}.gz" for suffix in FASTA_SUFFIXES)
+VCF_SUFFIXES = (".vcf", ".bcf", ".vcf.gz", ".vcf.bgz")
+BAM_SUFFIXES = (".bam", ".cram")
+
+#: Bytes read from the start of a file (decompressed, for a gzipped one) to tell its format
+SNIFF_BYTES = 64 * 1024
+GZIP_MAGIC = b"\x1f\x8b"
+CRAM_MAGIC = b"CRAM"
+#: What a BAM or BCF file starts with once its BGZF blocks are decompressed
+BAM_MAGIC = b"BAM\x01"
+BCF_MAGIC = b"BCF"
+VCF_HEADER = "##fileformat=VCF"
+#: First header tags of a SAM file
+SAM_HEADER_TAGS = ("@HD\t", "@SQ\t", "@RG\t", "@PG\t", "@CO\t")
+#: An HSD line's second field: a range of positions, or several joined by ``;``
+HSD_RANGE = re.compile(r"^\d+(-\d+)?(;\s*\d+(-\d+)?)*;?$")
+
+
+def detect_format(file_path: str) -> str:
+    """The format of ``file_path``: ``bam`` (BAM or CRAM), ``vcf``, ``fasta``, ``hsd``,
+    ``microarray``, ``sam``, or ``unknown`` (also for a path that is not a regular file:
+    a pipe would block a reader, and its row says what it is)."""
+    name = Path(file_path).name.lower()
+    by_name = _by_extension(name)
+    if by_name is not None:
+        return by_name
+    path = Path(file_path)
+    if not path.is_file():
+        return UNKNOWN
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(SNIFF_BYTES)
+    except OSError:
+        return UNKNOWN
+    return _by_content(file_path, head)
+
+
+def _by_extension(name: str) -> Optional[str]:
+    """The format a specific extension names; None for ``.txt``, ``.csv`` and others."""
+    if name.endswith(BAM_SUFFIXES):
+        return "bam"
+    if name.endswith(VCF_SUFFIXES):
+        return "vcf"
+    if name.endswith(FASTA_SUFFIXES + GZIPPED_FASTA_SUFFIXES):
+        return "fasta"  # a gzipped one is refused with how to decompress it
+    if name.endswith(".hsd"):
+        return "hsd"
+    if name.endswith(".sam"):
+        return SAM
+    return None
+
+
+def _by_content(file_path: str, head: bytes) -> str:
+    """The format the first bytes of ``file_path`` show."""
+    if head.startswith(CRAM_MAGIC):
+        return "bam"
+    if head.startswith(GZIP_MAGIC):
+        head = _gunzipped_start(file_path)
+        if head.startswith(BAM_MAGIC):
+            return "bam"
+        if head.startswith(BCF_MAGIC):
+            return "vcf"
+        compressed = _text_format(head.decode("utf-8", errors="replace"))
+        return compressed if compressed in ("vcf", "fasta") else UNKNOWN
+    text = head.decode("utf-8", errors="replace")
+    text_format = _text_format(text)
+    if text_format is not None:
+        return text_format
+    # An array line (rsid, chromosome 1, position) would pass for an HSD line with the
+    # range "1", so the array check comes first
+    if MicroarrayAdapter()._detect_format(file_path):
+        return "microarray"
+    return "hsd" if _looks_like_hsd(text) else UNKNOWN
+
+
+def _gunzipped_start(file_path: str) -> bytes:
+    """The first SNIFF_BYTES of a gzipped (or BGZF) file, decompressed; empty if it does
+    not decompress."""
+    try:
+        with gzip.open(file_path, "rb") as handle:
+            return handle.read(SNIFF_BYTES)
+    except (OSError, EOFError, zlib.error):
+        return b""
+
+
+def _text_format(text: str) -> Optional[str]:
+    """``vcf``, ``fasta`` or ``sam`` from a file's first lines; None if none."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    first = lines[0].lstrip("﻿")
+    if first.startswith(VCF_HEADER):
+        return "vcf"
+    if first.startswith(">"):
+        return "fasta"
+    if first.startswith(SAM_HEADER_TAGS):
+        return SAM
+    return None
+
+
+def _looks_like_hsd(text: str) -> bool:
+    """Whether a line of ``text`` reads as an HSD sample: an id, a tab and a range."""
+    for line in text.splitlines():
+        fields = line.split("\t")
+        if not line.startswith("#") and len(fields) >= 2 and HSD_RANGE.match(fields[1].strip()):
+            return True
+    return False

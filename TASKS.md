@@ -772,9 +772,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   not a regular file (`/dev/null`) is written in place. Replacing a file prints "Replaced the existing file
   <path>" (not under `-q`). The directory must be writable for any regular file now (a writable file in a
   read-only directory is a usage error before any work).
-- [ ] **B8** Format detection is by extension only _(PD, AI; reviewer-verified)_  
+- [x] **B8** Format detection is by extension only _(PD, AI; reviewer-verified)_  
   `cli.py:128-151`: `.bcf`, `.fas`, `.fasta.gz`, `.vcf.bgz`, `.sam` are unknown; every `.txt`/`.csv` is a
   microarray; `--format bogus` is accepted. Fix: sniff content; `click.Choice`.
+  _Progress (errs19, 2026-12-07):_ done (this commit). `evehap/formats.py`: a specific extension is taken
+  at its word (`.fas`, `.fsa` added; `.bcf`, `.vcf.bgz`, `.fasta.gz` came earlier); `.txt`, `.csv` and any
+  other name are read: VCF header, `>`, SAM header, a consumer array, an HSD line (id, tab, range), a BAM,
+  CRAM or BCF by its magic, a gzipped VCF or FASTA. Anything else is `unknown` (a `.txt` that is not an
+  array is no longer read as one). A SAM file is refused with how to make an indexed BAM. `--format` is a
+  `click.Choice` (`test_format_detection.py`).
 - [ ] **B9** Contig naming differs between adapters _(PG; reviewer-verified)_  
   `vcf.py:19`, `bam.py:18`, `damage.py:272`: three lists; `damage` rejects `NC_012920.1`. Fix: one resolver
   (names plus "the only contig of length 16,569") that raises when nothing matches.

@@ -66,7 +66,9 @@ evehap classify [OPTIONS] INPUT_FILES...
 Options:
   --tree-type [rcrs|rsrs]         Bundled phylotree: rcrs (rCRS-rooted, matches Haplogrep3) or rsrs
                                   (RSRS-rooted, for ancient DNA studies)  [default: rcrs]
-  --format TEXT                   Input format (auto, bam, vcf, fasta, hsd, microarray)
+  --format [auto|bam|vcf|fasta|hsd|microarray]
+                                  Input format; auto reads a .txt, .csv or unknown extension to
+                                  tell its format
   -o, --output FILE               Output file (default: stdout); its directory must exist and be
                                   writable
   --output-format [json|tsv|text]
@@ -306,10 +308,14 @@ print(f"Quality: {result.quality}")
 | Format | Extensions | Description |
 |--------|-----------|-------------|
 | BAM/CRAM | `.bam`, `.cram` | Aligned sequencing reads |
-| VCF | `.vcf`, `.vcf.gz` | Variant call format |
-| FASTA | `.fasta`, `.fa`, `.fna` | Consensus sequences |
+| VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | Variant call format |
+| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa` | Consensus sequences |
 | HSD | `.hsd` | Haplogrep polymorphism format |
 | Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA raw data |
+
+A `.txt` or `.csv` file, or one with another extension, is read to tell its format: an HSD,
+FASTA or VCF saved as `.txt` is read as one, and a file that is none of these is refused. A SAM
+file is refused with how to convert it to an indexed BAM.
 
 In an HSD file, a line starting with `#` is a comment and is skipped, so a sample whose id
 starts with `#` is not read.

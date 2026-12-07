@@ -1,6 +1,6 @@
 """Read and classify each input file given to ``evehap classify``.
 
-Format detection, the adapter for a format, and the per-file classification with its
+The adapter for a format (detected by ``evehap.formats``), and the per-file classification with its
 progress lines on stderr. Moved out of ``evehap.cli``, which re-exports ``detect_format``
 and ``get_adapter``.
 """
@@ -22,6 +22,7 @@ from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import CANNOT_TELL, fit_library
 from evehap.core.profile import AlleleProfile
+from evehap.formats import SAM, UNKNOWN, detect_format
 from evehap.output.result import HaplogroupResult, as_typed_line, format_confidence
 
 # Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
@@ -29,36 +30,6 @@ LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
 
 # The bundled rCRS, used when no reference path is given
 BUNDLED_REFERENCE = Path(__file__).parent / "data" / "reference" / "rCRS.fasta"
-
-
-FASTA_SUFFIXES = (".fasta", ".fa", ".fna")
-GZIPPED_FASTA_SUFFIXES = tuple(f"{suffix}.gz" for suffix in FASTA_SUFFIXES)
-
-
-def detect_format(file_path: str) -> str:
-    """Detect input file format from extension.
-
-    Args:
-        file_path: Path to input file
-
-    Returns:
-        Format name ('bam', 'vcf', 'fasta', 'hsd', 'microarray')
-    """
-    path = Path(file_path)
-    suffix = path.suffix.lower()
-
-    if suffix in (".bam", ".cram"):
-        return "bam"
-    elif suffix in (".vcf", ".bcf") or path.name.lower().endswith((".vcf.gz", ".vcf.bgz")):
-        return "vcf"
-    elif suffix in FASTA_SUFFIXES or path.name.lower().endswith(GZIPPED_FASTA_SUFFIXES):
-        return "fasta"  # a gzipped one is refused with how to decompress it
-    elif suffix == ".hsd":
-        return "hsd"
-    elif suffix in (".txt", ".csv"):
-        return "microarray"
-    else:
-        return "unknown"
 
 
 #: Formats with one sample per file: --sample-id, which picks one sample of a VCF, HSD or
@@ -119,9 +90,17 @@ def get_adapter(
         return HSDAdapter(reference_path=ref_path, sample_id=sample_id)
     elif format_name == "microarray":
         return MicroarrayAdapter()
+    elif format_name == SAM:
+        raise ValueError(SAM_REFUSAL)
     else:
         raise ValueError(f"Unknown format: {format_name}")
 
+
+#: Why a SAM file is not read: reads are fetched by region, which needs an index
+SAM_REFUSAL = (
+    "a SAM file cannot be indexed, so its reads cannot be fetched; convert it to an "
+    "indexed BAM: samtools sort -o reads.bam reads.sam && samtools index reads.bam"
+)
 
 #: What ``fit_library`` raises for a file it cannot fit: missing or unreadable (OSError,
 #: pysam's included), not alignments, no rCRS contig or not decodable (ValueError)
@@ -214,7 +193,7 @@ def _file_rows(
         return
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
-        if fmt == "unknown":
+        if fmt == UNKNOWN:
             yield _failed("", f"Cannot detect format for {input_file}")
             return
         adapter = get_adapter(fmt, *adapter_args)

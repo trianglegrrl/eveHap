@@ -27,6 +27,7 @@ from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     get_resource_path,
 )
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
+from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     LIBRARY_MISMATCH,
@@ -172,7 +173,8 @@ def main() -> None:
     "--format",
     "input_format",
     default="auto",
-    help="Input format (auto, bam, vcf, fasta, hsd, microarray)",
+    type=click.Choice(FORMAT_CHOICES),
+    help="Input format; auto reads a .txt, .csv or unknown extension to tell its format",
 )
 @click.option(
     "--output",
