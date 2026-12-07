@@ -1286,10 +1286,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **L2** `CITATION.cff` _(SR, AI; reviewer-verified)_  
   Says MIT, cites a DOI that returns 404, has no version or date, and names no person. `pyproject.toml`
   has "eveHap Authors". Needs a named maintainer.
-- [ ] **L3** Relicense to MIT _(owner decision; SR for the conditions)_  
+- [x] **L3** Relicense to MIT _(owner decision; SR for the conditions)_  
   After E1. `LICENSE` today has no Required Notice line, so it names no licensor. Use an SPDX expression
   and `license-files`; setuptools drops the old form on 2027-02-18.
   _Decided (2026-12-07):_ 1.0.0 is relicensed to MIT, after E1 ships the upstream notices (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (a-lic16):_ done. `LICENSE` is the MIT text, "Copyright (c) 2026 Alaina Hardie" (first commit 2026-01-01);
+  `pyproject.toml` has `license = "MIT"`, `license-files = ["LICENSE", "evehap/data/NOTICE"]`, no `License ::`
+  classifier, setuptools floor 77 (PEP 639). README licence section and CHANGELOG updated; `CITATION.cff` already said MIT.
+  The built wheel's METADATA shows `License-Expression: MIT` and both files under `licenses/`.
 - [ ] **L4** Dependencies and Python versions _(SR, AI, PD; reviewer-verified)_  
   `requirements.txt` lists pyfaidx, numpy and pandas (none imported) and omits biopython; the `validation`
   extra lacks pyyaml; `requires-python >=3.8` is past end of life; 3.13 and 3.14 pass and are not declared.

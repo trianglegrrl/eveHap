@@ -69,6 +69,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Changed
 
+- **The licence is MIT**, from the PolyForm Noncommercial License 1.0.0 of 0.1.1 and 0.1.2 (those releases stay
+  under it). `LICENSE` names the copyright holder; the package metadata declares `License-Expression: MIT`.
+  Building needs setuptools 77 or newer.
 - Python 3.10 or newer and click 8.2 or newer are required. 0.1.2 needed Python 3.8 and click 8.0.
   CI tests 3.10 to 3.14.
 - `--tree-type` defaults to `rcrs`. The README commands run as written.
@@ -103,6 +106,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Added
 
+- `evehap/data/NOTICE`: the upstream MIT notice and, for each bundled data file, its source, commit, sha256,
+  licence and citation. It ships in the wheel and the sdist, and `evehap version` prints the sources.
 - Warning `AMBIGUOUS_BASE`: an ambiguity code in a FASTA or HSD sample was left out.
 - Other warnings: `BACKED_OFF`, `NO_DATA`, `NO_CALLED_RECORDS`, `NO_MATCH`, `OUT_OF_RANGE_RECORDS`,
   `REVERSE_COMPLEMENTED`, `ROTATED`, `FRAGMENT_ENDS_ONLY`, `HSD_NO_RANGE`, `HSD_SKIPPED_POLYS`,

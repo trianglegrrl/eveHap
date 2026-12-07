@@ -549,11 +549,9 @@ evehap/
 
 ## License
 
-PolyForm Noncommercial License 1.0.0
+MIT. See [LICENSE](LICENSE). The bundled phylotrees and weights are MIT-licensed work of the Institute of Genetic Epidemiology; their notice, and the source of every bundled data file, are in [evehap/data/NOTICE](evehap/data/NOTICE).
 
-This software is free for noncommercial use, including academic research, personal projects, and use by nonprofit organizations. See [LICENSE](LICENSE) for full terms.
-
-For commercial licensing inquiries, please contact the authors.
+Releases up to 0.1.2 were published under the PolyForm Noncommercial License 1.0.0; 1.0.0 and later are MIT.
 
 ## Citation
 

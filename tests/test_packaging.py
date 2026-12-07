@@ -82,3 +82,23 @@ def _this_checkouts_metadata() -> importlib.metadata.Distribution:
 def test_the_installed_metadata_version_is_the_package_version() -> None:
     """Metadata made from this checkout after its version was written says that version."""
     assert _this_checkouts_metadata().version == evehap.__version__
+
+
+def test_the_licence_is_mit_by_spdx_expression_with_both_licence_files() -> None:
+    """TASKS.md L3: MIT, declared as an SPDX expression (the table form and the
+    ``License ::`` classifier are deprecated), shipping LICENSE and the data NOTICE."""
+    table = _project_table()
+    assert re.search(r'^license\s*=\s*"MIT"\s*$', table, re.M)
+    assert re.search(
+        r'^license-files\s*=\s*\[\s*"LICENSE",\s*"evehap/data/NOTICE"\s*\]', table, re.M
+    )
+    assert "License ::" not in table
+    floor = re.search(r'^requires\s*=\s*\[\s*"setuptools>=(\d+)', PYPROJECT.read_text(), re.M)
+    assert floor is not None and int(floor.group(1)) >= 77  # PEP 639
+
+
+def test_license_file_is_the_mit_text_naming_the_owner() -> None:
+    text = (CHECKOUT / "LICENSE").read_text(encoding="utf-8")
+    assert text.startswith("MIT License\n")
+    assert re.search(r"^Copyright \(c\) 2026 Alaina Hardie$", text, re.M)
+    assert "PolyForm" not in text
