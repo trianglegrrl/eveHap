@@ -13,9 +13,18 @@ changes on its branch. Every form found in the tree (2026-08-19, 18,114 polys):
 - ``-5899.1``: the insertion at that slot, set higher up the path, is lost.
 - ``16519Y``: an IUPAC code; no definite state, never scored.
 - A lower-case base: 12 polys, 9 insertions (``315.1c``, ``573.1c``, ``60.1t``) and 3
-  substitutions (``16193c``, ``965c``, ``16195t``). Each substitution names the rCRS
-  base, and the PhyloTree XML tree has a deletion there (``16193d``, ``965d``). The
-  notation's meaning is not documented, so these are parsed as unscored, not guessed.
+  substitutions (``16193c``, ``965c``, ``16195t``): an extended IUPAC uncertainty, ``c``
+  meaning C or a deletion (Huber et al. 2025, the mitoLEAF paper, PMC12153335: "we reserve
+  lowercase letters solely for expressing extended IUPAC uncertainties"). Unscored, as
+  any IUPAC code is. The PhyloTree XML tree has a deletion at two of them (``16193d``,
+  ``965d``).
+
+Sources: the paper (above) states that variants are written relative to rCRS, writes a
+deletion ``16183-`` and uses the letter-first form (``C16187``) in its Table 2, but defines
+neither the letter-first form nor ``-5899.1``. Their readings here rest on the data: all
+688 letter-first polys name the rCRS base, H2a2a1 replays to rCRS, and 3,851 of 3,851
+PhyloTree truth sequences whose states both trees share are called as themselves
+(TASKS.md A9).
 
 Any other text is read as PhyloTree notation (``evehap.core.polys``: ``522-523d``,
 ``152C!``, ``5899.XC``), which eveHap JSON trees may use; text neither reads raises
