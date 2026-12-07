@@ -398,6 +398,8 @@ They are empty on a failed row.
 | `mixed_sites` | Sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`. For reads, a site counts only when it is at least 10 reads deep and at least 3 reads show the minor allele; any VCF genotype with two alleles, array call with two bases or ambiguity code counts. |
 | `unresolved_mixed_sites` | BAM/CRAM only (0 otherwise): sites left out of scoring because the reads disagree, but too shallow or with too few minor-allele reads to call heteroplasmy. |
 | `low_depth_positions` | Observed positions read by fewer than 10 reads; empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`). |
+| `damage_filtered` | `true` when `--damage-filter` ran on the sample's reads, else `false`. |
+| `damage_masked_bases` | Read bases `--damage-filter` ignored; empty when it did not run. The text format prints it as a `Damage filter:` line. |
 
 ### JSON
 

@@ -52,6 +52,7 @@ from evehap.output.result import (
     as_typed_line,
     backoff_text_lines,
     coverage_text,
+    damage_text,
     finite_json,
     format_confidence,
     format_depth,
@@ -526,6 +527,9 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
             lines.append(f"  Method: {r.method}")
             lines.append(tree_text)
             lines.append(f"  Coverage: {coverage_text(r.coverage_fraction)}")
+            damage_line = damage_text(r)
+            if damage_line:
+                lines.append(damage_line)
             if r.warnings:
                 lines.append(f"  Warnings: {', '.join(r.warnings)}")
             lines.append("")

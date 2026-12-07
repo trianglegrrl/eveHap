@@ -161,6 +161,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - Row fields `mixed_sites` (the sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`),
   `unresolved_mixed_sites` and `low_depth_positions` (positions read by fewer than 10 reads, which
   `LOW_DEPTH` now names). TSV has them as columns after `error`.
+- TSV columns `damage_filtered` and `damage_masked_bases`, and a `Damage filter:` line in text
+  output. They were in JSON only.
 - A truth simulation test suite: samples built from the bundled trees, read through every input
   format, with floors for degraded input.
 

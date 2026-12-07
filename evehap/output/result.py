@@ -355,6 +355,8 @@ class HaplogroupResult:
             _count(self.mixed_sites),
             _count(self.unresolved_mixed_sites),
             _count(self.low_depth_positions),
+            "true" if self.damage_filtered else "false",
+            _count(self.damage_masked_bases),
         ]
 
     @staticmethod
@@ -386,6 +388,8 @@ TSV_COLUMNS = (
     "mixed_sites",
     "unresolved_mixed_sites",
     "low_depth_positions",
+    "damage_filtered",
+    "damage_masked_bases",
 )
 
 
@@ -519,6 +523,13 @@ def backoff_text_lines(result: HaplogroupResult) -> List[str]:
         )
         lines.append(f"  Back-off stopped at: {as_typed_line(result.backed_off_to)} ({reason})")
     return lines
+
+
+def damage_text(result: HaplogroupResult) -> Optional[str]:
+    """Text output's line on the read-level damage filter, when it ran (TASKS.md G12)."""
+    if not result.damage_filtered:
+        return None
+    return f"  Damage filter: {result.damage_masked_bases or 0:,} terminal read bases ignored"
 
 
 def format_confidence(confidence: float) -> str:
