@@ -39,10 +39,12 @@ SIM_NODES = 40
 #: levels 1.0-1.25; after the G9/A1 review fixes (one-read damage-like changes discounted
 #: only near read ends): rcrs 37 and 36, rsrs 39 and 38, every sample called, 1.0-1.33.
 #: With the damage-like cut-off at 20 bases rather than 10 (TASKS.md A31) rsrs filtered is
-#: 35 (three more samples back off one level); the rest unchanged.
+#: 35 (three more samples back off one level); the rest unchanged. With two states required
+#: below an unobserved branch in read input (TASKS.md A25): rcrs 37 and 36, rsrs 36 and 31,
+#: every sample called, 1.25-1.75.
 #: Margin: two exact calls, one call made, half a level.
 SIM_MIN_EXACT = {("rcrs", "plain"): 35, ("rcrs", "filtered"): 34}
-SIM_MIN_EXACT.update({("rsrs", "plain"): 37, ("rsrs", "filtered"): 33})
+SIM_MIN_EXACT.update({("rsrs", "plain"): 34, ("rsrs", "filtered"): 29})
 SIM_MIN_CALLED = 39
 SIM_MAX_LEVELS = 1.8
 

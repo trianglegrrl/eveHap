@@ -8,6 +8,10 @@ observed as expected: ``BranchEvidence.is_supported``). A node whose branch stat
 unobserved is never reported. The root's branch is its difference from rCRS; if not even the
 root is supported there is no call.
 
+In read input (BAM or CRAM), a node whose parent's branch changes something and was not
+observed at all also needs MIN_SUPPORT_BELOW_UNOBSERVED strong states of its own
+(TASKS.md A25): at low depth one erroneous or deaminated base is otherwise enough.
+
 The root is every sample's ancestor, so a sample with no evidence below it reached it.
 It is reported only when positively supported (TASKS.md A26, owner decision): each branch
 just below it has at least MIN_ROOT_ANCESTRAL_SITES sites observed in the root's state and
@@ -149,6 +153,19 @@ MIN_KEPT_SHARE = 0.95
 #: trees) a floor of one or two differences changed no call at any share shown. With the
 #: limit fixed at 33, RSRS + 50 at 50% shown was the root 30 of 40 times; scaled, 1.
 MAX_ROOT_DIFFERENCES = 33
+
+#: Strong (not weak) states a node's own branch needs, in read input (BAM or CRAM), when its
+#: parent's branch changes something and none of it was observed (TASKS.md A25, owner
+#: decision). At low depth most branches are unobserved, and a node whose branch is one
+#: state seen with a sequencing error or a deaminated base was reported with nothing
+#: between it and the sample's true lineage to contradict it. On the simulated sets (400
+#: nodes per tree, both trees; BAM at 0.1-5x, 150- and 50-base reads, clean, 0.5% and 2%
+#: errors, damage with and without --damage-filter) two took wrong calls from 1,290 to 183
+#: for 3,902 exact calls (1,766 more NA, all at 0.1x), nearly all below 2x: about one exact
+#: call per wrong one at 0.1x, 11 to 38 at 0.5-1x. It changes no call on complete data. On
+#: sparse FASTA, HSD and VCF it would cost 79-103 exact calls per 800 for no wrong one, so
+#: it is limited to reads. Not derived from real data.
+MIN_SUPPORT_BELOW_UNOBSERVED = 2
 #: Warning of a sample at the root that differs from it at more than MAX_ROOT_DIFFERENCES
 ROOT_TOO_DISTANT = "ROOT_TOO_DISTANT"
 
@@ -601,6 +618,35 @@ def _at_root(
     return replace(placement, root_sites=support)
 
 
+def _branch_of(
+    tree: Phylotree, parents: Mapping[str, Optional[str]], expected: ExpectedStates, name: str
+) -> Tuple[Set[State], Set[State]]:
+    """(``name``'s expected states, its parent's). The root's branch is its difference
+    from the reference (rCRS)."""
+    parent = parents[name]
+    before = expected(tree.nodes[parent]) if parent is not None else set()
+    return expected(tree.nodes[name]), before
+
+
+def _below_unobserved_branch(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    expected: ExpectedStates,
+    name: str,
+    evidence: BranchEvidence,
+    observed: Tuple[Carries, Optional[Weak]],
+) -> bool:
+    """Whether ``name``'s branch, with ``evidence``, has fewer than
+    MIN_SUPPORT_BELOW_UNOBSERVED strong states while its parent's branch changes something
+    and none of it was observed (a weak observation against it counts as unobserved)."""
+    parent = parents[name]
+    if parent is None or evidence.support - evidence.weak_support >= MIN_SUPPORT_BELOW_UNOBSERVED:
+        return False
+    carries, weak = observed
+    above = branch_evidence(*_branch_of(tree, parents, expected, parent), carries, weak)
+    return above.support + above.conflict == 0 and above.unobserved > 0
+
+
 def place(
     tree: Phylotree,
     parents: Mapping[str, Optional[str]],
@@ -610,6 +656,7 @@ def place(
     weak: Optional[Weak] = None,
     kept: Optional[Mapping[str, FrozenSet[State]]] = None,
     too_distant: Optional[TooDistant] = None,
+    reads: bool = False,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
@@ -623,6 +670,8 @@ def place(
         kept: ``kept_root_child_states`` of the phylogenetic root, if already computed
         too_distant: Whether the sample is too far from a node's states (a root call it
             holds for is refused, ``too_distant_from``); no limit if None
+        reads: Whether the input is reads (BAM or CRAM): a node whose parent's branch was
+            not observed then needs MIN_SUPPORT_BELOW_UNOBSERVED strong states
 
     Returns:
         The placement; its node is None when not even the root is supported, or the walk
@@ -638,13 +687,15 @@ def place(
     start = common_ancestor(tied, parents)
     current: Optional[str] = start
     while current is not None:
-        parent = parents[current]
-        # The root's branch is its difference from the reference (rCRS)
-        before = expected(tree.nodes[parent]) if parent is not None else set()
-        own = expected(tree.nodes[current])
-        if branch_evidence(own, before, carries, weak).is_supported:
+        evidence = branch_evidence(*_branch_of(tree, parents, expected, current), carries, weak)
+        if evidence.is_supported and not (
+            reads
+            and _below_unobserved_branch(
+                tree, parents, expected, current, evidence, (carries, weak)
+            )
+        ):
             break
-        current = parent
+        current = parents[current]
     node = tree.nodes[current] if current is not None else None
     placement = Placement(node=node, start=start, best=scores[0][0], tied=tied)
     if current is not None and parents[current] is None:

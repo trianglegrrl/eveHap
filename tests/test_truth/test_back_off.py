@@ -40,20 +40,22 @@ FRAGMENT = 60
 #: 0/8/7.0. Margin: one exact call (none below 1), one call made on 12 samples (none on 4),
 #: half a level; a classifier one level more cautious fails every row. After A26 (an
 #: unconfirmed root is NA) one row moved: rsrs fasta 0.1 0/4/5.8 -> 0/3/3.7 (a root call
-#: became NA), floor set to 0/3/4.2.
+#: became NA), floor set to 0/3/4.2. With two states required below an unobserved branch
+#: in read input (TASKS.md A25) the BAM rows moved: rcrs 6/12/2.8, 0/11/8.1, 0/2/10.5;
+#: rsrs 7/12/2.8, 0/11/9.1, 0/1/11.0; floors set with the same margins.
 FLOORS = {
     ("rcrs", "fasta", 0.5): (1, 4, 3.0),
     ("rcrs", "fasta", 0.1): (0, 4, 5.5),
     ("rcrs", "fasta", 0.02): (0, 3, 10.2),
-    ("rcrs", "bam", 0.5): (6, 11, 1.9),
-    ("rcrs", "bam", 0.1): (1, 11, 7.1),
-    ("rcrs", "bam", 0.02): (1, 5, 7.9),
+    ("rcrs", "bam", 0.5): (5, 11, 3.3),
+    ("rcrs", "bam", 0.1): (0, 10, 8.6),
+    ("rcrs", "bam", 0.02): (0, 1, 11.0),
     ("rsrs", "fasta", 0.5): (2, 4, 1.5),
     ("rsrs", "fasta", 0.1): (0, 3, 4.2),
     ("rsrs", "fasta", 0.02): (0, 3, 8.9),
-    ("rsrs", "bam", 0.5): (7, 11, 2.5),
-    ("rsrs", "bam", 0.1): (0, 11, 5.5),
-    ("rsrs", "bam", 0.02): (0, 7, 7.5),
+    ("rsrs", "bam", 0.5): (6, 11, 3.3),
+    ("rsrs", "bam", 0.1): (0, 10, 9.6),
+    ("rsrs", "bam", 0.02): (0, 0, 11.5),
 }
 
 

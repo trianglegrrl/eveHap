@@ -25,7 +25,7 @@ from evehap.core.hotspots import exclude_hotspots
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.profile import DAMAGE_FILTERED, DAMAGE_MASKED_BASES, AlleleProfile
 from evehap.core.reported import own_branch_evidence, placed_result, unplaced_result
-from evehap.core.root_damage import DAMAGE_SUSPECTED, damage_suspected
+from evehap.core.root_damage import DAMAGE_SUSPECTED, READS_FORMAT, damage_suspected
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
 from evehap.core.tree_spellings import Cluster, read_in_tree_notation, tree_clusters
@@ -193,6 +193,7 @@ class Classifier:
             weak,
             rooting.kept,
             too_distant,
+            reads=profile.source_format == READS_FORMAT,
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)
