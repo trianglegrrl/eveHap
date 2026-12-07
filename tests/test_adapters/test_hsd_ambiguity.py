@@ -1,7 +1,7 @@
 """An HSD ambiguity token is not a call: ``188R`` could not be read,
 so it was skipped (HSD_SKIPPED_POLYS) and, inside the range, the position was read as
 the reference base, a guess. The owner's rule is that a position with no clear call is
-unobserved; a two- or three-base code is kept as a mixed site (HETEROPLASMY), and N as
+unobserved; a two- or three-base code is kept as a mixed site (AMBIGUOUS_BASE), and N as
 unobserved."""
 
 from __future__ import annotations

@@ -74,7 +74,7 @@ def test_a_state_of_another_lineage_does_not_place_the_deletion(tmp_path: Path) 
     row = _classify(tmp_path, _edited("B5a1d*1", {16260}, {16261: "Y"}))
     assert row["haplogroup"] == "B5a1d*1"
     assert _near(row["missing_mutations"] + row["extra_mutations"], 16255, 16265) == []
-    assert "HETEROPLASMY" in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]
 
 
 def test_a_y_in_the_9bp_repeat_leaves_8281_8289d_where_the_tree_has_it(tmp_path: Path) -> None:
@@ -99,4 +99,4 @@ def test_16184d_with_y_at_16185_reports_nothing_the_data_cannot_place(
     row = _classify(tmp_path, _edited("H2a2a1", {16184}, {16185: "Y"}))
     assert row["haplogroup"] == "H2a2a1"
     assert _near(row["missing_mutations"] + row["extra_mutations"], 16180, 16192) == []
-    assert "HETEROPLASMY" in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]

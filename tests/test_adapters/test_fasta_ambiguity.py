@@ -2,7 +2,7 @@
 alphabetically first of its two bases, so ``482Y 3394Y`` in a J1c2 sample read as
 J1c1's 482C and 3394C and called J1c1. The owner's rule is that a position with no
 clear call is unobserved; an ambiguity code is now kept as a mixed site, reported
-(HETEROPLASMY) but left out of scoring, as VCF and BAM inputs leave theirs."""
+(AMBIGUOUS_BASE) but left out of scoring, as VCF and BAM inputs leave theirs."""
 
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ def test_codes_holding_a_sibling_s_bases_do_not_call_the_sibling(tmp_path: Path)
     row = _classify(tmp_path, {482: "Y", 3394: "Y"})
     assert row["haplogroup"] == "J1c2"
     assert row["extra_mutations"] == []
-    assert "HETEROPLASMY" in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]
 
 
 @pytest.mark.parametrize("code", ["R", "K", "S"])
@@ -166,7 +166,7 @@ def test_a_code_beside_a_deletion_in_a_repeat_is_reported(tmp_path: Path) -> Non
     """M2a2 (8502G, rCRS 8501-8502 AA) with 8501-8502 written as one R: 8501d with
     8502R, or 8502d with 8501R, the same sequence. The adapter holds the 3'-most (the R
     at 8501); the tree's states fit neither better (``evehap.core.deletion_placement``),
-    so 8501-8502 are unobserved and the R reported (HETEROPLASMY). Read as its first
+    so 8501-8502 are unobserved and the R reported (AMBIGUOUS_BASE). Read as its first
     base, the R was 8501A, a reference call, and not reported; always crossing read 8502d
     with 8502G missing."""
     sequence = haplotype("rcrs", "M2a2").sequence()
@@ -180,4 +180,4 @@ def test_a_code_beside_a_deletion_in_a_repeat_is_reported(tmp_path: Path) -> Non
     assert row["haplogroup"] == "M2a2"
     assert "8502G" not in row["missing_mutations"]
     assert "8502d" not in row["extra_mutations"]
-    assert "HETEROPLASMY" in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]

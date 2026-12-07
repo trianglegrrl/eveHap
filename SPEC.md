@@ -331,7 +331,7 @@ class FASTAAdapter(InputAdapter):
         Extract profile from FASTA.
 
         Compares each position to rCRS reference.
-        Handles IUPAC ambiguity codes as heteroplasmy.
+        Handles IUPAC ambiguity codes as unscored mixed sites (AMBIGUOUS_BASE).
         """
 ```
 
@@ -633,6 +633,7 @@ QC_WARNINGS = {
     'LOW_COVERAGE': 'Coverage below 50% - reduced confidence',
     'LOW_DEPTH': 'Mean depth below 10x - may have errors',
     'HETEROPLASMY': 'Heteroplasmic positions detected',
+    'AMBIGUOUS_BASE': 'Ambiguity codes in the sequence were left out of classification',
     'HOTSPOT_VARIANT': 'Variant at known hotspot position',
 }
 ```

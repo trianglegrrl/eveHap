@@ -63,6 +63,10 @@ IUPAC_CODES: Dict[str, str] = {
     ".": "",  # gap - treat as missing
 }
 
+# The warning an ambiguity code raises (the profile's mixed_site_warning); HETEROPLASMY
+# is for reads or a genotype that show a mixture
+AMBIGUOUS_BASE = "AMBIGUOUS_BASE"
+
 # Characters an aligned FASTA uses for a gap
 ALIGNMENT_GAPS = ("-", ".")
 
@@ -291,6 +295,7 @@ class FASTAAdapter(InputAdapter):
         observed, inserted = self._walk_alignment(aligned_ref, aligned_sample, rotation, span)
         margins = _end_margins(aligned_ref, aligned_sample, span, rotation) if fragment else set()
         profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
+        profile.mixed_site_warning = AMBIGUOUS_BASE
         # The alignment shows every inserted base, so no insertion means none
         profile.observes_insertions = True
         aligned = _placed_deletions(profile, observed)
@@ -358,6 +363,7 @@ class FASTAAdapter(InputAdapter):
             sample_id=sample_id,
             source_format=self.format_name,
         )
+        profile.mixed_site_warning = AMBIGUOUS_BASE
         # An unaligned sequence of rCRS length with few differences has no insertion.
         # A gapped (pre-aligned) one may have had its insertion columns removed.
         profile.observes_insertions = not any(gap in sample_sequence for gap in ALIGNMENT_GAPS)
@@ -712,8 +718,8 @@ def _placed_deletions(
 
 def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]) -> None:
     """Add each of ``observations`` to ``profile``: one base or a deletion as a call; an
-    ambiguity code (two or three bases) as a mixed site, reported but unobserved, as a
-    VCF's or BAM's is (R was read as A, the first of its bases, a guess)."""
+    ambiguity code (two or three bases) as a mixed site, reported (AMBIGUOUS_BASE) but
+    unobserved, as a VCF's or BAM's is (R was read as A, the first of its bases, a guess)."""
     for obs in observations:
         if len(obs.alleles) > 1:
             profile.add_heteroplasmic_site(obs, [obs.position])

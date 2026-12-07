@@ -158,6 +158,7 @@ def test_heteroplasmic_site_raises_the_warning_and_leaves_the_call(tmp_path):
     row = classify([path], "rcrs").rows[0]
     assert row.haplogroup == "J1c2"
     assert "HETEROPLASMY" in row.warnings.split(";")
+    assert "AMBIGUOUS_BASE" not in row.warnings.split(";")
 
 
 def test_include_filtered_flag_reaches_the_adapter(tmp_path):

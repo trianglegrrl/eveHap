@@ -269,7 +269,8 @@ def _carried(mutation: Mutation, carries: Carries) -> Optional[bool]:
 
 
 def _warnings(profile: AlleleProfile) -> List[str]:
-    """QC warnings from the input: its own, low coverage, low depth, heteroplasmy."""
+    """QC warnings from the input: its own, low coverage, low depth, and heteroplasmy
+    or an ambiguity code (the profile's ``mixed_site_warning``)."""
     warnings = list(profile.input_warnings)
     # An unknown coverage is not a low one
     coverage = profile.reported_coverage()
@@ -282,5 +283,5 @@ def _warnings(profile: AlleleProfile) -> List[str]:
         1 for obs in profile.observations.values() if obs.is_heteroplasmic
     )
     if heteroplasmic_count > 0:
-        warnings.append("HETEROPLASMY")
+        warnings.append(profile.mixed_site_warning)
     return warnings

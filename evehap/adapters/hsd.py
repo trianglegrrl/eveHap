@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, List, Optional
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import placements_across_codes, right_align_deleted
-from evehap.adapters.fasta import IUPAC_CODES
+from evehap.adapters.fasta import AMBIGUOUS_BASE, IUPAC_CODES
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
@@ -247,7 +247,7 @@ def _beside_calls(
 
 def _add_unclear(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
     """Each position of ``unclear`` unobserved: an ambiguity code a mixed site, reported
-    (HETEROPLASMY) but not scored, as a FASTA's is; N unobserved only (both
+    (AMBIGUOUS_BASE) but not scored, as a FASTA's is; N unobserved only (both
     were skipped, and inside the range read as the reference base, a guess)."""
     rcrs = rcrs_sequence()
     for position, bases in unclear.items():
@@ -460,6 +460,7 @@ class HSDAdapter(InputAdapter):
             observed_range = frozenset(range(1, MTDNA_LENGTH + 1))
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
+        profile.mixed_site_warning = AMBIGUOUS_BASE
         polymorphisms, unclear = _unclear_calls(sample_data.get("polymorphisms", []))
         unreadable = _unreadable_positions(polymorphisms)
         if observed_range is not None:
