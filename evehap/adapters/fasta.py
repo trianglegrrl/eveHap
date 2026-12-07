@@ -698,12 +698,12 @@ def _placed_deletions(
 ) -> Iterable[AlleleObservation]:
     """``observed`` with its deletions at their 3'-most placement. An ambiguity code is
     not a call there: one holding the base the repeat needs is crossed and carried with
-    the shift, staying a mixed site; one without stops the deletion (review-ee A1: one
-    read as its first base was lost; review-ff H1: one never crossed left the deletion
-    inside the repeat, 8272-8280 for 8281-8289d). Crossing or not is the same sequence,
-    so each placement is kept in ``profile.deletion_placements`` for the tree's states
-    to choose between (``evehap.core.deletion_placement``; the review-ff re-review:
-    always crossing read M2a2's 8501-8502 written R as 8502d, against its 8502G)."""
+    the shift, staying a mixed site; one without stops the deletion (a code read as its
+    first base was lost; one never crossed left the deletion inside the repeat, 8272-8280
+    for 8281-8289d). Crossing or not is the same sequence, so each placement is kept in
+    ``profile.deletion_placements`` for the tree's states to choose between
+    (``evehap.core.deletion_placement``: always crossing read M2a2's 8501-8502 written R
+    as 8502d, against its 8502G)."""
     mixed = {position for position, obs in observed.items() if len(obs.alleles) > 1}
     reference = rcrs_sequence()
     profile.deletion_placements = placements_across_codes(observed, reference, mixed)

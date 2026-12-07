@@ -86,14 +86,14 @@ def test_a_code_at_a_site_off_the_tree_is_not_an_extra_mutation(tmp_path: Path) 
     assert row["extra_mutations"] == []
 
 
-# --- a code beside a deletion (review-ee A1, review-ff H1) ---
+# --- a code beside a deletion ---
 #
 # A deletion is placed at its 3'-most placement, moving across positions the sample shows
 # in the repeat's state. A code holding the base the repeat needs there is crossed (one of
 # its readings is that base) and carried with the shift to the position the sample's own
-# sequence puts it at, a mixed site still. Read as its alphabetically first base (before
-# review-ee) the code was lost; never crossed (review-ff) the deletion stayed where the
-# aligner opened the gap, inside the repeat.
+# sequence puts it at, a mixed site still. Read as its alphabetically first base, the
+# code was lost; never crossed, the deletion stayed where the aligner opened the gap,
+# inside the repeat.
 
 #: Codes holding A, rCRS's base at 248 and 249 (a homopolymer AA)
 CODES_HOLDING_A = [code for code in AMBIGUITY_CODES if "A" in IUPAC_CODES[code]]
@@ -116,8 +116,8 @@ def test_a_code_written_for_two_bases_of_a_homopolymer_is_kept_beside_the_deleti
     code: str,
 ) -> None:
     """rCRS with 248-249 (AA) written as one code: 249 deleted (3'), 248 the code. It was
-    read as 248A, a reference call with the code lost (before review-ee), then as 248
-    deleted and 249 the code (review-ff)."""
+    read as 248A, a reference call with the code lost, then (with the code never
+    crossed) as 248 deleted and 249 the code."""
     profile = _profile(REF[:247] + code + REF[249:])
     assert _deleted_and_mixed(profile) == ([249], [248])
     assert set(profile.heteroplasmic_sites[248].alleles) == set(IUPAC_CODES[code.upper()])
@@ -140,19 +140,19 @@ def test_a_pre_aligned_deletion_stops_at_a_code_without_the_repeat_s_base() -> N
 
 
 #: Not 8270: the aligner matches its Y with 8279's T and deletes 8270-8278, not a shift
-#: of the repeat (so before review-ee too)
+#: of the repeat (so also when a code was read as its first base)
 @pytest.mark.parametrize("site", [8266, 8271, 8272, 8275, 8278, 8280, 8290, 8291])
 def test_a_code_in_the_9bp_repeat_leaves_8281_8289_deleted(site: int) -> None:
     """rCRS with 8281-8289 deleted and a code at ``site`` (rCRS coordinates, before the
     deletion): the deletion at 8281-8289 as the tree writes it, the code at ``site``.
-    With the code never crossed, Y at 8272 read 8272-8280 deleted (review-ff H1)."""
+    With the code never crossed, Y at 8272 read 8272-8280 deleted."""
     sequence = _without(range(8281, 8290), {site: PAIR[REF[site - 1]]})
     profile = _profile(sequence)
     assert _deleted_and_mixed(profile) == (list(range(8281, 8290)), [site])
 
 
 #: Not 16183 (A, written R): the aligner deletes it and matches the R with 16184's C, not
-#: a shift of the repeat (so before review-ee too)
+#: a shift of the repeat (so also when a code was read as its first base)
 @pytest.mark.parametrize("site", [16180, 16182, 16185, 16186, 16189])
 def test_a_code_beside_16184d_leaves_the_deletion_3_prime(site: int) -> None:
     """rCRS 16184-16188 is CCCCC: one deleted is 16188d. A code at 16185 (rCRS
@@ -166,9 +166,9 @@ def test_a_code_beside_a_deletion_in_a_repeat_is_reported(tmp_path: Path) -> Non
     """M2a2 (8502G, rCRS 8501-8502 AA) with 8501-8502 written as one R: 8501d with
     8502R, or 8502d with 8501R, the same sequence. The adapter holds the 3'-most (the R
     at 8501); the tree's states fit neither better (``evehap.core.deletion_placement``),
-    so 8501-8502 are unobserved and the R reported (HETEROPLASMY). Before review-ee the
-    R was read as 8501A, a reference call, and not reported; always crossing read 8502d
-    with 8502G missing (review-ff re-review)."""
+    so 8501-8502 are unobserved and the R reported (HETEROPLASMY). Read as its first
+    base, the R was 8501A, a reference call, and not reported; always crossing read 8502d
+    with 8502G missing."""
     sequence = haplotype("rcrs", "M2a2").sequence()
     assert REF[8500:8502] == "AA" and sequence[8501] == "G"
     edited = sequence[:8500] + "R" + sequence[8502:]

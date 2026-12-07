@@ -268,7 +268,7 @@ def _keep_placements(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
     code, kept for the tree's states to choose between, as a FASTA's are
     (``evehap.core.deletion_placement``). The deletion stops at the code, a listed
     token: ``248d 249R`` read 248d, not F's 249d, and ``8272-8280d 8281Y`` 8272-8280d,
-    where the same sequence from FASTA found 8281-8289d (review-ff re-review)."""
+    where the same sequence from FASTA found 8281-8289d."""
     codes = {p: profile.heteroplasmic_sites[p] for p, bases in unclear.items() if bases}
     if codes:
         profile.deletion_placements = placements_across_codes(
