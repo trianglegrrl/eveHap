@@ -9,6 +9,7 @@ the other records of the file are read.
 
 from __future__ import annotations
 
+import tracemalloc
 from pathlib import Path
 
 import pytest
@@ -57,3 +58,46 @@ def test_classify_reports_the_long_record_and_reads_the_others(
     rows = [line.split("\t") for line in result.stdout.splitlines()[1:]]
     assert [row[1] for row in rows] == ["chr1", "rcrs"]
     assert "20,000" in result.stderr and "H2a2a1" in result.stdout
+
+
+# Review of B5: a record on one unwrapped line was still read whole (``for raw in
+# handle``) before the bound was checked, so a 20 Mb line took 20 Mb and more.
+
+ONE_LINE_BASES = 20_000_000
+#: Peak memory allowed while reading the 20 Mb line: the bases kept up to the bound
+#: (10 Mb) and a read buffer, well under the line itself
+PEAK_BYTES = 16_000_000
+
+
+def test_a_single_20_mb_line_is_refused_without_reading_it_whole(tmp_path: Path) -> None:
+    path = tmp_path / "chr1.fasta"
+    with open(path, "w") as handle:
+        handle.write(">chr1\n")
+        chunk = "ACGT" * 250_000
+        for _ in range(ONE_LINE_BASES // len(chunk)):
+            handle.write(chunk)
+        handle.write("\n>rcrs\n" + rcrs_sequence() + "\n")
+    tracemalloc.start()
+    try:
+        big, small = list(_records(str(path)))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert big.sequence == "" and big.error is not None and "10,000,000" in big.error
+    assert (small.id, small.sequence, small.error) == ("rcrs", rcrs_sequence(), None)
+    assert peak < PEAK_BYTES, f"peak {peak:,} bytes"
+
+
+def test_a_header_longer_than_a_read_chunk_is_one_header(tmp_path: Path) -> None:
+    path = tmp_path / "s.fasta"
+    path.write_text(">s " + "x" * 200_000 + "\nACGT\n>t\nGGCC\n")
+    records = list(_records(str(path)))
+    assert [(r.id, r.sequence) for r in records] == [("s", "ACGT"), ("t", "GGCC")]
+
+
+def test_a_wrapped_record_is_read_as_before(tmp_path: Path) -> None:
+    path = _write(tmp_path / "s.fasta", [("a", "ACGT" * 100), ("b", "TTGG" * 50)])
+    assert [(r.id, r.sequence) for r in _records(path)] == [
+        ("a", "ACGT" * 100),
+        ("b", "TTGG" * 50),
+    ]

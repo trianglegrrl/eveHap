@@ -18,6 +18,7 @@ from typing import (
     NamedTuple,
     Optional,
     Set,
+    TextIO,
     Tuple,
 )
 
@@ -72,6 +73,9 @@ ALIGNMENT_GAPS = ("-", ".")
 #: genomes, far above a genome padded with a megabase of N (still read), far below a
 #: nuclear chromosome (46 Mb and up) given by mistake, whose bases are then not held
 MAX_RECORD_BASES = 10_000_000
+#: Characters read at a time from a FASTA line, so that a record on one unwrapped line
+#: is held a piece at a time
+READ_CHUNK = 64 * 1024
 
 # A file whose records are all shorter than this share of the genome looks like the
 # fragments of one sample (TASKS.md B4); each is still classified as its own sample
@@ -638,24 +642,45 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
     parts: List[str] = []
     length = 0
     with open(file_path, encoding="utf-8", errors="surrogateescape") as handle:
-        for number, raw in enumerate(handle, start=1):
-            line = raw.strip()
-            if line.startswith(">"):
+        for number, line_start, piece in _pieces(handle):
+            if line_start and piece.lstrip().startswith(">"):
                 if record is not None:
                     yield record._replace(sequence="".join(parts))
-                header = line[1:].split()
+                header = piece.strip()[1:].split()
                 record = FastaRecord(_readable(header[0]) if header else "unknown", "", None)
                 parts, length = [], 0
-            elif line and record is not None and length <= MAX_RECORD_BASES:
-                parts.append(line)
-                length += len(line)
+                bases = ""
+            else:
+                bases = "".join(piece.split())
+            if bases and record is not None and length <= MAX_RECORD_BASES:
+                parts.append(bases)
+                length += len(bases)
                 if length > MAX_RECORD_BASES:  # its bases are dropped, not held
                     parts = []
                     record = record._replace(error=_too_long())
-            if record is not None and record.error is None and _undecoded(line):
-                record = record._replace(error=f"line {number}: {_undecoded(line)}")
+            if record is not None and record.error is None and _undecoded(piece):
+                record = record._replace(error=f"line {number}: {_undecoded(piece)}")
     if record is not None:
         yield record._replace(sequence="".join(parts))
+
+
+def _pieces(handle: TextIO) -> Iterator[Tuple[int, bool, str]]:
+    """The file's lines as pieces of at most READ_CHUNK characters, so that one long
+    unwrapped line is never held whole (TASKS.md B5): each with its line number and
+    whether it starts its line. A header line is given whole up to READ_CHUNK; the rest
+    of a longer header is skipped (only its first word is the id)."""
+    number, line_start, in_header = 1, True, False
+    while True:
+        piece = handle.readline(READ_CHUNK)
+        if not piece:
+            return
+        if line_start:
+            in_header = piece.lstrip().startswith(">")
+            yield number, True, piece
+        elif not in_header:
+            yield number, False, piece
+        line_start = piece.endswith("\n")
+        number += line_start
 
 
 def _too_long() -> str:
