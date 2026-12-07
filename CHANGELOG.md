@@ -172,6 +172,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   `resolved_to_ancestor`, `no_call`), the call's defining states on the path from the root and on its
   own branch (`path_sites`, `path_observed`, `path_supporting`, `path_conflicting` and the `branch_`
   four), and `tied_nodes`.
+- `coverage` is defined once for every input (the share of the 16,569 positions the input gives a base
+  or deletion for) and documented per format in the README; a VCF reports none, not 1.0. The share of
+  the call's own defining sites seen is `path_observed / path_sites`.
 - Every row records what it was made with: the eveHap version, the sha256 of the tree, weights and
   reference files, the reference's name, and the options that can change a call. TSV has them as the
   last columns, JSON as an object under `provenance`; failed rows carry them too.

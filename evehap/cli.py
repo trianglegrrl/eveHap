@@ -142,7 +142,8 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
     score: high at 0.9 or more, medium at 0.7 or more, low below. A call backed off to an
     ancestor, a root partly shown, or a call resting only on hotspot sites is at most
     0.899 and medium. call_status and the path_ and branch_ counts say what the call
-    rests on.
+    rests on. coverage is the share of the 16,569 rCRS positions the input gives a base
+    or deletion for (empty for a VCF, which does not say).
 
     In an HSD file a line starting with # is a
     comment, so a sample id must not start with #.

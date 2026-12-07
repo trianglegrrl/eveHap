@@ -386,9 +386,18 @@ Every field is one line: a tab or line break in a path, a sample id or an error 
 a space in TSV, and in the text format's `Input:`, `Sample:`, `Tree:` and `Error:` lines (JSON
 keeps them as they are).
 
-Every format prints the same numbers: the score to three decimals, the coverage (the
-share of the 16,569 positions called) to five, which tells every number of positions apart,
+Every format prints the same numbers: the score to three decimals, the coverage to five, which tells every number of positions apart,
 and the mean depth to two, rounded down.
+
+`coverage` (JSON `coverage_fraction`) is the share of the 16,569 rCRS positions the input
+gives a base or a deletion for, as eveHap read it, whatever the input: for BAM/CRAM the
+positions with at least `--min-depth` reads and a called base (a mixed site left out is not
+counted); for FASTA the aligned bases that are not N or an ambiguity code; for HSD the
+range, plus any listed polymorphism outside it; for an array the probed positions with a
+call. A VCF lists variants and never says which positions were sequenced, so its coverage
+is empty (JSON `null`); its unlisted positions are still read as the reference when
+scoring. How much of the call itself was seen is `path_observed / path_sites` (for a VCF,
+counting the positions assumed to be the reference).
 
 `score` is in [0, 1] and is **not a probability**. For a call at a best-scoring
 haplogroup it is the weighted Kulczynski similarity between the sample and the haplogroup;
