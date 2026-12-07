@@ -1,0 +1,76 @@
+"""The GitHub workflows are checked as far as they can be without running them
+(TASKS.md L6, L7): every action pinned by commit SHA, read-only default permissions,
+no user input pasted into a shell script, and the release workflow's order of work.
+``actionlint`` covers the rest and is run by hand (it is not a Python dependency)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+
+WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
+#: GitHub event inputs a user types, which must not be pasted into a ``run`` script
+UNTRUSTED = re.compile(
+    r"\$\{\{\s*(github\.event\.(inputs|pull_request|head_commit|issue)|inputs)\b"
+)
+
+pytestmark = pytest.mark.skipif(
+    not WORKFLOWS.is_dir(), reason="workflows exist in a source tree only"
+)
+
+
+def _load(name: str) -> dict[str, Any]:
+    return yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+
+
+def _steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:
+    return [step for job in workflow["jobs"].values() for step in job["steps"]]
+
+
+@pytest.fixture(
+    params=sorted(p.name for p in WORKFLOWS.glob("*.yml")) if WORKFLOWS.is_dir() else []
+)
+def workflow(request: pytest.FixtureRequest) -> dict[str, Any]:
+    return _load(request.param)
+
+
+def test_every_action_is_pinned_by_commit_sha(workflow: dict[str, Any]) -> None:
+    for step in _steps(workflow):
+        if "uses" in step:
+            assert PINNED.match(step["uses"]), step["uses"]
+
+
+def test_the_default_token_is_read_only(workflow: dict[str, Any]) -> None:
+    assert workflow["permissions"] == {"contents": "read"}
+
+
+def test_no_user_input_is_pasted_into_a_shell_script(workflow: dict[str, Any]) -> None:
+    for step in _steps(workflow):
+        assert UNTRUSTED.search(step.get("run", "")) is None, step.get("name")
+
+
+def test_the_lint_job_installs_the_package_so_mypy_sees_its_dependencies() -> None:
+    for name in ("ci.yml", "release.yml"):
+        lint = _load(name)["jobs"]["lint"]
+        install = " ".join(step.get("run", "") for step in lint["steps"])
+        assert re.search(r"pip install [^\n]*-e \.", install), name
+
+
+def test_ci_tests_on_macos_as_well() -> None:
+    matrix = _load("ci.yml")["jobs"]["test"]["strategy"]["matrix"]
+    systems = (
+        {matrix.get("os", [])} if isinstance(matrix.get("os"), str) else set(matrix.get("os", []))
+    )
+    systems |= {entry.get("os") for entry in matrix.get("include", [])}
+    assert "macos-latest" in systems
+
+
+def test_every_job_has_a_timeout(workflow: dict[str, Any]) -> None:
+    for name, job in workflow["jobs"].items():
+        assert "timeout-minutes" in job, name

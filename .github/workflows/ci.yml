@@ -14,6 +14,7 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -25,7 +26,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -c .github/tool-versions.txt ruff black mypy
+          pip install -c .github/tool-versions.txt -e . ruff black mypy
 
       - name: Run ruff
         run: ruff check evehap/ tests/ .github/scripts/
@@ -37,10 +38,16 @@ jobs:
         run: mypy evehap/ --ignore-missing-imports
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       matrix:
+        os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          # One run on macOS (arm64): pysam ships wheels for it
+          - os: macos-latest
+            python-version: "3.12"
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -51,6 +58,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install system dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libhts-dev
@@ -67,6 +75,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     needs: [lint, test]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 

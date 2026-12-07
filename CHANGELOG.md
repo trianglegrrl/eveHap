@@ -70,6 +70,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Changed
 
+- CI also tests on macOS, runs mypy with the dependencies installed, and every workflow pins its actions and
+  has read-only permissions. The manual validation workflow no longer runs on every release.
 - Dependencies: `requirements.txt` lists what eveHap imports (click, pysam, biopython), not pyfaidx, numpy and
   pandas. The `validation` extra installs PyYAML, which the validation scripts need, and no longer installs
   tqdm, pandas and tabulate, which they never used.
