@@ -45,13 +45,13 @@ def _tsv(path: Path) -> dict:
 
 
 def _consistent(row: dict) -> None:
-    """Each count is a part of the one before it, and the branch is part of the path."""
+    """Each count is a part of the one before it. The branch need not be part of the
+    path: a branch whose change reverts to the root's state is not in the path, which is
+    the call's net difference from the root."""
     for part in ("path", "branch"):
         sites, observed = row[f"{part}_sites"], row[f"{part}_observed"]
         supporting, conflicting = row[f"{part}_supporting"], row[f"{part}_conflicting"]
         assert supporting + conflicting == observed <= sites
-    assert row["branch_sites"] <= row["path_sites"]
-    assert row["branch_supporting"] <= row["path_supporting"]
 
 
 def test_a_full_sequence_call_is_called_with_its_whole_path_seen(tmp_path: Path) -> None:

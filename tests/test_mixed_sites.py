@@ -46,8 +46,8 @@ def _reads_profile(reads: dict, called: bool = False) -> AlleleProfile:
 
 @pytest.mark.parametrize(
     "reads",
-    [{"A": 1, "G": 1}, {"A": 2, "G": 1}, {"A": 4, "G": 1}, {"A": 8, "G": 2}],
-    ids=["1:1 at 2", "2:1 at 3", "4:1 at 5", "8:2 at 10"],
+    [{"A": 1, "G": 1}, {"A": 2, "G": 1}, {"A": 4, "G": 1}, {"A": 8, "G": 2}, {"A": 6, "G": 3}],
+    ids=["1:1 at 2", "2:1 at 3", "4:1 at 5", "2 minor at 10", "3 minor at 9"],
 )
 def test_a_shallow_or_thin_mixture_is_unresolved_not_heteroplasmy(reads: dict) -> None:
     profile = _reads_profile(reads)

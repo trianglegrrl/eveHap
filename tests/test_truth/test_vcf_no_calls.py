@@ -6,12 +6,14 @@ import pytest
 
 from evehap.adapters.vcf import VCFAdapter
 from evehap.cli import BUNDLED_REFERENCE as REFERENCE
-from evehap.output.result import TSV_COLUMNS
 from tests.truth.cli import classify
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.writers import VcfRecord, haplotype_records, index_vcf, write_vcf
 
 TRUTH = "J1c2"
+
+#: Columns of a TSV row, pinned here so a dropped or added column is noticed
+TSV_COLUMN_COUNT = 33
 
 
 def _truth_records(genotype: str = "1") -> list:
@@ -22,7 +24,7 @@ def _assert_no_call(run, sample_id: str = "s") -> None:
     assert run.exit_code == 0, run.stderr
     assert len(run.rows) == 1
     row = run.rows[0]
-    assert len(run.stdout.splitlines()[0].split("\t")) == len(TSV_COLUMNS)
+    assert len(run.stdout.splitlines()[0].split("\t")) == TSV_COLUMN_COUNT
     assert (row.sample_id, row.haplogroup, row.quality) == (sample_id, "NA", "low")
     assert float(row.score) == 0.0
     assert row.warnings == "NO_CALLED_RECORDS"
