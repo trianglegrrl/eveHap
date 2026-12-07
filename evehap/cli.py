@@ -614,7 +614,9 @@ def info(input_file: str, reference: Optional[str]) -> None:
         shown = " (the lines below describe the first; classify reads every sample)"
         click.echo(f"Samples: {samples}{shown if samples > 1 else ''}")
         click.echo(f"Sample ID: {as_typed_line(profile.sample_id)}")
-        click.echo(f"Positions covered: {len(profile.covered_positions):,}")
+        # A variant-only VCF's records are not the positions it covers (TASKS.md G7)
+        covered = "Positions covered" if profile.coverage_is_measured else "Positions with a record"
+        click.echo(f"{covered}: {len(profile.covered_positions):,}")
         click.echo(f"Coverage: {coverage_text(profile.reported_coverage())}")
 
         mean_depth = profile.mean_depth()

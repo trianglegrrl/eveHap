@@ -389,10 +389,10 @@ class HaplogroupResult:
             Tab-separated values string; a failed row has only ``input``, ``sample_id``
             (empty when the whole file failed), ``tree``, ``status`` and ``error`` filled. Every
             field is one line without tabs (``one_line``; ``as_typed_line`` for
-            AS_TYPED_COLUMNS)
+            AS_TYPED_COLUMNS), and one a spreadsheet would run is quoted (``not_a_formula``)
         """
         return "\t".join(
-            as_typed_line(field) if column in AS_TYPED_COLUMNS else one_line(field)
+            not_a_formula(as_typed_line(field) if column in AS_TYPED_COLUMNS else one_line(field))
             for column, field in zip(TSV_COLUMNS, self._tsv_fields(), strict=True)
         )
 
@@ -529,6 +529,18 @@ def as_typed_line(text: Optional[str]) -> str:
     nothing else changes (``one_line`` also collapses runs of spaces, which a path may
     hold)."""
     return printable(_LINE_BREAK_OR_TAB.sub(" ", text or ""))
+
+
+#: First characters that make a spreadsheet read a cell as a formula
+FORMULA_STARTS = ("=", "+", "-", "@")
+
+
+def not_a_formula(field: str) -> str:
+    """``field`` for TSV with a ``'`` before it if it starts with FORMULA_STARTS: a sample
+    id or path such as ``=1+1`` or ``@SUM(A1)`` was run as a formula when the TSV was
+    opened in a spreadsheet (TASKS.md G7). No number eveHap prints is negative, so only
+    names and messages are ever quoted; JSON and text print them as they are."""
+    return f"'{field}" if field.startswith(FORMULA_STARTS) else field
 
 
 def one_line(text: Optional[str]) -> str:

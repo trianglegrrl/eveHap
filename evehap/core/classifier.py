@@ -136,6 +136,8 @@ class Classifier:
             mixed_sites=mixed.mixed,
             unresolved_mixed_sites=mixed.unresolved,
             low_depth_positions=low_depth_positions(profile),
+            # An NA from reads has a depth too (TASKS.md G7)
+            mean_depth=profile.mean_depth(),
         )
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:

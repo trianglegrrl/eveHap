@@ -175,6 +175,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - `coverage` is defined once for every input (the share of the 16,569 positions the input gives a base
   or deletion for) and documented per format in the README; a VCF reports none, not 1.0. The share of
   the call's own defining sites seen is `path_observed / path_sites`.
+- A TSV field starting with `=`, `+`, `-` or `@` is written with a leading `'`, so a spreadsheet does not
+  run a sample id or path as a formula. An `NA` row from reads reports its mean depth. `evehap info` on
+  a VCF says "Positions with a record", not "Positions covered", beside its unknown coverage.
 - Every row records what it was made with: the eveHap version, the sha256 of the tree, weights and
   reference files, the reference's name, and the options that can change a call. TSV has them as the
   last columns, JSON as an object under `provenance`; failed rows carry them too.
