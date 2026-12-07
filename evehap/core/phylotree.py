@@ -112,18 +112,21 @@ class UnweightedTreeWarning(UserWarning):
     mutation weighs the same (``evehap classify --tree`` passes the --tree-type's)."""
 
 
-def _lost_insertion(lost: Mutation, parent: PhyloNode) -> Mutation:
-    """A mitoLeaf ``-5899.1`` below ``parent``: the back mutation of the insertion at
-    that slot nearest above it on the path; unscored if the path has none."""
+def _lost_insertion(lost: Mutation, node: PhyloNode) -> Mutation:
+    """A mitoLeaf ``-5899.1`` on ``node``: the back mutation of the insertion at that slot
+    nearest before it on the path, the node's own earlier polys first. Unscored (and
+    counted so, ``Phylotree.unscored_poly_count``) if the path has none, or the nearest
+    event at the slot is already a loss: a slot is not lost twice."""
     slot = (lost.position, lost.insertion_index)
-    node: Optional[PhyloNode] = parent
-    while node is not None:
-        for mutation in reversed(node.defining_mutations):
-            if (mutation.position, mutation.insertion_index) != slot:
+    current: Optional[PhyloNode] = node
+    while current is not None:
+        for mutation in reversed(current.defining_mutations):
+            if mutation.kind != INSERTION or (mutation.position, mutation.insertion_index) != slot:
                 continue
-            if mutation.kind == INSERTION and not mutation.is_backmutation:
-                return with_lost_bases(lost, mutation)
-        node = node.parent
+            if mutation.is_backmutation:
+                return replace(lost, kind=UNSCORED_INSERTION)
+            return with_lost_bases(lost, mutation)
+        current = current.parent
     return replace(lost, kind=UNSCORED_INSERTION)
 
 
@@ -265,7 +268,7 @@ class Phylotree:
         for text in node_data.get("HG", "").split():
             mutation = parse_mitoleaf_poly(text)
             if mutation.kind == INSERTION and mutation.is_backmutation and not mutation.derived:
-                mutation = _lost_insertion(mutation, parent)
+                mutation = _lost_insertion(mutation, node)
             node.defining_mutations.append(mutation)
             self.mutations.setdefault(mutation.position, []).append(mutation)
         return node

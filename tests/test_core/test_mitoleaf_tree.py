@@ -201,3 +201,38 @@ def test_a_mitoleaf_tree_leaves_haplogrep_s_hotspots_out_as_the_xml_trees_do(tre
     from evehap.core.hotspots import HAPLOGREP_HOTSPOTS
 
     assert tree.hotspot_polys == HAPLOGREP_HOTSPOTS
+
+
+def _json_tree(tmp_path, top: dict) -> Phylotree:
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps(top))
+    with pytest.warns(UserWarning, match="H2a2a1"):
+        return Phylotree.load(str(path))
+
+
+def _lost(tree: Phylotree, name: str):
+    (mutation,) = [m for m in tree.nodes[name].defining_mutations if m.notation == "-100.1"]
+    return mutation
+
+
+def test_a_lost_insertion_matches_one_earlier_on_its_own_node(tmp_path):
+    tree = _json_tree(tmp_path, {"name": "X", "HG": "100.1A -100.1"})
+    assert _lost(tree, "X").kind == INSERTION and _lost(tree, "X").derived == "A"
+    assert not any(s.startswith("100.") for s in _expected(tree, "X"))
+
+
+def test_a_slot_already_lost_is_not_lost_again(tmp_path):
+    top = {
+        "name": "X",
+        "HG": "100.1A",
+        "children": [{"name": "Y", "HG": "-100.1", "children": [{"name": "Z", "HG": "-100.1"}]}],
+    }
+    tree = _json_tree(tmp_path, top)
+    assert _lost(tree, "Y").kind == INSERTION
+    assert _lost(tree, "Z").kind == UNSCORED_INSERTION
+
+
+def test_a_loss_with_nothing_to_lose_is_counted_unscored(tmp_path):
+    tree = _json_tree(tmp_path, {"name": "X", "HG": "73G -100.1"})
+    assert _lost(tree, "X").kind == UNSCORED_INSERTION
+    assert tree.unscored_poly_count() == 1
