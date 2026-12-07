@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+#: Built in parts, so this file does not itself name a home directory
+HOME_PREFIXES = ("/" + "home/", "/" + "Users/")
 pytestmark = pytest.mark.skipif(not (ROOT / ".git").exists(), reason="needs a git checkout")
 
 
@@ -27,4 +29,4 @@ def test_scripts_and_validation_name_no_home_directory() -> None:
     for name in _tracked():
         if name.startswith(("scripts/", "validation/")) and name.endswith((".py", ".yaml")):
             text = (ROOT / name).read_text(encoding="utf-8")
-            assert "/home/" not in text and "/Users/" not in text, name
+            assert not any(prefix in text for prefix in HOME_PREFIXES), name
