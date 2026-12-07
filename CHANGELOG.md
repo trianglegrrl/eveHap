@@ -98,7 +98,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   An IUPAC code in a FASTA or an HSD line raises the new `AMBIGUOUS_BASE` warning instead.
 - A tree file that is not valid names what is wrong. A node name with leading or trailing spaces, a
   control character or a format character is refused.
-- The README and pipeline docs match the program, and every README command is tested.
+- Every `evehap` command in the README runs, and a test checks it. The rest of the README is still
+  being brought in line with the program.
 
 ### Added
 
