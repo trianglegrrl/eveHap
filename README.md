@@ -351,6 +351,128 @@ The reported haplogroup must have an observed defining site on its own branch. W
 
 The tree-traversal method (`--method traversal`) was removed in 1.0.0: it returned wrong haplogroups on error-free data.
 
+## Expected accuracy
+
+### Simulation
+
+These figures come from simulated inputs, not real samples. For each tree, 400 nodes were chosen across
+the tree, and the sample was built from the node's haplotype: 800 samples per row below (400 per
+tree). Each call is one of:
+
+- **Exact**: the node itself.
+- **Less specific**: an ancestor of the node. Right, but not as deep as the truth.
+- **Wrong**: neither the node nor an ancestor.
+- **NA**: no haplogroup called.
+
+**BAM input by depth** (150- and 50-base reads, the seven conditions of the next table mixed; 11,200 samples per depth)
+
+| Mean depth | Exact | Less specific | Wrong | NA |
+|---|---|---|---|---|
+| 0.1x | 8.2% | 71.6% | 0.46% | 19.7% |
+| 0.5x | 44.1% | 55.2% | 0.49% | 0.2% |
+| 1x | 68.5% | 31.2% | 0.25% | 0.1% |
+| 2x | 88.6% | 11.1% | 0.17% | 0.1% |
+| 5x | 98.8% | 1.1% | 0.04% | 0.0% |
+
+**BAM input by condition** (all five depths, 0.1x to 5x; 8,000 samples per row)
+
+| Reads | Exact | Less specific | Wrong | NA |
+|---|---|---|---|---|
+| No errors, no damage | 63.3% | 33.4% | 0.00% | 3.4% |
+| 0.5% sequencing error | 62.7% | 33.3% | 0.26% | 3.7% |
+| 2% sequencing error | 60.4% | 34.7% | 0.88% | 4.1% |
+| Damage 10% at the first base, no filter | 63.3% | 32.8% | 0.31% | 3.6% |
+| The same, with `--damage-filter` | 59.9% | 35.0% | 0.00% | 5.1% |
+| Damage 30% at the first base, no filter | 62.3% | 33.8% | 0.51% | 3.4% |
+| The same, with `--damage-filter` | 59.5% | 35.4% | 0.03% | 5.0% |
+
+Damage falls by a factor of 0.7 for each base inward. If you suspect damage, use
+`--damage-filter`: it gives up some exact calls for far fewer wrong ones.
+
+**Other inputs** (800 samples per row; the whole genome unless said)
+
+| Input | Exact | Less specific | Wrong | NA |
+|---|---|---|---|---|
+| FASTA, VCF, HSD, or BAM at 30x, complete and exact | 100% | 0% | 0% | 0% |
+| One to three sites changed (5,600 samples) | 98.9% | 0.9% | 0.18% | 0.0% |
+| 50% of positions shown, at random | 71.6% | 28.4% | 0.00% | 0.0% |
+| 10% of positions shown | 20.9% | 76.4% | 0.12% | 2.6% |
+| 2% of positions shown | 2.6% | 43.2% | 0.12% | 54.0% |
+| Coding region only | 84.2% | 15.8% | 0.00% | 0.0% |
+| Consumer array positions only | 74.5% | 25.5% | 0.00% | 0.0% |
+| HVS-I and HVS-II | 51.9% | 47.9% | 0.00% | 0.2% |
+| HVS-I only | 31.0% | 68.6% | 0.00% | 0.4% |
+
+What this says:
+
+- At 1x depth about two calls in three are exact, and about one in 400 is wrong. Most of the rest are an
+  ancestor of the right haplogroup, and the `BACKED_OFF` warning marks them.
+- At 0.1x most calls are an ancestor or NA. Do not use a 0.1x call for anything finer than a major clade.
+- The less data, the more calls are an ancestor, not a wrong haplogroup. The `quality` of an ancestor call is at most `medium`.
+- With 10% or more of the genome shown, wrong calls stay at about 1 in 800 or fewer.
+
+Simulations assume the tree is right, the sample sits on a node of the tree, and errors are
+independent. Real samples have private variants, contamination, heteroplasmy and
+alignment errors, and will do worse. The figures were measured with the scoring rules decided for 1.0.0.
+
+### Real data
+
+Results on real sequencing data (the validation task C3): not yet available. This section will
+give the data sets, their source URLs and checksums, and the share of calls that agree with the
+published haplogroups, once the runs finish.
+
+## Thresholds
+
+Every threshold that changes a call, a quality label or a warning. Most are not options.
+The values come from simulations, not real data, unless a note says otherwise.
+
+**Reading the input**
+
+| Value | Meaning | Option |
+|---|---|---|
+| 1 read | Reads needed to call a BAM/CRAM position | `--min-depth` |
+| 0.9 | Share of reads (BAM/CRAM) or of the allele fraction (VCF) the commonest base needs; below it the site is heteroplasmic and not scored | `--min-major-fraction` |
+| 10% | A minor allele at this share or more is heteroplasmic (`HETEROPLASMY`) | none |
+| Q20 | Lowest base quality and mapping quality counted in a BAM | none |
+| 15% | Read share a minor allele needs to be read as an insertion or deletion in a BAM | none |
+| 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
+| 40 bases | A FASTA fragment's ends are not read until 40 bases in a row align without a gap | none |
+
+**Making a call**
+
+| Value | Meaning |
+|---|---|
+| 20 sites | Fewest informative tree positions that must be seen; fewer gives `NA` (`TOO_FEW_SITES`) |
+| 1 site | An own-branch site must be observed for a haplogroup to be reported; otherwise the call backs off to an ancestor |
+| 1 conflict, 3 supports | One site against a branch is tolerated if at least three sites support it |
+| 2 sites | In BAM/CRAM, a haplogroup whose parent's branch has no observed site needs two of its own |
+| fewer than 10 branches | A conflict counts against an ancestor only at a site the tree changes on fewer than 10 branches |
+| 2 reads | With `--damage-filter`, a C to T or G to A change within 20 bases of a read end needs at least two reads to count as support |
+| 2 sites, 95% | To report the root, each branch just below it needs two sites seen in the root's state, among those that at least 95% of its descendants keep |
+| 33 differences | The most a sample may differ from the root over the whole genome; scaled by the share of the genome shown. More gives `NA` (`ROOT_TOO_DISTANT`) |
+| 80% | If at least 80% of those differences are C to T or G to A, a BAM/CRAM sample refused as too distant also carries `DAMAGE_SUSPECTED` |
+
+**Reporting**
+
+| Value | Meaning |
+|---|---|
+| score 0.9 and 0.7 | Quality `high` at 0.9 or more, `medium` at 0.7 or more, otherwise `low` (applies to the printed value) |
+| 0.899 | Highest score of a call that backed off to an ancestor; its quality is at most `medium` |
+| 20 branches | A call whose own branch is supported only at sites the tree changes on 20 or more branches (16311C, 16189C) is at most `medium` |
+| coverage 50%, 25%, 10% | The score is multiplied by 1.0 at 50% or more, 0.7 at 25% or more, 0.5 at 10% or more, 0.3 below |
+| coverage below 50% | `LOW_COVERAGE` |
+| depth below 10x | `LOW_DEPTH` |
+
+**`evehap damage`**
+
+| Value | Meaning |
+|---|---|
+| 3% | Excess over the interior rate that makes the verdict "ancient" (its 95% interval must be above 3%); "no damage" needs the interval below it |
+| 50 bases | Terminal bases needed for the interval to be narrow enough to decide |
+| 10 bases from both ends | Where the interior rate is measured |
+| 10,000 reads | Reads sampled per file |
+| 3% and 10 bases | The library fit names a library when its own signal is above 3% and the other's at or below, each from at least 10 bases |
+
 ## Reference sequences
 
 Input is always read against rCRS: positions and bases are rCRS's, whichever tree you use. The
