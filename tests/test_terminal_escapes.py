@@ -1,5 +1,5 @@
 """No terminal escape sequence or control character reaches the terminal from text
-eveHap did not write itself (review-aa): a path, a sample id, a tree node name, an
+eveHap did not write itself: a path, a sample id, a tree node name, an
 exception's text or a server's reply is printed with each control character written
 out (``\\x1b``), on stdout and stderr, in every command. ``info`` on a file name that is
 not UTF-8 prints it, not a traceback. JSON escapes for itself and is not changed."""

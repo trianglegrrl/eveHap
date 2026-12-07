@@ -49,11 +49,11 @@ METADATA_TIMEOUT = 10
 METADATA_DEADLINE = 60
 
 #: Bytes read from the server at a time: the body goes to disk a piece at a time, so a
-#: download never holds more than this in memory before the format check (review-y)
+#: download never holds more than this in memory before the format check
 READ_CHUNK_BYTES = 64 * 1024
 
 #: Seconds one download may take in all. DOWNLOAD_TIMEOUT bounds each read only, so a
-#: server sending a little at a time was never stopped (review-y); the mitoLeaf tree,
+#: server sending a little at a time was never stopped; the mitoLeaf tree,
 #: the largest resource, takes seconds on an ordinary connection. A read already
 #: waiting when the time runs out can add up to DOWNLOAD_TIMEOUT more.
 DOWNLOAD_DEADLINE = 600
@@ -72,9 +72,9 @@ UUID_HEX_PATTERN = "[0-9a-f]{32}"
 #: Largest body each resource may be ("max_bytes" below), far above the file served
 #: (FASTA 17 KB, tree 16 MB, motifs 1.6 MB, CSV 0.8 MB) and checked while it streams in:
 #: one limit of 1 GiB for all let a 500 MB FASTA through, and its format check, which
-#: reads the whole body, took 1.76 GB of memory (review-aa). A Content-Length above it
+#: reads the whole body, took 1.76 GB of memory. A Content-Length above it
 #: is refused before reading: http.client raised OverflowError for one too large for an
-#: index (review-w). The tree's is twice the real file (review-cc: at 64 MiB a dense tree
+#: index. The tree's is twice the real file (at 64 MiB a dense tree
 #: took 1.2 GB to check); its node count is capped too (``MAX_TREE_NODES``)
 MAX_FASTA_BYTES = 1 * BYTES_PER_MB
 MAX_TREE_JSON_BYTES = 32 * BYTES_PER_MB
@@ -165,7 +165,7 @@ def check_for_updates(download_dir: Optional[Path] = None, quiet: bool = True) -
 
 
 def _open_url(request: Any, deadline: Deadline, timeout: float = DOWNLOAD_TIMEOUT) -> Any:
-    """The response to ``request``, its connections cut at ``deadline`` (review-aa: the
+    """The response to ``request``, its connections cut at ``deadline`` (the
     deadline covered the body only)."""
     return opener(deadline, request.full_url).open(request, timeout=timeout)
 
@@ -219,7 +219,7 @@ class BodySize(NamedTuple):
 
 def _check_received(total: int, size: BodySize) -> None:
     """Raise DownloadFailed once ``total`` bytes are more than the server announced or
-    than the resource can be (review-y: a body with no Content-Length had no limit)."""
+    than the resource can be (a body with no Content-Length had no limit)."""
     if size.declared is not None and total > size.declared:
         raise DownloadFailed(f"the server sent more than the {size.declared} bytes it announced")
     if total > size.most:
@@ -256,8 +256,8 @@ def _save_body(dest: Path, response: Any, size: BodySize, deadline: Deadline) ->
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
     (``check_body``), then move it into place; the bytes saved. A failure never
     leaves a partial ``dest`` or replaces the one there. The temporary file's name is
-    this download's own, so two downloads into one directory do not share it
-    (review-y); it is created with the permissions any new file gets."""
+    this download's own, so two downloads into one directory do not share it;
+    it is created with the permissions any new file gets."""
     _remove_stale_parts(dest)
     part = dest.with_name(f".{dest.name}.{uuid.uuid4().hex}.part")
     try:
@@ -273,7 +273,7 @@ def _save_body(dest: Path, response: Any, size: BodySize, deadline: Deadline) ->
 def _is_our_part(name: str, dest: Path) -> bool:
     """Whether ``name`` is one eveHap gives a temporary file of ``dest``: the body's
     ``.<dest>.<uuid hex>.part``, the metadata's ``.<dest>.meta.<uuid hex>.part``, or
-    the single ``.<dest>.part`` of older versions (review-aa: a glob also matched a
+    the single ``.<dest>.part`` of older versions (a glob also matched a
     user's ``.<dest>.counterpart``)."""
     own = rf"\.{re.escape(dest.name)}(?:\.(?:meta\.)?{UUID_HEX_PATTERN})?\.part"
     return re.fullmatch(own, name) is not None
@@ -281,7 +281,7 @@ def _is_our_part(name: str, dest: Path) -> bool:
 
 def _remove_stale_parts(dest: Path) -> None:
     """Remove the temporary files of downloads of ``dest`` killed before they could
-    (review-y): regular files eveHap names (``_is_our_part``) unchanged for longer than
+    finish: regular files eveHap names (``_is_our_part``) unchanged for longer than
     any download can run, so not one another download is still writing. One that
     cannot be removed is left."""
     oldest = time.time() - STALE_PART_SECONDS
@@ -301,8 +301,8 @@ def _remove_stale_parts(dest: Path) -> None:
 def _check_encoding(headers: Any) -> None:
     """Raise DownloadFailed if the body is sent with a Content-Encoding other than
     identity in any of its Content-Encoding headers: urllib does not decode it, so the
-    compressed bytes would be saved (review-aa: a gzipped CSV replaced a good one)."""
-    for value in headers.get_all("Content-Encoding") or ():  # each header (review-cc)
+    compressed bytes would be saved (a gzipped CSV replaced a good one)."""
+    for value in headers.get_all("Content-Encoding") or ():  # each header
         encoding = (value or IDENTITY).strip()
         if encoding.lower() != IDENTITY:
             raise DownloadFailed(
@@ -325,7 +325,7 @@ def _check_update_available(dest: Path, url: str) -> bool:
 
 def _update_available(local_meta: Dict[str, Any], url: str) -> bool:
     """Whether the file at ``url`` differs from the one ``local_meta`` describes (saved
-    metadata, read once: review-aa); True if there is none."""
+    metadata, read once); True if there is none."""
     if not local_meta:
         return True  # No metadata = needs download
 
@@ -429,7 +429,7 @@ def _download_all(
     resources: Dict[str, Dict[str, Any]], download_dir: Path, force: bool
 ) -> List[str]:
     """Download each resource; one that fails does not stop the others. The names of
-    those that failed. Ctrl-C exits EXIT_INTERRUPTED (review-w: click's "Aborted!" exited
+    those that failed. Ctrl-C exits EXIT_INTERRUPTED (click's "Aborted!" exited
     1); the resource being fetched keeps the file it had (unless only its metadata was
     still being saved: InterruptedAfterSaving), and no ``.part`` is left."""
     failed = []
@@ -557,7 +557,7 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
 def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> Tuple[int, dict]:
     """Download ``info``'s URL to ``dest`` within ``deadline``: the bytes saved and the
     remote metadata. An error once the deadline has passed is DownloadFailed saying so:
-    it cut the connection (review-aa)."""
+    it cut the connection."""
     import urllib.request
 
     try:
@@ -579,14 +579,14 @@ def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> Tuple[int, d
 
 def _reason(reason: Any) -> str:
     """A URLError's reason in plain words: an OSError's text without its errno, so
-    ``Connection refused``, not ``[Errno 61] Connection refused`` (review-y)."""
+    ``Connection refused``, not ``[Errno 61] Connection refused``."""
     if isinstance(reason, OSError):
         return reason.strerror or str(reason) or type(reason).__name__
     return str(reason)
 
 
 def _error_text(error: Exception, dest: Path) -> str:
-    """A failed download's error in plain words (review-y: Python's own text named the
+    """A failed download's error in plain words (Python's own text named the
     errno and the hidden temporary file). An error naming a file was met writing
     ``dest``; any other is said as it is, without its errno."""
     if isinstance(error, OSError) and error.filename is not None:

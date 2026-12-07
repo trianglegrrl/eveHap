@@ -3,7 +3,7 @@
 Aligners do not write an indel within a few bases of a read end: they write the bases
 after it as mismatches, or soft-clip them. Such a read spans the region by its
 coordinates, but its sequence there is not the molecule's. A read counts for a region
-only with READ_ANCHOR aligned bases beyond it on each side (review Z finding 1c).
+only with READ_ANCHOR aligned bases beyond it on each side.
 Reads are simulated (``tests.truth.bam_writer``).
 """
 
@@ -73,7 +73,7 @@ def test_m39_is_called_with_a_read_writing_an_indel_near_its_start_as_mismatches
     tmp_path: Path,
 ):
     """Nine reads over M39's 55.1T, 59-60d and 65.1T from position 1, and one from 50
-    whose 55.1T, five bases in, is written as mismatches (review Z, ``ends`` style)."""
+    whose 55.1T, five bases in, is written as mismatches (``ends`` style)."""
     columns = _columns(_node("M39"), True)
     late = _as_mismatches(_window(columns, 51, READ_LENGTH))
     assert late[0][0] == 50
@@ -130,7 +130,7 @@ def test_soft_clipped_bases_are_not_an_anchor(tmp_path: Path):
     assert profile.heteroplasmic_sites == {}
 
 
-# --- an insertion's window in the sample's own run (review Z finding 4) ---
+# --- an insertion's window in the sample's own run ---
 
 
 def test_reads_ending_inside_a_run_a_substitution_lengthens_say_nothing_there(
@@ -147,7 +147,7 @@ def test_reads_ending_inside_a_run_a_substitution_lengthens_say_nothing_there(
     assert profile.inserted_bases(960) is None
 
 
-# --- reads at the origin, soft- or hard-clipped across it (review Z) ---
+# --- reads at the origin, soft- or hard-clipped across it ---
 
 ACROSS_ORIGIN = 30
 

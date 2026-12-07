@@ -136,7 +136,7 @@ def test_an_interrupt_while_reading_a_sample_still_stops_the_run(
 
 
 def test_a_reverse_complemented_record_does_not_stop_the_file(tmp_path: Path) -> None:
-    """The reviewer's rc_mid.fasta: the middle record is the reverse complement of a
+    """The middle record is the reverse complement of a
     genome. It used to raise OverflowError from the aligner, ending the file there with
     one row under the file's path instead of rows for the middle and last records."""
     complement = str.maketrans("ACGT", "TGCA")

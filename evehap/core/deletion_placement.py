@@ -4,7 +4,7 @@ A deletion meeting a code that holds the repeat's base may stop before the code 
 cross it, the code carried 5' (``evehap.adapters.deletions``): the same sequence either
 way, so the sample cannot choose. Always crossing read M2a2's 8501-8502, written as one
 R, as 8502d with 8501R, the deletion on the node's own 8502G; never crossing left
-8281-8289d at 8272-8280 when a Y sat in the repeat (review-ff re-review).
+8281-8289d at 8272-8280 when a Y sat in the repeat.
 
 So each placement is compared with the states the nodes of the sample's own branch carry
 (the classifier's, ``Classifier._place_deletions``) at the positions where the placements

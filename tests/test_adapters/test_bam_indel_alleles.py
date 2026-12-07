@@ -201,7 +201,7 @@ def test_a_read_spanning_the_run_shows_no_insertion_there(tmp_path: Path):
     assert profile.inserted_bases(16188) == ""
 
 
-# --- what the surviving mutants of the code above changed ---
+# --- edges of the code above no other test pins ---
 
 
 def test_a_run_shorter_than_the_majority_by_less_lacks_the_runs_last_bases(tmp_path: Path):

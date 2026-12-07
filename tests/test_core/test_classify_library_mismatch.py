@@ -157,7 +157,7 @@ def test_a_failing_fit_keeps_the_classification(
 def test_a_failing_fit_note_names_the_file_and_sample(
     bams: dict, monkeypatch: pytest.MonkeyPatch, quiet: bool
 ) -> None:
-    """Two inputs whose fit fails give two notes that can be told apart (review-k 5)."""
+    """Two inputs whose fit fails give two notes that can be told apart."""
 
     def failing_fit(path: str) -> None:
         raise OSError("boom")
@@ -207,7 +207,7 @@ def test_a_programming_error_in_the_fit_is_not_a_note(
 
 
 def test_the_mismatch_warning_is_added_to_a_new_result(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review-q: LIBRARY_MISMATCH was appended to the classifier's result in place."""
+    """LIBRARY_MISMATCH was appended to the classifier's result in place."""
     from types import SimpleNamespace
 
     from evehap.inputs import warn_on_library_mismatch

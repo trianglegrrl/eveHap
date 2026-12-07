@@ -80,7 +80,7 @@ FRAGMENT_FRACTION = 0.5
 # 10-base duplication; with 40 none is left (17,138 fragments)
 FRAGMENT_END_MARGIN = 40
 # Matching bases a margin's gapless run starts with. A fragment end misplaced to avoid
-# a gap (shifted past a 20-30 base duplication, review-r p_frag.py) mismatches about
+# a gap (shifted past a 20-30 base duplication) mismatches about
 # half its bases, so it rarely holds 8 matches in a row: none of 31,428 fragments with
 # an indel or duplication of 1-30 bases 0-80 bases from an end is misread at 8 or 12.
 # Human sequence with dense variants (L lineages' control region) holds 8 sooner than
@@ -698,12 +698,12 @@ def _placed_deletions(
 ) -> Iterable[AlleleObservation]:
     """``observed`` with its deletions at their 3'-most placement. An ambiguity code is
     not a call there: one holding the base the repeat needs is crossed and carried with
-    the shift, staying a mixed site; one without stops the deletion (review-ee A1: one
-    read as its first base was lost; review-ff H1: one never crossed left the deletion
-    inside the repeat, 8272-8280 for 8281-8289d). Crossing or not is the same sequence,
-    so each placement is kept in ``profile.deletion_placements`` for the tree's states
-    to choose between (``evehap.core.deletion_placement``; the review-ff re-review:
-    always crossing read M2a2's 8501-8502 written R as 8502d, against its 8502G)."""
+    the shift, staying a mixed site; one without stops the deletion (a code read as its
+    first base was lost; one never crossed left the deletion inside the repeat, 8272-8280
+    for 8281-8289d). Crossing or not is the same sequence, so each placement is kept in
+    ``profile.deletion_placements`` for the tree's states to choose between
+    (``evehap.core.deletion_placement``: always crossing read M2a2's 8501-8502 written R
+    as 8502d, against its 8502G)."""
     mixed = {position for position, obs in observed.items() if len(obs.alleles) > 1}
     reference = rcrs_sequence()
     profile.deletion_placements = placements_across_codes(observed, reference, mixed)
@@ -713,7 +713,7 @@ def _placed_deletions(
 def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]) -> None:
     """Add each of ``observations`` to ``profile``: one base or a deletion as a call; an
     ambiguity code (two or three bases) as a mixed site, reported but unobserved, as a
-    VCF's or BAM's is (review-cc: R was read as A, the first of its bases, a guess)."""
+    VCF's or BAM's is (R was read as A, the first of its bases, a guess)."""
     for obs in observations:
         if len(obs.alleles) > 1:
             profile.add_heteroplasmic_site(obs, [obs.position])

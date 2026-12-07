@@ -136,9 +136,8 @@ class Classifier:
         """``profile`` with each deletion beside an ambiguity code read where the states
         of the sample's own branch place it (``evehap.core.deletion_placement``): the
         node called with the disputed positions unobserved, its ancestors and its
-        descendants. Every node's states would let another lineage's choose (review-ff
-        re-review: L0d2b1b*'s placed B5a1d*1's deletion on its 16261T); not changed
-        itself."""
+        descendants. Every node's states would let another lineage's choose
+        (L0d2b1b*'s placed B5a1d*1's deletion on its 16261T); not changed itself."""
         reference = rcrs_sequence()
         unplaced = place_deletions(profile, [], reference)
         called = self.phylotree.get_haplogroup(self.classify(unplaced).haplogroup)

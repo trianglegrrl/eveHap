@@ -1,5 +1,5 @@
 """A bidirectional or invisible format character is written out, not printed, wherever a
-control character is (review-cc): U+202E (RIGHT-TO-LEFT OVERRIDE) reached the terminal
+control character is: U+202E (RIGHT-TO-LEFT OVERRIDE) reached the terminal
 raw from an input path, ``-o``, ``--tree``, ``--reference``, ``--outdir``,
 ``--resource``, a VCF, FASTA or HSD sample id and ``damage``, and could make a name read
 backwards. The rule is by Unicode category: Cc, Cf, Cs, Zl and Zp are written out;

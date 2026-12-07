@@ -9,7 +9,7 @@ instead the evidence that sets it apart, its own branch: of the branch states ob
 the fraction observed as expected. The branches above it are left out: nearly every sample
 on the lineage shares them, and they made a vague call look more certain than a precise one
 (the lineage's fraction printed 71 "high" ancestor calls against 34 exact ones on the
-reviewer's damaged ~1x BAMs). Two caps keep the call from looking more certain than the
+simulated damaged ~1x BAMs). Two caps keep the call from looking more certain than the
 evidence that ranked the candidates: the score is at most the best-scoring node's own
 score, and the quality is at most "medium", since the best-scoring node was not supported;
 the number is kept below the "high" threshold too, so a filter on it agrees with the label.
@@ -40,8 +40,8 @@ QUALITY_ORDER = ("low", "medium", "high")
 #: (lowest coverage fraction, confidence factor), highest first (unchanged; see G1)
 COVERAGE_FACTORS = ((0.50, 1.0), (0.25, 0.7), (0.10, 0.5), (0.0, 0.3))
 
-#: Highest quality of a backed-off call. Chosen on the reviewer's simulated sets (25 review-c
-#: sets x 400 nodes and 7 review-e sets x 300, both trees, the --damage-filter sets read with
+#: Highest quality of a backed-off call. Chosen on simulated sets (25 sets x 400
+#: nodes and 7 sets x 300, both trees, the --damage-filter sets read with
 #: the matching --library-type): with the score capped at the best node's score alone,
 #: ancestor calls were "high" more often than exact calls on 5 sets; capping as well only a
 #: branch resting on one state left 1 (RSRS tree, single-stranded ~1x, filtered: 9 of 82

@@ -346,7 +346,7 @@ TSV_COLUMNS = (
 
 
 #: TSV columns printed as typed, only tabs and line breaks replaced (``as_typed_line``):
-#: a path or a sample name keeps its runs of spaces, as JSON does (review-w, review-y)
+#: a path or a sample name keeps its runs of spaces, as JSON does
 AS_TYPED_COLUMNS = frozenset({"input", "sample_id", "tree"})
 
 #: What ``str.splitlines`` breaks a line at, and a tab: each becomes one space
@@ -384,8 +384,8 @@ def printable(text: str) -> str:
     """``text`` with each character a terminal would act on or hide written out
     (``is_unprintable``: Unicode categories Cc, Cf, Cs, Zl, Zp). A path that is not
     valid UTF-8 (possible on Linux) raised UnicodeEncodeError in TSV and text, losing
-    every row, and an ESC in one reached the terminal (review-y); a right-to-left
-    override made a name read backwards (review-cc). A byte that is not UTF-8 and an
+    every row, and an ESC in one reached the terminal; a right-to-left
+    override made a name read backwards. A byte that is not UTF-8 and an
     ASCII control character print as ``\\xNN``; JSON escapes them itself."""
     return _NOT_PRINTABLE_ASCII.sub(_written_out, text)
 
@@ -420,7 +420,7 @@ def coverage_text(coverage_fraction: Optional[float]) -> str:
 def format_depth(mean_depth: float) -> str:
     """A mean read depth as every output prints it: DEPTH_DECIMALS decimals, rounded down
     (from its shortest decimal form, so 2.3 is 2.30, not 2.29); empty, as an unknown
-    depth is, for one that is not finite (review-w: inf raised and lost every row)."""
+    depth is, for one that is not finite (inf raised and lost every row)."""
     if not math.isfinite(mean_depth):
         return ""
     step = Decimal(1).scaleb(-DEPTH_DECIMALS)

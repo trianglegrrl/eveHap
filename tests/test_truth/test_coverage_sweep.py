@@ -1,4 +1,4 @@
-"""Reference-only and other samples at partial coverage (reviewer finding on b9115c5).
+"""Reference-only and other samples at partial coverage.
 
 The rCRS haplogroup (H2a2a1) is scored on the tree's informative states the sample covers,
 as every other node is scored on its covered expected states, and the back-off and
@@ -28,7 +28,7 @@ BLOCKS = 16569 // BLOCK + 1
 #: Regression floors, not targets (tests/truth/floors.py): of the five coverages, at least
 #: two calls exact (50% and 90% were exact for every node) and four made; the mean levels
 #: above the truth over ancestor calls at most this, measured on ac015b1 and again after
-#: the G9/A1 review fixes (unchanged) plus 0.5: rcrs 8.7, 3.5, 6.5, 4.0 and rsrs 7.0, 5.0,
+#: the G9/A1 fixes (unchanged) plus 0.5: rcrs 8.7, 3.5, 6.5, 4.0 and rsrs 7.0, 5.0,
 #: 2.0, 3.5 for the nodes in NODES' order
 MIN_EXACT = 2
 MIN_CALLED = 4

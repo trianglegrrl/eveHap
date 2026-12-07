@@ -1,5 +1,4 @@
-"""Where a FASTA deletion beside an ambiguity code is placed: by the tree's spellings
-(review-ff re-review).
+"""Where a FASTA deletion beside an ambiguity code is placed: by the tree's spellings.
 
 When a deletion meets a code holding the repeat's base, it may stop before the code or
 cross it: the same sequence either way, so the data cannot choose. Always crossing (3')
@@ -53,7 +52,7 @@ def _near(mutations: list[str], low: int, high: int) -> list[str]:
 
 
 def test_a_code_at_a_node_s_site_after_a_deletion_keeps_the_site(tmp_path: Path) -> None:
-    """Review-ee's delamb d9: M2a2 (16223T, rCRS 16222-16223 CC) with 16222 deleted and
+    """M2a2 (16223T, rCRS 16222-16223 CC) with 16222 deleted and
     16223 written Y."""
     row = _classify(tmp_path, _edited("M2a2", {16222}, {16223: "Y"}))
     assert row["haplogroup"] == "M2a2"
@@ -62,14 +61,14 @@ def test_a_code_at_a_node_s_site_after_a_deletion_keeps_the_site(tmp_path: Path)
 
 
 def test_a_code_at_a_node_s_site_does_not_change_the_call(tmp_path: Path) -> None:
-    """Delamb d44: B5b1c1* with 13707 deleted and 13708 written R was called B5b1c1."""
+    """B5b1c1* with 13707 deleted and 13708 written R was called B5b1c1."""
     row = _classify(tmp_path, _edited("B5b1c1*", {13707}, {13708: "R"}))
     assert row["haplogroup"] == "B5b1c1*"
     assert "13708d" not in row["extra_mutations"]
 
 
 def test_a_state_of_another_lineage_does_not_place_the_deletion(tmp_path: Path) -> None:
-    """Delamb d54: B5a1d*1 (16261T, rCRS 16259-16262 CCCC) with 16260 deleted and 16261
+    """B5a1d*1 (16261T, rCRS 16259-16262 CCCC) with 16260 deleted and 16261
     written Y. The 3'-most placement (16262d, 16261C) fits L0d2b1b*'s states there, so
     choosing among every node's read 16261T missing; only B5a1d*1's branch counts."""
     row = _classify(tmp_path, _edited("B5a1d*1", {16260}, {16261: "Y"}))

@@ -1,5 +1,5 @@
 """Two sequences of one length with few mismatches are aligned base to base without the
-aligner (review Z mutant M1, which survived: the shortcut changes no result).
+aligner (taking it out changes no result).
 
 The shortcut cannot change a result: a gapped alignment of two sequences of length n
 needs an insertion and a deletion, so scores at most 2(n - 1) - 21 = 2n - 23 (match 2,

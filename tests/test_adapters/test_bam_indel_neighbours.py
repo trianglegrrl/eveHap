@@ -6,7 +6,7 @@ apart, a read carrying both has fewer than READ_ANCHOR aligned bases between the
 spans neither region and B's deletion goes unobserved; read as one, the joined region's
 sequence aligns to rCRS as one long gap and a mismatch (8250-8268d with 8281-8289d as
 8251-8278d with 8279C), and 8281-8289 read as rCRS. Either way the sample left the B
-lineage (review GG M2). Such regions are read as one, and when wider than
+lineage. Such regions are read as one, and when wider than
 MAX_REGION_WIDTH spelled with the indels the reads carry (``bam_indels._spelled``).
 Reads are simulated as in ``test_bam_indel_width``.
 """

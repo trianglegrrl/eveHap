@@ -1,4 +1,4 @@
-"""DOWNLOAD_DEADLINE bounds connecting too, not only the reads after it (review-cc): a
+"""DOWNLOAD_DEADLINE bounds connecting too, not only the reads after it: a
 server that accepted and sent nothing held an https download 70 s with the deadline at
 2 s, as the TLS handshake ran before the connection was cut at the deadline; one that
 sent the handshake a byte at a time was not stopped at all. Local sockets only
@@ -95,7 +95,7 @@ def test_a_tls_handshake_past_the_deadline_stops_the_download(
 def test_connecting_waits_no_longer_than_the_time_left(
     monkeypatch: pytest.MonkeyPatch, scheme: str
 ) -> None:
-    """Review EE B12 (M11 survived): connecting with the per-read timeout, not the time
+    """Connecting with the per-read timeout, not the time
     left, was not caught, as no local server is slow to accept. Connecting is stood in
     for, recording how long it was allowed to wait, then refused."""
     allowed: list[float] = []

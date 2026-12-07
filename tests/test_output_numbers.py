@@ -1,4 +1,4 @@
-"""Coverage and depth are each printed one way in every format (TASKS.md G13, review-o).
+"""Coverage and depth are each printed one way in every format (TASKS.md G13).
 
 Coverage was printed three ways: JSON in full, TSV to four decimals, text as a percentage
 (16,568 of 16,569 positions read "100.0%"). Like the confidence (``format_confidence``) it
@@ -99,12 +99,12 @@ def test_an_unmeasured_coverage_is_still_unknown():
 
 def test_json_prints_the_confidence_to_three_decimals():
     """A result built by hand with an unrounded confidence: JSON still prints the number
-    every other format prints (review-o: nothing tested the JSON rounding)."""
+    every other format prints (nothing tested the JSON rounding)."""
     assert HaplogroupResult(confidence=0.12345).to_dict()["confidence"] == 0.123
 
 
 def test_info_prints_the_mean_depth_as_classify_does(tmp_path: Path) -> None:
-    """Review-q: ``evehap info``'s "Mean depth" line was untested (back to one decimal,
+    """``evehap info``'s "Mean depth" line was untested (back to one decimal,
     rounded, passed). It prints format_depth: two decimals, rounded down."""
     hap = all_haplotypes("rcrs")["H2a2a1"]
     bam = write_damaged_bam(tmp_path / "d.bam", hap, depth=3.0, seed=5, single_stranded=False)

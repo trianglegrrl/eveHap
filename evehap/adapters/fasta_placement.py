@@ -69,7 +69,7 @@ MAX_JUDGED_LENGTH = 2 * MTDNA_LENGTH
 #: fewer than MIN_ANCHORS anchors is refused without being judged: three genomes. The
 #: Ns at a record's ends are neither counted nor judged (``_judged_reverse``), nor, in
 #: a record longer than this, aligned when it is read: a masked genome with 500 kb of N
-#: on each side is judged and read in seconds (review BB M2; it took 155 s to judge
+#: on each side is judged and read in seconds (it took 155 s to judge
 #: and 64 s to read with them)
 MAX_UNANCHORED_LENGTH = 3 * MTDNA_LENGTH
 #: Bases of leeway for indels between anchors: an anchor whose start is within this of

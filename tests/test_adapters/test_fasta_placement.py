@@ -76,7 +76,7 @@ def test_a_rotated_genome_is_cut_where_its_anchor_is() -> None:
     )
 
 
-#: Rotations near the origin from either side, a few and many bases (review-p B4 probe:
+#: Rotations near the origin from either side, a few and many bases (B4: once
 #: a genome rotated by 1-50 was read as given, giving 1-50d and an insertion at 16569)
 ROTATIONS = (1, 2, 10, 49, 50, 51, 8000, 16540, 16568)
 
@@ -111,7 +111,7 @@ def test_a_rotated_genome_with_a_deletion_after_its_start_is_rotated_at_its_star
 @pytest.mark.parametrize("shift", [10, 8000])
 def test_a_rotated_genome_keeps_its_insertions_where_they_are(tmp_path: Path, shift: int) -> None:
     """Inserted bases are anchored at their reference position, not at their place in
-    the rotated reference (review-p: a surviving mutant)."""
+    the rotated reference."""
     inserted = REF[:309] + "C" + REF[309:16193] + "C" + REF[16193:]
     forward = _profile(tmp_path, inserted)
     profile = _profile(tmp_path, inserted[shift:] + inserted[:shift])
@@ -165,7 +165,7 @@ def test_a_middle_fragment_observes_only_its_own_positions(tmp_path: Path) -> No
 
 
 def test_fragments_of_one_genome_are_not_confident_full_coverage_rows(tmp_path: Path) -> None:
-    """The review's frag.fasta: 6000 + 6000 + 4569 bp of one genome."""
+    """A genome in three records: 6000 + 6000 + 4569 bp of one genome."""
     pieces = [GENOME[:6000], GENOME[6000:12000], GENOME[12000:]]
     rows, result = _rows(tmp_path, [(f"frag{k}", piece) for k, piece in enumerate(pieces)])
     assert [r["sample_id"] for r in rows] == ["frag0", "frag1", "frag2"]

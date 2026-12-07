@@ -76,7 +76,7 @@ def test_a_custom_tree_is_named_by_its_path_as_typed(in_tmp: Path) -> None:
 
 
 def test_a_custom_tree_path_keeps_its_runs_of_spaces_in_tsv_and_text(in_tmp: Path) -> None:
-    """review-w: ``my  tree.xml`` printed as ``my tree.xml``; only a tab or line break
+    """``my  tree.xml`` printed as ``my tree.xml``; only a tab or line break
     becomes a space, one each."""
     typed = " my  tree\t\nx.xml"
     (in_tmp / typed).write_bytes(BUNDLED_TREE_RCRS.read_bytes())

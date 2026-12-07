@@ -117,7 +117,7 @@ def test_an_interrupt_before_any_row_writes_an_empty_result(
 def test_an_interrupt_while_the_tree_loads_exits_130(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Review-p: Ctrl-C while the tree loaded gave click's "Aborted!" and exit 1."""
+    """Ctrl-C while the tree loaded gave click's "Aborted!" and exit 1."""
 
     def interrupted(*args: Any, **kwargs: Any) -> Any:
         raise KeyboardInterrupt

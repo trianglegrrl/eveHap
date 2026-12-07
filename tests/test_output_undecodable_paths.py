@@ -1,7 +1,7 @@
 """A path that is not valid UTF-8 (possible on Linux; Python holds each such byte as a
 lone surrogate) is printed in TSV and text as its valid characters with each other byte
 as ``\\xNN``, so the row is written instead of raising UnicodeEncodeError and losing
-every row (review-y). A control character (an ESC) is written out the same way, so it
+every row. A control character (an ESC) is written out the same way, so it
 does not reach the terminal. JSON keeps the value, escaped as JSON escapes it."""
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def test_json_keeps_the_undecodable_path(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("fmt", ["tsv", "text"])
 def test_a_control_character_in_a_path_is_written_out(tmp_path: Path, fmt: str) -> None:
-    """review-y: an ESC in a path reached the terminal (``esc\\x1b[31mred`` turned the
+    """An ESC in a path reached the terminal (``esc\\x1b[31mred`` turned the
     rest of the output red)."""
     row = HaplogroupResult(
         sample_id="s\x1b[31m",

@@ -314,7 +314,7 @@ class VCFAdapter(InputAdapter):
         for record in self._mtdna_records(vcf, mt_contig):
             if len(record.samples) != samples:
                 # htslib reads a record of 8 columns (no FORMAT, no sample) with no
-                # sample at all; reading one from it raised IndexError (review-y)
+                # sample at all; reading one from it raised IndexError
                 raise _UnreadableRecord(record.chrom)
             if not _in_genome(record):
                 out_of_range += 1
@@ -513,7 +513,7 @@ class _UnreadableRecord(Exception):
     """A record that htslib could not parse, pysam's ValueError: met through the index
     among ``contig``'s records, or reading the whole file (``contig`` None). Without an
     index pysam raises OSError for some faults, ValueError for others (a record with no
-    sample column: review-w)."""
+    sample column)."""
 
     def __init__(self, contig: Optional[str]) -> None:
         super().__init__(contig)
@@ -599,7 +599,7 @@ def _depth_notes(
 
 def _depth_as_written(record: pysam.VariantRecord, index: int, depth: Any) -> str:
     """The sample's FORMAT DP ``depth`` as the record writes it, text in quotes: ``30,40``,
-    not Python's ``30.0,40.0`` (review-y). From htslib's text of the record, which is the
+    not Python's ``30.0,40.0``. From htslib's text of the record, which is the
     file's except that a Float too large for 32 bits is ``inf``; ``_as_written`` if that
     has no DP for the sample."""
     columns = str(record).rstrip("\n").split("\t")
@@ -611,7 +611,7 @@ def _depth_as_written(record: pysam.VariantRecord, index: int, depth: Any) -> st
 
 def _as_written(value: Any) -> str:
     """A FORMAT value as the VCF writes it: several values comma-separated (``.`` for a
-    missing one); never a Python tuple (review-w)."""
+    missing one); never a Python tuple."""
     if isinstance(value, tuple):
         return ",".join("." if item is None else str(item) for item in value)
     return str(value)
@@ -670,7 +670,7 @@ def _keep_called(
     variant_positions: Dict[int, List[AlleleObservation]],
 ) -> None:
     """Add each of ``observations`` to ``variant_positions`` by position; one calling N
-    marks its position unobserved instead (review-cc: an ALT of N was scored as a base
+    marks its position unobserved instead (an ALT of N was scored as a base
     against the tree, where a no-call is not)."""
     for obs in observations:
         if obs.major_allele == UNKNOWN_BASE:

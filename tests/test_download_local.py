@@ -109,7 +109,7 @@ def test_a_size_header_under_1_mb_is_not_printed(serve, tmp_path: Path) -> None:
 def test_a_size_header_over_1_mb_is_printed(
     serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A FASTA is limited to 1 MiB (review-aa): this one is let through to be larger."""
+    """A FASTA is limited to 1 MiB: this one is let through to be larger."""
     monkeypatch.setitem(downloads.DOWNLOAD_RESOURCES["rcrs"], "max_bytes", 2 * len(LARGE_BODY))
     length = str(len(LARGE_BODY))
     serve(_handler(_head_with(length), LARGE_BODY, length))
@@ -124,7 +124,7 @@ def test_a_truncated_body_is_reported_and_nothing_written(serve, tmp_path: Path)
     # an HTTPException that is not an OSError
     serve(_handler(_head_with(""), BODY, str(len(BODY) + 100)))
     result = _download(tmp_path)
-    assert result.exit_code == 1  # review-u: a failed download exits 1
+    assert result.exit_code == 1  # a failed download exits 1
     assert f"the server sent {len(BODY)} of the {len(BODY) + 100} bytes" in result.stderr
     assert not (tmp_path / "rCRS.fasta").exists()
 

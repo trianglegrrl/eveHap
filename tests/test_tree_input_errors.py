@@ -87,7 +87,7 @@ BAD_TREES: dict[str, tuple[str, str]] = {
         ),
         "the name 'B' is given to more than one node",
     ),
-    # review-aa: ' L0' was a node apart from 'L0', and ' root ' passed the reserved check
+    # ' L0' was a node apart from 'L0', and ' root ' passed the reserved check
     "leading-space": (
         json.dumps({"name": "L", "children": [{"name": "L0"}, {"name": " L0"}]}),
         "node children[1] is named ' L0': a name must not start or end with whitespace",
@@ -212,7 +212,7 @@ def test_top_n_1_is_accepted(hsd: Path) -> None:
 def test_a_bundled_tree_name_given_to_tree_suggests_tree_type(
     name: str, tmp_path: Path, hsd: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Review-u: --tree takes a path only; the old spelling --tree rsrs said only that
+    """--tree takes a path only; the old spelling --tree rsrs said only that
     the file was not found."""
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", name])
@@ -231,7 +231,7 @@ def test_a_missing_tree_path_gets_no_tree_type_hint(tmp_path: Path, hsd: Path) -
 
 #: XML files that are not trees: no <phylotree> root, not XML, a node named with a
 #: right-to-left override (refused, and written out in the message), and 5,000 nested
-#: nodes, deeper than Python's recursion goes (review-ee B9: ``info`` printed a
+#: nodes, deeper than Python's recursion goes (``info`` printed a
 #: RecursionError traceback)
 NOT_TREES = {
     "other-root": "<x/>",
@@ -246,7 +246,7 @@ NOT_TREES = {
 
 @pytest.mark.parametrize("case", sorted(NOT_TREES))
 def test_info_on_an_xml_that_is_not_a_tree_says_so_in_one_line(tmp_path: Path, case: str) -> None:
-    """Review CC: ``info`` printed a traceback (ValueError from load_xml)."""
+    """``info`` printed a traceback (ValueError from load_xml)."""
     tree = tmp_path / f"bad‮{case}.xml"
     tree.write_text(NOT_TREES[case], encoding="utf-8")
     result = CliRunner().invoke(main, ["info", str(tree)])
@@ -259,7 +259,7 @@ def test_info_on_an_xml_that_is_not_a_tree_says_so_in_one_line(tmp_path: Path, c
 
 
 def test_info_says_a_too_deeply_nested_tree_is_nested_too_deeply(tmp_path: Path) -> None:
-    """Review FF: the line gave Python's "maximum recursion depth exceeded"."""
+    """The line gave Python's "maximum recursion depth exceeded"."""
     tree = tmp_path / "deep.xml"
     tree.write_text(NOT_TREES["deep-nested"], encoding="utf-8")
     result = CliRunner().invoke(main, ["info", str(tree)])
@@ -291,7 +291,7 @@ def _flat_tree(nodes: int) -> bytes:
 def test_a_tree_of_max_tree_nodes_loads_and_one_more_is_refused_before_parsing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Review CC: a dense tree of 1.39M flat nodes under the 64 MiB download cap took
+    """A dense tree of 1.39M flat nodes under the 64 MiB download cap took
     1.2 GB to check; the real tree has 6,409 nodes."""
     tree = tmp_path / "tree.json"
     tree.write_bytes(_flat_tree(MAX_TREE_NODES))

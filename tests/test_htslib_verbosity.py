@@ -1,6 +1,6 @@
 """htslib's verbosity is the process's: eveHap silences it while it opens a BAM header,
 reads a BAM or reads a VCF, and puts back the user's level once the last of those ends,
-however they overlap on threads (review-aa: after 16 threads probing BAMs it stayed 0,
+however they overlap on threads (after 16 threads probing BAMs it stayed 0,
 each thread restoring the level another had set)."""
 
 from __future__ import annotations
@@ -100,8 +100,8 @@ def test_htslib_is_silent_while_a_probe_runs(
 
 
 def test_htslib_stays_silent_while_another_reader_is_still_inside(user_level: None) -> None:
-    """Review CC: a leave that put the user's level back on every exit (not only the
-    last) survived, as the tests checked only the level at the end."""
+    """A leave that put the user's level back on every exit (not only the
+    last) passed, as the tests checked only the level at the end."""
     with htslib_silenced():
         with htslib_silenced():
             pass

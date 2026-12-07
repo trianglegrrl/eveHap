@@ -122,7 +122,7 @@ def test_every_backed_off_call_names_where_the_back_off_started(
 @pytest.mark.parametrize("own_support", [4, 1])
 def test_a_backed_off_confidence_prints_below_high_in_every_format(own_support):
     """The label of a backed-off call is at most "medium"; its number was not capped and
-    printed up to 0.98 (review-g pertvcf g01076 D4j3a 0.982 medium), which a filter on the
+    printed up to 0.98 (a D4j3a sample: 0.982 medium), which a filter on the
     number reads as "high" (TASKS.md G9). Full coverage, own branch all as expected, best
     node scoring 1.0: below 0.9 in text, TSV and JSON alike."""
     tree, _ = _tree_and_parents("rcrs")
@@ -146,7 +146,7 @@ def test_a_backed_off_confidence_prints_below_high_in_every_format(own_support):
 
 def test_every_text_output_prints_a_confidence_alike():
     """Text output, the progress line and QCReport print one format; QCReport printed the
-    capped 0.899 as 0.90, the "high" threshold (review-i)."""
+    capped 0.899 as 0.90, the "high" threshold."""
     assert format_confidence(BACKED_OFF_MAX_CONFIDENCE) == "0.899"
     result = HaplogroupResult(
         sample_id="s", haplogroup="H", confidence=BACKED_OFF_MAX_CONFIDENCE, quality="medium"
@@ -190,7 +190,7 @@ def test_the_printed_confidence_and_its_label_agree_in_every_format(
 ):
     """Every format prints the same three-decimal confidence (TASKS.md G13: owner decision),
     and the label is the one that printed value earns, at the 0.7 and 0.9 thresholds and at
-    the back-off cap. TSV printed four digits and text a percentage (review-k 8)."""
+    the back-off cap. TSV printed four digits and text a percentage."""
     tree, _ = _tree_and_parents("rcrs")
     profile = AlleleProfile(sample_id="s", source_format="FASTA")
     rcrs = rcrs_sequence()
@@ -256,8 +256,8 @@ RANGE_DELETION = parse_poly("8281-8289d")
 def test_a_range_deletion_with_one_position_not_deleted_is_missing(
     states: dict[int, bool | None], carried: bool | None
 ) -> None:
-    """Review CC: returning None (unknown) for a range with a position not deleted
-    survived; such a deletion is missing, even beside a position not known."""
+    """Returning None (unknown) for a range with a position not deleted
+    passed; such a deletion is missing, even beside a position not known."""
     assert RANGE_DELETION.end == 8289
 
     def carries(position: int, state: str) -> bool | None:

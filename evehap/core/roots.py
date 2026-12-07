@@ -103,7 +103,7 @@ RSRS_ROOT_DIFFERENCES: Tuple[Tuple[int, str], ...] = (
 # (forward substitutions to the state already present / all forward substitutions):
 #   rCRS tree: 20 / 16,429 (0.12%) from rCRS, 1,337 (8.1%) from RSRS
 #   RSRS tree:  0 / 11,801 (0.00%) from RSRS,   216 (1.8%) from rCRS
-# (an independent count by the reviewer, also over deletions: 52 vs 1,341 and 26 vs 220).
+# (an independent count, also over deletions: 52 vs 1,341 and 26 vs 220).
 # 0.5% sits between the two by a factor of four on either side.
 MAX_REDUNDANT_FRACTION = 0.005
 

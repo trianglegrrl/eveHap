@@ -31,7 +31,7 @@ GT_SEPARATOR = re.compile("[/|]")
 
 # The largest allele number htslib reads in a GT: it keeps (allele + 1) << 1 in an int32.
 # A longer number wraps: htslib reads its value modulo 2**32 (so 4294967296 reads as 0
-# and 2147483647 is refused), as probed (review-cc)
+# and 2147483647 is refused), as probed
 GT_ALLELE_MAX = 2**30 - 2
 GT_ALLELE_WRAP = 2**32
 
@@ -102,7 +102,7 @@ def _fault(columns: List[str], samples: List[str]) -> Optional[str]:
 
 
 def _genotype_fault(columns: List[str], samples: List[str], where: str) -> Optional[str]:
-    """The first sample of a record whose GT htslib cannot read (review-aa: ``-1`` or
+    """The first sample of a record whose GT htslib cannot read (``-1`` or
     ``x`` gave no line), as ``_fault`` says it; None if every GT reads or there is none."""
     keys = columns[VCF_FIXED_COLUMNS - 1].split(":")
     if "GT" not in keys:

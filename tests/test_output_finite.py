@@ -1,5 +1,5 @@
 """No output prints a number JSON does not have, or crashes, whatever depth an adapter
-hands it (review-w: a FORMAT DP of inf crashed ``format_depth`` and lost every row; nan
+hands it (a FORMAT DP of inf crashed ``format_depth`` and lost every row; nan
 printed ``NaN``, which is not JSON)."""
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ def test_tsv_and_text_keep_every_row_when_a_depth_is_not_finite(depth: float) ->
 @pytest.mark.parametrize("score", NOT_FINITE)
 def test_json_has_no_score_for_an_alternative_that_is_not_finite(score: float) -> None:
     """The --top-n alternatives are (haplogroup, score) tuples: finite_json must look
-    inside tuples too (review-y's surviving mutant dropped them)."""
+    inside tuples too."""
     row = HaplogroupResult(
         sample_id="S1",
         haplogroup="H",

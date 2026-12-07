@@ -1,6 +1,6 @@
 """The metadata ``evehap download`` keeps beside each file it saved (ETag, Last-Modified,
 Content-Length, when): written whole or not at all, read back for ``--check-updates``
-(moved out of ``evehap.downloads``, review-cc).
+(moved out of ``evehap.downloads``).
 """
 
 import json
@@ -24,7 +24,7 @@ def save_metadata(dest: Path, metadata: dict) -> None:
     saved = {**metadata, "downloaded_at": datetime.now().isoformat()}
     meta = meta_path(dest)
     part = meta.with_name(f"{meta.name}.{uuid.uuid4().hex}.part")
-    try:  # whole or not at all, as the file it describes (review-y)
+    try:  # whole or not at all, as the file it describes
         with open(part, "x", encoding="utf-8") as f:
             json.dump(saved, f, indent=2)
         os.replace(part, meta)
@@ -34,7 +34,7 @@ def save_metadata(dest: Path, metadata: dict) -> None:
 
 def record_metadata(name: str, dest: Path, metadata: dict) -> None:
     """Save the metadata of ``dest``, just replaced; if that fails, the download still
-    succeeded (review-w: it was reported as failed with the new file in place), so say
+    succeeded (it was reported as failed with the new file in place), so say
     so and remove the old metadata, which describes the file replaced."""
     try:
         save_metadata(dest, metadata)
@@ -62,7 +62,7 @@ def drop_metadata(dest: Path) -> None:
 
 class InterruptedAfterSaving(KeyboardInterrupt):
     """Ctrl-C after a download's new file was moved into place, while its metadata was
-    saved: the old file is gone, unlike a Ctrl-C earlier (review-y)."""
+    saved: the old file is gone, unlike a Ctrl-C earlier."""
 
 
 def load_metadata(dest: Path) -> Dict[str, Any]:
@@ -72,7 +72,7 @@ def load_metadata(dest: Path) -> Dict[str, Any]:
 
 def read_metadata(dest: Path) -> Tuple[Dict[str, Any], Optional[str]]:
     """The saved metadata of ``dest`` (empty if there is none), and why it could not be
-    read, if it could not: then it is empty too (review-y: a file cut short raised)."""
+    read, if it could not: then it is empty too (a file cut short raised)."""
     meta_file = meta_path(dest)
     if not meta_file.exists():
         return {}, None

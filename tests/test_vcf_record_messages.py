@@ -102,7 +102,7 @@ def test_a_record_with_too_few_sample_columns_is_named(
 def test_a_record_with_no_sample_column_is_named_alike_with_or_without_an_index(
     tmp_path: Path, capfd: pytest.CaptureFixture, write
 ) -> None:
-    """review-w: pysam raises ValueError, not OSError, for a record with FORMAT but no
+    """pysam raises ValueError, not OSError, for a record with FORMAT but no
     sample column, so without an index its own message was the row's error."""
     text = HEAD + COLUMNS + FIVE_SAMPLES + GOOD_RECORD + "chrM	263	.	A	G	.	PASS	.	GT\n"
     path = write(tmp_path, text)
@@ -123,7 +123,7 @@ def test_a_record_with_no_sample_column_is_named_alike_with_or_without_an_index(
 def test_a_record_with_no_format_and_no_sample_column_is_named(
     tmp_path: Path, capfd: pytest.CaptureFixture, write, end: str
 ) -> None:
-    """review-y: htslib reads an 8-column record with no sample, so reading a sample
+    """htslib reads an 8-column record with no sample, so reading a sample
     from it raised IndexError, reported as a bug in eveHap with no line."""
     text = HEAD + COLUMNS + FIVE_SAMPLES + GOOD_RECORD + "chrM\t263\t.\tA\tG\t.\tPASS\t." + end
     path = write(tmp_path, text)
@@ -140,7 +140,7 @@ def test_an_indexed_file_names_the_mtdna_record_not_an_earlier_unread_one(
     tmp_path: Path, capfd: pytest.CaptureFixture
 ) -> None:
     """With an index htslib reads only the mtDNA contig's records: a short chr1 record
-    before them is never read, so the fault named is the chrM one (review-u)."""
+    before them is never read, so the fault named is the chrM one."""
     text = (
         HEAD.replace("##contig", "##contig=<ID=chr1,length=1000>\n##contig", 1)
         + COLUMNS
@@ -299,7 +299,7 @@ def test_a_file_system_error_reads_as_its_reason() -> None:
 def test_a_genotype_htslib_cannot_read_names_its_line_and_sample(
     tmp_path: Path, capfd: pytest.CaptureFixture, genotype: str
 ) -> None:
-    """review-aa: GT ``-1`` or ``x`` said only that a record cannot be read."""
+    """GT ``-1`` or ``x`` said only that a record cannot be read."""
     path = tmp_path / "gt.vcf"
     bad = f"chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT:DP\t1:5\t{genotype}:5\t1:5\t1:5\t1:5\n"
     path.write_text(HEAD + COLUMNS + FIVE_SAMPLES + GOOD_RECORD + bad)

@@ -1,4 +1,4 @@
-"""A FASTA record that is not human mtDNA is refused, not classified (review-p, B4).
+"""A FASTA record that is not human mtDNA is refused, not classified (B4).
 
 Random DNA of 16.5 kb was called H2a2a2 with coverage 0.9999 and status ok: its
 alignment to rCRS is mostly mismatches, read as thousands of substitutions. A record

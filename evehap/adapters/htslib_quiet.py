@@ -3,7 +3,7 @@
 htslib logs to stderr whatever -q says, and its verbosity (``pysam.set_verbosity``) is
 one per process. Each reader saved the level, set it to silent and restored what it
 had saved, so two readers overlapping on threads left it silent for good: the second
-saved the silence the first had set (review-aa: after 16 threads probing BAMs it stayed
+saved the silence the first had set (after 16 threads probing BAMs it stayed
 0). The silence is counted instead, as the CRAM reference override is
 (``alignments._LookupOverride``): the first reader in saves the user's level, the last
 out restores it, in whatever order they end.

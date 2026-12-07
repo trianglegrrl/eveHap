@@ -1,4 +1,4 @@
-"""A VCF record calling N is not a call (review-cc item 4): ALT N with GT 1 at 185, 228
+"""A VCF record calling N is not a call: ALT N with GT 1 at 185, 228
 and 462 of a J1c2 sample made an observation of N, which the scorer counted against
 J1c (185A, 228A and 462T missing, 185N, 228N and 462N extra). The owner's rule is that
 a position with no clear call is unobserved, as a no-call (GT .) already is."""

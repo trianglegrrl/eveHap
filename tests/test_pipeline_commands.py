@@ -1,4 +1,4 @@
-"""The pipelines' eveHap commands read every input as a path (review-w): an input staged
+"""The pipelines' eveHap commands read every input as a path: an input staged
 as ``-x.bam`` was read as an option. Each command ends ``-- INPUT``, and the command
 built that way runs."""
 

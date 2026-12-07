@@ -1,4 +1,4 @@
-"""Where ``evehap download`` follows a redirect (review-aa): only to https, or to http
+"""Where ``evehap download`` follows a redirect: only to https, or to http
 when the resource's own URL is http. urllib refused ``file:`` but followed ``ftp:``.
 A local HTTP server only (127.0.0.1)."""
 
@@ -109,7 +109,7 @@ def test_an_https_url_is_redirected_to_https() -> None:
 
 
 def test_a_redirect_to_another_host_is_refused(redirect_to, tmp_path: Path) -> None:
-    """Review CC: only the scheme was checked, so a server could send a download to any
+    """Only the scheme was checked, so a server could send a download to any
     host. The real resources are not redirected at all (checked 2026-12-06)."""
     redirect_to("http://localhost:1/real")
     result = _download(tmp_path, "rcrs")
@@ -135,7 +135,7 @@ def test_a_redirect_to_the_same_host_in_another_case_is_followed() -> None:
     ["https://example.org:8443/b", "https://example.org:80/b", "https://example.org:99999/b"],
 )
 def test_an_https_url_is_not_redirected_to_another_port(location: str) -> None:
-    """Review EE B8: the port was not checked, so a redirect to the same host on another
+    """The port was not checked, so a redirect to the same host on another
     port (another service) was followed."""
     with pytest.raises(urllib.error.HTTPError, match="only to example.org:443"):
         _redirect("https://example.org/a", location)
@@ -160,7 +160,7 @@ def test_a_redirect_to_another_port_on_the_same_host_is_refused(
 
 
 def test_an_https_url_is_not_redirected_to_http_on_the_same_explicit_port() -> None:
-    """Review FF M14: with the port checked, https to http was refused only because the
+    """With the port checked, https to http was refused only because the
     default ports differ; on one explicit port only the scheme check refuses it."""
     with pytest.raises(urllib.error.HTTPError, match="is not allowed"):
         _redirect("https://example.org:8443/a", "http://example.org:8443/b")
@@ -176,6 +176,6 @@ def test_an_https_url_is_not_redirected_to_http_on_the_same_explicit_port() -> N
     ],
 )
 def test_a_redirect_carrying_userinfo_is_refused(location: str) -> None:
-    """Review FF: a redirect to ``user@host`` on the same host and port was followed."""
+    """A redirect to ``user@host`` on the same host and port was followed."""
     with pytest.raises(urllib.error.HTTPError, match="is not allowed"):
         _redirect("https://example.org/a", location)

@@ -186,7 +186,7 @@ class TestFASTAAdapterIUPAC:
         adapter = FASTAAdapter(reference_path=str(reference_fasta))
         profile = adapter.extract_profile(str(test_fasta))
 
-        # Position 73 is a mixed site, A and G, and not a call (review-cc)
+        # Position 73 is a mixed site, A and G, and not a call
         assert 73 not in profile.observations
         assert profile.heteroplasmic_sites[73].alleles == {"A": 0.5, "G": 0.5}
 

@@ -1,4 +1,4 @@
-"""`evehap download` fails loudly (review-u): exit 1 when any requested resource fails,
+"""`evehap download` fails loudly: exit 1 when any requested resource fails,
 the others still attempted, each failure named; a body shorter than its Content-Length,
 an empty body, or a body that is not the resource's format (an HTML error page served
 with 200) is a failure and leaves no file. A local HTTP server only (127.0.0.1)."""

@@ -139,7 +139,7 @@ def test_a_cluster_reads_alike_from_bam_and_fasta(node: str, tmp_path: Path) -> 
     assert differences(_named(node), str(tmp_path)) == []
 
 
-# Samples review Z found read differently (zalign.py): a run lengthened by a substitution
+# Samples once read differently from BAM and FASTA: a run lengthened by a substitution
 SAMPLES = {
     "16189C + 16193.1C": Haplotype("s", ((16189, "C"),), (), ((16193, "C"),), ()),
     "310C + 309.1C": Haplotype("s", ((310, "C"),), (), ((309, "C"),), ()),

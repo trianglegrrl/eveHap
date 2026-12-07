@@ -1,10 +1,12 @@
 """validation/config.yaml names its data sets by paths relative to the repository.
 
-The paths were fixed ones in one user's home directory (review-ff); now a relative one is
+The paths were fixed ones in one user's home directory; now a relative one is
 read against the repository's root, as the configuration's ``evehap.tree`` is, and an
 absolute one is kept.
 """
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -39,3 +41,33 @@ def test_the_shipped_configuration_reads_data_beside_the_repository() -> None:
     assert len(beside) == 6
     # gnomAD's is a placeholder to fill in
     assert sorted(set(found) - set(beside)) == [Path("/path/to/gnomad.chrM.vcf.gz")]
+
+
+def test_the_matrix_validation_prints_its_help() -> None:
+    """``run_matrix_validation --help`` exits 0: a ``Path`` imported again inside
+    ``main`` made every earlier use of it there raise UnboundLocalError."""
+    pytest.importorskip("pysam")
+    result = subprocess.run(
+        [sys.executable, "-m", "validation.run_matrix_validation", "--help"],
+        cwd=EVEHAP_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--bam-dir-rsrs" in result.stdout
+
+
+def test_the_matrix_validation_offers_no_pipeline_of_missing_scripts() -> None:
+    """``--run-full-analysis`` ran four scripts that are not in the repository, each
+    failing without a word, and made a ``docs`` directory beside the repository."""
+    pytest.importorskip("pysam")
+    result = subprocess.run(
+        [sys.executable, "-m", "validation.run_matrix_validation", "--help"],
+        cwd=EVEHAP_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--run-full-analysis" not in result.stdout

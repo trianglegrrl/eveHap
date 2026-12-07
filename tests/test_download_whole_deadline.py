@@ -1,4 +1,4 @@
-"""DOWNLOAD_DEADLINE bounds a whole download, not only its body (review-aa): a server
+"""DOWNLOAD_DEADLINE bounds a whole download, not only its body: a server
 sending its response headers one line at a time, each well within DOWNLOAD_TIMEOUT, ran
 181 s with the deadline at 5 s, whether it trickled the HEAD request's reply or the
 GET's. A local HTTP server only (127.0.0.1)."""

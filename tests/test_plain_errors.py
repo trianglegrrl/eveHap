@@ -46,7 +46,7 @@ def _truncated_bam(tmp: Path) -> Path:
 
 def _damaged_bam(tmp: Path) -> Path:
     """The good BAM with 64 bytes of its body overwritten, its index kept: the header
-    reads, and htslib stops partway through the reads (review-u)."""
+    reads, and htslib stops partway through the reads."""
     data = bytearray(GOOD_BAM.read_bytes())
     middle = len(data) // 2
     data[middle : middle + 64] = b"\x55" * 64

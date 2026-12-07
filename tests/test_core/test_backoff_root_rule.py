@@ -1,5 +1,5 @@
 """The root rule with damage-like and mixed evidence on the branches just below the root
-(TASKS.md A26; review-j's surviving mutants).
+(TASKS.md A26).
 
 The sample is shown only at the sites given; the root's own states (its differences from
 rCRS) are shown too, so that the root's branch is supported and the walk can stop there.
