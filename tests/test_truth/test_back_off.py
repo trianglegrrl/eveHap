@@ -42,7 +42,11 @@ FRAGMENT = 60
 #: unconfirmed root is NA) one row moved: rsrs fasta 0.1 0/4/5.8 -> 0/3/3.7 (a root call
 #: became NA), floor set to 0/3/4.2. With two states required below an unobserved branch
 #: in read input (TASKS.md A25) the BAM rows moved: rcrs 6/12/2.8, 0/11/8.1, 0/2/10.5;
-#: rsrs 7/12/2.8, 0/11/9.1, 0/1/11.0; floors set with the same margins.
+#: rsrs 7/12/2.8, 0/11/9.1, 0/1/11.0; floors set with the same margins, except rsrs 0.02,
+#: whose one call made is kept as its floor: with the margin it would be 0, and a
+#: classifier answering NA for all would pass. The inputs are seeded, so only a change to
+#: the classifier moves these counts. Wrong calls need no ceiling here: the test allows
+#: none (``_misplaced``).
 FLOORS = {
     ("rcrs", "fasta", 0.5): (1, 4, 3.0),
     ("rcrs", "fasta", 0.1): (0, 4, 5.5),
@@ -55,7 +59,7 @@ FLOORS = {
     ("rsrs", "fasta", 0.02): (0, 3, 8.9),
     ("rsrs", "bam", 0.5): (6, 11, 3.3),
     ("rsrs", "bam", 0.1): (0, 10, 9.6),
-    ("rsrs", "bam", 0.02): (0, 0, 11.5),
+    ("rsrs", "bam", 0.02): (0, 1, 11.5),
 }
 
 
