@@ -18,7 +18,7 @@ from functools import cache
 import pytest
 
 from evehap.cli import TREE_TYPES
-from evehap.core.backoff import STABLE_CONFLICT_BRANCHES
+from evehap.core.backoff import STABLE_CONFLICT_BRANCHES, branch_outcomes, keeps_change
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.polys import DELETED
@@ -125,3 +125,16 @@ def test_a_conflict_a_later_branch_undoes_refuses_nothing(tree_type):
             AlleleObservation(position=pos, ref_allele=rcrs[pos - 1], alleles={base: 1.0})
         )
     assert _classifier(tree_type).classify(profile).haplogroup == "B4"
+
+
+def test_a_lost_insertion_is_a_change_of_its_own():
+    """A branch that drops an insertion changes the insertion, not the base at its anchor:
+    a node that has the insertion back has undone that change, and the change does not
+    count with substitutions at the anchor in the tree's recurrence."""
+    parent = {(73, "G"), (2232, ".1A")}
+    own = {(73, "G")}
+    ((_, _, change),) = branch_outcomes(own, parent, lambda pos, key: None, None)
+    assert change != (2232, rcrs_sequence()[2231])
+    assert keeps_change({(73, "G")}, change)
+    assert not keeps_change({(73, "G"), (2232, ".1A")}, change)
+    assert not keeps_change({(73, "G"), (2232, "T")}, (2232, rcrs_sequence()[2231]))

@@ -189,6 +189,9 @@ STABLE_CONFLICT_BRANCHES = 10
 ROOT_TOO_DISTANT = "ROOT_TOO_DISTANT"
 
 _BASES = frozenset("ACGT")
+#: Marks a change that drops an insertion (``~.1A``: the insertion ``.1A`` lost), so that
+#: it is keyed apart from substitutions at the insertion's anchor
+LOST_INSERTION = "~"
 #: Observed alleles that are a base or a deletion (not N or another ambiguity code)
 _SHOWN = _BASES | {DELETED}
 
@@ -382,14 +385,17 @@ def branch_outcomes(
 ) -> List[Tuple[Optional[bool], bool, State]]:
     """Each state the branch from ``parent`` to ``own`` changes: (whether the sample is on
     the branch there, True, False or None if unobserved; whether that observation is weak;
-    the change, as (position, the node's state there))."""
+    the change, as (position, the node's state there), or for a dropped insertion
+    (position, LOST_INSERTION + its key))."""
     added, dropped = branch_states(own, parent)
     # (outcome, position, parent's state, node's state); a dropped state supports the node
     # when the sample does not carry it
     outcomes = [(carries(p, k), p, _base_at(parent, p), k) for p, k in sorted(added)]
     for p, k in sorted(dropped):
         carried = carries(p, k)
-        outcomes.append((None if carried is None else not carried, p, k, _base_at(own, p)))
+        lost = split_insertion_key(k) is not None
+        after = LOST_INSERTION + k if lost else _base_at(own, p)
+        outcomes.append((None if carried is None else not carried, p, k, after))
 
     def is_weak(outcome: Optional[bool], pos: int, before: str, after: str) -> bool:
         if weak is None or outcome is None or not {before, after} <= _BASES:
@@ -437,6 +443,8 @@ def keeps_change(states: Set[State], change: State) -> bool:
     ``branch_outcomes`` names it): no later branch on its path changed the position
     again."""
     pos, key = change
+    if key.startswith(LOST_INSERTION):
+        return (pos, key[len(LOST_INSERTION) :]) not in states
     if split_insertion_key(key) is not None:
         return change in states
     return _base_at(states, pos) == key
