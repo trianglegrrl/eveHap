@@ -300,3 +300,19 @@ def test_reference_and_alt_records_for_one_mnp_conflict(tmp_path):
     profile = _profile(tmp_path, records)
     assert {63, 64} <= profile.unobserved_positions
     assert profile.metadata["vcf_conflicting_positions"] == 2
+
+
+@pytest.mark.parametrize(
+    "mnp, snp",
+    [
+        # The other way round: 16189C carried by the 16183 MNP record, GT 0 at 16189 T>C
+        (VcfRecord(16183, "ACCCCCT", "CCCCCCC", ("1",)), VcfRecord(16189, "T", "C", ("0",))),
+        (VcfRecord(151, "CTA", "TCA", ("1",)), VcfRecord(152, "T", "C", ("0",))),
+    ],
+)
+def test_reference_call_at_an_snp_does_not_refuse_it_inside_a_called_mnp(tmp_path, mnp, snp):
+    """A GT 0 record conflicts only with a call of that same ALT; an overlapping record
+    calling a longer ALT that includes it is not a call of it."""
+    profile = _profile(tmp_path, [mnp, snp])
+    assert profile.get_allele(snp.pos) == snp.alt
+    assert profile.metadata["vcf_conflicting_positions"] == 0
