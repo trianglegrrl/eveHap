@@ -355,6 +355,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   on the downloaded mitoLeaf tree: 3,851 of 3,851 resolved nodes exact (4 unresolved in the truth); at fa4c1da
   6 of 7 checked (H2a2a1, H, HV, R0, H1, U5b1) were NA. rCRS is `H2a2a1`. Fixture: a 56-node fragment
   (`tests/fixtures/mitoleaf/`, MPL-2.0, source recorded).
+  _Progress (a-wrong18, review fixes, 2026-12-07):_ `info` reads a JSON tree and both formats report unscored polys,
+  as does the classify progress line (4e0c1f6; 469 in the pinned tree); an existing `mitoleaf_tree.json` that is
+  not the pinned file is fetched again, and classify warns of one (3d3b14c); `--tree-type mitoleaf` refuses a
+  non-.json tree and rcrs/rsrs a .json one (f34b7c1); the hotspot comment and CHANGELOG (ba10e3b); a lost insertion
+  matches its own node's earlier polys and never a slot already lost, else it is unscored and counted (136b3ea);
+  the fixture is listed in the README's third-party section (4649e88).
 - [x] **A10** Insertions are matched against the anchor base _(PG, PR, PD; reviewer-verified)_  
   `phylotree.py:53-63`, `profile.py:166-180`: `12310.1A` is stored as "A at 12310", which every sample has.
   Parents of insertion-defined nodes are called as the child in 8/8 (rcrs), 9/9 (rsrs) and 10/10 (mitoLeaf)
@@ -467,6 +473,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   missing weights file raises `FileNotFoundError` (CLI: exit 3); the repo-root `data/` fallback is gone
   (`core/weights.py`, B1). The CLI already passed each bundled tree its own weights, so CLI calls do not move
   (`tests/test_core/test_tree_weights.py`).
+  _Progress (a-wrong18, review fixes, 2026-12-07):_ a missing weights file is named in its own message (14986e1);
+  `Phylotree.load` of a non-bundled XML tree without weights raises an `UnweightedTreeWarning`, documented in the
+  load docstring and the README API section (1e26557); the bundled weights file names live only in
+  `core/weights.py` (9863079).
 - [x] **A18** No check that the input is in rCRS coordinates _(PG, PD; reviewer-verified)_  
   `bam.py:136-141`, `vcf.py:306-327`: an hg19 `chrM` BAM (NC_001807, 16,571 bp) is classified in shifted
   coordinates: truth `L3e2b1a1`, called `H2a2a1e`, "11,574 variants", no warning. Fix: check `@SQ LN` and
@@ -635,6 +645,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   bases the same way): a base below it is not counted (`is_counted_base`). Reads with a Q2 `T` at a reference C
   at the 5' end and a Q2 `A` at a G at the 3' end, interleaved with clean Q40 reads: 50% C>T and G>A before, 0%
   now, both counters (`tests/test_core/test_damage_base_quality.py`).
+  _Progress (a-wrong18, review fixes, 2026-12-07):_ the one divergence, `adaptive_quality` (off, not on the CLI)
+  lowering the adapter to Q10/Q15 while the estimate stays Q20, is written at both constants (07b5f42).
 - [x] **A28** Duplicate and QC-fail reads are independent votes in the BAM consensus _(a-damage2; reproduced)_  
   `bam.py` read filters (both the `count_coverage` callback and the read loop) skip unmapped, secondary,
   supplementary and low-MAPQ reads only; the damage estimate also skips duplicates and QC-fail. One
