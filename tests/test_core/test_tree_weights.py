@@ -125,3 +125,11 @@ def test_a_bundled_tree_or_one_given_weights_loads_without_that_warning(tmp_path
     Phylotree.load(str(_custom_tree(tmp_path / "t.xml")), str(weights))
     Phylotree.load(str(TREE_TYPES["rcrs"]["tree"]))
     assert not [w for w in recwarn if issubclass(w.category, UnweightedTreeWarning)]
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_the_cli_and_the_loader_name_the_same_weights_for_a_bundled_tree(tree_type):
+    from evehap.core.weights import bundled_weights_path
+
+    config = TREE_TYPES[tree_type]
+    assert Path(bundled_weights_path(str(config["tree"]))) == Path(config["weights"]).resolve()

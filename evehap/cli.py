@@ -21,6 +21,7 @@ from evehap.core.library_fit import measure_libraries
 from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
+from evehap.core.weights import BUNDLED_TREE_WEIGHTS
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     DOWNLOAD_RESOURCES,
     check_for_updates,
@@ -65,13 +66,14 @@ DATA_DIR = PACKAGE_DIR / "data"
 TREE_TYPES: Dict[str, Dict[str, Union[Path, str]]] = {
     "rcrs": {
         "tree": DATA_DIR / "phylotree" / "tree-rcrs.xml",
-        "weights": DATA_DIR / "phylotree" / "weights-rcrs.txt",
+        # Each bundled tree's weights file is named once, in evehap.core.weights
+        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rcrs.xml"],
         "reference": _BUNDLED_RCRS,
         "description": "rCRS-rooted phylotree (matches Haplogrep3 default)",
     },
     "rsrs": {
         "tree": DATA_DIR / "phylotree" / "tree-rsrs.xml",
-        "weights": DATA_DIR / "phylotree" / "weights-rsrs.txt",
+        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rsrs.xml"],
         "reference": _BUNDLED_RCRS,
         "description": "RSRS-rooted phylotree (for ancient DNA studies)",
     },
