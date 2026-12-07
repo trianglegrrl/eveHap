@@ -1300,12 +1300,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `pyproject.toml` has `license = "MIT"`, `license-files = ["LICENSE", "evehap/data/NOTICE"]`, no `License ::`
   classifier, setuptools floor 77 (PEP 639). README licence section and CHANGELOG updated; `CITATION.cff` already said MIT.
   The built wheel's METADATA shows `License-Expression: MIT` and both files under `licenses/`.
-- [ ] **L4** Dependencies and Python versions _(SR, AI, PD; reviewer-verified)_  
+- [x] **L4** Dependencies and Python versions _(SR, AI, PD; reviewer-verified)_  
   `requirements.txt` lists pyfaidx, numpy and pandas (none imported) and omits biopython; the `validation`
   extra lacks pyyaml; `requires-python >=3.8` is past end of life; 3.13 and 3.14 pass and are not declared.
   _Progress (a-py310):_ `requires-python >=3.10`, `click>=8.2`, classifiers 3.10-3.14 (9026eab); the
   full suite passes on 3.10.19 (1128), and the CLI tests on it with click 8.2.0 exactly. `requirements.txt`
   got `click>=8.2.0` only; the rest of this task stands.
+  _Progress (a-pkg17):_ done. `requirements.txt` runtime section is `pyproject.toml`'s dependencies (click, pysam, biopython; pyfaidx, numpy,
+  pandas dropped, nothing imports them). The `validation` extra is `pyyaml` (the scripts import yaml); its tqdm, pandas and tabulate were
+  unused and are gone. `dev` gains pyyaml for the CITATION and workflow tests. Tests in `test_packaging.py` pin all of this.
 - [x] **L5** sdist contents _(SR; reviewer-verified)_  
   No `MANIFEST.in`: the sdist has 2 test files and no fixtures, and `pytest` passes there on 23 tests.
   Ship what the tests read, with a test that guards it.

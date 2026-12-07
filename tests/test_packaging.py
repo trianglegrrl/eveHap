@@ -171,3 +171,46 @@ def test_citation_dates_are_iso_dates_when_present() -> None:
     released = _citation().get("date-released")
     if released is not None:
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(released))
+
+
+# --- TASKS.md L4: dependencies and Python versions ---
+
+
+def _requirement_names(lines: list[str]) -> set[str]:
+    names = set()
+    for line in lines:
+        line = line.split("#")[0].strip().strip('",')
+        match = re.match(r"[A-Za-z0-9_.-]+", line)
+        if match:
+            names.add(match.group(0).lower())
+    return names
+
+
+def _array(table: str, key: str) -> list[str]:
+    match = re.search(rf"^{re.escape(key)}\s*=\s*\[(.*?)^\]", table, re.M | re.S)
+    assert match is not None, f"pyproject.toml has no {key} array"
+    return match.group(1).splitlines()
+
+
+def test_requirements_txt_runtime_section_is_the_declared_dependencies() -> None:
+    """requirements.txt listed pyfaidx, numpy and pandas (nothing imports them) and
+    left out biopython."""
+    runtime = _requirement_names(_array(_project_table(), "dependencies"))
+    text = _source_file("requirements.txt").read_text().split("# Development dependencies")[0]
+    assert _requirement_names(text.splitlines()) == runtime
+    assert "biopython" in runtime
+
+
+def test_the_validation_extra_has_what_the_validation_scripts_import() -> None:
+    """validation/run_validation.py imports yaml; the extra did not install it."""
+    table = PYPROJECT.read_text()
+    extra = re.search(r"^validation\s*=\s*\[(.*?)^\]", table, re.M | re.S)
+    assert extra is not None
+    assert "pyyaml" in _requirement_names(extra.group(1).splitlines())
+
+
+def test_python_classifiers_cover_every_tested_version() -> None:
+    table = _project_table()
+    declared = set(re.findall(r"Programming Language :: Python :: (3\.\d+)", table))
+    assert declared == {"3.10", "3.11", "3.12", "3.13", "3.14"}
+    assert re.search(r'^requires-python\s*=\s*">=3\.10"', table, re.M)
