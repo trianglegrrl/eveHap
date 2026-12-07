@@ -336,7 +336,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   revert are listed once at load as `Phylotree.unresolved_back_mutations` and printed by `evehap info
   tree.xml`, with no warning: none on rcrs; 8 on rsrs (16233C! x6, 1438A! on D5a2, 5899.1C! on L3x1a1).
   Replay reads them as setting their letter. Left: whether those 8 are tree errors (ask PhyloTree).
-- [ ] **A9** The mitoLeaf tree is mis-parsed _(PG, PD, AI; reviewer-verified)_  
+- [x] **A9** The mitoLeaf tree is mis-parsed _(PG, PD, AI; reviewer-verified)_  
   `phylotree.py:217-300`: 1,484 of 18,114 tokens dropped (688 `A263` reversions, 339 `8281-` deletions,
   about 450 IUPAC); `-5899.1` becomes position -5899; `315.1c` becomes an insertion of `1c`. Truth `H`,
   `HV`, `R0` are called `L3y`; rCRS itself is called `M39`. It is reachable only as `--tree-type rcrs
@@ -344,6 +344,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   weights or none, the downloaded tree pinned and recorded, gated on the truth simulation.
   _Note 2026-12-07 (a-cleanup10):_ the JSON parser also reads a range deletion such as `522-523d` as its
   first position only. The parser fix must read the whole range.
+  _Progress (a-wrong18, 2026-12-07):_ done. `core/mitoleaf_polys.py` reads mitoLeaf notation (`A263` a return to
+  the rCRS base, all 688 of them; `8281-` one deleted position; `-5899.1` the loss of the insertion set above it
+  on the path; lower case, 12 polys whose meaning mitoLeaf does not document, unscored; IUPAC unscored) and
+  PhyloTree notation otherwise (`522-523d` is the whole range); an unknown poly is an error. The tree is replayed
+  from rCRS with Haplogrep's hotspots, like the XML trees; H2a2a1 replays to rCRS (checked on load). The
+  union-of-path reading is gone. `--tree-type mitoleaf` (needs `--tree`); a JSON tree is unweighted.
+  `evehap download` takes the tree from mitoLeaf commit 25b6076 and checks its sha256. Gate: the truth FASTA
+  (bundled rCRS tree) of every node whose states both trees agree on, 3,855 of 5,429 shared names, classified
+  on the downloaded mitoLeaf tree: see the a-wrong18 report; rCRS is `H2a2a1`. Fixture: a 56-node fragment
+  (`tests/fixtures/mitoleaf/`, MPL-2.0, source recorded).
 - [x] **A10** Insertions are matched against the anchor base _(PG, PR, PD; reviewer-verified)_  
   `phylotree.py:53-63`, `profile.py:166-180`: `12310.1A` is stored as "A at 12310", which every sample has.
   Parents of insertion-defined nodes are called as the child in 8/8 (rcrs), 9/9 (rsrs) and 10/10 (mitoLeaf)

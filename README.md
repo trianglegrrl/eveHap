@@ -64,8 +64,10 @@ Classify mtDNA haplogroup from input files.
 evehap classify [OPTIONS] INPUT_FILES...
 
 Options:
-  --tree-type [rcrs|rsrs]         Bundled phylotree: rcrs (rCRS-rooted, matches Haplogrep3) or rsrs
-                                  (RSRS-rooted, for ancient DNA studies)  [default: rcrs]
+  --tree-type [rcrs|rsrs|mitoleaf]
+                                  Phylotree: rcrs (rCRS-rooted, matches Haplogrep3), rsrs
+                                  (RSRS-rooted, for ancient DNA) or mitoleaf (downloaded; needs
+                                  --tree)  [default: rcrs]
   --format TEXT                   Input format (auto, bam, vcf, fasta, hsd, microarray)
   -o, --output FILE               Output file (default: stdout); its directory must exist and be
                                   writable
@@ -110,7 +112,7 @@ Options:
 |------|-------------|-------------|-------------------|
 | `--tree-type rcrs` (the default) | Bundled rCRS-based XML tree | 6,380 | No (bundled) |
 | `--tree-type rsrs` | Bundled RSRS-based XML tree | 5,435 | No (bundled) |
-| `--tree mitoleaf_tree.json` | mitoLeaf JSON tree (with the rcrs weights unless `--tree-type rsrs`) | ~6400 | Yes |
+| `--tree mitoleaf_tree.json` (`--tree-type mitoleaf`) | mitoLeaf JSON tree, pinned to mitoLeaf commit 25b6076 (2026-08-19) and checked by sha256 on download; scored without weights | 6,409 | Yes |
 
 ```bash
 # Use bundled rCRS tree (the default; offline-ready)

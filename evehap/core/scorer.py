@@ -124,21 +124,13 @@ class KulczynskiScorer:
         """(position, state) pairs that some haplogroup expects.
 
         A sample variant counts towards the sample's weight only if it is one of these.
-        For a replayed tree they come from the nodes' expected states, so an RSRS root
-        state that differs from rCRS is informative; for the mitoLeaf JSON tree
-        (TASKS.md A9) they are the tree's mutations, as before.
+        They come from the nodes' replayed expected states, so an RSRS root state that
+        differs from rCRS is informative.
         """
         if self._informative is None:
-            if self.phylotree.replays_paths:
-                informative: Set[Tuple[int, str]] = set()
-                for node in self.phylotree.nodes.values():
-                    informative |= self._get_expected_positions(node)
-            else:
-                informative = {
-                    (m.position, m.derived)
-                    for mutations in self.phylotree.mutations.values()
-                    for m in mutations
-                }
+            informative: Set[Tuple[int, str]] = set()
+            for node in self.phylotree.nodes.values():
+                informative |= self._get_expected_positions(node)
             self._informative = informative
             self._informative_ordered = tuple(sorted(informative))
         return self._informative

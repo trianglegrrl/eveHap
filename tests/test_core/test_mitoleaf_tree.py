@@ -1,0 +1,149 @@
+"""The mitoLeaf JSON tree is read in its own notation and replayed from rCRS (TASKS.md A9).
+
+The old JSON parser dropped 1,484 of the tree's 18,114 polys (every ``A263`` reversion,
+every ``8281-`` deletion, IUPAC codes), read ``-5899.1`` as position -5899 and ``315.1c``
+as an insertion of ``1c``, read ``522-523d`` as its first position only, and expected the
+union of a path's forward mutations: rCRS was called M39 and truth H, HV and R0 L3y.
+
+The fixture is a fragment of the published tree (``tests/fixtures/mitoleaf/README.md``).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from evehap.adapters.fasta import FASTAAdapter
+from evehap.cli import BUNDLED_REFERENCE, main
+from evehap.core.classifier import Classifier
+from evehap.core.mitoleaf_polys import parse_mitoleaf_poly
+from evehap.core.phylotree import Phylotree
+from evehap.core.polys import (
+    DELETION,
+    INSERTION,
+    SUBSTITUTION,
+    UNSCORED_INSERTION,
+    UNSCORED_IUPAC,
+    UNSCORED_POSITION,
+    UnrecognisedPolyError,
+)
+from evehap.core.roots import rcrs_sequence
+from tests.truth.haplotype import haplotype
+from tests.truth.writers import write_fasta, write_hsd
+
+FRAGMENT = Path(__file__).resolve().parents[1] / "fixtures" / "mitoleaf" / "tree-fragment.json"
+
+
+@pytest.fixture(scope="module")
+def tree() -> Phylotree:
+    return Phylotree.load(str(FRAGMENT))
+
+
+def _expected(tree: Phylotree, name: str) -> set[str]:
+    return {m.canonical for m in tree.expected_mutations(tree.nodes[name]) if m.is_scored}
+
+
+def _tokens(node: dict) -> list[str]:
+    return node["HG"].split() + [t for child in node["children"] for t in _tokens(child)]
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "position", "derived"),
+    [
+        ("73G", SUBSTITUTION, 73, "G"),
+        ("A263", SUBSTITUTION, 263, "A"),
+        ("8281-", DELETION, 8281, "-"),
+        ("573.1C", INSERTION, 573, "C"),
+        ("-5899.1", INSERTION, 5899, ""),
+        ("16519Y", UNSCORED_IUPAC, 16519, "Y"),
+        ("315.1c", UNSCORED_INSERTION, 315, "C"),
+        ("16193c", UNSCORED_POSITION, 16193, "C"),
+        ("522-523d", DELETION, 522, "-"),
+        ("152C!", SUBSTITUTION, 152, "C"),
+    ],
+)
+def test_each_notation_parses(text, kind, position, derived):
+    mutation = parse_mitoleaf_poly(text)
+    assert (mutation.kind, mutation.position, mutation.derived) == (kind, position, derived)
+    assert mutation.notation == text
+
+
+def test_a_range_deletion_reads_its_whole_range():
+    assert parse_mitoleaf_poly("522-523d").end == 523
+
+
+def test_an_unknown_notation_is_refused():
+    with pytest.raises(UnrecognisedPolyError, match="7x7"):
+        parse_mitoleaf_poly("7x7")
+
+
+def test_every_poly_of_the_fragment_is_kept(tree):
+    top = json.loads(FRAGMENT.read_text())
+    kept = [m for node in tree.nodes.values() for m in node.defining_mutations]
+    assert len(kept) == len(_tokens(top))
+    assert all(m.position > 0 for m in kept)
+
+
+def test_rcrs_replays_to_no_difference(tree):
+    assert _expected(tree, "H2a2a1") == set()
+
+
+def test_a_reversion_returns_to_the_rcrs_base(tree):
+    """mt-MRCA has 263G; L0's ``A263`` returns it to rCRS's A."""
+    assert "263G" in _expected(tree, "mt-MRCA")
+    assert not any(s.startswith("263") for s in _expected(tree, "L0"))
+
+
+def test_a_deletion_run_written_a_position_at_a_time_is_whole(tree):
+    deleted = {s for s in _expected(tree, "K1a11") if s.endswith("d")}
+    assert len(deleted) == 9
+
+
+def test_a_lost_insertion_is_removed(tree):
+    assert "5899.1C" in _expected(tree, "L3x")
+    assert not any(s.startswith("5899.") for s in _expected(tree, "L3x1a1"))
+
+
+def test_a_range_deletion_in_a_json_tree_deletes_the_range(tmp_path):
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps({"name": "X", "HG": "522-523d"}))
+    with pytest.warns(UserWarning, match="H2a2a1"):
+        tree = Phylotree.load(str(path))
+    # Both bases, moved to their 3'-most placement in the CA repeat as every deletion is
+    assert _expected(tree, "X") == {"523d", "524d"}
+
+
+@pytest.mark.parametrize("node", ["H2a2a1", "H", "HV", "R0", "L0", "H15", "B4d1'2'3"])
+def test_truth_sequences_are_called_on_the_mitoleaf_tree(tree, node, tmp_path):
+    """Each sequence is the PhyloTree truth (the bundled rCRS tree, read by the test's own
+    parser), whose substitutions these nodes share in both trees; read as a FASTA."""
+    truth = haplotype("rcrs", node)
+    assert truth.is_resolved
+    substitutions = {s for s in _expected(tree, node) if s[-1] in "ACGT" and "." not in s}
+    assert substitutions == {f"{pos}{base}" for pos, base in truth.substitutions}
+    fasta = write_fasta(tmp_path / "s.fasta", [("s", truth.sequence())])
+    profile = FASTAAdapter(str(BUNDLED_REFERENCE)).extract_profile(str(fasta))
+    result = Classifier(tree, reference=rcrs_sequence()).classify(profile)
+    assert result.haplogroup == node
+
+
+def test_the_cli_reads_a_mitoleaf_tree_without_weights(tmp_path):
+    fasta = write_fasta(tmp_path / "h.fasta", [("s", haplotype("rcrs", "HV").sequence())])
+    for extra in ([], ["--tree-type", "mitoleaf"]):
+        result = CliRunner().invoke(
+            main,
+            ["classify", str(fasta), "--tree", str(FRAGMENT), "--output-format", "json", *extra],
+        )
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout)[0]["haplogroup"] == "HV"
+        assert "(a mitoLeaf tree, unweighted)" in result.stderr
+
+
+def test_tree_type_mitoleaf_needs_a_tree_file(tmp_path):
+    hsd = write_hsd(tmp_path / "s.hsd", [("s1", haplotype("rcrs", "H1"))])
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree-type", "mitoleaf"])
+    assert result.exit_code == 2
+    assert "--tree-type mitoleaf needs --tree" in result.output

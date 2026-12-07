@@ -211,18 +211,3 @@ def _right_aligned_insertions(insertions: InsertionSlots, reference: str) -> Lis
             )
         )
     return result
-
-
-def union_of_path(path_mutations: Iterable[Mutation]) -> Tuple[Mutation, ...]:
-    """The pre-replay reading, kept for the mitoLeaf JSON tree until TASKS.md A9.
-
-    Every forward mutation on the path is expected, once per (position, derived); a
-    back mutation removes the entry (position, its ancestral allele), as before.
-    """
-    seen: Dict[Tuple[int, str], Mutation] = {}
-    for mutation in path_mutations:
-        if not mutation.is_backmutation:
-            seen.setdefault((mutation.position, mutation.derived), mutation)
-        else:
-            seen.pop((mutation.position, mutation.ancestral), None)
-    return tuple(seen.values())

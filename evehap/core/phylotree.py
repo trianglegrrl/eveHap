@@ -3,7 +3,6 @@
 Parses Haplogrep3-format phylotree XML files and provides tree navigation.
 """
 
-import re
 import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import dataclass, field, replace
@@ -11,12 +10,24 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from evehap.core.backmutations import unresolved_back_mutations
-from evehap.core.expected import Polarity, replay_path, union_of_path
+from evehap.core.expected import Polarity, replay_path
 from evehap.core.hotspots import HAPLOGREP_HOTSPOTS
 from evehap.core.mitoleaf_json import UNPRINTABLE_NAME, load_tree_json
+from evehap.core.mitoleaf_polys import parse_mitoleaf_poly, with_lost_bases
 from evehap.core.names import DuplicateHaplogroupError, lookup_key, normalise_name
-from evehap.core.polys import Mutation, UnrecognisedPolyError, parse_poly
-from evehap.core.roots import RootSequenceError, resolve_polarity, verify_polarity
+from evehap.core.polys import (
+    INSERTION,
+    UNSCORED_INSERTION,
+    Mutation,
+    UnrecognisedPolyError,
+    parse_poly,
+)
+from evehap.core.roots import (
+    RootSequenceError,
+    rcrs_sequence,
+    resolve_polarity,
+    verify_polarity,
+)
 from evehap.core.unprintable import has_unprintable
 from evehap.core.weights import bundled_weights_path, load_mutation_weights
 
@@ -28,67 +39,6 @@ __all__ = [
     "RootSequenceError",
     "UnrecognisedPolyError",
 ]
-
-# rCRS reference for determining ancestral alleles
-# This is a minimal mapping for the most common positions
-# Full reference is loaded from FASTA when available
-RCRS_REFERENCE: Dict[int, str] = {}
-
-
-def _parse_mutation_string(mut_str: str) -> Tuple[int, str, str, bool]:
-    """Parse a mutation string like '73G', '315.1C', '522-523d'.
-
-    Args:
-        mut_str: Mutation string in phylotree format
-
-    Returns:
-        Tuple of (position, ancestral, derived, is_backmutation)
-
-    Raises:
-        ValueError: If mutation string cannot be parsed
-    """
-    mut_str = mut_str.strip()
-
-    # Handle back mutations (prefixed with !)
-    is_backmutation = mut_str.startswith("!")
-    if is_backmutation:
-        mut_str = mut_str[1:]
-
-    # Handle deletions like '522-523d' or '3107d'
-    if mut_str.endswith("d"):
-        # Deletion
-        if "-" in mut_str:
-            # Range deletion like '522-523d'
-            parts = mut_str[:-1].split("-")
-            position = int(parts[0])
-        else:
-            # Single deletion like '3107d'
-            position = int(mut_str[:-1])
-        return (position, "N", "-", is_backmutation)
-
-    # Handle insertions like '315.1C' or '309.1CC'
-    if "." in mut_str:
-        # Insertion
-        parts = mut_str.split(".")
-        position = int(parts[0])
-        # The derived allele is everything after the dot's number
-        match = re.match(r"(\d+)([A-Z]+)", parts[1])
-        if match:
-            derived = match.group(2)
-        else:
-            derived = parts[1]
-        return (position, "-", derived, is_backmutation)
-
-    # Standard substitution like '73G' or '16519C'
-    match = re.match(r"(\d+)([A-CGTUN]+)$", mut_str, re.IGNORECASE)
-    if match:
-        position = int(match.group(1))
-        derived = match.group(2).upper()
-        # Get ancestral from rCRS if available, otherwise use 'N'
-        ancestral = RCRS_REFERENCE.get(position, "N")
-        return (position, ancestral, derived, is_backmutation)
-
-    raise ValueError(f"Cannot parse mutation string: {mut_str}")
 
 
 @dataclass
@@ -155,6 +105,21 @@ class PhyloNode:
         return self_dist + other_dist
 
 
+def _lost_insertion(lost: Mutation, parent: PhyloNode) -> Mutation:
+    """A mitoLeaf ``-5899.1`` below ``parent``: the back mutation of the insertion at
+    that slot nearest above it on the path; unscored if the path has none."""
+    slot = (lost.position, lost.insertion_index)
+    node: Optional[PhyloNode] = parent
+    while node is not None:
+        for mutation in reversed(node.defining_mutations):
+            if (mutation.position, mutation.insertion_index) != slot:
+                continue
+            if mutation.kind == INSERTION and not mutation.is_backmutation:
+                return with_lost_bases(lost, mutation)
+        node = node.parent
+    return replace(lost, kind=UNSCORED_INSERTION)
+
+
 def _placed(parent: PhyloNode) -> str:
     """Where a node whose parent is ``parent`` is, for a message: the names on the path
     to it (``under 'L0' > 'L0a'``), or at the top of the tree."""
@@ -185,10 +150,7 @@ class Phylotree:
         # Polys left out of every sample before classifying (core/hotspots.py, TASKS.md
         # A20): Haplogrep's list for PhyloTree XML trees, none for other formats
         self.hotspot_polys: Tuple[str, ...] = ()
-        # True: a node's expected state is its replayed path (XML trees). False: the
-        # union of forward mutations, kept for the mitoLeaf JSON tree (TASKS.md A9).
-        self.replays_paths = True
-        # Root and reference sequences the replayed states are read against (XML trees)
+        # Root and reference sequences the replayed states are read against
         self.polarity: Optional[Polarity] = None
         # (haplogroup, poly) back mutations with nothing to revert (core/backmutations.py)
         self.unresolved_back_mutations: Tuple[Tuple[str, str], ...] = ()
@@ -238,14 +200,22 @@ class Phylotree:
 
         mitoLeaf format has nested nodes with:
         - name: haplogroup name
-        - HG: defining mutations as space-separated string
+        - HG: defining mutations as space-separated text, in mitoLeaf notation
+          (``evehap.core.mitoleaf_polys``) or PhyloTree notation
         - children: list of child nodes
+
+        The tree is read from an rCRS root, as mitoLeaf writes it, and each node's
+        expected state is its replayed path, as for an XML tree (TASKS.md A9).
 
         Args:
             tree_path: Path to tree.json file
 
         Returns:
             Loaded Phylotree
+
+        Raises:
+            ValueError: If the file is not a mitoLeaf tree, or a poly cannot be read
+            RootSequenceError: If H2a2a1 does not replay to rCRS
         """
         tree_file = Path(tree_path)
         if not tree_file.exists():
@@ -254,65 +224,40 @@ class Phylotree:
         data = load_tree_json(tree_path)
 
         phylotree = cls()
-        phylotree.replays_paths = False
 
         # Create synthetic root
         phylotree.root = PhyloNode(haplogroup="root")
         phylotree.nodes["root"] = phylotree.root
 
-        # Parse the mitoLeaf tree
-        phylotree._parse_mitoleaf_node(data, phylotree.root)
+        # Parse the mitoLeaf tree, iteratively (load_tree_json has bounded its depth)
+        pending = [(data, phylotree.root)]
+        while pending:
+            node_data, parent = pending.pop()
+            node = phylotree._parse_mitoleaf_node(node_data, parent)
+            pending.extend((child, node) for child in reversed(node_data.get("children", [])))
 
+        phylotree.polarity = resolve_polarity(phylotree, rcrs_sequence())
+        verify_polarity(phylotree)
+        phylotree.unresolved_back_mutations = unresolved_back_mutations(phylotree)
+        phylotree.hotspot_polys = HAPLOGREP_HOTSPOTS
         return phylotree
 
-    def _parse_mitoleaf_node(
-        self,
-        node_data: dict,
-        parent: PhyloNode,
-    ) -> PhyloNode:
-        """Parse a mitoLeaf JSON node recursively.
+    def _parse_mitoleaf_node(self, node_data: dict, parent: PhyloNode) -> PhyloNode:
+        """Add one mitoLeaf JSON node below ``parent``, with its polys; not its children.
 
-        Args:
-            node_data: Dictionary with name, HG, children
-            parent: Parent PhyloNode
-
-        Returns:
-            Parsed PhyloNode
+        Raises:
+            UnrecognisedPolyError: If a poly is neither mitoLeaf nor PhyloTree notation
         """
         haplogroup_name = node_data.get("name", "unknown")
-
-        # Create node
         node = PhyloNode(haplogroup=haplogroup_name, parent=parent)
         parent.children.append(node)
         self.nodes[haplogroup_name] = node
-
-        # Parse defining mutations from HG string
-        hg_string = node_data.get("HG", "")
-        if hg_string:
-            for mut_str in hg_string.split():
-                try:
-                    pos, anc, der, is_back = _parse_mutation_string(mut_str)
-                    mutation = Mutation(
-                        position=pos,
-                        ancestral=anc,
-                        derived=der,
-                        weight=1.0,
-                        is_backmutation=is_back,
-                    )
-                    node.defining_mutations.append(mutation)
-
-                    # Add to position-based index
-                    if pos not in self.mutations:
-                        self.mutations[pos] = []
-                    self.mutations[pos].append(mutation)
-                except ValueError:
-                    # Skip unparseable mutations
-                    pass
-
-        # Recursively parse children
-        for child_data in node_data.get("children", []):
-            self._parse_mitoleaf_node(child_data, node)
-
+        for text in node_data.get("HG", "").split():
+            mutation = parse_mitoleaf_poly(text)
+            if mutation.kind == INSERTION and mutation.is_backmutation and not mutation.derived:
+                mutation = _lost_insertion(mutation, parent)
+            node.defining_mutations.append(mutation)
+            self.mutations.setdefault(mutation.position, []).append(mutation)
         return node
 
     @classmethod
@@ -451,8 +396,6 @@ class Phylotree:
             One mutation per expected state, sorted by position
         """
         path = node.get_all_expected_mutations()
-        if not self.replays_paths:
-            return union_of_path(path)
         return replay_path(path, self.polarity)
 
     def poly_counts(self) -> Counter:

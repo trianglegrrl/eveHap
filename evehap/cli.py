@@ -84,6 +84,11 @@ DEFAULT_WEIGHTS: Path = Path(TREE_TYPES["rsrs"]["weights"])
 #: The bundled tree used without --tree-type (TASKS.md D1, owner decision 2026-12-02)
 DEFAULT_TREE_TYPE = "rcrs"
 
+#: The --tree-type of a mitoLeaf JSON tree (TASKS.md A9): not bundled, so it needs
+#: --tree, the file ``evehap download`` fetches; scored without weights, as is any JSON
+#: tree whatever --tree-type says, because the bundled weights belong to the bundled trees
+MITOLEAF_TREE_TYPE = "mitoleaf"
+
 #: Added to the error of a tree that is not JSON and cannot be read
 TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
 
@@ -107,6 +112,8 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
 
       - rcrs (the default): rCRS-rooted tree (matches Haplogrep3, for modern DNA)
       - rsrs: RSRS-rooted tree (for ancient DNA and population genetics studies)
+      - mitoleaf: the mitoLeaf tree, given with --tree (download it with evehap
+        download); a JSON tree is always read as mitoLeaf, without weights
 
     Examples:
 
@@ -164,9 +171,9 @@ def main() -> None:
     "--tree-type",
     default=DEFAULT_TREE_TYPE,
     show_default=True,
-    type=click.Choice(["rcrs", "rsrs"]),
-    help="Bundled phylotree: rcrs (rCRS-rooted, matches Haplogrep3) or rsrs (RSRS-rooted, "
-    "for ancient DNA studies)",
+    type=click.Choice(["rcrs", "rsrs", MITOLEAF_TREE_TYPE]),
+    help="Phylotree: rcrs (rCRS-rooted, matches Haplogrep3), rsrs (RSRS-rooted, for "
+    "ancient DNA) or mitoleaf (downloaded; needs --tree)",
 )
 @click.option(
     "--format",
@@ -316,7 +323,16 @@ def _read_options(
 
 
 def _tree_path(tree: Optional[str], tree_type: str) -> str:
-    """The --tree override, or the bundled tree for --tree-type; exit 3 if it is missing."""
+    """The --tree override, or the bundled tree for --tree-type; exit 3 if it is missing.
+
+    Raises:
+        click.UsageError: For --tree-type mitoleaf without --tree
+    """
+    if tree_type == MITOLEAF_TREE_TYPE and not tree:
+        raise click.UsageError(
+            "--tree-type mitoleaf needs --tree PATH, the mitoLeaf tree file "
+            "(evehap download fetches it)"
+        )
     if tree:
         if Path(tree).exists():
             return tree
@@ -344,7 +360,7 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
             return reference
         click.echo(f"Error: Reference file not found: {as_typed_line(reference)}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
-    reference_path = str(TREE_TYPES[tree_type]["reference"])
+    reference_path = str(TREE_TYPES.get(tree_type, TREE_TYPES[DEFAULT_TREE_TYPE])["reference"])
     if not Path(reference_path).exists():
         click.echo(
             f"Error: Bundled reference not found at {as_typed_line(reference_path)}", err=True
@@ -354,9 +370,19 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
     return reference_path
 
 
+def _weights_path(tree: Optional[str], tree_type: str) -> Optional[str]:
+    """The weights file a tree is scored with: the --tree-type's, for a bundled or a
+    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``)."""
+    if tree_type == MITOLEAF_TREE_TYPE or (tree and tree.lower().endswith(".json")):
+        return None
+    return str(TREE_TYPES[tree_type]["weights"])
+
+
 def _tree_line(tree: Optional[str], tree_type: str) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
     --tree file with the weights it is scored with (TASKS.md D1)."""
+    if tree and _weights_path(tree, tree_type) is None:
+        return f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, unweighted)"
     if tree:
         return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
     return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
@@ -408,7 +434,7 @@ def _load_classifier(
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
-    weights_path = str(TREE_TYPES[tree_type]["weights"])
+    weights_path = _weights_path(tree, tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet)
     reference_sequence = _load_reference_sequence(reference_path)

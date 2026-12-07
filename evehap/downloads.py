@@ -5,6 +5,7 @@ and re-exports the names below.
 """
 
 import glob
+import hashlib
 import http.client
 import os
 import re
@@ -81,6 +82,10 @@ MAX_TREE_JSON_BYTES = 32 * BYTES_PER_MB
 MAX_MOTIFS_JSON_BYTES = 16 * BYTES_PER_MB
 MAX_CSV_BYTES = 16 * BYTES_PER_MB
 
+#: The mitoLeaf commit the tree is downloaded from, and the tree's sha256 there
+MITOLEAF_TREE_COMMIT = "25b60760d4a58e6f13172d4cf1b01c9750104d01"
+MITOLEAF_TREE_SHA256 = "bc881cedd59d16cd0fadfe2ab31f33d4b140c6a69f6a075fefb0e442376b0452"
+
 # Download resources configuration
 # Note: 'dest' is relative path within the download directory
 DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
@@ -99,9 +104,15 @@ DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
         "description": "Revised Cambridge Reference Sequence",
         "max_bytes": MAX_FASTA_BYTES,
     },
-    # mitoLeaf phylotree data from forensicgenomics.github.io
+    # mitoLeaf phylotree data from forensicgenomics.github.io. The tree is pinned to one
+    # commit and its sha256 (TASKS.md A9): the file eveHap's mitoLeaf parser was written
+    # and measured against (2026-08-19, 6,409 nodes; tests/fixtures/mitoleaf/README.md)
     "mitoleaf-tree": {
-        "url": "https://forensicgenomics.github.io/mitoLeaf/data/tree.json",
+        "url": (
+            "https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/"
+            f"{MITOLEAF_TREE_COMMIT}/docs/data/tree.json"
+        ),
+        "sha256": MITOLEAF_TREE_SHA256,
         "filename": "mitoleaf_tree.json",
         "category": "phylotree",
         "description": "Complete phylotree (JSON format, ~15MB)",
@@ -252,9 +263,12 @@ def _stream_body(response: Any, handle: BinaryIO, size: BodySize, deadline: Dead
         handle.write(piece)
 
 
-def _save_body(dest: Path, response: Any, size: BodySize, deadline: Deadline) -> int:
+def _save_body(
+    dest: Path, response: Any, size: BodySize, deadline: Deadline, sha256: Optional[str] = None
+) -> int:
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
-    (``check_body``), then move it into place; the bytes saved. A failure never
+    (``check_body``, and against ``sha256`` if given), then move it into place; the bytes
+    saved. A failure never
     leaves a partial ``dest`` or replaces the one there. The temporary file's name is
     this download's own, so two downloads into one directory do not share it;
     it is created with the permissions any new file gets."""
@@ -263,11 +277,24 @@ def _save_body(dest: Path, response: Any, size: BodySize, deadline: Deadline) ->
     try:
         with open(part, "xb") as handle:
             saved = _stream_body(response, handle, size, deadline)
-        check_body(dest.name, part.read_bytes(), size.declared)
+        content = part.read_bytes()
+        check_body(dest.name, content, size.declared)
+        _check_sha256(content, sha256)
         os.replace(part, dest)
     finally:
         part.unlink(missing_ok=True)
     return saved
+
+
+def _check_sha256(content: bytes, expected: Optional[str]) -> None:
+    """Raise DownloadFailed if ``content``'s sha256 is not ``expected`` (when given)."""
+    if expected is None:
+        return
+    found = hashlib.sha256(content).hexdigest()
+    if found != expected:
+        raise DownloadFailed(
+            f"the file's sha256 is {found}, not {expected}, the one eveHap is pinned to"
+        )
 
 
 def _is_our_part(name: str, dest: Path) -> bool:
@@ -571,7 +598,8 @@ def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> Tuple[int, d
             declared = _content_length(response.headers.get("Content-Length"))
             limits = BodySize(declared, info["max_bytes"], dest.name)
             _check_declared(limits)
-            return _save_body(dest, response, limits, deadline), remote_meta
+            saved = _save_body(dest, response, limits, deadline, info.get("sha256"))
+            return saved, remote_meta
     except DOWNLOAD_ERRORS:
         _check_deadline(deadline)
         raise
