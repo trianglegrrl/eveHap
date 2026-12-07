@@ -211,39 +211,49 @@ def test_no_region_is_wider_than_the_caps(regions: list, read: list, too_wide: l
 
 
 @pytest.mark.parametrize(
-    ("regions", "read", "too_wide"),
+    ("regions", "read"),
     [
-        ([(100, 120), (110, 135)], [], [(100, 135)]),  # overlapping, 36 wide
-        ([(100, 120), (120, 140)], [], [(100, 140)]),  # sharing one position
-        ([(100, 110), (105, 125)], [(100, 125)], []),  # overlapping, no wider than the cap
-        ([(100, 115), (120, 135)], [(100, 115), (120, 135)], []),  # 4 apart: read apart
+        ([(100, 120), (110, 135)], [(100, 135)]),  # overlapping, 36 wide
+        ([(100, 120), (120, 140)], [(100, 140)]),  # sharing one position
+        ([(100, 110), (105, 125)], [(100, 125)]),  # overlapping, no wider than the cap
+        ([(100, 115), (120, 135)], [(100, 115), (120, 135)]),  # 4 apart: read apart
     ],
 )
-def test_overlapping_regions_too_few_reads_span_are_too_wide_to_read(
-    regions: list, read: list, too_wide: list
+def test_overlapping_regions_are_read_as_one_however_few_reads_span_them(
+    regions: list, read: list
 ) -> None:
-    """Overlapping regions cannot be read apart; joined wider than MAX_REGION_WIDTH and
-    spanned by too few reads (``_is_spanned``), they are too wide to read."""
-    assert _merged(regions, lambda _: False) == (read, too_wide)
+    """Overlapping regions cannot be read apart. However few reads span the joined
+    region, it is read from them: with 50-base reads, only those carrying B's deletion
+    and a private 8250-8268d span 8248-8293, a small share of the reads covering it, and
+    B4'5 was read from them (R+16189 when such a region was too wide to read)."""
+    assert _merged(regions, lambda _: False, spans=lambda _: 100) == (read, [])
+
+
+SPANS_8297 = {(8270, 8291): 8, (8292, 8304): 127, (8270, 8304): 2}
+SPANS_8296 = {(8270, 8292): 1, (8293, 8304): 20, (8270, 8304): 1}
 
 
 @pytest.mark.parametrize(
-    ("cores", "read", "too_wide"),
+    ("cores", "spans", "read"),
     [
         # B's (8270-8290) and 8297-8301d's (8295-8302), each widened into the run AGAG
-        # between them: apart, the earlier keeps the positions both were widened over
-        ([(8270, 8290), (8295, 8302)], [(8270, 8291), (8292, 8304)], []),
-        ([(8270, 8292), (8295, 8302)], [(8270, 8292), (8293, 8304)], []),
-        ([(8270, 8293), (8293, 8302)], [], [(8270, 8304)]),  # the indels' own overlap
+        # between them; more 36-base reads span each apart than together: read apart,
+        # the earlier keeping the positions both were widened over
+        ([(8270, 8290), (8295, 8302)], SPANS_8297, [(8270, 8291), (8292, 8304)]),
+        # 8296-8303d placed 5' reaches 8292: no read spans B's region without spanning
+        # both, and B is read from the reads spanning them
+        ([(8270, 8292), (8295, 8302)], SPANS_8296, [(8270, 8304)]),
+        ([(8270, 8293), (8293, 8302)], SPANS_8297, [(8270, 8304)]),  # the indels' own overlap
     ],
 )
-def test_regions_overlapping_only_where_widened_are_read_apart_if_too_few_reads_span_them(
-    cores: list, read: list, too_wide: list
+def test_regions_overlapping_only_where_widened_are_read_apart_if_more_reads_span_them(
+    cores: list, spans: dict, read: list
 ) -> None:
     widened = [(8270, 8293), (8292, 8304)]
     core = dict(zip(widened, cores, strict=True))
-    assert _merged(widened, lambda _: False, core.__getitem__) == (read, too_wide)
-    assert _merged(widened, lambda _: True, core.__getitem__) == ([(8270, 8304)], [])
+    assert _merged(widened, lambda _: False, core.__getitem__, spans.__getitem__) == (read, [])
+    joined = ([(8270, 8304)], [])
+    assert _merged(widened, lambda _: True, core.__getitem__, spans.__getitem__) == joined
 
 
 def test_one_read_of_those_that_can_tell_is_evidence_at_low_depth(tmp_path: Path) -> None:

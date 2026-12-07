@@ -14,8 +14,8 @@ sequencing error in them, whose other bases the pileup counts as before. Regions
 each other that would join wider than ``MAX_REGION_WIDTH`` are read apart; overlapping
 ones, and ones too close for a read to be anchored between them, are read as one up to
 ``JOINED_REGION_WIDTH``, spelled with the indels the reads carry. A region too wide to read (one
-indel's wider than ``MAX_REGION_WIDTH``, a joined one wider than
-``JOINED_REGION_WIDTH``, or one wider than ``MAX_REGION_WIDTH`` too few reads span) is left to the pileup but for the positions its indels'
+indel's wider than ``MAX_REGION_WIDTH``, or a joined one wider than
+``JOINED_REGION_WIDTH``) is left to the pileup but for the positions its indels'
 placements disagree about, which are left unobserved: the pileup would read them as rCRS.
 
 A spanning read is read by its own sequence across the region, not by its CIGAR: reads
@@ -230,6 +230,7 @@ def _merged(
     regions: Iterable[Region],
     spanned: Callable[[Region], bool] = lambda _: True,
     core: Callable[[Region], Region] = lambda region: region,
+    spans: Callable[[Region], int] = lambda _: 0,
 ) -> Tuple[List[Region], List[Region]]:
     """(the regions to read, those too wide to read). Overlapping regions are one.
     Regions fewer than READ_ANCHOR positions apart are one if enough reads span the
@@ -237,12 +238,13 @@ def _merged(
     between them to span either alone, but reads too short to span both (50 bases
     across B's 8270-8293 and an insertion at 8299) are read apart. So are regions that
     overlap only where they were widened across a run (``core``: a region before
-    ``_widened``), the earlier keeping the positions both were widened over. Regions at
-    most JOINED_REGION_GAP positions apart are one if no wider than MAX_REGION_WIDTH,
-    else read apart. A region is too wide to read if one of the regions it joins is
-    wider than MAX_REGION_WIDTH, if it is wider than JOINED_REGION_WIDTH, or if it is
-    wider than MAX_REGION_WIDTH and too few reads span it (36-base reads across B's
-    8270-8293 and 8297-8301d's 8292-8304)."""
+    ``_widened``) if more reads span each of them than span them joined (``spans``),
+    the earlier keeping the positions both were widened over: 36-base reads span B's
+    8270-8291 and 8297-8301d's 8292-8304 apart, and 2 of about 300 span them joined.
+    Regions at most JOINED_REGION_GAP positions apart are one if no wider than
+    MAX_REGION_WIDTH, else read apart. A region is too wide to read if one of the
+    regions it joins is wider than MAX_REGION_WIDTH, or it is wider than
+    JOINED_REGION_WIDTH."""
     merged: List[Tuple[Region, int, int]] = []
     for low, high in sorted(regions):
         own = core((low, high))
@@ -251,8 +253,9 @@ def _merged(
             joined = (first, max(high, last))
             near = low <= last + READ_ANCHOR and spanned(joined)
             if low <= last and not near and _width(joined) > MAX_REGION_WIDTH:
-                if core_high < own[0]:
-                    cut = max(core_high, low - 1)
+                cut = max(core_high, low - 1)
+                parts = ((first, cut), (cut + 1, high))
+                if core_high < own[0] and min(map(spans, parts)) > spans(joined):
                     merged[-1] = ((first, cut), widest, core_high)
                     merged.append(((cut + 1, high), _width((low, high)), own[1]))
                     continue
@@ -261,9 +264,7 @@ def _merged(
                 continue
         merged.append(((low, high), _width((low, high)), own[1]))
     readable = [
-        widest <= MAX_REGION_WIDTH
-        and _width(region) <= JOINED_REGION_WIDTH
-        and (_width(region) <= MAX_REGION_WIDTH or spanned(region))
+        widest <= MAX_REGION_WIDTH and _width(region) <= JOINED_REGION_WIDTH
         for region, widest, _ in merged
     ]
     return (
@@ -349,12 +350,18 @@ def _spanning(segments: Counter, length: int, regions: Sequence[Region]) -> List
     return spans
 
 
-def _is_spanned(segments: Counter, length: int, region: Region) -> bool:
-    """Whether enough of the reads covering the region's ends span all of it with
-    READ_ANCHOR aligned bases each side to be read (``_is_supported``)."""
+def _spans(segments: Counter, length: int, region: Region) -> int:
+    """The reads spanning all of the region with READ_ANCHOR aligned bases each side."""
     low, high = region
     first, last = max(low - 1 - READ_ANCHOR, 0), min(high - 1 + READ_ANCHOR, length - 1)
-    spans = sum(n for (a, b), n in segments.items() if a <= first and b >= last)
+    return sum(n for (a, b), n in segments.items() if a <= first and b >= last)
+
+
+def _is_spanned(segments: Counter, length: int, region: Region) -> bool:
+    """Whether enough of the reads covering the region's ends span it (``_spans``) to
+    be read (``_is_supported``)."""
+    low, high = region
+    spans = _spans(segments, length, region)
     covering = _depths(segments, length)
     return _is_supported(spans, min(covering[low - 1], covering[high - 1]))
 
@@ -418,7 +425,10 @@ def indel_regions(
         known = cores.get(widened, (low, high))
         cores[widened] = (min(low, known[0]), max(high, known[1]))
     counted, dropped = _merged(
-        supported, lambda region: _is_spanned(segments, length, region), cores.__getitem__
+        supported,
+        lambda region: _is_spanned(segments, length, region),
+        cores.__getitem__,
+        lambda region: _spans(segments, length, region),
     )
     unread, unknown = _unread(kept, supported, dropped)
     return counted, segments, unread, unknown, kept

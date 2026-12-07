@@ -216,24 +216,29 @@ def test_with_reads_too_short_to_span_both_near_regions_they_are_read_apart(
 OVERLAPPING_DELETION = tuple(range(8297, 8302))
 
 
-@pytest.mark.parametrize("placement", PLACEMENTS)
+@pytest.mark.parametrize(
+    ("placement", "regions"),
+    [
+        ("left", [(8270, 8304)]),
+        ("right", [(8270, 8291), (8292, 8304)]),
+        ("mixed", [(8270, 8291), (8292, 8304)]),
+    ],
+)
 def test_with_reads_too_short_to_span_regions_overlapping_where_widened_they_are_read_apart(
-    tmp_path: Path, placement: str
+    tmp_path: Path, placement: str, regions: list
 ) -> None:
     """Joined, the regions (8270-8304, 35 wide) need 45-base reads to span them; no
     36-base read does, the few that happened to were all the region was read from, and
     at 1% errors B's deletion was spelled 8279-8286d (called R+16189, review GG). The
-    indels' own regions do not overlap, so they are read apart, as near regions are:
-    each from the reads spanning it (with both placed at one end, none span B's)."""
+    indels' own regions do not overlap, so if more reads span each apart than span them
+    joined, they are read apart, as near regions are. With both deletions placed 5', no
+    read spans B's region apart (its 3' anchor reaches 8296): they are read as one."""
     hap = all_haplotypes("rcrs")["B4'5"]
     hap = replace(hap, deletions=tuple(sorted({*hap.deletions, *OVERLAPPING_DELETION})))
     path = _write(tmp_path / "s.bam", hap, 36, placement, slice(7900, 8700), 36)
     with pysam.AlignmentFile(path) as bam:
         filters = bam_indels.ReadFilters(lambda _: True, 0)
-        assert bam_indels.indel_regions(bam, "chrM", 16569, filters)[0] == [
-            (8270, 8291),
-            (8292, 8304),
-        ]
+        assert bam_indels.indel_regions(bam, "chrM", 16569, filters)[0] == regions
     profile = BAMAdapter().extract_profile(path)
     truth = {p: base or "-" for p, base in alignment_columns(hap) if p and 8270 <= p <= 8304}
     read = {p: profile.get_allele(p) for p in truth if p in profile.observations}
