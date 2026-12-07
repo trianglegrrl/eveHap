@@ -1400,8 +1400,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   wheel: Snakemake 9.27.2 locally; Nextflow 25.04.6 in an amd64 container (BAMs with indexes, a FASTA, an `NA` call, `--json`, a sample-id clash, the missing
   `--container` error). ci.yml has a `pipelines` job running both (Nextflow's release file checked by sha256), not yet run on GitHub. `tests/test_pipelines.py`.
   Left: the biocontainer tag (`quay.io/biocontainers/evehap:1.0.0--<build>`) exists only after bioconda builds 1.0.0 (L9); until then `--container` is explicit.
-- [ ] **L11** Repository hygiene _(AI, SR)_  
+- [x] **L11** Repository hygiene _(AI, SR)_  
   `mtdna_poc.code-workspace` is tracked; `scripts/verify_cli.py` and the rsid scripts depend on `/home/a/`.
+  _Progress (a-pkg17):_ done for what could be established. The workspace file (a VS Code folder pointing at `..`, from the project's old name) is removed and
+  `*.code-workspace` ignored. The `/home/a/` paths were already gone (verify_cli d906491; the rsid scripts default to `data/dbsnp/...`); a test pins that `scripts/` and `validation/`
+  name no home directory. `pyproject.toml`'s `[tool.pytest.ini_options]` was dead (pytest reads `pytest.ini` first and said so on every run) and is removed.
+  **Not touched, for the lead to decide:** `data/phylotree/tree.xml` and `weights.txt` are byte-identical copies of `tree-rcrs.xml` and `weights-rcrs.txt` (2.4 MB; `test_phylotree.py:240` still reads
+  `weights.txt` and skips without it), and `data/reference/rCRS_chrM.fasta`, `rCRS_MT.fasta` and `RSRS.fasta.fai` are referenced by nothing.
 - [x] **L12** History rewrite and identities _(owner decision; SR P2-7)_  
   Two author identities, one a work address. Rewrite and force-push with the release only, with the
   owner's explicit go-ahead; add `.mailmap`. Note there is no `v0.1.0` tag for the yanked release.
