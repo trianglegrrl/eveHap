@@ -33,9 +33,15 @@ def _steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:
     return [step for job in workflow["jobs"].values() for step in job["steps"]]
 
 
-@pytest.fixture(
-    params=sorted(p.name for p in WORKFLOWS.glob("*.yml")) if WORKFLOWS.is_dir() else []
+#: validation.yml is left out: branch valid14 deletes it
+CHECKED = (
+    sorted(p.name for p in WORKFLOWS.glob("*.yml") if p.name != "validation.yml")
+    if WORKFLOWS.is_dir()
+    else []
 )
+
+
+@pytest.fixture(params=CHECKED)
 def workflow(request: pytest.FixtureRequest) -> dict[str, Any]:
     return _load(request.param)
 

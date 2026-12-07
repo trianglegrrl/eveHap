@@ -201,14 +201,6 @@ def test_requirements_txt_runtime_section_is_the_declared_dependencies() -> None
     assert "biopython" in runtime
 
 
-def test_the_validation_extra_has_what_the_validation_scripts_import() -> None:
-    """validation/run_validation.py imports yaml; the extra did not install it."""
-    table = PYPROJECT.read_text()
-    extra = re.search(r"^validation\s*=\s*\[(.*?)^\]", table, re.M | re.S)
-    assert extra is not None
-    assert "pyyaml" in _requirement_names(extra.group(1).splitlines())
-
-
 def test_python_classifiers_cover_every_tested_version() -> None:
     table = _project_table()
     declared = set(re.findall(r"Programming Language :: Python :: (3\.\d+)", table))

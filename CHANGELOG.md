@@ -75,11 +75,10 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - Pipelines classify each sample once. The per-sample JSON file is now written only with `--json` (Nextflow)
   or `json: true` (Snakemake). Both can install the matching release from bioconda (`-profile conda`,
   `--use-conda`); the docker and singularity profiles need `--container IMAGE`.
-- CI also tests on macOS, runs mypy with the dependencies installed, and every workflow pins its actions and
-  has read-only permissions. The manual validation workflow no longer runs on every release.
+- CI also tests on macOS, runs mypy with the dependencies installed, and the CI and release workflows pin
+  their actions and have read-only permissions.
 - Dependencies: `requirements.txt` lists what eveHap imports (click, pysam, biopython), not pyfaidx, numpy and
-  pandas. The `validation` extra installs PyYAML, which the validation scripts need, and no longer installs
-  tqdm, pandas and tabulate, which they never used.
+  pandas.
 - `CITATION.cff` names the maintainer, has the version and drops a DOI that returned 404 (the archive DOI
   comes with the release).
 - **The licence is MIT**, from the PolyForm Noncommercial License 1.0.0 of 0.1.1 and 0.1.2 (those releases stay

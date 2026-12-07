@@ -1307,8 +1307,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   full suite passes on 3.10.19 (1128), and the CLI tests on it with click 8.2.0 exactly. `requirements.txt`
   got `click>=8.2.0` only; the rest of this task stands.
   _Progress (a-pkg17):_ done. `requirements.txt` runtime section is `pyproject.toml`'s dependencies (click, pysam, biopython; pyfaidx, numpy,
-  pandas dropped, nothing imports them). The `validation` extra is `pyyaml` (the scripts import yaml); its tqdm, pandas and tabulate were
-  unused and are gone. `dev` gains pyyaml for the CITATION and workflow tests. Tests in `test_packaging.py` pin all of this.
+  pandas dropped, nothing imports them). `dev` gains pyyaml for the CITATION and workflow tests. The `validation` extra is left as it was: branch valid14 removes it. Tests in `test_packaging.py` pin all of this.
 - [x] **L5** sdist contents _(SR; reviewer-verified)_  
   No `MANIFEST.in`: the sdist has 2 test files and no fixtures, and `pytest` passes there on 23 tests.
   Ship what the tests read, with a test that guards it.
@@ -1337,9 +1336,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (190fb22). Left: mypy with pysam installed, runners other than Ubuntu, and a first run on GitHub.
   _Progress (a-pkg17):_ the lint jobs (ci.yml and release.yml) install the package, so mypy runs with pysam and biopython present (it passes
   locally that way, mypy 2.4.1); ci.yml tests once on macos-latest (3.12) as well as Ubuntu 3.10-3.14, apt only on Linux; every job has a
-  timeout. `validation.yml` was unpinned and had no `permissions:`; it pasted the dispatch inputs into the shell script (now env vars and
-  an argument array) and ran on every created release, where it failed because its data step downloads nothing (now manual only; owner to confirm).
-  `tests/test_workflows.py` pins: every action by SHA, `contents: read`, no input in a `run` script, timeouts, the lint install, the macOS leg.
+  timeout. `tests/test_workflows.py` pins: every action by SHA, `contents: read`, no input in a `run` script, timeouts, the lint install, the macOS leg.
   actionlint 1.7.12 is clean on all three. Still open: the first run on GitHub, which nothing here can do.
 - [ ] **L7** Tag-driven release by PyPI trusted publishing _(SR)_  
   Copy yallHap's `release.yml`: refuse a tag that disagrees with the version. The owner adds the publisher
