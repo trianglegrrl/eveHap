@@ -36,7 +36,7 @@ SIM_NODES = 40
 #: Regression floors, not targets (tests/truth/floors.py): fewest exact calls of SIM_NODES,
 #: plain and with the filter, and most mean levels above the truth over ancestor calls.
 #: Measured on ac015b1: rcrs 38 and 36, rsrs 39 and 34 exact, every sample called, mean
-#: levels 1.0-1.25; after the G9/A1 review fixes (one-read damage-like changes discounted
+#: levels 1.0-1.25; after the G9/A1 fixes (one-read damage-like changes discounted
 #: only near read ends): rcrs 37 and 36, rsrs 39 and 38, every sample called, 1.0-1.33.
 #: With the damage-like cut-off at 20 bases rather than 10 (TASKS.md A31) rsrs filtered is
 #: 35 (three more samples back off one level); the rest unchanged.

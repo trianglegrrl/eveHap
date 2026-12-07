@@ -343,7 +343,7 @@ def _nothing_measured(stats: DamageStats, bam_path: str, others: Sequence[Damage
         return f"{head}, none with a read-end base that model counts; {hints}"
     if others:
         # Not "no reference C or G at a read end": a G at a read's left end is one no
-        # model counts (review-l)
+        # model counts
         return f"{head}; no library model counted a read-end base"
     return f"{head}, none with a reference C or G at a read end that model counts"
 

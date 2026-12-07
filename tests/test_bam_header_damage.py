@@ -1,4 +1,4 @@
-"""A BAM whose header is damaged, and an OSError that is not damage (review-w).
+"""A BAM whose header is damaged, and an OSError that is not damage.
 
 A BAM cut inside its header but given an end-of-file marker made pysam print
 ``Exception ignored in: ... AlignmentFile.__dealloc__`` and a traceback on stderr before

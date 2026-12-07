@@ -80,7 +80,7 @@ def test_a_tab_in_the_input_path_stays_in_one_field(tmp_path: Path) -> None:
 
 
 def test_a_line_break_in_the_input_path_stays_on_the_text_rows_lines(tmp_path: Path) -> None:
-    """Review-p: text output wrote ``input`` raw, so a path with a line break split the
+    """Text output wrote ``input`` raw, so a path with a line break split the
     Input: line (and the error naming it) as TSV does not."""
     junk = tmp_path / "two\nlines.vcf"
     junk.write_text("not a vcf\n")

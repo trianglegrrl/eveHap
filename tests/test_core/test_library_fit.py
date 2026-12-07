@@ -292,8 +292,8 @@ def test_the_refusal_names_the_model_and_what_the_other_one_saw(tmp_path: Path) 
 
 
 def _bam_starting_on_g(path: Path) -> str:
-    """Forward reads with a reference G at the left end and A or T at the right (review-l's
-    leftG.bam): no model counts a G at a read's left end, so neither measures anything,
+    """Forward reads with a reference G at the left end and A or T at the right: no
+    model counts a G at a read's left end, so neither measures anything,
     although every read has a reference G at a read end."""
     import pysam
 
@@ -320,7 +320,7 @@ def _bam_starting_on_g(path: Path) -> str:
 @pytest.mark.parametrize("library", [DOUBLE_STRANDED, SINGLE_STRANDED])
 def test_the_refusal_says_plainly_when_no_model_measured(tmp_path: Path, library, ends) -> None:
     """It said "neither library model found a reference C or G at a read end", untrue of
-    reads that start on a reference G, which no model counts there (review-l)."""
+    reads that start on a reference G, which no model counts there."""
     if ends == "G at the left end":
         bam = _bam_starting_on_g(tmp_path / "leftG.bam")
     else:
@@ -381,7 +381,7 @@ def test_an_unknown_library_is_refused_by_name(tmp_path: Path, library) -> None:
 )
 def test_library_and_max_reads_are_keyword_only(tmp_path: Path, call) -> None:
     """``measure_libraries(path, 5000)`` once meant 5000 reads, then the library model
-    (``library`` was inserted before ``max_reads``; review-j F7). Both are keyword-only,
+    (``library`` was inserted before ``max_reads``). Both are keyword-only,
     so a positional call fails before any read is counted."""
     bam = write_damaged_bam(tmp_path / "x.bam", all_haplotypes("rcrs")["H2a2a1"], depth=1.0)
     with pytest.raises(TypeError, match="positional argument"):

@@ -23,7 +23,7 @@ from tests.truth.writers import write_fasta, write_hsd, write_indexed_vcf
 
 HASH_SEEDS = ("1", "2", "3", "4")
 #: A node and a share of its FASTA left unmasked that gave seed-dependent output: the
-#: reviewer's s01385 (G2a1, 50% shown) printed 0.7000 "medium" under some seeds and
+#: G2a1 with 50% shown printed 0.7000 "medium" under some seeds and
 #: 0.7000 "low" under others
 MASKED_NODE, SHOWN = "G2a1", 0.5
 MASK_SEEDS = range(6)

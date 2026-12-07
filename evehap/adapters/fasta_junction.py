@@ -1,4 +1,4 @@
-"""Where a cut genome's own start and end meet in its alignment (TASKS.md B4, review-r).
+"""Where a cut genome's own start and end meet in its alignment (TASKS.md B4).
 
 A complete genome that does not start at the origin is cut at an anchor (``place``), so
 its own start and end meet inside the alignment. Bases there may be junk before or
@@ -11,7 +11,7 @@ ANCHOR_LENGTH bases of the record's own start or end (315.1C in a record startin
 298-315) being unobserved too. The record runs across the origin when the reference
 positions of its aligned bases fall back by more than half the genome, and neither side
 of that fall can be read as well on the other side of it, by the reference or by those
-untrusted bases (review-t: a genome without its first base, whose last base G aligns to
+untrusted bases (a genome without its first base, whose last base G aligns to
 position 1 as well as to 16569, does not; a genome rotated by 9 with 13 junk bases does).
 """
 

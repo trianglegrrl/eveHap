@@ -1,6 +1,6 @@
 """validation/config.yaml names its data sets by paths relative to the repository.
 
-The paths were fixed ones in one user's home directory (review-ff); now a relative one is
+The paths were fixed ones in one user's home directory; now a relative one is
 read against the repository's root, as the configuration's ``evehap.tree`` is, and an
 absolute one is kept.
 """

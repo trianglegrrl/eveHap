@@ -1,5 +1,5 @@
 """An alignment column that must hold a base and does not is an internal error, raised
-whatever Python's optimisation flags (review Z 5e: these were ``assert`` statements)."""
+whatever Python's optimisation flags (these were ``assert`` statements)."""
 
 from __future__ import annotations
 

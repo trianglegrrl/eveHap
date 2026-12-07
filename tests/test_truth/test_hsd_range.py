@@ -59,7 +59,7 @@ def test_control_region_hsd_is_not_called_below_what_it_shows(tmp_path, tree_typ
     tree = load_tree(tree_type)
     assert row.haplogroup == "NA" or row.haplogroup in tree.phylogenetic_ancestors_or_self(node)
     # Regression floor, not a target (tests/truth/floors.py): on ac015b1, and again after
-    # the G9/A1 review fixes, J1c2, B4 and L3e2 were exact and U5b1 was U5b, on both trees;
+    # the G9/A1 fixes, J1c2, B4 and L3e2 were exact and U5b1 was U5b, on both trees;
     # a call at most 1 level up is required
     found = placements(tree_type, {"s": node}, {"s": row.haplogroup})
     assert found.called == 1 and found.mean_levels_above <= 1, row
@@ -166,8 +166,7 @@ def test_parse_range_rejects_bad_ranges(text):
     "text", ["0 5", "0,5", "5 16570", "16570,16571", "1-576;0 5", "0, 5;1-576"]
 )
 def test_an_out_of_range_position_is_reported_as_out_of_range_not_a_lost_dash(text):
-    """``0 5`` has no range to restore: 0 is outside the genome, and that is the error
-    (review-k 2)."""
+    """``0 5`` has no range to restore: 0 is outside the genome, and that is the error."""
     with pytest.raises(ValueError, match=f"is outside 1-{hsd.MTDNA_LENGTH}"):
         hsd.parse_range(text)
 

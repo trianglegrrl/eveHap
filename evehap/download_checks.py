@@ -1,5 +1,5 @@
 """What a downloaded body must be, by resource: the format checks ``evehap download``
-runs on a body before it replaces a file (moved out of ``evehap.downloads``, review-cc).
+runs on a body before it replaces a file (moved out of ``evehap.downloads``).
 """
 
 import json
@@ -15,7 +15,7 @@ class DownloadFailed(Exception):
 
 
 def _text(content: bytes) -> str:
-    """``content`` as text, past a UTF-8 BOM (review-w: a FASTA with one was refused)."""
+    """``content`` as text, past a UTF-8 BOM (a FASTA with one was refused)."""
     return content.decode("utf-8-sig", errors="replace")
 
 
@@ -36,12 +36,12 @@ def _json(content: bytes) -> Any:
         return json.loads(content)
     except ValueError:  # JSONDecodeError and UnicodeDecodeError both are
         return None
-    except RecursionError:  # nested deeper than Python's reader goes (review-y)
+    except RecursionError:  # nested deeper than Python's reader goes
         return None
 
 
 def _is_json(content: bytes) -> bool:
-    """Parses as a JSON object or list: no resource is a bare value (review-w)."""
+    """Parses as a JSON object or list: no resource is a bare value."""
     return isinstance(_json(content), (dict, list))
 
 
@@ -52,7 +52,7 @@ def _is_tree_json(content: bytes) -> bool:
 
 def _tree_json_fault(content: bytes) -> Optional[str]:
     """What ``--tree`` would say is wrong with ``content`` as a mitoLeaf tree; None if
-    nothing is (review-y: a refused download did not say)."""
+    nothing is (a refused download did not say)."""
     try:
         tree_from_bytes(content)
     except ValueError as e:
@@ -67,7 +67,7 @@ def _is_motifs_json(content: bytes) -> bool:
 
 
 def _is_csv(content: bytes) -> bool:
-    """UTF-8 text without NUL (review-aa: gzip bytes passed) whose first line has a
+    """UTF-8 text without NUL (gzip bytes passed) whose first line has a
     comma and is not markup."""
     try:
         text = content.decode("utf-8-sig")

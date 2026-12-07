@@ -1,4 +1,4 @@
-"""How much ``evehap download`` reads (review-y): the size limit holds for a body sent
+"""How much ``evehap download`` reads: the size limit holds for a body sent
 without a Content-Length (chunked, or read until the server closes), and a download that
 takes longer in all than DOWNLOAD_DEADLINE stops, however steadily the server trickles.
 A local HTTP server only (127.0.0.1)."""
@@ -205,7 +205,7 @@ def test_a_body_longer_than_its_content_length_is_refused(
 def test_a_declared_length_one_byte_past_the_limit_is_refused_before_reading(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """review-y's surviving mutant moved the limit to twice the resource's."""
+    """The limit is the resource's own, not twice it."""
 
     class Announced(_LongerThanDeclared):
         headers = _headers({"Content-Length": str(SMALL_LIMIT + 1)})

@@ -46,7 +46,7 @@ def check_output_path(
 
 def _write_target(value: str) -> Path:
     """What a write to ``value`` would touch: a symlink's target, even one not yet
-    created (review-o).
+    created.
 
     Raises:
         click.BadParameter: If ``value`` is a symlink loop. Python before 3.13 raises
@@ -65,7 +65,7 @@ def _write_target(value: str) -> Path:
 
 def write_output(path: str, text: str) -> None:
     """Write ``text`` to ``path``, ending with exactly one newline, as stdout does
-    (review-w: a TSV or JSON file had none, so ``wc -l`` undercounted it).
+    (a TSV or JSON file had none, so ``wc -l`` undercounted it).
 
     Raises:
         click.ClickException: If the file cannot be written (the message names it)

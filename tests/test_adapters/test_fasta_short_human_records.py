@@ -1,4 +1,4 @@
-"""Short human records are read, not refused as "not human mtDNA" (review-r, B4).
+"""Short human records are read, not refused as "not human mtDNA" (B4).
 
 A 120- or 150-bp HVS-I window of L1c1a1a1b has no 20-base stretch that occurs once in
 rCRS: its variants are packed closer than every 20 bases. It was refused as "does not
@@ -38,7 +38,7 @@ WINDOWS = (100, 120, 150, 200)
 #: rCRS positions swept: the control region (16024-576) and 200 bases either side, so
 #: that every window of up to 200 bases over it is whole
 SWEEP_FIRST, SWEEP_LAST = 15824, 776
-#: The control regions with the fewest anchors (review-r's p_refuse4.py)
+#: The control regions with the fewest anchors
 HARDEST = ("L1c1a1a1b", "L0k1a3", "L5b1", "L1b2", "L0d2b1b")
 
 
@@ -146,7 +146,7 @@ def test_a_short_window_without_anchors_is_turned_when_reverse_complemented() ->
     assert place(reverse_complement(window), REF).sequence == window
 
 
-def test_the_reviewers_hvs1_windows_get_their_call(tmp_path: Path) -> None:
+def test_hvs1_windows_of_120_and_150_bases_get_their_call(tmp_path: Path) -> None:
     genome = haplotype("rcrs", "L1c1a1a1b").sequence()
     records = [("w120", genome[16194:16314]), ("w150", genome[16167:16317])]
     path = write_fasta(tmp_path / "hvs1.fasta", records)
@@ -191,7 +191,7 @@ def test_a_record_with_too_few_bases_is_read_as_given() -> None:
 
 
 def test_the_fewest_bases_judged_is_the_measured_50() -> None:
-    """Pinned as a number (review-t: 30 for MIN_CHECKED_BASES survived, as the test above
+    """Pinned as a number (30 for MIN_CHECKED_BASES passed, as the test above
     moves with it): 49 random bases and an N are read as given, 50 random bases refused."""
     assert place(_random(49, 3) + "N", REF).warnings == ()
     assert _refused(_random(50, 3))

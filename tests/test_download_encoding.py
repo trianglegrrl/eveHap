@@ -1,4 +1,4 @@
-"""``evehap download`` and compressed bodies (review-aa): a body sent with a
+"""``evehap download`` and compressed bodies: a body sent with a
 Content-Encoding other than identity is refused (it was saved compressed as
 ``mitoleaf_representatives.csv``, replacing a good one), the request asks for identity,
 and the CSV check refuses bytes that are not text. A local HTTP server only."""
@@ -95,7 +95,7 @@ def test_a_compressed_body_is_refused_and_the_old_file_kept(
 def test_every_content_encoding_header_is_checked(
     serve, tmp_path: Path, encodings: tuple[str, ...]
 ) -> None:
-    """Only the first header was read (review-cc): identity then gzip passed."""
+    """Only the first header was read: identity then gzip passed."""
     serve(CSV, encodings)
     code, stderr = _download_csv(tmp_path)
     assert code == 1

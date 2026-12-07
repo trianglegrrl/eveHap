@@ -1,4 +1,4 @@
-"""An HSD ambiguity token is not a call (review-cc item 4): ``188R`` could not be read,
+"""An HSD ambiguity token is not a call: ``188R`` could not be read,
 so it was skipped (HSD_SKIPPED_POLYS) and, inside the range, the position was read as
 the reference base, a guess. The owner's rule is that a position with no clear call is
 unobserved; a two- or three-base code is kept as a mixed site (HETEROPLASMY), and N as
@@ -56,7 +56,7 @@ def test_a_d_is_a_deletion_not_the_ambiguity_code_d(tmp_path: Path, mark: str) -
     assert SITE not in profile.heteroplasmic_sites
 
 
-# --- other tokens eveHap cannot read (review-ee A2) ---
+# --- other tokens eveHap cannot read ---
 
 
 @pytest.mark.parametrize(
@@ -105,7 +105,7 @@ def test_a_base_and_an_n_at_one_position_are_the_base(tmp_path: Path, tokens: li
 
 def test_a_junk_token_with_a_huge_span_is_clamped_before_it_is_walked(tmp_path: Path) -> None:
     """``1-99999999X`` took 1.3 s, as the span was built before positions past 16569 were
-    dropped (review-ff); 20 digits would never end. Its positions are 1-16569, at once."""
+    dropped; 20 digits would never end. Its positions are 1-16569, at once."""
     signal.signal(signal.SIGALRM, _too_slow)
     signal.alarm(10)  # unclamped, the span holds 10**20 positions
     try:

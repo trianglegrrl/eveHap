@@ -61,7 +61,7 @@ def test_info_refuses_a_named_pipe(fifo: Path) -> None:
 
 @pytest.mark.parametrize("fifo", [".bam"], indirect=True)
 def test_damage_refuses_a_named_pipe_saying_what_it_is(fifo: Path) -> None:
-    """Review-u: damage said "BAM file not found" for a file that exists."""
+    """Damage said "BAM file not found" for a file that exists."""
     result = CliRunner().invoke(main, ["damage", str(fifo)])
     assert result.exit_code == 1, result.output
     assert f"{fifo}: not a regular file (a pipe, socket or device)" in result.stderr

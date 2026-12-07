@@ -3,7 +3,7 @@ ancient-DNA damage (TASKS.md A32).
 
 Without ``--damage-filter`` every damaged base of a low-depth ancient sample is read as
 called, and a true root sample can differ from the root at more sites than
-``root_difference_limit`` allows (review: ROOT_TOO_DISTANT in 19 of 50 root runs at a
+``root_difference_limit`` allows (ROOT_TOO_DISTANT in 19 of 50 root runs at a
 damage rate of 0.5). The count is not changed; the row says what to try instead when
 most differences are the changes damage makes, C>T and G>A against the root's base.
 """

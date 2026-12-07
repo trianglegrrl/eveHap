@@ -1,4 +1,4 @@
-"""The damage filter inside an indel region, for both library types (review Z).
+"""The damage filter inside an indel region, for both library types.
 
 A base read for a region is masked as an aligned base is: by its base, its index in the
 stored read (soft clips included), the read's strand and the library type

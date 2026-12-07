@@ -1,4 +1,4 @@
-"""A fragment's ends do not say where an indel near them lies (review-p, B4).
+"""A fragment's ends do not say where an indel near them lies (B4).
 
 A fragment is aligned with free reference ends, so a few bases between its end and an
 indel are cheaper to misplace than to open a gap for: a record starting at 8271 read the
@@ -135,7 +135,7 @@ def test_an_insertion_is_reported_only_between_two_observed_positions(
 
 
 #: Tandem duplications of 20-30 bases that the free ends misplaced while the margin
-#: counted reference positions (review-r p_frag.py, b-fasta3 p_margin.py): a false gap
+#: counted reference positions: a false gap
 #: at an end used the margin up, so they were misread up to 46 bases from an end
 DUPLICATIONS = {"dup20": (2540, 20), "dup24": (7722, 24), "dup27": (14214, 27), "dup30": (8028, 30)}
 
@@ -180,7 +180,7 @@ def test_an_unread_base_near_a_fragment_end_does_not_lengthen_its_margin(
     tmp_path: Path, code: str
 ) -> None:
     """N and ambiguity codes are not mismatches: one among the first MARGIN_SEED bases
-    leaves the margin where it was (review-t: counting it a mismatch survived, which
+    leaves the margin where it was (counting it a mismatch passed, which
     restarts the margin after it and drops up to MARGIN_SEED more positions)."""
     start = 5000
     clean = REF[start : start + FRAGMENT]

@@ -80,7 +80,7 @@ FRAGMENT_FRACTION = 0.5
 # 10-base duplication; with 40 none is left (17,138 fragments)
 FRAGMENT_END_MARGIN = 40
 # Matching bases a margin's gapless run starts with. A fragment end misplaced to avoid
-# a gap (shifted past a 20-30 base duplication, review-r p_frag.py) mismatches about
+# a gap (shifted past a 20-30 base duplication) mismatches about
 # half its bases, so it rarely holds 8 matches in a row: none of 31,428 fragments with
 # an indel or duplication of 1-30 bases 0-80 bases from an end is misread at 8 or 12.
 # Human sequence with dense variants (L lineages' control region) holds 8 sooner than
@@ -713,7 +713,7 @@ def _placed_deletions(
 def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]) -> None:
     """Add each of ``observations`` to ``profile``: one base or a deletion as a call; an
     ambiguity code (two or three bases) as a mixed site, reported but unobserved, as a
-    VCF's or BAM's is (review-cc: R was read as A, the first of its bases, a guess)."""
+    VCF's or BAM's is (R was read as A, the first of its bases, a guess)."""
     for obs in observations:
         if len(obs.alleles) > 1:
             profile.add_heteroplasmic_site(obs, [obs.position])

@@ -89,9 +89,9 @@ TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf)
 #: What reading an XML tree for ``info`` raises for a file that is not one: load_xml
 #: says what is wrong as a ValueError (not XML, another root, a bad name or poly); a
 #: KeyError or OSError from a file it cannot otherwise read; RecursionError from nodes
-#: nested deeper than Python's recursion goes (review-ee B9)
+#: nested deeper than Python's recursion goes
 TREE_INFO_ERRORS = (ValueError, KeyError, OSError, RecursionError)
-#: What ``info`` says of a tree nested deeper than Python's recursion goes (review-ff)
+#: What ``info`` says of a tree nested deeper than Python's recursion goes
 TOO_DEEP = "the tree is nested too deeply to read"
 
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
@@ -432,7 +432,7 @@ def _write_results(
         write_output(output, output_text)
         if not quiet:
             click.echo(f"Results written to: {as_typed_line(output)}", err=True)
-    else:  # one final newline, as write_output ends a file (review-y: text had two)
+    else:  # one final newline, as write_output ends a file (text had two)
         click.echo(output_text.rstrip("\n"))
     if run.interrupted_at is not None:
         click.echo(
@@ -527,7 +527,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
     if path.suffix.lower() == ".xml":
         try:
             tree = Phylotree.load(input_file)
-        except TREE_INFO_ERRORS as e:  # not a tree (review-cc: this was a traceback)
+        except TREE_INFO_ERRORS as e:  # not a tree (this was a traceback)
             detail = TOO_DEEP if isinstance(e, RecursionError) else e
             reason = as_typed_line(f"{input_file}: {detail}")
             click.echo(f"Error reading file: {reason}; {TREE_FORMATS_HINT}", err=True)
@@ -567,7 +567,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
 def _first_profile(adapter: InputAdapter, input_file: str) -> AlleleProfile:
     """The first sample's profile, its warnings printed as classify prints them
-    (review-y: ``info`` dropped a VCF depth that is not one without a word).
+    (``info`` dropped a VCF depth that is not one without a word).
 
     Raises:
         ValueError: If the file has no sample, or the first cannot be read (its error)

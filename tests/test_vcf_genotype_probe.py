@@ -1,4 +1,4 @@
-"""The GT check of ``record_fault`` agrees with htslib on every value probed (review-cc):
+"""The GT check of ``record_fault`` agrees with htslib on every value probed:
 it refused ``+``, which htslib reads, so a good line was named for a fault on the next
 one; and it accepted 2147483647, which htslib refuses, so that record got the generic
 message. The probe is built here (short strings over the GT alphabet, numbers around

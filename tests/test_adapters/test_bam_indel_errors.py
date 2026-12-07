@@ -1,4 +1,4 @@
-"""Indel clusters read from reads with sequencing errors (A21, review Z finding 1).
+"""Indel clusters read from reads with sequencing errors (A21).
 
 A sequencing error in one read of thirty leaves a minor allele at a position; the
 position is still called by the majority rule, and the sample is read in the tree's

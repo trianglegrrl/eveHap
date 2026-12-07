@@ -248,7 +248,7 @@ class AlleleProfile:
         at every anchor they may be stored at (``evehap.core.indels.insertion_anchors``),
         not read as a base that matches nothing. The anchors' own bases stay observed.
         A known insertion at one of those anchors, added before or after, is unknown too:
-        it may be all of what is inserted there or part of it (review-ff).
+        it may be all of what is inserted there or part of it.
 
         Raises:
             ValueError: If the anchor is out of range or no bases are given

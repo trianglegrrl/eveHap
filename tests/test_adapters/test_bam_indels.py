@@ -231,7 +231,7 @@ def test_damage_masked_bases_counts_masked_inserted_bases(tmp_path: Path):
 
 
 def test_identical_read_stretches_are_stored_once_with_their_count(tmp_path: Path):
-    """Each read's aligned stretch was kept, one per read (review Z 5b): 5,000 reads
+    """Each read's aligned stretch was kept, one per read: 5,000 reads
     held 5,000 tuples where a few distinct ones do."""
     from evehap.adapters.bam_indels import ReadFilters, count_indel_regions
 
@@ -244,7 +244,7 @@ def test_identical_read_stretches_are_stored_once_with_their_count(tmp_path: Pat
 def test_two_insertions_of_one_read_stored_at_one_anchor_leave_it_unknown():
     """A read's sequence across 16388-16401 (rCRS GGGGTCCCTTGACC) read through a major
     with one G more: a G inserted before 16388 and TT after 16391 are both stored at
-    16391 (right-aligned in rCRS). Neither is that anchor's insertion (review Z 5c: the
+    16391 (right-aligned in rCRS). Neither is that anchor's insertion (the
     guard is reachable; a fuzz of random edited regions hit it 209 times in 200,000)."""
     from evehap.adapters.bam_indels import _insertions
     from evehap.adapters.region_alleles import read_allele
@@ -270,7 +270,7 @@ def test_a_tie_between_two_sequences_reads_the_same_whichever_comes_first(tmp_pa
     the major is broken by the sequence, not by which reads the BAM holds first. The
     alphabetically first across the region 3288-3293 (3292T's AATTTC, before AATTTCC)
     is the major, so 3292T is called, and the other's T more is read as a C inserted
-    after 3293 in half the reads: unknown. Review Z mutant M4 (the alphabetically last)
+    after 3293 in half the reads: unknown. Taking the alphabetically last
     calls 3291.1T instead."""
     inserted = _hap(insertions=[(3291, "T")])
     substituted = Haplotype("s", ((3292, "T"),), (), (), ())
@@ -290,9 +290,9 @@ def test_an_anchor_inside_a_region_is_read_from_the_region(
     """Reads carry an A inserted after 310: the region around it (309-312) holds
     anchor 309, the last C of 303-309, and is widened across that run (302-312). Reads
     from 296 span it by READ_ANCHOR bases, so they show that 309 has no C more; the
-    window check, for anchors outside regions, must not make it unknown (review Z
-    mutant M9). Reads from 304 start inside the run, so they cannot tell its length:
-    both anchors are unknown."""
+    window check, for anchors outside regions, must not make it unknown. Reads
+    from 304 start inside the run, so they cannot tell its length: both anchors are
+    unknown."""
     hap = _hap(insertions=[(310, "A")])
     profile = BAMAdapter().extract_profile(
         _write(tmp_path / "a.bam", [(hap, first, READ_LENGTH)] * 6)

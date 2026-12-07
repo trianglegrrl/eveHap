@@ -34,7 +34,7 @@ FRAGMENT = 60
 
 #: Regression floors, not targets (tests/truth/floors.py): (fewest exact calls, fewest calls
 #: made, most mean levels above the truth over ancestor calls) per (tree, input, fraction
-#: kept). Measured on ac015b1 and again after the G9/A1 review fixes, unchanged
+#: kept). Measured on ac015b1 and again after the G9/A1 fixes, unchanged
 #: (exact/called/levels): rcrs fasta 2/4/2.5, 0/4/5.0, 0/3/9.7; rcrs bam 7/12/1.4,
 #: 1/12/6.5, 1/6/7.4; rsrs fasta 3/4/1.0, 0/4/5.8, 0/3/8.3; rsrs bam 8/12/2.0, 0/12/5.0,
 #: 0/8/7.0. Margin: one exact call (none below 1), one call made on 12 samples (none on 4),
@@ -148,7 +148,7 @@ def test_a_backed_off_call_says_so(tmp_path, tree_type):
 
 
 #: Full VCFs of a node with two path substitutions reverted and three private transitions
-#: (reviewer e's pert3vcf set): (tree, node, reverted, private, call). Before G9's fix the
+#: (a simulated set): (tree, node, reverted, private, call). Before G9's fix the
 #: first two printed the lineage's fraction as expected, 0.96 "high", above the best-scoring
 #: node's own score (0.73 for H22, 0.85 for H5a7). The last two have their own branch well
 #: supported and the best node scoring over 0.9: "high" until backed-off calls were capped

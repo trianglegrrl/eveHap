@@ -57,7 +57,7 @@ def _is_this_checkout(dist: importlib.metadata.Distribution, path: Path) -> bool
 
 def _this_checkouts_metadata() -> importlib.metadata.Distribution:
     """The installed evehap metadata, if it was made from this checkout since the version
-    was last written; else skip, saying why (review-o: the test failed after a version
+    was last written; else skip, saying why (the test failed after a version
     bump in an editable install, and raised with nothing installed)."""
     if Path(evehap.__file__).resolve() != INIT:
         pytest.skip(f"the evehap imported ({evehap.__file__}) is not this checkout's")

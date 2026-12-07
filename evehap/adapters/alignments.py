@@ -165,7 +165,7 @@ def _refuse_if_read(
     reads = _has_reads(bam, contig)
     if reads is None:
         # The index instruction first: the refusal's own advice (realign) is wrong when
-        # the reads are on the rCRS contig only (review-r)
+        # the reads are on the rCRS contig only
         path = os.fsdecode(bam.filename)
         raise ValueError(
             f"{path}: the file has no index: index it (samtools index) and run again. "
@@ -338,8 +338,8 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
 
 @contextmanager
 def _no_dealloc_report() -> Iterator[None]:
-    """Drop the error pysam raises freeing an AlignmentFile it failed to open (review-w:
-    a BAM cut inside its header but given an end-of-file marker printed "OSError: ...
+    """Drop the error pysam raises freeing an AlignmentFile it failed to open (a
+    BAM cut inside its header but given an end-of-file marker printed "OSError: ...
     Closing failed", "Exception ignored in: ... AlignmentFile.__dealloc__" and a
     traceback before the plain message). Cython prints such an error twice: through
     sys.excepthook, then sys.unraisablehook. The opening error itself is raised; any
@@ -347,7 +347,7 @@ def _no_dealloc_report() -> Iterator[None]:
 
     The hooks are the process's: one thread swaps them at a time (_HOOKS_LOCK), so two
     threads opening BAMs at once cannot leave them replaced for good, and they drop
-    only what the opening thread reports (review-y)."""
+    only what the opening thread reports."""
     with _HOOKS_LOCK:
         previous_unraisable, previous_except = sys.unraisablehook, sys.excepthook
         opening = threading.get_ident()
@@ -371,7 +371,7 @@ def _no_dealloc_report() -> Iterator[None]:
 @contextmanager
 def _bam_read_errors(path: str) -> Iterator[None]:
     """Keep htslib silent while a BAM is read, and say in plain words that its body is
-    damaged (review-u). htslib stops at a damaged block as if the reads ended, and pysam
+    damaged. htslib stops at a damaged block as if the reads ended, and pysam
     raises only on closing, with a stray errno ("Closing failed: No such file or
     directory"): an OSError raised inside pysam is that, and is raised as a ValueError
     naming how many reads could be read. Errors the caller raises pass through.

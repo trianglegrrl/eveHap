@@ -1,4 +1,4 @@
-"""A FASTA record holding a byte that is not text fails alone (review-p, TASKS.md B3).
+"""A FASTA record holding a byte that is not text fails alone (TASKS.md B3).
 
 A bad byte in record 3 made the whole file one failed row: the records before it were
 never classified, because the file was read whole (for its ids, and for the fragment
@@ -78,7 +78,7 @@ def test_every_byte_from_0x80_to_0xff_alone_fails_its_record(tmp_path: Path, byt
 
 def test_an_id_holding_a_bad_byte_is_shown_once_escaped(tmp_path: Path) -> None:
     """The id is already shown as t\\xffwo; quoting it again doubled the backslash
-    (review-r: "sample 't\\\\xffwo'")."""
+    ("sample 't\\\\xffwo'")."""
     path = _write(tmp_path / "bad.fasta", [(b"t\xffwo", GENOME)])
     result = _run(path)
     rows = json.loads(result.stdout)
@@ -88,7 +88,7 @@ def test_an_id_holding_a_bad_byte_is_shown_once_escaped(tmp_path: Path) -> None:
 
 
 def test_a_gzip_compressed_fasta_says_so(tmp_path: Path) -> None:
-    """It said "No samples found" (review-r): the compressed bytes hold no '>' header."""
+    """It said "No samples found": the compressed bytes hold no '>' header."""
     path = tmp_path / "gz.fasta"
     path.write_bytes(gzip.compress(b">s1\n" + GENOME + b"\n"))
     result = _run(path)
@@ -100,7 +100,7 @@ def test_a_gzip_compressed_fasta_says_so(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("name", ["gz.fasta.gz", "gz.fa.gz", "gz.fna.gz", "GZ.FASTA.GZ"])
 def test_a_compressed_fasta_named_so_says_how_to_decompress_it(tmp_path: Path, name: str) -> None:
-    """A .fasta.gz or .fa.gz said "Cannot detect format" (review-t); the command now
+    """A .fasta.gz or .fa.gz said "Cannot detect format"; the command now
     names the file as typed, in its own folder."""
     path = tmp_path / "in" / name
     path.parent.mkdir()

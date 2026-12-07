@@ -1,4 +1,4 @@
-"""What ``evehap download`` accepts and how it ends (review-w): a size header too large
+"""What ``evehap download`` accepts and how it ends: a size header too large
 for any resource is a failure, not a traceback; a FASTA with a UTF-8 BOM is accepted;
 a JSON body must be the resource's shape (the tree a mitoLeaf node, the motifs an
 object of text); a file in place is reported as downloaded even when its metadata
@@ -159,8 +159,8 @@ def test_a_write_that_fails_partway_leaves_the_old_file_whole(
     serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The body goes to a ``.part`` file moved into place: a disk filling up partway
-    through never leaves half a file where the old one was (review-w's surviving
-    mutant wrote straight to the destination)."""
+    through never leaves half a file where the old one was, as writing straight
+    to the destination would."""
     old = b">old\nACGTACGT\n"
     (tmp_path / "rCRS.fasta").write_bytes(old)
     serve({"rCRS.fasta": (200, FASTA, None)})

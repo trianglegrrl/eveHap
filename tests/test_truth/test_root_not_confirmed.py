@@ -57,8 +57,8 @@ def test_tsv_and_text(tmp_path, tree_type):
 
 
 def _lineage_masked(tmp_path, tree_type, node="L1b1a", top="L1'2'3'4'5'6"):
-    """``node``'s sequence with every site its lineage changes, from ``top`` down, masked
-    (review-j F6): the best-scoring nodes then run from the root down to ``node``."""
+    """``node``'s sequence with every site its lineage changes, from ``top`` down, masked:
+    the best-scoring nodes then run from the root down to ``node``."""
     from evehap.core.backoff import _lineage, phylogenetic_parents
     from tests.test_core.test_backoff_root import _classifier
 
@@ -95,7 +95,7 @@ def test_a_tie_that_spans_the_root_is_not_reported_as_backed_off_from_it(tmp_pat
 def test_a_root_too_far_from_the_sample_is_not_reported_as_unconfirmed(tmp_path, tree_type):
     """The RSRS with 50 transitions: the root is confirmed (both branches below it shown
     in its state), then refused because the sample is too far from it (TASKS.md A32).
-    Every format says so; none says the root was not confirmed (review-l)."""
+    Every format says so; none says the root was not confirmed."""
     from tests.test_core.test_backoff_root import _rsrs_with_changes
 
     profile = _rsrs_with_changes(tree_type, 50)

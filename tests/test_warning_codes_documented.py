@@ -1,4 +1,4 @@
-"""Every warning code a row can carry is explained in the README (review-t).
+"""Every warning code a row can carry is explained in the README.
 
 The README's table of warning codes has a row for each code in QC_WARNINGS, so a new
 code cannot reach users without a line saying what it means.

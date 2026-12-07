@@ -1,4 +1,4 @@
-"""TSV and text print ``input`` and ``sample_id`` as typed (review-y): a run of spaces in
+"""TSV and text print ``input`` and ``sample_id`` as typed: a run of spaces in
 a path or a sample name is kept, as JSON keeps it; only a tab or line break becomes a
 space, so a row stays one line of the same columns."""
 

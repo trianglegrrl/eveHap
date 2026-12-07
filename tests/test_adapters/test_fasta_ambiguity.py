@@ -1,4 +1,4 @@
-"""A FASTA ambiguity code is not a call (review-cc item 4): R at a site was read as A, the
+"""A FASTA ambiguity code is not a call: R at a site was read as A, the
 alphabetically first of its two bases, so ``482Y 3394Y`` in a J1c2 sample read as
 J1c1's 482C and 3394C and called J1c1. The owner's rule is that a position with no
 clear call is unobserved; an ambiguity code is now kept as a mixed site, reported

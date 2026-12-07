@@ -3,7 +3,7 @@
 
 Post-mortem deamination turns C into T (G into A on the other strand) near read ends. At
 about 1x one damaged read decides the consensus base, and a node whose own branch is that
-one C>T is then reported with no other evidence: on the reviewer's damaged 0.1x BAMs read
+one C>T is then reported with no other evidence: on simulated damaged 0.1x BAMs read
 with --damage-filter, 97 of 400 calls were wrong on the rCRS tree. In input the damage
 filter ran on, such a state still counts with other support on the branch, and when two or
 more reads show it; in modern input (no filter) it counts as before.
@@ -99,7 +99,7 @@ def test_one_read_with_the_c_to_t_inside_its_read_still_counts(tree_type, end_di
 )
 def test_the_damage_like_cut_off_is_20_bases_from_a_read_end(end_distance, weak):
     """Owner decision (TASKS.md A31): within 20 bases, not 10. With damage that decays over
-    20 bases, 10 gave 28 wrong calls against 12 at 20 on the reviewer's sets. Literal
+    20 bases, 10 gave 28 wrong calls against 12 at 20 on simulated sets. Literal
     distances, so a cut-off of 5, 10 or 30 fails here."""
     is_weak = damage_like_on_few_reads(_profile(depth=1, end_distance=end_distance))
     assert is_weak(DAMAGE_LIKE[0], "C") is weak

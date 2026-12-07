@@ -1,5 +1,5 @@
-"""A VCF's FORMAT DP is used whether the header declares it Integer or Float (review-u:
-a Float DP was dropped without a word, a regression from 0.1.x). A DP that is not a
+"""A VCF's FORMAT DP is used whether the header declares it Integer or Float (a
+Float DP was dropped without a word, a regression from 0.1.x). A DP that is not a
 number (declared String) is ignored, with one warning per file naming the value."""
 
 from __future__ import annotations
@@ -131,7 +131,7 @@ def test_an_undeclared_dp_is_warned_of_once_not_also_as_an_unusable_depth(
     tmp_path: Path,
 ) -> None:
     """The undeclared-field warning already says DP is not used; the depth warning must
-    not repeat it (review-w's surviving mutant)."""
+    not repeat it."""
     path = _vcf(tmp_path, "Integer", ("30", "12"))
     path.write_text(
         "".join(line for line in path.read_text().splitlines(True) if "ID=DP" not in line)
@@ -155,7 +155,7 @@ def test_an_undeclared_dp_is_warned_of_once_not_also_as_an_unusable_depth(
 def test_a_dp_that_is_not_a_depth_is_named_as_the_file_wrote_it(
     tmp_path: Path, dp_type: str, number: str, value: str, named: str
 ) -> None:
-    """review-y: text was named as a Python repr (``'a\\'b"c'``), a Float as Python
+    """Text was named as a Python repr (``'a\\'b"c'``), a Float as Python
     prints it (``30.0,40.0``, ``-5.0``)."""
     path = _vcf(tmp_path, dp_type, (value, value))
     path.write_text(path.read_text().replace("ID=DP,Number=1", f"ID=DP,Number={number}"))
@@ -167,7 +167,7 @@ def test_a_dp_that_is_not_a_depth_is_named_as_the_file_wrote_it(
 
 
 def test_info_warns_of_a_dp_that_is_not_a_depth_as_classify_does(tmp_path: Path) -> None:
-    """review-y: ``info`` dropped it without a word."""
+    """``info`` dropped it without a word."""
     path = _vcf(tmp_path, "Float", ("inf", "30"))
     result = CliRunner().invoke(main, ["info", str(path)])
     assert result.exit_code == 0, result.output
@@ -181,7 +181,7 @@ def test_a_dp_of_zero_is_a_depth(tmp_path: Path) -> None:
     """Zero reads is a count, the lowest: kept as a depth, as the rest of the code keeps
     an observation's depth 0 (the mean counts it; back-off reads it as too few reads to
     support a damage-like change), not dropped with a warning as a negative one is
-    (review-y's surviving mutant dropped it)."""
+    (it was once dropped)."""
     result = _classify(_vcf(tmp_path, "Integer", ("0", "30")))
     assert result.exit_code == 0, result.stderr
     assert [row["mean_depth"] for row in json.loads(result.stdout)] == [0.0, 30.0]
@@ -189,8 +189,8 @@ def test_a_dp_of_zero_is_a_depth(tmp_path: Path) -> None:
 
 
 def test_the_second_sample_s_dp_is_named_as_it_writes_it(tmp_path: Path) -> None:
-    """The warning quotes the sample's own DP, not the first sample's (review-aa's
-    surviving mutant read column 9 for every sample)."""
+    """The warning quotes the sample's own DP, not the first sample's (not
+    column 9 for every sample)."""
     result = _classify(_vcf_number_dot(tmp_path, ("30", "12,13")))
     assert result.exit_code == 0, result.stderr
     assert [row["mean_depth"] for row in json.loads(result.stdout)] == [30.0, None]
@@ -200,7 +200,7 @@ def test_the_second_sample_s_dp_is_named_as_it_writes_it(tmp_path: Path) -> None
 
 
 def test_a_depth_of_zero_is_printed_as_measured_in_every_format(tmp_path: Path) -> None:
-    """review-aa: TSV printed an empty depth and ``info`` no depth line for a mean depth
+    """TSV printed an empty depth and ``info`` no depth line for a mean depth
     of 0, which is measured: empty means not measured."""
     path = _vcf(tmp_path, "Integer", ("0", "0"))
     assert [row["mean_depth"] for row in json.loads(_classify(path).stdout)] == [0.0, 0.0]

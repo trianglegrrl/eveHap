@@ -1,4 +1,4 @@
-"""A long record with too few anchors is refused without a local alignment (review-t).
+"""A long record with too few anchors is refused without a local alignment.
 
 A record with fewer than MIN_ANCHORS anchors was judged by its best local alignment to
 the circular reference, whatever its length: a random 1-Mb record took 168 s, and a
@@ -120,7 +120,7 @@ def test_a_megabase_record_with_an_n_every_15_bases_is_refused_at_once() -> None
 
 def test_a_masked_genome_padded_with_ns_is_still_read() -> None:
     """J1c with an N every 15 bases and 10 kb of N on each side: 36.5 kb, but no more
-    bases than one genome; the cap counts bases, not Ns (review X)."""
+    bases than one genome; the cap counts bases, not Ns."""
     genome = haplotype("rcrs", "J1c").sequence()
     masked = "".join("N" if i % 15 == 14 else b for i, b in enumerate(genome))
     record = "N" * 10_000 + masked + "N" * 10_000
@@ -128,14 +128,14 @@ def test_a_masked_genome_padded_with_ns_is_still_read() -> None:
     assert place(record, REF).warnings == ()
 
 
-# --- Ns padding a record (review Z finding 2) ---
+# --- Ns padding a record ---
 
 
 def test_a_record_padded_with_more_ns_than_a_genome_is_refused_fast(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """MAX_JUDGED_LENGTH random bases with an N every 15, and 500 kb of N on each side:
-    judged with its end Ns, it took 154 s before being refused (review Z, znpad.py).
+    judged with its end Ns, it took 154 s before being refused.
     Only the record between its end Ns is judged. The local alignment is stood in for, so
     the check is what is handed to it, not how long a machine takes (a wall-clock bound
     failed on a slower machine)."""
@@ -155,8 +155,8 @@ def test_a_masked_genome_padded_with_more_ns_than_a_genome_is_read_fast(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Read with its end Ns, J1c with an N every 15 and 500 kb of N on each side took
-    64 s to align; its end Ns are not aligned (review BB M2). Checked by what is handed to
-    the aligner, not by a wall-clock bound (12 s of 15 on the VM, review FF)."""
+    64 s to align; its end Ns are not aligned. Checked by what is handed to
+    the aligner, not by a wall-clock bound (12 s of 15 on the VM)."""
     genome = haplotype("rcrs", "J1c").sequence()
     masked = "".join("N" if i % 15 == 14 else b for i, b in enumerate(genome))
     reference = str(TREE_TYPES["rcrs"]["reference"])
@@ -186,7 +186,7 @@ def test_the_ns_at_a_records_ends_are_not_judged(monkeypatch: pytest.MonkeyPatch
 def test_the_ns_at_a_records_ends_do_not_count_towards_its_length() -> None:
     """J1c with an N every 15 bases and 20 kb of N on each side: 56,568 bases, Ns
     included, more than MAX_UNANCHORED_LENGTH, but the Ns at its ends are not judged,
-    so it is read (bdc39d0 refused it; review BB M2)."""
+    so it is read (bdc39d0 refused it)."""
     genome = haplotype("rcrs", "J1c").sequence()
     masked = "".join("N" if i % 15 == 14 else b for i, b in enumerate(genome))
     record = "N" * 20_000 + masked + "N" * 20_000

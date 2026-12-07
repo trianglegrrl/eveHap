@@ -21,7 +21,7 @@ MAX_TREE_DEPTH = 300
 
 #: Most nodes accepted: the mitoLeaf tree has 6,409 (2026-12); this leaves fifteen times
 #: that. Counted as the JSON objects in the file (each node is one) before it is parsed:
-#: a dense tree of 1.39M flat nodes in 64 MiB took 1.2 GB to parse and check (review-cc)
+#: a dense tree of 1.39M flat nodes in 64 MiB took 1.2 GB to parse and check
 MAX_TREE_NODES = 100_000
 
 #: What each JSON type is called in a message
@@ -39,11 +39,11 @@ JSON_TYPE_NAMES = {
 TEXT_FIELDS = ("name", "HG")
 
 #: Why a node's name holding a character ``has_unprintable`` names is refused, in JSON
-#: and XML trees alike (review-cc)
+#: and XML trees alike
 UNPRINTABLE_NAME = "a name must not hold a control or format character"
 
 #: The name of the root ``Phylotree.load_mitoleaf`` adds above the tree's top node: a
-#: node of that name would take its place among the tree's nodes (review-w)
+#: node of that name would take its place among the tree's nodes
 RESERVED_NAME = "root"
 
 
@@ -59,7 +59,7 @@ def load_tree_json(path: str) -> dict:
 
 def tree_from_bytes(content: bytes) -> dict:
     """The top node of the mitoLeaf JSON tree ``content``, checked: what ``--tree``
-    reads and ``evehap download`` accepts, refused in the same words (review-aa).
+    reads and ``evehap download`` accepts, refused in the same words.
 
     Raises:
         ValueError: If it is not JSON, or not a mitoLeaf tree (says what is wrong)
@@ -125,7 +125,7 @@ def _names_fault(top: dict) -> Optional[str]:
     file order: a name given twice or the reserved name, else no node named, else the
     first node without a name (blank counts); None if nothing. A repeated name would
     replace the earlier node's place in the tree; nodes without one all became the
-    haplogroup ``unknown`` (review-w)."""
+    haplogroup ``unknown``."""
     seen: Set[str] = set()
     unnamed: Optional[str] = None
     pending: List[Tuple[dict, str]] = [(top, "")]
@@ -156,7 +156,7 @@ def _names_fault(top: dict) -> Optional[str]:
 
 def _name_fault(name: str) -> Optional[str]:
     """What is wrong with a node's name as text: whitespace around it (``' L0'`` was a
-    node apart from ``'L0'``, and ``' root '`` passed the reserved check: review-aa) or
+    node apart from ``'L0'``, and ``' root '`` passed the reserved check) or
     a control or format character (``has_unprintable``), which would reach the terminal
     or hide or reorder the name's text; None if nothing."""
     if name != name.strip():

@@ -58,8 +58,8 @@ MIN_BRANCH_SUPPORT = 1
 
 #: States observed against a branch that are tolerated, and the support that must outweigh
 #: them. One contradiction (a sequencing error, private back mutation or recurrent site)
-#: should not cost a level when the branch is otherwise well supported. Chosen on the
-#: reviewer's simulated inputs (400 tree nodes per tree, 25 input sets): against the strict
+#: should not cost a level when the branch is otherwise well supported. Chosen on
+#: simulated inputs (400 tree nodes per tree, 25 input sets): against the strict
 #: rule it recovers 15-19 exact calls on perturbed full VCF and 10x BAM, 6-11 on hotspot-
 #: flipped VCF and BAM, and no sample on any set, on either tree, becomes a wrong call.
 #: Not derived from real data.
@@ -71,26 +71,26 @@ DAMAGE_CHANGES = frozenset({("C", "T"), ("G", "A")})
 
 #: Reads below which a damage-like change cannot be a branch's only support, in input the
 #: damage filter ran on. At about 1x a single deaminated read decides the consensus base.
-#: On the reviewer's simulated damaged BAMs read with --damage-filter (400 nodes per tree;
+#: On simulated damaged BAMs read with --damage-filter (400 nodes per tree;
 #: ~1x and ~0.1x, C>T/G>A at p=0.3 in each read's last 5 bases) this takes wrong calls from
 #: 5 and 97 to 1 and 3 (rCRS tree; RSRS 12 and 106 to 0 and 1), at the cost of 50 and 37
 #: exact calls becoming ancestors (RSRS 41 and 22). Applied to every BAM it would also cost
 #: 51 and 42 exact calls on undamaged 1x and 0.1x BAMs, so it is limited to input the user
 #: marks as ancient. Not counting damage-like changes at any depth costs 91 exact calls at
 #: 10x; requiring two supporting states on every branch costs 167 exact calls on full VCFs
-#: (reviewer's measurement), since many branches have one state. Not derived from real data.
+#: (measured on simulated sets), since many branches have one state. Not derived from real data.
 MIN_READS_FOR_DAMAGE_LIKE_SUPPORT = 2
 
 #: Bases from a read end within which a damage-like change on too few reads is weak. The
 #: read-end filter has already masked the last DEFAULT_END_POSITIONS (3) bases, so the rule
 #: discounted only changes further in, down to read interiors where deamination is rarest
 #: (ERR1341839's 4104A, 42 bases from either end, was discounted). With --damage-filter
-#: and the matching --library-type, on the reviewer's flat-damage sets (dmg1x, dmg01x;
+#: and the matching --library-type, on simulated flat-damage sets (dmg1x, dmg01x;
 #: 400 nodes per tree) and decaying-rate sets (double-stranded ~1x and ~0.3x,
 #: single-stranded ~1x; 300 per tree), totals over both trees: the rule anywhere, 12 wrong
 #: and 1,545 exact; no rule, 243 and 1,890; within 5 bases, 20 and 1,850; within 10, 18 and
-#: 1,775; within 20, 16 and 1,606. Those simulators damage only the last 5 bases; on the
-#: reviewer's sets whose damage decays over 20 bases (0.30 x 0.78^d, double-stranded ~1x
+#: 1,775; within 20, 16 and 1,606. Those simulators damage only the last 5 bases; on
+#: simulated sets whose damage decays over 20 bases (0.30 x 0.78^d, double-stranded ~1x
 #: and ~0.3x, single-stranded ~1x; 250 per tree) 10 gave 28 wrong and 861 exact, 20 gave
 #: 12 and 783. 20 by owner decision (TASKS.md A31). Counting only the read end where the
 #: library's damage makes the base (C>T at the left end, G>A at the right, double-stranded)
@@ -105,7 +105,7 @@ MAX_DAMAGE_LIKE_END_DISTANCE = 20
 #: two need two independent reversions. Tree nodes that carry the root's state at one or
 #: more / two or more kept sites of their own top branch, so that a sparse sample showing
 #: just those could be confirmed as the root: 54 / 0 (rCRS tree), 44 / 0 (RSRS tree). On
-#: review-j's random probes (8,000 per tree and size, 30-1000 tree positions of a random
+#: random probes (8,000 per tree and size, 30-1000 tree positions of a random
 #: node) no non-root sample is called the root with either; with the rule before (any
 #: site, one) 26 were (10 rCRS tree, 16 RSRS tree). The cost is on the RSRS N-masked at
 #: random (40 seeds, both trees alike): root kept 32 / 6 / 1 of 40 at 50 / 20 / 10% shown,
@@ -116,8 +116,8 @@ MIN_ROOT_ANCESTRAL_SITES = 2
 #: branch for that site, seen in the root's state, to count towards confirming the root.
 #: The shares on the two bundled trees, for the branches just below the root, are 1.0 at
 #: most sites, then 0.999 (16230), 0.994 (10915), 0.97 (9347), and below a gap 0.94
-#: (12720), 0.93 (11914), 0.86-0.87 (146), 0.69 (263) and 0.03-0.04 (182); review-j's
-#: false roots rested on 182, 146 and 11914. With two sites required, 0.90, 0.95 and 0.99
+#: (12720), 0.93 (11914), 0.86-0.87 (146), 0.69 (263) and 0.03-0.04 (182); the
+#: false roots found then rested on 182, 146 and 11914. With two sites required, 0.90, 0.95 and 0.99
 #: all leave no node exposed (see MIN_ROOT_ANCESTRAL_SITES); one reversion short of it are
 #: 504 / 54 / 48 nodes (rCRS tree; RSRS tree 384 / 44 / 39), so one sequencing error away
 #: from a false root. 0.95, in the gap between 0.94 and 0.97, costs 4 of 40 RSRS kept at

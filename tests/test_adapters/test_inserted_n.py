@@ -1,4 +1,4 @@
-"""An inserted N or ambiguity code leaves the insertion unobserved (review-ee A2/A3).
+"""An inserted N or ambiguity code leaves the insertion unobserved.
 
 H3at1 is defined by 2156.1A and 9525A. A VCF ALT ``AN`` at 2156 stored an insertion of N,
 which the scorer read as "not A" and the call backed off to H3at; HSD ``2156.1N`` was
@@ -132,7 +132,7 @@ def test_insertion_anchors_of_known_bases_end_where_they_are_stored(
     assert insertion_anchors(anchor, bases, REF)[-1] == right_align_insertion(anchor, bases, REF)[0]
 
 
-# --- a known insertion where an unknown one may land (review-ff item 3) ---
+# --- a known insertion where an unknown one may land ---
 #
 # The rule: an anchor an unknown insertion may be stored at is unknown, whatever else the
 # input inserts there and in whatever order. A known base there may be all the insertion
@@ -205,7 +205,7 @@ def test_a_known_insertion_no_unknown_one_reaches_stays_known(tmp_path: Path) ->
 def test_a_fasta_inserted_code_leaves_the_insertion_unknown_and_the_anchor_observed(
     tmp_path: Path, code: str
 ) -> None:
-    """Review-ff M3: an inserted code was only ever tested as N."""
+    """An inserted code was only ever tested as N."""
     from evehap.adapters.fasta import FASTAAdapter
 
     sequence = haplotype("rcrs", NODE).sequence()

@@ -1,12 +1,12 @@
 """The HTTP requests of ``evehap download``: a deadline over the whole of each.
 
 urllib's timeout bounds each socket read only, so a server sending its response headers
-one line at a time ran on for minutes past DOWNLOAD_DEADLINE (review-aa), which only the
+one line at a time ran on for minutes past DOWNLOAD_DEADLINE, which only the
 body's reads checked. A ``Deadline`` shuts down the socket of every connection opened
 under it once its time is up, so a read waiting on a slow server returns at once, and
 says it ran out (``expired``) for the caller to report.
 
-Connecting is under the deadline too (review-cc: a TLS handshake ran before the connection
+Connecting is under the deadline too (a TLS handshake ran before the connection
 was kept, so a server that accepted and sent nothing held a download 70 s with the deadline
 at 2 s): the TCP connect waits at most the time left, and the socket is kept the moment it
 is made, before the handshake. A name lookup (DNS) is not bounded: ``getaddrinfo`` cannot
@@ -163,9 +163,9 @@ def origin(url: str) -> Tuple[str, Optional[str], Optional[int]]:
 
 class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Follows a redirect only to the resource's own scheme, host and port, with no
-    user name or password in it (review-aa: urllib refuses ``file:`` but follows
-    ``ftp:``; review-cc: any host was followed; review-ee: any port on the host was;
-    review-ff: ``user@host`` was). The real resources are not redirected at all."""
+    user name or password in it (urllib refuses ``file:`` but follows
+    ``ftp:``; any host was followed, then any port on the host, then
+    ``user@host``). The real resources are not redirected at all."""
 
     def __init__(self, url: str) -> None:
         super().__init__()
@@ -177,7 +177,7 @@ class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
         scheme, host, port = origin(newurl)
         refused = f"{msg} - Redirection to url {newurl!r} is not allowed"
         if scheme != self._scheme or "@" in urllib.parse.urlsplit(newurl).netloc:
-            # another scheme, or user names or passwords (review-ff): not the resource
+            # another scheme, or user names or passwords: not the resource
             raise urllib.error.HTTPError(newurl, code, refused, headers, fp)
         if (host, port) != (self._host, self._port):
             reason = f"{refused}: a download is redirected only to {self._host}:{self._port}"

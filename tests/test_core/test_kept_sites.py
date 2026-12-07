@@ -1,4 +1,4 @@
-"""Which sites can confirm the root, and why MIN_KEPT_SHARE is 0.95 (TASKS.md A26, review-l).
+"""Which sites can confirm the root, and why MIN_KEPT_SHARE is 0.95 (TASKS.md A26).
 
 A site of a branch just below the root counts towards confirming the root only if at least
 MIN_KEPT_SHARE of the branch's descendants keep its state (``kept_branch_states``). On the

@@ -1,4 +1,4 @@
-"""Each resource ``evehap download`` fetches has its own size limit (review-aa: one
+"""Each resource ``evehap download`` fetches has its own size limit (one
 limit of 1 GiB for all let a 500 MB FASTA through, and its format check took 1.76 GB of
 memory). The limit is checked while the body streams in, and before reading when the
 server announces a length; the refusal names the file and its limit. A local HTTP
@@ -17,7 +17,7 @@ from tests.test_download_failures import _download
 
 MIB = 1024 * 1024
 
-#: Each resource's limit, as the review asked: far above the real file, far below 1 GiB
+#: Each resource's limit: far above the real file, far below 1 GiB
 LIMITS = {
     "rsrs": 1 * MIB,
     "rcrs": 1 * MIB,

@@ -2,7 +2,7 @@
 
 The microarray adapter does not know the reference base; the classifier must compare a
 genotype with rCRS, not with the adapter's placeholder, or an rCRS sample shows no
-reference evidence and is NA (reviewer finding on b9115c5).
+reference evidence and is NA.
 """
 
 from __future__ import annotations

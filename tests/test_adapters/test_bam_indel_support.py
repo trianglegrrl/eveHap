@@ -390,7 +390,7 @@ def test_one_read_s_errors_do_not_widen_an_indel_s_region(tmp_path: Path) -> Non
     """A read's own run beside an indel widens its region, but only where enough of the
     reads carrying the indel show it (``_is_supported``). Read errors in one read in
     20000 widened 16195-16200d's region at d20000 past MAX_REGION_WIDTH, and 23
-    positions went unobserved (review GG)."""
+    positions went unobserved."""
     filters = ReadFilters(lambda _: True, 0)
     regions = []
     for errors in (0, 1):

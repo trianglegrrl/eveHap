@@ -1,6 +1,6 @@
 """Which characters eveHap writes out rather than prints, and refuses in a tree's names.
 
-The rule is by Unicode general category, not a list (review-cc: U+202E RIGHT-TO-LEFT
+The rule is by Unicode general category, not a list (U+202E RIGHT-TO-LEFT
 OVERRIDE, outside the control ranges once matched, reached the terminal raw and could
 make a name read backwards). Letters, marks and symbols of every script print as they
 are: an accent, a CJK name or a combining mark is not touched.

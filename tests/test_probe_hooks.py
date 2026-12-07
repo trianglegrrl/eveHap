@@ -1,4 +1,4 @@
-"""The hooks ``_no_dealloc_report`` swaps while a BAM header is opened (review-y): two
+"""The hooks ``_no_dealloc_report`` swaps while a BAM header is opened: two
 threads opening BAMs at once leave both hooks as they were, an error reported in another
 thread meanwhile reaches the hooks it would have, and only an OSError of the opening
 thread is dropped."""
@@ -88,8 +88,8 @@ class _Unraisable:
 def test_a_pysam_free_error_of_another_thread_during_an_open_is_reported(
     recorded: list[str],
 ) -> None:
-    """Only the opening thread's is dropped (review-aa's surviving mutant dropped every
-    thread's)."""
+    """Only the opening thread's is dropped, not every
+    thread's."""
     freed = alignments.PYSAM_DEALLOC
     with _no_dealloc_report():
         other = threading.Thread(target=lambda: sys.unraisablehook(_Unraisable(freed)))

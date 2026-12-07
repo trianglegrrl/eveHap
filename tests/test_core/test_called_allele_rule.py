@@ -5,7 +5,7 @@
 ``tree_spellings`` reads ``AlleleProfile.called_allele``. They agree because they never
 read a position without an observation, and at an observed one ``called_allele`` is its
 major allele, whatever minor alleles it lists: a BAM site with one discordant read. An
-ambiguity code in FASTA input is not an observation (review-cc: it was read as the
+ambiguity code in FASTA input is not an observation (it was read as the
 alphabetically first of its bases, a guess); it is a mixed site, uncalled. Pinned here
 for profiles the adapters make.
 """

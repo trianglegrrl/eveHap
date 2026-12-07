@@ -166,14 +166,14 @@ def test_two_kept_sites_per_child_branch_confirm_the_root(tree_type, shown):
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_sites_the_descendants_revert_do_not_confirm_the_root(tree_type):
     """L1'2'3'4'5'6 shown in the root's state only at 146, 182 and 11914, where most of
-    the samples below it are back in the root's state (review-j F1: an H2a1 sample
+    the samples below it are back in the root's state (an H2a1 sample
     masked except 182 was the root, "high"); L0 at all its kept sites."""
     per_child = {"L0": KEPT_POSITIONS["L0"], "L1'2'3'4'5'6": {146, 182, 11914}}
     result = _classifier(tree_type).classify(_observed(_root_side(tree_type, per_child)))
     assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
 
 
-#: review-j's probe (rootfind.py, seed 7): 60 random tree positions of D1g4, in D1g4's
+#: A random probe (seed 7): 60 random tree positions of D1g4, in D1g4's
 #: state. It rested the root on 1048C (L0) and 11914A (L1'2'3'4'5'6, back in the root's
 #: state on D1g4's lineage) and was called mt-MRCA on the rCRS tree.
 D1G4_PROBE = (
@@ -224,7 +224,7 @@ def _full(sequence: str) -> AlleleProfile:
 
 def _rsrs_with_changes(tree_type: str, count: int, seed: int = 1) -> AlleleProfile:
     """The full RSRS with ``count`` transitions at random positions off the branches just
-    below the root (review-j: an outgroup-like sequence was accepted as the root)."""
+    below the root (an outgroup-like sequence was accepted as the root)."""
     rsrs = all_haplotypes(tree_type)[ROOTS[tree_type]].sequence()
     child_sites = {p for p, _ in _child_sites_in_root_state(tree_type)}
     candidates = [
@@ -307,7 +307,7 @@ def test_the_root_difference_limit_is_rounded_to_the_nearest_site(shown, limit):
 def test_a_full_sequence_at_the_limit_is_the_root(tree_type):
     """A full sequence has no call at 3107 (rCRS's placeholder N), so it shows 16,568 of
     16,569 positions: the limit, rounded to a whole site, is still MAX_ROOT_DIFFERENCES
-    (review-l: the RSRS + 33 FASTA must stay the root)."""
+    (the RSRS + 33 FASTA must stay the root)."""
     full = _rsrs_with_changes(tree_type, MAX_ROOT_DIFFERENCES)
     profile = _observed(
         {(p, obs.major_allele) for p, obs in full.observations.items() if p != 3107}

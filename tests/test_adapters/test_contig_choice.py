@@ -101,7 +101,7 @@ def test_the_first_known_name_wins_when_both_are_rcrs(tmp_path: Path) -> None:
     assert not profile.covered_positions  # the reads are on chrMT; chrM is first
 
 
-# Review of B16: a refused contig was passed over even when it held the reads, so a BAM
+# B16: a refused contig was passed over even when it held the reads, so a BAM
 # whose reads are on hg19's chrM, beside an empty rCRS chrMT, gave NA, status ok, exit 0
 # instead of the hg19 refusal. A contig that fails the rCRS check is passed over only if
 # no read is aligned to it; reads on it refuse the file, whether or not the rCRS contig
@@ -155,9 +155,9 @@ def test_a_cram_with_reads_on_the_rcrs_contig_only_is_still_read(tmp_path: Path)
     assert len(profile.covered_positions) > 16000
 
 
-# Review-p: without an index, whether the refused contig holds reads cannot be told, and
+# Without an index, whether the refused contig holds reads cannot be told, and
 # "'chrM' holds reads ... Realign" was given even when only the rCRS contig had reads. The
-# refusal says to index the file instead, and (review-r) says so first: the contig's own
+# refusal says to index the file instead, and says so first: the contig's own
 # "Realign to rCRS" advice is wrong when the reads are on the rCRS contig only.
 
 NO_INDEX = "has no index"

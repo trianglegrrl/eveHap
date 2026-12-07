@@ -1,5 +1,5 @@
-"""Which temporary files ``evehap download`` removes as left by a killed download
-(review-aa): only names it creates itself (``.<file>.<uuid hex>.part``, the metadata's
+"""Which temporary files ``evehap download`` removes as left by a killed download:
+only names it creates itself (``.<file>.<uuid hex>.part``, the metadata's
 ``.<file>.meta.<uuid hex>.part``, and the single ``.<file>.part`` of older versions),
 and only regular files. A user's ``.F.counterpart`` or ``.F.my-notes-part`` in the
 output directory was deleted. A local HTTP server only (127.0.0.1)."""

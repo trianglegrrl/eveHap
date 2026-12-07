@@ -216,7 +216,7 @@ NAMED_SPAN = re.compile(r"(\d+)(?:-(\d+))?")
 def _unreadable_positions(polymorphisms: List[str]) -> Set[int]:
     """Positions in 1-16569 named by tokens that cannot be read (``73G!``, a back
     mutation; ``(16519C)``; ``188U``). They are skipped (HSD_SKIPPED_POLYS) and say nothing
-    usable: unobserved, not read as the reference base inside the range (review-ee A2)."""
+    usable: unobserved, not read as the reference base inside the range."""
     positions: Set[int] = set()
     for token in polymorphisms:
         try:
@@ -228,7 +228,7 @@ def _unreadable_positions(polymorphisms: List[str]) -> Set[int]:
         if match is not None:
             start = int(match.group(1))
             end = int(match.group(2)) if match.group(2) else start
-            # clamped first: a junk span may be far longer than the genome (review-ff)
+            # clamped first: a junk span may be far longer than the genome
             positions.update(range(max(start, 1), min(end, MTDNA_LENGTH) + 1))
     return positions
 
@@ -239,7 +239,7 @@ def _beside_calls(
     """(variants, unclear) where a position has both a call and an unclear token. An
     ambiguity code beside a call (``188R 188G``) leaves a mixed site and no call: the call
     is one reading of the code, or against it. An N beside a call leaves the call: N says
-    nothing, as a VCF's N record beside a G record (review-ee A2)."""
+    nothing, as a VCF's N record beside a G record."""
     mixed = {p for p, bases in unclear.items() if bases}
     kept = {p: obs for p, obs in variants.items() if p not in mixed}
     return kept, {p: bases for p, bases in unclear.items() if bases or p not in variants}
@@ -247,7 +247,7 @@ def _beside_calls(
 
 def _add_unclear(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
     """Each position of ``unclear`` unobserved: an ambiguity code a mixed site, reported
-    (HETEROPLASMY) but not scored, as a FASTA's is; N unobserved only (review-cc: both
+    (HETEROPLASMY) but not scored, as a FASTA's is; N unobserved only (both
     were skipped, and inside the range read as the reference base, a guess)."""
     rcrs = rcrs_sequence()
     for position, bases in unclear.items():

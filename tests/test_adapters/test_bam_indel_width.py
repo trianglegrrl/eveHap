@@ -204,7 +204,7 @@ def test_with_reads_too_short_to_span_both_near_regions_they_are_read_apart(
 ) -> None:
     """Joined, B's region and the insertion's (8270-8304) need 57-base reads to span
     them with READ_ANCHOR bases each side; no 50-base read does, and 8270-8300 went
-    unobserved (called R+16189). Read apart, B's deletion is read (review GG)."""
+    unobserved (called R+16189). Read apart, B's deletion is read."""
     hap = replace(all_haplotypes("rcrs")["B4'5"], insertions=(INSERTION,))
     path = _write(tmp_path / "s.bam", hap, depth, placement, slice(7900, 8700), 50)
     profile = BAMAdapter().extract_profile(path)
@@ -229,7 +229,7 @@ def test_with_reads_too_short_to_span_regions_overlapping_where_widened_they_are
 ) -> None:
     """Joined, the regions (8270-8304, 35 wide) need 45-base reads to span them; no
     36-base read does, the few that happened to were all the region was read from, and
-    at 1% errors B's deletion was spelled 8279-8286d (called R+16189, review GG). The
+    at 1% errors B's deletion was spelled 8279-8286d (called R+16189). The
     indels' own regions do not overlap, so if more reads span each apart than span them
     joined, they are read apart, as near regions are. With both deletions placed 5', no
     read spans B's region apart (its 3' anchor reaches 8296): they are read as one."""

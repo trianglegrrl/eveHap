@@ -1,4 +1,4 @@
-"""What ``evehap download`` says and leaves when it fails (review-y): a refused tree names
+"""What ``evehap download`` says and leaves when it fails: a refused tree names
 its fault as ``--tree`` would; a JSON body nested too deeply is refused, not a traceback;
 two downloads of one file at once do not share a temporary file; metadata that cannot be
 read is taken as missing; Ctrl-C while metadata is saved says the new file is in place;
@@ -59,7 +59,7 @@ def test_a_json_body_nested_too_deeply_is_refused(
 
 class _SavesAnotherFirst:
     """A response that, before its own body, lets a second download of the same file
-    run to the end: two downloads into one directory at once (review-y)."""
+    run to the end: two downloads into one directory at once."""
 
     def __init__(self, dest: Path) -> None:
         self._dest = dest
@@ -81,7 +81,7 @@ class _Body:
 
 def test_two_downloads_of_one_file_at_once_both_succeed(tmp_path: Path) -> None:
     """They shared one ``.part`` name: the second moved it into place under the first,
-    which then failed (4 of 8 parallel runs, review-y)."""
+    which then failed (4 of 8 parallel runs)."""
     dest = tmp_path / "rCRS.fasta"
     assert downloads._save_body(dest, _SavesAnotherFirst(dest), _SIZE, _NO_DEADLINE) == len(FASTA)
     assert dest.read_bytes() == FASTA
@@ -118,7 +118,7 @@ def test_metadata_that_cannot_be_read_is_treated_as_missing(
 def test_ctrl_c_while_saving_the_metadata_says_the_file_was_replaced(
     serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
-    """review-y: it said the old file was kept, though the new one was in place."""
+    """It said the old file was kept, though the new one was in place."""
     (tmp_path / "rCRS.fasta").write_bytes(OTHER_FASTA)
     (tmp_path / ".rCRS.fasta.meta").write_text('{"etag": "old"}')
     serve({"rCRS.fasta": (200, FASTA, None)})
@@ -194,7 +194,7 @@ def test_a_directory_that_cannot_be_written_is_said_in_plain_words(
 def test_a_temporary_file_left_by_a_killed_download_is_removed(
     serve, tmp_path: Path  # noqa: F811
 ) -> None:
-    """review-y: one left by SIGKILL stayed; with a name per download it would stay for
+    """One left by SIGKILL stayed; with a name per download it would stay for
     good. Only one older than any download can run is removed: a newer one may be
     another download's, still running."""
     stale = tmp_path / f".rCRS.fasta.{'0123abcd' * 4}.part"
@@ -217,7 +217,7 @@ def test_a_temporary_file_left_by_a_killed_download_is_removed(
 def test_a_tree_nested_too_deeply_is_said_as_tree_says_it(
     serve, tmp_path: Path  # noqa: F811
 ) -> None:
-    """review-aa: the download said "it is not JSON", --tree "nested too deeply"."""
+    """The download said "it is not JSON", --tree "nested too deeply"."""
     serve({"mitoleaf_tree.json": (200, TOO_DEEP + b"]" * 100_000, None)})
     result = _download(tmp_path, "mitoleaf-tree")
     assert result.exit_code == 1, result.output
@@ -228,7 +228,7 @@ def test_a_tree_nested_too_deeply_is_said_as_tree_says_it(
 def test_check_updates_reads_each_saved_metadata_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """review-aa: a 300 MB ``.meta`` was read twice (651 MB of memory)."""
+    """A 300 MB ``.meta`` was read twice (651 MB of memory)."""
     (tmp_path / "rCRS.fasta").write_bytes(FASTA)
     (tmp_path / ".rCRS.fasta.meta").write_text('{"etag": "a"}')
     read = []
@@ -248,7 +248,7 @@ def test_check_updates_reads_each_saved_metadata_once(
 
 
 def test_a_tree_with_a_name_spaced_around_is_refused(serve, tmp_path: Path) -> None:  # noqa: F811
-    """review-aa: ' L0' was taken as a node apart from 'L0'."""
+    """' L0' was taken as a node apart from 'L0'."""
     tree = {"name": "mt-MRCA", "children": [{"name": "L0"}, {"name": " L0"}]}
     serve({"mitoleaf_tree.json": (200, json.dumps(tree).encode(), None)})
     result = _download(tmp_path, "mitoleaf-tree")
