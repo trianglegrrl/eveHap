@@ -72,7 +72,8 @@ SAMPLE_SUFFIXES = (".chrM", ".MT", ".chrMT", ".mito")
 #: Base and mapping quality the adaptive-quality coverage estimate counts reads at
 ESTIMATE_QUALITY = 5
 #: Adaptive quality: below each share of covered positions, the base and mapping
-#: quality used instead of those given
+#: quality used instead of those given. The damage estimate and the library fit do not
+#: follow it: they count at alignments.MIN_BASE_QUALITY whatever the adapter uses
 ADAPTIVE_THRESHOLDS = ((0.25, 10), (0.50, 15))
 #: Index of each base in a position's counts
 BASE_INDEX = {"A": 0, "C": 1, "G": 2, "T": 3}

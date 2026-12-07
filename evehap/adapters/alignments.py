@@ -30,7 +30,10 @@ from evehap.core.roots import rcrs_sequence
 MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
 
 #: Lowest base quality a base is counted at: by the BAM adapter (its default), the damage
-#: estimate and the library fit alike (TASKS.md A27)
+#: estimate and the library fit alike (TASKS.md A27). One divergence: the adapter's
+#: ``adaptive_quality`` (off by default, not reachable from the CLI) lowers the adapter to
+#: Q10 or Q15 on sparse data (``bam.ADAPTIVE_THRESHOLDS``), while the estimate and the fit
+#: stay at this threshold
 MIN_BASE_QUALITY = 20
 
 # htslib's reference lookup. While any CRAM is decoded both point at one empty temporary
