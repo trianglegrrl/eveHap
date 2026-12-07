@@ -13,6 +13,7 @@ import click
 
 from evehap import __version__
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
@@ -46,6 +47,7 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
 from evehap.notice import bundled_sources
 from evehap.output import damage_report
 from evehap.output.output_path import check_output_path, write_output
+from evehap.output.provenance import Provenance, reference_name, run_provenance
 from evehap.output.result import (
     STATUS_ERROR,
     HaplogroupResult,
@@ -309,8 +311,34 @@ def classify(
         _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
     adapter_args = (reference_path, sample_id, include_filtered, bam_options)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
-    named = [replace(row, tree=tree or tree_type) for row in run.results]
+    options = (
+        ("format", input_format),
+        ("method", "kulczynski"),  # auto is the same
+        ("damage_filter", damage_filter),
+        ("library_type", dmg_filter.library if dmg_filter is not None else None),
+        ("min_depth", bam_options.get("min_depth", 1)),
+        ("min_major_fraction", bam_options.get("min_major_fraction", MIN_MAJOR_ALLELE_FRACTION)),
+        ("include_filtered", include_filtered),
+    )
+    provenance = _provenance(tree, tree_type, reference, reference_path, options)
+    named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
     _write_results(run._replace(results=named), len(input_files), output, output_format, quiet)
+
+
+def _provenance(
+    tree: Optional[str],
+    tree_type: str,
+    reference: Optional[str],
+    reference_path: str,
+    options: Tuple[Tuple[str, object], ...],
+) -> Provenance:
+    """The run's provenance (TASKS.md G5): the files ``_load_classifier`` read, hashed,
+    and ``options``."""
+    weights_file = Path(TREE_TYPES[tree_type]["weights"])
+    weights_path = str(weights_file) if weights_file.exists() else None
+    shown = reference_name(reference, BUNDLED_REFERENCE)
+    tree_path = _tree_path(tree, tree_type)
+    return run_provenance(tree_path, weights_path, shown, reference_path, options)
 
 
 def _read_options(

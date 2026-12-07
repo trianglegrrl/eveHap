@@ -10,6 +10,7 @@ from decimal import ROUND_FLOOR, Decimal, localcontext
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 from evehap.core.unprintable import is_unprintable
+from evehap.output.provenance import PROVENANCE_COLUMNS, Provenance
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageStats
@@ -242,6 +243,7 @@ class HaplogroupResult:
             (a failed row, or a result built by hand)
         evidence: The called node's CallEvidence; None for a no-call
         tied_nodes: Nodes tied for the best score; None when no node was scored
+        provenance: What the run was made with (TASKS.md G5); set on failed rows too
     """
 
     sample_id: str = ""
@@ -277,6 +279,7 @@ class HaplogroupResult:
     call_status: str = ""
     evidence: Optional[CallEvidence] = None
     tied_nodes: Optional[int] = None
+    provenance: Optional[Provenance] = None
 
     @classmethod
     def failed(cls, sample_id: str, error: str) -> "HaplogroupResult":
@@ -329,8 +332,12 @@ class HaplogroupResult:
                 "sample_id": self.sample_id or None,
                 "status": self.status,
                 "error": self.error,
+                "provenance": self._provenance_dict(),
             }
         return self._ok_dict()
+
+    def _provenance_dict(self) -> Optional[Dict[str, Optional[str]]]:
+        return None if self.provenance is None else self.provenance.to_dict()
 
     def _ok_dict(self) -> Dict[str, Any]:
         """The dictionary of a classified row."""
@@ -364,6 +371,7 @@ class HaplogroupResult:
             "low_depth_positions": self.low_depth_positions,
             "call_status": self.call_status or None,
             **self._evidence_values(),
+            "provenance": self._provenance_dict(),
         }
 
     def _evidence_values(self) -> Dict[str, Optional[int]]:
@@ -398,6 +406,7 @@ class HaplogroupResult:
                 "tree": self.tree or "",
                 "status": self.status,
                 "error": self.error or "",
+                **self._provenance_fields(),
             }
             return list({**fields, **failed}.values())
         return [
@@ -424,7 +433,13 @@ class HaplogroupResult:
             _count(self.damage_masked_bases),
             self.call_status,
             *(_count(value) for value in self._evidence_values().values()),
+            *self._provenance_fields().values(),
         ]
+
+    def _provenance_fields(self) -> Dict[str, str]:
+        """PROVENANCE_COLUMNS and their TSV values: empty without a provenance."""
+        values = self._provenance_dict() or {}
+        return {name: values.get(name) or "" for name in PROVENANCE_COLUMNS}
 
     @staticmethod
     def tsv_header() -> str:
@@ -459,6 +474,7 @@ TSV_COLUMNS = (
     "damage_masked_bases",
     "call_status",
     *EVIDENCE_FIELDS,
+    *PROVENANCE_COLUMNS,
 )
 
 

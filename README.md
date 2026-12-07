@@ -371,8 +371,8 @@ Use `--damage-filter` to automatically detect and filter potentially damaged bas
 ### TSV (default)
 
 ```
-input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error
-HGDP00582.bam	HGDP00582	H2a2a1g	1.000	high	1.00000	19004.10	kulczynski	rcrs	HETEROPLASMY	ok	
+input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sha256	options
+sample.fasta	J1c2f_sample	J1c2f	1.000	high	0.99988		kulczynski	rcrs	AMBIGUOUS_BASE	ok		1	0		false		called	53	53	53	0	1	1	1	0	1	1.0.0.dev0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
 ```
 
 `input` is the file as given on the command line. A file that cannot be read at all has
@@ -403,8 +403,10 @@ or a call whose own branch is supported only at hotspot sites has its score capp
 0.899, so it is at most `medium`; an `NA` row scores 0 and is `low`. The two never
 disagree.
 
-The columns after `error` (in JSON, keys of the same names) count what the row rests on.
-They are empty on a failed row.
+The columns after `error` (in JSON, keys of the same names) count what the row rests on,
+then record what the run was made with. The counts are empty on a failed row; the
+provenance columns are filled on every row, so rows merged from several runs keep theirs.
+In JSON the provenance fields are an object under `provenance`.
 
 | Field | Meaning |
 |-------|---------|
@@ -420,6 +422,12 @@ They are empty on a failed row.
 | `path_conflicting` | Of `path_observed`, those observed otherwise. |
 | `branch_sites`, `branch_observed`, `branch_supporting`, `branch_conflicting` | The same for the call's own branch: the states it changes from its parent. |
 | `tied_nodes` | Haplogroups tied for the best score (1 when one scored best); empty when no haplogroup was scored (`NO_DATA`, `TOO_FEW_SITES` and the like). |
+| `evehap_version` | The eveHap version that wrote the row. |
+| `tree_sha256` | sha256 of the tree file read (the bundled trees' are in `evehap/data/NOTICE`). |
+| `weights_sha256` | sha256 of the mutation weights file read; empty when the tree is scored without one. |
+| `reference` | `rcrs` for the bundled rCRS, else the `--reference` path as given. |
+| `reference_sha256` | sha256 of the reference FASTA read. |
+| `options` | The options that can change a call, with the values used (defaults filled in): `format`, `method`, `damage_filter`, `library_type`, `min_depth`, `min_major_fraction`, `include_filtered`, as `name=value` pairs separated by `;`. |
 
 ### JSON
 
@@ -434,6 +442,16 @@ They are empty on a failed row.
   "method": "kulczynski",
   "tree": "rcrs",
   ...
+  "call_status": "called",
+  ...
+  "provenance": {
+    "evehap_version": "1.0.0",
+    "tree_sha256": "07275e7a...",
+    "weights_sha256": "5328a963...",
+    "reference": "rcrs",
+    "reference_sha256": "56272590...",
+    "options": "format=auto;method=kulczynski;damage_filter=off;..."
+  }
 }
 ```
 
