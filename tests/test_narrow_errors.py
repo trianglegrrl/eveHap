@@ -81,7 +81,9 @@ def _empty_indexed_reference(tmp_path: Path) -> Path:
     return reference
 
 
-@pytest.mark.parametrize("make", [_stale_reference, _empty_indexed_reference], ids=str)
+@pytest.mark.parametrize(
+    "make", [_stale_reference, _empty_indexed_reference], ids=lambda f: f.__name__
+)
 def test_a_reference_index_pysam_cannot_use_exits_3(tmp_path: Path, make) -> None:
     reference = make(tmp_path)
     hsd = write_hsd(tmp_path / "one.hsd", [("s1", haplotype("rcrs", "H1"))])
@@ -114,7 +116,7 @@ def _not_a_fasta(tmp_path: Path) -> Path:
     return reference
 
 
-@pytest.mark.parametrize("make", [_stale_reference, _not_a_fasta], ids=str)
+@pytest.mark.parametrize("make", [_stale_reference, _not_a_fasta], ids=lambda f: f.__name__)
 def test_a_bam_reference_pysam_cannot_read_leaves_the_bases_to_the_reads(
     tmp_path: Path, make
 ) -> None:
