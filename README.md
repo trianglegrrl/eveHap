@@ -559,6 +559,14 @@ MIT. See [LICENSE](LICENSE). The bundled phylotrees and weights are MIT-licensed
 
 Releases up to 0.1.2 were published under the PolyForm Noncommercial License 1.0.0; 1.0.0 and later are MIT.
 
+### Third-party files in the source tree
+
+These are in the git repository and the source archive, not in the wheel or the sdist:
+
+- `tests/fixtures/mitoleaf/tree-fragment.json`: 56 nodes of the mitoLeaf tree (forensicgenomics/mitoLeaf,
+  commit 25b6076), under the Mozilla Public License 2.0, copyright 2024 Noah Hurmer & mitoLEAF. Its
+  source, sha256 and what was kept are in [tests/fixtures/mitoleaf/README.md](tests/fixtures/mitoleaf/README.md).
+
 ## Citation
 
 If you use eveHap in your research, please cite both eveHap and the foundational Haplogrep 3 work:
