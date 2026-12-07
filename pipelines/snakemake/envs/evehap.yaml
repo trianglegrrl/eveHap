@@ -5,4 +5,4 @@ channels:
   - conda-forge
   - bioconda
 dependencies:
-  - bioconda::evehap=1.0.0
+  - bioconda::evehap=1.0.0.dev0
