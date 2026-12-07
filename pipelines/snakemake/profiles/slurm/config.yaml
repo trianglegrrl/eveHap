@@ -1,16 +1,20 @@
-# Snakemake SLURM Profile
+# Snakemake SLURM Profile (Snakemake 8 and newer)
 #
+# Needs the SLURM executor plugin: pip install snakemake-executor-plugin-slurm
 # Usage: snakemake --profile profiles/slurm
+#
+# Snakemake 8 removed the `cluster:` option this file used; the plugin submits the jobs.
+# Set your account and partition with --default-resources slurm_account=NAME
+# slurm_partition=NAME, or edit them below.
 
-# Cluster submission
-cluster: "sbatch --account={resources.account} --partition={resources.partition} --cpus-per-task={threads} --mem={resources.mem_mb}M --time={resources.time} --job-name={rule} --output=logs/{rule}_%j.out --error=logs/{rule}_%j.err"
+executor: slurm
 
-# Default resources
+# Default resources (runtime is in minutes)
 default-resources:
-  - account=default_account
-  - partition=normal
-  - mem_mb=4000
-  - time="01:00:00"
+  slurm_account: default_account
+  slurm_partition: normal
+  mem_mb: 4000
+  runtime: 60
 
 # Job handling
 jobs: 100                     # Max concurrent jobs
@@ -21,6 +25,5 @@ max-jobs-per-second: 10       # Rate limiting
 # Keep going on errors
 keep-going: true
 
-# Use conda environments if available
-use-conda: true
-
+# Run each job in the conda environment of its rule (envs/evehap.yaml)
+software-deployment-method: conda

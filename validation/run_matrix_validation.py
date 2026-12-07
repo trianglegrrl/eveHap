@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import csv
 
+from evehap import __version__
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.hsd import HSDAdapter
@@ -829,7 +830,7 @@ def run_matrix_validation(
 
     result = MatrixResult(
         timestamp=timestamp,
-        evehap_version="0.1.0",
+        evehap_version=__version__,
         max_samples=max_samples,
         random_seed=random_seed,
         workers=workers,

@@ -23,10 +23,33 @@ params.reference = null                      // Optional: path to a reference FA
 params.method = 'auto'                       // Classification method
 params.damage_filter = false                 // Enable damage filtering
 params.sample_id = null                      // Sample ID for multi-sample VCF
+params.json = false                          // Also write a JSON result per sample (a second run of evehap)
+params.evehap_version = null                 // The evehap release the conda profile installs (nextflow.config)
+params.container = null                      // The evehap image, for -profile docker or singularity
 
 // A value quoted for the shell: a path or sample id may hold a space or a quote
 def shellQuote(value) {
     "'" + value.toString().replace("'", "'\"'\"'") + "'"
+}
+
+// The sample id: the file name without its extension and without a trailing .chrM/.chrMT/.MT
+def sampleIdOf(file) {
+    file.name
+        .replaceAll(/\.(bam|cram|vcf\.gz|vcf|fasta|fa)$/, '')
+        .replaceAll(/\.(chrM|chrMT|MT)$/, '')
+}
+
+// The index beside an input, if any: staged next to the input so evehap finds it
+def indexFiles(file) {
+    def names = []
+    if (file.name.endsWith('.bam')) {
+        names = ["${file.name}.bai", "${file.name}.csi", "${file.baseName}.bai"]
+    } else if (file.name.endsWith('.cram')) {
+        names = ["${file.name}.crai", "${file.baseName}.crai"]
+    } else if (file.name.endsWith('.vcf.gz')) {
+        names = ["${file.name}.tbi", "${file.name}.csi"]
+    }
+    names.collect { file.resolveSibling(it) }.findAll { it.exists() }
 }
 
 // Validate inputs
@@ -59,6 +82,18 @@ if (!(params.tree_type in ['rcrs', 'rsrs'])) {
     """
 }
 
+if (workflow.containerEngine && !params.container) {
+    error """
+    ════════════════════════════════════════════════════════════════════
+    ERROR: -profile docker and singularity need --container
+
+    Give the evehap image to run, for example the biocontainer of the release
+    you want (quay.io/biocontainers/evehap, under the tag bioconda built):
+      nextflow run main.nf --input 'samples/*.bam' --container IMAGE -profile docker
+    ════════════════════════════════════════════════════════════════════
+    """
+}
+
 // Log parameters
 log.info """
 ╔═══════════════════════════════════════════════╗
@@ -72,6 +107,7 @@ Tree         : ${params.tree ?: 'bundled'}
 Reference    : ${params.reference ?: 'bundled rCRS'}
 Method       : ${params.method}
 Damage filter: ${params.damage_filter}
+JSON results : ${params.json}
 """
 
 // Processes
@@ -79,12 +115,14 @@ process EVEHAP_CLASSIFY {
     tag "${sample_id}"
     publishDir "${params.outdir}", mode: 'copy'
 
+    conda "bioconda::evehap=${params.evehap_version}"
+
     input:
-    tuple val(sample_id), path(input_file)
+    tuple val(sample_id), path(input_file), path(index_files)
 
     output:
     tuple val(sample_id), path("${sample_id}.haplogroup.tsv"), emit: results
-    path "${sample_id}.haplogroup.json", emit: json
+    path "${sample_id}.haplogroup.json", optional: true, emit: json
 
     script:
     def tree_type_opt = "--tree-type ${shellQuote(params.tree_type)}"
@@ -98,6 +136,21 @@ process EVEHAP_CLASSIFY {
     def tsv_out = shellQuote("${sample_id}.haplogroup.tsv")
     def json_out = shellQuote("${sample_id}.haplogroup.json")
 
+    // The JSON result is a second run of evehap, so it is asked for (--json)
+    def json_cmd = params.json ? """
+    evehap classify \\
+        ${tree_type_opt} \\
+        ${tree_opt} \\
+        ${ref_opt} \\
+        ${method_opt} \\
+        ${damage_opt} \\
+        ${sample_opt} \\
+        --output-format json \\
+        -o ${json_out} \\
+        -q \\
+        -- ${input_arg}
+    """ : ""
+
     """
     evehap classify \\
         ${tree_type_opt} \\
@@ -110,18 +163,7 @@ process EVEHAP_CLASSIFY {
         -o ${tsv_out} \\
         -q \\
         -- ${input_arg}
-
-    evehap classify \\
-        ${tree_type_opt} \\
-        ${tree_opt} \\
-        ${ref_opt} \\
-        ${method_opt} \\
-        ${damage_opt} \\
-        ${sample_opt} \\
-        --output-format json \\
-        -o ${json_out} \\
-        -q \\
-        -- ${input_arg}
+    ${json_cmd}
     """
 }
 
@@ -129,8 +171,10 @@ process EVEHAP_DAMAGE {
     tag "${sample_id}"
     publishDir "${params.outdir}/damage", mode: 'copy'
 
+    conda "bioconda::evehap=${params.evehap_version}"
+
     input:
-    tuple val(sample_id), path(bam_file)
+    tuple val(sample_id), path(bam_file), path(index_files)
 
     output:
     tuple val(sample_id), path("${sample_id}.damage.txt"), emit: damage
@@ -164,11 +208,20 @@ process MERGE_RESULTS {
 // Workflow
 workflow {
     // Create input channel
+    // Two inputs with one sample id would write one result file twice: refuse them
     Channel
         .fromPath(params.input)
-        .map { file ->
-            def sample_id = file.baseName.replaceAll(/\.(chrM|chrMT|MT)$/, '')
-            tuple(sample_id, file)
+        .map { file -> tuple(sampleIdOf(file), file, indexFiles(file)) }
+        .toList()
+        .flatMap { samples ->
+            def clashes = samples.groupBy { it[0] }.findAll { id, rows -> rows.size() > 1 }
+            if (clashes) {
+                def lines = clashes.collect { id, rows -> "  ${id}: ${rows.collect { it[1] }.join(', ')}" }
+                throw new nextflow.exception.AbortOperationException(
+                    "More than one input has the same sample id:\n${lines.join('\n')}"
+                )
+            }
+            samples
         }
         .set { input_ch }
 
@@ -177,7 +230,7 @@ workflow {
 
     // Run damage analysis for BAM files
     input_ch
-        .filter { sample_id, file ->
+        .filter { sample_id, file, index_files ->
             file.extension == 'bam' || file.extension == 'cram'
         }
         .set { bam_ch }

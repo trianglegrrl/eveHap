@@ -75,3 +75,10 @@ Thumbs.db
 CLAUDE.md
 # oh-my-claudecode agent state (session logs; never commit)
 .omc/
+
+# Pipelines
+.snakemake/
+.nextflow/
+.nextflow.log*
+work/
+*.code-workspace

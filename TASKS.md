@@ -1276,16 +1276,22 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## L. Packaging and release
 
-- [ ] **L1** Write the version once _(all five; reviewer-verified; lead reproduced)_  
+- [x] **L1** Write the version once _(all five; reviewer-verified; lead reproduced)_  
   `evehap/__init__.py:3` says 0.1.0 in the 0.1.1 wheel; so do `--version`, `version`, the Nextflow manifest
   and the validation output. Single-source it; test it against the package metadata; set 1.0.0.
   _Note 2026-12-03 (a-fix-km, review-k 3):_ `pyproject.toml` no longer has a static `version`; it reads
   `evehap.__version__` (setuptools `attr`), pinned by `tests/test_packaging.py`. `release.yml` compares
   the tag with both `evehap.__version__` and the installed wheel's metadata version; a scratch build
   with pyproject 0.1.3 and `__init__` 0.1.2 now fails the check. Setting 1.0.0 stands.
-- [ ] **L2** `CITATION.cff` _(SR, AI; reviewer-verified)_  
+  _Progress (a-pkg17):_ done. `__version__` is `1.0.0.dev0` until the release commit sets 1.0.0. The two validation scripts (0.1.0 hard-coded) now import it; the Nextflow
+  manifest says `1.0.0.dev0` and a test pins it to `__version__`. Tests in `test_packaging.py` compare `--version`, `evehap version`, the
+  installed metadata (when made from this checkout), the manifest and the validation scripts. L2's CITATION.cff test follows.
+- [x] **L2** `CITATION.cff` _(SR, AI; reviewer-verified)_  
   Says MIT, cites a DOI that returns 404, has no version or date, and names no person. `pyproject.toml`
   has "eveHap Authors". Needs a named maintainer.
+  _Progress (a-pkg17):_ done, apart from the DOI and release date. `CITATION.cff` validates (`cffconvert --validate`, schema 1.2.0), names Alaina Hardie,
+  says MIT, has `version: "1.0.0.dev0"` (a test pins it to `__version__`), and no DOI: the Zenodo DOI is not reserved, so a TODO comment
+  says C5 adds `doi` and `date-released`. `pyproject.toml` authors name her too (no email).
 - [x] **L3** Relicense to MIT _(owner decision; SR for the conditions)_  
   After E1. `LICENSE` today has no Required Notice line, so it names no licensor. Use an SPDX expression
   and `license-files`; setuptools drops the old form on 2027-02-18.
@@ -1294,12 +1300,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `pyproject.toml` has `license = "MIT"`, `license-files = ["LICENSE", "evehap/data/NOTICE"]`, no `License ::`
   classifier, setuptools floor 77 (PEP 639). README licence section and CHANGELOG updated; `CITATION.cff` already said MIT.
   The built wheel's METADATA shows `License-Expression: MIT` and both files under `licenses/`.
-- [ ] **L4** Dependencies and Python versions _(SR, AI, PD; reviewer-verified)_  
+- [x] **L4** Dependencies and Python versions _(SR, AI, PD; reviewer-verified)_  
   `requirements.txt` lists pyfaidx, numpy and pandas (none imported) and omits biopython; the `validation`
   extra lacks pyyaml; `requires-python >=3.8` is past end of life; 3.13 and 3.14 pass and are not declared.
   _Progress (a-py310):_ `requires-python >=3.10`, `click>=8.2`, classifiers 3.10-3.14 (9026eab); the
   full suite passes on 3.10.19 (1128), and the CLI tests on it with click 8.2.0 exactly. `requirements.txt`
   got `click>=8.2.0` only; the rest of this task stands.
+  _Progress (a-pkg17):_ done. `requirements.txt` runtime section is `pyproject.toml`'s dependencies (click, pysam, biopython; pyfaidx, numpy,
+  pandas dropped, nothing imports them). `dev` gains pyyaml for the CITATION and workflow tests. The `validation` extra is left as it was: branch valid14 removes it. Tests in `test_packaging.py` pin all of this.
 - [x] **L5** sdist contents _(SR; reviewer-verified)_  
   No `MANIFEST.in`: the sdist has 2 test files and no fixtures, and `pytest` passes there on 23 tests.
   Ship what the tests read, with a test that guards it.
@@ -1326,6 +1334,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Not run on GitHub. Still open here: the codecov step uploads a file nothing writes; no `permissions:`.
   _Progress (ticks15, 2026-12-07):_ ci.yml has `permissions: contents: read` and no empty coverage upload (d37364d); tools and actions are pinned
   (190fb22). Left: mypy with pysam installed, runners other than Ubuntu, and a first run on GitHub.
+  _Progress (a-pkg17):_ the lint jobs (ci.yml and release.yml) install the package, so mypy runs with pysam and biopython present (it passes
+  locally that way, mypy 2.4.1); ci.yml tests once on macos-latest (3.12) as well as Ubuntu 3.10-3.14, apt only on Linux; every job has a
+  timeout. `tests/test_workflows.py` pins: every action by SHA, `contents: read`, no input in a `run` script, timeouts, the lint install, the macOS leg.
+  actionlint 1.7.12 is clean on all three. Still open: the first run on GitHub, which nothing here can do.
 - [ ] **L7** Tag-driven release by PyPI trusted publishing _(SR)_  
   Copy yallHap's `release.yml`: refuse a tag that disagrees with the version. The owner adds the publisher
   on pypi.org.
@@ -1340,6 +1352,22 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   still never run on GitHub. The pip-installed tools (build, twine, ruff, black, mypy) stay unpinned.
   _Decided (2026-12-07):_ the owner added the PyPI trusted publisher (release.yml, environment `pypi`); the failed v0.1.2 release run
   was rerun and uploaded the wheel and sdist with provenance (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (a-pkg17):_ reviewed against the task: it builds from the tag (checkout of the tag ref), refuses a tag that is not a final PEP 440
+  version, checks the tag against `evehap.__version__`, the wheel's metadata and now `CITATION.cff` (run locally against a built 1.0.0 wheel:
+  `v1.0.0` passes, `v1.0.1` fails), runs the wheel smoke test, and publishes only on a tag push by trusted publishing (`id-token: write` on the
+  publish job alone, environment `pypi`, no token). Two defects fixed. The smoke test read TSV columns by number (`cut -f1,2,4`), which broke when
+  `input` became the first column: it now reads them by name (run against a built wheel: rCRS H2a2a1 high, ERR1341839 row). And `python -c` from
+  the checkout imported the checkout's `evehap`, not the wheel, and then `chmod -R a-w` hit the checkout: it is now `python -I` and fails if the
+  import is not from the venv. `tests/test_workflows.py` pins these. Never run on GitHub; the first real run is the first v1.0.0 tag, or a
+  `workflow_dispatch` run (which builds and checks but does not publish), so run one of those first.
+  _Release checklist (a-pkg17; the release commit and what follows, in order):_
+  1. In the release commit set `1.0.0` (from `1.0.0.dev0`) in: `evehap/__init__.py` (`__version__`, the one source); `CITATION.cff` (`version`, plus `date-released` and the Zenodo
+     `doi` from C5); `pipelines/nextflow/nextflow.config` (**both** `evehap_version` in `params` and `manifest.version`); `pipelines/snakemake/envs/evehap.yaml` (the conda pin).
+     `tests/test_packaging.py` and `tests/test_pipelines.py` fail if any of these disagree with `__version__`; also check by grep for `dev0`.
+  2. Run `release.yml` once by `workflow_dispatch` (builds, runs the wheel smoke test, does not publish).
+  3. **Owner, a GitHub setting, not done:** add required reviewers to the `pypi` environment (Settings, Environments), so a tag cannot publish without a human approving.
+  4. Tag `v1.0.0` on a commit that is on `main` (the workflow refuses any other), push the tag; approve the `pypi` deployment.
+  5. After PyPI has it: fill `packaging/bioconda/meta.yaml` (`version`, sdist `sha256`) and submit it (owner's go-ahead); once bioconda builds, pass its biocontainer as `--container`.
 - [ ] **L8** CHANGELOG _(handoff)_
   _Note (a-py310):_ there is no CHANGELOG yet. Its first entry must say 1.0.0 requires Python 3.10 or
   newer and click 8.2 (was 3.8 and click 8.0).
@@ -1359,13 +1387,31 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     (was no line); an empty TSV field, a JSON `null` and no `info` line mean "not measured".
 - [ ] **L9** Bioconda recipe _(SR)_  
   Update for 1.0.0 and the licence after PyPI; extend its test beyond `--help` to one real classification.
-- [ ] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  
+  _Progress (a-pkg17):_ drafted, not submitted: `packaging/bioconda/meta.yaml` is the updated recipe (MIT, `license_file` LICENSE and `evehap/data/NOTICE`,
+  python >=3.10, click >=8.2, setuptools >=77, and tests that run `--version` against the recipe version and classify the shipped rCRS to H2a2a1; the
+  test commands were run against a built wheel). Version (`X.Y.Z`) and sdist sha256 (`FILL_AT_RELEASE`) are placeholders, with the steps in the file's header.
+  `tests/test_bioconda_recipe.py` keeps the rest equal to `pyproject.toml`. **Submitting it to bioconda-recipes awaits the owner's go-ahead**, after the PyPI release.
+- [x] **L10** Workflows fail on their first command _(SR, AI, PD; Snakemake reviewer-verified, Nextflow from reading)_  
   `main.nf:96-123`, `Snakefile:92-103`: no `--tree-type`. Also: BAM and VCF indexes not staged (Nextflow);
   no container or conda package; unquoted interpolation; sample-id collisions on the stem; the SLURM
   profile does not parse on Snakemake 8+; `damage` never fails; each sample classified twice. Pin to the
   released version and its biocontainer; run both in CI; treat `NA` as success.
-- [ ] **L11** Repository hygiene _(AI, SR)_  
+  _Progress (a-pkg17):_ done, except the biocontainer tag. Already done before this pass (checked): `--tree-type`, quoting, `--`, `NA` is exit 0
+  (`tests/test_exit_codes.py`), `damage` exits 1 when nothing could be measured. Now: Nextflow stages the BAM/CRAM/VCF index beside the input; two inputs with one
+  sample id (a.chrM.bam and a.fasta) are refused naming the files, in both pipelines (Snakemake also stripped `.vcf`/`.MT` from the middle of a name); each sample is
+  classified once (the JSON result, a second run, is opt-in: `--json`, `json: true`); the SLURM profile uses `executor: slurm` (Snakemake 8+; the old `cluster:` fails
+  with "Resource definition must start with a valid identifier, but found --cluster" on 9.27.2, reproduced); both pipelines pin the release (`envs/evehap.yaml`,
+  `params.evehap_version`, `-profile conda`, tests keep them equal to `__version__`); `-profile docker`/`singularity` take `--container IMAGE`. Run for real on the built 1.0.0
+  wheel: Snakemake 9.27.2 locally; Nextflow 25.04.6 in an amd64 container (BAMs with indexes, a FASTA, an `NA` call, `--json`, a sample-id clash, the missing
+  `--container` error). ci.yml has a `pipelines` job running both (Nextflow's release file checked by sha256), not yet run on GitHub. `tests/test_pipelines.py`.
+  Left: the biocontainer tag (`quay.io/biocontainers/evehap:1.0.0--<build>`) exists only after bioconda builds 1.0.0 (L9); until then `--container` is explicit.
+- [x] **L11** Repository hygiene _(AI, SR)_  
   `mtdna_poc.code-workspace` is tracked; `scripts/verify_cli.py` and the rsid scripts depend on `/home/a/`.
+  _Progress (a-pkg17):_ done for what could be established. The workspace file (a VS Code folder pointing at `..`, from the project's old name) is removed and
+  `*.code-workspace` ignored. The `/home/a/` paths were already gone (verify_cli d906491; the rsid scripts default to `data/dbsnp/...`); a test pins that `scripts/` and `validation/`
+  name no home directory. `pyproject.toml`'s `[tool.pytest.ini_options]` was dead (pytest reads `pytest.ini` first and said so on every run) and is removed.
+  **Not touched, for the lead to decide:** `data/phylotree/tree.xml` and `weights.txt` are byte-identical copies of `tree-rcrs.xml` and `weights-rcrs.txt` (2.4 MB; `test_phylotree.py:240` still reads
+  `weights.txt` and skips without it), and `data/reference/rCRS_chrM.fasta`, `rCRS_MT.fasta` and `RSRS.fasta.fai` are referenced by nothing.
 - [x] **L12** History rewrite and identities _(owner decision; SR P2-7)_  
   Two author identities, one a work address. Rewrite and force-push with the release only, with the
   owner's explicit go-ahead; add `.mailmap`. Note there is no `v0.1.0` tag for the yanked release.

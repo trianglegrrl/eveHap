@@ -21,6 +21,7 @@ reference: null
 # Classification options
 method: "auto"                # Method: 'auto' or 'kulczynski' (the same; traversal removed in 1.0.0)
 damage_filter: false          # Enable ancient DNA damage filtering
+json: false                   # Also write a JSON result per sample (a second run of evehap)
 
 
 # ============================================================================

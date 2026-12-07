@@ -63,12 +63,24 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   is not a tree, an unreadable path. `--top-n` below 1 is refused. A file that cannot be read gives a
   row, not a traceback.
 - Control and invisible characters in a file name or sample id are written escaped in TSV and text.
-- The validation scripts start and print `--help`.
+- The validation scripts start and print `--help`. Their output and the Nextflow manifest named version 0.1.0;
+  they now report the package's version.
 - Pipelines: each input is passed after `--`, paths are quoted, `--tree-type` is passed, and a
-  per-sample TSV with no final newline is merged.
+  per-sample TSV with no final newline is merged. Nextflow stages the BAM, CRAM and VCF index beside the
+  input. Two inputs with one sample id are refused, not overwritten. The Snakemake SLURM profile works on
+  Snakemake 8 and newer (needs `snakemake-executor-plugin-slurm`).
 
 ### Changed
 
+- Pipelines classify each sample once. The per-sample JSON file is now written only with `--json` (Nextflow)
+  or `json: true` (Snakemake). Both can install the matching release from bioconda (`-profile conda`,
+  `--use-conda`); the docker and singularity profiles need `--container IMAGE`.
+- CI also tests on macOS, runs mypy with the dependencies installed, and the CI and release workflows pin
+  their actions and have read-only permissions.
+- Dependencies: `requirements.txt` lists what eveHap imports (click, pysam, biopython), not pyfaidx, numpy and
+  pandas.
+- `CITATION.cff` names the maintainer, has the version and drops a DOI that returned 404 (the archive DOI
+  comes with the release).
 - **The licence is MIT**, from the PolyForm Noncommercial License 1.0.0 of 0.1.1 and 0.1.2 (those releases stay
   under it). `LICENSE` names the copyright holder; the package metadata declares `License-Expression: MIT`.
   Building needs setuptools 77 or newer.

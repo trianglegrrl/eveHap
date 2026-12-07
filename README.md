@@ -246,7 +246,7 @@ Output shows:
 
 ```bash
 $ evehap version
-eveHap v0.1.2
+eveHap v<version>
 Package directory: /path/to/evehap
 
 Bundled resources (offline-ready):

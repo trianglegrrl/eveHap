@@ -14,6 +14,7 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -25,7 +26,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -c .github/tool-versions.txt ruff black mypy
+          pip install -c .github/tool-versions.txt -e . ruff black mypy
 
       - name: Run ruff
         run: ruff check evehap/ tests/ .github/scripts/
@@ -37,10 +38,16 @@ jobs:
         run: mypy evehap/ --ignore-missing-imports
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       matrix:
+        os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          # One run on macOS (arm64): pysam ships wheels for it
+          - os: macos-latest
+            python-version: "3.12"
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -51,6 +58,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install system dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libhts-dev
@@ -64,9 +72,56 @@ jobs:
         run: |
           pytest tests/ -v --ignore=tests/test_integration/ --ignore=tests/run_integration_tests.py
 
+  # Both pipelines on the fixture BAMs: a pipeline that fails on its first command
+  # was never run (TASKS.md L10). Nextflow is the release file, checked against the
+  # sha256 of the v25.04.6 asset; Java 17 is on the runner image.
+  pipelines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install evehap and Snakemake
+        run: |
+          python -m pip install --upgrade pip
+          pip install -c .github/tool-versions.txt . snakemake snakemake-executor-plugin-slurm
+
+      - name: Snakemake runs, and its SLURM profile parses
+        working-directory: pipelines/snakemake
+        run: |
+          snakemake --cores 2 --config input_dir=../../tests/fixtures outdir="$RUNNER_TEMP/smk"
+          test -s "$RUNNER_TEMP/smk/all_haplogroups.tsv"
+          snakemake --profile profiles/slurm --software-deployment-method env-modules --dry-run \
+            --config input_dir=../../tests/fixtures outdir="$RUNNER_TEMP/smk-slurm"
+
+      - name: Install Nextflow
+        env:
+          NXF_URL: https://github.com/nextflow-io/nextflow/releases/download/v25.04.6/nextflow
+          NXF_SHA256: a94f8bd1db9c0271ad58ec40b9c71f812d081a66f782396928b9b1f740f0be5f
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/nextflow" "$NXF_URL"
+          echo "$NXF_SHA256  $RUNNER_TEMP/nextflow" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/nextflow"
+
+      - name: Nextflow runs
+        run: |
+          mkdir "$RUNNER_TEMP/nf"
+          cd "$RUNNER_TEMP/nf"
+          "$RUNNER_TEMP/nextflow" run "$GITHUB_WORKSPACE/pipelines/nextflow/main.nf" \
+            --input "$GITHUB_WORKSPACE/tests/fixtures/*.bam" --outdir "$RUNNER_TEMP/nf-out"
+          test -s "$RUNNER_TEMP/nf-out/all_haplogroups.tsv"
+          # Both samples have a row, an NA call included
+          test "$(tail -n +2 "$RUNNER_TEMP/nf-out/all_haplogroups.tsv" | wc -l)" -eq 2
+
   build:
     runs-on: ubuntu-latest
-    needs: [lint, test]
+    needs: [lint, test, pipelines]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 

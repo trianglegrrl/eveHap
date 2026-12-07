@@ -1,9 +1,7 @@
-# Runtime dependencies
+# Runtime dependencies (the same as pyproject.toml's `dependencies`)
+click>=8.2
 pysam>=0.21.0
-pyfaidx>=0.7.0
-numpy>=1.24.0
-pandas>=2.0.0
-click>=8.2.0
+biopython>=1.80
 
 # Development dependencies
 pytest>=7.0.0
@@ -12,4 +10,4 @@ pytest-xdist>=3.0.0
 mypy>=1.0.0
 black>=23.0.0
 ruff>=0.1.0
-
+pyyaml>=6.0
