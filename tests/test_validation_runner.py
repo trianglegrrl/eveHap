@@ -1,0 +1,166 @@
+"""``python -m validation.run_validation`` runs the installed ``evehap classify``.
+
+It scores each row against an expected haplogroup on the tree the CLI used, and writes one
+JSON file recording the eveHap version, the source commit, the tree's and the weights'
+sha256, the expected file's sha256 and every command it ran.
+"""
+
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from evehap import __version__
+from evehap.cli import TREE_TYPES
+from tests.external_data import EVEHAP_ROOT
+from validation.run_validation import main
+
+HSD = EVEHAP_ROOT / "tests" / "fixtures" / "synthetic_samples.hsd"
+EXTRA_LINE = "Extra01\t1-16569\t?\t73G\t263G\n"
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@pytest.fixture
+def hsd(tmp_path: Path) -> Path:
+    path = tmp_path / "samples.hsd"
+    path.write_text(HSD.read_text() + EXTRA_LINE)
+    return path
+
+
+@pytest.fixture
+def expected(tmp_path: Path) -> Path:
+    """Calls on the rcrs tree: Africa01, Africa02, Asia01 HV+73; Europe01 R0."""
+    path = tmp_path / "expected.tsv"
+    path.write_text(
+        "SampleID\tHaplogroup\n"
+        "Africa01\tHV+73\n"  # exact
+        "Africa02\tH2a2a1\n"  # the call HV+73 is below H2a2a1: descendant
+        '"Asia01"\t"HV2"\n'  # the call HV+73 is above HV2: ancestor (quoted, as Haplogrep 3 writes)
+        "Europe01\tHV+73\n"  # R0 and HV+73 are siblings: other
+        "Extra01\tNoSuchNode\n"  # expected not in tree
+        "Missing01\tH\n"  # no row for it
+    )
+    return path
+
+
+def _run(args: list[str], output: Path) -> dict:
+    assert main(args) == 0
+    results: dict = json.loads(output.read_text())
+    return results
+
+
+def test_each_row_is_scored_on_the_tree(hsd: Path, expected: Path, tmp_path: Path) -> None:
+    output = tmp_path / "results.json"
+    results = _run(
+        [str(hsd), "--expected", str(expected), "--expected-source", "test", "-o", str(output)],
+        output,
+    )
+    outcomes = {s["sample_id"]: s["outcome"] for s in results["samples"]}
+    assert outcomes == {
+        "Africa01": "exact",
+        "Africa02": "descendant",
+        "Asia01": "ancestor",
+        "Europe01": "other",
+        "Extra01": "expected_not_in_tree",
+    }
+    summary = results["summary"]
+    assert summary["n"] == 4
+    assert summary["expected_not_in_tree"] == 1
+    assert summary["outcomes"]["exact"]["count"] == 1
+    assert results["expected_without_row"] == ["Missing01"]
+    assert results["rows_without_expected"] == []
+
+
+def test_the_results_record_what_was_run(hsd: Path, expected: Path, tmp_path: Path) -> None:
+    output = tmp_path / "results.json"
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "Haplogrep 3.2.2"]
+    results = _run([*args, "-o", str(output), "--tree-type", "rsrs"], output)
+    run = results["provenance"]
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=EVEHAP_ROOT, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert run["evehap_version"] == __version__
+    assert run["source_commit"] == head
+    assert run["tree"] == {
+        "path": str(TREE_TYPES["rsrs"]["tree"]),
+        "sha256": _sha256(Path(TREE_TYPES["rsrs"]["tree"])),
+    }
+    assert run["weights"]["sha256"] == _sha256(Path(TREE_TYPES["rsrs"]["weights"]))
+    assert run["expected"] == {
+        "path": str(expected),
+        "sha256": _sha256(expected),
+        "source": "Haplogrep 3.2.2",
+    }
+    assert run["arguments"] == [*args, "-o", str(output), "--tree-type", "rsrs"]
+    [command] = run["commands"]
+    assert command[1:3] == ["classify", str(hsd)]
+    assert "--tree-type" in command and "rsrs" in command
+
+
+def test_inputs_are_shared_among_workers(tmp_path: Path, expected: Path) -> None:
+    lines = HSD.read_text().splitlines(keepends=True)
+    first, second = tmp_path / "a.hsd", tmp_path / "b.hsd"
+    first.write_text("".join(lines[:3]))
+    second.write_text(lines[0] + "".join(lines[3:]))
+    output = tmp_path / "results.json"
+    results = _run(
+        [str(first), str(second), "--expected", str(expected), "--expected-source", "t"]
+        + ["-o", str(output), "--workers", "2"],
+        output,
+    )
+    assert len(results["provenance"]["commands"]) == 2
+    assert sorted(s["sample_id"] for s in results["samples"]) == [
+        "Africa01",
+        "Africa02",
+        "Asia01",
+        "Europe01",
+    ]
+
+
+def test_options_after_a_double_dash_go_to_classify(
+    hsd: Path, expected: Path, tmp_path: Path
+) -> None:
+    output = tmp_path / "results.json"
+    results = _run(
+        [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
+        + ["--", "--sample-id", "Asia01"],
+        output,
+    )
+    assert [s["sample_id"] for s in results["samples"]] == ["Asia01"]
+    assert results["provenance"]["commands"][0][-2:] == ["--sample-id", "Asia01"]
+
+
+@pytest.mark.parametrize("option", ["--tree", "--tree-type", "-o", "--output-format"])
+def test_options_the_harness_sets_are_refused_after_the_double_dash(
+    hsd: Path, expected: Path, tmp_path: Path, option: str
+) -> None:
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t"]
+    with pytest.raises(SystemExit) as raised:
+        main([*args, "-o", str(tmp_path / "r.json"), "--", option, "x"])
+    assert raised.value.code == 2
+
+
+def test_a_sample_expected_twice_is_refused(hsd: Path, tmp_path: Path) -> None:
+    expected = tmp_path / "expected.tsv"
+    expected.write_text("SampleID\tHaplogroup\nAfrica01\tH\nAfrica01\tU\n")
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t"]
+    with pytest.raises(SystemExit, match="Africa01"):
+        main([*args, "-o", str(tmp_path / "r.json")])
+
+
+def test_a_row_that_failed_is_no_call(tmp_path: Path, expected: Path) -> None:
+    broken = tmp_path / "broken.hsd"
+    broken.write_text("SampleID\tRange\tHaplogroup\tPolymorphisms\nAfrica01\tnot-a-range\t?\t73G\n")
+    output = tmp_path / "results.json"
+    results = _run(
+        [str(broken), "--expected", str(expected), "--expected-source", "t", "-o", str(output)],
+        output,
+    )
+    [sample] = results["samples"]
+    assert (sample["status"], sample["outcome"]) == ("error", "no_call")
+    assert sample["error"]
