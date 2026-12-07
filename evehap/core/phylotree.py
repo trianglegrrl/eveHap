@@ -3,6 +3,7 @@
 Parses Haplogrep3-format phylotree XML files and provides tree navigation.
 """
 
+import warnings
 import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import dataclass, field, replace
@@ -33,6 +34,7 @@ from evehap.core.weights import bundled_weights_path, load_mutation_weights
 
 __all__ = [
     "DuplicateHaplogroupError",
+    "UnweightedTreeWarning",
     "Mutation",
     "PhyloNode",
     "Phylotree",
@@ -105,6 +107,11 @@ class PhyloNode:
         return self_dist + other_dist
 
 
+class UnweightedTreeWarning(UserWarning):
+    """An XML tree that is not a bundled one was loaded without a weights file, so every
+    mutation weighs the same (``evehap classify --tree`` passes the --tree-type's)."""
+
+
 def _lost_insertion(lost: Mutation, parent: PhyloNode) -> Mutation:
     """A mitoLeaf ``-5899.1`` below ``parent``: the back mutation of the insertion at
     that slot nearest above it on the path; unscored if the path has none."""
@@ -171,7 +178,9 @@ class Phylotree:
             tree_path: Path to tree file (.xml or .json)
             weights_path: The weights file the tree is scored with. Default: a bundled
                 tree's own weights (``evehap.core.weights``); none for any other tree,
-                every mutation then weighing the same
+                every mutation then weighing the same, with an ``UnweightedTreeWarning``
+                for an XML tree (``evehap classify --tree`` passes the --tree-type's
+                weights instead; a mitoLeaf JSON tree is unweighted by design)
             root_sequence: Root sequence of an XML tree (see ``load_xml``)
 
         Returns:
@@ -294,6 +303,14 @@ class Phylotree:
         # Load weights if provided, or a bundled tree's own; a missing file raises
         if weights_path is None:
             weights_path = bundled_weights_path(tree_path)
+        if weights_path is None:
+            warnings.warn(
+                UnweightedTreeWarning(
+                    f"{tree_path} is not a bundled tree and was loaded with no weights: "
+                    "every mutation weighs the same; pass weights_path to weight it"
+                ),
+                stacklevel=3,
+            )
         weights: Dict[str, float] = {}
         if weights_path is not None:
             weights = load_mutation_weights(weights_path)

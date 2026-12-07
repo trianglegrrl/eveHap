@@ -106,3 +106,22 @@ def test_the_cli_exits_3_when_the_tree_s_weights_file_is_missing(tmp_path, monke
         assert result.stderr.strip().splitlines() == [
             f"Error: Weights file not found: {missing} (the rcrs tree's weights)"
         ]
+
+
+def test_a_custom_xml_tree_loaded_without_weights_says_it_is_unweighted(tmp_path):
+    """The CLI scores a custom --tree with the --tree-type weights; the API cannot know
+    which, so it scores unweighted and says so."""
+    from evehap.core.phylotree import UnweightedTreeWarning
+
+    with pytest.warns(UnweightedTreeWarning, match="no weights"):
+        Phylotree.load(str(_custom_tree(tmp_path / "t.xml")))
+
+
+def test_a_bundled_tree_or_one_given_weights_loads_without_that_warning(tmp_path, recwarn):
+    from evehap.core.phylotree import UnweightedTreeWarning
+
+    weights = tmp_path / "w.txt"
+    weights.write_text("3010A\t7.5\t1\n")
+    Phylotree.load(str(_custom_tree(tmp_path / "t.xml")), str(weights))
+    Phylotree.load(str(TREE_TYPES["rcrs"]["tree"]))
+    assert not [w for w in recwarn if issubclass(w.category, UnweightedTreeWarning)]

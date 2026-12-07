@@ -2,7 +2,7 @@
 
 import pytest
 
-from evehap.core.phylotree import Phylotree
+from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.roots import (
     DATA_DIR,
     MAX_REDUNDANT_FRACTION,
@@ -76,7 +76,13 @@ def test_wrong_h2a2a1_fails_whatever_the_top_name(tmp_path):
 
 def test_custom_rcrs_rooted_tree_loads_without_warning(tmp_path, recwarn):
     Phylotree.load(_custom_tree(tmp_path, "H2a2a1"))
-    assert not [w for w in recwarn if issubclass(w.category, UserWarning)]
+    root_warnings = [
+        w
+        for w in recwarn
+        if issubclass(w.category, UserWarning)
+        and not issubclass(w.category, UnweightedTreeWarning)  # about weights, not the root
+    ]
+    assert not root_warnings
 
 
 def test_rsrs_differences_are_the_rcrs_tree_path_to_mt_mrca():

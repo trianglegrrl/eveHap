@@ -287,8 +287,12 @@ from evehap.adapters.bam import BAMAdapter
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 
-# Load phylotree (mitoLeaf JSON or Haplogrep XML - auto-detected)
+# Load phylotree (mitoLeaf JSON or Haplogrep XML - auto-detected). A bundled tree carries its
+# own weights. Any other XML tree is unweighted unless you pass its weights file, and says so
+# with an UnweightedTreeWarning (`evehap classify --tree` uses the --tree-type's weights);
+# a mitoLeaf JSON tree is unweighted by design.
 phylotree = Phylotree.load("data/phylotree/mitoleaf/tree.json")
+# phylotree = Phylotree.load("custom.xml", "evehap/data/phylotree/weights-rcrs.txt")
 
 # Extract profile from BAM
 adapter = BAMAdapter(reference_path="data/reference/rCRS.fasta")

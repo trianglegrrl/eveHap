@@ -5,6 +5,7 @@ Provides a simple CLI for haplogroup classification from various input formats.
 
 import json
 import sys
+import warnings
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -17,7 +18,7 @@ from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.library_fit import measure_libraries
-from evehap.core.phylotree import Phylotree
+from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
@@ -619,7 +620,9 @@ def info(input_file: str, reference: Optional[str]) -> None:
         sys.exit(EXIT_INPUT_FAILED)
     if path.suffix.lower() in TREE_SUFFIXES:
         try:
-            tree = Phylotree.load(input_file)
+            with warnings.catch_warnings():  # info scores nothing: weights do not matter
+                warnings.simplefilter("ignore", UnweightedTreeWarning)
+                tree = Phylotree.load(input_file)
         except TREE_INFO_ERRORS as e:  # not a tree (this was a traceback)
             detail = TOO_DEEP if isinstance(e, RecursionError) else e
             reason = as_typed_line(f"{input_file}: {detail}")
