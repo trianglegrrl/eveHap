@@ -314,11 +314,14 @@ class VCFAdapter(InputAdapter):
 
         Raises:
             _UnreadableRecord: For a record with another number of samples than the header
+            InputError: If any record's REF is not rCRS's bases (``_ref_refusal``)
         """
         filtered = 0
         out_of_range = 0
         samples = len(vcf.header.samples)
         rcrs = rcrs_sequence()
+        mismatches = 0
+        first_mismatch: Optional[Tuple[str, int, str, str]] = None
         for record in self._mtdna_records(vcf, mt_contig):
             if len(record.samples) != samples:
                 # htslib reads a record of 8 columns (no FORMAT, no sample) with no
@@ -327,7 +330,16 @@ class VCFAdapter(InputAdapter):
             if not _in_genome(record):
                 out_of_range += 1
                 continue
-            _check_ref(record, rcrs, os.fsdecode(vcf.filename))
+            expected = _ref_mismatch(record, rcrs)
+            if expected is not None:  # counted through the file, then refused
+                mismatches += 1
+                first_mismatch = first_mismatch or (
+                    record.chrom,
+                    record.pos,
+                    _ref(record).upper(),
+                    expected,
+                )
+                continue
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
                 filtered += 1
@@ -338,6 +350,8 @@ class VCFAdapter(InputAdapter):
             for state in states:
                 if state.error is None:
                     self._read_state(record, caller, state)
+        if first_mismatch is not None:
+            raise _ref_refusal(os.fsdecode(vcf.filename), first_mismatch, mismatches)
         return filtered, out_of_range
 
     def _read_state(self, record: pysam.VariantRecord, caller: str, state: _SampleState) -> None:
@@ -680,24 +694,30 @@ def _check_contig_length(name: str, length: Optional[int]) -> None:
         )
 
 
-def _check_ref(record: pysam.VariantRecord, rcrs: str, path: str) -> None:
-    """Refuse a record whose REF differs from rCRS's bases: the VCF was called against
-    another sequence (the RSRS differs at about 52 positions), and every position it does
-    not list would be read as rCRS's base. N and ambiguity codes on either side are not
-    compared (rCRS has N at 3107).
-
-    Raises:
-        InputError: Naming the file, the record, its REF and rCRS's bases
-    """
+def _ref_mismatch(record: pysam.VariantRecord, rcrs: str) -> Optional[str]:
+    """rCRS's bases under the record's REF if the REF differs from them (the VCF was
+    called against another sequence: the RSRS differs at about 52 positions, and every
+    position it does not list would be read as rCRS's base); None if it agrees. N and
+    ambiguity codes on either side are not compared (rCRS has N at 3107)."""
     ref = _ref(record).upper()
     expected = rcrs[record.pos - 1 : record.pos - 1 + len(ref)]
     for given, base in zip(ref, expected, strict=True):
         if given != base and given in PLAIN_BASES and base in PLAIN_BASES:
-            raise InputError(
-                f"{path}: the REF of the record at {record.chrom}:{record.pos} is {ref}, but "
-                f"rCRS has {expected} at {record.pos}: the VCF was not called against rCRS "
-                "(NC_012920). Call the variants against rCRS (chrM of hg38, MT of GRCh37)."
-            )
+            return expected
+    return None
+
+
+def _ref_refusal(path: str, first: Tuple[str, int, str, str], count: int) -> InputError:
+    """The refusal of a VCF with ``count`` records whose REF is not rCRS's, ``first``
+    (contig, position, REF, rCRS's bases) the first of them."""
+    chrom, pos, ref, expected = first
+    others = f" ({count} records differ)" if count > 1 else ""
+    return InputError(
+        f"{path}: the REF of the record at {chrom}:{pos} is {ref}, but rCRS has {expected} "
+        f"there{others}: the VCF was not called against rCRS (NC_012920). Call the variants "
+        "against rCRS (chrM of hg38, MT of GRCh37), or lift the calls over from hg19/Yoruba "
+        "chrM to rCRS."
+    )
 
 
 def _in_genome(record: pysam.VariantRecord) -> bool:

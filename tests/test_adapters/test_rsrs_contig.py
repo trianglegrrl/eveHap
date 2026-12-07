@@ -75,3 +75,21 @@ def test_a_bam_on_the_rsrs_is_refused(tmp_path: Path, name: str) -> None:
     bam = _two_contig_bam(tmp_path / "s.bam", sq=({"SN": name, "LN": 16569},), on=(0,))
     with pytest.raises(InputError, match="RSRS"):
         BAMAdapter().extract_profile(bam)
+
+
+def test_the_ref_refusal_names_the_first_mismatch_and_counts_them(tmp_path: Path) -> None:
+    """One mismatched REF still refuses the file (the RSRS case); the message names the
+    first record and how many differ, and says how to fix it (final review of B9)."""
+    vcf = _vcf(
+        tmp_path / "s.vcf",
+        "##contig=<ID=MT,length=16569>\n",
+        "MT\t73\t.\tA\tG\t.\tPASS\t.\tGT\t1\n"
+        "MT\t3594\t.\tT\tC\t.\tPASS\t.\tGT\t1\n"
+        "MT\t7146\t.\tG\tA\t.\tPASS\t.\tGT\t1\n",
+    )
+    with pytest.raises(InputError) as refused:
+        VCFAdapter(BUNDLED_RCRS).extract_profile(vcf)
+    message = str(refused.value)
+    assert "MT:3594" in message and "7146" not in message
+    assert "2 records" in message
+    assert "lift the calls over from hg19/Yoruba chrM to rCRS" in message

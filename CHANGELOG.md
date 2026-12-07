@@ -75,6 +75,7 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   the accession NC_012920. A file with no mtDNA contig is
   refused, naming the file. A contig named RSRS is refused, and so is a VCF record whose REF is not
   rCRS's base: the VCF was called against another sequence.
+  The message names the first such record and how many there are.
 - `evehap --debug` prints the traceback of each error. Without it an unexpected error is one line
   asking for a report, exit 1, not a Python traceback.
 - Output piped into a reader that stops early (`| head`) ends quietly with exit 141, as a shell
