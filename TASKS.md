@@ -872,7 +872,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   and a name holding NC_012920 (`gi|251831106|ref|NC_012920.1|`) is the mtDNA, in a header and on undeclared
   VCF records; RSRS refusal unchanged. (96c891d) the REF refusal names the first mismatching record, counts
   them, and suggests lifting hg19/Yoruba chrM calls over to rCRS; one mismatch still refuses.
-- [ ] **B10** Errors are swallowed at every layer _(AI, PD, SR; reviewer-verified by reading)_  
+- [x] **B10** Errors are swallowed at every layer _(AI, PD, SR; reviewer-verified by reading)_  
   Broad `except` at `cli.py:316, 328, 376, 460, 504, 712`, `bam.py:178, 447`, `vcf.py:235`,
   `microarray.py:103`, `damage.py:294, 341`, `phylotree.py:292, 396`, `hsd.py:262`. A2, A8, A14 and B1 are
   instances. Fix: a small exception hierarchy; count and report anything skipped on purpose.
@@ -900,6 +900,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   still take ValueError; the tree loaders (`core/mitoleaf_json.py`, and `core/phylotree.py`,
   `core/expected.py`, `core/hotspots.py`, `core/names.py`, `core/roots.py` that it reaches) raise
   ValueError, so `TREE_INFO_ERRORS` still takes ValueError. B10 is done apart from those.
+  _Progress (trees23, 2026-12-07):_ (HASH10) `TreeError` (an `InputError`): the tree loaders (`phylotree`, `mitoleaf_json`,
+  `names`, `roots`, `expected`, `polys`) and `core/damage.py` (via `no_mtdna_contig`, and `require_measured`) raise it
+  or `InputError` for a bad file. `TREE_INFO_ERRORS`, `FIT_ERRORS` and `evehap damage`'s catch take those, not
+  ValueError: a ValueError is now an unexpected error (exit 1). Kept ValueError: `make_polarity` lengths, hotspot
+  polys, `check_library`, the bundled FASTA. Done.
 - [x] **B11** BAM sample id comes from the file name _(PD, AI; reviewer-verified)_  
   `bam.py:116-121`: `@RG SM` is ignored. Fix: use `SM`, fall back to the stem.
   _Progress (errs19, 2026-12-07):_ done (460a909). A BAM or CRAM whose read groups name one sample

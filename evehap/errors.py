@@ -16,3 +16,7 @@ class EveHapError(Exception):
 
 class InputError(EveHapError, ValueError):
     """An input file or sample cannot be read: the message names it and says why."""
+
+
+class TreeError(InputError):
+    """A tree file cannot be used: the message says what is wrong with it (TASKS.md B10)."""

@@ -22,6 +22,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Fixed
 
+- A bug that raised a `ValueError` while a tree loaded or `evehap damage` ran was reported as a bad tree
+  (exit 3) or a bad file. A tree or alignment file that is refused now raises eveHap's own error, and only
+  that is reported as a bad input; any other error is an unexpected error (exit 1).
 - Insertions and deletions are read from BAM and CRAM reads. They were ignored before.
 - Insertions and deletions are moved to one placement before scoring. A left-aligned VCF, a FASTA
   aligned another way and an HSD range deletion now give the same call as the tree's own spelling.

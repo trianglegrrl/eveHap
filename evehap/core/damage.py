@@ -35,8 +35,10 @@ from evehap.adapters.alignments import (
     is_counted_base,
     open_alignments,
 )
+from evehap.adapters.contigs import no_mtdna_contig
 from evehap.core.library import DOUBLE_STRANDED, check_library, end_substitutions
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 
 # Bases from each read end the filter drops when they show the damage base. Most
 # deamination sits in the first three bases (about 30/15/8% in a typical library, Briggs
@@ -268,7 +270,7 @@ class DamageFilter:
 
         Raises:
             FileNotFoundError: If the file does not exist
-            ValueError: If there is no mtDNA contig, or no read gives a reference C or G
+            InputError: If there is no mtDNA contig, or no read gives a reference C or G
                 to count (nothing was measured)
         """
         counts = DamageCounts(self.library)
@@ -295,7 +297,7 @@ def count_reads(
 
     Raises:
         FileNotFoundError: If the file does not exist
-        ValueError: If there is no mtDNA contig, or it is not rCRS
+        InputError: If there is no mtDNA contig, or it is not rCRS
     """
     if not Path(bam_path).is_file():
         raise FileNotFoundError(f"BAM file not found: {bam_path}")
@@ -304,7 +306,7 @@ def count_reads(
         # Compared with the bundled rCRS, the contig must be rCRS (TASKS.md B16)
         contig = find_rcrs_contig(bam) if reference is None else find_mtdna_contig(bam)
         if contig is None:
-            raise ValueError(f"No mtDNA contig in {bam_path}; contigs: {list(bam.references)}")
+            raise no_mtdna_contig(bam_path, list(bam.references))
         for read in _sample_reads(bam, contig, max_reads):
             for counter in counters:
                 counter.add_read(read, ref)
@@ -325,10 +327,10 @@ def require_measured(stats: DamageStats, bam_path: str, others: Sequence[DamageS
             the message says how many bases those counted
 
     Raises:
-        ValueError: If ``stats`` measured nothing
+        InputError: If ``stats`` measured nothing
     """
     if not measured_bases(stats):
-        raise ValueError(_nothing_measured(stats, bam_path, others))
+        raise InputError(_nothing_measured(stats, bam_path, others))
 
 
 def _nothing_measured(stats: DamageStats, bam_path: str, others: Sequence[DamageStats]) -> str:

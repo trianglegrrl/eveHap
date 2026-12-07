@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Tuple
 
 from evehap.core.expected import Polarity, make_polarity
 from evehap.core.polys import SUBSTITUTION
+from evehap.errors import TreeError
 
 if TYPE_CHECKING:
     from evehap.core.phylotree import PhyloNode, Phylotree
@@ -111,7 +112,7 @@ RCRS_ROOT = "rCRS"
 RSRS_ROOT = "RSRS"
 
 
-class RootSequenceError(ValueError):
+class RootSequenceError(TreeError):
     """A tree does not fit its root: neither known root, or H2a2a1 is not rCRS."""
 
 
@@ -179,7 +180,7 @@ def redundant_substitutions(tree: "Phylotree", root: str) -> Redundancy:
     """Forward substitutions whose letter is the state already present, read from ``root``.
 
     Raises:
-        ValueError: If a substitution lies beyond the root sequence
+        TreeError: If a substitution lies beyond the root sequence
     """
     redundant = total = 0
     for node, history in _walk(tree):
@@ -187,7 +188,7 @@ def redundant_substitutions(tree: "Phylotree", root: str) -> Redundancy:
             if m.kind != SUBSTITUTION or m.is_backmutation:
                 continue
             if m.position > len(root):
-                raise ValueError(f"tree position {m.position} is beyond the root sequence")
+                raise TreeError(f"tree position {m.position} is beyond the root sequence")
             states = history.get(m.position, ())
             current = states[-1] if states else root[m.position - 1]
             total += 1

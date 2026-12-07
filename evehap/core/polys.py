@@ -19,6 +19,8 @@ import re
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Match, Optional, Tuple
 
+from evehap.errors import TreeError
+
 if TYPE_CHECKING:
     from evehap.core.profile import AlleleProfile
 
@@ -57,7 +59,7 @@ _POLY = re.compile(
 _INSERTION_KEY = re.compile(r"\.(\d+)([ACGT]+)")
 
 
-class UnrecognisedPolyError(ValueError):
+class UnrecognisedPolyError(TreeError):
     """A poly string is not one of the notations the grammar knows."""
 
 

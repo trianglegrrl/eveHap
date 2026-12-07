@@ -105,11 +105,11 @@ TREE_SUFFIXES = {".xml": "PhyloTree XML", ".json": "mitoLeaf JSON"}
 TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
 
 #: What loading a tree (``classify``, ``info``) raises for a file that is not one:
-#: load_xml and the JSON reader say what is wrong as a ValueError (not XML or JSON,
-#: another root or shape, a bad name or poly); a KeyError or OSError from a file it
-#: cannot otherwise read; RecursionError from nodes nested deeper than Python's
-#: recursion goes
-TREE_INFO_ERRORS = (ValueError, KeyError, OSError, RecursionError)
+#: the loaders say what is wrong as a TreeError, an InputError (not XML or JSON, another
+#: root or shape, a bad name or poly); an OSError from a file they cannot read, a
+#: UnicodeDecodeError from a weights file that is not text; RecursionError from nodes
+#: nested deeper than Python's recursion goes. A plain ValueError is a bug (B10)
+TREE_INFO_ERRORS = (InputError, UnicodeDecodeError, OSError, RecursionError)
 #: What ``info`` says of a tree nested deeper than Python's recursion goes
 TOO_DEEP = "the tree is nested too deeply to read"
 
@@ -767,7 +767,7 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
         click.echo(f"Library: {library_type}")
     try:
         stats, fit = measure_libraries(bam_file, library=library_type)
-    except (OSError, ValueError) as e:
+    except (OSError, InputError) as e:
         echo_traceback(e)
         click.echo(f"Error: could not estimate damage: {as_typed_line(str(e))}", err=True)
         sys.exit(1)

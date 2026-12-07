@@ -31,6 +31,7 @@ from evehap.core.roots import (
 )
 from evehap.core.unprintable import has_unprintable
 from evehap.core.weights import bundled_weights_path, load_mutation_weights
+from evehap.errors import TreeError
 
 __all__ = [
     "DuplicateHaplogroupError",
@@ -192,7 +193,7 @@ class Phylotree:
 
         Raises:
             FileNotFoundError: If the tree file, or the weights file given, doesn't exist
-            ValueError: If tree file cannot be parsed
+            TreeError: If tree file cannot be parsed
         """
         tree_file = Path(tree_path)
         if not tree_file.exists():
@@ -227,7 +228,7 @@ class Phylotree:
             Loaded Phylotree
 
         Raises:
-            ValueError: If the file is not a mitoLeaf tree, or a poly cannot be read
+            TreeError: If the file is not a mitoLeaf tree, or a poly cannot be read
             RootSequenceError: If H2a2a1 does not replay to rCRS
         """
         tree_file = Path(tree_path)
@@ -294,7 +295,7 @@ class Phylotree:
 
         Raises:
             FileNotFoundError: If tree file doesn't exist
-            ValueError: If tree file cannot be parsed
+            TreeError: If tree file cannot be parsed
             RootSequenceError: If the tree fits neither root, or H2a2a1 does not
                 replay to rCRS from its root
         """
@@ -325,11 +326,11 @@ class Phylotree:
             xml_tree = ET.parse(tree_path)
             root_element = xml_tree.getroot()
         except ET.ParseError as e:
-            raise ValueError(f"Failed to parse tree XML: {e}") from e
+            raise TreeError(f"Failed to parse tree XML: {e}") from e
 
         # The root element should be <phylotree>
         if root_element.tag != "phylotree":
-            raise ValueError(f"Expected <phylotree> root element, got <{root_element.tag}>")
+            raise TreeError(f"Expected <phylotree> root element, got <{root_element.tag}>")
 
         # Create a synthetic root node
         phylotree.root = PhyloNode(haplogroup="root")
@@ -365,7 +366,7 @@ class Phylotree:
         raw_name = element.get("name", "unknown")
         haplogroup_name = normalise_name(raw_name)
         if has_unprintable(haplogroup_name):
-            raise ValueError(f"haplogroup {raw_name!r} {_placed(parent)}: {UNPRINTABLE_NAME}")
+            raise TreeError(f"haplogroup {raw_name!r} {_placed(parent)}: {UNPRINTABLE_NAME}")
         if haplogroup_name in self.nodes:
             raise DuplicateHaplogroupError(
                 f"duplicate haplogroup name {haplogroup_name!r} (read as {raw_name!r})"
