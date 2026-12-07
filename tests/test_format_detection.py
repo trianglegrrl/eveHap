@@ -89,3 +89,32 @@ def test_an_unknown_format_option_is_a_usage_error() -> None:
     result = CliRunner().invoke(main, ["classify", str(RCRS_FASTA), "--format", "bogus"])
     assert result.exit_code == 2
     assert "bogus" in result.stderr
+
+
+# Review of B8: an array export whose header is not a comment line (``rsid chromosome
+# position genotype``) was taken for an HSD file (a row's second field, chromosome 1,
+# reads as the range "1"), and every SNP row became a sample.
+
+ARRAY_WITH_HEADER = "rsid\tchromosome\tposition\tgenotype\n" + "".join(
+    f"rs{k}\t1\t{k * 1000}\tAA\n" for k in range(1, 6)
+)
+
+
+def test_an_array_with_a_plain_header_line_is_an_array(tmp_path: Path) -> None:
+    assert detect_format(_write(tmp_path / "array.txt", ARRAY_WITH_HEADER)) == "microarray"
+
+
+def test_lines_whose_polymorphisms_do_not_parse_are_not_hsd(tmp_path: Path) -> None:
+    rows = "".join(f"x{k}\t{k + 10}\t{k * 10}\tAA\tGG\n" for k in range(1, 6))
+    assert detect_format(_write(tmp_path / "table.txt", rows)) == "unknown"
+
+
+def test_an_hsd_with_one_odd_token_is_still_hsd(tmp_path: Path) -> None:
+    text = HSD_TEXT + "S2\t1-16569\t?\t73G\t263G\t16519C\tjunk\n"
+    assert detect_format(_write(tmp_path / "samples.txt", text)) == "hsd"
+
+
+def test_the_review_array_file_is_classified_as_one_sample(tmp_path: Path) -> None:
+    path = _write(tmp_path / "array.txt", ARRAY_WITH_HEADER)
+    result = CliRunner().invoke(main, ["classify", path, "-q"])
+    assert len(result.stdout.splitlines()) == 2, result.stdout  # header and one row

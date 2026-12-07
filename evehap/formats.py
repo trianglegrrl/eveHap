@@ -13,7 +13,9 @@ import zlib
 from pathlib import Path
 from typing import Optional
 
+from evehap.adapters.hsd import parse_polymorphism
 from evehap.adapters.microarray import MicroarrayAdapter
+from evehap.errors import InputError
 
 #: Formats ``--format`` accepts, ``auto`` included
 FORMAT_CHOICES = ("auto", "bam", "vcf", "fasta", "hsd", "microarray")
@@ -37,6 +39,10 @@ BCF_MAGIC = b"BCF"
 VCF_HEADER = "##fileformat=VCF"
 #: First header tags of a SAM file
 SAM_HEADER_TAGS = ("@HD\t", "@SQ\t", "@RG\t", "@PG\t", "@CO\t")
+#: Lines of a file read to tell whether it is HSD
+SNIFF_LINES = 20
+#: Index of an HSD line's first polymorphism (after id, range and haplogroup)
+HSD_POLYS_FROM = 3
 #: An HSD line's second field: a range of positions, or several joined by ``;``
 HSD_RANGE = re.compile(r"^\d+(-\d+)?(;\s*\d+(-\d+)?)*;?$")
 
@@ -124,9 +130,40 @@ def _text_format(text: str) -> Optional[str]:
 
 
 def _looks_like_hsd(text: str) -> bool:
-    """Whether a line of ``text`` reads as an HSD sample: an id, a tab and a range."""
-    for line in text.splitlines():
-        fields = line.split("\t")
-        if not line.startswith("#") and len(fields) >= 2 and HSD_RANGE.match(fields[1].strip()):
-            return True
-    return False
+    """Whether ``text`` reads as HSD: most of its sample lines (a first header line
+    aside) are an id, a tab, a range, a haplogroup and polymorphisms of which most parse
+    (one odd token is skipped by the reader, HSD_SKIPPED_POLYS). A table whose second
+    column is a number and whose others are not polymorphisms (an array export) is not.
+    """
+    lines = [line for line in text.splitlines()[:SNIFF_LINES] if line.strip()]
+    lines = [line for line in lines if not line.startswith("#")]
+    if lines and not _hsd_range(lines[0]):
+        lines = lines[1:]  # a header line (SampleID, Range, ...)
+    if not lines:
+        return False
+    return sum(_is_hsd_line(line) for line in lines) * 2 > len(lines)
+
+
+def _hsd_range(line: str) -> bool:
+    """Whether a line's second tab-separated field is an HSD range."""
+    fields = line.split("\t")
+    return len(fields) >= 2 and HSD_RANGE.match(fields[1].strip()) is not None
+
+
+def _is_hsd_line(line: str) -> bool:
+    """Whether a line is an HSD sample: a range, and more than half of its
+    polymorphisms (the fields after the haplogroup) parse."""
+    if not _hsd_range(line):
+        return False
+    polys = [token for token in line.split("\t")[HSD_POLYS_FROM:] if token.strip()]
+    readable = sum(_parses(token.strip()) for token in polys)
+    return not polys or readable * 2 > len(polys)
+
+
+def _parses(token: str) -> bool:
+    """Whether an HSD polymorphism token parses."""
+    try:
+        parse_polymorphism(token)
+    except InputError:
+        return False
+    return True

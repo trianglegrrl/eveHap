@@ -23,6 +23,8 @@ from evehap.errors import InputError
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
 
+#: How a column header line of an array export starts (it is not always a comment)
+ARRAY_HEADER_START = "rsid"
 #: Warning: rows on the mtDNA chromosome whose position is not a number or lies outside
 #: 1-16569 were skipped (TASKS.md B10)
 ARRAY_SKIPPED_ROWS = "ARRAY_SKIPPED_ROWS"
@@ -90,9 +92,14 @@ class MicroarrayAdapter(InputAdapter):
                 if "AncestryDNA" in text or "ancestrydna" in text.lower():
                     return "ancestry"
 
-                # Check column structure
+                # Check column structure, on the first row after the comments and a
+                # column header line (rsid, chromosome, ...) if there is one
+                header_skipped = False
                 for line in lines:
                     if line.startswith("#"):
+                        continue
+                    if not header_skipped and line.lower().startswith(ARRAY_HEADER_START):
+                        header_skipped = True
                         continue
 
                     parts = line.strip().split("\t")

@@ -66,7 +66,7 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   name. The file name is still used when there is no `SM` or several.
 - The input format is read from the file when the extension does not say it: an HSD, FASTA or VCF
   saved as `.txt` is read as one, and a `.txt` or `.csv` that is not an array export is refused, not
-  read as an array. `.fas` and `.fsa` are FASTA. A SAM file is refused with how to convert it.
+  read as an array. An array export whose column header is not a comment line is read as one. `.fas` and `.fsa` are FASTA. A SAM file is refused with how to convert it.
   `--format` accepts only the formats listed.
 - BAM, CRAM, VCF and `evehap damage` recognise the same mtDNA contig names (`rCRS` and `NC_012920` were
   known to some only). In a BAM or CRAM a contig of another name is read when it is the only one of
