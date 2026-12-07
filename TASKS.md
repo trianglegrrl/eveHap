@@ -745,6 +745,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   10,000,000 bases; an mtDNA genome has 16,569 ... not read", the other records read
   (`test_fasta_record_size.py`). A nuclear chromosome or genome FASTA no longer fills memory before it is
   refused. Left: the alignment itself is uncapped (F1, 1.x).
+  _Review fixes (errs19, 2026-12-07):_ (3423940) a FASTA is read in pieces of at most 64 KiB (`READ_CHUNK`),
+  so a record on one unwrapped line is never held whole: a single 20 Mb line peaks under 16 MB (it took 40 MB)
+  and is refused; a header longer than a piece is one header.
 - [x] **B6** Exit codes do not separate success from failure _(SR, PD, AI; reviewer-verified)_  
   `cli.py:355-357, 376-383, 460-461`: partial failure exits 0 with no row for the failed input; `info` on
   an unreadable file exits 0; a garbage HSD and an empty tree give `unknown`, exit 0; per-file reasons
@@ -773,6 +776,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   exits 1 is corrected. Typed exceptions: the CLI's tree and `info` catches take only the errors a bad file
   raises (4616ef9, B10); an exception no command handles is one line and exit 1 (`evehap --debug` for
   the traceback, B12). The per-file and per-sample boundaries stay (B3).
+  _Review fixes (errs19, 2026-12-07):_ (8b65f13) Ctrl-C in `info` and `damage` says "Interrupted" and exits
+  130, as `classify` and `download` do (it was click's "Aborted!", exit 1).
 - [x] **B7** Output-path errors give a traceback after the work is done _(SR, PD; reviewer-verified)_  
   `cli.py:387-389`: a missing directory or a directory as `-o` raises after classification; existing files
   are replaced without notice; the write is not atomic and has no trailing newline. Fix: validate first,
@@ -786,6 +791,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   not a regular file (`/dev/null`) is written in place. Replacing a file prints "Replaced the existing file
   <path>" (not under `-q`). The directory must be writable for any regular file now (a writable file in a
   read-only directory is a usage error before any work).
+  _Review fixes (errs19, 2026-12-07):_ (9f303a5) the temporary file is flushed and `fsync`ed before
+  `os.replace`.
 - [x] **B8** Format detection is by extension only _(PD, AI; reviewer-verified)_  
   `cli.py:128-151`: `.bcf`, `.fas`, `.fasta.gz`, `.vcf.bgz`, `.sam` are unknown; every `.txt`/`.csv` is a
   microarray; `--format bogus` is accepted. Fix: sniff content; `click.Choice`.
@@ -795,6 +802,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   CRAM or BCF by its magic, a gzipped VCF or FASTA. Anything else is `unknown` (a `.txt` that is not an
   array is no longer read as one). A SAM file is refused with how to make an indexed BAM. `--format` is a
   `click.Choice` (`test_format_detection.py`).
+  _Review fixes (errs19, 2026-12-07):_ (29d3386) an array export whose column header (`rsid chromosome
+  position genotype`) is not a comment was read as HSD, each SNP row a sample. The array check skips one
+  `rsid` header line, and HSD needs more than half its sample lines (a header aside) to have a range and
+  polymorphisms of which more than half parse.
 - [x] **B9** Contig naming differs between adapters _(PG; reviewer-verified)_  
   `vcf.py:19`, `bam.py:18`, `damage.py:272`: three lists; `damage` rejects `NC_012920.1`. Fix: one resolver
   (names plus "the only contig of length 16,569") that raises when nothing matches.
@@ -804,6 +815,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `alignments.find_*_contig`) and the VCF header use it. No match refuses the file, naming it ("no mtDNA
   contig"); a VCF whose header declares no mtDNA contig still has its records matched by name first. The
   test VCF writer gives a contig that is not mtDNA a nuclear length (`test_contig_names.py`).
+  _Review fixes (errs19, 2026-12-07):_ (4386bad) the length fallback let a contig named RSRS (same length,
+  other bases at about 52 positions) be read as rCRS: `RSRS 3594 T>C` gave H2a2a1. A contig named RSRS (any
+  case) is refused when no rCRS contig is there (`refuse_rsrs`); the length fallback is for BAM/CRAM only
+  (checked by M5 when present), a VCF contig needs a known name; a VCF record whose REF differs from rCRS
+  (A/C/G/T only; N and codes not compared) refuses the file (`test_rsrs_contig.py`).
 - [ ] **B10** Errors are swallowed at every layer _(AI, PD, SR; reviewer-verified by reading)_  
   Broad `except` at `cli.py:316, 328, 376, 460, 504, 712`, `bam.py:178, 447`, `vcf.py:235`,
   `microarray.py:103`, `damage.py:294, 341`, `phylotree.py:292, 396`, `hsd.py:262`. A2, A8, A14 and B1 are
@@ -837,6 +853,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (errs19, 2026-12-07):_ done (460a909). A BAM or CRAM whose read groups name one sample
   (`SM`, on one or several groups) is that sample; with no `SM`, or several samples pooled in one file,
   the file name without its suffix is used, as before (`test_bam_sample_id.py`).
+  _Review fixes (errs19, 2026-12-07):_ (b3d46d0) a placeholder SM (`PLACEHOLDER_SAMPLE_NAMES`: empty,
+  `sample`, `SM`, `unknown`, `NA`, any case) is not a name, so such BAMs are named after the file; read groups
+  naming several samples keep the file name and add `POOLED_SAMPLES`.
 - [x] **B12** Raw library errors and no debug switch _(SR; reviewer-verified)_  
   htslib messages reach stderr under `-q`; a list-valued JSON tree gives `'list' object has no attribute
   'get'`; a deep JSON hits the recursion limit; `--top-n -5` is accepted. Fix: validate, translate, add
@@ -848,6 +867,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   catches) and lets an unexpected error through; without it an exception no command handled is one line,
   "unexpected error <Type>: ... (a bug in eveHap; please report it with what evehap --debug prints)",
   exit 1 (documented under exit code 1) (`test_debug_switch.py`).
+  _Review fixes (errs19, 2026-12-07):_ (d111444) output piped into a reader that stops (`| head`) raised
+  BrokenPipeError, reported as a bug: it now ends quietly with exit 141 (128 + SIGPIPE, `EXIT_BROKEN_PIPE`,
+  listed in `classify --help`), stdout pointed at the null device so the exit flush does not raise again.
 - [x] **B13** An HSD insertion anchor out of range drops the sample _(lead; reproduced)_  
   `s 1-16569 ? 73G 16600.1A` prints `Error: Insertion anchor 16600 out of range` and `No samples
   successfully classified`, exit 1. Fix: skip and report the poly, as out-of-range deletions are.
