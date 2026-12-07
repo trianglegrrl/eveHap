@@ -16,7 +16,7 @@ from pathlib import Path
 import pysam
 import pytest
 
-from evehap.core.reported import CONFIDENCE_DECIMALS
+from evehap.core.reported import CONFIDENCE_DECIMALS, HIGH_QUALITY_SCORE
 from tests.truth.bam_writer import write_bam
 from tests.truth.cli import CallRow, classify
 from tests.truth.floors import placements
@@ -154,13 +154,17 @@ def test_a_backed_off_call_says_so(tmp_path, tree_type):
 #: first two printed the lineage's fraction as expected, 0.96 "high", above the best-scoring
 #: node's own score (0.73 for H22, 0.85 for H5a7). The last two have their own branch well
 #: supported and the best node scoring over 0.9: "high" until backed-off calls were capped
-#: at "medium" (0.954 and 0.994).
+#: at "medium" (0.954 and 0.994). Since a VCF is scored with the same 0.5/0.5 formula as
+#: any input (TASKS.md A17), the first two are no longer backed off: H and H5a themselves
+#: score best (0.747 and 0.813), so the same calls are "medium" on their own scores.
 PERTURBED = [
     ("rcrs", "H22", (15326, 16227), (1990, 12727, 14564), "H"),
     ("rsrs", "H5a7", (15175, 750), (1772, 5784, 4896), "H5a"),
     ("rcrs", "B5b3", (2626, 189), (3720, 15054, 4959), "B5b"),
     ("rsrs", "L1c2b2", (12705, 13269), (9453, 10378, 6130), "L1c2b"),
 ]
+#: Of PERTURBED, the calls that are the best-scoring node, not backed off
+BEST_SCORING = ("H22", "H5a7")
 TRANSITIONS = {"A": "G", "G": "A", "C": "T", "T": "C"}
 
 
@@ -180,6 +184,11 @@ def test_a_backed_off_call_is_no_more_certain_than_the_best_scoring_node(
     path = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", perturbed)
     (result,) = json.loads(classify([path], tree_type, ["--output-format", "json"]).stdout)
     assert result["haplogroup"] == call
+    if node in BEST_SCORING:
+        assert "BACKED_OFF" not in result["warnings"]
+        assert 0 < result["confidence"] < HIGH_QUALITY_SCORE
+        assert result["quality"] == "medium"
+        return
     assert "BACKED_OFF" in result["warnings"]
     best = max(score for _, score in result["alternative_haplogroups"])
     # The confidence is reported at the step it is printed in (TASKS.md G13)
