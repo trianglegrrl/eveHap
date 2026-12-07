@@ -781,9 +781,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   CRAM or BCF by its magic, a gzipped VCF or FASTA. Anything else is `unknown` (a `.txt` that is not an
   array is no longer read as one). A SAM file is refused with how to make an indexed BAM. `--format` is a
   `click.Choice` (`test_format_detection.py`).
-- [ ] **B9** Contig naming differs between adapters _(PG; reviewer-verified)_  
+- [x] **B9** Contig naming differs between adapters _(PG; reviewer-verified)_  
   `vcf.py:19`, `bam.py:18`, `damage.py:272`: three lists; `damage` rejects `NC_012920.1`. Fix: one resolver
   (names plus "the only contig of length 16,569") that raises when nothing matches.
+  _Progress (errs19, 2026-12-07):_ done (this commit). `adapters/contigs.py` holds the one list (`chrM`, `MT`,
+  `chrMT`, `M`, `NC_012920.1`, `NC_012920`, `rCRS`) and `mtdna_candidates`: a known name, or else the only
+  contig of 16,569 bp whatever its name (two of that length cannot be told apart). BAM, CRAM, `damage` (through
+  `alignments.find_*_contig`) and the VCF header use it. No match refuses the file, naming it ("no mtDNA
+  contig"); a VCF whose header declares no mtDNA contig still has its records matched by name first. The
+  test VCF writer gives a contig that is not mtDNA a nuclear length (`test_contig_names.py`).
 - [ ] **B10** Errors are swallowed at every layer _(AI, PD, SR; reviewer-verified by reading)_  
   Broad `except` at `cli.py:316, 328, 376, 460, 504, 712`, `bam.py:178, 447`, `vcf.py:235`,
   `microarray.py:103`, `damage.py:294, 341`, `phylotree.py:292, 396`, `hsd.py:262`. A2, A8, A14 and B1 are

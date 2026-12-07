@@ -5,6 +5,7 @@ Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
 import errno
+import os
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -25,6 +26,8 @@ from typing import (
 import pysam
 
 from evehap.adapters.base import InputAdapter, SampleProfile
+from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
+from evehap.adapters.contigs import mtdna_candidates
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.adapters.samples import SelectedSample, describe_error, select_samples
@@ -53,9 +56,9 @@ from evehap.core.roots import rcrs_sequence
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
 
-# Contig names recognised as mtDNA, in order of preference after the requested one.
-# "rCRS" is the contig name in the bundled reference FASTA.
-MTDNA_CONTIGS = ["MT", "chrM", "chrMT", "M", "NC_012920.1", "rCRS"]
+# Contig names recognised as mtDNA, in order of preference after the requested one: the
+# list every reader shares (TASKS.md B9)
+MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
 # How many contig names to quote in an error message
 CONTIGS_SHOWN_IN_ERRORS = 10
@@ -442,7 +445,8 @@ class VCFAdapter(InputAdapter):
         return tuple(dict.fromkeys([self.mt_contig, *MTDNA_CONTIGS]))
 
     def _find_mtdna_contig(self, vcf: pysam.VariantFile) -> Optional[str]:
-        """Find the mtDNA contig name declared in the VCF header.
+        """Find the mtDNA contig name declared in the VCF header: a known name, or else
+        the only contig of rCRS's length (``mtdna_candidates``, TASKS.md B9).
 
         Args:
             vcf: Open VariantFile
@@ -455,12 +459,12 @@ class VCFAdapter(InputAdapter):
             ValueError: If the header declares the mtDNA contig with a length other
                 than rCRS
         """
-        declared = list(vcf.header.contigs.keys())
-        for name in self._mtdna_names():
-            if name in declared:
-                _check_contig_length(name, vcf.header.contigs[name].length)
-                return name
-        return None
+        declared = {str(name): contig.length for name, contig in vcf.header.contigs.items()}
+        candidates = mtdna_candidates(declared, self.mt_contig)
+        if not candidates:
+            return None
+        _check_contig_length(candidates[0], declared[candidates[0]])
+        return candidates[0]
 
     def _mtdna_records(
         self, vcf: pysam.VariantFile, contig: Optional[str]
@@ -502,7 +506,9 @@ class VCFAdapter(InputAdapter):
         declared = list(vcf.header.contigs.keys())
         if not found_mtdna and contig is None and (other_contigs or declared):
             raise ValueError(
-                "No mtDNA records in the VCF. No mtDNA contig in the VCF header either. "
+                f"{os.fsdecode(vcf.filename)}: no mtDNA contig: no record is on an mtDNA "
+                "contig and the header declares none (not by name, and not exactly one "
+                f"{MTDNA_LENGTH:,} bp long). "
                 f"Declared contigs: {declared[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"contigs with records: {other_contigs[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"expected one of {list(self._mtdna_names())}"

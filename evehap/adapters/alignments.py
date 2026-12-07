@@ -22,12 +22,14 @@ from typing import Any, Dict, Iterator, List, Optional
 
 import pysam
 
+from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
+from evehap.adapters.contigs import mtdna_candidates
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
 
-# Common mtDNA contig names to try
-MTDNA_CONTIGS = ["chrM", "MT", "chrMT", "M", "NC_012920.1"]
+# mtDNA contig names to try (one list for every reader, TASKS.md B9)
+MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
 # htslib's reference lookup. While any CRAM is decoded both point at one empty temporary
 # directory: a contig missing from the FASTA is then never downloaded (REF_PATH's default
@@ -96,27 +98,31 @@ TRUNCATED = "truncated"
 
 
 def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
-    """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name.
+    """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name,
+    else the only contig of rCRS's length (``mtdna_candidates``).
 
     Args:
         bam: Open pysam AlignmentFile
         preferred: Contig name to try first
 
     Returns:
-        Contig name, or None if no known mtDNA name is in the header
+        Contig name, or None if no contig of the header can be the mtDNA
     """
-    references = set(bam.references)
-    for contig in ([preferred] if preferred else []) + MTDNA_CONTIGS:
-        if contig in references:
-            return contig
-    return None
+    candidates = mtdna_candidates(_contig_lengths(bam), preferred)
+    return candidates[0] if candidates else None
+
+
+def _contig_lengths(bam: pysam.AlignmentFile) -> Dict[str, Optional[int]]:
+    """Each contig of the header and its length."""
+    return dict(zip(bam.references, bam.lengths, strict=True))
 
 
 def find_rcrs_contig(
     bam: pysam.AlignmentFile, preferred: Optional[str] = None, refuse: bool = True
 ) -> Optional[str]:
     """The mtDNA contig of an open BAM that is rCRS: among ``preferred`` and the known
-    names in the header, in that order, the first that passes ``check_rcrs_contig``.
+    names in the header, in that order (or the only contig of rCRS's length, if none is
+    there: ``mtdna_candidates``), the first that passes ``check_rcrs_contig``.
 
     A header may carry hg19's 16,571-bp ``chrM`` beside an rCRS ``chrMT`` that holds the
     reads; the first known name alone was refused (TASKS.md B16). A candidate that fails
@@ -131,15 +137,13 @@ def find_rcrs_contig(
         refuse: If no candidate is rCRS, raise (True) or return the first (False)
 
     Returns:
-        Contig name, or None if no known mtDNA name is in the header
+        Contig name, or None if no contig of the header can be the mtDNA
 
     Raises:
         ValueError: The first candidate's refusal, if none is rCRS and ``refuse``; the
             refusal of a candidate holding reads, if another is rCRS
     """
-    references = set(bam.references)
-    names = dict.fromkeys(([preferred] if preferred else []) + MTDNA_CONTIGS)
-    candidates = [name for name in names if name in references]
+    candidates = mtdna_candidates(_contig_lengths(bam), preferred)
     refusals = {contig: _refusal(bam, contig) for contig in candidates}
     accepted = [contig for contig in candidates if refusals[contig] is None]
     if not accepted:

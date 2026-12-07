@@ -36,6 +36,7 @@ from evehap.adapters.bam_indels import (
 from evehap.adapters.bam_insertion_evidence import unspanned_anchors
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.consensus import major_base
+from evehap.adapters.contigs import no_mtdna_contig
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.profile import (
@@ -345,7 +346,7 @@ class BAMAdapter(InputAdapter):
             profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
-                raise ValueError(f"Could not find mtDNA contig. Tried: {region}, {MTDNA_CONTIGS}")
+                raise no_mtdna_contig(file_path, list(bam.references))
             ref_lengths = dict(zip(bam.references, bam.lengths, strict=True))
             mt_length = ref_lengths.get(mt_contig, MTDNA_LENGTH)
             ref_seq = self._get_reference_sequence(bam, mt_contig, mt_length)
