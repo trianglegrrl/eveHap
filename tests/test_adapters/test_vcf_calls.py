@@ -276,3 +276,27 @@ def test_split_multiallelic_site_calls_the_alt_with_gt_1(tmp_path):
     profile = _profile(tmp_path, records)
     assert profile.get_allele(POS) == "T"
     assert profile.metadata["vcf_conflicting_positions"] == 0
+
+
+@pytest.mark.parametrize(
+    "mnp, snp",
+    [
+        # 1000 Genomes phase 3 chrMT writes overlapping records: a sample with 16189C
+        # alone is GT 0 at the 16183 MNP that also changes 16189
+        (VcfRecord(16183, "ACCCCCT", "CCCCCCC", ("0",)), VcfRecord(16189, "T", "C", ("1",))),
+        (VcfRecord(63, "TC", "CT", ("0",)), VcfRecord(64, "C", "T", ("1",))),
+    ],
+)
+def test_reference_call_at_an_overlapping_mnp_does_not_refuse_one_of_its_bases(tmp_path, mnp, snp):
+    """A GT 0 record for a multi-base ALT says the sample lacks that haplotype, not
+    each of its bases: an SNP called by its own record is kept."""
+    profile = _profile(tmp_path, [mnp, snp])
+    assert profile.get_allele(snp.pos) == snp.alt
+    assert profile.metadata["vcf_conflicting_positions"] == 0
+
+
+def test_reference_and_alt_records_for_one_mnp_conflict(tmp_path):
+    records = [VcfRecord(63, "TC", "CT", ("0",)), VcfRecord(63, "TC", "CT", ("1",))]
+    profile = _profile(tmp_path, records)
+    assert {63, 64} <= profile.unobserved_positions
+    assert profile.metadata["vcf_conflicting_positions"] == 2

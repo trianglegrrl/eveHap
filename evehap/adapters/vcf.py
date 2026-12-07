@@ -14,6 +14,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Dict,
+    FrozenSet,
     Iterator,
     List,
     NamedTuple,
@@ -96,7 +97,9 @@ class _SampleState:
     index: int
     profile: AlleleProfile
     variant_positions: Dict[int, List[AlleleObservation]] = field(default_factory=dict)
-    refused: Dict[int, Set[str]] = field(default_factory=dict)
+    #: The ALTs of the sample's GT 0 records, each as the (position, allele) pairs it
+    #: would call
+    refused: Set[FrozenSet[Tuple[int, str]]] = field(default_factory=set)
     called: int = 0
     error: Optional[str] = None
     #: The first FORMAT DP of the sample that is not a depth, which is not used, as the
@@ -372,19 +375,26 @@ class VCFAdapter(InputAdapter):
     def _finish(self, state: _SampleState, caller: str, filtered: int, out_of_range: int) -> None:
         """Add the sample's merged calls to its profile, with the record counts.
 
-        A position where called records name different alleles is unobserved.
+        A position where called records name different alleles is unobserved, and so
+        are the positions of an ALT that a GT 0 record refuses and other records call
+        in full.
         """
         profile = state.profile
         profile.metadata["vcf_caller"] = caller
-        conflicting = 0
         called_at: Dict[int, AlleleObservation] = {}
+        unmerged = set()
         for position, observations in state.variant_positions.items():
             merged = _merge(observations)
-            if merged is None or merged.major_allele in state.refused.get(position, ()):
-                conflicting += 1
-                profile.mark_unobserved(position)
+            if merged is None:
+                unmerged.add(position)
             else:
                 called_at[position] = merged
+        refused = _refused_positions(called_at, state.refused)
+        for position in refused:
+            del called_at[position]
+        for position in unmerged | refused:
+            profile.mark_unobserved(position)
+        conflicting = len(unmerged | refused)
         # Deletions at their 3'-most placement, where the tree's are compared
         placed = right_align_deleted(
             called_at, rcrs_sequence(), True, frozenset(profile.unobserved_positions)
@@ -409,10 +419,10 @@ class VCFAdapter(InputAdapter):
         caller: str,
         profile: AlleleProfile,
         variant_positions: Dict[int, List[AlleleObservation]],
-        refused: Dict[int, Set[str]],
+        refused: Set[FrozenSet[Tuple[int, str]]],
     ) -> bool:
         """Apply one record's call for the sample to the profile and variant positions;
-        a reference call adds the record's ALT to the alleles ``refused`` at its positions.
+        a reference call adds each of the record's ALTs to ``refused``, whole.
 
         Returns:
             False if the sample's genotype is missing (``.`` or ``./.``), else True
@@ -449,15 +459,19 @@ class VCFAdapter(InputAdapter):
             elif insertion is not None:
                 profile.add_unknown_insertion(*insertion)
         else:
-            # GT 0: the sample does not carry this record's ALT. Kept so that another
-            # record calling that same ALT disagrees with it (TASKS.md A23); a record
+            # GT 0: the sample does not carry this record's ALT. Kept so that other
+            # records calling that same ALT disagree with it (TASKS.md A23); a record
             # calling another ALT does not, because a split multi-allelic site
-            # (bcftools norm -m-) writes GT 0 in the records of the other ALTs
+            # (bcftools norm -m-) writes GT 0 in the records of the other ALTs. An ALT
+            # of several bases is refused whole, not base by base: overlapping records
+            # (1000 Genomes chrMT) give GT 0 at an MNP such as 16183 ACCCCCT>CCCCCCC to
+            # a sample whose own 16189 T>C record is GT 1
             for alt in record.alts or ():
-                for obs in allele_observations(
+                observations = allele_observations(
                     record.pos, ref, alt, call.fraction, None, None, self.format_name
-                ):
-                    refused.setdefault(obs.position, set()).add(obs.major_allele)
+                )
+                if observations:
+                    refused.add(frozenset((o.position, o.major_allele) for o in observations))
         return True
 
     def _mtdna_names(self) -> Tuple[str, ...]:
@@ -738,6 +752,18 @@ def _keep_called(
             profile.mark_unobserved(obs.position)
         else:
             variant_positions.setdefault(obs.position, []).append(obs)
+
+
+def _refused_positions(
+    called_at: Dict[int, AlleleObservation], refused: Set[FrozenSet[Tuple[int, str]]]
+) -> Set[int]:
+    """The positions of every refused ALT whose every (position, allele) is called."""
+    return {
+        position
+        for alt in refused
+        if all(p in called_at and called_at[p].major_allele == a for p, a in alt)
+        for position, _ in alt
+    }
 
 
 def _ref_span(record: pysam.VariantRecord) -> range:
