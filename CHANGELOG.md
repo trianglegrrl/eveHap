@@ -70,6 +70,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Changed
 
+- `CITATION.cff` names the maintainer, has the version and drops a DOI that returned 404 (the archive DOI
+  comes with the release).
 - **The licence is MIT**, from the PolyForm Noncommercial License 1.0.0 of 0.1.1 and 0.1.2 (those releases stay
   under it). `LICENSE` names the copyright holder; the package metadata declares `License-Expression: MIT`.
   Building needs setuptools 77 or newer.

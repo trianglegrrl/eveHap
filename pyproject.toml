@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE", "evehap/data/NOTICE"]
 requires-python = ">=3.10"
 authors = [
-    {name = "eveHap Authors"}
+    {name = "Alaina Hardie"}
 ]
 keywords = ["mtdna", "haplogroup", "genetics", "phylogenetics", "ancient-dna"]
 classifiers = [

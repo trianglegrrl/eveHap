@@ -1286,9 +1286,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (a-pkg17):_ done. `__version__` is 1.0.0. The two validation scripts (0.1.0 hard-coded) now import it; the Nextflow
   manifest says 1.0.0 and a test pins it to `__version__`. Tests in `test_packaging.py` compare `--version`, `evehap version`, the
   installed metadata (when made from this checkout), the manifest and the validation scripts. L2's CITATION.cff test follows.
-- [ ] **L2** `CITATION.cff` _(SR, AI; reviewer-verified)_  
+- [x] **L2** `CITATION.cff` _(SR, AI; reviewer-verified)_  
   Says MIT, cites a DOI that returns 404, has no version or date, and names no person. `pyproject.toml`
   has "eveHap Authors". Needs a named maintainer.
+  _Progress (a-pkg17):_ done, apart from the DOI and release date. `CITATION.cff` validates (`cffconvert --validate`, schema 1.2.0), names Alaina Hardie,
+  says MIT, has `version: "1.0.0"` (a test pins it to `__version__`), and no DOI: the Zenodo DOI is not reserved, so a TODO comment
+  says C5 adds `doi` and `date-released`. `pyproject.toml` authors name her too (no email).
 - [x] **L3** Relicense to MIT _(owner decision; SR for the conditions)_  
   After E1. `LICENSE` today has no Required Notice line, so it names no licensor. Use an SPDX expression
   and `license-files`; setuptools drops the old form on 2027-02-18.

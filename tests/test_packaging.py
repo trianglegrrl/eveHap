@@ -139,3 +139,35 @@ def test_validation_scripts_do_not_hard_code_a_version(script: str) -> None:
     text = _source_file("validation", script).read_text()
     assert re.search(r"""evehap_version\W+["']\d""", text) is None
     assert re.search(r"""evehap_version[^\n]*=\s*["']\d""", text) is None
+
+
+# --- TASKS.md L2: CITATION.cff ---
+
+
+def _citation() -> dict:
+    yaml = pytest.importorskip("yaml")
+    return yaml.safe_load(_source_file("CITATION.cff").read_text(encoding="utf-8"))
+
+
+def test_citation_version_is_the_package_version() -> None:
+    assert str(_citation()["version"]) == evehap.__version__
+
+
+def test_citation_says_mit_and_names_a_person() -> None:
+    citation = _citation()
+    assert citation["license"] == "MIT"
+    assert citation["authors"], "CITATION.cff names no author"
+    for author in citation["authors"]:
+        assert "family-names" in author and "given-names" in author, author
+
+
+def test_citation_has_no_unregistered_doi() -> None:
+    """The Zenodo DOI is not reserved yet (TASKS.md C5 adds it); the old one returned 404."""
+    assert "doi" not in _citation()
+    assert "10.5281/zenodo.18305868" not in _source_file("CITATION.cff").read_text()
+
+
+def test_citation_dates_are_iso_dates_when_present() -> None:
+    released = _citation().get("date-released")
+    if released is not None:
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(released))
