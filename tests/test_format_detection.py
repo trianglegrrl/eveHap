@@ -118,3 +118,21 @@ def test_the_review_array_file_is_classified_as_one_sample(tmp_path: Path) -> No
     path = _write(tmp_path / "array.txt", ARRAY_WITH_HEADER)
     result = CliRunner().invoke(main, ["classify", path, "-q"])
     assert len(result.stdout.splitlines()) == 2, result.stdout  # header and one row
+
+
+# Final review of B8: the HSD check took one polymorphism per tab column and a range
+# with ";" only, but the reader also splits a column on spaces ("73G 263G 315.1C") and a
+# range on ",", ";" and spaces ("16024-16569, 1-576").
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "S1\t1-16569\t?\t73G 263G 315.1C\n",
+        "S1\t16024-16569, 1-576\t?\t16519C\t73G\n",
+        "S1\t16024-16569 1-576\t?\t16519C 73G 263G\n",
+    ],
+    ids=["spaces-in-a-column", "comma-range", "space-range"],
+)
+def test_hsd_lines_as_the_reader_reads_them_are_hsd(tmp_path: Path, line: str) -> None:
+    assert detect_format(_write(tmp_path / "samples.txt", line * 3)) == "hsd"

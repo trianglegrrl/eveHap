@@ -8,12 +8,11 @@ format, a consumer array export is ``microarray``, and anything else is ``unknow
 """
 
 import gzip
-import re
 import zlib
 from pathlib import Path
 from typing import Optional
 
-from evehap.adapters.hsd import parse_polymorphism
+from evehap.adapters.hsd import parse_polymorphism, parse_range
 from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.errors import InputError
 
@@ -43,8 +42,8 @@ SAM_HEADER_TAGS = ("@HD\t", "@SQ\t", "@RG\t", "@PG\t", "@CO\t")
 SNIFF_LINES = 20
 #: Index of an HSD line's first polymorphism (after id, range and haplogroup)
 HSD_POLYS_FROM = 3
-#: An HSD line's second field: a range of positions, or several joined by ``;``
-HSD_RANGE = re.compile(r"^\d+(-\d+)?(;\s*\d+(-\d+)?)*;?$")
+#: An HSD range column that says the range is not known (the reader's HSD_NO_RANGE)
+UNKNOWN_HSD_RANGE = "?"
 
 
 def detect_format(file_path: str) -> str:
@@ -145,9 +144,16 @@ def _looks_like_hsd(text: str) -> bool:
 
 
 def _hsd_range(line: str) -> bool:
-    """Whether a line's second tab-separated field is an HSD range."""
+    """Whether a line's second tab-separated field is an HSD range as the reader reads
+    it (``parse_range``: segments separated by ``;``, ``,`` or spaces), or ``?``."""
     fields = line.split("\t")
-    return len(fields) >= 2 and HSD_RANGE.match(fields[1].strip()) is not None
+    if len(fields) < 2:
+        return False
+    try:
+        positions = parse_range(fields[1])
+    except InputError:
+        return False
+    return positions is not None or fields[1].strip() == UNKNOWN_HSD_RANGE
 
 
 def _is_hsd_line(line: str) -> bool:
@@ -155,8 +161,9 @@ def _is_hsd_line(line: str) -> bool:
     polymorphisms (the fields after the haplogroup) parse."""
     if not _hsd_range(line):
         return False
-    polys = [token for token in line.split("\t")[HSD_POLYS_FROM:] if token.strip()]
-    readable = sum(_parses(token.strip()) for token in polys)
+    # A column may hold several, separated by spaces, as the reader splits them
+    polys = [token for column in line.split("\t")[HSD_POLYS_FROM:] for token in column.split()]
+    readable = sum(_parses(token) for token in polys)
     return not polys or readable * 2 > len(polys)
 
 
