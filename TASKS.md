@@ -382,6 +382,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ a two-base genotype (23andMe `AG`, AncestryDNA `A/G`) is a heteroplasmic site, unobserved
   (d564d11); it was resolved alphabetically to one base.
   _Note (reviewer, round 2):_ half-calls (`A-`, `AN`, `G`/`0`) are read as the one base with no warning.
+  _Decided (2026-12-07):_ consumer arrays are checked on Razorback, where the owner's real 23andMe and AncestryDNA exports
+  are. Only a summary (haplogroup, counts, warnings) leaves it; the files and genotypes never go to the VM or
+  into the repository (the decisions block "Made by the owner on 2026-12-07").
 - [x] **A13** Deletions are lost outside PhyloTree placement, and BAM never sees indels _(PG, PD, PR; reviewer-verified)_  
   `vcf.py:213-223`, `fasta.py:229-248`, `hsd.py:245-260`, `bam.py:334-345`: a left-aligned VCF or a FASTA
   puts the 9-bp deletion at 8271-8280 and B4 is called `R+16189 high`. `count_coverage` ignores CIGAR `D`
@@ -442,6 +445,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   resting only on hotspot states is never "high" (09ec227). Left: loading the weights that match the loaded tree
   (`Classifier(phylotree)` still takes the bundled weights unless told otherwise), and an error when the weights
   file is missing (`load_mutation_weights` still returns `{}`).
+  _Decided (2026-12-07):_ the scoring fix follows the owner's list in the decisions block "Made by the owner on 2026-12-07": A17's literal fixes,
+  remeasured on the VM, and a call supported only by hotspot states (on 20 or more branches) is never "high",
+  instead of the rec20 rule.
 - [x] **A18** No check that the input is in rCRS coordinates _(PG, PD; reviewer-verified)_  
   `bam.py:136-141`, `vcf.py:306-327`: an hg19 `chrM` BAM (NC_001807, 16,571 bp) is classified in shifted
   coordinates: truth `L3e2b1a1`, called `H2a2a1e`, "11,574 variants", no warning. Fix: check `@SQ LN` and
@@ -496,6 +502,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`test_indel_placement.py`). Left: L2b3a*2 on the rCRS tree, whose insertion is stored past its own 15945T in
   the tree and in samples, so FASTA calls L2b3a (a strict expected failure,
   `test_tree_spellings_round_trip.py`, `MOVED_PAST_ITS_OWN_STATE`).
+  _Decided (2026-12-07):_ the BAM indel thresholds are accepted as they are: a 15% read share for a minor allele, reads under 50
+  bases not used to set an indel's region, and a read starting inside a run not counted toward its length
+  (the decisions block "Made by the owner on 2026-12-07").
 - [x] **A22** The depth bonus counts polys the profile cannot evaluate _(lead; found in A11/A13 work)_  
   `classifier.py` adds 0.00001 per path mutation, including unscored `.X` insertions and insertions on BAM
   or array input. A child defined only by those ties its parent on evidence and wins on depth: U5a2b (both
@@ -539,6 +548,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   is refused below an ancestor branch the sample is off (a30r10, cda8a0b). On the simulated sets (70,400
   samples, both trees) wrong calls fell from 1,308 to 201 after gap2, nearly all in BAM below 2x, then to 156
   with a30r10. The "damage signal that does not depend on the flag" option was not taken.
+  _Decided (2026-12-07):_ settled by gap2: for BAM input a node whose parent branch is wholly unobserved needs at least 2 strong
+  states of its own (the decisions block "Made by the owner on 2026-12-07"). No damage signal independent of the flag was added.
 - [x] **A26** Decide whether the root is a call _(a-backoff; owner decision)_  
   A sample with too little evidence for any branch below the root is reported as the root (mt-MRCA on the
   rCRS tree, mtMRCA on the RSRS tree): e.g. 323 of 400 on the reviewer's 30-probe chip (rCRS tree), 51
@@ -623,6 +634,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   state, at a change a later branch on the path undoes, or on the root's branch refuses nothing. rCRS with
   5459T is no longer D4a1g, nor rCRS with 73G H3+73. Wrong calls fell from 201 to 156 for 122 exact calls,
   none on complete data.
+  _Decided (2026-12-07):_ the rule above is replaced by a30r10: refuse a node below an ancestor branch with no support and a
+  conflict, counting conflicts only at states on fewer than 10 branches (the decisions block "Made by the owner on 2026-12-07").
 - [x] **A31** Confirm the damage-like cut-off and the mask width _(review round 2; owner decision)_  
   A one-read C>T/G>A change is weak within 10 bases of a read end (`MAX_DAMAGE_LIKE_END_DISTANCE`, see A1
   round 2). 5 bases gave more exact calls (1,850 against 1,775) for 2 more wrong (20 against 18); the
@@ -867,12 +880,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   1000 Genomes against Haplogrep3, AADR ancient samples, HGDP BAMs. Data is on razorback under
   `/home/a/mtdna_poc/`; reviewers could not copy it, so no real-data figure exists yet. State that
   agreement with Haplogrep3 on the same tree and weights is concordance, not accuracy (PR P1-4).
+  _Decided (2026-12-07):_ validation runs on fresh public downloads on the popmix-fast VM, with source URLs and checksums
+  recorded, not on the Razorback copies this task names (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **C4** Commit the truth simulation as a regression suite _(PG, PR, PD, AI)_  
   Samples built from the bundled trees, per tree and per adapter, with the degradation grid (breadth,
   depth, error, damage). Reviewer scripts in the scratchpad are a starting point. See K1.
 - [ ] **C5** Archive the validation record on Zenodo with a DOI _(SR, AI)_  
   The cited `10.5281/zenodo.18305868` is not registered. Reserve the DOI in the draft that will be
   published.
+  _Decided (2026-12-07):_ archiving on Zenodo waits for the owner's go-ahead, with the push, the tag, the release and the
+  bioconda update (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **C6** `.github/workflows/validation.yml` cannot validate _(SR, AI; reviewer-verified)_  
   Download step commented out, last step an unconditional `echo`, Haplogrep3 fetched without a checksum,
   workflow inputs interpolated into `run:`. Make it real or delete it.
@@ -910,6 +927,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `genepi/phylotree-rsrs-17` (`1b6e677`), both MIT; their copyright notice must ship and does not. Add
   `evehap/data/NOTICE` with sources, commits, sha256 and citations; print them in `evehap version`. Needed
   under the current licence too.
+  _Decided (2026-12-07):_ still before 1.0.0, because L3's relicense to MIT needs the notices first, although E moves to 1.x
+  otherwise (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **E2** `evehap download` has no pinning, no checksums and exits 0 on failure _(SR, PD, AI; reviewer-verified)_  
   `cli.py:52-85, 492-505, 676-727`: an HTML error page is saved as `rCRS.fasta` and kept; a missing
   Content-Length aborts; a trickling server holds it open; mitoLeaf is an unversioned "latest";
@@ -919,6 +938,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   temporary file, a deadline covers the whole request, and the size and encoding are checked as it streams (b2e31c2
   and the B10 commits). Left: immutable URLs with a sha256 and size (nothing is pinned; mitoLeaf is still the
   latest), and `--check-updates` offline was not rechecked.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E3** Strip and normalise node names at load _(PD, PG; reviewer-verified)_  
   214 RSRS names end in a space (`'L3b1a+152C! '`); some carry typographic quotes (`M4’’67`).
   _Progress:_ done (e89f859); `Phylotree.get_haplogroup` now applies the same normalisation to its
@@ -927,14 +947,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **E4** One copy of the data, inside the package _(SR, AI; reviewer-verified)_  
   `data/` (6.9 MB) duplicates `evehap/data/`; `tree.xml` equals `tree-rcrs.xml`; three copies of rCRS under
   different contig names; an orphan `RSRS.fasta.fai`. Remove root `data/`; move test-only files to `tests/`.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **E5** Bundle Haplogrep's `rules.csv` and hotspot list _(PG)_  
   Needed by A13 and A20; both ship with the MIT upstream trees.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
   Build 17 names are what AADR and the literature use. FU 1.2 dates from 2021; Mitotree and mitoLeaf are
   newer.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **E7** Test-fixture provenance _(SR)_  
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at
   0.54%; L0 and L3e1 load silently as RSRS. Fix: `--root rcrs|rsrs|FASTA`, and a minimum-count rule before
@@ -942,16 +966,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ a tree with no node equal to the RSRS now warns `ROOT_ASSUMED` on every result the back-off
   decides, a placed call or `NO_SUPPORTED_NODE` (ac015b1; wording 89be1e1);
   the `--root` override is still open.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## F. Performance
 
 - [ ] **F1** FASTA alignment path: 5.7 s and 773 MB for a 1-bp length difference _(PD; reviewer-verified)_  
   Any sequence not exactly 16,569 bp takes it. Use a banded aligner (`edlib`/`parasail`).
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
   A 16,569-bp FASTA with N runs takes the alignment path (2-5 s each, F1) instead of the direct
   comparison. Treat `N` (and other ambiguity codes, B4) as missing before deciding to align.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting
 
@@ -981,6 +1009,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (ticks15, 2026-12-07):_ the warning split (0188d07): an IUPAC code in FASTA or HSD raises `AMBIGUOUS_BASE`; `HETEROPLASMY` is
   kept for reads that disagree and a VCF or array genotype with two alleles (5641095). Left: a minimum depth and
   minor-allele read count before `HETEROPLASMY` is raised, and the count of such sites in the output (G11).
+  _Decided (2026-12-07):_ the warnings are split: `AMBIGUOUS_BASE` for an IUPAC code in FASTA or HSD, `HETEROPLASMY` for a VCF 0/1
+  genotype and reads that disagree (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **G5** Record provenance in the output _(SR, PG)_  
   Input path, eveHap version, tree name, version and sha256, reference, parameters: in JSON and as TSV
   comment lines.
@@ -1068,15 +1098,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **H2** A likelihood-based clade posterior, calibrated on the simulation _(PR)_
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **H6** Single-stranded library option for damage _(PG)_  
   _Progress (a-damage2):_ done (1827c87): `--library-type double-stranded|single-stranded` on `damage`
   and on `classify` (with `--damage-filter` only, else exit 2; BAM/CRAM only). Single-stranded: C>T
@@ -1122,12 +1157,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   counted a read-end base", true for any number of models; tested on both shapes and both models.
 - [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## I. Structure
 
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I2** Delete dead and stubbed code _(AI, PD; reviewer-verified with `vulture`)_  
   `core/reference.py` (179 lines, no callers), `score_with_pruning` (116), `output/report.py`,
   `FASTQAdapter` (raises `NotImplementedError`, exported), `RCRS_REFERENCE`, `Mutation.weight`,
@@ -1135,21 +1172,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Also unreachable after A7/A19/A20: `BAMAdapter(filter_read_ends, read_end_length, adaptive_quality)`,
   `DamageStats` on `HaplogroupResult.damage_stats` (never set), `DamageFilter.min_damage_rate`, and
   `Phylotree.hotspots` / `is_hotspot` (positions; `hotspot_polys` replaces them).
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I4** File and function size; immutability _(AI)_  
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I5** Name or cite every constant _(AI, PR)_  
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
   `profile.source_format == VCF_FORMAT` picks `NO_CALLED_RECORDS` over `NO_DATA`; the property that
   matters is `not profile.coverage_is_measured`.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I7** `copy_with` shares `AlleleObservation` objects between the copy and the original _(a-damage2; by reading)_  
   `profile.py` `copy_with` copies each container shallowly; the observations (mutable dataclasses with
   an `alleles` dict) are the same objects in both profiles, while the docstring says changing the copy
   leaves the original as it was. Nothing mutates them today. Fix: freeze `AlleleObservation`, or say so.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **I8** `cli.py` is over 800 lines _(a-adapter)_  
   914 lines after the damage report moved to `output/damage_report.py`; `classify` and the download
   helpers could move out the same way.
@@ -1171,6 +1214,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   checked in `make_polarity`; pysam references/lengths; count_coverage's 4 arrays; a site's 4 counts;
   Biopython's two block lists; the two read ends; VCF alleles and their fractions, built at
   `len(alleles)`), False for 2 (the spine's consecutive pairs; REF and an allele of another length).
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **I10** The remaining no-call results are built by mutation _(a-root-fix2; by reading)_  
   `classifier._no_call` extends the warnings of a fresh result, and `Classifier.classify` sets
   `damage_filtered` and `damage_masked_bases` on every result after it is built. The back-off's NA row is
@@ -1195,14 +1239,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `test_cli.py` bodies of `pass`; `>= 0` and `isinstance` assertions; 20 skips and all 30 integration tests
   need `/home/a/...`; `test_bam.py:223` looks in a directory that does not exist; `conftest.py:90` names a
   `.txt` that is a `.yaml`.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **K3** Test the built wheel, not the checkout _(SR, PD, PG, AI)_  
   A CI job that installs the wheel in a clean, read-only environment and runs the truth test from outside
   the repo. Would have caught B1 and B2.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **K4** One pytest configuration _(PD, AI, SR)_  
   `pytest.ini` overrides `[tool.pytest.ini_options]` and they disagree.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **K5** Equivalence tests _(PD)_  
   Same sample across formats, CLI against API, TSV against JSON, single against multi-sample, and the
   exit-code table.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
@@ -1213,6 +1261,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   black disagree. Pick one formatter.
   _Progress (ticks15, 2026-12-07):_ `ruff` is clean on `tests/` and CI lints it (4b0ff61). Left: `scripts/` and `validation/` are not
   linted, the `mypy` errors through `adapters/bam.py:135`, and the choice of one formatter.
+  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **K7** The left-aligned VCF writer can shift a deletion across the sample's own SNP _(lead; found in A1 work)_  
   `tests/truth/writers.left_aligned_deletion` moves a deletion left past a neighbouring substitution of the
   same sample, so the file is not the node: L0d2b1b (both trees), L1c1c*1 and L1c2b2*2 (rcrs) are called
@@ -1233,6 +1282,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **L3** Relicense to MIT _(owner decision; SR for the conditions)_  
   After E1. `LICENSE` today has no Required Notice line, so it names no licensor. Use an SPDX expression
   and `license-files`; setuptools drops the old form on 2027-02-18.
+  _Decided (2026-12-07):_ 1.0.0 is relicensed to MIT, after E1 ships the upstream notices (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **L4** Dependencies and Python versions _(SR, AI, PD; reviewer-verified)_  
   `requirements.txt` lists pyfaidx, numpy and pandas (none imported) and omits biopython; the `validation`
   extra lacks pyyaml; `requires-python >=3.8` is past end of life; 3.13 and 3.14 pass and are not declared.
@@ -1277,6 +1327,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   SHA (checkout v4.4.0, setup-python v5.6.0, upload-artifact v4.6.2, download-artifact v4.3.0,
   gh-action-pypi-publish v1.14.3); `id-token: write` only on publish. YAML parsed and actionlint clean;
   still never run on GitHub. The pip-installed tools (build, twine, ruff, black, mypy) stay unpinned.
+  _Decided (2026-12-07):_ the owner added the PyPI trusted publisher (release.yml, environment `pypi`); the failed v0.1.2 release run
+  was rerun and uploaded the wheel and sdist with provenance (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **L8** CHANGELOG _(handoff)_
   _Note (a-py310):_ there is no CHANGELOG yet. Its first entry must say 1.0.0 requires Python 3.10 or
   newer and click 8.2 (was 3.8 and click 8.0).
@@ -1306,9 +1358,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **L12** History rewrite and identities _(owner decision; SR P2-7)_  
   Two author identities, one a work address. Rewrite and force-push with the release only, with the
   owner's explicit go-ahead; add `.mailmap`. Note there is no `v0.1.0` tag for the yanked release.
+  _Decided (2026-12-07):_ a `.mailmap` only, with no history rewrite and no force-push. Published commits and the tags PyPI was
+  built from stay as they are, so this task's rewrite is not done (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **L13** Consider yanking or superseding 0.1.1 _(lead; follows from B1)_  
   The released wheel and bioconda package give wrong BAM calls at "high" quality. Decided: publish a 0.1.2 with the B1 fix
   alone, from a `hotfix-0.1.2` branch off `v0.1.1`.
+  _Decided (2026-12-07):_ 0.1.2 is published, which is the supersede this task chose (the decisions block "Made by the owner on 2026-12-07").
 
 ## Not covered by any reviewer
 
