@@ -46,7 +46,8 @@ def _default_weights_path() -> Optional[str]:
 
 
 def _read_weights(path: Path) -> Dict[str, float]:
-    """Each mutation's first weight. A back mutation (``X!``) is its own key: it does not
+    """Each mutation's weight: the first weight column of its line, or of its last line if
+    it has several. A back mutation (``X!``) is its own key: it does not
     overwrite its forward mutation's weight (``X``, TASKS.md A17), but gives ``X`` its
     weight when ``X`` has no line of its own (the RSRS tree's file lists 152C! and 146C!
     only). A line without a weight, or whose weight is not a number, is skipped, as are

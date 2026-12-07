@@ -73,6 +73,12 @@ def test_a_back_mutation_weighs_its_forward_mutation_only_when_that_has_no_line(
     assert weights == {"152C": 1.0, "152C!": 1.0, "195C": 1.9, "195C!": 5.4}
 
 
+def test_a_mutation_listed_twice_has_its_last_line_s_weight(tmp_path):
+    path = tmp_path / "weights.txt"
+    path.write_text("152C\t1.0\t9\n152C\t2.0\t9\n")
+    assert load_mutation_weights(str(path)) == {"152C": 2.0}
+
+
 def test_152c_weighs_1_on_the_rsrs_tree():
     weights = load_mutation_weights(str(TREE_TYPES["rsrs"]["weights"]))
     assert weights["152C"] == 1.0
