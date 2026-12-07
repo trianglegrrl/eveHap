@@ -17,7 +17,7 @@ from __future__ import annotations
 import random
 import tracemalloc
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
 import pysam
@@ -254,6 +254,64 @@ def test_regions_overlapping_only_where_widened_are_read_apart_if_more_reads_spa
     assert _merged(widened, lambda _: False, core.__getitem__, spans.__getitem__) == (read, [])
     joined = ([(8270, 8304)], [])
     assert _merged(widened, lambda _: True, core.__getitem__, spans.__getitem__) == joined
+
+
+def _few_span_joined(region: tuple) -> int:
+    """1 read spans a joined region (100-120 or wider), 50 span any other."""
+    return 1 if region[0] == 100 and region[1] >= 120 else 50
+
+
+def test_regions_overlapping_only_where_widened_are_one_if_no_wider_than_the_cap() -> None:
+    """Joined no wider than MAX_REGION_WIDTH (100-120), regions overlapping only where
+    widened are read as one however few reads span them, as near regions are."""
+    widened = [(100, 110), (108, 120)]
+    core = {(100, 110): (100, 105), (108, 120): (112, 118)}
+    assert _merged(widened, lambda _: False, core.__getitem__, _few_span_joined) == (
+        [(100, 120)],
+        [],
+    )
+
+
+def test_a_region_joining_a_group_grows_the_group_s_core() -> None:
+    """Three regions: the first two (100-110, 108-118) join, no wider than the cap; the
+    third (115-135) overlaps the second's core (108-118) at 117-118, so it cannot be
+    read apart from the group however few reads span it: the group's core reaches the
+    second's end, not only the first's (105)."""
+    widened = [(100, 110), (108, 118), (115, 135)]
+    core = {(100, 110): (100, 105), (108, 118): (108, 118), (115, 135): (117, 130)}
+    assert _merged(widened, lambda _: False, core.__getitem__, _few_span_joined) == (
+        [(100, 135)],
+        [],
+    )
+
+
+def test_the_core_of_a_region_several_indels_are_widened_to_is_all_of_theirs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """992d and 992-993d (rCRS 992 T, then AAAAAA at 993-998) are both widened across the
+    run to 991-999; their own regions are 991-993 and 991-994. The region's core, by
+    which overlapping regions are read apart (``_merged``), is both: 991-994, whichever
+    indel is seen last (992d here, its reads starting later)."""
+
+    def deleted(start: int, size: int) -> tuple[int, list[tuple[int, int]], str]:
+        ref = rcrs_sequence()
+        before, after = 991 - start, 80 - (991 - start)
+        cigar = [(0, before), (2, size), (0, after)]
+        return start, cigar, ref[start:991] + ref[991 + size : 991 + size + after]
+
+    reads = [deleted(s, 2) for s in range(940, 950)] + [deleted(s, 1) for s in range(950, 960)]
+    cores: dict[tuple[int, int], tuple[int, int]] = {}
+
+    def merged(regions: Iterable, spanned: Callable, core: Callable, spans: Callable) -> tuple:
+        regions = list(regions)
+        cores.update((region, core(region)) for region in regions)
+        return _merged(regions, spanned, core, spans)
+
+    monkeypatch.setattr("evehap.adapters.bam_indels._merged", merged)
+    with pysam.AlignmentFile(_manual(tmp_path / "s.bam", reads)) as bam:
+        found = indel_regions(bam, "chrM", 16569, ReadFilters(lambda _: True, 0))
+    assert found[4] == [("-", 993, "TA"), ("-", 992, "T")]
+    assert cores == {(991, 999): (991, 994)}
 
 
 def test_one_read_of_those_that_can_tell_is_evidence_at_low_depth(tmp_path: Path) -> None:
