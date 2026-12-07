@@ -39,6 +39,7 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     not_a_file,
     refuse_sample_id,
 )
+from evehap.notice import bundled_sources
 from evehap.output import damage_report
 from evehap.output.output_path import check_output_path, write_output
 from evehap.output.result import (
@@ -686,6 +687,12 @@ def version() -> None:
         click.echo(f"    ✓ --reference rcrs  ({BUNDLED_REFERENCE.name}, {size_kb:.1f} KB)")
     else:
         click.echo("    ✗ --reference rcrs  (not found)")
+
+    click.echo("\n  Sources (full notices: evehap/data/NOTICE):")
+    for source in bundled_sources():
+        click.echo(
+            f"    Source: {source.file}  {source.source}  ({source.short_commit}; {source.short_licence})"
+        )
 
     click.echo("\nDownloadable resources:")
     for name, info in DOWNLOAD_RESOURCES.items():

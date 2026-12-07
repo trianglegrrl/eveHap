@@ -923,11 +923,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## E. Reference data
 
-- [ ] **E1** Ship the upstream notices and record provenance _(SR; reviewer-verified)_  
+- [x] **E1** Ship the upstream notices and record provenance _(SR; reviewer-verified)_  
   Trees and weights are byte-identical to `genepi/phylotree-fu-rcrs` (commit `75fde97`) and
   `genepi/phylotree-rsrs-17` (`1b6e677`), both MIT; their copyright notice must ship and does not. Add
   `evehap/data/NOTICE` with sources, commits, sha256 and citations; print them in `evehap version`. Needed
   under the current licence too.
+  _Progress (a-lic16):_ done. `evehap/data/NOTICE` carries the upstream MIT notice ("Copyright (c) 2022 Institute of Genetic
+  Epidemiology", identical in both repositories) and a record for each bundled file: source, commit, sha256, licence,
+  citation. Trees and weights re-verified byte-identical at the two commits. `rCRS.fasta` has the same sequence as
+  NC_012920.1 and the upstream `rcrs.fasta` but is not byte-identical (CRLF), and where this copy came from is not
+  recorded; NOTICE says so. `evehap version` prints one source line per file; `tests/test_data_notice.py` checks every
+  file has a record with its sha256. NOTICE ships in the wheel and the sdist (built and listed).
   _Decided (2026-12-07):_ still before 1.0.0, because L3's relicense to MIT needs the notices first, although E moves to 1.x
   otherwise (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **E2** `evehap download` has no pinning, no checksums and exits 0 on failure _(SR, PD, AI; reviewer-verified)_  
@@ -1280,10 +1286,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **L2** `CITATION.cff` _(SR, AI; reviewer-verified)_  
   Says MIT, cites a DOI that returns 404, has no version or date, and names no person. `pyproject.toml`
   has "eveHap Authors". Needs a named maintainer.
-- [ ] **L3** Relicense to MIT _(owner decision; SR for the conditions)_  
+- [x] **L3** Relicense to MIT _(owner decision; SR for the conditions)_  
   After E1. `LICENSE` today has no Required Notice line, so it names no licensor. Use an SPDX expression
   and `license-files`; setuptools drops the old form on 2027-02-18.
   _Decided (2026-12-07):_ 1.0.0 is relicensed to MIT, after E1 ships the upstream notices (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (a-lic16):_ done. `LICENSE` is the MIT text, "Copyright (c) 2026 Alaina Hardie" (first commit 2026-01-01);
+  `pyproject.toml` has `license = "MIT"`, `license-files = ["LICENSE", "evehap/data/NOTICE"]`, no `License ::`
+  classifier, setuptools floor 77 (PEP 639). README licence section and CHANGELOG updated; `CITATION.cff` already said MIT.
+  The built wheel's METADATA shows `License-Expression: MIT` and both files under `licenses/`.
 - [ ] **L4** Dependencies and Python versions _(SR, AI, PD; reviewer-verified)_  
   `requirements.txt` lists pyfaidx, numpy and pandas (none imported) and omits biopython; the `validation`
   extra lacks pyyaml; `requires-python >=3.8` is past end of life; 3.13 and 3.14 pass and are not declared.
@@ -1356,11 +1366,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   released version and its biocontainer; run both in CI; treat `NA` as success.
 - [ ] **L11** Repository hygiene _(AI, SR)_  
   `mtdna_poc.code-workspace` is tracked; `scripts/verify_cli.py` and the rsid scripts depend on `/home/a/`.
-- [ ] **L12** History rewrite and identities _(owner decision; SR P2-7)_  
+- [x] **L12** History rewrite and identities _(owner decision; SR P2-7)_  
   Two author identities, one a work address. Rewrite and force-push with the release only, with the
   owner's explicit go-ahead; add `.mailmap`. Note there is no `v0.1.0` tag for the yanked release.
   _Decided (2026-12-07):_ a `.mailmap` only, with no history rewrite and no force-push. Published commits and the tags PyPI was
   built from stay as they are, so this task's rewrite is not done (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (a-lic16):_ done. `.mailmap` maps `VerbalCant <verbalcant@gmail.com>` and `Alaina Hardie
+  <alaina@precisionnutrition.com>` to `Alaina Hardie <alainahardie@gmail.com>`; `git shortlog -sne` now gives one line (413 commits over all refs).
 - [ ] **L13** Consider yanking or superseding 0.1.1 _(lead; follows from B1)_  
   The released wheel and bioconda package give wrong BAM calls at "high" quality. Decided: publish a 0.1.2 with the B1 fix
   alone, from a `hotfix-0.1.2` branch off `v0.1.1`.
