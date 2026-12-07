@@ -26,10 +26,18 @@ def _tsv_fields(result: HaplogroupResult) -> dict:
     return dict(zip(header, result.to_tsv_row().split("\t"), strict=True))
 
 
-@pytest.mark.parametrize("name", ["=1+1", "+cmd", "-2", "@SUM(A1)"])
+@pytest.mark.parametrize("name", ["=1+1", "@SUM(A1)", "+cmd|'/C calc'!A0", "-2+(3)", "=x"])
 def test_a_field_a_spreadsheet_would_run_is_quoted(name: str) -> None:
     fields = _tsv_fields(HaplogroupResult(sample_id=name, haplogroup="H1", input=name))
     assert fields["sample_id"] == fields["input"] == f"'{name}"
+
+
+@pytest.mark.parametrize("name", ["-1", "-x", "+ctrl", "+1.5", "-sample_2"])
+def test_a_name_starting_with_a_sign_but_no_formula_is_kept(name: str) -> None:
+    """Quoting -1 or +ctrl broke joins on sample_id; a spreadsheet does not run them as
+    anything but a number or text."""
+    fields = _tsv_fields(HaplogroupResult(sample_id=name, haplogroup="H1", input=name))
+    assert fields["sample_id"] == fields["input"] == name
 
 
 def test_json_keeps_the_name_as_it_is() -> None:

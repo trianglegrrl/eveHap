@@ -386,9 +386,11 @@ Every field is one line: a tab or line break in a path, a sample id or an error 
 a space in TSV, and in the text format's `Input:`, `Sample:`, `Tree:` and `Error:` lines (JSON
 keeps them as they are).
 
-A TSV field that starts with `=`, `+`, `-` or `@` (a sample id or path such as `=1+1`) is
-written with a `'` before it, so a spreadsheet shows it as text instead of running it as a
-formula. JSON and text keep it as it is.
+A TSV field a spreadsheet would run as a formula is written with a `'` before it, so it
+shows as text: one that starts with `=` or `@` (a sample id or path such as `=1+1`), and
+one that starts with `+` or `-`, is not a plain number and holds `(`, `!`, `|`, `=` or `@`
+(`+cmd|'/C calc'!A0`). `-1`, `-x` and `+ctrl` are written as they are. JSON and text keep
+every field as it is.
 
 Every format prints the same numbers: the score to three decimals, the coverage to five, which tells every number of positions apart,
 and the mean depth to two, rounded down.

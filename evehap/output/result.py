@@ -532,16 +532,30 @@ def as_typed_line(text: Optional[str]) -> str:
     return printable(_LINE_BREAK_OR_TAB.sub(" ", text or ""))
 
 
-#: First characters that make a spreadsheet read a cell as a formula
-FORMULA_STARTS = ("=", "+", "-", "@")
+#: First characters that make a spreadsheet run a cell as a formula, whatever follows
+FORMULA_STARTS = ("=", "@", "\t", "\r")
+#: First characters that start a formula only when what follows is one: a cell starting
+#: with them is quoted only if it is not a plain number and holds FORMULA_CHARACTERS
+SIGN_STARTS = ("+", "-")
+FORMULA_CHARACTERS = frozenset("(!|=@")
+_PLAIN_NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
 
 
 def not_a_formula(field: str) -> str:
-    """``field`` for TSV with a ``'`` before it if it starts with FORMULA_STARTS: a sample
-    id or path such as ``=1+1`` or ``@SUM(A1)`` was run as a formula when the TSV was
-    opened in a spreadsheet (TASKS.md G7). No number eveHap prints is negative, so only
-    names and messages are ever quoted; JSON and text print them as they are."""
-    return f"'{field}" if field.startswith(FORMULA_STARTS) else field
+    """``field`` for TSV with a ``'`` before it if a spreadsheet would run it as a formula
+    (TASKS.md G7): it starts with FORMULA_STARTS (``=1+1``, ``@SUM(A1)``), or with ``+`` or
+    ``-`` and is not a plain number but holds a FORMULA_CHARACTERS (``+cmd|'/C calc'!A0``).
+    ``-1``, ``-x`` and ``+ctrl`` are kept as they are, so joins on a sample id still match.
+    JSON and text print every field as it is."""
+    if field.startswith(FORMULA_STARTS):
+        return f"'{field}"
+    if (
+        field.startswith(SIGN_STARTS)
+        and not _PLAIN_NUMBER.fullmatch(field)
+        and FORMULA_CHARACTERS & set(field)
+    ):
+        return f"'{field}"
+    return field
 
 
 def one_line(text: Optional[str]) -> str:
