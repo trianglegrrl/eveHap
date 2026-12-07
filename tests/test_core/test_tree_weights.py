@@ -103,4 +103,6 @@ def test_the_cli_exits_3_when_the_tree_s_weights_file_is_missing(tmp_path, monke
     for extra in ([], ["--tree", str(custom)]):
         result = CliRunner().invoke(main, ["classify", str(hsd), "-q", *extra])
         assert result.exit_code == 3, result.output
-        assert "weights-gone.txt" in result.stderr
+        assert result.stderr.strip().splitlines() == [
+            f"Error: Weights file not found: {missing} (the rcrs tree's weights)"
+        ]

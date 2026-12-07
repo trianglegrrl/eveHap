@@ -406,10 +406,18 @@ def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
 
 def _weights_path(tree_type: str) -> Optional[str]:
     """The weights file a tree is scored with: the --tree-type's, for a bundled or a
-    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``)."""
+    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``). Exit 3, naming
+    the file, if it is missing (a tree error's hint about tree formats does not apply)."""
     if tree_type == MITOLEAF_TREE_TYPE:
         return None
-    return str(TREE_TYPES[tree_type]["weights"])
+    weights_path = str(TREE_TYPES[tree_type]["weights"])
+    if not Path(weights_path).is_file():
+        shown = as_typed_line(weights_path)
+        click.echo(
+            f"Error: Weights file not found: {shown} (the {tree_type} tree's weights)", err=True
+        )
+        sys.exit(EXIT_REFERENCE_DATA)
+    return weights_path
 
 
 def _tree_line(tree: Optional[str], tree_type: str) -> str:
