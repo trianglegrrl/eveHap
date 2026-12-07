@@ -35,7 +35,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   range deletion such as `522-523d` was read as one position, so rCRS was not called `H2a2a1`.
   `--tree-type mitoleaf` names it; a JSON tree is scored without weights, since the bundled weights
   belong to the bundled trees. `evehap download` fetches the tree from one mitoLeaf commit and
-  refuses a file whose sha256 differs.
+  refuses a file whose sha256 differs. A tree already downloaded that is not the pinned one is fetched
+  again, and `classify` warns when a file named `mitoleaf_tree.json` is not it.
 - `evehap info` reads a mitoLeaf JSON tree as it does an XML tree, and both report how many polys
   are never scored (IUPAC codes, mitoLeaf's lower-case polys, insertions of unknown length). The
   `classify` progress line gives the same count.

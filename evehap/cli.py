@@ -25,6 +25,7 @@ from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     check_for_updates,
     download,
     get_resource_path,
+    pinned_mismatch,
 )
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
@@ -401,6 +402,7 @@ def _load_phylotree(
         if len(phylotree.nodes) <= 1:
             click.echo(f"Error: the tree {as_typed_line(tree_path)} has no haplogroups", err=True)
             sys.exit(EXIT_REFERENCE_DATA)
+        _warn_if_not_pinned(tree_path)
         if not quiet:
             shown_tree = as_typed_line(Path(tree_path).name)
             click.echo(
@@ -418,6 +420,21 @@ def _load_phylotree(
         click.echo(f"Error loading phylotree {reason}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
+
+
+def _warn_if_not_pinned(tree_path: str) -> None:
+    """Warn when a file named as ``evehap download`` names the mitoLeaf tree is not the
+    tree it pins (an older eveHap downloaded whatever the site served)."""
+    resource = DOWNLOAD_RESOURCES["mitoleaf-tree"]
+    if Path(tree_path).name != resource["filename"]:
+        return
+    stale = pinned_mismatch(Path(tree_path), resource["sha256"])
+    if stale is not None:
+        click.echo(
+            f"Warning: {as_typed_line(tree_path)} is not the pinned mitoLeaf tree ({stale}); "
+            "evehap download fetches it",
+            err=True,
+        )
 
 
 def _unscored_text(phylotree: Phylotree) -> str:

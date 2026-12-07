@@ -286,6 +286,27 @@ def _save_body(
     return saved
 
 
+def file_sha256(path: Path) -> str:
+    """The sha256 of the file at ``path``, read a piece at a time."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for piece in iter(lambda: handle.read(READ_CHUNK_BYTES), b""):
+            digest.update(piece)
+    return digest.hexdigest()
+
+
+def pinned_mismatch(path: Path, expected: Optional[str]) -> Optional[str]:
+    """Why the file at ``path`` is not the pinned one (``expected`` sha256), or None if it
+    is, or nothing is pinned. A file that cannot be read is not the pinned one."""
+    if expected is None:
+        return None
+    try:
+        found = file_sha256(path)
+    except OSError as e:
+        return f"it cannot be read: {e.strerror or e}"
+    return None if found == expected else f"sha256 {found}, not {expected}"
+
+
 def _check_sha256(content: bytes, expected: Optional[str]) -> None:
     """Raise DownloadFailed if ``content``'s sha256 is not ``expected`` (when given)."""
     if expected is None:
@@ -553,8 +574,13 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
     import urllib.error
 
     if dest.exists() and not force:
-        click.echo(f"✓ {name}: Already exists at {as_typed_line(str(dest))}")
-        return True
+        stale = pinned_mismatch(dest, info.get("sha256"))
+        if stale is None:
+            click.echo(f"✓ {name}: Already exists at {as_typed_line(str(dest))}")
+            return True
+        # A file an older eveHap downloaded unpinned: fetched again, replaced only once
+        # the new one has passed its checks
+        click.echo(f"↻ {name}: {as_typed_line(str(dest))} is not the pinned file ({stale})")
     click.echo(f"↓ Downloading {name}...")
     click.echo(f"   {as_typed_line(info['url'])}")
     try:

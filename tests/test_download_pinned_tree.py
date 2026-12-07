@@ -42,3 +42,48 @@ def test_the_pinned_tree_is_saved(serve, tmp_path: Path, monkeypatch) -> None:  
     result = _download(tmp_path, "mitoleaf-tree")
     assert result.exit_code == 0, result.output
     assert (tmp_path / "mitoleaf_tree.json").read_bytes() == JSON
+
+
+def _pin(monkeypatch, body: bytes) -> None:
+    info = downloads.DOWNLOAD_RESOURCES["mitoleaf-tree"]
+    monkeypatch.setitem(info, "sha256", hashlib.sha256(body).hexdigest())
+
+
+def test_an_existing_tree_that_is_not_the_pinned_one_is_fetched_again(
+    serve, tmp_path: Path, monkeypatch  # noqa: F811
+) -> None:
+    """A tree a 0.1.x download left (unpinned) is not kept as if it were the pinned one."""
+    serve({"mitoleaf_tree.json": (200, JSON, None)})
+    _pin(monkeypatch, JSON)
+    old = tmp_path / "mitoleaf_tree.json"
+    old.write_bytes(b'{"name": "old", "children": []}')
+    result = _download(tmp_path, "mitoleaf-tree")
+    assert result.exit_code == 0, result.output
+    assert "not the pinned" in result.output
+    assert old.read_bytes() == JSON
+
+
+def test_an_existing_pinned_tree_is_kept(serve, tmp_path: Path, monkeypatch) -> None:  # noqa: F811
+    serve({"mitoleaf_tree.json": (200, b'{"name": "new", "children": []}', None)})
+    _pin(monkeypatch, JSON)
+    (tmp_path / "mitoleaf_tree.json").write_bytes(JSON)
+    result = _download(tmp_path, "mitoleaf-tree")
+    assert result.exit_code == 0, result.output
+    assert "Already exists" in result.output
+    assert (tmp_path / "mitoleaf_tree.json").read_bytes() == JSON
+
+
+def test_classify_warns_of_a_downloaded_tree_that_is_not_the_pinned_one(tmp_path: Path) -> None:
+    from click.testing import CliRunner
+
+    from evehap.cli import main
+    from tests.truth.haplotype import haplotype
+    from tests.truth.writers import write_hsd
+
+    tree = tmp_path / "mitoleaf_tree.json"
+    tree.write_text('{"name": "X", "HG": "73G"}')
+    hsd = write_hsd(tmp_path / "s.hsd", [("s1", haplotype("rcrs", "H1"))])
+    result = CliRunner().invoke(main, ["classify", str(hsd), "--tree", str(tree)])
+    assert result.exit_code == 0, result.output
+    assert "not the pinned mitoLeaf tree" in result.stderr
+    assert MITOLEAF_SHA256 in result.stderr
