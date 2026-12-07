@@ -55,3 +55,25 @@ def test_16184d_16185y_reports_nothing_the_data_cannot_place(tmp_path: Path) -> 
     assert row["haplogroup"] == "H2a2a1"
     assert _near(row["missing_mutations"] + row["extra_mutations"], 16180, 16192) == []
     assert "HETEROPLASMY" in row["warnings"]
+
+
+def test_a_code_fits_its_second_base_as_well_as_its_first(tmp_path: Path) -> None:
+    """T1a1k (11719A; rCRS 11718-11719 GG) listed as ``11718d 11719R``: 11718d with
+    11719R (A of the R fitting 11719A) or 11719d with 11718R (G, the R's second base,
+    fitting 11718's G) fit equally, so neither is read. A code fitting only its first
+    base, A, read 11718d as extra (review-ff, mutant P3)."""
+    row = _classify(tmp_path, "T1a1k", {"11719A"}, ["11718d", "11719R"])
+    assert row["haplogroup"] == "T1a1k"
+    assert _near(row["missing_mutations"] + row["extra_mutations"], 11710, 11725) == []
+    assert "HETEROPLASMY" in row["warnings"]
+
+
+def test_a_position_the_tree_does_not_list_fits_the_rcrs_base(tmp_path: Path) -> None:
+    """M2a2 (16223T; rCRS 16222-16223 CC) listed as ``16222d 16223Y``: 16222d with 16223Y
+    fits 16223T but not 16222, which no node of M2a2's branch lists, so rCRS's C; 16223d
+    with 16222Y fits that C but not 16223T. They fit equally, so neither is read. A
+    state not listed read as no base made the first fit better: 16222d extra (review-ff,
+    mutant P13)."""
+    row = _classify(tmp_path, "M2a2", {"16223T"}, ["16222d", "16223Y"])
+    assert row["haplogroup"] == "M2a2"
+    assert _near(row["missing_mutations"] + row["extra_mutations"], 16218, 16228) == []
