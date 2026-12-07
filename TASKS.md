@@ -352,7 +352,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   union-of-path reading is gone. `--tree-type mitoleaf` (needs `--tree`); a JSON tree is unweighted.
   `evehap download` takes the tree from mitoLeaf commit 25b6076 and checks its sha256. Gate: the truth FASTA
   (bundled rCRS tree) of every node whose states both trees agree on, 3,855 of 5,429 shared names, classified
-  on the downloaded mitoLeaf tree: see the a-wrong18 report; rCRS is `H2a2a1`. Fixture: a 56-node fragment
+  on the downloaded mitoLeaf tree: 3,851 of 3,851 resolved nodes exact (4 unresolved in the truth); at fa4c1da
+  6 of 7 checked (H2a2a1, H, HV, R0, H1, U5b1) were NA. rCRS is `H2a2a1`. Fixture: a 56-node fragment
   (`tests/fixtures/mitoleaf/`, MPL-2.0, source recorded).
 - [x] **A10** Insertions are matched against the anchor base _(PG, PR, PD; reviewer-verified)_  
   `phylotree.py:53-63`, `profile.py:166-180`: `12310.1A` is stored as "A at 12310", which every sample has.
