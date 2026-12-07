@@ -1103,7 +1103,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## G. Honest reporting
 
-- [ ] **G1** `confidence` is not a probability, and `quality` contradicts it _(PR, PG, AI, PD; reviewer-verified)_  
+- [x] **G1** `confidence` is not a probability, and `quality` contradicts it _(PR, PG, AI, PD; reviewer-verified)_  
   `classifier.py:756-763, 812-818, 882-905`: `quality` uses the unadjusted score, so `0.3000 high` is
   normal output. "High" calls were exact 34% of the time, "medium" 46% (PR, 4,800 calls). Fix: rename to
   `score`, stop printing a percentage, replace `quality` with a status and evidence counts; a calibrated
@@ -1116,14 +1116,35 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   hotbam 5; RSRS tree 17, 6, 6) and 1 on perturbed BAM. No backed-off call is "high" (G9).
   _Progress:_ a backed-off call's confidence and quality now come from its lineage evidence (G9,
   9a56104), not its Kulczynski score.
-- [ ] **G2** Status and evidence in every row _(PR, PD)_  
+  _Progress (report20, 2026-12-07):_ done (9847cbf): `confidence` is `score` in TSV, text, the progress line and the
+  QC report; JSON has `score` and keeps `confidence` as the same number. `classify --help` and the README
+  say it is a score in [0, 1], not a probability, how it is made, and the quality thresholds (0.9, 0.7;
+  capped calls at most 0.899). Not calibrated (H2). `tests/test_score_and_quality.py` checks on 120 HSD
+  rows at three ranges and the BAM fixtures that `quality` is the score's label on every row. The
+  status column and evidence counts are G2's (eecb5d6).
+  No G change moves a call: 613ad49 against a6d1bd8 on 1,439 rows per tree (400 nodes as HSD at three
+  ranges, 200 FASTA, 40 simulated 1x/3x BAMs, the two fixtures) gives the same haplogroup, score and
+  quality on every row; the one warning change is `HETEROPLASMY` dropped from the 1.2x fixture.
+- [x] **G2** Status and evidence in every row _(PR, PD)_  
   `status` (`called` / `resolved_to_ancestor` / `no_call`); sites expected, observed, derived and ancestral
   on the path and the terminal branch; number of tied nodes and their common clade. Same columns for a
   no-call.
-- [ ] **G3** `coverage` means something different per input _(PR; reviewer-verified)_  
+  _Progress (report20, 2026-12-07):_ done (eecb5d6): `call_status` (`called`, `resolved_to_ancestor`,
+  `no_call`); `path_sites`, `path_observed`, `path_supporting`, `path_conflicting` (the states the call
+  differs from the root at, net of back mutations; summing branch by branch counted a perfect J1c2f's
+  reverted root states, 40 of them, as conflicts) and the same four for its own branch; `tied_nodes`. In
+  TSV and JSON, empty on a no-call (`tied_nodes` set when the back-off ran). The tied nodes' common clade
+  is `backed_off_from` (JSON) as before.
+- [x] **G3** `coverage` means something different per input _(PR; reviewer-verified)_  
   Positions/16,569 for BAM and FASTA, always 1.0 for VCF, variants/16,569 for HSD. Report the share of the
   candidate's defining positions observed.
-- [ ] **G4** `HETEROPLASMY` and `LOW_DEPTH` carry no information _(PR, PG; reviewer-verified)_  
+  _Progress (report20, 2026-12-07):_ done (6881ee0): one meaning, documented per input in the README and
+  `--help`: the share of the 16,569 positions the input gives a base or deletion for (BAM: called
+  positions at `--min-depth`; FASTA: bases not N or an ambiguity code; HSD: the range plus listed polys
+  outside it; arrays: probed positions with a call); a VCF reports none (since A3). The share of the
+  call's defining sites seen is `path_observed / path_sites` (G2). The code already did this; the
+  tests (`tests/test_coverage_definition.py`) pin it.
+- [x] **G4** `HETEROPLASMY` and `LOW_DEPTH` carry no information _(PR, PG; reviewer-verified)_  
   `HETEROPLASMY` fired for 100% of simulated samples with no heteroplasmy; `LOW_DEPTH` fires on a perfect
   10x BAM. Require minimum depth and minor-allele reads; report the count of such sites.
   _Progress (ticks15, 2026-12-07):_ the warning split (0188d07): an IUPAC code in FASTA or HSD raises `AMBIGUOUS_BASE`; `HETEROPLASMY` is
@@ -1131,16 +1152,29 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   minor-allele read count before `HETEROPLASMY` is raised, and the count of such sites in the output (G11).
   _Decided (2026-12-07):_ the warnings are split: `AMBIGUOUS_BASE` for an IUPAC code in FASTA or HSD, `HETEROPLASMY` for a VCF 0/1
   genotype and reads that disagree (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **G5** Record provenance in the output _(SR, PG)_  
+  _Progress (report20, 2026-12-07):_ done with G11 (12ac969): `HETEROPLASMY` from reads needs a site 10 reads deep
+  with 3 minor-allele reads (`evehap/core/mixed_sites.py`, justified there); input without reads counts
+  every mixed site. Rows count `mixed_sites`, `unresolved_mixed_sites` (read sites left out below the
+  thresholds) and `low_depth_positions` (positions under 10 reads, which the `LOW_DEPTH` message names).
+- [x] **G5** Record provenance in the output _(SR, PG)_  
   Input path, eveHap version, tree name, version and sha256, reference, parameters: in JSON and as TSV
   comment lines.
+  _Progress (report20, 2026-12-07):_ done (1ff93eb): every row, failed ones too, has `evehap_version`,
+  `tree_sha256`, `weights_sha256`, `reference` (`rcrs` or the path), `reference_sha256` and `options`
+  (format, method, damage filter, library type, min depth, min major fraction, include filtered). TSV
+  has them as the last columns rather than comment lines: the pipelines' merge keeps only the first
+  file's header, and per-row columns survive merging. JSON has a `provenance` object per row (the
+  top level stays a list). Input path was already a column (B3).
 - [x] **G6** Output is not reproducible to the last digit _(PD, PR, AI, PG; reviewer-verified)_  
   `classifier.py:189-196, 273-304`: float sums over a `set` vary with `PYTHONHASHSEED`; alternatives swap
   order. Sort before summing, round, define the tie rule.
-- [ ] **G7** Output details _(PD, SR, AI)_  
+- [x] **G7** Output details _(PD, SR, AI)_  
   Unrounded depth; depth 0.0 printed as empty; `info` on a VCF prints "27 positions / 100.0%"; sample ids
   starting with `=`, `+`, `-`, `@` pass through to a table opened in Excel. Since A3, `info x.vcf` prints
   "Positions covered: 30" beside "Coverage: unknown" (reviewer).
+  _Progress (report20, 2026-12-07):_ done (a6d1bd8): a TSV field starting with `=`, `+`, `-` or `@` gets a
+  leading `'` (JSON and text keep it); an NA row from reads reports its mean depth; `info` on a VCF says
+  "Positions with a record". Unrounded depth and 0.0 printed empty were fixed before (G13 notes).
 - [x] **G8** `rsrs` and `rcrs` disagree on the same sparse data with no indication _(PG, PD; reviewer-verified)_  
   Fixture `ERR1341839`: `K1a1b1*2` against `H5a2a`. Resolved by A1 and A16; add an equivalence test.
 - [x] **G9** A backed-off call can print confidence 0.0000 _(lead; found in A1 work)_  
@@ -1178,15 +1212,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   observed" in the report while the score counts it as missing. Fix: use the scorer's `carries`.
   _Progress (ticks15, 2026-12-07):_ done (8cd4f93): the report asks the scorer's `carries`, so a variant-only VCF reports the expected
   mutation it lacks as missing, as the score counts it (`tests/test_vcf_missing_mutations.py`).
-- [ ] **G11** `HETEROPLASMY` at low depth is noise _(lead; found in A19 work)_  
+- [x] **G11** `HETEROPLASMY` at low depth is noise _(lead; found in A19 work)_  
   A 1:1 split at depth 2, or 1 error in 5 reads, is reported as a heteroplasmic site, so most low-coverage
   BAMs carry `HETEROPLASMY`. Fix: require a minimum depth (and count) before calling heteroplasmy; report
   sub-threshold mixed sites as unresolved instead.
   _Note (a-damage2):_ not fixed by A19's new rule. On the simulated 2-10x sets `HETEROPLASMY` still fires
   for every sample under every rule measured: 1:1 at depth 2 and 2:1 at depth 3 remain mixed sites.
-- [ ] **G12** `damage_masked_bases` is in JSON only _(a-damage2; by reading)_  
+  _Progress (report20, 2026-12-07):_ done (12ac969); see G4.
+- [x] **G12** `damage_masked_bases` is in JSON only _(a-damage2; by reading)_  
   The TSV and text outputs do not show it (and TSV does not show `damage_filtered`); the only other
   trace is the non-quiet stderr line. Fix with G2 (status and evidence in every row).
+  _Progress (report20, 2026-12-07):_ done (9ae6e33): TSV columns `damage_filtered` and `damage_masked_bases`, and
+  a `Damage filter:` line in text output.
 - [x] **G13** JSON scores differ in the last digit between runs _(a-py310)_  
   An alternative's score in `--output-format json` depends on Python's string hash seed: the same FASTA
   gives `J1c2f` 0.9871010056843028 with PYTHONHASHSEED=1 and ...027 with 3 (cause not traced; likely a
