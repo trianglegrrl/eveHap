@@ -10,6 +10,7 @@ import hashlib
 import re
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
@@ -24,7 +25,9 @@ def _data_files() -> list[Path]:
 
 
 def test_every_bundled_file_has_a_notice_entry_with_its_sha256() -> None:
-    entries = {source.file: source for source in bundled_sources()}
+    sources = bundled_sources()
+    entries = {source.file: source for source in sources}
+    assert len(entries) == len(sources), "a file has two records"
     files = {p.relative_to(DATA).as_posix(): p for p in _data_files()}
     assert files, "no bundled data found"
     assert set(files) == set(entries)
@@ -69,3 +72,28 @@ def test_notice_is_listed_as_package_data() -> None:
     )
     assert table is not None
     assert '"data/NOTICE"' in table.group(1)
+
+
+def _notice_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    path = tmp_path / "NOTICE"
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr("evehap.notice.NOTICE_FILE", path)
+
+
+RECORD = "File: a\nSource: s\nCommit: c\nSHA-256: h\nLicence: MIT\nCitation: x\n"
+
+
+def test_a_wrapped_continuation_line_is_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _notice_with(tmp_path, monkeypatch, RECORD + "  continued here\n")
+    with pytest.raises(ValueError, match="continued here"):
+        bundled_sources()
+
+
+def test_a_duplicate_file_record_is_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _notice_with(tmp_path, monkeypatch, RECORD + "\n" + RECORD)
+    with pytest.raises(ValueError, match="twice"):
+        bundled_sources()

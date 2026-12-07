@@ -28,12 +28,17 @@ def bundled_sources() -> list[DataSource]:
     current: dict[str, str] | None = None
     for line in NOTICE_FILE.read_text(encoding="utf-8").splitlines():
         key, _, value = line.partition(": ")
-        if key == "File":
-            current = {}
-            records.append(current)
         if not line.strip():
             current = None
-        elif current is not None and key in FIELDS + OPTIONAL_FIELDS:
+        elif key == "File":
+            if any(record["File"] == value.strip() for record in records):
+                raise ValueError(f"{NOTICE_FILE}: {value.strip()!r} appears twice")
+            current = {}
+            records.append(current)
+            current[key] = value.strip()
+        elif current is not None:
+            if key not in FIELDS + OPTIONAL_FIELDS:
+                raise ValueError(f"{NOTICE_FILE}: unrecognised line in a record: {line!r}")
             current[key] = value.strip()
     sources = []
     for record in records:
