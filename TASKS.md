@@ -342,6 +342,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `HV`, `R0` are called `L3y`; rCRS itself is called `M39`. It is reachable only as `--tree-type rcrs
   --tree file.json`, which applies the FU weights to a different tree. Fix (decided, for 1.0.0): a mitoLeaf-specific poly parser, `mitoleaf` as a `--tree-type` with its own
   weights or none, the downloaded tree pinned and recorded, gated on the truth simulation.
+  _Note 2026-12-07 (a-cleanup10):_ the JSON parser also reads a range deletion such as `522-523d` as its
+  first position only. The parser fix must read the whole range.
 - [ ] **A10** Insertions are matched against the anchor base _(PG, PR, PD; reviewer-verified)_  
   `phylotree.py:53-63`, `profile.py:166-180`: `12310.1A` is stored as "A at 12310", which every sample has.
   Parents of insertion-defined nodes are called as the child in 8/8 (rcrs), 9/9 (rsrs) and 10/10 (mitoLeaf)
