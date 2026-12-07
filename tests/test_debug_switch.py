@@ -104,3 +104,12 @@ def test_piping_into_head_ends_quietly(tmp_path: Path) -> None:
         cwd=Path(__file__).parent.parent,
     )
     assert "bug" not in reader.stderr and "Traceback" not in reader.stderr, reader.stderr
+
+
+def test_a_closed_pipe_in_info_ends_quietly(monkeypatch: pytest.MonkeyPatch) -> None:
+    """info's echo calls sit inside its catch of file errors (OSError among them), so a
+    closed pipe was "Error reading file: Broken pipe", exit 1 (final review of B12)."""
+    monkeypatch.setattr("evehap.cli.coverage_text", _broken_pipe)
+    result = CliRunner().invoke(main, ["info", RCRS_FASTA])
+    assert result.exit_code == EXIT_BROKEN_PIPE
+    assert "Error reading file" not in result.stderr

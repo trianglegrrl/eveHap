@@ -579,6 +579,8 @@ def info(input_file: str, reference: Optional[str]) -> None:
         variants = profile.get_variants()
         click.echo(f"Variants from reference: {len(variants)}")
 
+    except BrokenPipeError:  # stdout closed (| head): the group ends quietly, exit 141
+        raise
     except FILE_ERRORS as e:  # a file that cannot be read exits 1 with its reason (B10);
         # anything else is a bug, reported as an unexpected error (evehap.debug)
         echo_traceback(e)
