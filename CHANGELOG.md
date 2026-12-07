@@ -63,7 +63,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   is not a tree, an unreadable path. `--top-n` below 1 is refused. A file that cannot be read gives a
   row, not a traceback.
 - A BAM or CRAM sample is named by its read groups' `SM` when they name one sample, not by the file
-  name. The file name is still used when there is no `SM` or several.
+  name. The file name is still used when there is no `SM`, only a placeholder (`SM`, `sample`, `unknown`,
+  `NA`), or several; several also give the warning `POOLED_SAMPLES`.
 - The input format is read from the file when the extension does not say it: an HSD, FASTA or VCF
   saved as `.txt` is read as one, and a `.txt` or `.csv` that is not an array export is refused, not
   read as an array. An array export whose column header is not a comment line is read as one. `.fas` and `.fsa` are FASTA. A SAM file is refused with how to convert it.

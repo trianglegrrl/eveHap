@@ -11,8 +11,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pysam
+import pytest
 
-from evehap.adapters.bam import BAMAdapter
+from evehap.adapters.bam import POOLED_SAMPLES, BAMAdapter
 from evehap.core.roots import rcrs_sequence
 
 
@@ -59,3 +60,29 @@ def test_read_groups_of_several_samples_fall_back_to_the_file_name(tmp_path: Pat
     groups = [{"ID": "a", "SM": "one"}, {"ID": "b", "SM": "two"}]
     bam = _bam(tmp_path / "pooled.bam", groups)
     assert BAMAdapter().extract_profile(bam).sample_id == "pooled"
+
+
+# Review of B11: a placeholder SM (``SM``, ``sample``, ``unknown``, ``NA``) named every
+# such BAM alike, and a pooled BAM was named after its file without a word.
+
+
+@pytest.mark.parametrize("placeholder", ["SM", "sm", "Sample", "unknown", "NA", " "])
+def test_a_placeholder_sample_name_falls_back_to_the_file_name(
+    tmp_path: Path, placeholder: str
+) -> None:
+    bam = _bam(tmp_path / "run42.chrM.bam", [{"ID": "a", "SM": placeholder}])
+    profile = BAMAdapter().extract_profile(bam)
+    assert profile.sample_id == "run42"
+    assert POOLED_SAMPLES not in profile.input_warnings
+
+
+def test_a_pooled_bam_is_warned_about(tmp_path: Path) -> None:
+    groups = [{"ID": "a", "SM": "one"}, {"ID": "b", "SM": "two"}]
+    profile = BAMAdapter().extract_profile(_bam(tmp_path / "pooled.bam", groups))
+    assert profile.sample_id == "pooled"
+    assert POOLED_SAMPLES in profile.input_warnings
+
+
+def test_one_sample_has_no_pooled_warning(tmp_path: Path) -> None:
+    bam = _bam(tmp_path / "run42.bam", [{"ID": "a", "SM": "NA12878"}])
+    assert POOLED_SAMPLES not in BAMAdapter().extract_profile(bam).input_warnings

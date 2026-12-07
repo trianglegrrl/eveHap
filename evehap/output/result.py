@@ -63,6 +63,10 @@ QC_WARNINGS = {
     "HSD_SKIPPED_POLYS": (
         "HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped"
     ),
+    "POOLED_SAMPLES": (
+        "The BAM/CRAM read groups name several samples: their reads were classified "
+        "together as one, named after the file"
+    ),
     "ARRAY_SKIPPED_ROWS": (
         "Array rows on the mtDNA chromosome whose position is not a number or lies outside "
         "1-16569 were skipped (stderr says how many)"

@@ -14,6 +14,7 @@ from typing import (
     NamedTuple,
     Optional,
     Sequence,
+    Set,
     Tuple,
 )
 
@@ -68,6 +69,11 @@ _NO_READ = NO_READ
 #: (OSError) or a region, contig or index it refuses (ValueError) (TASKS.md B10)
 PYSAM_READ_ERRORS = (OSError, ValueError)
 
+#: Read-group sample names (SM) that name no sample, compared in lower case: a BAM with
+#: only these is named after its file
+PLACEHOLDER_SAMPLE_NAMES = frozenset({"", "sample", "sm", "unknown", "na"})
+#: Warning: the read groups name several samples; the reads of all were classified as one
+POOLED_SAMPLES = "POOLED_SAMPLES"
 #: Suffixes dropped from a file name to give the sample ID
 SAMPLE_SUFFIXES = (".chrM", ".MT", ".chrMT", ".mito")
 #: Base and mapping quality the adaptive-quality coverage estimate counts reads at
@@ -169,13 +175,20 @@ class Thresholds(NamedTuple):
     mapping: int
 
 
+def _read_group_samples(header: Dict[str, Any]) -> Set[str]:
+    """The sample names of the header's read groups, placeholders left out."""
+    names = {str(group.get("SM", "")).strip() for group in header.get("RG", [])}
+    return {name for name in names if name.lower() not in PLACEHOLDER_SAMPLE_NAMES}
+
+
 def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
     """The sample ID: the ``SM`` of the header's read groups when they name exactly one
-    sample (TASKS.md B11); otherwise (none, or several pooled in one file) the file name
+    sample (TASKS.md B11), a placeholder (PLACEHOLDER_SAMPLE_NAMES) not counted;
+    otherwise (none, or several pooled in one file: POOLED_SAMPLES) the file name
     without its extension or a contig suffix."""
-    samples = {group["SM"] for group in (header or {}).get("RG", []) if group.get("SM")}
+    samples = _read_group_samples(header or {})
     if len(samples) == 1:
-        return str(samples.pop())
+        return samples.pop()
     stem = path.stem
     for suffix in SAMPLE_SUFFIXES:
         if stem.endswith(suffix):
@@ -343,8 +356,12 @@ class BAMAdapter(InputAdapter):
         if not bam_path.exists():
             raise FileNotFoundError(f"BAM file not found: {file_path}")
         with open_alignments(file_path, self._cram_reference(), region) as bam:
-            sample_id = _sample_id(bam_path, bam.header.to_dict())
-            profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
+            header = bam.header.to_dict()
+            profile = AlleleProfile(
+                sample_id=_sample_id(bam_path, header), source_format=self.format_name
+            )
+            if len(_read_group_samples(header)) > 1:
+                profile.input_warnings.append(POOLED_SAMPLES)
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
                 raise no_mtdna_contig(file_path, list(bam.references))
