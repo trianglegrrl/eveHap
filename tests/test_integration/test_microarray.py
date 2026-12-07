@@ -2,7 +2,7 @@
 
 Tests the round-trip accuracy: VCF -> 23andMe -> classify
 Verifies that classification results match between formats.
-Also tests real 23andMe files from /home/a/mtdna_poc/data/23andme/
+Also tests real 23andMe files from data/23andme/ beside the repository, when present.
 """
 
 import os
@@ -12,21 +12,21 @@ from pathlib import Path
 
 import pytest
 
+from tests.external_data import EXTERNAL_DATA_DIR, HAPLOGREP3_CMD, ONEKG_VCF, readable
+
 # Test configuration
-VCF_PATH = "/home/a/mtdna_poc/data/raw/1kg_chrMT.vcf.gz"
+VCF_PATH = str(ONEKG_VCF)
 RSID_LOOKUP_PATH = Path(__file__).parent.parent.parent / "data" / "dbsnp" / "mtdna_rsids.tsv"
 
 # Real 23andMe test files
-REAL_23ANDME_DIR = Path("/home/a/mtdna_poc/data/23andme")
+REAL_23ANDME_DIR = EXTERNAL_DATA_DIR / "23andme"
 REAL_23ANDME_FILES = [
     REAL_23ANDME_DIR / "a.txt",
     REAL_23ANDME_DIR / "b.txt",
 ]
 
 # Skip if test data not available
-pytestmark = pytest.mark.skipif(
-    not Path(VCF_PATH).exists(), reason="1KG VCF test data not available"
-)
+pytestmark = pytest.mark.skipif(not readable(ONEKG_VCF), reason="1KG VCF test data not available")
 
 
 class TestMicroarrayRoundTrip:
@@ -199,7 +199,7 @@ rs3937033	MT	16519	C
 class TestReal23andMeFiles:
     """Test classification with real 23andMe files.
 
-    Uses actual 23andMe data from /home/a/mtdna_poc/data/23andme/
+    Uses actual 23andMe data from data/23andme/ beside the repository
     to verify classification matches Haplogrep3.
     """
 
@@ -229,7 +229,7 @@ class TestReal23andMeFiles:
 
     @pytest.mark.integration
     @pytest.mark.skipif(
-        not all(f.exists() for f in REAL_23ANDME_FILES),
+        not all(readable(f) for f in REAL_23ANDME_FILES),
         reason="Real 23andMe test files not available",
     )
     def test_real_23andme_files_classify(self, classifier_rcrs):
@@ -257,9 +257,10 @@ class TestReal23andMeFiles:
 
     @pytest.mark.integration
     @pytest.mark.skipif(
-        not all(f.exists() for f in REAL_23ANDME_FILES),
+        not all(readable(f) for f in REAL_23ANDME_FILES),
         reason="Real 23andMe test files not available",
     )
+    @pytest.mark.skipif(HAPLOGREP3_CMD is None, reason="haplogrep3 not on PATH")
     def test_real_23andme_matches_haplogrep3(self, classifier_rcrs):
         """Test that real 23andMe classification matches Haplogrep3."""
         import tempfile
@@ -301,7 +302,7 @@ class TestReal23andMeFiles:
             try:
                 subprocess.run(
                     [
-                        "/home/a/anaconda3/envs/haplogrep3/bin/haplogrep3",
+                        str(HAPLOGREP3_CMD),
                         "classify",
                         "--tree",
                         "phylotree-fu-rcrs@1.2",

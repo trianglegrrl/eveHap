@@ -20,11 +20,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from types import TracebackType
-from typing import Any, Callable, FrozenSet, List, Optional, Type
+from typing import Any, Callable, List, Optional, Tuple, Type
 
-#: The schemes a download may be redirected to (``redirect_schemes``)
-HTTPS = "https"
-HTTP = "http"
+#: The port of a URL that names none, by scheme (``origin``)
+DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
 class Deadline:
@@ -150,41 +149,47 @@ class _DeadlineHTTPSHandler(urllib.request.HTTPSHandler):
         return super().do_open(_tracked(self._deadline, http_class), req, **kwargs)
 
 
-class _SchemeRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Follows a redirect only to a URL of one of ``schemes`` (review-aa: urllib
-    refuses ``file:`` but follows ``ftp:``) on ``host``, the resource's own (review-cc:
-    any host was followed; the real resources are not redirected at all)."""
+def origin(url: str) -> Tuple[str, Optional[str], Optional[int]]:
+    """(scheme, host, port) of ``url``: lower case, the port its scheme's default if not
+    written; None for a port that cannot be read (out of range, not a number)."""
+    parts = urllib.parse.urlsplit(url)
+    scheme = parts.scheme.lower()
+    try:
+        port = parts.port
+    except ValueError:
+        return scheme, parts.hostname, None
+    return scheme, parts.hostname, port if port is not None else DEFAULT_PORTS.get(scheme)
 
-    def __init__(self, schemes: FrozenSet[str], host: Optional[str]) -> None:
+
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to the resource's own scheme, host and port, with no
+    user name or password in it (review-aa: urllib refuses ``file:`` but follows
+    ``ftp:``; review-cc: any host was followed; review-ee: any port on the host was;
+    review-ff: ``user@host`` was). The real resources are not redirected at all."""
+
+    def __init__(self, url: str) -> None:
         super().__init__()
-        self._schemes = schemes
-        self._host = host
+        self._scheme, self._host, self._port = origin(url)
 
     def redirect_request(
         self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
     ) -> Optional[urllib.request.Request]:
-        target = urllib.parse.urlsplit(newurl)
+        scheme, host, port = origin(newurl)
         refused = f"{msg} - Redirection to url {newurl!r} is not allowed"
-        if target.scheme.lower() not in self._schemes:
+        if scheme != self._scheme or "@" in urllib.parse.urlsplit(newurl).netloc:
+            # another scheme, or user names or passwords (review-ff): not the resource
             raise urllib.error.HTTPError(newurl, code, refused, headers, fp)
-        if target.hostname != self._host:
-            reason = f"{refused}: a download is redirected only to {self._host}"
+        if (host, port) != (self._host, self._port):
+            reason = f"{refused}: a download is redirected only to {self._host}:{self._port}"
             raise urllib.error.HTTPError(newurl, code, reason, headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def redirect_schemes(url: str) -> FrozenSet[str]:
-    """The schemes a request for ``url`` may be redirected to: https, and http too if
-    ``url`` is http."""
-    scheme = urllib.parse.urlsplit(url).scheme.lower()
-    return frozenset({HTTPS, HTTP}) if scheme == HTTP else frozenset({HTTPS})
-
-
 def opener(deadline: Deadline, url: str) -> urllib.request.OpenerDirector:
     """An opener for ``url`` whose HTTP and HTTPS connections are cut at ``deadline``
-    and whose redirects stay within ``redirect_schemes`` and on ``url``'s host."""
+    and whose redirects stay on ``url``'s scheme, host and port."""
     return urllib.request.build_opener(
         _DeadlineHTTPHandler(deadline),
         _DeadlineHTTPSHandler(deadline),
-        _SchemeRedirectHandler(redirect_schemes(url), urllib.parse.urlsplit(url).hostname),
+        _SameOriginRedirectHandler(url),
     )

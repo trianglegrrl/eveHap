@@ -9,12 +9,14 @@ from __future__ import annotations
 import socket
 import threading
 import time
+import urllib.error
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
 from evehap import downloads
+from evehap.download_http import Deadline, opener
 from tests.test_download_failures import _download
 
 #: The deadline the tests set, and how long a stopped download may take at most
@@ -87,3 +89,25 @@ def test_a_tls_handshake_past_the_deadline_stops_the_download(
     assert result.exit_code == 1, result.output
     assert f"took longer than {DEADLINE:g} seconds" in result.stderr
     assert sorted(p.name for p in tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_connecting_waits_no_longer_than_the_time_left(
+    monkeypatch: pytest.MonkeyPatch, scheme: str
+) -> None:
+    """Review EE B12 (M11 survived): connecting with the per-read timeout, not the time
+    left, was not caught, as no local server is slow to accept. Connecting is stood in
+    for, recording how long it was allowed to wait, then refused."""
+    allowed: list[float] = []
+
+    def connect(address: object, timeout: float, *args: object) -> socket.socket:
+        allowed.append(timeout)
+        raise ConnectionRefusedError("stood in for")
+
+    monkeypatch.setattr(socket, "create_connection", connect)
+    url = f"{scheme}://192.0.2.1/rCRS.fasta"  # TEST-NET-1: never reached
+    with Deadline(DEADLINE) as deadline:
+        with pytest.raises(urllib.error.URLError):
+            opener(deadline, url).open(url, timeout=downloads.DOWNLOAD_TIMEOUT)
+    assert len(allowed) == 1
+    assert 0 < allowed[0] <= DEADLINE

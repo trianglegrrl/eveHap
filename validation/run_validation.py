@@ -38,7 +38,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import yaml
 
 # Add parent to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -222,10 +221,30 @@ class ValidationResult:
 # =============================================================================
 
 
+#: Dataset keys holding a path: a relative one is read against EVEHAP_ROOT
+DATASET_PATH_KEYS = ("vcf", "ground_truth", "bam_dir", "microarray_dir")
+
+
 def load_config(config_path: Path) -> Dict[str, Any]:
-    """Load validation configuration."""
+    """Load validation configuration, its dataset paths resolved (with_resolved_paths)."""
+    import yaml  # PyYAML is needed only to run validation, not by eveHap
+
     with open(config_path) as f:
-        return yaml.safe_load(f)
+        return with_resolved_paths(yaml.safe_load(f))
+
+
+def with_resolved_paths(config: Dict[str, Any]) -> Dict[str, Any]:
+    """A copy of ``config`` with each dataset path relative to the repository made
+    absolute, as ``evehap.tree`` is read; an absolute one is kept. The data sets live
+    beside the repository (``../data``), not at a fixed path in a home directory."""
+    datasets = {
+        name: {
+            key: str(EVEHAP_ROOT / value) if key in DATASET_PATH_KEYS and value else value
+            for key, value in dataset.items()
+        }
+        for name, dataset in config.get("datasets", {}).items()
+    }
+    return {**config, "datasets": datasets}
 
 
 def load_ground_truth(

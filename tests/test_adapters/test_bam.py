@@ -64,11 +64,6 @@ class TestBAMAdapterExtractProfile:
     """
 
     @pytest.fixture
-    def mtdna_poc_data_dir(self) -> Path:
-        """Return mtdna_poc data directory."""
-        return Path(__file__).parent.parent.parent.parent / "data"
-
-    @pytest.fixture
     def hgdp_bam_dir(self, mtdna_poc_data_dir: Path) -> Path:
         """Return HGDP BAM directory."""
         return mtdna_poc_data_dir / "hgdp" / "bams"

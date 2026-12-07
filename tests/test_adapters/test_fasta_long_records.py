@@ -136,28 +136,42 @@ def test_a_record_padded_with_more_ns_than_a_genome_is_refused_fast(
 ) -> None:
     """MAX_JUDGED_LENGTH random bases with an N every 15, and 500 kb of N on each side:
     judged with its end Ns, it took 154 s before being refused (review Z, znpad.py).
-    Only the record between its end Ns is judged."""
-    judged = _judged(monkeypatch)
+    Only the record between its end Ns is judged. The local alignment is stood in for, so
+    the check is what is handed to it, not how long a machine takes (a wall-clock bound
+    failed on a slower machine)."""
+    judged: list[str] = []
+    monkeypatch.setattr(
+        fasta_placement, "_local_score", lambda sequence, reference: judged.append(sequence) or 0.0
+    )
     bases = _random(MAX_JUDGED_LENGTH, 4)
     masked = "N".join(bases[i : i + 14] for i in range(0, len(bases), 14))
-    start = time.perf_counter()
     with pytest.raises(ValueError, match=NOT_MT):
         place("N" * 500_000 + masked + "N" * 500_000, REF)
-    assert time.perf_counter() - start < REFUSAL_SECONDS
-    assert judged == [len(masked), len(masked)]
+    assert [len(sequence) for sequence in judged] == [len(masked), len(masked)]
+    assert judged[0] == masked
 
 
-def test_a_masked_genome_padded_with_more_ns_than_a_genome_is_read_fast() -> None:
+def test_a_masked_genome_padded_with_more_ns_than_a_genome_is_read_fast(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Read with its end Ns, J1c with an N every 15 and 500 kb of N on each side took
-    64 s to align; its end Ns are not aligned (review BB M2)."""
+    64 s to align; its end Ns are not aligned (review BB M2). Checked by what is handed to
+    the aligner, not by a wall-clock bound (12 s of 15 on the VM, review FF)."""
     genome = haplotype("rcrs", "J1c").sequence()
     masked = "".join("N" if i % 15 == 14 else b for i, b in enumerate(genome))
     reference = str(TREE_TYPES["rcrs"]["reference"])
-    start = time.perf_counter()
+    aligned: list[str] = []
+    real = FASTAAdapter._align_sequences
+
+    def recording(self: FASTAAdapter, ref: str, sample: str, *args: object) -> object:
+        aligned.append(sample)
+        return real(self, ref, sample, *args)
+
+    monkeypatch.setattr(FASTAAdapter, "_align_sequences", recording)
     profile = FASTAAdapter(reference_path=reference)._profile(
         "s", "N" * 500_000 + masked + "N" * 500_000
     )
-    assert time.perf_counter() - start < REFUSAL_SECONDS
+    assert [len(sample) for sample in aligned] == [len(masked)]
     assert profile.get_allele(16069) == "T"  # J1c's 16069T
 
 

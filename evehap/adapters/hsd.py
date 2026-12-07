@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, List, Optional, Set, Tuple
 
 from evehap.adapters.base import InputAdapter, SampleProfile
-from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.deletions import placements_across_codes, right_align_deleted
 from evehap.adapters.fasta import IUPAC_CODES
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.indels import right_align_insertion
@@ -34,8 +34,9 @@ HSD_FORMAT = "HSD"
 # Not D (A/G/T): in HSD "568d" or "568D" is a deletion (DELETE_PATTERN)
 AMBIGUOUS_PATTERN = re.compile(r"^([ACGT])?(\d+)([RYSWKMBHVN])$", re.IGNORECASE)
 
-# Insertion: position.index, bases (e.g., "315.1C" or "309.1CC")
-INSERT_PATTERN = re.compile(r"^(\d+)\.(\d+)([ACGT]+)$", re.IGNORECASE)
+# Insertion: position.index, bases (e.g., "315.1C" or "309.1CC"). An inserted N or
+# ambiguity code ("2156.1N") says bases are inserted but not which: the insertion is unknown
+INSERT_PATTERN = re.compile(r"^(\d+)\.(\d+)([ACGTRYSWKMBDHVN]+)$", re.IGNORECASE)
 
 # Deletion: position(s) + d/del/DEL (e.g., "523d", "523DEL", "8281-8289d")
 DELETE_PATTERN = re.compile(r"^(\d+)(?:-(\d+))?[dD](?:EL)?$", re.IGNORECASE)
@@ -208,6 +209,42 @@ def _unclear_calls(polymorphisms: List[str]) -> Tuple[List[str], Dict[int, str]]
     return kept, unclear
 
 
+#: The position, or start-end span, a token names wherever it stands in the token
+NAMED_SPAN = re.compile(r"(\d+)(?:-(\d+))?")
+
+
+def _unreadable_positions(polymorphisms: List[str]) -> Set[int]:
+    """Positions in 1-16569 named by tokens that cannot be read (``73G!``, a back
+    mutation; ``(16519C)``; ``188U``). They are skipped (HSD_SKIPPED_POLYS) and say nothing
+    usable: unobserved, not read as the reference base inside the range (review-ee A2)."""
+    positions: Set[int] = set()
+    for token in polymorphisms:
+        try:
+            parse_polymorphism(token)
+            continue
+        except ValueError:
+            pass
+        match = NAMED_SPAN.search(token)
+        if match is not None:
+            start = int(match.group(1))
+            end = int(match.group(2)) if match.group(2) else start
+            # clamped first: a junk span may be far longer than the genome (review-ff)
+            positions.update(range(max(start, 1), min(end, MTDNA_LENGTH) + 1))
+    return positions
+
+
+def _beside_calls(
+    variants: Dict[int, AlleleObservation], unclear: Dict[int, str]
+) -> Tuple[Dict[int, AlleleObservation], Dict[int, str]]:
+    """(variants, unclear) where a position has both a call and an unclear token. An
+    ambiguity code beside a call (``188R 188G``) leaves a mixed site and no call: the call
+    is one reading of the code, or against it. An N beside a call leaves the call: N says
+    nothing, as a VCF's N record beside a G record (review-ee A2)."""
+    mixed = {p for p, bases in unclear.items() if bases}
+    kept = {p: obs for p, obs in variants.items() if p not in mixed}
+    return kept, {p: bases for p, bases in unclear.items() if bases or p not in variants}
+
+
 def _add_unclear(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
     """Each position of ``unclear`` unobserved: an ambiguity code a mixed site, reported
     (HETEROPLASMY) but not scored, as a FASTA's is; N unobserved only (review-cc: both
@@ -224,6 +261,19 @@ def _add_unclear(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
             source=HSD_FORMAT,
         )
         profile.add_heteroplasmic_site(site, [position])
+
+
+def _keep_placements(profile: AlleleProfile, unclear: Dict[int, str]) -> None:
+    """Each placement of a deletion the sample's sequence lets cross a listed ambiguity
+    code, kept for the tree's states to choose between, as a FASTA's are
+    (``evehap.core.deletion_placement``). The deletion stops at the code, a listed
+    token: ``248d 249R`` read 248d, not F's 249d, and ``8272-8280d 8281Y`` 8272-8280d,
+    where the same sequence from FASTA found 8281-8289d (review-ff re-review)."""
+    codes = {p: profile.heteroplasmic_sites[p] for p, bases in unclear.items() if bases}
+    if codes:
+        profile.deletion_placements = placements_across_codes(
+            {**profile.observations, **codes}, rcrs_sequence(), codes.keys()
+        )
 
 
 def _is_polymorphism_column(column: List[str]) -> bool:
@@ -411,21 +461,31 @@ class HSDAdapter(InputAdapter):
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
         polymorphisms, unclear = _unclear_calls(sample_data.get("polymorphisms", []))
+        unreadable = _unreadable_positions(polymorphisms)
         if observed_range is not None:
-            observed_range = observed_range - unclear.keys()
+            observed_range = observed_range - unclear.keys() - unreadable
         variant_positions, inserted, skipped = self._read_polymorphisms(
             polymorphisms, observed_range
         )
+        variant_positions, unclear = _beside_calls(variant_positions, unclear)
         # HSD lists insertions like any variant: an observed anchor without one has none
         profile.observes_insertions = True
-        for anchor, bases in _by_stored_anchor(inserted).items():
-            profile.add_insertion(anchor, bases)
+        stored = _by_stored_anchor(inserted)
+        for anchor, bases in stored.items():
+            if set(bases) <= set("ACGT"):
+                profile.add_insertion(anchor, bases)
+        for anchor, bases in stored.items():
+            if not set(bases) <= set("ACGT"):
+                profile.add_unknown_insertion(anchor, bases)
 
         if observed_range is None:
             profile.input_warnings.append(NO_RANGE_WARNING)
         for obs in self._observations(variant_positions, observed_range):
             profile.add_observation(obs)
         _add_unclear(profile, unclear)
+        for position in unreadable - variant_positions.keys():
+            profile.mark_unobserved(position)
+        _keep_placements(profile, unclear)
         if skipped:
             profile.input_warnings.append(SKIPPED_WARNING)
         return profile
@@ -464,7 +524,11 @@ class HSDAdapter(InputAdapter):
                     source=self.format_name,
                 )
             elif ptype == "insertion" and alt:
-                inserted.setdefault(pos, {})[insertion_index(poly)] = alt
+                # an N or code at an index is kept over a base there, in either order
+                at_anchor = inserted.setdefault(pos, {})
+                index = insertion_index(poly)
+                if set(at_anchor.get(index, "")) <= set("ACGT"):
+                    at_anchor[index] = alt
             elif ptype == "deletion":
                 deleted.extend(span)
         # Each run of deleted positions at its 3'-most placement in rCRS, where the tree's

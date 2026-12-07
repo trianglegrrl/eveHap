@@ -22,7 +22,7 @@ from typing import (
 )
 
 from evehap.adapters.base import InputAdapter, SampleProfile
-from evehap.adapters.deletions import right_align_deleted
+from evehap.adapters.deletions import placements_across_codes, right_align_deleted
 from evehap.adapters.fasta_junction import junction
 from evehap.adapters.fasta_placement import (
     COMPLETE_GENOME_SLACK,
@@ -293,7 +293,7 @@ class FASTAAdapter(InputAdapter):
         profile = AlleleProfile(sample_id=sample_id, source_format=self.format_name)
         # The alignment shows every inserted base, so no insertion means none
         profile.observes_insertions = True
-        aligned = right_align_deleted(observed, rcrs_sequence()).values()
+        aligned = _placed_deletions(profile, observed)
         _add_calls(profile, [obs for obs in aligned if obs.position not in margins])
         length = len(aligned_ref) - aligned_ref.count("-")
         _add_insertions(profile, inserted, margins, length, unknown)
@@ -401,7 +401,7 @@ class FASTAAdapter(InputAdapter):
                 source=self.format_name,
             )
 
-        _add_calls(profile, right_align_deleted(observed, rcrs_sequence()).values())
+        _add_calls(profile, _placed_deletions(profile, observed))
         return profile
 
     def extract_profile(
@@ -693,6 +693,23 @@ def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
     return dict.fromkeys(resolved, 1.0 / len(resolved))
 
 
+def _placed_deletions(
+    profile: AlleleProfile, observed: Dict[int, AlleleObservation]
+) -> Iterable[AlleleObservation]:
+    """``observed`` with its deletions at their 3'-most placement. An ambiguity code is
+    not a call there: one holding the base the repeat needs is crossed and carried with
+    the shift, staying a mixed site; one without stops the deletion (review-ee A1: one
+    read as its first base was lost; review-ff H1: one never crossed left the deletion
+    inside the repeat, 8272-8280 for 8281-8289d). Crossing or not is the same sequence,
+    so each placement is kept in ``profile.deletion_placements`` for the tree's states
+    to choose between (``evehap.core.deletion_placement``; the review-ff re-review:
+    always crossing read M2a2's 8501-8502 written R as 8502d, against its 8502G)."""
+    mixed = {position for position, obs in observed.items() if len(obs.alleles) > 1}
+    reference = rcrs_sequence()
+    profile.deletion_placements = placements_across_codes(observed, reference, mixed)
+    return right_align_deleted(observed, reference, mixed=mixed).values()
+
+
 def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]) -> None:
     """Add each of ``observations`` to ``profile``: one base or a deletion as a call; an
     ambiguity code (two or three bases) as a mixed site, reported but unobserved, as a
@@ -712,18 +729,21 @@ def _add_insertions(
     unknown: FrozenSet[int],
 ) -> None:
     """Add each insertion to ``profile`` at its 3'-most placement (see
-    AlleleProfile.add_insertion). One stored in an end margin is not observed; one with
-    ambiguity codes, stored just before an end margin, or at an ``unknown`` anchor is
-    present but its bases are unknown: its anchor is marked unobserved."""
+    AlleleProfile.add_insertion). One stored in an end margin is not observed; one
+    stored just before an end margin, or at an ``unknown`` anchor, is present but its
+    bases are unknown: its anchor is marked unobserved. One holding N or an ambiguity
+    code is inserted bases, but not which: the insertion is unknown wherever they may be
+    stored (AlleleProfile.add_unknown_insertion), not N matching nothing."""
     for anchor, bases in inserted.items():
         stored = _stored_anchor(anchor, bases)
         if stored in margins:
             continue
-        known = anchor not in unknown and set(bases) <= INSERTED_BASES
-        if known and stored % length + 1 not in margins:
+        if anchor in unknown or stored % length + 1 in margins:
+            profile.mark_unobserved(stored)
+        elif set(bases) <= INSERTED_BASES - {"N"}:
             profile.add_insertion(anchor, bases)
         else:
-            profile.mark_unobserved(stored)
+            profile.add_unknown_insertion(anchor, bases)
 
 
 def _end_margins(

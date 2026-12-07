@@ -421,8 +421,10 @@ class VCFAdapter(InputAdapter):
             )
             _keep_called(profile, observations, variant_positions)
             insertion = inserted_bases(record.pos, ref, alleles[call.allele_index])
-            if insertion is not None:
+            if insertion is not None and set(insertion[1].upper()) <= set("ACGT"):
                 profile.add_insertion(*insertion)
+            elif insertion is not None:
+                profile.add_unknown_insertion(*insertion)
         else:
             # GT 0: the sample does not carry this record's ALT. Kept so that another
             # record calling that same ALT disagrees with it (TASKS.md A23); a record

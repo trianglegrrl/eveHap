@@ -229,12 +229,18 @@ def test_a_missing_tree_path_gets_no_tree_type_hint(tmp_path: Path, hsd: Path) -
     assert result.stderr.strip() == f"Error: Tree file not found: {missing}"
 
 
-#: XML files that are not trees: no <phylotree> root, not XML, and a node named with a
-#: right-to-left override (refused, and written out in the message)
+#: XML files that are not trees: no <phylotree> root, not XML, a node named with a
+#: right-to-left override (refused, and written out in the message), and 5,000 nested
+#: nodes, deeper than Python's recursion goes (review-ee B9: ``info`` printed a
+#: RecursionError traceback)
 NOT_TREES = {
     "other-root": "<x/>",
     "not-xml": "not xml at all",
     "rlo-name": '<phylotree><haplogroup name="H‮1"/></phylotree>',
+    "deep-nested": "<phylotree>"
+    + "".join(f'<haplogroup name="a{i}">' for i in range(5000))
+    + "</haplogroup>" * 5000
+    + "</phylotree>",
 }
 
 
@@ -250,6 +256,16 @@ def test_info_on_an_xml_that_is_not_a_tree_says_so_in_one_line(tmp_path: Path, c
     assert len(lines) == 1, result.stderr
     assert lines[0].startswith(f"Error reading file: {tmp_path}/bad\\u202e{case}.xml: ")
     assert "‮" not in result.output + result.stderr
+
+
+def test_info_says_a_too_deeply_nested_tree_is_nested_too_deeply(tmp_path: Path) -> None:
+    """Review FF: the line gave Python's "maximum recursion depth exceeded"."""
+    tree = tmp_path / "deep.xml"
+    tree.write_text(NOT_TREES["deep-nested"], encoding="utf-8")
+    result = CliRunner().invoke(main, ["info", str(tree)])
+    assert result.exit_code == 1, result.output
+    assert f"{tree}: the tree is nested too deeply to read;" in result.stderr
+    assert "recursion" not in result.stderr
 
 
 @pytest.mark.parametrize("case", sorted(NOT_TREES))
