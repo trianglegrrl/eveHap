@@ -23,7 +23,7 @@ AMBIGUOUS_BASE = "AMBIGUOUS_BASE"
 
 # QC warning codes and messages
 QC_WARNINGS = {
-    "LOW_COVERAGE": "Coverage below 50% - reduced confidence",
+    "LOW_COVERAGE": "Coverage below 50% - the score is scaled down",
     "LOW_DEPTH": (
         "Mean read depth over the observed positions below 10x - single reads may be "
         "errors; low_depth_positions counts the positions read by fewer than 10 reads"
@@ -103,7 +103,7 @@ QC_WARNINGS = {
     ),
     "ROOT_PARTLY_SHOWN": (
         "The call is the root, but only some of the sites that confirm it (sites of the "
-        "branches just below it that their descendants keep) were observed: its confidence "
+        "branches just below it that their descendants keep) were observed: its score "
         "and quality are capped below high, as for a backed-off call"
     ),
     "NO_SUPPORTED_NODE": (
@@ -196,8 +196,11 @@ class HaplogroupResult:
     Attributes:
         sample_id: Sample identifier
         haplogroup: Best haplogroup assignment
-        confidence: Confidence score (0.0-1.0)
-        quality: Quality level ('high', 'medium', 'low')
+        confidence: The call's score in [0, 1], printed as ``score`` (JSON also keeps it as
+            ``confidence``). A similarity, not a probability: how well the sample matches
+            the call, scaled down for low coverage (``evehap.core.reported``)
+        quality: 'high', 'medium' or 'low', read from the printed score by fixed
+            thresholds (``evehap.core.reported.quality``)
         expected_mutations: Mutations expected for haplogroup
         found_mutations: Mutations found in sample
         missing_mutations: Expected but not found
@@ -335,6 +338,8 @@ class HaplogroupResult:
             "input": self.input,
             "sample_id": self.sample_id,
             "haplogroup": self.haplogroup,
+            "score": float(format_confidence(self.confidence)),
+            # The same number under its 0.x name, kept for readers of older output
             "confidence": float(format_confidence(self.confidence)),
             "quality": self.quality,
             "method": self.method,
@@ -432,13 +437,13 @@ class HaplogroupResult:
 
 
 # TSV columns, in order; ``status`` and ``error`` were added last (TASKS.md B6), ``input``
-# first (B3, B6), ``tree`` after ``method`` (D1); the columns after ``error`` were added
+# first (B3, B6), ``tree`` after ``method`` (D1), ``score`` was ``confidence`` (G1); the columns after ``error`` were added
 # after it (G2, G4, G5, G12), so that a reader counting columns keeps working
 TSV_COLUMNS = (
     "input",
     "sample_id",
     "haplogroup",
-    "confidence",
+    "score",
     "quality",
     "coverage",
     "depth",

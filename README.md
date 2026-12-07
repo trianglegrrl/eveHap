@@ -15,7 +15,7 @@ ecosystem with support for modern high-coverage sequencing data as well as ancie
   deepest ancestor the data supports, or `NA`
 - **mitoLeaf Phylotree**: Optionally download the complete mitoLeaf phylotree (6400+ haplogroups)
 - **Ancient DNA Support**: Damage pattern detection and filtering for C→T/G→A substitutions
-- **Quality Metrics**: Confidence scores, coverage statistics, and QC warnings
+- **Quality Metrics**: A score and quality label per call, the evidence behind it, coverage statistics, and QC warnings
 - **Flexible Output**: TSV, JSON, or human-readable text
 
 ## Installation
@@ -307,7 +307,7 @@ classifier = Classifier(phylotree)
 result = classifier.classify(profile)
 
 print(f"Haplogroup: {result.haplogroup}")
-print(f"Confidence: {result.confidence:.1%}")
+print(f"Score: {result.confidence:.3f}")  # not a probability
 print(f"Quality: {result.quality}")
 ```
 
@@ -371,7 +371,7 @@ Use `--damage-filter` to automatically detect and filter potentially damaged bas
 ### TSV (default)
 
 ```
-input	sample_id	haplogroup	confidence	quality	coverage	depth	method	tree	warnings	status	error
+input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error
 HGDP00582.bam	HGDP00582	H2a2a1g	1.000	high	1.00000	19004.10	kulczynski	rcrs	HETEROPLASMY	ok	
 ```
 
@@ -386,9 +386,22 @@ Every field is one line: a tab or line break in a path, a sample id or an error 
 a space in TSV, and in the text format's `Input:`, `Sample:`, `Tree:` and `Error:` lines (JSON
 keeps them as they are).
 
-Every format prints the same numbers: the confidence to three decimals, the coverage (the
+Every format prints the same numbers: the score to three decimals, the coverage (the
 share of the 16,569 positions called) to five, which tells every number of positions apart,
 and the mean depth to two, rounded down.
+
+`score` is in [0, 1] and is **not a probability**. For a call at a best-scoring
+haplogroup it is the weighted Kulczynski similarity between the sample and the haplogroup;
+for a call backed off to an ancestor, the share of its own branch's observed sites seen as
+expected, at most the best haplogroup's score. Either is scaled down below 50% coverage
+(by 0.7 from 25%, 0.5 from 10%, 0.3 below). It has not been calibrated against how often
+calls are right, so it ranks calls; it does not say how likely one is to be correct. JSON
+also has it as `confidence`, its name before 1.0.0. `quality` is read from the printed
+score by fixed thresholds: `high` at 0.9 or more, `medium` at 0.7 or more, `low` below.
+A call backed off to an ancestor (`BACKED_OFF`), a root partly shown (`ROOT_PARTLY_SHOWN`)
+or a call whose own branch is supported only at hotspot sites has its score capped at
+0.899, so it is at most `medium`; an `NA` row scores 0 and is `low`. The two never
+disagree.
 
 The columns after `error` (in JSON, keys of the same names) count what the row rests on.
 They are empty on a failed row.
@@ -415,6 +428,7 @@ They are empty on a failed row.
   "input": "HGDP00582.bam",
   "sample_id": "HGDP00582",
   "haplogroup": "H2a2a1g",
+  "score": 1.0,
   "confidence": 1.0,
   "quality": "high",
   "method": "kulczynski",
@@ -429,7 +443,7 @@ They are empty on a failed row.
 Input: HGDP00582.bam
 Sample: HGDP00582
   Haplogroup: H2a2a1g
-  Confidence: 1.000
+  Score: 1.000
   Quality: high
   Method: kulczynski
   Tree: rcrs
@@ -443,7 +457,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 
 | Code | Meaning |
 |------|---------|
-| `LOW_COVERAGE` | Coverage below 50% - reduced confidence. |
+| `LOW_COVERAGE` | Coverage below 50% - the score is scaled down. |
 | `LOW_DEPTH` | Mean read depth over the observed positions below 10x - single reads may be errors; `low_depth_positions` counts the positions read by fewer than 10 reads. |
 | `HETEROPLASMY` | Sites where the reads disagree or a genotype has two alleles were left out of classification; for reads, only sites at least 10 reads deep with at least 3 reads of the minor allele count (`mixed_sites`; shallower ones are `unresolved_mixed_sites`). |
 | `AMBIGUOUS_BASE` | Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence were left out of classification. |
@@ -465,7 +479,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `LIBRARY_MISMATCH` | With --damage-filter: the read-end damage fits the other library type than --library-type (see evehap damage); the filter used --library-type as given. |
 | `ROOT_TOO_DISTANT` | The sample is on neither branch just below the root, but differs from the root, for the share of the genome it shows, at more sites than any branch of the tree changes: it is unlike any lineage the tree knows (an outgroup or archaic sequence, another species, a mixture) - no haplogroup called. |
 | `DAMAGE_SUSPECTED` | Refused as too far from the root (ROOT_TOO_DISTANT), but at least 80% of the read sample's differences from the root are C>T or G>A, the changes ancient-DNA damage makes, and the run did not use --damage-filter: rerun with --damage-filter (and the matching --library-type). |
-| `ROOT_PARTLY_SHOWN` | The call is the root, but only some of the sites that confirm it (sites of the branches just below it that their descendants keep) were observed: its confidence and quality are capped below high, as for a backed-off call. |
+| `ROOT_PARTLY_SHOWN` | The call is the root, but only some of the sites that confirm it (sites of the branches just below it that their descendants keep) were observed: its score and quality are capped below high, as for a backed-off call. |
 | `NO_SUPPORTED_NODE` | No haplogroup on the best-scoring path has an observed defining site, or the path reached the root and it is not confirmed (fewer than two sites of a branch just below it, among those the branch's descendants keep, were observed in the root's state) - no haplogroup called. |
 
 ## Pipeline Integration

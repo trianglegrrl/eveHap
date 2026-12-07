@@ -24,7 +24,7 @@ def _assert_no_call(run, sample_id: str = "s") -> None:
     row = run.rows[0]
     assert len(run.stdout.splitlines()[0].split("\t")) == len(TSV_COLUMNS)
     assert (row.sample_id, row.haplogroup, row.quality) == (sample_id, "NA", "low")
-    assert float(row.confidence) == 0.0
+    assert float(row.score) == 0.0
     assert row.warnings == "NO_CALLED_RECORDS"
 
 

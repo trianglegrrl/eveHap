@@ -137,9 +137,10 @@ def test_classify_refuses_reads_on_the_refused_contig(tmp_path: Path, kind: str)
     path = _alignments(tmp_path, kind, (0,))
     result = CliRunner().invoke(main, ["classify", path, "--tree-type", "rcrs", "-q"])
     assert result.exit_code == 1
-    row = result.stdout.splitlines()[1].split("\t")
-    assert row[-2] == "error"
-    assert f"{path}: the mtDNA contig 'chrM' is 16571 bp" in row[-1]
+    header, line = result.stdout.splitlines()[:2]
+    row = dict(zip(header.split("\t"), line.split("\t"), strict=True))
+    assert row["status"] == "error"
+    assert f"{path}: the mtDNA contig 'chrM' is 16571 bp" in row["error"]
 
 
 @pytest.mark.parametrize("kind", ["bam", "cram"])

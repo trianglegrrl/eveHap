@@ -61,7 +61,7 @@ def test_input_with_no_observation_gives_the_na_row(tmp_path, write, warning):
     assert len(run.stdout.splitlines()[1].split("\t")) == len(TSV_COLUMNS)
     row = run.rows[0]
     assert (row.haplogroup, row.quality, row.method) == ("NA", "low", "none")
-    assert float(row.confidence) == 0.0
+    assert float(row.score) == 0.0
     assert row.warnings == warning
 
 

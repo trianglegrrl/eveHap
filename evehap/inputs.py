@@ -301,7 +301,7 @@ def _echo_result(result: HaplogroupResult) -> None:
         click.echo(damage_line, err=True)
     click.echo(
         f"  → {as_typed_line(result.haplogroup)} "
-        f"(confidence: {format_confidence(result.confidence)}, quality: {result.quality})",
+        f"(score: {format_confidence(result.confidence)}, quality: {result.quality})",
         err=True,
     )
 

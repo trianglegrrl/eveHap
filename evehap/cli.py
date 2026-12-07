@@ -131,7 +131,18 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
     Every sample of every input has a row. A row's status is ok when the sample was
     classified (an NA call included) and error when the input or sample could not be read
     or classified; its error field says why. Its tree field names the tree used: rcrs,
-    rsrs, or the --tree path as given. In an HSD file a line starting with # is a
+    rsrs, or the --tree path as given.
+
+    A row's score (JSON also keeps it as confidence) is in [0, 1] and is not a
+    probability: it is how well the sample matches the call (the Kulczynski similarity,
+    or for a call backed off to an ancestor the share of its own branch's observed sites
+    seen as expected), scaled down below 50% coverage. quality is read from the printed
+    score: high at 0.9 or more, medium at 0.7 or more, low below. A call backed off to an
+    ancestor, a root partly shown, or a call resting only on hotspot sites is at most
+    0.899 and medium. call_status and the path_ and branch_ counts say what the call
+    rests on.
+
+    In an HSD file a line starting with # is a
     comment, so a sample id must not start with #.
 
     \b
@@ -522,7 +533,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
                 continue
             lines.append(f"  Haplogroup: {as_typed_line(r.haplogroup)}")
             lines.extend(backoff_text_lines(r))
-            lines.append(f"  Confidence: {format_confidence(r.confidence)}")
+            lines.append(f"  Score: {format_confidence(r.confidence)}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")
             lines.append(tree_text)

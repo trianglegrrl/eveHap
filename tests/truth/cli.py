@@ -14,7 +14,7 @@ TSV_COLUMNS = (
     "input",
     "sample_id",
     "haplogroup",
-    "confidence",
+    "score",
     "quality",
     "coverage",
     "depth",
@@ -31,7 +31,7 @@ class CallRow:
     input: str
     sample_id: str
     haplogroup: str
-    confidence: str
+    score: str
     quality: str
     coverage: str
     depth: str

@@ -15,7 +15,7 @@ score, and the quality is at most "medium", since the best-scoring node was not 
 the number is kept below the "high" threshold too, so a filter on it agrees with the label.
 A call whose own branch is supported only at hotspot states (``HOTSPOT_BRANCHES``) is
 capped the same way.
-The formula is A17's to change, the label G1's.
+The formula is A17's to change. The label is read from the score (``quality``, G1).
 """
 
 from dataclasses import replace
@@ -44,7 +44,9 @@ from evehap.output.result import (
     HaplogroupResult,
 )
 
-#: Score thresholds of the quality label (unchanged; G1 replaces the label)
+#: Score thresholds of the quality label. The score is not a probability and these are not
+#: calibrated (a calibrated posterior is TASKS.md H2): they are fixed, documented cut-offs
+#: on the printed score, so that quality never says more or less than the score (G1)
 HIGH_QUALITY_SCORE = 0.9
 MEDIUM_QUALITY_SCORE = 0.7
 QUALITY_ORDER = ("low", "medium", "high")
@@ -182,7 +184,10 @@ def coverage_adjusted(score: float, coverage_fraction: float) -> float:
 
 
 def quality(confidence: float) -> str:
-    """The quality label of a coverage-adjusted confidence."""
+    """The quality label of a coverage-adjusted score: "high" at HIGH_QUALITY_SCORE or
+    more, "medium" at MEDIUM_QUALITY_SCORE or more, else "low". A capped call (backed
+    off, a root partly shown, support only at hotspots) has its score capped at
+    BACKED_OFF_MAX_CONFIDENCE, below "high", so its label is this function's too."""
     if confidence >= HIGH_QUALITY_SCORE:
         return "high"
     if confidence >= MEDIUM_QUALITY_SCORE:

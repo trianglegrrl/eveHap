@@ -48,9 +48,7 @@ def test_the_progress_line_prints_the_call_as_the_rows_do(tmp_path: Path) -> Non
     assert result.exit_code == 0, result.stderr
     header, line = result.stdout.splitlines()
     row = dict(zip(header.split("\t"), line.split("\t"), strict=True))
-    expected = (
-        f"  → {row['haplogroup']} (confidence: {row['confidence']}, quality: {row['quality']})"
-    )
+    expected = f"  → {row['haplogroup']} (score: {row['score']}, quality: {row['quality']})"
     assert expected in result.stderr.splitlines()
 
 

@@ -118,6 +118,11 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   counts), 1 when any was not, 2 for a usage error, 3 when the tree or reference cannot be read, 130
   after Ctrl-C. Rows finished before Ctrl-C are written, also when Ctrl-C comes while the tree loads. Ctrl-C in `info` and
   `damage` also exits 130.
+- **`confidence` is renamed `score`**, and documented as a score in [0, 1], not a probability. The
+  TSV column and the text line are `score` / `Score:`, and so are the progress line and the QC report;
+  JSON has `score` and keeps `confidence` as the same number for older readers. `quality` is read from
+  the printed score by fixed thresholds (0.9, 0.7), with capped calls at most 0.899, so the two never
+  disagree. Readers of the TSV `confidence` column must use `score`.
 - Confidence prints to three decimals in every format, and `quality` is read from that printed value.
   Text no longer prints a percentage. Coverage prints to five decimals and mean depth to two decimals
   rounded down. A mean depth of 0 prints as `0.00`; an empty field now means "not measured".
