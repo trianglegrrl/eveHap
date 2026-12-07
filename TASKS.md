@@ -740,7 +740,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (ticks15, 2026-12-07):_ an unrelated or oversized record is refused before any alignment (98d6a00, c184a00, cac9d82): 200 kb of
   random sequence is refused in 0.3 s. Left: the alignment itself is uncapped. A 3-genome record (about 50 kb)
   of rCRS with a base changed every 50 positions took 5 s and 1.7 GB; this is F1.
-  _Progress (errs19, 2026-12-07):_ a record is read with at most `MAX_RECORD_BASES` (10,000,000) bases
+  _Progress (errs19, 2026-12-07):_ (bba925c) a record is read with at most `MAX_RECORD_BASES` (10,000,000) bases
   kept (`fasta.py`); past it its bases are dropped as they are read and the record fails with "more than
   10,000,000 bases; an mtDNA genome has 16,569 ... not read", the other records read
   (`test_fasta_record_size.py`). A nuclear chromosome or genome FASTA no longer fills memory before it is
@@ -771,7 +771,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (errs19, 2026-12-07):_ done. Ctrl-C while the tree loads already wrote no rows, said
   "Interrupted while reading the tree" and exited 130 (`test_interrupt.py`); the CHANGELOG line saying it
   exits 1 is corrected. Typed exceptions: the CLI's tree and `info` catches take only the errors a bad file
-  raises (this commit, B10); an exception no command handles is one line and exit 1 (`evehap --debug` for
+  raises (4616ef9, B10); an exception no command handles is one line and exit 1 (`evehap --debug` for
   the traceback, B12). The per-file and per-sample boundaries stay (B3).
 - [x] **B7** Output-path errors give a traceback after the work is done _(SR, PD; reviewer-verified)_  
   `cli.py:387-389`: a missing directory or a directory as `-o` raises after classification; existing files
@@ -780,7 +780,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Note 2026-12-03 (a-fix-km):_ B18 duplicates this task (missing directory, `-o` a directory); both are
   kept. A directory that is not writable, or an existing file that is not, is now refused when `-o` is
   parsed too (exit 2, review-m). Still open here: replacing a file without notice, atomic write, newline.
-  _Progress (errs19, 2026-12-07):_ done (this commit; the newline came with B18). `-o` is written to a
+  _Progress (errs19, 2026-12-07):_ done (4c87118; the newline came with B18). `-o` is written to a
   temporary file beside the target and moved over it (`os.replace`): a failed write or Ctrl-C leaves the
   old file whole and no temporary. A replaced file keeps its permissions and a symlink stays; a path that is
   not a regular file (`/dev/null`) is written in place. Replacing a file prints "Replaced the existing file
@@ -789,7 +789,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [x] **B8** Format detection is by extension only _(PD, AI; reviewer-verified)_  
   `cli.py:128-151`: `.bcf`, `.fas`, `.fasta.gz`, `.vcf.bgz`, `.sam` are unknown; every `.txt`/`.csv` is a
   microarray; `--format bogus` is accepted. Fix: sniff content; `click.Choice`.
-  _Progress (errs19, 2026-12-07):_ done (this commit). `evehap/formats.py`: a specific extension is taken
+  _Progress (errs19, 2026-12-07):_ done (8f4093a). `evehap/formats.py`: a specific extension is taken
   at its word (`.fas`, `.fsa` added; `.bcf`, `.vcf.bgz`, `.fasta.gz` came earlier); `.txt`, `.csv` and any
   other name are read: VCF header, `>`, SAM header, a consumer array, an HSD line (id, tab, range), a BAM,
   CRAM or BCF by its magic, a gzipped VCF or FASTA. Anything else is `unknown` (a `.txt` that is not an
@@ -798,7 +798,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [x] **B9** Contig naming differs between adapters _(PG; reviewer-verified)_  
   `vcf.py:19`, `bam.py:18`, `damage.py:272`: three lists; `damage` rejects `NC_012920.1`. Fix: one resolver
   (names plus "the only contig of length 16,569") that raises when nothing matches.
-  _Progress (errs19, 2026-12-07):_ done (this commit). `adapters/contigs.py` holds the one list (`chrM`, `MT`,
+  _Progress (errs19, 2026-12-07):_ done (d636467). `adapters/contigs.py` holds the one list (`chrM`, `MT`,
   `chrMT`, `M`, `NC_012920.1`, `NC_012920`, `rCRS`) and `mtdna_candidates`: a known name, or else the only
   contig of 16,569 bp whatever its name (two of that length cannot be told apart). BAM, CRAM, `damage` (through
   `alignments.find_*_contig`) and the VCF header use it. No match refuses the file, naming it ("no mtDNA
@@ -808,7 +808,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Broad `except` at `cli.py:316, 328, 376, 460, 504, 712`, `bam.py:178, 447`, `vcf.py:235`,
   `microarray.py:103`, `damage.py:294, 341`, `phylotree.py:292, 396`, `hsd.py:262`. A2, A8, A14 and B1 are
   instances. Fix: a small exception hierarchy; count and report anything skipped on purpose.
-  _Progress (errs19, 2026-12-07):_ `evehap/errors.py`: `EveHapError` and `InputError` (a ValueError, so the
+  _Progress (errs19, 2026-12-07):_ (4616ef9) `evehap/errors.py`: `EveHapError` and `InputError` (a ValueError, so the
   per-file and per-sample catches still read it as a bad input); the contig refusal and the SAM refusal raise
   it. `classify`'s tree load catches `TREE_INFO_ERRORS` and `info` catches `FILE_ERRORS`, not `Exception`: a
   bug there is an unexpected error (exit 1, `--debug` for the traceback), not "a bad tree" (exit 3) or "a bad
@@ -818,7 +818,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the count (`test_error_types.py`, `test_microarray_skipped_rows.py`). The other narrow catches were read:
   each records what it skipped (HSD_SKIPPED_POLYS, VCF filtered and out-of-range counts) or falls back to
   data it then reads anyway (BAM coverage estimate, `--reference` already checked by the CLI).
-  _Progress (errs19, 2026-12-07, follow-up):_ every refusal in `evehap/adapters` (46: alignments, bam,
+  _Progress (errs19, 2026-12-07, follow-up):_ (e57647a) every refusal in `evehap/adapters` (46: alignments, bam,
   fasta, fasta_placement, hsd, microarray, samples, vcf) and `inputs.py`/`cli.py info` raises `InputError`;
   `INPUT_ERRORS` is `(InputError, UnicodeDecodeError)` and `FILE_ERRORS` `(OSError, InputError)`, and the
   HSD poly and contig-refusal catches take `InputError`. A plain ValueError from inside reading or
@@ -834,14 +834,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   ValueError, so `TREE_INFO_ERRORS` still takes ValueError. B10 is done apart from those.
 - [x] **B11** BAM sample id comes from the file name _(PD, AI; reviewer-verified)_  
   `bam.py:116-121`: `@RG SM` is ignored. Fix: use `SM`, fall back to the stem.
-  _Progress (errs19, 2026-12-07):_ done (this commit). A BAM or CRAM whose read groups name one sample
+  _Progress (errs19, 2026-12-07):_ done (460a909). A BAM or CRAM whose read groups name one sample
   (`SM`, on one or several groups) is that sample; with no `SM`, or several samples pooled in one file,
   the file name without its suffix is used, as before (`test_bam_sample_id.py`).
 - [x] **B12** Raw library errors and no debug switch _(SR; reviewer-verified)_  
   htslib messages reach stderr under `-q`; a list-valued JSON tree gives `'list' object has no attribute
   'get'`; a deep JSON hits the recursion limit; `--top-n -5` is accepted. Fix: validate, translate, add
   `--debug`.
-  _Progress (errs19, 2026-12-07):_ done (this commit). Rechecked: htslib is silenced while files are read
+  _Progress (errs19, 2026-12-07):_ done (34d9e71). Rechecked: htslib is silenced while files are read
   (`htslib_quiet.py`), a list-valued JSON tree and a deeply nested one are one-line errors (exit 3), and
   `--top-n` is `IntRange(min=1)`; these came earlier. New: `evehap --debug` (`evehap/debug.py`) prints the
   traceback of every caught error (`describe_error`, the file, tree, reference, `info` and `damage`
@@ -928,6 +928,22 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   writable, or onto a file that is not, is now a usage error before any work (`os.access`; the test is
   skipped as root). A write that still fails says "Could not write <path>: <reason>" (exit 1), not
   click's "Could not open file".
+
+- [ ] **B19** A malformed tree loads with a raw Python warning, and some exit 0 _(errs19; reproduced)_  
+  `phylotree.py:224` (`Phylotree.load`): an XML tree without `H2a2a1` prints Python's warning format on
+  stderr, with the source path and line, under `-q` too:
+  `.../evehap/core/phylotree.py:224: UserWarning: tree has no H2a2a1; its root sequence cannot be verified`
+  then `  return cls.load_xml(tree_path, weights_path, root_sequence)`. Trees that are not usable load and
+  classify with exit 0 (the sample gets `NA`, `NO_MATCH`, status ok) instead of exit 3:
+  `<phylotree><haplogroup name="A"><poly>99999Q</poly></haplogroup></phylotree>` (a poly that cannot be
+  read, at a position past the genome), `<phylotree><haplogroup/></phylotree>`, `<phylotree><haplogroup
+  name="A"><poly/></haplogroup></phylotree>`; and JSON `{"name":"L","mutations":5}`,
+  `{"name":"L","mutations":[5]}`, `{"name":"L","children":[{"name":"M","mutations":["73Q"]}]}`,
+  `{"name":"L","children":[{"name":"M","mutations":[null]}]}`. Run as `evehap classify
+  evehap/data/reference/rCRS.fasta -q --tree t.xml` (or `t.json`). Fix: say the warning as one plain stderr
+  line (or a row warning); refuse a poly or mutation that cannot be read, or a tree with no readable poly,
+  with exit 3, naming the file and the node. In the tree loaders (`core/phylotree.py`,
+  `core/mitoleaf_json.py`), which another branch is editing.
 
 ## C. Validation
 
