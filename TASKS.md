@@ -1010,11 +1010,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## D. Documentation
 
-- [ ] **D1** Every documented `classify` example fails _(all five; reviewer-verified)_  
+- [x] **D1** Every documented `classify` example fails _(all five; reviewer-verified)_  
   `README.md:33-46, 88-95, 350-362`, `pipelines/README.md`, and the tool's own hints at `cli.py:610,
   723-727, 766-772`: `--tree rsrs --reference rcrs` with no `--tree-type` exits 2. `download` without
   `--outdir` and `version --check-updates` fail too. Fix (decided): `--tree-type` defaults to `rcrs`; generate
   option tables from `--help`; test every documented command.
+  _Progress (docs21, 2026-12-07):_ 25ccd16, f78dcc0: the commands in `classify --help` and `download --help` are tested too; `--tree-type` defaults to rcrs; `--top-n` help says it has no effect (H5).
 - [ ] **D2** README statements that do not match the program _(AI, PR, PG; reviewer-verified)_  
   "~2400 haplogroups" (6,380); the dual-strategy and 80% switch (`HIGH_COVERAGE_THRESHOLD = 0.0`);
   automatic rCRS/RSRS translation; `--damage-filter`; `--top-n`; the `evehap version` sample output; the
@@ -1022,20 +1023,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Note (damage work): `--damage-filter` is now a read-level BAM filter, `evehap damage` prints per-position
   rates and a three-way verdict, and `--min-depth` / `--min-major-fraction` exist; README lines 40-48,
   136-141 and 303-307 describe none of it.
-- [ ] **D3** The README Python API fails, and differs from the CLI when repaired _(PD, AI; reviewer-verified)_  
+  _Progress (docs21, 2026-12-07):_ 9922de0, 9045248: README matches the program except the output-field sections, which wait for report20 (G); pipeline examples wait for wrong18's `--tree-type mitoleaf`.
+- [x] **D3** The README Python API fails, and differs from the CLI when repaired _(PD, AI; reviewer-verified)_  
   `README.md:240-260` loads a path that does not exist; `Classifier(phylotree)` gives `U5b1b1a1a1` where the
   CLI gives `U5b1b1a`. Fix: one public entry point used by the CLI, README and validation (I1).
-- [ ] **D4** Name and cite the trees; explain emitted names _(PG, SR, AI; reviewer-verified)_  
+  _Progress (docs21, 2026-12-07):_ abc1e71: the README Python example works; tests/test_readme_python.py compares it with `evehap classify`.
+- [x] **D4** Name and cite the trees; explain emitted names _(PG, SR, AI; reviewer-verified)_  
   The `rcrs` tree is PhyloTree-FU 1.2 (Dür et al. 2021), not Build 17; 945 names carry `*` (FU cluster
   labels). Document `*`, `+`, `+@`, `!`; cite van Oven and Kayser, Dür et al., Haplogrep 3, mitoLeaf.
-- [ ] **D5** `SPEC.md` describes a different program _(AI, PR)_  
+  _Progress (docs21, 2026-12-07):_ 9922de0, 9045248: rcrs named as PhyloTree 17 Forensic Update (genepi/phylotree-fu-rcrs at 75fde97; upstream states version 17.0, not "1.2"); `*`, `+`, `+@`, `!` explained.
+- [x] **D5** `SPEC.md` describes a different program _(AI, PR)_  
   `evehap validate`, `--parallel`, an exception hierarchy, FASTQ input, ">90% coverage" (measured 62%).
   Mark as a historical design note or delete.
+  _Progress (docs21, 2026-12-07):_ d5bcabe: SPEC.md marked as a historical design note.
 - [ ] **D6** Document expected accuracy at low depth and breadth, and every threshold _(PR)_  
   From the C4 tables: what to expect at depth 1-3 and below 90% breadth.
 
 ## E. Reference data
-
+  _Progress (docs21, 2026-12-07):_ 12ce2a2, 9045248: simulation accuracy and every call-changing threshold documented; the real-data section waits for C3.
 - [x] **E1** Ship the upstream notices and record provenance _(SR; reviewer-verified)_  
   Trees and weights are byte-identical to `genepi/phylotree-fu-rcrs` (commit `75fde97`) and
   `genepi/phylotree-rsrs-17` (`1b6e677`), both MIT; their copyright notice must ship and does not. Add
