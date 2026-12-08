@@ -99,6 +99,13 @@ jobs:
           snakemake --profile profiles/slurm --software-deployment-method env-modules --dry-run \
             --config input_dir=../../tests/fixtures outdir="$RUNNER_TEMP/smk-slurm"
 
+      # Nextflow 25.04 needs Java 17-24; the runner's default Java may be newer
+      - name: Set up Java
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Install Nextflow
         env:
           NXF_URL: https://github.com/nextflow-io/nextflow/releases/download/v25.04.6/nextflow
