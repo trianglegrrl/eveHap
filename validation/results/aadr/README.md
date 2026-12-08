@@ -6,10 +6,11 @@ not accuracy.** The AADR column ("mtDNA haplogroup if >2x or published") holds p
 AADR's own automatic calls, made with other software, mostly in PhyloTree Build 17 names. It is
 not ground truth.
 
-Run on 2026-12-08 on the GCP VM (`popmix-fast`) with eveHap at commit
-`a4a6dff49aadc2b56147a2ccd96b966f5d6eabca`. The rcrs results were re-scored from the true root
-with `python -m validation.rescore` at `cf1edcb` (see `../1kg-phase3/README.md`). Each file
-records this under `provenance.rescored`.
+The reads were fetched on 2026-12-08 on the GCP VM (`popmix-fast`). eveHap was re-run on 2026-12-08 from the same slices, at commit
+`b9cabb9938a51fa792f591f90daaf69e458c3c20`, with the reviewed harness (see
+`../1kg-phase3/README.md`; commands in `../rerun.sh`). No figure changed from the first run
+at `a4a6dff`.
+Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
 
 ## Sources
 
@@ -41,10 +42,16 @@ records this under `provenance.rescored`.
    - The 100 are from 36 projects: 26 ds.half, 26 ds.minus, 26 ss and 22 other.
    - Transfer was about 0.55 GB: 69 MB of slices and 478 MB of `.bai` files. The cap was 100 GB.
 4. **Expected file (`expected.tsv`).** Each individual's AADR haplogroup and library type.
+   eveHap names a BAM by its read groups' sample (`SM`) when they name exactly one, and by
+   the file name otherwise. For 27 of the 100 that name is not the AADR Individual ID (e.g.
+   `AL_JK_2067_S0_L005_R1_001.fastq` for JK2067). So `SampleID` is eveHap's name, read from each
+   BAM's header with eveHap's own rule, and `Individual` is the AADR ID. Each damage-filter run
+   is scored only against its own libraries (`expected.ds`/`expected.ss` subsets in
+   `../rerun.sh`).
 
 Every individual was read with default options, and again with `--damage-filter`. The filter's
-`--library-type` was `single-stranded` for ss libraries and `double-stranded` for the rest. `run.sh`
-holds the commands.
+`--library-type` was `single-stranded` for ss libraries and `double-stranded` for the rest.
+`run.sh` holds the first-run commands, `../rerun.sh` the re-run.
 
 ## Results
 

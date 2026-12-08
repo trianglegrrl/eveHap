@@ -1,101 +1,101 @@
-SampleID	Haplogroup	LibraryKind	LibraryType
-I32297	N1a1a1a1a	ds.half	ds.half
-LesCloseaux13	U5a2	ds.minus	ds.minus
-I15556	H10d	ds.half	ds.half
-GoyetQ56-16	U2	ds.minus	ds.minus
-I14926	F4b1	ss	ss.USER
-I11040	W	ds.half	ds.half
-Ofnet	U5b1d1	ds.minus	ds.minus
-I14359	J1c1	ss	ss.USER
-I14927	M7b1a2a1	ss	ss.USER
-I7762	K1	ds.half	ds.half
-I1370	B4a1a1	ds.minus	ds.half,ds.minus,ds.minus,ds.minus,ds.minus,ds.minus,ds.minus,ds.minus
-I14848	K1a9	ss	ss.USER
-I8577	T1a1	ds.half	ds.half
-JK2067	K1a4a1b	ds.minus	half,minus
-GLN294	U5b1c	other	..
-I19043	J1c1	ss	ss.USER
-I10349	H5	ds.half	ds.half
-KFH2	N1a1b 	other	..
-I14928	B5a2a1+16129	ss	ss.USER
-UKR053	HV1a1	other	..
-BerryAuBac	U5b1a	ds.minus	ds.minus
-I14937	B4a1a	ss	ss.USER
-CH-01	A2	ds.minus	ds.minus
-I5026	H+152	ds.half	ds.half
-I1723	U5b2	ds.minus	ds.minus,ds.half,ds.minus,ds.minus
-I14855	U5a1a2a	ss	ss.USER
-I11542	J2b1a2a	ds.half	ds.half
-X19	U	ds.minus	ds.minus
-I13695	F4b	ds.half	ds.half
-SN-60	A2cb	ds.minus	ds.minus
-poz534	H5a1	other	..
-I14930	E1a1a1	ss	ss.USER
-V8	HV0	ds.minus	ds.minus
-poz537	W6a	other	..
-I20167	H	ss	ss.USER,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half
-I3686	T2c1c	ds.half	ds.half
-poz584	V1a1b	other	..
-I1680	R30	ss	ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ss.USER,ss.USER
-I14899	K1a1b1a	ds.half	ds.half
-I0595	L4b2a2	ds.minus	ds.half,ds.minus
-SN-31	A2	ds.minus	ds.minus
-UKR006	U5a1h	other	..
-I14900	U5a2b2a	ds.half	ds.half
-Iboussieres31-2	U5b1	ds.minus	ds.minus
-GLN229	K1a1b1	other	..
-I20163	H1e1	ss	ss.USER
-VAD003	HV0	ds.half	ds.half
-UKR170	U2e2a1	other	..
-I16522	HV0a	ss	ss.USER
-I11039	HV12b1	ds.half	ds.half
-ASH2-3	I1	ds.half	half
-UKR171	U5a1a2b	other	..
-I14852	H6a1a1a	ss	ss.USER
-GLN248	K1a+195	other	..
-I14739	H5c2	ss	ss.USER
-I3690	N1b1a1	ds.half	ds.half
-I16524	U5b2b	ss	ss.USER
-I16533	H+16129	ss	ss.USER
-X13	K1b2a	ds.minus	ds.minus
-ASH135	JT	ds.half	half
-kzb004	U5b2a2	ds.minus	ds.minus
-ZHAJ	U3	other	..
-I16525	U8b1a2b	ss	ss.USER
-I11458	M3a2	ds.half	ds.half
-X09	J1b1a	ds.minus	ds.minus
-A1805	H5a2	other	..
-I16521	R1b1	ss	ss.USER
-I11565	J1b1	ds.half	ds.half
-X16	J1c4	ds.minus	ds.minus
-PA109	M42a1b2	other	..
-VAD002	J2b1a2	ds.half	ds.half
-UKR083	U4d3	other	..
-ASH029	H66	ds.half	half
-kro006	U5a2a1e	other	..
-I2051	H6a1a	ds.half	ds.half
-X12	W6	ds.minus	ds.minus
-A1825	NA	other	..
-I7341	A2a1	ss	ss.USER,ss.USER,ds.half
-I1124	D2a1a	ds.half	ds.half
-ktg001	U6	ds.minus	ds.minus
-STH_254	L3	other	..
-YCH032	D1	ss	ss.USER
-I12980	D4j1b	ds.half	ds.half
-buk018	H	ds.minus	minus
-UKR169	H1an1	other	..
-ASH066	T2c1c	ds.half	half
-X05	T2a1b1a1	ds.minus	ds.minus
-ZKO	U3	other	..
-YCH048	A2	ss	ss.USER
-scy193	U5a2a1	ds.minus	ds.minus
-I0041	B2	other	ds.plus,ds.plus
-YCH058	C1b	ss	ss.USER
-Ranchot88	U5b1	ds.minus	ds.minus
-YCH026	D1	ss	ss.USER
-Tep001	K1a	ds.minus	ds.minus
-ful001	U4c1	other	..
-YCH056	A2w1	ss	ss.USER
-I10427	D2a1	ds.half	ds.half
-Falkenstein	U5a2c	ds.minus	ds.minus
-YCH020	A2d	ss	ss.USER
+SampleID	Haplogroup	LibraryKind	LibraryType	Individual
+I32297	N1a1a1a1a	ds.half	ds.half	I32297
+LesCloseaux13	U5a2	ds.minus	ds.minus	LesCloseaux13
+I15556	H10d	ds.half	ds.half	I15556
+GoyetQ56-16	U2	ds.minus	ds.minus	GoyetQ56-16
+I14926	F4b1	ss	ss.USER	I14926
+I11040	W	ds.half	ds.half	I11040
+Ofnet	U5b1d1	ds.minus	ds.minus	Ofnet
+I14359	J1c1	ss	ss.USER	I14359
+I14927	M7b1a2a1	ss	ss.USER	I14927
+I7762	K1	ds.half	ds.half	I7762
+I1370	B4a1a1	ds.minus	ds.half,ds.minus,ds.minus,ds.minus,ds.minus,ds.minus,ds.minus,ds.minus	I1370
+I14848	K1a9	ss	ss.USER	I14848
+I8577	T1a1	ds.half	ds.half	I8577
+AL_JK_2067_S0_L005_R1_001.fastq	K1a4a1b	ds.minus	half,minus	JK2067
+GRG050.A0101.IM1.1_S0_L001_R1_001.fastq	U5b1c	other	..	GLN294
+I19043	J1c1	ss	ss.USER	I19043
+I10349	H5	ds.half	ds.half	I10349
+KFH2_concat.leehom.fastq.fq	N1a1b 	other	..	KFH2
+I14928	B5a2a1+16129	ss	ss.USER	I14928
+UKR053	HV1a1	other	..	UKR053
+BerryAuBac	U5b1a	ds.minus	ds.minus	BerryAuBac
+I14937	B4a1a	ss	ss.USER	I14937
+CH-01	A2	ds.minus	ds.minus	CH-01
+I5026	H+152	ds.half	ds.half	I5026
+I1723	U5b2	ds.minus	ds.minus,ds.half,ds.minus,ds.minus	I1723
+I14855	U5a1a2a	ss	ss.USER	I14855
+I11542	J2b1a2a	ds.half	ds.half	I11542
+X19_1	U	ds.minus	ds.minus	X19
+I13695	F4b	ds.half	ds.half	I13695
+SN-60	A2cb	ds.minus	ds.minus	SN-60
+poz534	H5a1	other	..	poz534
+I14930	E1a1a1	ss	ss.USER	I14930
+V8_1	HV0	ds.minus	ds.minus	V8
+poz537	W6a	other	..	poz537
+I20167	H	ss	ss.USER,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half	I20167
+I3686	T2c1c	ds.half	ds.half	I3686
+poz584	V1a1b	other	..	poz584
+I1680_v43.0	R30	ss	ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ds.half,ss.USER,ss.USER	I1680
+I14899	K1a1b1a	ds.half	ds.half	I14899
+I0595	L4b2a2	ds.minus	ds.half,ds.minus	I0595
+SN-31	A2	ds.minus	ds.minus	SN-31
+SKO4669A33	U5a1h	other	..	UKR006
+I14900	U5a2b2a	ds.half	ds.half	I14900
+/projects1/users/peltzer/2016-01-21-Cosimo	U5b1	ds.minus	ds.minus	Iboussieres31-2
+GRG022.A0102.IM1.1_S0_L003_R1_001.fastq	K1a1b1	other	..	GLN229
+I20163	H1e1	ss	ss.USER	I20163
+VAD003.A0201_S0_L005_R1_001.fastq	HV0	ds.half	ds.half	VAD003
+SKO4669A82	U2e2a1	other	..	UKR170
+I16522	HV0a	ss	ss.USER	I16522
+I11039	HV12b1	ds.half	ds.half	I11039
+ASH2-3	I1	ds.half	half	ASH2-3
+SKO4669A83	U5a1a2b	other	..	UKR171
+I14852	H6a1a1a	ss	ss.USER	I14852
+GRG032.A0102.IM1.1_S0_L003_R1_001.fastq	K1a+195	other	..	GLN248
+I14739	H5c2	ss	ss.USER	I14739
+I3690	N1b1a1	ds.half	ds.half	I3690
+I16524	U5b2b	ss	ss.USER	I16524
+I16533	H+16129	ss	ss.USER	I16533
+X13_1	K1b2a	ds.minus	ds.minus	X13
+ASH135.A0101_S0_L003_R1_001.fastq	JT	ds.half	half	ASH135
+kzb004	U5b2a2	ds.minus	ds.minus	kzb004
+Luk9_concat.leehom.fastq.fq	U3	other	..	ZHAJ
+I16525	U8b1a2b	ss	ss.USER	I16525
+I11458	M3a2	ds.half	ds.half	I11458
+X09_1	J1b1a	ds.minus	ds.minus	X09
+A1805	H5a2	other	..	A1805
+I16521	R1b1	ss	ss.USER	I16521
+I11565	J1b1	ds.half	ds.half	I11565
+X16_1	J1c4	ds.minus	ds.minus	X16
+PA109	M42a1b2	other	..	PA109
+VAD002.A0201_S0_L006_R1_001.fastq	J2b1a2	ds.half	ds.half	VAD002
+SKO4669A58	U4d3	other	..	UKR083
+ASH29_concat	H66	ds.half	half	ASH029
+kro006	U5a2a1e	other	..	kro006
+I2051	H6a1a	ds.half	ds.half	I2051
+X12_1	W6	ds.minus	ds.minus	X12
+A1825	NA	other	..	A1825
+I7341	A2a1	ss	ss.USER,ss.USER,ds.half	I7341
+I1124	D2a1a	ds.half	ds.half	I1124
+ktg001	U6	ds.minus	ds.minus	ktg001
+STH_254	L3	other	..	STH_254
+YCH032	D1	ss	ss.USER	YCH032
+I12980	D4j1b	ds.half	ds.half	I12980
+buk018	H	ds.minus	minus	buk018
+ANA4764A196	H1an1	other	..	UKR169
+ASH066.A0101_S0_L003_R1_001.fastq	T2c1c	ds.half	half	ASH066
+X05_1	T2a1b1a1	ds.minus	ds.minus	X05
+Luk7_concat.leehom.fastq.fq	U3	other	..	ZKO
+YCH048	A2	ss	ss.USER	YCH048
+scy193	U5a2a1	ds.minus	ds.minus	scy193
+I0041	B2	other	ds.plus,ds.plus	I0041
+YCH058	C1b	ss	ss.USER	YCH058
+Ranchot88	U5b1	ds.minus	ds.minus	Ranchot88
+YCH026	D1	ss	ss.USER	YCH026
+Tep001	K1a	ds.minus	ds.minus	Tep001
+ful001	U4c1	other	..	ful001
+YCH056	A2w1	ss	ss.USER	YCH056
+I10427	D2a1	ds.half	ds.half	I10427
+7bar	U5a2c	ds.minus	ds.minus	Falkenstein
+YCH020	A2d	ss	ss.USER	YCH020

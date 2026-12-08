@@ -1,22 +1,32 @@
 {
   "provenance": {
-    "evehap_version": "0.1.2",
-    "source_commit": "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
+    "evehap_version": "1.0.0.dev0",
+    "evehap_package": "~/evehap/a-valid14/src-b9cabb9/evehap",
+    "source_commit": "b9cabb9938a51fa792f591f90daaf69e458c3c20",
     "uncommitted_changes": null,
     "tree": {
-      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/tree-rsrs.xml",
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/tree-rsrs.xml",
       "sha256": "6f517e79d3148abee3cb670017caa919f507d531d0493b6bd7f3f83140294de8"
     },
     "weights": {
-      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/weights-rsrs.txt",
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/weights-rsrs.txt",
       "sha256": "c58538f6cb76cf5359833336c46f7a973cb8600ee5eaf185fe016bf742686164"
     },
+    "reference": {
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/reference/rCRS.fasta",
+      "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5"
+    },
+    "scoring_root": "mtMRCA",
     "expected": {
-      "path": "~/evehap/a-valid14/work/aadr/expected.tsv",
-      "sha256": "2fe9c5b427e23b384cd0a3f6e53de8fb73ee908e7f96d36969c4dcb130371cd7",
+      "path": "~/evehap/a-valid14/work/aadr/expected.b9cabb9.ds.tsv",
+      "sha256": "830ec159e89161b2eaa90726575062a368db01adc1c982547de2ad5bd49049ce",
       "source": "AADR v66.p1 (Dataverse doi:10.7910/DVN/FFIDCW) column 'mtDNA haplogroup if >2x or published': published or automatically called haplogroups, mostly in PhyloTree Build 17 names; agreement, not accuracy"
     },
     "arguments": [
+      "--workers",
+      "14",
+      "--source-commit",
+      "b9cabb9938a51fa792f591f90daaf69e458c3c20",
       "~/evehap/a-valid14/work/aadr/bams/I32297.bam",
       "~/evehap/a-valid14/work/aadr/bams/LesCloseaux13.bam",
       "~/evehap/a-valid14/work/aadr/bams/I15556.bam",
@@ -92,17 +102,13 @@
       "~/evehap/a-valid14/work/aadr/bams/I10427.bam",
       "~/evehap/a-valid14/work/aadr/bams/Falkenstein.bam",
       "--expected",
-      "~/evehap/a-valid14/work/aadr/expected.tsv",
+      "~/evehap/a-valid14/work/aadr/expected.b9cabb9.ds.tsv",
       "--expected-source",
       "AADR v66.p1 (Dataverse doi:10.7910/DVN/FFIDCW) column 'mtDNA haplogroup if >2x or published': published or automatically called haplogroups, mostly in PhyloTree Build 17 names; agreement, not accuracy",
       "--tree-type",
       "rsrs",
-      "--workers",
-      "14",
-      "--source-commit",
-      "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
       "-o",
-      "~/evehap/a-valid14/results/aadr/bam.rsrs.damage-filter.ds.json",
+      "~/evehap/a-valid14/results-b9cabb9/aadr/bam.rsrs.damage-filter.ds.json",
       "--",
       "--damage-filter",
       "--library-type",
@@ -110,7 +116,7 @@
     ],
     "commands": [
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I32297.bam",
         "~/evehap/a-valid14/work/aadr/bams/BerryAuBac.bam",
@@ -125,7 +131,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/LesCloseaux13.bam",
         "~/evehap/a-valid14/work/aadr/bams/CH-01.bam",
@@ -140,7 +146,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I15556.bam",
         "~/evehap/a-valid14/work/aadr/bams/I5026.bam",
@@ -155,7 +161,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/GoyetQ56-16.bam",
         "~/evehap/a-valid14/work/aadr/bams/I1723.bam",
@@ -170,7 +176,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I11040.bam",
         "~/evehap/a-valid14/work/aadr/bams/I11542.bam",
@@ -184,7 +190,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/Ofnet.bam",
         "~/evehap/a-valid14/work/aadr/bams/X19.bam",
@@ -198,7 +204,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I7762.bam",
         "~/evehap/a-valid14/work/aadr/bams/I13695.bam",
@@ -212,7 +218,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I1370.bam",
         "~/evehap/a-valid14/work/aadr/bams/SN-60.bam",
@@ -226,7 +232,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I8577.bam",
         "~/evehap/a-valid14/work/aadr/bams/poz534.bam",
@@ -240,7 +246,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/JK2067.bam",
         "~/evehap/a-valid14/work/aadr/bams/V8.bam",
@@ -254,7 +260,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/GLN294.bam",
         "~/evehap/a-valid14/work/aadr/bams/poz537.bam",
@@ -268,7 +274,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/I10349.bam",
         "~/evehap/a-valid14/work/aadr/bams/I3686.bam",
@@ -282,7 +288,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/KFH2.bam",
         "~/evehap/a-valid14/work/aadr/bams/poz584.bam",
@@ -296,7 +302,7 @@
         "double-stranded"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/aadr/bams/UKR053.bam",
         "~/evehap/a-valid14/work/aadr/bams/I14899.bam",
@@ -311,11 +317,13 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-08T00:44:36+00:00"
+    "started": "2026-12-08T11:47:43+00:00"
   },
   "summary": {
     "n": 69,
+    "expected_total": 74,
     "expected_not_in_tree": 5,
+    "expected_blank": 0,
     "outcomes": {
       "exact": {
         "count": 36,
@@ -323,6 +331,11 @@
         "wilson_95": [
           0.4058725487361115,
           0.6353127878643645
+        ],
+        "share_of_expected": 0.4864864864864865,
+        "share_of_expected_wilson_95": [
+          0.3761178964834877,
+          0.5981888543110093
         ]
       },
       "ancestor": {
@@ -331,6 +344,11 @@
         "wilson_95": [
           0.1839452163184169,
           0.390472972143331
+        ],
+        "share_of_expected": 0.25675675675675674,
+        "share_of_expected_wilson_95": [
+          0.17097707299565887,
+          0.36654444130528563
         ]
       },
       "descendant": {
@@ -339,6 +357,11 @@
         "wilson_95": [
           0.059934981421761596,
           0.21245740530316223
+        ],
+        "share_of_expected": 0.10810810810810811,
+        "share_of_expected_wilson_95": [
+          0.055807328681514695,
+          0.19908844435889603
         ]
       },
       "other": {
@@ -347,6 +370,11 @@
         "wilson_95": [
           0.014895903896212308,
           0.12021202749379145
+        ],
+        "share_of_expected": 0.04054054054054054,
+        "share_of_expected_wilson_95": [
+          0.013882431221978866,
+          0.11254709579091647
         ]
       },
       "no_call": {
@@ -355,39 +383,18 @@
         "wilson_95": [
           0.014895903896212308,
           0.12021202749379145
+        ],
+        "share_of_expected": 0.04054054054054054,
+        "share_of_expected_wilson_95": [
+          0.013882431221978866,
+          0.11254709579091647
         ]
       }
     }
   },
-  "expected_without_row": [
-    "I14359",
-    "I14739",
-    "I14848",
-    "I14852",
-    "I14855",
-    "I14926",
-    "I14927",
-    "I14928",
-    "I14930",
-    "I14937",
-    "I16521",
-    "I16522",
-    "I16524",
-    "I16525",
-    "I16533",
-    "I1680",
-    "I19043",
-    "I20163",
-    "I20167",
-    "I7341",
-    "YCH020",
-    "YCH026",
-    "YCH032",
-    "YCH048",
-    "YCH056",
-    "YCH058"
-  ],
+  "expected_without_row": [],
   "rows_without_expected": [],
+  "file_errors": [],
   "samples": [
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/I32297.bam",
@@ -396,8 +403,7 @@
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -412,7 +418,6 @@
       "warnings": [
         "LOW_COVERAGE",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -427,8 +432,7 @@
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -437,7 +441,7 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/ASH135.bam",
-      "sample_id": "ASH135",
+      "sample_id": "ASH135.A0101_S0_L003_R1_001.fastq",
       "haplogroup": "L2'3'4'5'6",
       "quality": "low",
       "warnings": [
@@ -452,13 +456,12 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/X12.bam",
-      "sample_id": "X12",
+      "sample_id": "X12_1",
       "haplogroup": "W6",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -499,8 +502,7 @@
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -514,8 +516,7 @@
       "quality": "low",
       "warnings": [
         "LOW_COVERAGE",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -542,9 +543,9 @@
       "haplogroup": "H",
       "quality": "medium",
       "warnings": [
+        "POOLED_SAMPLES",
         "HOTSPOT_VARIANT",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -573,8 +574,7 @@
       "haplogroup": "H10d",
       "quality": "medium",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -597,7 +597,7 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/UKR006.bam",
-      "sample_id": "UKR006",
+      "sample_id": "SKO4669A33",
       "haplogroup": "U5a1",
       "quality": "medium",
       "warnings": [
@@ -613,13 +613,12 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/ZHAJ.bam",
-      "sample_id": "ZHAJ",
+      "sample_id": "Luk9_concat.leehom.fastq.fq",
       "haplogroup": "U3",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -633,8 +632,7 @@
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -674,8 +672,7 @@
       "haplogroup": "U5b2a1a+16311T!",
       "quality": "medium",
       "warnings": [
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -704,7 +701,6 @@
       "warnings": [
         "HOTSPOT_VARIANT",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -728,7 +724,7 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/Falkenstein.bam",
-      "sample_id": "Falkenstein",
+      "sample_id": "7bar",
       "haplogroup": "U5b2",
       "quality": "high",
       "warnings": [
@@ -748,7 +744,6 @@
       "warnings": [
         "HOTSPOT_VARIANT",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -763,8 +758,7 @@
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -773,13 +767,12 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/Iboussieres31-2.bam",
-      "sample_id": "Iboussieres31-2",
+      "sample_id": "/projects1/users/peltzer/2016-01-21-Cosimo",
       "haplogroup": "U5a'b",
       "quality": "low",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -788,7 +781,7 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/X09.bam",
-      "sample_id": "X09",
+      "sample_id": "X09_1",
       "haplogroup": "J1b1a1b",
       "quality": "high",
       "warnings": [
@@ -831,13 +824,12 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/X19.bam",
-      "sample_id": "X19",
+      "sample_id": "X19_1",
       "haplogroup": "U5b",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -846,12 +838,11 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/GLN229.bam",
-      "sample_id": "GLN229",
+      "sample_id": "GRG022.A0102.IM1.1_S0_L003_R1_001.fastq",
       "haplogroup": "K1a1b1",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -864,9 +855,9 @@
       "haplogroup": "H5a2",
       "quality": "high",
       "warnings": [
+        "POOLED_SAMPLES",
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -881,7 +872,6 @@
       "warnings": [
         "HOTSPOT_VARIANT",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -910,8 +900,7 @@
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -920,12 +909,11 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/VAD003.bam",
-      "sample_id": "VAD003",
+      "sample_id": "VAD003.A0201_S0_L005_R1_001.fastq",
       "haplogroup": "HV0+195T!",
       "quality": "medium",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -938,8 +926,7 @@
       "haplogroup": "J1b1a1+146T!",
       "quality": "medium",
       "warnings": [
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -990,7 +977,7 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/UKR170.bam",
-      "sample_id": "UKR170",
+      "sample_id": "SKO4669A82",
       "haplogroup": "U2e2a1",
       "quality": "medium",
       "warnings": [
@@ -1006,12 +993,11 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/X16.bam",
-      "sample_id": "X16",
+      "sample_id": "X16_1",
       "haplogroup": "J1c4",
       "quality": "high",
       "warnings": [
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1020,7 +1006,7 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/UKR169.bam",
-      "sample_id": "UKR169",
+      "sample_id": "ANA4764A196",
       "haplogroup": "H1+152!",
       "quality": "medium",
       "warnings": [
@@ -1070,8 +1056,7 @@
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1095,14 +1080,13 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/ASH066.bam",
-      "sample_id": "ASH066",
+      "sample_id": "ASH066.A0101_S0_L003_R1_001.fastq",
       "haplogroup": "T2",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
         "LOW_COVERAGE",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1111,12 +1095,11 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/JK2067.bam",
-      "sample_id": "JK2067",
+      "sample_id": "AL_JK_2067_S0_L005_R1_001.fastq",
       "haplogroup": "H1+152!",
       "quality": "medium",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -1125,12 +1108,11 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/V8.bam",
-      "sample_id": "V8",
+      "sample_id": "V8_1",
       "haplogroup": "HV0",
       "quality": "low",
       "warnings": [
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -1144,10 +1126,10 @@
       "haplogroup": "L3'4",
       "quality": "medium",
       "warnings": [
+        "POOLED_SAMPLES",
         "HOTSPOT_VARIANT",
         "LOW_COVERAGE",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -1157,12 +1139,11 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/VAD002.bam",
-      "sample_id": "VAD002",
+      "sample_id": "VAD002.A0201_S0_L006_R1_001.fastq",
       "haplogroup": "J2b1a2",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -1171,7 +1152,7 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/X05.bam",
-      "sample_id": "X05",
+      "sample_id": "X05_1",
       "haplogroup": "T2a1b1",
       "quality": "medium",
       "warnings": [
@@ -1187,12 +1168,11 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/GLN294.bam",
-      "sample_id": "GLN294",
+      "sample_id": "GRG050.A0101.IM1.1_S0_L001_R1_001.fastq",
       "haplogroup": "U5b1c",
       "quality": "high",
       "warnings": [
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1216,7 +1196,7 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/UKR171.bam",
-      "sample_id": "UKR171",
+      "sample_id": "SKO4669A83",
       "haplogroup": "U5a1a2",
       "quality": "medium",
       "warnings": [
@@ -1231,7 +1211,7 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/UKR083.bam",
-      "sample_id": "UKR083",
+      "sample_id": "SKO4669A58",
       "haplogroup": "U4d3",
       "quality": "medium",
       "warnings": [
@@ -1246,13 +1226,12 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/ZKO.bam",
-      "sample_id": "ZKO",
+      "sample_id": "Luk7_concat.leehom.fastq.fq",
       "haplogroup": "U3",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1281,7 +1260,6 @@
       "warnings": [
         "LOW_COVERAGE",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -1291,13 +1269,12 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/GLN248.bam",
-      "sample_id": "GLN248",
+      "sample_id": "GRG032.A0102.IM1.1_S0_L003_R1_001.fastq",
       "haplogroup": "K1a+195T!",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1306,14 +1283,13 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/ASH029.bam",
-      "sample_id": "ASH029",
+      "sample_id": "ASH29_concat",
       "haplogroup": "L2'3'4'5'6",
       "quality": "low",
       "warnings": [
         "HOTSPOT_VARIANT",
         "LOW_COVERAGE",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -1337,13 +1313,12 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/KFH2.bam",
-      "sample_id": "KFH2",
+      "sample_id": "KFH2_concat.leehom.fastq.fq",
       "haplogroup": "I6",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1358,7 +1333,6 @@
       "warnings": [
         "HOTSPOT_VARIANT",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
@@ -1374,8 +1348,7 @@
       "warnings": [
         "HOTSPOT_VARIANT",
         "LOW_COVERAGE",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1431,8 +1404,7 @@
       "haplogroup": "K1a1b1a",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -1441,13 +1413,12 @@
     },
     {
       "input": "~/evehap/a-valid14/work/aadr/bams/X13.bam",
-      "sample_id": "X13",
+      "sample_id": "X13_1",
       "haplogroup": "K1b2a",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1461,8 +1432,7 @@
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT",
-        "LOW_DEPTH",
-        "HETEROPLASMY"
+        "LOW_DEPTH"
       ],
       "status": "ok",
       "error": null,
@@ -1477,7 +1447,6 @@
       "warnings": [
         "LOW_COVERAGE",
         "LOW_DEPTH",
-        "HETEROPLASMY",
         "BACKED_OFF"
       ],
       "status": "ok",
