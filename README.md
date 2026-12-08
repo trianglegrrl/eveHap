@@ -365,6 +365,8 @@ The tree-traversal method (`--method traversal`) was removed in 1.0.0: it return
 
 ### Simulation
 
+The full table and how to rerun it: `tests/truth/simulation/results/table.txt` (`python -m tests.truth.simulation`).
+
 These figures come from simulated inputs, not real samples. For each tree, 400 nodes were chosen across
 the tree, and the sample was built from the node's haplotype: 800 per cell (one condition, depth and read length) below (400 per
 tree). Each call is one of:

@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import NamedTuple
 
-from tests.truth.tree import load_tree
+from tests.truth.outcome import Outcome, levels_above, score_call
 
 
 class Placements(NamedTuple):
@@ -31,18 +31,18 @@ class Placements(NamedTuple):
 
 def placements(tree_type: str, truths: Mapping[str, str], calls: Mapping[str, str]) -> Placements:
     """Count exact, ancestor and NA calls (keyed by sample id, like ``truths``); a call on
-    another branch counts in none of them (tests assert there are none)."""
-    tree = load_tree(tree_type)
+    another branch counts in none of them (tests assert there are none). Scored by
+    ``tests.truth.outcome.score_call``."""
     exact = no_call = 0
     levels = []
     for sample, truth in truths.items():
         call = calls[sample]
-        lineage = tree.phylogenetic_ancestors_or_self(truth)
-        if call == truth:
+        outcome = score_call(tree_type, truth, call)
+        if outcome is Outcome.EXACT:
             exact += 1
-        elif call == "NA":
+        elif outcome is Outcome.NA:
             no_call += 1
-        elif call in lineage:
-            levels.append(len(lineage) - len(tree.phylogenetic_ancestors_or_self(call)))
+        elif outcome is Outcome.ANCESTOR:
+            levels.append(levels_above(tree_type, truth, call))
     mean = sum(levels) / len(levels) if levels else 0.0
     return Placements(exact, len(levels), no_call, mean)

@@ -176,6 +176,10 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Added
 
+- The truth simulation is a regression suite (`tests/truth/simulation`): 70,400 samples built from
+  both bundled trees in FASTA, VCF, HSD and BAM over breadth, depth, base error, damage and read
+  length. A 680-sample slice runs with the tests and bounds wrong and exact calls per cell; the full
+  run (`python -m tests.truth.simulation`) wrote `tests/truth/simulation/results/`.
 - `evehap/data/NOTICE`: the upstream MIT notice and, for each bundled data file, its source, commit, sha256,
   licence and citation. It ships in the wheel and the sdist, and `evehap version` prints the sources.
 - Warning `AMBIGUOUS_BASE`: an ambiguity code in a FASTA or HSD sample was left out.
