@@ -27,6 +27,7 @@ from evehap.adapters.microarray import (
 )
 from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 from evehap.formats import detect_format
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "arrays"
@@ -209,3 +210,37 @@ def test_calls_below_310_need_no_table(tmp_path: Path) -> None:
     profile = _sample(path).profile
     assert profile is not None
     assert ARRAY_COORDINATES_UNKNOWN not in profile.input_warnings
+
+
+@pytest.mark.parametrize(
+    ("text", "seen"),
+    [
+        (TWENTY_THREE, "none"),
+        (TWENTY_THREE + "rs1\t1\t742429\tAA\nrs2\tX\t5000\tA\n", "1, X"),
+        (TWENTY_THREE + "rs1\tmito\t73\tA\n", "mito"),
+    ],
+)
+def test_an_export_with_no_mtdna_rows_fails(tmp_path: Path, text: str, seen: str) -> None:
+    """Like a BAM without an mtDNA contig: an error naming the file and the chromosomes it
+    has, not NO_DATA and exit 0."""
+    path = tmp_path / "chip.txt"
+    path.write_text(text)
+    with pytest.raises(InputError, match=f"{path}: no mtDNA rows.*chromosomes seen: {seen}"):
+        MicroarrayAdapter().extract_profile(str(path))
+    result = CliRunner().invoke(main, ["classify", str(path), "-q"])
+    assert result.exit_code != 0
+    assert "no mtDNA rows" in result.output + result.stderr
+
+
+def test_an_empty_file_given_as_an_array_fails(tmp_path: Path) -> None:
+    path = tmp_path / "chip.txt"
+    path.write_text("")
+    result = CliRunner().invoke(main, ["classify", str(path), "-q", "--format", "microarray"])
+    assert result.exit_code != 0
+
+
+def test_mtdna_rows_without_a_usable_call_are_no_data(tmp_path: Path) -> None:
+    path = tmp_path / "chip.txt"
+    path.write_text(TWENTY_THREE + "i1\tMT\t73\t--\n")
+    result = CliRunner().invoke(main, ["classify", str(path), "-q"])
+    assert "NO_DATA" in result.stdout

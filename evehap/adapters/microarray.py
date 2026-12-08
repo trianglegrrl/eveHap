@@ -61,6 +61,8 @@ COORDINATE_TABLE_KEY = "array_coordinates"
 MT_CHROMOSOMES = frozenset({"MT", "M", "26"})
 #: Chromosome names an export's rows can carry (to tell an export by its columns)
 ARRAY_CHROMOSOMES = frozenset([str(n) for n in range(1, 27)] + ["X", "Y", "XY", "MT", "M"])
+#: Chromosome names listed in the error for an export with no mtDNA row
+NAMES_SHOWN = 30
 #: Lines read to tell the vendor and layout of an export
 HEAD_LINES = 20
 #: Genotype letters that mean an allele was not called
@@ -153,7 +155,7 @@ class MicroarrayAdapter(InputAdapter):
 
         Raises:
             FileNotFoundError: If file doesn't exist
-            InputError: If the format cannot be detected
+            InputError: If the format cannot be detected, or the file has no mtDNA row
         """
         return self._read(file_path)[0]
 
@@ -179,6 +181,8 @@ class MicroarrayAdapter(InputAdapter):
 
         profile = AlleleProfile(sample_id=Path(file_path).stem, source_format=self.format_name)
         rows, chromosomes, total, skipped = _mtdna_rows(file_path)
+        if not total:
+            raise InputError(_no_mtdna(file_path, chromosomes))
         table, coordinates = _coordinates(file_path, profile, rows)
         used, half_calls = self._add_rows(profile, rows, table, skipped)
         if skipped[BAD_POSITION]:
@@ -315,10 +319,12 @@ def _chromosome(name: str) -> str:
 
 
 def _mtdna_rows(file_path: str) -> Tuple[List[Row], Set[str], int, Counter]:
-    """The usable mtDNA rows of ``file_path``; the chromosome names its mtDNA rows use;
-    how many there are; and those skipped, by reason."""
+    """The usable mtDNA rows of ``file_path``; the chromosome names its mtDNA rows use
+    (every chromosome name in the file if it has none); how many mtDNA rows there are;
+    and those skipped, by reason."""
     rows: List[Row] = []
     chromosomes: Set[str] = set()
+    others: Set[str] = set()
     total = 0
     skipped: Counter = Counter()
     with open(file_path, encoding="utf-8", errors="ignore") as handle:
@@ -329,6 +335,7 @@ def _mtdna_rows(file_path: str) -> Tuple[List[Row], Set[str], int, Counter]:
             if fields[0].lower().startswith(ARRAY_HEADER_START) or len(fields) < 2:
                 continue
             if _chromosome(fields[1]) not in MT_CHROMOSOMES:
+                others.add(fields[1])
                 continue
             chromosomes.add(fields[1])
             total += 1
@@ -348,7 +355,17 @@ def _mtdna_rows(file_path: str) -> Tuple[List[Row], Set[str], int, Counter]:
                 # A half-call: one base, one allele missing (A-, AN, G and 0)
                 half_call = len(bases) == 1 and any(a in MISSING_ALLELES for a in alleles)
                 rows.append((position, bases, half_call))
-    return rows, chromosomes, total, skipped
+    return rows, chromosomes if total else others, total, skipped
+
+
+def _no_mtdna(file_path: str, chromosomes: Set[str]) -> str:
+    """Why ``file_path`` cannot be read: it has no mtDNA row, only ``chromosomes``."""
+    shown = sorted(chromosomes, key=lambda name: (len(name), name))
+    listed = ", ".join(shown[:NAMES_SHOWN]) + (", ..." if len(shown) > NAMES_SHOWN else "")
+    return (
+        f"{file_path}: no mtDNA rows (chromosome MT, M, chrM, chrMT or 26); "
+        f"chromosomes seen: {listed or 'none'}"
+    )
 
 
 def _position(text: str) -> Optional[int]:
