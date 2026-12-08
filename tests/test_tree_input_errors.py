@@ -18,9 +18,9 @@ from tests.truth.writers import write_hsd
 
 #: Nesting json.load itself cannot read (it raises RecursionError)
 TOO_DEEP = 1_000_000  # deeper than json reads on every Python (3.14 reads 100,000)
-#: Nodes in a chain that json.load reads, deeper than any phylogeny and than Python's
-#: recursion limit, which the tree parser's recursion would hit
-DEEP_TREE = 1000
+#: Nodes in a chain one past the limit, which json.load still reads on every Python
+#: (each node is two levels of nesting; 3.10 and 3.11 read under 1,000 levels)
+DEEP_TREE = MAX_TREE_DEPTH + 1
 
 
 def _nested(depth: int) -> str:
