@@ -39,7 +39,7 @@ jobs:
 
   test:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest]
@@ -70,11 +70,14 @@ jobs:
 
       - name: Run unit tests
         run: |
-          pytest tests/ -v --ignore=tests/test_integration/ --ignore=tests/run_integration_tests.py
+          # One worker per core, a test file to a worker (the truth tests share
+          # per-file fixtures); run serially the suite takes over 45 minutes here
+          pytest tests/ -n auto --dist loadfile --durations=15 \
+            --ignore=tests/test_integration/ --ignore=tests/run_integration_tests.py
 
   # Both pipelines on the fixture BAMs: a pipeline that fails on its first command
   # was never run (TASKS.md L10). Nextflow is the release file, checked against the
-  # sha256 of the v25.04.6 asset; Java 17 is on the runner image.
+  # sha256 of the v25.04.6 asset, on Java 21 (it needs 17-24).
   pipelines:
     runs-on: ubuntu-latest
     timeout-minutes: 30
