@@ -340,3 +340,11 @@ def test_reference_and_alt_records_for_one_insertion_conflict(tmp_path, order):
     assert not profile.insertions
     assert profile.inserted_bases(315) is None
     assert profile.metadata["vcf_conflicting_positions"] == 1
+
+
+def test_reference_and_alt_records_for_one_deletion_written_apart_conflict(tmp_path):
+    """302 AC>A and 303 CC>C both delete one C of rCRS 303-309: the same ALT."""
+    records = [VcfRecord(302, "AC", "A", ("0",)), VcfRecord(303, "CC", "C", ("1",))]
+    profile = _profile(tmp_path, records)
+    assert all(profile.get_allele(p) != "-" for p in range(303, 310))
+    assert profile.metadata["vcf_conflicting_positions"] >= 1

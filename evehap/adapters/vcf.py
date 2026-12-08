@@ -104,9 +104,7 @@ class _SampleState:
     profile: AlleleProfile
     variant_positions: Dict[int, List[AlleleObservation]] = field(default_factory=dict)
     #: The ALTs of the sample's GT 0 records, and of its records calling an ALT
-    #: (``_alt_key``)
-    refused: Set["AltKey"] = field(default_factory=set)
-    called_alts: Set["AltKey"] = field(default_factory=set)
+    alts: "_Alts" = field(default_factory=lambda: _Alts())
     called: int = 0
     error: Optional[str] = None
     #: The first FORMAT DP of the sample that is not a depth, which is not used, as the
@@ -378,7 +376,7 @@ class VCFAdapter(InputAdapter):
                 caller,
                 state.profile,
                 state.variant_positions,
-                (state.refused, state.called_alts),
+                state.alts,
             ):
                 state.called += 1
         except Exception as e:  # per sample: the others go on (TASKS.md B3)
@@ -401,18 +399,16 @@ class VCFAdapter(InputAdapter):
                 unmerged.add(position)
             else:
                 called_at[position] = merged
-        disputed = [entry for alt in state.refused & state.called_alts for entry in alt]
-        refused = {position for kind, position, _ in disputed if kind == _BASE}
+        refused, insertions = state.alts.disputed()
         for position in refused:
             called_at.pop(position, None)
         for position in unmerged | refused:
             profile.mark_unobserved(position)
         # A disputed insertion is not known: inserted bases, or none, may be the truth
         anchors = set()
-        for kind, anchor, bases in disputed:
-            if kind == _INSERTED:
-                profile.add_unknown_insertion(anchor, bases)
-                anchors.add(anchor)
+        for anchor, bases in insertions:
+            profile.add_unknown_insertion(anchor, bases)
+            anchors.add(anchor)
         conflicting = len(unmerged | refused | anchors)
         # Deletions at their 3'-most placement, where the tree's are compared
         placed = right_align_deleted(
@@ -438,11 +434,11 @@ class VCFAdapter(InputAdapter):
         caller: str,
         profile: AlleleProfile,
         variant_positions: Dict[int, List[AlleleObservation]],
-        alts: Tuple[Set["AltKey"], Set["AltKey"]],
+        alts: "_Alts",
     ) -> bool:
         """Apply one record's call for the sample to the profile and variant positions;
-        ``alts`` are the ALTs refused and called so far (``_alt_key``): a reference call
-        adds each of the record's ALTs to the first, an ALT call its ALT to the second.
+        ``alts`` are the ALTs refused and called so far: a reference call adds each of
+        the record's ALTs to the refused, an ALT call its ALT to the called.
 
         Returns:
             False if the sample's genotype is missing (``.`` or ``./.``), else True
@@ -473,7 +469,7 @@ class VCFAdapter(InputAdapter):
                 self.format_name,
             )
             _keep_called(profile, observations, variant_positions)
-            alts[1].add(_alt_key(record.pos, ref, alleles[call.allele_index]))
+            alts.note(True, record.pos, ref, alleles[call.allele_index])
             insertion = inserted_bases(record.pos, ref, alleles[call.allele_index])
             if insertion is not None and set(insertion[1].upper()) <= set("ACGT"):
                 profile.add_insertion(*insertion)
@@ -488,9 +484,7 @@ class VCFAdapter(InputAdapter):
             # overlapping records (1000 Genomes chrMT) give a sample with 16189C GT 1
             # at one of 16189 T>C or 16183 ACCCCCT>CCCCCCC, and GT 0 at the other
             for alt in record.alts or ():
-                key = _alt_key(record.pos, ref, alt)
-                if key:
-                    alts[0].add(key)
+                alts.note(False, record.pos, ref, alt)
         return True
 
     def _mtdna_names(self) -> Tuple[str, ...]:
@@ -773,14 +767,42 @@ def _keep_called(
             variant_positions.setdefault(obs.position, []).append(obs)
 
 
-def _alt_key(pos: int, ref: str, alt: str) -> "AltKey":
+@dataclass
+class _Alts:
+    """The ALTs of a sample's GT 0 records (``refused``) and of its records calling an
+    ALT (``called``), by ``_alt_key``, with the positions each was written at."""
+
+    refused: Set[AltKey] = field(default_factory=set)
+    called: Set[AltKey] = field(default_factory=set)
+    positions: Dict[AltKey, Set[int]] = field(default_factory=dict)
+
+    def note(self, called: bool, pos: int, ref: str, alt: str) -> None:
+        """Add ``alt`` of a record with this REF, called or refused."""
+        key = _alt_key(pos, ref, alt)
+        if not key:
+            return
+        (self.called if called else self.refused).add(key)
+        written = allele_observations(pos, ref, alt, 1.0, None, None, "")
+        self.positions.setdefault(key, set()).update(obs.position for obs in written)
+
+    def disputed(self) -> Tuple[Set[int], List[Tuple[int, str]]]:
+        """The positions, as written, and the insertions (anchor, bases) of every ALT
+        one record refuses and another calls."""
+        both = self.refused & self.called
+        positions = {p for key in both for p in self.positions[key]}
+        insertions = [(a, b) for key in both for kind, a, b in key if kind == _INSERTED]
+        return positions, insertions
+
+
+def _alt_key(pos: int, ref: str, alt: str) -> AltKey:
     """What calling ``alt`` at a record with this REF says, the same however it is
-    padded: (``_BASE``, position, allele) for each base it replaces or deletes, and
-    (``_INSERTED``, anchor, bases) for the bases it inserts (``inserted_bases``)."""
-    key = {
-        (_BASE, obs.position, obs.major_allele)
-        for obs in allele_observations(pos, ref, alt, 1.0, None, None, "")
-    }
+    padded or wherever in a repeat it is written: (``_BASE``, position, allele) for each
+    base it replaces or deletes, deletions at their 3'-most placement
+    (``right_align_deleted``), and (``_INSERTED``, anchor, bases) for the bases it
+    inserts (``inserted_bases``)."""
+    written = allele_observations(pos, ref, alt, 1.0, None, None, "")
+    placed = right_align_deleted({obs.position: obs for obs in written}, rcrs_sequence(), True)
+    key = {(_BASE, obs.position, obs.major_allele) for obs in placed.values()}
     insertion = inserted_bases(pos, ref, alt)
     if insertion is not None:
         key.add((_INSERTED, insertion[0], insertion[1].upper()))
