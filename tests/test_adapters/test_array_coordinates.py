@@ -15,3 +15,27 @@ from evehap.adapters.array_coordinates import COORDINATE_TABLES, YORUBA, to_rcrs
 )
 def test_the_yoruba_310_region_keeps_the_t_at_rcrs_310(yoruba: int, rcrs: int | None) -> None:
     assert to_rcrs(COORDINATE_TABLES[YORUBA], yoruba) == rcrs
+
+
+@pytest.mark.parametrize(
+    ("yoruba", "rcrs"),
+    [
+        (309, 309),
+        (311, 310),
+        (312, None),
+        (313, 311),
+        (3106, 3104),
+        (3108, 3106),
+        (3109, 3108),  # Yoruba has no base for rCRS's 3107 placeholder
+        (3110, 3109),
+        (16183, 16182),
+        (16184, None),
+        (16185, 16183),
+        (16186, 16184),
+        (16191, 16189),
+        (16300, 16298),
+        (16571, 16569),
+    ],
+)
+def test_each_yoruba_boundary(yoruba: int, rcrs: int | None) -> None:
+    assert to_rcrs(COORDINATE_TABLES[YORUBA], yoruba) == rcrs

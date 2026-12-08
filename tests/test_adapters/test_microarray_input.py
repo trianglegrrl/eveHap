@@ -110,7 +110,7 @@ def test_yoruba_coordinates_are_moved_to_rcrs() -> None:
     reference = rcrs_sequence()
     assert all(obs.major_allele == reference[p - 1] for p, obs in profile.observations.items())
     assert not profile.get_variants()
-    assert len(profile.observations) == 48
+    assert len(profile.observations) == 62
     assert any("Yoruba" in note and "100.0%" in note for note in sample.notes)
 
 
@@ -177,15 +177,15 @@ def test_the_markers_read_kept_and_skipped_are_reported() -> None:
     (markers,) = [note for note in sample.notes if "mtDNA rows" in note]
     assert "23andMe export" in markers
     assert "chromosome MT" in markers
-    assert "52 mtDNA rows" in markers
-    assert "48 used" in markers
+    assert "67 mtDNA rows" in markers
+    assert "62 used" in markers
     assert "1 no call" in markers
     assert "1 not a base (indel probe)" in markers
-    assert "2 with no rCRS position" in markers
+    assert "3 with no rCRS position" in markers
 
 
 def test_info_and_classify_print_the_markers(tmp_path: Path) -> None:
     for command in (["info", str(YORUBA)], ["classify", str(YORUBA), "-q"]):
         result = CliRunner().invoke(main, command)
         assert result.exit_code == 0, result.output
-        assert "52 mtDNA rows" in result.stderr
+        assert "67 mtDNA rows" in result.stderr
