@@ -174,7 +174,7 @@ def test_observations_carry_the_rcrs_base_and_skip_positions_outside_the_genome(
     assert profile.observations[263].is_variant
 
 
-@pytest.mark.parametrize("genotype", ["AG", "GA", "CT"])
+@pytest.mark.parametrize("genotype", ["AG", "GA", "CT", "A/G", "A G"])
 def test_a_23andme_genotype_with_two_bases_is_unobserved(tmp_path: Path, genotype: str) -> None:
     """Two different letters are a heteroplasmic or ambiguous call: unobserved, as for VCF
     and BAM input, never one base picked alphabetically."""
@@ -199,3 +199,12 @@ def test_an_ancestry_genotype_with_two_bases_is_unobserved(tmp_path: Path) -> No
     profile = MicroarrayAdapter(format_type="ancestry").extract_profile(str(path))
     assert sorted(profile.observations) == [263]
     assert 73 in profile.unobserved_positions
+
+
+@pytest.mark.parametrize("genotype", ["G/G", "G G"])
+def test_a_genotype_written_with_a_slash_or_space_is_read(tmp_path: Path, genotype: str) -> None:
+    path = tmp_path / "s.txt"
+    path.write_text(f"rs263\tMT\t263\t{genotype}\nrs73\tMT\t73\tA\n")
+    profile = MicroarrayAdapter().extract_profile(str(path))
+    assert sorted(profile.observations) == [73, 263]
+    assert profile.observations[263].major_allele == "G"

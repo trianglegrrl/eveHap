@@ -282,8 +282,16 @@ def _looks_like_genotype(columns: List[str]) -> bool:
     """Whether a row's genotype columns read as one: a genotype of up to two letters, or
     two alleles of one letter each (bases, I/D, or a missing mark)."""
     letters = "ACGTID" + "".join(MISSING_ALLELES)
+    if len(columns) == 1:
+        columns = [_genotype_letters(columns[0])]
     longest = 2 if len(columns) == 1 else 1
     return all(len(c) <= longest and all(ch in letters for ch in c.upper()) for c in columns)
+
+
+def _genotype_letters(genotype: str) -> str:
+    """A one-column genotype's letters, without the slash or space some exports write
+    between the two alleles (``A/G``, ``A G``)."""
+    return "".join(genotype.replace("/", " ").split())
 
 
 def _chromosome(name: str) -> str:
@@ -313,7 +321,7 @@ def _mtdna_rows(file_path: str) -> Tuple[List[Row], Set[str], int, Counter]:
             position = _position(fields[2]) if len(fields) > 2 else None
             alleles = [a.upper() for a in fields[3:5]] if len(fields) >= 5 else []
             if len(fields) == 4:
-                alleles = list(fields[3].upper())
+                alleles = list(_genotype_letters(fields[3]).upper())
             if any(a not in BASES and a not in MISSING_ALLELES for a in alleles):
                 skipped[NOT_A_BASE] += 1
                 continue
