@@ -22,7 +22,8 @@ ROOT = Path(__file__).parent.parent
 README = ROOT / "README.md"
 FIXTURES = Path(__file__).parent / "fixtures"
 BAMS = (FIXTURES / "ERR1341839.chrM.bam", FIXTURES / "ERR1341819.chrM.bam")
-#: A command naming one of these needs the network or a download: parsed, not run
+#: A command naming one of these needs the network or a download: parsed, not run (a
+#: classify command naming the mitoLeaf tree is run with fixtures, ``_run_downloaded``)
 PARSE_ONLY = ("download", "evehap_data")
 #: A synopsis line, not a command
 SYNOPSIS = "[OPTIONS]"
@@ -59,6 +60,9 @@ def _substitute(args: list[str], tmp: Path) -> list[str]:
 
 
 def _check(command: str, tmp: Path) -> None:
+    if command.startswith("evehap classify") and "mitoleaf_tree.json" in command:
+        _run_downloaded(command, tmp)
+        return
     args = _substitute(shlex.split(command)[1:], tmp)
     if any(word in command for word in PARSE_ONLY):
         try:
@@ -94,8 +98,12 @@ PIPELINE_DOWNLOADS = "./data/"
 
 @pytest.mark.parametrize("command", PIPELINE_COMMANDS)
 def test_a_pipelines_readme_command_runs(command: str, tmp_path: Path) -> None:
-    """Bundled-resource commands run (``--tree rsrs`` parses but exits 3); a command
-    naming downloaded files is parsed only."""
+    """Bundled-resource commands run; a classify command naming the downloaded
+    mitoLeaf tree runs with fixtures in its place; any other command naming downloaded
+    files is parsed only."""
+    if command.startswith("evehap classify") and "mitoleaf_tree.json" in command:
+        _run_downloaded(command, tmp_path)
+        return
     vcf = write_vcf(
         tmp_path / "large.vcf.gz", ["SAMPLE001"], haplotype_records(haplotype("rcrs", "H1"))
     )
