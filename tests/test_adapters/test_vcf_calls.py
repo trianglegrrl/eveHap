@@ -276,3 +276,75 @@ def test_split_multiallelic_site_calls_the_alt_with_gt_1(tmp_path):
     profile = _profile(tmp_path, records)
     assert profile.get_allele(POS) == "T"
     assert profile.metadata["vcf_conflicting_positions"] == 0
+
+
+@pytest.mark.parametrize(
+    "mnp, snp",
+    [
+        # 1000 Genomes phase 3 chrMT writes overlapping records: a sample with 16189C
+        # alone is GT 0 at the 16183 MNP that also changes 16189
+        (VcfRecord(16183, "ACCCCCT", "CCCCCCC", ("0",)), VcfRecord(16189, "T", "C", ("1",))),
+        (VcfRecord(63, "TC", "CT", ("0",)), VcfRecord(64, "C", "T", ("1",))),
+    ],
+)
+def test_reference_call_at_an_overlapping_mnp_does_not_refuse_one_of_its_bases(tmp_path, mnp, snp):
+    """A GT 0 record for a multi-base ALT says the sample lacks that haplotype, not
+    each of its bases: an SNP called by its own record is kept."""
+    profile = _profile(tmp_path, [mnp, snp])
+    assert profile.get_allele(snp.pos) == snp.alt
+    assert profile.metadata["vcf_conflicting_positions"] == 0
+
+
+def test_reference_and_alt_records_for_one_mnp_conflict(tmp_path):
+    records = [VcfRecord(63, "TC", "CT", ("0",)), VcfRecord(63, "TC", "CT", ("1",))]
+    profile = _profile(tmp_path, records)
+    assert {63, 64} <= profile.unobserved_positions
+    assert profile.metadata["vcf_conflicting_positions"] == 2
+
+
+@pytest.mark.parametrize(
+    "mnp, snp",
+    [
+        # The other way round: 16189C carried by the 16183 MNP record, GT 0 at 16189 T>C
+        (VcfRecord(16183, "ACCCCCT", "CCCCCCC", ("1",)), VcfRecord(16189, "T", "C", ("0",))),
+        (VcfRecord(151, "CTA", "TCA", ("1",)), VcfRecord(152, "T", "C", ("0",))),
+    ],
+)
+def test_reference_call_at_an_snp_does_not_refuse_it_inside_a_called_mnp(tmp_path, mnp, snp):
+    """A GT 0 record conflicts only with a call of that same ALT; an overlapping record
+    calling a longer ALT that includes it is not a call of it."""
+    profile = _profile(tmp_path, [mnp, snp])
+    assert profile.get_allele(snp.pos) == snp.alt
+    assert profile.metadata["vcf_conflicting_positions"] == 0
+
+
+def test_reference_call_at_an_alt_that_also_inserts_does_not_refuse_the_shorter_alt(tmp_path):
+    """16183 ACCCCCT>CCCCCCCC (16183C, 16189C and an inserted C) is another ALT than
+    ACCCCCT>CCCCCCC (16183C, 16189C): a split multi-allelic site, no conflict."""
+    records = [
+        VcfRecord(16183, "ACCCCCT", "CCCCCCCC", ("0",)),
+        VcfRecord(16183, "ACCCCCT", "CCCCCCC", ("1",)),
+    ]
+    profile = _profile(tmp_path, records)
+    assert profile.get_allele(16183) == "C" and profile.get_allele(16189) == "C"
+    assert profile.metadata["vcf_conflicting_positions"] == 0
+
+
+@pytest.mark.parametrize("order", ["reference first", "alt first"])
+def test_reference_and_alt_records_for_one_insertion_conflict(tmp_path, order):
+    records = [VcfRecord(310, "T", "TC", ("0",)), VcfRecord(310, "T", "TC", ("1",))]
+    if order == "alt first":
+        records.reverse()
+    profile = _profile(tmp_path, records)
+    # 310 T>TC is stored as 315.1C (rCRS 311-315 CCCCC), where the tree's is compared
+    assert not profile.insertions
+    assert profile.inserted_bases(315) is None
+    assert profile.metadata["vcf_conflicting_positions"] == 1
+
+
+def test_reference_and_alt_records_for_one_deletion_written_apart_conflict(tmp_path):
+    """302 AC>A and 303 CC>C both delete one C of rCRS 303-309: the same ALT."""
+    records = [VcfRecord(302, "AC", "A", ("0",)), VcfRecord(303, "CC", "C", ("1",))]
+    profile = _profile(tmp_path, records)
+    assert all(profile.get_allele(p) != "-" for p in range(303, 310))
+    assert profile.metadata["vcf_conflicting_positions"] >= 1
