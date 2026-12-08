@@ -32,6 +32,7 @@ from evehap.core.indels import (
     wrap_position,
 )
 from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
+from evehap.errors import TreeError
 
 PositionStacks = Dict[int, List[Mutation]]
 InsertionSlots = Dict[Tuple[int, int], Mutation]
@@ -118,7 +119,7 @@ def _against_reference(stacks: PositionStacks, polarity: Polarity) -> Dict[int, 
     states = {m.position: m for m in polarity.root_differences}
     for position, stack in stacks.items():
         if position > len(polarity.reference):
-            raise ValueError(f"tree position {position} is beyond the reference sequence")
+            raise TreeError(f"tree position {position} is beyond the reference sequence")
         ref = polarity.reference[position - 1]
         if stack:
             state = stack[-1]

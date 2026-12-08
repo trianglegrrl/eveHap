@@ -17,6 +17,7 @@ from click.testing import CliRunner
 
 from evehap.cli import main
 from evehap.core.library import DOUBLE_STRANDED, SINGLE_STRANDED
+from evehap.errors import InputError
 from tests.truth.bam_writer import write_damaged_bam
 from tests.truth.haplotype import all_haplotypes
 
@@ -131,7 +132,7 @@ def test_err1341839_cannot_tell_and_no_run_warns() -> None:
     [
         OSError("unreadable index"),
         FileNotFoundError("BAM file not found"),
-        ValueError("no rCRS contig"),
+        InputError("no rCRS contig"),
     ],
 )
 @pytest.mark.parametrize("quiet", [False, True])

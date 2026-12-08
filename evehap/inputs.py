@@ -110,8 +110,8 @@ SAM_REFUSAL = (
 )
 
 #: What ``fit_library`` raises for a file it cannot fit: missing or unreadable (OSError,
-#: pysam's included), not alignments, no rCRS contig or not decodable (ValueError)
-FIT_ERRORS = (OSError, ValueError)
+#: pysam's included), not alignments, no rCRS contig or not decodable (InputError)
+FIT_ERRORS = (OSError, InputError)
 
 #: What a file that cannot be read raises: missing or unreadable (OSError, pysam's
 #: included), or refused by its reader (InputError, TASKS.md B10). Any other exception

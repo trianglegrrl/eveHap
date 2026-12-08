@@ -6,9 +6,10 @@ Provides a simple CLI for haplogroup classification from various input formats.
 import json
 import sys
 import warnings
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 
 import click
 
@@ -109,11 +110,11 @@ TREE_SUFFIXES = {".xml": "PhyloTree XML", ".json": "mitoLeaf JSON"}
 TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
 
 #: What loading a tree (``classify``, ``info``) raises for a file that is not one:
-#: load_xml and the JSON reader say what is wrong as a ValueError (not XML or JSON,
-#: another root or shape, a bad name or poly); a KeyError or OSError from a file it
-#: cannot otherwise read; RecursionError from nodes nested deeper than Python's
-#: recursion goes
-TREE_INFO_ERRORS = (ValueError, KeyError, OSError, RecursionError)
+#: the loaders say what is wrong as a TreeError, an InputError (not XML or JSON, another
+#: root or shape, a bad name or poly); an OSError from a file they cannot read, a
+#: UnicodeDecodeError from a weights file that is not text; RecursionError from nodes
+#: nested deeper than Python's recursion goes. A plain ValueError is a bug (B10)
+TREE_INFO_ERRORS = (InputError, UnicodeDecodeError, OSError, RecursionError)
 #: What ``info`` says of a tree nested deeper than Python's recursion goes
 TOO_DEEP = "the tree is nested too deeply to read"
 
@@ -498,13 +499,27 @@ def _tree_line(tree: Optional[str], tree_type: str) -> str:
     return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
 
 
+@contextmanager
+def _tree_warnings(tree_path: str, ignore: Tuple[type, ...] = ()) -> Iterator[None]:
+    """Say what loading ``tree_path`` warns of as one line each on stderr, naming the
+    file, in place of Python's warning format (TASKS.md B19); a warning of the ``ignore``
+    class is dropped. They follow ``-q``'s rule for the tree's own notes: always said."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        yield
+    for item in caught:
+        if not issubclass(item.category, ignore):
+            click.echo(f"Warning: {as_typed_line(f'{tree_path}: {item.message}')}", err=True)
+
+
 def _load_phylotree(
     tree_path: str, weights_path: Optional[str], reference_path: str, tree_line: str, quiet: bool
 ) -> Phylotree:
     """Load the tree and, unless ``quiet``, say which tree and reference are used
     (``tree_line``); exit 3 if the tree cannot be read or has no haplogroup."""
     try:
-        phylotree = Phylotree.load(tree_path, weights_path)
+        with _tree_warnings(tree_path):
+            phylotree = Phylotree.load(tree_path, weights_path)
         if len(phylotree.nodes) <= 1:
             click.echo(f"Error: the tree {as_typed_line(tree_path)} has no haplogroups", err=True)
             sys.exit(EXIT_REFERENCE_DATA)
@@ -694,8 +709,8 @@ def info(input_file: str, reference: Optional[str]) -> None:
         sys.exit(EXIT_INPUT_FAILED)
     if path.suffix.lower() in TREE_SUFFIXES:
         try:
-            with warnings.catch_warnings():  # info scores nothing: weights do not matter
-                warnings.simplefilter("ignore", UnweightedTreeWarning)
+            # info scores nothing: weights do not matter
+            with _tree_warnings(input_file, ignore=(UnweightedTreeWarning,)):
                 tree = Phylotree.load(input_file)
         except TREE_INFO_ERRORS as e:  # not a tree (this was a traceback)
             echo_traceback(e)
@@ -823,7 +838,7 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
         click.echo(f"Library: {library_type}")
     try:
         stats, fit = measure_libraries(bam_file, library=library_type)
-    except (OSError, ValueError) as e:
+    except (OSError, InputError) as e:
         echo_traceback(e)
         click.echo(f"Error: could not estimate damage: {as_typed_line(str(e))}", err=True)
         sys.exit(1)

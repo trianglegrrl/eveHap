@@ -177,7 +177,7 @@ def measure_libraries(
 
     Raises:
         FileNotFoundError: If the file does not exist
-        ValueError: If there is no rCRS mtDNA contig, or ``library``'s model measured
+        InputError: If there is no rCRS mtDNA contig, or ``library``'s model measured
             nothing
     """
     counts = {library: DamageCounts(library) for library in LIBRARY_TYPES}
@@ -198,7 +198,7 @@ def fit_library(bam_path: str, *, max_reads: int = DEFAULT_MAX_READS) -> Library
     Raises:
         FileNotFoundError: If the file does not exist
         OSError: If pysam cannot open or read it (unreadable, truncated)
-        ValueError: If it holds no alignments, has no rCRS mtDNA contig, or cannot be
+        InputError: If it holds no alignments, has no rCRS mtDNA contig, or cannot be
             decoded
     """
     fit = _FitCounts()
