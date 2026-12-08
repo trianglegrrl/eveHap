@@ -496,10 +496,14 @@ What the runs show:
   lineage. eveHap is more specific where it reads indels the bcftools calls drop
   (`R0a+60.1T` for `R0a`).
 - **Ancient DNA (AADR, 100 individuals).** About 60% agree with AADR, with wide intervals,
-  and AADR's haplogroups are published or automatic calls, not truth. By the library type
-  AADR lists, on rcrs without the filter, exact calls are 22 of 26 ss (single-stranded),
-  13 of 26 ds.half and 10 of 25 ds.minus (double-stranded) (intervals in
-  `validation/results/aadr/README.md`). That gap is not evidence that damage spoils the
+  and AADR's haplogroups are published or automatic calls, not truth. The individuals are
+  grouped by the library types AADR lists for them (AADR's naming: ss single-stranded, ds
+  double-stranded, half and minus with partial or no UDG treatment): individuals listed
+  with an ss library, else with a ds.minus one, else ds.half. Some have both kinds: 4 of
+  the 26 ds.minus individuals also have half-UDG libraries, and 3 of the 26 ss individuals
+  also have ds.half ones. On rcrs without the filter, exact calls are 22 of 26 ss, 13 of
+  26 ds.half and 10 of 25 ds.minus (intervals in `validation/results/aadr/README.md`).
+  That gap is not evidence that damage spoils the
   calls: it goes with how much mtDNA the reads hold, and with UDG treatment. `LOW_DEPTH` or
   `LOW_COVERAGE` is on 5 of 26 ss rows, 16 of 26 ds.half and 15 of 26 ds.minus. Among the
   rows with neither warning, exact calls are 19 of 21 ss, 7 of 10 ds.half and 4 of 10

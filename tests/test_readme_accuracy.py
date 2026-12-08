@@ -179,3 +179,14 @@ def _aadr_column(column: str, kind: str) -> list[str]:
     header = lines[0].split("\t")
     rows = [line.split("\t") for line in lines[1:]]
     return [row[header.index(column)] for row in rows if row[header.index("LibraryKind")] == kind]
+
+
+def test_the_aadr_bullet_counts_the_individuals_with_mixed_libraries() -> None:
+    """An individual is grouped by any ss library, else any minus, else any half
+    (aadr_select.py ``kind``), so some groups hold individuals with other libraries too."""
+    text = " ".join(REAL_DATA.split())
+    minus = _aadr_column("LibraryType", "ds.minus")
+    ss = _aadr_column("LibraryType", "ss")
+    assert f"{sum('half' in t for t in minus)} of the {len(minus)} ds.minus" in text
+    assert f"{sum('ds.' in t for t in ss)} of the {len(ss)} ss" in text
+    assert "individuals listed with an ss library, else with a ds.minus one, else ds.half" in text
