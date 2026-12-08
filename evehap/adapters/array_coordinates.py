@@ -23,9 +23,20 @@ SHIFT_ABOVE_310 = "build-36 shift (-1 above 310)"
 
 COORDINATE_TABLES: Dict[str, Table] = {
     RCRS: ((1, 0),),
-    # From a global alignment of NC_001807.4 with rCRS: two Cs more at 310-311, no base
-    # for rCRS's 3107 placeholder, a C more at 16184
-    YORUBA: ((1, 0), (310, None), (312, -2), (3109, -1), (16184, None), (16185, -2)),
+    # NC_001807.4 against rCRS (sequence and UCSC's hg19ToHg38 chrM chain agree): Yoruba
+    # 303-318 is CCCCCCCC T CCCCCC G where rCRS 303-316 is CCCCCCC T CCCCC G, so each C
+    # run has a C more (310, 312) and the T at 311 is rCRS 310; no base for rCRS's 3107
+    # placeholder; a C more in the run at 16184
+    YORUBA: (
+        (1, 0),
+        (310, None),
+        (311, -1),
+        (312, None),
+        (313, -2),
+        (3109, -1),
+        (16184, None),
+        (16185, -2),
+    ),
     # Every position above 310 one higher than rCRS: the shift eveHap applied before to an
     # export whose header named build 36
     SHIFT_ABOVE_310: ((1, 0), (311, -1)),
