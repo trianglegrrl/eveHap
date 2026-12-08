@@ -20,7 +20,7 @@ from pathlib import Path
 from evehap.cli import TREE_TYPES
 from evehap.core.phylotree import Phylotree
 from validation.run_validation import file_sha256, scored, source_commit
-from validation.scoring import Outcome, scoring_root_child, summarise
+from validation.scoring import Outcome, scoring_root, summarise
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -43,14 +43,14 @@ def main(argv: list[str] | None = None) -> int:
     if file_sha256(tree_path) != recorded:
         raise SystemExit(f"{tree_path}: sha256 differs from the tree the results record")
     tree = Phylotree.load(str(tree_path), str(TREE_TYPES[args.tree_type]["weights"]))
-    root_child = scoring_root_child(tree)
+    root = scoring_root(tree)
     expected = {s["sample_id"]: s["expected"] for s in results["samples"]}
-    samples = scored(results["samples"], expected, tree, root_child)
+    samples = scored(results["samples"], expected, tree, root)
     provenance = {
         **results["provenance"],
         "rescored": {
             **source_commit(args.source_commit),
-            "scoring_root_child": root_child,
+            "scoring_root": root,
             "arguments": argv,
             "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         },

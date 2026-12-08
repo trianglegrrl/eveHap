@@ -43,7 +43,7 @@ def test_a_results_file_is_scored_again(results: Path, tmp_path: Path) -> None:
     assert new["summary"]["outcomes"]["exact"]["count"] == 1
     assert new["provenance"]["tree"] == old["provenance"]["tree"]
     rescored = new["provenance"]["rescored"]
-    assert rescored["scoring_root_child"] == "L0"
+    assert rescored["scoring_root"] == "mt-MRCA"
     assert rescored["arguments"] == [str(results), "--tree-type", "rcrs", "-o", str(output)]
     assert rescored["source_commit"]
 

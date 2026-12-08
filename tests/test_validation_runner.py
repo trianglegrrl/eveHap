@@ -188,15 +188,15 @@ def test_a_row_that_failed_is_no_call(tmp_path: Path, expected: Path) -> None:
     assert sample["error"]
 
 
-@pytest.mark.parametrize(("tree_type", "root_child"), [("rcrs", "L0"), ("rsrs", None)])
+@pytest.mark.parametrize(("tree_type", "root"), [("rcrs", "mt-MRCA"), ("rsrs", "mtMRCA")])
 def test_the_results_record_where_the_tree_is_rooted_for_scoring(
-    hsd: Path, expected: Path, tmp_path: Path, tree_type: str, root_child: "str | None"
+    hsd: Path, expected: Path, tmp_path: Path, tree_type: str, root: str
 ) -> None:
-    """The rcrs file is rooted at rCRS; scoring reads ancestry from the branch above L0."""
+    """The rcrs file is rooted at rCRS; scoring reads ancestry from its mt-MRCA node."""
     output = tmp_path / "results.json"
     args = [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
     results = _run([*args, "--tree-type", tree_type], output)
-    assert results["provenance"]["scoring_root_child"] == root_child
+    assert results["provenance"]["scoring_root"] == root
 
 
 def test_a_call_above_the_expected_node_on_the_rcrs_spine_is_an_ancestor(

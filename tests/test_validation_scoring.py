@@ -13,7 +13,7 @@ from evehap.core.phylotree import PhyloNode, Phylotree
 from validation.scoring import (
     Outcome,
     score_call,
-    scoring_root_child,
+    scoring_root,
     summarise,
     wilson_interval,
 )
@@ -101,10 +101,11 @@ def test_the_summary_of_no_scored_samples_has_no_rates() -> None:
 
 def _rcrs_style_tree() -> Phylotree:
     """Rooted like the rcrs file, at H2a, with the spine to L0 reversed:
-    root -> H2a -> H -> N -> L3 -> L123 -> L0, and H -> H66.
-    The true tree is mtMRCA -> {L0, L123 -> L3 -> N -> H -> {H2a, H66}}."""
+    root -> H2a -> H -> N -> L3 -> L123 -> mt-MRCA -> L0, and H -> H66.
+    The true tree is mt-MRCA -> {L0, L123 -> L3 -> N -> H -> {H2a, H66}}."""
     tree = Phylotree()
-    shape = {"H2a": "root", "H": "H2a", "N": "H", "L3": "N", "L123": "L3", "L0": "L123"}
+    shape = {"H2a": "root", "H": "H2a", "N": "H", "L3": "N", "L123": "L3"}
+    shape |= {"mt-MRCA": "L123", "L0": "mt-MRCA"}
     shape["H66"] = "H"
     tree.root = PhyloNode("root")
     tree.nodes["root"] = tree.root
@@ -123,6 +124,9 @@ def _rcrs_style_tree() -> Phylotree:
         ("N", "H", Outcome.DESCENDANT),  # the file puts H above N
         ("H2a", "L3", Outcome.ANCESTOR),
         ("L0", "L123", Outcome.OTHER),  # siblings under the true root
+        ("L0", "mt-MRCA", Outcome.ANCESTOR),
+        ("L123", "mt-MRCA", Outcome.ANCESTOR),
+        ("mt-MRCA", "H66", Outcome.DESCENDANT),
         ("L3", "L0", Outcome.OTHER),
         ("H66", "H2a", Outcome.OTHER),
         ("H66", "H", Outcome.ANCESTOR),
@@ -132,19 +136,19 @@ def _rcrs_style_tree() -> Phylotree:
 def test_an_rcrs_rooted_tree_is_scored_from_the_true_root(
     expected: str, called: str, outcome: Outcome
 ) -> None:
-    assert score_call(_rcrs_style_tree(), expected, called, root_child="L0") is outcome
+    assert score_call(_rcrs_style_tree(), expected, called, root="mt-MRCA") is outcome
 
 
-def test_the_true_root_is_above_l0_in_a_tree_rooted_elsewhere() -> None:
-    assert scoring_root_child(_rcrs_style_tree()) == "L0"
+def test_a_tree_is_scored_from_its_mt_mrca_node() -> None:
+    assert scoring_root(_rcrs_style_tree()) == "mt-MRCA"
 
 
-def test_a_tree_rooted_at_mtmrca_is_scored_as_it_is() -> None:
+def test_either_spelling_of_the_mrca_node_is_found() -> None:
     tree = _tree()
     mrca = PhyloNode("mtMRCA", parent=tree.root)
     tree.nodes["mtMRCA"] = mrca
-    assert scoring_root_child(tree) is None
-    assert scoring_root_child(_tree()) is None  # no L0 below the root either
+    assert scoring_root(tree) == "mtMRCA"
+    assert scoring_root(_tree()) is None  # no mt-MRCA node: the file's root
 
 
 def test_each_outcome_is_also_a_share_of_every_expected_sample() -> None:

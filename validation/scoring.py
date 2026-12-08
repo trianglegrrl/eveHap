@@ -2,8 +2,8 @@
 
 Each call is one of: exact, an ancestor of the expected node (a less specific call), a
 descendant of it (more specific), a node on another lineage, or no call. Ancestry is read
-from the true root: the rcrs tree file is rooted at rCRS (H2a2a1), so the branches from there
-to L0 are reversed in the file; such a tree is re-rooted on the branch above L0. An expected name
+from the tree's mt-MRCA node: the rcrs tree file is rooted at rCRS (H2a2a1), so the branches
+from there to mt-MRCA are reversed in the file. An expected name
 the tree does not hold, and a blank one, cannot be placed and are counted apart, outside
 ``n``. Rates carry a 95% Wilson score interval.
 """
@@ -40,39 +40,39 @@ class Outcome(Enum):
 SCORED = (Outcome.EXACT, Outcome.ANCESTOR, Outcome.DESCENDANT, Outcome.OTHER, Outcome.NO_CALL)
 
 
-def scoring_root_child(tree: Phylotree) -> str | None:
-    """``"L0"`` when the true root is the branch above L0 rather than the file's root: the
-    tree has no ``mtMRCA`` node and L0 is not a child of the file's root. Otherwise None."""
-    l0 = tree.get_haplogroup("L0")
-    if tree.get_haplogroup("mtMRCA") is not None or l0 is None or l0.parent is tree.root:
-        return None
-    return "L0"
+#: Names of the most recent common ancestor's node in the bundled trees (rcrs, rsrs)
+MRCA_NAMES = ("mt-MRCA", "mtMRCA")
 
 
-def _true_path(tree: Phylotree, node: PhyloNode, root_child: str | None) -> list[PhyloNode]:
-    """Nodes from the true root down to ``node``, inclusive. With ``root_child`` the true root
-    is the branch between that node and its parent in the file."""
+def scoring_root(tree: Phylotree) -> str | None:
+    """The node ancestry is read from: the tree's mt-MRCA node, else None (the file's root)."""
+    return next((name for name in MRCA_NAMES if tree.get_haplogroup(name) is not None), None)
+
+
+def _true_path(tree: Phylotree, node: PhyloNode, root: str | None) -> list[PhyloNode]:
+    """Nodes from ``root`` (the file's root when None) down to ``node``, inclusive, reading the
+    tree as unrooted where the file is rooted elsewhere."""
     path = node.get_path_from_root()
-    if root_child is None:
+    if root is None:
         return path
-    child = tree.get_haplogroup(root_child)
-    if child is None or child.parent is None:
-        raise ValueError(f"cannot root the tree above {root_child!r}")
-    if child in path:
-        return path[path.index(child) :]
-    above = child.parent.get_path_from_root()
+    top = tree.get_haplogroup(root)
+    if top is None:
+        raise ValueError(f"no node {root!r} to root the tree at")
+    if top in path:
+        return path[path.index(top) :]
+    above = top.get_path_from_root()
     shared = 0  # the length of the path the two share from the file's root
     while shared < min(len(above), len(path)) and above[shared] is path[shared]:
         shared += 1
-    # up from the child's parent to the deepest shared node, then down to ``node``
+    # up from the root node to the deepest shared node, then down to ``node``
     return [*reversed(above[shared - 1 :]), *path[shared:]]
 
 
 def score_call(
-    tree: Phylotree, expected: str, called: str | None, root_child: str | None = None
+    tree: Phylotree, expected: str, called: str | None, root: str | None = None
 ) -> Outcome:
-    """Place ``called`` against ``expected`` on ``tree``, read from the true root (the branch
-    above ``root_child``, or the file's root when it is None; see ``scoring_root_child``).
+    """Place ``called`` against ``expected`` on ``tree``, with ancestry read from ``root`` (the
+    file's root when None; see ``scoring_root``).
 
     A call the tree does not hold is on another lineage. ``None``, ``""`` and ``"NA"`` are
     no call.
@@ -89,9 +89,9 @@ def score_call(
         return Outcome.OTHER
     if called_node is expected_node:
         return Outcome.EXACT
-    if called_node in _true_path(tree, expected_node, root_child):
+    if called_node in _true_path(tree, expected_node, root):
         return Outcome.ANCESTOR
-    if expected_node in _true_path(tree, called_node, root_child):
+    if expected_node in _true_path(tree, called_node, root):
         return Outcome.DESCENDANT
     return Outcome.OTHER
 
