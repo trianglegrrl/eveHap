@@ -156,3 +156,10 @@ def test_each_outcome_is_also_a_share_of_every_expected_sample() -> None:
     assert summary["outcomes"]["exact"]["share_of_expected"] == pytest.approx(3 / 8)
     low, high = summary["outcomes"]["exact"]["share_of_expected_wilson_95"]
     assert low < 3 / 8 < high
+
+
+def test_a_blank_expected_haplogroup_is_counted_apart() -> None:
+    assert score_call(_tree(), "", "H") is Outcome.EXPECTED_BLANK
+    assert score_call(_tree(), "  ", None) is Outcome.EXPECTED_BLANK
+    summary = summarise([Outcome.EXPECTED_BLANK, Outcome.EXACT])
+    assert (summary["n"], summary["expected_blank"], summary["expected_not_in_tree"]) == (1, 1, 0)

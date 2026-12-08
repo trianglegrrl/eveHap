@@ -4,8 +4,8 @@ Each call is one of: exact, an ancestor of the expected node (a less specific ca
 descendant of it (more specific), a node on another lineage, or no call. Ancestry is read
 from the true root: the rcrs tree file is rooted at rCRS (H2a2a1), so the branches from there
 to L0 are reversed in the file; such a tree is re-rooted on the branch above L0. An expected name
-the tree does not hold cannot be placed and is counted apart, outside ``n``. Rates carry a
-95% Wilson score interval.
+the tree does not hold, and a blank one, cannot be placed and are counted apart, outside
+``n``. Rates carry a 95% Wilson score interval.
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ class Outcome(Enum):
     OTHER = "other"
     NO_CALL = "no_call"
     EXPECTED_NOT_IN_TREE = "expected_not_in_tree"
+    EXPECTED_BLANK = "expected_blank"
 
 
 #: The outcomes counted in ``n``
@@ -76,6 +77,8 @@ def score_call(
     A call the tree does not hold is on another lineage. ``None``, ``""`` and ``"NA"`` are
     no call.
     """
+    if not expected.strip():
+        return Outcome.EXPECTED_BLANK
     expected_node = tree.get_haplogroup(expected)
     if expected_node is None:
         return Outcome.EXPECTED_NOT_IN_TREE
@@ -119,6 +122,7 @@ def summarise(outcomes: Iterable[Outcome]) -> dict[str, Any]:
         "n": n,
         "expected_total": total,
         "expected_not_in_tree": counts[Outcome.EXPECTED_NOT_IN_TREE],
+        "expected_blank": counts[Outcome.EXPECTED_BLANK],
         "outcomes": {},
     }
     for o in SCORED:
