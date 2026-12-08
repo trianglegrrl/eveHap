@@ -316,3 +316,15 @@ def test_reference_call_at_an_snp_does_not_refuse_it_inside_a_called_mnp(tmp_pat
     profile = _profile(tmp_path, [mnp, snp])
     assert profile.get_allele(snp.pos) == snp.alt
     assert profile.metadata["vcf_conflicting_positions"] == 0
+
+
+def test_reference_call_at_an_alt_that_also_inserts_does_not_refuse_the_shorter_alt(tmp_path):
+    """16183 ACCCCCT>CCCCCCCC (16183C, 16189C and an inserted C) is another ALT than
+    ACCCCCT>CCCCCCC (16183C, 16189C): a split multi-allelic site, no conflict."""
+    records = [
+        VcfRecord(16183, "ACCCCCT", "CCCCCCCC", ("0",)),
+        VcfRecord(16183, "ACCCCCT", "CCCCCCC", ("1",)),
+    ]
+    profile = _profile(tmp_path, records)
+    assert profile.get_allele(16183) == "C" and profile.get_allele(16189) == "C"
+    assert profile.metadata["vcf_conflicting_positions"] == 0

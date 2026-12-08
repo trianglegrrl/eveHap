@@ -71,6 +71,12 @@ VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
 #: Bases a REF is compared with rCRS on; N and ambiguity codes are not compared
 PLAIN_BASES = frozenset("ACGT")
 
+#: The kinds of entry in an ALT's key (``_alt_key``): a base replaced or deleted, bases
+#: inserted
+_BASE = "base"
+_INSERTED = "inserted"
+AltKey = FrozenSet[Tuple[str, int, str]]
+
 # Warning raised on the result when records outside rCRS 1-16569 were skipped
 OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
 
@@ -97,10 +103,10 @@ class _SampleState:
     index: int
     profile: AlleleProfile
     variant_positions: Dict[int, List[AlleleObservation]] = field(default_factory=dict)
-    #: The ALTs of the sample's GT 0 records, and of its records calling an ALT, each as
-    #: the (position, allele) pairs it calls (``_alt_key``)
-    refused: Set[FrozenSet[Tuple[int, str]]] = field(default_factory=set)
-    called_alts: Set[FrozenSet[Tuple[int, str]]] = field(default_factory=set)
+    #: The ALTs of the sample's GT 0 records, and of its records calling an ALT
+    #: (``_alt_key``)
+    refused: Set["AltKey"] = field(default_factory=set)
+    called_alts: Set["AltKey"] = field(default_factory=set)
     called: int = 0
     error: Optional[str] = None
     #: The first FORMAT DP of the sample that is not a depth, which is not used, as the
@@ -394,7 +400,12 @@ class VCFAdapter(InputAdapter):
                 unmerged.add(position)
             else:
                 called_at[position] = merged
-        refused = {position for alt in state.refused & state.called_alts for position, _ in alt}
+        refused = {
+            position
+            for alt in state.refused & state.called_alts
+            for kind, position, _ in alt
+            if kind == _BASE
+        }
         for position in refused:
             called_at.pop(position, None)
         for position in unmerged | refused:
@@ -424,7 +435,7 @@ class VCFAdapter(InputAdapter):
         caller: str,
         profile: AlleleProfile,
         variant_positions: Dict[int, List[AlleleObservation]],
-        alts: Tuple[Set[FrozenSet[Tuple[int, str]]], Set[FrozenSet[Tuple[int, str]]]],
+        alts: Tuple[Set["AltKey"], Set["AltKey"]],
     ) -> bool:
         """Apply one record's call for the sample to the profile and variant positions;
         ``alts`` are the ALTs refused and called so far (``_alt_key``): a reference call
@@ -459,7 +470,7 @@ class VCFAdapter(InputAdapter):
                 self.format_name,
             )
             _keep_called(profile, observations, variant_positions)
-            alts[1].add(_alt_key(observations))
+            alts[1].add(_alt_key(record.pos, ref, alleles[call.allele_index]))
             insertion = inserted_bases(record.pos, ref, alleles[call.allele_index])
             if insertion is not None and set(insertion[1].upper()) <= set("ACGT"):
                 profile.add_insertion(*insertion)
@@ -474,11 +485,9 @@ class VCFAdapter(InputAdapter):
             # overlapping records (1000 Genomes chrMT) give a sample with 16189C GT 1
             # at one of 16189 T>C or 16183 ACCCCCT>CCCCCCC, and GT 0 at the other
             for alt in record.alts or ():
-                observations = allele_observations(
-                    record.pos, ref, alt, call.fraction, None, None, self.format_name
-                )
-                if observations:
-                    alts[0].add(_alt_key(observations))
+                key = _alt_key(record.pos, ref, alt)
+                if key:
+                    alts[0].add(key)
         return True
 
     def _mtdna_names(self) -> Tuple[str, ...]:
@@ -761,9 +770,18 @@ def _keep_called(
             variant_positions.setdefault(obs.position, []).append(obs)
 
 
-def _alt_key(observations: Sequence[AlleleObservation]) -> FrozenSet[Tuple[int, str]]:
-    """An ALT as the (position, allele) pairs it calls, the same however it is padded."""
-    return frozenset((obs.position, obs.major_allele) for obs in observations)
+def _alt_key(pos: int, ref: str, alt: str) -> "AltKey":
+    """What calling ``alt`` at a record with this REF says, the same however it is
+    padded: (``_BASE``, position, allele) for each base it replaces or deletes, and
+    (``_INSERTED``, anchor, bases) for the bases it inserts (``inserted_bases``)."""
+    key = {
+        (_BASE, obs.position, obs.major_allele)
+        for obs in allele_observations(pos, ref, alt, 1.0, None, None, "")
+    }
+    insertion = inserted_bases(pos, ref, alt)
+    if insertion is not None:
+        key.add((_INSERTED, insertion[0], insertion[1].upper()))
+    return frozenset(key)
 
 
 def _ref_span(record: pysam.VariantRecord) -> range:
