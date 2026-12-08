@@ -244,3 +244,12 @@ def test_mtdna_rows_without_a_usable_call_are_no_data(tmp_path: Path) -> None:
     path.write_text(TWENTY_THREE + "i1\tMT\t73\t--\n")
     result = CliRunner().invoke(main, ["classify", str(path), "-q"])
     assert "NO_DATA" in result.stdout
+
+
+def test_a_clean_rcrs_export_prints_nothing() -> None:
+    """No row skipped, no half-call, rCRS coordinates that fit: no note, so no
+    `Warning:` line on stderr."""
+    assert _sample(RCRS_BUILD36).notes == ()
+    result = CliRunner().invoke(main, ["classify", str(RCRS_BUILD36), "-q"])
+    assert result.exit_code == 0, result.output
+    assert result.stderr == ""

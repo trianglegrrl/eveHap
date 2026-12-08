@@ -163,7 +163,8 @@ class MicroarrayAdapter(InputAdapter):
         self, file_path: str, damage_filter: Optional["DamageFilter"] = None
     ) -> Iterator[SampleProfile]:
         """The file's one sample, with notes for stderr on the markers read, kept and
-        skipped and on the coordinates the positions were read in."""
+        skipped when any was skipped or half-called, and on the coordinates the positions
+        were read in when they were not plainly rCRS; none for a clean export."""
         profile, notes = self._read(file_path)
         yield SampleProfile(profile.sample_id, profile, notes=notes)
 
@@ -199,7 +200,8 @@ class MicroarrayAdapter(InputAdapter):
             + (f"; skipped: {reasons}" if reasons else "")
             + (f"; {half_calls} half-calls read as their one base" if half_calls else "")
         )
-        return profile, (markers, coordinates)
+        notes = (markers if reasons or half_calls else None, coordinates)
+        return profile, tuple(note for note in notes if note is not None)
 
     def _add_rows(
         self, profile: AlleleProfile, rows: List[Row], table: str, skipped: Counter
@@ -247,9 +249,11 @@ class MicroarrayAdapter(InputAdapter):
         )
 
 
-def _coordinates(file_path: str, profile: AlleleProfile, rows: List[Row]) -> Tuple[str, str]:
+def _coordinates(
+    file_path: str, profile: AlleleProfile, rows: List[Row]
+) -> Tuple[str, Optional[str]]:
     """The coordinate table ``rows`` fit, recorded on ``profile`` with its warnings, and
-    a note saying why."""
+    a note saying why when it raised one (None for rCRS coordinates that fit)."""
     calls = [(position, bases[0]) for position, bases, _ in rows if len(bases) == 1]
     fractions = match_fractions(calls)
     table = choose_table(fractions, len(calls))
@@ -259,15 +263,18 @@ def _coordinates(file_path: str, profile: AlleleProfile, rows: List[Row]) -> Tup
     )
     note = f"{file_path}: positions read as {table} coordinates"
     if len(calls) < MIN_FIT_BASES:
-        if any(position >= FIRST_SHIFTED_POSITION for position, _ in calls):
-            profile.input_warnings.append(ARRAY_COORDINATES_UNKNOWN)
+        if not any(position >= FIRST_SHIFTED_POSITION for position, _ in calls):
+            return table, None  # every table reads these positions alike
+        profile.input_warnings.append(ARRAY_COORDINATES_UNKNOWN)
         return table, (
             f"{note}: too few bases to tell ({len(calls)} with one base, "
             f"{MIN_FIT_BASES} needed; bases matching rCRS under each table: {shares})"
         )
+    chosen = fractions[table]
+    if table == RCRS and (chosen is None or chosen >= MIN_MATCH):
+        return table, None
     if table != RCRS:
         profile.input_warnings.append(ARRAY_COORDINATES_SHIFTED)
-    chosen = fractions[table]
     if chosen is not None and chosen < MIN_MATCH:
         profile.input_warnings.append(ARRAY_REFERENCE_MISMATCH)
     return table, f"{note} (bases matching rCRS under each table: {shares})"
