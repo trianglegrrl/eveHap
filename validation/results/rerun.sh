@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Re-run eveHap on all four data sets from the intermediates kept on the VM (inputs, slices,
 # Haplogrep 3 outputs; see each data set's run.sh for how they were made), with the harness
-# and eveHap at one commit. rerun.sh DATASET... (1kg-phase3 1kg-nygc hgdp aadr)
+# and eveHap at one commit. rerun.sh DATASET... (1kg-phase3 1kg-nygc nygc-vs-evehap hgdp
+# aadr; nygc-vs-evehap needs 1kg-phase3 and 1kg-nygc first). Each input set is classified once
+# per tree; a second comparison re-scores those calls (validation.rescore --expected).
 set -euo pipefail
 A=~/evehap/a-valid14
 COMMIT=${COMMIT:?set COMMIT to the full commit sha}
@@ -9,6 +11,9 @@ SRC=$A/src-${COMMIT:0:7}
 PY=$A/venv-${COMMIT:0:7}/bin/python
 R=$A/results-${COMMIT:0:7}
 WORKERS=14
+# nygc-vs-evehap reads these (by default from this commit's run)
+PHASE3=${PHASE3:-$R/1kg-phase3}
+NYGC=${NYGC:-$R/1kg-nygc}
 declare -A TREE=([rcrs]=evehap-bundled-rcrs@75fde97f82642daf1c7e619a643eaa94dd6b98ca
                  [rsrs]=evehap-bundled-rsrs@1b6e6778b836ec2dacceb03c8322f24e8dcca6d9)
 validate() { "$PY" -m validation.run_validation "$@" --workers $WORKERS --source-commit "$COMMIT"; }
@@ -29,8 +34,17 @@ for dataset in "$@"; do
         --tree-type $t -o "$R/$dataset/fasta.$t.json"
     done ;;
   1kg-nygc)
+    # Classified once per tree, against Haplogrep 3; nygc-vs-evehap re-scores those calls
+    # against eveHap's FASTA calls once 1kg-phase3 has been re-run
     W=$A/work/1kg-nygc
     bams=(); while read -r s; do bams+=("$W/bams/$s.bam"); done < "$W/sliced"
+    for t in rcrs rsrs; do
+      validate "${bams[@]}" --expected "$W/haplogrep3.fasta.$t.txt" \
+        --expected-source "Haplogrep 3.3.2 on the curated phase 3 FASTA of the same people, eveHap's bundled $t tree and weights: concordance, not accuracy" \
+        --tree-type $t -o "$R/$dataset/bam.$t.vs-haplogrep3-fasta.json"
+    done ;;
+  nygc-vs-evehap)
+    W=$A/work/1kg-nygc
     for t in rcrs rsrs; do
       "$PY" -c '
 import json, sys
@@ -39,23 +53,27 @@ print("SampleID\tHaplogroup")
 for s in json.load(open(sys.argv[1]))["samples"]:
     if s["sample_id"] in keep:
         print(s["sample_id"] + "\t" + (s["haplogroup"] or ""))
-' "$R/1kg-phase3/fasta.$t.json" "$W/sliced" > "$W/evehap.fasta.$t.${COMMIT:0:7}.tsv"
-      validate "${bams[@]}" --expected "$W/haplogrep3.fasta.$t.txt" \
-        --expected-source "Haplogrep 3.3.2 on the curated phase 3 FASTA of the same people, eveHap's bundled $t tree and weights: concordance, not accuracy" \
-        --tree-type $t -o "$R/$dataset/bam.$t.vs-haplogrep3-fasta.json"
-      validate "${bams[@]}" --expected "$W/evehap.fasta.$t.${COMMIT:0:7}.tsv" \
-        --expected-source "eveHap ${COMMIT:0:7} on the curated phase 3 FASTA of the same people ($t): agreement of eveHap with itself across inputs" \
-        --tree-type $t -o "$R/$dataset/bam.$t.vs-evehap-fasta.json"
+' "$PHASE3/fasta.$t.json" "$W/sliced" > "$W/evehap.fasta.$t.${COMMIT:0:7}.tsv"
+      "$PY" -m validation.rescore "$NYGC/bam.$t.vs-haplogrep3-fasta.json" --tree-type $t \
+        --expected "$W/evehap.fasta.$t.${COMMIT:0:7}.tsv" --source-commit "$COMMIT" \
+        --expected-source "eveHap ($PHASE3) on the curated phase 3 FASTA of the same people ($t): agreement of eveHap with itself across inputs" \
+        -o "$R/$dataset/bam.$t.vs-evehap-fasta.json"
     done ;;
   hgdp)
+    # Classified once per tree; rcrs is re-scored against Haplogrep 3's FASTA calls too
     W=$A/work/hgdp
     bams=(); while read -r s; do bams+=("$W/bams/$s.bam"); done < "$W/sliced"
-    for pair in vcf:rcrs fasta:rcrs fasta:rsrs; do
-      f=${pair%%:*} t=${pair#*:}
-      validate "${bams[@]}" --expected "$W/haplogrep3.$f.$t.txt" \
-        --expected-source "Haplogrep 3.3.2 on a $f made from the same BAMs (bcftools 1.19 mpileup -q20 -Q20, call -m --ploidy 1, norm; consensus for FASTA), eveHap's bundled $t tree and weights: concordance, not accuracy" \
-        --tree-type $t -o "$R/$dataset/bam.$t.vs-haplogrep3-$f.json"
-    done ;;
+    hg="bcftools 1.19 mpileup -q20 -Q20, call -m --ploidy 1, norm; consensus for FASTA"
+    validate "${bams[@]}" --expected "$W/haplogrep3.vcf.rcrs.txt" \
+      --expected-source "Haplogrep 3.3.2 on a vcf made from the same BAMs ($hg), eveHap's bundled rcrs tree and weights: concordance, not accuracy" \
+      --tree-type rcrs -o "$R/$dataset/bam.rcrs.vs-haplogrep3-vcf.json"
+    "$PY" -m validation.rescore "$R/$dataset/bam.rcrs.vs-haplogrep3-vcf.json" --tree-type rcrs \
+      --expected "$W/haplogrep3.fasta.rcrs.txt" --source-commit "$COMMIT" \
+      --expected-source "Haplogrep 3.3.2 on a fasta made from the same BAMs ($hg), eveHap's bundled rcrs tree and weights: concordance, not accuracy" \
+      -o "$R/$dataset/bam.rcrs.vs-haplogrep3-fasta.json"
+    validate "${bams[@]}" --expected "$W/haplogrep3.fasta.rsrs.txt" \
+      --expected-source "Haplogrep 3.3.2 on a fasta made from the same BAMs ($hg), eveHap's bundled rsrs tree and weights: concordance, not accuracy" \
+      --tree-type rsrs -o "$R/$dataset/bam.rsrs.vs-haplogrep3-fasta.json" ;;
   aadr)
     W=$A/work/aadr
     # eveHap names a BAM's sample by its single read-group SM, else by the file name: key the
