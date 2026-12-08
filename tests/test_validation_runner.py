@@ -15,6 +15,7 @@ import pytest
 from evehap import __version__
 from evehap.cli import TREE_TYPES
 from tests.external_data import EVEHAP_ROOT
+from validation import run_validation
 from validation.run_validation import main
 
 HSD = EVEHAP_ROOT / "tests" / "fixtures" / "synthetic_samples.hsd"
@@ -215,4 +216,25 @@ def test_a_sample_in_two_rows_is_refused(hsd: Path, expected: Path, tmp_path: Pa
     """The same file given twice made two rows for each sample, each scored: n doubled."""
     args = [str(hsd), str(hsd), "--expected", str(expected), "--expected-source", "t"]
     with pytest.raises(SystemExit, match="Africa01"):
+        main([*args, "-o", str(tmp_path / "r.json")])
+
+
+def test_the_cli_run_is_the_evehap_the_harness_imports(hsd: Path, expected: Path) -> None:
+    """``evehap version`` names the package the CLI runs; it is the harness's own."""
+    import evehap
+
+    identity = run_validation.cli_identity(run_validation.cli_command())
+    assert identity == {
+        "version": evehap.__version__,
+        "package": str(Path(evehap.__file__).resolve().parent),
+    }
+
+
+def test_a_cli_that_runs_another_evehap_is_refused(
+    hsd: Path, expected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = {"version": "0.0.1", "package": str(tmp_path / "elsewhere" / "evehap")}
+    monkeypatch.setattr(run_validation, "cli_identity", lambda command: other)
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t"]
+    with pytest.raises(SystemExit, match="another eveHap"):
         main([*args, "-o", str(tmp_path / "r.json")])

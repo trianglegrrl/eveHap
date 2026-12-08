@@ -133,9 +133,37 @@ def _classify(command: list[str], output: Path) -> list[dict]:
     return rows
 
 
+def cli_command() -> str:
+    """The ``evehap`` command beside this Python, which the harness runs."""
+    return str(Path(sys.executable).with_name("evehap"))
+
+
+def cli_identity(command: str) -> dict[str, str]:
+    """The version and package directory ``evehap version`` reports for the CLI."""
+    result = subprocess.run([command, "version"], capture_output=True, text=True)
+    lines = result.stdout.splitlines()
+    version = next((x.split(" v", 1)[1] for x in lines if x.startswith("eveHap v")), "")
+    package = next((x.split(": ", 1)[1] for x in lines if x.startswith("Package directory")), "")
+    if result.returncode != 0 or not version or not package:
+        raise SystemExit(f"{command} version did not report itself: {result.stderr.strip()}")
+    return {"version": version, "package": str(Path(package).resolve())}
+
+
+def _same_evehap(command: str) -> dict[str, str]:
+    """The CLI's identity; the run is refused when it is not the eveHap this harness imports
+    (and so scores against, and hashes the data files of)."""
+    import evehap
+
+    mine = {"version": __version__, "package": str(Path(evehap.__file__).resolve().parent)}
+    theirs = cli_identity(command)
+    if theirs != mine:
+        raise SystemExit(f"{command} runs another eveHap ({theirs}) than the harness's ({mine})")
+    return theirs
+
+
 def _commands(args: argparse.Namespace, extra: list[str]) -> list[list[str]]:
     """One ``evehap classify`` per share of the inputs (without the output options)."""
-    evehap = str(Path(sys.executable).with_name("evehap"))
+    evehap = cli_command()
     tree = ["--tree", str(args.tree)] if args.tree else []
     shares = [args.inputs[i :: args.workers] for i in range(args.workers)]
     return [
@@ -197,8 +225,10 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
         args.expected, args.sample_column, args.haplogroup_column, args.delimiter
     )
     commands = _commands(args, extra)
+    cli = _same_evehap(cli_command())
     provenance = {
         "evehap_version": __version__,
+        "evehap_package": cli["package"],
         **source_commit(args.source_commit),
         "tree": {"path": str(tree_path), "sha256": file_sha256(tree_path)},
         "weights": {"path": str(weights_path), "sha256": file_sha256(weights_path)},
