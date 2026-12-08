@@ -347,7 +347,8 @@ FASTA or VCF saved as `.txt` is read as one, and a file that is none of these is
 file is refused with how to convert it to an indexed BAM.
 
 A consumer-array export is read tab- or comma-separated, with the chromosome named `MT`, `M`,
-`chrM` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included. Its
+`chrM`, `chrMT` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included,
+except indel probes (genotype `I` or `D`), which are skipped. Its
 positions are placed on rCRS by the coordinate table that most of its bases fit: rCRS, or the
 Yoruba sequence (hg18 and hg19 chrM) that older 23andMe exports use. stderr reports the rows
 read, used and skipped by reason, and the share of bases matching rCRS under each table.

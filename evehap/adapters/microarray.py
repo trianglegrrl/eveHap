@@ -89,7 +89,9 @@ class MicroarrayAdapter(InputAdapter):
         """Initialize microarray adapter.
 
         Args:
-            format_type: '23andme', 'ancestry', or 'auto' for detection
+            format_type: '23andme' or 'ancestry' to take the file as an export without
+                detecting it, or 'auto'; it does not set the layout, which each row's
+                column count decides
         """
         self.format_type = format_type
 
@@ -111,8 +113,11 @@ class MicroarrayAdapter(InputAdapter):
             file_path: Path to the file
 
         Returns:
-            '23andme' (four columns) or 'ancestry' (five), by the header's vendor or the
-            first row's columns; None if not recognized
+            '23andme' or 'ancestry', by the header's vendor or else the first row's
+            columns (four or five); None if not recognized. The name only says the file is
+            an export: each row's own column count decides how it is read (four, a
+            genotype column; five or more, two allele columns), whatever this returns or
+            ``format_type`` says.
         """
         try:
             lines = _head(file_path)
