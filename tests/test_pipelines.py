@@ -133,3 +133,37 @@ def test_snakemake_sample_wildcard_is_only_a_discovered_id(tmp_path: Path) -> No
     output = unknown.stdout + unknown.stderr
     assert "KeyError" not in output
     assert "MissingRuleException" in output
+
+
+#: What both pipelines say when tree_type is mitoleaf and no tree is given
+MITOLEAF_NEEDS_TREE = "tree_type mitoleaf needs a tree"
+
+
+@needs_pipelines
+def test_nextflow_refuses_mitoleaf_without_a_tree_before_running() -> None:
+    script = (NEXTFLOW / "main.nf").read_text()
+    check = re.search(
+        r"if \(params\.tree_type == 'mitoleaf' && !params\.tree\) \{(.*?)\n\}", script, re.S
+    )
+    assert check, "no up-front check of --tree_type mitoleaf without --tree"
+    assert "error" in check.group(1) and MITOLEAF_NEEDS_TREE in check.group(1)
+    assert script.index(check.group(0)) < script.index("process EVEHAP_CLASSIFY")
+
+
+@needs_pipelines
+def test_snakemake_refuses_mitoleaf_without_a_tree_before_running() -> None:
+    script = (SMK_DIR / "Snakefile").read_text()
+    check = re.search(
+        r'if TREE_TYPE == "mitoleaf" and not TREE:\n(.*?)\n    sys\.exit\(1\)', script, re.S
+    )
+    assert check, "no up-front check of tree_type mitoleaf without tree"
+    assert MITOLEAF_NEEDS_TREE in check.group(1)
+    assert script.index(check.group(0)) < script.index("rule all")
+
+
+@needs_snakemake
+def test_snakemake_says_mitoleaf_needs_a_tree(tmp_path: Path) -> None:
+    samples = _samples(tmp_path, "a.bam")
+    run = _snakemake("-n", "--cores", "1", "--config", f"input_dir={samples}", "tree_type=mitoleaf")
+    assert run.returncode != 0
+    assert MITOLEAF_NEEDS_TREE in run.stdout + run.stderr

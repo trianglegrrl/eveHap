@@ -29,7 +29,15 @@ Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
    exactly one run matches its Individual ID (by sample title or alias), that run has a submitted
    BAM with its `.bai`, and the individual is in one project only. That gave 2,483 candidates.
 2. **Ranking.** Candidates were shuffled (seed 20261207) and dealt round-robin over library types:
-   ds.half, ds.minus, ss (single-stranded), and other (unlisted or mixed). Within a type the
+   ds.half, ds.minus, ss (single-stranded), and other. The type is read from the individual's
+   library type in the `.anno` (column 45), which lists one entry per library
+   (`aadr_select.py` `kind`): ss if any entry holds `ss`, else ds.minus if any holds `minus`,
+   else ds.half if any holds `half`, else other (unlisted, or such as `ds.plus`). So a group
+   can hold individuals with libraries of other types: of the 100, 4 of the 26 ds.minus
+   individuals also have half-UDG libraries, and 3 of the 26 ss individuals also have ds.half
+   ones (`LibraryType` in `expected.tsv`). The names are AADR's: ss single-stranded, ds
+   double-stranded, `half` and `minus` partial and no UDG treatment, `ss.USER` USER-treated
+   (UDG). The header text of that column is not in the committed files. Within a type the
    smaller BAM came first, with at most 10 individuals per project. 469 were ranked.
 3. **Slicing (`aadr_slice.sh`, `slices.tsv`).** Candidates were tried in rank order until 100
    were sliced:

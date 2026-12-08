@@ -450,8 +450,8 @@ def download(
         evehap download --outdir ./data/ --check-updates
 
     Then use with classify:
-        evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json
-            --reference ./evehap_data/rCRS.fasta
+        evehap classify sample.bam --tree-type mitoleaf
+            --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
     """
     download_dir = Path(outdir)
 
@@ -655,8 +655,11 @@ def _print_summary(download_dir: Path) -> None:
     tree_file = as_typed_line(shlex.quote(str(download_dir / "mitoleaf_tree.json")))
     ref_file = as_typed_line(shlex.quote(str(download_dir / "rCRS.fasta")))
     if (download_dir / "mitoleaf_tree.json").exists() and (download_dir / "rCRS.fasta").exists():
-        click.echo(f"  evehap classify sample.bam --tree {tree_file} --reference {ref_file}")
+        click.echo(
+            f"  evehap classify sample.bam --tree-type mitoleaf --tree {tree_file} "
+            f"--reference {ref_file}"
+        )
     elif (download_dir / "mitoleaf_tree.json").exists():
-        click.echo(f"  evehap classify sample.bam --tree {tree_file}")
+        click.echo(f"  evehap classify sample.bam --tree-type mitoleaf --tree {tree_file}")
     else:
         click.echo("  evehap classify sample.bam  # bundled resources")

@@ -897,8 +897,8 @@ def version() -> None:
     click.echo("  # Download and use mitoLeaf (6400+ haplogroups):")
     click.echo("  evehap download --outdir ./evehap_data/")
     click.echo(
-        "  evehap classify sample.bam --tree ./evehap_data/mitoleaf_tree.json "
-        "--reference ./evehap_data/rCRS.fasta"
+        "  evehap classify sample.bam --tree-type mitoleaf "
+        "--tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta"
     )
 
 

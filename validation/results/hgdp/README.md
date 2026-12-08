@@ -78,5 +78,5 @@ Files: `bam.{rcrs,rsrs}.vs-haplogrep3-{vcf,fasta}.json` hold the results.
 - **Less specific calls carry eveHap's warnings.** Of the 42 on rcrs, the warnings are
   `HOTSPOT_VARIANT` (42), `BACKED_OFF` (40) and `HETEROPLASMY` (25). The pattern is the one in
   `../1kg-phase3` and `../1kg-nygc`.
-- **480 of 828 rows warn `HETEROPLASMY`.** At these depths, any site where the commonest base is
+- **458 of 828 rows warn `HETEROPLASMY`.** At these depths, any site where the commonest base is
   under 90% of reads is reported and not scored.

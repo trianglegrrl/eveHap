@@ -382,7 +382,7 @@ tree). Each call is one of:
 |---|---|---|---|---|
 | 0.1x | 8.2% | 71.6% | 0.46% | 19.7% |
 | 0.5x | 44.1% | 55.2% | 0.49% | 0.2% |
-| 1x | 68.5% | 31.2% | 0.25% | 0.1% |
+| 1x | 68.5% | 31.2% | 0.26% | 0.1% |
 | 2x | 88.6% | 11.1% | 0.17% | 0.1% |
 | 5x | 98.8% | 1.1% | 0.04% | 0.0% |
 
@@ -392,7 +392,7 @@ tree). Each call is one of:
 |---|---|---|---|---|
 | No errors, no damage | 63.3% | 33.4% | 0.00% | 3.4% |
 | 0.5% sequencing error | 62.7% | 33.3% | 0.26% | 3.7% |
-| 2% sequencing error | 60.4% | 34.7% | 0.88% | 4.1% |
+| 2% sequencing error | 60.4% | 34.7% | 0.89% | 4.1% |
 | Damage 10% at the first base, no filter | 63.3% | 32.8% | 0.31% | 3.6% |
 | The same, with `--damage-filter` | 59.9% | 35.0% | 0.00% | 5.1% |
 | Damage 30% at the first base, no filter | 62.3% | 33.8% | 0.51% | 3.4% |
@@ -417,8 +417,15 @@ Damage falls by a factor of 0.7 for each base inward. If you suspect damage, use
 
 What this says:
 
-- At 1x depth about two calls in three are exact, and about one in 400 is wrong. Most of the rest are an
-  ancestor of the right haplogroup, and the `BACKED_OFF` warning marks them.
+- **Depth 1x to 3x.** At 1x about two calls in three are exact (68.5%) and about one in 400 is
+  wrong (29 of 11,200). Most of the rest are an ancestor of the right haplogroup, and the
+  `BACKED_OFF` warning marks them. At 2x, 88.6% are exact and 0.17% wrong. 3x was not
+  simulated: expect a figure between the 2x and 5x rows (88.6% and 98.8% exact).
+- **Below 90% of the genome shown.** With half the positions shown, 71.6% of calls are exact
+  and none wrong; with a tenth, 20.9% are exact and 76.4% an ancestor; with 2%, more than
+  half are `NA`. Below 50% coverage the score is also scaled down and the row warns
+  `LOW_COVERAGE`. Data that covers only the control region (HVS-I, HVS-II) or the positions
+  of a consumer array gives an exact call for 31% to 75% of samples.
 - At 0.1x most calls are an ancestor or NA. Do not use a 0.1x call for anything finer than a major clade.
 - The less data, the more calls are an ancestor, not a wrong haplogroup. The `quality` of an ancestor call is at most `medium`.
 - With 10% or more of the genome shown, wrong calls stay at about 1 in 800 or fewer.
@@ -429,32 +436,144 @@ alignment errors, and will do worse. The figures were measured with the scoring 
 
 ### Real data
 
-Results on real sequencing data (the validation task C3): not yet available. This section will
-give the data sets, their source URLs and checksums, and the share of calls that agree with the
-published haplogroups, once the runs finish.
+**These figures are agreement, not accuracy.** No public data set gives true mtDNA haplogroups.
+Each run compares eveHap's call with another call on the same sample: Haplogrep 3.3.2 given
+eveHap's own bundled trees and weights (byte-identical), eveHap's own call from a finished
+sequence, or the haplogroup the Allen Ancient DNA Resource (AADR) lists. Where the two agree,
+both may be wrong; where they differ, either may be.
+
+eveHap ran at commit `b9cabb9` (1.0.0.dev0) on 2026-12-08. Each data set's README in
+`validation/results/` gives its sources, URLs, checksums and commands, and its JSON files hold
+every sample's call. `validation/results/rerun.sh` re-runs eveHap on all four from the
+intermediate files each data set's `run.sh` makes.
+
+Each cell gives the count, the share of n, and its 95% Wilson interval. "Less specific": eveHap
+calls an ancestor of the other call. "More specific": a descendant. "Other lineage": neither.
+For AADR, n leaves out the individuals whose AADR haplogroup the tree does not hold (3 of 100
+on rcrs, 7 on rsrs).
+
+| Data set | eveHap input | Tree | Compared with | n | Exact | Less specific | More specific | Other lineage | No call | Results |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1000 Genomes phase 3 | FASTA | rcrs | Haplogrep 3, same FASTA | 2534 | 2357 (93.0%, 92.0–93.9) | 175 (6.9%, 6.0–8.0) | 1 (0.0%, 0.0–0.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/fasta.rcrs.json` |
+| 1000 Genomes phase 3 | VCF | rcrs | Haplogrep 3, same VCF | 2534 | 2349 (92.7%, 91.6–93.6) | 183 (7.2%, 6.3–8.3) | 1 (0.0%, 0.0–0.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/vcf.rcrs.json` |
+| 1000 Genomes phase 3 | FASTA | rsrs | Haplogrep 3, same FASTA | 2534 | 2323 (91.7%, 90.5–92.7) | 165 (6.5%, 5.6–7.5) | 38 (1.5%, 1.1–2.1) | 8 (0.3%, 0.2–0.6) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/fasta.rsrs.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rcrs | Haplogrep 3, phase 3 FASTA | 500 | 452 (90.4%, 87.5–92.7) | 32 (6.4%, 4.6–8.9) | 15 (3.0%, 1.8–4.9) | 1 (0.2%, 0.0–1.1) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rcrs.vs-haplogrep3-fasta.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rsrs | Haplogrep 3, phase 3 FASTA | 500 | 445 (89.0%, 86.0–91.5) | 35 (7.0%, 5.1–9.6) | 19 (3.8%, 2.4–5.9) | 1 (0.2%, 0.0–1.1) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rsrs.vs-haplogrep3-fasta.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rcrs | eveHap, phase 3 FASTA | 500 | 477 (95.4%, 93.2–96.9) | 1 (0.2%, 0.0–1.1) | 22 (4.4%, 2.9–6.6) | 0 (0.0%, 0.0–0.8) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rcrs.vs-evehap-fasta.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rsrs | eveHap, phase 3 FASTA | 500 | 477 (95.4%, 93.2–96.9) | 2 (0.4%, 0.1–1.4) | 21 (4.2%, 2.8–6.3) | 0 (0.0%, 0.0–0.8) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rsrs.vs-evehap-fasta.json` |
+| HGDP high coverage | BAM | rcrs | Haplogrep 3, VCF from the same reads | 828 | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rcrs.vs-haplogrep3-vcf.json` |
+| HGDP high coverage | BAM | rcrs | Haplogrep 3, consensus FASTA from the same reads | 828 | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rcrs.vs-haplogrep3-fasta.json` |
+| HGDP high coverage | BAM | rsrs | Haplogrep 3, consensus FASTA from the same reads | 828 | 740 (89.4%, 87.1–91.3) | 49 (5.9%, 4.5–7.7) | 37 (4.5%, 3.3–6.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rsrs.vs-haplogrep3-fasta.json` |
+| AADR, 100 ancient | BAM, all libraries | rcrs | AADR's listed haplogroup | 97 | 58 (59.8%, 49.8–69.0) | 22 (22.7%, 15.5–32.0) | 10 (10.3%, 5.7–17.9) | 4 (4.1%, 1.6–10.1) | 3 (3.1%, 1.1–8.7) | `aadr/bam.rcrs.json` |
+| AADR, 100 ancient | BAM, all libraries | rsrs | AADR's listed haplogroup | 93 | 54 (58.1%, 47.9–67.6) | 22 (23.7%, 16.2–33.2) | 10 (10.8%, 5.9–18.7) | 4 (4.3%, 1.7–10.5) | 3 (3.2%, 1.1–9.1) | `aadr/bam.rsrs.json` |
+| AADR, 100 ancient | BAM, double-stranded and other, `--damage-filter` | rcrs | AADR's listed haplogroup | 71 | 38 (53.5%, 42.0–64.6) | 19 (26.8%, 17.9–38.1) | 8 (11.3%, 5.8–20.7) | 3 (4.2%, 1.4–11.7) | 3 (4.2%, 1.4–11.7) | `aadr/bam.rcrs.damage-filter.ds.json` |
+| AADR, 100 ancient | BAM, single-stranded, `--damage-filter` | rcrs | AADR's listed haplogroup | 26 | 22 (84.6%, 66.5–93.8) | 3 (11.5%, 4.0–29.0) | 1 (3.8%, 0.7–18.9) | 0 (0.0%, 0.0–12.9) | 0 (0.0%, 0.0–12.9) | `aadr/bam.rcrs.damage-filter.ss.json` |
+| AADR, 100 ancient | BAM, double-stranded and other, `--damage-filter` | rsrs | AADR's listed haplogroup | 69 | 36 (52.2%, 40.6–63.5) | 19 (27.5%, 18.4–39.0) | 8 (11.6%, 6.0–21.2) | 3 (4.3%, 1.5–12.0) | 3 (4.3%, 1.5–12.0) | `aadr/bam.rsrs.damage-filter.ds.json` |
+| AADR, 100 ancient | BAM, single-stranded, `--damage-filter` | rsrs | AADR's listed haplogroup | 24 | 20 (83.3%, 64.1–93.3) | 3 (12.5%, 4.3–31.0) | 1 (4.2%, 0.7–20.2) | 0 (0.0%, 0.0–13.8) | 0 (0.0%, 0.0–13.8) | `aadr/bam.rsrs.damage-filter.ss.json` |
+
+What the runs show:
+
+- **Finished sequences (1000 Genomes phase 3, n=2534).** eveHap and Haplogrep 3 agree on
+  93.0% of FASTA calls on rcrs. When they differ, eveHap is almost always less specific, and
+  every such rcrs row carries `BACKED_OFF`, `HOTSPOT_VARIANT` or both. Other lineages: 1 of
+  2534 on rcrs, 8 on rsrs.
+- **VCF and FASTA of the same people.** eveHap's calls from the VCF and from the FASTA differ for
+  7 of 2534 people on rcrs (9 on rsrs), listed in `validation/results/1kg-phase3/vcf-vs-fasta.tsv`:
+  6 of the 7 VCF calls on rcrs are less specific (`T2` for `T2b`, 3 people) and one more
+  specific (`M39b1` for `M39'70`). Haplogrep 3's differ for 5.
+- **The VCF on the rsrs tree is left out: it is not a valid comparison.** Given this
+  rCRS-based VCF with the RSRS tree, Haplogrep 3 calls `mtMRCA` for 836 of 2534 people and
+  agrees with its own FASTA call for 1454. It measures Haplogrep 3's input handling, not
+  eveHap: eveHap's VCF and FASTA calls on rsrs agree for 2525. The scored file,
+  `1kg-phase3/vcf.rsrs.json`, is kept as a record.
+- **30x reads (NYGC, n=500).** From reads, eveHap gives the call it gives from the finished
+  sequence for 95.4% of people, and a less specific one for 1 of 500 (rcrs). The curated
+  FASTA has no insertions and writes deletions as gaps, so it may lack mutations the reads
+  show: 22 calls from reads are more specific. Against Haplogrep 3 the BAM calls disagree
+  in the same way as the FASTA calls. 280 of 500 rows warn
+  `HETEROPLASMY`: at chrM depths in the thousands, sites under 90% for one base are reported
+  and not scored.
+- **HGDP reads (n=828).** 91.9% agree with Haplogrep 3 on rcrs, and 0.2% are another
+  lineage. eveHap is more specific where it reads indels the bcftools calls drop
+  (`R0a+60.1T` for `R0a`). 458 of 828 rows warn `HETEROPLASMY`.
+- **Ancient DNA (AADR, 100 individuals).** About 60% agree with AADR, with wide intervals,
+  and AADR's haplogroups are published or automatic calls, not truth. The individuals are
+  grouped by the library types AADR lists for them (AADR's naming: ss single-stranded, ds
+  double-stranded, half and minus with partial or no UDG treatment): individuals listed
+  with an ss library, else with a ds.minus one, else ds.half. Some have both kinds: 4 of
+  the 26 ds.minus individuals also have half-UDG libraries, and 3 of the 26 ss individuals
+  also have ds.half ones. On rcrs without the filter, exact calls are 22 of 26 ss, 13 of
+  26 ds.half and 10 of 25 ds.minus (intervals in `validation/results/aadr/README.md`).
+  That gap is not evidence that damage spoils the
+  calls: it goes with how much mtDNA the reads hold, and with UDG treatment. `LOW_DEPTH` or
+  `LOW_COVERAGE` is on 5 of 26 ss rows, 16 of 26 ds.half and 15 of 26 ds.minus. Among the
+  rows with neither warning, exact calls are 19 of 21 ss, 7 of 10 ds.half and 4 of 10
+  ds.minus. Every ss individual has a UDG-treated library (AADR's `ss.USER`). The 3
+  no-calls are all ds.minus. With `--damage-filter`, ds.half and ds.minus each gain one
+  exact call; ss is unchanged. 49 of the 100 warn `LOW_DEPTH`; some slices hold only a few
+  kilobytes of mtDNA reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
 
 ## Thresholds
 
-Every threshold that changes a call, a quality label or a warning. Most are not options.
-The values come from simulations, not real data, unless a note says otherwise.
+Every threshold eveHap keeps as a module-level or class constant: those that change a
+call, a quality label or a warning, and those that decide how an input or a tree is read.
+Most are not options. The values come from simulations and measurements on the bundled
+trees, not from real samples. Not listed: how numbers are printed, exit codes, and
+`evehap download`'s timeouts and size limits. `tests/test_readme_thresholds.py` checks
+each value against the program, and fails on a new constant until it is listed here or
+named there as not a threshold. It does not see values written inline in the code or
+given as a function's default (such as the BAM reader's mapping quality of 20), so this
+list may miss one of those.
 
-**Reading the input**
+**Reading reads (BAM/CRAM)**
 
 | Value | Meaning | Option |
 |---|---|---|
 | 1 read | Reads needed to call a BAM/CRAM position | `--min-depth` |
 | 0.9 | Share of reads the commonest base needs in a BAM/CRAM (`--min-major-fraction`); below it the site is heteroplasmic and not scored. Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
 | 10% | A minor allele at this share or more is heteroplasmic (`HETEROPLASMY`) | none |
-| Q20 | Lowest base quality and mapping quality counted in a BAM | none |
+| 10 reads and 3 reads | A read site counts as heteroplasmic (`HETEROPLASMY`, `mixed_sites`) only when at least 10 reads deep with at least 3 reads of the minor allele; a shallower mixed site is left out as `unresolved_mixed_sites` | none |
+| fewer than 10 reads | A position read by fewer is counted in `low_depth_positions` | none |
+| Q20 | Lowest base quality and mapping quality counted in a BAM, by `evehap classify` and `evehap damage` alike | none |
 | 15% and 2 reads | Read share a minor allele needs to be read as an insertion or deletion in a BAM, and the reads that must carry it (1 read when depth is 2 or less) | none |
+| 5 bases | Aligned bases a read needs past an indel region on each side to count there | none |
+| 10 positions | Indel regions this close or closer are read as one while the joined region is no wider than 30 bases; wider, they are read apart, unless they overlap or lie fewer than 5 positions apart (next row) | none |
+| 30 and 60 bases | Widest indel region read: 30 bases, or 60 where regions overlap or lie fewer than 5 positions apart. A read too short to span a region says nothing there | none |
+| 6 indels | Most indels a region's sequence is spelled with | none |
+| 4 bases | Longest repeat unit an insertion is placed in (shifted to its 3'-most copy) | none |
+| 3 mismatches | Within an indel region, two sequences of one length that differ at no more positions are compared base to base, not aligned | none |
 | 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
-| 40 bases | A FASTA fragment's ends are not read until 40 bases in a row align without a gap | none |
+
+**Reading a FASTA record**
+
+| Value | Meaning |
+|---|---|
+| match 2, mismatch -1, gap -10, extension -0.5 | Alignment scores against rCRS, for FASTA records and for reads across an indel region |
+| 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer is read position by position, without aligning it |
+| 16,519 bases or more | A record this long (rCRS's 16,569 less 50) is a complete genome, aligned end to end, however long. A shorter one is a fragment: the positions beyond its ends are not observed |
+| 40 bases, 8 matching | A fragment's positions are not read from each end up to its first 40 aligned bases in a row without a gap, the first 8 of them matching rCRS (`FRAGMENT_ENDS_ONLY` when nothing is left) |
+| under 50% of the genome | When every record of a file is this short, stderr says they look like fragments of one sample; each is still classified alone |
+| 3 bases from an indel | Tree states this close to one of the tree's indels are read with it, so a sequence is read in the tree's notation |
+| 20 bases, 10 anchors | A record is turned (`REVERSE_COMPLEMENTED`) or read around the origin (`ROTATED`) when 10 or more 20-base stretches match rCRS exactly; anchors agree when within 50 bases of the most common start |
+| 50 bases, 0.5 per base | With fewer anchors, a record of 50 or more A, C, G and T bases must score 0.5 per base in its best local alignment on one strand, or it is refused as not human mtDNA; a shorter one is read as given |
+| 2,000 bases; 2 and 3 genomes | A record with fewer anchors is refused without that check when it has more than 2,000 bases in stretches long enough to hold an anchor, more than 2 genomes (33,138) of bases other than N, or is longer than 3 genomes (49,707) without its end Ns |
+| 10,000,000 bases | Longest record read; a longer one fails |
+
+**Reading a VCF or a tree**
+
+| Value | Meaning |
+|---|---|
+| 1.01 | A record's allele fractions summing to more are not used |
+| 0.5% | A `--tree` file must fit rCRS or RSRS as its root: it is refused when more than 0.5% of its substitutions restate the state already present from both |
+| 300 levels, 100,000 nodes | The deepest and largest mitoLeaf JSON tree read |
 
 **Making a call**
 
 | Value | Meaning |
 |---|---|
 | 20 sites | Fewest informative tree positions that must be seen; fewer gives `NA` (`TOO_FEW_SITES`) |
+| weight 5 | The weight of a mutation the weights file does not list, in the middle of the 1 to 10 range. A tree with no weights file (a mitoLeaf tree, or an XML tree loaded without one in Python) gives every mutation this weight: unweighted |
+| 10⁻⁹ | Scores closer than this are tied |
 | 1 site | An own-branch site must be observed for a haplogroup to be reported; otherwise the call backs off to an ancestor |
 | 1 conflict, 3 supports | One site against a branch is tolerated if at least three sites support it |
 | 2 sites | In BAM/CRAM, a haplogroup whose parent's branch has no observed site needs two of its own |
@@ -469,7 +588,7 @@ The values come from simulations, not real data, unless a note says otherwise.
 | Value | Meaning |
 |---|---|
 | score 0.9 and 0.7 | Quality `high` at 0.9 or more, `medium` at 0.7 or more, otherwise `low` (applies to the printed value) |
-| 0.899 | Highest score of a call that backed off to an ancestor; its quality is at most `medium` |
+| 0.899 | Highest score of a call that backed off to an ancestor, a root partly shown, or a call supported only at hotspots: one printed step (0.001) below 0.9, so its quality is at most `medium` |
 | 20 branches | A call whose own branch is supported only at sites the tree changes on 20 or more branches (16311C, 16189C) is at most `medium` |
 | coverage 50%, 25%, 10% | The score is multiplied by 1.0 at 50% or more, 0.7 at 25% or more, 0.5 at 10% or more, 0.3 below |
 | coverage below 50% | `LOW_COVERAGE` |
@@ -479,9 +598,10 @@ The values come from simulations, not real data, unless a note says otherwise.
 
 | Value | Meaning |
 |---|---|
-| 3% | Excess over the interior rate that makes the verdict "ancient" (its 95% interval must be above 3%); "no damage" needs the interval below it |
+| 3% | Excess over the interior rate that makes the verdict "ancient" (its 95% interval, z = 1.96, must be above 3%); "no damage" needs the interval below it |
 | 50 bases | Terminal bases needed for the interval to be narrow enough to decide |
 | 10 bases from both ends | Where the interior rate is measured |
+| 5 positions | Positions from each read end reported one by one |
 | 10,000 reads | Reads sampled per file |
 | 3% and 10 bases | The library fit names a library when its own signal is above 3% and the other's at or below, each from at least 10 bases |
 
@@ -602,8 +722,25 @@ provenance columns are filled on every row, so rows merged from several runs kee
 In JSON the provenance fields are an object under `provenance`. The files are hashed once,
 before any input is read; a file that cannot be read stops the run with exit code 3.
 
+**Columns**
+
+Every column, in the order written. A failed row (status `error`) has only `input`,
+`sample_id`, `tree`, `status`, `error` and the provenance columns filled.
+
 | Field | Meaning |
 |-------|---------|
+| `input` | The input file, as given on the command line. |
+| `sample_id` | The sample's id; empty on the row of a file that could not be read at all. |
+| `haplogroup` | The call; `NA` when no haplogroup was called. |
+| `score` | How well the sample matches the call, in [0, 1], to three decimals; not a probability (see below). JSON: `score` and `confidence`. |
+| `quality` | `high`, `medium` or `low`, read from the printed score (see below). |
+| `coverage` | Share of the 16,569 rCRS positions the input gives a base or deletion for, to five decimals; empty for a VCF (see below). JSON: `coverage_fraction`. |
+| `depth` | Mean read depth over the observed positions, to two decimals, rounded down; empty for input without read depth. JSON: `mean_depth`. |
+| `method` | The scoring method: `kulczynski`, or `none` on an `NA` row. |
+| `tree` | The tree used: `rcrs`, `rsrs`, or the `--tree` path as given. |
+| `warnings` | The row's warning codes, separated by `;` (see [Warning codes](#warning-codes)). |
+| `status` | `ok` when the sample was classified (an `NA` call included), `error` when it could not be. |
+| `error` | Why the row failed; empty on an `ok` row. |
 | `mixed_sites` | Sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`: sites left out of scoring because the input shows two alleles, and called sites whose minor allele is listed at 10% or more (scored on their major allele). For reads, a site counts only when it is at least 10 reads deep and at least 3 reads show the minor allele; any VCF genotype with two alleles, array call with two bases or ambiguity code counts. |
 | `unresolved_mixed_sites` | BAM/CRAM only (0 otherwise): sites left out of scoring because the reads disagree, but too shallow or with too few minor-allele reads to call heteroplasmy. |
 | `low_depth_positions` | Observed positions read by fewer than 10 reads; empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`). |
@@ -688,6 +825,27 @@ its mutation lists are cut to three entries and its alternatives to two):
 ]
 ```
 
+JSON has every TSV column under the same name, except `coverage` (`coverage_fraction`) and
+`depth` (`mean_depth`), and the provenance columns, which are keys of `provenance`. A count
+that is empty in TSV is `null`, and so is every field of a failed row but `input`,
+`sample_id` (`null` when the whole file failed), `tree`, `status`, `error` and `provenance`;
+its `warnings` is an empty list. Numbers carry the same decimals as in TSV.
+
+**Keys that are not TSV columns**
+
+| Key | Meaning |
+|-----|---------|
+| `confidence` | The same number as `score`, under its name before 1.0.0. |
+| `expected_mutations` | The states the tree gives the called haplogroup, as changes from rCRS, by position. |
+| `found_mutations` | Of `expected_mutations`, those the sample shows. |
+| `missing_mutations` | Of `expected_mutations`, those the sample shows otherwise. Neither found nor missing: not observed. |
+| `extra_mutations` | The sample's differences from rCRS that the call does not expect (private variants). |
+| `alternative_haplogroups` | Up to four other haplogroups among the five best-scoring, as `[name, score]`; the score is the Kulczynski similarity, unrounded and not scaled for coverage. |
+| `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
+| `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |
+| `backed_off_to` | When the back-off reached the root and the row is `NA` (`NO_SUPPORTED_NODE` or `ROOT_TOO_DISTANT`): the root. Else `null`. |
+| `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sha256`, `options`. |
+
 ### Text
 
 ```
@@ -703,6 +861,18 @@ Sample: ERR1341839
   Coverage: 0.07731
   Warnings: LOW_COVERAGE, LOW_DEPTH, BACKED_OFF
 ```
+
+A blank line follows each row. The lines a row may also have, or lack:
+
+- `Backed off from:`, `Best-scoring:`: only when the JSON has `backed_off_from` or
+  `best_haplogroups`.
+- `Back-off stopped at: <root> (not confirmed)`, or `(confirmed, but the sample is too far
+  from it)` with `ROOT_TOO_DISTANT`: only when the JSON has `backed_off_to`.
+- `Coverage: unknown (variant-only VCF)` for a VCF.
+- `Damage filter: <n> terminal read bases ignored`: only when `--damage-filter` ran.
+- `Warnings:`: only when the row has a warning.
+- A failed row has `Input:`, `Sample:` (when known), `Tree:`, `Status: error` and `Error:`,
+  and nothing else.
 
 ### Warning codes
 
@@ -726,7 +896,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `BACKED_OFF` | The best-scoring haplogroup's own defining sites were not observed (or were tied with other branches); the call is the deepest ancestor the data supports. |
 | `HSD_NO_RANGE` | The HSD line gives no range: only its listed polymorphisms are read as observed. |
 | `POOLED_SAMPLES` | The BAM/CRAM read groups name several samples: their reads were classified together as one, named after the file. |
-| `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped; stderr says how many. |
+| `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped (stderr says how many). |
 | `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
 | `ROOT_ASSUMED` | The tree has no node equal to the RSRS, so it was rooted at its top node; ancestors and back-off follow the file's own rooting. |
@@ -738,7 +908,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 
 ## Pipeline Integration
 
-eveHap is designed to be pipeline-friendly for batch processing on HPC and cloud environments. All resource paths must be explicitly specified - no hidden auto-downloads.
+eveHap is designed to be pipeline-friendly for batch processing on HPC and cloud environments. Nothing is downloaded unless you run `evehap download`; a downloaded file is given by its path.
 
 ### Using Bundled Resources (Offline-Ready)
 
@@ -750,14 +920,21 @@ evehap classify sample.bam
 ### Using Downloaded Resources
 
 ```bash
-# Download resources to a directory
-evehap download --outdir ./evehap_data/
+# Download the pinned mitoLeaf tree and rCRS to a directory
+evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
 
 # Use downloaded files explicitly
 evehap classify sample.bam \
+    --tree-type mitoleaf \
     --tree ./evehap_data/mitoleaf_tree.json \
     --reference ./evehap_data/rCRS.fasta
 ```
+
+`evehap download --resource mitoleaf-tree` fetches the mitoLeaf tree at the commit eveHap is
+pinned to and checks its sha256; `evehap classify` warns when a file named `mitoleaf_tree.json`
+is not that one. A mitoLeaf tree is read with `--tree-type mitoleaf` and scored without weights.
+A pipeline always passes its tree type, so give `mitoleaf` with the tree: with the default
+`rcrs`, a JSON tree is refused.
 
 ### Nextflow
 
@@ -767,9 +944,10 @@ nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
     --outdir results/
 
-# Using downloaded resources
+# Using downloaded resources (the mitoLeaf tree)
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
+    --tree_type mitoleaf \
     --tree ./evehap_data/mitoleaf_tree.json \
     --reference ./evehap_data/rCRS.fasta \
     --outdir results/
@@ -788,6 +966,12 @@ cd pipelines/snakemake
 
 # Using bundled resources (the rCRS tree; tree_type=rsrs for the RSRS tree)
 snakemake --cores 4 --config input_dir=../../samples
+
+# Using downloaded resources (the mitoLeaf tree)
+snakemake --cores 4 --config input_dir=../../samples \
+    tree_type=mitoleaf \
+    tree=../../evehap_data/mitoleaf_tree.json \
+    reference=../../evehap_data/rCRS.fasta
 
 # SLURM cluster, RSRS tree
 snakemake --profile profiles/slurm --config tree_type=rsrs

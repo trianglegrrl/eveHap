@@ -39,3 +39,11 @@ def test_every_warning_code_is_raised_somewhere(code: str) -> None:
     result = (package / "output" / "result.py").read_text().split("QC_WARNINGS = {")
     uses = [p.read_text() for p in sources] + [result[0], result[1].split("\n}\n", 1)[1]]
     assert any(f'"{code}"' in text for text in uses)
+
+
+@pytest.mark.parametrize("code", sorted(QC_WARNINGS))
+def test_the_readme_gives_each_code_the_programs_meaning(code: str) -> None:
+    """The README's meaning is QC_WARNINGS's message, with field names in backticks."""
+    row = re.search(rf"^\| `{code}` \| (.*) \|$", README.read_text(), flags=re.MULTILINE)
+    assert row, code
+    assert row.group(1).replace("`", "").removesuffix(".") == QC_WARNINGS[code]

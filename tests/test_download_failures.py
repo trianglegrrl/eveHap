@@ -179,4 +179,5 @@ def test_the_suggested_command_quotes_a_path_with_a_space(serve, tmp_path: Path)
     serve({"mitoleaf_tree.json": (200, JSON, None)})
     result = _download(outdir, "mitoleaf-tree")
     assert result.exit_code == 0, result.output
-    assert f"--tree {shlex.quote(str(outdir / 'mitoleaf_tree.json'))}" in result.output
+    tree = shlex.quote(str(outdir / "mitoleaf_tree.json"))
+    assert f"--tree-type mitoleaf --tree {tree}" in result.output

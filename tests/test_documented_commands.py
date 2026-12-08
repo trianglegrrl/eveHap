@@ -22,7 +22,8 @@ ROOT = Path(__file__).parent.parent
 README = ROOT / "README.md"
 FIXTURES = Path(__file__).parent / "fixtures"
 BAMS = (FIXTURES / "ERR1341839.chrM.bam", FIXTURES / "ERR1341819.chrM.bam")
-#: A command naming one of these needs the network or a download: parsed, not run
+#: A command naming one of these needs the network or a download: parsed, not run (a
+#: classify command naming the mitoLeaf tree is run with fixtures, ``_run_downloaded``)
 PARSE_ONLY = ("download", "evehap_data")
 #: A synopsis line, not a command
 SYNOPSIS = "[OPTIONS]"
@@ -59,6 +60,9 @@ def _substitute(args: list[str], tmp: Path) -> list[str]:
 
 
 def _check(command: str, tmp: Path) -> None:
+    if command.startswith("evehap classify") and "mitoleaf_tree.json" in command:
+        _run_downloaded(command, tmp)
+        return
     args = _substitute(shlex.split(command)[1:], tmp)
     if any(word in command for word in PARSE_ONLY):
         try:
@@ -94,8 +98,12 @@ PIPELINE_DOWNLOADS = "./data/"
 
 @pytest.mark.parametrize("command", PIPELINE_COMMANDS)
 def test_a_pipelines_readme_command_runs(command: str, tmp_path: Path) -> None:
-    """Bundled-resource commands run (``--tree rsrs`` parses but exits 3); a command
-    naming downloaded files is parsed only."""
+    """Bundled-resource commands run; a classify command naming the downloaded
+    mitoLeaf tree runs with fixtures in its place; any other command naming downloaded
+    files is parsed only."""
+    if command.startswith("evehap classify") and "mitoleaf_tree.json" in command:
+        _run_downloaded(command, tmp_path)
+        return
     vcf = write_vcf(
         tmp_path / "large.vcf.gz", ["SAMPLE001"], haplotype_records(haplotype("rcrs", "H1"))
     )
@@ -144,3 +152,53 @@ def test_top_n_help_says_it_has_no_effect() -> None:
         p for p in main.get_command(click.Context(main), "classify").params if p.name == "top_n"
     )
     assert option.help is not None and "no effect" in option.help
+
+
+MITOLEAF_FIXTURE = FIXTURES / "mitoleaf" / "tree-fragment.json"
+BUNDLED_RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
+
+
+def _run_downloaded(command: str, tmp: Path) -> None:
+    """Run a classify ``command`` that names the downloaded mitoLeaf tree, with the
+    mitoLeaf fixture for the tree and the bundled rCRS for the reference: it must exit 0.
+    It names ``--tree-type mitoleaf`` too, as the pipelines must (a .json tree is read as
+    mitoleaf without --tree-type, but not with --tree-type rcrs)."""
+    assert "--tree-type mitoleaf" in command, command
+    args = _substitute(shlex.split(command)[1:], tmp)
+    local = {"mitoleaf_tree.json": str(MITOLEAF_FIXTURE), "rCRS.fasta": str(BUNDLED_RCRS)}
+    args = [local.get(Path(arg).name, arg) for arg in args]
+    assert args[0] == "classify", command
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, f"{command}: exit {result.exit_code}\n{result.output}"
+
+
+def test_the_classify_commands_version_suggests_run_with_a_downloaded_tree(
+    tmp_path: Path,
+) -> None:
+    output = CliRunner().invoke(main, ["version"]).output
+    suggested = [line.strip() for line in output.splitlines() if "mitoleaf_tree.json" in line]
+    assert suggested
+    for command in suggested:
+        _run_downloaded(command, tmp_path)
+
+
+def test_the_classify_example_in_download_help_runs(tmp_path: Path) -> None:
+    examples = [c for c in _help_commands("download") if c.startswith("evehap classify")]
+    assert examples
+    for example in examples:
+        _run_downloaded(example, tmp_path)
+
+
+@pytest.mark.parametrize("files", [("mitoleaf_tree.json", "rCRS.fasta"), ("mitoleaf_tree.json",)])
+def test_the_command_download_prints_runs(
+    files: tuple[str, ...], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from evehap.downloads import _print_summary
+
+    for name in files:
+        (tmp_path / name).write_text("")
+    _print_summary(tmp_path)
+    printed = capsys.readouterr().out
+    commands = [line.strip() for line in printed.splitlines() if "evehap classify" in line]
+    assert len(commands) == 1, printed
+    _run_downloaded(commands[0], tmp_path)
