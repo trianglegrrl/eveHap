@@ -161,6 +161,17 @@ def _same_evehap(command: str) -> dict[str, str]:
     return theirs
 
 
+def _reference(extra: list[str], tree_type: str) -> Path:
+    """The reference ``evehap classify`` reads: ``--reference`` after ``--``, else the tree
+    type's bundled one."""
+    for i, arg in enumerate(extra):
+        if arg == "--reference" and i + 1 < len(extra):
+            return Path(extra[i + 1])
+        if arg.startswith("--reference="):
+            return Path(arg.split("=", 1)[1])
+    return Path(TREE_TYPES[tree_type]["reference"])
+
+
 def _commands(args: argparse.Namespace, extra: list[str]) -> list[list[str]]:
     """One ``evehap classify`` per share of the inputs (without the output options)."""
     evehap = cli_command()
@@ -226,12 +237,14 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
     )
     commands = _commands(args, extra)
     cli = _same_evehap(cli_command())
+    reference = _reference(extra, args.tree_type)
     provenance = {
         "evehap_version": __version__,
         "evehap_package": cli["package"],
         **source_commit(args.source_commit),
         "tree": {"path": str(tree_path), "sha256": file_sha256(tree_path)},
         "weights": {"path": str(weights_path), "sha256": file_sha256(weights_path)},
+        "reference": {"path": str(reference), "sha256": file_sha256(reference)},
         # Ancestry is read from the branch above this node (None: the file's root)
         "scoring_root_child": root_child,
         "expected": {

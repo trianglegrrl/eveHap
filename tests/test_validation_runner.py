@@ -238,3 +238,17 @@ def test_a_cli_that_runs_another_evehap_is_refused(
     args = [str(hsd), "--expected", str(expected), "--expected-source", "t"]
     with pytest.raises(SystemExit, match="another eveHap"):
         main([*args, "-o", str(tmp_path / "r.json")])
+
+
+def test_the_reference_is_hashed(hsd: Path, expected: Path, tmp_path: Path) -> None:
+    output = tmp_path / "results.json"
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
+    bundled = Path(TREE_TYPES["rcrs"]["reference"])
+    assert _run(args, output)["provenance"]["reference"] == {
+        "path": str(bundled),
+        "sha256": _sha256(bundled),
+    }
+    copy = tmp_path / "ref.fasta"
+    copy.write_bytes(bundled.read_bytes())
+    results = _run([*args, "--", f"--reference={copy}"], output)
+    assert results["provenance"]["reference"] == {"path": str(copy), "sha256": _sha256(copy)}
