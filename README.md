@@ -382,7 +382,7 @@ tree). Each call is one of:
 |---|---|---|---|---|
 | 0.1x | 8.2% | 71.6% | 0.46% | 19.7% |
 | 0.5x | 44.1% | 55.2% | 0.49% | 0.2% |
-| 1x | 68.5% | 31.2% | 0.25% | 0.1% |
+| 1x | 68.5% | 31.2% | 0.26% | 0.1% |
 | 2x | 88.6% | 11.1% | 0.17% | 0.1% |
 | 5x | 98.8% | 1.1% | 0.04% | 0.0% |
 
@@ -392,7 +392,7 @@ tree). Each call is one of:
 |---|---|---|---|---|
 | No errors, no damage | 63.3% | 33.4% | 0.00% | 3.4% |
 | 0.5% sequencing error | 62.7% | 33.3% | 0.26% | 3.7% |
-| 2% sequencing error | 60.4% | 34.7% | 0.88% | 4.1% |
+| 2% sequencing error | 60.4% | 34.7% | 0.89% | 4.1% |
 | Damage 10% at the first base, no filter | 63.3% | 32.8% | 0.31% | 3.6% |
 | The same, with `--damage-filter` | 59.9% | 35.0% | 0.00% | 5.1% |
 | Damage 30% at the first base, no filter | 62.3% | 33.8% | 0.51% | 3.4% |
@@ -417,8 +417,15 @@ Damage falls by a factor of 0.7 for each base inward. If you suspect damage, use
 
 What this says:
 
-- At 1x depth about two calls in three are exact, and about one in 400 is wrong. Most of the rest are an
-  ancestor of the right haplogroup, and the `BACKED_OFF` warning marks them.
+- **Depth 1x to 3x.** At 1x about two calls in three are exact (68.5%) and about one in 400 is
+  wrong (29 of 11,200). Most of the rest are an ancestor of the right haplogroup, and the
+  `BACKED_OFF` warning marks them. At 2x, 88.6% are exact and 0.17% wrong. 3x was not
+  simulated: expect a figure between the 2x and 5x rows (88.6% and 98.8% exact).
+- **Below 90% of the genome shown.** With half the positions shown, 71.6% of calls are exact
+  and none wrong; with a tenth, 20.9% are exact and 76.4% an ancestor; with 2%, more than
+  half are `NA`. Below 50% coverage the score is also scaled down and the row warns
+  `LOW_COVERAGE`. Data that covers only the control region (HVS-I, HVS-II) or the positions
+  of a consumer array gives an exact call for 31% to 75% of samples.
 - At 0.1x most calls are an ancestor or NA. Do not use a 0.1x call for anything finer than a major clade.
 - The less data, the more calls are an ancestor, not a wrong haplogroup. The `quality` of an ancestor call is at most `medium`.
 - With 10% or more of the genome shown, wrong calls stay at about 1 in 800 or fewer.
@@ -429,32 +436,130 @@ alignment errors, and will do worse. The figures were measured with the scoring 
 
 ### Real data
 
-Results on real sequencing data (the validation task C3): not yet available. This section will
-give the data sets, their source URLs and checksums, and the share of calls that agree with the
-published haplogroups, once the runs finish.
+**These figures are agreement, not accuracy.** No public data set gives true mtDNA haplogroups.
+Each run compares eveHap's call with another call on the same sample: Haplogrep 3.3.2 given
+eveHap's own bundled trees and weights (byte-identical), eveHap's own call from a finished
+sequence, or the haplogroup the Allen Ancient DNA Resource (AADR) lists. Where the two agree,
+both may be wrong; where they differ, either may be.
+
+eveHap ran at commit `b9cabb9` (1.0.0.dev0) on 2026-12-08. Each data set's README in
+`validation/results/` gives its sources, URLs, checksums and commands, and its JSON files hold
+every sample's call. `validation/results/rerun.sh` re-runs eveHap on all four from the
+intermediate files each data set's `run.sh` makes.
+
+Each cell gives the count, the share of n, and its 95% Wilson interval. "Less specific": eveHap
+calls an ancestor of the other call. "More specific": a descendant. "Other lineage": neither.
+For AADR, n leaves out the individuals whose AADR haplogroup the tree does not hold (3 of 100
+on rcrs, 7 on rsrs).
+
+| Data set | eveHap input | Tree | Compared with | n | Exact | Less specific | More specific | Other lineage | No call | Results |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1000 Genomes phase 3 | FASTA | rcrs | Haplogrep 3, same FASTA | 2534 | 2357 (93.0%, 92.0–93.9) | 175 (6.9%, 6.0–8.0) | 1 (0.0%, 0.0–0.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/fasta.rcrs.json` |
+| 1000 Genomes phase 3 | VCF | rcrs | Haplogrep 3, same VCF | 2534 | 2349 (92.7%, 91.6–93.6) | 183 (7.2%, 6.3–8.3) | 1 (0.0%, 0.0–0.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/vcf.rcrs.json` |
+| 1000 Genomes phase 3 | FASTA | rsrs | Haplogrep 3, same FASTA | 2534 | 2323 (91.7%, 90.5–92.7) | 165 (6.5%, 5.6–7.5) | 38 (1.5%, 1.1–2.1) | 8 (0.3%, 0.2–0.6) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/fasta.rsrs.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rcrs | Haplogrep 3, phase 3 FASTA | 500 | 452 (90.4%, 87.5–92.7) | 32 (6.4%, 4.6–8.9) | 15 (3.0%, 1.8–4.9) | 1 (0.2%, 0.0–1.1) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rcrs.vs-haplogrep3-fasta.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rsrs | Haplogrep 3, phase 3 FASTA | 500 | 445 (89.0%, 86.0–91.5) | 35 (7.0%, 5.1–9.6) | 19 (3.8%, 2.4–5.9) | 1 (0.2%, 0.0–1.1) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rsrs.vs-haplogrep3-fasta.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rcrs | eveHap, phase 3 FASTA | 500 | 477 (95.4%, 93.2–96.9) | 1 (0.2%, 0.0–1.1) | 22 (4.4%, 2.9–6.6) | 0 (0.0%, 0.0–0.8) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rcrs.vs-evehap-fasta.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rsrs | eveHap, phase 3 FASTA | 500 | 477 (95.4%, 93.2–96.9) | 2 (0.4%, 0.1–1.4) | 21 (4.2%, 2.8–6.3) | 0 (0.0%, 0.0–0.8) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rsrs.vs-evehap-fasta.json` |
+| HGDP high coverage | BAM | rcrs | Haplogrep 3, VCF from the same reads | 828 | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rcrs.vs-haplogrep3-vcf.json` |
+| HGDP high coverage | BAM | rcrs | Haplogrep 3, consensus FASTA from the same reads | 828 | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rcrs.vs-haplogrep3-fasta.json` |
+| HGDP high coverage | BAM | rsrs | Haplogrep 3, consensus FASTA from the same reads | 828 | 740 (89.4%, 87.1–91.3) | 49 (5.9%, 4.5–7.7) | 37 (4.5%, 3.3–6.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rsrs.vs-haplogrep3-fasta.json` |
+| AADR, 100 ancient | BAM, all libraries | rcrs | AADR's listed haplogroup | 97 | 58 (59.8%, 49.8–69.0) | 22 (22.7%, 15.5–32.0) | 10 (10.3%, 5.7–17.9) | 4 (4.1%, 1.6–10.1) | 3 (3.1%, 1.1–8.7) | `aadr/bam.rcrs.json` |
+| AADR, 100 ancient | BAM, all libraries | rsrs | AADR's listed haplogroup | 93 | 54 (58.1%, 47.9–67.6) | 22 (23.7%, 16.2–33.2) | 10 (10.8%, 5.9–18.7) | 4 (4.3%, 1.7–10.5) | 3 (3.2%, 1.1–9.1) | `aadr/bam.rsrs.json` |
+| AADR, 100 ancient | BAM, double-stranded and other, `--damage-filter` | rcrs | AADR's listed haplogroup | 71 | 38 (53.5%, 42.0–64.6) | 19 (26.8%, 17.9–38.1) | 8 (11.3%, 5.8–20.7) | 3 (4.2%, 1.4–11.7) | 3 (4.2%, 1.4–11.7) | `aadr/bam.rcrs.damage-filter.ds.json` |
+| AADR, 100 ancient | BAM, single-stranded, `--damage-filter` | rcrs | AADR's listed haplogroup | 26 | 22 (84.6%, 66.5–93.8) | 3 (11.5%, 4.0–29.0) | 1 (3.8%, 0.7–18.9) | 0 (0.0%, 0.0–12.9) | 0 (0.0%, 0.0–12.9) | `aadr/bam.rcrs.damage-filter.ss.json` |
+| AADR, 100 ancient | BAM, double-stranded and other, `--damage-filter` | rsrs | AADR's listed haplogroup | 69 | 36 (52.2%, 40.6–63.5) | 19 (27.5%, 18.4–39.0) | 8 (11.6%, 6.0–21.2) | 3 (4.3%, 1.5–12.0) | 3 (4.3%, 1.5–12.0) | `aadr/bam.rsrs.damage-filter.ds.json` |
+| AADR, 100 ancient | BAM, single-stranded, `--damage-filter` | rsrs | AADR's listed haplogroup | 24 | 20 (83.3%, 64.1–93.3) | 3 (12.5%, 4.3–31.0) | 1 (4.2%, 0.7–20.2) | 0 (0.0%, 0.0–13.8) | 0 (0.0%, 0.0–13.8) | `aadr/bam.rsrs.damage-filter.ss.json` |
+
+What the runs show:
+
+- **Finished sequences (1000 Genomes phase 3, n=2534).** eveHap and Haplogrep 3 agree on
+  93.0% of FASTA calls on rcrs. When they differ, eveHap is almost always less specific, and
+  every such rcrs row carries `BACKED_OFF`, `HOTSPOT_VARIANT` or both. Other lineages: 1 of
+  2534 on rcrs, 8 on rsrs.
+- **VCF and FASTA of the same people.** eveHap's calls from the VCF and from the FASTA differ for
+  7 of 2534 people on rcrs (9 on rsrs), listed in `validation/results/1kg-phase3/vcf-vs-fasta.tsv`:
+  5 of the 7 VCF calls are less specific (`T2` for `T2b`, 3 people). Haplogrep 3's differ for 5.
+- **The VCF on the rsrs tree is left out: it is not a valid comparison.** Given this
+  rCRS-based VCF with the RSRS tree, Haplogrep 3 calls `mtMRCA` for 836 of 2534 people and
+  agrees with its own FASTA call for 1454. It measures Haplogrep 3's input handling, not
+  eveHap: eveHap's VCF and FASTA calls on rsrs agree for 2525. The scored file,
+  `1kg-phase3/vcf.rsrs.json`, is kept as a record.
+- **30x reads (NYGC, n=500).** From reads, eveHap gives the call it gives from the finished
+  sequence for 95.4% of people, and a less specific one for 1 of 500 (rcrs). The curated
+  FASTA has no insertions and writes deletions as gaps, so it may lack mutations the reads
+  show: 22 calls from reads are more specific. Against Haplogrep 3 the BAM calls disagree
+  in the same way as the FASTA calls. 280 of 500 rows warn
+  `HETEROPLASMY`: at chrM depths in the thousands, sites under 90% for one base are reported
+  and not scored.
+- **HGDP reads (n=828).** 91.9% agree with Haplogrep 3 on rcrs, and 0.2% are another
+  lineage. eveHap is more specific where it reads indels the bcftools calls drop
+  (`R0a+60.1T` for `R0a`).
+- **Ancient DNA (AADR, 100 individuals).** About 60% agree with AADR, with wide intervals,
+  and AADR's haplogroups are published or automatic calls, not truth. **Single-stranded
+  libraries agree far more than double-stranded ones.** On rcrs without the filter
+  (`validation/results/aadr/README.md`): single-stranded 22 of 26 (85%, 66–94),
+  double-stranded half-UDG ("ds.half") 13 of 26 (50%, 32–68), double-stranded without UDG
+  ("ds.minus") 10 of 25 (40%, 23–59). The 3 no-calls are all ds.minus. With
+  `--damage-filter`, each double-stranded type gains one exact call; single-stranded is
+  unchanged. 49 of the 100 warn `LOW_DEPTH`; some slices hold only a few kilobytes of mtDNA
+  reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
 
 ## Thresholds
 
-Every threshold that changes a call, a quality label or a warning. Most are not options.
-The values come from simulations, not real data, unless a note says otherwise.
+Every threshold eveHap uses: those that change a call, a quality label or a warning, and
+those that decide how an input or a tree is read. Most are not options. The values come
+from simulations and measurements on the bundled trees, not from real samples.
+Not listed: how numbers are printed, exit codes, and `evehap download`'s timeouts and
+size limits. `tests/test_readme_thresholds.py` checks each value against the program.
 
-**Reading the input**
+**Reading reads (BAM/CRAM)**
 
 | Value | Meaning | Option |
 |---|---|---|
 | 1 read | Reads needed to call a BAM/CRAM position | `--min-depth` |
 | 0.9 | Share of reads the commonest base needs in a BAM/CRAM (`--min-major-fraction`); below it the site is heteroplasmic and not scored. Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
 | 10% | A minor allele at this share or more is heteroplasmic (`HETEROPLASMY`) | none |
-| Q20 | Lowest base quality and mapping quality counted in a BAM | none |
+| 10 reads and 3 reads | A read site counts as heteroplasmic (`HETEROPLASMY`, `mixed_sites`) only when at least 10 reads deep with at least 3 reads of the minor allele; a shallower mixed site is left out as `unresolved_mixed_sites` | none |
+| fewer than 10 reads | A position read by fewer is counted in `low_depth_positions` | none |
+| Q20 | Lowest base quality and mapping quality counted in a BAM, by `evehap classify` and `evehap damage` alike | none |
 | 15% and 2 reads | Read share a minor allele needs to be read as an insertion or deletion in a BAM, and the reads that must carry it (1 read when depth is 2 or less) | none |
+| 5 bases | Aligned bases a read needs past an indel region on each side to count there | none |
+| 10 positions | Indel regions this close or closer are read as one | none |
+| 30 and 60 bases | Widest indel region read: 30 bases, or 60 where regions overlap or lie fewer than 5 positions apart. A read too short to span a region says nothing there | none |
+| 6 indels | Most indels a region's sequence is spelled with | none |
+| 4 bases | Longest repeat unit an insertion is placed in (shifted to its 3'-most copy) | none |
+| 3 mismatches | Within an indel region, two sequences of one length that differ at no more positions are compared base to base, not aligned | none |
 | 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
-| 40 bases | A FASTA fragment's ends are not read until 40 bases in a row align without a gap | none |
+
+**Reading a FASTA record**
+
+| Value | Meaning |
+|---|---|
+| match 2, mismatch -1, gap -10, extension -0.5 | Alignment scores against rCRS, for FASTA records and for reads across an indel region |
+| 16,569 ± 50 bases | A record this long is a complete genome, aligned end to end. A shorter one is a fragment: the positions beyond its ends are not observed |
+| 40 bases, 8 matching | A fragment's positions are not read from each end up to its first 40 aligned bases in a row without a gap, the first 8 of them matching rCRS (`FRAGMENT_ENDS_ONLY` when nothing is left) |
+| half the genome | When every record of a file is shorter, stderr says they look like fragments of one sample; each is still classified alone |
+| 3 bases from an indel | Tree states this close to one of the tree's indels are read with it, so a sequence is read in the tree's notation |
+| 20 bases, 10 anchors | A record is turned (`REVERSE_COMPLEMENTED`) or read around the origin (`ROTATED`) when 10 or more 20-base stretches match rCRS exactly; anchors agree when within 50 bases of the most common start |
+| 50 bases, 0.5 per base | With fewer anchors, a record of 50 or more A, C, G and T bases must score 0.5 per base in its best local alignment on one strand, or it is refused as not human mtDNA; a shorter one is read as given |
+| 2,000 bases; 2 and 3 genomes | A record with fewer anchors is refused without that check when it has more than 2,000 bases in stretches long enough to hold an anchor, more than 2 genomes (33,138) of bases other than N, or is longer than 3 genomes (49,707) without its end Ns |
+| 10,000,000 bases | Longest record read; a longer one fails |
+
+**Reading a VCF or a tree**
+
+| Value | Meaning |
+|---|---|
+| 1.01 | A record's allele fractions summing to more are not used |
+| 0.5% | A `--tree` file must fit rCRS or RSRS as its root: it is refused when more than 0.5% of its substitutions restate the state already present from both |
+| 300 levels, 100,000 nodes | The deepest and largest mitoLeaf JSON tree read |
 
 **Making a call**
 
 | Value | Meaning |
 |---|---|
 | 20 sites | Fewest informative tree positions that must be seen; fewer gives `NA` (`TOO_FEW_SITES`) |
+| 10⁻⁹ | Scores closer than this are tied |
 | 1 site | An own-branch site must be observed for a haplogroup to be reported; otherwise the call backs off to an ancestor |
 | 1 conflict, 3 supports | One site against a branch is tolerated if at least three sites support it |
 | 2 sites | In BAM/CRAM, a haplogroup whose parent's branch has no observed site needs two of its own |
@@ -469,7 +574,7 @@ The values come from simulations, not real data, unless a note says otherwise.
 | Value | Meaning |
 |---|---|
 | score 0.9 and 0.7 | Quality `high` at 0.9 or more, `medium` at 0.7 or more, otherwise `low` (applies to the printed value) |
-| 0.899 | Highest score of a call that backed off to an ancestor; its quality is at most `medium` |
+| 0.899 | Highest score of a call that backed off to an ancestor, a root partly shown, or a call supported only at hotspots: one printed step (0.001) below 0.9, so its quality is at most `medium` |
 | 20 branches | A call whose own branch is supported only at sites the tree changes on 20 or more branches (16311C, 16189C) is at most `medium` |
 | coverage 50%, 25%, 10% | The score is multiplied by 1.0 at 50% or more, 0.7 at 25% or more, 0.5 at 10% or more, 0.3 below |
 | coverage below 50% | `LOW_COVERAGE` |
@@ -479,9 +584,10 @@ The values come from simulations, not real data, unless a note says otherwise.
 
 | Value | Meaning |
 |---|---|
-| 3% | Excess over the interior rate that makes the verdict "ancient" (its 95% interval must be above 3%); "no damage" needs the interval below it |
+| 3% | Excess over the interior rate that makes the verdict "ancient" (its 95% interval, z = 1.96, must be above 3%); "no damage" needs the interval below it |
 | 50 bases | Terminal bases needed for the interval to be narrow enough to decide |
 | 10 bases from both ends | Where the interior rate is measured |
+| 5 positions | Positions from each read end reported one by one |
 | 10,000 reads | Reads sampled per file |
 | 3% and 10 bases | The library fit names a library when its own signal is above 3% and the other's at or below, each from at least 10 bases |
 
