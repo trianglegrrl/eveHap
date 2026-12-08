@@ -9,7 +9,7 @@
  * Usage:
  *   nextflow run main.nf --input 'samples/*.bam' --outdir results/
  *   nextflow run main.nf --input 'samples/*.bam' --tree_type rsrs --outdir results/
- *   nextflow run main.nf --input 'samples/*.vcf.gz' --tree /path/to/tree.json --reference /path/to/ref.fasta
+ *   nextflow run main.nf --input 'samples/*.vcf.gz' --tree_type mitoleaf --tree /path/to/mitoleaf_tree.json
  */
 
 nextflow.enable.dsl=2
@@ -17,7 +17,7 @@ nextflow.enable.dsl=2
 // Parameters - only input is required
 params.input = null                          // Input files (glob pattern)
 params.outdir = 'results'                    // Output directory
-params.tree_type = 'rcrs'                    // Bundled tree: 'rcrs' (default) or 'rsrs'
+params.tree_type = 'rcrs'                    // 'rcrs' (default) or 'rsrs' (bundled), or 'mitoleaf' (with --tree)
 params.tree = null                           // Optional: path to a custom tree file
 params.reference = null                      // Optional: path to a reference FASTA (default: bundled rCRS)
 params.method = 'auto'                       // Classification method
@@ -64,20 +64,21 @@ if (!params.input) {
     """
 }
 
-if (!(params.tree_type in ['rcrs', 'rsrs'])) {
+if (!(params.tree_type in ['rcrs', 'rsrs', 'mitoleaf'])) {
     error """
     ════════════════════════════════════════════════════════════════════
-    ERROR: --tree_type must be rcrs or rsrs, not '${params.tree_type}'
+    ERROR: --tree_type must be rcrs, rsrs or mitoleaf, not '${params.tree_type}'
 
     Options:
       --tree_type rcrs            Bundled rCRS tree (the default)
       --tree_type rsrs            Bundled RSRS tree
-      --tree /path/to/tree.json   A custom tree file (with the rcrs weights unless
-                                  --tree_type rsrs)
+      --tree /path/to/tree.xml    A custom PhyloTree XML file (with the rcrs weights
+                                  unless --tree_type rsrs)
+      --tree_type mitoleaf        The mitoLeaf tree, given with --tree
 
     To download the mitoLeaf tree (6400+ haplogroups):
-      evehap download --outdir ./evehap_data/
-      nextflow run main.nf --tree ./evehap_data/mitoleaf_tree.json ...
+      evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
+      nextflow run main.nf --tree_type mitoleaf --tree ./evehap_data/mitoleaf_tree.json ...
     ════════════════════════════════════════════════════════════════════
     """
 }

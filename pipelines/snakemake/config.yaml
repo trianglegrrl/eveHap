@@ -7,12 +7,14 @@
 input_dir: "samples"          # Directory containing input files
 outdir: "results"             # Output directory
 
-# Bundled phylotree (offline-ready):
-#   rcrs - rCRS-rooted tree (the default)
-#   rsrs - RSRS-rooted tree
+# Phylotree:
+#   rcrs     - the bundled rCRS-rooted tree (the default; offline-ready)
+#   rsrs     - the bundled RSRS-rooted tree (offline-ready)
+#   mitoleaf - the downloaded mitoLeaf tree, given as tree: below
 tree_type: "rcrs"
 
-# Optional: a custom tree file, e.g. "/path/to/mitoleaf_tree.json" (null: the bundled tree)
+# Optional: a tree file: a PhyloTree XML file, or with tree_type: mitoleaf the mitoLeaf
+# tree, e.g. "/path/to/mitoleaf_tree.json" (null: the bundled tree)
 tree: null
 
 # Optional: a reference FASTA, e.g. "/path/to/rCRS.fasta" (null: the bundled rCRS)
@@ -41,7 +43,8 @@ json: false                   # Also write a JSON result per sample (a second ru
 
 # Using downloaded mitoLeaf tree (most comprehensive):
 # ---------------------------------------------------
-# First run: evehap download --outdir ./evehap_data/
+# First run: evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
+# tree_type: mitoleaf
 # tree: ./evehap_data/mitoleaf_tree.json
 # reference: ./evehap_data/rCRS.fasta
 # method: auto

@@ -5,10 +5,12 @@ built that way runs."""
 from __future__ import annotations
 
 import re
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
@@ -80,3 +82,66 @@ def test_the_summary_says_which_column_is_missing(tmp_path: Path) -> None:
     assert run.returncode != 0
     assert "no column named quality" in run.stderr
     assert "illegal field" not in run.stderr
+
+
+README_FILES = (ROOT / "README.md", ROOT / "pipelines" / "README.md")
+CONFIG = ROOT / "pipelines" / "snakemake" / "config.yaml"
+MITOLEAF_FIXTURE = Path(__file__).parent / "fixtures" / "mitoleaf" / "tree-fragment.json"
+BUNDLED_RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
+#: A documented pipeline run: ``nextflow run`` or ``snakemake``, continuations joined
+PIPELINE_RUN = re.compile(r"^(?:nextflow run|snakemake) .*$", re.M)
+
+
+def _documented_runs() -> list[str]:
+    runs = []
+    for path in README_FILES:
+        for block in re.findall(r"```bash\n(.*?)```", path.read_text(), re.S):
+            runs += PIPELINE_RUN.findall(block.replace("\\\n", " "))
+    return sorted({" ".join(run.split(" #")[0].split()) for run in runs})
+
+
+def _pipeline_params(run: str) -> dict[str, str]:
+    """The pipeline parameters a run sets: Nextflow's ``--name value``, Snakemake's
+    ``--config name=value ...``."""
+    words = shlex.split(run)
+    if words[0] == "nextflow":
+        return {w[2:]: v for w, v in zip(words, words[1:], strict=False) if w.startswith("--")}
+    config = words[words.index("--config") + 1 :] if "--config" in words else []
+    return dict(w.split("=", 1) for w in config if "=" in w and not w.startswith("-"))
+
+
+def _accepted_tree_types(run: str) -> tuple[list[str], str]:
+    """The tree types the run's pipeline accepts, and its default."""
+    if run.startswith("nextflow"):
+        text = NEXTFLOW.read_text()
+        accepted = re.search(r"params\.tree_type in \[(.*?)\]", text)
+        default = re.search(r"params\.tree_type = '(\w+)'", text)
+    else:
+        accepted = re.search(r"TREE_TYPE not in \((.*?)\)", SNAKEFILE.read_text())
+        default = re.search(r'^tree_type: "(\w+)"', CONFIG.read_text(), re.M)
+    assert accepted and default, run
+    return re.findall(r"['\"](\w+)['\"]", accepted.group(1)), default.group(1)
+
+
+def _local(path: str) -> str:
+    """A downloaded file a run names, replaced by a fixture."""
+    if path.endswith("mitoleaf_tree.json"):
+        return str(MITOLEAF_FIXTURE)
+    return str(BUNDLED_RCRS) if path.endswith("rCRS.fasta") else path
+
+
+@pytest.mark.parametrize("run", _documented_runs())
+def test_a_documented_pipeline_run_builds_an_evehap_command_that_runs(run: str) -> None:
+    """Each documented Nextflow or Snakemake run passes the pipeline's own checks, and
+    the classify command the pipeline builds from its parameters (always with
+    ``--tree-type``) runs; a downloaded file is replaced by a fixture."""
+    params = _pipeline_params(run)
+    accepted, default = _accepted_tree_types(run)
+    tree_type = params.get("tree_type", default)
+    assert tree_type in accepted, (run, accepted)
+    args = ["classify", "--tree-type", tree_type, "-q"]
+    for name in ("tree", "reference"):
+        if name in params:
+            args += [f"--{name}", _local(params[name])]
+    result = CliRunner().invoke(main, [*args, "--", str(GOOD_BAM)])
+    assert result.exit_code == 0, (run, result.output)

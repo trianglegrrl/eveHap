@@ -788,7 +788,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 
 ## Pipeline Integration
 
-eveHap is designed to be pipeline-friendly for batch processing on HPC and cloud environments. All resource paths must be explicitly specified - no hidden auto-downloads.
+eveHap is designed to be pipeline-friendly for batch processing on HPC and cloud environments. Nothing is downloaded unless you run `evehap download`; a downloaded file is given by its path.
 
 ### Using Bundled Resources (Offline-Ready)
 
@@ -800,14 +800,21 @@ evehap classify sample.bam
 ### Using Downloaded Resources
 
 ```bash
-# Download resources to a directory
-evehap download --outdir ./evehap_data/
+# Download the pinned mitoLeaf tree and rCRS to a directory
+evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
 
 # Use downloaded files explicitly
 evehap classify sample.bam \
+    --tree-type mitoleaf \
     --tree ./evehap_data/mitoleaf_tree.json \
     --reference ./evehap_data/rCRS.fasta
 ```
+
+`evehap download --resource mitoleaf-tree` fetches the mitoLeaf tree at the commit eveHap is
+pinned to and checks its sha256; `evehap classify` warns when a file named `mitoleaf_tree.json`
+is not that one. A mitoLeaf tree is read with `--tree-type mitoleaf` and scored without weights.
+A pipeline always passes its tree type, so give `mitoleaf` with the tree: with the default
+`rcrs`, a JSON tree is refused.
 
 ### Nextflow
 
@@ -817,9 +824,10 @@ nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
     --outdir results/
 
-# Using downloaded resources
+# Using downloaded resources (the mitoLeaf tree)
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
+    --tree_type mitoleaf \
     --tree ./evehap_data/mitoleaf_tree.json \
     --reference ./evehap_data/rCRS.fasta \
     --outdir results/
@@ -838,6 +846,12 @@ cd pipelines/snakemake
 
 # Using bundled resources (the rCRS tree; tree_type=rsrs for the RSRS tree)
 snakemake --cores 4 --config input_dir=../../samples
+
+# Using downloaded resources (the mitoLeaf tree)
+snakemake --cores 4 --config input_dir=../../samples \
+    tree_type=mitoleaf \
+    tree=../../evehap_data/mitoleaf_tree.json \
+    reference=../../evehap_data/rCRS.fasta
 
 # SLURM cluster, RSRS tree
 snakemake --profile profiles/slurm --config tree_type=rsrs

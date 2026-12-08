@@ -7,7 +7,7 @@ Designed for HPC and cloud environments.
 Usage:
     snakemake --cores 4 --config input_dir=samples/
     snakemake --cores 4 --config input_dir=samples/ tree_type=rsrs
-    snakemake --cores 4 --config tree=/path/to/tree.json reference=/path/to/ref.fasta
+    snakemake --cores 4 --config tree_type=mitoleaf tree=/path/to/mitoleaf_tree.json
 """
 
 import os
@@ -30,18 +30,20 @@ DAMAGE_FILTER = config.get("damage_filter", False)
 JSON = config.get("json", False)
 
 # Validate parameters
-if TREE_TYPE not in ("rcrs", "rsrs"):
+if TREE_TYPE not in ("rcrs", "rsrs", "mitoleaf"):
     print(f"""
 ════════════════════════════════════════════════════════════════════
-ERROR: 'tree_type' must be rcrs or rsrs, not {TREE_TYPE!r}
+ERROR: 'tree_type' must be rcrs, rsrs or mitoleaf, not {TREE_TYPE!r}
 
 Options:
   tree_type: rcrs            # Bundled rCRS tree (the default)
   tree_type: rsrs            # Bundled RSRS tree
-  tree: /path/to/tree.json   # A custom tree file (rcrs weights unless tree_type: rsrs)
+  tree: /path/to/tree.xml    # A custom PhyloTree XML file (rcrs weights unless tree_type: rsrs)
+  tree_type: mitoleaf        # The mitoLeaf tree, given with tree:
 
 To download the mitoLeaf tree (6400+ haplogroups):
-  evehap download --outdir ./evehap_data/
+  evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
+  then tree_type: mitoleaf and tree: ./evehap_data/mitoleaf_tree.json
 ════════════════════════════════════════════════════════════════════
 """, file=sys.stderr)
     sys.exit(1)
