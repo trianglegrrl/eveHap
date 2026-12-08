@@ -602,8 +602,25 @@ provenance columns are filled on every row, so rows merged from several runs kee
 In JSON the provenance fields are an object under `provenance`. The files are hashed once,
 before any input is read; a file that cannot be read stops the run with exit code 3.
 
+**Columns**
+
+Every column, in the order written. A failed row (status `error`) has only `input`,
+`sample_id`, `tree`, `status`, `error` and the provenance columns filled.
+
 | Field | Meaning |
 |-------|---------|
+| `input` | The input file, as given on the command line. |
+| `sample_id` | The sample's id; empty on the row of a file that could not be read at all. |
+| `haplogroup` | The call; `NA` when no haplogroup was called. |
+| `score` | How well the sample matches the call, in [0, 1], to three decimals; not a probability (see below). JSON: `score` and `confidence`. |
+| `quality` | `high`, `medium` or `low`, read from the printed score (see below). |
+| `coverage` | Share of the 16,569 rCRS positions the input gives a base or deletion for, to five decimals; empty for a VCF (see below). JSON: `coverage_fraction`. |
+| `depth` | Mean read depth over the observed positions, to two decimals, rounded down; empty for input without read depth. JSON: `mean_depth`. |
+| `method` | The scoring method: `kulczynski`, or `none` on an `NA` row. |
+| `tree` | The tree used: `rcrs`, `rsrs`, or the `--tree` path as given. |
+| `warnings` | The row's warning codes, separated by `;` (see [Warning codes](#warning-codes)). |
+| `status` | `ok` when the sample was classified (an `NA` call included), `error` when it could not be. |
+| `error` | Why the row failed; empty on an `ok` row. |
 | `mixed_sites` | Sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`: sites left out of scoring because the input shows two alleles, and called sites whose minor allele is listed at 10% or more (scored on their major allele). For reads, a site counts only when it is at least 10 reads deep and at least 3 reads show the minor allele; any VCF genotype with two alleles, array call with two bases or ambiguity code counts. |
 | `unresolved_mixed_sites` | BAM/CRAM only (0 otherwise): sites left out of scoring because the reads disagree, but too shallow or with too few minor-allele reads to call heteroplasmy. |
 | `low_depth_positions` | Observed positions read by fewer than 10 reads; empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`). |
@@ -688,6 +705,27 @@ its mutation lists are cut to three entries and its alternatives to two):
 ]
 ```
 
+JSON has every TSV column under the same name, except `coverage` (`coverage_fraction`) and
+`depth` (`mean_depth`), and the provenance columns, which are keys of `provenance`. A count
+that is empty in TSV is `null`, and so is every field of a failed row but `input`,
+`sample_id` (`null` when the whole file failed), `tree`, `status`, `error` and `provenance`;
+its `warnings` is an empty list. Numbers carry the same decimals as in TSV.
+
+**Keys that are not TSV columns**
+
+| Key | Meaning |
+|-----|---------|
+| `confidence` | The same number as `score`, under its name before 1.0.0. |
+| `expected_mutations` | The states the tree gives the called haplogroup, as changes from rCRS, by position. |
+| `found_mutations` | Of `expected_mutations`, those the sample shows. |
+| `missing_mutations` | Of `expected_mutations`, those the sample shows otherwise. Neither found nor missing: not observed. |
+| `extra_mutations` | The sample's differences from rCRS that the call does not expect (private variants). |
+| `alternative_haplogroups` | Up to four other haplogroups among the five best-scoring, as `[name, score]`; the score is the Kulczynski similarity, unrounded and not scaled for coverage. |
+| `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
+| `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |
+| `backed_off_to` | When the back-off reached the root and the row is `NA` (`NO_SUPPORTED_NODE` or `ROOT_TOO_DISTANT`): the root. Else `null`. |
+| `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sha256`, `options`. |
+
 ### Text
 
 ```
@@ -703,6 +741,18 @@ Sample: ERR1341839
   Coverage: 0.07731
   Warnings: LOW_COVERAGE, LOW_DEPTH, BACKED_OFF
 ```
+
+A blank line follows each row. The lines a row may also have, or lack:
+
+- `Backed off from:`, `Best-scoring:`: only when the JSON has `backed_off_from` or
+  `best_haplogroups`.
+- `Back-off stopped at: <root> (not confirmed)`, or `(confirmed, but the sample is too far
+  from it)` with `ROOT_TOO_DISTANT`: only when the JSON has `backed_off_to`.
+- `Coverage: unknown (variant-only VCF)` for a VCF.
+- `Damage filter: <n> terminal read bases ignored`: only when `--damage-filter` ran.
+- `Warnings:`: only when the row has a warning.
+- A failed row has `Input:`, `Sample:` (when known), `Tree:`, `Status: error` and `Error:`,
+  and nothing else.
 
 ### Warning codes
 
@@ -726,7 +776,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `BACKED_OFF` | The best-scoring haplogroup's own defining sites were not observed (or were tied with other branches); the call is the deepest ancestor the data supports. |
 | `HSD_NO_RANGE` | The HSD line gives no range: only its listed polymorphisms are read as observed. |
 | `POOLED_SAMPLES` | The BAM/CRAM read groups name several samples: their reads were classified together as one, named after the file. |
-| `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped; stderr says how many. |
+| `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped (stderr says how many). |
 | `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
 | `ROOT_ASSUMED` | The tree has no node equal to the RSRS, so it was rooted at its top node; ancestors and back-off follow the file's own rooting. |
