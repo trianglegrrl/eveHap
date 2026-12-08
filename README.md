@@ -551,7 +551,7 @@ list may miss one of those.
 | 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer is read position by position, without aligning it |
 | 16,569 ± 50 bases | A record this long is a complete genome, aligned end to end. A shorter one is a fragment: the positions beyond its ends are not observed |
 | 40 bases, 8 matching | A fragment's positions are not read from each end up to its first 40 aligned bases in a row without a gap, the first 8 of them matching rCRS (`FRAGMENT_ENDS_ONLY` when nothing is left) |
-| half the genome | When every record of a file is shorter, stderr says they look like fragments of one sample; each is still classified alone |
+| under 50% of the genome | When every record of a file is this short, stderr says they look like fragments of one sample; each is still classified alone |
 | 3 bases from an indel | Tree states this close to one of the tree's indels are read with it, so a sequence is read in the tree's notation |
 | 20 bases, 10 anchors | A record is turned (`REVERSE_COMPLEMENTED`) or read around the origin (`ROTATED`) when 10 or more 20-base stretches match rCRS exactly; anchors agree when within 50 bases of the most common start |
 | 50 bases, 0.5 per base | With fewer anchors, a record of 50 or more A, C, G and T bases must score 0.5 per base in its best local alignment on one strand, or it is refused as not human mtDNA; a shorter one is read as given |
