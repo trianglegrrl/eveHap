@@ -496,14 +496,17 @@ What the runs show:
   lineage. eveHap is more specific where it reads indels the bcftools calls drop
   (`R0a+60.1T` for `R0a`).
 - **Ancient DNA (AADR, 100 individuals).** About 60% agree with AADR, with wide intervals,
-  and AADR's haplogroups are published or automatic calls, not truth. **Single-stranded
-  libraries agree far more than double-stranded ones.** On rcrs without the filter
-  (`validation/results/aadr/README.md`): single-stranded 22 of 26 (85%, 66–94),
-  double-stranded half-UDG ("ds.half") 13 of 26 (50%, 32–68), double-stranded without UDG
-  ("ds.minus") 10 of 25 (40%, 23–59). The 3 no-calls are all ds.minus. With
-  `--damage-filter`, each double-stranded type gains one exact call; single-stranded is
-  unchanged. 49 of the 100 warn `LOW_DEPTH`; some slices hold only a few kilobytes of mtDNA
-  reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
+  and AADR's haplogroups are published or automatic calls, not truth. By the library type
+  AADR lists, on rcrs without the filter, exact calls are 22 of 26 ss (single-stranded),
+  13 of 26 ds.half and 10 of 25 ds.minus (double-stranded) (intervals in
+  `validation/results/aadr/README.md`). That gap is not evidence that damage spoils the
+  calls: it goes with how much mtDNA the reads hold, and with UDG treatment. `LOW_DEPTH` or
+  `LOW_COVERAGE` is on 5 of 26 ss rows, 16 of 26 ds.half and 15 of 26 ds.minus. Among the
+  rows with neither warning, exact calls are 19 of 21 ss, 7 of 10 ds.half and 4 of 10
+  ds.minus. Every ss individual has a UDG-treated library (AADR's `ss.USER`). The 3
+  no-calls are all ds.minus. With `--damage-filter`, ds.half and ds.minus each gain one
+  exact call; ss is unchanged. 49 of the 100 warn `LOW_DEPTH`; some slices hold only a few
+  kilobytes of mtDNA reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
 
 ## Thresholds
 

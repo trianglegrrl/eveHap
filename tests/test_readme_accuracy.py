@@ -128,3 +128,54 @@ def test_a_real_data_row_is_its_results_file(row: list[str]) -> None:
         assert int(count) == result["count"], (outcome, cell)
         assert float(rate) == round(100 * result["rate"], 1), (outcome, cell)
         assert [float(x) for x in interval] == [round(low, 1), round(high, 1)], (outcome, cell)
+
+
+#: Warnings that say a row rests on little data
+THIN = {"LOW_DEPTH", "LOW_COVERAGE"}
+
+
+def _aadr_by_kind() -> dict[str, list[dict]]:
+    """bam.rcrs.json's rows (default options) by the library kind expected.tsv gives."""
+    aadr = RESULTS / "aadr"
+    lines = (aadr / "expected.tsv").read_text().splitlines()
+    header = lines[0].split("\t")
+    kinds = {
+        row[header.index("SampleID")]: row[header.index("LibraryKind")]
+        for row in (line.split("\t") for line in lines[1:])
+    }
+    by_kind: dict[str, list[dict]] = {}
+    for row in json.loads((aadr / "bam.rcrs.json").read_text())["samples"]:
+        by_kind.setdefault(kinds[row["sample_id"]], []).append(row)
+    return by_kind
+
+
+def _exact(rows: list[dict]) -> str:
+    """``k of n``: exact calls among the rows whose AADR name the tree holds."""
+    scored = [row for row in rows if row["outcome"] != "expected_not_in_tree"]
+    return f"{sum(row['outcome'] == 'exact' for row in scored)} of {len(scored)}"
+
+
+def test_the_aadr_library_figures_are_the_results_files() -> None:
+    """The AADR bullet's per-library figures, recomputed from bam.rcrs.json and
+    expected.tsv (TASKS.md D6 review)."""
+    by_kind = _aadr_by_kind()
+    order = ("ss", "ds.half", "ds.minus")
+    thin = {k: sum(bool(THIN & set(r["warnings"])) for r in by_kind[k]) for k in order}
+    rich = {k: [r for r in by_kind[k] if not THIN & set(r["warnings"])] for k in order}
+    text = " ".join(REAL_DATA.split())
+    for kind in order:
+        assert f"{_exact(by_kind[kind])} {kind}" in text, kind
+        assert f"{thin[kind]} of {len(by_kind[kind])} {kind}" in text, kind
+        assert f"{_exact(rich[kind])} {kind}" in text, kind
+    low_depth = sum("LOW_DEPTH" in r["warnings"] for rows in by_kind.values() for r in rows)
+    assert f"{low_depth} of the 100 warn `LOW_DEPTH`" in text
+    assert "Every ss individual has a UDG-treated library (AADR's `ss.USER`)" in text
+    assert all("ss.USER" in library for library in _aadr_column("LibraryType", "ss"))
+
+
+def _aadr_column(column: str, kind: str) -> list[str]:
+    """expected.tsv's ``column`` for the individuals of library ``kind``."""
+    lines = (RESULTS / "aadr" / "expected.tsv").read_text().splitlines()
+    header = lines[0].split("\t")
+    rows = [line.split("\t") for line in lines[1:]]
+    return [row[header.index(column)] for row in rows if row[header.index("LibraryKind")] == kind]
