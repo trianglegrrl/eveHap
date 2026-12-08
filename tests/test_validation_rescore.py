@@ -51,3 +51,29 @@ def test_a_results_file_is_scored_again(results: Path, tmp_path: Path) -> None:
 def test_a_different_tree_is_refused(results: Path, tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="sha256"):
         rescore([str(results), "--tree-type", "rsrs", "-o", str(tmp_path / "r.json")])
+
+
+def test_recorded_calls_are_scored_against_another_expected_file(
+    results: Path, tmp_path: Path
+) -> None:
+    """Classify once, score against each reference: the calls are reused, not re-run."""
+    other = tmp_path / "other.tsv"
+    other.write_text("SampleID\tHaplogroup\nAfrica01\tHV\nEurope01\tU\n")
+    output = tmp_path / "rescored.json"
+    args = [str(results), "--tree-type", "rcrs", "-o", str(output)]
+    assert rescore([*args, "--expected", str(other), "--expected-source", "other"]) == 0
+    new = json.loads(output.read_text())
+    assert {s["sample_id"]: (s["expected"], s["outcome"]) for s in new["samples"]} == {
+        "Africa01": ("HV", "descendant"),
+        "Europe01": ("U", "other"),
+    }
+    assert new["provenance"]["expected"]["source"] == "other"
+    assert new["provenance"]["rescored"]["original_expected"]["source"] == "t"
+
+
+def test_a_sample_whose_call_was_not_recorded_is_refused(results: Path, tmp_path: Path) -> None:
+    other = tmp_path / "other.tsv"
+    other.write_text("SampleID\tHaplogroup\nAsia01\tHV\n")  # classified, but not kept
+    args = [str(results), "--tree-type", "rcrs", "-o", str(tmp_path / "r.json")]
+    with pytest.raises(SystemExit, match="Asia01"):
+        rescore([*args, "--expected", str(other), "--expected-source", "other"])
