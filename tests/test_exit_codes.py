@@ -147,10 +147,9 @@ def test_a_missing_tree_or_reference_exits_3(tmp_path: Path, option: str) -> Non
 def test_a_tree_without_haplogroups_exits_3(tmp_path: Path) -> None:
     tree = tmp_path / "empty.xml"
     tree.write_text('<?xml version="1.0"?><phylotree></phylotree>\n')
-    with pytest.warns(UserWarning, match="tree has no H2a2a1"):
-        result = _run(str(_good_hsd(tmp_path)), "--tree", str(tree))
+    result = _run(str(_good_hsd(tmp_path)), "--tree", str(tree))
     assert result.exit_code == 3
-    assert str(tree) in result.stderr and "no haplogroups" in result.stderr
+    assert str(tree) in result.stderr and "no haplogroup defines a mutation" in result.stderr
 
 
 def test_an_unreadable_tree_exits_3(tmp_path: Path) -> None:

@@ -712,6 +712,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   ROOT (not confirmed)" though the root was confirmed; it now says "(confirmed, but the sample is too far
   from it)". JSON and TSV already carried the warning and are unchanged. The back-off lines moved from
   cli.py to `result.backoff_text_lines` (cli.py 596 -> 591 lines).
+- [x] **A33** 1000 Genomes chrMT VCF and FASTA calls differ for 189 of 2,534 people _(lead; measured)_  
+  The VCF calls were less specific at hotspot-named branches (R for R+16189, A2 for A2+(64)). Cause: the
+  VCF writes overlapping records (16182 AACCCCCT>CCCCCCCC, 16183 ACCCCCT>CCCCCCC, 16187 CCT>TCC and 16189
+  T>C all change 16189), each sample GT 1 at one and GT 0 at the rest; A23's GT 0 refusal, applied base by
+  base, made the carried base a conflict and left it unobserved. Fix (f652dbd, e2ca7ab): a GT 0 record
+  conflicts only with a record calling exactly its ALT. Disagreements 189 -> 7 (FASTA calls unchanged: the
+  change is in the VCF adapter only). The 7 are the VCF's data: it lacks 16304C (HG00136, NA07000,
+  NA12763), 16189C (HG02465) and 16194G/16195C (NA19083) that the FASTA has, writes 56-60 deleted where the
+  FASTA deletes 3 bases (HG03870), and overlaps a deletion with an MNP at 16183-16189 (NA11894).
+  Simulation (70,400 samples, both trees): no call changed by either commit.
 
 ## B. Crashes, silent failures and input handling
 
