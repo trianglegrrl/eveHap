@@ -209,3 +209,10 @@ def test_a_call_above_the_expected_node_on_the_rcrs_spine_is_an_ancestor(
     args = [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
     [sample] = _run(args, output)["samples"]
     assert (sample["haplogroup"], sample["outcome"]) == ("R0", "ancestor")
+
+
+def test_a_sample_in_two_rows_is_refused(hsd: Path, expected: Path, tmp_path: Path) -> None:
+    """The same file given twice made two rows for each sample, each scored: n doubled."""
+    args = [str(hsd), str(hsd), "--expected", str(expected), "--expected-source", "t"]
+    with pytest.raises(SystemExit, match="Africa01"):
+        main([*args, "-o", str(tmp_path / "r.json")])

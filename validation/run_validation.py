@@ -26,6 +26,7 @@ import platform
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -222,6 +223,9 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
         {"input": r["input"], "error": r["error"]} for r in rows if not r.get("sample_id")
     ]
     rows = [r for r in rows if r.get("sample_id")]
+    twice = sorted(k for k, n in Counter(r["sample_id"] for r in rows).items() if n > 1)
+    if twice:
+        raise SystemExit(f"samples in more than one row: {', '.join(twice[:10])}")
     missing = without_rows(expected, rows, file_errors)
     samples = scored([*rows, *missing], expected, tree, root_child)
     called = {row["sample_id"] for row in rows}
