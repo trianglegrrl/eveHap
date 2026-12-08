@@ -1,22 +1,32 @@
 {
   "provenance": {
-    "evehap_version": "0.1.2",
-    "source_commit": "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
+    "evehap_version": "1.0.0.dev0",
+    "evehap_package": "~/evehap/a-valid14/src-b9cabb9/evehap",
+    "source_commit": "b9cabb9938a51fa792f591f90daaf69e458c3c20",
     "uncommitted_changes": null,
     "tree": {
-      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/tree-rsrs.xml",
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/tree-rsrs.xml",
       "sha256": "6f517e79d3148abee3cb670017caa919f507d531d0493b6bd7f3f83140294de8"
     },
     "weights": {
-      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/weights-rsrs.txt",
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/weights-rsrs.txt",
       "sha256": "c58538f6cb76cf5359833336c46f7a973cb8600ee5eaf185fe016bf742686164"
     },
+    "reference": {
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/reference/rCRS.fasta",
+      "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5"
+    },
+    "scoring_root": "mtMRCA",
     "expected": {
-      "path": "~/evehap/a-valid14/work/1kg-nygc/evehap.fasta.rsrs.tsv",
+      "path": "~/evehap/a-valid14/work/1kg-nygc/evehap.fasta.rsrs.b9cabb9.tsv",
       "sha256": "1d4472009f1b10f3de356910daa7d62961f1e22452fd149604752df06200bd19",
-      "source": "eveHap a4a6dff on the curated phase 3 FASTA of the same people (rsrs): agreement of eveHap with itself across inputs"
+      "source": "eveHap (~/evehap/a-valid14/results-b9cabb9/1kg-phase3) on the curated phase 3 FASTA of the same people (rsrs): agreement of eveHap with itself across inputs"
     },
     "arguments": [
+      "--workers",
+      "14",
+      "--source-commit",
+      "b9cabb9938a51fa792f591f90daaf69e458c3c20",
       "~/evehap/a-valid14/work/1kg-nygc/bams/HG00102.bam",
       "~/evehap/a-valid14/work/1kg-nygc/bams/HG00111.bam",
       "~/evehap/a-valid14/work/1kg-nygc/bams/HG00122.bam",
@@ -518,21 +528,17 @@
       "~/evehap/a-valid14/work/1kg-nygc/bams/NA21119.bam",
       "~/evehap/a-valid14/work/1kg-nygc/bams/NA21126.bam",
       "--expected",
-      "~/evehap/a-valid14/work/1kg-nygc/evehap.fasta.rsrs.tsv",
+      "~/evehap/a-valid14/work/1kg-nygc/haplogrep3.fasta.rsrs.txt",
       "--expected-source",
-      "eveHap a4a6dff on the curated phase 3 FASTA of the same people (rsrs): agreement of eveHap with itself across inputs",
+      "Haplogrep 3.3.2 on the curated phase 3 FASTA of the same people, eveHap's bundled rsrs tree and weights: concordance, not accuracy",
       "--tree-type",
       "rsrs",
-      "--workers",
-      "14",
-      "--source-commit",
-      "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
       "-o",
-      "~/evehap/a-valid14/results/1kg-nygc/bam.rsrs.vs-evehap-fasta.json"
+      "~/evehap/a-valid14/results-b9cabb9/1kg-nygc/bam.rsrs.vs-haplogrep3-fasta.json"
     ],
     "commands": [
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00102.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00189.bam",
@@ -574,7 +580,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00111.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00231.bam",
@@ -616,7 +622,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00122.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00251.bam",
@@ -658,7 +664,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00126.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00254.bam",
@@ -700,7 +706,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00131.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00257.bam",
@@ -742,7 +748,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00133.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00258.bam",
@@ -784,7 +790,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00141.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00262.bam",
@@ -826,7 +832,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00143.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00266.bam",
@@ -868,7 +874,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00146.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00268.bam",
@@ -910,7 +916,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00150.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00275.bam",
@@ -952,7 +958,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00157.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00284.bam",
@@ -993,7 +999,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00174.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00304.bam",
@@ -1034,7 +1040,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00179.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00306.bam",
@@ -1075,7 +1081,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00181.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00308.bam",
@@ -1117,16 +1123,47 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-07T19:53:29+00:00"
+    "started": "2026-12-08T10:14:36+00:00",
+    "rescored": {
+      "original_expected": {
+        "path": "~/evehap/a-valid14/work/1kg-nygc/haplogrep3.fasta.rsrs.txt",
+        "sha256": "ff15a9e5bf88392ca517015356596bf341a24f6e5dace0aaef64be521fd4f865",
+        "source": "Haplogrep 3.3.2 on the curated phase 3 FASTA of the same people, eveHap's bundled rsrs tree and weights: concordance, not accuracy"
+      },
+      "source_commit": "b9cabb9938a51fa792f591f90daaf69e458c3c20",
+      "uncommitted_changes": null,
+      "scoring_root": "mtMRCA",
+      "arguments": [
+        "~/evehap/a-valid14/results-b9cabb9/1kg-nygc/bam.rsrs.vs-haplogrep3-fasta.json",
+        "--tree-type",
+        "rsrs",
+        "--expected",
+        "~/evehap/a-valid14/work/1kg-nygc/evehap.fasta.rsrs.b9cabb9.tsv",
+        "--source-commit",
+        "b9cabb9938a51fa792f591f90daaf69e458c3c20",
+        "--expected-source",
+        "eveHap (~/evehap/a-valid14/results-b9cabb9/1kg-phase3) on the curated phase 3 FASTA of the same people (rsrs): agreement of eveHap with itself across inputs",
+        "-o",
+        "~/evehap/a-valid14/results-b9cabb9/nygc-vs-evehap/bam.rsrs.vs-evehap-fasta.json"
+      ],
+      "date": "2026-12-08T10:33:18+00:00"
+    }
   },
   "summary": {
     "n": 500,
+    "expected_total": 500,
     "expected_not_in_tree": 0,
+    "expected_blank": 0,
     "outcomes": {
       "exact": {
         "count": 477,
         "rate": 0.954,
         "wilson_95": [
+          0.9319222072317267,
+          0.9691548916291838
+        ],
+        "share_of_expected": 0.954,
+        "share_of_expected_wilson_95": [
           0.9319222072317267,
           0.9691548916291838
         ]
@@ -1137,12 +1174,22 @@
         "wilson_95": [
           0.0010976305226827934,
           0.014465715215177033
+        ],
+        "share_of_expected": 0.004,
+        "share_of_expected_wilson_95": [
+          0.0010976305226827934,
+          0.014465715215177033
         ]
       },
       "descendant": {
         "count": 21,
         "rate": 0.042,
         "wilson_95": [
+          0.027632310108451703,
+          0.06335158575433016
+        ],
+        "share_of_expected": 0.042,
+        "share_of_expected_wilson_95": [
           0.027632310108451703,
           0.06335158575433016
         ]
@@ -1153,6 +1200,11 @@
         "wilson_95": [
           4.336808689942018e-19,
           0.007624340461552241
+        ],
+        "share_of_expected": 0.0,
+        "share_of_expected_wilson_95": [
+          4.336808689942018e-19,
+          0.007624340461552241
         ]
       },
       "no_call": {
@@ -1161,12 +1213,18 @@
         "wilson_95": [
           4.336808689942018e-19,
           0.007624340461552241
+        ],
+        "share_of_expected": 0.0,
+        "share_of_expected_wilson_95": [
+          4.336808689942018e-19,
+          0.007624340461552241
         ]
       }
     }
   },
   "expected_without_row": [],
   "rows_without_expected": [],
+  "file_errors": [],
   "samples": [
     {
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/HG00102.bam",

@@ -7,8 +7,12 @@ it compares eveHap's call on their chrM reads with two references:
 - **eveHap on the same FASTA.** This asks whether eveHap gives the same call from reads as from a
   finished sequence.
 
-Run on 2026-12-07 on the GCP VM (`popmix-fast`) with eveHap at commit
-`a4a6dff49aadc2b56147a2ccd96b966f5d6eabca`. Haplogrep 3.3.2 and the trees are as in
+The reads were fetched on 2026-12-07 on the GCP VM (`popmix-fast`). eveHap was re-run on
+2026-12-08 from the same slices, at commit `b9cabb9938a51fa792f591f90daaf69e458c3c20`, with the
+reviewed harness (see `../1kg-phase3/README.md`). Each BAM set was classified once per tree,
+against Haplogrep 3. The comparison with eveHap's FASTA calls (from the `../1kg-phase3` re-run)
+re-scores those same calls with `python -m validation.rescore --expected`. The commands are in
+`../rerun.sh`. No figure changed from the first run at `a4a6dff`. Haplogrep 3.3.2 and the trees are as in
 `../1kg-phase3/README.md`: eveHap's bundled rcrs and rsrs trees and weights, byte for byte.
 
 ## Samples
@@ -40,8 +44,8 @@ commands.
 - **`slices.tsv`.** For each person: the CRAM URL used, the `.crai` sha256, and the slice's size
   and sha256. A slice's sha256 depends on its `@PG` header line, which records the URL.
 
-eveHap read each BAM with default options. `run.sh` holds the commands. Each results JSON
-records the full arguments.
+eveHap read each BAM with default options. `run.sh` holds the slicing and first-run commands,
+`../rerun.sh` the re-run. Each results JSON records the full arguments.
 
 ## Results
 
@@ -56,10 +60,7 @@ sample failed, no expected name was missing from the tree, and no call was a no-
 | rcrs | eveHap, FASTA | 477 (95.4%, 93.2–96.9) | 1 (0.2%, 0.0–1.1) | 22 (4.4%, 2.9–6.6) | 0 (0.0%, 0.0–0.8) |
 | rsrs | eveHap, FASTA | 477 (95.4%, 93.2–96.9) | 2 (0.4%, 0.1–1.4) | 21 (4.2%, 2.8–6.3) | 0 (0.0%, 0.0–0.8) |
 
-The rcrs rows were re-scored with `python -m validation.rescore` at commit `cf1edcb`. The
-first scoring read ancestry from the rcrs file's own root (rCRS, H2a2a1), which reverses the
-branches from there to L0. The scorer now reads it from the branch above L0. eveHap's calls are
-unchanged. Each such file records this under `provenance.rescored`.
+Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
 
 Files:
 
