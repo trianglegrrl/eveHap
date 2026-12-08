@@ -536,7 +536,7 @@ list may miss one of those.
 | Q20 | Lowest base quality and mapping quality counted in a BAM, by `evehap classify` and `evehap damage` alike | none |
 | 15% and 2 reads | Read share a minor allele needs to be read as an insertion or deletion in a BAM, and the reads that must carry it (1 read when depth is 2 or less) | none |
 | 5 bases | Aligned bases a read needs past an indel region on each side to count there | none |
-| 10 positions | Indel regions this close or closer are read as one | none |
+| 10 positions | Indel regions this close or closer are read as one while the joined region is no wider than 30 bases; wider, they are read apart, unless they overlap or lie fewer than 5 positions apart (next row) | none |
 | 30 and 60 bases | Widest indel region read: 30 bases, or 60 where regions overlap or lie fewer than 5 positions apart. A read too short to span a region says nothing there | none |
 | 6 indels | Most indels a region's sequence is spelled with | none |
 | 4 bases | Longest repeat unit an insertion is placed in (shifted to its 3'-most copy) | none |

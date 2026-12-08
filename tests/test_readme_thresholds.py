@@ -42,7 +42,11 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.bam_indels.MIN_INDEL_READS": (2, "| 15% and {} reads |"),
     "adapters.bam_indels.SINGLE_READ_DEPTH": (2, "1 read when depth is {} or less"),
     "adapters.bam_indels.READ_ANCHOR": (5, "| {} bases |"),
-    "adapters.bam_indels.JOINED_REGION_GAP": (10, "| {} positions |"),
+    "adapters.bam_indels.JOINED_REGION_GAP": (
+        10,
+        "| {} positions | Indel regions this close or closer are read as one while the joined"
+        " region is no wider than 30 bases",
+    ),
     "adapters.bam_indels.MAX_REGION_WIDTH": (30, "| {} and 60 bases |"),
     "adapters.bam_indels.JOINED_REGION_WIDTH": (60, "| 30 and {} bases |"),
     "adapters.bam_indels.MAX_SPELLED_INDELS": (6, "| {} indels |"),
