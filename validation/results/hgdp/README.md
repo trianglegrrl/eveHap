@@ -4,8 +4,13 @@ This compares eveHap on the chrM reads of all 828 people in the HGDP high-covera
 with Haplogrep 3 on calls made from the same reads. **This is concordance, not accuracy.**
 The HGDP collection publishes no mtDNA haplogroups.
 
-Run on 2026-12-07/08 on the GCP VM (`popmix-fast`) with eveHap at commit
-`a4a6dff49aadc2b56147a2ccd96b966f5d6eabca`. Haplogrep 3.3.2 and the trees are as in
+The reads were fetched and Haplogrep 3 run on 2026-12-07 on the GCP VM (`popmix-fast`).
+eveHap was re-run on 2026-12-08 from the same slices, at commit
+`b9cabb9938a51fa792f591f90daaf69e458c3c20`, with the reviewed harness (see
+`../1kg-phase3/README.md`; commands in `../rerun.sh`). No figure changed from the first run
+at `a4a6dff`. Each BAM set was classified once per tree; the rcrs
+comparison with Haplogrep 3's FASTA calls re-scores those calls (`python -m validation.rescore
+--expected`). Haplogrep 3.3.2 and the trees are as in
 `../1kg-phase3/README.md`: eveHap's bundled rcrs and rsrs trees and weights, byte for byte.
 
 ## Samples and reads
@@ -45,8 +50,8 @@ bcftools consensus -f chrM.fa <vcf>     # FASTA, header renamed to the sample
 - **Caveat.** The calls are haploid, so heteroplasmic sites take the majority base. Insertions and
   deletions are whatever bcftools calls and normalises.
 
-eveHap read each BAM with default options. `run.sh` holds every command. The results JSON
-files record the full arguments.
+eveHap read each BAM with default options. `run.sh` holds the slicing, calling and first-run
+commands, `../rerun.sh` the re-run. The results JSON files record the full arguments.
 
 ## Results
 
@@ -60,10 +65,7 @@ no expected name was missing from the tree, and no call was a no-call.
 | rcrs | consensus FASTA | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) |
 | rsrs | consensus FASTA | 740 (89.4%, 87.1–91.3) | 49 (5.9%, 4.5–7.7) | 37 (4.5%, 3.3–6.1) | 2 (0.2%, 0.1–0.9) |
 
-The rcrs rows were re-scored with `python -m validation.rescore` at commit `cf1edcb`. The
-first scoring read ancestry from the rcrs file's own root (rCRS, H2a2a1), which reverses the
-branches from there to L0. The scorer now reads it from the branch above L0. eveHap's calls are
-unchanged. Each such file records this under `provenance.rescored`.
+Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
 
 Files: `bam.{rcrs,rsrs}.vs-haplogrep3-{vcf,fasta}.json` hold the results.
 `haplogrep3.*.txt` are Haplogrep 3's outputs, used as the expected files.

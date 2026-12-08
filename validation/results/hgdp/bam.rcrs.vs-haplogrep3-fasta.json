@@ -1,22 +1,32 @@
 {
   "provenance": {
-    "evehap_version": "0.1.2",
-    "source_commit": "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
+    "evehap_version": "1.0.0.dev0",
+    "evehap_package": "~/evehap/a-valid14/src-b9cabb9/evehap",
+    "source_commit": "b9cabb9938a51fa792f591f90daaf69e458c3c20",
     "uncommitted_changes": null,
     "tree": {
-      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/tree-rcrs.xml",
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/tree-rcrs.xml",
       "sha256": "07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be"
     },
     "weights": {
-      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/weights-rcrs.txt",
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/weights-rcrs.txt",
       "sha256": "5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23"
     },
+    "reference": {
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/reference/rCRS.fasta",
+      "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5"
+    },
+    "scoring_root": "mt-MRCA",
     "expected": {
       "path": "~/evehap/a-valid14/work/hgdp/haplogrep3.fasta.rcrs.txt",
       "sha256": "52d37269f1f4e5f8fda3b381f2249dc3738adfe5c23db5368eed29e653dec026",
       "source": "Haplogrep 3.3.2 on a fasta made from the same BAMs (bcftools 1.19 mpileup -q20 -Q20, call -m --ploidy 1, norm; consensus for FASTA), eveHap's bundled rcrs tree and weights: concordance, not accuracy"
     },
     "arguments": [
+      "--workers",
+      "14",
+      "--source-commit",
+      "b9cabb9938a51fa792f591f90daaf69e458c3c20",
       "~/evehap/a-valid14/work/hgdp/bams/HGDP00001.bam",
       "~/evehap/a-valid14/work/hgdp/bams/HGDP00003.bam",
       "~/evehap/a-valid14/work/hgdp/bams/HGDP00005.bam",
@@ -846,21 +856,17 @@
       "~/evehap/a-valid14/work/hgdp/bams/HGDP01418.bam",
       "~/evehap/a-valid14/work/hgdp/bams/HGDP01419.bam",
       "--expected",
-      "~/evehap/a-valid14/work/hgdp/haplogrep3.fasta.rcrs.txt",
+      "~/evehap/a-valid14/work/hgdp/haplogrep3.vcf.rcrs.txt",
       "--expected-source",
-      "Haplogrep 3.3.2 on a fasta made from the same BAMs (bcftools 1.19 mpileup -q20 -Q20, call -m --ploidy 1, norm; consensus for FASTA), eveHap's bundled rcrs tree and weights: concordance, not accuracy",
+      "Haplogrep 3.3.2 on a vcf made from the same BAMs (bcftools 1.19 mpileup -q20 -Q20, call -m --ploidy 1, norm; consensus for FASTA), eveHap's bundled rcrs tree and weights: concordance, not accuracy",
       "--tree-type",
       "rcrs",
-      "--workers",
-      "14",
-      "--source-commit",
-      "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
       "-o",
-      "~/evehap/a-valid14/results/hgdp/bam.rcrs.vs-haplogrep3-fasta.json"
+      "~/evehap/a-valid14/results-b9cabb9/hgdp/bam.rcrs.vs-haplogrep3-vcf.json"
     ],
     "commands": [
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00001.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00033.bam",
@@ -926,7 +932,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00003.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00035.bam",
@@ -992,7 +998,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00005.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00037.bam",
@@ -1057,7 +1063,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00007.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00039.bam",
@@ -1122,7 +1128,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00009.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00041.bam",
@@ -1187,7 +1193,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00011.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00043.bam",
@@ -1252,7 +1258,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00013.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00045.bam",
@@ -1317,7 +1323,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00015.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00047.bam",
@@ -1382,7 +1388,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00017.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00049.bam",
@@ -1447,7 +1453,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00021.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00052.bam",
@@ -1512,7 +1518,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00023.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00054.bam",
@@ -1577,7 +1583,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00025.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00056.bam",
@@ -1642,7 +1648,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00029.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00057.bam",
@@ -1707,7 +1713,7 @@
         "rcrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00031.bam",
         "~/evehap/a-valid14/work/hgdp/bams/HGDP00060.bam",
@@ -1773,29 +1779,47 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-07T23:07:20+00:00",
+    "started": "2026-12-08T10:33:19+00:00",
     "rescored": {
-      "source_commit": "cf1edcb9f5ad30b013322daab0674abb456210e3",
-      "uncommitted_changes": false,
-      "scoring_root_child": "L0",
+      "original_expected": {
+        "path": "~/evehap/a-valid14/work/hgdp/haplogrep3.vcf.rcrs.txt",
+        "sha256": "7379f0fbf95ef37da883427f3c7b5d4e36b1751f165a55a4e8352ea0b323ef40",
+        "source": "Haplogrep 3.3.2 on a vcf made from the same BAMs (bcftools 1.19 mpileup -q20 -Q20, call -m --ploidy 1, norm; consensus for FASTA), eveHap's bundled rcrs tree and weights: concordance, not accuracy"
+      },
+      "source_commit": "b9cabb9938a51fa792f591f90daaf69e458c3c20",
+      "uncommitted_changes": null,
+      "scoring_root": "mt-MRCA",
       "arguments": [
-        "validation/results/hgdp/bam.rcrs.vs-haplogrep3-fasta.json",
+        "~/evehap/a-valid14/results-b9cabb9/hgdp/bam.rcrs.vs-haplogrep3-vcf.json",
         "--tree-type",
         "rcrs",
+        "--expected",
+        "~/evehap/a-valid14/work/hgdp/haplogrep3.fasta.rcrs.txt",
+        "--source-commit",
+        "b9cabb9938a51fa792f591f90daaf69e458c3c20",
+        "--expected-source",
+        "Haplogrep 3.3.2 on a fasta made from the same BAMs (bcftools 1.19 mpileup -q20 -Q20, call -m --ploidy 1, norm; consensus for FASTA), eveHap's bundled rcrs tree and weights: concordance, not accuracy",
         "-o",
-        "/private/tmp/claude-501/-Users-alaina-projects-eveHap/7ef170e9-8609-4f79-aa17-5081311a65fa/scratchpad/a-valid14/rescored/hgdp/bam.rcrs.vs-haplogrep3-fasta.json"
+        "~/evehap/a-valid14/results-b9cabb9/hgdp/bam.rcrs.vs-haplogrep3-fasta.json"
       ],
-      "date": "2026-12-08T00:53:53+00:00"
+      "date": "2026-12-08T11:10:30+00:00"
     }
   },
   "summary": {
     "n": 828,
+    "expected_total": 828,
     "expected_not_in_tree": 0,
+    "expected_blank": 0,
     "outcomes": {
       "exact": {
         "count": 761,
         "rate": 0.9190821256038647,
         "wilson_95": [
+          0.8985138075246951,
+          0.9357797860933571
+        ],
+        "share_of_expected": 0.9190821256038647,
+        "share_of_expected_wilson_95": [
           0.8985138075246951,
           0.9357797860933571
         ]
@@ -1806,12 +1830,22 @@
         "wilson_95": [
           0.03774384172325565,
           0.06785495704932226
+        ],
+        "share_of_expected": 0.050724637681159424,
+        "share_of_expected_wilson_95": [
+          0.03774384172325565,
+          0.06785495704932226
         ]
       },
       "descendant": {
         "count": 23,
         "rate": 0.027777777777777776,
         "wilson_95": [
+          0.018579994600448367,
+          0.041337022389008514
+        ],
+        "share_of_expected": 0.027777777777777776,
+        "share_of_expected_wilson_95": [
           0.018579994600448367,
           0.041337022389008514
         ]
@@ -1822,6 +1856,11 @@
         "wilson_95": [
           0.0006626560764606462,
           0.008763970521125632
+        ],
+        "share_of_expected": 0.0024154589371980675,
+        "share_of_expected_wilson_95": [
+          0.0006626560764606462,
+          0.008763970521125632
         ]
       },
       "no_call": {
@@ -1830,12 +1869,18 @@
         "wilson_95": [
           0.0,
           0.004618017988836697
+        ],
+        "share_of_expected": 0.0,
+        "share_of_expected_wilson_95": [
+          0.0,
+          0.004618017988836697
         ]
       }
     }
   },
   "expected_without_row": [],
   "rows_without_expected": [],
+  "file_errors": [],
   "samples": [
     {
       "input": "~/evehap/a-valid14/work/hgdp/bams/HGDP00001.bam",
@@ -1843,8 +1888,7 @@
       "haplogroup": "M3c2",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -2838,8 +2882,7 @@
       "haplogroup": "L1c1a1a1a",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -2907,8 +2950,7 @@
       "haplogroup": "H1u",
       "quality": "medium",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -3174,8 +3216,7 @@
       "haplogroup": "Z3a1",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -3310,8 +3351,7 @@
       "haplogroup": "G2a+152",
       "quality": "medium",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -3476,8 +3516,7 @@
       "haplogroup": "M5a2a4",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -4513,8 +4552,7 @@
       "haplogroup": "H1b1f",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -5589,8 +5627,7 @@
       "haplogroup": "L3e2a2",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -5950,8 +5987,7 @@
       "haplogroup": "U1a1a",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -6142,8 +6178,7 @@
       "haplogroup": "U1a1a",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -6863,8 +6898,7 @@
       "haplogroup": "L1c1a2a2",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -7489,8 +7523,7 @@
       "haplogroup": "L3b1a1a",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -7992,8 +8025,7 @@
       "haplogroup": "L2c3a",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -9649,8 +9681,7 @@
       "haplogroup": "L0k1a1a",
       "quality": "medium",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -9878,8 +9909,7 @@
       "haplogroup": "K1a4i",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -10729,8 +10759,7 @@
       "haplogroup": "U4a1",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -10850,8 +10879,7 @@
       "haplogroup": "J1b1a1+146",
       "quality": "medium",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -11259,8 +11287,7 @@
       "haplogroup": "L0a2a2a",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -11569,8 +11596,7 @@
       "haplogroup": "M3a1b",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -11652,8 +11678,7 @@
       "haplogroup": "M3a2",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -13100,8 +13125,7 @@
       "haplogroup": "J1c3k",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
@@ -13114,8 +13138,7 @@
       "haplogroup": "L3h1a1",
       "quality": "high",
       "warnings": [
-        "HOTSPOT_VARIANT",
-        "HETEROPLASMY"
+        "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
