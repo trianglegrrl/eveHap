@@ -1042,24 +1042,32 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## C. Validation
 
-- [ ] **C1** Neither validation script can start _(PD, AI, PR, SR; reviewer-verified)_  
+- [x] **C1** Neither validation script can start _(PD, AI, PR, SR; reviewer-verified)_  
   `run_matrix_validation.py:1321, 1411` (`UnboundLocalError`, a shadowing import); `run_validation.py:41`
   (PyYAML is in no dependency list). All data paths are `/home/a/mtdna_poc/...` (38-39 places).
   _Progress (ticks15, 2026-12-07):_ both scripts now start and print `--help`; their data paths are options relative to the repository
   (d5b1f73, e85863a, e64ab11, ef8af09). Left: PyYAML is still in no dependency list (the `validation` extra
   has tqdm, pandas and tabulate).
-- [ ] **C2** The validation harness does not test what users run, and its metric cannot fail _(PR, AI; reviewer-verified)_  
+  _Progress (valid14, 2026-12-08):_ done. `run_matrix_validation.py` is deleted (ef8abb9); `run_validation.py` runs the
+  installed `evehap classify` (4635e08) and imports no PyYAML, so the dependency question is gone.
+- [x] **C2** The validation harness does not test what users run, and its metric cannot fail _(PR, AI; reviewer-verified)_  
   `run_validation.py:429` builds `Classifier(phylotree)` with no reference: 174 exact against the CLI's 294
   on 300 perfect samples. `run_haplogrep3_batch` returns `{}`. The pass criterion is "same letters before
   the first digit": `L3` matches `L0a1a`, and `unknown` matches every U haplogroup. Test thresholds are
   0.5-0.7. Fix: run the CLI; score with the tree (exact / ancestor / descendant / other / no call) with n
   and an interval; record version, SHA, tree hash and arguments in each results file.
-- [ ] **C3** Re-run validation on public data and commit the results _(owner decision)_  
+  _Progress (valid14, 2026-12-08):_ done. The harness runs the CLI and refuses a CLI that is another eveHap (9c9cbc8); scores
+  exact / ancestor / descendant / other / no call on the tree from its mt-MRCA node with a Wilson interval (74a5f44,
+  5c370f3); keeps every expected sample in n (5360186, 57e5cce); records commit, package, reference sha256 and arguments (adc1b0a).
+- [x] **C3** Re-run validation on public data and commit the results _(owner decision)_  
   1000 Genomes against Haplogrep3, AADR ancient samples, HGDP BAMs. Data is on razorback under
   `/home/a/mtdna_poc/`; reviewers could not copy it, so no real-data figure exists yet. State that
   agreement with Haplogrep3 on the same tree and weights is concordance, not accuracy (PR P1-4).
   _Decided (2026-12-07):_ validation runs on fresh public downloads on the popmix-fast VM, with source URLs and checksums
   recorded, not on the Razorback copies this task names (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (valid14, 2026-12-08):_ done at b9cabb9 on fresh public downloads on the VM (246134a, bae8b43, 397662c, ea9216a).
+  Concordance, not accuracy: 1000 Genomes (2,534) FASTA 93.0%, VCF 92.7% exact vs Haplogrep 3 (rcrs); NYGC 30x BAM (500)
+  90.4% vs Haplogrep 3, 95.4% vs eveHap's own FASTA calls; HGDP BAM (828) 91.9%; AADR (100 ancient) 59.8% rcrs, 58.1% rsrs.
 - [x] **C4** Commit the truth simulation as a regression suite _(PG, PR, PD, AI)_  
   Samples built from the bundled trees, per tree and per adapter, with the degradation grid (breadth,
   depth, error, damage). Reviewer scripts in the scratchpad are a starting point. See K1.
@@ -1077,9 +1085,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   published.
   _Decided (2026-12-07):_ archiving on Zenodo waits for the owner's go-ahead, with the push, the tag, the release and the
   bioconda update (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **C6** `.github/workflows/validation.yml` cannot validate _(SR, AI; reviewer-verified)_  
+- [x] **C6** `.github/workflows/validation.yml` cannot validate _(SR, AI; reviewer-verified)_  
   Download step commented out, last step an unconditional `echo`, Haplogrep3 fetched without a checksum,
   workflow inputs interpolated into `run:`. Make it real or delete it.
+  _Progress (valid14, 2026-12-08):_ done: the workflow and its extra are deleted (aa67b96); validation runs by hand with
+  `validation/results/rerun.sh`.
 
 ## D. Documentation
 
