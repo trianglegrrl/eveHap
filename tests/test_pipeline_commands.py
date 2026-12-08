@@ -130,18 +130,80 @@ def _local(path: str) -> str:
     return str(BUNDLED_RCRS) if path.endswith("rCRS.fasta") else path
 
 
+def _config_defaults() -> dict[str, object]:
+    """config.yaml's top-level ``key: value`` settings (no YAML parser is a dependency):
+    null, true and false as Python's, a quoted or bare string as it is."""
+    words = {"null": None, "true": True, "false": False}
+    settings: dict[str, object] = {}
+    for line in CONFIG.read_text().splitlines():
+        match = re.match(r'^(\w+):\s*("[^"]*"|\S+)', line)
+        if match:
+            value = match.group(2)
+            settings[match.group(1)] = words.get(value, value.strip('"'))
+    return settings
+
+
+def _snakemake_args(params: dict[str, str]) -> list[str]:
+    """The classify options the Snakefile builds for ``params``: its own configuration
+    lines and ``get_evehap_opts``, run with config.yaml's values and ``params``."""
+    text = SNAKEFILE.read_text()
+    settings = text[text.index('configfile: "config.yaml"\n') : text.index("# Validate parameters")]
+    settings = settings.split("\n", 1)[1]
+    function = re.search(r"^def get_evehap_opts\(.*?\n(?=\S)", text, re.M | re.S)
+    assert function, "no get_evehap_opts in the Snakefile"
+    config = {**_config_defaults(), **params}
+    namespace: dict[str, object] = {"config": config, "shlex": shlex}
+    exec(settings + function.group(0), namespace)  # noqa: S102 - the repository's own file
+    build = namespace["get_evehap_opts"]
+    assert callable(build)
+    return shlex.split(build())
+
+
+def _nextflow_args(params: dict[str, str]) -> list[str]:
+    """The classify options main.nf builds for ``params``, as its script block writes
+    them (checked by ``test_the_pipelines_pass_the_options_they_build``)."""
+    accepted, default = _accepted_tree_types("nextflow")
+    args = ["--tree-type", params.get("tree_type", default)]
+    for name in ("tree", "reference"):
+        if name in params:
+            args += [f"--{name}", params[name]]
+    return [*args, "--method", params.get("method", "auto"), "-q"]
+
+
+def test_the_pipelines_pass_the_options_they_build() -> None:
+    """main.nf's classify process writes ``--tree-type`` and the tree and reference
+    options into its command, and the Snakefile's classify rule writes the options
+    ``get_evehap_opts`` builds."""
+    script = NEXTFLOW.read_text()
+    process = script[
+        script.index("process EVEHAP_CLASSIFY") : script.index("process EVEHAP_DAMAGE")
+    ]
+    definitions = {
+        "tree_type_opt": '"--tree-type ${shellQuote(params.tree_type)}"',
+        "tree_opt": 'params.tree ? "--tree ${shellQuote(params.tree)}" : ""',
+        "ref_opt": 'params.reference ? "--reference ${shellQuote(params.reference)}" : ""',
+    }
+    command = process[process.rindex('"""\n    evehap classify') :]
+    for name, definition in definitions.items():
+        assert f"def {name} = {definition}" in process, name
+        assert f"${{{name}}}" in command, name
+    snakefile = SNAKEFILE.read_text()
+    rule = snakefile[snakefile.index("rule classify:") : snakefile.index("rule classify_json:")]
+    assert "opts = get_evehap_opts()" in rule
+    assert "evehap classify {params.opts}" in rule
+
+
 @pytest.mark.parametrize("run", _documented_runs())
 def test_a_documented_pipeline_run_builds_an_evehap_command_that_runs(run: str) -> None:
-    """Each documented Nextflow or Snakemake run passes the pipeline's own checks, and
-    the classify command the pipeline builds from its parameters (always with
-    ``--tree-type``) runs; a downloaded file is replaced by a fixture."""
+    """Each documented Nextflow or Snakemake run passes the pipeline's own tree-type
+    check, and the classify command the pipeline builds from its parameters runs; a
+    downloaded file is replaced by a fixture."""
     params = _pipeline_params(run)
     accepted, default = _accepted_tree_types(run)
     tree_type = params.get("tree_type", default)
     assert tree_type in accepted, (run, accepted)
-    args = ["classify", "--tree-type", tree_type, "-q"]
-    for name in ("tree", "reference"):
-        if name in params:
-            args += [f"--{name}", _local(params[name])]
+    assert tree_type != "mitoleaf" or "tree" in params, run
+    build = _nextflow_args if run.startswith("nextflow") else _snakemake_args
+    args = ["classify", *(_local(arg) for arg in build(params))]
     result = CliRunner().invoke(main, [*args, "--", str(GOOD_BAM)])
-    assert result.exit_code == 0, (run, result.output)
+    assert result.exit_code == 0, (run, args, result.output)
