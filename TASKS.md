@@ -1025,7 +1025,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   line (or a row warning); refuse a poly or mutation that cannot be read, or a tree with no readable poly,
   with exit 3, naming the file and the node. In the tree loaders (`core/phylotree.py`,
   `core/mitoleaf_json.py`), which another branch is editing.
-  _Progress (trees23, 2026-12-07):_ (HASH19) all seven reproductions exit 3 (`Phylotree.require_polys`: no node defines a
+  _Progress (trees23, 2026-12-07):_ (cdd183b) all seven reproductions exit 3 (`Phylotree.require_polys`: no node defines a
   mutation; an XML haplogroup without a name), `test_tree_refusals.py`. `classify` and `info` say a tree's warnings as one
   `Warning: <file>: <text>` stderr line each (`_tree_warnings`; `info` still drops `UnweightedTreeWarning`, which
   `Phylotree.load` still issues as before). Done.
