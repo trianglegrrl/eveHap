@@ -1489,6 +1489,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   4 apart instead of 2. The tests (`tests/test_core/test_phylotree.py:115-136`) use only the root's
   children, where the answer is right. Nothing in `evehap/` calls it and the validation scorer does not
   use it. Fix the walk (the deepest shared node) or delete it with I2.
+- [ ] **I12** Code the CLI never reaches _(a-docs26; checked by review-docs26)_  
+  Pruned scoring (`core/pruning.py`: `EXCELLENT_SCORE`, `MIN_SCORED_BEFORE_STOP`, `min_score=0.15`) runs
+  only with `use_pruning=True`, and `classifier.py:188` passes False. `ADAPTIVE_THRESHOLDS` and
+  `ESTIMATE_QUALITY` in `adapters/bam.py` run only with `BAMAdapter(adaptive_quality=True)`, which nothing
+  sets. `tests/test_readme_thresholds.py` exempts them. Delete them, or wire and document them.
+- [ ] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
+  `adapters/fasta.py` `_get_aligner` writes 2/-1/-10/-0.5 inline, not the constants in
+  `region_alleles.py`; the README's Thresholds gives one set for both. Use the constants.
+- [ ] **I14** AADR double-stranded libraries: diagnose the back-offs _(lead, from C3)_  
+  On rcrs, exact among rows with no LOW_DEPTH/LOW_COVERAGE: ss 19/21, ds.half 7/10, ds.minus 4/10. Most of
+  the ds gap is depth and UDG treatment (README, Real data), but about 6 ds misses with enough reads back
+  off with `HETEROPLASMY` (T2a1b1a1->T2a1b1, U5a2a1->U5a2a, J2b1a2a->J2b1a, H10d->H10a, J1c4->J1c).
+  Run `evehap damage` on the kept slices on the VM and check whether the minor alleles behind each
+  back-off are the damage pattern; if so, keep read-end C>T/G>A out of mixed sites for ds libraries,
+  tested on the simulation's damage axis and a larger ds set. Two other-lineage calls at good depth
+  (H6a1a->T2; I2051, JK2067 K1a4a1b->H1+152) look like contamination or AADR labels.
+- [ ] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
+  For 27 of 100 AADR BAMs the read groups' `SM` is not the individual (e.g.
+  `AL_JK_2067_S0_L005_R1_001.fastq` for JK2067). eveHap reports what the file says; consider a warning
+  when `SM` looks like a file name.
 
 ## K. Tests
 
