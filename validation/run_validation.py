@@ -105,22 +105,28 @@ def read_expected(path: Path, sample_column: str, haplogroup_column: str, delimi
     return expected
 
 
-def source_commit(given: str | None) -> dict[str, Any]:
-    """The commit given, else the checkout's HEAD and whether it has uncommitted changes."""
+#: Directories where an untracked file changes what runs
+SOURCE_DIRECTORIES = ("evehap", "validation")
+
+
+def source_commit(given: str | None, repository: Path = REPOSITORY) -> dict[str, Any]:
+    """The commit given, else the checkout's HEAD and whether it has uncommitted changes: a
+    changed tracked file anywhere, or an untracked file under SOURCE_DIRECTORIES."""
     if given:
         return {"source_commit": given, "uncommitted_changes": None}
 
     def git(*command: str) -> str:
         return subprocess.run(
-            ["git", *command], cwd=REPOSITORY, capture_output=True, text=True, check=True
+            ["git", *command], cwd=repository, capture_output=True, text=True, check=True
         ).stdout.strip()
 
     try:
         head = git("rev-parse", "HEAD")
-        dirty = bool(git("status", "--porcelain", "--untracked-files=no"))
+        changed = git("status", "--porcelain", "--untracked-files=no")
+        untracked = git("ls-files", "--others", "--exclude-standard", "--", *SOURCE_DIRECTORIES)
     except (OSError, subprocess.CalledProcessError) as error:
         raise SystemExit(f"not a git checkout ({error}); give --source-commit") from error
-    return {"source_commit": head, "uncommitted_changes": dirty}
+    return {"source_commit": head, "uncommitted_changes": bool(changed or untracked)}
 
 
 def _classify(command: list[str], output: Path) -> list[dict]:

@@ -252,3 +252,21 @@ def test_the_reference_is_hashed(hsd: Path, expected: Path, tmp_path: Path) -> N
     copy.write_bytes(bundled.read_bytes())
     results = _run([*args, "--", f"--reference={copy}"], output)
     assert results["provenance"]["reference"] == {"path": str(copy), "sha256": _sha256(copy)}
+
+
+def test_an_untracked_file_in_the_package_marks_the_source_changed(tmp_path: Path) -> None:
+    """A new module under evehap/ changes what runs though git status --untracked-files=no
+    shows nothing."""
+    repo = tmp_path / "repo"
+    (repo / "evehap").mkdir(parents=True)
+    (repo / "evehap" / "__init__.py").write_text("")
+    for command in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "x"]):
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *command], cwd=repo, check=True
+        )
+    assert run_validation.source_commit(None, repo)["uncommitted_changes"] is False
+    (repo / "evehap" / "new.py").write_text("")
+    assert run_validation.source_commit(None, repo)["uncommitted_changes"] is True
+    (repo / "notes.txt").write_text("")  # outside evehap/ and validation/: not counted
+    (repo / "evehap" / "new.py").unlink()
+    assert run_validation.source_commit(None, repo)["uncommitted_changes"] is False
