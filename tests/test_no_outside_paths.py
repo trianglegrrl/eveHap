@@ -3,8 +3,7 @@
 A test that names a path in someone's home directory reads another user's files on a shared
 machine (and errs with PermissionError there instead of skipping). Data kept outside the
 repository is reached only through ``tests/external_data.py``, which skips when it is absent,
-or, in a YAML configuration (``validation/config.yaml``), by a path relative to the
-repository.
+or through a command's arguments (``python -m validation.run_validation``).
 """
 
 import re

@@ -1,0 +1,2 @@
+dataset	url	file	bytes	sha256	md5	last_modified	fetched_utc	published_checksum	check
+aadr	https://dataverse.harvard.edu/api/access/datafile/13994515	downloads/aadr/v66.p1_1240K.aadr.PUB.anno	13443726	4a8e15d0b8d5a8bd6c929ccab7ff83a17091dc91b5e0d8015d9896dd9a5f7f7a	a2db1ac16f0f3558ed66fb251e1d5c7d		2026-12-07T18:21:03Z	md5:a2db1ac16f0f3558ed66fb251e1d5c7d	match

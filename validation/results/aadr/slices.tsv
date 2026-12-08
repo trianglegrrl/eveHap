@@ -1,0 +1,201 @@
+individual	bam_url	contig	slice_bytes	slice_sha256	bai_bytes	status
+I32297	https://ftp.sra.ebi.ac.uk/vol1/run/ERR121/ERR12121321/I32297_MT.bam	MT	103563	de485f7315a06c87517a9f63043093b199c3dfe702f15a1583c6ebd921b62335	152	ok
+LesCloseaux13	https://ftp.sra.ebi.ac.uk/vol1/run/ERR134/ERR1341826/LesCloseaux13.bam	MT	2597	8812b3ac379170a3ac04b3b7d28e59af388126748db97645a301dff0650d19f8	1938232	ok
+I3019	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7196118/I3019.bam	MT				bai-failed
+I14854	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9847108/I14854.bam					header-unreadable
+I15556	https://ftp.sra.ebi.ac.uk/vol1/run/ERR121/ERR12121224/I15556_MT.bam	MT	160244	97a7a8c345cd670b3931c6e4e6026f9e8d8000e3ab59f750e2d26f44b8339dea	152	ok
+GoyetQ56-16	https://ftp.sra.ebi.ac.uk/vol1/run/ERR134/ERR1341819/GoyetQ56-16.bam	MT	2148	755751c709909590add89e3375e1faa796dc5151c8ff2edfdf7abbe7b12ca498	2008856	ok
+GLN223	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11439350/GLN223_GRG018_IM.bam	MT			5232008	slice-failed
+I14926	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211272/S14926.Y1.E1.L1.1240k+.hg19.v1.bam	MT	354978	38df6e944743df77dad48038f084d2f800889932c38860071bd9f1bc1a0834b8	3193256	ok
+I11040	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3324626/I11040.bam	MT	104646	36e879ec7abbfd48dc094ee7e25d629ef639b18caa22122f3ab46d2baa09a426	1719656	ok
+Ofnet	https://ftp.sra.ebi.ac.uk/vol1/run/ERR134/ERR1341828/Ofnet.bam	MT	486391	47b7fa67d416b69735e43d45b600692fe5c0276c071f914dbb694d7893df77df	2136672	ok
+doo001	https://ftp.sra.ebi.ac.uk/vol1/run/ERR212/ERR2126372/doo001_90perc_libr_160427.merge.hs37d5.fa.bam	MT			5782776	slice-failed
+I14359	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7195000/I14359.bam	MT	92668	fb3836f79fb8627b9ed761241373a76eb98bb8e6f4a3bb7c86de46a9426e31d4	3411976	ok
+I8135	https://ftp.sra.ebi.ac.uk/vol1/run/ERR146/ERR14666975/I8135.MT.bam	MT				bai-failed
+Paglicci108	https://ftp.sra.ebi.ac.uk/vol1/run/ERR134/ERR1341831/Paglicci108.bam	MT			2714552	slice-failed
+UKR070	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697749/WG25chr_UKR070_merge_remdup_realign_MQ10.bam	MT			5648064	slice-failed
+I14927	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211273/S14927.Y1.E1.L1.1240k+.hg19.v1.bam	MT	205550	6e7beed17c302b4c0f647ba651f8420c4bfc2cdade5fd071fb8a40130ab6ac49	3606544	ok
+I7762	https://ftp.sra.ebi.ac.uk/vol1/run/ERR146/ERR14666898/I7762.MT.bam	MT	1710954	e7a8087ffe1277f6bddbb539871b956cb948a7ac28825d33df4fbd920b327e5f	168	ok
+I1370	https://ftp.sra.ebi.ac.uk/vol1/run/ERR230/ERR2307909/I1370.1240k.bam	MT	2494	a0897a88b181e6da26f9eae5bbd11aa6f7bb3d3479a06a493f4a4ac150239758	3326888	ok
+GLN313	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11439555/GLN313_GRG056_IM.bam	MT			5416800	slice-failed
+I14848	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9847020/I14848.bam	MT	2760146	26d4e4e1851f9b8659b6582c2ba177b485641898c1eac1dbe0dd1e6b155f6e67	3132360	ok
+I8577	https://ftp.sra.ebi.ac.uk/vol1/run/ERR146/ERR14666931/I8577.MT.bam	MT	1885282	30c6971418c4fdf7ed478d6030ce0fe95baf67bbb6fb9186d47a74f8e198efa3	152	ok
+JK2067	https://ftp.sra.ebi.ac.uk/vol1/run/ERR285/ERR2857053/JK2067.bam	MT	225309	5af78a24b17dd226a637ba2f5a48a47c06334e35f87382ed81a8a54aca182bee	3170632	ok
+GLN294	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11439512/GLN294_GRG050_IM.bam	MT	71591	ccf912b7dfd7bacd675be3ee94dff51b90505f595c66d4919c511355860fedd3	5473464	ok
+I19043	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7195590/I19043.bam	MT	134016	70ef370cae43e6315c266cb3bfb921256c3664ee04b46bf1e0d7fd71a9dd3f3d	3837928	ok
+I10349	https://ftp.sra.ebi.ac.uk/vol1/run/ERR117/ERR11714961/I10349_mt.bam	MT	2041035	a55874f20b560229e71bdcb167e8b8e675e5e69fd4259631b65bdf54a617f87d	168	ok
+I1369	https://ftp.sra.ebi.ac.uk/vol1/run/ERR230/ERR2307908/I1369.1240k.bam	MT			3567336	slice-failed
+KFH2	https://ftp.sra.ebi.ac.uk/vol1/run/ERR262/ERR2625223/KFH2_KFH002.A0101.bam	chrMT	30771	96304f968cd4db42896a7ebf12de7e95e16f36bc0b18ebe9a030d3a7a0622034	5650952	ok
+I14928	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211274/S14928.Y1.E1.L1.1240k+.hg19.v1.bam	MT	361596	9f7970cba46119b303b3ac4b1aeb41a88343c0e64214de296b98ebdcafa1812c	3646296	ok
+I13694	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211241/S13694.E1.L1.1240k+.hg19.v1.bam	MT			2568944	slice-failed
+JK2066	https://ftp.sra.ebi.ac.uk/vol1/run/ERR285/ERR2857052/JK2066.bam	MT			3423504	slice-failed
+UKR053	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697742/WG25chr_UKR053_merge_remdup_realign_MQ10.bam	MT	86042	375b01a5e14a5f25c8736df8719365dc71c6511c84849573d72b34db27e45715	5731720	ok
+I20507	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7195730/I20507.bam	MT				bai-failed
+I12255	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3325070/I12255.bam	MT			2023456	slice-failed
+BerryAuBac	https://ftp.sra.ebi.ac.uk/vol1/run/ERR134/ERR1341806/BerryAuBac.bam	MT	10591	cfeac3d5503cd7e4f419ad3e7bc0287d562ed888e5bdf8eed3f8e0c0b20cf25e	3564360	ok
+BAJ001	https://ftp.sra.ebi.ac.uk/vol1/run/ERR262/ERR2625222/BAJ001_BAJ001.A0101.bam	chrMT			5681200	slice-failed
+I20811	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7195812/I20811.bam	MT			3165192	slice-failed
+I12257	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3324756/I12257.bam	MT			2013280	slice-failed
+NEO233	https://ftp.sra.ebi.ac.uk/vol1/run/ERR335/ERR3350400/NEO233.sort.rmdup.realign.md.bam	MT			4061120	slice-failed
+I3083	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7196122/I3083.bam	MT				bai-failed
+I14937	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211280/S14937.Y1.E1.L1.1240k+.hg19.v1.bam	MT	150057	efbf416ad3343663918aad3cf31bd020023031c3c6fbbb69000feb02a3815694	4277032	ok
+I13690	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7194840/I13690.bam	MT				bai-failed
+I1720	https://ftp.sra.ebi.ac.uk/vol1/run/ERR301/ERR3013435/I1720.1.bam	MT			4268168	slice-failed
+poz462	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488206/poz462-b1e1I1p1_GGATCAA_S4_L001_ARmerged.170131_ST-E00215_0196_AHFFGWALXX.all.hs37d5.fa.cons.90perc.bam	MT			5932256	slice-failed
+I14849	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9847089/I14849.bam	MT			3800152	slice-failed
+I13681	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7194824/I13681.bam	MT			3076152	slice-failed
+CH-01	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2603921/CH-01.Run1.AR.sort.hg19.dedup.bam	MT	28895	b2f5575400a8c6909e1e7a03f039ae790a4e485fe4249f28252daeb54b78ef7a	4969976	ok
+Phl534	https://ftp.sra.ebi.ac.uk/vol1/run/ERR258/ERR2583806/Phl534.bam	MT			5730616	slice-failed
+I20510	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7195734/I20510.bam	MT				bai-failed
+I5026	https://ftp.sra.ebi.ac.uk/vol1/run/ERR121/ERR12121356/I5026_MT.bam	MT	5926401	a1d3b2c5bb2558d4a456d4cd584619249072ebf33fbc5d1ef9e78be6b6602945	184	ok
+I1723	https://ftp.sra.ebi.ac.uk/vol1/run/ERR301/ERR3013437/I1723.1.bam	MT	33585	f146c2da7d5ecf6a6fffc3843bbcda1d7a40b5c332fcc90a6a9668e10def24d0	4748368	ok
+GLN243B	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11439391/GLN243B_GRG028_IM.bam	MT			5767928	slice-failed
+I19209	https://ftp.sra.ebi.ac.uk/vol1/run/ERR719/ERR7195602/I19209.bam	MT			2862720	slice-failed
+I7026	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211344/I7026_aln.sort.mapped.rmdupse_adna_v2.md.1.bam	MT			3474312	slice-failed
+SN-41	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2604051/SN-41.Run1.AR.sort.hg19.dedup.bam	MT			811	slice-failed
+poz673	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488258/poz673-b1e1I1p1_L005.fastq.gz_bwa_hs37d5_unique_90prc.bam	MT				bai-failed
+I14855	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9847109/I14855.bam	MT	717197	8be1334eacbad02f56cd33a2587458b91cab8f80f7f5815d2df784119d690bf4	4424008	ok
+I11542	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3324988/I11542.bam	MT	85200	c8613cabc6b3308ecc7b38e0c7d27936d5968d35f37471ffe1054532b63369fc	3675232	ok
+X19	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262767/WG25chr_X19_1_merge_remdup_realign_MQ10.bam	MT	32056	0d511a2d301fdd230aaac522c24616abd50343639c182202c28e37b33b6d02da	5479944	ok
+poz670	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488255/poz670-b1e1I1p1_L006.fastq.gz_bwa_hs37d5_unique_90prc.bam	MT			5938336	slice-failed
+I14846	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9847014/I14846.bam	MT			4426080	slice-failed
+I13695	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211242/S13695.E1.L1.1240k+.hg19.v1.bam	MT	147214	20d4ddc53d4f9390ad5421240f726dbed50b598512ea726f198c3cec48ee437d	3849088	ok
+SN-60	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2604068/SN-60.Run1.AR.sort.hg19.dedup.bam	MT	116142	3b952e2e0b7e7046169f9cfa2f022bf4fdfa1b5f15d0b8341371d08520b18039	5445744	ok
+poz534	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488218/poz534-b1e1I1p1__S159_L008_merged.170720_ST-E00274_0178_AHJ222ALXX.hs37d5.fa.cons.90perc.bam	MT	89543	4543677046f4d5e5162774dd055c73d706d8e4e5c38f3b2fc887d2a6cab69f72	5933672	ok
+I14930	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211276/S14930.Y1.E1.L1.1240k+.hg19.v1.bam	MT	478138	623f74607e8343079f7acd0cd1cd5eebd7814c3b69c5c1b03fc69f48f0796c87	3561296	ok
+I21831	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826496/I21831.bam	MT			3837584	slice-failed
+V8	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262732/WG25chr_V8_1_merge_remdup_realign_MQ10.bam	MT	45403	fcc3caeb855eca384f641deec104b15b6ac829497d20209c59b4bf7d9edc4a1e	5446448	ok
+poz537	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488220/poz537-b1e1I1p1__S160_L008_merged.170720_ST-E00274_0178_AHJ222ALXX.hs37d5.fa.cons.90perc.bam	MT	86427	a7213da3f7e108d7458e9db124f312020ac887decd85669fe3e070724d26387a	5941952	ok
+I20161	https://ftp.sra.ebi.ac.uk/vol1/run/ERR101/ERR10163408/I20161_S20161.Y1.E1.L1.bam	MT			4340920	slice-failed
+I8076	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211356/I8076_aln.sort.mapped.rmdupse_adna_v2.md.1.bam	MT				bai-failed
+PS-04	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2603985/PS-4.S9.hg19.dedup.RG.sort.bam	MT				bai-failed
+GLN232C	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11439366/GLN232C_GRG025_IM.bam	MT			5843400	slice-failed
+I14925	https://ftp.sra.ebi.ac.uk/vol1/run/ERR521/ERR5211271/S14925.Y1.E1.L1.1240k+.hg19.v1.bam	MT			5039640	slice-failed
+I12293	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3324752/I12293.bam	MT			3457720	slice-failed
+VII3	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262738/WG25chr_VII3_1_merge_remdup_realign_MQ10.bam	MT			833	slice-failed
+poz555	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488229/poz555-b1e1I1p1_CCTAGGT_S56_L006_merged.170519_ST-E00215_0218_AHGWFWALXX.hs37d5.fa.cons.90perc.bam	MT				bai-failed
+I19267	https://ftp.sra.ebi.ac.uk/vol1/run/ERR155/ERR15547504/I19267.bam	MT			4886304	slice-failed
+I11042	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3324603/I11042.bam	MT			4111160	slice-failed
+scy332	https://ftp.sra.ebi.ac.uk/vol1/run/ERR268/ERR2684410/scy332_TTGGATC_merged.151229.hs37d5.fa.cons.90perc.bam	MT			5548616	slice-failed
+poz745	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488284/poz745-b1e1I1p1__S56_L003_ARmerged.180116_ST-E00279_0194_AHH73TCCXY.all.hs37d5.fa.cons.90perc.bam	MT			5975192	slice-failed
+I20167	https://ftp.sra.ebi.ac.uk/vol1/run/ERR101/ERR10163412/I20167_S20167.Y1.E1.L1.bam	MT	902927	00a955924b7323ec7ba21fc4ca4a4dc899457791895ca3eba67a4c593cf2e93b	4427600	ok
+I3686	https://ftp.sra.ebi.ac.uk/vol1/run/ERR132/ERR13259920/I3686.bam	MT	7401	1c9f9e460a1715cd9cb823fe07868238bcf7e4be74a36b4b7d5f8ca97d2e426c	3938136	ok
+LU-01	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2603973/LU-01.Run1.AR.sort.hg19.dedup.bam	MT			5526968	slice-failed
+poz543	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488222/poz543-b1e1I1p1_CTCGATG_S43_L006_merged.170706_ST-E00215_0230_BHJ3FMALXX.hs37d5.fa.cons.90perc.bam	MT			5985008	slice-failed
+I14741	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9847013/I14741.bam	MT				bai-failed
+I0721	https://ftp.sra.ebi.ac.uk/vol1/run/ERR315/ERR3155235/I0721.bam	MT				bai-failed
+Iboussieres25-1	https://ftp.sra.ebi.ac.uk/vol1/run/ERR221/ERR2216931/Iboussieres25-1.bam	MT			5053320	slice-failed
+poz584	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488234/poz584-b1e1I1p1_CGACCTG_S66_L006_merged.170519_ST-E00215_0218_AHGWFWALXX.hs37d5.fa.cons.90perc.bam	MT	56297	04b0ff0af54ecf8093ae343c4c5b510fad66877b4255b90dc79279ba1bb90f75	5947816	ok
+I1680	https://ftp.sra.ebi.ac.uk/vol1/run/ERR999/ERR9991930/I1680_v43.0.hg19.bam	MT	31626	2df8bc8327822fa0d1a59726c26e3a64429d9b3f8da0cd5671674031048b61dc	5580232	ok
+I14899	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9847112/I14899.bam	MT	2788018	bc28dbfd78e7747510187c308894b63fee23b7f9c90bb434684e130ef22bf7ab	3616312	ok
+I0595	https://ftp.sra.ebi.ac.uk/vol1/run/ERR212/ERR2122209/I0595.1240k.bam	MT	32129	ef76a8c64d339f9850209b19df7430374185c884e00bcfd722e4e34ffcd6c3e3	5368152	ok
+poz637	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11488237/poz637-b1e1I1p1_GCAAGAT_S38_L005_merged.170519_ST-E00215_0218_AHGWFWALXX.hs37d5.fa.cons.90perc.bam	MT				bai-failed
+I20162	https://ftp.sra.ebi.ac.uk/vol1/run/ERR101/ERR10163409/I20162_S20162.Y1.E1.L1.bam	MT			5491072	slice-failed
+I30052	https://ftp.sra.ebi.ac.uk/vol1/run/ERR155/ERR15547605/I30052.bam	MT				bai-failed
+SN-31	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2604044/SN-31.Run1.AR.sort.hg19.dedup.bam	MT	6093	860f40a69cf257f1359b02ad6983546e204be2963279c994025ef70ec61983e6	5569824	ok
+UKR006	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697716/WG25chr_UKR006_rmdup_MQ10.bam	MT	434258	5e01e29f0c790ad91feb117d0962567f603f3303ad5663bcef00acee9f47f6d9	5896080	ok
+I20166	https://ftp.sra.ebi.ac.uk/vol1/run/ERR101/ERR10163411/I20166_S20166.Y1.E1.L1.bam	MT				bai-failed
+I14900	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9847113/I14900.bam	MT	3035685	379e25cbcd510bccbd6450f7936c583ffe4f5ac0e08ae28a0c2f87333a21b4c2	3757104	ok
+Iboussieres31-2	https://ftp.sra.ebi.ac.uk/vol1/run/ERR221/ERR2216932/Iboussieres31-2.bam	MT	22461	ace09b42bcc3c83ae468c12fe8f552ff19d919f09c8c446ab4444de62978a890	5359448	ok
+GLN229	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11439360/GLN229_GRG022_IM.bam	MT	173599	106087a2965e1d3c687a640dfd3fc2ef851ffb12cf88ee4f8a257dc2eb9fb83b	5806256	ok
+I20163	https://ftp.sra.ebi.ac.uk/vol1/run/ERR101/ERR10163410/I20163_S20163.Y1.E1.L1.bam	MT	675073	472bde4571d058f2acea2e5ef478eef69a52e5112c7d9b772b4709d0e9aaccca	5776816	ok
+VAD003	https://ftp.sra.ebi.ac.uk/vol1/run/ERR307/ERR3078530/VAD003_1240k.bam	MT	1451551	e45b9a9652d24315cacbf78a3060888b7f2221915dd885ef4bda303fe85421f9	4278608	ok
+lbk101	https://ftp.sra.ebi.ac.uk/vol1/run/ERR110/ERR11004773/lbk101_merged_final_20200206.hs37d5.fa.bam	MT				bai-failed
+UKR170	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697800/WG25chr_UKR170_rmdup_MQ10.bam	MT	129134	482e5858436fc7da058d6a131069cd565bd33a55a28344df90da001c097d34e1	5924328	ok
+I16522	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826452/I16522.bam	MT	324443	57b9ec95330297998c1c06e37fe2cf0930a37adc1eb20c87e0543f424a1569d0	5806592	ok
+I11039	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3324730/I11039.bam	MT	138432	56a788fdc7869683127a71083c706a317387a63d022778f6478921c54ea06b9a	4268912	ok
+0LS09	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262716/WG25chr_0LS09_1_merge_remdup_realign_MQ10.bam	MT			5612624	slice-failed
+UKR039	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697733/WG25chr_UKR039_rmdup_MQ10.bam	MT			5944432	slice-failed
+I16535	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826461/I16535.bam	MT				bai-failed
+ASH2-3	https://ftp.sra.ebi.ac.uk/vol1/run/ERR313/ERR3134231/ASH2-3.bam	chrMT	11377	dc47c64ed0874e33785dfc833fc33b461c85f2d2f44ebfda647346e4b5fd27f6	4570840	ok
+LU-05	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2603977/LU-05.Wegmann.hg19.dedup.RG.bam	MT			5559376	slice-failed
+UKR171	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697801/WG25chr_UKR171_rmdup_MQ10.bam	MT	1372362	d8b9c8053fe3e0ce6cdf0d64099af2f14056c064c3c8c6d737e1263dc8395315	5934912	ok
+I14852	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9847106/I14852.bam	MT	441970	6cc49435c8564c7ab35d27c09a2dd8e0f674040df79839a043bd852741f51556	5833936	ok
+I3682	https://ftp.sra.ebi.ac.uk/vol1/run/ERR132/ERR13259918/I3682.bam	MT				bai-failed
+SN-55	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2604063/SN-55.Run1.AR.sort.hg19.dedup.bam					header-unreadable
+GLN248	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11439406/GLN248_GRG032_IM.bam	MT	123927	853010112dcf39bc5d0a5613760e655e4be2f965e712b2142456112ddeb1a1b1	5925672	ok
+I7336	https://ftp.sra.ebi.ac.uk/vol1/run/ERR315/ERR3155269/I7336.bam	MT				bai-failed
+I1126	https://ftp.sra.ebi.ac.uk/vol1/run/ERR315/ERR3155239/I1126.bam	MT			4613520	slice-failed
+LU-02	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2603974/LU-02.Run1.AR.sort.hg19.dedup.bam	MT			5577216	slice-failed
+ZMOJ	https://ftp.sra.ebi.ac.uk/vol1/run/ERR262/ERR2625229/ZMOJ_BON014.A0101_Luk21.bam	chrMT			5824368	slice-failed
+I14739	https://ftp.sra.ebi.ac.uk/vol1/run/ERR984/ERR9846862/I14739.bam	MT	1111604	85df258cb90d0ae04ca743b8252a3171a45642340b7b6f936e5f993228b838ef	5854216	ok
+I3690	https://ftp.sra.ebi.ac.uk/vol1/run/ERR132/ERR13259921/I3690.bam	MT	8423	b3e0e446e53605c00551e51c347400d767fac844c973fcb849ced190798afadc	4556992	ok
+PS-09	https://ftp.sra.ebi.ac.uk/vol1/run/ERR260/ERR2603991/PS_9.Run1.AR.sort.hg19.dedup.bam	MT			5582720	slice-failed
+UKR052	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697741/WG25chr_UKR052_rmdup_MQ10.bam	MT			5960848	slice-failed
+I16545	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826466/I16545.bam	MT				bai-failed
+I1123	https://ftp.sra.ebi.ac.uk/vol1/run/ERR315/ERR3155228/I1123.bam	MT				bai-failed
+V7	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262731/WG25chr_V7_1_merge_remdup_realign_MQ10.bam					header-unreadable
+cha001	https://ftp.sra.ebi.ac.uk/vol1/run/ERR212/ERR2126371/cha001-b1e1l1.merged.hs37d5.fa.cons.90perc.bam	MT			6004032	slice-failed
+I16524	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826454/I16524.bam	MT	864105	d8be331284deb233c6c8f74ead1750a9bb073554f82702fef879e2e0566cea5f	5875912	ok
+I17879	https://ftp.sra.ebi.ac.uk/vol1/run/ERR101/ERR10163400/I17879_S17879.Y1.E1.L1.bam	MT			4842528	slice-failed
+Paglicci133	https://ftp.sra.ebi.ac.uk/vol1/run/ERR134/ERR1341832/Paglicci133.bam	MT			5606264	slice-failed
+GLN225	https://ftp.sra.ebi.ac.uk/vol1/run/ERR114/ERR11439354/GLN225_GRG019_IM.bam	MT			5928688	slice-failed
+I16533	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826459/I16533.bam	MT	671843	102f8a7fb57089bc14e71ad4393a2e1d2758294733cebafaf2bcf1eadc5e4044	5876440	ok
+ASH033	https://ftp.sra.ebi.ac.uk/vol1/run/ERR313/ERR3134224/ASH033.bam	chrMT			5035368	slice-failed
+X13	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262761/WG25chr_X13_1_merge_remdup_realign_MQ10.bam	MT	110202	67525d84d8a7f580061997f25a8c99b13c0cca9f138b4ddccac857a9930f1f84	5702152	ok
+STH_520	https://ftp.sra.ebi.ac.uk/vol1/run/ERR118/ERR11885493/STH_520_final.bam	MT			5920520	slice-failed
+I16523	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826453/I16523.bam	MT				bai-failed
+ASH135	https://ftp.sra.ebi.ac.uk/vol1/run/ERR313/ERR3134230/ASH135.bam	chrMT	3572	c551772333e363f382aa81017e3d55b2ebd8ba2d6d2556557751712ae9956798	5111184	ok
+kzb004	https://ftp.sra.ebi.ac.uk/vol1/run/ERR268/ERR2684387/kzb004_CTGCGAC_merged.160927.hs37d5.fa.cons.90perc.bam	MT	235882	9d340fc0055bc1f46183bdedb9683eb99acb8d5be4ff6ea657c3583bde0394b2	5811272	ok
+ZHAJ	https://ftp.sra.ebi.ac.uk/vol1/run/ERR262/ERR2625226/ZHAJ_BON034.A0101_Luk9.bam	chrMT	61563	754391efbcecce79f504a094c4a87d830a03df0542e404cde8d4fbe0b5bc8dbb	5851672	ok
+I16525	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826455/I16525.bam	MT	952988	19b546bb33c174b1d0aadc5137eef1720c18c439e86c64ff029edb8e2b1c0d46	5885288	ok
+I11458	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3324748/I11458.bam	MT	146467	cca80519fac0362abf592c51803b07ea62180aad51e41adc42f5b1a993d8b868	4945504	ok
+X09	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262757/WG25chr_X09_1_merge_remdup_realign_MQ10.bam	MT	127504	381a6b08a87b2f63f7cc9d1f812a2beceedbca279d02a04d0589d2c79d6693e9	5730632	ok
+A1805	https://ftp.sra.ebi.ac.uk/vol1/run/ERR932/ERR9321926/XXX001.A1805.merged.rmdup.bam	MT	70216	765bedc45604533bc93324c76db19f9d90991b7b92a26d3638c9241d93e959c3	5981008	ok
+I16521	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826451/I16521.bam	MT	703370	b24aae8f52d04efa1e21a2a2ed5e9e75e7b23c3462431bc903bbcd2549718ecd	5884824	ok
+I11565	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3324950/I11565.bam	MT	416111	1c86422222fc93446670fb2ab3b5d8812831a3cad5b955062f8457024d4463d7	3682376	ok
+X16	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262764/WG25chr_X16_1_merge_remdup_realign_MQ10.bam	MT	53645	d12941db0b72826dddba9424804e80b1270b95c97da171a45024e61392122636	5735480	ok
+STH_351	https://ftp.sra.ebi.ac.uk/vol1/run/ERR118/ERR11885485/STH_351_final.bam	MT			5930296	slice-failed
+I16534	https://ftp.sra.ebi.ac.uk/vol1/run/ERR148/ERR14826460/I16534.bam	MT			5893472	slice-failed
+I17887	https://ftp.sra.ebi.ac.uk/vol1/run/ERR101/ERR10163405/I17887_S17887.Y1.E1.L1.bam	MT				bai-failed
+MJ-36	https://ftp.sra.ebi.ac.uk/vol1/run/ERR335/ERR3354497/WG25chr_MJ-36_merge_remdup_realign_MQ10.bam	MT			5736160	slice-failed
+PA109	https://ftp.sra.ebi.ac.uk/vol1/run/ERR289/ERR2898720/PA109uncontaminated.bam	MT	84464	71eaf6c252b84f9f508ba52ff1d025c3f5ee1f2e614bf35be2e46e9decceffa6	5843120	ok
+I7757	https://ftp.sra.ebi.ac.uk/vol1/run/ERR315/ERR3155250/I7757.bam	MT			6034032	slice-failed
+VAD002	https://ftp.sra.ebi.ac.uk/vol1/run/ERR307/ERR3078529/VAD002_1240k.bam	MT	829636	dc29c2d50190dbabfa58a5ab211eb4b7fcf690df085fbe50755ce32c100c8bef	5125176	ok
+MJ-53	https://ftp.sra.ebi.ac.uk/vol1/run/ERR335/ERR3354510/WG25chr_MJ-53_merge_remdup_realign_MQ10.bam	MT			5763568	slice-failed
+UKR083	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697752/WG25chr_UKR083_rmdup_MQ10.bam	MT	221632	1c9d5d63d521b78cbc77dc40e0ef5fdfc3a1c04dbd72de1b9f814640f8d8de9c	6003456	ok
+I7780	https://ftp.sra.ebi.ac.uk/vol1/run/ERR315/ERR3155253/I7780.bam	MT			6078928	slice-failed
+ASH029	https://ftp.sra.ebi.ac.uk/vol1/run/ERR313/ERR3134223/ASH029.bam	chrMT	5537	5ea84060e675975fa002eb30b6a063615d45efe5ec5cfec212f2b9ef37387bdf	5179440	ok
+poz121	https://ftp.sra.ebi.ac.uk/vol1/run/ERR110/ERR11004779/poz121_merged_final_20200206.hs37d5.fa.bam	MT			5852408	slice-failed
+kro006	https://ftp.sra.ebi.ac.uk/vol1/run/ERR106/ERR10643284/kro006_mapped_dedup_filtered_rsc.bam	chrM	167088	98054353c38e8062ee95b1c55f7687385144b4bdde6564579b8827cb860c9406	6032264	ok
+I33811	https://ftp.sra.ebi.ac.uk/vol1/run/ERR156/ERR15663635/I33811.bam					header-unreadable
+I2051	https://ftp.sra.ebi.ac.uk/vol1/run/ERR301/ERR3013438/I2051.bam	MT	89448	60f12190c203caa027d350eb7600596924e5d99e3692391dfb4dd561a9b97ed7	5134688	ok
+X12	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262760/WG25chr_X12_1_merge_remdup_realign_MQ10.bam	MT	74213	8b659e98c5298d298dc200282a9c35c9e7146f9afc28fd9a6098b3809ed603ea	5779864	ok
+A1825	https://ftp.sra.ebi.ac.uk/vol1/run/ERR932/ERR9321963/XXX001.A1825.merged.rmdup.bam	MT	33825	155b8f93f209537c956afcbb18cadd52ad16eeb1b04cc2d041871c8e688edc9e	5985784	ok
+I7341	https://ftp.sra.ebi.ac.uk/vol1/run/ERR315/ERR3155246/I7341.bam	MT	548227	32947409aa3605b2b1b7be12d86f0aa5c364f7c130d4c17f7f4faf7d52c5a3a9	6164240	ok
+I1124	https://ftp.sra.ebi.ac.uk/vol1/run/ERR315/ERR3155229/I1124.bam	MT	101237	fede693b9cdb64c76cef4ea7a7df01e538166e0820b9f3eeb198cadf2090fcbc	5385936	ok
+ktg001	https://ftp.sra.ebi.ac.uk/vol1/run/ERR108/ERR10867582/ktg001_be_90perc_150519.merge.hs37d5.fa.bam	MT	14718459	b37a57ed4dc96be477a0f2973c6aad4572325bbdf7a714fb468d441f961ecf02	5790072	ok
+STH_254	https://ftp.sra.ebi.ac.uk/vol1/run/ERR118/ERR11885479/STH_254_final.bam	MT	291424	18cfc8758544685744976fbfe7322958356625cb6bf4be6cb24bd0feed39a4d9	5882936	ok
+YCH032	https://ftp.sra.ebi.ac.uk/vol1/run/ERR128/ERR12815472/YCH032.A0101.IM.bam	chrMT	89601	706c89be1db802ec52abf8b92f377ce38de62dffb30232005042c28c2f5f9235	5355952	ok
+I12980	https://ftp.sra.ebi.ac.uk/vol1/run/ERR332/ERR3324842/I12980.bam	MT	251457	40599055cbc3581b5a1da8eada9e4fb71d57442ac63d3421f5eb3cefbd9d34d8	4692336	ok
+buk018	https://ftp.sra.ebi.ac.uk/vol1/run/ERR110/ERR11004759/buk018_merged_final_20200206.hs37d5.fa.bam	MT	139497	ecf66f7061b0b9f5cb03ea7b06ede4ccedc4ab8da243444aed1a77ce48f0ddad	5880040	ok
+UKR169	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697799/WG25chr_UKR169_rmdup_MQ10.bam	MT	1653927	8dd7906087b7b4f8ca3e6a48b174ff2f245cb79563aee5e1d1607d1968795a13	6019752	ok
+YCH030	https://ftp.sra.ebi.ac.uk/vol1/run/ERR128/ERR12815469/YCH030.A0101.IM.bam	chrMT			6066576	slice-failed
+ASH066	https://ftp.sra.ebi.ac.uk/vol1/run/ERR313/ERR3134226/ASH066.bam	chrMT	13331	e8ce2b20761551f57827414b2e2ebf4b1483e63bf3a5836399a1b060a0fd59a7	5430976	ok
+X05	https://ftp.sra.ebi.ac.uk/vol1/run/ERR326/ERR3262753/WG25chr_X05_1_merge_remdup_realign_MQ10.bam	MT	129182	ce5ea890438c80cddd3a370bb7bb6f64bfdc527c2985f55807f6a5cecfb521bb	5819376	ok
+ZKO	https://ftp.sra.ebi.ac.uk/vol1/run/ERR262/ERR2625228/ZKO_BON001.A0101_Luk7.bam	chrMT	62895	8f8dd0486268ac5af4a121681ae694d986fcb03cd675c51a50b6cd47950c6536	5899448	ok
+YCH048	https://ftp.sra.ebi.ac.uk/vol1/run/ERR128/ERR12815500/YCH048.A0101.IM.bam	chrMT	1146356	05254b27502b21f3d1603b6688f81affd510a5bcad415f17e93695b2bde864e0	6093400	ok
+ASH067	https://ftp.sra.ebi.ac.uk/vol1/run/ERR313/ERR3134227/ASH067.bam	chrMT			5487664	slice-failed
+scy193	https://ftp.sra.ebi.ac.uk/vol1/run/ERR268/ERR2684402/scy193_ATGGAGA_merged.170411.hs37d5.fa.cons.90perc.bam	MT	172875	b85dcaca5d4e05653b1ef007b7377d508d68815708b061d8f41a8eddf197e6ce	5919456	ok
+I0041	https://ftp.sra.ebi.ac.uk/vol1/run/ERR288/ERR2880961/I0041.bam	MT	360772	dac453b58b04fc84e15e57c9434e431c116c58b3294926d209623ec22d9623da	5935616	ok
+YCH058	https://ftp.sra.ebi.ac.uk/vol1/run/ERR128/ERR12815517/YCH058.A0102.IM.bam	chrMT	382171	e1d6b6a67ffed07450c559c577856f282ffcda9be79d6155805e36dcc52b3069	6071840	ok
+I6267	https://ftp.sra.ebi.ac.uk/vol1/run/ERR301/ERR3013442/I6267.bam	MT			5542944	slice-failed
+Ranchot88	https://ftp.sra.ebi.ac.uk/vol1/run/ERR134/ERR1341834/Ranchot88.bam	MT	8280	85d7e0ca76a46b2f7faaf3486bf8e066b4f20118ce54ba2eba1b3e070e322dcb	5762064	ok
+UKR150	https://ftp.sra.ebi.ac.uk/vol1/run/ERR136/ERR13697790/WG25chr_UKR150_rmdup_MQ10.bam	MT			6051176	slice-failed
+YCH037	https://ftp.sra.ebi.ac.uk/vol1/run/ERR128/ERR12815481/YCH037.A0101.IM.bam	chrMT				bai-failed
+I2055	https://ftp.sra.ebi.ac.uk/vol1/run/ERR301/ERR3013439/I2055.1.bam	MT			5506568	slice-failed
+poz264	https://ftp.sra.ebi.ac.uk/vol1/run/ERR110/ERR11004784/poz264_merged_final_20200206.hs37d5.fa.bam	MT				bai-failed
+Th531	https://ftp.sra.ebi.ac.uk/vol1/run/ERR258/ERR2583810/Th531.bam	MT			5921880	slice-failed
+YCH026	https://ftp.sra.ebi.ac.uk/vol1/run/ERR127/ERR12736802/YCH026.A0101.IM.bam	chrMT	102272	3596ca61d5dfbe6b803065c2acd0ffb1b3a28bcc87b3cccf9de1bb723b13b7d7	5741032	ok
+I19088	https://ftp.sra.ebi.ac.uk/vol1/run/ERR155/ERR15547579/I19088.bam	MT				bai-failed
+MJ-40	https://ftp.sra.ebi.ac.uk/vol1/run/ERR335/ERR3354501/WG25chr_MJ-40_merge_remdup_realign_MQ10.bam	MT				bai-failed
+ZHJ	https://ftp.sra.ebi.ac.uk/vol1/run/ERR262/ERR2625227/ZHJ_BON024.A0101_Luk84.bam	chrMT			5922312	slice-failed
+YCH028	https://ftp.sra.ebi.ac.uk/vol1/run/ERR127/ERR12736805/YCH028.A0101.IM.bam	chrMT				bai-failed
+I17884	https://ftp.sra.ebi.ac.uk/vol1/run/ERR101/ERR10163404/I17884_S17884.Y1.E1.L1.bam					header-unreadable
+Tep001	https://ftp.sra.ebi.ac.uk/vol1/run/ERR151/ERR1514030/Tep001_031102_15.merged.hs37d5.fa.cons.90perc.bam	MT	1209506	8345513ee8e43b214bfb815b66d0c8e73c64fd0a6c4e8dd919924997ad83911f	5861880	ok
+ful001	https://ftp.sra.ebi.ac.uk/vol1/run/ERR106/ERR10643274/ful001_mapped_dedup_filtered_rsc.bam	chrM	105951	42145137cbc61f18de6021627b5eb2edaebea2102e2bfcd6942e7020ccdc8a7c	6084944	ok
+YCH056	https://ftp.sra.ebi.ac.uk/vol1/run/ERR128/ERR12815514/YCH056.A0101.IM.bam	chrMT	811250	090f961bbd31a6d411c46fd900b58460c60b1a31e5b60ea70d6ce5753a3deee1	6114392	ok
+I10427	https://ftp.sra.ebi.ac.uk/vol1/run/ERR315/ERR3155272/I10427.bam	MT	7867044	80e72e884c634dd4e631b49097cbf161194b643652bb7f9a16655f8814190f0a	5443104	ok
+Falkenstein	https://ftp.sra.ebi.ac.uk/vol1/run/ERR221/ERR2216514/Falkenstein.bam	MT	290973	a6dd03e8426b6bc85b24a4c95809ffd67b0914a0e6446814db335c9715a2cf79	5847944	ok
+gor358	https://ftp.sra.ebi.ac.uk/vol1/run/ERR106/ERR10643278/gor358_mapped_dedup_filtered_rsc.bam	chrM				bai-failed
+YCH020	https://ftp.sra.ebi.ac.uk/vol1/run/ERR127/ERR12736793/YCH020.A0101.IM.bam	chrMT	653192	a9e2bf1934c93d0039d80b3dc7c6d7bc7e67cbd27dd51719fe815689bd1a5cb5	6036760	ok
