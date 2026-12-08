@@ -81,6 +81,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   between 312 and 3108 and above 16184 (`ARRAY_COORDINATES_SHIFTED`, `ARRAY_REFERENCE_MISMATCH`).
   Half-calls (`A-`, `AN`, `G`/`0`) are read as the base with `ARRAY_HALF_CALLS`. Probes that disagree
   at one position leave it unobserved. stderr reports the rows read, used and skipped by reason.
+  Too few bases to tell the table gives `ARRAY_COORDINATES_UNKNOWN`. Genotypes written `A/G` or `G G`
+  are read. An export with no mtDNA row is an error that lists the chromosomes it has, not `NO_DATA`.
 - HSD ranges as Haplogrep writes them are read, and the sites outside the range are unobserved.
 - `missing_mutations` lists what the score counted as missing, also for a variant-only VCF.
 - Output no longer depends on the Python hash seed. Equal scores are ordered by evidence, then depth,
