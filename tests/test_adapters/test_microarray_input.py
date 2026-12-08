@@ -22,6 +22,7 @@ from evehap.adapters.microarray import (
     ARRAY_COORDINATES_UNKNOWN,
     ARRAY_HALF_CALLS,
     ARRAY_REFERENCE_MISMATCH,
+    ARRAY_SKIPPED_ROWS,
     COORDINATE_TABLE_KEY,
     MicroarrayAdapter,
 )
@@ -253,3 +254,13 @@ def test_a_clean_rcrs_export_prints_nothing() -> None:
     result = CliRunner().invoke(main, ["classify", str(RCRS_BUILD36), "-q"])
     assert result.exit_code == 0, result.output
     assert result.stderr == ""
+
+
+@pytest.mark.parametrize("position", ["7_3", "+73", " 73x", "7.3", "-73"])
+def test_a_position_that_is_not_plain_digits_is_skipped(tmp_path: Path, position: str) -> None:
+    path = tmp_path / "chip.txt"
+    path.write_text(TWENTY_THREE + f"i1\tMT\t{position}\tG\ni2\tMT\t263\tG\n")
+    profile = _sample(path).profile
+    assert profile is not None
+    assert sorted(profile.observations) == [263]
+    assert ARRAY_SKIPPED_ROWS in profile.input_warnings

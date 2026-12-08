@@ -376,8 +376,6 @@ def _no_mtdna(file_path: str, chromosomes: Set[str]) -> str:
 
 
 def _position(text: str) -> Optional[int]:
-    """A row's position, or None if it is not a whole number."""
-    try:
-        return int(text)
-    except ValueError:
-        return None
+    """A row's position, or None if it is not plain ASCII digits (``int`` would also take
+    ``+73``, ``7_3`` and other digit scripts)."""
+    return int(text) if text.isascii() and text.isdigit() else None
