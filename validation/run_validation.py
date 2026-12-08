@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from evehap import __version__
+from evehap.adapters.bam import _sample_id as file_sample_id
 from evehap.cli import TREE_TYPES
 from evehap.core.phylotree import Phylotree
 from validation.scoring import Outcome, score_call, scoring_root_child, summarise
@@ -143,12 +144,32 @@ def _commands(args: argparse.Namespace, extra: list[str]) -> list[list[str]]:
     ]
 
 
+KEPT_FIELDS = ("input", "sample_id", "haplogroup", "quality", "warnings", "status", "error")
+
+
+def without_rows(expected: dict[str, str], rows: list[dict], file_errors: list[dict]) -> list[dict]:
+    """A row for each expected sample that has none: the error of the input file named for
+    it (a BAM or CRAM that failed as a whole) if there is one, else status ``no_row``."""
+    by_name = {file_sample_id(Path(e["input"])): e for e in file_errors}
+    called = {row["sample_id"] for row in rows}
+    return [
+        {
+            **dict.fromkeys(KEPT_FIELDS),
+            "sample_id": sample,
+            "input": by_name[sample]["input"] if sample in by_name else None,
+            "status": "error" if sample in by_name else "no_row",
+            "error": by_name[sample]["error"] if sample in by_name else None,
+        }
+        for sample in sorted(set(expected) - called)
+    ]
+
+
 def scored(
     rows: list[dict], expected: dict[str, str], tree: Phylotree, root_child: str | None
 ) -> list[dict]:
     """The rows that have an expected haplogroup, each with its outcome; a row that is not
     ``ok`` is no call."""
-    keep = ("input", "sample_id", "haplogroup", "quality", "warnings", "status", "error")
+    keep = KEPT_FIELDS
     return [
         {
             **{k: row.get(k) for k in keep},
@@ -197,13 +218,19 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
             outputs = [Path(workdir) / f"part-{i}.json" for i in range(len(commands))]
             parts = pool.map(_classify, commands, outputs)
             rows = [row for part in parts for row in part]
-    samples = scored(rows, expected, tree, root_child)
+    file_errors = [
+        {"input": r["input"], "error": r["error"]} for r in rows if not r.get("sample_id")
+    ]
+    rows = [r for r in rows if r.get("sample_id")]
+    missing = without_rows(expected, rows, file_errors)
+    samples = scored([*rows, *missing], expected, tree, root_child)
     called = {row["sample_id"] for row in rows}
     return {
         "provenance": provenance,
         "summary": summarise(Outcome(s["outcome"]) for s in samples),
         "expected_without_row": sorted(set(expected) - called),
         "rows_without_expected": sorted(called - set(expected)),
+        "file_errors": file_errors,
         "samples": samples,
     }
 

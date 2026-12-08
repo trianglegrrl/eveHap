@@ -67,13 +67,34 @@ def test_each_row_is_scored_on_the_tree(hsd: Path, expected: Path, tmp_path: Pat
         "Asia01": "ancestor",
         "Europe01": "other",
         "Extra01": "expected_not_in_tree",
+        "Missing01": "no_call",  # no row: it stays in n as no call
     }
     summary = results["summary"]
-    assert summary["n"] == 4
+    assert summary["n"] == 5
     assert summary["expected_not_in_tree"] == 1
     assert summary["outcomes"]["exact"]["count"] == 1
+    assert summary["outcomes"]["no_call"]["count"] == 1
     assert results["expected_without_row"] == ["Missing01"]
     assert results["rows_without_expected"] == []
+
+
+def test_a_file_that_fails_leaves_its_sample_in_n_as_no_call(hsd: Path, tmp_path: Path) -> None:
+    """A file-level failure gives a row with no sample id; its expected sample is no call,
+    with the file's error, and is not dropped from n."""
+    broken = tmp_path / "Broken01.bam"
+    broken.write_bytes(b"not a bam")
+    expected = tmp_path / "expected.tsv"
+    expected.write_text("SampleID\tHaplogroup\nAfrica01\tHV+73\nBroken01\tH\n")
+    output = tmp_path / "results.json"
+    args = [str(hsd), str(broken), "--expected", str(expected), "--expected-source", "t"]
+    results = _run([*args, "-o", str(output)], output)
+    samples = {s["sample_id"]: s for s in results["samples"]}
+    assert samples["Broken01"]["outcome"] == "no_call"
+    assert samples["Broken01"]["status"] == "error"
+    assert "Broken01.bam" in samples["Broken01"]["error"]
+    assert results["summary"]["n"] == 2
+    assert results["summary"]["outcomes"]["exact"]["count"] == 1
+    assert [e["input"] for e in results["file_errors"]] == [str(broken)]
 
 
 def test_the_results_record_what_was_run(hsd: Path, expected: Path, tmp_path: Path) -> None:
@@ -114,7 +135,7 @@ def test_inputs_are_shared_among_workers(tmp_path: Path, expected: Path) -> None
         output,
     )
     assert len(results["provenance"]["commands"]) == 2
-    assert sorted(s["sample_id"] for s in results["samples"]) == [
+    assert sorted(s["sample_id"] for s in results["samples"] if s["status"] != "no_row") == [
         "Africa01",
         "Africa02",
         "Asia01",
@@ -131,7 +152,7 @@ def test_options_after_a_double_dash_go_to_classify(
         + ["--", "--sample-id", "Asia01"],
         output,
     )
-    assert [s["sample_id"] for s in results["samples"]] == ["Asia01"]
+    assert [s["sample_id"] for s in results["samples"] if s["status"] != "no_row"] == ["Asia01"]
     assert results["provenance"]["commands"][0][-2:] == ["--sample-id", "Asia01"]
 
 
@@ -161,7 +182,7 @@ def test_a_row_that_failed_is_no_call(tmp_path: Path, expected: Path) -> None:
         [str(broken), "--expected", str(expected), "--expected-source", "t", "-o", str(output)],
         output,
     )
-    [sample] = results["samples"]
+    [sample] = [s for s in results["samples"] if s["sample_id"] == "Africa01"]
     assert (sample["status"], sample["outcome"]) == ("error", "no_call")
     assert sample["error"]
 
