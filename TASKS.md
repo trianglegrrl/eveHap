@@ -1010,7 +1010,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   skipped as root). A write that still fails says "Could not write <path>: <reason>" (exit 1), not
   click's "Could not open file".
 
-- [ ] **B19** A malformed tree loads with a raw Python warning, and some exit 0 _(errs19; reproduced)_  
+- [x] **B19** A malformed tree loads with a raw Python warning, and some exit 0 _(errs19; reproduced)_  
   `phylotree.py:224` (`Phylotree.load`): an XML tree without `H2a2a1` prints Python's warning format on
   stderr, with the source path and line, under `-q` too:
   `.../evehap/core/phylotree.py:224: UserWarning: tree has no H2a2a1; its root sequence cannot be verified`
@@ -1025,6 +1025,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   line (or a row warning); refuse a poly or mutation that cannot be read, or a tree with no readable poly,
   with exit 3, naming the file and the node. In the tree loaders (`core/phylotree.py`,
   `core/mitoleaf_json.py`), which another branch is editing.
+  _Progress (trees23, 2026-12-07):_ (HASH19) all seven reproductions exit 3 (`Phylotree.require_polys`: no node defines a
+  mutation; an XML haplogroup without a name), `test_tree_refusals.py`. `classify` and `info` say a tree's warnings as one
+  `Warning: <file>: <text>` stderr line each (`_tree_warnings`; `info` still drops `UnweightedTreeWarning`, which
+  `Phylotree.load` still issues as before). Done.
 
 ## C. Validation
 

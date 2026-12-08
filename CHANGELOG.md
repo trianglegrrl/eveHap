@@ -22,6 +22,11 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Fixed
 
+- A tree that cannot be used is refused with exit 3 and a message naming the file: one in which no
+  haplogroup defines a mutation (a poly outside `<details>`, an empty `<poly/>`, a JSON node with no `HG`), or
+  an XML haplogroup with no name. They loaded and gave `NA` for every sample with exit 0.
+- A tree's warning (an XML tree without H2a2a1, whose root cannot be checked) is one `Warning: <file>: ...` line
+  on stderr, not Python's warning format with a source path and line.
 - A bug that raised a `ValueError` while a tree loaded or `evehap damage` ran was reported as a bad tree
   (exit 3) or a bad file. A tree or alignment file that is refused now raises eveHap's own error, and only
   that is reported as a bad input; any other error is an unexpected error (exit 1).

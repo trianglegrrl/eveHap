@@ -131,6 +131,11 @@ def _lost_insertion(lost: Mutation, node: PhyloNode) -> Mutation:
     return replace(lost, kind=UNSCORED_INSERTION)
 
 
+#: What a tree without a poly is told, by format: where each keeps them
+MITOLEAF_NO_POLYS = 'a mitoLeaf JSON node lists them as space-separated text in "HG"'
+XML_NO_POLYS = "a PhyloTree XML haplogroup lists them as <details><poly>...</poly></details>"
+
+
 def _placed(parent: PhyloNode) -> str:
     """Where a node whose parent is ``parent`` is, for a message: the names on the path
     to it (``under 'L0' > 'L0a'``), or at the top of the tree."""
@@ -250,11 +255,22 @@ class Phylotree:
             node = phylotree._parse_mitoleaf_node(node_data, parent)
             pending.extend((child, node) for child in reversed(node_data.get("children", [])))
 
+        phylotree.require_polys(MITOLEAF_NO_POLYS)
         phylotree.polarity = resolve_polarity(phylotree, rcrs_sequence())
         verify_polarity(phylotree)
         phylotree.unresolved_back_mutations = unresolved_back_mutations(phylotree)
         phylotree.hotspot_polys = HAPLOGREP_HOTSPOTS
         return phylotree
+
+    def require_polys(self, missing: str) -> None:
+        """Refuse a tree in which no haplogroup has a poly: it could place no sample, and
+        every one would be ``NA``. ``missing`` says where the format keeps its polys.
+
+        Raises:
+            TreeError: If no node defines a mutation
+        """
+        if not self.mutations:
+            raise TreeError(f"no haplogroup defines a mutation: {missing}")
 
     def _parse_mitoleaf_node(self, node_data: dict, parent: PhyloNode) -> PhyloNode:
         """Add one mitoLeaf JSON node below ``parent``, with its polys; not its children.
@@ -341,6 +357,7 @@ class Phylotree:
             if child_element.tag == "haplogroup":
                 phylotree._parse_haplogroup_element(child_element, phylotree.root, weights)
 
+        phylotree.require_polys(XML_NO_POLYS)
         phylotree.polarity = resolve_polarity(phylotree, root_sequence)
         verify_polarity(phylotree)
         phylotree.unresolved_back_mutations = unresolved_back_mutations(phylotree)
@@ -363,7 +380,9 @@ class Phylotree:
         Returns:
             Parsed PhyloNode
         """
-        raw_name = element.get("name", "unknown")
+        raw_name = element.get("name")
+        if raw_name is None:
+            raise TreeError(f"a haplogroup {_placed(parent)} has no name")
         haplogroup_name = normalise_name(raw_name)
         if has_unprintable(haplogroup_name):
             raise TreeError(f"haplogroup {raw_name!r} {_placed(parent)}: {UNPRINTABLE_NAME}")
