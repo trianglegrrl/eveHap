@@ -1,7 +1,8 @@
-"""The README's Thresholds section lists every threshold eveHap uses, with its value
-(TASKS.md D6). Each numeric module-level constant is either a threshold, with the text
-the README gives it, or named below as not one, with the reason; a new constant fails
-until it is put in one or the other."""
+"""The README's Thresholds section lists every threshold eveHap keeps as a constant, with
+its value (TASKS.md D6). Each numeric module-level or class constant is either a
+threshold, with the text the README gives it, or named below as not one, with the
+reason; a new constant fails until it is put in one or the other. Values written inline
+and function defaults are not seen."""
 
 from __future__ import annotations
 
@@ -86,6 +87,8 @@ THRESHOLDS: dict[str, tuple[object, str]] = {
         "multiplied by 1.0 at 50% or more, 0.7 at 25% or more, 0.5 at 10% or more, 0.3 below",
     ),
     "core.reported.LOW_COVERAGE": (0.5, "| coverage below 50% |"),
+    "core.scorer.KulczynskiScorer.DEFAULT_WEIGHT": (5.0, "| weight 5 |"),
+    "adapters.fasta.FASTAAdapter.NAIVE_DIFF_THRESHOLD": (100, "| 100 differences |"),
     "core.damage.ANCIENT_EXCESS": (0.03, "| 3% |"),
     "core.damage.Z_95": (1.96, "95% interval"),
     "core.damage.MIN_TERMINAL_BASES": (50, "| 50 bases |"),
@@ -164,23 +167,44 @@ def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def _constant_names(body: list[ast.stmt]) -> list[str]:
+    """The upper-case names ``body`` assigns."""
+    names = []
+    for node in body:
+        targets = node.targets if isinstance(node, ast.Assign) else []
+        if isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets = [node.target]
+        names += [t.id for t in targets if isinstance(t, ast.Name) and t.id.lstrip("_").isupper()]
+    return names
+
+
+def _value(name: str) -> object:
+    """The value of ``module.NAME`` or ``module.Class.NAME`` below ``evehap``."""
+    module, _, rest = name.partition(".")
+    parts = rest.split(".")
+    package = ROOT / "evehap"
+    while parts and (package / module.replace(".", "/") / f"{parts[0]}.py").exists():
+        module = f"{module}.{parts.pop(0)}"
+    value: object = importlib.import_module(f"evehap.{module}")
+    for part in parts:
+        value = getattr(value, part)
+    return value
+
+
 def _numeric_constants() -> list[str]:
-    """Every module-level constant of the evehap package whose value is a number or a
-    tuple of numbers, as ``module.NAME`` below ``evehap``."""
+    """Every module-level or class constant of the evehap package whose value is a
+    number or a tuple of numbers, as ``module.NAME`` or ``module.Class.NAME`` below
+    ``evehap``."""
     found = []
     package = ROOT / "evehap"
     for path in sorted(package.rglob("*.py")):
         module = ".".join(path.relative_to(package).with_suffix("").parts)
-        for node in ast.parse(path.read_text()).body:
-            targets = node.targets if isinstance(node, ast.Assign) else []
-            if isinstance(node, ast.AnnAssign) and node.value is not None:
-                targets = [node.target]
-            for target in targets:
-                if not isinstance(target, ast.Name) or not target.id.lstrip("_").isupper():
-                    continue
-                value = getattr(importlib.import_module(f"evehap.{module}"), target.id)
-                if _is_number(value):
-                    found.append(f"{module}.{target.id}")
+        body = ast.parse(path.read_text()).body
+        names = [f"{module}.{name}" for name in _constant_names(body)]
+        for node in body:
+            if isinstance(node, ast.ClassDef):
+                names += [f"{module}.{node.name}.{n}" for n in _constant_names(node.body)]
+        found += [name for name in names if _is_number(_value(name))]
     return found
 
 
@@ -196,6 +220,5 @@ def test_no_listed_constant_is_gone() -> None:
 @pytest.mark.parametrize("name", sorted(THRESHOLDS))
 def test_the_thresholds_section_gives_the_value_the_program_uses(name: str) -> None:
     value, text = THRESHOLDS[name]
-    module, attribute = name.rsplit(".", 1)
-    assert getattr(importlib.import_module(f"evehap.{module}"), attribute) == value
+    assert _value(name) == value
     assert text in SECTION, f"{name} = {value}: no {text!r} in the README's Thresholds"

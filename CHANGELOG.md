@@ -186,7 +186,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   the README and `pipelines/README.md` builds a classify command that runs.
 - The README matches the program, and tests check it: every TSV column in order, every JSON key, every
   text-format line and every warning code's meaning; the simulation and real-data figures against their
-  committed results; every threshold with its value.
+  committed results; every threshold kept as a module-level or class constant, with its value
+  (values written inline and function defaults are not checked).
 - The README's "Real data" section gives the validation results (1000 Genomes, NYGC 30x, HGDP, AADR) as
   agreement with Haplogrep 3, eveHap's own FASTA calls or AADR, with n and 95% intervals.
 

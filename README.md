@@ -514,11 +514,15 @@ What the runs show:
 
 ## Thresholds
 
-Every threshold eveHap uses: those that change a call, a quality label or a warning, and
-those that decide how an input or a tree is read. Most are not options. The values come
-from simulations and measurements on the bundled trees, not from real samples.
-Not listed: how numbers are printed, exit codes, and `evehap download`'s timeouts and
-size limits. `tests/test_readme_thresholds.py` checks each value against the program.
+Every threshold eveHap keeps as a module-level or class constant: those that change a
+call, a quality label or a warning, and those that decide how an input or a tree is read.
+Most are not options. The values come from simulations and measurements on the bundled
+trees, not from real samples. Not listed: how numbers are printed, exit codes, and
+`evehap download`'s timeouts and size limits. `tests/test_readme_thresholds.py` checks
+each value against the program, and fails on a new constant until it is listed here or
+named there as not a threshold. It does not see values written inline in the code or
+given as a function's default (such as the BAM reader's mapping quality of 20), so this
+list may miss one of those.
 
 **Reading reads (BAM/CRAM)**
 
@@ -544,6 +548,7 @@ size limits. `tests/test_readme_thresholds.py` checks each value against the pro
 | Value | Meaning |
 |---|---|
 | match 2, mismatch -1, gap -10, extension -0.5 | Alignment scores against rCRS, for FASTA records and for reads across an indel region |
+| 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer is read position by position, without aligning it |
 | 16,569 ± 50 bases | A record this long is a complete genome, aligned end to end. A shorter one is a fragment: the positions beyond its ends are not observed |
 | 40 bases, 8 matching | A fragment's positions are not read from each end up to its first 40 aligned bases in a row without a gap, the first 8 of them matching rCRS (`FRAGMENT_ENDS_ONLY` when nothing is left) |
 | half the genome | When every record of a file is shorter, stderr says they look like fragments of one sample; each is still classified alone |
@@ -566,6 +571,7 @@ size limits. `tests/test_readme_thresholds.py` checks each value against the pro
 | Value | Meaning |
 |---|---|
 | 20 sites | Fewest informative tree positions that must be seen; fewer gives `NA` (`TOO_FEW_SITES`) |
+| weight 5 | The weight of a mutation the weights file does not list, in the middle of the 1 to 10 range. A tree with no weights file (a mitoLeaf tree, or an XML tree loaded without one in Python) gives every mutation this weight: unweighted |
 | 10⁻⁹ | Scores closer than this are tied |
 | 1 site | An own-branch site must be observed for a haplogroup to be reported; otherwise the call backs off to an ancestor |
 | 1 conflict, 3 supports | One site against a branch is tolerated if at least three sites support it |
