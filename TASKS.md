@@ -1099,7 +1099,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `--outdir` and `version --check-updates` fail too. Fix (decided): `--tree-type` defaults to `rcrs`; generate
   option tables from `--help`; test every documented command.
   _Progress (docs21, 2026-12-07):_ 25ccd16, f78dcc0: the commands in `classify --help` and `download --help` are tested too; `--tree-type` defaults to rcrs; `--top-n` help says it has no effect (H5).
-- [ ] **D2** README statements that do not match the program _(AI, PR, PG; reviewer-verified)_  
+- [x] **D2** README statements that do not match the program _(AI, PR, PG; reviewer-verified)_  
   "~2400 haplogroups" (6,380); the dual-strategy and 80% switch (`HIGH_COVERAGE_THRESHOLD = 0.0`);
   automatic rCRS/RSRS translation; `--damage-filter`; `--top-n`; the `evehap version` sample output; the
   project structure; requirements; install from source only; "Confidence scores" printed as a percentage.
@@ -1107,6 +1107,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   rates and a three-way verdict, and `--min-depth` / `--min-major-fraction` exist; README lines 40-48,
   136-141 and 303-307 describe none of it.
   _Progress (docs21, 2026-12-07):_ 9922de0, 9045248: README matches the program except the output-field sections, which wait for report20 (G); pipeline examples wait for wrong18's `--tree-type mitoleaf`.
+  _Progress (docs26, 2026-12-08):_ ee354de: every TSV column in order, every JSON key and text line, and QC_WARNINGS's meanings documented and tested against the program (tests/test_readme_output.py, tests/test_warning_codes_documented.py). c79430a: the pipelines refused a downloaded mitoLeaf tree (they always pass `--tree-type`, rcrs by default); they accept `tree_type` mitoleaf, the README and pipelines/README.md examples give it and download the pinned tree, and each documented Nextflow/Snakemake run's classify command is run (tests/test_pipeline_commands.py).
 - [x] **D3** The README Python API fails, and differs from the CLI when repaired _(PD, AI; reviewer-verified)_  
   `README.md:240-260` loads a path that does not exist; `Classifier(phylotree)` gives `U5b1b1a1a1` where the
   CLI gives `U5b1b1a`. Fix: one public entry point used by the CLI, README and validation (I1).
@@ -1119,11 +1120,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `evehap validate`, `--parallel`, an exception hierarchy, FASTQ input, ">90% coverage" (measured 62%).
   Mark as a historical design note or delete.
   _Progress (docs21, 2026-12-07):_ d5bcabe: SPEC.md marked as a historical design note.
-- [ ] **D6** Document expected accuracy at low depth and breadth, and every threshold _(PR)_  
+- [x] **D6** Document expected accuracy at low depth and breadth, and every threshold _(PR)_  
   From the C4 tables: what to expect at depth 1-3 and below 90% breadth.
+  _Progress (docs21, 2026-12-07):_ 12ce2a2, 9045248: simulation accuracy and every call-changing threshold documented; the real-data section waits for C3.
+  _Progress (docs26, 2026-12-08):_ 1c5897b: "Real data" gives every C3 result file as one row (n, share, Wilson interval), as agreement not accuracy, with the rsrs VCF comparison left out and why, the 7 of 2534 VCF/FASTA differences, the AADR double- vs single-stranded gap, and rerun.sh; simulation figures checked against table.txt (1x wrong 0.26%, 2% error 0.89% corrected) with 1-3x and below-90% guidance; Thresholds lists every numeric constant or names it in tests/test_readme_thresholds.py as not a threshold. tests/test_readme_accuracy.py checks each figure against its file. array24's constants are not in yet.
 
 ## E. Reference data
-  _Progress (docs21, 2026-12-07):_ 12ce2a2, 9045248: simulation accuracy and every call-changing threshold documented; the real-data section waits for C3.
 - [x] **E1** Ship the upstream notices and record provenance _(SR; reviewer-verified)_  
   Trees and weights are byte-identical to `genepi/phylotree-fu-rcrs` (commit `75fde97`) and
   `genepi/phylotree-rsrs-17` (`1b6e677`), both MIT; their copyright notice must ship and does not. Add

@@ -123,6 +123,9 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   per-sample TSV with no final newline is merged. Nextflow stages the BAM, CRAM and VCF index beside the
   input. Two inputs with one sample id are refused, not overwritten. The Snakemake SLURM profile works on
   Snakemake 8 and newer (needs `snakemake-executor-plugin-slurm`).
+- Pipelines: `tree_type` accepts `mitoleaf`. A downloaded mitoLeaf tree was refused, because the
+  pipelines pass `--tree-type rcrs` by default and a JSON tree needs `--tree-type mitoleaf`. The
+  documented runs with a downloaded tree now give it.
 
 ### Changed
 
@@ -179,8 +182,13 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   Which sites are scored, and so every call, is unchanged.
 - A tree file that is not valid names what is wrong. A node name with leading or trailing spaces, a
   control character or a format character is refused.
-- Every `evehap` command in the README runs, and a test checks it. The rest of the README is still
-  being brought in line with the program.
+- Every `evehap` command in the README runs, and a test checks it. Every Nextflow and Snakemake run in
+  the README and `pipelines/README.md` builds a classify command that runs.
+- The README matches the program, and tests check it: every TSV column in order, every JSON key, every
+  text-format line and every warning code's meaning; the simulation and real-data figures against their
+  committed results; every threshold with its value.
+- The README's "Real data" section gives the validation results (1000 Genomes, NYGC 30x, HGDP, AADR) as
+  agreement with Haplogrep 3, eveHap's own FASTA calls or AADR, with n and 95% intervals.
 
 ### Added
 
