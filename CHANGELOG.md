@@ -125,6 +125,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Changed
 
+- `MicroarrayAdapter` no longer takes the `rsid_only` keyword. Every probe is read, `i*` ones
+  included; passing `rsid_only` is a `TypeError`.
 - Pipelines classify each sample once. The per-sample JSON file is now written only with `--json` (Nextflow)
   or `json: true` (Snakemake). Both can install the matching release from bioconda (`-profile conda`,
   `--use-conda`); the docker and singularity profiles need `--container IMAGE`.
