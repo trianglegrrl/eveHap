@@ -11,8 +11,11 @@ from pathlib import Path
 import pytest
 
 from tests.external_data import EVEHAP_ROOT
+from tests.validation_source import commit_outside_git
 from validation.rescore import main as rescore
 from validation.run_validation import main as run
+
+pytestmark = pytest.mark.usefixtures(commit_outside_git.__name__)
 
 HSD = EVEHAP_ROOT / "tests" / "fixtures" / "synthetic_samples.hsd"
 

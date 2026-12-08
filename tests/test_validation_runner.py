@@ -15,8 +15,11 @@ import pytest
 from evehap import __version__
 from evehap.cli import TREE_TYPES
 from tests.external_data import EVEHAP_ROOT
+from tests.validation_source import IN_GIT_CHECKOUT, PLACEHOLDER_COMMIT, commit_outside_git
 from validation import run_validation
 from validation.run_validation import main
+
+pytestmark = pytest.mark.usefixtures(commit_outside_git.__name__)
 
 HSD = EVEHAP_ROOT / "tests" / "fixtures" / "synthetic_samples.hsd"
 EXTRA_LINE = "Extra01\t1-16569\t?\t73G\t263G\n"
@@ -103,9 +106,17 @@ def test_the_results_record_what_was_run(hsd: Path, expected: Path, tmp_path: Pa
     args = [str(hsd), "--expected", str(expected), "--expected-source", "Haplogrep 3.2.2"]
     results = _run([*args, "-o", str(output), "--tree-type", "rsrs"], output)
     run = results["provenance"]
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=EVEHAP_ROOT, capture_output=True, text=True, check=True
-    ).stdout.strip()
+    head = (
+        subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=EVEHAP_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        if IN_GIT_CHECKOUT
+        else PLACEHOLDER_COMMIT
+    )
     assert run["evehap_version"] == __version__
     assert run["source_commit"] == head
     assert run["tree"] == {
