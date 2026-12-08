@@ -34,7 +34,7 @@ from typing import Any
 from evehap import __version__
 from evehap.cli import TREE_TYPES
 from evehap.core.phylotree import Phylotree
-from validation.scoring import Outcome, score_call, summarise
+from validation.scoring import Outcome, score_call, scoring_root_child, summarise
 
 #: ``evehap classify`` options the harness sets itself
 RESERVED_OPTIONS = frozenset({"--tree", "--tree-type", "-o", "--output", "--output-format"})
@@ -143,7 +143,11 @@ def _commands(args: argparse.Namespace, extra: list[str]) -> list[list[str]]:
     ]
 
 
-def _scored(rows: list[dict], expected: dict[str, str], tree: Phylotree) -> list[dict]:
+def scored(
+    rows: list[dict], expected: dict[str, str], tree: Phylotree, root_child: str | None
+) -> list[dict]:
+    """The rows that have an expected haplogroup, each with its outcome; a row that is not
+    ``ok`` is no call."""
     keep = ("input", "sample_id", "haplogroup", "quality", "warnings", "status", "error")
     return [
         {
@@ -153,6 +157,7 @@ def _scored(rows: list[dict], expected: dict[str, str], tree: Phylotree) -> list
                 tree,
                 expected[row["sample_id"]],
                 row["haplogroup"] if row["status"] == "ok" else None,
+                root_child,
             ).value,
         }
         for row in rows
@@ -165,6 +170,7 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
     tree_path = args.tree or Path(TREE_TYPES[args.tree_type]["tree"])
     weights_path = Path(TREE_TYPES[args.tree_type]["weights"])
     tree = Phylotree.load(str(tree_path), str(weights_path))
+    root_child = scoring_root_child(tree)
     expected = read_expected(
         args.expected, args.sample_column, args.haplogroup_column, args.delimiter
     )
@@ -174,6 +180,8 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
         **_source_commit(args.source_commit),
         "tree": {"path": str(tree_path), "sha256": _sha256(tree_path)},
         "weights": {"path": str(weights_path), "sha256": _sha256(weights_path)},
+        # Ancestry is read from the branch above this node (None: the file's root)
+        "scoring_root_child": root_child,
         "expected": {
             "path": str(args.expected),
             "sha256": _sha256(args.expected),
@@ -189,7 +197,7 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
             outputs = [Path(workdir) / f"part-{i}.json" for i in range(len(commands))]
             parts = pool.map(_classify, commands, outputs)
             rows = [row for part in parts for row in part]
-    samples = _scored(rows, expected, tree)
+    samples = scored(rows, expected, tree, root_child)
     called = {row["sample_id"] for row in rows}
     return {
         "provenance": provenance,

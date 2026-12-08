@@ -39,9 +39,9 @@ def expected(tmp_path: Path) -> Path:
     path.write_text(
         "SampleID\tHaplogroup\n"
         "Africa01\tHV+73\n"  # exact
-        "Africa02\tH2a2a1\n"  # the call HV+73 is below H2a2a1: descendant
+        "Africa02\tHV\n"  # the call HV+73 is below HV: descendant
         '"Asia01"\t"HV2"\n'  # the call HV+73 is above HV2: ancestor (quoted, as Haplogrep 3 writes)
-        "Europe01\tHV+73\n"  # R0 and HV+73 are siblings: other
+        "Europe01\tU\n"  # R0 and U are on different branches of R: other
         "Extra01\tNoSuchNode\n"  # expected not in tree
         "Missing01\tH\n"  # no row for it
     )
@@ -164,3 +164,27 @@ def test_a_row_that_failed_is_no_call(tmp_path: Path, expected: Path) -> None:
     [sample] = results["samples"]
     assert (sample["status"], sample["outcome"]) == ("error", "no_call")
     assert sample["error"]
+
+
+@pytest.mark.parametrize(("tree_type", "root_child"), [("rcrs", "L0"), ("rsrs", None)])
+def test_the_results_record_where_the_tree_is_rooted_for_scoring(
+    hsd: Path, expected: Path, tmp_path: Path, tree_type: str, root_child: "str | None"
+) -> None:
+    """The rcrs file is rooted at rCRS; scoring reads ancestry from the branch above L0."""
+    output = tmp_path / "results.json"
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
+    results = _run([*args, "--tree-type", tree_type], output)
+    assert results["provenance"]["scoring_root_child"] == root_child
+
+
+def test_a_call_above_the_expected_node_on_the_rcrs_spine_is_an_ancestor(
+    hsd: Path, tmp_path: Path
+) -> None:
+    """R0 is above HV+73 in the phylogeny though the rcrs file, rooted at H2a2a1, puts HV
+    above R0: Europe01's call R0 against HV+73 is an ancestor, not another lineage."""
+    expected = tmp_path / "expected.tsv"
+    expected.write_text("SampleID\tHaplogroup\nEurope01\tHV+73\n")
+    output = tmp_path / "results.json"
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
+    [sample] = _run(args, output)["samples"]
+    assert (sample["haplogroup"], sample["outcome"]) == ("R0", "ancestor")

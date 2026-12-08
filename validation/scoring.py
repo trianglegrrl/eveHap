@@ -1,7 +1,9 @@
 """Score haplogroup calls against expected haplogroups on the tree that made them.
 
 Each call is one of: exact, an ancestor of the expected node (a less specific call), a
-descendant of it (more specific), a node on another lineage, or no call. An expected name
+descendant of it (more specific), a node on another lineage, or no call. Ancestry is read
+from the true root: the rcrs tree file is rooted at rCRS (H2a2a1), so the branches from there
+to L0 are reversed in the file; such a tree is re-rooted on the branch above L0. An expected name
 the tree does not hold cannot be placed and is counted apart, outside ``n``. Rates carry a
 95% Wilson score interval.
 """
@@ -37,18 +39,39 @@ class Outcome(Enum):
 SCORED = (Outcome.EXACT, Outcome.ANCESTOR, Outcome.DESCENDANT, Outcome.OTHER, Outcome.NO_CALL)
 
 
-def _is_ancestor(ancestor: PhyloNode, node: PhyloNode) -> bool:
-    """True when ``ancestor`` is a strict ancestor of ``node``."""
-    current = node.parent
-    while current is not None:
-        if current is ancestor:
-            return True
-        current = current.parent
-    return False
+def scoring_root_child(tree: Phylotree) -> str | None:
+    """``"L0"`` when the true root is the branch above L0 rather than the file's root: the
+    tree has no ``mtMRCA`` node and L0 is not a child of the file's root. Otherwise None."""
+    l0 = tree.get_haplogroup("L0")
+    if tree.get_haplogroup("mtMRCA") is not None or l0 is None or l0.parent is tree.root:
+        return None
+    return "L0"
 
 
-def score_call(tree: Phylotree, expected: str, called: str | None) -> Outcome:
-    """Place ``called`` against ``expected`` on ``tree``.
+def _true_path(tree: Phylotree, node: PhyloNode, root_child: str | None) -> list[PhyloNode]:
+    """Nodes from the true root down to ``node``, inclusive. With ``root_child`` the true root
+    is the branch between that node and its parent in the file."""
+    path = node.get_path_from_root()
+    if root_child is None:
+        return path
+    child = tree.get_haplogroup(root_child)
+    if child is None or child.parent is None:
+        raise ValueError(f"cannot root the tree above {root_child!r}")
+    if child in path:
+        return path[path.index(child) :]
+    above = child.parent.get_path_from_root()
+    shared = 0  # the length of the path the two share from the file's root
+    while shared < min(len(above), len(path)) and above[shared] is path[shared]:
+        shared += 1
+    # up from the child's parent to the deepest shared node, then down to ``node``
+    return [*reversed(above[shared - 1 :]), *path[shared:]]
+
+
+def score_call(
+    tree: Phylotree, expected: str, called: str | None, root_child: str | None = None
+) -> Outcome:
+    """Place ``called`` against ``expected`` on ``tree``, read from the true root (the branch
+    above ``root_child``, or the file's root when it is None; see ``scoring_root_child``).
 
     A call the tree does not hold is on another lineage. ``None``, ``""`` and ``"NA"`` are
     no call.
@@ -63,9 +86,9 @@ def score_call(tree: Phylotree, expected: str, called: str | None) -> Outcome:
         return Outcome.OTHER
     if called_node is expected_node:
         return Outcome.EXACT
-    if _is_ancestor(called_node, expected_node):
+    if called_node in _true_path(tree, expected_node, root_child):
         return Outcome.ANCESTOR
-    if _is_ancestor(expected_node, called_node):
+    if expected_node in _true_path(tree, called_node, root_child):
         return Outcome.DESCENDANT
     return Outcome.OTHER
 
