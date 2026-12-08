@@ -176,3 +176,104 @@ def test_stdout_and_a_file_written_with_o_are_byte_identical(
     to_stdout = CliRunner().invoke(main, args)
     assert to_file.exit_code == to_stdout.exit_code == 0, to_stdout.output
     assert to_stdout.stdout_bytes == output.read_bytes()
+
+
+# TASKS.md B7: the file was opened with "w" and written in place, so a failure or Ctrl-C
+# mid-write left a truncated file in place of the old one, and an existing file was
+# replaced without a word. It is now written beside the target and moved into place.
+
+
+def test_a_failed_write_leaves_the_old_file_and_no_temporary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    output = tmp_path / "out.tsv"
+    output.write_text("old results\n")
+
+    def refuse(src: str, dst: str) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("evehap.output.output_path.os.replace", refuse)
+    with pytest.raises(click.ClickException, match="No space left"):
+        write_output(str(output), "new results")
+    assert output.read_text() == "old results\n"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["out.tsv"]
+
+
+def test_a_replaced_file_keeps_its_permissions(tmp_path: Path) -> None:
+    output = tmp_path / "out.tsv"
+    output.write_text("old")
+    output.chmod(0o640)
+    write_output(str(output), "new")
+    assert output.read_text() == "new\n"
+    assert output.stat().st_mode & 0o777 == 0o640
+
+
+def test_a_new_file_gets_the_usual_permissions(tmp_path: Path) -> None:
+    umask = os.umask(0o022)
+    try:
+        write_output(str(tmp_path / "out.tsv"), "new")
+    finally:
+        os.umask(umask)
+    assert (tmp_path / "out.tsv").stat().st_mode & 0o777 == 0o644
+
+
+def test_a_symlink_is_kept_and_its_target_replaced(tmp_path: Path) -> None:
+    target = tmp_path / "out.tsv"
+    target.write_text("old")
+    link = tmp_path / "link.tsv"
+    link.symlink_to(target)
+    write_output(str(link), "new")
+    assert link.is_symlink() and target.read_text() == "new\n"
+
+
+def test_replacing_a_file_is_said(tmp_path: Path) -> None:
+    output = tmp_path / "out.tsv"
+    output.write_text("old")
+    args = ["classify", RCRS_FASTA, "--tree-type", "rcrs", "-o", str(output)]
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, result.output
+    assert f"Replaced the existing file {output}" in result.stderr
+    fresh = CliRunner().invoke(main, [*args[:-1], str(tmp_path / "new.tsv")])
+    assert "Replaced" not in fresh.stderr
+
+
+@pytest.mark.skipif(AS_ROOT, reason="root writes whatever the permissions say")
+def test_a_writable_file_in_a_read_only_directory_is_refused_before_any_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The new file is written beside the old one, so the directory must be writable."""
+    directory = tmp_path / "ro"
+    directory.mkdir()
+    output = directory / "out.tsv"
+    output.write_text("kept")
+    directory.chmod(READ_ONLY_DIRECTORY)
+    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    try:
+        result = _classify(output)
+    finally:
+        directory.chmod(0o700)
+    assert result.exit_code == USAGE_ERROR, result.output
+    assert "not writable" in result.stderr
+    assert output.read_text() == "kept"
+
+
+def test_the_temporary_file_is_synced_before_it_replaces_the_target(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without an fsync a crash after the rename can leave an empty file in place of
+    both the old and the new results (review of B7)."""
+    calls: list[str] = []
+    real_fsync, real_replace = os.fsync, os.replace
+
+    def fsync(fd: int) -> None:
+        calls.append("fsync")
+        real_fsync(fd)
+
+    def replace(src: str, dst: str) -> None:
+        calls.append("replace")
+        real_replace(src, dst)
+
+    monkeypatch.setattr("evehap.output.output_path.os.fsync", fsync)
+    monkeypatch.setattr("evehap.output.output_path.os.replace", replace)
+    write_output(str(tmp_path / "out.tsv"), "new")
+    assert calls[:2] == ["fsync", "replace"]

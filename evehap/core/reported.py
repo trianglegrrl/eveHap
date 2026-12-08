@@ -15,7 +15,7 @@ score, and the quality is at most "medium", since the best-scoring node was not 
 the number is kept below the "high" threshold too, so a filter on it agrees with the label.
 A call whose own branch is supported only at hotspot states (``HOTSPOT_BRANCHES``) is
 capped the same way.
-The formula is A17's to change, the label G1's.
+The formula is A17's to change. The label is read from the score (``quality``, G1).
 """
 
 from dataclasses import replace
@@ -32,12 +32,21 @@ from evehap.core.backoff import (
     branch_of,
     branch_outcomes,
 )
+from evehap.core.mixed_sites import LOW_DEPTH, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
 from evehap.core.profile import AlleleProfile
-from evehap.output.result import CONFIDENCE_DECIMALS, HaplogroupResult
+from evehap.output.result import (
+    CALL_ANCESTOR,
+    CALL_CALLED,
+    CONFIDENCE_DECIMALS,
+    CallEvidence,
+    HaplogroupResult,
+)
 
-#: Score thresholds of the quality label (unchanged; G1 replaces the label)
+#: Score thresholds of the quality label. The score is not a probability and these are not
+#: calibrated (a calibrated posterior is TASKS.md H2): they are fixed, documented cut-offs
+#: on the printed score, so that quality never says more or less than the score (G1)
 HIGH_QUALITY_SCORE = 0.9
 MEDIUM_QUALITY_SCORE = 0.7
 QUALITY_ORDER = ("low", "medium", "high")
@@ -80,8 +89,8 @@ NO_SUPPORTED_NODE = "NO_SUPPORTED_NODE"
 #: below it, and so capped as a backed-off call is (TASKS.md A26, ``_partly_shown_root``)
 ROOT_PARTLY_SHOWN = "ROOT_PARTLY_SHOWN"
 
-#: Mean read depth below which LOW_DEPTH is raised; coverage below which LOW_COVERAGE is
-LOW_DEPTH = 10
+#: Coverage below which LOW_COVERAGE is raised (LOW_DEPTH's threshold is
+#: ``evehap.core.mixed_sites.LOW_DEPTH``)
 LOW_COVERAGE = 0.5
 
 
@@ -96,6 +105,36 @@ def own_branch_evidence(
     """Evidence on the branch from ``name``'s parent to ``name`` (the root's branch is its
     difference from rCRS), as the back-off judged it."""
     return branch_evidence(*branch_of(tree, parents, expected, name), carries, weak)
+
+
+def path_evidence(
+    tree: Phylotree,
+    parents: Mapping[str, Optional[str]],
+    name: str,
+    expected: ExpectedStates,
+    carries: Carries,
+    weak: Optional[Weak] = None,
+) -> BranchEvidence:
+    """Evidence on the path from the root down to ``name``: the states ``name`` differs
+    from the root at, net of changes reverted on the way (a back mutation), judged as a
+    branch from the root to ``name`` is. For the root itself, its own branch."""
+    root, parent = name, parents[name]
+    while parent is not None:
+        root, parent = parent, parents[parent]
+    if root == name:
+        return own_branch_evidence(tree, parents, name, expected, carries, weak)
+    states = expected(tree.nodes[name]), expected(tree.nodes[root])
+    return branch_evidence(*states, carries, weak)
+
+
+def call_evidence(path: BranchEvidence, own: BranchEvidence) -> CallEvidence:
+    """The row's CallEvidence from the path's and the own branch's evidence."""
+
+    def counts(evidence: BranchEvidence) -> Tuple[int, int, int, int]:
+        observed = evidence.support + evidence.conflict
+        return observed + evidence.unobserved, observed, evidence.support, evidence.conflict
+
+    return CallEvidence(*counts(path), *counts(own))
 
 
 def supported_only_at_hotspots(
@@ -145,7 +184,10 @@ def coverage_adjusted(score: float, coverage_fraction: float) -> float:
 
 
 def quality(confidence: float) -> str:
-    """The quality label of a coverage-adjusted confidence."""
+    """The quality label of a coverage-adjusted score: "high" at HIGH_QUALITY_SCORE or
+    more, "medium" at MEDIUM_QUALITY_SCORE or more, else "low". A capped call (backed
+    off, a root partly shown, support only at hotspots) has its score capped at
+    BACKED_OFF_MAX_CONFIDENCE, below "high", so its label is this function's too."""
     if confidence >= HIGH_QUALITY_SCORE:
         return "high"
     if confidence >= MEDIUM_QUALITY_SCORE:
@@ -162,6 +204,7 @@ def placed_result(
     own: BranchEvidence,
     carries: Carries,
     hotspots_only: bool = False,
+    path: Optional[BranchEvidence] = None,
 ) -> HaplogroupResult:
     """The result for a sample placed at ``placement.node`` (which must not be None).
 
@@ -175,6 +218,7 @@ def placed_result(
         carries: Whether the sample carries a state, as it was scored
         hotspots_only: Whether the node's own branch is supported only at hotspot states
             (``supported_only_at_hotspots``): capped as a backed-off call is
+        path: The reported node's ``path_evidence``; None leaves the row without evidence
     """
     node = placement.node
     if node is None:
@@ -206,6 +250,9 @@ def placed_result(
         extra_mutations=described.extra,
         backed_off_from=_backed_off_from(placement, called) if backed_off else None,
         best_haplogroups=list(placement.tied) if backed_off else [],
+        call_status=CALL_ANCESTOR if backed_off else CALL_CALLED,
+        evidence=None if path is None else call_evidence(path, own),
+        tied_nodes=len(placement.tied),
     )
 
 
@@ -241,7 +288,7 @@ def unplaced_result(profile: AlleleProfile, placement: Placement) -> HaplogroupR
     warnings = [*base.warnings, *profile.input_warnings]
     root = placement.stopped_at
     if root is None:
-        return replace(base, warnings=warnings)
+        return replace(base, warnings=warnings, tied_nodes=len(placement.tied))
     started = next((name for name in (placement.start, placement.best) if name != root), None)
     return replace(
         base,
@@ -249,6 +296,7 @@ def unplaced_result(profile: AlleleProfile, placement: Placement) -> HaplogroupR
         backed_off_from=started,
         backed_off_to=root,
         best_haplogroups=list(placement.tied),
+        tied_nodes=len(placement.tied),
     )
 
 
@@ -310,7 +358,8 @@ def _carried(mutation: Mutation, carries: Carries) -> Optional[bool]:
 
 def _warnings(profile: AlleleProfile) -> List[str]:
     """QC warnings from the input: its own, low coverage, low depth, and heteroplasmy
-    or an ambiguity code (the profile's ``mixed_site_warning``)."""
+    or an ambiguity code (the profile's ``mixed_site_warning``; for reads only sites deep
+    enough to be heteroplasmy, ``evehap.core.mixed_sites``)."""
     warnings = list(profile.input_warnings)
     # An unknown coverage is not a low one
     coverage = profile.reported_coverage()
@@ -319,9 +368,6 @@ def _warnings(profile: AlleleProfile) -> List[str]:
     mean_depth = profile.mean_depth()
     if mean_depth is not None and mean_depth < LOW_DEPTH:
         warnings.append("LOW_DEPTH")
-    heteroplasmic_count = len(profile.heteroplasmic_sites) + sum(
-        1 for obs in profile.observations.values() if obs.is_heteroplasmic
-    )
-    if heteroplasmic_count > 0:
+    if mixed_site_counts(profile).mixed > 0:
         warnings.append(profile.mixed_site_warning)
     return warnings

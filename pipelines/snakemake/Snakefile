@@ -11,6 +11,7 @@ Usage:
 """
 
 import os
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -25,6 +26,8 @@ TREE = config.get("tree")
 REFERENCE = config.get("reference")
 METHOD = config.get("method", "auto")
 DAMAGE_FILTER = config.get("damage_filter", False)
+# A JSON result per sample is a second run of evehap, so it is asked for
+JSON = config.get("json", False)
 
 # Validate parameters
 if TREE_TYPE not in ("rcrs", "rsrs"):
@@ -45,15 +48,35 @@ To download the mitoLeaf tree (6400+ haplogroups):
 
 # Discover input files
 INPUT_EXTENSIONS = [".bam", ".cram", ".vcf", ".vcf.gz", ".fasta", ".fa"]
-SAMPLES = {}
 
+
+def sample_id_of(path):
+    """The file name without its extension and without a trailing .chrM, .chrMT or .MT."""
+    name = path.name
+    for ext in sorted(INPUT_EXTENSIONS, key=len, reverse=True):
+        if name.endswith(ext):
+            name = name[: -len(ext)]
+            break
+    for suffix in (".chrMT", ".chrM", ".MT"):
+        if name.endswith(suffix):
+            name = name[: -len(suffix)]
+            break
+    return name
+
+
+FILES_BY_ID = {}
 for ext in INPUT_EXTENSIONS:
-    for f in Path(INPUT_DIR).glob(f"*{ext}"):
-        sample_id = f.stem
-        # Remove common suffixes
-        for suffix in [".chrM", ".chrMT", ".MT", ".vcf"]:
-            sample_id = sample_id.replace(suffix, "")
-        SAMPLES[sample_id] = str(f)
+    for f in sorted(Path(INPUT_DIR).glob(f"*{ext}")):
+        FILES_BY_ID.setdefault(sample_id_of(f), set()).add(str(f))
+
+# Two inputs with one sample id would write one result file twice: refuse them
+CLASHES = {k: sorted(v) for k, v in FILES_BY_ID.items() if len(v) > 1}
+if CLASHES:
+    lines = "\n".join(f"  {k}: {', '.join(v)}" for k, v in sorted(CLASHES.items()))
+    print(f"ERROR: more than one input has the same sample id:\n{lines}", file=sys.stderr)
+    sys.exit(1)
+
+SAMPLES = {k: next(iter(v)) for k, v in FILES_BY_ID.items()}
 
 if not SAMPLES:
     print(f"""
@@ -89,10 +112,17 @@ def get_evehap_opts(wildcards=None, extra=""):
     return " ".join(opts)
 
 
+# A sample is one of the discovered ids: a dotted id, or a path, cannot match another rule's
+# output, and a target no input makes is "no rule", not a KeyError
+wildcard_constraints:
+    sample="|".join(re.escape(s) for s in SAMPLES),
+
+
 # Target rule
 rule all:
     input:
         expand(f"{OUTDIR}/{{sample}}.haplogroup.tsv", sample=SAMPLES.keys()),
+        expand(f"{OUTDIR}/{{sample}}.haplogroup.json", sample=SAMPLES.keys()) if JSON else [],
         f"{OUTDIR}/all_haplogroups.tsv",
         f"{OUTDIR}/summary.txt"
 
@@ -102,16 +132,34 @@ rule classify:
     input:
         lambda wildcards: SAMPLES[wildcards.sample]
     output:
-        tsv = f"{OUTDIR}/{{sample}}.haplogroup.tsv",
-        json = f"{OUTDIR}/{{sample}}.haplogroup.json"
+        tsv = f"{OUTDIR}/{{sample}}.haplogroup.tsv"
     params:
         opts = get_evehap_opts()
     log:
         f"{OUTDIR}/logs/{{sample}}.classify.log"
+    conda:
+        "envs/evehap.yaml"
     shell:
         """
         evehap classify {params.opts} --output-format tsv -o {output.tsv:q} -- {input:q} 2> {log:q}
-        evehap classify {params.opts} --output-format json -o {output.json:q} -- {input:q} 2>> {log:q}
+        """
+
+
+# The JSON result, only for json: true
+rule classify_json:
+    input:
+        lambda wildcards: SAMPLES[wildcards.sample]
+    output:
+        json = f"{OUTDIR}/{{sample}}.haplogroup.json"
+    params:
+        opts = get_evehap_opts()
+    log:
+        f"{OUTDIR}/logs/{{sample}}.classify_json.log"
+    conda:
+        "envs/evehap.yaml"
+    shell:
+        """
+        evehap classify {params.opts} --output-format json -o {output.json:q} -- {input:q} 2> {log:q}
         """
 
 
@@ -123,6 +171,8 @@ rule damage:
         f"{OUTDIR}/damage/{{sample}}.damage.txt"
     log:
         f"{OUTDIR}/logs/{{sample}}.damage.log"
+    conda:
+        "envs/evehap.yaml"
     shell:
         """
         evehap damage -- {input:q} > {output:q} 2> {log:q}

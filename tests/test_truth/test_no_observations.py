@@ -10,11 +10,14 @@ from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.output.result import QC_WARNINGS
-from tests.truth.cli import TSV_COLUMNS, classify
+from tests.truth.cli import classify
 from tests.truth.writers import RCRS_LENGTH, VcfRecord, write_fasta, write_vcf
 
 # 5 is rCRS C; no PhyloTree mutation sits there
 UNINFORMATIVE_POSITION = 5
+
+#: Columns of a TSV row, pinned here so a dropped or added column is noticed
+TSV_COLUMN_COUNT = 33
 
 
 def _all_n_fasta(tmp_path: Path) -> Path:
@@ -58,10 +61,10 @@ def test_input_with_no_observation_gives_the_na_row(tmp_path, write, warning):
     run = classify([write(tmp_path)], "rcrs")
     assert run.exit_code == 0, run.stderr
     assert len(run.rows) == 1
-    assert len(run.stdout.splitlines()[1].split("\t")) == len(TSV_COLUMNS)
+    assert len(run.stdout.splitlines()[1].split("\t")) == TSV_COLUMN_COUNT
     row = run.rows[0]
     assert (row.haplogroup, row.quality, row.method) == ("NA", "low", "none")
-    assert float(row.confidence) == 0.0
+    assert float(row.score) == 0.0
     assert row.warnings == warning
 
 

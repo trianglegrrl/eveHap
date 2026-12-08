@@ -30,6 +30,7 @@ from typing import Dict, List, Tuple
 
 import pysam
 
+from evehap.adapters.alignments import is_counted_base
 from evehap.core.damage import (
     ANCIENT_EXCESS,
     DEFAULT_MAX_READS,
@@ -139,7 +140,7 @@ class _FitCounts:
         last = len(seq) - 1
         ends = [(self.rows[lib], only[read.is_reverse]) for lib, only in _LIBRARY_ONLY.items()]
         for qpos, rpos in read.get_aligned_pairs(matches_only=True):
-            if rpos >= len(reference):
+            if rpos >= len(reference) or not is_counted_base(read, qpos):
                 continue
             ref, base = reference[rpos], seq[qpos].upper()
             for rows, end in ends:
@@ -176,7 +177,7 @@ def measure_libraries(
 
     Raises:
         FileNotFoundError: If the file does not exist
-        ValueError: If there is no rCRS mtDNA contig, or ``library``'s model measured
+        InputError: If there is no rCRS mtDNA contig, or ``library``'s model measured
             nothing
     """
     counts = {library: DamageCounts(library) for library in LIBRARY_TYPES}
@@ -197,7 +198,7 @@ def fit_library(bam_path: str, *, max_reads: int = DEFAULT_MAX_READS) -> Library
     Raises:
         FileNotFoundError: If the file does not exist
         OSError: If pysam cannot open or read it (unreadable, truncated)
-        ValueError: If it holds no alignments, has no rCRS mtDNA contig, or cannot be
+        InputError: If it holds no alignments, has no rCRS mtDNA contig, or cannot be
             decoded
     """
     fit = _FitCounts()

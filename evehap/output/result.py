@@ -10,6 +10,7 @@ from decimal import ROUND_FLOOR, Decimal, localcontext
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 from evehap.core.unprintable import is_unprintable
+from evehap.output.provenance import PROVENANCE_COLUMNS, Provenance
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageStats
@@ -23,9 +24,18 @@ AMBIGUOUS_BASE = "AMBIGUOUS_BASE"
 
 # QC warning codes and messages
 QC_WARNINGS = {
-    "LOW_COVERAGE": "Coverage below 50% - reduced confidence",
-    "LOW_DEPTH": "Mean depth below 10x - may have errors",
-    HETEROPLASMY: "Heteroplasmic positions detected",
+    "LOW_COVERAGE": "Coverage below 50% - the score is scaled down",
+    "LOW_DEPTH": (
+        "Mean read depth over the observed positions below 10x - single reads may be "
+        "errors; low_depth_positions counts the positions read by fewer than 10 reads"
+    ),
+    HETEROPLASMY: (
+        "Sites where the reads disagree or a genotype has two alleles: a site not called "
+        "was left out of classification, a called one with a minor allele was scored on "
+        "its major allele. For reads, only sites at least 10 reads deep with at least 3 "
+        "reads of the minor allele count (mixed_sites; shallower sites not called are "
+        "unresolved_mixed_sites)"
+    ),
     AMBIGUOUS_BASE: (
         "Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence "
         "were left out of classification"
@@ -63,6 +73,14 @@ QC_WARNINGS = {
     "HSD_SKIPPED_POLYS": (
         "HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped"
     ),
+    "POOLED_SAMPLES": (
+        "The BAM/CRAM read groups name several samples: their reads were classified "
+        "together as one, named after the file"
+    ),
+    "ARRAY_SKIPPED_ROWS": (
+        "Array rows on the mtDNA chromosome whose position is not a number or lies outside "
+        "1-16569 were skipped (stderr says how many)"
+    ),
     "TOO_FEW_SITES": "Too few informative tree positions observed - no haplogroup called",
     "ROOT_ASSUMED": (
         "The tree has no node equal to the RSRS, so it was rooted at its top node; "
@@ -87,7 +105,7 @@ QC_WARNINGS = {
     ),
     "ROOT_PARTLY_SHOWN": (
         "The call is the root, but only some of the sites that confirm it (sites of the "
-        "branches just below it that their descendants keep) were observed: its confidence "
+        "branches just below it that their descendants keep) were observed: its score "
         "and quality are capped below high, as for a backed-off call"
     ),
     "NO_SUPPORTED_NODE": (
@@ -126,6 +144,48 @@ NO_CALL = "NA"
 STATUS_OK = "ok"
 STATUS_ERROR = "error"
 
+# What kind of call a row is (TASKS.md G2): a best-scoring node, an ancestor the back-off
+# settled on (BACKED_OFF), or no haplogroup
+CALL_CALLED = "called"
+CALL_ANCESTOR = "resolved_to_ancestor"
+CALL_NO_CALL = "no_call"
+
+
+@dataclass(frozen=True)
+class CallEvidence:
+    """The states that define a call, and how the sample bears on them (TASKS.md G2).
+
+    The path is what the call differs from the root at, net of changes reverted on the
+    way (back mutations); the branch is the call's own (the states it changes from its
+    parent). A state is supporting when observed as the
+    call expects, conflicting when observed otherwise; a damage-like observation against
+    it on few reads counts as not observed, as the back-off counts it.
+    """
+
+    path_sites: int
+    path_observed: int
+    path_supporting: int
+    path_conflicting: int
+    branch_sites: int
+    branch_observed: int
+    branch_supporting: int
+    branch_conflicting: int
+
+
+#: The evidence fields of a row, in TSV order: CallEvidence's, then ``tied_nodes``
+EVIDENCE_FIELDS = (
+    "path_sites",
+    "path_observed",
+    "path_supporting",
+    "path_conflicting",
+    "branch_sites",
+    "branch_observed",
+    "branch_supporting",
+    "branch_conflicting",
+    "tied_nodes",
+)
+
+
 # Text and TSV shown for a coverage that was not measured (only a variant-only VCF)
 UNKNOWN_COVERAGE_TEXT = "unknown (variant-only VCF)"
 UNKNOWN_COVERAGE_TSV = ""
@@ -138,8 +198,11 @@ class HaplogroupResult:
     Attributes:
         sample_id: Sample identifier
         haplogroup: Best haplogroup assignment
-        confidence: Confidence score (0.0-1.0)
-        quality: Quality level ('high', 'medium', 'low')
+        confidence: The call's score in [0, 1], printed as ``score`` (JSON also keeps it as
+            ``confidence``). A similarity, not a probability: how well the sample matches
+            the call, scaled down for low coverage (``evehap.core.reported``)
+        quality: 'high', 'medium' or 'low', read from the printed score by fixed
+            thresholds (``evehap.core.reported.quality``)
         expected_mutations: Mutations expected for haplogroup
         found_mutations: Mutations found in sample
         missing_mutations: Expected but not found
@@ -171,6 +234,17 @@ class HaplogroupResult:
         input: The input file the row came from, as given on the command line
         tree: The tree used: ``rcrs``, ``rsrs``, or a custom tree's path as given on the
             command line (TASKS.md D1); set on failed rows too
+        mixed_sites: Sites behind HETEROPLASMY or AMBIGUOUS_BASE
+            (``evehap.core.mixed_sites``); None on a failed row
+        unresolved_mixed_sites: Read sites left out of scoring as mixed, too shallow or
+            with too few minor-allele reads to be heteroplasmy; None on a failed row
+        low_depth_positions: Observed positions read by fewer reads than LOW_DEPTH's
+            threshold; None without read depth
+        call_status: CALL_CALLED, CALL_ANCESTOR or CALL_NO_CALL; empty when not known
+            (a failed row, or a result built by hand)
+        evidence: The called node's CallEvidence; None for a no-call
+        tied_nodes: Nodes tied for the best score; None when no node was scored
+        provenance: What the run was made with (TASKS.md G5); set on failed rows too
     """
 
     sample_id: str = ""
@@ -200,6 +274,13 @@ class HaplogroupResult:
     error: Optional[str] = None
     input: Optional[str] = None
     tree: Optional[str] = None
+    mixed_sites: Optional[int] = None
+    unresolved_mixed_sites: Optional[int] = None
+    low_depth_positions: Optional[int] = None
+    call_status: str = ""
+    evidence: Optional[CallEvidence] = None
+    tied_nodes: Optional[int] = None
+    provenance: Optional[Provenance] = None
 
     @classmethod
     def failed(cls, sample_id: str, error: str) -> "HaplogroupResult":
@@ -231,6 +312,7 @@ class HaplogroupResult:
             method="none",
             coverage_fraction=coverage_fraction,
             warnings=[warning],
+            call_status=CALL_NO_CALL,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -251,8 +333,12 @@ class HaplogroupResult:
                 "sample_id": self.sample_id or None,
                 "status": self.status,
                 "error": self.error,
+                "provenance": self._provenance_dict(),
             }
         return self._ok_dict()
+
+    def _provenance_dict(self) -> Optional[Dict[str, Optional[str]]]:
+        return None if self.provenance is None else self.provenance.to_dict()
 
     def _ok_dict(self) -> Dict[str, Any]:
         """The dictionary of a classified row."""
@@ -260,6 +346,8 @@ class HaplogroupResult:
             "input": self.input,
             "sample_id": self.sample_id,
             "haplogroup": self.haplogroup,
+            "score": float(format_confidence(self.confidence)),
+            # The same number under its 0.x name, kept for readers of older output
             "confidence": float(format_confidence(self.confidence)),
             "quality": self.quality,
             "method": self.method,
@@ -279,7 +367,21 @@ class HaplogroupResult:
             "damage_masked_bases": self.damage_masked_bases,
             "status": self.status,
             "error": self.error,
+            "mixed_sites": self.mixed_sites,
+            "unresolved_mixed_sites": self.unresolved_mixed_sites,
+            "low_depth_positions": self.low_depth_positions,
+            "call_status": self.call_status or None,
+            **self._evidence_values(),
+            "provenance": self._provenance_dict(),
         }
+
+    def _evidence_values(self) -> Dict[str, Optional[int]]:
+        """EVIDENCE_FIELDS and their values (None where there is no evidence)."""
+        values: Dict[str, Optional[int]] = dict.fromkeys(EVIDENCE_FIELDS)
+        if self.evidence is not None:
+            values.update(vars(self.evidence))
+        values["tied_nodes"] = self.tied_nodes
+        return values
 
     def to_tsv_row(self) -> str:
         """Convert to TSV row string.
@@ -288,10 +390,10 @@ class HaplogroupResult:
             Tab-separated values string; a failed row has only ``input``, ``sample_id``
             (empty when the whole file failed), ``tree``, ``status`` and ``error`` filled. Every
             field is one line without tabs (``one_line``; ``as_typed_line`` for
-            AS_TYPED_COLUMNS)
+            AS_TYPED_COLUMNS), and one a spreadsheet would run is quoted (``not_a_formula``)
         """
         return "\t".join(
-            as_typed_line(field) if column in AS_TYPED_COLUMNS else one_line(field)
+            not_a_formula(as_typed_line(field) if column in AS_TYPED_COLUMNS else one_line(field))
             for column, field in zip(TSV_COLUMNS, self._tsv_fields(), strict=True)
         )
 
@@ -305,6 +407,7 @@ class HaplogroupResult:
                 "tree": self.tree or "",
                 "status": self.status,
                 "error": self.error or "",
+                **self._provenance_fields(),
             }
             return list({**fields, **failed}.values())
         return [
@@ -324,7 +427,20 @@ class HaplogroupResult:
             ";".join(self.warnings) if self.warnings else "",
             self.status,
             "",
+            _count(self.mixed_sites),
+            _count(self.unresolved_mixed_sites),
+            _count(self.low_depth_positions),
+            "true" if self.damage_filtered else "false",
+            _count(self.damage_masked_bases),
+            self.call_status,
+            *(_count(value) for value in self._evidence_values().values()),
+            *self._provenance_fields().values(),
         ]
+
+    def _provenance_fields(self) -> Dict[str, str]:
+        """PROVENANCE_COLUMNS and their TSV values: empty without a provenance."""
+        values = self._provenance_dict() or {}
+        return {name: values.get(name) or "" for name in PROVENANCE_COLUMNS}
 
     @staticmethod
     def tsv_header() -> str:
@@ -337,12 +453,13 @@ class HaplogroupResult:
 
 
 # TSV columns, in order; ``status`` and ``error`` were added last (TASKS.md B6), ``input``
-# first (B3, B6), ``tree`` after ``method`` (D1)
+# first (B3, B6), ``tree`` after ``method`` (D1), ``score`` was ``confidence`` (G1); the columns after ``error`` were added
+# after it (G2, G4, G5, G12), so that a reader counting columns keeps working
 TSV_COLUMNS = (
     "input",
     "sample_id",
     "haplogroup",
-    "confidence",
+    "score",
     "quality",
     "coverage",
     "depth",
@@ -351,6 +468,14 @@ TSV_COLUMNS = (
     "warnings",
     "status",
     "error",
+    "mixed_sites",
+    "unresolved_mixed_sites",
+    "low_depth_positions",
+    "damage_filtered",
+    "damage_masked_bases",
+    "call_status",
+    *EVIDENCE_FIELDS,
+    *PROVENANCE_COLUMNS,
 )
 
 
@@ -407,6 +532,32 @@ def as_typed_line(text: Optional[str]) -> str:
     return printable(_LINE_BREAK_OR_TAB.sub(" ", text or ""))
 
 
+#: First characters that make a spreadsheet run a cell as a formula, whatever follows
+FORMULA_STARTS = ("=", "@", "\t", "\r")
+#: First characters that start a formula only when what follows is one: a cell starting
+#: with them is quoted only if it is not a plain number and holds FORMULA_CHARACTERS
+SIGN_STARTS = ("+", "-")
+FORMULA_CHARACTERS = frozenset("(!|=@")
+_PLAIN_NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
+
+
+def not_a_formula(field: str) -> str:
+    """``field`` for TSV with a ``'`` before it if a spreadsheet would run it as a formula
+    (TASKS.md G7): it starts with FORMULA_STARTS (``=1+1``, ``@SUM(A1)``), or with ``+`` or
+    ``-`` and is not a plain number but holds a FORMULA_CHARACTERS (``+cmd|'/C calc'!A0``).
+    ``-1``, ``-x`` and ``+ctrl`` are kept as they are, so joins on a sample id still match.
+    JSON and text print every field as it is."""
+    if field.startswith(FORMULA_STARTS):
+        return f"'{field}"
+    if (
+        field.startswith(SIGN_STARTS)
+        and not _PLAIN_NUMBER.fullmatch(field)
+        and FORMULA_CHARACTERS & set(field)
+    ):
+        return f"'{field}"
+    return field
+
+
 def one_line(text: Optional[str]) -> str:
     """``text`` for a TSV field or a text line: tabs and line breaks become spaces, and
     a byte that is not UTF-8 is written out (``printable``)."""
@@ -436,6 +587,11 @@ def format_depth(mean_depth: float) -> str:
     with localcontext() as context:
         context.prec = DEPTH_DIGITS
         return str(Decimal(repr(mean_depth)).quantize(step, rounding=ROUND_FLOOR))
+
+
+def _count(value: Optional[int]) -> str:
+    """A count for TSV: empty when there is none."""
+    return "" if value is None else str(value)
 
 
 def _number(value: Optional[float], formatter: Callable[[float], str]) -> Optional[float]:
@@ -479,6 +635,13 @@ def backoff_text_lines(result: HaplogroupResult) -> List[str]:
         )
         lines.append(f"  Back-off stopped at: {as_typed_line(result.backed_off_to)} ({reason})")
     return lines
+
+
+def damage_text(result: HaplogroupResult) -> Optional[str]:
+    """Text output's line on the read-level damage filter, when it ran (TASKS.md G12)."""
+    if not result.damage_filtered:
+        return None
+    return f"  Damage filter: {result.damage_masked_bases or 0:,} terminal read bases ignored"
 
 
 def format_confidence(confidence: float) -> str:

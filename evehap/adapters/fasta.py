@@ -18,6 +18,7 @@ from typing import (
     NamedTuple,
     Optional,
     Set,
+    TextIO,
     Tuple,
 )
 
@@ -34,8 +35,9 @@ from evehap.adapters.fasta_placement import (
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.adapters.vcf import GZIP_MAGIC
 from evehap.core.indels import right_align_insertion
-from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
+from evehap.core.profile import INSERTED_BASES, MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 from evehap.output.result import AMBIGUOUS_BASE
 
 if TYPE_CHECKING:
@@ -66,6 +68,14 @@ IUPAC_CODES: Dict[str, str] = {
 
 # Characters an aligned FASTA uses for a gap
 ALIGNMENT_GAPS = ("-", ".")
+
+#: Most bases of one record kept while a FASTA is read (TASKS.md B5): about 600 mtDNA
+#: genomes, far above a genome padded with a megabase of N (still read), far below a
+#: nuclear chromosome (46 Mb and up) given by mistake, whose bases are then not held
+MAX_RECORD_BASES = 10_000_000
+#: Characters read at a time from a FASTA line, so that a record on one unwrapped line
+#: is held a piece at a time
+READ_CHUNK = 64 * 1024
 
 # A file whose records are all shorter than this share of the genome looks like the
 # fragments of one sample (TASKS.md B4); each is still classified as its own sample
@@ -535,7 +545,7 @@ class FASTAAdapter(InputAdapter):
         """
         sequences = self._parse_fasta(self.reference_path)
         if not sequences:
-            raise ValueError(f"No sequences found in reference: {self.reference_path}")
+            raise InputError(f"No sequences found in reference: {self.reference_path}")
 
         # Return first sequence
         return list(sequences.values())[0]
@@ -551,7 +561,7 @@ class FASTAAdapter(InputAdapter):
         """
         sequences = self._parse_fasta(file_path)
         if not sequences:
-            raise ValueError(f"No sequences found in: {file_path}")
+            raise InputError(f"No sequences found in: {file_path}")
 
         # Get sequence by index
         sample_ids = list(sequences.keys())
@@ -582,7 +592,7 @@ class FASTAAdapter(InputAdapter):
         """
         for record in _records(file_path):
             if record.error is not None:
-                raise ValueError(f"{file_path}: record {record.id!r}: {record.error}")
+                raise InputError(f"{file_path}: record {record.id!r}: {record.error}")
             yield record.id, record.sequence
 
     def list_sequences(self, file_path: str) -> list:
@@ -623,28 +633,63 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
         if probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC:
             path = Path(file_path)
             plain = path.with_name(f"{path.name.split('.')[0] or 'sample'}-decompressed.fasta")
-            raise ValueError(
+            raise InputError(
                 f"{file_path} is gzip-compressed: decompress it (gunzip -c "
                 f"{shlex.quote(file_path)} > {shlex.quote(str(plain))}) and classify the "
                 "decompressed file"
             )
     record: Optional[FastaRecord] = None
     parts: List[str] = []
+    length = 0
     with open(file_path, encoding="utf-8", errors="surrogateescape") as handle:
-        for number, raw in enumerate(handle, start=1):
-            line = raw.strip()
-            if line.startswith(">"):
+        for number, line_start, piece in _pieces(handle):
+            if line_start and piece.lstrip().startswith(">"):
                 if record is not None:
                     yield record._replace(sequence="".join(parts))
-                header = line[1:].split()
+                header = piece.strip()[1:].split()
                 record = FastaRecord(_readable(header[0]) if header else "unknown", "", None)
-                parts = []
-            elif line and record is not None:
-                parts.append(line)
-            if record is not None and record.error is None and _undecoded(line):
-                record = record._replace(error=f"line {number}: {_undecoded(line)}")
+                parts, length = [], 0
+                bases = ""
+            else:
+                bases = "".join(piece.split())
+            if bases and record is not None and length <= MAX_RECORD_BASES:
+                parts.append(bases)
+                length += len(bases)
+                if length > MAX_RECORD_BASES:  # its bases are dropped, not held
+                    parts = []
+                    record = record._replace(error=_too_long())
+            if record is not None and record.error is None and _undecoded(piece):
+                record = record._replace(error=f"line {number}: {_undecoded(piece)}")
     if record is not None:
         yield record._replace(sequence="".join(parts))
+
+
+def _pieces(handle: TextIO) -> Iterator[Tuple[int, bool, str]]:
+    """The file's lines as pieces of at most READ_CHUNK characters, so that one long
+    unwrapped line is never held whole (TASKS.md B5): each with its line number and
+    whether it starts its line. A header line is given whole up to READ_CHUNK; the rest
+    of a longer header is skipped (only its first word is the id)."""
+    number, line_start, in_header = 1, True, False
+    while True:
+        piece = handle.readline(READ_CHUNK)
+        if not piece:
+            return
+        if line_start:
+            in_header = piece.lstrip().startswith(">")
+            yield number, True, piece
+        elif not in_header:
+            yield number, False, piece
+        line_start = piece.endswith("\n")
+        number += line_start
+
+
+def _too_long() -> str:
+    """Why a record over MAX_RECORD_BASES is not read."""
+    return (
+        f"the record has more than {MAX_RECORD_BASES:,} bases; an mtDNA genome has "
+        f"{MTDNA_LENGTH:,}: it is not an mtDNA sequence (a nuclear chromosome or a whole "
+        "genome?), and was not read"
+    )
 
 
 def _has_bases(sequence: str) -> bool:

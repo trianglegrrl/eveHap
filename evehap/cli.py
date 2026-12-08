@@ -5,30 +5,40 @@ Provides a simple CLI for haplogroup classification from various input formats.
 
 import json
 import sys
+import warnings
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 
 import click
 
 from evehap import __version__
+from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.base import InputAdapter
+from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.classifier import Classifier, check_method
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.library_fit import measure_libraries
-from evehap.core.phylotree import Phylotree
+from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
+from evehap.core.weights import BUNDLED_TREE_WEIGHTS
+from evehap.debug import DEBUG_OPTION, DebugGroup, echo_traceback
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     DOWNLOAD_RESOURCES,
     check_for_updates,
     download,
     get_resource_path,
+    pinned_mismatch,
 )
+from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
+from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
+    FILE_ERRORS,
     LIBRARY_MISMATCH,
     SINGLE_SAMPLE_FORMATS,
     Run,
@@ -39,14 +49,17 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     not_a_file,
     refuse_sample_id,
 )
+from evehap.notice import bundled_sources
 from evehap.output import damage_report
 from evehap.output.output_path import check_output_path, write_output
+from evehap.output.provenance import Provenance, reference_name, run_provenance
 from evehap.output.result import (
     STATUS_ERROR,
     HaplogroupResult,
     as_typed_line,
     backoff_text_lines,
     coverage_text,
+    damage_text,
     finite_json,
     format_confidence,
     format_depth,
@@ -62,13 +75,14 @@ DATA_DIR = PACKAGE_DIR / "data"
 TREE_TYPES: Dict[str, Dict[str, Union[Path, str]]] = {
     "rcrs": {
         "tree": DATA_DIR / "phylotree" / "tree-rcrs.xml",
-        "weights": DATA_DIR / "phylotree" / "weights-rcrs.txt",
+        # Each bundled tree's weights file is named once, in evehap.core.weights
+        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rcrs.xml"],
         "reference": _BUNDLED_RCRS,
         "description": "rCRS-rooted phylotree (matches Haplogrep3 default)",
     },
     "rsrs": {
         "tree": DATA_DIR / "phylotree" / "tree-rsrs.xml",
-        "weights": DATA_DIR / "phylotree" / "weights-rsrs.txt",
+        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rsrs.xml"],
         "reference": _BUNDLED_RCRS,
         "description": "RSRS-rooted phylotree (for ancient DNA studies)",
     },
@@ -83,14 +97,24 @@ DEFAULT_WEIGHTS: Path = Path(TREE_TYPES["rsrs"]["weights"])
 #: The bundled tree used without --tree-type (TASKS.md D1, owner decision 2026-12-02)
 DEFAULT_TREE_TYPE = "rcrs"
 
+#: The --tree-type of a mitoLeaf JSON tree (TASKS.md A9): not bundled, so it needs
+#: --tree, a .json file (``evehap download`` fetches it); scored without weights, because
+#: the bundled weights belong to the bundled trees. A .json --tree without --tree-type is
+#: read as this type; with rcrs or rsrs it is refused, as is any other file with this type
+MITOLEAF_TREE_TYPE = "mitoleaf"
+
+#: Tree file suffixes ``info`` reads as trees, and the format each names
+TREE_SUFFIXES = {".xml": "PhyloTree XML", ".json": "mitoLeaf JSON"}
+
 #: Added to the error of a tree that is not JSON and cannot be read
 TREE_FORMATS_HINT = "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
 
-#: What reading an XML tree for ``info`` raises for a file that is not one: load_xml
-#: says what is wrong as a ValueError (not XML, another root, a bad name or poly); a
-#: KeyError or OSError from a file it cannot otherwise read; RecursionError from nodes
-#: nested deeper than Python's recursion goes
-TREE_INFO_ERRORS = (ValueError, KeyError, OSError, RecursionError)
+#: What loading a tree (``classify``, ``info``) raises for a file that is not one:
+#: the loaders say what is wrong as a TreeError, an InputError (not XML or JSON, another
+#: root or shape, a bad name or poly); an OSError from a file they cannot read, a
+#: UnicodeDecodeError from a weights file that is not text; RecursionError from nodes
+#: nested deeper than Python's recursion goes. A plain ValueError is a bug (B10)
+TREE_INFO_ERRORS = (InputError, UnicodeDecodeError, OSError, RecursionError)
 #: What ``info`` says of a tree nested deeper than Python's recursion goes
 TOO_DEEP = "the tree is nested too deeply to read"
 
@@ -106,6 +130,9 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
 
       - rcrs (the default): rCRS-rooted tree (matches Haplogrep3, for modern DNA)
       - rsrs: RSRS-rooted tree (for ancient DNA and population genetics studies)
+      - mitoleaf: the mitoLeaf tree, given with --tree (download it with evehap
+        download); scored without weights. A .json --tree is read as mitoleaf
+        when --tree-type is not given
 
     Examples:
 
@@ -124,16 +151,30 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
     Every sample of every input has a row. A row's status is ok when the sample was
     classified (an NA call included) and error when the input or sample could not be read
     or classified; its error field says why. Its tree field names the tree used: rcrs,
-    rsrs, or the --tree path as given. In an HSD file a line starting with # is a
+    rsrs, or the --tree path as given.
+
+    A row's score (JSON also keeps it as confidence) is in [0, 1] and is not a
+    probability: it is how well the sample matches the call (the Kulczynski similarity,
+    or for a call backed off to an ancestor the share of its own branch's observed sites
+    seen as expected), scaled down below 50% coverage. quality is read from the printed
+    score: high at 0.9 or more, medium at 0.7 or more, low below. A call backed off to an
+    ancestor, a root partly shown, or a call resting only on hotspot sites is at most
+    0.899 and medium. call_status and the path_ and branch_ counts say what the call
+    rests on. coverage is the share of the 16,569 rCRS positions the input gives a base
+    or deletion for (empty for a VCF, which does not say).
+
+    In an HSD file a line starting with # is a
     comment, so a sample id must not start with #.
 
     \b
     Exit codes:
       0    every input and sample classified (an NA call is classified)
-      1    at least one input or sample could not be read or classified
+      1    at least one input or sample could not be read or classified, or an
+           unexpected error (evehap --debug classify ... prints its traceback)
       2    usage error
       3    the tree or the reference cannot be found or read
       130  interrupted
+      141  the output pipe was closed early (as by | head)
 """
 
 
@@ -146,15 +187,21 @@ def _validate_method(ctx: click.Context, param: click.Parameter, value: str) -> 
     return value
 
 
-@click.group()
+@click.group(cls=DebugGroup)
 @click.version_option(version=__version__)
-def main() -> None:
+@click.option(
+    DEBUG_OPTION,
+    "debug",
+    is_flag=True,
+    help="Print the traceback of every error (an input that cannot be read, a tree that "
+    "cannot be loaded, an unexpected error) as well as its message",
+)
+def main(debug: bool) -> None:
     """eveHap - Universal mtDNA haplogroup classifier.
 
     Classify mitochondrial DNA haplogroups from various input formats
     including BAM, VCF, FASTA, HSD, and consumer genotyping files.
     """
-    pass
 
 
 @main.command(help=CLASSIFY_HELP)
@@ -163,15 +210,16 @@ def main() -> None:
     "--tree-type",
     default=DEFAULT_TREE_TYPE,
     show_default=True,
-    type=click.Choice(["rcrs", "rsrs"]),
-    help="Bundled phylotree: rcrs (rCRS-rooted, matches Haplogrep3) or rsrs (RSRS-rooted, "
-    "for ancient DNA studies)",
+    type=click.Choice(["rcrs", "rsrs", MITOLEAF_TREE_TYPE]),
+    help="Phylotree: rcrs (rCRS-rooted, matches Haplogrep3), rsrs (RSRS-rooted, for "
+    "ancient DNA) or mitoleaf (downloaded; needs --tree)",
 )
 @click.option(
     "--format",
     "input_format",
     default="auto",
-    help="Input format (auto, bam, vcf, fasta, hsd, microarray)",
+    type=click.Choice(FORMAT_CHOICES),
+    help="Input format; auto reads a .txt, .csv or unknown extension to tell its format",
 )
 @click.option(
     "--output",
@@ -230,14 +278,16 @@ def main() -> None:
     help="BAM/CRAM only: share of the reads the commonest base needs for a call (default "
     "0.9). Below 1.0, one read disagreeing with all the others is also tolerated from 4 "
     "reads up, whatever the share; at 1.0 every read must agree. A site not called (a tie, "
-    "or more discordant reads than this allows) is reported as heteroplasmic and not scored",
+    "or more discordant reads than this allows) is not scored; it is HETEROPLASMY when at "
+    "least 10 reads deep with 3 reads of the minor allele, else counted in "
+    "unresolved_mixed_sites",
 )
 @click.option(
     "--top-n",
     type=click.IntRange(min=1),
     default=5,
     show_default=True,
-    help="Number of alternatives to report",
+    help="Currently has no effect: the list of alternatives is fixed (tracked as H5)",
 )
 @click.option(
     "--sample-id",
@@ -273,15 +323,48 @@ def classify(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
+    tree_type = _tree_type_for(tree, tree_type)
+    options = (
+        ("format", input_format),
+        ("method", "kulczynski"),  # auto is the same
+        ("damage_filter", damage_filter),
+        ("library_type", dmg_filter.library if dmg_filter is not None else None),
+        ("min_depth", bam_options.get("min_depth", DEFAULT_MIN_DEPTH)),
+        ("min_major_fraction", bam_options.get("min_major_fraction", MIN_MAJOR_ALLELE_FRACTION)),
+        ("include_filtered", include_filtered),
+    )
     try:
+        # Hashed before anything is read, so the rows name the files as they were loaded
+        # and a Ctrl-C here loses no finished row (TASKS.md G5)
+        provenance = _provenance(tree, tree_type, reference, options)
         classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
         _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
     adapter_args = (reference_path, sample_id, include_filtered, bam_options)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
-    named = [replace(row, tree=tree or tree_type) for row in run.results]
+    named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
     _write_results(run._replace(results=named), len(input_files), output, output_format, quiet)
+
+
+def _provenance(
+    tree: Optional[str],
+    tree_type: str,
+    reference: Optional[str],
+    options: Tuple[Tuple[str, object], ...],
+) -> Provenance:
+    """The run's provenance (TASKS.md G5): the files ``_load_classifier`` reads, hashed,
+    and ``options``; exit 3, as for a file that cannot be loaded, if one cannot be read."""
+    weights_path = _weights_path(tree_type)
+    shown = reference_name(reference, BUNDLED_REFERENCE)
+    tree_path = _tree_path(tree, tree_type)
+    reference_path = _reference_path(reference, tree_type)
+    try:
+        return run_provenance(tree_path, weights_path, shown, reference_path, options)
+    except OSError as e:
+        echo_traceback(e)
+        click.echo(f"Error reading {as_typed_line(str(e))}", err=True)
+        sys.exit(EXIT_REFERENCE_DATA)
 
 
 def _read_options(
@@ -315,7 +398,16 @@ def _read_options(
 
 
 def _tree_path(tree: Optional[str], tree_type: str) -> str:
-    """The --tree override, or the bundled tree for --tree-type; exit 3 if it is missing."""
+    """The --tree override, or the bundled tree for --tree-type; exit 3 if it is missing.
+
+    Raises:
+        click.UsageError: For --tree-type mitoleaf without --tree
+    """
+    if tree_type == MITOLEAF_TREE_TYPE and not tree:
+        raise click.UsageError(
+            "--tree-type mitoleaf needs --tree PATH, the mitoLeaf tree file "
+            "(evehap download fetches it)"
+        )
     if tree:
         if Path(tree).exists():
             return tree
@@ -343,7 +435,7 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
             return reference
         click.echo(f"Error: Reference file not found: {as_typed_line(reference)}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
-    reference_path = str(TREE_TYPES[tree_type]["reference"])
+    reference_path = str(TREE_TYPES.get(tree_type, TREE_TYPES[DEFAULT_TREE_TYPE])["reference"])
     if not Path(reference_path).exists():
         click.echo(
             f"Error: Bundled reference not found at {as_typed_line(reference_path)}", err=True
@@ -353,12 +445,71 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
     return reference_path
 
 
+def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
+    """The tree type a --tree file is read as: ``mitoleaf`` for a JSON file when
+    --tree-type was not given, else --tree-type.
+
+    Raises:
+        click.UsageError: For --tree-type mitoleaf with a file that is not .json, or
+            --tree-type rcrs or rsrs with a .json file
+    """
+    if not tree:
+        return tree_type
+    is_json = tree.lower().endswith(".json")
+    source = click.get_current_context().get_parameter_source("tree_type")
+    if is_json and source == click.core.ParameterSource.DEFAULT:
+        return MITOLEAF_TREE_TYPE
+    if tree_type == MITOLEAF_TREE_TYPE and not is_json:
+        raise click.UsageError(
+            "--tree-type mitoleaf reads a mitoLeaf JSON tree (a .json file); "
+            f"{as_typed_line(tree)} is not one"
+        )
+    if tree_type != MITOLEAF_TREE_TYPE and is_json:
+        raise click.UsageError(
+            f"--tree-type {tree_type} reads a PhyloTree XML tree; {as_typed_line(tree)} is a "
+            "JSON tree: give --tree-type mitoleaf, or leave --tree-type out"
+        )
+    return tree_type
+
+
+def _weights_path(tree_type: str) -> Optional[str]:
+    """The weights file a tree is scored with: the --tree-type's, for a bundled or a
+    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``). It is what
+    ``_load_classifier`` loads and ``_provenance`` hashes. Exit 3, naming
+    the file, if it is missing (a tree error's hint about tree formats does not apply)."""
+    if tree_type == MITOLEAF_TREE_TYPE:
+        return None
+    weights_path = str(TREE_TYPES[tree_type]["weights"])
+    if not Path(weights_path).is_file():
+        shown = as_typed_line(weights_path)
+        click.echo(
+            f"Error: Weights file not found: {shown} (the {tree_type} tree's weights)", err=True
+        )
+        sys.exit(EXIT_REFERENCE_DATA)
+    return weights_path
+
+
 def _tree_line(tree: Optional[str], tree_type: str) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
     --tree file with the weights it is scored with (TASKS.md D1)."""
+    if tree and tree_type == MITOLEAF_TREE_TYPE:
+        return f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, unweighted)"
     if tree:
         return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
     return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
+
+
+@contextmanager
+def _tree_warnings(tree_path: str, ignore: Tuple[type, ...] = ()) -> Iterator[None]:
+    """Say what loading ``tree_path`` warns of as one line each on stderr, naming the
+    file, in place of Python's warning format (TASKS.md B19); a warning of the ``ignore``
+    class is dropped. They follow ``-q``'s rule for the tree's own notes: always said."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        yield
+    for item in caught:
+        if not issubclass(item.category, ignore):
+            click.echo(f"Warning: {as_typed_line(f'{tree_path}: {item.message}')}", err=True)
 
 
 def _load_phylotree(
@@ -367,25 +518,51 @@ def _load_phylotree(
     """Load the tree and, unless ``quiet``, say which tree and reference are used
     (``tree_line``); exit 3 if the tree cannot be read or has no haplogroup."""
     try:
-        phylotree = Phylotree.load(tree_path, weights_path)
+        with _tree_warnings(tree_path):
+            phylotree = Phylotree.load(tree_path, weights_path)
         if len(phylotree.nodes) <= 1:
             click.echo(f"Error: the tree {as_typed_line(tree_path)} has no haplogroups", err=True)
             sys.exit(EXIT_REFERENCE_DATA)
+        _warn_if_not_pinned(tree_path)
         if not quiet:
             shown_tree = as_typed_line(Path(tree_path).name)
             click.echo(
-                f"Using phylotree: {shown_tree} ({len(phylotree.nodes)} haplogroups)", err=True
+                f"Using phylotree: {shown_tree} ({len(phylotree.nodes)} haplogroups"
+                f"{_unscored_text(phylotree)})",
+                err=True,
             )
             click.echo(f"Using reference: {as_typed_line(Path(reference_path).name)}", err=True)
             click.echo(tree_line, err=True)
-    except Exception as e:  # boundary (B10): any tree that fails to load exits 3, and the
-        # parsers raise many types for a bad file (ParseError, ValueError, KeyError); a
-        # JSON tree's shape is checked first (core/mitoleaf_json.py)
+    except TREE_INFO_ERRORS as e:  # a bad tree exits 3 (B10); the parsers say what is
+        # wrong as ValueError, a JSON tree's shape is checked first (core/mitoleaf_json.py);
+        # anything else is a bug, reported as an unexpected error (evehap.debug)
+        echo_traceback(e)
         hint = "" if tree_path.lower().endswith(".json") else f"; {TREE_FORMATS_HINT}"
         reason = as_typed_line(f"{tree_path}: {e}")
         click.echo(f"Error loading phylotree {reason}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
+
+
+def _warn_if_not_pinned(tree_path: str) -> None:
+    """Warn when a file named as ``evehap download`` names the mitoLeaf tree is not the
+    tree it pins (an older eveHap downloaded whatever the site served)."""
+    resource = DOWNLOAD_RESOURCES["mitoleaf-tree"]
+    if Path(tree_path).name != resource["filename"]:
+        return
+    stale = pinned_mismatch(Path(tree_path), resource["sha256"])
+    if stale is not None:
+        click.echo(
+            f"Warning: {as_typed_line(tree_path)} is not the pinned mitoLeaf tree ({stale}); "
+            "evehap download fetches it",
+            err=True,
+        )
+
+
+def _unscored_text(phylotree: Phylotree) -> str:
+    """``, N polys unscored`` for a tree with polys it never scores, else nothing."""
+    unscored = phylotree.unscored_poly_count()
+    return f", {unscored:,} polys unscored" if unscored else ""
 
 
 def _load_reference_sequence(reference_path: str) -> str:
@@ -396,6 +573,7 @@ def _load_reference_sequence(reference_path: str) -> str:
         with pysam.FastaFile(reference_path) as fasta:
             return str(fasta.fetch(fasta.references[0]))
     except REFERENCE_ERRORS as e:
+        echo_traceback(e)
         click.echo(f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
 
@@ -406,8 +584,8 @@ def _load_classifier(
     """The classifier for the tree and reference chosen, and the reference's path."""
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
-    weights_file = Path(TREE_TYPES[tree_type]["weights"])
-    weights_path = str(weights_file) if weights_file.exists() else None
+    # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
+    weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet)
     reference_sequence = _load_reference_sequence(reference_path)
@@ -429,7 +607,9 @@ def _write_results(
     results = run.results
     output_text = format_output(results, output_format)
     if output:
-        write_output(output, output_text)
+        replaced = write_output(output, output_text)
+        if replaced and not quiet:
+            click.echo(f"Replaced the existing file {as_typed_line(output)}", err=True)
         if not quiet:
             click.echo(f"Results written to: {as_typed_line(output)}", err=True)
     else:  # one final newline, as write_output ends a file (text had two)
@@ -500,11 +680,14 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
                 continue
             lines.append(f"  Haplogroup: {as_typed_line(r.haplogroup)}")
             lines.extend(backoff_text_lines(r))
-            lines.append(f"  Confidence: {format_confidence(r.confidence)}")
+            lines.append(f"  Score: {format_confidence(r.confidence)}")
             lines.append(f"  Quality: {r.quality}")
             lines.append(f"  Method: {r.method}")
             lines.append(tree_text)
             lines.append(f"  Coverage: {coverage_text(r.coverage_fraction)}")
+            damage_line = damage_text(r)
+            if damage_line:
+                lines.append(damage_line)
             if r.warnings:
                 lines.append(f"  Warnings: {', '.join(r.warnings)}")
             lines.append("")
@@ -524,10 +707,13 @@ def info(input_file: str, reference: Optional[str]) -> None:
     if unreadable is not None:
         click.echo(f"Error reading file: {as_typed_line(input_file)}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
-    if path.suffix.lower() == ".xml":
+    if path.suffix.lower() in TREE_SUFFIXES:
         try:
-            tree = Phylotree.load(input_file)
+            # info scores nothing: weights do not matter
+            with _tree_warnings(input_file, ignore=(UnweightedTreeWarning,)):
+                tree = Phylotree.load(input_file)
         except TREE_INFO_ERRORS as e:  # not a tree (this was a traceback)
+            echo_traceback(e)
             detail = TOO_DEEP if isinstance(e, RecursionError) else e
             reason = as_typed_line(f"{input_file}: {detail}")
             click.echo(f"Error reading file: {reason}; {TREE_FORMATS_HINT}", err=True)
@@ -548,7 +734,9 @@ def info(input_file: str, reference: Optional[str]) -> None:
         shown = " (the lines below describe the first; classify reads every sample)"
         click.echo(f"Samples: {samples}{shown if samples > 1 else ''}")
         click.echo(f"Sample ID: {as_typed_line(profile.sample_id)}")
-        click.echo(f"Positions covered: {len(profile.covered_positions):,}")
+        # A variant-only VCF's records are not the positions it covers (TASKS.md G7)
+        covered = "Positions covered" if profile.coverage_is_measured else "Positions with a record"
+        click.echo(f"{covered}: {len(profile.covered_positions):,}")
         click.echo(f"Coverage: {coverage_text(profile.reported_coverage())}")
 
         mean_depth = profile.mean_depth()
@@ -559,8 +747,11 @@ def info(input_file: str, reference: Optional[str]) -> None:
         variants = profile.get_variants()
         click.echo(f"Variants from reference: {len(variants)}")
 
-    except Exception as e:  # boundary (B10), as classify's per-file catch: any file that
-        # fails to read exits 1 with its reason, not a traceback
+    except BrokenPipeError:  # stdout closed (| head): the group ends quietly, exit 141
+        raise
+    except FILE_ERRORS as e:  # a file that cannot be read exits 1 with its reason (B10);
+        # anything else is a bug, reported as an unexpected error (evehap.debug)
+        echo_traceback(e)
         click.echo(f"Error reading file: {as_typed_line(str(e))}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
 
@@ -570,15 +761,15 @@ def _first_profile(adapter: InputAdapter, input_file: str) -> AlleleProfile:
     (``info`` dropped a VCF depth that is not one without a word).
 
     Raises:
-        ValueError: If the file has no sample, or the first cannot be read (its error)
+        InputError: If the file has no sample, or the first cannot be read (its error)
     """
     first = next(iter(adapter.extract_profiles(input_file)), None)
     if first is None:
-        raise ValueError(f"{input_file}: no sample to show")
+        raise InputError(f"{input_file}: no sample to show")
     for note in first.notes:
         click.echo(f"  Warning: {as_typed_line(note)}", err=True)
     if first.profile is None:
-        raise ValueError(first.error)
+        raise InputError(first.error)
     return first.profile
 
 
@@ -593,16 +784,17 @@ def _sample_count(adapter: Any, fmt: str, input_file: str) -> int:
 
 
 def _tree_info(path: Path, tree: Phylotree) -> None:
-    """Print a PhyloTree XML file's metadata (``tree``, read from ``path``): size, root,
-    polys and their oddities."""
+    """Print a tree file's metadata (``tree``, read from ``path``): size, root, polys and
+    their oddities, among them the polys never scored."""
     root = tree.polarity.root if tree.polarity else ""
     names = {rcrs_sequence(): "rCRS", rsrs_root_sequence(): "RSRS"}
     click.echo(f"File: {as_typed_line(path.name)}")
-    click.echo("Format: PhyloTree XML")
+    click.echo(f"Format: {TREE_SUFFIXES[path.suffix.lower()]}")
     click.echo(f"Haplogroups: {len(tree.nodes) - 1:,}")
     click.echo(f"Root: {names.get(root, 'given sequence')}")
     counts = ", ".join(f"{kind} {n:,}" for kind, n in sorted(tree.poly_counts().items()))
     click.echo(f"Polys: {counts}")
+    click.echo(f"Unscored polys: {tree.unscored_poly_count():,}")
     unresolved = tree.unresolved_back_mutations
     click.echo(f"Back mutations with nothing to revert: {len(unresolved)}")
     for haplogroup, notation in unresolved:
@@ -646,7 +838,8 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
         click.echo(f"Library: {library_type}")
     try:
         stats, fit = measure_libraries(bam_file, library=library_type)
-    except (OSError, ValueError) as e:
+    except (OSError, InputError) as e:
+        echo_traceback(e)
         click.echo(f"Error: could not estimate damage: {as_typed_line(str(e))}", err=True)
         sys.exit(1)
     if output_format == "json":
@@ -686,6 +879,12 @@ def version() -> None:
         click.echo(f"    ✓ --reference rcrs  ({BUNDLED_REFERENCE.name}, {size_kb:.1f} KB)")
     else:
         click.echo("    ✗ --reference rcrs  (not found)")
+
+    click.echo("\n  Sources (full notices: evehap/data/NOTICE):")
+    for source in bundled_sources():
+        click.echo(
+            f"    Source: {source.file}  {source.source}  ({source.short_commit}; {source.short_licence})"
+        )
 
     click.echo("\nDownloadable resources:")
     for name, info in DOWNLOAD_RESOURCES.items():

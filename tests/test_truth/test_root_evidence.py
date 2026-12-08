@@ -51,7 +51,7 @@ def test_full_range_hsd_with_only_a_private_variant_is_rcrs(tmp_path, tree_type)
     path.write_text("s\t1-16569\t?\t16519C\n")
     rows = classify([path], tree_type).rows
     assert [(row.haplogroup, row.quality) for row in rows] == [(RCRS_NODE, "high")]
-    assert rows[0].confidence == "1.000"
+    assert rows[0].score == "1.000"
     assert rows[0].warnings == "HOTSPOT_VARIANT"
 
 
@@ -62,7 +62,7 @@ def test_reference_reads_over_a_few_hundred_bases_are_not_a_high_call(tmp_path, 
     rows = classify([path], tree_type).rows
     assert len(rows) == 1
     assert rows[0].quality != "high", rows[0]
-    assert float(rows[0].confidence) < 0.5, rows[0]
+    assert float(rows[0].score) < 0.5, rows[0]
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
@@ -71,7 +71,7 @@ def test_full_coverage_rcrs_is_h2a2a1_with_full_confidence(tmp_path, tree_type):
     fasta = DATA_DIR / "reference" / "rCRS.fasta"
     for path in (fasta, bam):
         rows = classify([path], tree_type).rows
-        assert [(r.haplogroup, r.confidence, r.quality) for r in rows] == [
+        assert [(r.haplogroup, r.score, r.quality) for r in rows] == [
             (RCRS_NODE, "1.000", "high")
         ], path.name
 
@@ -102,7 +102,7 @@ def test_root_score_is_the_covered_informative_weight_seen_as_reference(tmp_path
     """Scored, like any node, only where the sample was observed: one informative position
     seen as rCRS is full agreement; the other seen derived halves it."""
     tree = _two_node_tree(tmp_path)
-    scorer = KulczynskiScorer(tree, weights_path=str(tmp_path / "none.txt"))
+    scorer = KulczynskiScorer(tree)  # a custom tree loaded without weights is unweighted
     profile = AlleleProfile("s", "FASTA")
     _observe(profile, 73, "A", "A")
     assert scorer.score(profile, tree.nodes["H2a2a1"]) == pytest.approx(1.0)

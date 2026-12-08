@@ -98,14 +98,15 @@ def test_tsv_rows_carry_status_and_error(tmp_path: Path) -> None:
     good, bad = _good_hsd(tmp_path), _unreadable_vcf(tmp_path)
     lines = _run(str(good), str(bad), output_format="tsv").stdout.splitlines()
     header = lines[0].split("\t")
-    assert header[-2:] == ["status", "error"]
+    # Columns added since (TASKS.md G2, G4, G12) come after them
+    assert header[header.index("status") :][:2] == ["status", "error"]
     rows = [dict(zip(header, line.split("\t"), strict=True)) for line in lines[1:]]
     assert [(r["input"], r["sample_id"], r["status"]) for r in rows] == [
         (str(good), "s1", "ok"),
         (str(bad), "", "error"),
     ]
     assert rows[0]["error"] == "" and str(bad) in rows[1]["error"]
-    assert rows[1]["haplogroup"] == rows[1]["confidence"] == ""
+    assert rows[1]["haplogroup"] == rows[1]["score"] == ""
 
 
 def test_text_marks_the_failed_row(tmp_path: Path) -> None:

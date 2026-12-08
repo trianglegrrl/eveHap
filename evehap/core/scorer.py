@@ -48,7 +48,12 @@ class KulczynskiScorer:
             phylotree: Phylotree reference
             reference: Optional reference sequence (rCRS) for filling missing positions.
                       If provided, missing positions will be assumed to match reference.
-            weights_path: Optional path to weights file. If None, uses bundled default.
+            weights_path: Weights file to score with instead of the tree's own
+                (``Phylotree.weights_path``). With neither, every mutation weighs the
+                same (TASKS.md A17).
+
+        Raises:
+            FileNotFoundError: If the weights file does not exist
         """
         self.phylotree = phylotree
         self.reference = reference
@@ -57,7 +62,9 @@ class KulczynskiScorer:
         self._ordered: Dict[str, Tuple[Tuple[int, str], ...]] = {}
         self._informative: Optional[Set[Tuple[int, str]]] = None
         self._informative_ordered: Tuple[Tuple[int, str], ...] = ()
-        self.weights = load_mutation_weights(weights_path)
+        if weights_path is None:
+            weights_path = phylotree.weights_path
+        self.weights = {} if weights_path is None else load_mutation_weights(weights_path)
 
     def _get_mutation_weight(self, position: int, derived: str) -> float:
         """Get weight for a mutation.
@@ -117,21 +124,13 @@ class KulczynskiScorer:
         """(position, state) pairs that some haplogroup expects.
 
         A sample variant counts towards the sample's weight only if it is one of these.
-        For a replayed tree they come from the nodes' expected states, so an RSRS root
-        state that differs from rCRS is informative; for the mitoLeaf JSON tree
-        (TASKS.md A9) they are the tree's mutations, as before.
+        They come from the nodes' replayed expected states, so an RSRS root state that
+        differs from rCRS is informative.
         """
         if self._informative is None:
-            if self.phylotree.replays_paths:
-                informative: Set[Tuple[int, str]] = set()
-                for node in self.phylotree.nodes.values():
-                    informative |= self._get_expected_positions(node)
-            else:
-                informative = {
-                    (m.position, m.derived)
-                    for mutations in self.phylotree.mutations.values()
-                    for m in mutations
-                }
+            informative: Set[Tuple[int, str]] = set()
+            for node in self.phylotree.nodes.values():
+                informative |= self._get_expected_positions(node)
             self._informative = informative
             self._informative_ordered = tuple(sorted(informative))
         return self._informative
@@ -205,6 +204,11 @@ class KulczynskiScorer:
     def expected_states(self, node: PhyloNode) -> Set[Tuple[int, str]]:
         """The node's expected (position, state key) pairs."""
         return self._get_expected_positions(node)
+
+    def sequence_states(self, node: PhyloNode) -> Set[Tuple[int, str]]:
+        """The node's (position, state key) pairs that spell its sequence
+        (``Phylotree.sequence_mutations``), for comparing sequences, not for scoring."""
+        return {(m.position, m.state_key) for m in self.phylotree.sequence_mutations(node)}
 
     def carries(self, profile: AlleleProfile, pos: int, key: str) -> Optional[bool]:
         """Whether the profile carries a state; None if it does not show the position."""

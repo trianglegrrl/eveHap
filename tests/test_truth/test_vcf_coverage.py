@@ -61,7 +61,7 @@ def test_calls_and_confidence_are_unchanged_and_coverage_is_unknown(
     tmp_path, tree_type, node, gap, expected
 ):
     row = classify([_vcf(tmp_path, tree_type, node, gap)], tree_type).rows[0]
-    assert (row.haplogroup, row.confidence, row.method) == expected
+    assert (row.haplogroup, row.score, row.method) == expected
     assert row.coverage == ""
     assert "LOW_COVERAGE" not in row.warnings.split(";")
 

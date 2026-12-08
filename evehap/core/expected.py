@@ -32,6 +32,7 @@ from evehap.core.indels import (
     wrap_position,
 )
 from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
+from evehap.errors import TreeError
 
 PositionStacks = Dict[int, List[Mutation]]
 InsertionSlots = Dict[Tuple[int, int], Mutation]
@@ -118,7 +119,7 @@ def _against_reference(stacks: PositionStacks, polarity: Polarity) -> Dict[int, 
     states = {m.position: m for m in polarity.root_differences}
     for position, stack in stacks.items():
         if position > len(polarity.reference):
-            raise ValueError(f"tree position {position} is beyond the reference sequence")
+            raise TreeError(f"tree position {position} is beyond the reference sequence")
         ref = polarity.reference[position - 1]
         if stack:
             state = stack[-1]
@@ -155,6 +156,32 @@ def replay_path(
         states = _right_aligned_deletions(_against_reference(stacks, polarity), polarity.reference)
         inserted = _right_aligned_insertions(insertions, polarity.reference)
     return tuple(sorted(list(states.values()) + inserted, key=lambda m: m.position))
+
+
+def replay_sequence(path_mutations: Iterable[Mutation], polarity: Polarity) -> Tuple[Mutation, ...]:
+    """``replay_path``'s states with each insertion moved along rCRS only up to the node's
+    own states, never past one: states that spell the node's sequence.
+
+    ``replay_path`` moves an insertion along rCRS whatever the node's substitutions, as a
+    sample's is moved (``AlleleProfile.add_insertion``), so both sides share one key. Past
+    one of the node's own states the key spells another sequence: L2b3a*2's 15944.1C with
+    15945T (TTTTT C T C) is keyed 15946.1C with 15945T (TTTTT T C C). These states are for
+    comparing sequences (``evehap.core.tree_spellings``), not keys (TASKS.md A21).
+    """
+    stacks, insertions = _replay(path_mutations)
+    states = _right_aligned_deletions(_against_reference(stacks, polarity), polarity.reference)
+    unchanged = _unchanged_reference(states, polarity.reference)
+    inserted = _right_aligned_insertions(insertions, unchanged)
+    return tuple(sorted(list(states.values()) + inserted, key=lambda m: m.position))
+
+
+def _unchanged_reference(states: Dict[int, Mutation], reference: str) -> str:
+    """``reference`` with ``-`` at every position ``states`` changes, which no inserted
+    base matches: an insertion moved along it stops before the node's own states."""
+    bases = list(reference)
+    for position in states:
+        bases[position - 1] = DELETED
+    return "".join(bases)
 
 
 def _right_aligned_deletions(states: Dict[int, Mutation], reference: str) -> Dict[int, Mutation]:
@@ -211,18 +238,3 @@ def _right_aligned_insertions(insertions: InsertionSlots, reference: str) -> Lis
             )
         )
     return result
-
-
-def union_of_path(path_mutations: Iterable[Mutation]) -> Tuple[Mutation, ...]:
-    """The pre-replay reading, kept for the mitoLeaf JSON tree until TASKS.md A9.
-
-    Every forward mutation on the path is expected, once per (position, derived); a
-    back mutation removes the entry (position, its ancestral allele), as before.
-    """
-    seen: Dict[Tuple[int, str], Mutation] = {}
-    for mutation in path_mutations:
-        if not mutation.is_backmutation:
-            seen.setdefault((mutation.position, mutation.derived), mutation)
-        else:
-            seen.pop((mutation.position, mutation.ancestral), None)
-    return tuple(seen.values())

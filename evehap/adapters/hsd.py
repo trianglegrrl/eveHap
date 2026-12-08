@@ -19,6 +19,7 @@ from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 from evehap.output.result import AMBIGUOUS_BASE
 
 if TYPE_CHECKING:
@@ -104,7 +105,7 @@ def parse_polymorphism(poly_str: str) -> Tuple[int, Optional[str], Optional[str]
         start_pos = int(match.group(1))
         return start_pos, None, None, "deletion"
 
-    raise ValueError(f"Cannot parse polymorphism: {poly_str}")
+    raise InputError(f"Cannot parse polymorphism: {poly_str}")
 
 
 #: Range column values that say nothing about which positions were observed
@@ -137,11 +138,11 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
     for segment in (part for part in segments if part):
         match = RANGE_PATTERN.match(segment)
         if match is None:
-            raise ValueError(f"Cannot read HSD range {text!r}: segment {segment!r}")
+            raise InputError(f"Cannot read HSD range {text!r}: segment {segment!r}")
         start = int(match.group(1))
         end = int(match.group(2)) if match.group(2) else start
         if not (1 <= start <= MTDNA_LENGTH and 1 <= end <= MTDNA_LENGTH):
-            raise ValueError(f"HSD range {text!r} is outside 1-{MTDNA_LENGTH}")
+            raise InputError(f"HSD range {text!r} is outside 1-{MTDNA_LENGTH}")
         if start <= end:
             positions.update(range(start, end + 1))
         else:
@@ -160,7 +161,7 @@ def _refuse_lost_dash(text: str, part: str) -> None:
     first, second = lost_dash.group(1), lost_dash.group(2)
     if not all(1 <= int(position) <= MTDNA_LENGTH for position in (first, second)):
         return
-    raise ValueError(
+    raise InputError(
         f"Cannot read HSD range {text!r}: two positions joined by a space or comma may be "
         f"a range that lost its '-'; write {first}-{second} for a range or "
         f"{first}{POSITION_SEPARATOR}{second} for two positions"
@@ -175,11 +176,11 @@ def deleted_positions(poly_str: str) -> range:
     """
     match = DELETE_PATTERN.match(poly_str.strip())
     if match is None:
-        raise ValueError(f"Not a deletion: {poly_str}")
+        raise InputError(f"Not a deletion: {poly_str}")
     start = int(match.group(1))
     end = int(match.group(2)) if match.group(2) else start
     if end < start:
-        raise ValueError(f"Deletion range ends before it starts: {poly_str}")
+        raise InputError(f"Deletion range ends before it starts: {poly_str}")
     return range(start, end + 1)
 
 
@@ -191,7 +192,7 @@ def insertion_index(poly_str: str) -> int:
     """
     match = INSERT_PATTERN.match(poly_str.strip())
     if match is None:
-        raise ValueError(f"Not an insertion: {poly_str}")
+        raise InputError(f"Not an insertion: {poly_str}")
     return int(match.group(2))
 
 
@@ -223,7 +224,7 @@ def _unreadable_positions(polymorphisms: List[str]) -> Set[int]:
         try:
             parse_polymorphism(token)
             continue
-        except ValueError:
+        except InputError:
             pass
         match = NAMED_SPAN.search(token)
         if match is not None:
@@ -403,7 +404,7 @@ class HSDAdapter(InputAdapter):
         samples_data = self._parse_hsd(file_path)
 
         if not samples_data:
-            raise ValueError(f"No samples found in HSD file: {file_path}")
+            raise InputError(f"No samples found in HSD file: {file_path}")
 
         # Select target sample
         sample_id = sample_id if sample_id is not None else self.sample_id
@@ -412,7 +413,7 @@ class HSDAdapter(InputAdapter):
         else:
             if sample_id not in samples_data:
                 available = list(samples_data.keys())[:5]
-                raise ValueError(
+                raise InputError(
                     f"Sample '{sample_id}' not found in HSD. Available: {available}..."
                 )
             target_id = sample_id
@@ -453,7 +454,7 @@ class HSDAdapter(InputAdapter):
             ValueError: If the line has no range column, or its range cannot be read
         """
         if sample_data.get("columns", MIN_HSD_COLUMNS) < MIN_HSD_COLUMNS:
-            raise ValueError(
+            raise InputError(
                 "the line has no tab-separated range column after the id: not an HSD line"
             )
         observed_range = parse_range(sample_data["range"])
@@ -512,7 +513,7 @@ class HSDAdapter(InputAdapter):
         for poly in polymorphisms:
             try:
                 pos, ref, alt, ptype = parse_polymorphism(poly)
-            except ValueError:
+            except InputError:
                 skipped += 1
                 continue
             span = deleted_positions(poly) if ptype == "deletion" else range(pos, pos + 1)

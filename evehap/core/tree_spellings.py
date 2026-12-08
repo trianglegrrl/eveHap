@@ -59,16 +59,21 @@ class Combination:
 
 @dataclass(frozen=True)
 class Cluster:
-    """Reference positions ``first..last`` and the tree's combinations there, by the local
-    sequence each gives; a sequence two combinations give is left out (ambiguous)."""
+    """Reference positions ``first..last``, the tree's combinations there (in its keys),
+    and each by the local sequence it gives; a sequence two combinations give is left out
+    (ambiguous)."""
 
     first: int
     last: int
     spellings: Mapping[str, Combination]
+    combinations: FrozenSet[Combination] = frozenset()
 
 
 def tree_clusters(
-    node_states: Iterable[Iterable[State]], reference: str, reach: int = CLUSTER_REACH
+    node_states: Iterable[Iterable[State]],
+    reference: str,
+    reach: int = CLUSTER_REACH,
+    sequence_states: Optional[Iterable[Iterable[State]]] = None,
 ) -> Tuple[Cluster, ...]:
     """The clusters of the tree's events and the combinations its nodes carry in each.
 
@@ -76,15 +81,26 @@ def tree_clusters(
         node_states: Each node's expected (position, state key) pairs against ``reference``
         reference: The sequence samples are read against (rCRS)
         reach: CLUSTER_REACH
+        sequence_states: Each node's states that spell its sequence, in the order of
+            ``node_states`` (``Phylotree.sequence_mutations``). They differ from the keys
+            only where the tree keys an insertion past the node's own state (L2b3a*2,
+            TASKS.md A21); a combination's sequence is read from them. Default: the keys.
     """
     nodes = [frozenset(states) for states in node_states]
-    positions = sorted({position for states in nodes for position, _ in states})
-    events = frozenset().union(*(_indels(states) for states in nodes))
+    spelled = nodes if sequence_states is None else [frozenset(s) for s in sequence_states]
+    both = nodes + spelled
+    positions = sorted({position for states in both for position, _ in states})
+    events = frozenset().union(*(_indels(states) for states in both))
     footprints = sorted({_footprint(event, reference) for event in events})
     windows = _cluster_windows(positions, footprints, reach)
-    combinations = _combinations(nodes, windows)
+    combinations = _combinations(list(zip(nodes, spelled, strict=True)), windows)
     return tuple(
-        Cluster(first, last, _spellings(first, last, combinations[(first, last)], reference))
+        Cluster(
+            first,
+            last,
+            _spellings(first, last, combinations[(first, last)], reference),
+            frozenset(keyed for keyed, _ in combinations[(first, last)]),
+        )
         for first, last in windows
     )
 
@@ -135,23 +151,37 @@ def _cluster_windows(
 
 
 def _combinations(
-    nodes: List[FrozenSet[State]], windows: List[Tuple[int, int]]
-) -> Dict[Tuple[int, int], Set[Combination]]:
-    """The distinct combinations the nodes carry in each window (one with nothing
-    included: the reference). A node whose states there cannot be read as one sequence
-    (two alleles at a position, insertion indices with a gap) adds none."""
+    nodes: List[Tuple[FrozenSet[State], FrozenSet[State]]], windows: List[Tuple[int, int]]
+) -> Dict[Tuple[int, int], Set[Tuple[Combination, Combination]]]:
+    """The distinct (keyed, spelled) combination pairs the nodes carry in each window (one
+    with nothing included: the reference), from each node's keys and the states that
+    spell its sequence. A node whose states there cannot be read as one sequence (two
+    alleles at a position, insertion indices with a gap) adds none."""
     window_of = {p: w for w in windows for p in range(w[0], w[1] + 1)}
-    found: Dict[Tuple[int, int], Set[Combination]] = {w: {Combination((), ())} for w in windows}
-    for states in nodes:
-        local: Dict[Tuple[int, int], List[State]] = {}
-        for position, key in states:
-            if position in window_of:
-                local.setdefault(window_of[position], []).append((position, key))
-        for window, window_states in local.items():
-            combination = _combination(window_states)
-            if combination is not None:
-                found[window].add(combination)
+    empty = Combination((), ())
+    found: Dict[Tuple[int, int], Set[Tuple[Combination, Combination]]] = {
+        w: {(empty, empty)} for w in windows
+    }
+    for keys, spelled in nodes:
+        local_keys = _by_window(keys, window_of)
+        local_spelled = _by_window(spelled, window_of)
+        for window in local_keys.keys() | local_spelled.keys():
+            keyed = _combination(local_keys.get(window, []))
+            spelling = _combination(local_spelled.get(window, []))
+            if keyed is not None and spelling is not None:
+                found[window].add((keyed, spelling))
     return found
+
+
+def _by_window(
+    states: FrozenSet[State], window_of: Mapping[int, Tuple[int, int]]
+) -> Dict[Tuple[int, int], List[State]]:
+    """``states`` grouped by the window each falls in; states outside every window left out."""
+    local: Dict[Tuple[int, int], List[State]] = {}
+    for position, key in states:
+        if position in window_of:
+            local.setdefault(window_of[position], []).append((position, key))
+    return local
 
 
 def _combination(states: List[State]) -> Optional[Combination]:
@@ -180,16 +210,17 @@ def _combination(states: List[State]) -> Optional[Combination]:
 
 
 def _spellings(
-    first: int, last: int, combinations: Set[Combination], reference: str
+    first: int, last: int, combinations: Set[Tuple[Combination, Combination]], reference: str
 ) -> Mapping[str, Combination]:
-    """Each combination by the local sequence it gives, without the ambiguous ones."""
-    by_sequence: Dict[str, List[Combination]] = {}
-    for combination in combinations:
+    """Each keyed combination by the local sequence its spelled twin gives, without the
+    ambiguous ones (a sequence two keyed combinations give)."""
+    by_sequence: Dict[str, Set[Combination]] = {}
+    for keyed, spelled in combinations:
         sequence = _local_sequence(
-            first, last, dict(combination.alleles), dict(combination.insertions), reference
+            first, last, dict(spelled.alleles), dict(spelled.insertions), reference
         )
-        by_sequence.setdefault(sequence, []).append(combination)
-    return MappingProxyType({s: c[0] for s, c in by_sequence.items() if len(c) == 1})
+        by_sequence.setdefault(sequence, set()).add(keyed)
+    return MappingProxyType({s: next(iter(c)) for s, c in by_sequence.items() if len(c) == 1})
 
 
 def _local_sequence(
@@ -223,6 +254,10 @@ def read_in_tree_notation(
         if shown is None:
             continue
         sequence, current = shown
+        # A sample already in one of the tree's keyed combinations keeps it: a key may
+        # spell another node's sequence (L2b3a*2's 15945T + 15946.1C spells L2b3a's)
+        if current in cluster.combinations:
+            continue
         combination = cluster.spellings.get(sequence)
         if combination is None or combination == current:
             continue

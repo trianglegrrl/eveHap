@@ -9,10 +9,13 @@ from pathlib import Path
 
 import pysam
 
+from evehap.adapters.contigs import MTDNA_CONTIGS
 from tests.truth.haplotype import Haplotype, rcrs_sequence
 
 CONTIG = "chrM"
 RCRS_LENGTH = 16569
+#: Length given to a contig that is not the mtDNA (GRCh38 chr1)
+NUCLEAR_CONTIG_LENGTH = 248_956_422
 
 
 @dataclass(frozen=True)
@@ -114,7 +117,10 @@ def haplotype_records(hap: Haplotype, genotype: str = "1") -> tuple[VcfRecord, .
 
 def _vcf_header(sample_ids: Sequence[str], contigs: Sequence[str]) -> str:
     lines = ["##fileformat=VCFv4.2"]
-    lines += [f"##contig=<ID={c},length={RCRS_LENGTH}>" for c in contigs]
+    # Another contig is given a nuclear length: one of rCRS's length alone would be read
+    # as the mtDNA whatever its name (TASKS.md B9)
+    lengths = {c: RCRS_LENGTH if c in MTDNA_CONTIGS else NUCLEAR_CONTIG_LENGTH for c in contigs}
+    lines += [f"##contig=<ID={c},length={length}>" for c, length in lengths.items()]
     lines += [
         '##FILTER=<ID=LowQual,Description="Low quality">',
         '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',

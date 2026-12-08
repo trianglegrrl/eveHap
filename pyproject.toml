@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,16 +8,16 @@ name = "evehap"
 dynamic = ["version"]
 description = "Universal mtDNA Haplogroup Classifier"
 readme = "README.md"
-license = {text = "PolyForm Noncommercial License 1.0.0"}
+license = "MIT"
+license-files = ["LICENSE", "evehap/data/NOTICE"]
 requires-python = ">=3.10"
 authors = [
-    {name = "eveHap Authors"}
+    {name = "Alaina Hardie"}
 ]
 keywords = ["mtdna", "haplogroup", "genetics", "phylogenetics", "ancient-dna"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
-    "License :: Other/Proprietary License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -39,6 +39,7 @@ dev = [
     "ruff>=0.1.0",
     "mypy>=1.0",
     "black>=23.0",
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]
@@ -62,22 +63,7 @@ evehap = [
     "data/phylotree/*.txt",
     "data/reference/*.fasta",
     "data/reference/*.fai",
-]
-
-# Pytest configuration
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
-addopts = "-v --tb=short"
-markers = [
-    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
-    "integration: marks tests as integration tests (excluded by default)",
-]
-# Exclude integration tests by default
-filterwarnings = [
-    "ignore::DeprecationWarning",
+    "data/NOTICE",
 ]
 
 # Ruff linter configuration

@@ -82,3 +82,134 @@ def _this_checkouts_metadata() -> importlib.metadata.Distribution:
 def test_the_installed_metadata_version_is_the_package_version() -> None:
     """Metadata made from this checkout after its version was written says that version."""
     assert _this_checkouts_metadata().version == evehap.__version__
+
+
+def test_the_licence_is_mit_by_spdx_expression_with_both_licence_files() -> None:
+    """TASKS.md L3: MIT, declared as an SPDX expression (the table form and the
+    ``License ::`` classifier are deprecated), shipping LICENSE and the data NOTICE."""
+    table = _project_table()
+    assert re.search(r'^license\s*=\s*"MIT"\s*$', table, re.M)
+    assert re.search(
+        r'^license-files\s*=\s*\[\s*"LICENSE",\s*"evehap/data/NOTICE"\s*\]', table, re.M
+    )
+    assert "License ::" not in table
+    floor = re.search(r'^requires\s*=\s*\[\s*"setuptools>=(\d+)', PYPROJECT.read_text(), re.M)
+    assert floor is not None and int(floor.group(1)) >= 77  # PEP 639
+
+
+def test_license_file_is_the_mit_text_naming_the_owner() -> None:
+    text = (CHECKOUT / "LICENSE").read_text(encoding="utf-8")
+    assert text.startswith("MIT License\n")
+    assert re.search(r"^Copyright \(c\) 2026 Alaina Hardie$", text, re.M)
+    assert "PolyForm" not in text
+
+
+# --- TASKS.md L1: every place that states the version reads it from __init__.py ---
+
+
+def _source_file(*parts: str) -> Path:
+    path = CHECKOUT.joinpath(*parts)
+    if not path.is_file():
+        pytest.skip(f"{path} is only present in a source tree")
+    return path
+
+
+def test_cli_version_commands_print_the_package_version() -> None:
+    from click.testing import CliRunner
+
+    from evehap.cli import main
+
+    runner = CliRunner()
+    flag = runner.invoke(main, ["--version"])
+    sub = runner.invoke(main, ["version"])
+    assert flag.exit_code == 0 and sub.exit_code == 0
+    assert evehap.__version__ in flag.output
+    assert sub.output.startswith(f"eveHap v{evehap.__version__}\n")
+
+
+def test_nextflow_manifest_states_the_package_version() -> None:
+    config = _source_file("pipelines", "nextflow", "nextflow.config").read_text()
+    match = re.search(r"^\s*version\s*=\s*'([^']+)'", config, re.M)
+    assert match is not None, "nextflow.config has no manifest version"
+    assert match.group(1) == evehap.__version__
+
+
+@pytest.mark.parametrize("script", ["run_validation.py", "run_matrix_validation.py"])
+def test_validation_scripts_do_not_hard_code_a_version(script: str) -> None:
+    text = _source_file("validation", script).read_text()
+    assert re.search(r"""evehap_version\W+["']\d""", text) is None
+    assert re.search(r"""evehap_version[^\n]*=\s*["']\d""", text) is None
+
+
+# --- TASKS.md L2: CITATION.cff ---
+
+
+def _citation() -> dict:
+    yaml = pytest.importorskip("yaml")
+    return yaml.safe_load(_source_file("CITATION.cff").read_text(encoding="utf-8"))
+
+
+def test_citation_version_is_the_package_version() -> None:
+    assert str(_citation()["version"]) == evehap.__version__
+
+
+def test_citation_says_mit_and_names_a_person() -> None:
+    citation = _citation()
+    assert citation["license"] == "MIT"
+    assert citation["authors"], "CITATION.cff names no author"
+    for author in citation["authors"]:
+        assert "family-names" in author and "given-names" in author, author
+
+
+def test_citation_has_no_unregistered_doi() -> None:
+    """The Zenodo DOI is not reserved yet (TASKS.md C5 adds it); the old one returned 404."""
+    assert "doi" not in _citation()
+    assert "10.5281/zenodo.18305868" not in _source_file("CITATION.cff").read_text()
+
+
+def test_citation_dates_are_iso_dates_when_present() -> None:
+    released = _citation().get("date-released")
+    if released is not None:
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(released))
+
+
+# --- TASKS.md L4: dependencies and Python versions ---
+
+
+def _requirement_names(lines: list[str]) -> set[str]:
+    names = set()
+    for line in lines:
+        line = line.split("#")[0].strip().strip('",')
+        match = re.match(r"[A-Za-z0-9_.-]+", line)
+        if match:
+            names.add(match.group(0).lower())
+    return names
+
+
+def _array(table: str, key: str) -> list[str]:
+    match = re.search(rf"^{re.escape(key)}\s*=\s*\[(.*?)^\]", table, re.M | re.S)
+    assert match is not None, f"pyproject.toml has no {key} array"
+    return match.group(1).splitlines()
+
+
+def test_requirements_txt_runtime_section_is_the_declared_dependencies() -> None:
+    """requirements.txt listed pyfaidx, numpy and pandas (nothing imports them) and
+    left out biopython."""
+    runtime = _requirement_names(_array(_project_table(), "dependencies"))
+    text = _source_file("requirements.txt").read_text().split("# Development dependencies")[0]
+    assert _requirement_names(text.splitlines()) == runtime
+    assert "biopython" in runtime
+
+
+def test_python_classifiers_cover_every_tested_version() -> None:
+    table = _project_table()
+    declared = set(re.findall(r"Programming Language :: Python :: (3\.\d+)", table))
+    assert declared == {"3.10", "3.11", "3.12", "3.13", "3.14"}
+    assert re.search(r'^requires-python\s*=\s*">=3\.10"', table, re.M)
+
+
+def test_the_readme_example_output_states_no_version() -> None:
+    """The `evehap version` example said v0.1.2 after the release moved on."""
+    readme = _source_file("README.md").read_text(encoding="utf-8")
+    assert re.search(r"eveHap v\d", readme) is None
+    assert "eveHap v<version>" in readme

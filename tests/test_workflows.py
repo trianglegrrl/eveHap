@@ -1,0 +1,183 @@
+"""The GitHub workflows are checked as far as they can be without running them
+(TASKS.md L6, L7): every action pinned by commit SHA, read-only default permissions,
+no user input pasted into a shell script, and the release workflow's order of work.
+``actionlint`` covers the rest and is run by hand (it is not a Python dependency)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+
+WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
+#: GitHub event inputs a user types, which must not be pasted into a ``run`` script
+UNTRUSTED = re.compile(
+    r"\$\{\{\s*(github\.event\.(inputs|pull_request|head_commit|issue)|inputs)\b"
+)
+
+pytestmark = pytest.mark.skipif(
+    not WORKFLOWS.is_dir(), reason="workflows exist in a source tree only"
+)
+
+
+def _load(name: str) -> dict[str, Any]:
+    return yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+
+
+def _steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:
+    return [step for job in workflow["jobs"].values() for step in job["steps"]]
+
+
+#: validation.yml is left out: branch valid14 deletes it
+CHECKED = (
+    sorted(p.name for p in WORKFLOWS.glob("*.yml") if p.name != "validation.yml")
+    if WORKFLOWS.is_dir()
+    else []
+)
+
+
+@pytest.fixture(params=CHECKED)
+def workflow(request: pytest.FixtureRequest) -> dict[str, Any]:
+    return _load(request.param)
+
+
+def test_every_action_is_pinned_by_commit_sha(workflow: dict[str, Any]) -> None:
+    for step in _steps(workflow):
+        if "uses" in step:
+            assert PINNED.match(step["uses"]), step["uses"]
+
+
+def test_the_default_token_is_read_only(workflow: dict[str, Any]) -> None:
+    assert workflow["permissions"] == {"contents": "read"}
+
+
+def test_no_user_input_is_pasted_into_a_shell_script(workflow: dict[str, Any]) -> None:
+    for step in _steps(workflow):
+        assert UNTRUSTED.search(step.get("run", "")) is None, step.get("name")
+
+
+def test_the_lint_job_installs_the_package_so_mypy_sees_its_dependencies() -> None:
+    for name in ("ci.yml", "release.yml"):
+        lint = _load(name)["jobs"]["lint"]
+        install = " ".join(step.get("run", "") for step in lint["steps"])
+        assert re.search(r"pip install [^\n]*-e \.", install), name
+
+
+def test_ci_tests_on_macos_as_well() -> None:
+    matrix = _load("ci.yml")["jobs"]["test"]["strategy"]["matrix"]
+    systems = (
+        {matrix.get("os", [])} if isinstance(matrix.get("os"), str) else set(matrix.get("os", []))
+    )
+    systems |= {entry.get("os") for entry in matrix.get("include", [])}
+    assert "macos-latest" in systems
+
+
+def test_every_job_has_a_timeout(workflow: dict[str, Any]) -> None:
+    for name, job in workflow["jobs"].items():
+        assert "timeout-minutes" in job, name
+
+
+# --- TASKS.md L7: the release workflow ---
+
+
+def _release_step(job: str, starts: str) -> dict[str, Any]:
+    steps = _load("release.yml")["jobs"][job]["steps"]
+    return next(step for step in steps if step.get("name", "").startswith(starts))
+
+
+def test_release_builds_the_tag_and_publishes_only_from_a_tag_push() -> None:
+    release = _load("release.yml")
+    assert release[True]["push"]["tags"] == ["v*"]  # YAML reads the key `on` as True
+    publish = release["jobs"]["publish"]
+    assert "refs/tags/v" in publish["if"] and "github.event_name == 'push'" in publish["if"]
+    assert "build" in publish["needs"]
+
+
+def test_release_publishes_by_trusted_publishing_with_no_token() -> None:
+    release = _load("release.yml")
+    publish = release["jobs"]["publish"]
+    assert publish["permissions"] == {"id-token": "write"}
+    assert publish["environment"]["name"] == "pypi"
+    for name, job in release["jobs"].items():
+        if name != "publish":
+            assert "id-token" not in job.get("permissions", {}), name
+    text = (WORKFLOWS / "release.yml").read_text()
+    assert "PYPI_API_TOKEN" not in text and "password:" not in text
+
+
+def test_release_checks_the_tag_against_the_wheel_the_package_and_the_citation() -> None:
+    script = _release_step("build", "The tag is the package's version")["run"]
+    for source in ("evehap.__version__", "importlib.metadata", "CITATION.cff"):
+        assert source in script, source
+    assert "exit 1" in script
+
+
+def test_release_smoke_test_runs_the_wheel_not_the_checkout() -> None:
+    script = _release_step("build", "The installed wheel classifies")["run"]
+    assert "python -I" in script  # the current directory (the checkout) is off the import path
+    assert "classify" in script and "chmod -R a-w" in script
+    # the TSV columns have moved before; the smoke test reads them by name
+    assert "cut -f" not in script
+
+
+def test_release_refuses_a_tag_that_is_not_on_main(tmp_path: Path) -> None:
+    """Run the workflow's own step against a throwaway origin: a tag on main passes, a
+    tag on a side branch fails."""
+    import os
+    import subprocess
+
+    script = _release_step("build", "The tag is on main")["run"]
+
+    def git(cwd: Path, *args: str) -> str:
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
+        env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        done = subprocess.run(
+            ["git", *args], cwd=cwd, env=env, capture_output=True, text=True, check=True
+        )
+        return done.stdout.strip()
+
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    git(origin, "commit", "-q", "--allow-empty", "-m", "on main")
+    git(origin, "checkout", "-q", "-b", "side")
+    git(origin, "commit", "-q", "--allow-empty", "-m", "only on side")
+    side = git(origin, "rev-parse", "HEAD")
+    git(origin, "checkout", "-q", "main")
+    main = git(origin, "rev-parse", "HEAD")
+    work = tmp_path / "work"
+    git(tmp_path, "clone", "-q", str(origin), str(work))
+
+    def run(sha: str) -> subprocess.CompletedProcess:
+        env = {**os.environ, "GITHUB_SHA": sha, "GITHUB_REF_NAME": "v9"}
+        return subprocess.run(
+            ["bash", "-e", "-c", script], cwd=work, env=env, capture_output=True, text=True
+        )
+
+    assert run(main).returncode == 0
+    refused = run(side)
+    assert refused.returncode == 1 and "is not on main" in refused.stdout
+
+
+def test_release_compares_citation_with_the_version_on_every_run(tmp_path: Path) -> None:
+    import subprocess
+
+    step = _release_step("build", "CITATION.cff is the package's version")
+    assert "if" not in step  # not only on tag refs: a dry run must catch it
+    (tmp_path / "evehap").mkdir()
+
+    def run(package: str, citation: str) -> subprocess.CompletedProcess:
+        (tmp_path / "evehap" / "__init__.py").write_text(f'"""x"""\n\n__version__ = "{package}"\n')
+        (tmp_path / "CITATION.cff").write_text(f'cff-version: 1.2.0\nversion: "{citation}"\n')
+        return subprocess.run(
+            ["bash", "-e", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True
+        )
+
+    assert run("1.0.0.dev0", "1.0.0.dev0").returncode == 0
+    stale = run("1.0.0", "1.0.0.dev0")
+    assert stale.returncode == 1 and "CITATION.cff says" in stale.stdout

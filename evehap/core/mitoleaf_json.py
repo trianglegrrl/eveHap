@@ -13,6 +13,7 @@ import json
 from typing import Any, List, Optional, Set, Tuple
 
 from evehap.core.unprintable import has_unprintable
+from evehap.errors import TreeError
 
 #: Deepest node accepted, counting the top node as 1. The deepest path of the
 #: PhyloTree-based trees is under 60 nodes; this leaves room and stays well below
@@ -51,7 +52,7 @@ def load_tree_json(path: str) -> dict:
     """The top node of the mitoLeaf JSON tree in ``path``, checked.
 
     Raises:
-        ValueError: If the file is not JSON, or not a mitoLeaf tree (says what is wrong)
+        TreeError: If the file is not JSON, or not a mitoLeaf tree (says what is wrong)
     """
     with open(path, "rb") as handle:
         return tree_from_bytes(handle.read())
@@ -62,21 +63,21 @@ def tree_from_bytes(content: bytes) -> dict:
     reads and ``evehap download`` accepts, refused in the same words.
 
     Raises:
-        ValueError: If it is not JSON, or not a mitoLeaf tree (says what is wrong)
+        TreeError: If it is not JSON, or not a mitoLeaf tree (says what is wrong)
     """
     if content.count(b"{") > MAX_TREE_NODES:  # each node is an object
-        raise ValueError(f"the tree holds more than {MAX_TREE_NODES:,} nodes (JSON objects)")
+        raise TreeError(f"the tree holds more than {MAX_TREE_NODES:,} nodes (JSON objects)")
     try:
         data = json.loads(content.decode("utf-8-sig"))  # a UTF-8 BOM is read past
     except RecursionError as e:
-        raise ValueError("the JSON is nested too deeply to read") from e
+        raise TreeError("the JSON is nested too deeply to read") from e
     except json.JSONDecodeError as e:
-        raise ValueError(f"not valid JSON: {e}") from e
+        raise TreeError(f"not valid JSON: {e}") from e
     except UnicodeDecodeError as e:
-        raise ValueError("not valid JSON: the file is not UTF-8 text") from e
+        raise TreeError("not valid JSON: the file is not UTF-8 text") from e
     fault = tree_fault(data)
     if fault is not None:
-        raise ValueError(fault)
+        raise TreeError(fault)
     tree: dict = data  # tree_fault refuses anything but an object
     return tree
 
