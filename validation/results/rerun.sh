@@ -16,7 +16,8 @@ PHASE3=${PHASE3:-$R/1kg-phase3}
 NYGC=${NYGC:-$R/1kg-nygc}
 declare -A TREE=([rcrs]=evehap-bundled-rcrs@75fde97f82642daf1c7e619a643eaa94dd6b98ca
                  [rsrs]=evehap-bundled-rsrs@1b6e6778b836ec2dacceb03c8322f24e8dcca6d9)
-validate() { "$PY" -m validation.run_validation "$@" --workers $WORKERS --source-commit "$COMMIT"; }
+# harness options first: anything after a -- in "$@" goes to classify
+validate() { "$PY" -m validation.run_validation --workers $WORKERS --source-commit "$COMMIT" "$@"; }
 cd "$SRC"
 
 for dataset in "$@"; do
