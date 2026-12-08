@@ -2,7 +2,8 @@
 dropped without a word (TASKS.md B10).
 
 A row on the mtDNA chromosome whose position was not a number, or lay outside 1-16569,
-was skipped silently. The row now carries ARRAY_SKIPPED_ROWS and stderr says how many.
+was skipped silently. The row now carries ARRAY_SKIPPED_ROWS and stderr says how many,
+among the markers read, used and skipped (A12).
 """
 
 from __future__ import annotations
@@ -26,8 +27,9 @@ def test_unreadable_23andme_mtdna_rows_are_counted(tmp_path: Path) -> None:
     (sample,) = MicroarrayAdapter().extract_profiles(str(path))
     assert sample.profile is not None
     assert ARRAY_SKIPPED_ROWS in sample.profile.input_warnings
-    assert sample.notes == (
-        f"{path}: 2 mtDNA rows skipped: position not a number or outside 1-16569",
+    assert any(
+        "skipped: 2 with a position not a number or outside 1-16569" in note
+        for note in sample.notes
     )
 
 
@@ -51,5 +53,5 @@ def test_classify_reports_the_count_under_quiet(tmp_path: Path) -> None:
     path = tmp_path / "chip.txt"
     path.write_text(TWENTY_THREE + "rs1\tMT\t73\tG\nrs2\tMT\tx\tA\n")
     result = CliRunner().invoke(main, ["classify", str(path), "-q"])
-    assert "1 mtDNA rows skipped" in result.stderr
+    assert "skipped: 1 with a position not a number" in result.stderr
     assert ARRAY_SKIPPED_ROWS in result.stdout

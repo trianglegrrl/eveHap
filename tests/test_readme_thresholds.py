@@ -119,10 +119,16 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "core.damage.ESTIMATE_POSITIONS": (5, "| {} positions |"),
     "core.library_fit.FIT_FLOOR": (0.03, "| {:.0%} and 10 bases |"),
     "core.library_fit.MIN_FIT_BASES": (10, "| 3% and {} bases |"),
+    "adapters.array_coordinates.MIN_FIT_BASES": (20, "| {} bases | Single-base calls"),
+    "adapters.array_coordinates.FIT_MARGIN": (0.10, lambda v: f"| {v * 100:.0f} points |"),
+    "adapters.array_coordinates.MIN_MATCH": (0.80, "| {:.0%} | Below this share of bases"),
+    "adapters.microarray.FIRST_SHIFTED_POSITION": (310, "| {} | First position the old"),
 }
 
 #: Numeric constants that are not thresholds, and why
 NOT_THRESHOLDS = {
+    "adapters.microarray.NAMES_SHOWN": "printing",
+    "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
     # How numbers are printed (README: Output Formats)
     "output.result.CONFIDENCE_DECIMALS": "printing",
     "output.result.COVERAGE_DECIMALS": "printing",

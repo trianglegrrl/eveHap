@@ -31,9 +31,10 @@ def _hsd_without_polymorphisms(tmp_path: Path) -> Path:
     return path
 
 
-def _microarray_without_mt_rows(tmp_path: Path) -> Path:
+def _microarray_without_mt_calls(tmp_path: Path) -> Path:
+    # mtDNA rows, every one a no-call (a file with no mtDNA row at all is an error, A12)
     path = tmp_path / "s.txt"
-    path.write_text("# rsid\tchromosome\tposition\tgenotype\nrs1\t1\t100\tAA\nrs2\t2\t200\tCC\n")
+    path.write_text("# rsid\tchromosome\tposition\tgenotype\nrs1\t1\t100\tAA\ni2\tMT\t73\t--\n")
     return path
 
 
@@ -52,7 +53,7 @@ def _all_missing_vcf(tmp_path: Path) -> Path:
         (_all_n_fasta, "NO_DATA"),
         # The HSD line also has no range, which it says (TASKS.md A6)
         (_hsd_without_polymorphisms, "NO_DATA;HSD_NO_RANGE"),
-        (_microarray_without_mt_rows, "NO_DATA"),
+        (_microarray_without_mt_calls, "NO_DATA"),
         (_header_only_vcf, "NO_CALLED_RECORDS"),
         (_all_missing_vcf, "NO_CALLED_RECORDS"),
     ],

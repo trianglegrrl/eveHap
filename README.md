@@ -348,6 +348,13 @@ A `.txt` or `.csv` file, or one with another extension, is read to tell its form
 FASTA or VCF saved as `.txt` is read as one, and a file that is none of these is refused. A SAM
 file is refused with how to convert it to an indexed BAM.
 
+A consumer-array export is read tab- or comma-separated, with the chromosome named `MT`, `M`,
+`chrM`, `chrMT` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included,
+except indel probes (genotype `I` or `D`), which are skipped. Its
+positions are placed on rCRS by the coordinate table that most of its bases fit: rCRS, or the
+Yoruba sequence (hg18 and hg19 chrM) that older 23andMe exports use. stderr reports the rows
+read, used and skipped by reason, and the share of bases matching rCRS under each table.
+
 In an HSD file, a line starting with `#` is a comment and is skipped, so a sample whose id
 starts with `#` is not read.
 
@@ -566,6 +573,15 @@ list may miss one of those.
 | 1.01 | A record's allele fractions summing to more are not used |
 | 0.5% | A `--tree` file must fit rCRS or RSRS as its root: it is refused when more than 0.5% of its substitutions restate the state already present from both |
 | 300 levels, 100,000 nodes | The deepest and largest mitoLeaf JSON tree read |
+
+**Reading a consumer-array export**
+
+| Value | Meaning | Option |
+|---|---|---|
+| 20 bases | Single-base calls an export needs before its coordinate table is chosen by fit; with fewer it is read as rCRS, and `ARRAY_COORDINATES_UNKNOWN` is warned if a call lies at 310 or above | none |
+| 10 points | How much larger a share of bases another table (Yoruba, or the old shift) must match than rCRS to be chosen | none |
+| 80% | Below this share of bases matching rCRS under the chosen table, `ARRAY_REFERENCE_MISMATCH` is warned | none |
+| 310 | First position the old 23andMe build-36 shift moves (one of the three tables tried) | none |
 
 **Making a call**
 
@@ -897,6 +913,10 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `HSD_NO_RANGE` | The HSD line gives no range: only its listed polymorphisms are read as observed. |
 | `POOLED_SAMPLES` | The BAM/CRAM read groups name several samples: their reads were classified together as one, named after the file. |
 | `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped (stderr says how many). |
+| `ARRAY_HALF_CALLS` | Array genotypes with one base and one missing allele (A-, AN, G and 0) were read as the one base (stderr says how many). |
+| `ARRAY_COORDINATES_SHIFTED` | The array export's mtDNA positions fit another sequence than rCRS (the Yoruba sequence of hg18 and hg19 chrM, in older exports) and were moved to rCRS (stderr names the table and the share of bases that match rCRS under each). |
+| `ARRAY_COORDINATES_UNKNOWN` | The array export has too few mtDNA bases to tell whether its positions are on rCRS or the Yoruba sequence, and some lie at 310 or above, where the two differ: they were read as rCRS. |
+| `ARRAY_REFERENCE_MISMATCH` | Fewer than 80% of the array export's mtDNA bases match rCRS under any known coordinate table: its positions or alleles may be on another reference or strand. |
 | `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
 | `ROOT_ASSUMED` | The tree has no node equal to the RSRS, so it was rooted at its top node; ancestors and back-off follow the file's own rooting. |

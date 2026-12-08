@@ -82,6 +82,15 @@ Classification results are different from 0.1.2. Expect these shifts when you co
   `--sample-id` picks one in all three. One bad sample no longer stops the rest of its file.
 - A two-base genotype in a consumer array (`AG`, `A/G`) is unobserved, not one base. Array positions
   are compared with rCRS, so an rCRS chip is `H2a2a1`.
+- Consumer-array exports are read whole. `i*` probes are kept (only `rs*` ones were). Comma-separated
+  files and the chromosome names `chrM`, `M` and `26` are read; such a file gave `unknown`. Positions
+  are placed on rCRS by the coordinate table most bases fit, not by the header's build: older 23andMe
+  exports use the Yoruba sequence (hg18/hg19 chrM), which the old "-1 above 310" shift misplaced
+  between 312 and 3108 and above 16184 (`ARRAY_COORDINATES_SHIFTED`, `ARRAY_REFERENCE_MISMATCH`).
+  Half-calls (`A-`, `AN`, `G`/`0`) are read as the base with `ARRAY_HALF_CALLS`. Probes that disagree
+  at one position leave it unobserved. stderr reports the rows read, used and skipped by reason.
+  Too few bases to tell the table gives `ARRAY_COORDINATES_UNKNOWN`. Genotypes written `A/G` or `G G`
+  are read. An export with no mtDNA row is an error that lists the chromosomes it has, not `NO_DATA`.
 - HSD ranges as Haplogrep writes them are read, and the sites outside the range are unobserved.
 - `missing_mutations` lists what the score counted as missing, also for a variant-only VCF.
 - Output no longer depends on the Python hash seed. Equal scores are ordered by evidence, then depth,
@@ -129,6 +138,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 ### Changed
 
+- `MicroarrayAdapter` no longer takes the `rsid_only` keyword. Every probe is read, `i*` ones
+  included; passing `rsid_only` is a `TypeError`.
 - Pipelines classify each sample once. The per-sample JSON file is now written only with `--json` (Nextflow)
   or `json: true` (Snakemake). Both can install the matching release from bioconda (`-profile conda`,
   `--use-conda`); the docker and singularity profiles need `--container IMAGE`.
