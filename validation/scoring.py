@@ -105,19 +105,30 @@ def wilson_interval(successes: int, n: int, z: float = Z_95) -> tuple[float, flo
 
 
 def summarise(outcomes: Iterable[Outcome]) -> dict[str, Any]:
-    """Counts, rates and Wilson intervals of each scored outcome over ``n`` (None when
-    ``n`` is 0, so that the summary is plain JSON)."""
+    """Counts of each scored outcome, as a rate over ``n`` and as a share of every expected
+    sample (``expected_total``, the not-in-tree ones included), each with a Wilson interval
+    (None when the denominator is 0, so that the summary is plain JSON)."""
     counts = Counter(outcomes)
     n = sum(counts[o] for o in SCORED)
-    return {
+    total = sum(counts.values())
+
+    def part(count: int, of: int) -> tuple[float | None, list[float] | None]:
+        return (count / of, list(wilson_interval(count, of))) if of else (None, None)
+
+    summary: dict[str, Any] = {
         "n": n,
+        "expected_total": total,
         "expected_not_in_tree": counts[Outcome.EXPECTED_NOT_IN_TREE],
-        "outcomes": {
-            o.value: {
-                "count": counts[o],
-                "rate": counts[o] / n if n else None,
-                "wilson_95": list(wilson_interval(counts[o], n)) if n else None,
-            }
-            for o in SCORED
-        },
+        "outcomes": {},
     }
+    for o in SCORED:
+        rate, interval = part(counts[o], n)
+        share, share_interval = part(counts[o], total)
+        summary["outcomes"][o.value] = {
+            "count": counts[o],
+            "rate": rate,
+            "wilson_95": interval,
+            "share_of_expected": share,
+            "share_of_expected_wilson_95": share_interval,
+        }
+    return summary

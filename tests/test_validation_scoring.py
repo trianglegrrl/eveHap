@@ -94,7 +94,9 @@ def test_the_summary_counts_each_outcome_over_the_scored_samples() -> None:
 def test_the_summary_of_no_scored_samples_has_no_rates() -> None:
     summary = summarise([Outcome.EXPECTED_NOT_IN_TREE])
     assert summary["n"] == 0
-    assert summary["outcomes"]["exact"] == {"count": 0, "rate": None, "wilson_95": None}
+    exact = summary["outcomes"]["exact"]
+    assert (exact["count"], exact["rate"], exact["wilson_95"]) == (0, None, None)
+    assert exact["share_of_expected"] == 0.0  # of the one expected sample
 
 
 def _rcrs_style_tree() -> Phylotree:
@@ -143,3 +145,14 @@ def test_a_tree_rooted_at_mtmrca_is_scored_as_it_is() -> None:
     tree.nodes["mtMRCA"] = mrca
     assert scoring_root_child(tree) is None
     assert scoring_root_child(_tree()) is None  # no L0 below the root either
+
+
+def test_each_outcome_is_also_a_share_of_every_expected_sample() -> None:
+    """A rate over n hides samples left out of n; the share over all expected does not."""
+    outcomes = [Outcome.EXACT] * 3 + [Outcome.NO_CALL] + [Outcome.EXPECTED_NOT_IN_TREE] * 4
+    summary = summarise(outcomes)
+    assert summary["expected_total"] == 8
+    assert summary["outcomes"]["exact"]["rate"] == pytest.approx(0.75)
+    assert summary["outcomes"]["exact"]["share_of_expected"] == pytest.approx(3 / 8)
+    low, high = summary["outcomes"]["exact"]["share_of_expected_wilson_95"]
+    assert low < 3 / 8 < high
