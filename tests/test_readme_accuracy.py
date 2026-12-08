@@ -190,3 +190,57 @@ def test_the_aadr_bullet_counts_the_individuals_with_mixed_libraries() -> None:
     assert f"{sum('half' in t for t in minus)} of the {len(minus)} ds.minus" in text
     assert f"{sum('ds.' in t for t in ss)} of the {len(ss)} ss" in text
     assert "individuals listed with an ss library, else with a ds.minus one, else ds.half" in text
+
+
+#: A results file the README leaves out of its table, and the words it says why with
+LEFT_OUT = {"1kg-phase3/vcf.rsrs.json": "The VCF on the rsrs tree is left out"}
+
+
+def test_the_real_data_table_has_a_row_for_every_results_file() -> None:
+    files = {row[-1].strip("`") for row in _real_data_rows()}
+    committed = {str(path.relative_to(RESULTS)) for path in RESULTS.glob("*/*.json")}
+    assert files == committed - set(LEFT_OUT)
+    for name, reason in LEFT_OUT.items():
+        assert name in REAL_DATA and reason in REAL_DATA, name
+
+
+@pytest.mark.parametrize("row", _real_data_rows(), ids=lambda row: row[-1].strip("`"))
+def test_a_real_data_rows_tree_is_the_tree_its_file_was_run_with(row: list[str]) -> None:
+    provenance = json.loads((RESULTS / row[-1].strip("`")).read_text())["provenance"]
+    assert Path(provenance["tree"]["path"]).name == f"tree-{row[2]}.xml"
+
+
+def _haplogrep3(path: Path) -> dict[str, str]:
+    """A Haplogrep 3 output's call by sample."""
+    lines = [line.replace('"', "").split("\t") for line in path.read_text().splitlines()]
+    column = lines[0].index("Haplogroup")
+    return {line[0]: line[column] for line in lines[1:]}
+
+
+def test_the_key_real_data_counts_in_the_text_are_the_results_files() -> None:
+    text = " ".join(REAL_DATA.split())
+    phase3 = RESULTS / "1kg-phase3"
+    differ = [
+        line.split("\t")[0] for line in (phase3 / "vcf-vs-fasta.tsv").read_text().splitlines()[1:]
+    ]
+    assert (
+        f"differ for {differ.count('rcrs')} of 2534 people on rcrs ({differ.count('rsrs')} on rsrs)"
+        in text
+    )
+    assert f"agree for {2534 - differ.count('rsrs')}" in text
+    vcf, fasta = (_haplogrep3(phase3 / f"haplogrep3.{kind}.rsrs.txt") for kind in ("vcf", "fasta"))
+    mrca = sum(call == "mtMRCA" for call in vcf.values())
+    same = sum(fasta.get(sample) == call for sample, call in vcf.items())
+    assert (
+        f"calls `mtMRCA` for {mrca} of 2534 people and agrees with its own FASTA call for {same}"
+        in text
+    )
+    vcf, fasta = (_haplogrep3(phase3 / f"haplogrep3.{kind}.rcrs.txt") for kind in ("vcf", "fasta"))
+    assert f"Haplogrep 3's differ for {sum(fasta[s] != c for s, c in vcf.items())}" in text
+    for data_set, name in (
+        ("1kg-nygc", "bam.rcrs.vs-haplogrep3-fasta.json"),
+        ("hgdp", "bam.rcrs.vs-haplogrep3-vcf.json"),
+    ):
+        samples = json.loads((RESULTS / data_set / name).read_text())["samples"]
+        mixed = sum("HETEROPLASMY" in row["warnings"] for row in samples)
+        assert f"{mixed} of {len(samples)} rows warn `HETEROPLASMY`" in text, data_set

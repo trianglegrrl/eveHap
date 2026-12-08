@@ -494,7 +494,7 @@ What the runs show:
   and not scored.
 - **HGDP reads (n=828).** 91.9% agree with Haplogrep 3 on rcrs, and 0.2% are another
   lineage. eveHap is more specific where it reads indels the bcftools calls drop
-  (`R0a+60.1T` for `R0a`).
+  (`R0a+60.1T` for `R0a`). 458 of 828 rows warn `HETEROPLASMY`.
 - **Ancient DNA (AADR, 100 individuals).** About 60% agree with AADR, with wide intervals,
   and AADR's haplogroups are published or automatic calls, not truth. The individuals are
   grouped by the library types AADR lists for them (AADR's naming: ss single-stranded, ds
