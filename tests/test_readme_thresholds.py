@@ -60,7 +60,10 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta.FRAGMENT_FRACTION": (0.5, "| under {:.0%} of the genome |"),
     "adapters.fasta.MAX_RECORD_BASES": (10_000_000, "| {:,} bases |"),
     "adapters.fasta.FASTAAdapter.NAIVE_DIFF_THRESHOLD": (100, "| {} differences |"),
-    "adapters.fasta_placement.COMPLETE_GENOME_SLACK": (50, "| 16,569 ± {} bases |"),
+    "adapters.fasta_placement.COMPLETE_GENOME_SLACK": (
+        50,
+        lambda v: f"| {16_569 - v:,} bases or more |",
+    ),
     "adapters.fasta_placement.ANCHOR_LENGTH": (20, "| {} bases, 10 anchors |"),
     "adapters.fasta_placement.MIN_ANCHORS": (10, "| 20 bases, {} anchors |"),
     "adapters.fasta_placement.INDEL_SLACK": (50, "within {} bases"),
