@@ -80,6 +80,11 @@ QC_WARNINGS = {
         "sequence of hg18 and hg19 chrM, in older exports) and were moved to rCRS (stderr "
         "names the table and the share of bases that match rCRS under each)"
     ),
+    "ARRAY_COORDINATES_UNKNOWN": (
+        "The array export has too few mtDNA bases to tell whether its positions are on rCRS "
+        "or the Yoruba sequence, and some lie at 310 or above, where the two differ: they "
+        "were read as rCRS"
+    ),
     "ARRAY_REFERENCE_MISMATCH": (
         "Fewer than 80% of the array export's mtDNA bases match rCRS under any known "
         "coordinate table: its positions or alleles may be on another reference or strand"

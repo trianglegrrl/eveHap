@@ -19,6 +19,7 @@ from click.testing import CliRunner
 from evehap.adapters.base import SampleProfile
 from evehap.adapters.microarray import (
     ARRAY_COORDINATES_SHIFTED,
+    ARRAY_COORDINATES_UNKNOWN,
     ARRAY_HALF_CALLS,
     ARRAY_REFERENCE_MISMATCH,
     COORDINATE_TABLE_KEY,
@@ -189,3 +190,22 @@ def test_info_and_classify_print_the_markers(tmp_path: Path) -> None:
         result = CliRunner().invoke(main, command)
         assert result.exit_code == 0, result.output
         assert "67 mtDNA rows" in result.stderr
+
+
+def test_too_few_bases_to_tell_the_coordinates_are_flagged(tmp_path: Path) -> None:
+    """Below MIN_FIT_BASES the table cannot be told; rCRS is read, but not silently when
+    a call lies where the tables differ (310 and above)."""
+    path = tmp_path / "chip.txt"
+    path.write_text(TWENTY_THREE + _rcrs_rows((73, 263, 750, 1438, 4769)))
+    sample = _sample(path)
+    assert sample.profile is not None
+    assert ARRAY_COORDINATES_UNKNOWN in sample.profile.input_warnings
+    assert any("too few bases to tell" in note for note in sample.notes)
+
+
+def test_calls_below_310_need_no_table(tmp_path: Path) -> None:
+    path = tmp_path / "chip.txt"
+    path.write_text(TWENTY_THREE + _rcrs_rows((73, 263)))
+    profile = _sample(path).profile
+    assert profile is not None
+    assert ARRAY_COORDINATES_UNKNOWN not in profile.input_warnings
