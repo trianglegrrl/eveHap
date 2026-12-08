@@ -144,3 +144,53 @@ def test_top_n_help_says_it_has_no_effect() -> None:
         p for p in main.get_command(click.Context(main), "classify").params if p.name == "top_n"
     )
     assert option.help is not None and "no effect" in option.help
+
+
+MITOLEAF_FIXTURE = FIXTURES / "mitoleaf" / "tree-fragment.json"
+BUNDLED_RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
+
+
+def _run_downloaded(command: str, tmp: Path) -> None:
+    """Run a classify ``command`` that names the downloaded mitoLeaf tree, with the
+    mitoLeaf fixture for the tree and the bundled rCRS for the reference: it must exit 0.
+    It names ``--tree-type mitoleaf`` too, as the pipelines must (a .json tree is read as
+    mitoleaf without --tree-type, but not with --tree-type rcrs)."""
+    assert "--tree-type mitoleaf" in command, command
+    args = _substitute(shlex.split(command)[1:], tmp)
+    local = {"mitoleaf_tree.json": str(MITOLEAF_FIXTURE), "rCRS.fasta": str(BUNDLED_RCRS)}
+    args = [local.get(Path(arg).name, arg) for arg in args]
+    assert args[0] == "classify", command
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, f"{command}: exit {result.exit_code}\n{result.output}"
+
+
+def test_the_classify_commands_version_suggests_run_with_a_downloaded_tree(
+    tmp_path: Path,
+) -> None:
+    output = CliRunner().invoke(main, ["version"]).output
+    suggested = [line.strip() for line in output.splitlines() if "mitoleaf_tree.json" in line]
+    assert suggested
+    for command in suggested:
+        _run_downloaded(command, tmp_path)
+
+
+def test_the_classify_example_in_download_help_runs(tmp_path: Path) -> None:
+    examples = [c for c in _help_commands("download") if c.startswith("evehap classify")]
+    assert examples
+    for example in examples:
+        _run_downloaded(example, tmp_path)
+
+
+@pytest.mark.parametrize("files", [("mitoleaf_tree.json", "rCRS.fasta"), ("mitoleaf_tree.json",)])
+def test_the_command_download_prints_runs(
+    files: tuple[str, ...], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from evehap.downloads import _print_summary
+
+    for name in files:
+        (tmp_path / name).write_text("")
+    _print_summary(tmp_path)
+    printed = capsys.readouterr().out
+    commands = [line.strip() for line in printed.splitlines() if "evehap classify" in line]
+    assert len(commands) == 1, printed
+    _run_downloaded(commands[0], tmp_path)
