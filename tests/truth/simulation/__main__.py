@@ -3,7 +3,7 @@
     PYTHONPATH=. python -m tests.truth.simulation --workers 12 --commit $(git rev-parse HEAD)
 
 writes ``tests/truth/simulation/results/table.txt`` and ``calls.tsv.gz`` (or ``--out DIR``).
-About 25 minutes on 12 cores.
+59.5 minutes on 12 workers of a shared 44-core VM (popmix-fast).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 from tests.truth.simulation.grid import ALL_CELLS
 from tests.truth.simulation.run import batches, simulate
 from tests.truth.simulation.samples import NODES_PER_TREE, SEED, sample_nodes
-from tests.truth.simulation.tally import RESULTS_DIR, render, write_calls
+from tests.truth.simulation.tally import RESULTS_DIR, data_checksums, render, write_calls
 from tests.truth.tree import TREE_TYPES
 
 
@@ -59,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         "samples": f"{len(rows)} ({len(cells)} cells x {len(TREE_TYPES)} trees x {args.nodes} nodes)",
         "minutes": f"{(time.time() - started) / 60:.1f} on {args.workers} workers",
         "outcomes": "tests/truth/outcome.py; w-hi = wrong calls labelled high",
+        **data_checksums(),
     }
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "table.txt").write_text(render(rows, provenance))

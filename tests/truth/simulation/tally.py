@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import csv
 import gzip
+import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from tests.truth.simulation.grid import ALL_CELLS, groups
 from tests.truth.simulation.run import SimRow
+from tests.truth.tree import DATA_DIR, TREE_TYPES
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 TABLE_PATH = RESULTS_DIR / "table.txt"
@@ -102,3 +104,24 @@ def write_calls(rows: Iterable[SimRow], path: Path) -> None:
 def read_calls(path: Path = CALLS_PATH) -> list[SimRow]:
     with gzip.open(path, "rt", newline="") as handle:
         return [SimRow(**row) for row in csv.DictReader(handle, delimiter="\t")]
+
+
+def data_checksums() -> dict[str, str]:
+    """``sha256 <file>`` -> digest of each bundled tree and weights file the run read."""
+    out = {}
+    for tree in TREE_TYPES:
+        for name in (f"tree-{tree}.xml", f"weights-{tree}.txt"):
+            digest = hashlib.sha256((DATA_DIR / "phylotree" / name).read_bytes()).hexdigest()
+            out[f"sha256 {name}"] = digest
+    return out
+
+
+def read_provenance(path: Path = TABLE_PATH) -> dict[str, str]:
+    """The ``# key: value`` header of a results table."""
+    out = {}
+    for line in path.read_text().splitlines():
+        if not line.startswith("# "):
+            break
+        key, _, value = line[2:].partition(": ")
+        out[key] = value
+    return out
