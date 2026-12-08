@@ -1,22 +1,32 @@
 {
   "provenance": {
-    "evehap_version": "0.1.2",
-    "source_commit": "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
+    "evehap_version": "1.0.0.dev0",
+    "evehap_package": "~/evehap/a-valid14/src-b9cabb9/evehap",
+    "source_commit": "b9cabb9938a51fa792f591f90daaf69e458c3c20",
     "uncommitted_changes": null,
     "tree": {
-      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/tree-rsrs.xml",
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/tree-rsrs.xml",
       "sha256": "6f517e79d3148abee3cb670017caa919f507d531d0493b6bd7f3f83140294de8"
     },
     "weights": {
-      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/weights-rsrs.txt",
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/weights-rsrs.txt",
       "sha256": "c58538f6cb76cf5359833336c46f7a973cb8600ee5eaf185fe016bf742686164"
     },
+    "reference": {
+      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/reference/rCRS.fasta",
+      "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5"
+    },
+    "scoring_root": "mtMRCA",
     "expected": {
       "path": "~/evehap/a-valid14/work/1kg-phase3/haplogrep3.fasta.rsrs.txt",
       "sha256": "422d5a66e5728ea02e3004794700d9af73de62a0cfa445207472a8722f1f9d6b",
       "source": "Haplogrep 3.3.2 on the same fasta, tree evehap-bundled-rsrs@1b6e6778b836ec2dacceb03c8322f24e8dcca6d9 (eveHap's bundled rsrs tree and weights): concordance, not accuracy"
     },
     "arguments": [
+      "--workers",
+      "14",
+      "--source-commit",
+      "b9cabb9938a51fa792f591f90daaf69e458c3c20",
       "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
       "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
       "~/evehap/a-valid14/work/1kg-phase3/fasta/part.02.fasta",
@@ -37,107 +47,103 @@
       "Haplogrep 3.3.2 on the same fasta, tree evehap-bundled-rsrs@1b6e6778b836ec2dacceb03c8322f24e8dcca6d9 (eveHap's bundled rsrs tree and weights): concordance, not accuracy",
       "--tree-type",
       "rsrs",
-      "--workers",
-      "14",
-      "--source-commit",
-      "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
       "-o",
-      "~/evehap/a-valid14/results/1kg-phase3/fasta.rsrs.json"
+      "~/evehap/a-valid14/results-b9cabb9/1kg-phase3/fasta.rsrs.json"
     ],
     "commands": [
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.02.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.06.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.08.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.09.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.10.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.12.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv/bin/evehap",
+        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",
         "--tree-type",
@@ -145,16 +151,23 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-07T18:01:06+00:00"
+    "started": "2026-12-08T09:47:13+00:00"
   },
   "summary": {
     "n": 2534,
+    "expected_total": 2534,
     "expected_not_in_tree": 0,
+    "expected_blank": 0,
     "outcomes": {
       "exact": {
         "count": 2323,
         "rate": 0.9167324388318864,
         "wilson_95": [
+          0.9053339766541377,
+          0.9268693088030326
+        ],
+        "share_of_expected": 0.9167324388318864,
+        "share_of_expected_wilson_95": [
           0.9053339766541377,
           0.9268693088030326
         ]
@@ -165,12 +178,22 @@
         "wilson_95": [
           0.05615100182915711,
           0.07539443323353051
+        ],
+        "share_of_expected": 0.06511444356748224,
+        "share_of_expected_wilson_95": [
+          0.05615100182915711,
+          0.07539443323353051
         ]
       },
       "descendant": {
         "count": 38,
         "rate": 0.01499605367008682,
         "wilson_95": [
+          0.010945040266512683,
+          0.02051534057926148
+        ],
+        "share_of_expected": 0.01499605367008682,
+        "share_of_expected_wilson_95": [
           0.010945040266512683,
           0.02051534057926148
         ]
@@ -181,6 +204,11 @@
         "wilson_95": [
           0.0016006017205098784,
           0.006217640333867396
+        ],
+        "share_of_expected": 0.0031570639305445935,
+        "share_of_expected_wilson_95": [
+          0.0016006017205098784,
+          0.006217640333867396
         ]
       },
       "no_call": {
@@ -189,12 +217,18 @@
         "wilson_95": [
           1.0842021724855044e-19,
           0.0015136717100047718
+        ],
+        "share_of_expected": 0.0,
+        "share_of_expected_wilson_95": [
+          1.0842021724855044e-19,
+          0.0015136717100047718
         ]
       }
     }
   },
   "expected_without_row": [],
   "rows_without_expected": [],
+  "file_errors": [],
   "samples": [
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",

@@ -4,9 +4,12 @@
 same tree and weights. Where they agree, both may still be wrong. Where they disagree, either one
 may be wrong.
 
-Run on 2026-12-07 on a GCP VM (`popmix-fast`) from fresh public downloads. The eveHap code is commit
-`a4a6dff49aadc2b56147a2ccd96b966f5d6eabca`, eveHap 0.1.2 by its version string, installed
-non-editable in its own virtualenv.
+Downloads and Haplogrep 3 ran on 2026-12-07 on a GCP VM (`popmix-fast`). eveHap was re-run on
+2026-12-08 from the same inputs, at commit `b9cabb9938a51fa792f591f90daaf69e458c3c20`, version
+1.0.0.dev0. That commit includes review-fixes `b343f37` (the VCF fix for a record with GT 0)
+and the reviewed harness: every expected sample counts in n, rows for the same sample twice are
+refused, and the CLI must run the same eveHap the harness imports. The commands are in
+`../rerun.sh`. The first run, at `a4a6dff`, is in this file's git history.
 
 ## Inputs
 
@@ -67,36 +70,32 @@ missing from the tree.
 | Input | Tree | Exact | Ancestor | Descendant | Other lineage | No call |
 |---|---|---|---|---|---|---|
 | FASTA | rcrs | 2357 (93.0%, 92.0–93.9) | 175 (6.9%, 6.0–8.0) | 1 (0.0%, 0.0–0.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0–0.2) |
-| VCF | rcrs | 2183 (86.1%, 84.7–87.4) | 344 (13.6%, 12.3–15.0) | 1 (0.0%, 0.0–0.2) | 6 (0.2%, 0.1–0.5) | 0 (0.0–0.2) |
+| VCF | rcrs | 2349 (92.7%, 91.6–93.6) | 183 (7.2%, 6.3–8.3) | 1 (0.0%, 0.0–0.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0–0.2) |
 | FASTA | rsrs | 2323 (91.7%, 90.5–92.7) | 165 (6.5%, 5.6–7.5) | 38 (1.5%, 1.1–2.1) | 8 (0.3%, 0.2–0.6) | 0 (0.0–0.2) |
 | VCF | rsrs | *not a valid comparison, see below* | | | | |
 
-The rcrs rows were re-scored with `python -m validation.rescore` at commit `cf1edcb`. The
-first scoring read ancestry from the rcrs file's own root (rCRS, H2a2a1), which reverses the
-branches from there to L0. The scorer now reads it from the branch above L0. eveHap's calls are
-unchanged. Each such file records this under `provenance.rescored`.
+Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`). The rcrs file is
+rooted at rCRS (H2a2a1), which reverses the branches from there to mt-MRCA.
+
+Changes from the first run (old → new): VCF rcrs exact 2183 → 2349 (86.1% → 92.7%), ancestor
+344 → 183, other 6 → 1. The FASTA rows did not move.
 
 Files: `{fasta,vcf}.{rcrs,rsrs}.json` hold the results, one row per sample.
+`vcf-vs-fasta.tsv` lists each person whose eveHap call differs between the VCF and the FASTA,
+for each tree, with both sets of warnings.
 `haplogrep3.{fasta,vcf}.{rcrs,rsrs}.txt` are Haplogrep 3's outputs, used as the expected files.
 
 ### What the rows show
 
 - **Disagreements are mostly eveHap calling less specifically.** Other-lineage disagreements are
-  at most 0.3% (rsrs FASTA); on rcrs, 0.2% or less. In the ancestor rows eveHap reports `BACKED_OFF`, a `HOTSPOT_VARIANT`
-  warning, or both: all 175 FASTA rows and 290 of the 344 VCF rows (rcrs).
-- **The VCF loses more than the FASTA.** On rcrs eveHap's VCF and FASTA calls differ for 189 of
-  2,534 people, while Haplogrep 3's differ for 5. The commonest VCF-only pairs (eveHap → Haplogrep 3)
-  are:
-  - `R` → `R+16189` (14)
-  - `A2` → `A2+(64)` (12)
-  - `L3e2` → `L3e2b+152` (8)
-  - `M3a1` → `M3a1+204` (7)
-  - `H1` → `H1+16189` (6)
-
-  These are branches named for a hotspot or a recurrent position. This needs a look on the eveHap
-  side: how the VCF reader or the hotspot handling treats these positions.
+  at most 0.3% (rsrs FASTA), and 1 of 2,534 on rcrs. Every rcrs ancestor row carries
+  `BACKED_OFF`, a `HOTSPOT_VARIANT` warning, or both: 175 FASTA rows and 183 VCF rows.
+- **The VCF and the FASTA now give almost the same calls.** eveHap's calls differ between them
+  for 7 of 2,534 people on rcrs and 9 on rsrs (`vcf-vs-fasta.tsv`); Haplogrep 3's differ for 5.
+  Before the VCF fix it was 189. The remaining VCF calls are less specific, e.g. `T2` for `T2b`
+  (3 people) and `T1` for `T1a6`.
 - **The VCF on the rsrs tree is not a valid comparison.** Given this rCRS-based VCF with the RSRS
   tree, Haplogrep 3 returns `mtMRCA` for 836 of 2,534 samples. It agrees with its own FASTA call
-  for only 1,454 of 2,534. eveHap's VCF and FASTA calls on rsrs agree for 2,328. eveHap's scored
+  for only 1,454 of 2,534. eveHap's VCF and FASTA calls on rsrs agree for 2,525. eveHap's scored
   file `vcf.rsrs.json` is kept as a record, but it measures Haplogrep 3's input handling, not
   eveHap.
