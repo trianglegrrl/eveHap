@@ -51,10 +51,15 @@ sample failed, no expected name was missing from the tree, and no call was a no-
 
 | Tree | Reference | Exact | Ancestor | Descendant | Other lineage |
 |---|---|---|---|---|---|
-| rcrs | Haplogrep 3, FASTA | 452 (90.4%, 87.5–92.7) | 31 (6.2%, 4.4–8.7) | 15 (3.0%, 1.8–4.9) | 2 (0.4%, 0.1–1.4) |
+| rcrs | Haplogrep 3, FASTA | 452 (90.4%, 87.5–92.7) | 32 (6.4%, 4.6–8.9) | 15 (3.0%, 1.8–4.9) | 1 (0.2%, 0.0–1.1) |
 | rsrs | Haplogrep 3, FASTA | 445 (89.0%, 86.0–91.5) | 35 (7.0%, 5.1–9.6) | 19 (3.8%, 2.4–5.9) | 1 (0.2%, 0.0–1.1) |
 | rcrs | eveHap, FASTA | 477 (95.4%, 93.2–96.9) | 1 (0.2%, 0.0–1.1) | 22 (4.4%, 2.9–6.6) | 0 (0.0%, 0.0–0.8) |
 | rsrs | eveHap, FASTA | 477 (95.4%, 93.2–96.9) | 2 (0.4%, 0.1–1.4) | 21 (4.2%, 2.8–6.3) | 0 (0.0%, 0.0–0.8) |
+
+The rcrs rows were re-scored with `python -m validation.rescore` at commit `cf1edcb`. The
+first scoring read ancestry from the rcrs file's own root (rCRS, H2a2a1), which reverses the
+branches from there to L0. The scorer now reads it from the branch above L0. eveHap's calls are
+unchanged. Each such file records this under `provenance.rescored`.
 
 Files:
 
@@ -70,6 +75,6 @@ Files:
   deletions are gaps, so it may lack mutations the reads show.
 - **Against Haplogrep 3, the BAM disagrees in the same way as eveHap's FASTA calls do** (see
   `../1kg-phase3`). Most disagreements are eveHap calling less specifically (`R` vs `R32`,
-  `M5a1b` vs `M5a1b*`, `D4b2` vs `D4b2b`). Other-lineage disagreement is 0.4% or less.
+  `M5a1b` vs `M5a1b*`, `D4b2` vs `D4b2b`). Other-lineage disagreement is 0.2% or less.
 - **280 of 500 BAM rows warn `HETEROPLASMY`.** At chrM depths in the thousands, sites where the
   commonest base is under 90% of reads are reported and not scored.

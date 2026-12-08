@@ -56,9 +56,14 @@ no expected name was missing from the tree, and no call was a no-call.
 
 | Tree | Haplogrep 3 input | Exact | Ancestor | Descendant | Other lineage |
 |---|---|---|---|---|---|
-| rcrs | VCF | 761 (91.9%, 89.9–93.6) | 41 (5.0%, 3.7–6.6) | 23 (2.8%, 1.9–4.1) | 3 (0.4%, 0.1–1.1) |
-| rcrs | consensus FASTA | 761 (91.9%, 89.9–93.6) | 41 (5.0%, 3.7–6.6) | 23 (2.8%, 1.9–4.1) | 3 (0.4%, 0.1–1.1) |
+| rcrs | VCF | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) |
+| rcrs | consensus FASTA | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) |
 | rsrs | consensus FASTA | 740 (89.4%, 87.1–91.3) | 49 (5.9%, 4.5–7.7) | 37 (4.5%, 3.3–6.1) | 2 (0.2%, 0.1–0.9) |
+
+The rcrs rows were re-scored with `python -m validation.rescore` at commit `cf1edcb`. The
+first scoring read ancestry from the rcrs file's own root (rCRS, H2a2a1), which reverses the
+branches from there to L0. The scorer now reads it from the branch above L0. eveHap's calls are
+unchanged. Each such file records this under `provenance.rescored`.
 
 Files: `bam.{rcrs,rsrs}.vs-haplogrep3-{vcf,fasta}.json` hold the results.
 `haplogrep3.*.txt` are Haplogrep 3's outputs, used as the expected files.
@@ -68,8 +73,8 @@ Files: `bam.{rcrs,rsrs}.vs-haplogrep3-{vcf,fasta}.json` hold the results.
 - **More specific calls follow from mutations eveHap reads that the bcftools calls drop.**
   - `R0a+60.1T` where Haplogrep 3 gives `R0a` (7): an insertion eveHap reads from the reads.
   - `B4k` and `B4+16261` where it gives `R+16189`: B4 is defined by the 9-bp deletion at 8281–8289.
-- **Less specific calls carry eveHap's warnings.** Of the 41 on rcrs, the warnings are
-  `HOTSPOT_VARIANT` (41), `BACKED_OFF` (39) and `HETEROPLASMY` (24). The pattern is the one in
+- **Less specific calls carry eveHap's warnings.** Of the 42 on rcrs, the warnings are
+  `HOTSPOT_VARIANT` (42), `BACKED_OFF` (40) and `HETEROPLASMY` (25). The pattern is the one in
   `../1kg-phase3` and `../1kg-nygc`.
 - **480 of 828 rows warn `HETEROPLASMY`.** At these depths, any site where the commonest base is
   under 90% of reads is reported and not scored.

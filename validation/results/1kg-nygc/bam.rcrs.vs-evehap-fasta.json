@@ -1117,7 +1117,20 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-07T19:15:46+00:00"
+    "started": "2026-12-07T19:15:46+00:00",
+    "rescored": {
+      "source_commit": "cf1edcb9f5ad30b013322daab0674abb456210e3",
+      "uncommitted_changes": false,
+      "scoring_root_child": "L0",
+      "arguments": [
+        "validation/results/1kg-nygc/bam.rcrs.vs-evehap-fasta.json",
+        "--tree-type",
+        "rcrs",
+        "-o",
+        "/private/tmp/claude-501/-Users-alaina-projects-eveHap/7ef170e9-8609-4f79-aa17-5081311a65fa/scratchpad/a-valid14/rescored/1kg-nygc/bam.rcrs.vs-evehap-fasta.json"
+      ],
+      "date": "2026-12-08T00:53:52+00:00"
+    }
   },
   "summary": {
     "n": 500,

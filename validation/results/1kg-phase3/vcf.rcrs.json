@@ -161,7 +161,20 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-07T17:50:28+00:00"
+    "started": "2026-12-07T17:50:28+00:00",
+    "rescored": {
+      "source_commit": "cf1edcb9f5ad30b013322daab0674abb456210e3",
+      "uncommitted_changes": false,
+      "scoring_root_child": "L0",
+      "arguments": [
+        "validation/results/1kg-phase3/vcf.rcrs.json",
+        "--tree-type",
+        "rcrs",
+        "-o",
+        "/private/tmp/claude-501/-Users-alaina-projects-eveHap/7ef170e9-8609-4f79-aa17-5081311a65fa/scratchpad/a-valid14/rescored/1kg-phase3/vcf.rcrs.json"
+      ],
+      "date": "2026-12-08T00:53:51+00:00"
+    }
   },
   "summary": {
     "n": 2534,
@@ -176,11 +189,11 @@
         ]
       },
       "ancestor": {
-        "count": 342,
-        "rate": 0.13496448303078137,
+        "count": 344,
+        "rate": 0.13575374901341752,
         "wilson_95": [
-          0.12221195006751462,
-          0.14882210386441463
+          0.12296736914945028,
+          0.1496428273685721
         ]
       },
       "descendant": {
@@ -192,11 +205,11 @@
         ]
       },
       "other": {
-        "count": 8,
-        "rate": 0.0031570639305445935,
+        "count": 6,
+        "rate": 0.0023677979479084454,
         "wilson_95": [
-          0.0016006017205098784,
-          0.006217640333867396
+          0.001085620867405461,
+          0.005156478600878688
         ]
       },
       "no_call": {
@@ -19837,7 +19850,7 @@
       "status": "ok",
       "error": null,
       "expected": "H27",
-      "outcome": "other"
+      "outcome": "ancestor"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/vcf/part.08.vcf.gz",
@@ -26166,7 +26179,7 @@
       "status": "ok",
       "error": null,
       "expected": "J1b8",
-      "outcome": "other"
+      "outcome": "ancestor"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/vcf/part.11.vcf.gz",

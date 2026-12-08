@@ -66,10 +66,15 @@ missing from the tree.
 
 | Input | Tree | Exact | Ancestor | Descendant | Other lineage | No call |
 |---|---|---|---|---|---|---|
-| FASTA | rcrs | 2357 (93.0%, 92.0–93.9) | 172 (6.8%, 5.9–7.8) | 1 (0.0%, 0.0–0.2) | 4 (0.2%, 0.1–0.4) | 0 (0.0–0.2) |
-| VCF | rcrs | 2183 (86.1%, 84.7–87.4) | 342 (13.5%, 12.2–14.9) | 1 (0.0%, 0.0–0.2) | 8 (0.3%, 0.2–0.6) | 0 (0.0–0.2) |
+| FASTA | rcrs | 2357 (93.0%, 92.0–93.9) | 175 (6.9%, 6.0–8.0) | 1 (0.0%, 0.0–0.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0–0.2) |
+| VCF | rcrs | 2183 (86.1%, 84.7–87.4) | 344 (13.6%, 12.3–15.0) | 1 (0.0%, 0.0–0.2) | 6 (0.2%, 0.1–0.5) | 0 (0.0–0.2) |
 | FASTA | rsrs | 2323 (91.7%, 90.5–92.7) | 165 (6.5%, 5.6–7.5) | 38 (1.5%, 1.1–2.1) | 8 (0.3%, 0.2–0.6) | 0 (0.0–0.2) |
 | VCF | rsrs | *not a valid comparison, see below* | | | | |
+
+The rcrs rows were re-scored with `python -m validation.rescore` at commit `cf1edcb`. The
+first scoring read ancestry from the rcrs file's own root (rCRS, H2a2a1), which reverses the
+branches from there to L0. The scorer now reads it from the branch above L0. eveHap's calls are
+unchanged. Each such file records this under `provenance.rescored`.
 
 Files: `{fasta,vcf}.{rcrs,rsrs}.json` hold the results, one row per sample.
 `haplogrep3.{fasta,vcf}.{rcrs,rsrs}.txt` are Haplogrep 3's outputs, used as the expected files.
@@ -77,8 +82,8 @@ Files: `{fasta,vcf}.{rcrs,rsrs}.json` hold the results, one row per sample.
 ### What the rows show
 
 - **Disagreements are mostly eveHap calling less specifically.** Other-lineage disagreements are
-  at most 0.3%. In the ancestor rows eveHap reports `BACKED_OFF`, a `HOTSPOT_VARIANT`
-  warning, or both: all 172 FASTA rows and 288 of the 342 VCF rows (rcrs).
+  at most 0.3% (rsrs FASTA); on rcrs, 0.2% or less. In the ancestor rows eveHap reports `BACKED_OFF`, a `HOTSPOT_VARIANT`
+  warning, or both: all 175 FASTA rows and 290 of the 344 VCF rows (rcrs).
 - **The VCF loses more than the FASTA.** On rcrs eveHap's VCF and FASTA calls differ for 189 of
   2,534 people, while Haplogrep 3's differ for 5. The commonest VCF-only pairs (eveHap → Haplogrep 3)
   are:

@@ -145,7 +145,20 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-07T17:51:22+00:00"
+    "started": "2026-12-07T17:51:22+00:00",
+    "rescored": {
+      "source_commit": "cf1edcb9f5ad30b013322daab0674abb456210e3",
+      "uncommitted_changes": false,
+      "scoring_root_child": "L0",
+      "arguments": [
+        "validation/results/1kg-phase3/fasta.rcrs.json",
+        "--tree-type",
+        "rcrs",
+        "-o",
+        "/private/tmp/claude-501/-Users-alaina-projects-eveHap/7ef170e9-8609-4f79-aa17-5081311a65fa/scratchpad/a-valid14/rescored/1kg-phase3/fasta.rcrs.json"
+      ],
+      "date": "2026-12-08T00:53:52+00:00"
+    }
   },
   "summary": {
     "n": 2534,
@@ -160,11 +173,11 @@
         ]
       },
       "ancestor": {
-        "count": 172,
-        "rate": 0.06787687450670876,
+        "count": 175,
+        "rate": 0.06906077348066299,
         "wilson_95": [
-          0.05872294751334341,
-          0.07833898660067017
+          0.059826641693755886,
+          0.0795995062993974
         ]
       },
       "descendant": {
@@ -176,11 +189,11 @@
         ]
       },
       "other": {
-        "count": 4,
-        "rate": 0.0015785319652722968,
+        "count": 1,
+        "rate": 0.0003946329913180742,
         "wilson_95": [
-          0.0006140261576852071,
-          0.004051930724505817
+          6.966581010959356e-05,
+          0.002232077192941741
         ]
       },
       "no_call": {
@@ -13099,7 +13112,7 @@
       "status": "ok",
       "error": null,
       "expected": "L3f1b1a",
-      "outcome": "other"
+      "outcome": "ancestor"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
@@ -19715,7 +19728,7 @@
       "status": "ok",
       "error": null,
       "expected": "H27",
-      "outcome": "other"
+      "outcome": "ancestor"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.08.fasta",
@@ -25964,7 +25977,7 @@
       "status": "ok",
       "error": null,
       "expected": "J1b8",
-      "outcome": "other"
+      "outcome": "ancestor"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",

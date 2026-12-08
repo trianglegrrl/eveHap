@@ -1117,7 +1117,20 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-07T18:55:14+00:00"
+    "started": "2026-12-07T18:55:14+00:00",
+    "rescored": {
+      "source_commit": "cf1edcb9f5ad30b013322daab0674abb456210e3",
+      "uncommitted_changes": false,
+      "scoring_root_child": "L0",
+      "arguments": [
+        "validation/results/1kg-nygc/bam.rcrs.vs-haplogrep3-fasta.json",
+        "--tree-type",
+        "rcrs",
+        "-o",
+        "/private/tmp/claude-501/-Users-alaina-projects-eveHap/7ef170e9-8609-4f79-aa17-5081311a65fa/scratchpad/a-valid14/rescored/1kg-nygc/bam.rcrs.vs-haplogrep3-fasta.json"
+      ],
+      "date": "2026-12-08T00:53:52+00:00"
+    }
   },
   "summary": {
     "n": 500,
@@ -1132,11 +1145,11 @@
         ]
       },
       "ancestor": {
-        "count": 31,
-        "rate": 0.062,
+        "count": 32,
+        "rate": 0.064,
         "wilson_95": [
-          0.044019209142681565,
-          0.08665971310163822
+          0.04569601604478943,
+          0.08895240883768415
         ]
       },
       "descendant": {
@@ -1148,11 +1161,11 @@
         ]
       },
       "other": {
-        "count": 2,
-        "rate": 0.004,
+        "count": 1,
+        "rate": 0.002,
         "wilson_95": [
-          0.0010976305226827934,
-          0.014465715215177033
+          0.00035313639455927456,
+          0.011240706705146758
         ]
       },
       "no_call": {
@@ -5931,7 +5944,7 @@
       "status": "ok",
       "error": null,
       "expected": "H27",
-      "outcome": "other"
+      "outcome": "ancestor"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/NA18549.bam",

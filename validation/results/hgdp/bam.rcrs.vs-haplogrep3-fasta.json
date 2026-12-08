@@ -1773,7 +1773,20 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-07T23:07:20+00:00"
+    "started": "2026-12-07T23:07:20+00:00",
+    "rescored": {
+      "source_commit": "cf1edcb9f5ad30b013322daab0674abb456210e3",
+      "uncommitted_changes": false,
+      "scoring_root_child": "L0",
+      "arguments": [
+        "validation/results/hgdp/bam.rcrs.vs-haplogrep3-fasta.json",
+        "--tree-type",
+        "rcrs",
+        "-o",
+        "/private/tmp/claude-501/-Users-alaina-projects-eveHap/7ef170e9-8609-4f79-aa17-5081311a65fa/scratchpad/a-valid14/rescored/hgdp/bam.rcrs.vs-haplogrep3-fasta.json"
+      ],
+      "date": "2026-12-08T00:53:53+00:00"
+    }
   },
   "summary": {
     "n": 828,
@@ -1788,11 +1801,11 @@
         ]
       },
       "ancestor": {
-        "count": 41,
-        "rate": 0.049516908212560384,
+        "count": 42,
+        "rate": 0.050724637681159424,
         "wilson_95": [
-          0.036708501374768804,
-          0.06648599309343431
+          0.03774384172325565,
+          0.06785495704932226
         ]
       },
       "descendant": {
@@ -1804,11 +1817,11 @@
         ]
       },
       "other": {
-        "count": 3,
-        "rate": 0.0036231884057971015,
+        "count": 2,
+        "rate": 0.0024154589371980675,
         "wilson_95": [
-          0.0012329596813827944,
-          0.010597971220578274
+          0.0006626560764606462,
+          0.008763970521125632
         ]
       },
       "no_call": {
@@ -12121,7 +12134,7 @@
       "status": "ok",
       "error": null,
       "expected": "H24",
-      "outcome": "other"
+      "outcome": "ancestor"
     },
     {
       "input": "~/evehap/a-valid14/work/hgdp/bams/HGDP01193.bam",
