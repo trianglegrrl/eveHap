@@ -27,7 +27,7 @@ OTHER_FASTA = b">other\nACGT\n"
 #: A tree whose first child has no name
 UNNAMED_CHILD = json.dumps({"name": "mt-MRCA", "children": [{"HG": "263G"}]}).encode()
 #: Deeper than Python's JSON reader can go
-TOO_DEEP = b"[" * 100_000
+TOO_DEEP = b"[" * 1_000_000  # deeper than json reads on every Python (3.14 reads 100,000)
 #: What an rCRS body may be, announced with no length
 _SIZE = downloads.BodySize(None, downloads.MAX_FASTA_BYTES, "rCRS.fasta")
 #: A deadline these tests never reach (not started: nothing is cut)

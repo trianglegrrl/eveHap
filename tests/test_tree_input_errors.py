@@ -17,7 +17,7 @@ from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
 
 #: Nesting json.load itself cannot read (it raises RecursionError)
-TOO_DEEP = 100_000
+TOO_DEEP = 1_000_000  # deeper than json reads on every Python (3.14 reads 100,000)
 #: Nodes in a chain that json.load reads, deeper than any phylogeny and than Python's
 #: recursion limit, which the tree parser's recursion would hit
 DEEP_TREE = 1000
