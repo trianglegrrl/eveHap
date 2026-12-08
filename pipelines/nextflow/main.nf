@@ -83,6 +83,18 @@ if (!(params.tree_type in ['rcrs', 'rsrs', 'mitoleaf'])) {
     """
 }
 
+if (params.tree_type == 'mitoleaf' && !params.tree) {
+    error """
+    ════════════════════════════════════════════════════════════════════
+    ERROR: --tree_type mitoleaf needs a tree: give --tree with the mitoLeaf tree file
+
+    To download it:
+      evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
+      nextflow run main.nf --tree_type mitoleaf --tree ./evehap_data/mitoleaf_tree.json ...
+    ════════════════════════════════════════════════════════════════════
+    """
+}
+
 if (workflow.containerEngine && !params.container) {
     error """
     ════════════════════════════════════════════════════════════════════

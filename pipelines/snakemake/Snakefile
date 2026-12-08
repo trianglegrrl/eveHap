@@ -48,6 +48,18 @@ To download the mitoLeaf tree (6400+ haplogroups):
 """, file=sys.stderr)
     sys.exit(1)
 
+if TREE_TYPE == "mitoleaf" and not TREE:
+    print("""
+════════════════════════════════════════════════════════════════════
+ERROR: tree_type mitoleaf needs a tree: give tree with the mitoLeaf tree file
+
+To download it:
+  evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
+  then tree_type: mitoleaf and tree: ./evehap_data/mitoleaf_tree.json
+════════════════════════════════════════════════════════════════════
+""", file=sys.stderr)
+    sys.exit(1)
+
 # Discover input files
 INPUT_EXTENSIONS = [".bam", ".cram", ".vcf", ".vcf.gz", ".fasta", ".fa"]
 
