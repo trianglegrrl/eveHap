@@ -284,3 +284,13 @@ def test_a_classify_that_writes_no_output_stops_with_its_stderr(
     args = [str(hsd), "--expected", str(expected), "--expected-source", "t"]
     with pytest.raises(SystemExit, match="boom"):
         main([*args, "-o", str(tmp_path / "r.json")])
+
+
+@pytest.mark.parametrize("option", ["-ox.json", "--output=x.json", "--tree-type=rsrs"])
+def test_joined_forms_of_the_harness_options_are_refused(
+    hsd: Path, expected: Path, tmp_path: Path, option: str
+) -> None:
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t"]
+    with pytest.raises(SystemExit) as raised:
+        main([*args, "-o", str(tmp_path / "r.json"), "--", option])
+    assert raised.value.code == 2

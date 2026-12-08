@@ -79,13 +79,22 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _option_of(arg: str) -> str:
+    """The option an argument gives: ``--name`` of ``--name=value``, ``-o`` of ``-ovalue``."""
+    if arg.startswith("--"):
+        return arg.split("=", 1)[0]
+    if arg.startswith("-") and len(arg) > 2:
+        return arg[:2]
+    return arg
+
+
 def _parse(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
     """The harness's arguments, and those after ``--`` for ``evehap classify``."""
     parser = _parser()
     split = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_args(argv[:split])
     extra = argv[split + 1 :]
-    reserved = sorted({a.split("=", 1)[0] for a in extra} & RESERVED_OPTIONS)
+    reserved = sorted({_option_of(a) for a in extra} & RESERVED_OPTIONS)
     if reserved:
         parser.error(f"the harness sets {', '.join(reserved)}; give it before --")
     if args.workers < 1:
