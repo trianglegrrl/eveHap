@@ -1041,9 +1041,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   agreement with Haplogrep3 on the same tree and weights is concordance, not accuracy (PR P1-4).
   _Decided (2026-12-07):_ validation runs on fresh public downloads on the popmix-fast VM, with source URLs and checksums
   recorded, not on the Razorback copies this task names (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **C4** Commit the truth simulation as a regression suite _(PG, PR, PD, AI)_  
+- [x] **C4** Commit the truth simulation as a regression suite _(PG, PR, PD, AI)_  
   Samples built from the bundled trees, per tree and per adapter, with the degradation grid (breadth,
   depth, error, damage). Reviewer scripts in the scratchpad are a starting point. See K1.
+  _Progress (regress25, 2026-12-08):_ done (204e123): `tests/truth/simulation` builds the probe's 88 cells x 2 trees x 400
+  nodes from seed 20261206, classifies through `evehap classify` and scores with `tests/truth/outcome.py`, now the
+  one scorer (`floors.placements` uses it). Fast tier `tests/test_truth/test_simulation_fast.py` (680 samples,
+  ~40 s on 4 cores, ~100 s on 1) bounds wrong, wrong-high and exact calls per cell; on 9469cc7 five 0.1x cells break
+  their wrong ceiling (7, 9, 6, 13, 8 wrong; ceiling 2 or 3). Full tier on the VM at 204e123:
+  `tests/truth/simulation/results/` (table + every call); all 70,400 calls and labels equal table-head4's run.
+  Totals 45,948 exact / 172 wrong (11 high) / 2,715 NA versus head4's 45,949 / 171: one descendant (rCRS E1a1 ->
+  E1a1a, whose branch is the back mutation 14766T!) the probe counted exact is wrong under the stricter scorer.
+  `pytest -m simulation` reruns it against the committed table.
 - [ ] **C5** Archive the validation record on Zenodo with a DOI _(SR, AI)_  
   The cited `10.5281/zenodo.18305868` is not registered. Reserve the DOI in the draft that will be
   published.
