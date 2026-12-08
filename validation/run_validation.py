@@ -43,7 +43,7 @@ ROWS_WRITTEN = (0, 1)
 REPOSITORY = Path(__file__).resolve().parent.parent
 
 
-def _sha256(path: Path) -> str:
+def file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
@@ -103,7 +103,7 @@ def read_expected(path: Path, sample_column: str, haplogroup_column: str, delimi
     return expected
 
 
-def _source_commit(given: str | None) -> dict[str, Any]:
+def source_commit(given: str | None) -> dict[str, Any]:
     """The commit given, else the checkout's HEAD and whether it has uncommitted changes."""
     if given:
         return {"source_commit": given, "uncommitted_changes": None}
@@ -177,14 +177,14 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
     commands = _commands(args, extra)
     provenance = {
         "evehap_version": __version__,
-        **_source_commit(args.source_commit),
-        "tree": {"path": str(tree_path), "sha256": _sha256(tree_path)},
-        "weights": {"path": str(weights_path), "sha256": _sha256(weights_path)},
+        **source_commit(args.source_commit),
+        "tree": {"path": str(tree_path), "sha256": file_sha256(tree_path)},
+        "weights": {"path": str(weights_path), "sha256": file_sha256(weights_path)},
         # Ancestry is read from the branch above this node (None: the file's root)
         "scoring_root_child": root_child,
         "expected": {
             "path": str(args.expected),
-            "sha256": _sha256(args.expected),
+            "sha256": file_sha256(args.expected),
             "source": args.expected_source,
         },
         "arguments": argv,
