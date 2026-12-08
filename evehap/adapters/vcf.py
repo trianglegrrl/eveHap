@@ -388,7 +388,8 @@ class VCFAdapter(InputAdapter):
         """Add the sample's merged calls to its profile, with the record counts.
 
         A position where called records name different alleles is unobserved, and so
-        are the positions of an ALT that one record refuses (GT 0) and another calls.
+        are the positions of an ALT that one record refuses (GT 0) and another calls;
+        such an ALT's inserted bases are an unknown insertion.
         """
         profile = state.profile
         profile.metadata["vcf_caller"] = caller
@@ -400,17 +401,19 @@ class VCFAdapter(InputAdapter):
                 unmerged.add(position)
             else:
                 called_at[position] = merged
-        refused = {
-            position
-            for alt in state.refused & state.called_alts
-            for kind, position, _ in alt
-            if kind == _BASE
-        }
+        disputed = [entry for alt in state.refused & state.called_alts for entry in alt]
+        refused = {position for kind, position, _ in disputed if kind == _BASE}
         for position in refused:
             called_at.pop(position, None)
         for position in unmerged | refused:
             profile.mark_unobserved(position)
-        conflicting = len(unmerged | refused)
+        # A disputed insertion is not known: inserted bases, or none, may be the truth
+        anchors = set()
+        for kind, anchor, bases in disputed:
+            if kind == _INSERTED:
+                profile.add_unknown_insertion(anchor, bases)
+                anchors.add(anchor)
+        conflicting = len(unmerged | refused | anchors)
         # Deletions at their 3'-most placement, where the tree's are compared
         placed = right_align_deleted(
             called_at, rcrs_sequence(), True, frozenset(profile.unobserved_positions)

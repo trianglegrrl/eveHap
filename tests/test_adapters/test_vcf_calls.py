@@ -328,3 +328,15 @@ def test_reference_call_at_an_alt_that_also_inserts_does_not_refuse_the_shorter_
     profile = _profile(tmp_path, records)
     assert profile.get_allele(16183) == "C" and profile.get_allele(16189) == "C"
     assert profile.metadata["vcf_conflicting_positions"] == 0
+
+
+@pytest.mark.parametrize("order", ["reference first", "alt first"])
+def test_reference_and_alt_records_for_one_insertion_conflict(tmp_path, order):
+    records = [VcfRecord(310, "T", "TC", ("0",)), VcfRecord(310, "T", "TC", ("1",))]
+    if order == "alt first":
+        records.reverse()
+    profile = _profile(tmp_path, records)
+    # 310 T>TC is stored as 315.1C (rCRS 311-315 CCCCC), where the tree's is compared
+    assert not profile.insertions
+    assert profile.inserted_bases(315) is None
+    assert profile.metadata["vcf_conflicting_positions"] == 1
