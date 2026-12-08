@@ -1,0 +1,732 @@
+{
+  "provenance": {
+    "evehap_version": "0.1.2",
+    "source_commit": "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
+    "uncommitted_changes": null,
+    "tree": {
+      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/tree-rcrs.xml",
+      "sha256": "07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be"
+    },
+    "weights": {
+      "path": "~/evehap/a-valid14/src-a4a6dff/evehap/data/phylotree/weights-rcrs.txt",
+      "sha256": "5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23"
+    },
+    "expected": {
+      "path": "~/evehap/a-valid14/work/aadr/expected.tsv",
+      "sha256": "2fe9c5b427e23b384cd0a3f6e53de8fb73ee908e7f96d36969c4dcb130371cd7",
+      "source": "AADR v66.p1 (Dataverse doi:10.7910/DVN/FFIDCW) column 'mtDNA haplogroup if >2x or published': published or automatically called haplogroups, mostly in PhyloTree Build 17 names; agreement, not accuracy"
+    },
+    "arguments": [
+      "~/evehap/a-valid14/work/aadr/bams/I14926.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I14359.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I14927.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I14848.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I19043.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I14928.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I14937.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I14855.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I14930.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I20167.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I1680.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I20163.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I16522.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I14852.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I14739.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I16524.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I16533.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I16525.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I16521.bam",
+      "~/evehap/a-valid14/work/aadr/bams/I7341.bam",
+      "~/evehap/a-valid14/work/aadr/bams/YCH032.bam",
+      "~/evehap/a-valid14/work/aadr/bams/YCH048.bam",
+      "~/evehap/a-valid14/work/aadr/bams/YCH058.bam",
+      "~/evehap/a-valid14/work/aadr/bams/YCH026.bam",
+      "~/evehap/a-valid14/work/aadr/bams/YCH056.bam",
+      "~/evehap/a-valid14/work/aadr/bams/YCH020.bam",
+      "--expected",
+      "~/evehap/a-valid14/work/aadr/expected.tsv",
+      "--expected-source",
+      "AADR v66.p1 (Dataverse doi:10.7910/DVN/FFIDCW) column 'mtDNA haplogroup if >2x or published': published or automatically called haplogroups, mostly in PhyloTree Build 17 names; agreement, not accuracy",
+      "--tree-type",
+      "rcrs",
+      "--workers",
+      "14",
+      "--source-commit",
+      "a4a6dff49aadc2b56147a2ccd96b966f5d6eabca",
+      "-o",
+      "~/evehap/a-valid14/results/aadr/bam.rcrs.damage-filter.ss.json",
+      "--",
+      "--damage-filter",
+      "--library-type",
+      "single-stranded"
+    ],
+    "commands": [
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I14926.bam",
+        "~/evehap/a-valid14/work/aadr/bams/I14739.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I14359.bam",
+        "~/evehap/a-valid14/work/aadr/bams/I16524.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I14927.bam",
+        "~/evehap/a-valid14/work/aadr/bams/I16533.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I14848.bam",
+        "~/evehap/a-valid14/work/aadr/bams/I16525.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I19043.bam",
+        "~/evehap/a-valid14/work/aadr/bams/I16521.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I14928.bam",
+        "~/evehap/a-valid14/work/aadr/bams/I7341.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I14937.bam",
+        "~/evehap/a-valid14/work/aadr/bams/YCH032.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I14855.bam",
+        "~/evehap/a-valid14/work/aadr/bams/YCH048.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I14930.bam",
+        "~/evehap/a-valid14/work/aadr/bams/YCH058.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I20167.bam",
+        "~/evehap/a-valid14/work/aadr/bams/YCH026.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I1680.bam",
+        "~/evehap/a-valid14/work/aadr/bams/YCH056.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I20163.bam",
+        "~/evehap/a-valid14/work/aadr/bams/YCH020.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I16522.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ],
+      [
+        "~/evehap/a-valid14/venv/bin/evehap",
+        "classify",
+        "~/evehap/a-valid14/work/aadr/bams/I14852.bam",
+        "--tree-type",
+        "rcrs",
+        "--damage-filter",
+        "--library-type",
+        "single-stranded"
+      ]
+    ],
+    "python": "3.12.3",
+    "started": "2026-12-08T00:46:25+00:00",
+    "rescored": {
+      "source_commit": "b481ecf927c5d6a38066478444799124dd1dfd7d",
+      "uncommitted_changes": false,
+      "scoring_root_child": "L0",
+      "arguments": [
+        "/private/tmp/claude-501/-Users-alaina-projects-eveHap/7ef170e9-8609-4f79-aa17-5081311a65fa/scratchpad/a-valid14/wt/validation/results/aadr/bam.rcrs.damage-filter.ss.json",
+        "--tree-type",
+        "rcrs",
+        "-o",
+        "/private/tmp/claude-501/-Users-alaina-projects-eveHap/7ef170e9-8609-4f79-aa17-5081311a65fa/scratchpad/a-valid14/res/bam.rcrs.damage-filter.ss.json.rescored"
+      ],
+      "date": "2026-12-08T00:55:05+00:00"
+    }
+  },
+  "summary": {
+    "n": 26,
+    "expected_not_in_tree": 0,
+    "outcomes": {
+      "exact": {
+        "count": 22,
+        "rate": 0.8461538461538461,
+        "wilson_95": [
+          0.6646880067178652,
+          0.9384996627642165
+        ]
+      },
+      "ancestor": {
+        "count": 3,
+        "rate": 0.11538461538461539,
+        "wilson_95": [
+          0.04003244623610615,
+          0.2897590321171364
+        ]
+      },
+      "descendant": {
+        "count": 1,
+        "rate": 0.038461538461538464,
+        "wilson_95": [
+          0.006821984993543487,
+          0.18892778903034757
+        ]
+      },
+      "other": {
+        "count": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.1287289218592153
+        ]
+      },
+      "no_call": {
+        "count": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.1287289218592153
+        ]
+      }
+    }
+  },
+  "expected_without_row": [
+    "A1805",
+    "A1825",
+    "ASH029",
+    "ASH066",
+    "ASH135",
+    "ASH2-3",
+    "BerryAuBac",
+    "CH-01",
+    "Falkenstein",
+    "GLN229",
+    "GLN248",
+    "GLN294",
+    "GoyetQ56-16",
+    "I0041",
+    "I0595",
+    "I10349",
+    "I10427",
+    "I11039",
+    "I11040",
+    "I1124",
+    "I11458",
+    "I11542",
+    "I11565",
+    "I12980",
+    "I13695",
+    "I1370",
+    "I14899",
+    "I14900",
+    "I15556",
+    "I1723",
+    "I2051",
+    "I32297",
+    "I3686",
+    "I3690",
+    "I5026",
+    "I7762",
+    "I8577",
+    "Iboussieres31-2",
+    "JK2067",
+    "KFH2",
+    "LesCloseaux13",
+    "Ofnet",
+    "PA109",
+    "Ranchot88",
+    "SN-31",
+    "SN-60",
+    "STH_254",
+    "Tep001",
+    "UKR006",
+    "UKR053",
+    "UKR083",
+    "UKR169",
+    "UKR170",
+    "UKR171",
+    "V8",
+    "VAD002",
+    "VAD003",
+    "X05",
+    "X09",
+    "X12",
+    "X13",
+    "X16",
+    "X19",
+    "ZHAJ",
+    "ZKO",
+    "buk018",
+    "ful001",
+    "kro006",
+    "ktg001",
+    "kzb004",
+    "poz534",
+    "poz537",
+    "poz584",
+    "scy193"
+  ],
+  "rows_without_expected": [],
+  "samples": [
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14926.bam",
+      "sample_id": "I14926",
+      "haplogroup": "F4b1",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "F4b1",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14739.bam",
+      "sample_id": "I14739",
+      "haplogroup": "H5c2",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "H5c2",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14359.bam",
+      "sample_id": "I14359",
+      "haplogroup": "J1c1",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "LOW_DEPTH",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "J1c1",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I16524.bam",
+      "sample_id": "I16524",
+      "haplogroup": "U5b2b",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "U5b2b",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14927.bam",
+      "sample_id": "I14927",
+      "haplogroup": "M7b1a2a1",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "M7b1a2a1",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I16533.bam",
+      "sample_id": "I16533",
+      "haplogroup": "H+16129",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "H+16129",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14848.bam",
+      "sample_id": "I14848",
+      "haplogroup": "K1a9",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "K1a9",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I16525.bam",
+      "sample_id": "I16525",
+      "haplogroup": "U8b1a2b",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "U8b1a2b",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I19043.bam",
+      "sample_id": "I19043",
+      "haplogroup": "J1c1",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "J1c1",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I16521.bam",
+      "sample_id": "I16521",
+      "haplogroup": "R1b",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY",
+        "BACKED_OFF"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "R1b1",
+      "outcome": "ancestor"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14928.bam",
+      "sample_id": "I14928",
+      "haplogroup": "B5a2a1+16129",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "B5a2a1+16129",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I7341.bam",
+      "sample_id": "I7341",
+      "haplogroup": "A2a1",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "A2a1",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14937.bam",
+      "sample_id": "I14937",
+      "haplogroup": "B4a1a",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "LOW_DEPTH",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "B4a1a",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/YCH032.bam",
+      "sample_id": "YCH032",
+      "haplogroup": "D4",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "LOW_DEPTH",
+        "HETEROPLASMY",
+        "LIBRARY_MISMATCH"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "D1",
+      "outcome": "ancestor"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14855.bam",
+      "sample_id": "I14855",
+      "haplogroup": "U5a1a2a",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "U5a1a2a",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/YCH048.bam",
+      "sample_id": "YCH048",
+      "haplogroup": "A2+(64)",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "A2",
+      "outcome": "descendant"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14930.bam",
+      "sample_id": "I14930",
+      "haplogroup": "E1a1a1",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "E1a1a1",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/YCH058.bam",
+      "sample_id": "YCH058",
+      "haplogroup": "C1b",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "C1b",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I20167.bam",
+      "sample_id": "I20167",
+      "haplogroup": "H",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "H",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/YCH026.bam",
+      "sample_id": "YCH026",
+      "haplogroup": "D1",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "LOW_DEPTH",
+        "HETEROPLASMY",
+        "LIBRARY_MISMATCH"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "D1",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I1680.bam",
+      "sample_id": "I1680",
+      "haplogroup": "R",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "LOW_DEPTH",
+        "HETEROPLASMY",
+        "LIBRARY_MISMATCH"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "R30",
+      "outcome": "ancestor"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/YCH056.bam",
+      "sample_id": "YCH056",
+      "haplogroup": "A2w1",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY",
+        "BACKED_OFF"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "A2w1",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I20163.bam",
+      "sample_id": "I20163",
+      "haplogroup": "H1e1",
+      "quality": "medium",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "H1e1",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/YCH020.bam",
+      "sample_id": "YCH020",
+      "haplogroup": "A2d",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "A2d",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I16522.bam",
+      "sample_id": "I16522",
+      "haplogroup": "HV0a",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "HV0a",
+      "outcome": "exact"
+    },
+    {
+      "input": "~/evehap/a-valid14/work/aadr/bams/I14852.bam",
+      "sample_id": "I14852",
+      "haplogroup": "H6a1a1a",
+      "quality": "high",
+      "warnings": [
+        "HOTSPOT_VARIANT",
+        "HETEROPLASMY"
+      ],
+      "status": "ok",
+      "error": null,
+      "expected": "H6a1a1a",
+      "outcome": "exact"
+    }
+  ]
+}
