@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -244,3 +245,60 @@ def test_the_key_real_data_counts_in_the_text_are_the_results_files() -> None:
         samples = json.loads((RESULTS / data_set / name).read_text())["samples"]
         mixed = sum("HETEROPLASMY" in row["warnings"] for row in samples)
         assert f"{mixed} of {len(samples)} rows warn `HETEROPLASMY`" in text, data_set
+
+
+def _relations(tree: str) -> dict[str, int]:
+    """How eveHap's VCF call stands to its FASTA call for each person in
+    vcf-vs-fasta.tsv on ``tree``, by the bundled tree's nesting (rooted at its top
+    node): counts of ``less``, ``more`` and ``other``."""
+    root = ET.parse(ROOT / "evehap" / "data" / "phylotree" / f"tree-{tree}.xml").getroot()
+    parent = {
+        child.get("name"): node.get("name")
+        for node in root.iter("haplogroup")
+        for child in node.findall("haplogroup")
+    }
+
+    def ancestors(name: str | None) -> list[str | None]:
+        found = []
+        while name in parent:
+            name = parent[name]
+            found.append(name)
+        return found
+
+    counts = {"less": 0, "more": 0, "other": 0}
+    lines = (RESULTS / "1kg-phase3" / "vcf-vs-fasta.tsv").read_text().splitlines()[1:]
+    for row_tree, _, fasta, vcf, *_ in (line.split("\t") for line in lines):
+        if row_tree == tree:
+            kind = (
+                "less"
+                if vcf in ancestors(fasta)
+                else "more" if fasta in ancestors(vcf) else "other"
+            )
+            counts[kind] += 1
+    return counts
+
+
+def test_the_vcf_and_fasta_differences_are_described_as_the_tree_has_them() -> None:
+    """1kg-phase3/README.md said all 7 were less specific; one is more specific."""
+    rcrs, rsrs = _relations("rcrs"), _relations("rsrs")
+    assert f"{rcrs['less']} of the {sum(rcrs.values())} VCF calls on rcrs are less specific" in (
+        " ".join(REAL_DATA.split())
+    )
+    phase3 = " ".join((RESULTS / "1kg-phase3" / "README.md").read_text().split())
+    assert (
+        f"Of the {sum(rcrs.values())} on rcrs, {rcrs['less']} VCF calls are less specific" in phase3
+    )
+    assert f"and {rcrs['more']} is more specific" in phase3
+    assert (
+        f"On rsrs, {rsrs['less']} are less specific, {rsrs['more']} more specific and "
+        f"{rsrs['other']} another lineage" in phase3
+    )
+
+
+def test_the_hgdp_readme_counts_heteroplasmy_as_the_results_file() -> None:
+    samples = json.loads((RESULTS / "hgdp" / "bam.rcrs.vs-haplogrep3-vcf.json").read_text())[
+        "samples"
+    ]
+    mixed = sum("HETEROPLASMY" in row["warnings"] for row in samples)
+    hgdp = " ".join((RESULTS / "hgdp" / "README.md").read_text().split())
+    assert f"{mixed} of {len(samples)} rows warn `HETEROPLASMY`" in hgdp

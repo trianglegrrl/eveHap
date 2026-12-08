@@ -479,7 +479,8 @@ What the runs show:
   2534 on rcrs, 8 on rsrs.
 - **VCF and FASTA of the same people.** eveHap's calls from the VCF and from the FASTA differ for
   7 of 2534 people on rcrs (9 on rsrs), listed in `validation/results/1kg-phase3/vcf-vs-fasta.tsv`:
-  5 of the 7 VCF calls are less specific (`T2` for `T2b`, 3 people). Haplogrep 3's differ for 5.
+  6 of the 7 VCF calls on rcrs are less specific (`T2` for `T2b`, 3 people) and one more
+  specific (`M39b1` for `M39'70`). Haplogrep 3's differ for 5.
 - **The VCF on the rsrs tree is left out: it is not a valid comparison.** Given this
   rCRS-based VCF with the RSRS tree, Haplogrep 3 calls `mtMRCA` for 836 of 2534 people and
   agrees with its own FASTA call for 1454. It measures Haplogrep 3's input handling, not

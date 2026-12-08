@@ -92,8 +92,9 @@ for each tree, with both sets of warnings.
   `BACKED_OFF`, a `HOTSPOT_VARIANT` warning, or both: 175 FASTA rows and 183 VCF rows.
 - **The VCF and the FASTA now give almost the same calls.** eveHap's calls differ between them
   for 7 of 2,534 people on rcrs and 9 on rsrs (`vcf-vs-fasta.tsv`); Haplogrep 3's differ for 5.
-  Before the VCF fix it was 189. The remaining VCF calls are less specific, e.g. `T2` for `T2b`
-  (3 people) and `T1` for `T1a6`.
+  Before the VCF fix it was 189. Of the 7 on rcrs, 6 VCF calls are less specific, e.g. `T2` for
+  `T2b` (3 people) and `T1` for `T1a6`, and 1 is more specific (`M39b1` for `M39'70`). On rsrs,
+  5 are less specific, 3 more specific and 1 another lineage (`G2a1+16189T!` for `G2a1c2`).
 - **The VCF on the rsrs tree is not a valid comparison.** Given this rCRS-based VCF with the RSRS
   tree, Haplogrep 3 returns `mtMRCA` for 836 of 2,534 samples. It agrees with its own FASTA call
   for only 1,454 of 2,534. eveHap's VCF and FASTA calls on rsrs agree for 2,525. eveHap's scored
