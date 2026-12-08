@@ -270,3 +270,17 @@ def test_an_untracked_file_in_the_package_marks_the_source_changed(tmp_path: Pat
     (repo / "notes.txt").write_text("")  # outside evehap/ and validation/: not counted
     (repo / "evehap" / "new.py").unlink()
     assert run_validation.source_commit(None, repo)["uncommitted_changes"] is False
+
+
+def test_a_classify_that_writes_no_output_stops_with_its_stderr(
+    hsd: Path, expected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An uncaught exception exits 1, which the harness accepts as rows written."""
+    fake = tmp_path / "evehap"
+    fake.write_text("#!/bin/sh\necho 'Traceback: boom' >&2\nexit 1\n")
+    fake.chmod(0o755)
+    monkeypatch.setattr(run_validation, "cli_command", lambda: str(fake))
+    monkeypatch.setattr(run_validation, "_same_evehap", lambda command: {"package": "p"})
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t"]
+    with pytest.raises(SystemExit, match="boom"):
+        main([*args, "-o", str(tmp_path / "r.json")])

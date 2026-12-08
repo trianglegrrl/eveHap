@@ -133,7 +133,8 @@ def _classify(command: list[str], output: Path) -> list[dict]:
     """Rows of one ``evehap classify`` run; any exit other than 0 or 1 stops the harness."""
     full = [*command, "--output-format", "json", "-q", "-o", str(output)]
     result = subprocess.run(full, capture_output=True, text=True)
-    if result.returncode not in ROWS_WRITTEN:
+    if result.returncode not in ROWS_WRITTEN or not output.is_file():
+        # an uncaught exception also exits 1, and writes no rows
         raise SystemExit(f"evehap classify exited {result.returncode}: {result.stderr.strip()}")
     rows: list[dict] = json.loads(output.read_text(encoding="utf-8"))
     return rows
