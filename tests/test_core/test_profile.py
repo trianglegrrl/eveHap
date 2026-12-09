@@ -1,5 +1,8 @@
 """Tests for evehap.core.profile module."""
 
+import contextlib
+import dataclasses
+
 import pytest
 
 from evehap.core.profile import AlleleObservation, AlleleProfile
@@ -324,14 +327,54 @@ class TestAlleleProfileCopy:
         assert 200 not in profile.unobserved_positions
         assert profile.input_warnings == ["HSD_NO_RANGE"]
         assert "other" not in profile.metadata
-        assert 263 not in profile.observations and 263 not in profile.covered_positions
+        assert 263 not in profile.observations
+        assert 263 not in profile.covered_positions
 
     def test_changes_apply_to_the_copy_only(self) -> None:
         profile = self._full_profile()
         copy = profile.copy_with(sample_id="s2", metadata={"damage_filtered": True})
-        assert (copy.sample_id, copy.metadata) == ("s2", {"damage_filtered": True})
-        assert (profile.sample_id, profile.metadata) == ("s1", {"key": "value"})
+        assert copy.sample_id == "s2"
+        assert copy.metadata == {"damage_filtered": True}
+        assert profile.sample_id == "s1"
+        assert profile.metadata == {"key": "value"}
 
     def test_unknown_attribute_is_refused(self) -> None:
         with pytest.raises(TypeError, match="no_such_field"):
             self._full_profile().copy_with(no_such_field=1)
+
+    def test_an_allele_of_the_copys_observation_cannot_be_changed(self) -> None:
+        copy = self._full_profile().copy_with()
+        with pytest.raises(TypeError):
+            copy.observations[73].alleles["A"] = 1.0  # type: ignore[index]
+
+    def test_a_field_of_the_copys_observation_cannot_be_changed(self) -> None:
+        copy = self._full_profile().copy_with()
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            copy.heteroplasmic_sites[16519].alleles = {"C": 1.0}  # type: ignore[misc]
+
+    def test_the_original_keeps_its_observation_after_the_copy_is_changed(self) -> None:
+        profile = self._full_profile()
+        copy = profile.copy_with()
+        with contextlib.suppress(TypeError):
+            copy.observations[73].alleles["A"] = 1.0  # type: ignore[index]
+        assert profile.observations[73].alleles == {"G": 1.0}
+
+
+class TestAlleleObservationImmutable:
+    """Observations cannot change once made, so profiles can share them."""
+
+    def test_changing_the_given_alleles_leaves_the_observation(self) -> None:
+        alleles = {"G": 1.0}
+        obs = AlleleObservation(73, "A", alleles)
+        alleles["A"] = 0.5
+        assert obs.alleles == {"G": 1.0}
+
+    def test_replace_gives_a_new_observation(self) -> None:
+        obs = AlleleObservation(73, "A", {"G": 1.0})
+        changed = dataclasses.replace(obs, alleles={"A": 1.0})
+        assert changed.alleles == {"A": 1.0}
+
+    def test_replace_leaves_the_original_observation(self) -> None:
+        obs = AlleleObservation(73, "A", {"G": 1.0})
+        dataclasses.replace(obs, alleles={"A": 1.0})
+        assert obs.alleles == {"G": 1.0}

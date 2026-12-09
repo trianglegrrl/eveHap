@@ -137,8 +137,8 @@ class TestMicroarrayAdapterExtractProfile:
 
         profile = adapter.extract_profile(str(sample_23andme))
 
-        assert isinstance(profile, AlleleProfile)
-        assert len(profile.covered_positions) > 0
+        # Read as 23andMe: the four MT rows, the autosomal ones ignored
+        assert profile.covered_positions == {73, 263, 750, 16519}
 
     def test_extract_profile_file_not_found(self) -> None:
         """Test FileNotFoundError for missing file."""

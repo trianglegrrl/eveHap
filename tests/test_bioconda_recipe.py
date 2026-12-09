@@ -41,7 +41,8 @@ def test_only_the_version_and_the_sha256_are_left_to_fill() -> None:
 
 def test_licence_is_mit_with_the_notice() -> None:
     about = _recipe()["about"]
-    assert about["license"] == "MIT" and about["license_family"] == "MIT"
+    assert about["license"] == "MIT"
+    assert about["license_family"] == "MIT"
     assert about["license_file"] == ["LICENSE", "evehap/data/NOTICE"]
 
 
@@ -52,6 +53,10 @@ def test_dependencies_and_python_are_pyproject_s() -> None:
         name = re.match(r"[A-Za-z0-9_.-]+", requirement)
         assert name is not None
         assert run[name.group(0)] == requirement[len(name.group(0)) :]
+    # pip's parasail is bioconda's parasail-python; bioconda has it for every machine
+    parasail = re.search(r'^\s+"parasail(>=[\d.]+);', project, re.M)
+    assert parasail is not None
+    assert run["parasail-python"] == parasail.group(1)
     requires_python = re.search(r'^requires-python\s*=\s*"([^"]+)"', project, re.M)
     assert requires_python is not None
     assert run["python"] == requires_python.group(1)
@@ -65,8 +70,24 @@ def test_the_tests_run_one_real_classification_and_check_the_version() -> None:
     assert any(c.startswith("evehap classify") and "--output-format json" in c for c in commands)
     # the call is read by parsing the JSON, not by grepping its text
     check = next(c for c in commands if "json.load" in c)
-    assert "H2a2a1" in check and "'high'" in check and "grep" not in check
+    assert '\\"H2a2a1\\"' in check
+    assert '\\"high\\"' in check
+    assert "grep" not in check
     assert any("evehap --version" in c for c in commands)
+
+
+def test_no_test_command_holds_a_square_bracket() -> None:
+    """conda-build reads a bracketed expression in a recipe line as a selector and
+    evaluates it: row[\\"haplogroup\\"] stopped the 1.0.0 recipe before its tests ran."""
+    for command in _recipe()["test"]["commands"]:
+        assert "[" not in command, command
+
+
+def test_no_test_command_holds_a_single_quote() -> None:
+    """bioconda's container test runs the commands inside bash -c '...', where a single
+    quote ends the string: the 1.0.0 recipe's JSON check failed there and nowhere else."""
+    for command in _recipe()["test"]["commands"]:
+        assert "'" not in command, command
 
 
 def test_entry_point_is_the_package_s_script() -> None:

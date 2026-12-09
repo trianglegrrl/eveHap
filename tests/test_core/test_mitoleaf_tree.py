@@ -67,7 +67,9 @@ def _tokens(node: dict) -> list[str]:
 )
 def test_each_notation_parses(text, kind, position, derived):
     mutation = parse_mitoleaf_poly(text)
-    assert (mutation.kind, mutation.position, mutation.derived) == (kind, position, derived)
+    assert mutation.kind == kind
+    assert mutation.position == position
+    assert mutation.derived == derived
     assert mutation.notation == text
 
 
@@ -173,7 +175,7 @@ def test_classify_says_how_many_polys_of_the_tree_are_unscored(tree, tmp_path):
     fasta = write_fasta(tmp_path / "h.fasta", [("s", haplotype("rcrs", "HV").sequence())])
     result = CliRunner().invoke(main, ["classify", str(fasta), "--tree", str(FRAGMENT)])
     assert result.exit_code == 0, result.output
-    assert f"(57 haplogroups, {_unscored(tree)} polys unscored)" in result.stderr
+    assert f"(56 haplogroups, {_unscored(tree)} polys unscored)" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -217,7 +219,8 @@ def _lost(tree: Phylotree, name: str):
 
 def test_a_lost_insertion_matches_one_earlier_on_its_own_node(tmp_path):
     tree = _json_tree(tmp_path, {"name": "X", "HG": "100.1A -100.1"})
-    assert _lost(tree, "X").kind == INSERTION and _lost(tree, "X").derived == "A"
+    assert _lost(tree, "X").kind == INSERTION
+    assert _lost(tree, "X").derived == "A"
     assert not any(s.startswith("100.") for s in _expected(tree, "X"))
 
 

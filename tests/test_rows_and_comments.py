@@ -84,4 +84,5 @@ def test_every_tsv_field_is_one_line() -> None:
 def test_a_failed_json_row_has_an_empty_warnings_list() -> None:
     row = HaplogroupResult.failed("x", "why").to_dict()
     assert row["warnings"] == []
-    assert row["status"] == "error" and row["haplogroup"] is None
+    assert row["status"] == "error"
+    assert row["haplogroup"] is None

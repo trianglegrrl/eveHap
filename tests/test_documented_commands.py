@@ -22,9 +22,10 @@ ROOT = Path(__file__).parent.parent
 README = ROOT / "README.md"
 FIXTURES = Path(__file__).parent / "fixtures"
 BAMS = (FIXTURES / "ERR1341839.chrM.bam", FIXTURES / "ERR1341819.chrM.bam")
-#: A command naming one of these needs the network or a download: parsed, not run (a
-#: classify command naming the mitoLeaf tree is run with fixtures, ``_run_downloaded``)
-PARSE_ONLY = ("download", "evehap_data")
+#: A command naming one of these needs the network or a download, or writes to the home
+#: directory: parsed, not run (a classify command naming the mitoLeaf tree is run with
+#: fixtures, ``_run_downloaded``)
+PARSE_ONLY = ("download", "evehap_data", "install-skill")
 #: A synopsis line, not a command
 SYNOPSIS = "[OPTIONS]"
 CODE_BLOCK = re.compile(r"```bash\n(.*?)```", re.S)
@@ -146,14 +147,6 @@ def test_the_examples_in_help_parse(command: str, tmp_path: Path) -> None:
             pytest.fail(f"{example}: {e.format_message()}")
 
 
-def test_top_n_help_says_it_has_no_effect() -> None:
-    """--top-n changes nothing yet (TASKS.md H5); its help must not claim otherwise."""
-    option = next(
-        p for p in main.get_command(click.Context(main), "classify").params if p.name == "top_n"
-    )
-    assert option.help is not None and "no effect" in option.help
-
-
 MITOLEAF_FIXTURE = FIXTURES / "mitoleaf" / "tree-fragment.json"
 BUNDLED_RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
 
@@ -202,3 +195,13 @@ def test_the_command_download_prints_runs(
     commands = [line.strip() for line in printed.splitlines() if "evehap classify" in line]
     assert len(commands) == 1, printed
     _run_downloaded(commands[0], tmp_path)
+
+
+@pytest.mark.parametrize("command", ["classify", "download"])
+def test_each_example_in_help_is_printed_on_its_own_line(command: str) -> None:
+    """click rewraps a help paragraph unless it is marked with \\b: an example must not
+    be run together with its comment or the next example."""
+    printed = CliRunner().invoke(main, [command, "--help"], terminal_width=200).output
+    lines = {line.strip() for line in printed.splitlines()}
+    for example in _help_commands(command):
+        assert example in lines, f"{example!r} is not on a line of its own"

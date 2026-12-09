@@ -55,7 +55,8 @@ def test_quality_is_read_from_the_score_on_every_row(tmp_path: Path) -> None:
         assert row["quality"] == _label(row["score"]), row
         assert row["score"] == row["confidence"]
         if row["haplogroup"] == "NA":
-            assert (row["score"], row["quality"]) == (0.0, "low")
+            assert row["score"] == 0.0
+            assert row["quality"] == "low"
         if "BACKED_OFF" in row["warnings"] or "ROOT_PARTLY_SHOWN" in row["warnings"]:
             assert row["quality"] != "high"
 
@@ -63,7 +64,8 @@ def test_quality_is_read_from_the_score_on_every_row(tmp_path: Path) -> None:
 def test_tsv_and_text_name_it_score() -> None:
     result = CliRunner().invoke(main, ["classify", str(BAMS[0]), "-q"])
     header = result.stdout.splitlines()[0].split("\t")
-    assert "score" in header and "confidence" not in header
+    assert "score" in header
+    assert "confidence" not in header
     assert header.index("score") == header.index("haplogroup") + 1
     text = format_output([HaplogroupResult(sample_id="s", haplogroup="H1", confidence=0.9)], "text")
     assert "  Score: 0.900" in text.splitlines()
@@ -74,4 +76,6 @@ def test_help_says_the_score_is_not_a_probability() -> None:
     help_text = CliRunner().invoke(main, ["classify", "--help"], terminal_width=200).stdout
     flat = " ".join(help_text.split())
     assert "not a probability" in flat
-    assert "quality" in flat and "0.9" in flat and "0.7" in flat
+    assert "quality" in flat
+    assert "0.9" in flat
+    assert "0.7" in flat

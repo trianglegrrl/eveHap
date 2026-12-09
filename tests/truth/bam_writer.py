@@ -266,3 +266,32 @@ def write_damaged_bam(
                 _write_read(out, k, damaged, reverse, md)
     pysam.index(str(path))
     return Path(path)
+
+
+def write_mixed_bam(
+    path: Path,
+    major: Haplotype,
+    minor: Haplotype,
+    minor_fraction: float,
+    depth: float = 20.0,
+    read_length: int = 50,
+    seed: int = 0,
+) -> Path:
+    """Error-free, undamaged reads at random starts (mean ``depth``), each drawn from
+    ``minor`` at ``minor_fraction`` and from ``major`` otherwise: a true mixture, such as
+    heteroplasmy or two individuals. Half the reads are reverse. Seeded."""
+    rng = random.Random(seed)
+    sources = (alignment_columns(major), alignment_columns(minor))
+    reads = []
+    for _ in range(max(1, round(depth * RCRS_LENGTH / read_length))):
+        columns = sources[rng.random() < minor_fraction]
+        start = rng.randrange(len(columns) - read_length + 1)
+        window = _trim(columns[start : start + read_length])
+        if window:
+            reads.append((window, rng.random() < 0.5))
+    reads.sort(key=lambda read: read[0][0][0])
+    with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
+        for k, (window, reverse) in enumerate(reads):
+            _write_read(out, k, window, reverse)
+    pysam.index(str(path))
+    return Path(path)

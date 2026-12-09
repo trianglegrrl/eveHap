@@ -108,7 +108,8 @@ class TestReferenceLookup:
         with open_alignments(str(cram)) as handle:
             path, cache = _lookup()
             assert handle.is_cram
-            assert path != USER_REF_PATH and cache != USER_REF_CACHE
+            assert path != USER_REF_PATH
+            assert cache != USER_REF_CACHE
             directory = Path(path.replace("%s", ""))
             assert directory.is_dir()
             assert not (directory / rcrs_md5()).exists()
@@ -195,8 +196,24 @@ class TestMismatchedReference:
         with pytest.raises(ValueError) as err:
             _readers(cram, str(wrong))[reader]()
         message = str(err.value)
-        assert str(cram) in message and "does not match" in message
+        assert str(cram) in message
+        assert "does not match" in message
         assert "truncated" not in message
+
+    def test_a_mismatch_says_to_realign(self, tmp_path: Path, user_lookup: None) -> None:
+        """The command line decodes every CRAM with the bundled rCRS, and --reference is
+        deprecated: the message must not send the user to another FASTA."""
+        cram = _strip_m5(_cram(tmp_path, "other", _other_sequence()))
+        with pytest.raises(ValueError) as err:
+            BAMAdapter().extract_profile(str(cram))
+        expected = "realign it to rCRS or to CircularMapper's elongated rCRS"
+        assert expected in str(err.value)
+
+    def test_a_mismatch_does_not_offer_reference(self, tmp_path: Path, user_lookup: None) -> None:
+        cram = _strip_m5(_cram(tmp_path, "other", _other_sequence()))
+        with pytest.raises(ValueError) as err:
+            BAMAdapter().extract_profile(str(cram))
+        assert "--reference" not in str(err.value)
 
     @pytest.mark.parametrize("reader", READERS + ["damage"])
     def test_header_without_m5_decoded_with_rcrs(
@@ -211,7 +228,8 @@ class TestMismatchedReference:
         with pytest.raises(ValueError) as err:
             run[reader]()
         message = str(err.value)
-        assert str(cram) in message and "does not match" in message
+        assert str(cram) in message
+        assert "does not match" in message
         assert "truncated" not in message
         assert _lookup() == (USER_REF_PATH, USER_REF_CACHE)
 
@@ -279,7 +297,8 @@ class TestDecodingErrors:
         with pytest.raises(ValueError) as err:
             BAMAdapter().extract_profile(str(cram))
         message = str(err.value)
-        assert str(cram) in message and "damaged or truncated" in message
+        assert str(cram) in message
+        assert "damaged or truncated" in message
         assert "does not match" not in message
 
     def test_callers_own_oserror_is_not_relabelled(self, tmp_path: Path, user_lookup: None) -> None:

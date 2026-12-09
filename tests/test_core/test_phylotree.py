@@ -112,29 +112,6 @@ class TestPhyloNode:
         assert mutations[1].position == 263
         assert mutations[2].position == 8860
 
-    def test_distance_to_self(self) -> None:
-        """Test distance to self is 0."""
-        node = PhyloNode(haplogroup="H")
-        assert node.distance_to(node) == 0
-
-    def test_distance_to_parent(self) -> None:
-        """Test distance to parent is 1."""
-        root = PhyloNode(haplogroup="root")
-        h = PhyloNode(haplogroup="H", parent=root)
-        root.children = [h]
-
-        assert h.distance_to(root) == 1
-        assert root.distance_to(h) == 1
-
-    def test_distance_to_sibling(self) -> None:
-        """Test distance between siblings is 2."""
-        root = PhyloNode(haplogroup="root")
-        h = PhyloNode(haplogroup="H", parent=root)
-        node_l = PhyloNode(haplogroup="L", parent=root)
-        root.children = [h, node_l]
-
-        assert h.distance_to(node_l) == 2
-
 
 class TestPhylotree:
     """Tests for Phylotree class."""
@@ -225,14 +202,10 @@ class TestPhylotreeLoad:
 
         tree = Phylotree.load(str(tree_path))
 
-        # Should have loaded haplogroups
-        assert len(tree.nodes) > 0
-
-        # Should have a root
-        assert tree.root is not None
-
-        # Should have common haplogroups
-        assert tree.get_haplogroup("H") is not None or tree.get_haplogroup("H2a2a1") is not None
+        assert tree.root.haplogroup == "root"
+        assert len(tree.nodes) == 6381
+        assert "H" in tree.nodes
+        assert "H2a2a1" in tree.nodes
 
     def test_load_with_weights(self, evehap_data_dir: Path) -> None:
         """Test loading phylotree with weights file."""
@@ -244,8 +217,7 @@ class TestPhylotreeLoad:
 
         tree = Phylotree.load(str(tree_path), str(weights_path))
 
-        # Mutations should have weights assigned
-        for mutations in tree.mutations.values():
-            for mut in mutations:
-                # Most mutations should have weight > 0
-                assert mut.weight >= 0
+        # Each mutation weighs what weights.txt says, not the unweighted 1.0
+        weights = {str(mut): mut.weight for muts in tree.mutations.values() for mut in muts}
+        assert weights["16311C"] == 1.7
+        assert weights["16189C"] == 2.5

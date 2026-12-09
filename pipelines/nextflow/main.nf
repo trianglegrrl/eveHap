@@ -19,10 +19,10 @@ params.input = null                          // Input files (glob pattern)
 params.outdir = 'results'                    // Output directory
 params.tree_type = 'rcrs'                    // 'rcrs' (default) or 'rsrs' (bundled), or 'mitoleaf' (with --tree)
 params.tree = null                           // Optional: path to a custom tree file
-params.reference = null                      // Optional: path to a reference FASTA (default: bundled rCRS)
+params.reference = null                      // Deprecated (removed in 2.0): changes nothing; passed only when set
 params.method = 'auto'                       // Classification method
-params.damage_filter = false                 // Enable damage filtering
-params.sample_id = null                      // Sample ID for multi-sample VCF
+params.damage_filter = false                 // Ancient DNA damage filtering; BAM and CRAM inputs only
+params.sample_id = null                      // One sample of a multi-sample VCF, HSD or FASTA
 params.json = false                          // Also write a JSON result per sample (a second run of evehap)
 params.evehap_version = null                 // The evehap release the conda profile installs (nextflow.config)
 params.container = null                      // The evehap image, for -profile docker or singularity
@@ -76,7 +76,7 @@ if (!(params.tree_type in ['rcrs', 'rsrs', 'mitoleaf'])) {
                                   unless --tree_type rsrs)
       --tree_type mitoleaf        The mitoLeaf tree, given with --tree
 
-    To download the mitoLeaf tree (6400+ haplogroups):
+    To download the mitoLeaf tree (6,409 nodes):
       evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
       nextflow run main.nf --tree_type mitoleaf --tree ./evehap_data/mitoleaf_tree.json ...
     ════════════════════════════════════════════════════════════════════
@@ -241,7 +241,7 @@ workflow {
     // Run classification
     EVEHAP_CLASSIFY(input_ch)
 
-    // Run damage analysis for BAM files
+    // Estimate damage for BAM and CRAM inputs
     input_ch
         .filter { sample_id, file, index_files ->
             file.extension == 'bam' || file.extension == 'cram'

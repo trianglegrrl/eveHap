@@ -13,7 +13,7 @@ from tests.truth.writers import VcfRecord, haplotype_records, index_vcf, write_v
 TRUTH = "J1c2"
 
 #: Columns of a TSV row, pinned here so a dropped or added column is noticed
-TSV_COLUMN_COUNT = 33
+TSV_COLUMN_COUNT = 34
 
 
 def _truth_records(genotype: str = "1") -> list:
@@ -25,7 +25,9 @@ def _assert_no_call(run, sample_id: str = "s") -> None:
     assert len(run.rows) == 1
     row = run.rows[0]
     assert len(run.stdout.splitlines()[0].split("\t")) == TSV_COLUMN_COUNT
-    assert (row.sample_id, row.haplogroup, row.quality) == (sample_id, "NA", "low")
+    assert row.sample_id == sample_id
+    assert row.haplogroup == "NA"
+    assert row.quality == "low"
     assert float(row.score) == 0.0
     assert row.warnings == "NO_CALLED_RECORDS"
 

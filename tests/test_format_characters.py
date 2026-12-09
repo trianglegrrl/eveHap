@@ -99,7 +99,8 @@ def test_download_writes_out_the_outdir_and_resource(tmp_path: Path) -> None:
     result = _run("download", "--outdir", str(tmp_path / f"d{RLO}"), "--resource", f"r{RLO}")
     assert result.exit_code == 1
     printed = _clean(result)
-    assert f"r{RLO_OUT}" in printed and f"d{RLO_OUT}" in printed
+    assert f"r{RLO_OUT}" in printed
+    assert f"d{RLO_OUT}" in printed
 
 
 def _vcf_sample(path: Path) -> Path:
@@ -177,5 +178,6 @@ def test_a_tree_node_with_an_ordinary_non_ascii_name_loads(tmp_path: Path, kind:
     write = _json_tree if kind == "json" else _xml_tree
     tree = write(tmp_path / f"tree.{kind}", "Zoë_漢字é")
     hsd = write_hsd(tmp_path / "one.hsd", [("s1", H1)])
-    result = _run("classify", str(hsd), "-q", "--tree", str(tree))
+    root = ["--root", "rcrs"] if kind == "xml" else []
+    result = _run("classify", str(hsd), "-q", "--tree", str(tree), *root)
     assert result.exit_code == 0, result.output

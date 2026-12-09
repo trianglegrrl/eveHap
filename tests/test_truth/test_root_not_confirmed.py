@@ -36,7 +36,8 @@ def test_json(tmp_path, tree_type):
     run = classify(_inputs(tmp_path, tree_type), tree_type, ["--output-format", "json"])
     full, masked = json.loads(run.stdout)
     root = ROOTS[tree_type]
-    assert (full["haplogroup"], full["backed_off_to"]) == (root, None)
+    assert full["haplogroup"] == root
+    assert full["backed_off_to"] is None
     assert masked["haplogroup"] == "NA"
     assert masked["warnings"] == ["NO_SUPPORTED_NODE"]
     assert masked["backed_off_to"] == root
@@ -83,7 +84,8 @@ def test_a_tie_that_spans_the_root_is_not_reported_as_backed_off_from_it(tmp_pat
     path = _lineage_masked(tmp_path, tree_type)
     (row,) = json.loads(classify([path], tree_type, ["--output-format", "json"]).stdout)
     root = ROOTS[tree_type]
-    assert (row["haplogroup"], row["backed_off_to"]) == ("NA", root)
+    assert row["haplogroup"] == "NA"
+    assert row["backed_off_to"] == root
     assert root in row["best_haplogroups"]
     assert row["backed_off_from"] != root
     text = classify([path], tree_type, ["--output-format", "text"]).stdout
@@ -103,10 +105,12 @@ def test_a_root_too_far_from_the_sample_is_not_reported_as_unconfirmed(tmp_path,
     path = write_fasta(tmp_path / "far.fasta", [("far", sequence)])
     root = ROOTS[tree_type]
     (row,) = json.loads(classify([path], tree_type, ["--output-format", "json"]).stdout)
-    assert (row["haplogroup"], row["backed_off_to"]) == ("NA", root)
+    assert row["haplogroup"] == "NA"
+    assert row["backed_off_to"] == root
     assert row["warnings"] == ["ROOT_TOO_DISTANT"]
     (tsv,) = classify([path], tree_type).rows
-    assert (tsv.haplogroup, tsv.warnings) == ("NA", "ROOT_TOO_DISTANT")
+    assert tsv.haplogroup == "NA"
+    assert tsv.warnings == "ROOT_TOO_DISTANT"
     text = classify([path], tree_type, ["--output-format", "text"]).stdout
     assert "not confirmed" not in text
     assert f"Back-off stopped at: {root} (confirmed, but the sample is too far from it)" in text

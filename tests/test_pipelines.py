@@ -100,7 +100,8 @@ def test_snakemake_refuses_two_inputs_with_one_sample_id(tmp_path: Path) -> None
     shutil.copy(ROOT / "evehap" / "data" / "reference" / "rCRS.fasta", samples / "a.fasta")
     run = _snakemake("--dry-run", "--cores", "1", "--config", f"input_dir={samples}")
     assert run.returncode == 1
-    assert "same sample id" in run.stderr and "a.fasta" in run.stderr
+    assert "same sample id" in run.stderr
+    assert "a.fasta" in run.stderr
 
 
 @needs_snakemake
@@ -146,7 +147,8 @@ def test_nextflow_refuses_mitoleaf_without_a_tree_before_running() -> None:
         r"if \(params\.tree_type == 'mitoleaf' && !params\.tree\) \{(.*?)\n\}", script, re.S
     )
     assert check, "no up-front check of --tree_type mitoleaf without --tree"
-    assert "error" in check.group(1) and MITOLEAF_NEEDS_TREE in check.group(1)
+    assert "error" in check.group(1)
+    assert MITOLEAF_NEEDS_TREE in check.group(1)
     assert script.index(check.group(0)) < script.index("process EVEHAP_CLASSIFY")
 
 

@@ -94,7 +94,8 @@ def test_the_licence_is_mit_by_spdx_expression_with_both_licence_files() -> None
     )
     assert "License ::" not in table
     floor = re.search(r'^requires\s*=\s*\[\s*"setuptools>=(\d+)', PYPROJECT.read_text(), re.M)
-    assert floor is not None and int(floor.group(1)) >= 77  # PEP 639
+    assert floor is not None
+    assert int(floor.group(1)) >= 77  # PEP 639
 
 
 def test_license_file_is_the_mit_text_naming_the_owner() -> None:
@@ -122,7 +123,8 @@ def test_cli_version_commands_print_the_package_version() -> None:
     runner = CliRunner()
     flag = runner.invoke(main, ["--version"])
     sub = runner.invoke(main, ["version"])
-    assert flag.exit_code == 0 and sub.exit_code == 0
+    assert flag.exit_code == 0
+    assert sub.exit_code == 0
     assert evehap.__version__ in flag.output
     assert sub.output.startswith(f"eveHap v{evehap.__version__}\n")
 
@@ -158,7 +160,8 @@ def test_citation_says_mit_and_names_a_person() -> None:
     assert citation["license"] == "MIT"
     assert citation["authors"], "CITATION.cff names no author"
     for author in citation["authors"]:
-        assert "family-names" in author and "given-names" in author, author
+        assert "family-names" in author, author
+        assert "given-names" in author, author
 
 
 #: Zenodo's DOI for every version of eveHap, registered when it archived v1.0.0 (TASKS.md C5)

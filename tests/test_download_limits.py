@@ -17,6 +17,7 @@ from click.testing import CliRunner, Result
 
 from evehap import downloads
 from evehap.cli import main
+from tests.test_download_failures import POLL, _unpinned
 
 #: A CSV body in pieces: a header line, then rows
 HEADER = b"haplogroup,accession\n"
@@ -83,11 +84,11 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[type], None]]:
     def start(handler: type) -> None:
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         server.daemon_threads = True
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(POLL,), daemon=True).start()
         servers.append(server)
         info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
         url = f"http://127.0.0.1:{server.server_port}/{info['filename']}"
-        resources = {"mitoleaf-representatives": {**info, "url": url}}
+        resources = {"mitoleaf-representatives": {**_unpinned(info), "url": url}}
         monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", resources)
 
     yield start
@@ -194,7 +195,6 @@ class _LongerThanDeclared:
 def test_a_body_longer_than_its_content_length_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {})
     monkeypatch.setattr(downloads, "_open_url", lambda *a, **k: _LongerThanDeclared())
     result = _download(tmp_path)
     assert result.exit_code == 1, result.output
@@ -214,7 +214,6 @@ def test_a_declared_length_one_byte_past_the_limit_is_refused_before_reading(
             raise AssertionError("the body was read")
 
     _limit(monkeypatch, SMALL_LIMIT)
-    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {})
     monkeypatch.setattr(downloads, "_open_url", lambda *a, **k: Announced())
     result = _download(tmp_path)
     assert result.exit_code == 1, result.output

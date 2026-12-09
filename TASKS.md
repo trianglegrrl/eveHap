@@ -734,7 +734,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## B. Crashes, silent failures and input handling
 
-- [ ] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
+- [x] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
   `bam.py:21-39, 427-451`, also `reference.py:19-24`, `classifier.py:44-51`: the fallback reads repo-root
   `data/`, absent from the wheel and the bioconda package, then silently uses an empty reference. Same
   files: wheel `J1c2 -> L3 0.9403 high`, checkout `J1c2`; 84 of 300 calls differ, all "high" (PD). Any
@@ -751,6 +751,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   fallback, removed on wrong18.
   _Progress (a-wrong18, 2026-12-07):_ the `weights.py` fallback is gone and a missing weights file raises (A17).
   Left: K3.
+  _Progress (b-tests, 2026-12-09):_ done with K3 (7182e5f): CI's `installed` job and release.yml test the installed,
+  read-only wheel from outside the checkout, a BAM and a FASTA called J1c2 on the installed reference's sha256.
 - [x] **B2** A read-only install cannot run _(SR, PD; reviewer-verified)_  
   `pyproject.toml:61-66`: `rCRS.fasta.fai` is not packaged; pysam writes it into site-packages on first
   use, and fails with "Permission denied" in a container or shared environment. Fix: read the 16.5 kb
@@ -798,7 +800,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   70%-masked reverse complement is turned (`REVERSE_COMPLEMENTED`, checked on the rCRS) and called H2a2a at
   0.30 coverage; a record too long to judge is refused whatever its Ns (cac9d82, 64fa01b, c184a00). Fragments,
   rotation and reverse complement came with f29493e and 66c8d09.
-- [ ] **B5** An unrelated or oversized FASTA uses gigabytes _(SR; reviewer-verified)_  
+- [x] **B5** An unrelated or oversized FASTA uses gigabytes _(SR; reviewer-verified)_  
   `fasta.py:119-201`: 200 kb of random sequence reached 7.15 GB before being killed. Fix: reject lengths
   outside a plausible window before aligning; cap the alignment.
   _Progress (ticks15, 2026-12-07):_ an unrelated or oversized record is refused before any alignment (98d6a00, c184a00, cac9d82): 200 kb of
@@ -809,6 +811,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   10,000,000 bases; an mtDNA genome has 16,569 ... not read", the other records read
   (`test_fasta_record_size.py`). A nuclear chromosome or genome FASTA no longer fills memory before it is
   refused. Left: the alignment itself is uncapped (F1, 1.x).
+  _Progress (b-fasta, 2026-12-09):_ the alignment is capped: `fasta_alignment.MAX_ALIGNED_CELLS` (300,000,000, about
+  850 MB) for any one piece (F1 cuts it in pieces between anchors), checked before any piece is aligned. A record over
+  it fails with the piece's size and the cap; the half-masked genome with 10 kb of N on each side (605 million cells,
+  2 GB) is refused in under a second with parasail. The longest record that cannot be cut, a genome masked base by base,
+  needs at most 276 million. The 3-genome record of the note above is cut and takes 0.14 s and 72 MB.
+  _Review fix (b-fasta):_ the cap refused a record 1.1-work read: a genome masked base by base with 1 kb of N at each
+  end (18,569 bp, 307,669,761 cells). `_profile` now strips the end Ns of any record whose whole alignment would be over
+  the cap (it did past `MAX_UNANCHORED_LENGTH` only), so padded masked genomes are read; a masked genome given twice
+  (549 million cells) is refused. The message says whether the record had no cut or which piece was too large.
   _Review fixes (errs19, 2026-12-07):_ (3423940) a FASTA is read in pieces of at most 64 KiB (`READ_CHUNK`),
   so a record on one unwrapped line is never held whole: a single 20 Mb line peaks under 16 MB (it took 40 MB)
   and is refused; a header longer than a piece is one header.
@@ -1048,6 +1059,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   mutation; an XML haplogroup without a name), `test_tree_refusals.py`. `classify` and `info` say a tree's warnings as one
   `Warning: <file>: <text>` stderr line each (`_tree_warnings`; `info` still drops `UnweightedTreeWarning`, which
   `Phylotree.load` still issues as before). Done.
+- [x] **B20** A small gzipped FASTA can expand to millions of tiny records _(review of H8; measured)_  
+  The B5 bound limits the bases of one record, not the number of records. A 76 KB `.fa.gz` of 10.5 million
+  one-base records ran for minutes (the file is read three times: the fragment note, the ids, the records),
+  in bounded memory. A plain FASTA of that many records costs the same, but a gzipped one is far smaller.
+  Follow-up: a per-file record cap, refused with a message that names the file and the cap.
+  _Progress (b-fasta, 2026-12-09):_ `fasta_reading.MAX_FILE_RECORDS` (1,000,000, ten times GenBank's complete human
+  genomes): `_records` raises at the record past it, "<file>: more than 1,000,000 records; eveHap reads at most
+  1,000,000 from one FASTA file. Split it into files of fewer records", one failed row. The 10.5-million-record
+  .fa.gz (73 KB) fails in 1.7 s on the Mac (`test_fasta_record_count.py`).
 
 ## C. Validation
 
@@ -1154,7 +1174,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   file has a record with its sha256. NOTICE ships in the wheel and the sdist (built and listed).
   _Decided (2026-12-07):_ still before 1.0.0, because L3's relicense to MIT needs the notices first, although E moves to 1.x
   otherwise (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E2** `evehap download` has no pinning, no checksums and exits 0 on failure _(SR, PD, AI; reviewer-verified)_  
+- [x] **E2** `evehap download` has no pinning, no checksums and exits 0 on failure _(SR, PD, AI; reviewer-verified)_  
   `cli.py:52-85, 492-505, 676-727`: an HTML error page is saved as `rCRS.fasta` and kept; a missing
   Content-Length aborts; a trickling server holds it open; mitoLeaf is an unversioned "latest";
   `--check-updates` says "Up to date" offline. Fix: immutable URLs with sha256 and size, `.part` then
@@ -1163,6 +1183,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   temporary file, a deadline covers the whole request, and the size and encoding are checked as it streams (b2e31c2
   and the B10 commits). Left: immutable URLs with a sha256 and size (nothing is pinned; mitoLeaf is still the
   latest), and `--check-updates` offline was not rechecked.
+  _Progress (b-download, 2026-12-09):_ done. Every resource comes from an immutable URL with the
+  sha256 and size of the file there recorded (`DOWNLOAD_RESOURCES`): `rsrs` and `rcrs` from Internet
+  Archive `id_` captures of phylotree.org (the bytes the archive has held since 2015 and 2012), the
+  three mitoLeaf files from mitoLeaf commit 25b6076. A body that differs is refused, nothing is kept,
+  exit 1, and the message names the resource, both sha256s and sizes, and what to do
+  (`tests/test_download_pins.py`). `--check-updates` says whether each file in `--outdir` is the pinned
+  one and compares the pin with the file the source serves today (`upstream`: phylotree.org,
+  forensicgenomics.github.io): `the same file` or `a different file`, which changes nothing downloaded.
+  Upstream unreachable, an HTTP error or a body that is not the resource: `could not check`, exit 1;
+  it never says "Up to date" (`tests/test_download_check_updates.py`).
+  _Decided (owner, 2026-12-09):_ RSRS ships in the package like rCRS, so `download` fetches no
+  reference: `rsrs` and `rcrs` are gone, `--category reference` and `--resource rcrs|rsrs` are
+  usage errors naming the bundled files, and `--check-updates` checks the mitoLeaf files only. The
+  download metadata removal (82ec400) stays.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E3** Strip and normalise node names at load _(PD, PG; reviewer-verified)_  
   214 RSRS names end in a space (`'L3b1a+152C! '`); some carry typographic quotes (`M4’’67`).
@@ -1184,30 +1218,88 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
+- [x] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at
   0.54%; L0 and L3e1 load silently as RSRS. Fix: `--root rcrs|rsrs|FASTA`, and a minimum-count rule before
   a root is inferred.
   _Progress:_ a tree with no node equal to the RSRS now warns `ROOT_ASSUMED` on every result the back-off
   decides, a placed call or `NO_SUPPORTED_NODE` (ac015b1; wording 89be1e1);
   the `--root` override is still open.
+  _Progress (b-roots):_ `--root rcrs|rsrs` on `classify` and `info` states the root (35daee4). Without it, a root
+  is inferred only when at least 10 substitutions fit one root only and at most 20% as many fit only the other;
+  otherwise the tree is refused with exit 3 and the message names `--root` (b34a9ef). Over every haplogroup's
+  subtree of both bundled trees, none is inferred with the wrong root. Of the reviewer's subtrees, the rCRS
+  tree's U, U5 and L3e1 and the RSRS tree's L0 load with their own root; the rest are refused. `--root FASTA`
+  is left out: PhyloTree XML trees are written against rCRS or RSRS, and the Python API already takes any
+  root sequence (`root_sequence`).
+  _Progress (b-roots, review fixes):_ a stated root the tree's substitutions contradict is refused, and a wrong
+  `--root` is reported as not fitting it (012c265); a substitution below a deletion at its position is no vote
+  (2c38c7b); the singular in the refusal (fe58a90); `--root` in the validation runner and rescore (ceb5044).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## F. Performance
 
-- [ ] **F1** FASTA alignment path: 5.7 s and 773 MB for a 1-bp length difference _(PD; reviewer-verified)_  
+- [x] **F1** FASTA alignment path: 5.7 s and 773 MB for a 1-bp length difference _(PD; reviewer-verified)_  
   Any sequence not exactly 16,569 bp takes it. Use a banded aligner (`edlib`/`parasail`).
+  _Progress (b-fasta, 2026-12-09):_ the strand judge (`_judged_reverse`) scores with parasail's striped Smith-Waterman
+  (`sw_striped_sat`, the same +1/-1/-4/-1 scoring, N 0): equal to Biopython's score on 400 random records and
+  half-masked genomes, 0.16 s instead of 5.4 s per strand on the VM. A dependency on x86-64 (pip wheels exist
+  only there; bioconda's `parasail-python` everywhere); elsewhere Biopython still scores.
+  _Progress (b-fasta, 2026-12-09):_ the global alignment is cut (`fasta_alignment.py`) in the middle of anchors (unique
+  20-mers of the linear reference) on the longest rising chain, at least `SPLIT_SPACING` (1,000) record bases apart and
+  only where the next anchor is on the same diagonal; each piece is aligned by Biopython with the same scoring (a
+  fragment's first piece frees the reference's left end, its last the right). rCRS one base short: 0.13 s and 70 MB
+  on the Mac (was 1.73 s and 786 MB). Pieces equal the whole alignment's profile for L3e2b1a, L0d1a and fragments
+  (`test_fasta_alignment_cost.py`). A record without anchors is one piece, as before.
+  _Review fix (b-fasta, 2026-12-09):_ a cut at any anchor did not keep the optimal alignment: beside a tandem duplication
+  the chain took an anchor in the copy, the pieces scored lower and calls changed (38 of 2,500 windows with two events
+  within 25 bases of a cut; rCRS + 35 bases at 6990 read 6991:CTTTT, not the whole's insertion). A cut now lies in the
+  middle of `CUT_RUN` (121) chain anchors in a row on its diagonal, and an anchor's 20-mer must occur once in the record
+  too. Seeded windows (300 in the fast tier, 3,000 marked slow) and the reviewer's 8 genomes: the pieces score as the
+  whole. Genomes keep 14-15 of 15 cuts; rCRS one base short 0.11 s, 73 MB.
+  _Review fix (b-fasta):_ two FASTA insertions stored at one anchor overwrote each other (`add_insertion` replaces);
+  `fasta._add_insertions` now joins them in record order (309.1C + 309.1C is 309.1CC). FASTA only: VCF, HSD and BAM
+  still replace.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
+- [x] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
   A 16,569-bp FASTA with N runs takes the alignment path (2-5 s each, F1) instead of the direct
   comparison. Treat `N` (and other ambiguity codes, B4) as missing before deciding to align.
   _Note (2026-12-09, K8):_ profiled: of 32.7 s for six half-masked G2a1 records, 18.2 s is the two local alignments
   that judge the strand (`fasta_placement._judged_reverse`) and 10.2 s the global alignment; scoring is 3.7 s. It is
   also most of CI's time (K8). Any change here must leave every call the same: the 70,400-sample simulation and the
   real FASTA validation sets.
+  _Progress (b-fasta, 2026-12-09):_ an N or another ambiguity code (`AMBIGUITY_CODES`, `fasta.py`) is missing, not a
+  difference, in `_count_naive_differences`: a 16,569-bp record with N, R or Y runs is read position by position
+  with the calls the aligned path gave (`test_fasta_alignment_cost.py`). A base that differs still counts.
+  _Review fix (b-fasta):_ an indel pair that keeps the length (16193.1C, a C deleted at 16260) in a record with 300 Ns
+  passed the count and was read position by position: 52 false substitutions. `_needs_alignment` now also aligns
+  when any anchor of the chain (`fasta_alignment.anchor_chain`) lies off its own position. Unmasked records with
+  such a pair under 100 differences were read so before F3 too; they are now aligned.
+  _Review fixes (b-fasta, low):_ the cap's message says when a record has no cut at all; the parasail import also
+  catches OSError (its library failing to load); a test sets `parasail = None` and compares with parasail's score; the
+  padded-genome test asserts nothing is aligned; README notes musl Linux has no parasail wheel. Not done: caching
+  the anchor index on the unrotated rCRS (a rotated reference misses the cache, 3.6 ms a record).
+  _Fix (b-fasta):_ "once in the record" left a genome written twice with no anchor at all, so it was refused at the
+  cap (1.1-work read it). An anchor's 20-mer now must not recur within `DUPLICATE_REACH` (2,000) record bases; a copy a
+  genome away does not count. Two and three copies of H2a2a1 are cut and read in under a second. B5's three copies of
+  rCRS with a base changed every 50 have no run of 140 equal bases (`CUT_RUN`) and are refused at the cap; 1.1-work read
+  them in 13 s and 1.7 GB on the VM.
+  _Re-review fix (b-fasta):_ a 20-mer recurring over `DUPLICATE_REACH` away reopened the duplication failure for
+  2.1-5 kb tandem duplications (6 of 300 of the reviewer's 12-kb windows, seed 1). A recurrence is now allowed only a
+  whole number of genomes away (1 or 2, within `COMPLETE_GENOME_SLACK`; `GENOME_COPIES`): genomes written twice or
+  three times are still cut, any duplication's copy stops the anchor. The 6 windows align as the whole
+  (`test_a_large_tandem_duplication_aligns_in_pieces_as_whole`), as do the 3,000 slow windows.
+  _Note (b-fasta, L2):_ end Ns are stripped before aligning only past 18,106 bp (length x 16,569 over
+  `MAX_ALIGNED_CELLS`) or 49,707; a genome padded with 500 N at each end is still aligned with its Ns, as in 1.1-work.
+  _Proof (b-fasta, 2026-12-09, VM):_ d96faa4 against 1.1-work (99ac279), row by row: the full simulation, 70,400 calls
+  (800 FASTA), 0 differ; the real FASTA sets, 1kg-phase3 (2,534) and HGDP consensus (828) under rcrs and rsrs, 6,724
+  rows on every field but provenance, 0 differ. Timings on the VM (base -> 347626c, parasail): rCRS one base short 5.08 s,
+  588 MB -> 0.29 s, 73 MB; 16,569 bp with N runs 4.22 s -> 0.14 s; a half-masked genome 16.41 s -> 0.26 s; half-masked
+  and one base short (no cut) 15.50 s -> 3.72 s, 601 MB. The real FASTA sets took 11 minutes on 10 processes, against
+  about 2 hours.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting
@@ -1269,7 +1361,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Input path, eveHap version, tree name, version and sha256, reference, parameters: in JSON and as TSV
   comment lines.
   _Progress (report20, 2026-12-07):_ done (1ff93eb): every row, failed ones too, has `evehap_version`,
-  `tree_sha256`, `weights_sha256`, `reference` (`rcrs` or the path), `reference_sha256` and `options`
+  `tree_sha256`, `weights_sha256`, `reference` (`rcrs` or the path), a hash of the reference file (in 1.1.0
+  `reference_sequence` and `reference_md5`) and `options`
   (format, method, damage filter, library type, min depth, min major fraction, include filtered). TSV
   has them as the last columns rather than comment lines: the pipelines' merge keeps only the first
   file's header, and per-row columns survive merging. JSON has a `provenance` object per row (the
@@ -1361,6 +1454,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   full, `info` `.1f`. Before/after on 316 CLI runs: only coverage/depth digits changed; no haplogroup,
   label, warning, stderr or exit code.
 
+- [x] **G14** Text output and `info` call every VCF's coverage "unknown (variant-only VCF)" _(m1-skill, 2026-12-09)_  
+  `UNKNOWN_COVERAGE_TEXT` in `output/result.py` labels every VCF so, an all-sites VCF and a gVCF included;
+  eveHap never measures a VCF's coverage (`vcf.py` sets `coverage_is_measured = False`). Say "unknown (not
+  measured for VCF)", or measure it for all-sites VCF and gVCF with H1. A misleading label: 1.1.0 gate.
+  _Progress (b-download, 2026-12-09):_ done. The label is `not measured for VCF input`
+  (`UNKNOWN_COVERAGE_TEXT`); README, the skill's `info.md` and `classify.md` quote it, and
+  `tests/test_skill_facts.py` fails if one of them stops quoting it. Measuring it is H1.
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
@@ -1370,14 +1470,44 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
+- [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
+  _Progress (b-bam):_ every place the origin matters, each with a test. Wrong before, right now:
+  a deletion written on both sides of the origin is one run (f7d90da): `16568d 16569d 1d 2d` (HSD, tree)
+  and VCF `16566 GATG>G` + `1 GA>A` stayed put, while `16566-16569d` went to `16569d 1d 2d 3d`; a BAM read
+  aligned past 16569 (CircularMapper's output) has its bases there counted at 1 onwards (48624b7;
+  they were dropped); a BAM aligned to a reference rotated off the origin (GATK's chrM shifted by 8000) with no M5
+  was read as rCRS and called H2a2a1h, exit 0: refused when over 25% of 200+ called positions differ
+  from rCRS (16fd9e6, eb93954; heavy damage at 0.1x with 1% errors reaches 3.2%); an insertion at
+  the origin wraps like a deletion, `16569.1G` and `16568.1G` are `1.1G` (a9e15c3). Honest and pinned:
+  bases clipped across the origin say nothing, positions no read shows are unobserved and out of the
+  coverage, a contig extended past 16569 is refused (its length), and a 16569d/1d deletion cannot be
+  seen by reads clipped at the origin (they read rCRS at both; no bundled tree has it). Already right
+  and pinned: a FASTA fragment 16024-16569 + 1-576 with variants, a deletion and an insertion at the
+  origin (ecd4ab6); VCF records at 16569 then 1 (unsorted) read fine.
+  _Progress (b-bam, review fixes):_ an indel in the part of a read aligned past 16569 raised IndexError
+  (deletion_footprint/insertion_footprint indexed rCRS past its end) on both BAM paths, so one indel
+  stopped a CircularMapper BAM: it is now placed at its position from 1, the reads' stretches past the
+  end count from 0, and those reads are read for the indel regions near 1 (cd33da8; deletion of 21-22,
+  T after 20). A deletion of 16569 and 1 in one read cannot lie in a region and leaves both positions
+  unobserved (pinned). The adaptive coverage estimate counts the past-end bases (6e31fbe); the damage
+  estimate and library fit skip them (shares over every read's ends; commented). The read filters drop
+  past-end bases on both paths (c359e73). `tree_spellings` joins runs across the origin (5031ed8).
+  Left: see H9.
+- [x] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-options, 2026-12-09):_ `--top-n N` lists N alternatives in a JSON row, the best-scoring
+  nodes other than the call (`Classifier(top_n=...)`, c61db3a); the default is 4, the old fixed list, so
+  output without it is unchanged. TSV and text list no alternatives, so `--top-n` with them exits 2 and
+  says to add `--output-format json`. `min_depth` was already `--min-depth`. `rsid_only` no longer
+  existed. `fill_reference` (and the HSD adapter's reference path, read only for it) is deleted (90bb517):
+  it read every position as observed whatever the range. `min_base_quality`, `min_mapping_quality`,
+  `filter_read_ends` and `read_end_length` stay as deliberate Python knobs, documented in
+  `python-api.md` with every other adapter keyword; a test fails when one is missing (5c5ce78).
 - [x] **H6** Single-stranded library option for damage _(PG)_  
   _Progress (a-damage2):_ done (1827c87): `--library-type double-stranded|single-stranded` on `damage`
   and on `classify` (with `--damage-filter` only, else exit 2; BAM/CRAM only). Single-stranded: C>T
@@ -1425,8 +1555,104 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Both workflows classify each sample twice to get both.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
+- [x] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
+  A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, and one found by
+  content) is read as the plain file is: the same calls, rows and warnings. eveHap refuses it today with how to
+  decompress it (`formats.py`). Test it with every FASTA case the plain tests cover that matters (one and many
+  records, rotated, reverse-complemented, fragments, masked), and the README, `--help` and the skill say so.
+  _Progress (b-gzip):_ done (4c44eec, 07ca1de). `adapters/fasta.py` `_records` opens a file whose first
+  bytes are the gzip magic with `gzip.open` in text mode (BGZF blocks are gzip members), so detection by name
+  or content, sample ids, the `input` column, fragments' note and every refusal take the plain path. The B5
+  bound holds on the decompressed text, read a piece at a time: a 20 Mb record compressed to under 1 MB is
+  refused with a peak under 16 MB. Truncated or damaged gzip data is one failed row, exit 1, naming
+  `gzip -t`. `test_fasta_gzip.py`: plain, gzip and BGZF copies of one and many records, rotated,
+  reverse-complemented, fragments, N-masked, unrelated and oversized records give the same JSON rows and
+  stderr but for the path; TSV likewise. The skill's format table is on another branch (see the report).
+  _Review fixes (b-gzip):_ the skill's classify.md lists the five gzipped suffixes as read (89692b7,
+  `test_skill_facts.py` reads a file under each). The reading code moved to `adapters/fasta_reading.py`
+  (f885df5; `fasta.py` 743 lines). A spoiled file's row says the gzip data "ends early", "is damaged" or "has
+  bytes after the compressed data"; the format sniff keeps what decompressed before a cut, so a truncated
+  `reads.gz` gets that row, not "Cannot detect format" (93a22e3). A FASTA starting with a UTF-8 BOM is read,
+  plain or gzipped (0df0ed2). The heavy comparisons are recorded as slow (durations.json).
+- [x] **H9** Indels at the origin the inputs still lose _(b-bam review, 2026-12-09)_  
+  A VCF record `1 G TG` (T inserted before position 1, which is after 16569) is dropped without a
+  warning: `inserted_after` has no anchor before 1, so the insertion should be read at 16569 (and placed
+  by `right_align_insertion`). An insertion window at anchor 1 (`bam_insertion_evidence.window_starts`,
+  `left_align_anchor`) does not reach back across the origin to 16569, so a read must span the window
+  on the 1 side only. BAM indel regions do not wrap: a deletion at the origin's edge (a `D` right after
+  16569, which is 1d; 16569d; 16567-16569d) comes out unobserved, not called; an insertion between 16569
+  and 1 is unknown (its region stops at 16569); and anchor 16569 is an unknown insertion in every BAM
+  whose reads run past the end, since after wrapping no read segment spans it. The `tree_spellings`
+  footprint of a deletion across the origin starts at the run's first position: its 5' piece is not
+  left-aligned.
+  _Progress (b-bam):_ one read (or a few, below `_is_supported`) deleting 16569 and 1 among many no
+  longer leaves both unobserved, and an insertion between 16569 and 1 is unknown instead of absent
+  (0b458c9, 32d5bc0).
+  _Progress (b-origin, 2026-12-09):_ every defect above fixed. VCF `1 G TG` (and `1 G ACG`) is an
+  insertion after 16569, placed by `right_align_insertion` (7a1e55b; `inserted_after` takes the
+  genome's length). `tree_spellings` footprints use `deletion_span`, the circular footprint: `16568d
+  16569d 1d 2d` reaches back to 16566, `1d` and `16569d` cover both sides (02b0891). BAM insertion
+  windows run across the origin (344f32c): anchor 16569 is no longer unknown when reads run past the
+  end; a G after 1 may be written after 16568, so reads clipped at 1 leave it unknown (was none). A
+  window across the origin is spanned only by reads aligned past the end, kept unwrapped as
+  `IndelCounts.across`. BAM indel regions run across the origin where the indel's placements do
+  (`deletion_span`, `insertion_span`; 8ea61fc): 1d, 16569d, 16567-16569d and 16569+1 in one `D` are
+  called at their 3'-most placement, an insertion between 16569 and 1 is called; `straddling_deletions`
+  and `_capped_insertions` are gone. Neither bundled tree has an indel within 40 bases of the origin:
+  both trees' clusters are unchanged, and no simulation or truth call changed.
+  _Review fixes (b-origin):_ a region after 1 within JOINED_REGION_GAP of the region across the origin
+  is moved past 16569 beside it (`_folded`) and `_merged` joins them (ea9b379): read apart, reads past
+  the end voted in both, so 1.1GA was called below `--min-depth` and 60 reads clipped at 1 outvoted 6
+  past the end. Where `_merged` still reads them apart (joined wider than MAX_REGION_WIDTH, neither
+  overlapping nor within READ_ANCHOR), the moved region goes back before 16569 and is read from every
+  read (8ee09db; it was read from the reads past the end only). Anchors 1-4 and 16569 in a region not
+  across the origin are unknown (5af18a8) unless the reads call an insertion there that cannot be
+  written across the origin (`origin_insertions`, 21364aa: T after 4 is called): `_query_span` takes
+  the contig's start for a read end, so reads clipped at 1 read them as none there, unlike outside a
+  region. So every 16,569-bp BAM covering the origin with no read past 16569
+  (RealignSAMFile's output included) has anchors 1-4 unknown; no tree has a site there.
+  `_sample_window` and the substitution check in `_windows` wrap (cb37592). Elongated-contig tests
+  (01e95ae). Left, recorded: in a linear BAM an indel at the origin is unknown (insertions) or read as
+  rCRS (deletions: clipped reads show G at 16569 and 1); a BAM with reads past the end and an indel
+  region stopping at 1 (none across the origin) keeps anchors 1-4 unknown though its past-end reads
+  could tell them (the region's votes do not say which reads voted); `_event_regions` widens a region
+  over the read's own repeat (`_repeated(before, ...)`) and clamps it at 1 rather than wrapping, since
+  a read whose widening wraps would put the same indel's region in another frame from its other reads
+  (`_agreed` compares edges); `_widened` likewise stops at the contig's ends.
+
 ## I. Structure
 
+- [x] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  
+  CircularMapper maps to an elongated reference (rCRS plus its first N bases, N commonly 500) and can realign
+  reads back to rCRS, leaving reads aligned past 16569 (read at 1 onwards since H4). Also needed: (a) a BAM/CRAM
+  aligned to the elongated reference without the realign step, whose mtDNA contig is 16,569 + N long, is read
+  with positions 16,570..16,569+N as 1..N, not refused by length; (b) the elongated FASTA given as
+  `--reference` (alone or inside a multi-sequence FASTA) is recognised as the rCRS, and eveHap uses the
+  16,569-bp rCRS part.
+  _Progress (b-bam):_ (a) done (f1bd516; fixtures 800f95d). A contig of 16,569 + N bp with 10 <= N < 16,569
+  is accepted (`alignments.elongation`); its `M5`, if given, must be that of rCRS + rCRS[:N]; with no `M5`
+  the 25% check applies to the 16,569 positions as before. N below 10 stays refused (hg19's chrM is
+  16,571 bp). Positions past 16569 are read as 1 onwards by the H4 machinery (pileup and per-read counts,
+  indel regions, coverage estimate), the reads fetched over the whole contig. Fixtures made by the real
+  CircularMapper 1.93.5 (bwa 0.7.19, samtools 1.25) from ERR1341839's 30 reads and 10 synthetic reads
+  across the origin (`tests/fixtures/circularmapper/`, `make.sh`): the elongated BAM (17,069 bp) and its
+  RealignSAMFile output give one profile and one depth at every position, and call as ERR1341839.chrM.bam
+  does; the damage estimate and library fit equal those of the same reads on a 16,569-bp contig.
+  RealignSAMFile writes a read across the origin as two primary records (`<name>A` at 16521 `49M11S`,
+  `<name>B` at 1 `49S11M`), each with the whole sequence; the header is 16,569 bp and no read runs past
+  16569; each base is aligned once, so each is counted once. (b), the elongated `--reference`, is not
+  done here. A CRAM on the elongated reference is not tested.
+  _Review fixes (b-bam):_ reads wholly in the repeated 1..N, which bwa writes at mapping quality 0 with
+  their copy in `XA` (or `XT:A:R`, `X0:i:2`), are read as RealignSAMFile reads them, so 1-500 is observed
+  (f5a92b3; fixtures rebuilt with 16 more synthetic reads in and across 1-500). RealignSAMFile leaves a
+  read ending on base N at mapping quality 0 (the read at 441-500), so its output is one read shallower
+  there. Only a BAM is documented as read on the elongated rCRS (79a8695). The floor is pinned at
+  N = 9 refused, 10 read (19b833f). The damage estimate and library fit read bases past 16569 at their
+  position from 1 (bf6f775). An elongated contig of any name is found by its length (2fe9d9c).
+  _Done (b-bam2, b-options, 2026-12-09):_ an XA twin counts only on its own strand, and the damage estimate and
+  library fit take repeat-twin reads (b-bam2). A CRAM on the elongated rCRS is decoded with the bundled rCRS and
+  its first N bases (38c096e; fixture `elongated.cram`). (b): `--reference` (deprecated) accepts the elongated
+  FASTA as rCRS, and every input is read against the bundled rCRS (b-options). Only bwa's tags let 1..N be read.
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
@@ -1438,6 +1664,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Also unreachable after A7/A19/A20: `BAMAdapter(filter_read_ends, read_end_length, adaptive_quality)`,
   `DamageStats` on `HaplogroupResult.damage_stats` (never set), `DamageFilter.min_damage_rate`, and
   `Phylotree.hotspots` / `is_hotspot` (positions; `hotspot_polys` replaces them).
+  _Progress (b-core):_ `PhyloNode.distance_to` (wrong through any non-root ancestor, no caller) is
+  deleted (22df886, I11).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.
@@ -1450,15 +1678,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
+- [x] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
   `profile.source_format == VCF_FORMAT` picks `NO_CALLED_RECORDS` over `NO_DATA`; the property that
   matters is `not profile.coverage_is_measured`.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I7** `copy_with` shares `AlleleObservation` objects between the copy and the original _(a-damage2; by reading)_  
+  _Progress (b-core):_ the rule is `coverage_is_measured` and `VCF_FORMAT` is gone (1efa231). No adapter
+  reached a wrong warning (only the VCF adapter leaves coverage unmeasured, and it names its format
+  "VCF"); a profile built in Python did: `source_format="vcf"` with unmeasured coverage got NO_DATA, and
+  "VCF" with measured coverage got NO_CALLED_RECORDS (`tests/test_core/test_no_data_warning.py`, 3 of 6
+  failed before). No call changed.
+- [x] **I7** `copy_with` shares `AlleleObservation` objects between the copy and the original _(a-damage2; by reading)_  
   `profile.py` `copy_with` copies each container shallowly; the observations (mutable dataclasses with
   an `alleles` dict) are the same objects in both profiles, while the docstring says changing the copy
   leaves the original as it was. Nothing mutates them today. Fix: freeze `AlleleObservation`, or say so.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-core):_ `AlleleObservation` is a frozen dataclass and its `alleles` a read-only copy
+  (`MappingProxyType`) of those given (d85667e); the adapters already used `dataclasses.replace`. Four
+  tests in `test_profile.py` failed before (changing the copy's allele or field, the original's alleles
+  after, the caller's dict after). Building 16,569 observations costs about 6 ms more. No call changed.
 - [x] **I8** `cli.py` is over 800 lines _(a-adapter)_  
   914 lines after the damage report moved to `output/damage_report.py`; `classify` and the download
   helpers could move out the same way.
@@ -1493,21 +1730,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   runs byte-identical, and every field of 24,000 review-c/review-g samples x 2 trees unchanged.
   Left: `inputs.warn_on_library_mismatch` still appends LIBRARY_MISMATCH to the result it is given; the
   pruning function is 85 lines, moved as it was.
-- [ ] **I11** `PhyloNode.distance_to` counts every distance through the root _(a-valid14; checked)_  
+- [x] **I11** `PhyloNode.distance_to` counts every distance through the root _(a-valid14; checked)_  
   `evehap/core/phylotree.py:125-154` walks the other node's path from the root and stops at the first
   node it shares with this one, which is always the root: siblings b and c under a, under the root, are
   4 apart instead of 2. The tests (`tests/test_core/test_phylotree.py:115-136`) use only the root's
   children, where the answer is right. Nothing in `evehap/` calls it and the validation scorer does not
   use it. Fix the walk (the deepest shared node) or delete it with I2.
-- [ ] **I12** Code the CLI never reaches _(a-docs26; checked by review-docs26)_  
+  _Progress (b-core):_ deleted with its three tests and SPEC.md entry (22df886); grep finds no caller in
+  `evehap/`, `validation/` or the test helpers. Noted under I2. No call changed.
+- [x] **I12** Code the CLI never reaches _(a-docs26; checked by review-docs26)_  
   Pruned scoring (`core/pruning.py`: `EXCELLENT_SCORE`, `MIN_SCORED_BEFORE_STOP`, `min_score=0.15`) runs
   only with `use_pruning=True`, and `classifier.py:188` passes False. `ADAPTIVE_THRESHOLDS` and
   `ESTIMATE_QUALITY` in `adapters/bam.py` run only with `BAMAdapter(adaptive_quality=True)`, which nothing
   sets. `tests/test_readme_thresholds.py` exempts them. Delete them, or wire and document them.
+  _Progress (b-options, 2026-12-09):_ both deleted, with their exemptions: `core/pruning.py`,
+  `score_with_pruning` and `score_all(use_pruning=)` (ea4bb6f); `BAMAdapter(adaptive_quality=)`,
+  `ADAPTIVE_THRESHOLDS`, `ESTIMATE_QUALITY` (f710a06). No caller existed outside their own tests.
 - [ ] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
   `adapters/fasta.py` `_get_aligner` writes 2/-1/-10/-0.5 inline, not the constants in
   `region_alleles.py`; the README's Thresholds gives one set for both. Use the constants.
-- [ ] **I14** AADR double-stranded libraries: diagnose the back-offs _(lead, from C3)_  
+- [x] **I14** AADR double-stranded libraries: diagnose the back-offs _(lead, from C3)_  
   On rcrs, exact among rows with no LOW_DEPTH/LOW_COVERAGE: ss 19/21, ds.half 7/10, ds.minus 4/10. Most of
   the ds gap is depth and UDG treatment (README, Real data), but about 6 ds misses with enough reads back
   off with `HETEROPLASMY` (T2a1b1a1->T2a1b1, U5a2a1->U5a2a, J2b1a2a->J2b1a, H10d->H10a, J1c4->J1c).
@@ -1515,10 +1757,30 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   back-off are the damage pattern; if so, keep read-end C>T/G>A out of mixed sites for ds libraries,
   tested on the simulation's damage axis and a larger ds set. Two other-lineage calls at good depth
   (H6a1a->T2; I2051, JK2067 K1a4a1b->H1+152) look like contamination or AADR labels.
-- [ ] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
+  _Progress (b-damage, 2026-12-09):_ done. Diagnosis: `docs/validation/i14-aadr-ds-diagnosis.md` (damage
+  decides I15556, X16 and scy193; X05 and I11542 are coverage; I2051, JK2067 and Falkenstein label or
+  provenance). Fix (84c4e6e): with `--damage-filter`, a site's minority bases that are a damage-type change
+  from its majority (ds: C>T or G>A in read orientation; ss: C>T) leave its counts at any distance from
+  the read end, in single-base and indel-region counts alike; nothing changes without the filter.
+  Simulation (cf693df, 512335e; full run ee78e94): 12 deep cells, 50-base reads at 10x/20x. Less specific
+  with the filter: dmg30 0.1% (1 of 1,600; 0.9% without), long tail 0.0% (2.6% without; 1.2% with the
+  read-end mask alone), clean 0.0%; wrong 0 in every deep cell. Guard (15% sister haplotype, 20x): wrong
+  0 with and without, exact 50.9% -> 81.8%. Against c945ea4 every call outside the `df` cells is unchanged
+  (clean, e05, e2, dmg10, dmg30, a, b with b1_ct_bam30, c); of 16,000 `df` calls 17 change (13 to exact,
+  4 to a deeper ancestor) and one call's quality rises (rcrs d_dmg30df_1x_50 H1c17 stays H1c, low to
+  medium). AADR (cf626c1): ds and other exact 36 (plain) / 38 (old filter) -> 41 of 70 by the
+  diagnosis's scorer, as the prototype; the set differs by I11040 gained and I12980 lost, both from the
+  read-end mask. README Real data: rcrs 38 -> 41 of 71, rsrs 36 -> 39 of 69; ss unchanged.
+  _Decided (owner, 2026-12-09):_ no cap on the dropped minority in 1.1.0; a cap (e.g. drop only a minority
+  under 30%) was considered and deferred until users ask for one. The README documents the limit.
+- [x] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
   For 27 of 100 AADR BAMs the read groups' `SM` is not the individual (e.g.
   `AL_JK_2067_S0_L005_R1_001.fastq` for JK2067). eveHap reports what the file says; consider a warning
   when `SM` looks like a file name.
+  _Progress (b-bam):_ done (738ef77): `SAMPLE_NAME_IS_FILE_NAME` when the one sample the read groups
+  name ends (any case) in .fastq or .fq (alone or with .gz, .bz2 or .zst; .bz2 and .zst in 8f35032),
+  .bam, .sam or .cram; `sample_id` stays the SM. A file-name fallback (no SM, or pooled) is not warned. `--sample-id` is refused for BAM, so the
+  warning says to set SM (samtools addreplacerg) or rename `sample_id` in the output.
 
 ## K. Tests
 
@@ -1527,15 +1789,31 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   skips every record all pass. Coverage 62% (`vcf.py` 20%, `cli.py` 30%). Fix: golden fixtures built from
   the tree, asserted through the CLI for every format and both trees; every A and B task lands with its
   failing test first.
-- [ ] **K2** Tests that cannot fail, placeholders and machine paths _(AI, PD, PR; reviewer-verified)_  
+- [x] **K2** Tests that cannot fail, placeholders and machine paths _(AI, PD, PR; reviewer-verified)_  
   `test_cli.py` bodies of `pass`; `>= 0` and `isinstance` assertions; 20 skips and all 30 integration tests
   need `/home/a/...`; `test_bam.py:223` looks in a directory that does not exist; `conftest.py:90` names a
   `.txt` that is a `.yaml`.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **K3** Test the built wheel, not the checkout _(SR, PD, PG, AI)_  
+  _Progress (b-tests, 2026-12-09):_ done. The `pass` bodies and the tree-type tests on an empty `.bam` are gone or
+  call a node on each tree (bf1ebd7). The extraction tests in `test_bam.py` (marked integration, on a private HGDP BAM;
+  `:223` looked in a missing `tests/test_adapters/fixtures`) run on the fixture BAM and check what each option does
+  (4f182ee). The 15 `test_fasta`/`test_vcf`/`test_damage` tests that skipped without private data run on files written
+  from the tree (e430706). conftest's `phylotree_path` (`.txt` for a `.yaml`), `sample_bam_path` (a missing
+  `data/test/sample.bam`), four unused private-data fixtures and three the integration tests shadow are gone; the 30 integration tests stay skipped, the
+  reason naming the private path (c05f5a0). `isinstance`, `len > 0`, `>= 0` and `is not None` assertions with a known
+  value assert it; four tests named for a coverage-based confidence adjustment the classifier does not make became one
+  test of the reported coverage (2d3f613). No bug found. The fast tier's skips are now snakemake absent (5), an empty
+  regression set, and two that need a source checkout or an installed copy of it.
+- [x] **K3** Test the built wheel, not the checkout _(SR, PD, PG, AI)_  
   A CI job that installs the wheel in a clean, read-only environment and runs the truth test from outside
   the repo. Would have caught B1 and B2.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-tests, 2026-12-09):_ done (7182e5f). ci.yml's `installed` job (the build waits on it) and release.yml's
+  build step install the wheel in a new venv, make the package read-only and run `tests/installed/test_installed.py`
+  copied outside the checkout (`python -I`, pytest rooted there, no config): imports from site-packages, the .fai
+  shipped, `evehap version`, rCRS a high H2a2a1 on both trees, a J1c2 FASTA and a synthetic J1c2 BAM high J1c2 on
+  the installed reference's sha256, the fixture BAM read, `install-skill` into a temporary HOME. 11 tests, 8 s; with
+  the .fai removed from the install 6 fail. `pytest.ini` leaves `tests/installed` out; `test_workflows.py` requires both.
 - [ ] **K4** One pytest configuration _(PD, AI, SR)_  
   `pytest.ini` overrides `[tool.pytest.ini_options]` and they disagree.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
@@ -1743,6 +2021,142 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   The released wheel and bioconda package give wrong BAM calls at "high" quality. Decided: publish a 0.1.2 with the B1 fix
   alone, from a `hotfix-0.1.2` branch off `v0.1.1`.
   _Decided (2026-12-07):_ 0.1.2 is published, which is the supersede this task chose (the decisions block "Made by the owner on 2026-12-07").
+
+## The 1.1.0 gate
+
+_Decided by the owner, 2026-12-09:_ 1.1.0 fixes the bugs. Its gate is M1 and M2 (this round), every open
+task that is a defect, and every bug the M2 fact-check finds:
+
+- wrong or misleading results: E8 (custom-tree roots), H4 (reads and sequences across 16569/1), I11
+  (`distance_to`), I15 (a FASTQ file name as the sample name), I14 (diagnose the AADR double-stranded back-offs;
+  a bug it finds is fixed, a method limit is documented);
+- options and code that do nothing: H5 (`--top-n` and unreachable adapter options), I12 (code the CLI never
+  reaches);
+- latent defects: I6 (VCF told by its format string), I7 (`copy_with` shares observations);
+- misleading output: G14 (every VCF's coverage labelled "variant-only"), and `--reference` taking a non-rCRS
+  FASTA without a word (noted under M6);
+- `evehap download`: E2's remainder (pinning and checksums);
+- gzipped FASTA: H8 (the owner's requirement);
+- CircularMapper: H10 (the owner's requirement);
+- FASTA cost: F3 and F1 (B5's remainder), each proved to change no call on the 70,400-sample simulation and
+  the real FASTA validation sets;
+- tests: K2 (tests that cannot fail) and K3 (test the built wheel, which closes B1);
+- release: L9 (bioconda 1.0.0, then 1.1.0).
+
+The rest of M (M3-M10), E4-E7, F2, H1-H3, H7, I1-I5, I9, I13, K4-K6 are the backlog: done if they come cheap with a
+gate task, otherwise later. The two scoring questions (stable states by position; an unsupported ancestor branch
+as unobserved) stay open for the owner.
+
+## M. 1.1.0: practices from popmix
+
+From the owner's post on building popmix (https://xbio.ca/posts/building-popmix-ai-first) and the popmix
+repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest are the 1.1.0 backlog.
+
+- [x] **M1** An agent skill for eveHap, kept true by tests _(owner, 2026-12-09)_  
+  As popmix's: the skill is package data (`evehap/skill/`: `SKILL.md`, which command answers which question,
+  plus one file per CLI command and `python-api.md`), `skills/evehap` links it, and `evehap install-skill
+  [--dest] [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when the skill and the program drift:
+  every command has one file and every file one command; every option is in its file with its default; examples
+  marked as run execute in the suite; `SKILL.md` states the installed version; `python-api.md` covers
+  `evehap.__all__`. Written with the superpowers writing-skills skill. Model: popmix N1-N4, L8,
+  `tests/python/test_skill.py`, `test_skill_api.py`.
+  _Progress (m1-skill):_ the skill is `evehap/skill/` (SKILL.md, `commands/` for classify, damage,
+  download, info, install-skill and version, `python-api.md`), package data in pyproject and linked as
+  `skills/evehap` (c6891bc); `evehap install-skill [--dest] [--force]` (d3c6891); two doc gaps a
+  retrieval test found (9b77df1); README "Agent skill" section and CHANGELOG entry (9b7b1e6).
+  tests/test_skill.py and tests/test_skill_api.py enforce every check above, plus every warning code
+  and output column named in classify.md; the six example tests over a second are in
+  tests/durations.json (timed on a Mac, not a GitHub runner).
+  Review fixes: SKILL.md made a router and pitfalls, detail moved to classify.md and example-data.md
+  (47e3dfa); gzipped FASTA said refused, every listed extension read in tests/test_skill_facts.py
+  (9b498da; H8 will flip that row to "read"); install-skill staged beside an absolute target, the old
+  copy moved aside and restored on failure (559a747); a VCF's FORMAT DP depth (afbfcdd) and its always
+  unknown coverage (8fbdd68); gVCF reference blocks count as called records (7105344); SampleProfile,
+  the damage_filter keyword and LIBRARY_MISMATCH in python-api.md, whose example now checks itself
+  against the CLI (d52c146); numbers pinned to constants (3eba28d); reader-filled defaults checked
+  (8719de6); versions and sample outputs checked (dabd556); warnings, columns, JSON fields and choices
+  checked both ways (0352e7b); four wording fixes and a foreign-flag test (3c9880f); README link
+  (6fedafa). Reviewed; merged into 1.1-work.
+- [x] **M2** Documentation fact-checked against the code and revised for clarity _(owner, 2026-12-09)_  
+  Every claim in README.md, pipelines/README.md and validation/results/*/README.md, every `--help` text and
+  every error message checked against the code; each wrong one fixed (a doc that describes a bug is a failing
+  test first), then the prose revised with the writing-clearly-and-concisely skill. SPEC.md stays historical;
+  released CHANGELOG entries stay as published.
+  _Progress (m2-readme):_ README.md fact-checked: 92 groups of claims against the code, tests, results files
+  and runs on the fixtures; 13 wrong or imprecise, corrected (32e16e5), among them the Testing section's
+  `-m "not slow"`, which replaces pytest.ini's `-m` and runs the simulation tier, and the mitoLeaf link, which
+  was not the pinned commit. The TSV example and the fast-test command are now pinned by tests. One code bug:
+  classify's stderr counted the loader's top node as a haplogroup (6381 for 6,380), fixed with a test
+  (1c53c86). Clarity revision a7ef421. pipelines/README.md, validation READMEs, `--help` and error messages
+  are other lanes.
+  _Progress (m2-docs):_ pipelines/README.md, validation/results/*/README.md, rerun.sh, every `--help`
+  and every CLI error message checked (README.md is another branch's). Wrong and fixed: 12 validation
+  claims (446f08c, 48c75c3, 3a7cf6c), 13 pipelines claims (271635f), help text that click
+  rewrapped (fbe02de) and 6 help claims (0f3e13d), 4 error messages that said nothing useful or
+  blamed the network (2b2889f); clarity 714aa28; review fixes fab6312, 57900e0, 8777f85. Left for M7: the `--method traversal`
+  error cites TASKS.md A5; VCFAdapter/HSDAdapter.extract_profile (Python API only) say "Available: [...]..."
+  without the file. README.md's copies of `classify --help` and `download --help` need refreshing.
+  _Progress (lead, 2026-12-09):_ both lanes reviewed and merged into 1.1-work (7f6ffda, 91e9ff2). The README's copies
+  of `classify`, `download` and `damage --help` are now the program's own output, held by a test (79f7b04).
+- [ ] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
+  Each place eveHap's call can differ from Haplogrep 3's by design (back-off to the supported ancestor, `NA`,
+  hotspot-only support never `high`, root shown only when seen, damage filtering, the A33 VCF rule) gets an
+  entry: what differs, why, and the test that pins it. A disagreement in validation is explained there or is a
+  bug (popmix's loop: failing test, least code, ask the oracle, fix or record).
+- [ ] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
+  A small bundled set of real sequences (1000 Genomes FASTA, public) with Haplogrep 3's calls and an
+  agreement floor per tree, run in CI, so the C3 result cannot regress unseen between validation runs.
+- [ ] **M5** Invariance checks _(popmix)_  
+  The output does not change with sample order in a multi-sample file, input file order on the command line,
+  file and sample names, or worker count; one sample written as FASTA, VCF and HSD gets one call (as far as each
+  format can carry it). Determinism under hash seeds is already G13.
+- [ ] **M6** Refuse, don't guess _(popmix)_  
+  An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
+  with FASTA input, `--top-n`: H5). Audit every option against every input format.
+  _Note (m2-readme, 2026-12-09):_ `--reference` accepts a FASTA that is not rCRS without complaint (classifying
+  `rCRS.fasta` with an altered reference still gave H2a2a1), while the README says input is always read against
+  rCRS. Find what `--reference` is used for, and refuse a reference that is not rCRS or say what it changes.
+  _Progress (b-options, 2026-12-09):_ `--reference` was used: FASTA samples are aligned to its first
+  sequence, a VCF's unlisted positions are read from it (`Classifier(reference=)`), and a CRAM is decoded
+  with it. Every 50th base changed gave a T2b FASTA 331 extra mutations; a 16,000-bp copy cut its
+  coverage to 0.9656. A first-sequence rule (6354971) was replaced after review (16dd99a): a FASTA is
+  accepted when it holds the rCRS alone, among other sequences (the one under an mtDNA name, else the
+  only copy; found by the .fai, no chromosome read) or elongated as CircularMapper writes it (rCRS +
+  rCRS[:N], 0 < N < 16,569; H10); else exit 2, saying what was looked for. The classifier gets the
+  16,569 bp rCRS and FASTA/VCF input the bundled rCRS, so `--reference` changes no call; a CRAM is
+  decoded with the file as given. Plain gzip exits 3 and says to use bgzip. `info --reference` takes
+  `rcrs` and is refused with a tree file. The CRAM mismatch error no longer sends users to the FASTA a
+  file was written with (82e568b). Found: a CRAM written against a whole-genome FASTA whose chrM reads
+  share a multi-reference slice with chr1's (pysam, `multi_seq_per_slice=1`) decodes both with that
+  FASTA and, without `--reference`, with the bundled rCRS alone (tested). Not done: a CircularMapper
+  BAM/CRAM's 17,069-bp contig is still refused by `check_rcrs_contig` (H10's remainder).
+  _Progress (b-options, re-review, 2026-12-09):_ nothing is read from `--reference` once it is shown to
+  hold the rCRS: a BAM had taken its reference bases from the file's sequence of its contig's name (an
+  altered chrM beside an unnamed rCRS gave a T2b BAM an extra mutation every 50 bases), and a CRAM was
+  decoded with the file (an elongated chrM failed the header M5; an rCRS named MT could not decode a CRAM
+  on chrM). Every input is now read, and every CRAM decoded, with the bundled rCRS (8e118c2). Provenance
+  records `reference_sequence` and `reference_md5` in place of hashing the whole file (00ffe52).
+  _Decided by the owner (2026-12-09):_ `--reference` is deprecated in 1.1.0 and removed in 2.0. `classify`
+  and `info` still take it and refuse a FASTA without the rCRS (exit 2), and warn on stderr when it is
+  given, under -q too (3b7c1eb).
+  _Note (b-gzip, H8):_ the FASTA adapter reads its reference through the same reader as a sample, so a
+  gzipped `--reference` is decompressed there too. `classify` first loads `--reference` with
+  `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a
+  bgzipped one, writing `.fai` and `.gzi` beside it; a bgzipped reference now classifies a FASTA (it gave H2a2a1
+  for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
+- [ ] **M7** Errors that say what to do _(popmix)_  
+  Every error names the file (and line or record), what was expected, and the command or option that fixes it.
+- [ ] **M8** Withdrawn-data guard _(popmix O6)_  
+  The AADR validation uses v66.p1; a test fails if any individual withdrawn in a `.p1` release appears in the
+  repository.
+- [ ] **M9** Project instructions for agents _(popmix CLAUDE.md)_  
+  A `CLAUDE.md` (and `AGENTS.md`) with the working rules this review settled on: failing test first, done means
+  reachable from the CLI and run on real data, one expectation per assertion, ask an independent oracle, no
+  private data on the VM or in the repo, human approval for every outward step.
+- [x] **M10** Weak assertions _(popmix)_  
+  Find and split `assert a or b` and similar assertions that pass when either half does (with K2).
+  _Progress (b-tests, 2026-12-09):_ done. 11 `assert a or b` became one expectation each (26631ae; four more went with the K2 rewrites); 63 tuple-packed
+  `assert (a, b) == (x, y)` (1ad6d0e, 262a050) and 161 `assert a and b` (e954ee1) were split by an AST rewrite.
 
 ## Not covered by any reviewer
 

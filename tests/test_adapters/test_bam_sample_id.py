@@ -7,13 +7,16 @@ fallback when they name none or several.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
 import pysam
 import pytest
+from click.testing import CliRunner
 
-from evehap.adapters.bam import POOLED_SAMPLES, BAMAdapter
+from evehap.adapters.bam import POOLED_SAMPLES, SAMPLE_NAME_IS_FILE_NAME, BAMAdapter
+from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
 
 
@@ -86,3 +89,54 @@ def test_a_pooled_bam_is_warned_about(tmp_path: Path) -> None:
 def test_one_sample_has_no_pooled_warning(tmp_path: Path) -> None:
     bam = _bam(tmp_path / "run42.bam", [{"ID": "a", "SM": "NA12878"}])
     assert POOLED_SAMPLES not in BAMAdapter().extract_profile(bam).input_warnings
+
+
+# A read group's SM can be a FASTQ file name (27 of 100 AADR BAMs: AL_JK_2067_S0_L005_R1_001.fastq
+# for JK2067). eveHap reports the name the file gives, and warns that it looks like a file name.
+
+FILE_NAMES = [
+    "AL_JK_2067_S0_L005_R1_001.fastq",
+    "run1.fq",
+    "run1_R1.fastq.gz",
+    "run1.FQ.GZ",
+    "run1_R1.fastq.bz2",
+    "run1.fq.bz2",
+    "run1_R1.fastq.zst",
+    "run1.fq.zst",
+    "sample7.bam",
+    "sample7.sam",
+    "sample7.cram",
+]
+
+
+@pytest.mark.parametrize("name", FILE_NAMES)
+def test_a_sample_name_that_is_a_file_name_is_warned_about(tmp_path: Path, name: str) -> None:
+    bam = _bam(tmp_path / "run42.bam", [{"ID": "a", "SM": name}])
+    assert SAMPLE_NAME_IS_FILE_NAME in BAMAdapter().extract_profile(bam).input_warnings
+
+
+@pytest.mark.parametrize("name", FILE_NAMES)
+def test_a_sample_name_that_is_a_file_name_is_kept(tmp_path: Path, name: str) -> None:
+    bam = _bam(tmp_path / "run42.bam", [{"ID": "a", "SM": name}])
+    assert BAMAdapter().extract_profile(bam).sample_id == name
+
+
+@pytest.mark.parametrize("name", ["NA12878", "JK2067.SG", "I0001_fastq", "sample.bamboo", "x.gz"])
+def test_a_sample_name_that_is_not_a_file_name_is_not_warned_about(
+    tmp_path: Path, name: str
+) -> None:
+    bam = _bam(tmp_path / "run42.bam", [{"ID": "a", "SM": name}])
+    assert SAMPLE_NAME_IS_FILE_NAME not in BAMAdapter().extract_profile(bam).input_warnings
+
+
+def test_a_sample_named_after_the_bam_itself_is_not_warned_about(tmp_path: Path) -> None:
+    """Without a read-group sample the file's own stem names it: that is not the SM."""
+    bam = _bam(tmp_path / "run42.fastq.bam", [{"ID": "a"}])
+    assert SAMPLE_NAME_IS_FILE_NAME not in BAMAdapter().extract_profile(bam).input_warnings
+
+
+def test_the_row_carries_the_file_name_warning(tmp_path: Path) -> None:
+    bam = _bam(tmp_path / "run42.bam", [{"ID": "a", "SM": "run1_R1.fastq.gz"}])
+    result = CliRunner().invoke(main, ["classify", bam, "-q", "--output-format", "json"])
+    (row,) = json.loads(result.stdout)
+    assert SAMPLE_NAME_IS_FILE_NAME in row["warnings"]

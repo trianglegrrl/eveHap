@@ -33,6 +33,13 @@ SIMULATION_ROWS = [
     ("The same, with `--damage-filter`", ["d dmg10df"]),
     ("Damage 30% at the first base, no filter", ["d dmg30"]),
     ("The same, with `--damage-filter`", ["d dmg30df"]),
+    ("No errors, no damage, at 10x and 20x", ["deep clean"]),
+    ("Damage 30% at the first base, at 10x and 20x, no filter", ["deep dmg30"]),
+    ("The same, with `--damage-filter`", ["deep dmg30df"]),
+    ("Long-tail damage, at 10x and 20x, no filter", ["deep dmgtail"]),
+    ("The same, with `--damage-filter`", ["deep dmgtaildf"]),
+    ("15% of the reads from a sister haplogroup, at 20x, no filter", ["deep mix15"]),
+    ("The same, with `--damage-filter`", ["deep mix15df"]),
     (
         "FASTA, VCF, HSD, or BAM at 30x, complete and exact",
         ["a fasta", "a vcf", "a hsd", "a bam30"],
@@ -202,7 +209,8 @@ def test_the_real_data_table_has_a_row_for_every_results_file() -> None:
     committed = {str(path.relative_to(RESULTS)) for path in RESULTS.glob("*/*.json")}
     assert files == committed - set(LEFT_OUT)
     for name, reason in LEFT_OUT.items():
-        assert name in REAL_DATA and reason in REAL_DATA, name
+        assert name in REAL_DATA, name
+        assert reason in REAL_DATA, name
 
 
 @pytest.mark.parametrize("row", _real_data_rows(), ids=lambda row: row[-1].strip("`"))
@@ -252,8 +260,9 @@ def _relations(tree: str) -> dict[str, int]:
     vcf-vs-fasta.tsv on ``tree``, by the bundled tree's nesting (rooted at its top
     node): counts of ``less``, ``more`` and ``other``."""
     root = ET.parse(ROOT / "evehap" / "data" / "phylotree" / f"tree-{tree}.xml").getroot()
+    # eveHap strips a name's surrounding spaces ("G2a1+16189T! " in tree-rsrs.xml)
     parent = {
-        child.get("name"): node.get("name")
+        child.get("name", "").strip(): node.get("name", "").strip()
         for node in root.iter("haplogroup")
         for child in node.findall("haplogroup")
     }
@@ -289,10 +298,12 @@ def test_the_vcf_and_fasta_differences_are_described_as_the_tree_has_them() -> N
         f"Of the {sum(rcrs.values())} on rcrs, {rcrs['less']} VCF calls are less specific" in phase3
     )
     assert f"and {rcrs['more']} is more specific" in phase3
-    assert (
-        f"On rsrs, {rsrs['less']} are less specific, {rsrs['more']} more specific and "
-        f"{rsrs['other']} another lineage" in phase3
-    )
+    assert f"On rsrs, {rsrs['less']} are less specific and {rsrs['more']} more specific" in phase3
+
+
+def test_no_vcf_and_fasta_difference_on_rsrs_is_another_lineage() -> None:
+    """G2a1+16189T! lies on G2a1c2's path once its name is read as eveHap reads it."""
+    assert _relations("rsrs")["other"] == 0
 
 
 def test_the_hgdp_readme_counts_heteroplasmy_as_the_results_file() -> None:

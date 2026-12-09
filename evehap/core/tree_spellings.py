@@ -24,8 +24,8 @@ from types import MappingProxyType
 from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Set, Tuple
 
 from evehap.core.indels import (
-    deletion_footprint,
     deletion_runs,
+    deletion_span,
     insertion_footprint,
     right_align_insertion,
 )
@@ -90,8 +90,8 @@ def tree_clusters(
     spelled = nodes if sequence_states is None else [frozenset(s) for s in sequence_states]
     both = nodes + spelled
     positions = sorted({position for states in both for position, _ in states})
-    events = frozenset().union(*(_indels(states) for states in both))
-    footprints = sorted({_footprint(event, reference) for event in events})
+    events = frozenset().union(*(_indels(states, len(reference)) for states in both))
+    footprints = sorted({piece for event in events for piece in _footprint(event, reference)})
     windows = _cluster_windows(positions, footprints, reach)
     combinations = _combinations(list(zip(nodes, spelled, strict=True)), windows)
     return tuple(
@@ -105,11 +105,12 @@ def tree_clusters(
     )
 
 
-def _indels(states: FrozenSet[State]) -> FrozenSet[Tuple[str, int, int, str]]:
+def _indels(states: FrozenSet[State], length: int) -> FrozenSet[Tuple[str, int, int, str]]:
     """A node's insertions and deletions: ("del", first, last, "") for each run of
-    deleted positions, ("ins", anchor, anchor, bases) for the bases inserted after an
-    anchor, in index order."""
-    runs = deletion_runs(position for position, key in states if key == DELETED)
+    deleted positions (one across the origin ends past ``length``, ``deletion_runs``),
+    ("ins", anchor, anchor, bases) for the bases inserted after an anchor, in index
+    order."""
+    runs = deletion_runs((position for position, key in states if key == DELETED), length)
     inserted: Dict[int, Dict[int, str]] = {}
     for position, key in states:
         insertion = split_insertion_key(key)
@@ -122,14 +123,19 @@ def _indels(states: FrozenSet[State]) -> FrozenSet[Tuple[str, int, int, str]]:
     return frozenset([*(("del", first, last, "") for first, last in runs), *insertions])
 
 
-def _footprint(event: Tuple[str, int, int, str], reference: str) -> Tuple[int, int]:
+def _footprint(event: Tuple[str, int, int, str], reference: str) -> Tuple[Tuple[int, int], ...]:
     """The reference positions an indel may be written at: from the first position of
     its 5'-most placement to the last of its 3'-most (an insertion: its anchor and the
-    position after it)."""
+    position after it). A deletion that may be written across the origin has two pieces:
+    from the first position of its 5'-most placement to the end, and from 1 to the last of
+    its 3'-most (``deletion_span``)."""
     kind, first, last, bases = event
-    if kind == "del":
-        return deletion_footprint(first, last, reference)
-    return insertion_footprint(first, bases, reference)
+    if kind == "ins":
+        return (insertion_footprint(first, bases, reference),)
+    low, high = deletion_span(first, last, reference)
+    if high <= len(reference):
+        return ((low, high),)
+    return (low, len(reference)), (1, high - len(reference))
 
 
 def _cluster_windows(

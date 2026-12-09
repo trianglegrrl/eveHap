@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -43,7 +44,9 @@ def test_all_classified_exits_0_with_status_ok(tmp_path: Path) -> None:
     result = _run(str(_good_hsd(tmp_path)))
     assert result.exit_code == 0, result.stderr
     (row,) = json.loads(result.stdout)
-    assert (row["status"], row["error"], row["haplogroup"]) == ("ok", None, "H1")
+    assert row["status"] == "ok"
+    assert row["error"] is None
+    assert row["haplogroup"] == "H1"
 
 
 def test_a_no_call_is_classified_and_exits_0(tmp_path: Path) -> None:
@@ -53,7 +56,8 @@ def test_a_no_call_is_classified_and_exits_0(tmp_path: Path) -> None:
     result = _run(str(path))
     assert result.exit_code == 0, result.stderr
     (row,) = json.loads(result.stdout)
-    assert (row["haplogroup"], row["status"]) == ("NA", "ok")
+    assert row["haplogroup"] == "NA"
+    assert row["status"] == "ok"
 
 
 def test_partial_failure_exits_1_with_a_row_for_the_failed_input(tmp_path: Path) -> None:
@@ -91,7 +95,8 @@ def test_a_failed_sample_has_its_row_in_file_order(tmp_path: Path) -> None:
         ("s2", "error"),
         ("s3", "ok"),
     ]
-    assert str(path) in rows[1]["error"] and "outside 1-16569" in rows[1]["error"]
+    assert str(path) in rows[1]["error"]
+    assert "outside 1-16569" in rows[1]["error"]
 
 
 def test_tsv_rows_carry_status_and_error(tmp_path: Path) -> None:
@@ -105,7 +110,8 @@ def test_tsv_rows_carry_status_and_error(tmp_path: Path) -> None:
         (str(good), "s1", "ok"),
         (str(bad), "", "error"),
     ]
-    assert rows[0]["error"] == "" and str(bad) in rows[1]["error"]
+    assert rows[0]["error"] == ""
+    assert str(bad) in rows[1]["error"]
     assert rows[1]["haplogroup"] == rows[1]["score"] == ""
 
 
@@ -123,7 +129,8 @@ def test_unknown_format_is_a_failed_row(tmp_path: Path) -> None:
     rows = json.loads(result.stdout)
     assert [r["status"] for r in rows] == ["ok", "error"]
     # The whole file failed: no sample id, the path in input
-    assert rows[1]["sample_id"] is None and rows[1]["input"] == str(other)
+    assert rows[1]["sample_id"] is None
+    assert rows[1]["input"] == str(other)
 
 
 def test_an_hsd_line_without_a_range_column_is_not_a_sample(tmp_path: Path) -> None:
@@ -134,7 +141,8 @@ def test_an_hsd_line_without_a_range_column_is_not_a_sample(tmp_path: Path) -> N
     result = _run(str(path))
     assert result.exit_code == 1
     (row,) = json.loads(result.stdout)
-    assert row["status"] == "error" and "tab" in row["error"]
+    assert row["status"] == "error"
+    assert "tab" in row["error"]
 
 
 @pytest.mark.parametrize("option", ["--tree", "--reference"])
@@ -149,7 +157,8 @@ def test_a_tree_without_haplogroups_exits_3(tmp_path: Path) -> None:
     tree.write_text('<?xml version="1.0"?><phylotree></phylotree>\n')
     result = _run(str(_good_hsd(tmp_path)), "--tree", str(tree))
     assert result.exit_code == 3
-    assert str(tree) in result.stderr and "no haplogroup defines a mutation" in result.stderr
+    assert str(tree) in result.stderr
+    assert "no haplogroup defines a mutation" in result.stderr
 
 
 def test_an_unreadable_tree_exits_3(tmp_path: Path) -> None:
@@ -175,7 +184,7 @@ def test_help_documents_the_exit_codes() -> None:
     help_text = CliRunner().invoke(main, ["classify", "--help"], terminal_width=200).stdout
     assert "Exit codes" in help_text
     for code in ("0", "1", "2", "3", "130"):
-        assert f"  {code}  " in help_text or f"{code}: " in help_text
+        assert re.search(rf"^ +{code} {{2,}}\S", help_text, re.MULTILINE), code
 
 
 def test_info_on_an_unreadable_file_exits_1(tmp_path: Path) -> None:
@@ -191,3 +200,16 @@ def test_help_says_hsd_lines_starting_with_hash_are_comments() -> None:
     starts with # is not read; it was dropped without a word."""
     text = " ".join(CliRunner().invoke(main, ["classify", "--help"]).output.split())
     assert "a line starting with # is a comment" in text
+
+
+@pytest.mark.parametrize("command", ["classify", "info", "damage"])
+def test_an_input_path_that_does_not_exist_exits_2(tmp_path: Path, command: str) -> None:
+    """click refuses it as a usage error before the command runs."""
+    args = [command, str(tmp_path / "missing.bam")]
+    assert CliRunner().invoke(main, args).exit_code == 2
+
+
+def test_damage_on_a_file_that_is_not_alignments_exits_1(tmp_path: Path) -> None:
+    junk = tmp_path / "junk.bam"
+    junk.write_text("junk\n")
+    assert CliRunner().invoke(main, ["damage", str(junk)]).exit_code == 1

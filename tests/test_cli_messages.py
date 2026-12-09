@@ -36,6 +36,17 @@ def test_tree_overrides_the_tree_of_tree_type(tmp_path: Path) -> None:
     assert "Using phylotree: tree-rsrs.xml" in result.stderr
 
 
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_the_tree_line_counts_the_haplogroups_of_the_file(tmp_path: Path, tree_type: str) -> None:
+    """The count is the file's haplogroups, as ``evehap info`` gives it: the loader's
+    added top node is not one of them (it said 6381 for the 6,380 of tree-rcrs.xml)."""
+    tree = RSRS_TREE.with_name(f"tree-{tree_type}.xml")
+    in_file = tree.read_text().count("<haplogroup ")
+    result = _run(str(_hsd(tmp_path)), "--tree-type", tree_type)
+    assert result.exit_code == 0, result.stderr
+    assert f"Using phylotree: {tree.name} ({in_file} haplogroups" in result.stderr
+
+
 def test_reference_rcrs_is_the_bundled_reference(tmp_path: Path) -> None:
     result = _run(str(_hsd(tmp_path)), "--tree-type", "rcrs", "--reference", "rcrs")
     assert result.exit_code == 0, result.stderr
@@ -57,7 +68,7 @@ def test_the_damage_filter_says_how_many_bases_it_ignored() -> None:
     assert result.exit_code == 0, result.stderr
     (row,) = json.loads(result.stdout)
     assert row["damage_masked_bases"] > 0
-    line = f"  Damage filter: {row['damage_masked_bases']:,} terminal read bases ignored"
+    line = f"  Damage filter: {row['damage_masked_bases']:,} damage-type read bases ignored"
     assert line in result.stderr.splitlines()
 
 
@@ -66,7 +77,38 @@ def test_an_unknown_format_is_reported_on_stderr(tmp_path: Path) -> None:
     path.write_text("anything\n")
     result = _run(str(path), "--tree-type", "rcrs")
     assert result.exit_code == 1
-    assert f"  Error: Cannot detect format for {path}" in result.stderr.splitlines()
+    expected = (
+        f"  Error: {path}: cannot tell its format: not BAM/CRAM, VCF, FASTA, HSD or a "
+        "genotyping array export; give --format if it is one of them"
+    )
+    assert expected in result.stderr.splitlines()
+
+
+def test_a_file_given_as_microarray_that_is_not_one_says_what_was_expected(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "sample.txt"
+    path.write_text("anything\n")
+    result = _run(str(path), "--format", "microarray")
+    expected = (
+        f"  Error: {path}: not a 23andMe or AncestryDNA export: no header names either, "
+        "and the first row is not rsid, chromosome, position and genotype"
+    )
+    assert expected in result.stderr.splitlines()
+
+
+@pytest.mark.parametrize("bundled", ["tree", "reference"])
+def test_a_missing_bundled_file_says_to_reinstall(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bundled: str
+) -> None:
+    from evehap import cli
+
+    monkeypatch.setitem(cli.TREE_TYPES["rcrs"], bundled, tmp_path / "gone")
+    if bundled == "reference":
+        monkeypatch.setattr(cli, "BUNDLED_REFERENCE", tmp_path / "gone")
+    result = _run(str(_hsd(tmp_path)))
+    assert result.exit_code == 3
+    assert "The installation is incomplete: reinstall evehap." in result.stderr.splitlines()
 
 
 def test_the_output_file_is_named_on_stderr(tmp_path: Path) -> None:
@@ -90,4 +132,4 @@ def test_the_damage_count_has_thousands_separators(capsys: pytest.CaptureFixture
     )
     _echo_result(result)
     lines = capsys.readouterr().err.splitlines()
-    assert "  Damage filter: 12,345 terminal read bases ignored" in lines
+    assert "  Damage filter: 12,345 damage-type read bases ignored" in lines

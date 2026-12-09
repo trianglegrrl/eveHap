@@ -116,3 +116,23 @@ def test_the_readme_names_the_third_party_test_fixture_and_its_licence():
     section = readme.split("### Third-party files in the source tree", 1)[1].split("\n## ", 1)[0]
     assert "tests/fixtures/mitoleaf/tree-fragment.json" in section
     assert "Mozilla Public License 2.0" in section
+
+
+#: genepi/phylotree-rsrs-17 src/rsrs.fasta at commit 1b6e677, as served (CRLF line endings)
+RSRS_SHA256 = "56402d7344cc3986cb415edcbca86f9f44e5824939e1b49a3fb4a2140cc8f1eb"
+
+
+def test_rsrs_is_bundled_as_published() -> None:
+    path = DATA / "reference" / "RSRS.fasta"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == RSRS_SHA256
+
+
+def test_the_rcrs_notice_names_the_file_it_is_byte_identical_to() -> None:
+    record = {source.file: source for source in bundled_sources()}["reference/rCRS.fasta"]
+    assert record.source == "http://phylotree.org/resources/rCRS.fasta"
+
+
+def test_version_lists_the_bundled_rsrs_with_its_path() -> None:
+    output = CliRunner().invoke(main, ["version"]).output
+    references = output.split("\n  References:\n", 1)[1].split("\n\n", 1)[0]
+    assert f"✓ RSRS.fasta  ({DATA / 'reference' / 'RSRS.fasta'}, 16.7 KB)" in references

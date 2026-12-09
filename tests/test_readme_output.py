@@ -42,7 +42,8 @@ def test_every_column_after_error_is_in_the_field_table() -> None:
 
 def test_the_json_example_is_a_list_of_rows_with_every_key() -> None:
     rows = json.loads(_first_block(_section("JSON"), "json"))
-    assert isinstance(rows, list) and len(rows) == 1
+    assert isinstance(rows, list)
+    assert len(rows) == 1
     assert list(rows[0]) == list(HaplogroupResult().to_dict())
     assert list(rows[0]["provenance"]) == list(PROVENANCE_COLUMNS)
 
@@ -81,6 +82,11 @@ def _run(output_format: str) -> str:
 
 def test_the_text_example_is_what_evehap_prints() -> None:
     assert _first_block(_section("Text")).strip() == _run("text").strip()
+
+
+def test_the_tsv_example_is_what_evehap_writes() -> None:
+    """The TSV example is the row evehap writes for the fixture BAM."""
+    assert _first_block(_section("TSV (default)")).strip() == _run("tsv").strip()
 
 
 def test_the_json_example_is_what_evehap_writes_with_its_lists_cut() -> None:

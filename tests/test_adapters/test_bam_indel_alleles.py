@@ -100,7 +100,8 @@ def test_a_deletion_written_at_two_placements_is_one_deletion(tmp_path: Path):
     spellings = [_columns(_hap(deletions=[248]), False)] * 10
     spellings += [_columns(_hap(deletions=[249]), False)] * 10
     profile = BAMAdapter().extract_profile(_local(tmp_path / "d.bam", spellings, 150))
-    assert profile.get_allele(249) == "-" and profile.get_allele(248) == "A"
+    assert profile.get_allele(249) == "-"
+    assert profile.get_allele(248) == "A"
     assert profile.heteroplasmic_sites == {}
     assert _near(profile, 240, 260) == set()
 
@@ -189,7 +190,8 @@ def test_reads_ending_or_starting_inside_a_run_say_nothing_about_an_insertion(tm
     ref = rcrs_sequence()
     reads = [(16100, ref[16099:16188]), (16185, ref[16184:16284])]
     profile = BAMAdapter().extract_profile(_gapless(tmp_path / "e.bam", reads))
-    assert profile.get_allele(16188) == "C" and 16188 not in profile.unobserved_positions
+    assert profile.get_allele(16188) == "C"
+    assert 16188 not in profile.unobserved_positions
     assert profile.inserted_bases(16188) is None
     assert profile.inserted_bases(16150) == ""
 
@@ -223,7 +225,8 @@ def test_the_read_end_filter_drops_a_deletion_seven_bases_from_a_read_end(tmp_pa
     path = _write(tmp_path / "d.bam", windows)
     assert BAMAdapter().extract_profile(path).heteroplasmic_sites != {}
     filtered = BAMAdapter(filter_read_ends=True, read_end_length=8).extract_profile(path)
-    assert filtered.get_allele(249) == "A" and filtered.heteroplasmic_sites == {}
+    assert filtered.get_allele(249) == "A"
+    assert filtered.heteroplasmic_sites == {}
 
 
 def test_a_short_read_inside_a_run_does_not_hide_a_read_spanning_it(tmp_path: Path):
@@ -270,4 +273,5 @@ def test_reads_failing_the_read_filters_carry_no_indel(tmp_path: Path):
             out.write(read)
     pysam.index(str(kept))
     profile = BAMAdapter().extract_profile(str(kept))
-    assert profile.get_allele(249) == "A" and profile.heteroplasmic_sites == {}
+    assert profile.get_allele(249) == "A"
+    assert profile.heteroplasmic_sites == {}

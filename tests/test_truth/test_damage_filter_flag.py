@@ -109,8 +109,10 @@ def test_real_ancient_bam_reports_the_filter() -> None:
     bam = FIXTURES / "ERR1341839.chrM.bam"
     (plain,) = _classify_json([bam], "rsrs")
     (filtered,) = _classify_json([bam], "rsrs", "--damage-filter")
-    assert plain["damage_filtered"] is False and plain["damage_masked_bases"] is None
-    assert filtered["damage_filtered"] is True and filtered["damage_masked_bases"] > 0
+    assert plain["damage_filtered"] is False
+    assert plain["damage_masked_bases"] is None
+    assert filtered["damage_filtered"] is True
+    assert filtered["damage_masked_bases"] > 0
     # The call is L3'4'6 with and without the filter (its deciding 4104A is 42 bases from
     # its read's nearer end, beyond the damage-like cut-off), so it cannot show the
     # filter's effect: compare the variants the filter leaves in the profile instead
@@ -126,7 +128,8 @@ def test_input_without_reads_is_refused(tmp_path: Path) -> None:
     args = ["classify", str(vcf), "--tree-type", "rcrs", "-q", "--damage-filter"]
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 2
-    assert "--damage-filter" in result.output and "BAM" in result.output
+    assert "--damage-filter" in result.output
+    assert "BAM" in result.output
 
 
 @pytest.mark.slow

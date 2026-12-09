@@ -23,6 +23,7 @@ import pysam
 from evehap.adapters.alignments import (  # noqa: F401 (rcrs_md5: imported from here)
     MIN_BASE_QUALITY,
     MTDNA_CONTIGS,
+    elongation,
     find_rcrs_contig,
     open_alignments,
     rcrs_md5,
@@ -34,11 +35,12 @@ from evehap.adapters.bam_indels import (
     ReadFilters,
     call_insertions,
     count_indel_regions,
+    origin_insertions,
 )
 from evehap.adapters.bam_insertion_evidence import unspanned_anchors
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.consensus import major_base
-from evehap.adapters.contigs import no_mtdna_contig
+from evehap.adapters.contigs import is_mtdna_name, no_mtdna_contig
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.profile import (
@@ -78,14 +80,26 @@ PYSAM_READ_ERRORS = (OSError, ValueError)
 PLACEHOLDER_SAMPLE_NAMES = frozenset({"", "sample", "sm", "unknown", "na"})
 #: Warning: the read groups name several samples; the reads of all were classified as one
 POOLED_SAMPLES = "POOLED_SAMPLES"
+#: Warning: the read groups' sample name is a file name (FILE_NAME_SUFFIXES)
+SAMPLE_NAME_IS_FILE_NAME = "SAMPLE_NAME_IS_FILE_NAME"
+#: Endings (any case) that make a read-group sample name a file name: a FASTQ or an
+#: alignment file, as 27 of 100 AADR BAMs name theirs (AL_JK_2067_S0_L005_R1_001.fastq)
+FILE_NAME_SUFFIXES = (
+    *(f".{fastq}{packed}" for fastq in ("fastq", "fq") for packed in ("", ".gz", ".bz2", ".zst")),
+    ".bam",
+    ".sam",
+    ".cram",
+)
 #: Suffixes dropped from a file name to give the sample ID
 SAMPLE_SUFFIXES = (".chrM", ".MT", ".chrMT", ".mito")
-#: Base and mapping quality the adaptive-quality coverage estimate counts reads at
-ESTIMATE_QUALITY = 5
-#: Adaptive quality: below each share of covered positions, the base and mapping
-#: quality used instead of those given. The damage estimate and the library fit do not
-#: follow it: they count at alignments.MIN_BASE_QUALITY whatever the adapter uses
-ADAPTIVE_THRESHOLDS = ((0.25, 10), (0.50, 15))
+#: Share of the called positions differing from rCRS above which the reads are refused
+#: as aligned to another sequence of rCRS's length (a reference rotated to start
+#: elsewhere, such as GATK's chrM shifted by 8000 bases): any rotation differs at about
+#: 70%, a human genome at under 1% (about 100 positions), damage and sequencing errors
+#: at low depth add a few percent
+MAX_RCRS_DIFFERENCE = 0.25
+#: Called positions needed before the share is judged
+MIN_JUDGED_POSITIONS = 200
 #: Index of each base in a position's counts
 BASE_INDEX = {"A": 0, "C": 1, "G": 2, "T": 3}
 
@@ -94,17 +108,58 @@ _CIGAR_INS = 1
 _CIGAR_QUERY_OPS = frozenset({0, 1, 4, 7, 8})  # M, I, S, =, X
 
 
-def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int) -> bool:
+def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int, elongation: int = 0) -> bool:
     """Whether a read counts in the consensus: a mapped primary alignment at the mapping
     quality, neither a duplicate (a copy of a molecule already counted) nor QC-failed
-    (TASKS.md A28; the damage estimate skips the same reads)."""
-    return not (
+    (TASKS.md A28; the damage estimate skips the same reads). On an elongated contig
+    (``elongation`` > 0) a read below the mapping quality counts too if it is only
+    unplaced between its two copies (``is_repeat_twin``)."""
+    if (
         read.is_unmapped
         or read.is_secondary
         or read.is_supplementary
         or read.is_duplicate
         or read.is_qcfail
-        or read.mapping_quality < min_mapping_quality
+    ):
+        return False
+    if read.mapping_quality >= min_mapping_quality:
+        return True
+    return elongation > 0 and is_repeat_twin(read, elongation)
+
+
+def is_repeat_twin(read: pysam.AlignedSegment, elongation: int) -> bool:
+    """Whether a read lies wholly in the repeated part of an elongated contig (rCRS's
+    first ``elongation`` bases, at 1 and again past 16569) and its one other hit is its
+    own copy there, 16,569 positions away: the aligner could not choose between two
+    placements of the same rCRS positions, which is why its mapping quality is low.
+    CircularMapper's RealignSAMFile reads such a read the same way (TASKS.md H10). The
+    copy is told by bwa's XA tag (one hit, on the same contig and strand, 16,569 away), or by XT:A:R
+    with X0 2 (two best hits) without XA."""
+    start, end = read.reference_start, read.reference_end
+    if end is None:
+        return False
+    in_first = 0 <= start and end <= elongation
+    in_copy = MTDNA_LENGTH <= start and end <= MTDNA_LENGTH + elongation
+    if not (in_first or in_copy):
+        return False
+    if read.has_tag("XA"):
+        hits = [hit for hit in str(read.get_tag("XA")).split(";") if hit]
+        if len(hits) != 1:
+            return False
+        fields = hits[0].split(",")
+        if len(fields) < 2 or fields[0] != read.reference_name:
+            return False
+        try:
+            signed = int(fields[1])
+        except ValueError:
+            return False
+        same_strand = (signed < 0) == read.is_reverse  # XA gives the strand as the sign
+        return same_strand and abs(abs(signed) - 1 - start) == MTDNA_LENGTH
+    return (
+        read.has_tag("XT")
+        and read.get_tag("XT") == "R"
+        and read.has_tag("X0")
+        and read.get_tag("X0") == 2
     )
 
 
@@ -153,10 +208,10 @@ def _load_rcrs_sequence() -> str:
     return _RCRS_SEQUENCE
 
 
-def _ref_allele(ref_seq: Optional[str], pos_0based: int) -> str:
-    """Reference base at a 0-based position: from the given FASTA if it covers it, else
-    the bundled rCRS; ``N`` for anything but A, C, G, T (rCRS 3107)."""
-    source = ref_seq if ref_seq and pos_0based < len(ref_seq) else _load_rcrs_sequence()
+def _ref_allele(pos_0based: int) -> str:
+    """The bundled rCRS's base at a 0-based position, whatever FASTA a CRAM was decoded
+    with; ``N`` for anything but A, C, G, T (rCRS 3107)."""
+    source = _load_rcrs_sequence()
     base = source[pos_0based].upper() if pos_0based < len(source) else "N"
     return base if base in "ACGT" else "N"
 
@@ -174,10 +229,13 @@ def _consensus(counts: Sequence[Sequence[int]]) -> str:
 
 
 class Thresholds(NamedTuple):
-    """Base and mapping quality a base and its read need to be counted."""
+    """Base and mapping quality a base and its read need to be counted, and the
+    contig's elongation (``alignments.elongation``: 0 for rCRS) the mapping quality is
+    waived in for a read between its two copies (``_is_vote``)."""
 
     base: int
     mapping: int
+    elongation: int = 0
 
 
 def _read_group_samples(header: Dict[str, Any]) -> Set[str]:
@@ -201,23 +259,6 @@ def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
     return stem
 
 
-def _covered_fraction(bam: pysam.AlignmentFile, contig: str, length: int) -> Optional[float]:
-    """The share of positions any read covers at the lowest thresholds
-    (ESTIMATE_QUALITY); None if the BAM cannot be counted."""
-    try:
-        coverage = bam.count_coverage(
-            contig,
-            start=0,
-            stop=length,
-            quality_threshold=ESTIMATE_QUALITY,
-            read_callback=lambda read: _is_vote(read, ESTIMATE_QUALITY),
-        )
-    except PYSAM_READ_ERRORS:
-        return None
-    covered = sum(1 for bases in zip(*coverage, strict=True) if sum(bases) > 0)
-    return covered / length
-
-
 def _count_coverage(
     bam: pysam.AlignmentFile, contig: str, length: int, thresholds: Thresholds
 ) -> List[Tuple[int, ...]]:
@@ -232,11 +273,49 @@ def _count_coverage(
             start=0,
             stop=length,
             quality_threshold=thresholds.base,
-            read_callback=lambda read: _is_vote(read, thresholds.mapping),
+            read_callback=lambda read: _is_vote(read, thresholds.mapping, thresholds.elongation),
         )
     except PYSAM_READ_ERRORS as e:
         raise InputError(f"Failed to count coverage for {contig}: {e}") from e
-    return list(zip(*coverage, strict=True))
+    counts = [list(site) for site in zip(*coverage, strict=True)]
+    _add_past_end(bam, contig, length, thresholds, counts)
+    return [tuple(site) for site in counts]
+
+
+def _add_past_end(
+    bam: pysam.AlignmentFile,
+    contig: str,
+    length: int,
+    thresholds: Thresholds,
+    counts: List[List[int]],
+) -> None:
+    """Add to ``counts`` the bases of reads aligned past the contig's end, at positions 1
+    onwards: the genome is circular, and a tool that maps to an extended reference and
+    moves the reads back (CircularMapper) leaves a read across the origin running past
+    16569 (TASKS.md H4). pysam's count_coverage stops at the contig's end.
+
+    Raises:
+        InputError: If the BAM cannot be read
+    """
+    try:
+        for read in bam.fetch(contig, length - 1):  # to the contig's end
+            if read.reference_end is None or read.reference_end <= length:
+                continue
+            if (
+                not _is_vote(read, thresholds.mapping, thresholds.elongation)
+                or not read.query_sequence
+            ):
+                continue
+            qualities = read.query_qualities
+            for query_pos, ref_pos in read.get_aligned_pairs(matches_only=True):
+                base = read.query_sequence[query_pos].upper()
+                if ref_pos < length or base not in BASE_INDEX:
+                    continue
+                if qualities is not None and qualities[query_pos] < thresholds.base:
+                    continue
+                counts[ref_pos % length][BASE_INDEX[base]] += 1
+    except PYSAM_READ_ERRORS as e:
+        raise InputError(f"Failed to count coverage for {contig}: {e}") from e
 
 
 def _count_read(
@@ -248,13 +327,13 @@ def _count_read(
     damage_filter: Optional["DamageFilter"],
 ) -> int:
     """Add the read's aligned bases passing the filters to ``counts`` and
-    ``distances`` (this run's accumulators); return how many the damage filter masked."""
+    ``distances`` (this run's accumulators); return how many the damage filter masked.
+    Bases aligned past the contig's end are positions 1 onwards (``_add_past_end``)."""
     sequence = read.query_sequence or ""
     qualities = read.query_qualities
     masked = 0
-    for query_pos, ref_pos in read.get_aligned_pairs(matches_only=True):
-        if ref_pos >= len(counts):
-            continue
+    for query_pos, aligned_pos in read.get_aligned_pairs(matches_only=True):
+        ref_pos = aligned_pos % len(counts)
         base = sequence[query_pos].upper()
         if (qualities and qualities[query_pos] < min_base_quality) or base not in BASE_INDEX:
             continue
@@ -271,6 +350,61 @@ def _count_read(
     return masked
 
 
+def _without_damaged_minority(
+    site: Sequence[int], on_reverse: Sequence[int], damage_filter: "DamageFilter"
+) -> Tuple[Tuple[int, ...], int]:
+    """A site's reads per allele with the minority bases that are a damage-type change
+    from its majority left out (``DamageFilter.is_damage_change``, TASKS.md I14), and how
+    many were. ``on_reverse`` counts the site's bases on reverse reads. The majority is the
+    commonest base, ahead of every other allele; a tie, or a deletion ahead, drops
+    nothing."""
+    ranked = sorted(range(len(site)), key=lambda i: site[i], reverse=True)
+    first = ranked[0]
+    if first >= len(BASE_INDEX) or not site[first] or site[ranked[1]] == site[first]:
+        return tuple(site), 0
+    major = "ACGT"[first]
+    kept = list(site)
+    for allele, base in enumerate("ACGT"):
+        reverse = on_reverse[allele]
+        forward = site[allele] - reverse
+        kept[allele] -= forward * damage_filter.is_damage_change(major, base, False)
+        kept[allele] -= reverse * damage_filter.is_damage_change(major, base, True)
+    return tuple(kept), sum(site) - sum(kept)
+
+
+def _refuse_if_not_rcrs(path: str, profile: AlleleProfile, by_length: str = "") -> None:
+    """Refuse reads whose called bases differ from rCRS at more than MAX_RCRS_DIFFERENCE
+    of MIN_JUDGED_POSITIONS or more positions: they were aligned to another sequence of
+    rCRS's length, whose header has no M5 to tell it (TASKS.md H4). ``by_length`` names
+    a contig taken as an elongated rCRS by its length alone, which the message then
+    blames (TASKS.md H10).
+
+    Raises:
+        InputError: Naming the file and the share
+    """
+    rcrs = rcrs_sequence()
+    called = [o for o in profile.observations.values() if o.major_allele in BASE_INDEX]
+    if len(called) < MIN_JUDGED_POSITIONS:
+        return
+    differing = sum(1 for o in called if o.major_allele != rcrs[o.position - 1])
+    if differing / len(called) > MAX_RCRS_DIFFERENCE and by_length:
+        raise InputError(
+            f"{path}: {differing:,} of the {len(called):,} positions the reads show differ "
+            f"from rCRS (over {MAX_RCRS_DIFFERENCE:.0%}): the contig {by_length!r}, taken as "
+            "the mtDNA by its length alone as CircularMapper's elongated rCRS, is another "
+            "sequence. Name the mtDNA contig chrM or MT, or realign to rCRS: chrM of hg38, "
+            "or MT of GRCh37."
+        )
+    if differing / len(called) > MAX_RCRS_DIFFERENCE:
+        raise InputError(
+            f"{path}: {differing:,} of the {len(called):,} positions the reads show differ "
+            f"from rCRS (over {MAX_RCRS_DIFFERENCE:.0%}): the reads were aligned to another "
+            "sequence of rCRS's length, such as a reference rotated to start elsewhere "
+            "(GATK's chrM shifted by 8000 bases). Realign to rCRS: chrM of hg38, or MT of "
+            "GRCh37."
+        )
+
+
 class BAMAdapter(InputAdapter):
     """Adapter for BAM/CRAM aligned read files.
 
@@ -284,7 +418,6 @@ class BAMAdapter(InputAdapter):
         min_base_quality: int = MIN_BASE_QUALITY,
         min_mapping_quality: int = 20,
         min_depth: int = DEFAULT_MIN_DEPTH,
-        adaptive_quality: bool = False,
         filter_read_ends: bool = False,
         read_end_length: int = 3,
         min_major_fraction: float = MIN_MAJOR_ALLELE_FRACTION,
@@ -292,14 +425,14 @@ class BAMAdapter(InputAdapter):
         """Initialize BAM adapter.
 
         Args:
-            reference_path: Reference FASTA. A CRAM is decoded with it if it is not the
-                bundled rCRS; otherwise with the bundled rCRS under the CRAM's own contig
-                name (``evehap.adapters.alignments.open_alignments``)
+            reference_path: The FASTA a CRAM is decoded with, which must hold the CRAM's
+                contig by name; None or the bundled rCRS: the bundled rCRS under the CRAM's
+                own contig name (``evehap.adapters.alignments.open_alignments``). Reference
+                bases are always the bundled rCRS's. The command line passes None
             min_base_quality: Minimum base quality to include (default: 20)
             min_mapping_quality: Minimum mapping quality to include (default: 20)
             min_depth: Reads needed to call a position (default: 1); below it the
                 position is uncovered
-            adaptive_quality: Automatically lower quality thresholds for low-coverage samples
             filter_read_ends: Exclude bases within read_end_length of read start/end (default: False)
             read_end_length: Number of bases to filter from read ends (default: 3)
             min_major_fraction: Share of the reads the commonest base needs for a call
@@ -319,7 +452,6 @@ class BAMAdapter(InputAdapter):
         self.min_base_quality = min_base_quality
         self.min_mapping_quality = min_mapping_quality
         self.min_depth = min_depth
-        self.adaptive_quality = adaptive_quality
         self.filter_read_ends = filter_read_ends
         self.read_end_length = read_end_length
         self.min_major_fraction = min_major_fraction
@@ -365,45 +497,40 @@ class BAMAdapter(InputAdapter):
             profile = AlleleProfile(
                 sample_id=_sample_id(bam_path, header), source_format=self.format_name
             )
-            if len(_read_group_samples(header)) > 1:
+            samples = _read_group_samples(header)
+            if len(samples) > 1:
                 profile.input_warnings.append(POOLED_SAMPLES)
+            if len(samples) == 1 and profile.sample_id.lower().endswith(FILE_NAME_SUFFIXES):
+                profile.input_warnings.append(SAMPLE_NAME_IS_FILE_NAME)
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
                 raise no_mtdna_contig(file_path, list(bam.references))
-            ref_lengths = dict(zip(bam.references, bam.lengths, strict=True))
-            mt_length = ref_lengths.get(mt_contig, MTDNA_LENGTH)
-            ref_seq = self._get_reference_sequence(bam, mt_contig, mt_length)
-            thresholds = self._thresholds(bam, mt_contig, mt_length)
+            # rCRS's length; an elongated contig's positions past it are 1 onwards
+            # (``_add_past_end``; ``contigs.elongation``, TASKS.md H10)
+            mt_length = MTDNA_LENGTH
+            extra = max(elongation(bam.get_reference_length(mt_contig)), 0)
+            thresholds = Thresholds(self.min_base_quality, self.min_mapping_quality, extra)
             counts: Sequence[Sequence[int]]
             distances: Optional[Sequence[Sequence[int]]]
+            on_reverse: Optional[Sequence[Sequence[int]]] = None
+            masked = 0
             if damage_filter is not None or self.filter_read_ends:
                 counted = self._count_reads(bam, mt_contig, mt_length, thresholds, damage_filter)
-                counts, distances, masked = counted
-                if damage_filter is not None:
-                    profile.metadata[DAMAGE_FILTERED] = True
-                    profile.metadata[DAMAGE_MASKED_BASES] = masked
+                counts, on_reverse, distances, masked = counted
             else:
                 counts, distances = _count_coverage(bam, mt_contig, mt_length, thresholds), None
             consensus = _consensus(counts)
             indels = self._count_indels(
                 bam, mt_contig, mt_length, thresholds, damage_filter, consensus
             )
-            self._add_sites(profile, counts, ref_seq, distances, indels)
+            masked += self._add_sites(profile, counts, distances, indels, on_reverse, damage_filter)
+            if damage_filter is not None:
+                profile.metadata[DAMAGE_FILTERED] = True
+                profile.metadata[DAMAGE_MASKED_BASES] = masked
+            by_length = mt_contig if elongation(bam.get_reference_length(mt_contig)) > 0 else ""
+            by_length = "" if is_mtdna_name(by_length) else by_length
+        _refuse_if_not_rcrs(file_path, profile, by_length)
         return profile
-
-    def _thresholds(self, bam: pysam.AlignmentFile, contig: str, length: int) -> Thresholds:
-        """The base and mapping quality thresholds: as given, or with adaptive quality
-        lowered where few positions are covered (ADAPTIVE_THRESHOLDS)."""
-        given = Thresholds(self.min_base_quality, self.min_mapping_quality)
-        if not self.adaptive_quality:
-            return given
-        fraction = _covered_fraction(bam, contig, length)
-        if fraction is None:  # estimation failed: the thresholds given
-            return given
-        for below, quality in ADAPTIVE_THRESHOLDS:
-            if fraction < below:
-                return Thresholds(quality, quality)
-        return given
 
     def _count_reads(
         self,
@@ -412,22 +539,31 @@ class BAMAdapter(InputAdapter):
         length: int,
         thresholds: Thresholds,
         damage_filter: Optional["DamageFilter"],
-    ) -> Tuple[List[List[int]], List[List[int]], int]:
-        """Read by read, for each position the reads per base (A, C, G, T) and the
-        fewest bases to a read end per base (core/backoff.py: damage-like support), and
-        the bases the damage filter masked (TASKS.md A7), with the read-end and damage
-        filters applied."""
-        counts: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
+    ) -> Tuple[List[List[int]], List[List[int]], List[List[int]], int]:
+        """Read by read, for each position the reads per base (A, C, G, T), those of
+        them on reverse reads (``_without_damaged_minority``), the fewest bases to a read
+        end per base (core/backoff.py: damage-like support), and the bases the damage
+        filter masked (TASKS.md A7), with the read-end and damage filters applied."""
+        forward: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
+        reverse: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
         distances: List[List[int]] = [[_NO_READ] * 4 for _ in range(length)]
         read_end = self.read_end_length if self.filter_read_ends else None
         masked = 0
-        for read in bam.fetch(contig, 0, length):
-            if not _is_vote(read, thresholds.mapping) or not read.query_sequence:
+        for read in bam.fetch(contig):  # an elongated contig's past 16569 too
+            if (
+                not _is_vote(read, thresholds.mapping, thresholds.elongation)
+                or not read.query_sequence
+            ):
                 continue
-            masked += _count_read(read, counts, distances, thresholds.base, read_end, damage_filter)
+            strand = reverse if read.is_reverse else forward
+            masked += _count_read(read, strand, distances, thresholds.base, read_end, damage_filter)
             if damage_filter is not None:
                 masked += _masked_insertions(read, damage_filter, thresholds.base, read_end)
-        return counts, distances, masked
+        counts = [
+            [f + r for f, r in zip(*site, strict=True)]
+            for site in zip(forward, reverse, strict=True)
+        ]
+        return counts, reverse, distances, masked
 
     def _count_indels(
         self,
@@ -441,7 +577,7 @@ class BAMAdapter(InputAdapter):
         """The indel regions counted from the reads (``evehap.adapters.bam_indels``),
         ``consensus`` the sample's bases by the pileup (``_consensus``)."""
         filters = ReadFilters(
-            is_vote=lambda read: _is_vote(read, thresholds.mapping),
+            is_vote=lambda read: _is_vote(read, thresholds.mapping, thresholds.elongation),
             min_base_quality=thresholds.base,
             read_end_length=self.read_end_length if self.filter_read_ends else None,
             damage_filter=damage_filter,
@@ -456,12 +592,14 @@ class BAMAdapter(InputAdapter):
         self,
         profile: AlleleProfile,
         counts: Iterable[Sequence[int]],
-        ref_seq: Optional[str],
         end_distances: Optional[Sequence[Sequence[int]]],
         indels: IndelCounts,
-    ) -> None:
+        on_reverse: Optional[Sequence[Sequence[int]]] = None,
+        damage_filter: Optional["DamageFilter"] = None,
+    ) -> int:
         """Call each position from its (A, C, G, T) read counts (TASKS.md A19), and the
-        insertions and deletions the reads carry (A21, ``evehap.adapters.bam_indels``).
+        insertions and deletions the reads carry (A21, ``evehap.adapters.bam_indels``);
+        return how many minority bases ``damage_filter`` left out.
 
         Where reads carry an indel, a position's counts are those of the reads spanning
         the indel's region, with deleted reads as a fifth allele (``-``). A position below
@@ -470,11 +608,19 @@ class BAMAdapter(InputAdapter):
         permit) is recorded as heteroplasmic (reported, unobserved), as in VCF input. A
         run of deleted positions is moved to its 3'-most placement, as in FASTA and VCF
         input. ``end_distances`` (per position and base, the fewest bases to a read end)
-        gives a called site its ``read_end_distance``.
+        gives a called site its ``read_end_distance``. With ``damage_filter`` (and
+        ``on_reverse``, the counts on reverse reads), minority bases that are a damage-type
+        change from the site's majority are left out first (``_without_damaged_minority``),
+        in a region's counts as in a single base's.
         """
         observed: Dict[int, AlleleObservation] = {}
+        dropped = 0
         for pos_0based, bases in enumerate(counts):
             site: Sequence[int] = indels.counts.get(pos_0based, (*bases, 0))
+            if damage_filter is not None and on_reverse is not None:
+                reverse = indels.reverse_counts.get(pos_0based, on_reverse[pos_0based])
+                site, left_out = _without_damaged_minority(site, reverse, damage_filter)
+                dropped += left_out
             distances = None
             if end_distances is not None:
                 distances = indels.end_distances.get(pos_0based, end_distances[pos_0based])
@@ -482,13 +628,14 @@ class BAMAdapter(InputAdapter):
             if total == 0 or total < self.min_depth:
                 continue
             called = major_base(site, self.min_major_fraction)
-            obs = self._observation(pos_0based, site, ref_seq)
+            obs = self._observation(pos_0based, site)
             if called is None:
                 profile.add_heteroplasmic_site(obs, [obs.position])
             else:
                 end_distance = distances[called] if distances is not None else None
                 observed[obs.position] = replace(obs, read_end_distance=end_distance)
         self._add_called(profile, observed, indels)
+        return dropped
 
     def _add_called(
         self,
@@ -509,11 +656,15 @@ class BAMAdapter(InputAdapter):
             profile.add_observation(obs)
         profile.observes_insertions = True
         inserted, unknown = call_insertions(indels, self.min_depth, self.min_major_fraction)
+        inserted, at_origin = origin_insertions(inserted, indels.origin_anchors)
+        unknown = unknown | at_origin
         for anchor, inserted_bases in inserted.items():
             profile.add_insertion(anchor, inserted_bases)
-        in_regions = {p for low, high in indels.regions for p in range(low, high + 1)}
-        anchors = sorted(profile.covered_positions - in_regions)
         rcrs = rcrs_sequence()
+        in_regions = {  # one across the origin ends past 16569
+            (p - 1) % len(rcrs) + 1 for low, high in indels.regions for p in range(low, high + 1)
+        }
+        anchors = sorted(profile.covered_positions - in_regions)
         changed = {
             p: o.major_allele
             for p, o in profile.observations.items()
@@ -522,17 +673,15 @@ class BAMAdapter(InputAdapter):
         profile.unknown_insertions = (
             profile.unknown_insertions
             | unknown
-            | unspanned_anchors(indels.segments, anchors, self.min_depth, changed)
+            | unspanned_anchors(indels.segments, anchors, self.min_depth, changed, indels.across)
         )
 
-    def _observation(
-        self, pos_0based: int, site: Sequence[int], ref_seq: Optional[str]
-    ) -> AlleleObservation:
+    def _observation(self, pos_0based: int, site: Sequence[int]) -> AlleleObservation:
         """The observation of a site from its reads per allele of ALLELES."""
         total = sum(site)
         return AlleleObservation(
             position=pos_0based + 1,
-            ref_allele=_ref_allele(ref_seq, pos_0based),
+            ref_allele=_ref_allele(pos_0based),
             alleles={allele: n / total for allele, n in zip(ALLELES, site, strict=True) if n},
             depth=total,
             quality=None,
@@ -563,29 +712,3 @@ class BAMAdapter(InputAdapter):
             ValueError: If no known mtDNA contig is rCRS
         """
         return find_rcrs_contig(bam, preferred)
-
-    def _get_reference_sequence(
-        self, bam: pysam.AlignmentFile, contig: str, length: int
-    ) -> Optional[str]:
-        """Get reference sequence for the contig if available.
-
-        Args:
-            bam: Open pysam AlignmentFile
-            contig: Contig name
-            length: Expected sequence length
-
-        Returns:
-            Reference sequence string or None if not available
-        """
-        # If we have a reference file, try to get the sequence
-        if self.reference_path:
-            try:
-                with pysam.FastaFile(self.reference_path) as fasta:
-                    if contig in fasta.references:
-                        result: str = fasta.fetch(contig)
-                        return result
-            except PYSAM_READ_ERRORS:  # unreadable reference: the data gives the bases
-                pass
-
-        # Otherwise return None - we'll infer from the data
-        return None

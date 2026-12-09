@@ -5,6 +5,225 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Results change
+
+- BAM/CRAM with `--damage-filter`: a site's minority bases that are a damage-type change from its
+  majority base are no longer counted, at any distance from the read end: C>T or G>A in the read's
+  orientation for a double-stranded library, C>T only for a single-stranded one. They counted
+  towards the 90% major fraction and `HETEROPLASMY`, so in libraries without UDG treatment, whose
+  damage runs 10-30 bases into the read, a damaged C or G site could be left unscored and the call
+  backed off (TASKS.md I14). They are added to `damage_masked_bases`. Without the filter nothing
+  changes. On the 100 AADR slices, exact calls among the double-stranded and other rows with the
+  filter go from 38 to 41 of 71 (rcrs), and one exact call becomes more specific (Tep001, AADR
+  K1a, called K1a+195). In the simulation, of 16,000 `--damage-filter` calls 17 change (13 to
+  exact, 4 to a deeper ancestor) and one call's quality rises; none of the rest changes.
+- A BAM/CRAM whose reads differ from rCRS at over 25% of the positions they show (200 or more) is
+  refused: it was aligned to another sequence of rCRS's length, such as a chrM rotated to start
+  elsewhere, and was classified as if aligned to rCRS. Its row is now an error.
+- An insertion at the origin is written at 1: `16569.1G` is reported as `1.1G`.
+- BAM/CRAM whose reads run past 16569 (CircularMapper's elongated output, before RealignSAMFile): a
+  deletion at the origin's edge (`1d`, `16569d`, `16567-16569d`, or 16569 and 1 in one `D`) is
+  called, at its 3'-most placement; its positions were left unobserved. An insertion between 16569 and 1 is called; it was unknown. An indel whose
+  placements run across the origin is read from the reads aligned past the end only: reads clipped
+  there cannot tell it.
+- BAM/CRAM on a 16,569-bp contig that covers the origin with no read past 16569, RealignSAMFile's
+  output included: the insertions after 1, 2, 3 and 4 (which may be written across the origin, a G
+  after 1 after 16568) are unknown, in an indel region too, unless the reads show one that cannot be
+  written across the origin (T after 4); they were read as none, or called. Neither bundled tree has
+  an insertion there, so no call changes.
+- VCF: a record inserting bases before position 1 (`1 G TG`) is read as an insertion after 16569
+  (`16569.1T`); it was dropped without a warning.
+
+### Added
+
+- A BAM or CRAM aligned to CircularMapper's elongated rCRS (a contig of 16,569 + N bp, rCRS with its first N
+  bases appended, N from 10 to 16,568) is read without its RealignSAMFile step: positions past 16569
+  are 1 onwards, each base counted once. A read wholly in the repeated first N bases, which the
+  aligner gives mapping quality 0 for its two equal hits, is read when its one other hit is its own
+  copy (bwa's `XA`, or `XT:A:R` with `X0:i:2`), as RealignSAMFile reads it. An `M5`, if given, must be
+  the elongated rCRS's. Such a contig was refused by its length. A CRAM on it is decoded with the
+  bundled rCRS and its first N bases, written under the contig's name.
+- BAM/CRAM: `SAMPLE_NAME_IS_FILE_NAME` warns when the read groups' sample name (`SM`) is a file name
+  (it ends, in any case, in .fastq or .fq, alone or with .gz, .bz2 or .zst, or in .bam, .sam or .cram). `sample_id` stays the
+  name the file gives.
+- An agent skill for Claude Code and other agents, shipped in the package (`evehap/skill/`, linked
+  as `skills/evehap`): which command answers which question, every option with its default, how
+  to read the output, examples, caveats and the Python API. `evehap install-skill [--dest DIR]
+  [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when a command, option, warning
+  code or public name is missing from it, and its examples run in the suite.
+- RSRS is bundled as `evehap/data/reference/RSRS.fasta`, byte-identical to genepi/phylotree-rsrs-17
+  at commit 1b6e677 (MIT; Behar et al. 2012), and `evehap version` prints its path. It is a file
+  for your own use: eveHap reads every sample against rCRS.
+- `--root rcrs|rsrs` on `classify` and `info` states the root a PhyloTree XML `--tree` file is
+  written against, in place of inferring it. It is recorded in the row's provenance options. A
+  stated root is refused when the tree's substitutions clearly point to the other one. The
+  validation runner and `validation.rescore` take `--root` too.
+- A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, or any
+  name, told by its content) is read as the plain file is: the same calls, rows, warnings and sample ids.
+  A truncated or damaged one gets a failed row saying so and how to check it.
+
+### Changed
+
+- FASTA: a record that is not exactly rCRS's length is aligned in pieces, each with the same
+  scoring. A cut lies in the middle of 121 exact 20-base matches in a row on one diagonal, each
+  occurring once in rCRS and recurring in the record only a whole genome away (a genome written
+  twice is still cut; a duplication's copy is not). A genome one base short takes 0.11 s and
+  73 MB, not 1.7-5.7 s and 780 MB. A record without such a run (masked base by base) is still
+  aligned whole.
+- New dependency on x86-64: parasail 1.3.4 or later (bioconda's `parasail-python`, on every machine).
+  A FASTA record with too few exact 20-base matches to place it (a genome masked base by base) has
+  its strand judged by parasail's Smith-Waterman, with the same score as before, in 0.2 s, not 3-11 s.
+  pip has no parasail wheel for Apple silicon or ARM Linux; there Biopython's aligner still judges it.
+- FASTA: an N or another ambiguity code no longer counts as a difference when deciding whether a
+  record of rCRS's length needs aligning, so an N-masked 16,569-bp record is read position by
+  position, as an unmasked one is, instead of being aligned (2-5 s a record). A record of that
+  length is aligned when its exact 20-base matches to rCRS do not all lie at their own positions:
+  an insertion and a deletion that keep the length (16193.1C and 16260d) shifted the bases
+  between them, read as dozens of substitutions.
+- FASTA (the two entries above and below): on the 70,400-sample truth simulation and the real
+  FASTA validation sets (1000 Genomes phase 3 and HGDP, 3,362 records under both trees, 6,724
+  rows), no call or other output field changed from 1.1-work. That is on these sets, not a proof:
+  the cut rule is checked, not proved, to keep the whole alignment.
+- Provenance: a row records `reference_sequence` (the name of the rCRS sequence found in the
+  reference) and `reference_md5` (the rCRS every input is read against, always the bundled rCRS's).
+- `classify --reference` and `info --reference` take a FASTA that holds the rCRS: alone under any
+  name, among other sequences (a whole-genome FASTA's `chrM` or `MT`, found by the index without
+  reading the chromosomes), or elongated as CircularMapper writes it (the rCRS and its first N
+  bases). Any other FASTA now exits 2, for CRAM input too, and says what was looked for; before, any
+  FASTA was taken. Nothing is then read from it: a CRAM is decoded with the bundled rCRS under its
+  own contig name, as without `--reference`. A gzip (not bgzip) FASTA exits 3 and says to use bgzip. `info --reference` takes
+  `rcrs` as `classify` does, a missing file exits 3 (was 2), and it is refused with a tree file.
+- `classify --top-n N` lists N alternatives in each JSON row (`alternative_haplogroups`), the
+  best-scoring nodes other than the call; without it, 4, as before. It had no effect. TSV and text
+  output list no alternatives, so `--top-n` with them now exits 2. Python API: `Classifier(top_n=...)`.
+- `evehap download` fetches every resource from a fixed URL and refuses a file whose sha256 or
+  size is not the one eveHap records for it, keeping nothing and exiting 1; the message names the
+  resource and both sha256s. The mitoLeaf motifs and representatives come from mitoLeaf commit
+  25b6076, as the tree already did. A file already in `--outdir` that is not the pinned one is
+  downloaded again; if that fails, the closing `Failed:` line says the file kept is not the
+  pinned one.
+- The reference sequences are bundled, not downloaded: `rCRS.fasta` and `RSRS.fasta` ship in
+  `evehap/data/reference/`. `evehap download --category reference`, `--resource rcrs` and
+  `--resource rsrs` are usage errors (exit 2) that name the bundled files.
+- `evehap download --check-updates` says whether each file in `--outdir` is the pinned one, and
+  whether mitoLeaf now serves a different file than the pinned one (it downloads nothing).
+  When mitoLeaf cannot be reached, answers with an HTTP error or sends a body that is not the
+  file, it says it could not check and why, and exits 1; it said "Up to date" offline. Ctrl-C
+  exits 130.
+- `evehap download` no longer writes a hidden `.<file>.meta` beside each file. Nothing reads it:
+  `--check-updates` compares sha256s.
+- `evehap download` sends one GET per file and no HEAD request first; the size it prints comes
+  from the GET's Content-Length.
+- BAM/CRAM, every file: an insertion anchor left unknown (in an indel region too wide to read, or
+  one whose region stops at 16569) is now marked unknown after the indel regions are counted, so
+  no region's reads can give it a call. The anchors of a too-wide region lie outside the regions
+  counted, so this changed no call in the simulated or truth test sets.
+- Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
+  `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
+  Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.
+- Python API: a profile with unmeasured coverage and no informative sites gets `NO_CALLED_RECORDS`, and
+  one with measured coverage gets `NO_DATA`, whatever its `source_format`. The command line is unchanged:
+  only the VCF adapter leaves coverage unmeasured.
+
+### Deprecated
+
+- `classify --reference` and `info --reference`, to be removed in 2.0. They change nothing: every
+  input is read, and every CRAM decoded, with the bundled rCRS. A run that gives one prints a
+  warning on stderr, under `-q` too; a FASTA given must still hold the rCRS. The pipelines pass it
+  only when it is set.
+
+### Removed
+
+- Provenance: the `reference_sha256` column (TSV) and key (JSON). `reference_md5` and
+  `reference_sequence` replace it. The reference file is no longer hashed: a whole-genome FASTA
+  cost a full read per run, and nothing but the rCRS check reads it.
+- `evehap download`'s `rsrs` and `rcrs` resources, which fetched the reference sequences from
+  phylotree.org: both are bundled.
+- Python: `evehap.downloads.check_for_updates` (also importable from `evehap.cli`). It compared
+  saved ETags, which nothing records now that every resource is pinned; use
+  `evehap download --check-updates`.
+- Python API: `PhyloNode.distance_to`. It counted every distance through the tree's root, so it was
+  wrong for any two nodes below another, and nothing called it.
+- Python API: pruned scoring (`KulczynskiScorer.score_with_pruning`, `score_all(use_pruning=...)` and
+  `evehap.core.pruning`). Classification always scored every node, so it never ran; `score_all` scores
+  every node.
+- Python API: `BAMAdapter(adaptive_quality=...)`, which lowered the base and mapping quality to Q10 or
+  Q15 on sparse data. It was off by default and no command set it.
+- Python API: `HSDAdapter(reference_path=..., fill_reference=...)`. `fill_reference` read every position
+  as observed whatever the line's range, and nothing set it; nothing else read the reference. An HSD line
+  lists its differences from rCRS within its range. Call `HSDAdapter()` or `HSDAdapter(sample_id=...)`.
+
+### Fixed
+
+- BAM/CRAM: the insertion after 16569 was unknown in every file whose reads run past the end
+  (CircularMapper's elongated output, before RealignSAMFile), since no read was taken to span it
+  once its bases past 16569 were counted at 1 onwards; such reads now show it. An insertion after 1 (a G there may be written after 16568) is
+  unknown in reads clipped at the origin, which cannot tell it, instead of read as none. Neither
+  bundled tree has an insertion near the origin, so no call changes.
+- A tree deletion at the origin is compared over every place it may be written: `16568d 16569d 1d 2d`
+  from 16566 (it may be written 16566-16569d), `1d` and `16569d` on both sides of the origin. Neither
+  bundled tree has an indel within 40 bases of the origin, so no call changes.
+- FASTA: two insertions stored at the same anchor (their 3'-most placement) are joined in record
+  order: two Cs inserted apart in the C tract 303-309 are 309.1CC. The second replaced the first
+  (309.1C), losing its bases.
+- FASTA: a file with more than 1,000,000 records fails with a message naming the file and the cap, after
+  reading them once (about 2 s). A 76 KB `.fa.gz` of 10.5 million one-base records ran for minutes.
+- FASTA: the alignment is capped. A record whose alignment needs a table over 300,000,000 cells in one
+  piece (no run of exact 20-base matches to rCRS to cut it at), such as a genome masked base by base
+  given twice, fails with the reason before it is aligned; it took 1.5 GB. A genome masked base by
+  base needs at most 276 million. The Ns at the ends of a record too long to align whole (over
+  18,106 bases) are not aligned, as they were not past 49,707: a masked genome padded with N is
+  read.
+- `--reference` changed calls without a word: FASTA samples were aligned to its first sequence and a
+  VCF's unlisted positions read from it, whatever it was. A reference with every 50th base changed
+  gave a FASTA sample 331 extra mutations, a shortened one cut its coverage, and CircularMapper's
+  elongated reference (rCRS plus its first 500 bases) cut it too, and a BAM took its reference bases
+  from the `--reference` sequence of its contig's name. Every input is now read, and a CRAM decoded,
+  with the bundled rCRS (see Changed).
+- `evehap/data/NOTICE` names where the bundled `rCRS.fasta` comes from: it is byte-identical to
+  phylotree.org's `resources/rCRS.fasta`, as the Internet Archive has held it since 2012. NOTICE
+  said its source was not established.
+- A deletion written on both sides of the origin (`16568d 16569d 1d 2d`) is one event, placed like
+  its other spellings (`16566-16569d` is placed at `16569d 1d 2d 3d`). It was read as two events that
+  could not move, so the same deletion written two ways did not match. Neither bundled tree has a
+  deletion there.
+- An insertion at the origin is placed past 16569: `16569.1G` and `16568.1G` are `1.1G`, as `16569d`
+  is `1d`. The two spellings did not match. Neither bundled tree has an insertion there.
+- BAM/CRAM: a read aligned past 16569 (as tools that map to an extended reference leave a read
+  across the origin) is read at positions 1 onwards. Its bases past 16569 were dropped.
+- BAM/CRAM: an insertion or deletion in the part of a read aligned past 16569 is read at its position
+  from 1, and reads aligned past 16569 count in the indel regions near 1. Such an indel stopped the file
+  with an IndexError. A deletion of 16569 and 1 in one read, carried by enough reads to be more than an
+  error, leaves both positions unobserved. An insertion between 16569 and 1 is unknown, not read as none.
+- BAM/CRAM: reads aligned to another sequence of rCRS's length with no `M5` to tell it, such as a
+  reference rotated to start elsewhere (GATK's chrM shifted by 8000 bases), are refused. Read as
+  rCRS, most positions differed from it and a haplogroup was called.
+- A `--tree` file's root is inferred only on enough evidence: at least 10 substitutions that fit one
+  root only, and at most 20% as many that fit only the other. Otherwise the tree is refused with
+  exit 3 and a message that names `--root`. Exported subtrees with too few such substitutions
+  (K1a4c1, L2e1 and M35b2 of the RSRS tree) loaded silently with the rCRS root.
+  Trees that loaded before may now need `--root`: most exported subtrees and small hand-written
+  trees. In the Python API, `Phylotree.load` raises `RootNotInferredError` for them; pass
+  `root_sequence=rcrs_sequence()` (or `rsrs_root_sequence()`, both from `evehap.core.roots`).
+- A FASTA that starts with a UTF-8 byte order mark (as some Windows editors save one) is read. Its
+  first header was not seen, so the file had no samples.
+- `evehap classify` counted one haplogroup too many on stderr (`tree-rcrs.xml (6381 haplogroups`): the
+  loader's added top node. It now gives the file's count, as `evehap info` does (6,380).
+- `classify --help` and `download --help` print each example on its own line. Click had run
+  the tree list and each example together with the next line.
+- `--help` no longer says that a backed-off call is at most medium quality (it can be low),
+  that `evehap damage` reads only BAM (it reads CRAM too), or that `evehap download` fetches
+  the mitoLeaf tree from forensicgenomics.github.io (it comes from the mitoLeaf GitHub
+  repository at a pinned commit). The `damage` and `info` help give their exit codes: 2 for a
+  path that does not exist or cannot be opened, 1 for a file they cannot read.
+- Four error messages say what to do. A file whose format cannot be told names the formats
+  read and `--format`. A file given as `--format microarray` that is not one says what was
+  expected. A missing bundled file says to reinstall evehap. A download the server answers
+  with an HTTP error gives the code and no longer says to check the network connection.
+- Text output and `evehap info` say a VCF's coverage is `not measured for VCF input`. They said
+  `unknown (variant-only VCF)` for every VCF, though eveHap measures no VCF's coverage, an
+  all-sites VCF's and a gVCF's included.
+
 ## [1.0.0] - 2026-12-09
 
 ### Results change

@@ -85,7 +85,8 @@ def test_a_closed_output_pipe_ends_quietly(monkeypatch: pytest.MonkeyPatch, debu
     monkeypatch.setattr("evehap.cli.format_output", _broken_pipe)
     result = CliRunner().invoke(main, [*debug, "classify", RCRS_FASTA, "-q"])
     assert result.exit_code == EXIT_BROKEN_PIPE
-    assert "bug" not in result.stderr and "Traceback" not in result.stderr
+    assert "bug" not in result.stderr
+    assert "Traceback" not in result.stderr
 
 
 def test_piping_into_head_ends_quietly(tmp_path: Path) -> None:
@@ -103,7 +104,8 @@ def test_piping_into_head_ends_quietly(tmp_path: Path) -> None:
         text=True,
         cwd=Path(__file__).parent.parent,
     )
-    assert "bug" not in reader.stderr and "Traceback" not in reader.stderr, reader.stderr
+    assert "bug" not in reader.stderr, reader.stderr
+    assert "Traceback" not in reader.stderr, reader.stderr
 
 
 def test_a_closed_pipe_in_info_ends_quietly(monkeypatch: pytest.MonkeyPatch) -> None:

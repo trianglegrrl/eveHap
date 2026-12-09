@@ -1,6 +1,6 @@
-"""C4 full tier: all 70,400 simulated samples against the committed results.
+"""C4 full tier: all 80,000 simulated samples against the committed results.
 
-Excluded from the normal run; ``pytest -m simulation`` runs it (59.5 minutes on 12 workers of a
+Excluded from the normal run; ``pytest -m simulation`` runs it (51.1 minutes on 20 workers of a
 shared 44-core VM;
 ``EVEHAP_SIM_WORKERS`` sets the processes, default all cores). Every row of the committed table
 (``tests/truth/simulation/results/table.txt``) is a bound, with a margin:

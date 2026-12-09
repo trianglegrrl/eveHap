@@ -70,7 +70,8 @@ def test_a_sam_file_is_named_and_refused_with_how_to_convert_it(tmp_path: Path) 
     assert detect_format(sam) == "sam"
     result = CliRunner().invoke(main, ["classify", sam, "-q"])
     assert result.exit_code == 1
-    assert "SAM" in result.stderr and "samtools" in result.stderr
+    assert "SAM" in result.stderr
+    assert "samtools" in result.stderr
 
 
 def test_an_hsd_saved_as_txt_is_classified(tmp_path: Path) -> None:

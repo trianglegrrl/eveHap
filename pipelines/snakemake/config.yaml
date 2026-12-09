@@ -17,12 +17,13 @@ tree_type: "rcrs"
 # tree, e.g. "/path/to/mitoleaf_tree.json" (null: the bundled tree)
 tree: null
 
-# Optional: a reference FASTA, e.g. "/path/to/rCRS.fasta" (null: the bundled rCRS)
+# Deprecated, removed in 2.0: --reference changes nothing (every input is read against the
+# bundled rCRS) and warns; it is passed only when set
 reference: null
 
 # Classification options
 method: "auto"                # Method: 'auto' or 'kulczynski' (the same; traversal removed in 1.0.0)
-damage_filter: false          # Enable ancient DNA damage filtering
+damage_filter: false          # Ancient DNA damage filtering; BAM and CRAM inputs only
 json: false                   # Also write a JSON result per sample (a second run of evehap)
 
 
@@ -43,9 +44,8 @@ json: false                   # Also write a JSON result per sample (a second ru
 
 # Using downloaded mitoLeaf tree (most comprehensive):
 # ---------------------------------------------------
-# First run: evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
+# First run: evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 # tree_type: mitoleaf
 # tree: ./evehap_data/mitoleaf_tree.json
-# reference: ./evehap_data/rCRS.fasta
 # method: auto
 # damage_filter: false

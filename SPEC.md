@@ -684,6 +684,9 @@ evehap classify sample.bam \
 | `--reference` | path | built-in | Reference FASTA (rCRS) |
 | `--sample` | str | None | Sample ID to extract (for multi-sample files) |
 
+_Note (1.1.0):_ this specification is historical. `--top-n` defaults to 4 and is for JSON output
+only (exit 2 with TSV or text); `--reference` must hold the rCRS (README, Reference sequences).
+
 ### 8.3 Batch Processing
 
 ```bash

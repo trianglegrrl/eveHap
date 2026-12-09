@@ -4,11 +4,11 @@ Where the roots come from:
 
 - rCRS is read from the bundled ``rCRS.fasta``.
 - RSRS (the Reconstructed Sapiens Reference Sequence) is rCRS with the substitutions in
-  ``RSRS_ROOT_DIFFERENCES``. RSRS.fasta is not bundled (its source, phylotree.org,
-  states no licence). The differences are the bundled rCRS tree's path from rCRS to
-  ``mt-MRCA``, substitutions only; a test checks that they still are. Compared once
-  with the published RSRS FASTA, the result differs only at 523-524, which that FASTA
-  writes as ``N``, and at the hotspot 16519, which neither tree carries.
+  ``RSRS_ROOT_DIFFERENCES``. The differences are the bundled rCRS tree's path from rCRS
+  to ``mt-MRCA``, substitutions only; a test checks that they still are. The bundled
+  ``RSRS.fasta`` (the published RSRS) is not read here: the root differs from it only at
+  523-524, which that FASTA writes as ``N``, and at the hotspot 16519, which neither tree
+  carries (``tests/test_core/test_rsrs_bundled.py``).
 
 How a tree's root is chosen (unless the caller gives one): by evidence, not by the top
 node's name. Replaying every path from a candidate root, count the forward
@@ -16,7 +16,11 @@ substitutions whose letter is the state already present (``redundant_substitutio
 A tree written against its true root has almost none; read from the other root, every
 branch that restores a root difference looks redundant. The root with fewer wins; if
 even that one has more than ``MAX_REDUNDANT_FRACTION`` of the tree's substitutions
-redundant, the tree fits neither and the load fails.
+redundant, the tree fits neither and the load fails. The win must also rest on enough
+evidence: a substitution redundant from one root only is a vote for the other
+(``root_votes``); the winner needs ``MIN_ROOT_VOTES`` votes and the loser at most
+``MAX_CONTRARY_VOTE_SHARE`` of the winner's, else the load fails. Either failure is a
+``RootNotInferredError``: the caller must give the root.
 
 The check: a tree that contains the rCRS-identical haplogroup ``H2a2a1`` must, replayed
 from its root, give that node no difference from rCRS. ``verify_polarity`` raises
@@ -31,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Tuple
 
 from evehap.core.expected import Polarity, make_polarity
-from evehap.core.polys import SUBSTITUTION
+from evehap.core.polys import DELETION, SUBSTITUTION
 from evehap.errors import TreeError
 
 if TYPE_CHECKING:
@@ -108,12 +112,31 @@ RSRS_ROOT_DIFFERENCES: Tuple[Tuple[int, str], ...] = (
 # 0.5% sits between the two by a factor of four on either side.
 MAX_REDUNDANT_FRACTION = 0.005
 
+# Votes the inferred root needs, and the largest share of that the other root may have.
+# A subtree exported without the branches above it (TASKS.md E8) has few votes, and
+# some mislead. Both were set on the subtrees of PhyloTree 17's two bundled trees: over
+# every haplogroup's subtree, the most votes for the wrong root were 3 with none for
+# the right one (the RSRS tree's L3d3a and its ancestors up to L3c'd) and 9 against 101
+# (L3); the whole trees have 1,317 to 0 (rCRS) and 216 to 0 (RSRS). 10 votes is three
+# times the 3. 20% keeps R, at 6 / 37 = 0.16 the closest kept, and refuses the RSRS
+# tree's U (6 to 2).
+MIN_ROOT_VOTES = 10
+MAX_CONTRARY_VOTE_SHARE = 0.2
+
 RCRS_ROOT = "rCRS"
 RSRS_ROOT = "RSRS"
 
 
 class RootSequenceError(TreeError):
     """A tree does not fit its root: neither known root, or H2a2a1 is not rCRS."""
+
+
+class RootNotInferredError(RootSequenceError):
+    """A tree's substitutions do not tell its root: the caller must give it."""
+
+
+class RootContradictedError(RootSequenceError):
+    """A tree's substitutions point to the other known root than the one given."""
 
 
 @dataclass(frozen=True)
@@ -163,16 +186,18 @@ def _walk(tree: "Phylotree") -> Iterator[Tuple["PhyloNode", Dict[int, Tuple[str,
 
 
 def _after(node: "PhyloNode", history: Dict[int, Tuple[str, ...]]) -> Dict[int, Tuple[str, ...]]:
-    """The history below ``node``: substitutions push a state, back mutations undo one."""
+    """The history below ``node``: substitutions and deletions (``-`` at each position
+    deleted) push a state, back mutations undo one."""
     updated = dict(history)
     for m in node.defining_mutations:
-        if m.kind != SUBSTITUTION:
+        if m.kind not in (SUBSTITUTION, DELETION):
             continue
-        states = updated.get(m.position, ())
-        if m.is_backmutation and states and states[-1] == m.derived:
-            updated[m.position] = states[:-1]
-        else:
-            updated[m.position] = states + (m.derived,)
+        for position in range(m.position, (m.end or m.position) + 1):
+            states = updated.get(position, ())
+            if m.is_backmutation and states and states[-1] == m.derived:
+                updated[position] = states[:-1]
+            else:
+                updated[position] = states + (m.derived,)
     return updated
 
 
@@ -197,23 +222,79 @@ def redundant_substitutions(tree: "Phylotree", root: str) -> Redundancy:
     return Redundancy(redundant, total)
 
 
+def root_votes(tree: "Phylotree") -> Dict[str, int]:
+    """Forward substitutions redundant from one known root only, as votes for the other.
+
+    Raises:
+        TreeError: If a substitution lies beyond the root sequences
+    """
+    rcrs, rsrs = rcrs_sequence(), rsrs_root_sequence()
+    votes = {RCRS_ROOT: 0, RSRS_ROOT: 0}
+    for node, history in _walk(tree):
+        for m in node.defining_mutations:
+            if m.kind != SUBSTITUTION or m.is_backmutation:
+                continue
+            if m.position > len(rcrs):
+                raise TreeError(f"tree position {m.position} is beyond the root sequence")
+            states = history.get(m.position, ())
+            if not states and rcrs[m.position - 1] != rsrs[m.position - 1]:
+                votes[RCRS_ROOT] += m.derived == rsrs[m.position - 1]
+                votes[RSRS_ROOT] += m.derived == rcrs[m.position - 1]
+            history = {**history, m.position: states + (m.derived,)}
+    return votes
+
+
 def choose_root(tree: "Phylotree") -> str:
     """The known root the tree's substitutions fit (see module docstring).
 
     Raises:
-        RootSequenceError: If the tree fits neither root
+        RootNotInferredError: If the tree fits neither root, or too few of its
+            substitutions tell the two apart
     """
     candidates = {RCRS_ROOT: rcrs_sequence(), RSRS_ROOT: rsrs_root_sequence()}
     fits = {name: redundant_substitutions(tree, seq) for name, seq in candidates.items()}
-    # rCRS first, so it is kept when the tree cannot tell the two apart
+    # Fewer redundant substitutions; a tie has no votes either way and is refused below
     best = min(fits, key=lambda name: fits[name].redundant)
     if fits[best].fraction > MAX_REDUNDANT_FRACTION:
         shown = ", ".join(f"{n}: {f.redundant} of {f.total}" for n, f in fits.items())
-        raise RootSequenceError(
+        raise RootNotInferredError(
             f"tree fits neither root: too many substitutions restate the state already "
             f"present ({shown}; at most {MAX_REDUNDANT_FRACTION:.1%} allowed)"
         )
+    votes = root_votes(tree)
+    other = RSRS_ROOT if best == RCRS_ROOT else RCRS_ROOT
+    if votes[best] < MIN_ROOT_VOTES or votes[other] > MAX_CONTRARY_VOTE_SHARE * votes[best]:
+        n = votes[RCRS_ROOT]
+        fitting = "1 substitution fits" if n == 1 else f"{n} substitutions fit"
+        raise RootNotInferredError(
+            f"cannot tell whether the tree is rooted at rCRS or RSRS: {fitting} only rCRS "
+            f"and {votes[RSRS_ROOT]} only RSRS (inferring a root needs {MIN_ROOT_VOTES} for "
+            f"it and at most {MAX_CONTRARY_VOTE_SHARE:.0%} as many for the other)"
+        )
     return candidates[best]
+
+
+def check_stated_root(tree: "Phylotree", root_sequence: str) -> None:
+    """Refuse a given known root when the tree's substitutions would infer the other one;
+    a tree that infers neither keeps the root given.
+
+    Raises:
+        RootContradictedError: If ``choose_root`` picks the other known root
+    """
+    names = {rcrs_sequence(): RCRS_ROOT, rsrs_root_sequence(): RSRS_ROOT}
+    stated = names.get(root_sequence)
+    if stated is None:
+        return
+    try:
+        inferred = names[choose_root(tree)]
+    except RootNotInferredError:
+        return
+    if inferred != stated:
+        votes = root_votes(tree)
+        raise RootContradictedError(
+            f"the tree's substitutions point to {inferred} ({votes[inferred]} to "
+            f"{votes[stated]}), not {stated}"
+        )
 
 
 def resolve_polarity(tree: "Phylotree", root_sequence: Optional[str]) -> Polarity:

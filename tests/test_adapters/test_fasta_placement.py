@@ -67,7 +67,8 @@ def test_a_rotated_genome_is_cut_where_its_anchor_is() -> None:
     rotated = REF[8000:] + REF[:8000]
     sequence, rotation, warnings, cut = place(rotated, REF)
     assert sequence == REF[rotation:] + REF[:rotation]
-    assert (rotation - 8000, warnings) == (cut, ())
+    assert rotation - 8000 == cut
+    assert warnings == ()
     assert place(reverse_complement(rotated), REF) == (
         sequence,
         rotation,

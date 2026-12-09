@@ -63,6 +63,10 @@ COVERAGE_FACTORS = ((0.50, 1.0), (0.25, 0.7), (0.10, 0.5), (0.0, 0.3))
 #: real data.
 BACKED_OFF_MAX_QUALITY = "medium"
 
+#: Alternatives a result lists (``alternative_haplogroups``): the best-scoring nodes other
+#: than the call; ``classify --top-n`` changes it
+DEFAULT_TOP_N = 4
+
 #: The step a confidence is reported in: every format prints it to CONFIDENCE_DECIMALS
 #: (three) through ``format_confidence``, and the quality label is read from that rounded
 #: value, so a confidence printed 0.700 is never labelled below 0.7 (TASKS.md G13)
@@ -205,6 +209,7 @@ def placed_result(
     carries: Carries,
     hotspots_only: bool = False,
     path: Optional[BranchEvidence] = None,
+    top_n: int = DEFAULT_TOP_N,
 ) -> HaplogroupResult:
     """The result for a sample placed at ``placement.node`` (which must not be None).
 
@@ -219,6 +224,7 @@ def placed_result(
         hotspots_only: Whether the node's own branch is supported only at hotspot states
             (``supported_only_at_hotspots``): capped as a backed-off call is
         path: The reported node's ``path_evidence``; None leaves the row without evidence
+        top_n: How many alternatives to list: the best-scoring nodes other than the call
     """
     node = placement.node
     if node is None:
@@ -240,7 +246,7 @@ def placed_result(
         confidence=confidence,
         quality=label,
         method="kulczynski",
-        alternative_haplogroups=[s for s in scores[:5] if s[0] != called][:4],
+        alternative_haplogroups=[s for s in scores if s[0] != called][:top_n],
         coverage_fraction=profile.reported_coverage(),
         mean_depth=profile.mean_depth(),
         warnings=[*_warnings(profile), *flags],

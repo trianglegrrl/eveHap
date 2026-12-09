@@ -1,9 +1,9 @@
-"""The full tier: every cell, 400 nodes per tree (70,400 samples), written as results.
+"""The full tier: every cell, 400 nodes per tree (80,000 samples), written as results.
 
-    PYTHONPATH=. python -m tests.truth.simulation --workers 12 --commit $(git rev-parse HEAD)
+    PYTHONPATH=. python -m tests.truth.simulation --workers 20 --commit $(git rev-parse HEAD)
 
 writes ``tests/truth/simulation/results/table.txt`` and ``calls.tsv.gz`` (or ``--out DIR``).
-59.5 minutes on 12 workers of a shared 44-core VM (popmix-fast).
+51.1 minutes on 20 workers of a shared 44-core VM (popmix-fast).
 """
 
 from __future__ import annotations

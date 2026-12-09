@@ -38,6 +38,9 @@ LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
 # The bundled rCRS, used when no reference path is given
 BUNDLED_REFERENCE = Path(__file__).parent / "data" / "reference" / "rCRS.fasta"
 
+# The bundled RSRS FASTA: a file for users; samples are always read against rCRS
+BUNDLED_RSRS = Path(__file__).parent / "data" / "reference" / "RSRS.fasta"
+
 
 #: Formats with one sample per file: --sample-id, which picks one sample of a VCF, HSD or
 #: FASTA, has nothing to pick in them (TASKS.md B3)
@@ -64,16 +67,16 @@ def refuse_sample_id(
 
 def get_adapter(
     format_name: str,
-    reference_path: Optional[str] = None,
     sample_id: Optional[str] = None,
     include_filtered: bool = False,
     bam_options: Optional[Dict[str, Any]] = None,
 ):
-    """Get the appropriate adapter for a format.
+    """Get the appropriate adapter for a format. Every input is read against the bundled
+    rCRS, and a CRAM is decoded with it under the CRAM's own contig name: ``--reference``
+    is only checked to hold the rCRS (``evehap.reference_fasta``), never read from.
 
     Args:
         format_name: Format name
-        reference_path: Path to reference FASTA
         sample_id: The one sample to read from a multi-sample file (VCF, HSD, FASTA);
             None reads every sample
         include_filtered: VCF only: read records whose FILTER is not PASS
@@ -83,18 +86,18 @@ def get_adapter(
     Returns:
         InputAdapter instance
     """
-    ref_path = reference_path or str(BUNDLED_REFERENCE)
-
     if format_name == "bam":
-        return BAMAdapter(reference_path=ref_path, **(bam_options or {}))
+        return BAMAdapter(**(bam_options or {}))
     elif format_name == "vcf":
         return VCFAdapter(
-            reference_path=ref_path, sample_id=sample_id, include_filtered=include_filtered
+            reference_path=str(BUNDLED_REFERENCE),
+            sample_id=sample_id,
+            include_filtered=include_filtered,
         )
     elif format_name == "fasta":
-        return FASTAAdapter(reference_path=ref_path, sample_id=sample_id)
+        return FASTAAdapter(reference_path=str(BUNDLED_REFERENCE), sample_id=sample_id)
     elif format_name == "hsd":
-        return HSDAdapter(reference_path=ref_path, sample_id=sample_id)
+        return HSDAdapter(sample_id=sample_id)
     elif format_name == "microarray":
         return MicroarrayAdapter()
     elif format_name == SAM:
@@ -107,6 +110,12 @@ def get_adapter(
 SAM_REFUSAL = (
     "a SAM file cannot be indexed, so its reads cannot be fetched; convert it to an "
     "indexed BAM: samtools sort -o reads.bam reads.sam && samtools index reads.bam"
+)
+
+#: Why a file whose format cannot be told is not read
+UNKNOWN_FORMAT = (
+    "cannot tell its format: not BAM/CRAM, VCF, FASTA, HSD or a genotyping array export; "
+    "give --format if it is one of them"
 )
 
 #: What ``fit_library`` raises for a file it cannot fit: missing or unreadable (OSError,
@@ -202,7 +211,7 @@ def _file_rows(
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt == UNKNOWN:
-            yield _failed("", f"Cannot detect format for {input_file}")
+            yield _failed("", f"{input_file}: {UNKNOWN_FORMAT}")
             return
         adapter = get_adapter(fmt, *adapter_args)
         for note in adapter.file_notes(input_file):  # under -q too: no row records it

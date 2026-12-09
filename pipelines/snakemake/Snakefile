@@ -41,7 +41,7 @@ Options:
   tree: /path/to/tree.xml    # A custom PhyloTree XML file (rcrs weights unless tree_type: rsrs)
   tree_type: mitoleaf        # The mitoLeaf tree, given with tree:
 
-To download the mitoLeaf tree (6400+ haplogroups):
+To download the mitoLeaf tree (6,409 nodes):
   evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
   then tree_type: mitoleaf and tree: ./evehap_data/mitoleaf_tree.json
 ════════════════════════════════════════════════════════════════════
@@ -177,7 +177,7 @@ rule classify_json:
         """
 
 
-# Damage analysis (BAM files only)
+# Damage estimate of one BAM or CRAM input (made by the all_damage target only)
 rule damage:
     input:
         lambda wildcards: SAMPLES[wildcards.sample]
@@ -206,9 +206,8 @@ rule merge_results:
         """
 
 
-# Summary statistics; columns are chosen by their header name, not their number
-# (TASKS.md D1). A name the header lacks is an error naming it (review-w: BSD awk failed
-# with "illegal field $()", gawk printed whole lines)
+# Summary statistics; columns are chosen by their header name, not their number. A name
+# the header lacks is an error naming it
 rule summary:
     input:
         f"{OUTDIR}/all_haplogroups.tsv"
@@ -231,7 +230,7 @@ rule summary:
         """
 
 
-# Optional: Run damage analysis for BAM files
+# Optional, not part of all: snakemake all_damage estimates damage for every BAM and CRAM
 BAM_SAMPLES = {k: v for k, v in SAMPLES.items() if v.endswith((".bam", ".cram"))}
 
 if BAM_SAMPLES:

@@ -20,13 +20,14 @@ from evehap.exit_codes import EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
 from evehap.notice import bundled_sources
 from evehap.output import provenance
 from evehap.output.provenance import PROVENANCE_COLUMNS
-from tests.truth.haplotype import haplotype
+from tests.truth.haplotype import haplotype, rcrs_sequence
 from tests.truth.writers import write_hsd
 
 BAM = Path(__file__).parent / "fixtures" / "ERR1341839.chrM.bam"
 DATA = Path(__file__).parents[1] / "evehap" / "data"
-REFERENCE = DATA / "reference" / "rCRS.fasta"
 TREE = DATA / "phylotree" / "tree-rcrs.xml"
+#: md5 of the rCRS, upper case: what a SAM @SQ M5 tag holds for it
+RCRS_MD5 = "c68f52674c9fb33aef52dcf399755519"
 
 
 def _notice_sha256(name: str) -> str:
@@ -49,7 +50,8 @@ def test_a_row_names_the_version_and_the_bundled_files(tmp_path: Path, tree_type
         "tree_sha256": _notice_sha256(f"phylotree/tree-{tree_type}.xml"),
         "weights_sha256": _notice_sha256(f"phylotree/weights-{tree_type}.txt"),
         "reference": "rcrs",
-        "reference_sha256": _notice_sha256("reference/rCRS.fasta"),
+        "reference_sequence": "rCRS",
+        "reference_md5": RCRS_MD5,
         "options": provenance["options"],
     }
     assert provenance["options"] == (
@@ -63,17 +65,38 @@ def test_the_options_that_change_calls_are_recorded() -> None:
         str(BAM), "--damage-filter", "--library-type", "single-stranded", "--min-depth", "2"
     )
     options = row["provenance"]["options"].split(";")
-    assert "damage_filter=on" in options and "library_type=single-stranded" in options
+    assert "damage_filter=on" in options
+    assert "library_type=single-stranded" in options
     assert "min_depth=2" in options
 
 
-def test_a_reference_given_by_path_is_named_by_it(tmp_path: Path) -> None:
+@pytest.fixture
+def genome_reference_row(tmp_path: Path) -> dict:
+    """The row of a run given a whole-genome-like FASTA: chr1, then the rCRS as chrM."""
     hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
-    copy = tmp_path / "ref.fasta"
-    copy.write_bytes(REFERENCE.read_bytes())
-    (row,) = _json_rows(str(hsd), "--reference", str(copy))
-    assert row["provenance"]["reference"] == str(copy)
-    assert row["provenance"]["reference_sha256"] == _notice_sha256("reference/rCRS.fasta")
+    reference = tmp_path / "genome.fa"
+    reference.write_text(f">chr1\n{'ACGT' * 1000}\n>chrM\n{rcrs_sequence()}\n")
+    (row,) = _json_rows(str(hsd), "--reference", str(reference))
+    return {**row["provenance"], "path": str(reference)}
+
+
+def test_a_reference_given_by_path_is_named_by_it(genome_reference_row: dict) -> None:
+    assert genome_reference_row["reference"] == genome_reference_row["path"]
+
+
+def test_the_reference_sequence_chosen_is_named(genome_reference_row: dict) -> None:
+    assert genome_reference_row["reference_sequence"] == "chrM"
+
+
+def test_the_reference_md5_is_the_rcrs_every_input_is_read_against(
+    genome_reference_row: dict,
+) -> None:
+    assert genome_reference_row["reference_md5"] == RCRS_MD5
+
+
+def test_the_reference_file_is_not_hashed_whole() -> None:
+    """A whole-genome FASTA is 3 GB: hashing it cost a full read per run."""
+    assert "reference_sha256" not in PROVENANCE_COLUMNS
 
 
 def test_tsv_has_the_same_values_on_every_row_failed_ones_too(tmp_path: Path) -> None:

@@ -33,4 +33,5 @@ def test_a_call_resting_on_a_hotspot_state_is_not_high(tree_type, node):
 def test_a_call_resting_on_a_stable_state_is_still_high(tree_type):
     """H3b's own branch is 2581G, changed on few branches."""
     result = _classifier(tree_type).classify(_whole(tree_type, "H3b", {}))
-    assert (result.haplogroup, result.quality) == ("H3b", "high")
+    assert result.haplogroup == "H3b"
+    assert result.quality == "high"

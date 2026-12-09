@@ -31,6 +31,9 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.alignments.MIN_BASE_QUALITY": (20, "| Q{} |"),
     "core.damage.MIN_MAPPING_QUALITY": (20, "| Q{} |"),
     "adapters.bam.DEFAULT_MIN_DEPTH": (1, "| {} read |"),
+    "adapters.bam.MAX_RCRS_DIFFERENCE": (0.25, "| Over {:.0%} of the positions shown, once 200"),
+    "adapters.bam.MIN_JUDGED_POSITIONS": (200, "once {} or more are shown |"),
+    "adapters.contigs.MIN_ELONGATION": (10, "| {} to 16,568 bases |"),
     "adapters.vcf_calls.MIN_MAJOR_ALLELE_FRACTION": (0.9, "fixed at {}"),
     "adapters.consensus.UNANIMOUS": (1.0, "Below {}, one discordant read"),
     "adapters.consensus.ONE_DISCORDANT_READ_MIN_DEPTH": (4, "from {} reads up"),
@@ -62,7 +65,9 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta.FRAGMENT_END_MARGIN": (40, "| {} bases, 8 matching |"),
     "adapters.fasta.MARGIN_SEED": (8, "| 40 bases, {} matching |"),
     "adapters.fasta.FRAGMENT_FRACTION": (0.5, "| under {:.0%} of the genome |"),
-    "adapters.fasta.MAX_RECORD_BASES": (10_000_000, "| {:,} bases |"),
+    "adapters.fasta_reading.MAX_RECORD_BASES": (10_000_000, "| {:,} bases |"),
+    "adapters.fasta_reading.MAX_FILE_RECORDS": (1_000_000, "| {:,} records |"),
+    "adapters.fasta_alignment.MAX_ALIGNED_CELLS": (300_000_000, "| {:,} cells |"),
     "adapters.fasta.FASTAAdapter.NAIVE_DIFF_THRESHOLD": (100, "| {} differences |"),
     "adapters.fasta_placement.COMPLETE_GENOME_SLACK": (
         50,
@@ -77,6 +82,8 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta_placement.MAX_JUDGED_LENGTH": (33_138, "2 genomes ({:,})"),
     "adapters.fasta_placement.MAX_UNANCHORED_LENGTH": (49_707, "3 genomes ({:,})"),
     "core.roots.MAX_REDUNDANT_FRACTION": (0.005, "| {:.1%} |"),
+    "core.roots.MIN_ROOT_VOTES": (10, "| {} substitutions, 20% |"),
+    "core.roots.MAX_CONTRARY_VOTE_SHARE": (0.2, "| 10 substitutions, {:.0%} |"),
     "core.mitoleaf_json.MAX_TREE_DEPTH": (300, "| {} levels, 100,000 nodes |"),
     "core.mitoleaf_json.MAX_TREE_NODES": (100_000, "| 300 levels, {:,} nodes |"),
     "core.classifier.MIN_INFORMATIVE_SITES": (20, "| {} sites |"),
@@ -131,6 +138,7 @@ NOT_THRESHOLDS = {
     "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
     # How numbers are printed (README: Output Formats)
     "output.result.CONFIDENCE_DECIMALS": "printing",
+    "core.reported.DEFAULT_TOP_N": "how many alternatives JSON output lists (--top-n)",
     "output.result.COVERAGE_DECIMALS": "printing",
     "output.result.DEPTH_DECIMALS": "printing",
     "output.result.DEPTH_DIGITS": "printing",
@@ -142,6 +150,10 @@ NOT_THRESHOLDS = {
     "core.roots.DIFFERENCES_SHOWN": "printing",
     "notice.SHORT_COMMIT": "printing",
     # Facts, file formats and codes, not choices
+    "reference_fasta.LONGEST_RCRS": "CircularMapper's elongation is shorter than the genome",
+    "cli.GZIP_FLAGS": "gzip file format (RFC 1952)",
+    "cli.GZIP_FEXTRA": "gzip file format (RFC 1952)",
+    "cli.BGZF_HEADER_BYTES": "BGZF file format (SAM specification)",
     "core.profile.MTDNA_LENGTH": "the length of rCRS",
     "adapters.vcf_text.VCF_FIXED_COLUMNS": "the VCF format",
     "adapters.vcf_text.VCF_REQUIRED_COLUMNS": "the VCF format",
@@ -163,8 +175,13 @@ NOT_THRESHOLDS = {
     "exit_codes.EXIT_BROKEN_PIPE": "an exit code",
     "output.output_path.PERMISSION_BITS": "file modes",
     "output.output_path.NEW_FILE_MODE": "file modes",
+    # Where a FASTA alignment is cut into pieces: speed and memory. Not proved never to
+    # change a result: the pieces score as the whole on the tested sets (F1)
+    "adapters.fasta_alignment.SPLIT_SPACING": "alignment pieces",
+    "adapters.fasta_alignment.CUT_RUN": "alignment pieces",
+    "adapters.fasta_alignment.GENOME_COPIES": "alignment pieces",
     # How much is read at a time: speed and memory, never a result
-    "adapters.fasta.READ_CHUNK": "chunk size",
+    "adapters.fasta_reading.READ_CHUNK": "chunk size",
     "adapters.vcf.SAMPLES_PER_PASS": "chunk size",
     "output.provenance._CHUNK": "chunk size",
     "formats.SNIFF_BYTES": "format detection: how much is read to tell the format",
@@ -172,20 +189,12 @@ NOT_THRESHOLDS = {
     # evehap download: network safeguards (E2), not results
     "downloads.BYTES_PER_MB": "download",
     "downloads.DOWNLOAD_TIMEOUT": "download",
-    "downloads.METADATA_TIMEOUT": "download",
-    "downloads.METADATA_DEADLINE": "download",
     "downloads.READ_CHUNK_BYTES": "download",
     "downloads.DOWNLOAD_DEADLINE": "download",
     "downloads.STALE_PART_SECONDS": "download",
-    "downloads.MAX_FASTA_BYTES": "download",
     "downloads.MAX_TREE_JSON_BYTES": "download",
     "downloads.MAX_MOTIFS_JSON_BYTES": "download",
     "downloads.MAX_CSV_BYTES": "download",
-    # Not reachable from the command line
-    "core.pruning.EXCELLENT_SCORE": "pruned scoring, which classify does not use",
-    "core.pruning.MIN_SCORED_BEFORE_STOP": "pruned scoring, which classify does not use",
-    "adapters.bam.ESTIMATE_QUALITY": "adaptive quality, off and not an option",
-    "adapters.bam.ADAPTIVE_THRESHOLDS": "adaptive quality, off and not an option",
 }
 
 
