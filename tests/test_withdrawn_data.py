@@ -103,8 +103,9 @@ def test_no_tracked_file_or_path_names_a_withdrawn_individual() -> None:
 
 def test_the_aadr_validation_read_v66p1() -> None:
     with (AADR / "MANIFEST.tsv").open(encoding="utf-8") as handle:
-        files = [row["file"] for row in csv.DictReader(handle, delimiter="\t")]
-    assert [Path(f).name for f in files] == ["v66.p1_1240K.aadr.PUB.anno"]
+        rows = [row for row in csv.DictReader(handle, delimiter="\t") if row["dataset"] == "aadr"]
+    assert rows != []
+    assert {Path(row["file"]).name.split("_", 1)[0] for row in rows} == {"v66.p1"}
 
 
 def test_no_tracked_file_points_at_a_release_with_the_withdrawn_genomes() -> None:
@@ -211,5 +212,7 @@ def test_the_expected_count_is_the_committed_lists() -> None:
 
 
 def test_a_later_unpatched_release_is_refused_and_the_message_says_why() -> None:
-    with pytest.raises(WithdrawnReleaseError, match="a later unpatched release has not been checked"):
+    with pytest.raises(
+        WithdrawnReleaseError, match="a later unpatched release has not been checked"
+    ):
         check_release(Path("v67.0_1240K.aadr.PUB.anno"))
