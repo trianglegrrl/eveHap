@@ -21,6 +21,8 @@ READ_CHUNK = 64 * 1024
 #: What reading a truncated or damaged gzip stream raises: EOFError at a cut, zlib.error
 #: at bad deflate data, BadGzipFile (an OSError) at a bad header or checksum
 GZIP_ERRORS = (EOFError, zlib.error, gzip.BadGzipFile)
+#: UTF-8, without the byte order mark some editors start a file with
+TEXT_ENCODING = "utf-8-sig"
 
 
 class FastaRecord(NamedTuple):
@@ -51,13 +53,13 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
 
 def _open_text(file_path: str) -> TextIO:
     """``file_path`` opened as text, through gzip if it starts with the gzip magic
-    bytes (BGZF too: its blocks are gzip members). Undecodable bytes are kept as
-    surrogates (``_undecoded``)."""
+    bytes (BGZF too: its blocks are gzip members). A UTF-8 byte order mark at its start
+    is dropped; undecodable bytes are kept as surrogates (``_undecoded``)."""
     with open(file_path, "rb") as probe:
         compressed = probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC
     if compressed:
-        return gzip.open(file_path, "rt", encoding="utf-8", errors="surrogateescape")
-    return open(file_path, encoding="utf-8", errors="surrogateescape")
+        return gzip.open(file_path, "rt", encoding=TEXT_ENCODING, errors="surrogateescape")
+    return open(file_path, encoding=TEXT_ENCODING, errors="surrogateescape")
 
 
 def _bad_gzip(file_path: str, error: Exception) -> str:

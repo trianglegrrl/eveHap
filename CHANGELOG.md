@@ -32,6 +32,8 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- A FASTA that starts with a UTF-8 byte order mark (as some Windows editors save one) is read. Its
+  first header was not seen, so the file had no samples.
 - `evehap classify` counted one haplogroup too many on stderr (`tree-rcrs.xml (6381 haplogroups`): the
   loader's added top node. It now gives the file's count, as `evehap info` does (6,380).
 - `classify --help` and `download --help` print each example on its own line. Click had run
