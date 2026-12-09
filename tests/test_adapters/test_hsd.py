@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from evehap.adapters.hsd import HSDAdapter, parse_polymorphism
-from evehap.core.profile import AlleleProfile
 
 
 class TestParsePolymorphism:
@@ -103,10 +102,9 @@ class TestHSDAdapterExtractProfile:
 
         profile = adapter.extract_profile(str(haplogrep_hsd))
 
-        assert isinstance(profile, AlleleProfile)
         assert profile.source_format == "HSD"
-        # HSD only contains variants, so covered positions are variant positions
-        assert len(profile.covered_positions) > 0
+        # The range 1-16569 is covered, but for rCRS's placeholder 3107
+        assert profile.covered_positions == set(range(1, 16570)) - {3107}
 
     def test_extract_profile_sample_id(self, haplogrep_hsd: Path, reference_fasta: Path) -> None:
         """Test that sample ID is extracted from HSD."""
@@ -114,9 +112,8 @@ class TestHSDAdapterExtractProfile:
 
         profile = adapter.extract_profile(str(haplogrep_hsd))
 
-        assert profile.sample_id is not None
         # The first sample in the fixture is Africa01
-        assert profile.sample_id.startswith("Africa")
+        assert profile.sample_id == "Africa01"
 
     def test_extract_profile_specific_sample(
         self, haplogrep_hsd: Path, reference_fasta: Path
@@ -135,9 +132,22 @@ class TestHSDAdapterExtractProfile:
 
         profile = adapter.extract_profile(str(haplogrep_hsd))
 
-        variants = profile.get_variants()
-        assert isinstance(variants, list)
-        assert len(variants) > 0
+        # Africa01's polymorphisms, each against its rCRS base
+        assert set(profile.get_variants()) == {
+            (73, "A", "G"),
+            (146, "T", "C"),
+            (152, "T", "C"),
+            (195, "T", "C"),
+            (263, "A", "G"),
+            (750, "A", "G"),
+            (1438, "A", "G"),
+            (2706, "A", "G"),
+            (4769, "A", "G"),
+            (7028, "C", "T"),
+            (8860, "A", "G"),
+            (15326, "A", "G"),
+            (16223, "C", "T"),
+        }
 
     def test_extract_profile_file_not_found(self, reference_fasta: Path) -> None:
         """Test FileNotFoundError for missing file."""
