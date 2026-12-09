@@ -65,8 +65,17 @@ def test_the_tests_run_one_real_classification_and_check_the_version() -> None:
     assert any(c.startswith("evehap classify") and "--output-format json" in c for c in commands)
     # the call is read by parsing the JSON, not by grepping its text
     check = next(c for c in commands if "json.load" in c)
-    assert "H2a2a1" in check and "'high'" in check and "grep" not in check
+    assert '\\"H2a2a1\\"' in check
+    assert '\\"high\\"' in check
+    assert "grep" not in check
     assert any("evehap --version" in c for c in commands)
+
+
+def test_no_test_command_holds_a_single_quote() -> None:
+    """bioconda's container test runs the commands inside bash -c '...', where a single
+    quote ends the string: the 1.0.0 recipe's JSON check failed there and nowhere else."""
+    for command in _recipe()["test"]["commands"]:
+        assert "'" not in command, command
 
 
 def test_entry_point_is_the_package_s_script() -> None:
