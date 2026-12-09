@@ -114,11 +114,12 @@ MAX_REDUNDANT_FRACTION = 0.005
 
 # Votes the inferred root needs, and the largest share of that the other root may have.
 # A subtree exported without the branches above it (TASKS.md E8) has few votes, and
-# some mislead. Over every haplogroup's subtree of the bundled trees, the most votes
-# for the wrong root were 3 with none for the right one (the RSRS tree's L3d3a and its
-# ancestors up to L3c'd) and 9 against 101 (L3); the whole trees have 1,317 to 0 (rCRS)
-# and 216 to 0 (RSRS). 10 votes is three times the 3; 20% keeps R (37 to 6) and
-# refuses the RSRS tree's U (6 to 2).
+# some mislead. Both were set on the subtrees of PhyloTree 17's two bundled trees: over
+# every haplogroup's subtree, the most votes for the wrong root were 3 with none for
+# the right one (the RSRS tree's L3d3a and its ancestors up to L3c'd) and 9 against 101
+# (L3); the whole trees have 1,317 to 0 (rCRS) and 216 to 0 (RSRS). 10 votes is three
+# times the 3. 20% keeps R, at 6 / 37 = 0.16 the closest kept, and refuses the RSRS
+# tree's U (6 to 2).
 MIN_ROOT_VOTES = 10
 MAX_CONTRARY_VOTE_SHARE = 0.2
 
@@ -252,7 +253,7 @@ def choose_root(tree: "Phylotree") -> str:
     """
     candidates = {RCRS_ROOT: rcrs_sequence(), RSRS_ROOT: rsrs_root_sequence()}
     fits = {name: redundant_substitutions(tree, seq) for name, seq in candidates.items()}
-    # rCRS first, so it is kept when the tree cannot tell the two apart
+    # Fewer redundant substitutions; a tie has no votes either way and is refused below
     best = min(fits, key=lambda name: fits[name].redundant)
     if fits[best].fraction > MAX_REDUNDANT_FRACTION:
         shown = ", ".join(f"{n}: {f.redundant} of {f.total}" for n, f in fits.items())
@@ -263,11 +264,12 @@ def choose_root(tree: "Phylotree") -> str:
     votes = root_votes(tree)
     other = RSRS_ROOT if best == RCRS_ROOT else RCRS_ROOT
     if votes[best] < MIN_ROOT_VOTES or votes[other] > MAX_CONTRARY_VOTE_SHARE * votes[best]:
+        n = votes[RCRS_ROOT]
+        fitting = "1 substitution fits" if n == 1 else f"{n} substitutions fit"
         raise RootNotInferredError(
-            f"cannot tell whether the tree is rooted at rCRS or RSRS: {votes[RCRS_ROOT]} "
-            f"substitutions fit only rCRS and {votes[RSRS_ROOT]} only RSRS (inferring a root "
-            f"needs {MIN_ROOT_VOTES} for it and at most {MAX_CONTRARY_VOTE_SHARE:.0%} as many "
-            "for the other)"
+            f"cannot tell whether the tree is rooted at rCRS or RSRS: {fitting} only rCRS "
+            f"and {votes[RSRS_ROOT]} only RSRS (inferring a root needs {MIN_ROOT_VOTES} for "
+            f"it and at most {MAX_CONTRARY_VOTE_SHARE:.0%} as many for the other)"
         )
     return candidates[best]
 

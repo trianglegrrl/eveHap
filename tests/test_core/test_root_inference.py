@@ -134,3 +134,13 @@ def test_a_substitution_after_a_deletion_at_its_position_is_no_vote(tmp_path):
     )
     tree = _load(path, ROOTS["rCRS"])
     assert root_votes(tree) == {"rCRS": 0, "RSRS": 0}
+
+
+def test_the_refusal_counts_one_substitution_in_the_singular(tmp_path):
+    path = tmp_path / "thin.xml"
+    path.write_text(
+        '<phylotree><haplogroup name="Top"><haplogroup name="X">'
+        "<details><poly>73G</poly></details></haplogroup></haplogroup></phylotree>"
+    )
+    with pytest.raises(RootNotInferredError, match="1 substitution fits only rCRS and 0 only"):
+        _load(path)
