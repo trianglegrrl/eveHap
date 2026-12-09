@@ -302,8 +302,10 @@ input. They are listed because they change the call from what the consensus sequ
 
 **What differs.** With `--damage-filter` (BAM/CRAM only), eveHap:
 
-- Ignores a base within 3 of a read end that may be damage: a T at the 5' end or an A at the 3'
-  end in a double-stranded library, a T at either end in a single-stranded one.
+- Ignores a base within 3 of a read end that may be damage. As the bases are stored in the BAM:
+  in a double-stranded library, a T near the alignment's left end or an A near its right end,
+  on either strand; in a single-stranded library, a T near either end of a forward read and an
+  A near either end of a reverse read (a T at either end in the read's own orientation).
 - Does not let a C>T or G>A change seen on fewer than two reads, within 20 bases of a read end,
   support a branch alone.
 - Since 1.1.0, at any distance from the read end, drops a site's minority bases that are a
@@ -321,6 +323,10 @@ treatment (TASKS.md A7, A25, I14).
 
 - `tests/test_truth/test_damage_filter_flag.py`
   - `::test_filter_removes_damage_from_a_damaged_bam`
+- `tests/test_core/test_library_type.py`
+  - `::TestSingleStrandedFilter::test_forward_read`
+  - `::TestSingleStrandedFilter::test_reverse_read`
+  - `::TestSingleStrandedFilter::test_double_stranded_ignores_the_strand`
 - `tests/test_core/test_backoff_damage.py`
   - `::test_one_read_with_the_c_to_t_near_a_read_end_does_not_place_the_sample`
 - `tests/test_adapters/test_bam_damage_minority.py`
