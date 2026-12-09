@@ -14,8 +14,10 @@ import pytest
 
 from evehap.cli import TREE_TYPES
 from evehap.core.phylotree import Phylotree
+from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
+from tests.truth.haplotype import haplotype
 
 
 @cache
@@ -48,3 +50,28 @@ def test_the_informative_states_are_whole_when_published(tree_type: str) -> None
     final = scorer._ordered_informative()
     assert final
     assert scorer.seen_midway == final
+
+
+#: A node whose sample weight came out a digit apart with its sites listed in another order
+ORDER_SENSITIVE = ("rcrs", "F1b")
+
+
+def _profile(positions: list[int], alleles: dict[int, str]) -> AlleleProfile:
+    """A variant-only profile (as from a VCF) with the sites added in ``positions`` order."""
+    rcrs = rcrs_sequence()
+    profile = AlleleProfile(sample_id="s", source_format="VCF", assumes_full_coverage=True)
+    for pos in positions:
+        profile.add_observation(
+            AlleleObservation(position=pos, ref_allele=rcrs[pos - 1], alleles={alleles[pos]: 1.0})
+        )
+    return profile
+
+
+def test_the_sample_weight_does_not_depend_on_the_order_of_the_sites() -> None:
+    tree_type, node = ORDER_SENSITIVE
+    alleles = dict(haplotype(tree_type, node).substitutions)
+    scorer = KulczynskiScorer(_tree(tree_type), rcrs_sequence(), _weights(tree_type))
+    forward = scorer.precompute_sample_info(_profile(sorted(alleles), alleles))
+    backward = scorer.precompute_sample_info(_profile(sorted(alleles, reverse=True), alleles))
+    assert backward[0] == forward[0]
+    assert backward[1].hex() == forward[1].hex()
