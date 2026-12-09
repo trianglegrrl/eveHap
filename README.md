@@ -160,8 +160,8 @@ Options:
   --resource TEXT                 Download only this resource (repeat for more; --list names them)
   --force                         Download again a file that is already there
   --check-updates                 Say which files in --outdir are missing or not the pinned ones,
-                                  and whether upstream has a newer version; download nothing. Exits
-                                  1 if upstream cannot be reached
+                                  and whether upstream serves a different file; download nothing.
+                                  Exits 1 if upstream cannot be checked
   --list                          List the resources, marking those already in --outdir
   --help                          Show this message and exit.
 ```
@@ -179,8 +179,9 @@ the recorded one is downloaded again.
 
 `--check-updates` says whether each file in `--outdir` is the pinned one, and compares the pin with
 what mitoLeaf serves today (forensicgenomics.github.io/mitoLeaf): `the same file`,
-or `a newer version`, which eveHap does not download until a release pins it. When the source cannot
-be reached it says it could not check and exits 1.
+or `a different file (sha256 ...)`, which eveHap does not download until a release pins it. When
+mitoLeaf cannot be reached, answers with an HTTP error or sends a body that is not the file, it says
+it could not check, and why, and exits 1.
 
 **Resources**
 
@@ -200,7 +201,7 @@ evehap download --outdir ./evehap_data/ --category phylotree
 # Download the mitoLeaf tree only
 evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 
-# Check the files are the pinned ones, and whether upstream has newer versions
+# Check the files are the pinned ones, and whether upstream serves different ones
 evehap download --outdir ./evehap_data/ --check-updates
 
 # Download everything again, replacing the files

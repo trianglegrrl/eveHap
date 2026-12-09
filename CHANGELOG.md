@@ -34,9 +34,10 @@ All notable changes to eveHap are written here. The format follows
   `evehap/data/reference/`. `evehap download --category reference`, `--resource rcrs` and
   `--resource rsrs` are usage errors (exit 2) that name the bundled files.
 - `evehap download --check-updates` says whether each file in `--outdir` is the pinned one, and
-  whether mitoLeaf now serves a newer version than the pinned one (it downloads
-  nothing). When they cannot be reached it says it could not check and exits 1; it said "Up to
-  date" offline.
+  whether mitoLeaf now serves a different file than the pinned one (it downloads nothing).
+  When mitoLeaf cannot be reached, answers with an HTTP error or sends a body that is not the
+  file, it says it could not check and why, and exits 1; it said "Up to date" offline. Ctrl-C
+  exits 130.
 - `evehap download` no longer writes a hidden `.<file>.meta` beside each file. Nothing reads it:
   `--check-updates` compares sha256s.
 - Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its

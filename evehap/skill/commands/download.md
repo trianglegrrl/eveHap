@@ -17,7 +17,7 @@ evehap download --outdir DIR [--category CATEGORY] [--resource NAME ...] [--forc
 | `--category` | choice: `all`, `reference`, `phylotree` | `all` | Which resources to fetch when `--resource` is not given. `reference` is a usage error (exit 2) naming the bundled reference files. |
 | `--resource` | text, repeatable | every resource of `--category` | A resource by name: `mitoleaf-tree`, `mitoleaf-motifs`, `mitoleaf-representatives`. `rcrs` and `rsrs` are usage errors (exit 2) naming the bundled files; any other unknown name exits 1. |
 | `--force` | flag | off | Download again even when the file is there. |
-| `--check-updates` | flag | off | Say whether each chosen resource in `--outdir` is the pinned file, and whether upstream serves a newer version; print the command that fetches those missing or not pinned; download nothing. Exits 1 if upstream cannot be reached. |
+| `--check-updates` | flag | off | Say whether each chosen resource in `--outdir` is the pinned file, and whether upstream serves a different file; print the command that fetches those missing or not pinned; download nothing. Exits 1 if upstream cannot be checked. |
 | `--list` | flag | off | List every resource and whether it is in `--outdir`; download nothing. |
 
 ## Inputs and outputs
@@ -58,10 +58,11 @@ evehap classify sample.bam --tree-type mitoleaf --tree evehap_data/mitoleaf_tree
 
 `--list` marks each resource `✓` (in `--outdir`) or `✗`. `--check-updates` marks each `✓`
 the pinned file, `↑` not the pinned file or `✗` not downloaded, and under it says what
-upstream serves: `the same file`, `a newer version (sha256 ...)`, or `could not check
+upstream serves: `the same file`, `a different file (sha256 ...)`, or `could not check
 (reason)`. Then it prints the `evehap download` command that fetches the files missing or not
-pinned. A newer upstream version changes nothing: eveHap downloads the pinned file until a
-release pins the newer one. Exit code 1 when upstream could not be checked for any
+pinned. A different upstream file changes nothing: eveHap downloads the pinned file until a
+release pins the new one. The closing line suggests checking the network only when no server
+was reached; after an HTTP error or a refused body it points to the reasons above. Exit code 1 when upstream could not be checked for any
 resource; it never calls a resource current that it could not check.
 
 ## Caveats

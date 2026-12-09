@@ -16,7 +16,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, BinaryIO, Dict, List, NamedTuple, Optional
+from typing import Any, BinaryIO, Dict, List, NamedTuple, Optional, Union
 
 import click
 
@@ -404,8 +404,8 @@ def _check_declared(size: BodySize) -> None:
     is_flag=True,
     help=(
         "Say which files in --outdir are missing or not the pinned ones, and whether "
-        "upstream has a newer version; download nothing. Exits 1 if upstream cannot be "
-        "reached"
+        "upstream serves a different file; download nothing. Exits 1 if upstream cannot be "
+        "checked"
     ),
 )
 @click.option(
@@ -535,36 +535,54 @@ def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, 
 
 def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, outdir: str) -> None:
     """``--check-updates``: say whether each resource in ``download_dir`` is the pinned file,
-    and whether upstream serves a newer version than the pinned one, then the command that
+    and whether upstream serves a different file than the pinned one, then the command that
     fetches the files missing or not pinned; download nothing. Exit 1 naming the resources
-    whose upstream could not be checked."""
+    whose upstream could not be checked; Ctrl-C exits EXIT_INTERRUPTED."""
     click.echo(f"Checking for updates in {as_typed_line(str(download_dir))}...\n")
-    to_fetch, newer, unchecked = [], [], []
+    to_fetch, different, unchecked = [], [], {}
     for name, info in resources.items():
-        if _check_local(name, info, download_dir / info["filename"]):
-            to_fetch.append(name)
-        upstream_newer = _check_upstream(info)
-        if upstream_newer is None:
-            unchecked.append(name)
-        elif upstream_newer:
-            newer.append(name)
+        try:
+            if _check_local(name, info, download_dir / info["filename"]):
+                to_fetch.append(name)
+            upstream = _check_upstream(info)
+        except KeyboardInterrupt:
+            click.echo(f"\nInterrupted while checking {name}; nothing was changed", err=True)
+            sys.exit(EXIT_INTERRUPTED)
+        if isinstance(upstream, Exception):
+            unchecked[name] = upstream
+        elif upstream:
+            different.append(name)
     if to_fetch:
         resources_arg = " --resource ".join(to_fetch)
         click.echo("\nTo download the pinned files, run:")
         shown = as_typed_line(shlex.quote(outdir))
         click.echo(f"  evehap download --outdir {shown} --resource {resources_arg}")
-    if newer:
+    if different:
         click.echo(
-            f"\nUpstream has a newer version of: {', '.join(newer)}. eveHap downloads the "
-            "pinned files; a later eveHap release may pin the newer ones."
+            f"\nUpstream serves a different version of: {', '.join(different)}. eveHap "
+            "downloads the pinned files; a later eveHap release may pin the new ones."
         )
     if unchecked:
-        click.echo(
-            f"\nCould not check upstream for: {', '.join(unchecked)}. "
-            "Check your network connection and try again.",
-            err=True,
-        )
+        click.echo(f"\n{_unchecked_text(unchecked)}", err=True)
         sys.exit(1)
+
+
+def _unchecked_text(unchecked: Dict[str, Exception]) -> str:
+    """Which resources' upstream could not be checked, and what to do: check the network
+    only when every failure was not reaching a server (not an HTTP error or a refused
+    body)."""
+    import urllib.error
+
+    names = ", ".join(unchecked)
+    unreached = all(
+        isinstance(e, urllib.error.URLError) and not isinstance(e, urllib.error.HTTPError)
+        for e in unchecked.values()
+    )
+    if unreached:
+        return (
+            f"Could not check upstream for: {names}. Check your network connection and try again."
+        )
+    return f"Could not check upstream for: {names}; see the reasons above."
 
 
 def _check_local(name: str, info: Dict[str, Any], dest: Path) -> bool:
@@ -581,18 +599,20 @@ def _check_local(name: str, info: Dict[str, Any], dest: Path) -> bool:
     return False
 
 
-def _check_upstream(info: Dict[str, Any]) -> Optional[bool]:
+def _check_upstream(info: Dict[str, Any]) -> Union[bool, Exception]:
     """Say whether upstream serves another file than the pinned one; whether it does,
-    or None if it could not be checked."""
+    or why it could not be checked."""
     try:
         found = _upstream_sha256(info)
     except (DownloadFailed, *DOWNLOAD_ERRORS) as e:
         click.echo(f"      upstream: could not check ({as_typed_line(_failure_text(e))})")
-        return None
+        return e
     if found == info.get("sha256"):
         click.echo("      upstream: the same file")
         return False
-    click.echo(f"      upstream: a newer version (sha256 {found}); eveHap downloads the pinned one")
+    click.echo(
+        f"      upstream: a different file (sha256 {found}); eveHap downloads the pinned one"
+    )
     return True
 
 

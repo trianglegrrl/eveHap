@@ -1172,7 +1172,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   exit 1, and the message names the resource, both sha256s and sizes, and what to do
   (`tests/test_download_pins.py`). `--check-updates` says whether each file in `--outdir` is the pinned
   one and compares the pin with the file the source serves today (`upstream`: phylotree.org,
-  forensicgenomics.github.io): `the same file` or `a newer version`, which changes nothing downloaded.
+  forensicgenomics.github.io): `the same file` or `a different file`, which changes nothing downloaded.
   Upstream unreachable, an HTTP error or a body that is not the resource: `could not check`, exit 1;
   it never says "Up to date" (`tests/test_download_check_updates.py`).
   _Decided (owner, 2026-12-09):_ RSRS ships in the package like rCRS, so `download` fetches no
