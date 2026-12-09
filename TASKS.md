@@ -1291,6 +1291,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`test_a_large_tandem_duplication_aligns_in_pieces_as_whole`), as do the 3,000 slow windows.
   _Note (b-fasta, L2):_ end Ns are stripped before aligning only past 18,106 bp (length x 16,569 over
   `MAX_ALIGNED_CELLS`) or 49,707; a genome padded with 500 N at each end is still aligned with its Ns, as in 1.1-work.
+  _Proof (b-fasta, 2026-12-09, VM):_ d96faa4 against 1.1-work (99ac279), row by row: the full simulation, 70,400 calls
+  (800 FASTA), 0 differ; the real FASTA sets, 1kg-phase3 (2,534) and HGDP consensus (828) under rcrs and rsrs, 6,724
+  rows on every field but provenance, 0 differ. Timings on the VM (base -> 347626c, parasail): rCRS one base short 5.08 s,
+  588 MB -> 0.29 s, 73 MB; 16,569 bp with N runs 4.22 s -> 0.14 s; a half-masked genome 16.41 s -> 0.26 s; half-masked
+  and one base short (no cut) 15.50 s -> 3.72 s, 601 MB. The real FASTA sets took 11 minutes on 10 processes, against
+  about 2 hours.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting

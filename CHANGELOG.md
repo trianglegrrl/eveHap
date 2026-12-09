@@ -58,6 +58,10 @@ All notable changes to eveHap are written here. The format follows
   length is aligned when its exact 20-base matches to rCRS do not all lie at their own positions:
   an insertion and a deletion that keep the length (16193.1C and 16260d) shifted the bases
   between them, read as dozens of substitutions.
+- FASTA (the two entries above and below): on the 70,400-sample truth simulation and the real
+  FASTA validation sets (1000 Genomes phase 3 and HGDP, 3,362 records under both trees, 6,724
+  rows), no call or other output field changed from 1.1-work. That is on these sets, not a proof:
+  the cut rule is checked, not proved, to keep the whole alignment.
 - Provenance: a row records `reference_sequence` (the name of the rCRS sequence found in the
   reference) and `reference_md5` (the rCRS every input is read against, always the bundled rCRS's).
 - `classify --reference` and `info --reference` take a FASTA that holds the rCRS: alone under any
