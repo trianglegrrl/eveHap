@@ -1297,7 +1297,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Input path, eveHap version, tree name, version and sha256, reference, parameters: in JSON and as TSV
   comment lines.
   _Progress (report20, 2026-12-07):_ done (1ff93eb): every row, failed ones too, has `evehap_version`,
-  `tree_sha256`, `weights_sha256`, `reference` (`rcrs` or the path), `reference_sha256` and `options`
+  `tree_sha256`, `weights_sha256`, `reference` (`rcrs` or the path), a hash of the reference file (in 1.1.0
+  `reference_sequence` and `reference_md5`) and `options`
   (format, method, damage filter, library type, min depth, min major fraction, include filtered). TSV
   has them as the last columns rather than comment lines: the pipelines' merge keeps only the first
   file's header, and per-row columns survive merging. JSON has a `provenance` object per row (the

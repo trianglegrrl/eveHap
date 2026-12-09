@@ -42,10 +42,8 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
-- Provenance: `reference_sha256` is replaced by `reference_sequence` (the name of the rCRS sequence
-  found in the reference) and `reference_md5` (the rCRS every input is read against, always the
-  bundled rCRS's). The reference file is no longer hashed: a whole-genome FASTA cost a full read
-  per run, and nothing but the rCRS check reads it.
+- Provenance: a row records `reference_sequence` (the name of the rCRS sequence found in the
+  reference) and `reference_md5` (the rCRS every input is read against, always the bundled rCRS's).
 - `classify --reference` and `info --reference` take a FASTA that holds the rCRS: alone under any
   name, among other sequences (a whole-genome FASTA's `chrM` or `MT`, found by the index without
   reading the chromosomes), or elongated as CircularMapper writes it (the rCRS and its first N
@@ -94,6 +92,9 @@ All notable changes to eveHap are written here. The format follows
 
 ### Removed
 
+- Provenance: the `reference_sha256` column (TSV) and key (JSON). `reference_md5` and
+  `reference_sequence` replace it. The reference file is no longer hashed: a whole-genome FASTA
+  cost a full read per run, and nothing but the rCRS check reads it.
 - `evehap download`'s `rsrs` and `rcrs` resources, which fetched the reference sequences from
   phylotree.org: both are bundled.
 - Python: `evehap.downloads.check_for_updates` (also importable from `evehap.cli`). It compared
