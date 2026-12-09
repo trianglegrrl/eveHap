@@ -168,15 +168,13 @@ def trim_alleles(pos: int, ref: str, alt: str) -> Tuple[int, str, str]:
     return pos, ref, alt
 
 
-def inserted_after(pos: int, ref: str, alt: str) -> Optional[Tuple[int, str]]:
+def inserted_after(pos: int, ref: str, alt: str, length: int) -> Optional[Tuple[int, str]]:
     """(anchor, bases) inserted by trimmed alleles that lengthen REF, else None.
 
     The extra ALT bases are read as inserted after the last REF base (after
-    ``pos - 1`` for an empty REF); there is no anchor before position 1.
+    ``pos - 1`` for an empty REF). The genome of ``length`` bases is circular: bases
+    inserted before position 1 (``1 G TG``) are inserted after ``length`` (TASKS.md H9).
     """
     if len(alt) <= len(ref):
         return None
-    anchor = pos + len(ref) - 1
-    if anchor < 1:
-        return None
-    return anchor, alt[len(ref) :]
+    return wrap_position(pos + len(ref) - 1, length), alt[len(ref) :]

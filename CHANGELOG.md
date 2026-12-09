@@ -11,6 +11,8 @@ All notable changes to eveHap are written here. The format follows
   refused: it was aligned to another sequence of rCRS's length, such as a chrM rotated to start
   elsewhere, and was classified as if aligned to rCRS. Its row is now an error.
 - An insertion at the origin is written at 1: `16569.1G` is reported as `1.1G`.
+- VCF: a record inserting bases before position 1 (`1 G TG`) is read as an insertion after 16569
+  (`16569.1T`); it was dropped without a warning.
 
 ### Added
 

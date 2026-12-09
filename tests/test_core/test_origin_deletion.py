@@ -194,6 +194,21 @@ def test_vcf_insertion_after_16569_is_placed_at_1(tmp_path: Path) -> None:
     assert profile.insertions == {1: "G"}
 
 
+@pytest.mark.parametrize(
+    ("ref", "alt", "inserted"),
+    [("G", "TG", {LAST: "T"}), ("G", "ACG", {LAST: "AC"}), ("G", "GG", {1: "G"})],
+    ids=["T before 1", "AC before 1", "G before 1"],
+)
+def test_vcf_insertion_before_position_1_is_read_after_16569(
+    tmp_path: Path, ref: str, alt: str, inserted: dict
+) -> None:
+    """``1 G TG`` inserts T before 1, which is after 16569 (TASKS.md H9): it was dropped
+    without a warning, there being no anchor before 1."""
+    path = write_vcf(tmp_path / "s.vcf", ("s",), [VcfRecord(1, ref, alt, ("1",))])
+    profile = VCFAdapter(str(RCRS_FASTA)).extract_profile(str(path))
+    assert profile.insertions == inserted
+
+
 def test_tree_insertion_after_16569_is_placed_at_1() -> None:
     polarity = make_polarity(root=R, reference=R)
     states = replay_path((parse_poly("16569.1G"),), polarity)
