@@ -1284,6 +1284,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   genome away does not count. Two and three copies of H2a2a1 are cut and read in under a second. B5's three copies of
   rCRS with a base changed every 50 have no run of 140 equal bases (`CUT_RUN`) and are refused at the cap; 1.1-work read
   them in 13 s and 1.7 GB on the VM.
+  _Re-review fix (b-fasta):_ a 20-mer recurring over `DUPLICATE_REACH` away reopened the duplication failure for
+  2.1-5 kb tandem duplications (6 of 300 of the reviewer's 12-kb windows, seed 1). A recurrence is now allowed only a
+  whole number of genomes away (1 or 2, within `COMPLETE_GENOME_SLACK`; `GENOME_COPIES`): genomes written twice or
+  three times are still cut, any duplication's copy stops the anchor. The 6 windows align as the whole
+  (`test_a_large_tandem_duplication_aligns_in_pieces_as_whole`), as do the 3,000 slow windows.
+  _Note (b-fasta, L2):_ end Ns are stripped before aligning only past 18,106 bp (length x 16,569 over
+  `MAX_ALIGNED_CELLS`) or 49,707; a genome padded with 500 N at each end is still aligned with its Ns, as in 1.1-work.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting

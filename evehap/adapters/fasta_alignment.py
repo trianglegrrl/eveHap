@@ -2,26 +2,27 @@
 
 Aligned whole, a genome took 1.7-5.7 s and about 780 MB for a 1-bp length difference:
 Biopython's aligner fills a table of the two lengths' product. The record and the
-reference share exact ANCHOR_LENGTH-base stretches that occur once in the reference
-and do not recur nearby in the record; the alignment is cut in the middle of a long run of them on one diagonal, cuts at least
-SPLIT_SPACING record bases apart, and each piece is aligned with the same scoring.
+reference share exact ANCHOR_LENGTH-base stretches (anchors) that occur once in the
+reference and recur in the record only a whole genome away; the alignment is cut in the
+middle of a long run of them on one diagonal, cuts at least SPLIT_SPACING record bases
+apart, and each piece is aligned with the same scoring.
 
 A cut is not proved to lie on an optimal alignment of the whole. Cut at any anchor, it
 did not always: near a tandem duplication the chain took an anchor in the duplicated
 copy, the pieces scored lower than the whole and read the duplication elsewhere (38 of
 2,500 windows with two events within 25 bases of a cut changed a call). Cutting only
-inside CUT_RUN anchors in a row on one diagonal, none recurring in the record near it,
-left none of those windows (nor 3,000 more) scoring otherwise than the whole, and keeps
-nearly every cut of a genome. A record without anchors (masked base by base) is one
-piece, as before. A piece larger than MAX_ALIGNED_CELLS is refused before it is aligned
-(TASKS.md B5).
+inside CUT_RUN anchors in a row on one diagonal, none recurring in the record other than
+a whole genome away, left none of those windows (nor 3,000 more, nor 300 with 1.5-5 kb
+duplications) aligning otherwise than the whole, and keeps nearly every cut of a genome.
+A record without anchors (masked base by base) is one piece, as before. A piece larger
+than MAX_ALIGNED_CELLS is refused before it is aligned (TASKS.md B5).
 """
 
 from bisect import bisect_left
 from functools import lru_cache
 from typing import Any, Callable, Dict, List, Tuple
 
-from evehap.adapters.fasta_placement import ANCHOR_LENGTH
+from evehap.adapters.fasta_placement import ANCHOR_LENGTH, COMPLETE_GENOME_SLACK
 from evehap.errors import InputError
 
 #: Record bases at least between two cuts. A piece of about this many bases on both
@@ -39,10 +40,12 @@ MAX_ALIGNED_CELLS = 300_000_000
 #: With fewer, a cut beside a tandem duplication could fall in the duplicated copy
 CUT_RUN = 121
 
-#: Sample bases within which an anchor's 20-mer must not recur: the copy of a tandem
-#: duplication lies this close. A copy a genome away (a genome written twice) is not one
-#: an alignment of the piece could take instead
-DUPLICATE_REACH = 2 * SPLIT_SPACING
+#: Copies of the genome a record may hold one after another (a genome written twice or
+#: three times, as some circular assemblers write it) whose 20-mers recur in it and are
+#: still anchors: a recurrence a whole number of genomes away, within
+#: COMPLETE_GENOME_SLACK. Any other recurrence (a tandem duplication's copy, of any
+#: length) stops the stretch being an anchor
+GENOME_COPIES = 3
 
 #: Which of the reference's ends are free (not penalised when left unaligned)
 NO_FREE_ENDS = "none"
@@ -150,8 +153,8 @@ def _unique_stretches(ref: str) -> Dict[str, int]:
 
 def _anchors(ref: str, sample: str) -> List[Tuple[int, int]]:
     """Each (sample index, reference index) of a stretch of ``sample`` that occurs once
-    in ``ref`` and nowhere else in ``sample`` within DUPLICATE_REACH bases of it, in
-    sample order."""
+    in ``ref`` and recurs in ``sample`` only a whole number of reference lengths away
+    (``_alone``), in sample order."""
     index = _unique_stretches(ref)
     stretches = [sample[i : i + ANCHOR_LENGTH] for i in range(len(sample) - ANCHOR_LENGTH + 1)]
     starts: Dict[str, List[int]] = {}
@@ -161,13 +164,22 @@ def _anchors(ref: str, sample: str) -> List[Tuple[int, int]]:
     return [
         (i, index[kmer])
         for i, kmer in enumerate(stretches)
-        if kmer in index and _alone(starts[kmer], i)
+        if kmer in index and _alone(starts[kmer], i, len(ref))
     ]
 
 
-def _alone(starts: List[int], i: int) -> bool:
-    """Whether no start of ``starts`` but ``i`` lies within DUPLICATE_REACH of it."""
-    return all(start == i or abs(start - i) > DUPLICATE_REACH for start in starts)
+def _alone(starts: List[int], i: int, genome: int) -> bool:
+    """Whether every start of ``starts`` but ``i`` lies a whole number of genomes (1 to
+    GENOME_COPIES - 1, within COMPLETE_GENOME_SLACK) from it: a copy of the genome, not
+    of a duplication."""
+    return all(
+        start == i
+        or any(
+            abs(abs(start - i) - copies * genome) <= COMPLETE_GENOME_SLACK
+            for copies in range(1, GENOME_COPIES)
+        )
+        for start in starts
+    )
 
 
 def _longest_chain(anchors: List[Tuple[int, int]]) -> List[Tuple[int, int]]:

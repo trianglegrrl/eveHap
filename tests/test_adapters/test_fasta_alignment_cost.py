@@ -462,3 +462,68 @@ def test_a_record_with_a_difference_every_50_bases_has_no_cut() -> None:
         record[i] = {"A": "C", "C": "A", "G": "T", "T": "G"}.get(record[i], "A")
     with pytest.raises(InputError, match="no run of exact 20-base matches"):
         _profile("".join(record))
+
+
+def _large_duplications(seed: int, trials: int) -> dict[int, tuple[str, str, bool]]:
+    """The reviewer's windows of rCRS (scratchpad cmp_bigdup2.py), by trial: 12 kb, a
+    tandem duplication of 1.5-5 kb with substitutions in one copy (and, for
+    ``dupends``, beside its junctions), or a block of dense variants; 20% fragments.
+    Each is (window, sample, fragment)."""
+    rng = random.Random(seed)
+    made = {}
+    for trial in range(trials):
+        start = rng.randrange(0, len(REF) - 12000)
+        window = REF[start : start + 12000]
+        s = list(window)
+        mode = rng.choice(["dup", "dense", "dup", "dupends"])
+        if mode.startswith("dup"):
+            k = rng.choice([1500, 2100, 2500, 3500, 5000])
+            p = rng.randrange(k + 1200, 12000 - 1200)
+            s[p:p] = s[p - k : p]
+            low = p - k if rng.choice([0, 1]) == 0 else p
+            for _ in range(rng.choice([1, 2, 3])):
+                j = low + rng.randrange(k)
+                s[j] = rng.choice("ACGT".replace(s[j], ""))
+            if mode == "dupends":
+                for j in (p + rng.randint(-5, 5), p - k + rng.randint(-5, 5)):
+                    s[j] = rng.choice("ACGT".replace(s[j], ""))
+        else:
+            a = rng.randrange(1200, 2600)
+            b = a + rng.randrange(60, 300)
+            for j in range(a, b):
+                if rng.random() < 0.08:
+                    s[j] = rng.choice("ACGT".replace(s[j], ""))
+            for _ in range(rng.choice([1, 2, 3])):
+                j = rng.randrange(a, b)
+                if rng.random() < 0.5:
+                    del s[j : j + rng.choice([1, 2, 3])]
+                else:
+                    s[j:j] = rng.choice(["A", "C", "CC", "T", "AC"])
+        sample = "".join(s)
+        fragment = rng.random() < 0.2
+        if fragment:
+            sample = sample[rng.randrange(300) : len(sample) - rng.randrange(300)]
+        made[trial] = (window, sample, fragment)
+    return made
+
+
+#: Trials of seed 1 whose pieces read otherwise than the whole when an anchor's 20-mer
+#: could recur 2 kb away in the record (a 2.1-5 kb tandem duplication)
+LARGE_DUPLICATIONS = (10, 52, 72, 165, 249, 274)
+
+
+@pytest.mark.parametrize(
+    "trial",
+    [
+        pytest.param(t, marks=pytest.mark.slow) if t not in (52, 165) else t
+        for t in LARGE_DUPLICATIONS
+    ],
+)
+def test_a_large_tandem_duplication_aligns_in_pieces_as_whole(trial: int) -> None:
+    window, sample, fragment = _large_duplications(1, trial + 1)[trial]
+    aligner_for = FASTAAdapter(reference_path=REFERENCE)._get_aligner
+    pieces = fasta_alignment.align(aligner_for, window, sample, fragment)
+    whole = fasta_alignment._align_piece(
+        aligner_for(FREE_ENDS if fragment else NO_FREE_ENDS), window, sample
+    )
+    assert pieces == whole

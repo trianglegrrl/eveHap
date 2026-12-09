@@ -44,9 +44,10 @@ All notable changes to eveHap are written here. The format follows
 
 - FASTA: a record that is not exactly rCRS's length is aligned in pieces, each with the same
   scoring. A cut lies in the middle of 121 exact 20-base matches in a row on one diagonal, each
-  occurring once in rCRS and not again in the record within 2,000 bases. A genome one base short takes 0.11 s and 73 MB,
-  not 1.7-5.7 s and 780 MB. A record without such a run (masked base by base) is still aligned
-  whole.
+  occurring once in rCRS and recurring in the record only a whole genome away (a genome written
+  twice is still cut; a duplication's copy is not). A genome one base short takes 0.11 s and
+  73 MB, not 1.7-5.7 s and 780 MB. A record without such a run (masked base by base) is still
+  aligned whole.
 - New dependency on x86-64: parasail 1.3.4 or later (bioconda's `parasail-python`, on every machine).
   A FASTA record with too few exact 20-base matches to place it (a genome masked base by base) has
   its strand judged by parasail's Smith-Waterman, with the same score as before, in 0.2 s, not 3-11 s.
