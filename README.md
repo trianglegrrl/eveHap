@@ -110,7 +110,8 @@ Options:
                                   bases count towards the distance. At any distance from the end, a
                                   site's minority bases that are a damage-type change from its
                                   majority base are not counted either: C>T or G>A in the read's
-                                  orientation (single-stranded: C>T only)
+                                  orientation (single-stranded: C>T only). Use only on damaged
+                                  libraries (see evehap damage).
   --library-type [double-stranded|single-stranded]
                                   With --damage-filter: the library it assumes, double-stranded or
                                   single-stranded  [default: double-stranded]
