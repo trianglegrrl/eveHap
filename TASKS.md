@@ -1225,6 +1225,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 - [ ] **F1** FASTA alignment path: 5.7 s and 773 MB for a 1-bp length difference _(PD; reviewer-verified)_  
   Any sequence not exactly 16,569 bp takes it. Use a banded aligner (`edlib`/`parasail`).
+  _Progress (b-fasta, 2026-12-09):_ the strand judge (`_judged_reverse`) scores with parasail's striped Smith-Waterman
+  (`sw_striped_sat`, the same +1/-1/-4/-1 scoring, N 0): equal to Biopython's score on 400 random records and
+  half-masked genomes, 0.16 s instead of 5.4 s per strand on the VM. A dependency on x86-64 (pip wheels exist
+  only there; bioconda's `parasail-python` everywhere); elsewhere Biopython still scores.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.

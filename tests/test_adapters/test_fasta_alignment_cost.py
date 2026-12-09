@@ -7,14 +7,22 @@ the alignment path (2-5 s) instead of the direct comparison.
 
 from __future__ import annotations
 
+import random
+import time
+
 import pytest
 
+from evehap.adapters import fasta_placement
 from evehap.adapters.fasta import FASTAAdapter
+from evehap.adapters.fasta_placement import REVERSE_COMPLEMENTED, place, reverse_complement
 from evehap.cli import TREE_TYPES
 from evehap.core.roots import rcrs_sequence
 
 REF = rcrs_sequence()
 REFERENCE = str(TREE_TYPES["rcrs"]["reference"])
+#: Seconds to judge both strands of a genome masked base by base, twice (0.2-0.4 s with
+#: parasail on the VM; Biopython's aligner took 11 s)
+JUDGING_SECONDS = 3
 
 
 def _calls(adapter: FASTAAdapter, sequence: str) -> dict[int, dict[str, float]]:
@@ -67,3 +75,55 @@ def test_a_record_with_more_than_the_threshold_of_real_differences_is_still_alig
     aligned = _aligned(monkeypatch)
     FASTAAdapter(reference_path=REFERENCE)._profile("s", "".join(bases))
     assert len(aligned) == 1
+
+
+# F1: the two local alignments that judge a record's strand (``_judged_reverse``) took
+# 1.5-5 s each for a genome masked base by base. parasail's striped Smith-Waterman gives
+# the same score (the same scoring, N scoring 0) in a tenth of a second; without it
+# (no wheel for the machine) Biopython's aligner gives it, slowly.
+
+
+def _mutated(rng: random.Random, sequence: str, rate: float, masked: float) -> str:
+    out = []
+    for base in sequence:
+        roll = rng.random()
+        if roll < masked:
+            out.append("N")
+        elif roll < masked + rate:
+            out.append(rng.choice("ACGTRYN"))
+        elif roll < masked + 1.2 * rate:
+            continue  # a deletion
+        elif roll < masked + 1.4 * rate:
+            out.append(base + rng.choice("ACGT"))  # an insertion
+        else:
+            out.append(base)
+    return "".join(out)
+
+
+def test_the_local_score_is_biopythons() -> None:
+    pytest.importorskip("parasail")
+    rng = random.Random(20261209)
+    for _ in range(150):
+        length = rng.choice([5, 30, 60, 200, 1000])
+        start = rng.randrange(len(REF))
+        record = _mutated(
+            rng, (REF + REF)[start : start + length], rng.choice([0, 0.05, 0.2, 0.6]), 0.1
+        )
+        if rng.random() < 0.3:
+            record = reverse_complement(record)
+        if rng.random() < 0.1:
+            record = "".join(rng.choice("ACGTN") for _ in range(length))
+        circular = REF + REF[: len(record)]
+        expected = fasta_placement._biopython_local_score(record, circular)
+        assert fasta_placement._local_score(record, REF) == expected, record
+
+
+def test_a_genome_masked_base_by_base_is_judged_in_a_fraction_of_the_time() -> None:
+    """The six half-masked G2a1 records of test_determinism.py took 18.2 s to judge."""
+    pytest.importorskip("parasail")
+    rng = random.Random(5)
+    genome = "".join(base if rng.random() < 0.5 else "N" for base in REF)
+    start = time.perf_counter()
+    assert place(genome, REF).warnings == ()
+    assert place(reverse_complement(genome), REF).warnings == (REVERSE_COMPLEMENTED,)
+    assert time.perf_counter() - start < JUDGING_SECONDS

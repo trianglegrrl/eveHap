@@ -29,6 +29,9 @@ dependencies = [
     "click>=8.2",
     "pysam>=0.21.0",
     "biopython>=1.80",
+    # judges a record's strand 10-30 times faster, with the same score (TASKS.md F1); no
+    # wheel for other machines, where Biopython scores
+    "parasail>=1.3.4; platform_machine == 'x86_64' or platform_machine == 'AMD64'",
 ]
 
 [project.optional-dependencies]

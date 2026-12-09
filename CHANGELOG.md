@@ -42,6 +42,10 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- New dependency on x86-64: parasail 1.3.4 or later (bioconda's `parasail-python`, on every machine).
+  A FASTA record with too few exact 20-base matches to place it (a genome masked base by base) has
+  its strand judged by parasail's Smith-Waterman, with the same score as before, in 0.2 s, not 3-11 s.
+  pip has no parasail wheel for Apple silicon or ARM Linux; there Biopython's aligner still judges it.
 - FASTA: an N or another ambiguity code no longer counts as a difference when deciding whether a
   record of rCRS's length needs aligning, so an N-masked 16,569-bp record is read position by
   position, as an unmasked one is, instead of being aligned (2-5 s a record). No call changed on the

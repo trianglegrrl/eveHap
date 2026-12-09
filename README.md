@@ -1135,6 +1135,8 @@ eveHap/
 - click 8.2 or later
 - pysam 0.21 or later
 - biopython 1.80 or later
+- parasail 1.3.4 or later, on x86-64 (pip has no wheel for other machines; bioconda has it for
+  all). It judges a FASTA record's strand faster; without it Biopython gives the same result
 
 ## License
 
