@@ -321,3 +321,53 @@ def test_a_run_the_sample_lengthens_across_the_origin_widens_the_window(tmp_path
     assert [profile.get_allele(p) for p in (LAST - 2, LAST - 1)] == ["G", "G"]
     assert profile.inserted_bases(1) is None
     assert profile.inserted_bases(10) == ""
+
+
+# --- the same on CircularMapper's elongated rCRS (before RealignSAMFile) ---
+
+ELONGATION = 500
+
+
+def _on_elongated(path: Path, reads: list[tuple[int, list[tuple[int, int]], str]]) -> str:
+    """Reads on a contig of rCRS and its first ELONGATION bases again (17,069 bp)."""
+    header = {
+        "HD": {"VN": "1.6", "SO": "coordinate"},
+        "SQ": [{"SN": "chrM", "LN": LAST + ELONGATION}],
+    }
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for k, (start, cigar, seq) in enumerate(sorted(reads)):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.query_sequence = f"r{k}", seq
+            read.reference_id, read.reference_start = 0, start
+            read.mapping_quality, read.cigartuples = 60, cigar
+            read.query_qualities = pysam.qualitystring_to_array("I" * len(seq))
+            out.write(read)
+    pysam.index(str(path))
+    return str(path)
+
+
+@pytest.mark.parametrize("written", EDGE_DELETIONS, ids=list(EDGE_DELETIONS))
+def test_a_deletion_at_the_origin_s_edge_is_called_on_the_elongated_rcrs(
+    tmp_path: Path, written: str
+) -> None:
+    bases, cigar, deleted = EDGE_DELETIONS[written]
+    profile = BAMAdapter().extract_profile(
+        _on_elongated(tmp_path / "e.bam", [(START, cigar, bases)] * READS)
+    )
+    first, last = right_align_deletion(*deleted, R)
+    assert _deleted(profile) == sorted((p - 1) % LAST + 1 for p in range(first, last + 1))
+
+
+@pytest.mark.parametrize("base", ["T", "G"])
+def test_an_insertion_between_16569_and_1_is_called_on_the_elongated_rcrs(
+    tmp_path: Path, base: str
+) -> None:
+    bases = R[START:] + base + R[:60]
+    reads = [(START, [(0, 50), (1, 1), (0, 60)], bases)] * READS
+    profile = BAMAdapter().extract_profile(_on_elongated(tmp_path / "e.bam", reads))
+    assert profile.insertions == dict([right_align_insertion(LAST, base, R)])
+
+
+def test_reads_on_the_elongated_rcrs_show_no_insertion_at_the_origin(tmp_path: Path) -> None:
+    profile = BAMAdapter().extract_profile(_on_elongated(tmp_path / "e.bam", _past_end_reads()))
+    assert [profile.inserted_bases(a) for a in (LAST - 1, LAST, 1, 2, 3, 4)] == [""] * 6
