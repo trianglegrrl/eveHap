@@ -526,8 +526,9 @@ def _load_phylotree(
         _warn_if_not_pinned(tree_path)
         if not quiet:
             shown_tree = as_typed_line(Path(tree_path).name)
+            # The loader adds a top node, "root", that is not one of the file's haplogroups
             click.echo(
-                f"Using phylotree: {shown_tree} ({len(phylotree.nodes)} haplogroups"
+                f"Using phylotree: {shown_tree} ({len(phylotree.nodes) - 1} haplogroups"
                 f"{_unscored_text(phylotree)})",
                 err=True,
             )
