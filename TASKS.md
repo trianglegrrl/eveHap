@@ -2115,10 +2115,19 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
 - [ ] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
   A small bundled set of real sequences (1000 Genomes FASTA, public) with Haplogrep 3's calls and an
   agreement floor per tree, run in CI, so the C3 result cannot regress unseen between validation runs.
-- [ ] **M5** Invariance checks _(popmix)_  
+- [x] **M5** Invariance checks _(popmix)_  
   The output does not change with sample order in a multi-sample file, input file order on the command line,
   file and sample names, or worker count; one sample written as FASTA, VCF and HSD gets one call (as far as each
   format can carry it). Determinism under hash seeds is already G13.
+  _Done (b-invariance, 2026-12-09):_ `tests/test_invariance.py` (97aa027), seeded tree haplotypes on
+  both trees, JSON rows compared by sample with only `input` and `sample_id` ignored. Hold: sample
+  order in a FASTA, VCF and HSD; file order; file and sample names; one run per input (the
+  pipelines' workers; `classify` has no worker option) and 4 threads sharing a `Classifier`; one
+  sample as FASTA, VCF and HSD (a VCF carries no coverage, so `coverage_fraction` is null), and a
+  control-region HSD range against an N-masked FASTA. Failed and fixed (ae0a277): JSON alternative
+  scores differed in the last digit with the order an input lists a sample's sites (HSD polymorphism
+  order, FASTA against HSD); the sample weight is now summed in position order. Every test is over a
+  second, so all are in the slow tier (durations.json).
 - [ ] **M6** Refuse, don't guess _(popmix)_  
   An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
   with FASTA input, `--top-n`: H5). Audit every option against every input format.
