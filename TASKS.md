@@ -1367,10 +1367,25 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
+- [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-bam):_ every place the origin matters, each with a test. Wrong before, right now:
+  a deletion written on both sides of the origin is one run (f7d90da): `16568d 16569d 1d 2d` (HSD, tree)
+  and VCF `16566 GATG>G` + `1 GA>A` stayed put, while `16566-16569d` went to `16569d 1d 2d 3d`; a BAM read
+  aligned past 16569 (CircularMapper's output) has its bases there counted at 1 onwards (48624b7;
+  they were dropped); a BAM aligned to a reference rotated off the origin (GATK's chrM shifted by 8000) with no M5
+  was read as rCRS and called H2a2a1h, exit 0: refused when over 25% of 200+ called positions differ
+  from rCRS (16fd9e6, eb93954; heavy damage at 0.1x with 1% errors reaches 3.2%); an insertion at
+  the origin wraps like a deletion, `16569.1G` and `16568.1G` are `1.1G` (a9e15c3). Honest and pinned:
+  bases clipped across the origin say nothing, positions no read shows are unobserved and out of the
+  coverage, a contig extended past 16569 is refused (its length), and a 16569d/1d deletion cannot be
+  seen by reads clipped at the origin (they read rCRS at both; no bundled tree has it). Already right
+  and pinned: a FASTA fragment 16024-16569 + 1-576 with variants, a deletion and an insertion at the
+  origin (ecd4ab6); VCF records at 16569 then 1 (unsorted) read fine. Left: a deletion at 16569 in a
+  read aligned past the contig's end is not spanned by the indel regions (16568-16569 unobserved, not
+  wrong); a tree's spellings (`tree_spellings`) do not join runs across the origin.
 - [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
@@ -1512,10 +1527,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   back-off are the damage pattern; if so, keep read-end C>T/G>A out of mixed sites for ds libraries,
   tested on the simulation's damage axis and a larger ds set. Two other-lineage calls at good depth
   (H6a1a->T2; I2051, JK2067 K1a4a1b->H1+152) look like contamination or AADR labels.
-- [ ] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
+- [x] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
   For 27 of 100 AADR BAMs the read groups' `SM` is not the individual (e.g.
   `AL_JK_2067_S0_L005_R1_001.fastq` for JK2067). eveHap reports what the file says; consider a warning
   when `SM` looks like a file name.
+  _Progress (b-bam):_ done (738ef77): `SAMPLE_NAME_IS_FILE_NAME` when the one sample the read groups
+  name ends (any case) in .fastq, .fq, .fastq.gz, .fq.gz, .bam, .sam or .cram; `sample_id` stays the
+  SM. A file-name fallback (no SM, or pooled) is not warned. `--sample-id` is refused for BAM, so the
+  warning says to set SM (samtools addreplacerg) or rename `sample_id` in the output.
 
 ## K. Tests
 
