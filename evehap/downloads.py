@@ -402,34 +402,35 @@ def _update_available(local_meta: Dict[str, Any], url: str) -> bool:
     "-o",
     type=click.Path(),
     required=True,
-    help="REQUIRED: Directory to save downloaded files",
+    help="Directory to save the files in; created if missing",
 )
 @click.option(
     "--category",
     type=click.Choice(["all", "reference", "phylotree"]),
     default="all",
-    help="Category of resources to download (default: all)",
+    show_default=True,
+    help="Download only the resources of this category",
 )
 @click.option(
     "--resource",
     multiple=True,
-    help="Specific resource(s) to download (can be used multiple times)",
+    help="Download only this resource (repeat for more; --list names them)",
 )
 @click.option(
     "--force",
     is_flag=True,
-    help="Overwrite existing files",
+    help="Download again a file that is already there",
 )
 @click.option(
     "--check-updates",
     is_flag=True,
-    help="Check for updates in --outdir without downloading",
+    help="Say which files in --outdir are missing or have a newer version; download nothing",
 )
 @click.option(
     "--list",
     "list_resources",
     is_flag=True,
-    help="List available resources",
+    help="List the resources, marking those already in --outdir",
 )
 def download(
     outdir: str,
@@ -441,17 +442,20 @@ def download(
 ) -> None:
     """Download reference sequences and phylotree resources.
 
-    Downloads from phylotree.org and forensicgenomics.github.io/mitoLeaf
-    to the specified output directory.
+    The reference sequences come from phylotree.org, the mitoLeaf tree from the
+    mitoLeaf GitHub repository at the commit eveHap is pinned to (its sha256 is
+    checked), and the other mitoLeaf files from forensicgenomics.github.io/mitoLeaf.
+    Exits 1 if any resource fails; the others are still downloaded.
 
+    \b
     Examples:
         evehap download --outdir ./evehap_data/
         evehap download --outdir ./data/ --resource mitoleaf-tree
         evehap download --outdir ./data/ --check-updates
 
+    \b
     Then use with classify:
-        evehap classify sample.bam --tree-type mitoleaf
-            --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
+        evehap classify sample.bam --tree-type mitoleaf --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
     """
     download_dir = Path(outdir)
 
@@ -587,9 +591,13 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
         with Deadline(DOWNLOAD_DEADLINE) as deadline:
             size, remote_meta = _fetch(info, dest, deadline)
     except urllib.error.HTTPError as e:
-        # "HTTP Error 404: Not Found": the reason is the server's
+        # "HTTP Error 404: Not Found": the reason is the server's; it was reached
         click.echo(f"  ✗ Failed: {as_typed_line(str(e))}", err=True)
-        click.echo("     Check your network connection and try again.", err=True)
+        click.echo(
+            f"     The server answered but did not send the file (HTTP {e.code}); "
+            "try again later, and report it if it persists.",
+            err=True,
+        )
         return False
     except urllib.error.URLError as e:
         reason = as_typed_line(_reason(e.reason))

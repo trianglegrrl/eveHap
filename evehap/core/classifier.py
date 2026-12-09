@@ -47,9 +47,6 @@ from evehap.output.result import HaplogroupResult
 # Importers of these from here keep working
 __all__ = ["Classifier", "KulczynskiScorer", "check_method", "load_mutation_weights"]
 
-# source_format of profiles read from a VCF (VCFAdapter.format_name)
-VCF_FORMAT = "VCF"
-
 #: Accepted values of ``method``; both mean Kulczynski scoring
 METHODS = ("auto", "kulczynski")
 REMOVED_METHOD = "traversal"
@@ -276,9 +273,10 @@ def _no_call(profile: AlleleProfile, warning: str) -> HaplogroupResult:
 
 
 def _no_data_warning(profile: AlleleProfile) -> str:
-    """Why a profile with no data gets no call: a VCF says so in its own words, because
-    a variant-only VCF with no called record is also what an rCRS-identical sample gives."""
-    return "NO_CALLED_RECORDS" if profile.source_format == VCF_FORMAT else "NO_DATA"
+    """Why a profile with no data gets no call. Input whose coverage is not measured (a
+    variant-only VCF) says so in its own words, because no called record is also what an
+    rCRS-identical sample gives there."""
+    return "NO_DATA" if profile.coverage_is_measured else "NO_CALLED_RECORDS"
 
 
 def _descendants(node: PhyloNode) -> List[PhyloNode]:

@@ -10,12 +10,39 @@ All notable changes to eveHap are written here. The format follows
 - `--root rcrs|rsrs` on `classify` and `info` states the root a PhyloTree XML `--tree` file is
   written against, in place of inferring it. It is recorded in the row's provenance options.
 
+### Changed
+
+- Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
+  `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
+  Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.
+- Python API: a profile with unmeasured coverage and no informative sites gets `NO_CALLED_RECORDS`, and
+  one with measured coverage gets `NO_DATA`, whatever its `source_format`. The command line is unchanged:
+  only the VCF adapter leaves coverage unmeasured.
+
+### Removed
+
+- Python API: `PhyloNode.distance_to`. It counted every distance through the tree's root, so it was
+  wrong for any two nodes below another, and nothing called it.
+
 ### Fixed
 
 - A `--tree` file's root is inferred only on enough evidence: at least 10 substitutions that fit one
   root only, and at most 20% as many that fit only the other. Otherwise the tree is refused with
   exit 3 and a message that names `--root`. Exported subtrees with too few such substitutions
   (K1a4c1, L2e1 and M35b2 of the RSRS tree) loaded silently with the rCRS root.
+- `evehap classify` counted one haplogroup too many on stderr (`tree-rcrs.xml (6381 haplogroups`): the
+  loader's added top node. It now gives the file's count, as `evehap info` does (6,380).
+- `classify --help` and `download --help` print each example on its own line. Click had run
+  the tree list and each example together with the next line.
+- `--help` no longer says that a backed-off call is at most medium quality (it can be low),
+  that `evehap damage` reads only BAM (it reads CRAM too), or that `evehap download` fetches
+  the mitoLeaf tree from forensicgenomics.github.io (it comes from the mitoLeaf GitHub
+  repository at a pinned commit). The `damage` and `info` help give their exit codes: 2 for a
+  path that does not exist or cannot be opened, 1 for a file they cannot read.
+- Four error messages say what to do. A file whose format cannot be told names the formats
+  read and `--format`. A file given as `--format microarray` that is not one says what was
+  expected. A missing bundled file says to reinstall evehap. A download the server answers
+  with an HTTP error gives the code and no longer says to check the network connection.
 
 ## [1.0.0] - 2026-12-09
 
