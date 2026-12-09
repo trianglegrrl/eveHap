@@ -1,6 +1,6 @@
 """eveHap - Universal mtDNA haplogroup classifier."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __author__ = "eveHap Contributors"
 
 from evehap.core.classifier import Classifier
