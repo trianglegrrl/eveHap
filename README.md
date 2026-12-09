@@ -627,7 +627,7 @@ quality of 20), so this list may miss one of those.
 | 2,000 bases; 2 and 3 genomes | A record with fewer anchors is refused without that check when it has more than 2,000 bases in stretches long enough to hold an anchor, more than 2 genomes (33,138) of bases other than N, or is longer than 3 genomes (49,707) without its end Ns |
 | 10,000,000 bases | Longest record read; a longer one fails |
 | 1,000,000 records | Most records read from one FASTA file; a file with more fails, naming the file and the cap |
-| 300,000,000 cells | Largest table aligned at once. A record is aligned in pieces between exact 20-base matches to rCRS that occur once in it; a record with a piece larger (its length times the reference bases across from it), such as a genome masked base by base with long N runs at its ends, fails. A genome masked base by base needs at most 276 million |
+| 300,000,000 cells | Largest table aligned at once. A record is aligned in pieces cut inside runs of exact 20-base matches to rCRS; a record with a piece larger (its length times the reference bases across from it), such as a genome masked base by base given twice, fails. A genome masked base by base needs at most 276 million; the Ns at the ends of a record too long to align whole are not aligned |
 
 **Reading a VCF or a tree**
 

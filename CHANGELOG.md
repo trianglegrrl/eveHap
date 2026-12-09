@@ -132,9 +132,11 @@ All notable changes to eveHap are written here. The format follows
 - FASTA: a file with more than 1,000,000 records fails with a message naming the file and the cap, after
   reading them once (about 2 s). A 76 KB `.fa.gz` of 10.5 million one-base records ran for minutes.
 - FASTA: the alignment is capped. A record whose alignment needs a table over 300,000,000 cells in one
-  piece (no exact 20-base match to rCRS to cut it at), such as a genome masked base by base with 10 kb
-  of N at each end, fails with the reason before it is aligned; it took 2 GB. A genome masked base by
-  base needs at most 276 million.
+  piece (no run of exact 20-base matches to rCRS to cut it at), such as a genome masked base by base
+  given twice, fails with the reason before it is aligned; it took 1.5 GB. A genome masked base by
+  base needs at most 276 million. The Ns at the ends of a record too long to align whole (over
+  18,106 bases) are not aligned, as they were not past 49,707: a masked genome padded with N is
+  read.
 - `--reference` changed calls without a word: FASTA samples were aligned to its first sequence and a
   VCF's unlisted positions read from it, whatever it was. A reference with every 50th base changed
   gave a FASTA sample 331 extra mutations, a shortened one cut its coverage, and CircularMapper's

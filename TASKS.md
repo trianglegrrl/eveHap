@@ -816,6 +816,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   it fails with the piece's size and the cap; the half-masked genome with 10 kb of N on each side (605 million cells,
   2 GB) is refused in under a second with parasail. The longest record that cannot be cut, a genome masked base by base,
   needs at most 276 million. The 3-genome record of the note above is cut and takes 0.14 s and 72 MB.
+  _Review fix (b-fasta):_ the cap refused a record 1.1-work read: a genome masked base by base with 1 kb of N at each
+  end (18,569 bp, 307,669,761 cells). `_profile` now strips the end Ns of any record whose whole alignment would be over
+  the cap (it did past `MAX_UNANCHORED_LENGTH` only), so padded masked genomes are read; a masked genome given twice
+  (549 million cells) is refused. The message says whether the record had no cut or which piece was too large.
   _Review fixes (errs19, 2026-12-07):_ (3423940) a FASTA is read in pieces of at most 64 KiB (`READ_CHUNK`),
   so a record on one unwrapped line is never held whole: a single 20 Mb line peaks under 16 MB (it took 40 MB)
   and is refused; a header longer than a piece is one header.

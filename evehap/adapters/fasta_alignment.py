@@ -73,16 +73,27 @@ def align(
 
 def _check_pieces(points: List[Tuple[int, int]]) -> None:
     """Refuse an alignment with a piece larger than MAX_ALIGNED_CELLS between two of
-    ``points`` (sample, reference)."""
+    ``points`` (sample, reference): the record's whole length if it has no cut."""
     for (s0, r0), (s1, r1) in zip(points, points[1:], strict=False):
-        if (s1 - s0) * (r1 - r0) > MAX_ALIGNED_CELLS:
-            raise InputError(
-                f"too costly to align: {s1 - s0:,} of its bases lie between exact "
-                f"{ANCHOR_LENGTH}-base matches to the reference, and aligning them to its "
-                f"{r1 - r0:,} bases there takes a table of {(s1 - s0) * (r1 - r0):,} cells, "
-                f"more than {MAX_ALIGNED_CELLS:,} (a genome masked base by base needs "
-                "at most 276 million; Ns at its ends count)"
+        cells = (s1 - s0) * (r1 - r0)
+        if cells <= MAX_ALIGNED_CELLS:
+            continue
+        if len(points) == 2:
+            what = (
+                f"it has no run of exact {ANCHOR_LENGTH}-base matches to the reference to "
+                f"cut its alignment at, and aligning its {s1 - s0:,} bases whole"
             )
+        else:
+            what = (
+                f"aligning the {s1 - s0:,} of its bases between two cuts (runs of exact "
+                f"{ANCHOR_LENGTH}-base matches to the reference)"
+            )
+        raise InputError(
+            f"too costly to align: {what} to the reference's {r1 - r0:,} bases there "
+            f"takes a table of {cells:,} cells, more than {MAX_ALIGNED_CELLS:,} (a genome "
+            "masked base by base, the longest record that cannot be cut, needs at most "
+            "276 million)"
+        )
 
 
 def _free_ends(fragment: bool, first: bool, last: bool) -> str:

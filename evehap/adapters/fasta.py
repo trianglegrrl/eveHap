@@ -25,6 +25,7 @@ from evehap.adapters.fasta_alignment import (
     FREE_ENDS,
     FREE_LEFT_END,
     FREE_RIGHT_END,
+    MAX_ALIGNED_CELLS,
     NO_FREE_ENDS,
     align,
 )
@@ -447,7 +448,10 @@ class FASTAAdapter(InputAdapter):
         the profile's warnings say so (TASKS.md B4).
         """
         ref_sequence = self._get_reference()
-        if len(sample_sequence) > MAX_UNANCHORED_LENGTH:  # end Ns show nothing: not aligned
+        # The Ns at the ends of a record too long to judge or to align whole show
+        # nothing: they are not aligned (TASKS.md B5)
+        too_long = len(sample_sequence) > MAX_UNANCHORED_LENGTH
+        if too_long or len(sample_sequence) * len(ref_sequence) > MAX_ALIGNED_CELLS:
             sample_sequence = sample_sequence.strip("Nn")
         placement = place(sample_sequence, ref_sequence)
         sequence, rotation = placement.sequence, placement.rotation

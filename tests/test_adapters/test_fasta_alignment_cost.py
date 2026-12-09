@@ -233,19 +233,33 @@ def test_a_record_without_anchors_is_one_piece() -> None:
 
 
 # B5: the alignment was uncapped: a record with too few anchors to cut its alignment
-# filled a table of its length by the reference's, 2 GB for a masked genome with 10 kb
-# of N on each side. A piece over MAX_ALIGNED_CELLS is refused before it is aligned.
+# filled a table of its length by the reference's, 1.5 GB for a genome masked base by
+# base given twice. A piece over MAX_ALIGNED_CELLS is refused before it is aligned. The
+# Ns at the ends of a record too long to align whole are not aligned: they show nothing.
+
+
+def _half_masked(seed: int, sequence: str = REF) -> str:
+    rng = random.Random(seed)
+    return "".join(base if rng.random() < 0.5 else "N" for base in sequence)
 
 
 def test_a_piece_too_large_to_align_is_refused_at_once() -> None:
-    rng = random.Random(7)
-    masked = "".join(base if rng.random() < 0.5 else "N" for base in REF)
-    record = "N" * 10_000 + masked + "N" * 10_000
+    record = _half_masked(7, REF + REF)
     assert len(record) * len(REF) > MAX_ALIGNED_CELLS
     start = time.perf_counter()
     with pytest.raises(InputError, match=f"more than {MAX_ALIGNED_CELLS:,}"):
         FASTAAdapter(reference_path=REFERENCE)._profile("s", record)
     assert time.perf_counter() - start < REFUSING_SECONDS
+
+
+@pytest.mark.parametrize("pad", [1_000, 10_000])
+def test_a_masked_genome_padded_with_ns_is_read_without_its_end_ns(pad: int) -> None:
+    """A genome masked base by base with 1 kb of N at each end (18,569 bp) was classified
+    before the cap, then refused at 307,669,761 cells."""
+    masked = _half_masked(7)
+    record = "N" * pad + masked + "N" * pad
+    assert len(record) * len(REF) > MAX_ALIGNED_CELLS
+    assert _profile(record)["observations"] == _profile(masked.strip("N"))["observations"]
 
 
 def test_the_largest_piece_a_genome_masked_base_by_base_needs_is_under_the_cap() -> None:
