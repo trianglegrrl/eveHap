@@ -87,7 +87,7 @@ Options:
                                   --tree)  [default: rcrs]
   --format [auto|bam|vcf|fasta|hsd|microarray]
                                   Input format; auto reads a .txt, .csv or unknown extension to
-                                  tell its format
+                                  tell its format. A FASTA may be compressed with gzip or bgzip
   -o, --output FILE               Output file (default: stdout); its directory must exist and be
                                   writable
   --output-format [json|tsv|text]
@@ -340,13 +340,15 @@ leaving out `reference`, gives results that differ from `evehap classify`. The o
 |--------|-----------|-------------|
 | BAM/CRAM | `.bam`, `.cram` | Aligned sequencing reads |
 | VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | Variant call format |
-| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa` | Consensus sequences |
+| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa`, each also gzipped or bgzipped (`.fasta.gz`, `.fa.gz`, ...) | Consensus sequences |
 | HSD | `.hsd` | Haplogrep polymorphism format |
 | Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA raw data |
 
 A `.txt` or `.csv` file, or one with another extension, is read to tell its format: an HSD,
 FASTA or VCF saved as `.txt` is read as one, and a file that is none of these is refused. A SAM
-file is refused with how to convert it to an indexed BAM.
+file is refused with how to convert it to an indexed BAM. A FASTA compressed with gzip or bgzip is
+read as the plain file is, with the same calls, rows and warnings; one named `.gz` or with another
+extension is told by its decompressed content.
 
 A consumer-array export is read tab- or comma-separated, with the chromosome named `MT`, `M`,
 `chrM`, `chrMT` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included,

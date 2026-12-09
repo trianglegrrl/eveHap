@@ -5,6 +5,12 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, or any
+  name, told by its content) is read as the plain file is: the same calls, rows, warnings and sample ids.
+  A truncated or damaged one gets a failed row saying so and how to check it.
+
 ## [1.0.0] - 2026-12-09
 
 ### Results change
