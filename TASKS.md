@@ -1750,6 +1750,13 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   marked as run execute in the suite; `SKILL.md` states the installed version; `python-api.md` covers
   `evehap.__all__`. Written with the superpowers writing-skills skill. Model: popmix N1-N4, L8,
   `tests/python/test_skill.py`, `test_skill_api.py`.
+  _Progress (m1-skill):_ the skill is `evehap/skill/` (SKILL.md, `commands/` for classify, damage,
+  download, info, install-skill and version, `python-api.md`), package data in pyproject and linked as
+  `skills/evehap` (c6891bc); `evehap install-skill [--dest] [--force]` (d3c6891); two doc gaps a
+  retrieval test found (9b77df1); README "Agent skill" section and CHANGELOG entry (9b7b1e6).
+  tests/test_skill.py and tests/test_skill_api.py enforce every check above, plus every warning code
+  and output column named in classify.md; the six example tests over a second are in
+  tests/durations.json (timed on a Mac, not a GitHub runner). Not ticked: awaiting review.
 - [ ] **M2** Documentation fact-checked against the code and revised for clarity _(owner, 2026-12-09)_  
   Every claim in README.md, pipelines/README.md and validation/results/*/README.md, every `--help` text and
   every error message checked against the code; each wrong one fixed (a doc that describes a bug is a failing
