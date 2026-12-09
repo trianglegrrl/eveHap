@@ -56,7 +56,7 @@ TSV columns, in order: `input`, `sample_id`, `haplogroup`, `score`, `quality`, `
 `damage_masked_bases`, `call_status`, `path_sites`, `path_observed`, `path_supporting`,
 `path_conflicting`, `branch_sites`, `branch_observed`, `branch_supporting`,
 `branch_conflicting`, `tied_nodes`, then the provenance: `evehap_version`, `tree_sha256`,
-`weights_sha256`, `reference`, `reference_sha256`, `options`.
+`weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`.
 
 JSON has the same fields (`coverage_fraction` for `coverage`, `mean_depth` for `depth`,
 `confidence` as a second name for `score`, provenance as an object under `provenance`),

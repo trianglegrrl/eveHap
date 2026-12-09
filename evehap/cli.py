@@ -374,11 +374,14 @@ def classify(
         ("include_filtered", include_filtered),
     )
     try:
-        # Hashed before anything is read, so the rows name the files as they were loaded
-        # and a Ctrl-C here loses no finished row (TASKS.md G5)
-        provenance = _provenance(tree, tree_type, reference, options)
+        # The reference is checked first, the quickest refusal; then the tree and weights
+        # are hashed before anything is read, so the rows name the files as they were
+        # loaded and a Ctrl-C here loses no finished row (TASKS.md G5)
+        reference_path = _reference_path(reference, tree_type)
+        sequence = _check_reference(reference_path)
+        provenance = _provenance(tree, tree_type, reference, sequence, options)
         classifier = _load_classifier(
-            tree, tree_type, reference, method, quiet, top_n or DEFAULT_TOP_N
+            tree, tree_type, reference_path, method, quiet, top_n or DEFAULT_TOP_N
         )
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
@@ -393,16 +396,17 @@ def _provenance(
     tree: Optional[str],
     tree_type: str,
     reference: Optional[str],
+    sequence: str,
     options: Tuple[Tuple[str, object], ...],
 ) -> Provenance:
-    """The run's provenance (TASKS.md G5): the files ``_load_classifier`` reads, hashed,
-    and ``options``; exit 3, as for a file that cannot be loaded, if one cannot be read."""
+    """The run's provenance (TASKS.md G5): the tree and weights ``_load_classifier``
+    reads, hashed, the reference as given and its rCRS ``sequence``, and ``options``;
+    exit 3, as for a file that cannot be loaded, if one cannot be read."""
     weights_path = _weights_path(tree_type)
     shown = reference_name(reference, BUNDLED_REFERENCE)
     tree_path = _tree_path(tree, tree_type)
-    reference_path = _reference_path(reference, tree_type)
     try:
-        return run_provenance(tree_path, weights_path, shown, reference_path, options)
+        return run_provenance(tree_path, weights_path, shown, sequence, options)
     except OSError as e:
         echo_traceback(e)
         click.echo(f"Error reading {as_typed_line(str(e))}", err=True)
@@ -608,11 +612,11 @@ def _unscored_text(phylotree: Phylotree) -> str:
     return f", {unscored:,} polys unscored" if unscored else ""
 
 
-def _check_reference(reference_path: str) -> None:
-    """Exit 2 unless the reference FASTA holds the rCRS (``reference_fasta.rcrs_name``,
-    TASKS.md M6), 3 if it cannot be read."""
+def _check_reference(reference_path: str) -> str:
+    """The name of the reference FASTA's rCRS sequence (``reference_fasta.rcrs_name``,
+    TASKS.md M6); exit 2 if it holds none, 3 if it cannot be read."""
     try:
-        rcrs_name(reference_path)
+        return rcrs_name(reference_path)
     except ReferenceRefused as e:
         raise click.UsageError(
             f"--reference {as_typed_line(str(e))}. eveHap reads every input in rCRS "
@@ -640,16 +644,14 @@ def _is_gzip(path: str) -> bool:
 def _load_classifier(
     tree: Optional[str],
     tree_type: str,
-    reference: Optional[str],
+    reference_path: str,
     method: str,
     quiet: bool,
     top_n: int = DEFAULT_TOP_N,
 ) -> Classifier:
-    """The classifier for the tree chosen, listing ``top_n`` alternatives, after checking
-    that the reference holds the rCRS (which the classifier is given, not the file)."""
+    """The classifier for the tree chosen, listing ``top_n`` alternatives. It is given the
+    bundled rCRS; ``reference_path``, already checked to hold it, is only named."""
     tree_path = _tree_path(tree, tree_type)
-    reference_path = _reference_path(reference, tree_type)
-    _check_reference(reference_path)  # before the tree, which takes longer to load
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
     weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)

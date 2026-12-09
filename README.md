@@ -688,8 +688,9 @@ compressed with gzip must be compressed with bgzip instead. Nothing is read from
 is shown to hold the rCRS: every input is read against the bundled rCRS, and a CRAM is decoded
 with the bundled rCRS under the CRAM's own contig name, so `--reference` changes no call. That
 decodes a CRAM written against a whole-genome FASTA too, even when its mtDNA reads share a slice
-with another contig's. `reference` and `reference_sha256` in the provenance name the file given (the
-whole file is hashed).
+with another contig's. In the provenance, `reference` names the file as given, `reference_sequence`
+the rCRS sequence found in it, and `reference_md5` the rCRS every input was read against (always
+the bundled rCRS's, `c68f52674c9fb33aef52dcf399755519`); the file itself is not hashed.
 
 ## Phylogenetic trees
 
@@ -749,8 +750,8 @@ haplogroup.
 ### TSV (default)
 
 ```
-input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sha256	options
-ERR1341839.chrM.bam	ERR1341839	L3'4'6	0.178	low	0.07731	1.20	kulczynski	rcrs	LOW_COVERAGE;LOW_DEPTH;BACKED_OFF	ok		0	8	1281	false		resolved_to_ancestor	27	2	2	0	2	1	1	0	3	1.0.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
+input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sequence	reference_md5	options
+ERR1341839.chrM.bam	ERR1341839	L3'4'6	0.178	low	0.07731	1.20	kulczynski	rcrs	LOW_COVERAGE;LOW_DEPTH;BACKED_OFF	ok		0	8	1281	false		resolved_to_ancestor	27	2	2	0	2	1	1	0	3	1.0.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	rCRS	c68f52674c9fb33aef52dcf399755519	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
 ```
 
 This row is `ERR1341839.chrM.bam` from the test fixtures, as are the JSON and text examples.
@@ -842,7 +843,8 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `tree_sha256` | sha256 of the tree file read (the bundled trees' are in `evehap/data/NOTICE`). |
 | `weights_sha256` | sha256 of the mutation weights file read; empty when the tree is scored without one. |
 | `reference` | `rcrs` for the bundled rCRS, else the `--reference` path as given. |
-| `reference_sha256` | sha256 of the reference FASTA read. |
+| `reference_sequence` | The name of the rCRS sequence in the reference FASTA (`rCRS` in the bundled one; `chrM` in GRCh38). |
+| `reference_md5` | md5 of the rCRS every input was read against, upper case as a SAM `@SQ M5`: always the bundled rCRS's, `c68f52674c9fb33aef52dcf399755519`. The reference file is not hashed. |
 | `options` | The options that can change a call, with the values used (defaults filled in): `format`, `method`, `damage_filter`, `library_type`, `min_depth`, `min_major_fraction`, `include_filtered`, as `name=value` pairs separated by `;`. |
 
 ### JSON
@@ -903,7 +905,8 @@ its mutation lists are cut to three entries and its alternatives to two):
       "tree_sha256": "07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be",
       "weights_sha256": "5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23",
       "reference": "rcrs",
-      "reference_sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5",
+      "reference_sequence": "rCRS",
+      "reference_md5": "c68f52674c9fb33aef52dcf399755519",
       "options": "format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off"
     }
   }
@@ -929,7 +932,7 @@ is empty in TSV is `null`. So is every field of a failed row except `input`, `sa
 | `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
 | `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |
 | `backed_off_to` | When the back-off reached the root and the row is `NA` (`NO_SUPPORTED_NODE` or `ROOT_TOO_DISTANT`): the root. Else `null`. |
-| `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sha256`, `options`. |
+| `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`. |
 
 ### Text
 

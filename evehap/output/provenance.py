@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Dict, Optional, Tuple
 
 from evehap import __version__
+from evehap.core.roots import rcrs_sequence
 
 #: Bytes hashed at a time
 _CHUNK = 1 << 20
@@ -20,7 +21,8 @@ PROVENANCE_COLUMNS: Tuple[str, ...] = (
     "tree_sha256",
     "weights_sha256",
     "reference",
-    "reference_sha256",
+    "reference_sequence",
+    "reference_md5",
     "options",
 )
 
@@ -45,7 +47,10 @@ class Provenance:
         tree_sha256: sha256 of the tree file (the tree's name is the row's ``tree``)
         weights_sha256: sha256 of the weights file; None when the tree is scored without one
         reference: ``rcrs`` for the bundled rCRS, else the --reference path as given
-        reference_sha256: sha256 of the reference FASTA
+        reference_sequence: The name of the reference's rCRS sequence
+            (``evehap.reference_fasta.rcrs_name``)
+        reference_md5: md5 of the rCRS every input was read against (upper case, as a
+            SAM ``@SQ M5``): the bundled rCRS, whatever the reference file holds besides
         options: The options that can change a call, with the values used (defaults
             filled in), as ``name=value`` pairs separated by ``;`` in a fixed order
     """
@@ -54,7 +59,8 @@ class Provenance:
     tree_sha256: Optional[str]
     weights_sha256: Optional[str]
     reference: str
-    reference_sha256: Optional[str]
+    reference_sequence: str
+    reference_md5: str
     options: str
 
     def to_dict(self) -> Dict[str, Optional[str]]:
@@ -77,16 +83,18 @@ def run_provenance(
     tree_path: str,
     weights_path: Optional[str],
     reference: str,
-    reference_path: str,
+    reference_sequence: str,
     options: Tuple[Tuple[str, object], ...],
 ) -> Provenance:
-    """The Provenance of a run: hashes of the files it read, and its options.
+    """The Provenance of a run: hashes of the tree and weights it read, the reference as
+    named and its rCRS sequence, and its options. The reference file is not hashed: a
+    whole-genome FASTA is gigabytes, and nothing but the bundled rCRS is read from it.
 
     Args:
         tree_path: The tree file read
         weights_path: The weights file read, or None
         reference: How the row names the reference (``rcrs`` or the path given)
-        reference_path: The reference FASTA read
+        reference_sequence: The name of the reference's rCRS sequence
         options: (name, value) of each option that can change a call
     """
     return Provenance(
@@ -94,7 +102,8 @@ def run_provenance(
         tree_sha256=file_sha256(tree_path),
         weights_sha256=file_sha256(weights_path),
         reference=reference,
-        reference_sha256=file_sha256(reference_path),
+        reference_sequence=reference_sequence,
+        reference_md5=hashlib.md5(rcrs_sequence().encode()).hexdigest(),
         options=options_text(options),
     )
 

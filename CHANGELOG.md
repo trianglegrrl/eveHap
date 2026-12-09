@@ -15,6 +15,10 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- Provenance: `reference_sha256` is replaced by `reference_sequence` (the name of the rCRS sequence
+  found in the reference) and `reference_md5` (the rCRS every input is read against, always the
+  bundled rCRS's). The reference file is no longer hashed: a whole-genome FASTA cost a full read
+  per run, and nothing but the rCRS check reads it.
 - `classify --reference` and `info --reference` take a FASTA that holds the rCRS: alone under any
   name, among other sequences (a whole-genome FASTA's `chrM` or `MT`, found by the index without
   reading the chromosomes), or elongated as CircularMapper writes it (the rCRS and its first N
