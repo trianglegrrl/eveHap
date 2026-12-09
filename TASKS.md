@@ -1539,9 +1539,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Review fixes (b-origin):_ a region after 1 within JOINED_REGION_GAP of the region across the origin
   is moved past 16569 beside it (`_folded`) and `_merged` joins them (ea9b379): read apart, reads past
   the end voted in both, so 1.1GA was called below `--min-depth` and 60 reads clipped at 1 outvoted 6
-  past the end. Anchors 1-4 and 16569 in a region not across the origin are unknown (5af18a8):
-  `_query_span` takes the contig's start for a read end, so reads clipped at 1 read them as none there,
-  unlike outside a region. So every 16,569-bp BAM covering the origin with no read past 16569
+  past the end. Where `_merged` still reads them apart (joined wider than MAX_REGION_WIDTH, neither
+  overlapping nor within READ_ANCHOR), the moved region goes back before 16569 and is read from every
+  read (8ee09db; it was read from the reads past the end only). Anchors 1-4 and 16569 in a region not
+  across the origin are unknown (5af18a8) unless the reads call an insertion there that cannot be
+  written across the origin (`origin_insertions`, 21364aa: T after 4 is called): `_query_span` takes
+  the contig's start for a read end, so reads clipped at 1 read them as none there, unlike outside a
+  region. So every 16,569-bp BAM covering the origin with no read past 16569
   (RealignSAMFile's output included) has anchors 1-4 unknown; no tree has a site there.
   `_sample_window` and the substitution check in `_windows` wrap (cb37592). Elongated-contig tests
   (01e95ae). Left, recorded: in a linear BAM an indel at the origin is unknown (insertions) or read as
