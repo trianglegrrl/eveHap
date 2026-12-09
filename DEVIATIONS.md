@@ -276,8 +276,11 @@ input. They are listed because they change the call from what the consensus sequ
 
 **What differs.**
 
-- A site where the commonest base has less than 90% of the reads (`--min-major-fraction`) is
-  reported as a mixed site (`HETEROPLASMY`) and not scored.
+- A site where the commonest base has less than 90% of the reads (`--min-major-fraction`) is not
+  called and not scored. It is reported as heteroplasmy (`HETEROPLASMY`, `mixed_sites`) only when
+  at least 10 reads deep with at least 3 reads of the minor allele
+  (`evehap/core/mixed_sites.py`); a shallower or thinner one is counted in
+  `unresolved_mixed_sites` instead.
 - A haplogroup whose parent's own sites were all unobserved needs two observed sites of its own.
 
 **Why.** At low depth, one wrong base on one read would otherwise place the sample.
@@ -286,6 +289,9 @@ input. They are listed because they change the call from what the consensus sequ
 
 - `tests/test_adapters/test_bam_consensus.py`
   - `::test_mixed_site_below_the_fraction_is_reported_not_scored`
+- `tests/test_mixed_sites.py`
+  - `::test_a_deep_mixture_with_enough_minor_reads_is_heteroplasmy`
+  - `::test_a_shallow_or_thin_mixture_is_unresolved_not_heteroplasmy`
 - `tests/test_core/test_backoff_unobserved_parent.py`
   - `::test_one_state_below_an_unobserved_parent_branch_does_not_place_a_bam_sample`
 
