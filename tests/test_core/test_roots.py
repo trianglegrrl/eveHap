@@ -6,6 +6,7 @@ from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.roots import (
     DATA_DIR,
     MAX_REDUNDANT_FRACTION,
+    MIN_ROOT_VOTES,
     RSRS_ROOT_DIFFERENCES,
     RootSequenceError,
     rcrs_sequence,
@@ -53,17 +54,22 @@ def test_wrong_root_fails_the_load():
         Phylotree.load(str(RSRS_TREE), root_sequence=wrong)
 
 
+# The RSRS states of the first MIN_ROOT_VOTES root differences (73G, 146C, ...):
+# each redundant from RSRS only, so each a vote for rCRS
+RCRS_VOTES = "".join(f"<poly>{p}{b}</poly>" for p, b in RSRS_ROOT_DIFFERENCES[:MIN_ROOT_VOTES])
+
+
 def _custom_tree(tmp_path, top, child="X"):
     path = tmp_path / "tree.xml"
     path.write_text(
         f'<phylotree><haplogroup name="{top}"><haplogroup name="{child}">'
-        "<details><poly>73G</poly></details></haplogroup></haplogroup></phylotree>"
+        f"<details>{RCRS_VOTES}</details></haplogroup></haplogroup></phylotree>"
     )
     return str(path)
 
 
 def test_tree_without_h2a2a1_gets_its_root_from_evidence_and_a_warning(tmp_path):
-    """73G is the rCRS-to-RSRS state at 73: redundant from RSRS, so the root is rCRS."""
+    """73G, 146C, ... restate RSRS's states: redundant from RSRS, so the root is rCRS."""
     with pytest.warns(UserWarning, match="cannot be verified"):
         tree = Phylotree.load(_custom_tree(tmp_path, "Custom"))
     assert tree.polarity is not None and tree.polarity.root == rcrs_sequence()

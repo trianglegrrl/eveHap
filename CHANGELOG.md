@@ -12,6 +12,10 @@ All notable changes to eveHap are written here. The format follows
   to read the output, examples, caveats and the Python API. `evehap install-skill [--dest DIR]
   [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when a command, option, warning
   code or public name is missing from it, and its examples run in the suite.
+- `--root rcrs|rsrs` on `classify` and `info` states the root a PhyloTree XML `--tree` file is
+  written against, in place of inferring it. It is recorded in the row's provenance options. A
+  stated root is refused when the tree's substitutions clearly point to the other one. The
+  validation runner and `validation.rescore` take `--root` too.
 
 ### Changed
 
@@ -29,6 +33,13 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- A `--tree` file's root is inferred only on enough evidence: at least 10 substitutions that fit one
+  root only, and at most 20% as many that fit only the other. Otherwise the tree is refused with
+  exit 3 and a message that names `--root`. Exported subtrees with too few such substitutions
+  (K1a4c1, L2e1 and M35b2 of the RSRS tree) loaded silently with the rCRS root.
+  Trees that loaded before may now need `--root`: most exported subtrees and small hand-written
+  trees. In the Python API, `Phylotree.load` raises `RootNotInferredError` for them; pass
+  `root_sequence=rcrs_sequence()` (or `rsrs_root_sequence()`, both from `evehap.core.roots`).
 - `evehap classify` counted one haplogroup too many on stderr (`tree-rcrs.xml (6381 haplogroups`): the
   loader's added top node. It now gives the file's count, as `evehap info` does (6,380).
 - `classify --help` and `download --help` print each example on its own line. Click had run

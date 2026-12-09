@@ -26,9 +26,12 @@ from evehap.core.weights import load_mutation_weights
 
 
 def _load(tree_path: Path, weights_path: str | None = None) -> Phylotree:
+    """Load ``tree_path``: a bundled tree's root is inferred, a custom one's is rCRS."""
+    bundled = tree_path in {Path(t["tree"]) for t in TREE_TYPES.values() if "tree" in t}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return Phylotree.load(str(tree_path), weights_path, root_sequence=None)
+        root = None if bundled else rcrs_sequence()
+        return Phylotree.load(str(tree_path), weights_path, root_sequence=root)
 
 
 def _custom_tree(path: Path) -> Path:
@@ -114,7 +117,7 @@ def test_a_custom_xml_tree_loaded_without_weights_says_it_is_unweighted(tmp_path
     from evehap.core.phylotree import UnweightedTreeWarning
 
     with pytest.warns(UnweightedTreeWarning, match="no weights"):
-        Phylotree.load(str(_custom_tree(tmp_path / "t.xml")))
+        Phylotree.load(str(_custom_tree(tmp_path / "t.xml")), root_sequence=rcrs_sequence())
 
 
 def test_a_bundled_tree_or_one_given_weights_loads_without_that_warning(tmp_path, recwarn):
@@ -122,7 +125,7 @@ def test_a_bundled_tree_or_one_given_weights_loads_without_that_warning(tmp_path
 
     weights = tmp_path / "w.txt"
     weights.write_text("3010A\t7.5\t1\n")
-    Phylotree.load(str(_custom_tree(tmp_path / "t.xml")), str(weights))
+    Phylotree.load(str(_custom_tree(tmp_path / "t.xml")), str(weights), rcrs_sequence())
     Phylotree.load(str(TREE_TYPES["rcrs"]["tree"]))
     assert not [w for w in recwarn if issubclass(w.category, UnweightedTreeWarning)]
 

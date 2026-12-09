@@ -96,6 +96,9 @@ Options:
                                   mitoLeaf JSON
   --reference TEXT                Reference FASTA in rCRS coordinates; rcrs names the bundled rCRS
                                   [default: rcrs]
+  --root [rcrs|rsrs]              With an XML --tree: the root its polys are written against
+                                  (default: inferred from the tree; a tree that does not show it is
+                                  refused)
   --damage-filter                 BAM/CRAM only: ignore read bases within 3 of a read end that may
                                   be ancient DNA damage. In the read's own orientation that is a T
                                   at the 5' end or an A at the 3' end (double-stranded library), or
@@ -202,7 +205,8 @@ evehap download --outdir ./evehap_data/ --list
 ### info
 
 Show an input file's format, sample count, coverage, depth and differences from rCRS. Given a
-tree file, it shows the tree's haplogroup and poly counts.
+tree file, it shows the tree's haplogroup and poly counts and its root; `--root rcrs` or
+`--root rsrs` states the root of a PhyloTree XML tree whose root cannot be inferred.
 
 ```bash
 evehap info sample.bam
@@ -611,6 +615,7 @@ quality of 20), so this list may miss one of those.
 |---|---|
 | 1.01 | A record's allele fractions summing to more are not used |
 | 0.5% | A `--tree` file must fit rCRS or RSRS as its root: it is refused when more than 0.5% of its substitutions restate the state already present from both |
+| 10 substitutions, 20% | Without `--root`, a `--tree` file's root is inferred only when at least 10 of its substitutions fit one root only and at most 20% as many fit only the other; else the tree is refused |
 | 300 levels, 100,000 nodes | The deepest and largest mitoLeaf JSON tree read |
 
 **Reading a consumer-array export**
