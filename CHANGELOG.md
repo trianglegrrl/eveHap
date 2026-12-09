@@ -5,6 +5,15 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- VCF: a genotype of two base alleles with no allele depths or allele fractions eveHap can read
+  (a bare `0/1`, `1/2`, or an AF from an unknown caller) is reported as a mixed site: counted in
+  `mixed_sites`, with the `HETEROPLASMY` warning, as an ambiguity code in FASTA or HSD is counted
+  (there with `AMBIGUOUS_BASE`). It was left unobserved and not reported. It is still not scored,
+  and the same positions are unobserved, so no call, score or quality changes. A genotype with a
+  missing allele (`./1`) or a non-base allele stays unobserved and unreported (TASKS.md M5).
+
 ### Fixed
 
 - JSON `alternative_haplogroups` scores no longer differ in the last digit with the order the

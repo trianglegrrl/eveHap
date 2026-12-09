@@ -12,8 +12,8 @@ What each format cannot carry, so is not compared across formats:
   null; a FASTA's ``N`` or an HSD range has no VCF spelling short of a gVCF.
 - HSD: read depth and base quality (as FASTA); it carries the observed range.
 - FASTA: depth and quality; the observed range is its non-``N`` bases.
-- A heteroplasmy: an IUPAC code in FASTA and HSD is a mixed site (AMBIGUOUS_BASE); a VCF
-  ``0/1`` without depths is left unobserved and unreported. The site is unscored in all.
+- The warning a mixed site raises is named per format (owner, 2026-12-07): AMBIGUOUS_BASE
+  for an IUPAC code in FASTA and HSD, HETEROPLASMY for a VCF ``0/1``.
 
 ``evehap classify`` has no worker option: it classifies its inputs one after another. The
 parallelism users have is the pipelines' (Snakemake, Nextflow), one ``classify`` per input
@@ -257,29 +257,29 @@ def test_threads_sharing_a_classifier_give_the_rows_of_one(tmp_path: Path, tree_
 
 #: Fields a VCF cannot carry (see the module docstring)
 NOT_IN_VCF = ("coverage_fraction",)
-#: And for a heteroplasmy as a bare GT ``0/1``: with no depths the VCF reader leaves the
-#: site unobserved and unreported (``vcf_calls.py``), where a FASTA's or HSD's IUPAC code is
-#: a mixed site with AMBIGUOUS_BASE. The site is unscored in all three
-NOT_IN_A_BARE_VCF_GT = ("warnings", "mixed_sites")
+#: A mixed site's warning by format: AMBIGUOUS_BASE for an IUPAC code in FASTA or HSD,
+#: HETEROPLASMY for a VCF genotype of two alleles (owner's decision, 2026-12-07)
+AS_IN_A_VCF = {"AMBIGUOUS_BASE": "HETEROPLASMY"}
 
 
-def _without_fields(row: dict, het: str) -> dict:
-    """``row`` with NOT_IN_VCF, and for the ``het`` sample NOT_IN_A_BARE_VCF_GT, blanked."""
-    fields = NOT_IN_VCF + (NOT_IN_A_BARE_VCF_GT if row["sample_id"] == het else ())
-    return {**row, **dict.fromkeys(fields)}
+def _as_in_a_vcf(row: dict) -> dict:
+    """``row`` without NOT_IN_VCF, its warnings named as a VCF names them."""
+    warnings = [AS_IN_A_VCF.get(w, w) for w in row["warnings"]]
+    return {**row, **dict.fromkeys(NOT_IN_VCF), "warnings": warnings}
 
 
 @pytest.mark.parametrize("tree_type", TREES)
 def test_one_sample_in_every_format_gets_one_row(tmp_path: Path, tree_type: str) -> None:
     """Each sample written as FASTA, VCF and HSD: the same row in all three, but for
-    ``coverage_fraction``, which a VCF does not carry, and how a bare ``0/1`` is reported."""
+    ``coverage_fraction``, which a VCF does not carry. A heteroplasmy (an IUPAC code, a
+    bare VCF ``0/1``) is a mixed site in all three, warned of by each format's name
+    (AS_IN_A_VCF)."""
     samples = _with_hand_built(_samples(tree_type, FORMAT_COUNT, "formats"), "vcf")
     paths = {fmt: WRITERS[fmt](tmp_path / f"s.{fmt}", samples) for fmt in FORMATS}
     rows = _run(list(paths.values()), tree_type)
     by_format = {fmt: _by_sample(_of(rows, path)) for fmt, path in paths.items()}
-    het = _hand_built()["het"].sample_id
     vcf_free = {
-        fmt: {s: _without_fields(row, het) for s, row in by_sample.items()}
+        fmt: {s: _as_in_a_vcf(row) for s, row in by_sample.items()}
         for fmt, by_sample in by_format.items()
     }
     assert _differences(by_format["fasta"], by_format["hsd"]) == []

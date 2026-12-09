@@ -2141,6 +2141,10 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   (e5686d4); hand-built heteroplasmy, back-off, unobserved-site (VCF `.`) and NA samples (5c727ae;
   a bare VCF `0/1` is unobserved and unreported where an IUPAC code is AMBIGUOUS_BASE); the mean
   depth summed with `math.fsum` (c71ce6e); G15 filed for tied nodes ordered by float noise.
+  Owner decision (2026-12-09) applied: a bare VCF `0/1` (no AD or readable AF) is a mixed site,
+  counted in `mixed_sites` with `HETEROPLASMY` (the 2026-12-07 split: `AMBIGUOUS_BASE` stays for
+  FASTA and HSD codes); still unscored, the same positions unobserved, so no call moves. The
+  every-format test now compares that sample too, mapping the warning name per format.
 - [ ] **M6** Refuse, don't guess _(popmix)_  
   An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
   with FASTA input, `--top-n`: H5). Audit every option against every input format.
