@@ -78,6 +78,11 @@ PYSAM_READ_ERRORS = (OSError, ValueError)
 PLACEHOLDER_SAMPLE_NAMES = frozenset({"", "sample", "sm", "unknown", "na"})
 #: Warning: the read groups name several samples; the reads of all were classified as one
 POOLED_SAMPLES = "POOLED_SAMPLES"
+#: Warning: the read groups' sample name is a file name (FILE_NAME_SUFFIXES)
+SAMPLE_NAME_IS_FILE_NAME = "SAMPLE_NAME_IS_FILE_NAME"
+#: Endings (any case) that make a read-group sample name a file name: a FASTQ or an
+#: alignment file, as 27 of 100 AADR BAMs name theirs (AL_JK_2067_S0_L005_R1_001.fastq)
+FILE_NAME_SUFFIXES = (".fastq", ".fq", ".fastq.gz", ".fq.gz", ".bam", ".sam", ".cram")
 #: Suffixes dropped from a file name to give the sample ID
 SAMPLE_SUFFIXES = (".chrM", ".MT", ".chrMT", ".mito")
 #: Base and mapping quality the adaptive-quality coverage estimate counts reads at
@@ -431,8 +436,11 @@ class BAMAdapter(InputAdapter):
             profile = AlleleProfile(
                 sample_id=_sample_id(bam_path, header), source_format=self.format_name
             )
-            if len(_read_group_samples(header)) > 1:
+            samples = _read_group_samples(header)
+            if len(samples) > 1:
                 profile.input_warnings.append(POOLED_SAMPLES)
+            if len(samples) == 1 and profile.sample_id.lower().endswith(FILE_NAME_SUFFIXES):
+                profile.input_warnings.append(SAMPLE_NAME_IS_FILE_NAME)
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
                 raise no_mtdna_contig(file_path, list(bam.references))

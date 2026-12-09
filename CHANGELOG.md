@@ -5,6 +5,12 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- BAM/CRAM: `SAMPLE_NAME_IS_FILE_NAME` warns when the read groups' sample name (`SM`) is a file name
+  (it ends in .fastq, .fq, .fastq.gz, .fq.gz, .bam, .sam or .cram, in any case). `sample_id` stays the
+  name the file gives.
+
 ### Fixed
 
 - A deletion written on both sides of the origin (`16568d 16569d 1d 2d`) is one event, placed like
