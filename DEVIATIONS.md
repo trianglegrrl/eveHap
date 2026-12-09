@@ -48,8 +48,10 @@ time on simulated data with 50-60% coverage (TASKS.md A1).
 **Effect.** All 175 rcrs disagreements in which eveHap is less specific are back-offs from
 Haplogrep 3's own call. On rsrs, 131 of the 211 disagreements are. Those counts read
 `backed_off_from` in the JSON of a rerun of eveHap at 59bfd1f on the VM (not committed), whose
-calls equal C3's for all 2,534 records on both trees; the committed C3 files keep only the
-warnings, and `BACKED_OFF` is on all 175 rcrs and 137 rsrs rows where eveHap is less specific.
+calls equal C3's for all 2,534 records on both trees. The committed C3 files keep only the
+warnings: `BACKED_OFF` is on all 175 rcrs rows where eveHap is less specific, and on 137 of the
+165 rsrs ones. The other 28 are not back-offs: eveHap's best-scoring node is the call, and the
+scores differ for reasons such as D5 and D6.
 Golden set: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543) and 10 rsrs rows.
 Two more rsrs rows back off but are put down to other entries: HG01323 backs off from Haplogrep
 3's call, which Haplogrep 3 itself drops on the same-letter tree (D5), and HG01515 backs off from
