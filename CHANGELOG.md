@@ -5,6 +5,12 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
+  `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
+  Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.
+
 ## [1.0.0] - 2026-12-09
 
 ### Results change
