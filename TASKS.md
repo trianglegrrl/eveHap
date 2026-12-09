@@ -1422,11 +1422,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Both workflows classify each sample twice to get both.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
-- [ ] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
+- [x] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
   A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, and one found by
   content) is read as the plain file is: the same calls, rows and warnings. eveHap refuses it today with how to
   decompress it (`formats.py`). Test it with every FASTA case the plain tests cover that matters (one and many
   records, rotated, reverse-complemented, fragments, masked), and the README, `--help` and the skill say so.
+  _Progress (b-gzip):_ done (4c44eec, 07ca1de). `adapters/fasta.py` `_records` opens a file whose first
+  bytes are the gzip magic with `gzip.open` in text mode (BGZF blocks are gzip members), so detection by name
+  or content, sample ids, the `input` column, fragments' note and every refusal take the plain path. The B5
+  bound holds on the decompressed text, read a piece at a time: a 20 Mb record compressed to under 1 MB is
+  refused with a peak under 16 MB. Truncated or damaged gzip data is one failed row, exit 1, naming
+  `gzip -t`. `test_fasta_gzip.py`: plain, gzip and BGZF copies of one and many records, rotated,
+  reverse-complemented, fragments, N-masked, unrelated and oversized records give the same JSON rows and
+  stderr but for the path; TSV likewise. The skill's format table is on another branch (see the report).
 ## I. Structure
 
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
