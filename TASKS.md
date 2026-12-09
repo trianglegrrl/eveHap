@@ -1702,8 +1702,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   with the filter: dmg30 0.1% (1 of 1,600; 0.9% without), long tail 0.0% (2.6% without; 1.2% with the
   read-end mask alone), clean 0.0%; wrong 0 in every deep cell. Guard (15% sister haplotype, 20x): wrong
   0 with and without, exact 50.9% -> 81.8%. Against c945ea4 every call outside the `df` cells is unchanged
-  (clean, e05, e2, dmg10, dmg30, a, b with b1_ct_bam30, c); 18 of 16,000 `df` calls change, all to exact
-  or a deeper ancestor. AADR (cf626c1): ds and other exact 36 (plain) / 38 (old filter) -> 41 of 70 by the
+  (clean, e05, e2, dmg10, dmg30, a, b with b1_ct_bam30, c); of 16,000 `df` calls 17 change (13 to exact,
+  4 to a deeper ancestor) and one call's quality rises (rcrs d_dmg30df_1x_50 H1c17 stays H1c, low to
+  medium). AADR (cf626c1): ds and other exact 36 (plain) / 38 (old filter) -> 41 of 70 by the
   diagnosis's scorer, as the prototype; the set differs by I11040 gained and I12980 lost, both from the
   read-end mask. README Real data: rcrs 38 -> 41 of 71, rsrs 36 -> 39 of 69; ss unchanged.
   _Decided (owner, 2026-12-09):_ no cap on the dropped minority in 1.1.0; a cap (e.g. drop only a minority
