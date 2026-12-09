@@ -14,7 +14,12 @@ import pytest
 
 from evehap.adapters import fasta_alignment, fasta_placement
 from evehap.adapters.fasta import FASTAAdapter
-from evehap.adapters.fasta_alignment import MAX_ALIGNED_CELLS, SPLIT_SPACING
+from evehap.adapters.fasta_alignment import (
+    FREE_ENDS,
+    MAX_ALIGNED_CELLS,
+    NO_FREE_ENDS,
+    SPLIT_SPACING,
+)
 from evehap.adapters.fasta_placement import (
     ANCHOR_LENGTH,
     COMPLETE_GENOME_SLACK,
@@ -248,3 +253,115 @@ def test_the_largest_piece_a_genome_masked_base_by_base_needs_is_under_the_cap()
     base, at the longest genome of both trees) fits."""
     longest = len(REF) + 18 + COMPLETE_GENOME_SLACK
     assert longest * len(REF) <= MAX_ALIGNED_CELLS
+
+
+# Review of F1: a cut at an anchor off the optimal path changed calls. Near a tandem
+# duplication the chain can take an anchor in the duplicated copy; the pieces then score
+# lower than the whole and read the duplication elsewhere (6991:CTTTT, not the whole's
+# 35 inserted bases). Genomes the reviewer found, as edits to rCRS (0-based).
+DUPLICATIONS = [
+    [(6990, 6990, "TGACTGGCATTGTATTAGCAAACTCATCACTCTTT")],
+    [
+        (11980, 11981, "A"),
+        (11985, 11989, "G"),
+        (11992, 11993, "T"),
+        (11998, 11998, "ACACAATGGGGCTCACTCACC"),
+    ],
+    [(12000, 12000, "CCTCTACATATTTACCACA")],
+    [(10003, 10003, "CTATTGATGAGGGTCTTACTCTTTTAGTAT"), (10017, 10047, "")],
+    [(8999, 8999, "TCATTCAACCAATAGCCCTGGCCGT"), (9008, 9009, ""), (9010, 9012, "")],
+    [(3985, 3985, "ACCTTCGCCCTATTCTTCATAGCCGA")],
+    [(7004, 7004, "GAACTCAT"), (7007, 7007, "TAGACATCGTACTA")],
+    [(2007, 2007, "ACCGAGCCT"), (2015, 2024, "")],
+]
+
+
+def _edited(edits: list[tuple[int, int, str]]) -> str:
+    sequence = REF
+    for start, end, bases in sorted(edits, reverse=True):
+        sequence = sequence[:start] + bases + sequence[end:]
+    return sequence
+
+
+@pytest.mark.parametrize("edits", DUPLICATIONS, ids=[str(e[0][0]) for e in DUPLICATIONS])
+def test_a_duplication_beside_a_cut_reads_as_the_whole_alignment(
+    monkeypatch: pytest.MonkeyPatch, edits: list[tuple[int, int, str]]
+) -> None:
+    record = _edited(edits)
+    pieces = _profile(record)
+    _whole(monkeypatch)
+    assert _profile(record) == pieces
+
+
+def _event(rng: random.Random, window: str, at: int) -> str:
+    """``window`` with a duplication, insertion or deletion (some with substitutions
+    beside it) at ``at``."""
+    kind = rng.choice(["del", "ins", "dup", "dup", "snps"])
+    size = rng.choice([1, 2, 3, 5, 9, 15, 21, 30])
+    if kind == "del":
+        edited = window[:at] + window[at + size :]
+    elif kind == "ins":
+        edited = window[:at] + "".join(rng.choice("ACGT") for _ in range(size)) + window[at:]
+    elif kind == "dup":
+        edited = window[:at] + window[at - size : at] + window[at:]
+    else:
+        edited = window[:at] + window[at + rng.choice([1, 2]) :]
+        for _ in range(2):
+            j = at + rng.randint(-12, 12)
+            edited = edited[:j] + rng.choice("ACGT") + edited[j + 1 :]
+    return edited
+
+
+def _equivalence_trials(seed: int, trials: int) -> list[tuple[int, str]]:
+    """Windows of rCRS with two events within 25 bases of a cut whose pieces align
+    otherwise than the whole: (window start, edited window)."""
+    rng = random.Random(seed)
+    aligner_for = FASTAAdapter(reference_path=REFERENCE)._get_aligner
+    real = fasta_alignment.cuts
+    failed = []
+    for _ in range(trials):
+        start = 1000 * rng.randrange(1, 14)
+        window = REF[start : start + 3200]
+        found = real(window, window[:1] + window[2:])
+        if not found:
+            continue
+        edited = window
+        for _ in range(2):
+            edited = _event(rng, edited, found[0][0] + rng.randint(-25, 25))
+        fragment = rng.random() < 0.25
+        pieces = fasta_alignment.align(aligner_for, window, edited, fragment)
+        whole_score = aligner_for(FREE_ENDS if fragment else NO_FREE_ENDS).score(window, edited)
+        if _score(*pieces, fragment) != whole_score:
+            failed.append((start, edited))
+    return failed
+
+
+def _score(aligned_ref: str, aligned_sample: str, fragment: bool) -> float:
+    """The score of an alignment under the FASTA aligner's scoring."""
+    columns = list(zip(aligned_ref.upper(), aligned_sample.upper(), strict=True))
+    if fragment:  # reference bases beyond the sample's ends are free
+        while columns and columns[0][1] == "-":
+            columns.pop(0)
+        while columns and columns[-1][1] == "-":
+            columns.pop()
+    total, gap = 0.0, ""
+    for ref_base, sample_base in columns:
+        if "-" in (ref_base, sample_base):
+            kind = "insertion" if ref_base == "-" else "deletion"
+            total += -0.5 if gap == kind else -10
+            gap = kind
+        else:
+            total += 2 if ref_base == sample_base else -1
+            gap = ""
+    return total
+
+
+def test_pieces_score_as_the_whole_beside_indels_and_duplications() -> None:
+    """Seeded windows with two events within 25 bases of a cut: the pieces' alignment
+    scores as the whole's (38 of 2,500 such windows changed a call before the fix)."""
+    assert _equivalence_trials(20261209, 300) == []
+
+
+@pytest.mark.slow
+def test_pieces_score_as_the_whole_beside_indels_and_duplications_many() -> None:
+    assert _equivalence_trials(99, 3000) == []

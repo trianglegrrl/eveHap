@@ -2,17 +2,23 @@
 
 Aligned whole, a genome took 1.7-5.7 s and about 780 MB for a 1-bp length difference:
 Biopython's aligner fills a table of the two lengths' product. The record and the
-reference share exact ANCHOR_LENGTH-base stretches that occur once in the reference
-(``fasta_placement``'s anchors); the alignment is cut in the middle of anchors at least
-SPLIT_SPACING record bases apart, and each piece is aligned with the same scoring. An
-optimal alignment runs through an exact unique 20-base match, so the pieces join into the
-alignment the whole would give: on the 70,400-sample simulation and the real FASTA
-validation sets no call changed. A record without anchors (masked base by base) is one
+reference share exact ANCHOR_LENGTH-base stretches that occur once in each; the
+alignment is cut in the middle of a long run of them on one diagonal, cuts at least
+SPLIT_SPACING record bases apart, and each piece is aligned with the same scoring.
+
+A cut is not proved to lie on an optimal alignment of the whole. Cut at any anchor, it
+did not always: near a tandem duplication the chain took an anchor in the duplicated
+copy, the pieces scored lower than the whole and read the duplication elsewhere (38 of
+2,500 windows with two events within 25 bases of a cut changed a call). Cutting only
+inside CUT_RUN anchors in a row on one diagonal, each occurring once in the record too,
+left none of those windows (nor 3,000 more) scoring otherwise than the whole, and keeps
+nearly every cut of a genome. A record without anchors (masked base by base) is one
 piece, as before. A piece larger than MAX_ALIGNED_CELLS is refused before it is aligned
 (TASKS.md B5).
 """
 
 from bisect import bisect_left
+from collections import Counter
 from functools import lru_cache
 from typing import Any, Callable, Dict, List, Tuple
 
@@ -28,6 +34,11 @@ SPLIT_SPACING = 1000
 #: masked base by base, needs at most 16,637 x 16,569 = 276 million; a record that needed
 #: more (a masked genome with 10 kb of N on each side, 2 GB) is refused
 MAX_ALIGNED_CELLS = 300_000_000
+
+#: Anchors in a row on one diagonal (CUT_RUN // 2 on each side of it, each the next base
+#: of the record and the reference) that a cut lies in the middle of: 140 bases the same.
+#: With fewer, a cut beside a tandem duplication could fall in the duplicated copy
+CUT_RUN = 121
 
 #: Which of the reference's ends are free (not penalised when left unaligned)
 NO_FREE_ENDS = "none"
@@ -86,21 +97,23 @@ def _free_ends(fragment: bool, first: bool, last: bool) -> str:
 
 def cuts(ref: str, sample: str) -> List[Tuple[int, int]]:
     """The (sample, reference) indices the alignment is cut at, in order: the middle of
-    an anchor at least SPLIT_SPACING sample bases after the last cut, taken from the
-    longest chain of anchors in order on both sequences, and only where the anchor is
-    followed by another on the same diagonal (21 or more bases in a row the same)."""
+    an anchor of the longest chain (anchors in order on both sequences) at the centre of
+    CUT_RUN chain anchors in a row on its diagonal, at least SPLIT_SPACING sample bases
+    after the last cut and before the sample's end."""
     chain = _longest_chain(_anchors(ref.upper(), sample.upper()))
-    following = set(chain)
+    linked = set(chain)
+    side = CUT_RUN // 2
     found: List[Tuple[int, int]] = []
     middle = ANCHOR_LENGTH // 2
     last = 0
     for i, r in chain:
-        if (i + 1, r + 1) not in following or i + middle - last < SPLIT_SPACING:
+        if i + middle - last < SPLIT_SPACING:
             continue
         if len(sample) - (i + middle) < SPLIT_SPACING:
             break
-        found.append((i + middle, r + middle))
-        last = i + middle
+        if all((i + t, r + t) in linked for t in range(-side, side + 1)):
+            found.append((i + middle, r + middle))
+            last = i + middle
     return found
 
 
@@ -116,14 +129,13 @@ def _unique_stretches(ref: str) -> Dict[str, int]:
 
 def _anchors(ref: str, sample: str) -> List[Tuple[int, int]]:
     """Each (sample index, reference index) of a stretch of ``sample`` that occurs once
-    in ``ref``, in sample order."""
+    in ``ref`` and once in ``sample``, in sample order."""
     index = _unique_stretches(ref)
-    found = []
-    for i in range(len(sample) - ANCHOR_LENGTH + 1):
-        r = index.get(sample[i : i + ANCHOR_LENGTH])
-        if r is not None:
-            found.append((i, r))
-    return found
+    stretches = [sample[i : i + ANCHOR_LENGTH] for i in range(len(sample) - ANCHOR_LENGTH + 1)]
+    counts = Counter(stretches)
+    return [
+        (i, index[kmer]) for i, kmer in enumerate(stretches) if kmer in index and counts[kmer] == 1
+    ]
 
 
 def _longest_chain(anchors: List[Tuple[int, int]]) -> List[Tuple[int, int]]:

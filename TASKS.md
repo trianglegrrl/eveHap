@@ -1244,6 +1244,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   fragment's first piece frees the reference's left end, its last the right). rCRS one base short: 0.13 s and 70 MB
   on the Mac (was 1.73 s and 786 MB). Pieces equal the whole alignment's profile for L3e2b1a, L0d1a and fragments
   (`test_fasta_alignment_cost.py`). A record without anchors is one piece, as before.
+  _Review fix (b-fasta, 2026-12-09):_ a cut at any anchor did not keep the optimal alignment: beside a tandem duplication
+  the chain took an anchor in the copy, the pieces scored lower and calls changed (38 of 2,500 windows with two events
+  within 25 bases of a cut; rCRS + 35 bases at 6990 read 6991:CTTTT, not the whole's insertion). A cut now lies in the
+  middle of `CUT_RUN` (121) chain anchors in a row on its diagonal, and an anchor's 20-mer must occur once in the record
+  too. Seeded windows (300 in the fast tier, 3,000 marked slow) and the reviewer's 8 genomes: the pieces score as the
+  whole. Genomes keep 14-15 of 15 cuts; rCRS one base short 0.11 s, 73 MB.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.

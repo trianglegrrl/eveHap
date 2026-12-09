@@ -175,9 +175,12 @@ NOT_THRESHOLDS = {
     "exit_codes.EXIT_BROKEN_PIPE": "an exit code",
     "output.output_path.PERMISSION_BITS": "file modes",
     "output.output_path.NEW_FILE_MODE": "file modes",
+    # Where a FASTA alignment is cut into pieces: speed and memory. Not proved never to
+    # change a result: the pieces score as the whole on the tested sets (F1)
+    "adapters.fasta_alignment.SPLIT_SPACING": "alignment pieces",
+    "adapters.fasta_alignment.CUT_RUN": "alignment pieces",
     # How much is read at a time: speed and memory, never a result
     "adapters.fasta_reading.READ_CHUNK": "chunk size",
-    "adapters.fasta_alignment.SPLIT_SPACING": "chunk size",
     "adapters.vcf.SAMPLES_PER_PASS": "chunk size",
     "output.provenance._CHUNK": "chunk size",
     "formats.SNIFF_BYTES": "format detection: how much is read to tell the format",
