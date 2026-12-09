@@ -197,3 +197,28 @@ def test_tree_insertion_after_16569_is_placed_at_1() -> None:
     polarity = make_polarity(root=R, reference=R)
     states = replay_path((parse_poly("16569.1G"),), polarity)
     assert [str(m) for m in states] == ["1.1G"]
+
+
+# --- a control-region fragment read across the origin (16024-16569 then 1-576) ---
+
+
+def _fragment(tmp_path: Path, sequence: str):
+    path = tmp_path / "f.fasta"
+    path.write_text(f">f\n{sequence}\n")
+    return FASTAAdapter(str(RCRS_FASTA)).extract_profile(str(path))
+
+
+def test_fragment_across_the_origin_reads_variants_on_both_sides(tmp_path: Path) -> None:
+    sequence = R[16023:16549] + "A" + R[16550:] + R[:9] + "C" + R[10:576]
+    profile = _fragment(tmp_path, sequence)
+    variants = sorted((p, o.major_allele) for p, o in profile.observations.items() if o.is_variant)
+    assert variants == [(10, "C"), (16550, "A")]
+
+
+def test_fragment_across_the_origin_places_a_deletion_spanning_it(tmp_path: Path) -> None:
+    """ATGG at 16567-16569 + 1 deleted: placed like its other spellings."""
+    assert _deleted(_fragment(tmp_path, R[16023:16566] + R[1:576])) == ACROSS
+
+
+def test_fragment_across_the_origin_places_an_insertion_at_it(tmp_path: Path) -> None:
+    assert _fragment(tmp_path, R[16023:] + "G" + R[:576]).insertions == {1: "G"}
