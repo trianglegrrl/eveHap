@@ -582,3 +582,25 @@ def test_an_option_whose_default_is_set_later_is_checked_against_it(name: str, w
     by the reader; their rows must give the reader's default."""
     param = next(p for p in ALL["classify"].params if p.name == name)
     assert check_default(f"classify: {name}", param, wrong) != []
+
+
+def test_every_version_in_the_skill_is_this_one() -> None:
+    """Sample outputs (install-skill, version) name the version too; a release that does
+    not update them fails here. "removed in X" is history and is left alone."""
+    stale = [
+        f"{path.name}: {m.group(0)}"
+        for path in skill_files()
+        for m in re.finditer(r"(?<!removed in )\b\d+\.\d+\.\d+\b", path.read_text("utf-8"))
+        if m.group(0) != evehap.__version__
+    ]
+    assert stale == []
+
+
+def test_install_skill_sample_output_is_what_it_prints(tmp_path: Path) -> None:
+    printed = install(tmp_path, "--dest", str(tmp_path / "evehap")).stdout.split(" to ")[0]
+    assert printed in doc("install-skill")
+
+
+def test_version_sample_output_starts_as_it_prints() -> None:
+    printed = CliRunner().invoke(main, ["version"]).output.splitlines()[0]
+    assert f"\n{printed}\n" in doc("version")
