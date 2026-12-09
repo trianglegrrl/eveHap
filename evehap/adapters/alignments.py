@@ -341,8 +341,8 @@ def open_alignments(
         fasta_md5 = _require_contig(fasta, cram_contig, path)
         if header_md5 and header_md5 != fasta_md5:
             detail = f"its header M5 is {header_md5}, {label}'s is {fasta_md5}"
-            raise _mismatch(path, label, detail, cram_contig)
-        decoding = _decoding_errors(path, label, bool(header_md5), cram_contig)
+            raise _mismatch(path, label, detail)
+        decoding = _decoding_errors(path, label, bool(header_md5))
         with _no_reference_lookup(), decoding:
             with pysam.AlignmentFile(path, "rc", reference_filename=fasta) as cram:
                 yield cram
@@ -447,15 +447,14 @@ def _readable_reads(path: str) -> int:
     return count
 
 
-def _mismatch(path: str, label: str, detail: str, contig: str) -> InputError:
-    """The error for a CRAM that ``label`` cannot decode. ``--reference`` must hold the
-    rCRS (``evehap.reference_fasta``), so a CRAM written against another sequence is
-    realigned, not decoded with that sequence."""
+def _mismatch(path: str, label: str, detail: str) -> InputError:
+    """The error for a CRAM that ``label`` cannot decode. The command line decodes every
+    CRAM with the bundled rCRS (elongated as the contig is), so a CRAM written against
+    another sequence is realigned, not decoded with that sequence."""
     return InputError(
         f"Cannot decode CRAM {path}: the reference ({label}) does not match the one the file "
         f"was written with ({detail}), or the file is damaged. eveHap reads rCRS coordinates "
-        f"only: realign it to rCRS, or give --reference a FASTA holding the rCRS as {contig} "
-        "if the file was written against one (a whole-genome FASTA such as GRCh38)."
+        "only: realign it to rCRS or to CircularMapper's elongated rCRS."
     )
 
 
@@ -472,7 +471,7 @@ def _raised_decoding(error: BaseException) -> bool:
 
 
 @contextmanager
-def _decoding_errors(path: str, label: str, header_checked: bool, contig: str) -> Iterator[None]:
+def _decoding_errors(path: str, label: str, header_checked: bool) -> Iterator[None]:
     """Raise a decoding error from pysam (an OSError, or a ValueError chained from one) as
     a ValueError naming the file. With the header's M5 checked against the decoding FASTA
     the reference is known to be right, so the file is damaged; without one it may be
@@ -486,7 +485,7 @@ def _decoding_errors(path: str, label: str, header_checked: bool, contig: str) -
             raise
         if not header_checked:
             detail = "decoding failed; the header has no M5"
-            raise _mismatch(path, label, detail, contig) from e
+            raise _mismatch(path, label, detail) from e
         raise InputError(
             f"Cannot decode CRAM {path}: the file is damaged or truncated (its header M5 "
             f"matches {label}, so the reference is right): {cause}"
@@ -517,8 +516,8 @@ def _require_contig(fasta: str, contig: str, path: str) -> str:
     if contig not in names:
         raise InputError(
             f"Cannot decode CRAM {path}: the reference {fasta} has no sequence named "
-            f"{contig!r} (it has {names[:5]}). Pass --reference with a FASTA whose rCRS "
-            f"sequence is named {contig!r}, or leave --reference out to use the bundled rCRS."
+            f"{contig!r} (it has {names[:5]}). Give reference_path a FASTA whose rCRS "
+            f"sequence is named {contig!r}, or leave it out to use the bundled rCRS."
         )
     return hashlib.md5(sequence.encode()).hexdigest()
 

@@ -200,16 +200,20 @@ class TestMismatchedReference:
         assert "does not match" in message
         assert "truncated" not in message
 
-    def test_a_mismatch_says_to_realign_or_pass_the_rcrs_under_the_contig_name(
-        self, tmp_path: Path, user_lookup: None
-    ) -> None:
-        """--reference must hold the rCRS, so the FASTA a non-rCRS CRAM was written with is
-        refused: the message must not send the user there."""
+    def test_a_mismatch_says_to_realign(self, tmp_path: Path, user_lookup: None) -> None:
+        """The command line decodes every CRAM with the bundled rCRS, and --reference is
+        deprecated: the message must not send the user to another FASTA."""
         cram = _strip_m5(_cram(tmp_path, "other", _other_sequence()))
         with pytest.raises(ValueError) as err:
             BAMAdapter().extract_profile(str(cram))
-        expected = "realign it to rCRS, or give --reference a FASTA holding the rCRS as chrM"
+        expected = "realign it to rCRS or to CircularMapper's elongated rCRS"
         assert expected in str(err.value)
+
+    def test_a_mismatch_does_not_offer_reference(self, tmp_path: Path, user_lookup: None) -> None:
+        cram = _strip_m5(_cram(tmp_path, "other", _other_sequence()))
+        with pytest.raises(ValueError) as err:
+            BAMAdapter().extract_profile(str(cram))
+        assert "--reference" not in str(err.value)
 
     @pytest.mark.parametrize("reader", READERS + ["damage"])
     def test_header_without_m5_decoded_with_rcrs(
