@@ -292,7 +292,7 @@ Example usage:
 
 ## Agent skill
 
-eveHap ships a skill for Claude Code and other agents ([skills/evehap/](skills/evehap/)):
+eveHap ships a skill for Claude Code and other agents ([evehap/skill/](evehap/skill/)):
 which command answers which question, every option with its default, how to read the
 output and its warning codes, examples and caveats, and the Python API. Its examples run
 in the test suite, and a test fails when a command or option is missing from it.
