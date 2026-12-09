@@ -245,3 +245,22 @@ def test_a_tree_deletion_across_the_origin_is_one_event_for_its_cluster() -> Non
     deleted = {(p, DELETED) for p in (16568, 16569, 1, 2)}
     clusters = tree_clusters([{*deleted, (3 + CLUSTER_REACH, "T")}], REF)
     assert any(c.first <= 3 + CLUSTER_REACH <= c.last for c in clusters)
+
+
+def test_a_tree_deletion_across_the_origin_reaches_back_to_its_5_prime_placement() -> None:
+    """``16568d 16569d 1d 2d`` may also be written 16566-16569d (GATG): its footprint
+    starts at 16566, so a state CLUSTER_REACH before it joins the cluster (TASKS.md H9).
+    The 5' piece started at the run's first position, 16568."""
+    deleted = {(p, DELETED) for p in (16568, 16569, 1, 2)}
+    before = 16566 - CLUSTER_REACH
+    clusters = tree_clusters([{*deleted, (before, "T")}], REF)
+    assert any(c.first <= before <= c.last for c in clusters)
+
+
+@pytest.mark.parametrize("deleted", [(1,), (16569,)], ids=["1d", "16569d"])
+def test_a_tree_deletion_at_the_origin_has_a_footprint_on_both_sides(deleted: tuple) -> None:
+    """16569 and 1 are both G: deleting either may be written at the other, so the
+    cluster holds both (TASKS.md H9)."""
+    clusters = tree_clusters([{(p, DELETED) for p in deleted}], REF)
+    covered = {p for c in clusters for p in range(c.first, c.last + 1)}
+    assert {16569, 1} <= covered

@@ -115,6 +115,9 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- A tree deletion at the origin is compared over every place it may be written: `16568d 16569d 1d 2d`
+  from 16566 (it may be written 16566-16569d), `1d` and `16569d` on both sides of the origin. Neither
+  bundled tree has an indel within 40 bases of the origin, so no call changes.
 - `--reference` changed calls without a word: FASTA samples were aligned to its first sequence and a
   VCF's unlisted positions read from it, whatever it was. A reference with every 50th base changed
   gave a FASTA sample 331 extra mutations, a shortened one cut its coverage, and CircularMapper's

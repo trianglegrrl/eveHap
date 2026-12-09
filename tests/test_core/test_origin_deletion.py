@@ -19,7 +19,9 @@ from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.vcf import VCFAdapter
 from evehap.core.expected import make_polarity, replay_path
 from evehap.core.indels import (
+    deletion_footprint,
     deletion_runs,
+    deletion_span,
     insertion_anchors,
     right_align_deletion,
     right_align_insertion,
@@ -74,6 +76,24 @@ class TestHsd:
 
     def test_position_1_outside_the_range_stops_it(self, tmp_path: Path) -> None:
         assert _deleted(_hsd(tmp_path, "16024-16569", "16569d")) == (LAST,)
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "span"),
+    [
+        (1, 1, (LAST, LAST + 1)),
+        (LAST, LAST, (LAST, LAST + 1)),
+        (LAST - 1, LAST + 2, (LAST - 3, LAST + 3)),
+    ],
+    ids=["1d", "16569d", "16568-16569 + 1-2"],
+)
+def test_a_deletion_span_wraps_both_ways(first: int, last: int, span: tuple) -> None:
+    """Its 5'-most placement may lie before the origin, its 3'-most after (TASKS.md H9)."""
+    assert deletion_span(first, last, R) == span
+
+
+def test_a_deletion_span_away_from_the_origin_is_its_footprint() -> None:
+    assert deletion_span(8281, 8289, R) == deletion_footprint(8281, 8289, R)
 
 
 def test_vcf_deletion_of_16569_is_placed_at_1(tmp_path: Path) -> None:

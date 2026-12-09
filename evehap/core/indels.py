@@ -108,6 +108,24 @@ def left_align_deletion(first: int, last: int, reference: str) -> Tuple[int, int
     return first, last
 
 
+def deletion_span(first: int, last: int, reference: str) -> Tuple[int, int]:
+    """The positions the deletion of ``first..last`` (``last`` past ``len(reference)`` for
+    a run across the origin, ``deletion_runs``) may be written at on the circular genome:
+    the first of its 5'-most placement to the last of its 3'-most, as (low, high) with
+    ``low`` in 1..len(reference) and ``high`` past the end where the span runs across the
+    origin. rCRS 16569 and 1 are both G: ``1d`` may be written ``16569d`` (16569, 16570),
+    and 16568-16569 + 1-2 deleted (TASKS.md H4) may be written 16566-16569d."""
+    length = len(reference)
+    low, high = first, last
+    while (
+        low > last - length + 1 and reference[(low - 2) % length] == reference[(high - 1) % length]
+    ):
+        low, high = low - 1, high - 1
+    _, right = right_align_deletion(first, last, reference)
+    turn = length if low < 1 else 0
+    return low + turn, right + turn
+
+
 def left_align_anchor(anchor: int, bases: str, reference: str) -> int:
     """The anchor of bases inserted after ``anchor`` at their 5'-most placement."""
     while anchor > 0 and reference[anchor - 1] == bases[-1]:
