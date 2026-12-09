@@ -1737,6 +1737,51 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   alone, from a `hotfix-0.1.2` branch off `v0.1.1`.
   _Decided (2026-12-07):_ 0.1.2 is published, which is the supersede this task chose (the decisions block "Made by the owner on 2026-12-07").
 
+## M. 1.1.0: practices from popmix
+
+From the owner's post on building popmix (https://xbio.ca/posts/building-popmix-ai-first) and the popmix
+repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest are the 1.1.0 backlog.
+
+- [ ] **M1** An agent skill for eveHap, kept true by tests _(owner, 2026-12-09)_  
+  As popmix's: the skill is package data (`evehap/skill/`: `SKILL.md`, which command answers which question,
+  plus one file per CLI command and `python-api.md`), `skills/evehap` links it, and `evehap install-skill
+  [--dest] [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when the skill and the program drift:
+  every command has one file and every file one command; every option is in its file with its default; examples
+  marked as run execute in the suite; `SKILL.md` states the installed version; `python-api.md` covers
+  `evehap.__all__`. Written with the superpowers writing-skills skill. Model: popmix N1-N4, L8,
+  `tests/python/test_skill.py`, `test_skill_api.py`.
+- [ ] **M2** Documentation fact-checked against the code and revised for clarity _(owner, 2026-12-09)_  
+  Every claim in README.md, pipelines/README.md and validation/results/*/README.md, every `--help` text and
+  every error message checked against the code; each wrong one fixed (a doc that describes a bug is a failing
+  test first), then the prose revised with the writing-clearly-and-concisely skill. SPEC.md stays historical;
+  released CHANGELOG entries stay as published.
+- [ ] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
+  Each place eveHap's call can differ from Haplogrep 3's by design (back-off to the supported ancestor, `NA`,
+  hotspot-only support never `high`, root shown only when seen, damage filtering, the A33 VCF rule) gets an
+  entry: what differs, why, and the test that pins it. A disagreement in validation is explained there or is a
+  bug (popmix's loop: failing test, least code, ask the oracle, fix or record).
+- [ ] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
+  A small bundled set of real sequences (1000 Genomes FASTA, public) with Haplogrep 3's calls and an
+  agreement floor per tree, run in CI, so the C3 result cannot regress unseen between validation runs.
+- [ ] **M5** Invariance checks _(popmix)_  
+  The output does not change with sample order in a multi-sample file, input file order on the command line,
+  file and sample names, or worker count; one sample written as FASTA, VCF and HSD gets one call (as far as each
+  format can carry it). Determinism under hash seeds is already G13.
+- [ ] **M6** Refuse, don't guess _(popmix)_  
+  An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
+  with FASTA input, `--top-n`: H5). Audit every option against every input format.
+- [ ] **M7** Errors that say what to do _(popmix)_  
+  Every error names the file (and line or record), what was expected, and the command or option that fixes it.
+- [ ] **M8** Withdrawn-data guard _(popmix O6)_  
+  The AADR validation uses v66.p1; a test fails if any individual withdrawn in a `.p1` release appears in the
+  repository.
+- [ ] **M9** Project instructions for agents _(popmix CLAUDE.md)_  
+  A `CLAUDE.md` (and `AGENTS.md`) with the working rules this review settled on: failing test first, done means
+  reachable from the CLI and run on real data, one expectation per assertion, ask an independent oracle, no
+  private data on the VM or in the repo, human approval for every outward step.
+- [ ] **M10** Weak assertions _(popmix)_  
+  Find and split `assert a or b` and similar assertions that pass when either half does (with K2).
+
 ## Not covered by any reviewer
 
 - Real data: 1000 Genomes, HGDP, AADR, real 23andMe/AncestryDNA exports, and any run of Haplogrep 3 itself.
