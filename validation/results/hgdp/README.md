@@ -74,7 +74,7 @@ Files: `bam.{rcrs,rsrs}.vs-haplogrep3-{vcf,fasta}.json` hold the results.
 
 - **More specific calls follow from mutations eveHap reads that the bcftools calls drop.**
   - `R0a+60.1T` where Haplogrep 3 gives `R0a` (7): an insertion eveHap reads from the reads.
-  - `B4k` and `B4+16261` where it gives `R+16189`: B4 is defined by the 9-bp deletion at 8281–8289.
+  - `B4k` and `B4+16261` where it gives `R+16189`: the 9-bp deletion at 8281–8289 defines `B4'5`, B4's parent.
 - **Less specific calls carry eveHap's warnings.** Of the 42 on rcrs, the warnings are
   `HOTSPOT_VARIANT` (42), `BACKED_OFF` (40) and `HETEROPLASMY` (25). The pattern is the one in
   `../1kg-phase3` and `../1kg-nygc`.

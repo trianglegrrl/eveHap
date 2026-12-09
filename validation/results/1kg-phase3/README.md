@@ -52,7 +52,8 @@ read the same copy with the gaps removed, upper case and LF line ends (sha256
   workers. The VCF was split by sample (`bcftools view -S`) and the FASTA by record, one share
   per worker.
 
-`run.sh` holds every command. `../../fetch.sh` downloads files and writes the manifest. The
+`run.sh` holds the commands of the first run: the downloads, Haplogrep 3 and eveHap at
+`a4a6dff`. `../rerun.sh` holds the eveHap re-run these results come from. `../../fetch.sh` downloads files and writes the manifest. The
 results JSON files record the full arguments and each `evehap classify` command. In them, `~`
 stands for the VM user's home directory.
 
@@ -94,7 +95,7 @@ for each tree, with both sets of warnings.
   for 7 of 2,534 people on rcrs and 9 on rsrs (`vcf-vs-fasta.tsv`); Haplogrep 3's differ for 5.
   Before the VCF fix it was 189. Of the 7 on rcrs, 6 VCF calls are less specific, e.g. `T2` for
   `T2b` (3 people) and `T1` for `T1a6`, and 1 is more specific (`M39b1` for `M39'70`). On rsrs,
-  5 are less specific, 3 more specific and 1 another lineage (`G2a1+16189T!` for `G2a1c2`).
+  6 are less specific (among them `G2a1+16189T!` for `G2a1c2`) and 3 more specific.
 - **The VCF on the rsrs tree is not a valid comparison.** Given this rCRS-based VCF with the RSRS
   tree, Haplogrep 3 returns `mtMRCA` for 836 of 2,534 samples. It agrees with its own FASTA call
   for only 1,454 of 2,534. eveHap's VCF and FASTA calls on rsrs agree for 2,525. eveHap's scored

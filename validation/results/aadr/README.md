@@ -44,11 +44,12 @@ Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
    - The BAM header was read remotely.
    - The contig named MT, chrM, chrMT, M, NC_012920.1 or rCRS with length 16,569 was sliced
      through the `.bai`, with no whole-BAM download.
-   - 199 were tried: 100 sliced; 66 slices, 29 `.bai` downloads and 5 headers failed. Almost all
+   - 200 were tried: 100 sliced; 66 slices, 29 `.bai` downloads and 5 headers failed. Almost all
      failures were ENA refusing connections (`Connection refused`, `retrieval of region #0
      failed`), so they bear no relation to the data.
    - The 100 are from 36 projects: 26 ds.half, 26 ds.minus, 26 ss and 22 other.
-   - Transfer was about 0.55 GB: 69 MB of slices and 478 MB of `.bai` files. The cap was 100 GB.
+   - Transfer was about 0.87 GB: 69 MB of slices and 799 MB of `.bai` files, 321 MB of them
+     for the 66 slices that failed. The cap was 100 GB.
 4. **Expected file (`expected.tsv`).** Each individual's AADR haplogroup and library type.
    eveHap names a BAM by its read groups' sample (`SM`) when they name exactly one, and by
    the file name otherwise. For 27 of the 100 that name is not the AADR Individual ID (e.g.

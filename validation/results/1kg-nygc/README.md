@@ -12,7 +12,7 @@ The reads were fetched on 2026-12-07 on the GCP VM (`popmix-fast`). eveHap was r
 reviewed harness (see `../1kg-phase3/README.md`). Each BAM set was classified once per tree,
 against Haplogrep 3. The comparison with eveHap's FASTA calls (from the `../1kg-phase3` re-run)
 re-scores those same calls with `python -m validation.rescore --expected`. The commands are in
-`../rerun.sh`. No figure changed from the first run at `a4a6dff`. Haplogrep 3.3.2 and the trees are as in
+`../rerun.sh`. No figure changed from the first run at `a4a6dff`, once that run was re-scored from mt-MRCA. Haplogrep 3.3.2 and the trees are as in
 `../1kg-phase3/README.md`: eveHap's bundled rcrs and rsrs trees and weights, byte for byte.
 
 ## Samples
