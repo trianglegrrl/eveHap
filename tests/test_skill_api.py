@@ -18,7 +18,11 @@ from pathlib import Path
 import pytest
 
 import evehap
+from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.base import SampleProfile
+from evehap.adapters.fasta import FASTAAdapter
+from evehap.adapters.hsd import HSDAdapter
+from evehap.adapters.vcf import VCFAdapter
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "evehap" / "skill"
@@ -122,6 +126,16 @@ def test_the_adapters_section_documents_sample_profile() -> None:
     assert "`SampleProfile`" in text
     missing = [f.name for f in dataclasses.fields(SampleProfile) if f"`{f.name}`" not in text]
     assert missing == []
+
+
+@pytest.mark.parametrize(
+    "adapter", [BAMAdapter, VCFAdapter, FASTAAdapter, HSDAdapter], ids=lambda a: a.__name__
+)
+def test_every_adapter_keyword_is_documented(adapter: type) -> None:
+    """A keyword the command line does not pass is still reached from Python (TASKS.md H5)."""
+    text = section("## The same call as the command line")
+    keywords = list(inspect.signature(adapter).parameters)
+    assert [k for k in keywords if f"`{k}`" not in text] == []
 
 
 def test_the_damage_filter_and_library_mismatch_are_documented() -> None:

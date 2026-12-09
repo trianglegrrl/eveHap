@@ -29,6 +29,28 @@ a one-sample file. `extract_profiles(path)` yields one `SampleProfile` per sampl
 `evehap.adapters.base`): `sample_id`; `profile`, the `AlleleProfile`, or None when the
 sample could not be read; `error`, why not; `notes`, warnings about the file for stderr.
 
+Each adapter's keywords, with their defaults; those the command line does not set are
+reached only from Python:
+
+- `BAMAdapter(reference_path=None, min_base_quality=20, min_mapping_quality=20,
+  min_depth=1, filter_read_ends=False, read_end_length=3, min_major_fraction=0.9)`.
+  `reference_path` decodes a CRAM (by default the bundled rCRS, under the CRAM's contig
+  name). Bases and reads below `min_base_quality` and `min_mapping_quality` are not counted
+  (the command line keeps Q20). `min_depth` and `min_major_fraction` are `--min-depth` and
+  `--min-major-fraction`. `filter_read_ends` drops every base within `read_end_length` of
+  either read end, whatever the base, and the indels there; `--damage-filter` drops only the
+  bases damage could have changed.
+- `VCFAdapter(reference_path, sample_id=None, mt_contig="MT", include_filtered=False)`.
+  `reference_path` must exist. `mt_contig` is the contig tried first; the other mtDNA
+  names (`chrM`, `chrMT`, ...) follow. `sample_id` and `include_filtered` are `--sample-id`
+  and `--include-filtered`.
+- `FASTAAdapter(reference_path, sequence_index=0, force_alignment=False, sample_id=None)`.
+  Sequences are aligned to the first sequence of `reference_path`. `sequence_index` is
+  the sequence `extract_profile` reads. `force_alignment` aligns a 16,569-base sequence
+  too, which is otherwise compared base by base when it differs from rCRS at few positions.
+- `HSDAdapter(sample_id=None)`: an HSD line lists its differences from rCRS within its
+  range, so no reference is read.
+
 `--damage-filter` is the BAM adapter's `damage_filter` keyword:
 `extract_profile(path, damage_filter=DamageFilter(library="single-stranded"))`, with
 `DamageFilter` from `evehap.core.damage` (`library` is `double-stranded` by default). The
