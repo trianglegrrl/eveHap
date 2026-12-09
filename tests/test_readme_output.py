@@ -83,6 +83,11 @@ def test_the_text_example_is_what_evehap_prints() -> None:
     assert _first_block(_section("Text")).strip() == _run("text").strip()
 
 
+def test_the_tsv_example_is_what_evehap_writes() -> None:
+    """The example row was a FASTA no fixture holds; it is now the fixture BAM's row."""
+    assert _first_block(_section("TSV (default)")).strip() == _run("tsv").strip()
+
+
 def test_the_json_example_is_what_evehap_writes_with_its_lists_cut() -> None:
     written = json.loads(_run("json"))[0]
     for key in ("expected_mutations", "found_mutations", "missing_mutations", "extra_mutations"):

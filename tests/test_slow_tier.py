@@ -50,3 +50,15 @@ def test_collection_marks_the_recorded_slow_tests() -> None:
     assert not _collected(slow, "-m", "not slow")
     assert _collected(fast, "-m", "not slow")
     assert not _collected(fast, "-m", "slow")
+
+
+def test_the_readme_runs_the_fast_tests_as_ci_does() -> None:
+    """The README's "fast tests only" was ``-m "not slow"``, which replaces pytest.ini's
+    ``-m`` and so runs the hour-long simulation tier."""
+    root = DURATIONS_PATH.parents[1]
+    ci = (root / ".github" / "workflows" / "ci.yml").read_text()
+    readme = (root / "README.md").read_text()
+    marks = '-m "not integration and not simulation and not slow"'
+    assert marks in ci
+    assert f"pytest tests/ -n auto --dist loadfile {marks}" in readme
+    assert 'pytest tests/ -m "not slow"' not in readme

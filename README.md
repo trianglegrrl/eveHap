@@ -10,7 +10,7 @@ data supports.
 ## Features
 
 - **Pipeline-Friendly**: Explicit file paths required - no hidden auto-downloads
-- **Offline-Ready**: Bundled `rsrs` and `rcrs` resources work without internet
+- **Offline-Ready**: the bundled `rcrs` and `rsrs` trees and the rCRS reference work without internet
 - **Multiple Input Formats**: BAM, CRAM, VCF, FASTA, HSD, and consumer genotyping files (23andMe, AncestryDNA)
 - **Kulczynski scoring** as in Haplogrep 3; with incomplete data the call backs off to the
   deepest ancestor the data supports, or `NA`
@@ -185,7 +185,7 @@ does not stop the others; `download` then names the ones that failed and exits 1
 | `rsrs` | [phylotree.org](https://www.phylotree.org/resources/RSRS.fasta) | Reconstructed Sapiens Reference Sequence |
 | `rcrs` | [phylotree.org](https://www.phylotree.org/resources/rCRS.fasta) | Revised Cambridge Reference Sequence |
 | **mitoLeaf phylotree data** | | |
-| `mitoleaf-tree` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/tree.json) | Complete phylotree in JSON format (~15MB) |
+| `mitoleaf-tree` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/tree.json), at commit 25b6076 | Complete phylotree in JSON format (~15MB) |
 | `mitoleaf-motifs` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/hgmotifs.json) | Haplogroup defining mutations |
 | `mitoleaf-representatives` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/mito_representatives.csv) | Representative sequences per haplogroup |
 
@@ -238,7 +238,7 @@ inside reads, which is the background of true variants and errors. For each of t
 positions it prints the rate, a 95% interval and the counts. It then prints a verdict:
 
 - `damage patterns suggest ANCIENT DNA`: the excess at either end is above 3% with 95% confidence.
-- `no terminal damage detected`: it is below 3% at both ends. A UDG-treated ancient library shows none either.
+- `no terminal damage detected`: it is below 3% at every end with at least 50 bases measured. A UDG-treated ancient library shows none either.
 - `too few reads, or rates too uncertain, to decide`: otherwise.
 
 It also says which library type the damage fits, from the changes only one type makes, or
@@ -332,7 +332,7 @@ print(f"Quality: {result.quality}")
 
 For the RSRS tree use `tree-rsrs.xml` and `weights-rsrs.txt`. Passing a tree without its weights, or
 leaving out `reference`, gives results that differ from `evehap classify`. The other adapters
-(`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`) are in `evehap.adapters`.
+(`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`, `MicroarrayAdapter`) are in `evehap.adapters`.
 
 ## Supported Input Formats
 
@@ -351,8 +351,9 @@ file is refused with how to convert it to an indexed BAM.
 A consumer-array export is read tab- or comma-separated, with the chromosome named `MT`, `M`,
 `chrM`, `chrMT` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included,
 except indel probes (genotype `I` or `D`), which are skipped. Its
-positions are placed on rCRS by the coordinate table that most of its bases fit: rCRS, or the
-Yoruba sequence (hg18 and hg19 chrM) that older 23andMe exports use. stderr reports the rows
+positions are placed on rCRS by the coordinate table that most of its bases fit: rCRS, the
+Yoruba sequence (hg18 and hg19 chrM) that older 23andMe exports use, or the old 23andMe build-36
+shift. stderr reports the rows
 read, used and skipped by reason, and the share of bases matching rCRS under each table.
 
 In an HSD file, a line starting with `#` is a comment and is skipped, so a sample whose id
@@ -362,7 +363,7 @@ starts with `#` is not read.
 
 ### Kulczynski Scoring
 
-Uses the Kulczynski similarity measure to score each haplogroup based on the proportion of expected mutations present in the sample.
+Each haplogroup is scored by the Kulczynski measure, as in Haplogrep 3: the mean of two weighted shares, the share of the haplogroup's expected mutations the sample shows and the share of the sample's mutations the haplogroup expects. Each mutation is weighted by the tree's weights file (rare mutations weigh more).
 
 The reported haplogroup must have an observed defining site on its own branch. When the best-scoring haplogroup's own sites were not observed (or several branches tie), the call backs off to the deepest ancestor the data supports and the row carries the warning `BACKED_OFF` (JSON: `backed_off_from`). In BAM or CRAM input, a haplogroup whose parent's own sites were none of them observed needs two observed sites of its own (one wrong base on one read is otherwise enough at low depth). Nor is a haplogroup reported below an ancestor whose own sites observed are all against it, with one of them a site the tree changes on fewer than 10 branches: the call backs off above that ancestor. With fewer than 20 informative tree positions observed, or no supported ancestor, the row is `NA` (`TOO_FEW_SITES`, `NO_SUPPORTED_NODE`). The root (mt-MRCA on the rCRS tree, mtMRCA on the RSRS tree) is reported only when each branch just below it (L0, L1'2'3'4'5'6) has two sites observed in the root's state, among the sites that branch's descendants keep (182, 146, 11914, 263 and 12720 do not count: many descendants carry them back in the root's state), and none in its own; a back-off that reaches an unconfirmed root is `NA` with `NO_SUPPORTED_NODE`, and the JSON names the root in `backed_off_to`. A confirmed root that differs from the sample at more than 33 sites per whole genome shown (more than the longest branch of the tree changes; 33 times the share shown, to the nearest whole site: 33 for a full sequence, 17 for one with half its positions called) is `NA` with `ROOT_TOO_DISTANT`: an outgroup-like sequence. A BAM or CRAM sample refused this way when the run did not use `--damage-filter`, at least 80% of whose differences from the root are C>T or G>A (the changes ancient-DNA damage makes), also carries `DAMAGE_SUSPECTED`: unfiltered damage can push a true root sample over the limit, so rerun it with `--damage-filter`. A root shown at only some of those branches' kept sites is at most "medium", with the warning `ROOT_PARTLY_SHOWN`. A call whose own sites observed are all hotspots (sites the tree changes on 20 or more branches, such as 16311C, 16189C or, on the rCRS tree, H1's 3010A) is at most "medium" too: one wrong base there moves the call to such a twig with a score near 1.
 
@@ -435,7 +436,7 @@ What this says:
   of a consumer array gives an exact call for 31% to 75% of samples.
 - At 0.1x most calls are an ancestor or NA. Do not use a 0.1x call for anything finer than a major clade.
 - The less data, the more calls are an ancestor, not a wrong haplogroup. The `quality` of an ancestor call is at most `medium`.
-- With 10% or more of the genome shown, wrong calls stay at about 1 in 800 or fewer.
+- With 10% or more of the genome shown and no changed sites, wrong calls are 0.12% or fewer (about 1 in 800); with one to three sites changed, 0.18%.
 
 Simulations assume the tree is right, the sample sits on a node of the tree, and errors are
 independent. Real samples have private variants, contamination, heteroplasmy and
@@ -506,8 +507,7 @@ What the runs show:
 - **Ancient DNA (AADR, 100 individuals).** About 60% agree with AADR, with wide intervals,
   and AADR's haplogroups are published or automatic calls, not truth. The individuals are
   grouped by the library types AADR lists for them (AADR's naming: ss single-stranded, ds
-  double-stranded, half and minus with partial or no UDG treatment): individuals listed
-  with an ss library, else with a ds.minus one, else ds.half. Some have both kinds: 4 of
+  double-stranded, half and minus with partial or no UDG treatment): individuals listed with an ss library, else with a ds.minus one, else ds.half, else other (22 individuals with no library type listed, or another type; the table's "double-stranded and other" rows hold them with ds.half and ds.minus). Some have both kinds: 4 of
   the 26 ds.minus individuals also have half-UDG libraries, and 3 of the 26 ss individuals
   also have ds.half ones. On rcrs without the filter, exact calls are 22 of 26 ss, 13 of
   26 ds.half and 10 of 25 ds.minus (intervals in `validation/results/aadr/README.md`).
@@ -537,7 +537,7 @@ list may miss one of those.
 | Value | Meaning | Option |
 |---|---|---|
 | 1 read | Reads needed to call a BAM/CRAM position | `--min-depth` |
-| 0.9 | Share of reads the commonest base needs in a BAM/CRAM (`--min-major-fraction`); below it the site is heteroplasmic and not scored. Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
+| 0.9 | Share of reads the commonest base needs in a BAM/CRAM (`--min-major-fraction`); below it the site is not called and not scored (heteroplasmic or unresolved, by the rows below). Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
 | 10% | A minor allele at this share or more is heteroplasmic (`HETEROPLASMY`) | none |
 | 10 reads and 3 reads | A read site counts as heteroplasmic (`HETEROPLASMY`, `mixed_sites`) only when at least 10 reads deep with at least 3 reads of the minor allele; a shallower mixed site is left out as `unresolved_mixed_sites` | none |
 | fewer than 10 reads | A position read by fewer is counted in `low_depth_positions` | none |
@@ -607,8 +607,8 @@ list may miss one of those.
 | 0.899 | Highest score of a call that backed off to an ancestor, a root partly shown, or a call supported only at hotspots: one printed step (0.001) below 0.9, so its quality is at most `medium` |
 | 20 branches | A call whose own branch is supported only at sites the tree changes on 20 or more branches (16311C, 16189C) is at most `medium` |
 | coverage 50%, 25%, 10% | The score is multiplied by 1.0 at 50% or more, 0.7 at 25% or more, 0.5 at 10% or more, 0.3 below |
-| coverage below 50% | `LOW_COVERAGE` |
-| depth below 10x | `LOW_DEPTH` |
+| coverage below 50% | `LOW_COVERAGE`, on a row with a call |
+| depth below 10x | `LOW_DEPTH`, on a row with a call |
 
 **`evehap damage`**
 
@@ -686,8 +686,10 @@ does not count as support for a haplogroup.
 
 ```
 input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sha256	options
-sample.fasta	J1c2f_sample	J1c2f	1.000	high	0.99988		kulczynski	rcrs	AMBIGUOUS_BASE	ok		1	0		false		called	53	53	53	0	1	1	1	0	1	1.0.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
+ERR1341839.chrM.bam	ERR1341839	L3'4'6	0.178	low	0.07731	1.20	kulczynski	rcrs	LOW_COVERAGE;LOW_DEPTH;BACKED_OFF	ok		0	8	1281	false		resolved_to_ancestor	27	2	2	0	2	1	1	0	3	1.0.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
 ```
+
+This row is `ERR1341839.chrM.bam` from the test fixtures, as are the JSON and text examples.
 
 `input` is the file as given on the command line. A file that cannot be read at all has
 one row with an empty `sample_id`, status `error` and the reason in `error`.
@@ -1001,16 +1003,18 @@ See `pipelines/README.md` for complete documentation.
 
 ## Testing
 
+Install the test tools with `pip install -e ".[dev]"`.
+
 ```bash
-# Run all tests
-pytest tests/
+# The whole suite but the integration and simulation tiers (pytest.ini leaves them out)
+pytest tests/ -n auto --dist loadfile
 
-# Run fast tests only (exclude slow benchmarks)
-pytest tests/ -m "not slow"
-
-# Run with verbose output
-pytest tests/ -v
+# The tests that are not slow, as CI runs them on every Python version
+pytest tests/ -n auto --dist loadfile -m "not integration and not simulation and not slow"
 ```
+
+A `-m` on the command line replaces the one in `pytest.ini`, so `-m "not slow"` alone also runs
+the simulation tier (`-m simulation`: 70,400 samples, about an hour on 12 workers).
 
 ## Project structure
 
