@@ -1558,7 +1558,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `:223` looked in a missing `tests/test_adapters/fixtures`) run on the fixture BAM and check what each option does
   (4f182ee). The 15 `test_fasta`/`test_vcf`/`test_damage` tests that skipped without private data run on files written
   from the tree (e430706). conftest's `phylotree_path` (`.txt` for a `.yaml`), `sample_bam_path` (a missing
-  `data/test/sample.bam`) and four unused private-data fixtures are gone; the 30 integration tests stay skipped, the
+  `data/test/sample.bam`), four unused private-data fixtures and three the integration tests shadow are gone; the 30 integration tests stay skipped, the
   reason naming the private path (c05f5a0). `isinstance`, `len > 0`, `>= 0` and `is not None` assertions with a known
   value assert it; four tests named for a coverage-based confidence adjustment the classifier does not make became one
   test of the reported coverage (2d3f613). No bug found. The fast tier's skips are now snakemake absent (5), an empty
