@@ -12,17 +12,26 @@ import time
 
 import pytest
 
-from evehap.adapters import fasta_placement
+from evehap.adapters import fasta_alignment, fasta_placement
 from evehap.adapters.fasta import FASTAAdapter
-from evehap.adapters.fasta_placement import REVERSE_COMPLEMENTED, place, reverse_complement
+from evehap.adapters.fasta_alignment import SPLIT_SPACING
+from evehap.adapters.fasta_placement import (
+    ANCHOR_LENGTH,
+    REVERSE_COMPLEMENTED,
+    place,
+    reverse_complement,
+)
 from evehap.cli import TREE_TYPES
 from evehap.core.roots import rcrs_sequence
+from tests.truth.haplotype import haplotype
 
 REF = rcrs_sequence()
 REFERENCE = str(TREE_TYPES["rcrs"]["reference"])
 #: Seconds to judge both strands of a genome masked base by base, twice (0.2-0.4 s with
 #: parasail on the VM; Biopython's aligner took 11 s)
 JUDGING_SECONDS = 3
+#: Seconds to align a genome one base short of rCRS (about 0.1 s; whole, 1.7-5.7 s)
+ALIGNING_SECONDS = 1
 
 
 def _calls(adapter: FASTAAdapter, sequence: str) -> dict[int, dict[str, float]]:
@@ -127,3 +136,87 @@ def test_a_genome_masked_base_by_base_is_judged_in_a_fraction_of_the_time() -> N
     assert place(genome, REF).warnings == ()
     assert place(reverse_complement(genome), REF).warnings == (REVERSE_COMPLEMENTED,)
     assert time.perf_counter() - start < JUDGING_SECONDS
+
+
+# F1: a genome one base short of rCRS took 1.7-5.7 s and about 780 MB to align whole.
+# It is aligned in pieces cut in the middle of exact unique 20-base matches, which join
+# into the alignment the whole gives.
+
+
+def _whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Align every record whole from now on, as before F1."""
+    monkeypatch.setattr(fasta_alignment, "cuts", lambda ref, sample: [])
+
+
+def _profile(sequence: str) -> dict[str, object]:
+    return vars(FASTAAdapter(reference_path=REFERENCE)._profile("s", sequence))
+
+
+def _largest_table(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Records the largest table (product of the two lengths) the aligner fills."""
+    largest = [0]
+    real = fasta_alignment._align_piece
+
+    def recording(aligner: object, ref: str, sample: str) -> tuple[str, str]:
+        largest[0] = max(largest[0], len(ref) * len(sample))
+        return real(aligner, ref, sample)
+
+    monkeypatch.setattr(fasta_alignment, "_align_piece", recording)
+    return largest
+
+
+def test_a_genome_one_base_short_is_aligned_in_pieces(monkeypatch: pytest.MonkeyPatch) -> None:
+    record = REF[:5000] + REF[5001:]
+    largest = _largest_table(monkeypatch)
+    start = time.perf_counter()
+    profile = _profile(record)
+    assert time.perf_counter() - start < ALIGNING_SECONDS
+    assert largest[0] < (3 * SPLIT_SPACING) ** 2
+    assert profile["observations"][5001].alleles == {"-": 1.0}
+    _whole(monkeypatch)
+    assert _profile(record) == profile
+
+
+@pytest.mark.parametrize(
+    ("tree_type", "node", "cut"),
+    [
+        ("rcrs", "L3e2b1a", None),  # 16,570 bp: dense variants, 2156.1A, 8281-8289d
+        ("rsrs", "L0d1a", None),
+        ("rcrs", "H2a2a1", (6000, 7500)),  # a fragment
+        ("rcrs", "U5a1", (15500, 500)),  # a fragment read across the origin
+    ],
+)
+def test_the_pieces_join_into_the_whole_alignment(
+    monkeypatch: pytest.MonkeyPatch, tree_type: str, node: str, cut: tuple[int, int] | None
+) -> None:
+    sequence = haplotype(tree_type, node).sequence()
+    if cut is not None:
+        first, last = cut
+        sequence = sequence[first:last] if first < last else sequence[first:] + sequence[:last]
+    pieces = _profile(sequence)
+    _whole(monkeypatch)
+    assert _profile(sequence) == pieces
+
+
+def test_a_reverse_complement_one_base_long_is_read_as_the_genome() -> None:
+    record = REF[:9000] + "A" + REF[9000:]
+    turned = _profile(reverse_complement(record))
+    assert turned["input_warnings"] == [REVERSE_COMPLEMENTED]
+    assert turned["observations"] == _profile(record)["observations"]
+
+
+def test_cuts_lie_inside_exact_matches_in_order() -> None:
+    record = REF[:5000] + REF[5001:12000] + "TTT" + REF[12000:]
+    found = fasta_alignment.cuts(REF, record)
+    assert len(found) >= 10
+    assert found == sorted(found)
+    half = ANCHOR_LENGTH // 2
+    for i, r in found:
+        assert record[i - half : i + half] == REF[r - half : r + half]
+    assert all(b[0] - a[0] >= SPLIT_SPACING for a, b in zip(found, found[1:]))
+
+
+def test_a_record_without_anchors_is_one_piece() -> None:
+    rng = random.Random(3)
+    masked = "".join(base if rng.random() < 0.5 else "N" for base in REF[:5000] + REF[5001:])
+    assert fasta_alignment.cuts(REF, masked) == []

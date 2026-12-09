@@ -1229,6 +1229,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`sw_striped_sat`, the same +1/-1/-4/-1 scoring, N 0): equal to Biopython's score on 400 random records and
   half-masked genomes, 0.16 s instead of 5.4 s per strand on the VM. A dependency on x86-64 (pip wheels exist
   only there; bioconda's `parasail-python` everywhere); elsewhere Biopython still scores.
+  _Progress (b-fasta, 2026-12-09):_ the global alignment is cut (`fasta_alignment.py`) in the middle of anchors (unique
+  20-mers of the linear reference) on the longest rising chain, at least `SPLIT_SPACING` (1,000) record bases apart and
+  only where the next anchor is on the same diagonal; each piece is aligned by Biopython with the same scoring (a
+  fragment's first piece frees the reference's left end, its last the right). rCRS one base short: 0.13 s and 70 MB
+  on the Mac (was 1.73 s and 786 MB). Pieces equal the whole alignment's profile for L3e2b1a, L0d1a and fragments
+  (`test_fasta_alignment_cost.py`). A record without anchors is one piece, as before.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.
