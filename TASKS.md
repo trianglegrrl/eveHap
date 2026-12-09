@@ -1519,7 +1519,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   RealignSAMFile writes a read across the origin as two primary records (`<name>A` at 16521 `49M11S`,
   `<name>B` at 1 `49S11M`), each with the whole sequence; the header is 16,569 bp and no read runs past
   16569; each base is aligned once, so each is counted once. (b), the elongated `--reference`, is not
-  done here. A CRAM on the elongated reference needs that FASTA to decode it.
+  done here. A CRAM on the elongated reference is not tested.
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
