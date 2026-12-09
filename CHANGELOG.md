@@ -13,6 +13,10 @@ All notable changes to eveHap are written here. The format follows
   points at a v62.0 or v66.0 1240K file, and checks that the AADR validation read v66.p1. The AADR
   selection script (`validation/results/aadr/aadr_select.py`) refuses an annotation older than
   v66.p1 and drops a withdrawn individual. No call changes.
+- Project instructions for agents (TASKS.md M9): `AGENTS.md` (setup, the test tiers, lint, the
+  working rules, how a change in calls is proven, data rules, release steps), imported by
+  `CLAUDE.md`. `tests/test_agent_instructions.py` checks that every path and command it names
+  exists and that its list of files carrying the version is the list that does.
 
 ## [1.1.0] - 2026-12-09
 

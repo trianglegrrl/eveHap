@@ -2163,10 +2163,15 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   `validation/aadr_withdrawn.py`. `tests/test_withdrawn_data.py` scans every tracked file's tokens (none found),
   forbids v62.0/v66.0 1240K paths and checks MANIFEST.tsv names v66.p1; `aadr_select.py` refuses an annotation
   before v66.p1 and drops withdrawn rows. Not regenerated here: the v62.0 annotation is on the VM only.
-- [ ] **M9** Project instructions for agents _(popmix CLAUDE.md)_  
+- [x] **M9** Project instructions for agents _(popmix CLAUDE.md)_  
   A `CLAUDE.md` (and `AGENTS.md`) with the working rules this review settled on: failing test first, done means
   reachable from the CLI and run on real data, one expectation per assertion, ask an independent oracle, no
   private data on the VM or in the repo, human approval for every outward step.
+  _Done (b-agents, 2026-12-09):_ `AGENTS.md` is canonical; `CLAUDE.md` imports it (`@AGENTS.md`). It holds
+  those rules plus setup, the four test tiers and the durations refresh, lint, row-by-row proof against the
+  simulation and validation, the data rules (the 1000 Genomes golden-set exception, M8's guard) and the
+  release steps. `tests/test_agent_instructions.py` checks its paths, `python -m` modules and pytest markers
+  exist, and that its "Files that carry the version" list equals the tracked files holding `__version__`.
 - [x] **M10** Weak assertions _(popmix)_  
   Find and split `assert a or b` and similar assertions that pass when either half does (with K2).
   _Progress (b-tests, 2026-12-09):_ done. 11 `assert a or b` became one expectation each (26631ae; four more went with the K2 rewrites); 63 tuple-packed
