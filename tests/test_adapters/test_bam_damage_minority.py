@@ -17,12 +17,13 @@ from pathlib import Path
 import pysam
 import pytest
 
-from evehap.adapters.bam import BAMAdapter
+from evehap.adapters.bam import BAMAdapter, _without_damaged_minority
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, SINGLE_STRANDED
 from evehap.core.profile import DAMAGE_MASKED_BASES, AlleleProfile
 from tests.test_adapters.test_bam_indel_alleles import _columns, _hap, _window
 from tests.test_adapters.test_bam_indel_alleles import _write as _write_region
+from tests.truth.bam_writer import _header, _trim, _write_read
 from tests.truth.haplotype import rcrs_sequence
 
 #: rCRS 975-1024: the reads' span; rCRS 999 is C and 1004 is G
@@ -136,13 +137,69 @@ def test_a_tie_drops_nothing(tmp_path: Path) -> None:
     assert _site(_profile(path, DOUBLE_STRANDED), C_SITE) == "mixed"
 
 
-def test_an_indel_regions_counts_drop_the_same_minority(tmp_path: Path) -> None:
+def _region_reads(path: Path, minority_reverse: bool) -> str:
     """A sample with 248G and 249d (rCRS 247-250 GAAT, the sample GGT; the deletion is
-    written at 248): 8 reads read 249 G, 2 read A. Counted for the indel's region, the A
-    is dropped as an aligned base's is."""
+    written at 248): MAJOR reads on alternating strands read 249 G, MINOR reads on
+    ``minority_reverse``'s strand read A."""
     plain = _window(_columns(_hap([(248, "G")], deletions=[249]), False), 242, 100)
     changed = [(pos, "A" if pos == 248 else base) for pos, base in plain]
-    path = _write_region(tmp_path / "r.bam", [plain] * MAJOR + [changed] * MINOR)
+    reads = [(plain, bool(k % 2)) for k in range(MAJOR)]
+    reads += [(changed, minority_reverse)] * MINOR
+    with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
+        for k, (window, reverse) in enumerate(reads):
+            _write_read(out, k, _trim(window), reverse)
+    pysam.index(str(path))
+    return str(path)
+
+
+@pytest.mark.parametrize("minority_reverse", [False, True], ids=["forward", "reverse"])
+def test_an_indel_regions_counts_drop_the_same_minority(
+    tmp_path: Path, minority_reverse: bool
+) -> None:
+    """Counted for the indel's region, the A over a G majority is dropped as an aligned
+    base's is: on either strand double-stranded, on reverse reads only single-stranded (a
+    forward read's A over a G is G>A in its own orientation)."""
+    path = _region_reads(tmp_path / "r.bam", minority_reverse)
     assert _site(_profile(path, None), 248) == ("-", MAJOR + MINOR)
     assert _site(_profile(path, None), 249) == "mixed"
     assert _site(_profile(path, DOUBLE_STRANDED), 249) == ("G", MAJOR)
+    single = _site(_profile(path, SINGLE_STRANDED), 249)
+    assert single == (("G", MAJOR) if minority_reverse else "mixed")
+
+
+def test_the_masked_count_includes_a_regions_dropped_bases(tmp_path: Path) -> None:
+    path = _region_reads(tmp_path / "r.bam", minority_reverse=True)
+    plain = _window(_columns(_hap([(248, "G")], deletions=[249]), False), 242, 100)
+    unchanged = _write_region(tmp_path / "u.bam", [plain] * (MAJOR + MINOR))
+    masked = _profile(path, DOUBLE_STRANDED).metadata[DAMAGE_MASKED_BASES]
+    assert masked == _profile(unchanged, DOUBLE_STRANDED).metadata[DAMAGE_MASKED_BASES] + MINOR
+
+
+@pytest.mark.parametrize(
+    ("site", "kept"),
+    [
+        ((0, 0, 0, 2, 8), (0, 0, 0, 2, 8)),  # a deletion in the lead
+        ((0, 5, 0, 1, 5), (0, 5, 0, 1, 5)),  # a deletion tied with C
+        ((0, 6, 0, 2, 5), (0, 6, 0, 0, 5)),  # C ahead of a deletion: the T is dropped
+    ],
+    ids=["deletion-leads", "deletion-ties", "base-leads"],
+)
+def test_a_deletion_in_the_lead_or_tied_drops_nothing(
+    site: tuple[int, ...], kept: tuple[int, ...]
+) -> None:
+    """Counts per allele of ALLELES (A, C, G, T, deletion), all on forward reads."""
+    result, dropped = _without_damaged_minority(site, (0,) * 5, DamageFilter())
+    assert result == kept
+    assert dropped == sum(site) - sum(kept)
+
+
+def test_a_site_below_min_depth_after_the_drop_is_uncovered(tmp_path: Path) -> None:
+    """Dropped bases do not count towards --min-depth: 8 C and 2 T at --min-depth 9 is a
+    mixed site without the filter and no site with it."""
+    path = _write(tmp_path / "s.bam", [(C_SITE, "T", False), (C_SITE, "T", True)])
+    adapter = BAMAdapter(min_depth=MAJOR + 1)
+    plain = adapter.extract_profile(path)
+    assert _site(plain, C_SITE) == "mixed"
+    filtered = adapter.extract_profile(path, damage_filter=DamageFilter())
+    assert C_SITE not in filtered.observations
+    assert C_SITE not in filtered.unobserved_positions
