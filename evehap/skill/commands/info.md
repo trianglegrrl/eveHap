@@ -14,7 +14,7 @@ evehap info [--reference PATH] INPUT_FILE
 | Option | Type | Default | Meaning |
 |--------|------|---------|---------|
 | `INPUT_FILE` | path | required | An input file in any format `classify` reads, or a PhyloTree XML (`.xml`) or mitoLeaf JSON (`.json`) tree. |
-| `--reference` | path | the bundled rCRS | Reference FASTA the input is read against. Must exist. |
+| `--reference` | path | the bundled rCRS | A FASTA whose first sequence is the rCRS; another first sequence exits 2. Must exist. A CRAM is decoded with it. Usually left out. |
 
 ## Inputs and outputs
 
@@ -48,7 +48,7 @@ Back mutations with nothing to revert: 0
 ```
 
 Exit code 1, with `Error reading file: ...` on stderr, when the file cannot be read or is
-not a tree; 2 on a usage error.
+not a tree; 2 on a usage error, among them a `--reference` that is not the rCRS.
 
 ## Examples
 

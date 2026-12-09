@@ -94,8 +94,9 @@ Options:
                                   Output format  [default: tsv]
   --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
                                   mitoLeaf JSON
-  --reference TEXT                Reference FASTA in rCRS coordinates; rcrs names the bundled rCRS
-                                  [default: rcrs]
+  --reference TEXT                Reference FASTA whose first sequence is the rCRS (else exit 2); a
+                                  CRAM is decoded with it. rcrs names the bundled rCRS  [default:
+                                  rcrs]
   --damage-filter                 BAM/CRAM only: ignore read bases within 3 of a read end that may
                                   be ancient DNA damage. In the read's own orientation that is a T
                                   at the 5' end or an A at the 3' end (double-stranded library), or
@@ -669,6 +670,13 @@ files are aligned to rCRS, and it is bundled as `rCRS.fasta`. RSRS, the Reconstr
 Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
 `--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting.
 `evehap download` fetches both sequences from phylotree.org.
+
+`--reference` (on `classify` and `info`) takes a FASTA whose first sequence is the rCRS, under
+any name and in either case; any other first sequence exits 2. It changes no call: FASTA samples
+are aligned to it and a VCF's unlisted positions read from it, the same rCRS either way. A CRAM is
+decoded with it, so it must also hold the CRAM's mtDNA contig name; without `--reference`, a CRAM
+is decoded with the bundled rCRS under its own contig name. `reference` and `reference_sha256`
+in the provenance name the file given.
 
 ## Phylogenetic trees
 

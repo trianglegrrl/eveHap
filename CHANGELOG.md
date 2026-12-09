@@ -40,6 +40,11 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- `classify --reference` and `info --reference` refuse, exit 2, a FASTA whose first sequence is not
+  the rCRS, and say to leave `--reference` out or give `--reference rcrs`. Another sequence had been
+  taken without a word, although FASTA samples are aligned to it and a VCF's unlisted positions read
+  from it: a reference with every 50th base changed gave a FASTA sample 331 extra mutations, and a
+  shortened one cut its coverage. A copy of the rCRS under any name is accepted as before.
 - `evehap classify` counted one haplogroup too many on stderr (`tree-rcrs.xml (6381 haplogroups`): the
   loader's added top node. It now gives the file's count, as `evehap info` does (6,380).
 - `classify --help` and `download --help` print each example on its own line. Click had run
