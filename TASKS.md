@@ -1590,7 +1590,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   so the sdist is the package alone (the stray test files had grown to 7). Shipping a working suite
   would mean shipping the repository's 6.9 MB `data/` and `tests/` helpers too; owner to confirm.
   Checked with a real `uv build`: sdist has no tests/, the wheel built from it has the same 52 files.
-- [ ] **L6** CI _(SR, PD, AI; reviewer-verified)_  
+- [x] **L6** CI _(SR, PD, AI; reviewer-verified)_  
   Zero recorded runs; mypy fails once dependencies are installed; coverage is uploaded from a file nothing
   writes; Ubuntu only; unpinned tools; actions pinned to tags; no `permissions:` block.
   _Progress (a-py310):_ test matrix 3.10-3.14 (9026eab): pysam 0.24.1 and biopython 1.88 publish cp313
@@ -1613,6 +1613,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   locally that way, mypy 2.4.1); ci.yml tests once on macos-latest (3.12) as well as Ubuntu 3.10-3.14, apt only on Linux; every job has a
   timeout. `tests/test_workflows.py` pins: every action by SHA, `contents: read`, no input in a `run` script, timeouts, the lint install, the macOS leg.
   actionlint 1.7.12 is clean on all three. Still open: the first run on GitHub, which nothing here can do.
+  _Progress (lead, 2026-12-09):_ first runs on GitHub, from draft PR #1. Fixes they needed: Java 21 for Nextflow
+  (139a08e); the suite in parallel (xdist, a file per worker; serially it passed 45 minutes) (e750707), with
+  every version reporting (e75f2cf); too-deep JSON that 3.14 reads (15bcd99) and a too-deep tree 3.10 and 3.11
+  could not (865c58d); Python 3.11 the minimum, 3.10 being past end of life (ccb235c); release.yml's tests in
+  parallel too (d7d423c); 90-minute test jobs, runs having taken 17 to 52 minutes (5802d98). Green on 5802d98:
+  lint, pipelines, Ubuntu 3.11-3.14, macOS 3.12 and build.
 - [ ] **L7** Tag-driven release by PyPI trusted publishing _(SR)_  
   Copy yallHap's `release.yml`: refuse a tag that disagrees with the version. The owner adds the publisher
   on pypi.org.
