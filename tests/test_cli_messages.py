@@ -68,7 +68,7 @@ def test_the_damage_filter_says_how_many_bases_it_ignored() -> None:
     assert result.exit_code == 0, result.stderr
     (row,) = json.loads(result.stdout)
     assert row["damage_masked_bases"] > 0
-    line = f"  Damage filter: {row['damage_masked_bases']:,} terminal read bases ignored"
+    line = f"  Damage filter: {row['damage_masked_bases']:,} damage-type read bases ignored"
     assert line in result.stderr.splitlines()
 
 
@@ -132,4 +132,4 @@ def test_the_damage_count_has_thousands_separators(capsys: pytest.CaptureFixture
     )
     _echo_result(result)
     lines = capsys.readouterr().err.splitlines()
-    assert "  Damage filter: 12,345 terminal read bases ignored" in lines
+    assert "  Damage filter: 12,345 damage-type read bases ignored" in lines

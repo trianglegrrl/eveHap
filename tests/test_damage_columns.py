@@ -43,7 +43,7 @@ def test_text_says_what_the_filter_masked() -> None:
         sample_id="s", haplogroup="H1", damage_filtered=True, damage_masked_bases=12345
     )
     assert (
-        "  Damage filter: 12,345 terminal read bases ignored"
+        "  Damage filter: 12,345 damage-type read bases ignored"
         in format_output([row], "text").splitlines()
     )
     unfiltered = format_output([HaplogroupResult(sample_id="s", haplogroup="H1")], "text")
