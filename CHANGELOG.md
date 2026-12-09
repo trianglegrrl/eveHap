@@ -31,6 +31,9 @@ All notable changes to eveHap are written here. The format follows
   every node.
 - Python API: `BAMAdapter(adaptive_quality=...)`, which lowered the base and mapping quality to Q10 or
   Q15 on sparse data. It was off by default and no command set it.
+- Python API: `HSDAdapter(reference_path=..., fill_reference=...)`. `fill_reference` read every position
+  as observed whatever the line's range, and nothing set it; nothing else read the reference. An HSD line
+  lists its differences from rCRS within its range. Call `HSDAdapter()` or `HSDAdapter(sample_id=...)`.
 
 ### Fixed
 

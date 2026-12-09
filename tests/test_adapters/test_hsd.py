@@ -1,5 +1,6 @@
 """Tests for evehap.adapters.hsd module."""
 
+import inspect
 from pathlib import Path
 
 import pytest
@@ -89,17 +90,9 @@ class TestHSDAdapterExtractProfile:
         """Return a small HSD file of synthetic samples (Africa01, Africa02, Asia01, Europe01)."""
         return Path(__file__).parent.parent / "fixtures" / "synthetic_samples.hsd"
 
-    @pytest.fixture
-    def reference_fasta(self, evehap_data_dir: Path) -> Path:
-        """Return reference FASTA."""
-        ref_path = evehap_data_dir / "reference" / "rCRS.fasta"
-        if not ref_path.exists():
-            pytest.skip("Reference FASTA not available")
-        return ref_path
-
-    def test_extract_profile_basic(self, haplogrep_hsd: Path, reference_fasta: Path) -> None:
+    def test_extract_profile_basic(self, haplogrep_hsd: Path) -> None:
         """Test basic profile extraction from HSD."""
-        adapter = HSDAdapter(reference_path=str(reference_fasta))
+        adapter = HSDAdapter()
 
         profile = adapter.extract_profile(str(haplogrep_hsd))
 
@@ -108,9 +101,9 @@ class TestHSDAdapterExtractProfile:
         # HSD only contains variants, so covered positions are variant positions
         assert len(profile.covered_positions) > 0
 
-    def test_extract_profile_sample_id(self, haplogrep_hsd: Path, reference_fasta: Path) -> None:
+    def test_extract_profile_sample_id(self, haplogrep_hsd: Path) -> None:
         """Test that sample ID is extracted from HSD."""
-        adapter = HSDAdapter(reference_path=str(reference_fasta))
+        adapter = HSDAdapter()
 
         profile = adapter.extract_profile(str(haplogrep_hsd))
 
@@ -118,20 +111,18 @@ class TestHSDAdapterExtractProfile:
         # The first sample in the fixture is Africa01
         assert profile.sample_id.startswith("Africa")
 
-    def test_extract_profile_specific_sample(
-        self, haplogrep_hsd: Path, reference_fasta: Path
-    ) -> None:
+    def test_extract_profile_specific_sample(self, haplogrep_hsd: Path) -> None:
         """Test extracting a specific sample by ID."""
-        adapter = HSDAdapter(reference_path=str(reference_fasta))
+        adapter = HSDAdapter()
 
         # Extract Africa01 specifically
         profile = adapter.extract_profile(str(haplogrep_hsd), sample_id="Africa01")
 
         assert profile.sample_id == "Africa01"
 
-    def test_extract_profile_variants(self, haplogrep_hsd: Path, reference_fasta: Path) -> None:
+    def test_extract_profile_variants(self, haplogrep_hsd: Path) -> None:
         """Test that variants are correctly extracted."""
-        adapter = HSDAdapter(reference_path=str(reference_fasta))
+        adapter = HSDAdapter()
 
         profile = adapter.extract_profile(str(haplogrep_hsd))
 
@@ -139,25 +130,23 @@ class TestHSDAdapterExtractProfile:
         assert isinstance(variants, list)
         assert len(variants) > 0
 
-    def test_extract_profile_file_not_found(self, reference_fasta: Path) -> None:
+    def test_extract_profile_file_not_found(self) -> None:
         """Test FileNotFoundError for missing file."""
-        adapter = HSDAdapter(reference_path=str(reference_fasta))
+        adapter = HSDAdapter()
 
         with pytest.raises(FileNotFoundError):
             adapter.extract_profile("/nonexistent/file.hsd")
 
-    def test_extract_profile_sample_not_found(
-        self, haplogrep_hsd: Path, reference_fasta: Path
-    ) -> None:
+    def test_extract_profile_sample_not_found(self, haplogrep_hsd: Path) -> None:
         """Test ValueError for non-existent sample."""
-        adapter = HSDAdapter(reference_path=str(reference_fasta))
+        adapter = HSDAdapter()
 
         with pytest.raises(ValueError, match="Sample .* not found"):
             adapter.extract_profile(str(haplogrep_hsd), sample_id="NONEXISTENT")
 
-    def test_list_samples(self, haplogrep_hsd: Path, reference_fasta: Path) -> None:
+    def test_list_samples(self, haplogrep_hsd: Path) -> None:
         """Test listing samples in HSD file."""
-        adapter = HSDAdapter(reference_path=str(reference_fasta))
+        adapter = HSDAdapter()
 
         samples = adapter.list_samples(str(haplogrep_hsd))
 
@@ -168,32 +157,6 @@ class TestHSDAdapterExtractProfile:
         assert "Asia01" in samples
 
 
-class TestHSDAdapterWithReference:
-    """Tests for HSD adapter with reference filling."""
-
-    @pytest.fixture
-    def reference_fasta(self, evehap_data_dir: Path) -> Path:
-        """Return reference FASTA."""
-        ref_path = evehap_data_dir / "reference" / "rCRS.fasta"
-        if not ref_path.exists():
-            pytest.skip("Reference FASTA not available")
-        return ref_path
-
-    def test_fill_reference(self, reference_fasta: Path, tmp_path: Path) -> None:
-        """Test filling in reference positions."""
-        # Create minimal HSD with just one variant
-        hsd_file = tmp_path / "test.hsd"
-        with open(hsd_file, "w") as f:
-            f.write("ID\tRange\tHaplogroup\tPolymorphisms\n")
-            f.write("test_sample\t1-16569\t?\t73G\n")
-
-        adapter = HSDAdapter(reference_path=str(reference_fasta), fill_reference=True)
-        profile = adapter.extract_profile(str(hsd_file))
-
-        # Should have many positions (filled from reference)
-        assert profile.coverage_fraction() > 0.95
-
-        # Position 73 should be G (variant)
-        obs = profile.observations.get(73)
-        assert obs is not None
-        assert "G" in obs.alleles
+def test_the_hsd_adapter_reads_no_reference_file() -> None:
+    """An HSD line lists differences from rCRS within its range; nothing else is read."""
+    assert list(inspect.signature(HSDAdapter).parameters) == ["sample_id"]

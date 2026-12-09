@@ -94,7 +94,7 @@ def get_adapter(
     elif format_name == "fasta":
         return FASTAAdapter(reference_path=ref_path, sample_id=sample_id)
     elif format_name == "hsd":
-        return HSDAdapter(reference_path=ref_path, sample_id=sample_id)
+        return HSDAdapter(sample_id=sample_id)
     elif format_name == "microarray":
         return MicroarrayAdapter()
     elif format_name == SAM:

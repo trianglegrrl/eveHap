@@ -303,22 +303,13 @@ class HSDAdapter(InputAdapter):
     Polymorphisms describe differences from the rCRS reference.
     """
 
-    def __init__(
-        self,
-        reference_path: Optional[str] = None,
-        fill_reference: bool = False,
-        sample_id: Optional[str] = None,
-    ) -> None:
+    def __init__(self, sample_id: Optional[str] = None) -> None:
         """Initialize HSD adapter.
 
         Args:
-            reference_path: Path to rCRS reference FASTA (required if fill_reference=True)
-            fill_reference: Whether to fill in reference positions (default: False)
             sample_id: The one sample ``extract_profiles`` reads (None: every sample), and
                 ``extract_profile``'s default (None: the first)
         """
-        self.reference_path = reference_path
-        self.fill_reference = fill_reference
         self.sample_id = sample_id
 
     def can_handle(self, file_path: str) -> bool:
@@ -381,7 +372,6 @@ class HSDAdapter(InputAdapter):
         unobserved (TASKS.md A6). With no range (empty or ``?``) only the listed
         polymorphisms are observed and the profile carries HSD_NO_RANGE. Polymorphisms that
         cannot be read or lie outside 1-16569 are skipped with HSD_SKIPPED_POLYS (B13).
-        ``fill_reference`` treats every position as observed, whatever the range.
 
         Args:
             file_path: Path to HSD file
@@ -458,8 +448,6 @@ class HSDAdapter(InputAdapter):
                 "the line has no tab-separated range column after the id: not an HSD line"
             )
         observed_range = parse_range(sample_data["range"])
-        if self.fill_reference and self.reference_path:
-            observed_range = frozenset(range(1, MTDNA_LENGTH + 1))
 
         profile = AlleleProfile(sample_id=target_id, source_format=self.format_name)
         profile.mixed_site_warning = AMBIGUOUS_BASE
@@ -630,30 +618,6 @@ class HSDAdapter(InputAdapter):
                     "haplogroup": haplogroup,
                     "polymorphisms": polymorphisms,
                 }
-
-    def _load_reference(self) -> str:
-        """Load reference sequence from FASTA.
-
-        Returns:
-            Reference sequence string
-        """
-        if not self.reference_path:
-            raise ValueError("Reference path not set")
-
-        ref_path = Path(self.reference_path)
-        if not ref_path.exists():
-            raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
-
-        # Simple FASTA parser
-        sequence_lines = []
-        with open(self.reference_path) as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith(">"):
-                    continue
-                sequence_lines.append(line)
-
-        return "".join(sequence_lines)
 
 
 def _by_stored_anchor(inserted: Dict[int, Dict[int, str]]) -> Dict[int, str]:
