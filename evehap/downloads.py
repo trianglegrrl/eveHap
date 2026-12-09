@@ -591,9 +591,12 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
         with Deadline(DOWNLOAD_DEADLINE) as deadline:
             size, remote_meta = _fetch(info, dest, deadline)
     except urllib.error.HTTPError as e:
-        # "HTTP Error 404: Not Found": the reason is the server's
+        # "HTTP Error 404: Not Found": the reason is the server's; it was reached
         click.echo(f"  ✗ Failed: {as_typed_line(str(e))}", err=True)
-        click.echo("     Check your network connection and try again.", err=True)
+        click.echo(
+            "     The server refused the file; try again later, and report it if it persists.",
+            err=True,
+        )
         return False
     except urllib.error.URLError as e:
         reason = as_typed_line(_reason(e.reason))

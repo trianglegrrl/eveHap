@@ -9,6 +9,10 @@ All notable changes to eveHap are written here. The format follows
 
 - `classify --help` and `download --help` print each example on its own line. Click had run
   the tree list and each example together with the next line.
+- Four error messages say what to do. A file whose format cannot be told names the formats
+  read and `--format`. A file given as `--format microarray` that is not one says what was
+  expected. A missing bundled file says to reinstall evehap. A download the server refuses
+  no longer says to check the network connection.
 
 ## [1.0.0] - 2026-12-09
 

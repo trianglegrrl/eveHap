@@ -118,6 +118,9 @@ TREE_INFO_ERRORS = (InputError, UnicodeDecodeError, OSError, RecursionError)
 #: What ``info`` says of a tree nested deeper than Python's recursion goes
 TOO_DEEP = "the tree is nested too deeply to read"
 
+#: Said after a bundled file that is missing
+INCOMPLETE_INSTALLATION = "The installation is incomplete: reinstall evehap."
+
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
 #: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)
 REFERENCE_ERRORS = (OSError, ValueError, IndexError)
@@ -432,7 +435,7 @@ def _tree_path(tree: Optional[str], tree_type: str) -> str:
         click.echo(
             f"Error: Bundled {tree_type} tree not found at {as_typed_line(tree_path)}", err=True
         )
-        click.echo("This may indicate a corrupted installation.", err=True)
+        click.echo(INCOMPLETE_INSTALLATION, err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return tree_path
 
@@ -452,7 +455,7 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
         click.echo(
             f"Error: Bundled reference not found at {as_typed_line(reference_path)}", err=True
         )
-        click.echo("This may indicate a corrupted installation.", err=True)
+        click.echo(INCOMPLETE_INSTALLATION, err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return reference_path
 
