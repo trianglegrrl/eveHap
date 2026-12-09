@@ -78,13 +78,13 @@ TREE_TYPES: Dict[str, Dict[str, Union[Path, str]]] = {
         # Each bundled tree's weights file is named once, in evehap.core.weights
         "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rcrs.xml"],
         "reference": _BUNDLED_RCRS,
-        "description": "rCRS-rooted phylotree (matches Haplogrep3 default)",
+        "description": "PhyloTree 17 Forensic Update, rooted at rCRS",
     },
     "rsrs": {
         "tree": DATA_DIR / "phylotree" / "tree-rsrs.xml",
         "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rsrs.xml"],
         "reference": _BUNDLED_RCRS,
-        "description": "RSRS-rooted phylotree (for ancient DNA studies)",
+        "description": "PhyloTree Build 17, rooted at RSRS",
     },
 }
 
@@ -124,52 +124,53 @@ REFERENCE_ERRORS = (OSError, ValueError, IndexError)
 
 
 #: ``evehap classify --help``, kept out of the function so that it stays short
-CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
+CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
 
-    --tree-type chooses the bundled phylotree:
+    --tree-type chooses the tree:
 
     \b
-      - rcrs (the default): rCRS-rooted tree (matches Haplogrep3, for modern DNA)
-      - rsrs: RSRS-rooted tree (for ancient DNA and population genetics studies)
-      - mitoleaf: the mitoLeaf tree, given with --tree (download it with evehap
-        download); scored without weights. A .json --tree is read as mitoleaf
-        when --tree-type is not given
+      - rcrs (default): PhyloTree 17 Forensic Update, rooted at rCRS, as in
+        Haplogrep 3
+      - rsrs: PhyloTree Build 17, rooted at RSRS
+      - mitoleaf: a mitoLeaf JSON tree given with --tree (evehap download
+        fetches it), scored without weights. A .json --tree is read as
+        mitoleaf when --tree-type is not given
 
     Examples:
 
     \b
-        # Modern DNA with the rCRS tree (the default; matches Haplogrep3)
+        # Modern DNA, the rCRS tree
         evehap classify sample.bam
 
     \b
-        # Ancient DNA with RSRS tree and damage filtering
+        # Ancient DNA, the RSRS tree, damage filtering
         evehap classify ancient.bam --tree-type rsrs --damage-filter
 
     \b
-        # VCF file with specific sample
+        # One sample of a multi-sample VCF
         evehap classify population.vcf.gz --sample-id NA12878
 
     \b
-        # Custom tree file (overrides the bundled tree; rcrs weights and reference)
+        # A custom PhyloTree XML tree, scored with the rcrs weights
         evehap classify sample.bam --tree ./custom_tree.xml
 
-    Every sample of every input has a row. A row's status is ok when the sample was
-    classified (an NA call included) and error when the input or sample could not be read
-    or classified; its error field says why. Its tree field names the tree used: rcrs,
-    rsrs, or the --tree path as given.
+    Every sample of every input gets a row. status is ok when the sample was
+    classified (an NA call counts) and error when the input or sample could not be
+    read or classified; error then says why. tree names the tree: rcrs, rsrs, or
+    the --tree path as given.
 
-    A row's score (JSON also keeps it as confidence) is in [0, 1] and is not a
-    probability: it is how well the sample matches the call (the Kulczynski similarity,
-    or for a call backed off to an ancestor the share of its own branch's observed sites
-    seen as expected), scaled down below 50% coverage. quality is read from the printed
-    score: high at 0.9 or more, medium at 0.7 or more, low below. A call backed off to an
-    ancestor, a root partly shown, or a call resting only on hotspot sites is at most
-    0.899 and medium. call_status and the path_ and branch_ counts say what the call
-    rests on. coverage is the share of the 16,569 rCRS positions the input gives a base
-    or deletion for (empty for a VCF, which does not say).
+    score (confidence in JSON) is in [0, 1] and is not a probability. It is the
+    Kulczynski similarity of the sample to the call, or, for a call backed off to an
+    ancestor, the share of the call's own branch sites seen as expected; below 50%
+    coverage it is scaled down. quality is read from the printed score: high at 0.9
+    or more, medium at 0.7 or more, low below. A backed-off call, a root partly
+    shown, or a call resting only on hotspot sites scores at most 0.899 and is never
+    high. call_status and the path_ and branch_ counts say what the call rests on.
+    coverage is the share of the 16,569 rCRS positions the input gives a base or
+    deletion for; it is empty for a VCF, which does not say.
 
-    In an HSD file a line starting with # is a
-    comment, so a sample id must not start with #.
+    In an HSD file a line starting with # is a comment, so a sample id must not
+    start with #.
 
     \b
     Exit codes:
@@ -198,14 +199,13 @@ def _validate_method(ctx: click.Context, param: click.Parameter, value: str) -> 
     DEBUG_OPTION,
     "debug",
     is_flag=True,
-    help="Print the traceback of every error (an input that cannot be read, a tree that "
-    "cannot be loaded, an unexpected error) as well as its message",
+    help="Print each error's traceback as well as its message (for a bug report)",
 )
 def main(debug: bool) -> None:
-    """eveHap - Universal mtDNA haplogroup classifier.
+    """eveHap: mtDNA haplogroup classifier.
 
-    Classify mitochondrial DNA haplogroups from various input formats
-    including BAM, VCF, FASTA, HSD, and consumer genotyping files.
+    Classifies mitochondrial DNA haplogroups from BAM, CRAM, VCF, FASTA, HSD and
+    consumer genotyping array files.
     """
 
 
@@ -216,95 +216,102 @@ def main(debug: bool) -> None:
     default=DEFAULT_TREE_TYPE,
     show_default=True,
     type=click.Choice(["rcrs", "rsrs", MITOLEAF_TREE_TYPE]),
-    help="Phylotree: rcrs (rCRS-rooted, matches Haplogrep3), rsrs (RSRS-rooted, for "
-    "ancient DNA) or mitoleaf (downloaded; needs --tree)",
+    help="Tree: rcrs (rCRS-rooted, as in Haplogrep 3), rsrs (RSRS-rooted) or mitoleaf "
+    "(a downloaded tree, given with --tree)",
 )
 @click.option(
     "--format",
     "input_format",
     default="auto",
     type=click.Choice(FORMAT_CHOICES),
-    help="Input format; auto reads a .txt, .csv or unknown extension to tell its format",
+    help="Input format. auto goes by the extension, and reads a .txt, .csv or unknown "
+    "file to tell its format  [default: auto]",
 )
 @click.option(
     "--output",
     "-o",
     type=click.Path(dir_okay=False),
     callback=check_output_path,
-    help="Output file (default: stdout); its directory must exist and be writable",
+    help="Output file; its directory must exist  [default: standard output]",
 )
 @click.option(
     "--output-format",
     default="tsv",
     type=click.Choice(["json", "tsv", "text"]),
+    show_default=True,
     help="Output format",
 )
 @click.option(
     "--tree",
     required=False,
-    help="Override phylotree file path (default: auto-select based on --tree-type)",
+    help="Tree file to use in place of the bundled one: PhyloTree XML, or mitoLeaf JSON",
 )
 @click.option(
-    "--reference", required=False, help="Override reference FASTA path (default: bundled rCRS)"
+    "--reference",
+    required=False,
+    help="Reference FASTA in rCRS coordinates; rcrs names the bundled rCRS  " "[default: rcrs]",
 )
 @click.option(
     "--damage-filter",
     is_flag=True,
     help="BAM/CRAM only: ignore read bases within 3 of a read end that may be ancient DNA "
-    "deamination, in the read's own orientation: a T at the 5' end and an A at the 3' end "
-    "(double-stranded library, the default), or a T at either end (--library-type "
-    "single-stranded). Distances from a read end count soft-clipped bases as part of "
-    "the read",
+    "damage. In the read's own orientation that is a T at the 5' end or an A at the 3' "
+    "end (double-stranded library), or a T at either end (--library-type "
+    "single-stranded). Soft-clipped bases count towards the distance",
 )
 @click.option(
     "--library-type",
     type=click.Choice(LIBRARY_TYPES),
     default=None,
-    help="With --damage-filter: double-stranded (default; T at a read's 5' end, A at its "
-    "3' end) or single-stranded (T near both ends of the read as sequenced)",
+    help="With --damage-filter: the library it assumes, double-stranded or "
+    "single-stranded  [default: double-stranded]",
 )
 @click.option(
     "--method",
     default="auto",
     callback=_validate_method,
-    help="Classification method: kulczynski (auto means the same; traversal was removed "
-    "in 1.0.0)",
+    show_default=True,
+    help="Classification method: kulczynski, or auto, which is the same",
 )
 @click.option(
     "--min-depth",
     type=click.IntRange(min=1),
     default=None,
-    help="BAM/CRAM only: reads needed to call a position (default 1)",
+    help="BAM/CRAM only: reads needed to call a position  [default: 1]",
 )
 @click.option(
     "--min-major-fraction",
     type=click.FloatRange(0.5, 1.0, min_open=True),
     default=None,
-    help="BAM/CRAM only: share of the reads the commonest base needs for a call (default "
-    "0.9). Below 1.0, one read disagreeing with all the others is also tolerated from 4 "
-    "reads up, whatever the share; at 1.0 every read must agree. A site not called (a tie, "
-    "or more discordant reads than this allows) is not scored; it is HETEROPLASMY when at "
-    "least 10 reads deep with 3 reads of the minor allele, else counted in "
-    "unresolved_mixed_sites",
+    help="BAM/CRAM only: share of the reads the commonest base needs for a call. Below "
+    "1.0, one read disagreeing with all the others is also tolerated from 4 reads up; at 1.0 every read must "
+    "agree. A site not called is not scored: it is HETEROPLASMY when 10 or more reads "
+    "deep with 3 or more minor-allele reads, else counted in unresolved_mixed_sites  "
+    "[default: 0.9]",
 )
 @click.option(
     "--top-n",
     type=click.IntRange(min=1),
     default=5,
     show_default=True,
-    help="Currently has no effect: the list of alternatives is fixed (tracked as H5)",
+    help="Has no effect yet: the list of alternatives is fixed",
 )
 @click.option(
     "--sample-id",
-    help="Classify only this sample of a multi-sample VCF, HSD or FASTA (default: every "
-    "sample, one row each, in file order); refused for BAM/CRAM and microarray input",
+    help="Classify only this sample of a multi-sample VCF, HSD or FASTA; refused for "
+    "BAM/CRAM and microarray input  [default: every sample, in file order]",
 )
 @click.option(
     "--include-filtered",
     is_flag=True,
     help="VCF: also read records whose FILTER is not PASS (skipped by default)",
 )
-@click.option("--quiet", "-q", is_flag=True, help="Suppress progress output")
+@click.option(
+    "--quiet",
+    "-q",
+    is_flag=True,
+    help="Print no progress lines (errors and warnings are still printed)",
+)
 def classify(
     input_files: tuple,
     tree_type: str,
@@ -701,11 +708,17 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
 
 @main.command()
 @click.argument("input_file", type=click.Path(exists=True))
-@click.option("--reference", type=click.Path(exists=True), help="Path to rCRS reference FASTA")
+@click.option(
+    "--reference",
+    type=click.Path(exists=True),
+    help="Reference FASTA in rCRS coordinates  [default: the bundled rCRS]",
+)
 def info(input_file: str, reference: Optional[str]) -> None:
-    """Show information about an input file.
+    """Show information about an input or tree file.
 
-    Displays format, sample count, coverage, and other metadata.
+    For an input: its format, size, sample count, and the first sample's coverage,
+    depth and variants. For a tree (.xml or .json): its haplogroups, root and polys.
+    Exits 1 if the file cannot be read.
     """
     path = Path(input_file)
     unreadable = not_a_file(input_file)
@@ -806,32 +819,33 @@ def _tree_info(path: Path, tree: Phylotree) -> None:
         click.echo(f"  {as_typed_line(haplogroup)} {as_typed_line(str(notation))}")
 
 
-@main.command()
+@main.command(short_help="Estimate ancient DNA damage from a BAM or CRAM file.")
 @click.argument("bam_file", type=click.Path(exists=True))
 @click.option(
     "--library-type",
     type=click.Choice(LIBRARY_TYPES),
     default=DOUBLE_STRANDED,
     show_default=True,
-    help="Model the rates are measured with. double-stranded: C->T at the 5' end, G->A at "
-    "the 3' end; single-stranded: C->T at both ends",
+    help="Library the rates are reported for. double-stranded: C->T at the 5' end, G->A "
+    "at the 3' end; single-stranded: C->T at both ends",
 )
 @click.option(
     "--output-format",
     type=click.Choice(["text", "json"]),
     default="text",
     show_default=True,
-    help="json: both library models, the library fit and the suggested classify options",
+    help="json also gives both library models, the library fit and the classify options "
+    "it suggests",
 )
 def damage(bam_file: str, library_type: str, output_format: str) -> None:
-    """Estimate ancient DNA damage rates from a BAM file aligned to rCRS.
+    """Estimate ancient DNA damage rates from a BAM or CRAM file aligned to rCRS.
 
     Counts C->T at the 5' end of reads and, at the 3' end, G->A (double-stranded library)
-    or C->T (single-stranded), on both strands, against the bundled rCRS sequence, and
-    subtracts the rate inside reads (true variants, errors). Also says which library type
-    the damage fits, from the substitutions only one type makes, or "cannot tell"; that
-    never changes --library-type. Exits 1 if nothing could be measured, or if BAM_FILE is
-    not a regular file (a directory, a pipe or standard input).
+    or C->T (single-stranded), on both strands, against the bundled rCRS, and subtracts
+    the rate inside reads (true variants and errors). Also says which library type the
+    damage fits, from the substitutions only one type makes, or "cannot tell"; this
+    never changes --library-type. Exits 1 if BAM_FILE cannot be read or is not a
+    regular file, or if nothing could be measured.
     """
     unreadable = not_a_file(bam_file)
     if unreadable is not None:
