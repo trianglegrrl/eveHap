@@ -123,14 +123,24 @@ def insertion_footprint(anchor: int, bases: str, reference: str) -> Tuple[int, i
     return max(left_anchor, 1), min(right_anchor + 1, len(reference))
 
 
-def deletion_runs(positions: Iterable[int]) -> Tuple[Tuple[int, int], ...]:
-    """Group deleted positions into (first, last) runs of consecutive positions."""
+def deletion_runs(
+    positions: Iterable[int], length: Optional[int] = None
+) -> Tuple[Tuple[int, int], ...]:
+    """Group deleted positions into (first, last) runs of consecutive positions.
+
+    With the genome's ``length``, a run ending at ``length`` and one starting at 1 are
+    one run across the origin (the genome is circular), last in the result as
+    ``(first, length + k)`` with ``k`` its last position after the origin;
+    ``wrap_position`` maps the positions past ``length`` back.
+    """
     runs: List[Tuple[int, int]] = []
     for position in sorted(set(positions)):
         if runs and runs[-1][1] == position - 1:
             runs[-1] = (runs[-1][0], position)
         else:
             runs.append((position, position))
+    if length is not None and len(runs) > 1 and runs[0][0] == 1 and runs[-1][1] == length:
+        runs = runs[1:-1] + [(runs[-1][0], length + runs[0][1])]
     return tuple(runs)
 
 

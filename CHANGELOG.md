@@ -5,6 +5,13 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A deletion written on both sides of the origin (`16568d 16569d 1d 2d`) is one event, placed like
+  its other spellings (`16566-16569d` is placed at `16569d 1d 2d 3d`). It was read as two events that
+  could not move, so the same deletion written two ways did not match. Neither bundled tree has a
+  deletion there.
+
 ## [1.0.0] - 2026-12-09
 
 ### Results change

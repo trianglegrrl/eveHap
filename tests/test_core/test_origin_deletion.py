@@ -18,7 +18,7 @@ from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.vcf import VCFAdapter
 from evehap.core.expected import make_polarity, replay_path
-from evehap.core.indels import right_align_deletion
+from evehap.core.indels import deletion_runs, right_align_deletion
 from evehap.core.polys import parse_poly
 from evehap.core.roots import RCRS_FASTA, rcrs_sequence
 from tests.truth.writers import VcfRecord, write_vcf
@@ -95,8 +95,8 @@ def test_tree_deletion_at_16569_is_placed_at_1() -> None:
 
 
 def test_hsd_deletions_on_both_sides_of_the_origin_stay(tmp_path: Path) -> None:
-    """16569 and 1 both deleted: two runs (runs are not joined across the origin); the
-    one at 16569 must not move onto the one at 1."""
+    """16569 and 1 both deleted: one 2-bp run across the origin, already at its 3'-most
+    placement (2 is A); 16569 must not move onto 1."""
     assert _deleted(_hsd(tmp_path, "1-16569", "16569d", "1d")) == (1, LAST)
 
 
@@ -104,3 +104,58 @@ def test_tree_deletions_on_both_sides_of_the_origin_stay() -> None:
     polarity = make_polarity(root=R, reference=R)
     states = replay_path((parse_poly("16569d"), parse_poly("1d")), polarity)
     assert sorted(m.position for m in states if m.derived == "-") == [1, LAST]
+
+
+# --- one deletion written on both sides of the origin (TASKS.md H4) ---
+#
+# Deleting GATG at 16566-16569 and deleting TGGA at 16568-16569 + 1-2 give the same
+# circular molecule (...C GATC...); its 3'-most placement is 16569 + 1-3.
+ACROSS = (1, 2, 3, LAST)
+
+
+def test_runs_meeting_at_the_origin_are_one_run() -> None:
+    assert deletion_runs([1, 2, LAST - 1, LAST, 500], LAST) == ((500, 500), (LAST - 1, LAST + 2))
+
+
+def test_runs_are_not_joined_without_the_genome_length() -> None:
+    assert deletion_runs([1, LAST]) == ((1, 1), (LAST, LAST))
+
+
+def test_a_run_of_every_position_is_not_joined() -> None:
+    assert deletion_runs(range(1, 11), 10) == ((1, 10),)
+
+
+def test_hsd_deletion_written_across_the_origin_is_placed_like_its_other_spellings(
+    tmp_path: Path,
+) -> None:
+    """``16568d 16569d 1d 2d`` stayed where it was, as two runs that cannot move."""
+    profile = _hsd(tmp_path, "1-16569", "16568d", "16569d", "1d", "2d")
+    assert _deleted(profile) == ACROSS
+
+
+def test_hsd_deletion_across_the_origin_leaves_the_reference_base_behind(
+    tmp_path: Path,
+) -> None:
+    profile = _hsd(tmp_path, "1-16569", "16568d", "16569d", "1d", "2d")
+    assert profile.get_allele(LAST - 1) == "T"
+
+
+def test_vcf_deletion_written_across_the_origin_is_placed_like_its_other_spellings(
+    tmp_path: Path,
+) -> None:
+    """ATGG at 16567-16569 + 1, written as two records (VCF pads a deletion at 1 with
+    the base after it)."""
+    records = [
+        VcfRecord(1, R[0:2], R[1], ("1",)),
+        VcfRecord(LAST - 3, R[LAST - 4 :], R[LAST - 4], ("1",)),
+    ]
+    path = write_vcf(tmp_path / "s.vcf", ("s",), records)
+    profile = VCFAdapter(str(RCRS_FASTA)).extract_profile(str(path))
+    assert _deleted(profile) == ACROSS
+
+
+def test_tree_deletion_written_across_the_origin_is_placed_like_its_other_spellings() -> None:
+    polarity = make_polarity(root=R, reference=R)
+    polys = (parse_poly(p) for p in ("16568d", "16569d", "1d", "2d"))
+    states = replay_path(tuple(polys), polarity)
+    assert tuple(sorted(m.position for m in states if m.derived == "-")) == ACROSS
