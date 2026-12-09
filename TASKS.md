@@ -1520,6 +1520,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `<name>B` at 1 `49S11M`), each with the whole sequence; the header is 16,569 bp and no read runs past
   16569; each base is aligned once, so each is counted once. (b), the elongated `--reference`, is not
   done here. A CRAM on the elongated reference is not tested.
+  _Review fixes (b-bam):_ reads wholly in the repeated 1..N, which bwa writes at mapping quality 0 with
+  their copy in `XA` (or `XT:A:R`, `X0:i:2`), are read as RealignSAMFile reads them, so 1-500 is observed
+  (f5a92b3; fixtures rebuilt with 16 more synthetic reads in and across 1-500). RealignSAMFile leaves a
+  read ending on base N at mapping quality 0 (the read at 441-500), so its output is one read shallower
+  there. Only a BAM is documented as read on the elongated rCRS (79a8695). The floor is pinned at
+  N = 9 refused, 10 read (19b833f). The damage estimate and library fit read bases past 16569 at their
+  position from 1 (bf6f775). An elongated contig of any name is found by its length (2fe9d9c).
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
