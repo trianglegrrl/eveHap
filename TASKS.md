@@ -189,6 +189,15 @@ Made by the owner on 2026-12-07, accepting the lead's recommendations unless not
 Still to be agreed with the owner at the end: the go-aheads to push, archive on Zenodo, tag, release and
 update bioconda.
 
+Made by the owner on 2026-12-09, after 1.1.0 was tagged:
+
+- **1.2.0 is gated on every open task:** trust (M3, M4, M5), features (H1, H3, H7), cleanup (E4-E7,
+  F2, I1-I5, I9, I13, K4-K6) and agents and errors (M7, M8, M9).
+- **M4's golden set bundles a small subset of the public 1000 Genomes mt FASTA** (about 100-200
+  records, with source URL and checksum) in the repository, so CI runs it offline. This is an exception
+  to the rule that no person's genotypes are committed, for open, consented 1000 Genomes data only.
+- **No cap on the `--damage-filter` minority (I14)** until users ask for one.
+
 Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and input handling B;
 (3) reference data E; (4) validation C; (5) honest reporting G; (6) structure I and performance F;
 (7) docs D, packaging L, workflows; (8) features H.
