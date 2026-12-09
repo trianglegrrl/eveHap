@@ -615,9 +615,11 @@ class BAMAdapter(InputAdapter):
         inserted, unknown = call_insertions(indels, self.min_depth, self.min_major_fraction)
         for anchor, inserted_bases in inserted.items():
             profile.add_insertion(anchor, inserted_bases)
-        in_regions = {p for low, high in indels.regions for p in range(low, high + 1)}
-        anchors = sorted(profile.covered_positions - in_regions)
         rcrs = rcrs_sequence()
+        in_regions = {  # one across the origin ends past 16569
+            (p - 1) % len(rcrs) + 1 for low, high in indels.regions for p in range(low, high + 1)
+        }
+        anchors = sorted(profile.covered_positions - in_regions)
         changed = {
             p: o.major_allele
             for p, o in profile.observations.items()

@@ -11,6 +11,11 @@ All notable changes to eveHap are written here. The format follows
   refused: it was aligned to another sequence of rCRS's length, such as a chrM rotated to start
   elsewhere, and was classified as if aligned to rCRS. Its row is now an error.
 - An insertion at the origin is written at 1: `16569.1G` is reported as `1.1G`.
+- BAM/CRAM whose reads run past 16569 (CircularMapper's): a deletion at the origin's edge (`1d`, `16569d`,
+  `16567-16569d`, or 16569 and 1 in one `D`) is called, at its 3'-most placement; its positions were
+  left unobserved. An insertion between 16569 and 1 is called; it was unknown. An indel whose
+  placements run across the origin is read from the reads aligned past the end only: reads clipped
+  there cannot tell it.
 - VCF: a record inserting bases before position 1 (`1 G TG`) is read as an insertion after 16569
   (`16569.1T`); it was dropped without a warning.
 

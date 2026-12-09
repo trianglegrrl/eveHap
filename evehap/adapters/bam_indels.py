@@ -64,7 +64,12 @@ from evehap.adapters.region_alleles import (
     RegionAllele,
     read_allele,
 )
-from evehap.core.indels import deletion_footprint, insertion_footprint, right_align_insertion
+from evehap.core.indels import (
+    deletion_span,
+    insertion_span,
+    right_align_insertion,
+    wrap_position,
+)
 from evehap.core.roots import rcrs_sequence
 
 if TYPE_CHECKING:
@@ -126,10 +131,11 @@ _INDEL_OPS = frozenset({_INS, _DEL})
 _REF_OPS = _MATCH_OPS | {_DEL, _REF_SKIP}
 _QUERY_OPS = _MATCH_OPS | {_INS, 4}  # and S
 
-#: A region, 1-based (first, last)
+#: A region, 1-based (first, last); one across the origin ends past the contig's length
+#: (16569 + k for position k)
 Region = Tuple[int, int]
-#: An indel as it changes rCRS: ("-", last position of its 3'-most placement, the bases
-#: deleted there) for a deletion; ("+", anchor of its 3'-most placement, the bases inserted there)
+#: An indel as it changes rCRS: ("-", last position of its 3'-most placement, past the
+#: contig's length if its placements run across the origin, the bases deleted there) for a deletion; ("+", anchor of its 3'-most placement, the bases inserted there)
 Event = Tuple[str, int, str]
 #: A read's view of a region: (its sequence there, which of its bases pass the base
 #: filters (None: all), its query index at the region's first position, its length;
@@ -167,7 +173,8 @@ class IndelCounts:
     per allele of ALLELES and the fewest bases to a read end per allele. ``insertions``
     holds, for each 1-based anchor where a read inserts bases, reads by inserted bases
     (``""``: none); ``filtered_anchors`` the anchors where a read's insertion was filtered.
-    ``regions`` are the regions counted, 1-based (first, last); ``segments`` the
+    ``regions`` are the regions counted, 1-based (first, last; one across the origin ends
+    past the contig's length); ``segments`` the
     0-based reference stretches the reads passing the read filters align to, each with
     the number of reads aligning to it, the part past the contig's end at 0 onwards;
     ``across`` those running past the end, not wrapped (TASKS.md H9).
@@ -193,80 +200,62 @@ def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Tuple[Ev
     of the indel's bases and, for a deletion, across a run the read shows on both sides
     of it (BWA writes one C fewer in those ten as 16189d), and one position either side.
     An indel in the part of a read aligned past the contig's end is at its position from
-    1 on (the genome is circular, TASKS.md H4); a deletion across the end is not one
-    (``straddling_deletions``)."""
+    1 on (the genome is circular, TASKS.md H4). Where its placements run across the
+    origin (16569 and 1 are both G: ``1d`` may be written ``16569d``), so does its region,
+    which only reads aligned past the end can span (TASKS.md H9)."""
     ops = read.cigartuples or []
     sequence = (read.query_sequence or "").upper()
     reference = rcrs_sequence()
+    turned = reference + reference
     ref, query = read.reference_start, 0
     for i, (op, size) in enumerate(ops):
         past_end = op == _DEL and ref >= length or op == _INS and ref > length
-        straddles = op == _DEL and ref < length < ref + size
-        if op in _INDEL_OPS and _between_bases(ops, i) and not straddles:
+        if op in _INDEL_OPS and _between_bases(ops, i):
             ref -= length if past_end else 0
             end = query + (size if op == _INS else 0)
             before = sequence[max(query - ops[i - 1][1], 0) : query]
             after = sequence[end : end + ops[i + 1][1]]
             if op == _DEL:
-                unit = reference[ref : ref + size]
-                low, high = deletion_footprint(ref + 1, ref + size, reference)
+                unit = turned[ref : ref + size]
+                low, high = deletion_span(ref + 1, ref + size, reference)
                 first, last = ref + 1, ref + size
-                event: Event = ("-", high, reference[high - size : high])
+                event: Event = ("-", high, turned[high - size : high])
             else:
                 unit = sequence[query:end]
-                low, high = insertion_footprint(ref, unit, reference)
+                low, high = insertion_span(ref, unit, reference)
                 first, last = ref, ref + 1
                 event = ("+", *right_align_insertion(ref, unit, reference))
+            turn = length if low > first else 0  # the span starts before the origin
+            first, last = first + turn, last + turn
             joined = before[-1:] if op == _DEL and before[-1:] == after[:1] else unit
             low = min(low, first - _repeated(before[::-1], unit[::-1]))
             low = min(low, first - _repeated(before[::-1], joined))
             high = max(high, last + _repeated(after, unit), last + _repeated(after, joined))
-            yield event, (max(low - 1, 1), min(high + 1, length))
+            yield event, _region(low, high, length)
             ref += length if past_end else 0
         ref += size if op in _REF_OPS else 0
         query += size if op in _QUERY_OPS else 0
 
 
-def straddling_deletions(read: pysam.AlignedSegment, length: int) -> Set[int]:
-    """The 0-based positions a deletion of the read deletes across the contig's end
-    (16569 and 1 in one ``D``), from 0 past the end: no indel region can lie across the
-    end, so where enough reads carry it (``_straddled``) they are left unobserved rather
-    than read from the reads that skip them."""
-    deleted: Set[int] = set()
-    ref = read.reference_start
-    for op, size in read.cigartuples or []:
-        if op == _DEL and ref < length < ref + size:
-            deleted.update(p % length for p in range(ref, ref + size))
-        ref += size if op in _REF_OPS else 0
-    return deleted
+def _region(low: int, high: int, length: int) -> Region:
+    """The region of an indel written from ``low`` to ``high`` (past ``length`` across
+    the origin), and one position either side: past the contig's end only if the indel
+    runs across it. ``low`` is in the frame of the indel's span (``deletion_span``,
+    ``insertion_span``), at or after 1, the same for each read of it."""
+    if high > length:
+        return low - 1, high + 1
+    return max(low - 1, 1), min(high + 1, length)
 
 
-def _straddled(carriers: Counter, segments: Counter, length: int) -> Set[int]:
-    """The positions of the deletions across the contig's end (``carriers``: reads per
-    set of 0-based positions) that enough of the reads covering them carry
-    (``_is_supported``); one carried by a read or two among many is an error in them."""
-    if not carriers:
-        return set()
-    covering = _depths(segments, length)
-    unread: Set[int] = set()
-    for positions, reads in carriers.items():
-        depth = max(covering[p] for p in positions)
-        if _is_supported(reads, max(depth, reads)):
-            unread.update(positions)
-    return unread
+def _is_across(region: Region, length: int) -> bool:
+    """Whether the region runs across the origin."""
+    return region[1] > length
 
 
-def _capped_insertions(
-    kept: Iterable[Event], regions: Dict[Event, Region], length: int
-) -> Set[int]:
-    """The anchors of insertions whose region reaches the contig's end, with 16569: the
-    region cannot run past it, so an insertion between 16569 and 1 is not in the reads'
-    view of it and would be read as none. It is unknown instead."""
-    anchors: Set[int] = set()
-    for event in kept:
-        if event[0] == "+" and regions[event][1] == length:
-            anchors.update((event[1], length))
-    return anchors
+def _across_spans(across: Optional[Counter], low: int, high: int) -> int:
+    """The reads aligned past the contig's end (``across``) covering 0-based
+    ``low..high``, positions past the end from the contig's length on."""
+    return sum(n for (a, b), n in (across or {}).items() if a <= low and b >= high)
 
 
 def _repeated(bases: str, unit: str) -> int:
@@ -325,7 +314,7 @@ def _merged(
 
 
 def _unread(
-    events: Iterable[Event], regions: Iterable[Region], dropped: List[Region]
+    events: Iterable[Event], regions: Iterable[Region], dropped: List[Region], length: int
 ) -> Tuple[Set[int], Set[int]]:
     """What the regions too wide to read (``dropped``) leave unread: the 0-based
     positions their deletions' placements disagree about (each deletion's footprint,
@@ -347,11 +336,11 @@ def _unread(
             continue
         kind, at, bases = event
         if kind == "+":
-            anchors.update(range(low, high + 1))
+            anchors.update(wrap_position(p, length) for p in range(low, high + 1))
             continue
-        first, last = deletion_footprint(at - len(bases) + 1, at, reference)
+        first, last = deletion_span(at - len(bases) + 1, at, reference)
         always = range(last - len(bases) + 1, first + len(bases))
-        positions.update(p - 1 for p in range(first, last + 1) if p not in always)
+        positions.update((p - 1) % length for p in range(first, last + 1) if p not in always)
     return positions, anchors
 
 
@@ -401,38 +390,54 @@ def _spanning(segments: Counter, length: int, regions: Sequence[Region]) -> List
     return spans
 
 
-def _spans(segments: Counter, length: int, region: Region) -> int:
-    """The reads spanning all of the region with READ_ANCHOR aligned bases each side."""
+def _spans(segments: Counter, length: int, region: Region, across: Optional[Counter] = None) -> int:
+    """The reads spanning all of the region with READ_ANCHOR aligned bases each side;
+    across the origin, of the reads aligned past the contig's end (``across``)."""
     low, high = region
+    if _is_across(region, length):
+        return _across_spans(across, low - 1 - READ_ANCHOR, high - 1 + READ_ANCHOR)
     first, last = max(low - 1 - READ_ANCHOR, 0), min(high - 1 + READ_ANCHOR, length - 1)
     return sum(n for (a, b), n in segments.items() if a <= first and b >= last)
 
 
-def _is_spanned(segments: Counter, length: int, region: Region) -> bool:
+def _is_spanned(
+    segments: Counter, length: int, region: Region, across: Optional[Counter] = None
+) -> bool:
     """Whether enough of the reads covering the region's ends span it (``_spans``) to
     be read (``_is_supported``)."""
     low, high = region
-    spans = _spans(segments, length, region)
+    spans = _spans(segments, length, region, across)
     covering = _depths(segments, length)
-    return _is_supported(spans, min(covering[low - 1], covering[high - 1]))
+    return _is_supported(spans, min(covering[low - 1], covering[(high - 1) % length]))
 
 
 def _support_depths(
-    segments: Counter, length: int, regions: Dict[Event, Region]
+    segments: Counter,
+    length: int,
+    regions: Dict[Event, Region],
+    across: Optional[Counter] = None,
 ) -> Dict[Event, int]:
     """For each indel, the reads its share is taken of (``_is_supported``): those
     spanning its region (``_spanning``); for a region wider than MAX_REGION_WIDTH, those
     covering its shallower end. No read without the indel spans such a region (one
     4977-base deletion read in 2000 would be all the reads that can tell it), and it is
     not read (``_merged``): its support only decides whether the positions its
-    placements disagree about are left unobserved (``_unread``)."""
-    narrow = [event for event, region in regions.items() if _width(region) <= MAX_REGION_WIDTH]
+    placements disagree about are left unobserved (``_unread``). A narrow region across
+    the origin is spanned only by reads aligned past the contig's end (``across``)."""
+    narrow = [
+        event
+        for event, region in regions.items()
+        if _width(region) <= MAX_REGION_WIDTH and not _is_across(region, length)
+    ]
     depths = dict(
         zip(narrow, _spanning(segments, length, [regions[e] for e in narrow]), strict=True)
     )
+    for event, (low, high) in regions.items():
+        if _width((low, high)) <= MAX_REGION_WIDTH and _is_across((low, high), length):
+            depths[event] = _across_spans(across, low - 1, high - 1)
     covering = _depths(segments, length)
     for event, (low, high) in regions.items():
-        depths.setdefault(event, min(covering[low - 1], covering[high - 1]))
+        depths.setdefault(event, min(covering[low - 1], covering[(high - 1) % length]))
     return depths
 
 
@@ -450,7 +455,6 @@ def indel_regions(
     highs: Counter = Counter()
     carried: Counter = Counter()
     segments: Counter = Counter()
-    straddled: Counter = Counter()
     across: Counter = Counter()
     for read in bam.fetch(contig):  # an elongated contig's past 16569 too
         ops = read.cigartuples
@@ -460,8 +464,6 @@ def indel_regions(
         segments.update(_wrapped(own_segments, length))
         across.update(_across(own_segments, length))
         if any(op in _INDEL_OPS for op, _ in ops):
-            straddling = straddling_deletions(read, length)
-            straddled.update([frozenset(straddling)] if straddling else [])
             own = dict(_event_regions(read, length))
             carried.update(own.keys())
             for event, region in own.items():
@@ -472,7 +474,7 @@ def indel_regions(
         regions[event] = (-low, regions[event][1])
     for event, high in _agreed(highs, carried, lambda event: first_seen[event][1]).items():
         regions[event] = (regions[event][0], high)
-    spans = _support_depths(segments, length, regions)
+    spans = _support_depths(segments, length, regions, across)
     expected = filters.expected()
     kept = [
         event for event, span in spans.items() if _is_supported(min(carried[event], span), span)
@@ -484,13 +486,11 @@ def indel_regions(
         cores[widened] = (min(low, known[0]), max(high, known[1]))
     counted, dropped = _merged(
         supported,
-        lambda region: _is_spanned(segments, length, region),
+        lambda region: _is_spanned(segments, length, region, across),
         cores.__getitem__,
-        lambda region: _spans(segments, length, region),
+        lambda region: _spans(segments, length, region, across),
     )
-    unread, unknown = _unread(kept, supported, dropped)
-    unread |= _straddled(straddled, segments, length)
-    unknown |= _capped_insertions(kept, regions, length)
+    unread, unknown = _unread(kept, supported, dropped, length)
     return counted, segments, unread, unknown, kept, across
 
 
@@ -667,8 +667,11 @@ def _read_key(
     turn: int = 0,
 ) -> Optional[ReadKey]:
     """The read's view of ``region`` if it spans it, anchored (``_query_span``), else
-    None; with ``turn`` (the contig's length), its view of the region past the end."""
-    span = _query_span(read, region[0] - 1 + turn, region[1] - 1 + turn, length + turn)
+    None; with ``turn`` (the contig's length), its view of the region past the end. A
+    region across the origin is anchored on both sides: the contig's end is not the
+    molecule's."""
+    bound = 2 * length if _is_across(region, length) else length + turn
+    span = _query_span(read, region[0] - 1 + turn, region[1] - 1 + turn, bound)
     if span is None:
         return None
     first, last = span
@@ -742,17 +745,18 @@ def _count_region(
     """Add the votes of the reads spanning ``region`` (by ``ReadKey``) to ``result``;
     ``events``: the indels seeding regions (``indel_regions``)."""
     low, high = region
+    length = len(rcrs_sequence())
     for position in range(low - 1, high):
-        result.counts[position] = [0] * len(ALLELES)
-        result.end_distances[position] = [NO_READ] * len(ALLELES)
+        result.counts[position % length] = [0] * len(ALLELES)
+        result.end_distances[position % length] = [NO_READ] * len(ALLELES)
     if not keys:
         return
     by_sequence: Counter = Counter()
     for (sequence, _, _, _), n in keys.items():
         by_sequence[sequence] += n
     major = min(by_sequence, key=lambda s: (-by_sequence[s], s))
-    reference = rcrs_sequence()[low - 1 : high]
-    spelled = _spelled(reference, low, major, events)
+    reference = (rcrs_sequence() * 2)[low - 1 : high]
+    spelled = _spelled(reference, low, major, [_unwrapped(e, region, length) for e in events])
     alleles = {s: read_allele(reference, major, s, spelled) for s in by_sequence}
     inserted = {key: _insertions(alleles[key[0]], key, low) for key in keys}
     anchors = sorted({a for votes in inserted.values() for a in votes})
@@ -801,6 +805,13 @@ def _spelled(
     return None if best is None else best[1]
 
 
+def _unwrapped(event: Event, region: Region, length: int) -> Event:
+    """The indel in the frame of the region: past the contig's length if it is placed
+    after the origin and the region runs across it."""
+    kind, at, bases = event
+    return (kind, at + length, bases) if _is_across(region, length) and at < region[0] else event
+
+
 def _placed_in(event: Event, low: int, high: int) -> bool:
     """Whether the indel's 3'-most placement is in the region ``low..high``."""
     kind, at, bases = event
@@ -847,7 +858,8 @@ def _drop_errors(result: IndelCounts, region: Region, anchors: Iterable[int]) ->
     and the pileup does not count a deleted base. A one-base error in a run (T2f's
     8281-8285, one read of 13) otherwise made the position a mixture."""
     low, high = region
-    for position in range(low - 1, high):
+    length = len(rcrs_sequence())
+    for position in (p % length for p in range(low - 1, high)):
         site = result.counts[position]
         if site[DELETION] and not _is_supported(site[DELETION], sum(site)):
             site[DELETION] = 0
@@ -870,7 +882,7 @@ def _count_bases(
     """Add ``n`` reads' bases and deletions in the region."""
     sequence, mask, first, read_length = key
     for offset, base, index in allele.shown:
-        position = low - 1 + offset
+        position = (low - 1 + offset) % len(rcrs_sequence())
         query = first + index
         if base == DELETED_BASE:
             if _near_end(query, read_length, filters):

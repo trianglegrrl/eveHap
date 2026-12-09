@@ -141,15 +141,13 @@ def test_an_insertion_past_16569_is_read_at_its_anchor_from_1(
 
 
 @pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
-def test_a_deletion_across_the_origin_in_one_read_is_not_read_as_rcrs(
-    tmp_path: Path, options: dict
-) -> None:
-    """16569 and 1 deleted inside one read: it raised IndexError. The deletion straddles
-    the contig's end, where no indel region can lie: both positions are left unobserved."""
+def test_a_deletion_across_the_origin_in_one_read_is_called(tmp_path: Path, options: dict) -> None:
+    """16569 and 1 deleted inside one read: it raised IndexError, then both positions
+    were left unobserved, no indel region lying across the contig's end (TASKS.md H9)."""
     bases = R[START : LAST - 1] + R[1:60]
     reads = [(START, [(0, 49), (2, 2), (0, 59)], bases)] * READS
     profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "x.bam", reads))
-    assert not {LAST, 1} & profile.covered_positions
+    assert _deleted(profile) == [1, LAST]
 
 
 @pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
@@ -202,25 +200,40 @@ def test_one_read_deleting_across_the_origin_is_an_error_among_many(tmp_path: Pa
     assert {LAST, 1} <= profile.covered_positions
 
 
-@pytest.mark.parametrize("base", ["T", "G"])
-def test_an_insertion_between_16569_and_1_is_not_read_as_none(tmp_path: Path, base: str) -> None:
+@pytest.mark.parametrize("base", ["T", "G", "A"])
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_an_insertion_between_16569_and_1_is_called(
+    tmp_path: Path, options: dict, base: str
+) -> None:
     """Reads aligned past the end with a base inserted after 16569: no indel region
-    reaches past the end, so the insertion cannot be read there; it is unknown, not
-    absent."""
+    reached past the end, so the insertion was unknown (TASKS.md H9)."""
     bases = R[START:] + base + R[:60]
     reads = [(START, [(0, 50), (1, 1), (0, 60)], bases)] * READS
-    profile = BAMAdapter().extract_profile(_manual(tmp_path / "e.bam", reads))
-    anchor, _ = right_align_insertion(LAST, base, R)
-    assert profile.inserted_bases(anchor) is None
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "e.bam", reads))
+    assert profile.insertions == dict([right_align_insertion(LAST, base, R)])
 
 
-def test_a_deletion_right_after_16569_is_not_read_as_rcrs(tmp_path: Path) -> None:
-    """A ``D`` at the contig's end (position 1 deleted): its region cannot wrap, so 1 is
-    left unobserved rather than read from the reads' other bases."""
-    bases = R[START:] + R[1:60]
-    reads = [(START, [(0, 50), (2, 1), (0, 59)], bases)] * READS
-    profile = BAMAdapter().extract_profile(_manual(tmp_path / "e.bam", reads))
-    assert profile.get_allele(1) is None
+# Deletions at the origin's edge, as an aligner of reads running past the end writes
+# them: (the reads' bases, CIGAR, first and last deleted); 16569 and 1 are both G
+EDGE_DELETIONS = {
+    "1d": (R[START:] + R[1:60], [(0, 50), (2, 1), (0, 59)], (1, 1)),
+    "16569d": (R[START : LAST - 1] + R[:60], [(0, 49), (2, 1), (0, 60)], (LAST, LAST)),
+    "16567-16569d": (R[START : LAST - 3] + R[:60], [(0, 47), (2, 3), (0, 60)], (LAST - 2, LAST)),
+}
+
+
+@pytest.mark.parametrize("written", EDGE_DELETIONS, ids=list(EDGE_DELETIONS))
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_a_deletion_at_the_origin_s_edge_is_called(
+    tmp_path: Path, options: dict, written: str
+) -> None:
+    """Its region stopped at the contig's end, where the reads' deletion is: no read
+    spanned it and the deleted positions came out unobserved (TASKS.md H9)."""
+    bases, cigar, deleted = EDGE_DELETIONS[written]
+    reads = [(START, cigar, bases)] * READS
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "e.bam", reads))
+    first, last = right_align_deletion(*deleted, R)
+    assert _deleted(profile) == sorted((p - 1) % LAST + 1 for p in range(first, last + 1))
 
 
 def test_reads_past_the_end_and_from_1_are_each_counted_once(tmp_path: Path) -> None:

@@ -151,6 +151,22 @@ def insertion_footprint(anchor: int, bases: str, reference: str) -> Tuple[int, i
     return max(left_anchor, 1), min(right_anchor + 1, len(reference))
 
 
+def insertion_span(anchor: int, bases: str, reference: str) -> Tuple[int, int]:
+    """The positions bases inserted after ``anchor`` may be written between on the
+    circular genome: the anchor of their 5'-most placement to the position after their
+    3'-most anchor, as (low, high) with ``low`` in 1..len(reference) and ``high`` past
+    the end where the span runs across the origin. T inserted after 16569 is (16569,
+    16570); G inserted after 1 may be written after 16568, (16568, 16571)."""
+    length = len(reference)
+    low, rotated = anchor, bases
+    while low > anchor - length and reference[(low - 1) % length] == rotated[-1]:
+        rotated, low = rotated[-1] + rotated[:-1], low - 1
+    right, _ = right_align_insertion(anchor, bases, reference)
+    right += length if right < anchor else 0
+    turn = length if low < 1 else 0
+    return low + turn, right + 1 + turn
+
+
 def deletion_runs(
     positions: Iterable[int], length: Optional[int] = None
 ) -> Tuple[Tuple[int, int], ...]:
