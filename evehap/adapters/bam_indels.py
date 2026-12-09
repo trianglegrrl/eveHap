@@ -188,6 +188,10 @@ class IndelCounts:
     filtered_anchors: Set[int] = field(default_factory=set)
     segments: Counter = field(default_factory=Counter)
     across: Counter = field(default_factory=Counter)
+    #: Anchors in regions not across the origin whose insertion may be written across it
+    #: (``_origin_anchors``): a called insertion stands there only if it cannot be
+    #: written across it (``origin_insertions``)
+    origin_anchors: Set[int] = field(default_factory=set)
 
 
 def _between_bases(ops: List[Tuple[int, int]], i: int) -> bool:
@@ -497,7 +501,6 @@ def indel_regions(
     )
     unread, unknown = _unread(kept, supported, dropped, length)
     counted = sorted(_unfolded(region, length) for region in counted)
-    unknown |= _origin_anchors(counted, length)
     return counted, segments, unread, unknown, kept, across
 
 
@@ -512,10 +515,11 @@ def _unfolded(region: Region, length: int) -> Region:
 def _origin_anchors(regions: Iterable[Region], length: int) -> Set[int]:
     """The anchors in regions not across the origin whose insertion may be written across
     it (1-4: a G after 1 may be written after 16568; 16569, before 1): a read clipped at
-    the contig's end, which ``_query_span`` takes as a molecule's, cannot tell it, so
-    they are unknown. Outside a region, reads aligned past the end spanning their window
-    tell them (``evehap.adapters.bam_insertion_evidence``); here the region's votes do
-    not say which reads those are, so they stay unknown even then (TASKS.md H9)."""
+    the contig's end, which ``_query_span`` takes as a molecule's, cannot tell such an
+    insertion, nor its absence. ``origin_insertions`` keeps only a called insertion that
+    cannot be written across the origin. Outside a region, reads aligned past the end
+    spanning their window tell them (``evehap.adapters.bam_insertion_evidence``); here
+    the region's votes do not say which reads those are, so they are not (TASKS.md H9)."""
     starts = window_starts()
     return {
         anchor
@@ -777,6 +781,7 @@ def count_indel_regions(
     """Each indel region counted from the reads that span it (see the module docstring)."""
     regions, segments, unread, unknown, events, across = indel_regions(bam, contig, length, filters)
     result = IndelCounts(regions=regions, segments=segments, across=across)
+    result.origin_anchors = _origin_anchors(regions, length)
     for position in unread:
         result.counts[position] = [0] * len(ALLELES)
         result.end_distances[position] = [NO_READ] * len(ALLELES)
@@ -984,6 +989,23 @@ def _written_as(sequence: str, indices: Tuple[int, ...]) -> range:
     while first > 0 and sequence[first - 1] == sequence[first - 1 + size]:
         first -= 1
     return range(first, last + 1)
+
+
+def origin_insertions(
+    called: Dict[int, str], origin_anchors: Iterable[int]
+) -> Tuple[Dict[int, str], Set[int]]:
+    """(the ``called`` insertions that stand, the ``origin_anchors`` now unknown): at an
+    origin anchor (``_origin_anchors``) only a called insertion that cannot be written
+    across the origin (``insertion_span``) stands; no insertion, a mixture, or one that
+    may be written across it is unknown."""
+    length = len(rcrs_sequence())
+    unknown = {
+        anchor
+        for anchor in origin_anchors
+        if anchor not in called
+        or insertion_span(anchor, called[anchor], rcrs_sequence())[1] > length
+    }
+    return {a: b for a, b in called.items() if a not in unknown}, unknown
 
 
 def call_insertions(

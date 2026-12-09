@@ -35,6 +35,7 @@ from evehap.adapters.bam_indels import (
     ReadFilters,
     call_insertions,
     count_indel_regions,
+    origin_insertions,
 )
 from evehap.adapters.bam_insertion_evidence import unspanned_anchors
 from evehap.adapters.base import InputAdapter
@@ -613,6 +614,8 @@ class BAMAdapter(InputAdapter):
             profile.add_observation(obs)
         profile.observes_insertions = True
         inserted, unknown = call_insertions(indels, self.min_depth, self.min_major_fraction)
+        inserted, at_origin = origin_insertions(inserted, indels.origin_anchors)
+        unknown = unknown | at_origin
         for anchor, inserted_bases in inserted.items():
             profile.add_insertion(anchor, inserted_bases)
         rcrs = rcrs_sequence()

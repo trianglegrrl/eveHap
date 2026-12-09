@@ -387,3 +387,16 @@ def test_a_region_after_1_read_apart_from_the_one_across_the_origin_is_read_from
         (13, 20, 27, 28), 34
     )
     assert profile.insertions == {1: "G"}
+
+
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_an_insertion_reads_from_1_show_away_from_the_origin_is_called(
+    tmp_path: Path, options: dict
+) -> None:
+    """T after 4 (GATC T ACAG) cannot be written across the origin: reads from 1 tell
+    it. Making every anchor 1-4 in such a region unknown lost it."""
+    molecule = R[:4] + "T" + R[4:80]
+    reads = [(0, [(0, 4), (1, 1), (0, 76)], molecule)] * 30
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "t.bam", reads))
+    assert profile.insertions == {4: "T"}
+    assert [profile.inserted_bases(a) for a in (1, 2, 3)] == [None] * 3
