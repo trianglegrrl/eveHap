@@ -44,7 +44,9 @@ def test_all_classified_exits_0_with_status_ok(tmp_path: Path) -> None:
     result = _run(str(_good_hsd(tmp_path)))
     assert result.exit_code == 0, result.stderr
     (row,) = json.loads(result.stdout)
-    assert (row["status"], row["error"], row["haplogroup"]) == ("ok", None, "H1")
+    assert row["status"] == "ok"
+    assert row["error"] is None
+    assert row["haplogroup"] == "H1"
 
 
 def test_a_no_call_is_classified_and_exits_0(tmp_path: Path) -> None:
@@ -54,7 +56,8 @@ def test_a_no_call_is_classified_and_exits_0(tmp_path: Path) -> None:
     result = _run(str(path))
     assert result.exit_code == 0, result.stderr
     (row,) = json.loads(result.stdout)
-    assert (row["haplogroup"], row["status"]) == ("NA", "ok")
+    assert row["haplogroup"] == "NA"
+    assert row["status"] == "ok"
 
 
 def test_partial_failure_exits_1_with_a_row_for_the_failed_input(tmp_path: Path) -> None:

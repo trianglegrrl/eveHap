@@ -195,7 +195,8 @@ def test_a_row_that_failed_is_no_call(tmp_path: Path, expected: Path) -> None:
         output,
     )
     [sample] = [s for s in results["samples"] if s["sample_id"] == "Africa01"]
-    assert (sample["status"], sample["outcome"]) == ("error", "no_call")
+    assert sample["status"] == "error"
+    assert sample["outcome"] == "no_call"
     assert sample["error"]
 
 
@@ -220,7 +221,8 @@ def test_a_call_above_the_expected_node_on_the_rcrs_spine_is_an_ancestor(
     output = tmp_path / "results.json"
     args = [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
     [sample] = _run(args, output)["samples"]
-    assert (sample["haplogroup"], sample["outcome"]) == ("R0", "ancestor")
+    assert sample["haplogroup"] == "R0"
+    assert sample["outcome"] == "ancestor"
 
 
 def test_a_sample_in_two_rows_is_refused(hsd: Path, expected: Path, tmp_path: Path) -> None:

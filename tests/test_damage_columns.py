@@ -31,9 +31,11 @@ def test_tsv_says_whether_the_filter_ran_and_what_it_masked() -> None:
     )
     masked = json.loads(json_run.stdout)[0]["damage_masked_bases"]
     assert masked > 0
-    assert (filtered["damage_filtered"], filtered["damage_masked_bases"]) == ("true", str(masked))
+    assert filtered["damage_filtered"] == "true"
+    assert filtered["damage_masked_bases"] == str(masked)
     (plain,) = _rows()
-    assert (plain["damage_filtered"], plain["damage_masked_bases"]) == ("false", "")
+    assert plain["damage_filtered"] == "false"
+    assert plain["damage_masked_bases"] == ""
 
 
 def test_text_says_what_the_filter_masked() -> None:
@@ -53,4 +55,5 @@ def test_a_failed_row_leaves_them_empty() -> None:
     fields = dict(
         zip(HaplogroupResult.tsv_header().split("\t"), failed.to_tsv_row().split("\t"), strict=True)
     )
-    assert (fields["damage_filtered"], fields["damage_masked_bases"]) == ("", "")
+    assert fields["damage_filtered"] == ""
+    assert fields["damage_masked_bases"] == ""

@@ -64,7 +64,9 @@ def test_input_with_no_observation_gives_the_na_row(tmp_path, write, warning):
     assert len(run.rows) == 1
     assert len(run.stdout.splitlines()[1].split("\t")) == TSV_COLUMN_COUNT
     row = run.rows[0]
-    assert (row.haplogroup, row.quality, row.method) == ("NA", "low", "none")
+    assert row.haplogroup == "NA"
+    assert row.quality == "low"
+    assert row.method == "none"
     assert float(row.score) == 0.0
     assert row.warnings == warning
 
@@ -81,6 +83,8 @@ def test_nothing_scored_is_the_na_row_not_unknown(method):
     profile = AlleleProfile("s", "FASTA")
     profile.add_observation(AlleleObservation(UNINFORMATIVE_POSITION, "C", {"C": 1.0}))
     result = Classifier(Phylotree(), method=method).classify(profile)
-    assert (result.haplogroup, result.method, result.confidence) == ("NA", "none", 0.0)
+    assert result.haplogroup == "NA"
+    assert result.method == "none"
+    assert result.confidence == 0.0
     assert result.warnings == ["NO_MATCH"]
     assert "NO_MATCH" in QC_WARNINGS

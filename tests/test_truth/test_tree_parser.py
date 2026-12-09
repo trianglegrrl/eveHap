@@ -75,13 +75,11 @@ def test_poly_counts_by_kind(tree_type):
 )
 def test_parse_poly_notations(text, kind, start, end, allele, bangs):
     poly = parse_poly(text)
-    assert (poly.kind, poly.start, poly.end, poly.allele, poly.bangs) == (
-        kind,
-        start,
-        end,
-        allele,
-        bangs,
-    )
+    assert poly.kind == kind
+    assert poly.start == start
+    assert poly.end == end
+    assert poly.allele == allele
+    assert poly.bangs == bangs
 
 
 @pytest.mark.parametrize("text", ["", "A73G", "73g", "73G?", "8281-d", "315.C"])
@@ -93,7 +91,10 @@ def test_unknown_notation_raises(text):
 @pytest.mark.parametrize("tree_type", TREE_TYPES)
 def test_rcrs_node_replays_to_rcrs(tree_type):
     hap = haplotype(tree_type, RCRS_NODE_IN_RSRS)
-    assert (hap.substitutions, hap.deletions, hap.insertions, hap.unresolved) == ((), (), (), ())
+    assert hap.substitutions == ()
+    assert hap.deletions == ()
+    assert hap.insertions == ()
+    assert hap.unresolved == ()
     assert hap.sequence() == rcrs_sequence()
 
 
@@ -101,7 +102,10 @@ def test_rsrs_root_differs_from_rcrs_at_49_positions():
     root = derive_rsrs_root()
     diffs = {i + 1: b for i, (a, b) in enumerate(zip(rcrs_sequence(), root, strict=True)) if a != b}
     assert len(diffs) == 49
-    assert (diffs[73], diffs[263], diffs[825], diffs[16311]) == ("G", "G", "A", "C")
+    assert diffs[73] == "G"
+    assert diffs[263] == "G"
+    assert diffs[825] == "A"
+    assert diffs[16311] == "C"
 
 
 def test_both_back_mutation_conventions_replay():
@@ -115,4 +119,5 @@ def test_both_back_mutation_conventions_replay():
 def test_trees_agree_on_shared_backbone_haplotypes():
     for node in ("L0", "L3", "M", "N", "R", "H", "B4", "J1c2"):
         rcrs, rsrs = haplotype("rcrs", node), haplotype("rsrs", node)
-        assert (rcrs.substitutions, rcrs.deletions) == (rsrs.substitutions, rsrs.deletions), node
+        assert rcrs.substitutions == rsrs.substitutions, node
+        assert rcrs.deletions == rsrs.deletions, node

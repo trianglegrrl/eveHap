@@ -248,7 +248,8 @@ class TestClassifier:
 
         # Two informative sites are below the floor (TASKS.md A1); traversal, which this
         # test used, was removed (A5)
-        assert (result.haplogroup, result.method) == ("NA", "none")
+        assert result.haplogroup == "NA"
+        assert result.method == "none"
         assert result.warnings == ["TOO_FEW_SITES"]
 
     def test_classify_auto_method(self, loaded_phylotree: Phylotree) -> None:

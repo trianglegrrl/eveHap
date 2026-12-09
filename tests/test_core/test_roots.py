@@ -24,12 +24,10 @@ def test_rsrs_root_differs_from_rcrs_at_the_known_positions():
     assert len(root) == len(rcrs)
     differences = {i + 1: b for i, (a, b) in enumerate(zip(rcrs, root, strict=True)) if a != b}
     assert len(differences) == RSRS_RCRS_DIFFERENCES
-    assert (differences[73], differences[263], differences[825], differences[16311]) == (
-        "G",
-        "G",
-        "A",
-        "C",
-    )
+    assert differences[73] == "G"
+    assert differences[263] == "G"
+    assert differences[825] == "A"
+    assert differences[16311] == "C"
 
 
 def test_rsrs_tree_replays_to_rcrs_at_h2a2a1():

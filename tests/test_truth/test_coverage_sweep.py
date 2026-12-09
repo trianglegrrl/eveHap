@@ -85,7 +85,8 @@ def test_partial_coverage_calls_the_truth_or_an_ancestor(tmp_path, tree_type, no
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_rcrs_at_90_percent_is_a_high_h2a2a1(tmp_path, tree_type):
     row = classify([_partial_bam(tmp_path, tree_type, "H2a2a1", 90)], tree_type).rows[0]
-    assert (row.haplogroup, row.quality) == ("H2a2a1", "high"), row
+    assert row.haplogroup == "H2a2a1", row
+    assert row.quality == "high", row
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])

@@ -332,8 +332,10 @@ class TestAlleleProfileCopy:
     def test_changes_apply_to_the_copy_only(self) -> None:
         profile = self._full_profile()
         copy = profile.copy_with(sample_id="s2", metadata={"damage_filtered": True})
-        assert (copy.sample_id, copy.metadata) == ("s2", {"damage_filtered": True})
-        assert (profile.sample_id, profile.metadata) == ("s1", {"key": "value"})
+        assert copy.sample_id == "s2"
+        assert copy.metadata == {"damage_filtered": True}
+        assert profile.sample_id == "s1"
+        assert profile.metadata == {"key": "value"}
 
     def test_unknown_attribute_is_refused(self) -> None:
         with pytest.raises(TypeError, match="no_such_field"):

@@ -92,7 +92,8 @@ def test_text_and_info_say_unknown(tmp_path):
 def test_vcf_no_call_coverage_is_unknown_too(tmp_path):
     path = write_vcf(tmp_path / "s.vcf", ("s",), [])
     row = classify([path], "rcrs").rows[0]
-    assert (row.haplogroup, row.coverage) == ("NA", "")
+    assert row.haplogroup == "NA"
+    assert row.coverage == ""
     assert _coverage_in_json(path) is None
 
 

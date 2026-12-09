@@ -86,7 +86,8 @@ def test_each_sample_gets_its_single_sample_call(tmp_path: Path, fmt: str) -> No
     for row, (sample, hap) in zip(multi, HAPS.items(), strict=True):
         single = WRITERS[fmt](tmp_path / f"{sample}.{fmt}", {sample: hap})
         (alone,) = _rows(_run([single]))
-        assert (row["input"], alone["input"]) == (str(path), str(single))
+        assert row["input"] == str(path)
+        assert alone["input"] == str(single)
         assert {**row, "input": None} == {**alone, "input": None}
 
 

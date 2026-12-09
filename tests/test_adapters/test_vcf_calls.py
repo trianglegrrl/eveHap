@@ -223,14 +223,16 @@ def test_mnp_with_depths_calls_each_differing_base(tmp_path):
     # rCRS 73-74 is AT
     record = VcfRecord(POS, "AT", "GC", ("1:10,990",), format="GT:AD")
     profile = _profile(tmp_path, [record])
-    assert (profile.get_allele(73), profile.get_allele(74)) == ("G", "C")
+    assert profile.get_allele(73) == "G"
+    assert profile.get_allele(74) == "C"
 
 
 def test_deletion_with_depths_is_called(tmp_path):
     # rCRS 72-74 is TAT: delete 73-74
     record = VcfRecord(72, "TAT", "T", ("1:5,995",), format="GT:AD")
     profile = _profile(tmp_path, [record])
-    assert (profile.get_allele(73), profile.get_allele(74)) == ("-", "-")
+    assert profile.get_allele(73) == "-"
+    assert profile.get_allele(74) == "-"
 
 
 def test_insertion_with_depths_is_called(tmp_path):

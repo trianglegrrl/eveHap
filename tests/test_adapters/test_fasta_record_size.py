@@ -45,7 +45,8 @@ def test_a_record_over_the_bound_is_refused_without_its_bases(
     big, small = list(_records(path))
     assert big.sequence == ""
     assert big.error is not None and "1,000" in big.error and "bases" in big.error
-    assert (small.sequence, small.error) == ("ACGT" * 10, None)
+    assert small.sequence == "ACGT" * 10
+    assert small.error is None
 
 
 def test_classify_reports_the_long_record_and_reads_the_others(
@@ -84,7 +85,9 @@ def test_a_single_20_mb_line_is_refused_without_reading_it_whole(tmp_path: Path)
     finally:
         tracemalloc.stop()
     assert big.sequence == "" and big.error is not None and "10,000,000" in big.error
-    assert (small.id, small.sequence, small.error) == ("rcrs", rcrs_sequence(), None)
+    assert small.id == "rcrs"
+    assert small.sequence == rcrs_sequence()
+    assert small.error is None
     assert peak < PEAK_BYTES, f"peak {peak:,} bytes"
 
 

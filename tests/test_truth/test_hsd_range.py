@@ -98,7 +98,9 @@ def test_out_of_range_insertion_is_skipped_not_the_sample(tmp_path):
 def test_parse_range(text, first, last, size):
     positions = hsd.parse_range(text)
     assert positions is not None
-    assert (min(positions), max(positions), len(positions)) == (first, last, size)
+    assert min(positions) == first
+    assert max(positions) == last
+    assert len(positions) == size
 
 
 @pytest.mark.parametrize(

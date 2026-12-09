@@ -101,6 +101,7 @@ def test_a_parent_with_an_empty_branch_is_looked_through(tree_type):
     not enough, and the call is U5a2; with 9548 shown it is U5a2b1a."""
     classifier = _classifier(tree_type)
     hidden = classifier.classify(_whole(tree_type, "U5a2b1a", {9548: "N"}, "BAM"))
-    assert (hidden.haplogroup, hidden.backed_off_from) == ("U5a2", "U5a2b1a")
+    assert hidden.haplogroup == "U5a2"
+    assert hidden.backed_off_from == "U5a2b1a"
     shown = classifier.classify(_whole(tree_type, "U5a2b1a", {}, "BAM"))
     assert shown.haplogroup == "U5a2b1a"

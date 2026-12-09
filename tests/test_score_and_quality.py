@@ -55,7 +55,8 @@ def test_quality_is_read_from_the_score_on_every_row(tmp_path: Path) -> None:
         assert row["quality"] == _label(row["score"]), row
         assert row["score"] == row["confidence"]
         if row["haplogroup"] == "NA":
-            assert (row["score"], row["quality"]) == (0.0, "low")
+            assert row["score"] == 0.0
+            assert row["quality"] == "low"
         if "BACKED_OFF" in row["warnings"] or "ROOT_PARTLY_SHOWN" in row["warnings"]:
             assert row["quality"] != "high"
 

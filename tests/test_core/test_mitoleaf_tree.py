@@ -67,7 +67,9 @@ def _tokens(node: dict) -> list[str]:
 )
 def test_each_notation_parses(text, kind, position, derived):
     mutation = parse_mitoleaf_poly(text)
-    assert (mutation.kind, mutation.position, mutation.derived) == (kind, position, derived)
+    assert mutation.kind == kind
+    assert mutation.position == position
+    assert mutation.derived == derived
     assert mutation.notation == text
 
 

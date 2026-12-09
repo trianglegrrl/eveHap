@@ -46,7 +46,8 @@ def test_json_keeps_the_name_as_it_is() -> None:
 
 def test_other_fields_are_not_quoted() -> None:
     fields = _tsv_fields(HaplogroupResult(sample_id="s-1", haplogroup="L3'4'6"))
-    assert (fields["sample_id"], fields["haplogroup"]) == ("s-1", "L3'4'6")
+    assert fields["sample_id"] == "s-1"
+    assert fields["haplogroup"] == "L3'4'6"
 
 
 def test_info_on_a_vcf_does_not_call_its_records_coverage(tmp_path: Path) -> None:

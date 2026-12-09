@@ -125,4 +125,5 @@ def test_the_back_off_applies_the_weak_test_at_the_root(tree_type):
     placed = place(tree, parents, scores, expected, carries, weak, kept)
     assert placed.node is not None and placed.node.haplogroup == root
     unweak = place(tree, parents, scores, expected, carries, None, kept)
-    assert (unweak.node, unweak.stopped_at) == (None, root)
+    assert unweak.node is None
+    assert unweak.stopped_at == root
