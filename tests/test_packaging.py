@@ -161,15 +161,22 @@ def test_citation_says_mit_and_names_a_person() -> None:
         assert "family-names" in author and "given-names" in author, author
 
 
-def test_citation_has_no_unregistered_doi() -> None:
-    """The Zenodo DOI is not reserved yet (TASKS.md C5 adds it); the old one returned 404."""
-    assert "doi" not in _citation()
+#: Zenodo's DOI for every version of eveHap, registered when it archived v1.0.0 (TASKS.md C5)
+ZENODO_DOI = "10.5281/zenodo.25009977"
+
+
+def test_citation_has_the_registered_doi() -> None:
+    """The DOI it carried before returned 404; Zenodo's all-versions DOI resolves to the
+    newest archived release."""
+    assert _citation()["doi"] == ZENODO_DOI
     assert "10.5281/zenodo.18305868" not in _source_file("CITATION.cff").read_text()
 
 
 def test_the_readme_cites_no_unregistered_doi() -> None:
     """The README's Citation section kept the 404 DOI after CITATION.cff dropped it."""
-    assert "10.5281/zenodo.18305868" not in _source_file("README.md").read_text()
+    readme = _source_file("README.md").read_text()
+    assert "10.5281/zenodo.18305868" not in readme
+    assert f"https://doi.org/{ZENODO_DOI}" in readme
 
 
 def test_citation_describes_the_archive() -> None:
