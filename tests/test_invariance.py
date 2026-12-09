@@ -85,7 +85,7 @@ def _hand_built() -> dict[str, Sample]:
     return {
         "het": Sample("h_het", haplotype("rcrs", "H1"), mixed=((16189, "Y"),)),
         "back_off": Sample("h_back_off", _without(haplotype("rcrs", "J1c"), 185)),
-        "no_call": Sample("h_no_call", j1c2, hidden=(16069,)),
+        "hidden_site": Sample("h_hidden_site", j1c2, hidden=(16069,)),
         "na": Sample("h_na", replace(j1c2, substitutions=((16069, "T"),)), spans=((16050, 16100),)),
     }
 
@@ -94,14 +94,14 @@ def _hand_built() -> dict[str, Sample]:
 HAND_BUILT_STATUS = {
     "het": "called",
     "back_off": "resolved_to_ancestor",
-    "no_call": "called",
+    "hidden_site": "called",
     "na": "no_call",
 }
 #: The hand-built samples each format can carry (a VCF has no observed range)
 HAND_BUILT = {
-    "fasta": ("het", "back_off", "no_call", "na"),
-    "hsd": ("het", "back_off", "no_call", "na"),
-    "vcf": ("het", "back_off", "no_call"),
+    "fasta": ("het", "back_off", "hidden_site", "na"),
+    "hsd": ("het", "back_off", "hidden_site", "na"),
+    "vcf": ("het", "back_off", "hidden_site"),
 }
 
 
@@ -243,7 +243,8 @@ def test_one_run_per_input_gives_the_rows_of_one_run(tmp_path: Path, tree_type: 
 def test_threads_sharing_a_classifier_give_the_rows_of_one(tmp_path: Path, tree_type: str) -> None:
     """``Classifier.classify`` from several threads at once, as from one. The threads
     start on a fresh classifier, its caches cold, so they build them together; another
-    fresh classifier gives the serial rows."""
+    fresh classifier gives the serial rows. A smoke test: a race may not show in one run.
+    The deterministic guard is ``_ReadMidway`` in tests/test_core/test_scorer_order.py."""
     path = write_samples_hsd(tmp_path / "s.hsd", _samples(tree_type, THREADED_COUNT, "threads"))
     profiles = [s.profile for s in HSDAdapter().extract_profiles(str(path))]
     reference = _reference_path(None, tree_type)
