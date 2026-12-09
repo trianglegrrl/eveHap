@@ -260,3 +260,34 @@ def test_a_contig_9_bases_longer_than_rcrs_is_refused(tmp_path: Path) -> None:
 def test_a_contig_10_bases_longer_than_rcrs_is_read(tmp_path: Path) -> None:
     path = _write(tmp_path / "x.bam", LAST + 10, [(1000, 1000, 100, 60, {})])
     assert 1050 in BAMAdapter().extract_profile(path).covered_positions
+
+
+def _damaged(path: Path, length: int, shift: int) -> str:
+    """Reads of rCRS's first 500 bases, each starting on a C read as T (damage), written
+    ``shift`` along the contig (16,569: on the elongated copy)."""
+    starts = [s for s in range(0, ELONGATION - 50) if R[s] == "C"][:20]
+    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": length}]}
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for k, start in enumerate(starts):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.query_sequence = f"r{k}", "T" + R[start + 1 : start + 50]
+            read.reference_id, read.reference_start = 0, start + shift
+            read.mapping_quality, read.cigartuples = 60, [(0, 50)]
+            read.query_qualities = pysam.qualitystring_to_array("I" * 50)
+            out.write(read)
+    pysam.index(str(path))
+    return str(path)
+
+
+def test_the_damage_estimate_counts_reads_wholly_past_16569(tmp_path: Path) -> None:
+    """They took sampling slots but none of their bases was counted."""
+    elongated = _damaged(tmp_path / "e.bam", LAST + ELONGATION, LAST)
+    on_rcrs = _damaged(tmp_path / "r.bam", LAST, 0)
+    damage = DamageFilter()
+    assert damage.estimate_damage(elongated) == damage.estimate_damage(on_rcrs)
+
+
+def test_the_library_fit_counts_reads_wholly_past_16569(tmp_path: Path) -> None:
+    elongated = _damaged(tmp_path / "e.bam", LAST + ELONGATION, LAST)
+    on_rcrs = _damaged(tmp_path / "r.bam", LAST, 0)
+    assert fit_library(elongated) == fit_library(on_rcrs)
