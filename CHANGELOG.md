@@ -126,6 +126,8 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- FASTA: a file with more than 1,000,000 records fails with a message naming the file and the cap, after
+  reading them once (about 2 s). A 76 KB `.fa.gz` of 10.5 million one-base records ran for minutes.
 - FASTA: the alignment is capped. A record whose alignment needs a table over 300,000,000 cells in one
   piece (no exact 20-base match to rCRS to cut it at), such as a genome masked base by base with 10 kb
   of N at each end, fails with the reason before it is aligned; it took 2 GB. A genome masked base by

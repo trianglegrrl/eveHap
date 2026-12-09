@@ -1060,6 +1060,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   one-base records ran for minutes (the file is read three times: the fragment note, the ids, the records),
   in bounded memory. A plain FASTA of that many records costs the same, but a gzipped one is far smaller.
   Follow-up: a per-file record cap, refused with a message that names the file and the cap.
+  _Progress (b-fasta, 2026-12-09):_ `fasta_reading.MAX_FILE_RECORDS` (1,000,000, ten times GenBank's complete human
+  genomes): `_records` raises at the record past it, "<file>: more than 1,000,000 records; eveHap reads at most
+  1,000,000 from one FASTA file. Split it into files of fewer records", one failed row. The 10.5-million-record
+  .fa.gz (73 KB) fails in 1.7 s on the Mac (`test_fasta_record_count.py`).
 
 ## C. Validation
 

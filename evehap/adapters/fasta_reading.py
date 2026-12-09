@@ -15,6 +15,10 @@ from evehap.errors import InputError
 #: genomes, far above a genome padded with a megabase of N (still read), far below a
 #: nuclear chromosome (46 Mb and up) given by mistake, whose bases are then not held
 MAX_RECORD_BASES = 10_000_000
+#: Most records read from one FASTA file (TASKS.md B20): ten times the complete human
+#: mtDNA genomes in GenBank. A 76 KB .fa.gz of 10.5 million one-base records ran for
+#: minutes; past this the file fails, after reading this many once (about 2 s)
+MAX_FILE_RECORDS = 1_000_000
 #: Characters read at a time from a FASTA line, so that a record on one unwrapped line
 #: is held a piece at a time
 READ_CHUNK = 64 * 1024
@@ -42,13 +46,25 @@ def _records(file_path: str) -> Iterator[FastaRecord]:
     time, and read as the plain file is (TASKS.md H8).
 
     Raises:
-        InputError: If compressed data is truncated or damaged
+        InputError: If compressed data is truncated or damaged, or at a record past
+            MAX_FILE_RECORDS (TASKS.md B20)
     """
     with _open_text(file_path) as handle:
         try:
-            yield from _handle_records(handle)
+            for count, record in enumerate(_handle_records(handle), start=1):
+                if count > MAX_FILE_RECORDS:
+                    raise InputError(_too_many(file_path))
+                yield record
         except GZIP_ERRORS as error:
             raise InputError(_bad_gzip(file_path, error)) from error
+
+
+def _too_many(file_path: str) -> str:
+    """Why a FASTA of more than MAX_FILE_RECORDS records is not read."""
+    return (
+        f"{file_path}: more than {MAX_FILE_RECORDS:,} records; eveHap reads at most "
+        f"{MAX_FILE_RECORDS:,} from one FASTA file. Split it into files of fewer records"
+    )
 
 
 def _open_text(file_path: str) -> TextIO:

@@ -66,6 +66,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta.MARGIN_SEED": (8, "| 40 bases, {} matching |"),
     "adapters.fasta.FRAGMENT_FRACTION": (0.5, "| under {:.0%} of the genome |"),
     "adapters.fasta_reading.MAX_RECORD_BASES": (10_000_000, "| {:,} bases |"),
+    "adapters.fasta_reading.MAX_FILE_RECORDS": (1_000_000, "| {:,} records |"),
     "adapters.fasta_alignment.MAX_ALIGNED_CELLS": (300_000_000, "| {:,} cells |"),
     "adapters.fasta.FASTAAdapter.NAIVE_DIFF_THRESHOLD": (100, "| {} differences |"),
     "adapters.fasta_placement.COMPLETE_GENOME_SLACK": (
