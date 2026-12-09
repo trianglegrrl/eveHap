@@ -53,6 +53,7 @@ def test_six_read_bam_gets_no_terminal_haplogroup():
     call = run.rows[0].haplogroup
     parents = {node.parent for node in tree.nodes.values()}
     terminal = set(tree.nodes) - parents
+    assert call in {"NA", *tree.nodes}, f"{call} is not a node of the tree"
     assert call not in terminal, f"terminal haplogroup {call} from 6 reads"
 
 

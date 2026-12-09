@@ -90,21 +90,3 @@ def mtdna_poc_data_dir() -> Path:
     if not readable(EXTERNAL_DATA_DIR):
         pytest.skip(f"private data, not in the repository: {EXTERNAL_DATA_DIR}")
     return EXTERNAL_DATA_DIR
-
-
-@pytest.fixture
-def reference_path(evehap_data_dir: Path) -> Path:
-    """Return path to rCRS reference FASTA."""
-    return evehap_data_dir / "reference" / "rCRS.fasta"
-
-
-@pytest.fixture
-def hgdp_bam_dir(mtdna_poc_data_dir: Path) -> Path:
-    """Return path to HGDP BAM directory."""
-    return mtdna_poc_data_dir / "hgdp" / "bams"
-
-
-@pytest.fixture
-def aadr_bam_dir(mtdna_poc_data_dir: Path) -> Path:
-    """Return path to AADR BAM directory."""
-    return mtdna_poc_data_dir / "aadr_bams"

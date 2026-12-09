@@ -217,7 +217,7 @@ class TestPhylotreeLoad:
 
         tree = Phylotree.load(str(tree_path), str(weights_path))
 
-        # Each mutation weighs what weights.txt says (16311C: 1.7), not the unweighted 1.0
+        # Each mutation weighs what weights.txt says, not the unweighted 1.0
         weights = {str(mut): mut.weight for muts in tree.mutations.values() for mut in muts}
         assert weights["16311C"] == 1.7
-        assert weights["152C"] == 1.0
+        assert weights["16189C"] == 2.5

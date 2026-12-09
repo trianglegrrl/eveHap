@@ -272,7 +272,7 @@ class TestClassifier:
         assert isinstance(result, HaplogroupResult)
         assert result.method == "kulczynski"
 
-    @pytest.mark.parametrize("last", [8999, 4999, 1999, 999])
+    @pytest.mark.parametrize("last", [8999, 1999])  # past 3107, and short of it
     def test_result_coverage_is_the_profile_coverage(
         self, loaded_phylotree: Phylotree, last: int
     ) -> None:

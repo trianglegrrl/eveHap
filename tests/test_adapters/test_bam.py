@@ -39,6 +39,7 @@ class TestBAMAdapter:
         assert adapter.min_base_quality == 20
         assert adapter.min_mapping_quality == 20
         assert adapter.min_depth == 1
+        assert adapter.filter_read_ends is False
 
     def test_init_custom(self) -> None:
         """Test custom initialization."""
