@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from evehap.adapters.fasta import FASTAAdapter
-from evehap.core.profile import AlleleProfile
+from tests.truth.haplotype import haplotype
+from tests.truth.writers import variant_alleles, write_fasta
 
 
 class TestFASTAAdapter:
@@ -58,60 +59,34 @@ class TestFASTAAdapterExtractProfile:
         return ref_path
 
     @pytest.fixture
-    def hgdp_consensus_dir(self, mtdna_poc_data_dir: Path) -> Path:
-        """Return HGDP consensus FASTA directory."""
-        consensus_dir = mtdna_poc_data_dir / "hgdp" / "haplogroups" / "consensus"
-        if not consensus_dir.exists():
-            pytest.skip("HGDP consensus directory not available")
-        return consensus_dir
-
-    @pytest.fixture
-    def sample_fasta(self, hgdp_consensus_dir: Path) -> Path:
-        """Return a sample FASTA file."""
-        fastas = list(hgdp_consensus_dir.glob("*.fasta"))
-        if not fastas:
-            pytest.skip("No FASTA files found")
-        return fastas[0]
+    def sample_fasta(self, tmp_path: Path) -> Path:
+        """A whole-genome FASTA of J1c2 (substitutions only), built from the rCRS tree."""
+        return write_fasta(
+            tmp_path / "j1c2.fasta", [("HG01", haplotype("rcrs", "J1c2").sequence())]
+        )
 
     def test_extract_profile_basic(self, sample_fasta: Path, reference_fasta: Path) -> None:
         """Test basic profile extraction from FASTA."""
         adapter = FASTAAdapter(reference_path=str(reference_fasta))
-
         profile = adapter.extract_profile(str(sample_fasta))
-
-        assert isinstance(profile, AlleleProfile)
         assert profile.source_format == "FASTA"
-        assert len(profile.covered_positions) > 0
 
     def test_extract_profile_sample_id(self, sample_fasta: Path, reference_fasta: Path) -> None:
-        """Test that sample ID is extracted from FASTA header."""
+        """The sample ID is the FASTA header's name."""
         adapter = FASTAAdapter(reference_path=str(reference_fasta))
-
-        profile = adapter.extract_profile(str(sample_fasta))
-
-        # Sample ID should come from the FASTA header
-        assert profile.sample_id is not None
-        assert len(profile.sample_id) > 0
+        assert adapter.extract_profile(str(sample_fasta)).sample_id == "HG01"
 
     def test_extract_profile_coverage(self, sample_fasta: Path, reference_fasta: Path) -> None:
-        """Test that FASTA gives full mtDNA coverage."""
+        """A whole genome covers every position but 3107, rCRS's placeholder N."""
         adapter = FASTAAdapter(reference_path=str(reference_fasta))
-
         profile = adapter.extract_profile(str(sample_fasta))
-
-        # FASTA should have near-complete coverage
-        coverage = profile.coverage_fraction()
-        assert coverage > 0.95, f"Expected >95% coverage, got {coverage:.1%}"
+        assert profile.covered_positions == set(range(1, 16570)) - {3107}
 
     def test_extract_profile_variants(self, sample_fasta: Path, reference_fasta: Path) -> None:
-        """Test that variants are detected relative to reference."""
+        """The variants are the haplotype's substitutions from rCRS, no more and no fewer."""
         adapter = FASTAAdapter(reference_path=str(reference_fasta))
-
         profile = adapter.extract_profile(str(sample_fasta))
-
-        variants = profile.get_variants()
-        assert isinstance(variants, list)
-        # Most samples have at least a few variants from rCRS
+        assert set(profile.get_variants()) == set(variant_alleles(haplotype("rcrs", "J1c2")))
 
     def test_extract_profile_file_not_found(self, reference_fasta: Path) -> None:
         """Test FileNotFoundError for missing file."""
@@ -135,21 +110,17 @@ class TestFASTAAdapterExtractProfile:
         variants = profile.get_variants()
         assert len(variants) == 0, f"Expected no variants, got {len(variants)}"
 
-    def test_extract_profile_multi_sequence(
-        self, hgdp_consensus_dir: Path, reference_fasta: Path
-    ) -> None:
-        """Test extracting from multi-sequence FASTA."""
-        multi_fasta = hgdp_consensus_dir.parent / "all_samples.fasta"
-        if not multi_fasta.exists():
-            pytest.skip("Multi-sample FASTA not available")
-
-        adapter = FASTAAdapter(reference_path=str(reference_fasta))
-
-        # Should extract first sequence by default
-        profile = adapter.extract_profile(str(multi_fasta))
-
-        assert isinstance(profile, AlleleProfile)
-        assert len(profile.covered_positions) > 0
+    def test_extract_profile_multi_sequence(self, tmp_path: Path, reference_fasta: Path) -> None:
+        """A multi-record FASTA gives the first record's profile."""
+        multi_fasta = write_fasta(
+            tmp_path / "two.fasta",
+            [(name, haplotype("rcrs", name).sequence()) for name in ("J1c2", "H1")],
+        )
+        profile = FASTAAdapter(reference_path=str(reference_fasta)).extract_profile(
+            str(multi_fasta)
+        )
+        assert profile.sample_id == "J1c2"
+        assert set(profile.get_variants()) == set(variant_alleles(haplotype("rcrs", "J1c2")))
 
 
 class TestFASTAAdapterIUPAC:
@@ -211,8 +182,7 @@ class TestFASTAAdapterIUPAC:
         adapter = FASTAAdapter(reference_path=str(reference_fasta))
         profile = adapter.extract_profile(str(test_fasta))
 
-        # Position 100 should be missing (N = unknown)
-        obs = profile.observations.get(100)
-        # Either not present or marked as unknown
-        if obs is not None:
-            assert obs.alleles.get("N", 0) > 0 or len(obs.alleles) == 0
+        # Position 100 is not observed (N = unknown), and its neighbours are
+        assert 100 not in profile.observations
+        assert 100 not in profile.covered_positions
+        assert {99, 101} <= profile.covered_positions
