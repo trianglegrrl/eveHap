@@ -33,6 +33,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.bam.DEFAULT_MIN_DEPTH": (1, "| {} read |"),
     "adapters.bam.MAX_RCRS_DIFFERENCE": (0.25, "| Over {:.0%} of the positions shown, once 200"),
     "adapters.bam.MIN_JUDGED_POSITIONS": (200, "once {} or more are shown |"),
+    "adapters.alignments.MIN_ELONGATION": (10, "| {} to 16,568 bases |"),
     "adapters.vcf_calls.MIN_MAJOR_ALLELE_FRACTION": (0.9, "fixed at {}"),
     "adapters.consensus.UNANIMOUS": (1.0, "Below {}, one discordant read"),
     "adapters.consensus.ONE_DISCORDANT_READ_MIN_DEPTH": (4, "from {} reads up"),

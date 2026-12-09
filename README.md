@@ -594,6 +594,7 @@ quality of 20), so this list may miss one of those.
 | 3 mismatches | Within an indel region, two sequences of one length that differ at no more positions are compared base to base, not aligned | none |
 | 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
 | Over 25% of the positions shown, once 200 or more are shown | Reads whose called bases differ from rCRS this much are refused as aligned to another sequence of rCRS's length, such as a reference rotated to start elsewhere | none |
+| 10 to 16,568 bases | A BAM/CRAM contig this many bases longer than rCRS is read as CircularMapper's elongated rCRS; one only a few bases longer is another sequence, such as hg19's 16,571-bp chrM, and is refused | none |
 
 **Reading a FASTA record**
 
@@ -674,6 +675,12 @@ files are aligned to rCRS, and it is bundled as `rCRS.fasta`. RSRS, the Reconstr
 Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
 `--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting.
 `evehap download` fetches both sequences from phylotree.org.
+
+The genome is circular: position 1 follows 16569. A BAM or CRAM may be aligned to rCRS (a
+16,569-bp contig) or to CircularMapper's elongated rCRS (16,569 + N bp: rCRS with its first N bases
+appended, N from 10 to 16,568), as it is before CircularMapper's RealignSAMFile step. Bases aligned
+past 16569, on either, are read as positions 1 onwards, each once. A contig of any other length is
+refused, as is one whose `M5` is not that of rCRS (or of the elongated rCRS).
 
 ## Phylogenetic trees
 

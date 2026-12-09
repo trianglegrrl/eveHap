@@ -14,6 +14,10 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- BAM/CRAM aligned to CircularMapper's elongated rCRS (a contig of 16,569 + N bp, rCRS with its first N
+  bases appended, N from 10 to 16,568) is read without its RealignSAMFile step: positions past 16569
+  are 1 onwards, each base counted once. An `M5`, if given, must be the elongated rCRS's. Such a
+  contig was refused by its length.
 - BAM/CRAM: `SAMPLE_NAME_IS_FILE_NAME` warns when the read groups' sample name (`SM`) is a file name
   (it ends, in any case, in .fastq or .fq, alone or with .gz, .bz2 or .zst, or in .bam, .sam or .cram). `sample_id` stays the
   name the file gives.

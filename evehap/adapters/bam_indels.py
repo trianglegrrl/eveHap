@@ -448,7 +448,7 @@ def indel_regions(
     carried: Counter = Counter()
     segments: Counter = Counter()
     straddled: Counter = Counter()
-    for read in bam.fetch(contig, 0, length):
+    for read in bam.fetch(contig):  # an elongated contig's past 16569 too
         ops = read.cigartuples
         if not ops or not filters.is_vote(read):
             continue
@@ -684,7 +684,7 @@ def _region_reads(
     if not regions:
         return keys
     highs = [high for _, high in regions]
-    for read in bam.fetch(contig, 0, length):
+    for read in bam.fetch(contig):  # an elongated contig's past 16569 too
         if not read.query_sequence or not filters.is_vote(read):
             continue
         end = read.reference_end or 0

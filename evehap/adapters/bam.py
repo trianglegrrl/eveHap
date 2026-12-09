@@ -270,7 +270,7 @@ def _add_past_end(
         InputError: If the BAM cannot be read
     """
     try:
-        for read in bam.fetch(contig, length - 1, length):
+        for read in bam.fetch(contig, length - 1):  # to the contig's end
             if read.reference_end is None or read.reference_end <= length:
                 continue
             if not _is_vote(read, thresholds.mapping) or not read.query_sequence:
@@ -444,8 +444,9 @@ class BAMAdapter(InputAdapter):
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
                 raise no_mtdna_contig(file_path, list(bam.references))
-            ref_lengths = dict(zip(bam.references, bam.lengths, strict=True))
-            mt_length = ref_lengths.get(mt_contig, MTDNA_LENGTH)
+            # rCRS's length; an elongated contig's positions past it are 1 onwards
+            # (``_add_past_end``; ``alignments.elongation``, TASKS.md H10)
+            mt_length = MTDNA_LENGTH
             ref_seq = self._get_reference_sequence(bam, mt_contig, mt_length)
             thresholds = self._thresholds(bam, mt_contig, mt_length)
             counts: Sequence[Sequence[int]]
@@ -496,7 +497,7 @@ class BAMAdapter(InputAdapter):
         distances: List[List[int]] = [[_NO_READ] * 4 for _ in range(length)]
         read_end = self.read_end_length if self.filter_read_ends else None
         masked = 0
-        for read in bam.fetch(contig, 0, length):
+        for read in bam.fetch(contig):  # an elongated contig's past 16569 too
             if not _is_vote(read, thresholds.mapping) or not read.query_sequence:
                 continue
             masked += _count_read(read, counts, distances, thresholds.base, read_end, damage_filter)

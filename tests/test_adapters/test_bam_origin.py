@@ -81,23 +81,6 @@ def test_coverage_counts_only_positions_a_read_shows(tmp_path: Path) -> None:
     assert profile.coverage_fraction() == pytest.approx(len(shown) / LAST)
 
 
-def test_a_contig_extended_past_the_origin_is_refused(tmp_path: Path) -> None:
-    """A reference with the first bases appended (circular mappers align to one) is not
-    rCRS's length: its positions past 16569 are not rCRS's, so it is refused."""
-    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": LAST + 300}]}
-    path = tmp_path / "extended.bam"
-    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
-        read = pysam.AlignedSegment(out.header)
-        read.query_name, read.query_sequence = "r", (R + R)[START : START + 100]
-        read.reference_id, read.reference_start = 0, START
-        read.mapping_quality, read.cigartuples = 60, [(0, 100)]
-        read.query_qualities = pysam.qualitystring_to_array("I" * 100)
-        out.write(read)
-    pysam.index(str(path))
-    with pytest.raises(ValueError, match=f"{LAST + 300} bp, not {LAST}"):
-        BAMAdapter().extract_profile(str(path))
-
-
 def test_a_deletion_at_the_origin_cannot_be_seen_by_reads_clipped_there(tmp_path: Path) -> None:
     """A molecule without one of the Gs at 16569/1 (placed at 1d): a linear aligner
     writes the G it keeps at 16569 for reads ending there and at 1 for reads starting
