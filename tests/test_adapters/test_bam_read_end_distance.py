@@ -107,5 +107,6 @@ def test_err1341839_4104a_is_in_its_read_interior():
     profile = BAMAdapter().extract_profile(str(FIXTURE), damage_filter=DamageFilter())
     obs = profile.get_observation(4104)
     assert obs is not None
-    assert (obs.major_allele, obs.depth) == ("A", 1)
+    assert obs.major_allele == "A"
+    assert obs.depth == 1
     assert obs.read_end_distance == 42
