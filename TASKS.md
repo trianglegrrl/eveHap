@@ -198,6 +198,9 @@ Made by the owner on 2026-12-09, after 1.1.0 was tagged:
   records, with source URL and checksum) in the repository, so CI runs it offline. This is an exception
   to the rule that no person's genotypes are committed, for open, consented 1000 Genomes data only.
 - **No cap on the `--damage-filter` minority (I14)** until users ask for one.
+- **A bare VCF `0/1` is a mixed site (M5):** a genotype of two or more base alleles with no usable
+  `AD` or `AF` is counted in `mixed_sites`, warned `HETEROPLASMY` (the 2026-12-07 split), and not
+  scored, as an ambiguity code in FASTA or HSD is.
 
 Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and input handling B;
 (3) reference data E; (4) validation C; (5) honest reporting G; (6) structure I and performance F;
