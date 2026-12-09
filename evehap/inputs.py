@@ -73,7 +73,10 @@ def get_adapter(
 
     Args:
         format_name: Format name
-        reference_path: Path to reference FASTA
+        reference_path: The FASTA a CRAM is decoded with (None: the bundled rCRS). FASTA
+            and VCF input are read against the bundled rCRS: the command line has checked
+            that ``reference_path`` holds it (``evehap.reference_fasta``), perhaps among
+            other sequences or elongated, which these adapters would read as it is
         sample_id: The one sample to read from a multi-sample file (VCF, HSD, FASTA);
             None reads every sample
         include_filtered: VCF only: read records whose FILTER is not PASS
@@ -89,10 +92,12 @@ def get_adapter(
         return BAMAdapter(reference_path=ref_path, **(bam_options or {}))
     elif format_name == "vcf":
         return VCFAdapter(
-            reference_path=ref_path, sample_id=sample_id, include_filtered=include_filtered
+            reference_path=str(BUNDLED_REFERENCE),
+            sample_id=sample_id,
+            include_filtered=include_filtered,
         )
     elif format_name == "fasta":
-        return FASTAAdapter(reference_path=ref_path, sample_id=sample_id)
+        return FASTAAdapter(reference_path=str(BUNDLED_REFERENCE), sample_id=sample_id)
     elif format_name == "hsd":
         return HSDAdapter(sample_id=sample_id)
     elif format_name == "microarray":

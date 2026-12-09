@@ -143,6 +143,7 @@ NOT_THRESHOLDS = {
     "core.roots.DIFFERENCES_SHOWN": "printing",
     "notice.SHORT_COMMIT": "printing",
     # Facts, file formats and codes, not choices
+    "reference_fasta.LONGEST_RCRS": "CircularMapper's elongation is shorter than the genome",
     "core.profile.MTDNA_LENGTH": "the length of rCRS",
     "adapters.vcf_text.VCF_FIXED_COLUMNS": "the VCF format",
     "adapters.vcf_text.VCF_REQUIRED_COLUMNS": "the VCF format",

@@ -9,7 +9,7 @@ import warnings
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, NoReturn, Optional, Tuple, Union
+from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
 
 import click
 
@@ -22,7 +22,7 @@ from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.library_fit import measure_libraries
 from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
-from evehap.core.profile import MTDNA_LENGTH, AlleleProfile
+from evehap.core.profile import AlleleProfile
 from evehap.core.reported import DEFAULT_TOP_N
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 from evehap.core.weights import BUNDLED_TREE_WEIGHTS
@@ -66,6 +66,7 @@ from evehap.output.result import (
     format_depth,
     one_line,
 )
+from evehap.reference_fasta import ReferenceRefused, rcrs_name
 from evehap.skill_install import install_skill
 
 # Default data paths (relative to package)
@@ -122,6 +123,21 @@ TOO_DEEP = "the tree is nested too deeply to read"
 
 #: Said after a bundled file that is missing
 INCOMPLETE_INSTALLATION = "The installation is incomplete: reinstall evehap."
+
+#: --reference's help, on classify and info
+REFERENCE_HELP = (
+    "Reference FASTA holding the rCRS: alone, among other sequences (chrM or MT of a "
+    "whole-genome FASTA) or elongated as CircularMapper writes it; else exit 2. Inputs are "
+    "read against that rCRS, and a CRAM is decoded with the file. rcrs names the bundled rCRS"
+)
+
+#: A gzip file's first bytes: a reference compressed with gzip, not bgzip, cannot be indexed
+GZIP_MAGIC = b"\x1f\x8b"
+#: What to do with such a reference
+NOT_BGZIP = (
+    "a gzip-compressed FASTA must be compressed with bgzip to be indexed: compress it with "
+    "bgzip, or decompress it"
+)
 
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
 #: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)
@@ -255,8 +271,7 @@ def main(debug: bool) -> None:
 @click.option(
     "--reference",
     required=False,
-    help="Reference FASTA whose first sequence is the rCRS (else exit 2); a CRAM is decoded "
-    "with it. rcrs names the bundled rCRS  [default: rcrs]",
+    help=f"{REFERENCE_HELP}  [default: rcrs]",
 )
 @click.option(
     "--damage-filter",
@@ -592,44 +607,33 @@ def _unscored_text(phylotree: Phylotree) -> str:
     return f", {unscored:,} polys unscored" if unscored else ""
 
 
-def _load_reference_sequence(reference_path: str) -> str:
-    """The first sequence of the reference FASTA, which must be the rCRS (TASKS.md M6);
-    exit 3 if it cannot be read.
-
-    Raises:
-        click.UsageError: If the first sequence is not the rCRS (exit 2)
-    """
-    import pysam
-
+def _check_reference(reference_path: str) -> None:
+    """Exit 2 unless the reference FASTA holds the rCRS (``reference_fasta.rcrs_name``,
+    TASKS.md M6), 3 if it cannot be read."""
     try:
-        with pysam.FastaFile(reference_path) as fasta:
-            name, length = fasta.references[0], fasta.lengths[0]
-            # At most rCRS's length: a whole-genome FASTA's first sequence can be 250 Mb
-            sequence = str(fasta.fetch(name, 0, min(length, MTDNA_LENGTH)))
+        rcrs_name(reference_path)
+    except ReferenceRefused as e:
+        raise click.UsageError(
+            f"--reference {as_typed_line(str(e))}. eveHap reads every input in rCRS "
+            "coordinates: leave --reference out, or give --reference rcrs, to use the "
+            "bundled rCRS (a CRAM is then decoded with it under its own contig name)"
+        ) from e
     except REFERENCE_ERRORS as e:
         echo_traceback(e)
-        click.echo(f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}", err=True)
+        hint = f"; {NOT_BGZIP}" if _is_gzip(reference_path) else ""
+        click.echo(
+            f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}{hint}", err=True
+        )
         sys.exit(EXIT_REFERENCE_DATA)
-    if sequence.upper() != rcrs_sequence():
-        _refuse_reference(reference_path, name, length, sequence.upper())
-    return sequence
 
 
-def _refuse_reference(reference_path: str, name: str, length: int, sequence: str) -> NoReturn:
-    """Exit 2: the reference's first sequence (``name``, ``length`` bp) is not the rCRS."""
-    if length != MTDNA_LENGTH:
-        detail = f"is {length:,} bp, not {MTDNA_LENGTH:,}"
-    else:
-        rcrs = rcrs_sequence()
-        first = next(i for i, (a, b) in enumerate(zip(sequence, rcrs, strict=True)) if a != b)
-        detail = f"differs from the rCRS at position {first + 1}"
-    raise click.UsageError(
-        f"--reference {as_typed_line(reference_path)}: its first sequence, "
-        f"{as_typed_line(name)}, {detail}. eveHap reads every input in rCRS coordinates "
-        "(NC_012920.1), so the reference must be the rCRS: leave --reference out, or give "
-        "--reference rcrs, to use the bundled one (a CRAM is then decoded with the bundled "
-        "rCRS under its own contig name)"
-    )
+def _is_gzip(path: str) -> bool:
+    """Whether the file at ``path`` starts as a gzip file does (bgzip's too)."""
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(len(GZIP_MAGIC)) == GZIP_MAGIC
+    except OSError:
+        return False
 
 
 def _load_classifier(
@@ -644,15 +648,16 @@ def _load_classifier(
     and the reference's path."""
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
+    _check_reference(reference_path)  # before the tree, which takes longer to load
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
     weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet)
-    reference_sequence = _load_reference_sequence(reference_path)
     classifier = Classifier(
         phylotree,
         method=method,
-        reference=reference_sequence,
+        # What --reference holds, shown to be the rCRS: never an elongation or another sequence
+        reference=rcrs_sequence(),
         weights_path=weights_path,
         top_n=top_n,
     )
@@ -757,19 +762,15 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
 
 @main.command()
 @click.argument("input_file", type=click.Path(exists=True))
-@click.option(
-    "--reference",
-    type=click.Path(exists=True),
-    help="Reference FASTA whose first sequence is the rCRS (else exit 2); a CRAM is decoded "
-    "with it  [default: the bundled rCRS]",
-)
+@click.option("--reference", help=f"{REFERENCE_HELP}  [default: rcrs]")
 def info(input_file: str, reference: Optional[str]) -> None:
     """Show information about an input or tree file.
 
     For an input: its format, size, sample count, and the first sample's coverage,
     depth and variants. For a tree (.xml or .json): its haplogroups, root and polys.
-    Exits 2 if the file does not exist or cannot be opened or --reference is not the
-    rCRS, 1 if it is not an input or tree file eveHap can read.
+    Exits 2 if the file does not exist or cannot be opened, or --reference holds no
+    rCRS or is given with a tree file; 1 if it is not an input or tree file eveHap can
+    read; 3 if --reference cannot be found or read.
     """
     path = Path(input_file)
     unreadable = not_a_file(input_file)
@@ -777,6 +778,8 @@ def info(input_file: str, reference: Optional[str]) -> None:
         click.echo(f"Error reading file: {as_typed_line(input_file)}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
     if path.suffix.lower() in TREE_SUFFIXES:
+        if reference:
+            raise click.UsageError("--reference is for an input file; a tree is read without one")
         try:
             # info scores nothing: weights do not matter
             with _tree_warnings(input_file, ignore=(UnweightedTreeWarning,)):
@@ -790,15 +793,15 @@ def info(input_file: str, reference: Optional[str]) -> None:
         _tree_info(path, tree)
         return
     fmt = detect_format(input_file)
-    if reference:
-        _load_reference_sequence(reference)  # exit 2 unless it is the rCRS
+    reference_path = _reference_path(reference, DEFAULT_TREE_TYPE)
+    _check_reference(reference_path)
 
     click.echo(f"File: {as_typed_line(path.name)}")
     click.echo(f"Format: {fmt}")
     click.echo(f"Size: {path.stat().st_size:,} bytes")
 
     try:
-        adapter = get_adapter(fmt, reference)
+        adapter = get_adapter(fmt, reference_path)
         samples = _sample_count(adapter, fmt, input_file)
         profile = _first_profile(adapter, input_file)
 

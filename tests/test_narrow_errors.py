@@ -61,8 +61,9 @@ def test_microarray_detection_of_an_unreadable_path_is_none(tmp_path: Path) -> N
 
 FIXTURE_BAM = Path(__file__).parent / "fixtures" / "ERR1341819.chrM.bam"
 #: A FASTA index that says its sequence is longer than the file holds (stale): pysam
-#: opens it and raises ValueError on fetch
-STALE_INDEX = "{name}\t100\t{offset}\t4\t5\n"
+#: opens it and raises ValueError on fetch. It claims rCRS's length, so that --reference
+#: reads it as the rCRS it might be
+STALE_INDEX = "{name}\t16569\t{offset}\t4\t5\n"
 
 
 def _stale_reference(tmp_path: Path, name: str = "MT") -> Path:

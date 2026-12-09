@@ -106,7 +106,7 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 |-------------------|----------|-----------|-------------|---------|
 | `--tree-type` | `--tree_type` | `tree_type` | `rcrs` or `rsrs` (bundled), or `mitoleaf` (a downloaded mitoLeaf tree, given with `--tree`) | `rcrs` |
 | `--tree` | `--tree` | `tree` | Path to a tree file: a PhyloTree XML file, or the mitoLeaf JSON tree with `mitoleaf` | the bundled tree |
-| `--reference` | `--reference` | `reference` | Path to a reference FASTA, or `rcrs` for the bundled rCRS | the bundled rCRS |
+| `--reference` | `--reference` | `reference` | `rcrs` for the bundled rCRS, or a FASTA holding the rCRS: alone, in a whole-genome FASTA (`chrM` or `MT`), or elongated as CircularMapper writes it. Any other FASTA exits 2. Changes no call; a CRAM is decoded with it | the bundled rCRS |
 
 ### Other options
 

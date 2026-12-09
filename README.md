@@ -94,9 +94,11 @@ Options:
                                   Output format  [default: tsv]
   --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
                                   mitoLeaf JSON
-  --reference TEXT                Reference FASTA whose first sequence is the rCRS (else exit 2); a
-                                  CRAM is decoded with it. rcrs names the bundled rCRS  [default:
-                                  rcrs]
+  --reference TEXT                Reference FASTA holding the rCRS: alone, among other sequences
+                                  (chrM or MT of a whole-genome FASTA) or elongated as
+                                  CircularMapper writes it; else exit 2. Inputs are read against
+                                  that rCRS, and a CRAM is decoded with the file. rcrs names the
+                                  bundled rCRS  [default: rcrs]
   --damage-filter                 BAM/CRAM only: ignore read bases within 3 of a read end that may
                                   be ancient DNA damage. In the read's own orientation that is a T
                                   at the 5' end or an A at the 3' end (double-stranded library), or
@@ -671,12 +673,24 @@ Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
 `--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting.
 `evehap download` fetches both sequences from phylotree.org.
 
-`--reference` (on `classify` and `info`) takes a FASTA whose first sequence is the rCRS, under
-any name and in either case; any other first sequence exits 2. It changes no call: FASTA samples
-are aligned to it and a VCF's unlisted positions read from it, the same rCRS either way. A CRAM is
-decoded with it, so it must also hold the CRAM's mtDNA contig name; without `--reference`, a CRAM
-is decoded with the bundled rCRS under its own contig name. `reference` and `reference_sha256`
-in the provenance name the file given.
+`--reference` (on `classify` and `info`) takes a FASTA that holds the rCRS, in either case:
+
+- alone, under any name;
+- among other sequences, as a whole-genome FASTA holds it (GRCh38's `chrM`, b37's `MT`). Of
+  several sequences, the one under an mtDNA name (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`,
+  `rCRS`) is taken, else the only one that is the rCRS; two copies under other names are
+  refused as ambiguous. Only sequences of an rCRS length are read, never a chromosome;
+- elongated as CircularMapper writes it: the rCRS followed by its own first N bases (N from 1
+  to 16,568, commonly 500).
+
+Any other FASTA exits 2, saying what was looked for. A FASTA that cannot be read exits 3; one
+compressed with gzip must be compressed with bgzip instead. Inputs are then read against the
+16,569 bp rCRS, never the elongation or another sequence, so `--reference` changes no call. A CRAM
+is decoded with the file as given, so it must hold the rCRS under the CRAM's contig name. Without
+`--reference`, a CRAM is decoded with the bundled rCRS under its own contig name, which works for
+a CRAM written against a whole-genome FASTA too, even when its mtDNA reads share a slice with
+another contig's. `reference` and `reference_sha256` in the provenance name the file given (the
+whole file is hashed).
 
 ## Phylogenetic trees
 

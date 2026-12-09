@@ -15,6 +15,12 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- `classify --reference` and `info --reference` take a FASTA that holds the rCRS: alone under any
+  name, among other sequences (a whole-genome FASTA's `chrM` or `MT`, found by the index without
+  reading the chromosomes), or elongated as CircularMapper writes it (the rCRS and its first N
+  bases). Any other FASTA now exits 2, for CRAM input too, and says what was looked for; before, any
+  FASTA was taken. A gzip (not bgzip) FASTA exits 3 and says to use bgzip. `info --reference` takes
+  `rcrs` as `classify` does, a missing file exits 3 (was 2), and it is refused with a tree file.
 - `classify --top-n N` lists N alternatives in each JSON row (`alternative_haplogroups`), the
   best-scoring nodes other than the call; without it, 4, as before. It had no effect. TSV and text
   output list no alternatives, so `--top-n` with them now exits 2. Python API: `Classifier(top_n=...)`.
@@ -40,11 +46,11 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
-- `classify --reference` and `info --reference` refuse, exit 2, a FASTA whose first sequence is not
-  the rCRS, and say to leave `--reference` out or give `--reference rcrs`. Another sequence had been
-  taken without a word, although FASTA samples are aligned to it and a VCF's unlisted positions read
-  from it: a reference with every 50th base changed gave a FASTA sample 331 extra mutations, and a
-  shortened one cut its coverage. A copy of the rCRS under any name is accepted as before.
+- `--reference` changed calls without a word: FASTA samples were aligned to its first sequence and a
+  VCF's unlisted positions read from it, whatever it was. A reference with every 50th base changed
+  gave a FASTA sample 331 extra mutations, a shortened one cut its coverage, and CircularMapper's
+  elongated reference (rCRS plus its first 500 bases) cut it too. Inputs are now always read against
+  the 16,569 bp rCRS the reference holds (see Changed).
 - `evehap classify` counted one haplogroup too many on stderr (`tree-rcrs.xml (6381 haplogroups`): the
   loader's added top node. It now gives the file's count, as `evehap info` does (6,380).
 - `classify --help` and `download --help` print each example on its own line. Click had run
