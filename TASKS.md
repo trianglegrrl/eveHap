@@ -1397,9 +1397,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   coverage, a contig extended past 16569 is refused (its length), and a 16569d/1d deletion cannot be
   seen by reads clipped at the origin (they read rCRS at both; no bundled tree has it). Already right
   and pinned: a FASTA fragment 16024-16569 + 1-576 with variants, a deletion and an insertion at the
-  origin (ecd4ab6); VCF records at 16569 then 1 (unsorted) read fine. Left: a deletion at 16569 in a
-  read aligned past the contig's end is not spanned by the indel regions (16568-16569 unobserved, not
-  wrong); a tree's spellings (`tree_spellings`) do not join runs across the origin.
+  origin (ecd4ab6); VCF records at 16569 then 1 (unsorted) read fine.
+  _Progress (b-bam, review fixes):_ an indel in the part of a read aligned past 16569 raised IndexError
+  (deletion_footprint/insertion_footprint indexed rCRS past its end) on both BAM paths, so one indel
+  stopped a CircularMapper BAM: it is now placed at its position from 1, the reads' stretches past the
+  end count from 0, and those reads are read for the indel regions near 1 (cd33da8; deletion of 21-22,
+  T after 20). A deletion of 16569 and 1 in one read cannot lie in a region and leaves both positions
+  unobserved (pinned). The adaptive coverage estimate counts the past-end bases (6e31fbe); the damage
+  estimate and library fit skip them (shares over every read's ends; commented). The read filters drop
+  past-end bases on both paths (c359e73). `tree_spellings` joins runs across the origin (5031ed8).
+  Left: see H9.
 - [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
@@ -1456,6 +1463,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   content) is read as the plain file is: the same calls, rows and warnings. eveHap refuses it today with how to
   decompress it (`formats.py`). Test it with every FASTA case the plain tests cover that matters (one and many
   records, rotated, reverse-complemented, fragments, masked), and the README, `--help` and the skill say so.
+- [ ] **H9** Insertions at the origin the inputs still lose _(b-bam review, 2026-12-09)_  
+  A VCF record `1 G TG` (T inserted before position 1, which is after 16569) is dropped without a
+  warning: `inserted_after` has no anchor before 1, so the insertion should be read at 16569 (and placed
+  by `right_align_insertion`). An insertion window at anchor 1 (`bam_insertion_evidence.window_starts`,
+  `left_align_anchor`) does not reach back across the origin to 16569, so a read must span the window
+  on the 1 side only.
+
 ## I. Structure
 
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
@@ -1564,8 +1578,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `AL_JK_2067_S0_L005_R1_001.fastq` for JK2067). eveHap reports what the file says; consider a warning
   when `SM` looks like a file name.
   _Progress (b-bam):_ done (738ef77): `SAMPLE_NAME_IS_FILE_NAME` when the one sample the read groups
-  name ends (any case) in .fastq, .fq, .fastq.gz, .fq.gz, .bam, .sam or .cram; `sample_id` stays the
-  SM. A file-name fallback (no SM, or pooled) is not warned. `--sample-id` is refused for BAM, so the
+  name ends (any case) in .fastq or .fq (alone or with .gz, .bz2 or .zst; .bz2 and .zst in 8f35032),
+  .bam, .sam or .cram; `sample_id` stays the SM. A file-name fallback (no SM, or pooled) is not warned. `--sample-id` is refused for BAM, so the
   warning says to set SM (samtools addreplacerg) or rename `sample_id` in the output.
 
 ## K. Tests
