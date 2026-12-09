@@ -10,6 +10,10 @@ All notable changes to eveHap are written here. The format follows
 - `DEVIATIONS.md`: every place where eveHap's call can differ from Haplogrep 3's by design (13
   entries), each with what differs, why, and the tests that pin it. A test checks that every cited
   test exists.
+- Golden tests against Haplogrep 3: 129 public 1000 Genomes phase 3 sequences, bundled in
+  `tests/fixtures/golden/`, are classified on both trees and compared with Haplogrep 3.3.2's calls.
+  Exact agreement must stay at or above 110 (rcrs) and 70 (rsrs) of 129, and every disagreement
+  must be one listed, with its `DEVIATIONS.md` entry. The set is weighted towards disagreements.
 
 ## [1.1.0] - 2026-12-09
 

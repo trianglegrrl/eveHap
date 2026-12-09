@@ -2119,9 +2119,21 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   once the tree is rewritten in its same-letter form, shown by a Haplogrep 3.3.2 rerun on the VM),
   rsrs scored on differences from rCRS (D6), tree polys with no definite state unscored (D7), indel
   placement (D8), FILTER (D10).
-- [ ] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
+- [x] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
   A small bundled set of real sequences (1000 Genomes FASTA, public) with Haplogrep 3's calls and an
   agreement floor per tree, run in CI, so the C3 result cannot regress unseen between validation runs.
+  _Done (b-golden, 2026-12-09):_ `tests/test_golden_haplogrep3.py` classifies 129 records of the
+  public 1000 Genomes phase 3 chrMT FASTA (`tests/fixtures/golden/`, 103 KB gzip; source URL and
+  sha256 in its MANIFEST and README; built by `scripts/build_golden_set.py` from the committed C3
+  results: 2 + n/100 per macro-haplogroup, 10 back-offs per tree, one of each other kind of
+  disagreement) on both trees against Haplogrep 3.3.2's committed calls. Exact: rcrs 110 of 129,
+  rsrs 70 of 129 (the set is weighted towards disagreements). Each of the 78 disagreements is listed
+  in `explained.tsv` with its eveHap call and a DEVIATIONS.md entry (rcrs: D1 18, D7 1; rsrs: D5 43,
+  D1 10, D6 6); a new or changed disagreement fails, and so does a listed one that now agrees. The
+  six D6 rows are attributed from Haplogrep 3's extended report, not shown by a rerun as D5's are.
+  The two classifying tests take about 30 s each and are marked `slow`; record them in
+  `tests/durations.json` at the next refresh on a GitHub-sized runner. Every eveHap call on the
+  2,534 records, both trees, is unchanged from C3's b9cabb9 at 59bfd1f (VM run).
 - [ ] **M5** Invariance checks _(popmix)_  
   The output does not change with sample order in a multi-sample file, input file order on the command line,
   file and sample names, or worker count; one sample written as FASTA, VCF and HSD gets one call (as far as each
