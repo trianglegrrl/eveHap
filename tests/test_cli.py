@@ -1,11 +1,23 @@
 """Tests for the CLI --tree-type option."""
 
+import csv
+import hashlib
+import io
+from pathlib import Path
+
 import pytest
 from click.testing import CliRunner
 
+import evehap
 from evehap.cli import classify
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
+
+TREES = Path(evehap.__file__).parent / "data" / "phylotree"
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 class TestTreeTypeOption:
@@ -15,19 +27,6 @@ class TestTreeTypeOption:
     def runner(self):
         """Create CLI test runner."""
         return CliRunner()
-
-    @pytest.fixture
-    def sample_bam(self, tmp_path):
-        """Create a minimal test BAM file path.
-
-        Note: For these CLI tests, we just need the path to exist.
-        The actual file content doesn't matter since we're testing
-        argument validation, not classification.
-        """
-        # Create a placeholder file
-        bam_path = tmp_path / "test.bam"
-        bam_path.touch()
-        return str(bam_path)
 
     @pytest.mark.parametrize("name", ["H1", "U5b1b1a"])
     def test_tree_type_defaults_to_rcrs(self, runner, tmp_path, name):
@@ -60,6 +59,9 @@ class TestTreeTypeOption:
         assert result.exit_code == 0, result.output
         assert f"Tree type: {tree_type} (" in result.stderr
         assert f"\t{name}\t" in result.stdout
+        (row,) = csv.DictReader(io.StringIO(result.stdout), delimiter="\t")
+        assert row["tree"] == tree_type
+        assert row["tree_sha256"] == _sha256(TREES / f"tree-{tree_type}.xml")
 
     def test_tree_type_invalid_rejected(self, runner, tmp_path):
         """An unknown --tree-type is a usage error (exit 2) naming the choices."""
