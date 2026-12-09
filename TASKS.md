@@ -1524,6 +1524,22 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (b-bam):_ one read (or a few, below `_is_supported`) deleting 16569 and 1 among many no
   longer leaves both unobserved, and an insertion between 16569 and 1 is unknown instead of absent
   (0b458c9, 32d5bc0).
+  _Progress (b-origin, 2026-12-09):_ every defect above fixed. VCF `1 G TG` (and `1 G ACG`) is an
+  insertion after 16569, placed by `right_align_insertion` (7a1e55b; `inserted_after` takes the
+  genome's length). `tree_spellings` footprints use `deletion_span`, the circular footprint: `16568d
+  16569d 1d 2d` reaches back to 16566, `1d` and `16569d` cover both sides (02b0891). BAM insertion
+  windows run across the origin (344f32c): anchor 16569 is no longer unknown when reads run past the
+  end; a G after 1 may be written after 16568, so reads clipped at 1 leave it unknown (was none). A
+  window across the origin is spanned only by reads aligned past the end, kept unwrapped as
+  `IndelCounts.across`. BAM indel regions run across the origin where the indel's placements do
+  (`deletion_span`, `insertion_span`; 8ea61fc): 1d, 16569d, 16567-16569d and 16569+1 in one `D` are
+  called at their 3'-most placement, an insertion between 16569 and 1 is called; `straddling_deletions`
+  and `_capped_insertions` are gone. Neither bundled tree has an indel within 40 bases of the origin:
+  both trees' clusters are unchanged, and no simulation or truth call changed. Left, by design: such a
+  region is read from reads aligned past the end only, so in a linear BAM it is unobserved or unknown;
+  a region across the origin and one just after 1 are not joined (`_merged` sorts by first position),
+  so in their overlap the positions are read from the cross-origin region and an anchor's insertion
+  votes come from both (no tree site is there).
 ## I. Structure
 
 - [ ] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  
