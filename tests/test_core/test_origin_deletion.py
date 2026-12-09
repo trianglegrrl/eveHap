@@ -18,7 +18,12 @@ from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.vcf import VCFAdapter
 from evehap.core.expected import make_polarity, replay_path
-from evehap.core.indels import deletion_runs, right_align_deletion
+from evehap.core.indels import (
+    deletion_runs,
+    insertion_anchors,
+    right_align_deletion,
+    right_align_insertion,
+)
 from evehap.core.polys import parse_poly
 from evehap.core.roots import RCRS_FASTA, rcrs_sequence
 from tests.truth.writers import VcfRecord, write_vcf
@@ -159,3 +164,36 @@ def test_tree_deletion_written_across_the_origin_is_placed_like_its_other_spelli
     polys = (parse_poly(p) for p in ("16568d", "16569d", "1d", "2d"))
     states = replay_path(tuple(polys), polarity)
     assert tuple(sorted(m.position for m in states if m.derived == "-")) == ACROSS
+
+
+# --- an insertion at the origin (TASKS.md H4) ---
+#
+# Inserting G after 16569 or after 1 gives the same circular molecule (...TG GG ATC...):
+# its 3'-most placement is 1.1G, as a deletion there is placed at 1d.
+
+
+def test_insertion_placement_wraps_past_16569() -> None:
+    assert right_align_insertion(LAST, "G", R) == (1, "G")
+
+
+def test_insertion_anchors_wrap_past_16569() -> None:
+    """An unknown base inserted after 16569 may be a G, stored at 1."""
+    assert tuple(insertion_anchors(LAST, "N", R)) == (LAST, 1)
+
+
+@pytest.mark.parametrize("poly", ["16569.1G", "16568.1G", "1.1G"])
+def test_hsd_insertion_of_a_g_at_the_origin_is_one_event(tmp_path: Path, poly: str) -> None:
+    """``16569.1G`` stayed at 16569, so it did not match ``1.1G``."""
+    assert _hsd(tmp_path, "1-16569", poly).insertions == {1: "G"}
+
+
+def test_vcf_insertion_after_16569_is_placed_at_1(tmp_path: Path) -> None:
+    path = write_vcf(tmp_path / "s.vcf", ("s",), [VcfRecord(LAST, "G", "GG", ("1",))])
+    profile = VCFAdapter(str(RCRS_FASTA)).extract_profile(str(path))
+    assert profile.insertions == {1: "G"}
+
+
+def test_tree_insertion_after_16569_is_placed_at_1() -> None:
+    polarity = make_polarity(root=R, reference=R)
+    states = replay_path((parse_poly("16569.1G"),), polarity)
+    assert [str(m) for m in states] == ["1.1G"]
