@@ -22,9 +22,10 @@ ROOT = Path(__file__).parent.parent
 README = ROOT / "README.md"
 FIXTURES = Path(__file__).parent / "fixtures"
 BAMS = (FIXTURES / "ERR1341839.chrM.bam", FIXTURES / "ERR1341819.chrM.bam")
-#: A command naming one of these needs the network or a download: parsed, not run (a
-#: classify command naming the mitoLeaf tree is run with fixtures, ``_run_downloaded``)
-PARSE_ONLY = ("download", "evehap_data")
+#: A command naming one of these needs the network or a download, or writes to the home
+#: directory: parsed, not run (a classify command naming the mitoLeaf tree is run with
+#: fixtures, ``_run_downloaded``)
+PARSE_ONLY = ("download", "evehap_data", "install-skill")
 #: A synopsis line, not a command
 SYNOPSIS = "[OPTIONS]"
 CODE_BLOCK = re.compile(r"```bash\n(.*?)```", re.S)

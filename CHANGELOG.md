@@ -5,6 +5,14 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- An agent skill for Claude Code and other agents, shipped in the package (`evehap/skill/`, linked
+  as `skills/evehap`): which command answers which question, every option with its default, how
+  to read the output, examples, caveats and the Python API. `evehap install-skill [--dest DIR]
+  [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when a command, option, warning
+  code or public name is missing from it, and its examples run in the suite.
+
 ## [1.0.0] - 2026-12-09
 
 ### Results change

@@ -290,6 +290,18 @@ Example usage:
   ...
 ```
 
+## Agent skill
+
+eveHap ships a skill for Claude Code and other agents ([skills/evehap/](skills/evehap/)):
+which command answers which question, every option with its default, how to read the
+output and its warning codes, examples and caveats, and the Python API. Its examples run
+in the test suite, and a test fails when a command or option is missing from it.
+
+```bash
+evehap install-skill          # into ~/.claude/skills/evehap
+evehap install-skill --force  # after upgrading eveHap
+```
+
 ## Python API
 
 The command line loads the tree, its weights and the reference, then classifies each input. This
