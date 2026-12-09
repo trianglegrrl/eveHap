@@ -8,7 +8,8 @@ SPLIT_SPACING record bases apart, and each piece is aligned with the same scorin
 optimal alignment runs through an exact unique 20-base match, so the pieces join into the
 alignment the whole would give: on the 70,400-sample simulation and the real FASTA
 validation sets no call changed. A record without anchors (masked base by base) is one
-piece, as before.
+piece, as before. A piece larger than MAX_ALIGNED_CELLS is refused before it is aligned
+(TASKS.md B5).
 """
 
 from bisect import bisect_left
@@ -16,10 +17,17 @@ from functools import lru_cache
 from typing import Any, Callable, Dict, List, Tuple
 
 from evehap.adapters.fasta_placement import ANCHOR_LENGTH
+from evehap.errors import InputError
 
 #: Record bases at least between two cuts. A piece of about this many bases on both
 #: sides is a table of about a million cells: a genome is aligned in about 0.1 s
 SPLIT_SPACING = 1000
+
+#: The largest table (the product of a piece's lengths on the record and the reference)
+#: aligned: about 850 MB and 2-5 s. The largest human record that cannot be cut, a genome
+#: masked base by base, needs at most 16,637 x 16,569 = 276 million; a record that needed
+#: more (a masked genome with 10 kb of N on each side, 2 GB) is refused
+MAX_ALIGNED_CELLS = 300_000_000
 
 #: Which of the reference's ends are free (not penalised when left unaligned)
 NO_FREE_ENDS = "none"
@@ -34,8 +42,14 @@ def align(
     """``ref`` and ``sample`` aligned end to end (for a ``fragment``, the reference's
     ends free), with "-" for gaps, joined from the pieces between ``cuts``. Each piece
     is aligned by ``aligner_for(ends)``, the aligner with those of the reference's ends
-    free: the first piece of a fragment its left end, the last its right."""
+    free: the first piece of a fragment its left end, the last its right.
+
+    Raises:
+        InputError: If a piece is larger than MAX_ALIGNED_CELLS (checked before any
+            piece is aligned)
+    """
     points = [(0, 0)] + cuts(ref, sample) + [(len(sample), len(ref))]
+    _check_pieces(points)
     aligned_ref: List[str] = []
     aligned_sample: List[str] = []
     for piece, ((s0, r0), (s1, r1)) in enumerate(zip(points, points[1:], strict=False)):
@@ -44,6 +58,20 @@ def align(
         aligned_ref.append(piece_ref)
         aligned_sample.append(piece_sample)
     return "".join(aligned_ref), "".join(aligned_sample)
+
+
+def _check_pieces(points: List[Tuple[int, int]]) -> None:
+    """Refuse an alignment with a piece larger than MAX_ALIGNED_CELLS between two of
+    ``points`` (sample, reference)."""
+    for (s0, r0), (s1, r1) in zip(points, points[1:], strict=False):
+        if (s1 - s0) * (r1 - r0) > MAX_ALIGNED_CELLS:
+            raise InputError(
+                f"too costly to align: {s1 - s0:,} of its bases lie between exact "
+                f"{ANCHOR_LENGTH}-base matches to the reference, and aligning them to its "
+                f"{r1 - r0:,} bases there takes a table of {(s1 - s0) * (r1 - r0):,} cells, "
+                f"more than {MAX_ALIGNED_CELLS:,} (a genome masked base by base needs "
+                "at most 276 million; Ns at its ends count)"
+            )
 
 
 def _free_ends(fragment: bool, first: bool, last: bool) -> str:

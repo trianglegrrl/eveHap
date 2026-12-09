@@ -811,6 +811,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   10,000,000 bases; an mtDNA genome has 16,569 ... not read", the other records read
   (`test_fasta_record_size.py`). A nuclear chromosome or genome FASTA no longer fills memory before it is
   refused. Left: the alignment itself is uncapped (F1, 1.x).
+  _Progress (b-fasta, 2026-12-09):_ the alignment is capped: `fasta_alignment.MAX_ALIGNED_CELLS` (300,000,000, about
+  850 MB) for any one piece (F1 cuts it in pieces between anchors), checked before any piece is aligned. A record over
+  it fails with the piece's size and the cap; the half-masked genome with 10 kb of N on each side (605 million cells,
+  2 GB) is refused in under a second with parasail. The longest record that cannot be cut, a genome masked base by base,
+  needs at most 276 million. The 3-genome record of the note above is cut and takes 0.14 s and 72 MB.
   _Review fixes (errs19, 2026-12-07):_ (3423940) a FASTA is read in pieces of at most 64 KiB (`READ_CHUNK`),
   so a record on one unwrapped line is never held whole: a single 20 Mb line peaks under 16 MB (it took 40 MB)
   and is refused; a header longer than a piece is one header.

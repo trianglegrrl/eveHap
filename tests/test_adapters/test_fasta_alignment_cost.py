@@ -14,15 +14,17 @@ import pytest
 
 from evehap.adapters import fasta_alignment, fasta_placement
 from evehap.adapters.fasta import FASTAAdapter
-from evehap.adapters.fasta_alignment import SPLIT_SPACING
+from evehap.adapters.fasta_alignment import MAX_ALIGNED_CELLS, SPLIT_SPACING
 from evehap.adapters.fasta_placement import (
     ANCHOR_LENGTH,
+    COMPLETE_GENOME_SLACK,
     REVERSE_COMPLEMENTED,
     place,
     reverse_complement,
 )
 from evehap.cli import TREE_TYPES
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 from tests.truth.haplotype import haplotype
 
 REF = rcrs_sequence()
@@ -32,6 +34,9 @@ REFERENCE = str(TREE_TYPES["rcrs"]["reference"])
 JUDGING_SECONDS = 3
 #: Seconds to align a genome one base short of rCRS (about 0.1 s; whole, 1.7-5.7 s)
 ALIGNING_SECONDS = 1
+#: Seconds to refuse a record whose alignment is over the cap (judging its strand, about
+#: 0.4 s with parasail, 3 s without)
+REFUSING_SECONDS = 8
 
 
 def _calls(adapter: FASTAAdapter, sequence: str) -> dict[int, dict[str, float]]:
@@ -220,3 +225,26 @@ def test_a_record_without_anchors_is_one_piece() -> None:
     rng = random.Random(3)
     masked = "".join(base if rng.random() < 0.5 else "N" for base in REF[:5000] + REF[5001:])
     assert fasta_alignment.cuts(REF, masked) == []
+
+
+# B5: the alignment was uncapped: a record with too few anchors to cut its alignment
+# filled a table of its length by the reference's, 2 GB for a masked genome with 10 kb
+# of N on each side. A piece over MAX_ALIGNED_CELLS is refused before it is aligned.
+
+
+def test_a_piece_too_large_to_align_is_refused_at_once() -> None:
+    rng = random.Random(7)
+    masked = "".join(base if rng.random() < 0.5 else "N" for base in REF)
+    record = "N" * 10_000 + masked + "N" * 10_000
+    assert len(record) * len(REF) > MAX_ALIGNED_CELLS
+    start = time.perf_counter()
+    with pytest.raises(InputError, match=f"more than {MAX_ALIGNED_CELLS:,}"):
+        FASTAAdapter(reference_path=REFERENCE)._profile("s", record)
+    assert time.perf_counter() - start < REFUSING_SECONDS
+
+
+def test_the_largest_piece_a_genome_masked_base_by_base_needs_is_under_the_cap() -> None:
+    """The longest human record that cannot be cut (TASKS.md B4's genome masked base by
+    base, at the longest genome of both trees) fits."""
+    longest = len(REF) + 18 + COMPLETE_GENOME_SLACK
+    assert longest * len(REF) <= MAX_ALIGNED_CELLS
