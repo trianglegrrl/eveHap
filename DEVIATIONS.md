@@ -134,7 +134,9 @@ parent: Haplogrep 3 calls `H3am` (`182T!!`) for H3 samples. We tested the cause 
 3.3.2 again on a copy of the rsrs tree with these back mutations rewritten in its same-letter
 form, plus `X!!` and back mutations with nothing to reverse rewritten as forward changes
 (`182T`). 68 of the 211 rsrs disagreements then agreed with eveHap, and 6 agreements became
-disagreements. Golden set: 43 rsrs rows, each one of the 68 (`explained.tsv` notes it).
+disagreements. The script, the commands and Haplogrep 3's calls are in
+`validation/results/1kg-phase3/rsrs-same-letter/`. Golden set: 43 rsrs rows, each one of the 68
+(`explained.tsv` notes it).
 
 **Pinned by.**
 
@@ -143,6 +145,9 @@ disagreements. Golden set: 43 rsrs rows, each one of the 68 (`explained.tsv` not
   - `::test_back_mutation_with_another_letter_sets_it`
   - `::test_back_mutation_restores_the_earlier_state`
   - `::test_later_forward_mutation_overrides_earlier`
+- `tests/test_same_letter_rerun.py`
+  - `::test_the_rerun_agrees_on_68_of_the_211_disagreements`
+  - `::test_every_golden_row_put_down_to_d5_agrees_on_the_rewritten_tree`
 
 ### D6. The RSRS tree is scored on differences from rCRS
 
