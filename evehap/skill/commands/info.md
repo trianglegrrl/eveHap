@@ -15,6 +15,7 @@ evehap info [--reference PATH] INPUT_FILE
 |--------|------|---------|---------|
 | `INPUT_FILE` | path | required | An input file in any format `classify` reads, or a PhyloTree XML (`.xml`) or mitoLeaf JSON (`.json`) tree. |
 | `--reference` | path | the bundled rCRS | Reference FASTA the input is read against. Must exist. |
+| `--root` | choice: `rcrs`, `rsrs` | inferred from the tree | For a PhyloTree XML tree file: the root its polys are written against, as for `classify --root`; the `Root:` line shows the root used. A tree whose root cannot be inferred, or that contradicts the stated root, exits 1. Usage error (exit 2) for a file that is not `.xml`. |
 
 ## Inputs and outputs
 
