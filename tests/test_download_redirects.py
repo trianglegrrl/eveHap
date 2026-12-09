@@ -17,12 +17,12 @@ import pytest
 
 from evehap import downloads
 from evehap.download_http import Deadline, opener
-from tests.test_download_failures import FASTA, _download, _unpinned
+from tests.test_download_failures import CSV, _download, _unpinned
 
 
 def _handler(location: str) -> type:
-    """``/rCRS.fasta`` redirects to ``location`` (a path is on this server); ``/real``
-    serves the FASTA."""
+    """``/mitoleaf_representatives.csv`` redirects to ``location`` (a path is on this server); ``/real``
+    serves the CSV."""
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"
@@ -34,9 +34,9 @@ def _handler(location: str) -> type:
         def do_GET(self) -> None:
             if self.path == "/real":
                 self.send_response(200)
-                self.send_header("Content-Length", str(len(FASTA)))
+                self.send_header("Content-Length", str(len(CSV)))
                 self.end_headers()
-                self.wfile.write(FASTA)
+                self.wfile.write(CSV)
                 return
             self.send_response(302)
             self.send_header("Location", location)
@@ -57,10 +57,12 @@ def redirect_to(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], Non
         server = http.server.HTTPServer(("127.0.0.1", 0), _handler(location))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
-        info = downloads.DOWNLOAD_RESOURCES["rcrs"]
-        url = f"http://127.0.0.1:{server.server_port}/rCRS.fasta"
+        info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
+        url = f"http://127.0.0.1:{server.server_port}/mitoleaf_representatives.csv"
         monkeypatch.setattr(
-            downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}}
+            downloads,
+            "DOWNLOAD_RESOURCES",
+            {"mitoleaf-representatives": {**_unpinned(info), "url": url}},
         )
 
     yield start
@@ -74,7 +76,7 @@ def test_a_redirect_to_another_scheme_is_refused(
     redirect_to, tmp_path: Path, location: str
 ) -> None:
     redirect_to(location)
-    result = _download(tmp_path, "rcrs")
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 1, result.output
     assert f"Redirection to url '{location}' is not allowed" in result.stderr
     assert "Connection refused" not in result.stderr
@@ -83,9 +85,9 @@ def test_a_redirect_to_another_scheme_is_refused(
 
 def test_a_redirect_within_http_is_followed_for_an_http_url(redirect_to, tmp_path: Path) -> None:
     redirect_to("/real")
-    result = _download(tmp_path, "rcrs")
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
-    assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA
+    assert (tmp_path / "mitoleaf_representatives.csv").read_bytes() == CSV
 
 
 def _redirect(opened: str, location: str) -> urllib.request.Request | None:
@@ -114,7 +116,7 @@ def test_a_redirect_to_another_host_is_refused(redirect_to, tmp_path: Path) -> N
     """Only the scheme was checked, so a server could send a download to any
     host. The real resources are not redirected at all (checked 2026-12-06)."""
     redirect_to("http://localhost:1/real")
-    result = _download(tmp_path, "rcrs")
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 1, result.output
     assert "Redirection to url 'http://localhost:1/real' is not allowed" in result.stderr
     assert "only to 127.0.0.1" in result.stderr
@@ -153,7 +155,7 @@ def test_a_redirect_to_another_port_on_the_same_host_is_refused(
     redirect_to, tmp_path: Path
 ) -> None:
     redirect_to("http://127.0.0.1:1/real")
-    result = _download(tmp_path, "rcrs")
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 1, result.output
     assert "Redirection to url 'http://127.0.0.1:1/real' is not allowed" in result.stderr
     assert "only to 127.0.0.1:" in result.stderr

@@ -23,6 +23,7 @@ import click
 from evehap.download_checks import DownloadFailed, check_body
 from evehap.download_http import Deadline, opener
 from evehap.exit_codes import EXIT_INTERRUPTED
+from evehap.inputs import BUNDLED_REFERENCE, BUNDLED_RSRS
 from evehap.output.result import as_typed_line
 
 # Where get_resource_path looks by default: the package's data directory, as evehap.cli's
@@ -65,13 +66,12 @@ IDENTITY = "identity"
 UUID_HEX_PATTERN = "[0-9a-f]{32}"
 
 #: Largest body each resource may be ("max_bytes" below), far above the file served
-#: (FASTA 17 KB, tree 16 MB, motifs 1.6 MB, CSV 0.8 MB) and checked while it streams in:
-#: one limit of 1 GiB for all let a 500 MB FASTA through, and its format check, which
-#: reads the whole body, took 1.76 GB of memory. A Content-Length above it
+#: (tree 16 MB, motifs 1.6 MB, CSV 0.8 MB) and checked while it streams in: one limit of
+#: 1 GiB for all let a 500 MB file through, and its format check, which reads the whole
+#: body, took 1.76 GB of memory. A Content-Length above it
 #: is refused before reading: http.client raised OverflowError for one too large for an
 #: index. The tree's is twice the real file (at 64 MiB a dense tree
 #: took 1.2 GB to check); its node count is capped too (``MAX_TREE_NODES``)
-MAX_FASTA_BYTES = 1 * BYTES_PER_MB
 MAX_TREE_JSON_BYTES = 32 * BYTES_PER_MB
 MAX_MOTIFS_JSON_BYTES = 16 * BYTES_PER_MB
 MAX_CSV_BYTES = 16 * BYTES_PER_MB
@@ -87,24 +87,21 @@ MITOLEAF_AT_COMMIT = (
     f"https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/{MITOLEAF_COMMIT}/docs/data"
 )
 
-#: phylotree.org's reference sequences as the Wayback Machine archived them (``id_``: the
-#: bytes as served). phylotree.org's own URLs are not versioned; the archive's captures of
-#: them have had these bytes since 2012 (rCRS) and 2015 (RSRS)
-RSRS_CAPTURE = (
-    "https://web.archive.org/web/20250216181624id_/http://phylotree.org/resources/RSRS.fasta"
-)
-RCRS_CAPTURE = (
-    "https://web.archive.org/web/20250708051247id_/http://phylotree.org/resources/rCRS.fasta"
-)
-
 #: Where a pinned file that cannot be downloaded is reported
 ISSUES_URL = "https://github.com/trianglegrrl/eveHap/issues"
 
 #: Where mitoLeaf serves its files today, as the latest commit has them
 MITOLEAF_LIVE = "https://forensicgenomics.github.io/mitoLeaf/data"
 
-#: Where phylotree.org serves the reference sequences today
-PHYLOTREE_LIVE = "https://www.phylotree.org/resources"
+#: The categories --category names: the mitoLeaf files are "phylotree"; "reference" names
+#: the reference sequences, which are bundled (BUNDLED_REFERENCES) and never downloaded
+CATEGORIES = ["all", "reference", "phylotree"]
+REFERENCE_CATEGORY = "reference"
+
+#: What the reference resources were called before they were bundled: asking for one
+#: is refused with where the bundled files are
+REFERENCE_NAMES = ("rcrs", "rsrs")
+BUNDLED_REFERENCES = (BUNDLED_REFERENCE, BUNDLED_RSRS)
 
 # Download resources configuration. Each comes from an immutable URL ("url") and is
 # checked against the sha256 and size of the file there ("sha256", "size"), read from a
@@ -112,27 +109,6 @@ PHYLOTREE_LIVE = "https://www.phylotree.org/resources"
 # --check-updates compares with the pin. Note: 'filename' is relative to the download
 # directory
 DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
-    # Reference sequences from phylotree.org
-    "rsrs": {
-        "url": RSRS_CAPTURE,
-        "upstream": f"{PHYLOTREE_LIVE}/RSRS.fasta",
-        "sha256": "56402d7344cc3986cb415edcbca86f9f44e5824939e1b49a3fb4a2140cc8f1eb",
-        "size": 17128,
-        "filename": "RSRS.fasta",
-        "category": "reference",
-        "description": "Reconstructed Sapiens Reference Sequence",
-        "max_bytes": MAX_FASTA_BYTES,
-    },
-    "rcrs": {
-        "url": RCRS_CAPTURE,
-        "upstream": f"{PHYLOTREE_LIVE}/rCRS.fasta",
-        "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5",
-        "size": 17128,
-        "filename": "rCRS.fasta",
-        "category": "reference",
-        "description": "Revised Cambridge Reference Sequence",
-        "max_bytes": MAX_FASTA_BYTES,
-    },
     # mitoLeaf phylotree data, at one commit. The tree there is the file eveHap's mitoLeaf
     # parser was written and measured against (TASKS.md A9; 6,409 nodes;
     # tests/fixtures/mitoleaf/README.md)
@@ -407,10 +383,11 @@ def _check_declared(size: BodySize) -> None:
 )
 @click.option(
     "--category",
-    type=click.Choice(["all", "reference", "phylotree"]),
+    type=click.Choice(CATEGORIES),
     default="all",
     show_default=True,
-    help="Download only the resources of this category",
+    help="Download only the resources of this category; reference is refused: the "
+    "reference sequences are bundled",
 )
 @click.option(
     "--resource",
@@ -445,12 +422,12 @@ def download(
     check_updates: bool,
     list_resources: bool,
 ) -> None:
-    """Download reference sequences and phylotree resources.
+    """Download the mitoLeaf tree and its tables.
 
-    Each file comes from a fixed URL and must have the sha256 and size eveHap
-    records for it: the reference sequences from the Internet Archive's copies of
-    phylotree.org's, the mitoLeaf files from the mitoLeaf GitHub repository at one
-    commit. Exits 1 if any resource fails; the others are still downloaded.
+    Each file comes from the mitoLeaf GitHub repository at one commit and must have
+    the sha256 and size eveHap records for it. The rCRS and RSRS reference sequences
+    are bundled, not downloaded (evehap version shows where). Exits 1 if any
+    resource fails; the others are still downloaded.
 
     \b
     Examples:
@@ -460,13 +437,14 @@ def download(
 
     \b
     Then use with classify:
-        evehap classify sample.bam --tree-type mitoleaf --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
+        evehap classify sample.bam --tree-type mitoleaf --tree ./evehap_data/mitoleaf_tree.json
     """
     download_dir = Path(outdir)
 
     if list_resources:
         _list_resources(download_dir)
         return
+    _refuse_references(resource, category)
     resources_to_download = _chosen_resources(resource, category, outdir)
     if check_updates:
         _check_updates(resources_to_download, download_dir, outdir)
@@ -503,17 +481,34 @@ def _download_all(
 
 
 def _list_resources(download_dir: Path) -> None:
-    """``--list``: every resource by category, marked if it is in ``download_dir``."""
+    """``--list``: where the bundled references are, then every resource, marked if it is
+    in ``download_dir``."""
     click.echo("Available resources for download:\n")
-    for cat in ["reference", "phylotree"]:
-        click.echo(f"[{cat}]")
-        for name, info in DOWNLOAD_RESOURCES.items():
-            if info["category"] == cat:
-                dest = download_dir / info["filename"]
-                status = "✓" if dest.exists() else "✗"
-                click.echo(f"  {status} {name}: {info['description']}")
-                click.echo(f"      → {info['filename']}")
-        click.echo()
+    click.echo(f"[{REFERENCE_CATEGORY}] bundled with eveHap, not downloaded: {_bundled_text()}\n")
+    click.echo("[phylotree]")
+    for name, info in DOWNLOAD_RESOURCES.items():
+        dest = download_dir / info["filename"]
+        status = "✓" if dest.exists() else "✗"
+        click.echo(f"  {status} {name}: {info['description']}")
+        click.echo(f"      → {info['filename']}")
+    click.echo()
+
+
+def _bundled_text() -> str:
+    """The bundled reference files, by path."""
+    return " and ".join(as_typed_line(str(path)) for path in BUNDLED_REFERENCES)
+
+
+def _refuse_references(resource: tuple, category: str) -> None:
+    """Raise a usage error (exit 2) if --category or --resource asks for a reference
+    sequence: they are bundled, so there is nothing to download."""
+    asked = sorted(set(resource) & set(REFERENCE_NAMES))
+    if category == REFERENCE_CATEGORY or asked:
+        what = f"--resource {', '.join(asked)}" if asked else f"--category {REFERENCE_CATEGORY}"
+        raise click.UsageError(
+            f"{what}: the reference sequences are bundled with eveHap, not downloaded: "
+            f"{_bundled_text()}. Use those files, or drop {what}."
+        )
 
 
 def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, Dict[str, Any]]:
@@ -735,13 +730,7 @@ def _print_summary(download_dir: Path) -> None:
     click.echo(f"\nDownloaded to: {as_typed_line(str(download_dir.absolute()))}")
     click.echo("\nUse with classify:")
     tree_file = as_typed_line(shlex.quote(str(download_dir / "mitoleaf_tree.json")))
-    ref_file = as_typed_line(shlex.quote(str(download_dir / "rCRS.fasta")))
-    if (download_dir / "mitoleaf_tree.json").exists() and (download_dir / "rCRS.fasta").exists():
-        click.echo(
-            f"  evehap classify sample.bam --tree-type mitoleaf --tree {tree_file} "
-            f"--reference {ref_file}"
-        )
-    elif (download_dir / "mitoleaf_tree.json").exists():
+    if (download_dir / "mitoleaf_tree.json").exists():
         click.echo(f"  evehap classify sample.bam --tree-type mitoleaf --tree {tree_file}")
     else:
         click.echo("  evehap classify sample.bam  # bundled resources")

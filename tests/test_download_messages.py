@@ -16,16 +16,16 @@ import pytest
 from evehap import downloads
 from evehap.download_http import Deadline
 from tests.test_download_bodies import serve  # noqa: F401  (a fixture)
-from tests.test_download_failures import FASTA, _download, _unpinned
+from tests.test_download_failures import CSV, _download, _unpinned
 
-#: Another rCRS body, saved by a second download of the same file
-OTHER_FASTA = b">other\nACGT\n"
+#: Another representatives body, saved by a second download of the same file
+OTHER_CSV = b"haplogroup,accession\nother,X5\n"
 #: A tree whose first child has no name
 UNNAMED_CHILD = json.dumps({"name": "mt-MRCA", "children": [{"HG": "263G"}]}).encode()
 #: Deeper than Python's JSON reader can go
 TOO_DEEP = b"[" * 1_000_000  # deeper than json reads on every Python (3.14 reads 100,000)
-#: What an rCRS body may be, announced with no length
-_SIZE = downloads.BodySize(None, downloads.MAX_FASTA_BYTES, "rCRS.fasta")
+#: What a representatives body may be, announced with no length
+_SIZE = downloads.BodySize(None, downloads.MAX_CSV_BYTES, "mitoleaf_representatives.csv")
 #: A deadline these tests never reach (not started: nothing is cut)
 _NO_DEADLINE = Deadline(3600)
 
@@ -59,11 +59,11 @@ class _SavesAnotherFirst:
 
     def __init__(self, dest: Path) -> None:
         self._dest = dest
-        self._pieces = [FASTA]
+        self._pieces = [CSV]
 
     def read1(self, size: int) -> bytes:
         if self._pieces and not self._dest.exists():
-            downloads._save_body(self._dest, _Body(OTHER_FASTA), _SIZE, _NO_DEADLINE)
+            downloads._save_body(self._dest, _Body(OTHER_CSV), _SIZE, _NO_DEADLINE)
         return self._pieces.pop(0) if self._pieces else b""
 
 
@@ -78,14 +78,14 @@ class _Body:
 def test_two_downloads_of_one_file_at_once_both_succeed(tmp_path: Path) -> None:
     """They shared one ``.part`` name: the second moved it into place under the first,
     which then failed (4 of 8 parallel runs)."""
-    dest = tmp_path / "rCRS.fasta"
-    assert downloads._save_body(dest, _SavesAnotherFirst(dest), _SIZE, _NO_DEADLINE) == len(FASTA)
-    assert dest.read_bytes() == FASTA
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]
+    dest = tmp_path / "mitoleaf_representatives.csv"
+    assert downloads._save_body(dest, _SavesAnotherFirst(dest), _SIZE, _NO_DEADLINE) == len(CSV)
+    assert dest.read_bytes() == CSV
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["mitoleaf_representatives.csv"]
 
 
 def test_the_temporary_file_is_removed_when_the_check_fails(tmp_path: Path) -> None:
-    dest = tmp_path / "rCRS.fasta"
+    dest = tmp_path / "mitoleaf_representatives.csv"
     with pytest.raises(downloads.DownloadFailed):
         downloads._save_body(dest, _Body(b"<html>"), _SIZE, _NO_DEADLINE)
     assert list(tmp_path.iterdir()) == []
@@ -101,10 +101,14 @@ def _closed_port() -> int:
 def test_a_server_that_cannot_be_reached_is_said_in_plain_words(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    info = downloads.DOWNLOAD_RESOURCES["rcrs"]
-    url = f"http://127.0.0.1:{_closed_port()}/rCRS.fasta"
-    monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}})
-    result = _download(tmp_path, "rcrs")
+    info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
+    url = f"http://127.0.0.1:{_closed_port()}/mitoleaf_representatives.csv"
+    monkeypatch.setattr(
+        downloads,
+        "DOWNLOAD_RESOURCES",
+        {"mitoleaf-representatives": {**_unpinned(info), "url": url}},
+    )
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 1, result.output
     assert "✗ Failed: cannot reach the server: Connection refused" in result.stderr
     assert "<urlopen error" not in result.stderr and "[Errno" not in result.stderr
@@ -113,17 +117,18 @@ def test_a_server_that_cannot_be_reached_is_said_in_plain_words(
 def test_a_directory_that_cannot_be_written_is_said_in_plain_words(
     serve, tmp_path: Path  # noqa: F811
 ) -> None:
-    serve({"rCRS.fasta": (200, FASTA, None)})
+    serve({"mitoleaf_representatives.csv": (200, CSV, None)})
     outdir = tmp_path / "read-only"
     outdir.mkdir()
     outdir.chmod(0o500)
     try:
-        result = _download(outdir, "rcrs")
+        result = _download(outdir, "mitoleaf-representatives")
     finally:
         outdir.chmod(0o700)
     assert result.exit_code == 1, result.output
-    assert f"✗ Error: {outdir / 'rCRS.fasta'} cannot be written: Permission denied" in (
-        result.stderr
+    assert (
+        f"✗ Error: {outdir / 'mitoleaf_representatives.csv'} cannot be written: Permission denied"
+        in (result.stderr)
     )
     assert "[Errno" not in result.stderr and ".part" not in result.stderr
 
@@ -134,9 +139,9 @@ def test_a_temporary_file_left_by_a_killed_download_is_removed(
     """One left by SIGKILL stayed; with a name per download it would stay for
     good. Only one older than any download can run is removed: a newer one may be
     another download's, still running."""
-    stale = tmp_path / f".rCRS.fasta.{'0123abcd' * 4}.part"
-    old_name = tmp_path / ".rCRS.fasta.part"
-    running = tmp_path / f".rCRS.fasta.{'89abcdef' * 4}.part"
+    stale = tmp_path / f".mitoleaf_representatives.csv.{'0123abcd' * 4}.part"
+    old_name = tmp_path / ".mitoleaf_representatives.csv.part"
+    running = tmp_path / f".mitoleaf_representatives.csv.{'89abcdef' * 4}.part"
     for path in (stale, old_name, running):
         path.write_bytes(b">half")
     recent = time.time() - downloads.STALE_PART_SECONDS + 60
@@ -144,11 +149,11 @@ def test_a_temporary_file_left_by_a_killed_download_is_removed(
     long_ago = time.time() - downloads.STALE_PART_SECONDS - 1
     for path in (stale, old_name):
         os.utime(path, (long_ago, long_ago))
-    serve({"rCRS.fasta": (200, FASTA, None)})
-    result = _download(tmp_path, "rcrs")
+    serve({"mitoleaf_representatives.csv": (200, CSV, None)})
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
     names = sorted(p.name for p in tmp_path.iterdir())
-    assert names == [running.name, "rCRS.fasta"]
+    assert names == [running.name, "mitoleaf_representatives.csv"]
 
 
 def test_a_tree_nested_too_deeply_is_said_as_tree_says_it(

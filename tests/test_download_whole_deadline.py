@@ -68,10 +68,12 @@ def slow_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[object]:
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
-        info = downloads.DOWNLOAD_RESOURCES["rcrs"]
-        url = f"http://127.0.0.1:{server.server_port}/rCRS.fasta"
+        info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
+        url = f"http://127.0.0.1:{server.server_port}/mitoleaf_representatives.csv"
         monkeypatch.setattr(
-            downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}}
+            downloads,
+            "DOWNLOAD_RESOURCES",
+            {"mitoleaf-representatives": {**_unpinned(info), "url": url}},
         )
         monkeypatch.setattr(downloads, "DOWNLOAD_DEADLINE", DEADLINE)
 
@@ -87,7 +89,7 @@ def test_headers_trickled_past_the_deadline_stop_the_download(
 ) -> None:
     slow_server(slow_head)
     started = time.monotonic()
-    result = _download(tmp_path, "rcrs")
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert time.monotonic() - started < STOPPED_WITHIN
     assert result.exit_code == 1, result.output
     assert f"took longer than {DEADLINE:g} seconds" in result.stderr

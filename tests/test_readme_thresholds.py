@@ -179,7 +179,6 @@ NOT_THRESHOLDS = {
     "downloads.READ_CHUNK_BYTES": "download",
     "downloads.DOWNLOAD_DEADLINE": "download",
     "downloads.STALE_PART_SECONDS": "download",
-    "downloads.MAX_FASTA_BYTES": "download",
     "downloads.MAX_TREE_JSON_BYTES": "download",
     "downloads.MAX_MOTIFS_JSON_BYTES": "download",
     "downloads.MAX_CSV_BYTES": "download",

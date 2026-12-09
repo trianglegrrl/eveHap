@@ -27,12 +27,14 @@ All notable changes to eveHap are written here. The format follows
 
 - `evehap download` fetches every resource from a fixed URL and refuses a file whose sha256 or
   size is not the one eveHap records for it, keeping nothing and exiting 1; the message names the
-  resource and both sha256s. The reference sequences come from the Internet Archive's copies of
-  phylotree.org's (the same bytes since 2012 and 2015), the mitoLeaf motifs and representatives
-  from mitoLeaf commit 25b6076, as the tree already did. A file already in `--outdir` that is
-  not the pinned one is downloaded again.
+  resource and both sha256s. The mitoLeaf motifs and representatives come from mitoLeaf commit
+  25b6076, as the tree already did. A file already in `--outdir` that is not the pinned one is
+  downloaded again.
+- The reference sequences are bundled, not downloaded: `rCRS.fasta` and `RSRS.fasta` ship in
+  `evehap/data/reference/`. `evehap download --category reference`, `--resource rcrs` and
+  `--resource rsrs` are usage errors (exit 2) that name the bundled files.
 - `evehap download --check-updates` says whether each file in `--outdir` is the pinned one, and
-  whether phylotree.org or mitoLeaf now serve a newer version than the pinned one (it downloads
+  whether mitoLeaf now serves a newer version than the pinned one (it downloads
   nothing). When they cannot be reached it says it could not check and exits 1; it said "Up to
   date" offline.
 - `evehap download` no longer writes a hidden `.<file>.meta` beside each file. Nothing reads it:
@@ -46,6 +48,8 @@ All notable changes to eveHap are written here. The format follows
 
 ### Removed
 
+- `evehap download`'s `rsrs` and `rcrs` resources, which fetched the reference sequences from
+  phylotree.org: both are bundled.
 - Python: `evehap.downloads.check_for_updates` (also importable from `evehap.cli`). It compared
   saved ETags, which nothing records now that every resource is pinned; use
   `evehap download --check-updates`.

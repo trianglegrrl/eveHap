@@ -13,27 +13,27 @@ from pathlib import Path
 
 from evehap import downloads
 from tests.test_download_bodies import serve  # noqa: F401  (a fixture)
-from tests.test_download_failures import FASTA, _download
+from tests.test_download_failures import CSV, _download
 
 #: A uuid4's hex, as eveHap names a temporary file
 HEX = uuid.UUID(int=0x0123456789ABCDEF0123456789ABCDEF).hex
 
-#: Names eveHap creates for rCRS.fasta: removed once stale
+#: Names eveHap creates for mitoleaf_representatives.csv: removed once stale
 OURS = [
-    f".rCRS.fasta.{HEX}.part",
-    f".rCRS.fasta.meta.{HEX}.part",
-    ".rCRS.fasta.part",
+    f".mitoleaf_representatives.csv.{HEX}.part",
+    f".mitoleaf_representatives.csv.meta.{HEX}.part",
+    ".mitoleaf_representatives.csv.part",
 ]
 
 #: Names a user may give their own files: never removed, however old
 LOOK_ALIKES = [
-    ".rCRS.fasta.counterpart",
-    ".rCRS.fasta.my-notes-part",
-    ".rCRS.fasta.abc.part",
-    ".rCRS.fasta.0123abcd.part",
-    f".rCRS.fasta.{HEX}0.part",
-    f".rCRS.fasta.{HEX}.part.bak",
-    f".rCRS.fasta.notes.{HEX}.part",
+    ".mitoleaf_representatives.csv.counterpart",
+    ".mitoleaf_representatives.csv.my-notes-part",
+    ".mitoleaf_representatives.csv.abc.part",
+    ".mitoleaf_representatives.csv.0123abcd.part",
+    f".mitoleaf_representatives.csv.{HEX}0.part",
+    f".mitoleaf_representatives.csv.{HEX}.part.bak",
+    f".mitoleaf_representatives.csv.notes.{HEX}.part",
 ]
 
 
@@ -48,24 +48,24 @@ def test_only_stale_files_named_as_evehap_names_them_are_removed(
     for name in OURS + LOOK_ALIKES:
         (tmp_path / name).write_bytes(b"keep me")
         _age(tmp_path / name)
-    serve({"rCRS.fasta": (200, FASTA, None)})
-    result = _download(tmp_path, "rcrs")
+    serve({"mitoleaf_representatives.csv": (200, CSV, None)})
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
     left = sorted(p.name for p in tmp_path.iterdir())
-    assert left == sorted(LOOK_ALIKES + ["rCRS.fasta"])
+    assert left == sorted(LOOK_ALIKES + ["mitoleaf_representatives.csv"])
 
 
 def test_a_symlink_or_directory_with_our_name_is_left(serve, tmp_path: Path) -> None:  # noqa: F811
     target = tmp_path / "target.txt"
     target.write_bytes(b"keep me")
-    link = tmp_path / f".rCRS.fasta.{HEX}.part"
+    link = tmp_path / f".mitoleaf_representatives.csv.{HEX}.part"
     link.symlink_to(target)
-    folder = tmp_path / f".rCRS.fasta.meta.{HEX}.part"
+    folder = tmp_path / f".mitoleaf_representatives.csv.meta.{HEX}.part"
     folder.mkdir()
     for path in (target, link, folder):
         _age(path)
-    serve({"rCRS.fasta": (200, FASTA, None)})
-    result = _download(tmp_path, "rcrs")
+    serve({"mitoleaf_representatives.csv": (200, CSV, None)})
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
     assert link.is_symlink() and folder.is_dir()
     assert target.read_bytes() == b"keep me"

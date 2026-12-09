@@ -68,10 +68,12 @@ def stalling_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[object]:
         listener = socket.create_server(("127.0.0.1", 0))
         listeners.append(listener)
         threading.Thread(target=_serve, args=(listener, answer), daemon=True).start()
-        info = downloads.DOWNLOAD_RESOURCES["rcrs"]
-        url = f"https://127.0.0.1:{listener.getsockname()[1]}/rCRS.fasta"
+        info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
+        url = f"https://127.0.0.1:{listener.getsockname()[1]}/mitoleaf_representatives.csv"
         monkeypatch.setattr(
-            downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}}
+            downloads,
+            "DOWNLOAD_RESOURCES",
+            {"mitoleaf-representatives": {**_unpinned(info), "url": url}},
         )
         monkeypatch.setattr(downloads, "DOWNLOAD_DEADLINE", DEADLINE)
 
@@ -86,7 +88,7 @@ def test_a_tls_handshake_past_the_deadline_stops_the_download(
 ) -> None:
     stalling_server(answer)
     started = time.monotonic()
-    result = _download(tmp_path, "rcrs")
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert time.monotonic() - started < STOPPED_WITHIN
     assert result.exit_code == 1, result.output
     assert f"took longer than {DEADLINE:g} seconds" in result.stderr
@@ -107,7 +109,7 @@ def test_connecting_waits_no_longer_than_the_time_left(
         raise ConnectionRefusedError("stood in for")
 
     monkeypatch.setattr(socket, "create_connection", connect)
-    url = f"{scheme}://192.0.2.1/rCRS.fasta"  # TEST-NET-1: never reached
+    url = f"{scheme}://192.0.2.1/mitoleaf_representatives.csv"  # TEST-NET-1: never reached
     with Deadline(DEADLINE) as deadline:
         with pytest.raises(urllib.error.URLError):
             opener(deadline, url).open(url, timeout=downloads.DOWNLOAD_TIMEOUT)

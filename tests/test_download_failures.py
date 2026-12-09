@@ -17,7 +17,6 @@ from click.testing import CliRunner, Result
 from evehap import downloads
 from evehap.cli import main
 
-FASTA = b">rCRS\nGATCACAGGT\n"
 JSON = b'{"name": "mtMRCA", "children": []}'
 CSV = b"haplogroup,accession\nH2a2a1,NC_012920\n"
 HTML = b"<html><body>Rate limited</body></html>"
@@ -87,7 +86,7 @@ def _download(outdir: Path, *resources: str) -> Result:
 @pytest.mark.parametrize(
     ("resource", "filename", "body"),
     [
-        ("rcrs", "rCRS.fasta", FASTA),
+        ("mitoleaf-representatives", "mitoleaf_representatives.csv", CSV),
         ("mitoleaf-tree", "mitoleaf_tree.json", JSON),
         ("mitoleaf-representatives", "mitoleaf_representatives.csv", CSV),
     ],
@@ -105,7 +104,7 @@ def test_a_good_body_is_saved_and_exits_0(
 @pytest.mark.parametrize(
     ("resource", "filename"),
     [
-        ("rcrs", "rCRS.fasta"),
+        ("mitoleaf-representatives", "mitoleaf_representatives.csv"),
         ("mitoleaf-tree", "mitoleaf_tree.json"),
         ("mitoleaf-representatives", "mitoleaf_representatives.csv"),
     ],
@@ -127,32 +126,32 @@ def test_an_html_page_served_with_200_is_refused(
         ((404, b"", None), "HTTP Error 404"),
         ((500, b"", None), "HTTP Error 500"),
         ((200, b"", None), "empty"),
-        ((200, FASTA, str(len(FASTA) + 100)), ""),
-        ((200, b">rCRS\n", None), "not the expected format"),
+        ((200, CSV, str(len(CSV) + 100)), ""),
+        ((200, b"haplogroup accession\n", None), "not the expected format"),
     ],
-    ids=["404", "500", "empty", "truncated", "header-only-fasta"],
+    ids=["404", "500", "empty", "truncated", "csv-without-a-comma"],
 )
 def test_a_failed_download_exits_1_and_writes_nothing(
     serve, tmp_path: Path, reply: Reply, said: str
 ) -> None:
-    serve({"rCRS.fasta": reply})
-    result = _download(tmp_path, "rcrs")
+    serve({"mitoleaf_representatives.csv": reply})
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 1
     assert said in result.stderr
-    assert "Failed: rcrs" in result.stderr
-    assert not (tmp_path / "rCRS.fasta").exists()
+    assert "Failed: mitoleaf-representatives" in result.stderr
+    assert not (tmp_path / "mitoleaf_representatives.csv").exists()
 
 
 def test_an_http_error_does_not_blame_the_network(serve, tmp_path: Path) -> None:
     """The server answered, so the connection was not the fault."""
-    serve({"rCRS.fasta": (404, b"", None)})
-    result = _download(tmp_path, "rcrs")
+    serve({"mitoleaf_representatives.csv": (404, b"", None)})
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert "Check your network connection" not in result.stderr
 
 
 def test_an_http_error_says_what_to_do(serve, tmp_path: Path) -> None:
-    serve({"rCRS.fasta": (404, b"", None)})
-    result = _download(tmp_path, "rcrs")
+    serve({"mitoleaf_representatives.csv": (404, b"", None)})
+    result = _download(tmp_path, "mitoleaf-representatives")
     hint = (
         "The server answered but did not send the file (HTTP 404); try again later, "
         "and report it if it persists."
@@ -161,34 +160,44 @@ def test_an_http_error_says_what_to_do(serve, tmp_path: Path) -> None:
 
 
 def test_one_failure_does_not_stop_the_others(serve, tmp_path: Path) -> None:
-    serve({"rCRS.fasta": (404, b"", None), "mitoleaf_tree.json": (200, JSON, None)})
-    result = _download(tmp_path, "rcrs", "mitoleaf-tree")
+    serve(
+        {"mitoleaf_representatives.csv": (404, b"", None), "mitoleaf_tree.json": (200, JSON, None)}
+    )
+    result = _download(tmp_path, "mitoleaf-representatives", "mitoleaf-tree")
     assert result.exit_code == 1
     assert (tmp_path / "mitoleaf_tree.json").read_bytes() == JSON
-    assert not (tmp_path / "rCRS.fasta").exists()
-    assert "Failed: rcrs" in result.stderr
+    assert not (tmp_path / "mitoleaf_representatives.csv").exists()
+    assert "Failed: mitoleaf-representatives" in result.stderr
     assert "mitoleaf-tree" not in result.stderr.split("Failed:")[-1]
 
 
 def test_a_failed_download_keeps_the_file_already_there(serve, tmp_path: Path) -> None:
-    (tmp_path / "rCRS.fasta").write_bytes(FASTA)
-    serve({"rCRS.fasta": (200, HTML, None)})
+    (tmp_path / "mitoleaf_representatives.csv").write_bytes(CSV)
+    serve({"mitoleaf_representatives.csv": (200, HTML, None)})
     result = CliRunner().invoke(
-        main, ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--force"]
+        main,
+        [
+            "download",
+            "--outdir",
+            str(tmp_path),
+            "--resource",
+            "mitoleaf-representatives",
+            "--force",
+        ],
     )
     assert result.exit_code == 1
-    assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA
+    assert (tmp_path / "mitoleaf_representatives.csv").read_bytes() == CSV
 
 
 def test_a_size_header_that_is_not_ascii_digits_does_not_abort(
     serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``"²".isdigit()`` is True but ``int("²")`` raises."""
-    serve({"rCRS.fasta": (200, FASTA, None)})
+    serve({"mitoleaf_representatives.csv": (200, CSV, None)})
     monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {"content_length": "²"})
-    result = _download(tmp_path, "rcrs")
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
-    assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA
+    assert (tmp_path / "mitoleaf_representatives.csv").read_bytes() == CSV
 
 
 def test_the_suggested_command_quotes_a_path_with_a_space(serve, tmp_path: Path) -> None:
@@ -202,7 +211,7 @@ def test_the_suggested_command_quotes_a_path_with_a_space(serve, tmp_path: Path)
 
 def test_a_download_leaves_only_the_file(serve, tmp_path: Path) -> None:
     """Nothing reads a metadata file beside it: --check-updates compares sha256s."""
-    serve({"rCRS.fasta": (200, FASTA, None)})
-    result = _download(tmp_path, "rcrs")
+    serve({"mitoleaf_representatives.csv": (200, CSV, None)})
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["mitoleaf_representatives.csv"]

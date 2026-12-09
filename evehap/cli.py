@@ -1005,7 +1005,7 @@ def version() -> None:
     click.echo("  evehap download --outdir ./evehap_data/")
     click.echo(
         "  evehap classify sample.bam --tree-type mitoleaf "
-        "--tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta"
+        "--tree ./evehap_data/mitoleaf_tree.json"
     )
 
 

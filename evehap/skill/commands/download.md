@@ -1,7 +1,7 @@
 # evehap download
 
-Download the mitoLeaf tree, its motif and representative tables, and the RSRS and rCRS
-reference sequences into a directory. The bundled trees need no download.
+Download the mitoLeaf tree and its motif and representative tables into a directory. The
+bundled trees and the rCRS and RSRS reference sequences need no download.
 
 ## Synopsis
 
@@ -14,8 +14,8 @@ evehap download --outdir DIR [--category CATEGORY] [--resource NAME ...] [--forc
 | Option | Type | Default | Meaning |
 |--------|------|---------|---------|
 | `--outdir`, `-o` | path | required | Directory to save to; created when downloading. Also where `--list` and `--check-updates` look. |
-| `--category` | choice: `all`, `reference`, `phylotree` | `all` | Which resources to fetch when `--resource` is not given. |
-| `--resource` | text, repeatable | every resource of `--category` | A resource by name: `rsrs`, `rcrs`, `mitoleaf-tree`, `mitoleaf-motifs`, `mitoleaf-representatives`. An unknown name exits 1. |
+| `--category` | choice: `all`, `reference`, `phylotree` | `all` | Which resources to fetch when `--resource` is not given. `reference` is a usage error (exit 2) naming the bundled reference files. |
+| `--resource` | text, repeatable | every resource of `--category` | A resource by name: `mitoleaf-tree`, `mitoleaf-motifs`, `mitoleaf-representatives`. `rcrs` and `rsrs` are usage errors (exit 2) naming the bundled files; any other unknown name exits 1. |
 | `--force` | flag | off | Download again even when the file is there. |
 | `--check-updates` | flag | off | Say whether each chosen resource in `--outdir` is the pinned file, and whether upstream serves a newer version; print the command that fetches those missing or not pinned; download nothing. Exits 1 if upstream cannot be reached. |
 | `--list` | flag | off | List every resource and whether it is in `--outdir`; download nothing. |
@@ -24,15 +24,11 @@ evehap download --outdir DIR [--category CATEGORY] [--resource NAME ...] [--forc
 
 | Resource | Category | File |
 |----------|----------|------|
-| `rsrs` | reference | `RSRS.fasta` |
-| `rcrs` | reference | `rCRS.fasta` |
 | `mitoleaf-tree` | phylotree | `mitoleaf_tree.json` (about 15 MB) |
 | `mitoleaf-motifs` | phylotree | `mitoleaf_motifs.json` |
 | `mitoleaf-representatives` | phylotree | `mitoleaf_representatives.csv` |
 
-Every resource is pinned: it comes from a fixed URL (the reference sequences from the
-Internet Archive's copies of phylotree.org's, the mitoLeaf files from one mitoLeaf commit),
-and the file must have the sha256 and size eveHap records for it. A file that does not is
+Every resource is pinned: it comes from one mitoLeaf commit, and the file must have the sha256 and size eveHap records for it. A file that does not is
 refused, nothing is kept, and the message names the resource and both sha256s.
 
 Writes each file into `--outdir`, and nothing beside it, and prints a line per
@@ -40,7 +36,7 @@ resource (`✓` already there, `↓` downloading, `✗` failed) and how to use t
 `classify`. A file already present is kept unless `--force`; one that is not the pinned
 file is fetched again. An interrupted download leaves the old file, if any.
 Exit code 1 if any resource failed (the others are still fetched) or a name is unknown;
-130 when interrupted.
+2 when a reference is asked for; 130 when interrupted.
 
 ## Examples
 
@@ -54,7 +50,7 @@ evehap download --outdir evehap_data --list
 evehap download --outdir evehap_data --check-updates
 evehap download --outdir evehap_data
 evehap download --outdir evehap_data --resource mitoleaf-tree
-evehap download --outdir evehap_data --category reference --force
+evehap download --outdir evehap_data --category phylotree --force
 evehap classify sample.bam --tree-type mitoleaf --tree evehap_data/mitoleaf_tree.json
 ```
 
@@ -75,3 +71,5 @@ resource; it never calls a resource current that it could not check.
   `.json` file name.
 - The mitoLeaf files are under the Mozilla Public License 2.0; the bundled trees and
   rCRS are what `classify` uses without them.
+- The reference sequences are not downloaded: `rCRS.fasta` and `RSRS.fasta` are bundled,
+  and `evehap version` prints where.

@@ -1175,6 +1175,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   forensicgenomics.github.io): `the same file` or `a newer version`, which changes nothing downloaded.
   Upstream unreachable, an HTTP error or a body that is not the resource: `could not check`, exit 1;
   it never says "Up to date" (`tests/test_download_check_updates.py`).
+  _Decided (owner, 2026-12-09):_ RSRS ships in the package like rCRS, so `download` fetches no
+  reference: `rsrs` and `rcrs` are gone, `--category reference` and `--resource rcrs|rsrs` are
+  usage errors naming the bundled files, and `--check-updates` checks the mitoLeaf files only. The
+  download metadata removal (82ec400) stays.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E3** Strip and normalise node names at load _(PD, PG; reviewer-verified)_  
   214 RSRS names end in a space (`'L3b1a+152C! '`); some carry typographic quotes (`M4’’67`).

@@ -182,15 +182,19 @@ def test_download_writes_out_the_outdir_of_files_in_place(
 ) -> None:
     outdir = tmp_path / f"d{OSC}"
     outdir.mkdir()
-    body = b">rCRS\nACGT\n"
-    (outdir / "rCRS.fasta").write_bytes(body)
-    rcrs = downloads.DOWNLOAD_RESOURCES["rcrs"]  # pinned to this file, so kept, not fetched
-    monkeypatch.setitem(rcrs, "sha256", hashlib.sha256(body).hexdigest())
-    monkeypatch.setitem(rcrs, "size", len(body))
-    result = _run("download", "--outdir", str(outdir), "--resource", "rcrs")
+    body = b"haplogroup,accession\nH,X1\n"
+    (outdir / "mitoleaf_representatives.csv").write_bytes(body)
+    resource = downloads.DOWNLOAD_RESOURCES[
+        "mitoleaf-representatives"
+    ]  # pinned to this file, so kept, not fetched
+    monkeypatch.setitem(resource, "sha256", hashlib.sha256(body).hexdigest())
+    monkeypatch.setitem(resource, "size", len(body))
+    result = _run("download", "--outdir", str(outdir), "--resource", "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
     printed = _clean(result)
-    assert f"Already exists at {outdir.parent}/d{WRITTEN_OUT}/rCRS.fasta" in printed
+    assert (
+        f"Already exists at {outdir.parent}/d{WRITTEN_OUT}/mitoleaf_representatives.csv" in printed
+    )
     assert f"Downloaded to: {outdir.parent}/d{WRITTEN_OUT}" in printed
 
 
@@ -199,7 +203,14 @@ def test_download_writes_out_the_outdir_when_checking_for_updates(
 ) -> None:
     monkeypatch.setattr(downloads, "_upstream_sha256", lambda info: info["sha256"])  # offline
     outdir = tmp_path / f"d{OSC}"
-    result = _run("download", "--outdir", str(outdir), "--resource", "rcrs", "--check-updates")
+    result = _run(
+        "download",
+        "--outdir",
+        str(outdir),
+        "--resource",
+        "mitoleaf-representatives",
+        "--check-updates",
+    )
     assert result.exit_code == 0, result.output
     assert f"Checking for updates in {outdir.parent}/d{WRITTEN_OUT}" in _clean(result)
 
@@ -230,12 +241,16 @@ def test_download_writes_out_the_server_s_reason(
     server = http.server.HTTPServer(("127.0.0.1", 0), _reason_handler(f"Gone{OSC}"))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        info = downloads.DOWNLOAD_RESOURCES["rcrs"]
-        url = f"http://127.0.0.1:{server.server_port}/rCRS.fasta"
+        info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
+        url = f"http://127.0.0.1:{server.server_port}/mitoleaf_representatives.csv"
         monkeypatch.setattr(
-            downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}}
+            downloads,
+            "DOWNLOAD_RESOURCES",
+            {"mitoleaf-representatives": {**_unpinned(info), "url": url}},
         )
-        result = _run("download", "--outdir", str(tmp_path), "--resource", "rcrs")
+        result = _run(
+            "download", "--outdir", str(tmp_path), "--resource", "mitoleaf-representatives"
+        )
     finally:
         server.shutdown()
         server.server_close()

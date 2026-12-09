@@ -21,14 +21,13 @@ evehap classify sample.bam --tree-type rsrs
 ### Downloaded files
 
 ```bash
-# 1. Download the pinned mitoLeaf tree (6,409 nodes) and rCRS
-evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
+# 1. Download the pinned mitoLeaf tree (6,409 nodes); rCRS is bundled
+evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 
-# 2. Name the downloaded files
+# 2. Name the downloaded tree
 evehap classify sample.bam \
     --tree-type mitoleaf \
-    --tree ./evehap_data/mitoleaf_tree.json \
-    --reference ./evehap_data/rCRS.fasta
+    --tree ./evehap_data/mitoleaf_tree.json
 ```
 
 `evehap download --resource mitoleaf-tree` fetches the mitoLeaf tree at the commit eveHap is
@@ -89,7 +88,7 @@ snakemake --profile profiles/slurm --config \
 evehap download --outdir ./evehap_data/
 
 # Download specific resources
-evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
+evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource mitoleaf-motifs
 
 # Check for updates
 evehap download --outdir ./evehap_data/ --check-updates
@@ -191,7 +190,7 @@ nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' --container IMAG
 
 ```bash
 # 1. Download the files (on a machine with network access)
-evehap download --outdir /shared/evehap_data/ --resource mitoleaf-tree --resource rcrs
+evehap download --outdir /shared/evehap_data/ --resource mitoleaf-tree
 
 # 2. Classify every BAM on SLURM
 nextflow run pipelines/nextflow/main.nf \
@@ -199,7 +198,6 @@ nextflow run pipelines/nextflow/main.nf \
     --outdir /scratch/results/ \
     --tree_type mitoleaf \
     --tree /shared/evehap_data/mitoleaf_tree.json \
-    --reference /shared/evehap_data/rCRS.fasta \
     -profile slurm \
     -resume
 
