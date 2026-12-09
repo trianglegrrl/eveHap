@@ -21,8 +21,8 @@ params.tree_type = 'rcrs'                    // 'rcrs' (default) or 'rsrs' (bund
 params.tree = null                           // Optional: path to a custom tree file
 params.reference = null                      // Optional: path to a reference FASTA (default: bundled rCRS)
 params.method = 'auto'                       // Classification method
-params.damage_filter = false                 // Enable damage filtering
-params.sample_id = null                      // Sample ID for multi-sample VCF
+params.damage_filter = false                 // Ancient DNA damage filtering; BAM and CRAM inputs only
+params.sample_id = null                      // One sample of a multi-sample VCF, HSD or FASTA
 params.json = false                          // Also write a JSON result per sample (a second run of evehap)
 params.evehap_version = null                 // The evehap release the conda profile installs (nextflow.config)
 params.container = null                      // The evehap image, for -profile docker or singularity
@@ -241,7 +241,7 @@ workflow {
     // Run classification
     EVEHAP_CLASSIFY(input_ch)
 
-    // Run damage analysis for BAM files
+    // Estimate damage for BAM and CRAM inputs
     input_ch
         .filter { sample_id, file, index_files ->
             file.extension == 'bam' || file.extension == 'cram'

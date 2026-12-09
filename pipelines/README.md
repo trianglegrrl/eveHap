@@ -1,13 +1,13 @@
 # eveHap Pipeline Examples
 
-Production-ready pipeline templates for batch mtDNA haplogroup classification.
+Example Nextflow and Snakemake pipelines for classifying many samples.
 
 ## Features
 
 - **Pipeline-friendly**: no hidden auto-downloads; custom files are given by path
 - **Offline-ready**: Use the bundled trees (`rcrs`, the default, or `rsrs`) and rCRS, or pre-downloaded files
-- **HPC-ready**: Profiles for SLURM, PBS, and other schedulers
-- **Container support**: Docker and Singularity configurations
+- **HPC-ready**: SLURM profiles for both pipelines; a PBS/Torque profile for Nextflow
+- **Container support**: Docker and Singularity profiles for Nextflow
 
 ## Quick Start
 
@@ -87,7 +87,7 @@ snakemake --profile profiles/slurm --config \
 
 ## Download Resources for Offline Use
 
-   ```bash
+```bash
 # Download all resources to a directory
 evehap download --outdir ./evehap_data/
 
@@ -99,7 +99,7 @@ evehap download --outdir ./evehap_data/ --check-updates
 
 # Copy to HPC/offline environment
 scp -r ./evehap_data/ cluster:~/evehap_data/
-   ```
+```
 
 ## Configuration Options
 
@@ -113,14 +113,12 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 
 ### Optional Arguments
 
-| Argument | Description | Default |
-|----------|-------------|---------|
-| `--method` | Classification method | `auto` |
-| `--damage-filter` | Enable ancient DNA damage filtering | false |
-| `--sample-id` | Sample ID for multi-sample VCF | none |
-| `-o, --output` | Output file | stdout |
-| `--output-format` | Output format: json, tsv, text | tsv |
-| `--json` (Nextflow), `json` (Snakemake) | Also write `{sample}.haplogroup.json`: a second run of evehap per sample | false |
+| `evehap classify` | Nextflow | Snakemake | Description | Default |
+|-------------------|----------|-----------|-------------|---------|
+| `--method` | `--method` | `method` | `auto` or `kulczynski` (the same) | `auto` |
+| `--damage-filter` | `--damage_filter` (or `-profile ancient`) | `damage_filter` | Ignore likely ancient-DNA damage at read ends. BAM and CRAM only: with any other input, classify refuses the option | false |
+| `--sample-id` | `--sample_id` | not available | Classify only this sample of a multi-sample VCF, HSD or FASTA | every sample |
+| `--output-format json` | `--json` | `json` | Also write `{sample}.haplogroup.json`: a second run of evehap per sample | false |
 
 ### Available Trees
 
@@ -138,7 +136,7 @@ results/
 ├── {sample}.haplogroup.json  # Per-sample JSON results (only with --json / json: true)
 ├── all_haplogroups.tsv       # Merged results
 ├── summary.txt               # Distribution statistics (Snakemake)
-├── damage/                   # Damage analysis (BAM and CRAM only)
+├── damage/                   # Damage estimates of BAM and CRAM inputs (Nextflow; Snakemake: the all_damage target)
 │   └── {sample}.damage.txt
 ├── logs/                     # Per-sample logs (Snakemake)
 └── reports/                  # Execution report, timeline and trace (Nextflow)
@@ -156,6 +154,16 @@ nextflow run pipelines/nextflow/main.nf \
 
 # Snakemake 8 or newer, with: pip install snakemake-executor-plugin-slurm
 snakemake --profile profiles/slurm
+```
+
+Both profiles name a placeholder account: set yours in `nextflow.config`
+(`clusterOptions = '--account=your_account'`) or `profiles/slurm/config.yaml`
+(`slurm_account`).
+
+Snakemake estimates damage only when asked, with the `all_damage` target:
+
+```bash
+snakemake all_damage --cores 4 --config input_dir=../../samples
 ```
 
 ### PBS/Torque
@@ -198,8 +206,8 @@ nextflow run pipelines/nextflow/main.nf \
     -profile slurm \
     -resume
 
-# 3. Check progress
-tail -f /scratch/results/reports/execution_report.html
+# 3. Check progress: the trace gains a line as each task finishes
+tail -f /scratch/results/reports/trace.txt
 ```
 
 ## Troubleshooting
@@ -234,9 +242,10 @@ evehap download --outdir ./evehap_data/ --list
 evehap download --outdir ./evehap_data/
 ```
 
-### Memory issues with large VCFs
+### Large multi-sample VCFs
 
-Multi-sample VCFs are memory-intensive. Use `--sample-id` to extract one sample at a time:
+`evehap classify` reads a multi-sample VCF 64 samples per pass over its records, so memory
+does not grow with the number of samples. To classify one sample only, give `--sample-id`:
 
 ```bash
 evehap classify large.vcf.gz --sample-id SAMPLE001
