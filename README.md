@@ -832,7 +832,8 @@ a double-stranded library, C to T only for a single-stranded one. In BAM orienta
 read over a C majority or an A over a G majority, on either strand (double-stranded), or a T on a
 forward read over a C and an A on a reverse read over a G (single-stranded). Those bases count
 neither towards the share the commonest base needs (`--min-major-fraction`) nor towards
-`HETEROPLASMY`, and are added to `damage_masked_bases`. Libraries without UDG treatment carry
+`HETEROPLASMY`, and are added to `damage_masked_bases`. They do not count towards `--min-depth`
+either: a site left with fewer reads is not called. Libraries without UDG treatment carry
 damage 10 to 30 bases into the read and about 1% beyond, so at 10x or more a C or G site can show
 three damaged reads in twenty and fall under 90%. The majority base is never left out, so a true
 C to T variant that most reads carry keeps its support. A tie leaves out nothing.
