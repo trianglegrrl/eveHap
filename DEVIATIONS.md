@@ -372,9 +372,10 @@ the reference.
 - VCF. eveHap reads allele depths (`AD`) first: the commonest allele is called when it has at
   least 90% of the reads, and a site under that is left unscored as a mixed site. Without `AD`,
   the header may name a caller whose FORMAT `AF` meaning is known (mutserve, Mutect2, mity); `AF`
-  from any other caller is not read. A genotype of two base alleles with neither (`0/1`, `1/2`)
-  is a mixed site too: unscored, counted in `mixed_sites` and warned `HETEROPLASMY` (owner,
-  2026-12-09). A genotype with a missing allele (`./1`) is unobserved, and not reported.
+  from any other caller is not read. A genotype of two or more base alleles with neither (`0/1`,
+  `1/2`) is a mixed site too: unscored, counted in `mixed_sites` and warned `HETEROPLASMY`
+  (owner, 2026-12-09). A genotype with a missing allele (`./1`) or a non-base allele (`*`,
+  `<NON_REF>`) is unobserved, and not reported.
   `AD` overrides `GT`: `1/1` with depths `990,10` is a reference call. Haplogrep 3 reads no `AD`.
   It turns only a homozygous ALT genotype into a variant, and a heterozygous one only when it has
   FORMAT `AF` and the first `AF` value is at least `--hetLevel` (0.9), whatever the caller. Any
