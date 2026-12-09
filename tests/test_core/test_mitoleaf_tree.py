@@ -173,7 +173,7 @@ def test_classify_says_how_many_polys_of_the_tree_are_unscored(tree, tmp_path):
     fasta = write_fasta(tmp_path / "h.fasta", [("s", haplotype("rcrs", "HV").sequence())])
     result = CliRunner().invoke(main, ["classify", str(fasta), "--tree", str(FRAGMENT)])
     assert result.exit_code == 0, result.output
-    assert f"(57 haplogroups, {_unscored(tree)} polys unscored)" in result.stderr
+    assert f"(56 haplogroups, {_unscored(tree)} polys unscored)" in result.stderr
 
 
 @pytest.mark.parametrize(

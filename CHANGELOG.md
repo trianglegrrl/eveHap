@@ -5,6 +5,11 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `evehap classify` counted one haplogroup too many on stderr (`tree-rcrs.xml (6381 haplogroups`): the
+  loader's added top node. It now gives the file's count, as `evehap info` does (6,380).
+
 ## [1.0.0] - 2026-12-09
 
 ### Results change

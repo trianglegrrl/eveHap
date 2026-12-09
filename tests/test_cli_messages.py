@@ -36,6 +36,17 @@ def test_tree_overrides_the_tree_of_tree_type(tmp_path: Path) -> None:
     assert "Using phylotree: tree-rsrs.xml" in result.stderr
 
 
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_the_tree_line_counts_the_haplogroups_of_the_file(tmp_path: Path, tree_type: str) -> None:
+    """The count is the file's haplogroups, as ``evehap info`` gives it: the loader's
+    added top node is not one of them (it said 6381 for the 6,380 of tree-rcrs.xml)."""
+    tree = RSRS_TREE.with_name(f"tree-{tree_type}.xml")
+    in_file = tree.read_text().count("<haplogroup ")
+    result = _run(str(_hsd(tmp_path)), "--tree-type", tree_type)
+    assert result.exit_code == 0, result.stderr
+    assert f"Using phylotree: {tree.name} ({in_file} haplogroups" in result.stderr
+
+
 def test_reference_rcrs_is_the_bundled_reference(tmp_path: Path) -> None:
     result = _run(str(_hsd(tmp_path)), "--tree-type", "rcrs", "--reference", "rcrs")
     assert result.exit_code == 0, result.stderr
