@@ -157,6 +157,18 @@ def write_vcf(
     return path
 
 
+def write_samples_vcf(path: Path, samples: Sequence[tuple[str, Haplotype]]) -> Path:
+    """A multi-sample VCF: one record per variant of any sample, GT 1 for the samples
+    that carry it and 0 for the others, sample columns in the order given."""
+    carried = [set(variant_alleles(hap)) for _, hap in samples]
+    alleles = sorted(set().union(*carried))
+    records = [
+        VcfRecord(pos, ref, alt, tuple("1" if (pos, ref, alt) in c else "0" for c in carried))
+        for pos, ref, alt in alleles
+    ]
+    return write_vcf(path, tuple(sample_id for sample_id, _ in samples), records)
+
+
 def index_vcf(path: Path) -> Path:
     pysam.tabix_index(str(path), preset="vcf", force=True, keep_original=True)
     return path
