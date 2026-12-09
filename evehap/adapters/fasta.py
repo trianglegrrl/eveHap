@@ -5,7 +5,9 @@ Uses alignment-aware comparison to handle insertions/deletions
 relative to the rCRS reference.
 """
 
+import gzip
 import shlex
+import zlib
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -624,42 +626,68 @@ class FastaRecord(NamedTuple):
 def _records(file_path: str) -> Iterator[FastaRecord]:
     """Each record of a FASTA file in order, one sequence held at a time. The id is the
     header's first word; lines before the first header are ignored. A byte that is not
-    UTF-8 text fails its record only (an id shows it as \\xff).
+    UTF-8 text fails its record only (an id shows it as \\xff). A file compressed with
+    gzip or bgzip (told by its first bytes) is decompressed as it is read, a piece at a
+    time, and read as the plain file is (TASKS.md H8).
 
     Raises:
-        ValueError: If the file is gzip-compressed (it holds no text header)
+        InputError: If compressed data is truncated or damaged
     """
+    with _open_text(file_path) as handle:
+        try:
+            yield from _handle_records(handle)
+        except GZIP_ERRORS as error:
+            raise InputError(_bad_gzip(file_path, error)) from error
+
+
+#: What reading a truncated or damaged gzip stream raises: EOFError at a cut, zlib.error
+#: at bad deflate data, BadGzipFile (an OSError) at a bad header or checksum
+GZIP_ERRORS = (EOFError, zlib.error, gzip.BadGzipFile)
+
+
+def _open_text(file_path: str) -> TextIO:
+    """``file_path`` opened as text, through gzip if it starts with the gzip magic
+    bytes (BGZF too: its blocks are gzip members). Undecodable bytes are kept as
+    surrogates (``_undecoded``)."""
     with open(file_path, "rb") as probe:
-        if probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC:
-            path = Path(file_path)
-            plain = path.with_name(f"{path.name.split('.')[0] or 'sample'}-decompressed.fasta")
-            raise InputError(
-                f"{file_path} is gzip-compressed: decompress it (gunzip -c "
-                f"{shlex.quote(file_path)} > {shlex.quote(str(plain))}) and classify the "
-                "decompressed file"
-            )
+        compressed = probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC
+    if compressed:
+        return gzip.open(file_path, "rt", encoding="utf-8", errors="surrogateescape")
+    return open(file_path, encoding="utf-8", errors="surrogateescape")
+
+
+def _bad_gzip(file_path: str, error: Exception) -> str:
+    """Why a gzip-compressed FASTA cannot be read, and what to do."""
+    reason = str(error) or type(error).__name__
+    return (
+        f"{file_path}: the gzip data is truncated or damaged ({reason}); check it with "
+        f"gzip -t {shlex.quote(file_path)}, then download or compress the FASTA again"
+    )
+
+
+def _handle_records(handle: TextIO) -> Iterator[FastaRecord]:
+    """The records of ``_records`` from an open text handle."""
     record: Optional[FastaRecord] = None
     parts: List[str] = []
     length = 0
-    with open(file_path, encoding="utf-8", errors="surrogateescape") as handle:
-        for number, line_start, piece in _pieces(handle):
-            if line_start and piece.lstrip().startswith(">"):
-                if record is not None:
-                    yield record._replace(sequence="".join(parts))
-                header = piece.strip()[1:].split()
-                record = FastaRecord(_readable(header[0]) if header else "unknown", "", None)
-                parts, length = [], 0
-                bases = ""
-            else:
-                bases = "".join(piece.split())
-            if bases and record is not None and length <= MAX_RECORD_BASES:
-                parts.append(bases)
-                length += len(bases)
-                if length > MAX_RECORD_BASES:  # its bases are dropped, not held
-                    parts = []
-                    record = record._replace(error=_too_long())
-            if record is not None and record.error is None and _undecoded(piece):
-                record = record._replace(error=f"line {number}: {_undecoded(piece)}")
+    for number, line_start, piece in _pieces(handle):
+        if line_start and piece.lstrip().startswith(">"):
+            if record is not None:
+                yield record._replace(sequence="".join(parts))
+            header = piece.strip()[1:].split()
+            record = FastaRecord(_readable(header[0]) if header else "unknown", "", None)
+            parts, length = [], 0
+            bases = ""
+        else:
+            bases = "".join(piece.split())
+        if bases and record is not None and length <= MAX_RECORD_BASES:
+            parts.append(bases)
+            length += len(bases)
+            if length > MAX_RECORD_BASES:  # its bases are dropped, not held
+                parts = []
+                record = record._replace(error=_too_long())
+        if record is not None and record.error is None and _undecoded(piece):
+            record = record._replace(error=f"line {number}: {_undecoded(piece)}")
     if record is not None:
         yield record._replace(sequence="".join(parts))
 

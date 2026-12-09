@@ -72,7 +72,7 @@ def _by_extension(name: str) -> Optional[str]:
     if name.endswith(VCF_SUFFIXES):
         return "vcf"
     if name.endswith(FASTA_SUFFIXES + GZIPPED_FASTA_SUFFIXES):
-        return "fasta"  # a gzipped one is refused with how to decompress it
+        return "fasta"  # a gzipped one is read through gzip (TASKS.md H8)
     if name.endswith(".hsd"):
         return "hsd"
     if name.endswith(".sam"):
