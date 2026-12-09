@@ -236,7 +236,42 @@ def _count_coverage(
         )
     except PYSAM_READ_ERRORS as e:
         raise InputError(f"Failed to count coverage for {contig}: {e}") from e
-    return list(zip(*coverage, strict=True))
+    counts = [list(site) for site in zip(*coverage, strict=True)]
+    _add_past_end(bam, contig, length, thresholds, counts)
+    return [tuple(site) for site in counts]
+
+
+def _add_past_end(
+    bam: pysam.AlignmentFile,
+    contig: str,
+    length: int,
+    thresholds: Thresholds,
+    counts: List[List[int]],
+) -> None:
+    """Add to ``counts`` the bases of reads aligned past the contig's end, at positions 1
+    onwards: the genome is circular, and a tool that maps to an extended reference and
+    moves the reads back (CircularMapper) leaves a read across the origin running past
+    16569 (TASKS.md H4). pysam's count_coverage stops at the contig's end.
+
+    Raises:
+        InputError: If the BAM cannot be read
+    """
+    try:
+        for read in bam.fetch(contig, length - 1, length):
+            if read.reference_end is None or read.reference_end <= length:
+                continue
+            if not _is_vote(read, thresholds.mapping) or not read.query_sequence:
+                continue
+            qualities = read.query_qualities
+            for query_pos, ref_pos in read.get_aligned_pairs(matches_only=True):
+                base = read.query_sequence[query_pos].upper()
+                if ref_pos < length or base not in BASE_INDEX:
+                    continue
+                if qualities is not None and qualities[query_pos] < thresholds.base:
+                    continue
+                counts[ref_pos % length][BASE_INDEX[base]] += 1
+    except PYSAM_READ_ERRORS as e:
+        raise InputError(f"Failed to count coverage for {contig}: {e}") from e
 
 
 def _count_read(
@@ -248,13 +283,13 @@ def _count_read(
     damage_filter: Optional["DamageFilter"],
 ) -> int:
     """Add the read's aligned bases passing the filters to ``counts`` and
-    ``distances`` (this run's accumulators); return how many the damage filter masked."""
+    ``distances`` (this run's accumulators); return how many the damage filter masked.
+    Bases aligned past the contig's end are positions 1 onwards (``_add_past_end``)."""
     sequence = read.query_sequence or ""
     qualities = read.query_qualities
     masked = 0
-    for query_pos, ref_pos in read.get_aligned_pairs(matches_only=True):
-        if ref_pos >= len(counts):
-            continue
+    for query_pos, aligned_pos in read.get_aligned_pairs(matches_only=True):
+        ref_pos = aligned_pos % len(counts)
         base = sequence[query_pos].upper()
         if (qualities and qualities[query_pos] < min_base_quality) or base not in BASE_INDEX:
             continue

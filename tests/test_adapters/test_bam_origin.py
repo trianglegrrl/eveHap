@@ -1,0 +1,111 @@
+"""Reads at the origin of the circular genome (TASKS.md H4).
+
+rCRS position 16569 is followed by position 1. A read of a molecule across the origin is
+written by a linear aligner either clipped at the contig's end (its bases across the
+origin say nothing) or, by tools that map to a circular or extended reference and move
+the reads back (CircularMapper), as an alignment running past 16569: its bases there are
+positions 1 onwards. Where no read shows the origin, its positions are not observed.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pysam
+import pytest
+
+from evehap.adapters.bam import BAMAdapter
+from tests.test_adapters.test_bam_indels import _manual
+from tests.truth.haplotype import rcrs_sequence
+
+R = rcrs_sequence()
+LAST = len(R)
+# A sample with 10C (rCRS 10 is T), read by reads starting at 16520 (0-based 16519)
+VARIANT = 10
+MOLECULE = R[: VARIANT - 1] + "C" + R[VARIANT:]
+START = LAST - 50
+PAST_END = 30
+READS = 6
+
+
+def _past_end_reads() -> list[tuple[int, list[tuple[int, int]], str]]:
+    """Reads of 50 bases up to 16569 and PAST_END more, aligned as one match run."""
+    bases = MOLECULE[START:] + MOLECULE[:PAST_END]
+    return [(START, [(0, len(bases))], bases)] * READS
+
+
+@pytest.mark.parametrize("options", [{}, {"filter_read_ends": True}], ids=["pileup", "per read"])
+def test_a_read_running_past_16569_shows_positions_from_1(tmp_path: Path, options: dict) -> None:
+    """Its bases past the contig's end were dropped, so 10C was not seen."""
+    path = _manual(tmp_path / "past.bam", _past_end_reads())
+    profile = BAMAdapter(**options).extract_profile(path)
+    assert profile.get_allele(VARIANT) == "C"
+
+
+def test_a_read_running_past_16569_covers_positions_from_1(tmp_path: Path) -> None:
+    path = _manual(tmp_path / "past.bam", _past_end_reads())
+    profile = BAMAdapter().extract_profile(path)
+    assert set(range(1, PAST_END + 1)) <= profile.covered_positions
+
+
+def test_a_read_running_past_16569_is_counted_once_at_16569(tmp_path: Path) -> None:
+    path = _manual(tmp_path / "past.bam", _past_end_reads())
+    profile = BAMAdapter().extract_profile(path)
+    assert profile.observations[LAST].depth == READS
+
+
+def test_bases_soft_clipped_across_the_origin_say_nothing(tmp_path: Path) -> None:
+    """A linear aligner clips the molecule's bases past 16569: they are not read, so
+    position 10 is not observed rather than read as rCRS."""
+    bases = MOLECULE[START:] + MOLECULE[:PAST_END]
+    reads = [(START, [(0, LAST - START), (4, PAST_END)], bases)] * READS
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "clip.bam", reads))
+    assert VARIANT not in profile.covered_positions
+
+
+# Reads over 101-16450 only
+LINEAR_READS = [(s, [(0, 100)], R[s : s + 100]) for s in range(100, 16351, 50)]
+
+
+def test_positions_no_read_shows_at_the_origin_are_not_observed(tmp_path: Path) -> None:
+    """The origin's positions are uncovered, not read as rCRS."""
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "linear.bam", LINEAR_READS))
+    assert not {1, 100, 16451, LAST} & profile.covered_positions
+
+
+def test_coverage_counts_only_positions_a_read_shows(tmp_path: Path) -> None:
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "linear.bam", LINEAR_READS))
+    shown = [p for p in range(101, 16451) if R[p - 1] != "N"]  # rCRS 3107 is N
+    assert profile.coverage_fraction() == pytest.approx(len(shown) / LAST)
+
+
+def test_a_contig_extended_past_the_origin_is_refused(tmp_path: Path) -> None:
+    """A reference with the first bases appended (circular mappers align to one) is not
+    rCRS's length: its positions past 16569 are not rCRS's, so it is refused."""
+    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": LAST + 300}]}
+    path = tmp_path / "extended.bam"
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        read = pysam.AlignedSegment(out.header)
+        read.query_name, read.query_sequence = "r", (R + R)[START : START + 100]
+        read.reference_id, read.reference_start = 0, START
+        read.mapping_quality, read.cigartuples = 60, [(0, 100)]
+        read.query_qualities = pysam.qualitystring_to_array("I" * 100)
+        out.write(read)
+    pysam.index(str(path))
+    with pytest.raises(ValueError, match=f"{LAST + 300} bp, not {LAST}"):
+        BAMAdapter().extract_profile(str(path))
+
+
+def test_a_deletion_at_the_origin_cannot_be_seen_by_reads_clipped_there(tmp_path: Path) -> None:
+    """A molecule without one of the Gs at 16569/1 (placed at 1d): a linear aligner
+    writes the G it keeps at 16569 for reads ending there and at 1 for reads starting
+    there, so the reads are rCRS at both. eveHap reads what they show; neither bundled
+    tree has a deletion there."""
+    molecule = R[:-1]  # 16568 T, then 1 G
+    ending = molecule[START - 1 :] + molecule[: PAST_END + 1]
+    starting = molecule[-PAST_END:] + molecule[:50]
+    reads = [(START - 1, [(0, 51), (4, PAST_END)], ending)] * READS
+    reads += [(0, [(4, PAST_END), (0, 50)], starting)] * READS
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "clipped.bam", reads))
+    assert [profile.get_allele(p) for p in (LAST, 1)] == ["G", "G"]
+

@@ -11,6 +11,8 @@ All notable changes to eveHap are written here. The format follows
   its other spellings (`16566-16569d` is placed at `16569d 1d 2d 3d`). It was read as two events that
   could not move, so the same deletion written two ways did not match. Neither bundled tree has a
   deletion there.
+- BAM/CRAM: a read aligned past 16569 (as tools that map to an extended reference leave a read
+  across the origin) is read at positions 1 onwards. Its bases past 16569 were dropped.
 
 ## [1.0.0] - 2026-12-09
 
