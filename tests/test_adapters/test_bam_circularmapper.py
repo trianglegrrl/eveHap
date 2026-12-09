@@ -92,9 +92,14 @@ def test_a_read_split_at_the_origin_is_counted_once(position: int, reads: int) -
     assert profile.observations[position].depth == reads
 
 
+@pytest.fixture(scope="module")
+def original_call() -> str:
+    return _haplogroup(ORIGINAL)
+
+
 @pytest.mark.parametrize("path", [ELONGATED, REALIGNED], ids=["elongated", "realigned"])
-def test_a_circularmapper_bam_calls_as_its_reads_did(path: Path) -> None:
-    assert _haplogroup(path) == _haplogroup(ORIGINAL)
+def test_a_circularmapper_bam_calls_as_its_reads_did(path: Path, original_call: str) -> None:
+    assert _haplogroup(path) == original_call
 
 
 @pytest.mark.parametrize("path", [ELONGATED, REALIGNED], ids=["elongated", "realigned"])
