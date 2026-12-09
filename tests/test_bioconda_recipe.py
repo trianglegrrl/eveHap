@@ -71,6 +71,13 @@ def test_the_tests_run_one_real_classification_and_check_the_version() -> None:
     assert any("evehap --version" in c for c in commands)
 
 
+def test_no_test_command_holds_a_square_bracket() -> None:
+    """conda-build reads a bracketed expression in a recipe line as a selector and
+    evaluates it: row[\\"haplogroup\\"] stopped the 1.0.0 recipe before its tests ran."""
+    for command in _recipe()["test"]["commands"]:
+        assert "[" not in command, command
+
+
 def test_no_test_command_holds_a_single_quote() -> None:
     """bioconda's container test runs the commands inside bash -c '...', where a single
     quote ends the string: the 1.0.0 recipe's JSON check failed there and nowhere else."""

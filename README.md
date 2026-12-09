@@ -2,22 +2,24 @@
 
 **Universal mtDNA Haplogroup Classifier**
 
-eveHap classifies mitochondrial DNA (mtDNA) haplogroups. It is a Python program inspired by
-[Haplogrep 3](https://haplogrep.readthedocs.io/) and uses the same phylogenetic trees and weights.
-It reads modern and ancient DNA, including low-depth BAM files, and says how much of its call the
-data supports.
+eveHap classifies mitochondrial DNA (mtDNA) haplogroups. It is a Python program modelled on
+[Haplogrep 3](https://haplogrep.readthedocs.io/) and uses Haplogrep 3's phylogenetic trees and
+weights. It reads modern and ancient DNA, low-depth BAM files included, and says how much of each
+call the data support.
 
 ## Features
 
-- **Pipeline-Friendly**: Explicit file paths required - no hidden auto-downloads
-- **Offline-Ready**: Bundled `rsrs` and `rcrs` resources work without internet
-- **Multiple Input Formats**: BAM, CRAM, VCF, FASTA, HSD, and consumer genotyping files (23andMe, AncestryDNA)
-- **Kulczynski scoring** as in Haplogrep 3; with incomplete data the call backs off to the
-  deepest ancestor the data supports, or `NA`
-- **mitoLeaf phylotree**: optional download; see `evehap download`
-- **Ancient DNA**: `evehap damage` measures deamination; `--damage-filter` drops likely damaged bases at read ends
-- **Quality metrics**: a score and quality label per call, the evidence behind it, coverage and depth, and QC warnings
-- **Flexible Output**: TSV, JSON, or human-readable text
+- Inputs: BAM, CRAM, VCF, FASTA, HSD, and consumer genotyping exports (23andMe, AncestryDNA).
+- Scoring: Kulczynski, as in Haplogrep 3. When the data are incomplete, the call backs off to the
+  deepest ancestor the data support, or is `NA`.
+- Offline: the `rcrs` and `rsrs` trees and the rCRS reference are bundled. Nothing is downloaded
+  unless you run `evehap download`, and a downloaded file is always given by its path.
+- The mitoLeaf tree is an optional download (`evehap download`).
+- Ancient DNA: `evehap damage` measures deamination, and `--damage-filter` ignores likely damaged
+  bases at read ends.
+- Each call has a score, a quality label, the counts of evidence behind it, coverage, depth and
+  warnings.
+- Output as TSV, JSON or text.
 
 ## Installation
 
@@ -27,7 +29,7 @@ From PyPI:
 pip install evehap
 ```
 
-From Bioconda (once the 1.0.0 package is built there):
+From Bioconda, once the 1.0.0 package is built there:
 
 ```bash
 conda install -c bioconda evehap
@@ -46,28 +48,28 @@ eveHap needs Python 3.11 or later.
 ## Quick Start
 
 ```bash
-# Classify using bundled resources (offline-ready, no download required; the rCRS tree)
+# Classify with the bundled rCRS tree (the default; no download needed)
 evehap classify sample.bam
 
-# The same with the bundled RSRS-rooted tree
+# The same with the bundled RSRS tree
 evehap classify sample.bam --tree-type rsrs
 
-# Classify a VCF file with specific sample
+# One sample of a multi-sample VCF
 evehap classify samples.vcf.gz --sample-id HG00096
 
-# Classify multiple files with output to TSV
+# Several files, written to one TSV file
 evehap classify *.bam -o results.tsv
 
-# Classify ancient DNA with damage filtering
+# Ancient DNA, ignoring likely damaged bases at read ends
 evehap classify ancient.bam --tree-type rsrs --damage-filter
 
-# Download the mitoLeaf tree and other resources (see evehap download --help)
+# Download the mitoLeaf tree and the other resources
 evehap download --outdir ./evehap_data/
 
 # Measure ancient DNA damage
 evehap damage ancient.bam
 
-# Show version and bundled resources
+# Show the version and the bundled resources
 evehap version
 ```
 
@@ -75,80 +77,65 @@ evehap version
 
 ### classify
 
-Classify mtDNA haplogroup from input files.
+Classify the samples in one or more input files.
 
 ```bash
 evehap classify [OPTIONS] INPUT_FILES...
 
 Options:
   --tree-type [rcrs|rsrs|mitoleaf]
-                                  Phylotree: rcrs (rCRS-rooted, matches Haplogrep3), rsrs
-                                  (RSRS-rooted, for ancient DNA) or mitoleaf (downloaded; needs
-                                  --tree)  [default: rcrs]
+                                  Tree: rcrs (rCRS-rooted, as in Haplogrep 3), rsrs (RSRS-rooted) or
+                                  mitoleaf (a downloaded tree, given with --tree)  [default: rcrs]
   --format [auto|bam|vcf|fasta|hsd|microarray]
-                                  Input format; auto reads a .txt, .csv or unknown extension to
-                                  tell its format
-  -o, --output FILE               Output file (default: stdout); its directory must exist and be
-                                  writable
+                                  Input format. auto goes by the extension, and reads a .txt, .csv
+                                  or unknown file to tell its format  [default: auto]
+  -o, --output FILE               Output file; its directory must exist  [default: standard output]
   --output-format [json|tsv|text]
-                                  Output format
-  --tree TEXT                     Override phylotree file path (default: auto-select based on
-                                  --tree-type)
-  --reference TEXT                Override reference FASTA path (default: bundled rCRS)
+                                  Output format  [default: tsv]
+  --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
+                                  mitoLeaf JSON
+  --reference TEXT                Reference FASTA in rCRS coordinates; rcrs names the bundled rCRS
+                                  [default: rcrs]
+  --root [rcrs|rsrs]              With an XML --tree: the root its polys are written against
+                                  (default: inferred from the tree; a tree that does not show it is
+                                  refused)
   --damage-filter                 BAM/CRAM only: ignore read bases within 3 of a read end that may
-                                  be ancient DNA deamination, in the read's own orientation: a T at
-                                  the 5' end and an A at the 3' end (double-stranded library, the
-                                  default), or a T at either end (--library-type single-stranded).
-                                  Distances from a read end count soft-clipped bases as part of the
-                                  read
+                                  be ancient DNA damage. In the read's own orientation that is a T
+                                  at the 5' end or an A at the 3' end (double-stranded library), or
+                                  a T at either end (--library-type single-stranded). Soft-clipped
+                                  bases count towards the distance
   --library-type [double-stranded|single-stranded]
-                                  With --damage-filter: double-stranded (default; T at a read's 5'
-                                  end, A at its 3' end) or single-stranded (T near both ends of the
-                                  read as sequenced)
-  --method TEXT                   Classification method: kulczynski (auto means the same; traversal
-                                  was removed in 1.0.0)
-  --min-depth INTEGER RANGE       BAM/CRAM only: reads needed to call a position (default 1)  [x>=1]
+                                  With --damage-filter: the library it assumes, double-stranded or
+                                  single-stranded  [default: double-stranded]
+  --method TEXT                   Classification method: kulczynski, or auto, which is the same
+                                  [default: auto]
+  --min-depth INTEGER RANGE       BAM/CRAM only: reads needed to call a position  [default: 1]
+                                  [x>=1]
   --min-major-fraction FLOAT RANGE
                                   BAM/CRAM only: share of the reads the commonest base needs for a
-                                  call (default 0.9). Below 1.0, one read disagreeing with all the
-                                  others is also tolerated from 4 reads up, whatever the share; at
-                                  1.0 every read must agree. A site not called (a tie, or more
-                                  discordant reads than this allows) is not scored; it is
-                                  HETEROPLASMY when at least 10 reads deep with 3 reads of the minor
-                                  allele, else counted in unresolved_mixed_sites  [0.5<x<=1.0]
-  --top-n INTEGER RANGE           Currently has no effect: the list of alternatives is fixed
-                                  (tracked as H5)  [default: 5; x>=1]
-  --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA
-                                  (default: every sample, one row each, in file order); refused for
-                                  BAM/CRAM and microarray input
+                                  call. Below 1.0, one read disagreeing with all the others is also
+                                  tolerated from 4 reads up; at 1.0 every read must agree. A site
+                                  not called is not scored: it is HETEROPLASMY when 10 or more reads
+                                  deep with 3 or more minor-allele reads, else counted in
+                                  unresolved_mixed_sites  [default: 0.9]  [0.5<x<=1.0]
+  --top-n INTEGER RANGE           Has no effect yet: the list of alternatives is fixed  [default: 5;
+                                  x>=1]
+  --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA;
+                                  refused for BAM/CRAM and microarray input  [default: every sample,
+                                  in file order]
   --include-filtered              VCF: also read records whose FILTER is not PASS (skipped by
                                   default)
-  -q, --quiet                     Suppress progress output
+  -q, --quiet                     Print no progress lines (errors and warnings are still printed)
   --help                          Show this message and exit.
 ```
 
-`--top-n` is accepted but does not change the output yet: every result lists the same
+`--top-n` does not change the output yet: whatever its value, a row lists the same
 alternatives.
 
-**Trees:**
-
-| Option | Tree | Haplogroups |
-|------|------|-------------|
-| `--tree-type rcrs` (the default) | PhyloTree 17 Forensic Update (genepi/phylotree-fu-rcrs at commit 75fde97), rooted at rCRS | 6,380 |
-| `--tree-type rsrs` | PhyloTree Build 17, rooted at RSRS | 5,435 |
-| `--tree-type mitoleaf --tree mitoleaf_tree.json` | mitoLeaf JSON tree, downloaded with `evehap download`, pinned to mitoLeaf commit 25b6076 (2026-08-19) and checked by sha256; scored without weights | 6,409 |
-
-The first two are bundled and work offline. [Phylogenetic trees](#phylogenetic-trees) says where they
-come from and how to read the names they produce. The mitoLeaf tree is downloaded
-with `evehap download`.
-
-```bash
-# The rCRS tree (the default)
-evehap classify sample.bam
-
-# The RSRS tree
-evehap classify sample.bam --tree-type rsrs
-```
+`--tree-type` chooses the tree: `rcrs` (the default) and `rsrs` are bundled, and `mitoleaf`
+reads the downloaded mitoLeaf tree given with `--tree`. A `.json` `--tree` is read as mitoLeaf when
+`--tree-type` is not given. [Phylogenetic trees](#phylogenetic-trees) describes each tree and the
+names it produces.
 
 An error is one line on stderr that names the file. `--debug`, given before the command, also
 prints each error's traceback, for a bug report:
@@ -159,25 +146,28 @@ evehap --debug classify sample.bam
 
 ### download
 
-Download reference sequences and phylotree resources.
+Download reference sequences and trees.
 
 ```bash
 evehap download [OPTIONS]
 
 Options:
-  -o, --outdir PATH                     REQUIRED: Directory to save downloaded files
-  --category [all|reference|phylotree]  Category of resources (default: all)
-  --resource TEXT                       Specific resource(s) to download
-  --force                               Overwrite existing files
-  --check-updates                       Check for updates without downloading
-  --list                                List available resources
+  -o, --outdir PATH               Directory to save the files in; created if missing  [required]
+  --category [all|reference|phylotree]
+                                  Download only the resources of this category  [default: all]
+  --resource TEXT                 Download only this resource (repeat for more; --list names them)
+  --force                         Download again a file that is already there
+  --check-updates                 Say which files in --outdir are missing or have a newer version;
+                                  download nothing
+  --list                          List the resources, marking those already in --outdir
+  --help                          Show this message and exit.
 ```
 
-Each file is checked before it is saved: a reply that is cut short, empty, or not the
-file's format (an HTML error page, say) is refused and leaves no file. A failed resource
-does not stop the others; `download` then names the ones that failed and exits 1.
+`download` checks each file before it saves it. A reply that is cut short, empty, or not in the
+file's format (an HTML error page, say) is refused and leaves no file. A failed resource does not
+stop the others; `download` then names the ones that failed and exits 1.
 
-**Available resources:**
+**Resources**
 
 | Resource | Source | Description |
 |----------|--------|-------------|
@@ -185,7 +175,7 @@ does not stop the others; `download` then names the ones that failed and exits 1
 | `rsrs` | [phylotree.org](https://www.phylotree.org/resources/RSRS.fasta) | Reconstructed Sapiens Reference Sequence |
 | `rcrs` | [phylotree.org](https://www.phylotree.org/resources/rCRS.fasta) | Revised Cambridge Reference Sequence |
 | **mitoLeaf phylotree data** | | |
-| `mitoleaf-tree` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/tree.json) | Complete phylotree in JSON format (~15MB) |
+| `mitoleaf-tree` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/tree.json), at commit 25b6076 | Complete phylotree in JSON format (~15MB) |
 | `mitoleaf-motifs` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/hgmotifs.json) | Haplogroup defining mutations |
 | `mitoleaf-representatives` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/mito_representatives.csv) | Representative sequences per haplogroup |
 
@@ -205,16 +195,18 @@ evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 # Check for updates to installed resources
 evehap download --outdir ./evehap_data/ --check-updates
 
-# Force re-download (update all)
+# Download everything again, replacing the files
 evehap download --outdir ./evehap_data/ --force
 
-# List all available resources
+# List the resources
 evehap download --outdir ./evehap_data/ --list
 ```
 
 ### info
 
-Show information about an input file.
+Show an input file's format, sample count, coverage, depth and differences from rCRS. Given a
+tree file, it shows the tree's haplogroup and poly counts and its root; `--root rcrs` or
+`--root rsrs` states the root of a PhyloTree XML tree whose root cannot be inferred.
 
 ```bash
 evehap info sample.bam
@@ -222,44 +214,40 @@ evehap info sample.bam
 
 ### damage
 
-Estimate ancient DNA damage from a BAM file aligned to rCRS.
+Estimate ancient DNA damage from a BAM or CRAM file aligned to rCRS.
 
 ```bash
 evehap damage [OPTIONS] BAM_FILE
 
 Options:
-  --library-type [double-stranded|single-stranded]   [default: double-stranded]
-  --output-format [text|json]                        [default: text]
+  --library-type [double-stranded|single-stranded]
+                                  Library the rates are reported for. double-stranded: C->T at the
+                                  5' end, G->A at the 3' end; single-stranded: C->T at both ends
+                                  [default: double-stranded]
+  --output-format [text|json]     json also gives both library models, the library fit and the
+                                  classify options it suggests  [default: text]
+  --help                          Show this message and exit.
 ```
 
-It counts C to T changes at the 5' end of reads and, at the 3' end, G to A changes
+`damage` counts C to T changes at the 5' end of reads and, at the 3' end, G to A changes
 (double-stranded library) or C to T changes (single-stranded library). It subtracts the rate
-inside reads, which is the background of true variants and errors. For each of the first five
-positions it prints the rate, a 95% interval and the counts. It then prints a verdict:
+inside reads, the background of true variants and errors. For each of the first five positions
+from each end it prints the rate, a 95% interval and the counts, then a verdict:
 
 - `damage patterns suggest ANCIENT DNA`: the excess at either end is above 3% with 95% confidence.
-- `no terminal damage detected`: it is below 3% at both ends. A UDG-treated ancient library shows none either.
+- `no terminal damage detected`: it is below 3% at every end with at least 50 bases measured. A UDG-treated ancient library shows none either.
 - `too few reads, or rates too uncertain, to decide`: otherwise.
 
 It also says which library type the damage fits, from the changes only one type makes, or
-"cannot tell". That never changes `--library-type`. `--output-format json` gives both library
-models and the `classify` options it suggests. It exits 1 if nothing could be measured.
+"cannot tell"; this never changes `--library-type`. `--output-format json` gives both library
+models and the `classify` options `damage` suggests. `damage` exits 1 if nothing could be
+measured.
 
 ### version
 
-Show version information and installed resources.
-
-```bash
-evehap version
-```
-
-Output shows:
-- Package version and directory
-- Bundled phylotrees and reference with sizes
-- The source of each bundled data file (full notices in `evehap/data/NOTICE`)
-- Downloadable resources, and example commands
-
-**Example:**
+Show the version, the package directory, the bundled trees and reference with their sizes, the
+source of each bundled data file (the full notices are in `evehap/data/NOTICE`), the
+downloadable resources, and example commands.
 
 ```
 $ evehap version
@@ -290,10 +278,22 @@ Example usage:
   ...
 ```
 
+## Agent skill
+
+eveHap ships a skill for Claude Code and other agents ([evehap/skill/](evehap/skill/)):
+which command answers which question, every option with its default, how to read the
+output and its warning codes, examples and caveats, and the Python API. Its examples run
+in the test suite, and a test fails when a command or option is missing from it.
+
+```bash
+evehap install-skill          # into ~/.claude/skills/evehap
+evehap install-skill --force  # after upgrading eveHap
+```
+
 ## Python API
 
 The command line loads the tree, its weights and the reference, then classifies each input. This
-does the same for one BAM file with the bundled rCRS tree:
+code does the same for one BAM file with the bundled rCRS tree:
 
 ```python
 from pathlib import Path
@@ -308,12 +308,8 @@ data = Path(evehap.__file__).parent / "data"
 tree_file = data / "phylotree" / "tree-rcrs.xml"
 weights_file = data / "phylotree" / "weights-rcrs.txt"
 reference_file = data / "reference" / "rCRS.fasta"
-# A bundled tree is loaded with its own weights file, as here. Any other XML tree is
-# unweighted unless you pass its weights file, and says so with an UnweightedTreeWarning
-# (`evehap classify --tree` uses the --tree-type's weights); a mitoLeaf JSON tree is
-# unweighted by design.
 
-# The tree must be loaded with its own weights, as the command line does
+# Load the tree with its own weights, as the command line does
 phylotree = Phylotree.load(str(tree_file), str(weights_file))
 with pysam.FastaFile(str(reference_file)) as fasta:
     reference = fasta.fetch(fasta.references[0])
@@ -330,9 +326,13 @@ print(f"Score: {result.confidence:.3f}")  # not a probability
 print(f"Quality: {result.quality}")
 ```
 
-For the RSRS tree use `tree-rsrs.xml` and `weights-rsrs.txt`. Passing a tree without its weights, or
-leaving out `reference`, gives results that differ from `evehap classify`. The other adapters
-(`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`) are in `evehap.adapters`.
+For the RSRS tree use `tree-rsrs.xml` and `weights-rsrs.txt`. A bundled tree loaded without a
+weights file gets its own. Any other XML tree is unweighted unless you pass its weights file, and
+says so with an `UnweightedTreeWarning` (`evehap classify --tree` uses the weights of the
+`--tree-type`); a mitoLeaf JSON tree has no weights. Scoring with another tree's weights file, or
+a classifier without `reference`, gives results that differ from `evehap classify`. The other
+adapters (`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`, `MicroarrayAdapter`) are in
+`evehap.adapters`.
 
 ## Supported Input Formats
 
@@ -344,39 +344,76 @@ leaving out `reference`, gives results that differ from `evehap classify`. The o
 | HSD | `.hsd` | Haplogrep polymorphism format |
 | Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA raw data |
 
-A `.txt` or `.csv` file, or one with another extension, is read to tell its format: an HSD,
-FASTA or VCF saved as `.txt` is read as one, and a file that is none of these is refused. A SAM
-file is refused with how to convert it to an indexed BAM.
+eveHap reads a `.txt` or `.csv` file, or one with another extension, to tell its format: an HSD,
+FASTA or VCF saved as `.txt` is read as such, and a file that is none of these is refused. A SAM
+file is refused with the commands that convert it to an indexed BAM.
 
-A consumer-array export is read tab- or comma-separated, with the chromosome named `MT`, `M`,
+A consumer-array export may be tab- or comma-separated, with the mtDNA chromosome named `MT`, `M`,
 `chrM`, `chrMT` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included,
-except indel probes (genotype `I` or `D`), which are skipped. Its
-positions are placed on rCRS by the coordinate table that most of its bases fit: rCRS, or the
-Yoruba sequence (hg18 and hg19 chrM) that older 23andMe exports use. stderr reports the rows
-read, used and skipped by reason, and the share of bases matching rCRS under each table.
+except indel probes (genotype `I` or `D`). Its positions are placed on rCRS by the coordinate
+table most of its bases fit: rCRS, the Yoruba sequence (hg18 and hg19 chrM) that older 23andMe
+exports use, or the old 23andMe build-36 shift. When rows are skipped or half-called, stderr
+reports the rows read, used and skipped (by reason). When the positions fit another table, match
+rCRS poorly, or are too few to tell, it reports the share of bases that match rCRS under each
+table.
 
 In an HSD file, a line starting with `#` is a comment and is skipped, so a sample whose id
 starts with `#` is not read.
 
 ## Classification Methods
 
-### Kulczynski Scoring
+### Scoring and back-off
 
-Uses the Kulczynski similarity measure to score each haplogroup based on the proportion of expected mutations present in the sample.
+Each haplogroup is scored by the Kulczynski measure, as in Haplogrep 3: the mean of two weighted
+shares, the share of the haplogroup's expected mutations the sample shows and the share of the
+sample's mutations the haplogroup expects. Each mutation is weighted by the tree's weights file
+(rare mutations weigh more). A mitoLeaf tree has no weights file, so there every mutation weighs
+the same.
 
-The reported haplogroup must have an observed defining site on its own branch. When the best-scoring haplogroup's own sites were not observed (or several branches tie), the call backs off to the deepest ancestor the data supports and the row carries the warning `BACKED_OFF` (JSON: `backed_off_from`). In BAM or CRAM input, a haplogroup whose parent's own sites were none of them observed needs two observed sites of its own (one wrong base on one read is otherwise enough at low depth). Nor is a haplogroup reported below an ancestor whose own sites observed are all against it, with one of them a site the tree changes on fewer than 10 branches: the call backs off above that ancestor. With fewer than 20 informative tree positions observed, or no supported ancestor, the row is `NA` (`TOO_FEW_SITES`, `NO_SUPPORTED_NODE`). The root (mt-MRCA on the rCRS tree, mtMRCA on the RSRS tree) is reported only when each branch just below it (L0, L1'2'3'4'5'6) has two sites observed in the root's state, among the sites that branch's descendants keep (182, 146, 11914, 263 and 12720 do not count: many descendants carry them back in the root's state), and none in its own; a back-off that reaches an unconfirmed root is `NA` with `NO_SUPPORTED_NODE`, and the JSON names the root in `backed_off_to`. A confirmed root that differs from the sample at more than 33 sites per whole genome shown (more than the longest branch of the tree changes; 33 times the share shown, to the nearest whole site: 33 for a full sequence, 17 for one with half its positions called) is `NA` with `ROOT_TOO_DISTANT`: an outgroup-like sequence. A BAM or CRAM sample refused this way when the run did not use `--damage-filter`, at least 80% of whose differences from the root are C>T or G>A (the changes ancient-DNA damage makes), also carries `DAMAGE_SUSPECTED`: unfiltered damage can push a true root sample over the limit, so rerun it with `--damage-filter`. A root shown at only some of those branches' kept sites is at most "medium", with the warning `ROOT_PARTLY_SHOWN`. A call whose own sites observed are all hotspots (sites the tree changes on 20 or more branches, such as 16311C, 16189C or, on the rCRS tree, H1's 3010A) is at most "medium" too: one wrong base there moves the call to such a twig with a score near 1.
+The best-scoring haplogroup is not always the call. These rules decide what is reported:
 
-The tree-traversal method (`--method traversal`) was removed in 1.0.0: it returned wrong haplogroups on error-free data.
+- A haplogroup is reported only when a defining site of its own branch was observed. When the
+  best-scoring haplogroup's own sites were not observed, or several branches tie, the call backs
+  off to the deepest ancestor the data support. The row then carries the warning `BACKED_OFF`, and
+  the JSON names the haplogroup it started from in `backed_off_from`.
+- In BAM or CRAM input, a haplogroup whose parent's own sites were all unobserved needs two
+  observed sites of its own. At low depth, one wrong base on one read would otherwise be enough.
+- No haplogroup is reported below an ancestor whose own observed sites are all against it, when
+  one of those sites changes on fewer than 10 branches of the tree. The call backs off above that
+  ancestor.
+- With fewer than 20 informative tree positions observed, the row is `NA` with `TOO_FEW_SITES`.
+  With no supported ancestor, it is `NA` with `NO_SUPPORTED_NODE`.
+- The root (mt-MRCA on the rCRS tree, mtMRCA on the RSRS tree) is reported only when each branch
+  just below it (L0, L1'2'3'4'5'6) has two sites observed in the root's state and none in its own.
+  Only the sites the branch's descendants keep count: 182, 146, 11914, 263 and 12720 do not, since
+  many descendants carry them back in the root's state. A back-off that reaches an unconfirmed
+  root gives `NA` with `NO_SUPPORTED_NODE`, and the JSON names the root in `backed_off_to`.
+- A confirmed root that differs from the sample at more than 33 sites per whole genome shown is
+  `NA` with `ROOT_TOO_DISTANT`: the sample is an outgroup-like sequence. 33 is the most that any
+  branch of either tree changes (31 on the rCRS tree, 33 on the RSRS tree). The limit scales
+  with the share of the genome shown, to the nearest whole site: 33 for a full sequence, 17 for
+  one with half its positions called.
+- A BAM or CRAM sample refused as too distant also carries `DAMAGE_SUSPECTED` when the run did not
+  use `--damage-filter` and at least 80% of its differences from the root are C>T or G>A, the
+  changes ancient-DNA damage makes. Unfiltered damage can push a true root sample over the limit;
+  rerun it with `--damage-filter`.
+- A root shown at only some of those kept sites is at most "medium", with the warning
+  `ROOT_PARTLY_SHOWN`.
+- A call whose own branch is supported only at hotspots (sites the tree changes on 20 or more
+  branches, such as 16311C, 16189C, or H1's 3010A on the rCRS tree) is at most "medium" too. One
+  wrong base at such a site moves the call to a twig that scores near 1.
+
+`--method traversal` was removed in 1.0.0: it returned wrong haplogroups on error-free data.
 
 ## Expected accuracy
 
 ### Simulation
 
-The full table and how to rerun it: `tests/truth/simulation/results/table.txt` (`python -m tests.truth.simulation`).
-
-These figures come from simulated inputs, not real samples. For each tree, 400 nodes were chosen across
-the tree, and the sample was built from the node's haplotype: 800 per cell (one condition, depth and read length) below (400 per
-tree). Each call is one of:
+These figures come from simulated inputs, not real samples. For each tree, 400 nodes were chosen
+across the tree, and each sample was built from a node's haplotype. A cell (one condition, depth
+and read length) holds 800 samples, 400 per tree. The full table is
+`tests/truth/simulation/results/table.txt`; `python -m tests.truth.simulation --workers 12`
+reruns it (about an hour on 12 workers). Each call is one of:
 
 - **Exact**: the node itself.
 - **Less specific**: an ancestor of the node. Right, but not as deep as the truth.
@@ -422,42 +459,46 @@ Damage falls by a factor of 0.7 for each base inward. If you suspect damage, use
 | HVS-I and HVS-II | 51.9% | 47.9% | 0.00% | 0.2% |
 | HVS-I only | 31.0% | 68.6% | 0.00% | 0.4% |
 
-What this says:
+What the tables show:
 
-- **Depth 1x to 3x.** At 1x about two calls in three are exact (68.5%) and about one in 400 is
-  wrong (29 of 11,200). Most of the rest are an ancestor of the right haplogroup, and the
-  `BACKED_OFF` warning marks them. At 2x, 88.6% are exact and 0.17% wrong. 3x was not
-  simulated: expect a figure between the 2x and 5x rows (88.6% and 98.8% exact).
-- **Below 90% of the genome shown.** With half the positions shown, 71.6% of calls are exact
-  and none wrong; with a tenth, 20.9% are exact and 76.4% an ancestor; with 2%, more than
-  half are `NA`. Below 50% coverage the score is also scaled down and the row warns
-  `LOW_COVERAGE`. Data that covers only the control region (HVS-I, HVS-II) or the positions
-  of a consumer array gives an exact call for 31% to 75% of samples.
-- At 0.1x most calls are an ancestor or NA. Do not use a 0.1x call for anything finer than a major clade.
-- The less data, the more calls are an ancestor, not a wrong haplogroup. The `quality` of an ancestor call is at most `medium`.
-- With 10% or more of the genome shown, wrong calls stay at about 1 in 800 or fewer.
+- At 1x, about two calls in three are exact (68.5%) and about one in 400 is wrong (29 of
+  11,200). Most of the rest are an ancestor of the right haplogroup, marked `BACKED_OFF`. At 2x,
+  88.6% are exact and 0.17% wrong. 3x was not simulated; expect a figure between the 2x and 5x
+  rows (88.6% and 98.8% exact).
+- At 0.1x most calls are an ancestor or `NA`. Do not use a 0.1x call for anything finer than a
+  major clade.
+- With half the positions shown, 71.6% of calls are exact and none is wrong; with a tenth, 20.9%
+  are exact and 76.4% an ancestor; with 2%, more than half are `NA`. Below 50% coverage the score
+  is also scaled down and the row warns `LOW_COVERAGE`. Data that covers only the control region
+  (HVS-I, HVS-II) or the positions of a consumer array gives an exact call for 31% to 75% of
+  samples.
+- Less data gives more ancestor calls, not more wrong ones. An ancestor call's `quality` is at
+  most `medium`.
+- With 10% or more of the genome shown and no changed sites, wrong calls are 0.12% or fewer
+  (about 1 in 800); with one to three sites changed, 0.18%.
 
-Simulations assume the tree is right, the sample sits on a node of the tree, and errors are
-independent. Real samples have private variants, contamination, heteroplasmy and
-alignment errors, and will do worse. The figures were measured with the scoring rules decided for 1.0.0.
+The simulations assume that the tree is right, that the sample sits on a node of the tree, and
+that errors are independent. Real samples have private variants, contamination, heteroplasmy
+and alignment errors, and will do worse. The figures were measured with the 1.0.0 scoring
+rules.
 
 ### Real data
 
-**These figures are agreement, not accuracy.** No public data set gives true mtDNA haplogroups.
-Each run compares eveHap's call with another call on the same sample: Haplogrep 3.3.2 given
-eveHap's own bundled trees and weights (byte-identical), eveHap's own call from a finished
-sequence, or the haplogroup the Allen Ancient DNA Resource (AADR) lists. Where the two agree,
-both may be wrong; where they differ, either may be.
+These figures measure agreement, not accuracy: no public data set gives true mtDNA
+haplogroups. Each run compares eveHap's call with another call on the same sample: Haplogrep
+3.3.2's, given eveHap's bundled trees and weights (byte-identical files); eveHap's own call from
+a finished sequence; or the haplogroup the Allen Ancient DNA Resource (AADR) lists. Where the two
+agree, both may be wrong; where they differ, either may be.
 
 eveHap ran at commit `b9cabb9` (1.0.0.dev0) on 2026-12-08. Each data set's README in
 `validation/results/` gives its sources, URLs, checksums and commands, and its JSON files hold
-every sample's call. `validation/results/rerun.sh` re-runs eveHap on all four from the
+every sample's call. `validation/results/rerun.sh` reruns eveHap on all four data sets from the
 intermediate files each data set's `run.sh` makes.
 
-Each cell gives the count, the share of n, and its 95% Wilson interval. "Less specific": eveHap
-calls an ancestor of the other call. "More specific": a descendant. "Other lineage": neither.
-For AADR, n leaves out the individuals whose AADR haplogroup the tree does not hold (3 of 100
-on rcrs, 7 on rsrs).
+Each cell gives the count, the share of n, and its 95% Wilson interval. "Less specific" means
+eveHap calls an ancestor of the other call, "more specific" a descendant, "other lineage"
+neither. For AADR, n leaves out the individuals whose AADR haplogroup the tree does not hold (3
+of 100 on rcrs, 7 on rsrs).
 
 | Data set | eveHap input | Tree | Compared with | n | Exact | Less specific | More specific | Other lineage | No call | Results |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -480,64 +521,66 @@ on rcrs, 7 on rsrs).
 
 What the runs show:
 
-- **Finished sequences (1000 Genomes phase 3, n=2534).** eveHap and Haplogrep 3 agree on
-  93.0% of FASTA calls on rcrs. When they differ, eveHap is almost always less specific, and
-  every such rcrs row carries `BACKED_OFF`, `HOTSPOT_VARIANT` or both. Other lineages: 1 of
-  2534 on rcrs, 8 on rsrs.
-- **VCF and FASTA of the same people.** eveHap's calls from the VCF and from the FASTA differ for
-  7 of 2534 people on rcrs (9 on rsrs), listed in `validation/results/1kg-phase3/vcf-vs-fasta.tsv`:
-  6 of the 7 VCF calls on rcrs are less specific (`T2` for `T2b`, 3 people) and one more
+- Finished sequences (1000 Genomes phase 3, n=2534): eveHap and Haplogrep 3 agree on 93.0% of
+  FASTA calls on rcrs. Where they differ, eveHap is almost always less specific, and every such
+  rcrs row carries `BACKED_OFF`, `HOTSPOT_VARIANT` or both. Other lineages: 1 of 2534 on rcrs, 8
+  on rsrs.
+- VCF and FASTA of the same people: eveHap's calls from the VCF and from the FASTA differ for 7
+  of 2534 people on rcrs (9 on rsrs), listed in `validation/results/1kg-phase3/vcf-vs-fasta.tsv`.
+  6 of the 7 VCF calls on rcrs are less specific (`T2` for `T2b`, 3 people) and one is more
   specific (`M39b1` for `M39'70`). Haplogrep 3's differ for 5.
-- **The VCF on the rsrs tree is left out: it is not a valid comparison.** Given this
+- The VCF on the rsrs tree is left out because it is not a valid comparison. Given this
   rCRS-based VCF with the RSRS tree, Haplogrep 3 calls `mtMRCA` for 836 of 2534 people and
-  agrees with its own FASTA call for 1454. It measures Haplogrep 3's input handling, not
+  agrees with its own FASTA call for 1454. That measures Haplogrep 3's input handling, not
   eveHap: eveHap's VCF and FASTA calls on rsrs agree for 2525. The scored file,
   `1kg-phase3/vcf.rsrs.json`, is kept as a record.
-- **30x reads (NYGC, n=500).** From reads, eveHap gives the call it gives from the finished
-  sequence for 95.4% of people, and a less specific one for 1 of 500 (rcrs). The curated
-  FASTA has no insertions and writes deletions as gaps, so it may lack mutations the reads
-  show: 22 calls from reads are more specific. Against Haplogrep 3 the BAM calls disagree
-  in the same way as the FASTA calls. 280 of 500 rows warn
-  `HETEROPLASMY`: at chrM depths in the thousands, sites under 90% for one base are reported
-  and not scored.
-- **HGDP reads (n=828).** 91.9% agree with Haplogrep 3 on rcrs, and 0.2% are another
-  lineage. eveHap is more specific where it reads indels the bcftools calls drop
-  (`R0a+60.1T` for `R0a`). 458 of 828 rows warn `HETEROPLASMY`.
-- **Ancient DNA (AADR, 100 individuals).** About 60% agree with AADR, with wide intervals,
-  and AADR's haplogroups are published or automatic calls, not truth. The individuals are
-  grouped by the library types AADR lists for them (AADR's naming: ss single-stranded, ds
-  double-stranded, half and minus with partial or no UDG treatment): individuals listed
-  with an ss library, else with a ds.minus one, else ds.half. Some have both kinds: 4 of
-  the 26 ds.minus individuals also have half-UDG libraries, and 3 of the 26 ss individuals
-  also have ds.half ones. On rcrs without the filter, exact calls are 22 of 26 ss, 13 of
-  26 ds.half and 10 of 25 ds.minus (intervals in `validation/results/aadr/README.md`).
-  That gap is not evidence that damage spoils the
-  calls: it goes with how much mtDNA the reads hold, and with UDG treatment. `LOW_DEPTH` or
-  `LOW_COVERAGE` is on 5 of 26 ss rows, 16 of 26 ds.half and 15 of 26 ds.minus. Among the
-  rows with neither warning, exact calls are 19 of 21 ss, 7 of 10 ds.half and 4 of 10
-  ds.minus. Every ss individual has a UDG-treated library (AADR's `ss.USER`). The 3
-  no-calls are all ds.minus. With `--damage-filter`, ds.half and ds.minus each gain one
-  exact call; ss is unchanged. 49 of the 100 warn `LOW_DEPTH`; some slices hold only a few
-  kilobytes of mtDNA reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
+- 30x reads (NYGC, n=500): from reads, eveHap gives the call it gives from the finished
+  sequence for 95.4% of people, and a less specific one for 1 of 500 (rcrs). The curated FASTA
+  has no insertions and writes deletions as gaps, so it may lack mutations the reads show; 22
+  calls from reads are more specific. Against Haplogrep 3, the BAM calls disagree as the FASTA
+  calls do. 280 of 500 rows warn `HETEROPLASMY`: at chrM depths in the thousands, sites where
+  one base has less than 90% of the reads are reported and not scored.
+- HGDP reads (n=828): 91.9% agree with Haplogrep 3 on rcrs, and 0.2% are another lineage.
+  eveHap is more specific where it reads indels that the bcftools calls drop (`R0a+60.1T` for
+  `R0a`). 458 of 828 rows warn `HETEROPLASMY`.
+- Ancient DNA (AADR, 100 individuals): about 60% agree with AADR, with wide intervals, and
+  AADR's haplogroups are published or automatic calls, not truth. The individuals are grouped by
+  the library types AADR lists for them (AADR's names: ss single-stranded, ds double-stranded,
+  half and minus for partial or no UDG treatment): individuals listed with an ss library, else
+  with a ds.minus one, else ds.half, else other (22 individuals with no library type listed, or
+  another type; the table's "double-stranded and other" rows hold them with ds.half and
+  ds.minus). Some individuals have both kinds: 4 of the 26 ds.minus individuals also have
+  half-UDG libraries, and 3 of the 26 ss individuals also have ds.half ones.
+
+  On rcrs without the filter, exact calls are 22 of 26 ss, 13 of 26 ds.half and 10 of 25
+  ds.minus (intervals in `validation/results/aadr/README.md`). The gap does not show that damage
+  spoils the calls: it follows how much mtDNA the reads hold, and UDG treatment. `LOW_DEPTH` or
+  `LOW_COVERAGE` is on 5 of 26 ss rows, 16 of 26 ds.half and 15 of 26 ds.minus. Among the rows
+  with neither warning, exact calls are 19 of 21 ss, 7 of 10 ds.half and 4 of 10 ds.minus.
+  Every ss individual has a UDG-treated library (AADR's `ss.USER`). The 3 no-calls are all
+  ds.minus. With `--damage-filter`, ds.half and ds.minus each gain one exact call and ss is
+  unchanged. 49 of the 100 warn `LOW_DEPTH`; some slices hold only a few kilobytes of mtDNA
+  reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
 
 ## Thresholds
 
-Every threshold eveHap keeps as a module-level or class constant: those that change a
-call, a quality label or a warning, and those that decide how an input or a tree is read.
-Most are not options. The values come from simulations and measurements on the bundled
-trees, not from real samples. Not listed: how numbers are printed, exit codes, and
-`evehap download`'s timeouts and size limits. `tests/test_readme_thresholds.py` checks
-each value against the program, and fails on a new constant until it is listed here or
-named there as not a threshold. It does not see values written inline in the code or
-given as a function's default (such as the BAM reader's mapping quality of 20), so this
-list may miss one of those.
+These tables list every threshold eveHap keeps as a module-level or class constant: those
+that change a call, a quality label or a warning, and those that decide how an input or a tree
+is read. Most are not options. The values come from simulations and measurements on the bundled
+trees, not from real samples. How numbers are printed, exit codes, and `evehap download`'s
+timeouts and size limits are left out.
+
+`tests/test_readme_thresholds.py` checks each value against the program, and fails on a new
+constant until it is listed here or named there as not a threshold. It does not see values
+written inline in the code or given as a function's default (such as the BAM reader's mapping
+quality of 20), so this list may miss one of those.
 
 **Reading reads (BAM/CRAM)**
 
 | Value | Meaning | Option |
 |---|---|---|
 | 1 read | Reads needed to call a BAM/CRAM position | `--min-depth` |
-| 0.9 | Share of reads the commonest base needs in a BAM/CRAM (`--min-major-fraction`); below it the site is heteroplasmic and not scored. Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
+| 0.9 | Share of reads the commonest base needs in a BAM/CRAM (`--min-major-fraction`); below it the site is not called and not scored (heteroplasmic or unresolved, by the rows below). Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
 | 10% | A minor allele at this share or more is heteroplasmic (`HETEROPLASMY`) | none |
 | 10 reads and 3 reads | A read site counts as heteroplasmic (`HETEROPLASMY`, `mixed_sites`) only when at least 10 reads deep with at least 3 reads of the minor allele; a shallower mixed site is left out as `unresolved_mixed_sites` | none |
 | fewer than 10 reads | A position read by fewer is counted in `low_depth_positions` | none |
@@ -573,6 +616,7 @@ list may miss one of those.
 |---|---|
 | 1.01 | A record's allele fractions summing to more are not used |
 | 0.5% | A `--tree` file must fit rCRS or RSRS as its root: it is refused when more than 0.5% of its substitutions restate the state already present from both |
+| 10 substitutions, 20% | Without `--root`, a `--tree` file's root is inferred only when at least 10 of its substitutions fit one root only and at most 20% as many fit only the other; else the tree is refused |
 | 300 levels, 100,000 nodes | The deepest and largest mitoLeaf JSON tree read |
 
 **Reading a consumer-array export**
@@ -608,8 +652,8 @@ list may miss one of those.
 | 0.899 | Highest score of a call that backed off to an ancestor, a root partly shown, or a call supported only at hotspots: one printed step (0.001) below 0.9, so its quality is at most `medium` |
 | 20 branches | A call whose own branch is supported only at sites the tree changes on 20 or more branches (16311C, 16189C) is at most `medium` |
 | coverage 50%, 25%, 10% | The score is multiplied by 1.0 at 50% or more, 0.7 at 25% or more, 0.5 at 10% or more, 0.3 below |
-| coverage below 50% | `LOW_COVERAGE` |
-| depth below 10x | `LOW_DEPTH` |
+| coverage below 50% | `LOW_COVERAGE`, on a row with a call |
+| depth below 10x | `LOW_DEPTH`, on a row with a call |
 
 **`evehap damage`**
 
@@ -624,28 +668,28 @@ list may miss one of those.
 
 ## Reference sequences
 
-Input is always read against rCRS: positions and bases are rCRS's, whichever tree you use. The
-bundled reference is `rCRS.fasta`. rCRS (the Revised Cambridge Reference Sequence, GenBank
-NC_012920.1) is the reference most BAM, VCF and FASTA files are aligned to. RSRS (the
-Reconstructed Sapiens Reference Sequence) is the ancestral sequence the `rsrs` tree is rooted at.
-Under `--tree-type rsrs` you give rCRS-aligned files as before; you do not convert anything.
-`evehap download` can fetch both sequences from phylotree.org.
+eveHap reads every input against rCRS, the Revised Cambridge Reference Sequence (GenBank
+NC_012920.1): positions and bases are rCRS's, whichever tree you use. Most BAM, VCF and FASTA
+files are aligned to rCRS, and it is bundled as `rCRS.fasta`. RSRS, the Reconstructed Sapiens
+Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
+`--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting.
+`evehap download` fetches both sequences from phylotree.org.
 
 ## Phylogenetic trees
 
 | `--tree-type` | Tree | Rooted at | Haplogroups |
 |---|---|---|---|
-| `rcrs` (default) | PhyloTree 17 Forensic Update (genepi/phylotree-fu-rcrs at commit 75fde97; Dür et al. 2021) | rCRS | 6,380 |
-| `rsrs` | PhyloTree Build 17, RSRS version (van Oven and Kayser 2009; Behar et al. 2012) | RSRS | 5,435 |
-| mitoLeaf | mitoLeaf tree, downloaded: see `evehap download` | | |
+| `rcrs` (default) | PhyloTree 17 Forensic Update (genepi/phylotree-fu-rcrs at commit 75fde97; Dür et al. 2021), bundled | rCRS | 6,380 |
+| `rsrs` | PhyloTree Build 17, RSRS version (van Oven and Kayser 2009; Behar et al. 2012), bundled | RSRS | 5,435 |
+| `mitoleaf`, with `--tree mitoleaf_tree.json` | The mitoLeaf JSON tree, downloaded with `evehap download`, pinned to mitoLeaf commit 25b6076 (2026-08-19) and checked by sha256; scored without weights | | 6,409 |
 
-The files and weights are the ones Haplogrep 3 uses, taken unchanged from the
-Institute of Genetic Epidemiology's repositories; `evehap/data/NOTICE` gives each file's source
-URL, commit, checksum and licence. The `rcrs` tree is the Forensic Update, not
-PhyloTree Build 17 itself.
+The bundled trees and weights are the files Haplogrep 3 uses, taken unchanged from the Institute
+of Genetic Epidemiology's repositories; `evehap/data/NOTICE` gives each file's source URL,
+commit, checksum and licence. The `rcrs` tree is the Forensic Update, not PhyloTree Build 17
+itself.
 
-**Names in the output.** Most names are ordinary haplogroups (`H1`, `U5b1b1a`). The trees also
-carry a few kinds of name that are not published haplogroups:
+**Names in the output.** Most names are published haplogroups (`H1`, `U5b1b1a`). The trees also
+carry a few kinds of name that are not:
 
 - `*`, as in `H1*1` or `H2a*` (945 names in the `rcrs` tree): a cluster that the Forensic Update
   defines from individual sequences, not a lineage with a published name. The `rsrs` tree has none.
@@ -656,30 +700,33 @@ carry a few kinds of name that are not published haplogroups:
 - `!`: a back mutation, a site that changes back to an earlier state, as `198C!` in
   `L1c1a+198C!`. It appears in site lists, and in 154 names in the `rsrs` tree.
 
-A call can be one of these names. It is a node of the tree like any other.
+A call can be one of these names: each is a node of the tree like any other.
 
-**Citing the trees.**
-van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA
-variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921.
-Dür A, Huber N, Parson W. Fine-tuning phylogenetic alignment and haplogrouping of mtDNA sequences.
-Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747 (the `rcrs` tree).
-Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial
-DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002 (the `rsrs` tree).
-Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3. Nucleic Acids Res
-2023;51(W1):W263-W268. doi:10.1093/nar/gkad284.
-The mitoLeaf tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
+**Citing the trees**
+
+- van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA
+  variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921.
+- Dür A, Huber N, Parson W. Fine-tuning phylogenetic alignment and haplogrouping of mtDNA
+  sequences. Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747 (the `rcrs` tree).
+- Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial
+  DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002 (the
+  `rsrs` tree).
+- Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3. Nucleic Acids Res
+  2023;51(W1):W263-W268. doi:10.1093/nar/gkad284.
+- The mitoLeaf tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
 
 ## Ancient DNA damage filtering
 
-Ancient DNA is deaminated: C reads as T near the 5' end of a read, and G as A near the 3' end
-(for a double-stranded library; a single-stranded library shows C to T at both ends).
-`evehap damage` measures it; `--damage-filter` acts on it.
+Ancient DNA is deaminated. In a double-stranded library, C reads as T near the 5' end of a read
+and G reads as A near the 3' end; a single-stranded library shows C to T at both ends.
+`evehap damage` measures this damage, and `--damage-filter` acts on it.
 
-`--damage-filter` (BAM and CRAM only) ignores a base within 3 of a read end when it shows the
-damage base: T at the 5' end and A at the 3' end for a double-stranded library, or T at either
-end with `--library-type single-stranded`. Distances count soft-clipped bases as read. With the filter
-on, a change that looks like damage and rests on fewer than two reads within 20 bases of a read end
-does not count as support for a haplogroup.
+`--damage-filter` (BAM and CRAM only) ignores a base within 3 bases of a read end when it shows
+the damage base: T at the 5' end and A at the 3' end for a double-stranded library, or T at
+either end with `--library-type single-stranded`. Soft-clipped bases count as part of the read
+when measuring the distance. With the filter on, a change that looks like damage, rests on fewer
+than two reads, and lies within 20 bases of a read end does not count as support for a
+haplogroup.
 
 ## Output Formats
 
@@ -687,31 +734,32 @@ does not count as support for a haplogroup.
 
 ```
 input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sha256	options
-sample.fasta	J1c2f_sample	J1c2f	1.000	high	0.99988		kulczynski	rcrs	AMBIGUOUS_BASE	ok		1	0		false		called	53	53	53	0	1	1	1	0	1	1.0.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
+ERR1341839.chrM.bam	ERR1341839	L3'4'6	0.178	low	0.07731	1.20	kulczynski	rcrs	LOW_COVERAGE;LOW_DEPTH;BACKED_OFF	ok		0	8	1281	false		resolved_to_ancestor	27	2	2	0	2	1	1	0	3	1.0.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
 ```
+
+This row is `ERR1341839.chrM.bam` from the test fixtures, as are the JSON and text examples.
 
 `input` is the file as given on the command line. A file that cannot be read at all has
 one row with an empty `sample_id`, status `error` and the reason in `error`.
 
 `tree` names the tree the row was classified with: `rcrs` or `rsrs` for a bundled tree
-(`--tree-type`), or the path of a `--tree` file as given on the command line. Every row
-has it, failed rows too. `method` names the scoring method, not the tree.
+(`--tree-type`), or the path of a `--tree` file as given on the command line. Every row has
+it, failed rows included. `method` names the scoring method, not the tree.
 
-Every field is one line: a tab or line break in a path, a sample id or an error becomes
-a space in TSV, and in the text format's `Input:`, `Sample:`, `Tree:` and `Error:` lines (JSON
-keeps them as they are).
+Every field is one line. A tab or line break in a path, a sample id or an error becomes a space
+in TSV and in the text format's `Input:`, `Sample:`, `Tree:` and `Error:` lines; JSON keeps it.
 
-A TSV field a spreadsheet would run as a formula is written with a `'` before it, so it
-shows as text: one that starts with `=` or `@` (a sample id or path such as `=1+1`), and
-one that starts with `+` or `-`, is not a plain number and holds `(`, `!`, `|`, `=` or `@`
-(`+cmd|'/C calc'!A0`). `-1`, `-x` and `+ctrl` are written as they are. JSON and text keep
+A TSV field that a spreadsheet would run as a formula is written with a `'` before it, so that
+it shows as text. That is a field that starts with `=` or `@` (a sample id or path such as
+`=1+1`), or one that starts with `+` or `-`, is not a plain number, and holds `(`, `!`, `|`, `=`
+or `@` (`+cmd|'/C calc'!A0`). `-1`, `-x` and `+ctrl` are written as they are. JSON and text keep
 every field as it is.
 
-Every format prints the same numbers: the score to three decimals, the coverage to five, which tells every number of positions apart,
-and the mean depth to two, rounded down.
+Every format prints the same numbers: the score to three decimals, the coverage to five (enough
+to tell every number of positions apart), and the mean depth to two, rounded down.
 
-`coverage` (JSON `coverage_fraction`) is the share of the 16,569 rCRS positions the input
-gives a base or a deletion for, as eveHap read it, whatever the input: for BAM/CRAM the
+`coverage` (JSON `coverage_fraction`) is the share of the 16,569 rCRS positions for which the
+input, as eveHap read it, gives a base or a deletion: for BAM/CRAM the
 positions with at least `--min-depth` reads and a called base (a mixed site left out is not
 counted); for FASTA the aligned bases that are not N or an ambiguity code; for HSD the
 range, plus any listed polymorphism outside it; for an array the probed positions with a
@@ -720,24 +768,28 @@ is empty (JSON `null`); its unlisted positions are still read as the reference w
 scoring. How much of the call itself was seen is `path_observed / path_sites` (for a VCF,
 counting the positions assumed to be the reference).
 
-`score` is in [0, 1] and is **not a probability**. For a call at a best-scoring
-haplogroup it is the weighted Kulczynski similarity between the sample and the haplogroup;
-for a call backed off to an ancestor, the share of its own branch's observed sites seen as
-expected, at most the best haplogroup's score. Either is scaled down below 50% coverage
-(by 0.7 from 25%, 0.5 from 10%, 0.3 below). It has not been calibrated against how often
-calls are right, so it ranks calls; it does not say how likely one is to be correct. JSON
-also has it as `confidence`, its name before 1.0.0. `quality` is read from the printed
-score by fixed thresholds: `high` at 0.9 or more, `medium` at 0.7 or more, `low` below.
-A call backed off to an ancestor (`BACKED_OFF`), a root partly shown (`ROOT_PARTLY_SHOWN`)
-or a call whose own branch is supported only at hotspot sites has its score capped at
-0.899, so it is at most `medium`; an `NA` row scores 0 and is `low`. The two never
-disagree.
+`score` is in [0, 1] and is **not a probability**. For a call at a best-scoring haplogroup it
+is the weighted Kulczynski similarity between the sample and the haplogroup. For a call backed
+off to an ancestor it is the share of the ancestor's own observed branch sites seen as expected,
+at most the best haplogroup's score. Either is scaled down below 50% coverage (by 0.7 from 25%,
+0.5 from 10%, 0.3 below). The score has not been calibrated against how often calls are right:
+it ranks calls, and does not say how likely one is to be correct. JSON also gives it as
+`confidence`, its name before 1.0.0.
 
-The columns after `error` (in JSON, keys of the same names) count what the row rests on,
-then record what the run was made with. The counts are empty on a failed row; the
-provenance columns are filled on every row, so rows merged from several runs keep theirs.
-In JSON the provenance fields are an object under `provenance`. The files are hashed once,
-before any input is read; a file that cannot be read stops the run with exit code 3.
+`quality` is read from the printed score: `high` at 0.9 or more, `medium` at 0.7 or more, `low`
+below. A call backed off to an ancestor (`BACKED_OFF`), a root partly shown
+(`ROOT_PARTLY_SHOWN`), or a call whose own branch is supported only at hotspot sites has its
+score capped at 0.899, so it is at most `medium`. An `NA` row scores 0 and is `low`. Score and
+quality never disagree.
+
+An `NA` row carries the warning that says why there is no call, and the input's own warnings
+(such as `POOLED_SAMPLES` or `ARRAY_COORDINATES_SHIFTED`); it does not carry `LOW_COVERAGE` or `LOW_DEPTH`.
+
+The columns after `error` (in JSON, keys of the same names) count what the row rests on, then
+record what the run was made with. The counts are empty on a failed row. The provenance columns
+are filled on every row, so rows merged from several runs keep theirs; in JSON they are an
+object under `provenance`. The tree, weights and reference files are hashed once, before any
+input is read; a file that cannot be read stops the run with exit code 3.
 
 **Columns**
 
@@ -842,11 +894,11 @@ its mutation lists are cut to three entries and its alternatives to two):
 ]
 ```
 
-JSON has every TSV column under the same name, except `coverage` (`coverage_fraction`) and
-`depth` (`mean_depth`), and the provenance columns, which are keys of `provenance`. A count
-that is empty in TSV is `null`, and so is every field of a failed row but `input`,
-`sample_id` (`null` when the whole file failed), `tree`, `status`, `error` and `provenance`;
-its `warnings` is an empty list. Numbers carry the same decimals as in TSV.
+JSON has every TSV column under the same name, except `coverage` (`coverage_fraction`),
+`depth` (`mean_depth`) and the provenance columns, which are keys of `provenance`. A count that
+is empty in TSV is `null`. So is every field of a failed row except `input`, `sample_id`
+(`null` when the whole file failed), `tree`, `status`, `error` and `provenance`, and its
+`warnings` is an empty list. The columns' numbers carry the same decimals as in TSV.
 
 **Keys that are not TSV columns**
 
@@ -879,7 +931,7 @@ Sample: ERR1341839
   Warnings: LOW_COVERAGE, LOW_DEPTH, BACKED_OFF
 ```
 
-A blank line follows each row. The lines a row may also have, or lack:
+A blank line follows each row. Some lines appear only on some rows:
 
 - `Backed off from:`, `Best-scoring:`: only when the JSON has `backed_off_from` or
   `best_haplogroups`.
@@ -930,22 +982,16 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 
 ## Pipeline Integration
 
-eveHap is designed to be pipeline-friendly for batch processing on HPC and cloud environments. Nothing is downloaded unless you run `evehap download`; a downloaded file is given by its path.
+eveHap downloads nothing unless you run `evehap download`, and a downloaded file is always
+given by its path, so a pipeline runs offline with the bundled trees.
 
-### Using Bundled Resources (Offline-Ready)
-
-```bash
-# Bundled resources work without internet access (the rCRS tree; --tree-type rsrs for RSRS)
-evehap classify sample.bam
-```
-
-### Using Downloaded Resources
+### Using downloaded resources
 
 ```bash
 # Download the pinned mitoLeaf tree and rCRS to a directory
 evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
 
-# Use downloaded files explicitly
+# Classify with the downloaded files
 evehap classify sample.bam \
     --tree-type mitoleaf \
     --tree ./evehap_data/mitoleaf_tree.json \
@@ -954,9 +1000,9 @@ evehap classify sample.bam \
 
 `evehap download --resource mitoleaf-tree` fetches the mitoLeaf tree at the commit eveHap is
 pinned to and checks its sha256; `evehap classify` warns when a file named `mitoleaf_tree.json`
-is not that one. A mitoLeaf tree is read with `--tree-type mitoleaf` and scored without weights.
-A pipeline always passes its tree type, so give `mitoleaf` with the tree: with the default
-`rcrs`, a JSON tree is refused.
+is not that tree. A mitoLeaf tree is scored without weights. The pipelines always pass a tree
+type, `rcrs` by default, and `--tree-type rcrs` refuses a JSON tree, so give `mitoleaf` with the
+tree.
 
 ### Nextflow
 
@@ -999,20 +1045,23 @@ snakemake --cores 4 --config input_dir=../../samples \
 snakemake --profile profiles/slurm --config tree_type=rsrs
 ```
 
-See `pipelines/README.md` for complete documentation.
+`pipelines/README.md` documents both pipelines.
 
 ## Testing
 
+Install the test tools with `pip install -e ".[dev]"`.
+
 ```bash
-# Run all tests
-pytest tests/
+# The whole suite but the integration and simulation tiers (pytest.ini leaves them out)
+pytest tests/ -n auto --dist loadfile
 
-# Run fast tests only (exclude slow benchmarks)
-pytest tests/ -m "not slow"
-
-# Run with verbose output
-pytest tests/ -v
+# The tests that are not slow, as CI runs them on every Python version
+pytest tests/ -n auto --dist loadfile -m "not integration and not simulation and not slow"
 ```
+
+A `-m` on the command line replaces the one in `pytest.ini`, so `-m "not slow"` alone also runs
+the simulation tier (`-m simulation`: 70,400 samples, about an hour on 12 workers) and the
+integration-marked tests outside `tests/test_integration/`.
 
 ## Project structure
 
@@ -1040,9 +1089,12 @@ eveHap/
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The bundled phylotrees and weights are MIT-licensed work of the Institute of Genetic Epidemiology; their notice, and the source of every bundled data file, are in [evehap/data/NOTICE](evehap/data/NOTICE).
+MIT; see [LICENSE](LICENSE). The bundled trees and weights are MIT-licensed work of the
+Institute of Genetic Epidemiology. Their notice, and the source of every bundled data file, are
+in [evehap/data/NOTICE](evehap/data/NOTICE).
 
-Releases up to 0.1.2 were published under the PolyForm Noncommercial License 1.0.0; 1.0.0 and later are MIT.
+Releases 0.1.1 and 0.1.2 were published under the PolyForm Noncommercial License 1.0.0; 1.0.0
+and later are MIT.
 
 ### Third-party files in the source tree
 
@@ -1054,22 +1106,22 @@ These are in the git repository and the source archive, not in the wheel or the 
 
 ## Citation
 
-If you use eveHap in your research, please cite both eveHap and the foundational Haplogrep 3 work:
+If you use eveHap, please cite both eveHap and Haplogrep 3, and the trees you used (see
+[Phylogenetic trees](#phylogenetic-trees)).
 
-**Haplogrep 3** (classification methodology and phylotree data), and the trees (see [Phylogenetic trees](#phylogenetic-trees)):
-> Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive 
-> haplogroup classification and analysis platform. Nucleic Acids Res. 2023. 
+**Haplogrep 3** (the classification method and the trees' data):
+> Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive
+> haplogroup classification and analysis platform. Nucleic Acids Res. 2023.
 > https://doi.org/10.1093/nar/gkad284
 
-**eveHap** (this implementation):
+**eveHap**:
 > Hardie A. eveHap: Universal mtDNA Haplogroup Classifier.
 > https://github.com/trianglegrrl/eveHap
 
-GitHub's "Cite this repository" button gives the same from `CITATION.cff`.
+GitHub's "Cite this repository" button gives the same, from `CITATION.cff`.
 
 ## Acknowledgments
 
-eveHap implements haplogroup classification algorithms originally developed by the Haplogrep team 
-at the Medical University of Innsbruck. We are grateful for their foundational work in making 
-mtDNA haplogroup classification accessible and rigorous.
+eveHap implements the haplogroup classification method of the Haplogrep team at the Medical
+University of Innsbruck, and uses their trees and weights, with thanks.
 

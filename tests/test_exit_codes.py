@@ -191,3 +191,16 @@ def test_help_says_hsd_lines_starting_with_hash_are_comments() -> None:
     starts with # is not read; it was dropped without a word."""
     text = " ".join(CliRunner().invoke(main, ["classify", "--help"]).output.split())
     assert "a line starting with # is a comment" in text
+
+
+@pytest.mark.parametrize("command", ["classify", "info", "damage"])
+def test_an_input_path_that_does_not_exist_exits_2(tmp_path: Path, command: str) -> None:
+    """click refuses it as a usage error before the command runs."""
+    args = [command, str(tmp_path / "missing.bam")]
+    assert CliRunner().invoke(main, args).exit_code == 2
+
+
+def test_damage_on_a_file_that_is_not_alignments_exits_1(tmp_path: Path) -> None:
+    junk = tmp_path / "junk.bam"
+    junk.write_text("junk\n")
+    assert CliRunner().invoke(main, ["damage", str(junk)]).exit_code == 1

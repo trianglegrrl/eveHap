@@ -25,6 +25,7 @@ from evehap.core.polys import (
 )
 from evehap.core.roots import (
     RootSequenceError,
+    check_stated_root,
     rcrs_sequence,
     resolve_polarity,
     verify_polarity,
@@ -75,37 +76,6 @@ class PhyloNode:
         for node in self.get_path_from_root():
             mutations.extend(node.defining_mutations)
         return mutations
-
-    def distance_to(self, other: "PhyloNode") -> int:
-        """Phylogenetic distance (number of branches) to another node."""
-        # Find common ancestor
-        self_path = {n.haplogroup for n in self.get_path_from_root()}
-        other_path = other.get_path_from_root()
-
-        # Find where paths diverge
-        common = None
-        for node in other_path:
-            if node.haplogroup in self_path:
-                common = node
-                break
-
-        if common is None:
-            raise ValueError(f"No common ancestor between {self.haplogroup} and {other.haplogroup}")
-
-        # Count edges from self to common + common to other
-        self_dist = 0
-        current: Optional[PhyloNode] = self
-        while current and current.haplogroup != common.haplogroup:
-            self_dist += 1
-            current = current.parent
-
-        other_dist = 0
-        current = other
-        while current and current.haplogroup != common.haplogroup:
-            other_dist += 1
-            current = current.parent
-
-        return self_dist + other_dist
 
 
 class UnweightedTreeWarning(UserWarning):
@@ -312,8 +282,10 @@ class Phylotree:
         Raises:
             FileNotFoundError: If tree file doesn't exist
             TreeError: If tree file cannot be parsed
-            RootSequenceError: If the tree fits neither root, or H2a2a1 does not
-                replay to rCRS from its root
+            RootSequenceError: If the tree fits neither root, its root cannot be
+                inferred (RootNotInferredError), it points to the other known root than
+                the one given (RootContradictedError), or H2a2a1 does not replay to rCRS
+                from its root
         """
         tree_file = Path(tree_path)
         if not tree_file.exists():
@@ -358,6 +330,8 @@ class Phylotree:
                 phylotree._parse_haplogroup_element(child_element, phylotree.root, weights)
 
         phylotree.require_polys(XML_NO_POLYS)
+        if root_sequence is not None:
+            check_stated_root(phylotree, root_sequence)
         phylotree.polarity = resolve_polarity(phylotree, root_sequence)
         verify_polarity(phylotree)
         phylotree.unresolved_back_mutations = unresolved_back_mutations(phylotree)

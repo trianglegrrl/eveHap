@@ -102,7 +102,7 @@ def test_a_tree_with_an_unverified_root_does_not_exit_3(in_tmp: Path) -> None:
         '<phylotree><haplogroup name="Custom"><haplogroup name="X">'
         "<details><poly>73G</poly></details></haplogroup></haplogroup></phylotree>"
     )
-    result = _run("two.hsd", "--tree", str(tree))
+    result = _run("two.hsd", "--tree", str(tree), "--root", "rcrs")
     assert result.exit_code == 0, result.stderr
     # The CLI reports a tree warning as one plain line on stderr (TASKS.md B19)
     assert f"Warning: {tree}:" in result.stderr and "cannot be verified" in result.stderr
