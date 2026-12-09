@@ -130,8 +130,9 @@ class KulczynskiScorer:
             informative: Set[Tuple[int, str]] = set()
             for node in self.phylotree.nodes.values():
                 informative |= self._get_expected_positions(node)
-            self._informative = informative
+            # The tuple first: a thread that sees the set may read the tuple at once
             self._informative_ordered = tuple(sorted(informative))
+            self._informative = informative
         return self._informative
 
     def _ordered_informative(self) -> Tuple[Tuple[int, str], ...]:

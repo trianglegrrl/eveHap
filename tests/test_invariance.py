@@ -182,14 +182,17 @@ def test_one_run_per_input_gives_the_rows_of_one_run(tmp_path: Path, tree_type: 
 
 @pytest.mark.parametrize("tree_type", TREES)
 def test_threads_sharing_a_classifier_give_the_rows_of_one(tmp_path: Path, tree_type: str) -> None:
-    """``Classifier.classify`` from several threads at once, as from one."""
+    """``Classifier.classify`` from several threads at once, as from one. The threads
+    start on a fresh classifier, its caches cold, so they build them together; another
+    fresh classifier gives the serial rows."""
     path = write_hsd(tmp_path / "s.hsd", _samples(tree_type, THREADED_COUNT, "threads"))
     profiles = [s.profile for s in HSDAdapter().extract_profiles(str(path))]
     reference = _reference_path(None, tree_type)
+    shared_classifier = _load_classifier(None, tree_type, reference, "kulczynski", True)
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        shared = [r.to_dict() for r in pool.map(shared_classifier.classify, profiles)]
     classifier = _load_classifier(None, tree_type, reference, "kulczynski", True)
     alone = [classifier.classify(profile).to_dict() for profile in profiles]
-    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        shared = [result.to_dict() for result in pool.map(classifier.classify, profiles)]
     assert shared == alone
 
 

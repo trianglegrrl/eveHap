@@ -12,6 +12,10 @@ All notable changes to eveHap are written here. The format follows
   as FASTA, VCF and HSD, gave scores such as 0.9698981850376273 and ...274. The sample's weight
   is now summed in position order (TASKS.md M5). No call, score or quality changes; the
   scores of alternatives are printed in full.
+- Python API: threads sharing a new `Classifier` could score a sample against an empty list of
+  the tree's informative states, so the root's reference evidence came out 0. The scorer now
+  stores the sorted states before the set that says they are built (TASKS.md M5). The command
+  line classifies one sample at a time and was not affected.
 
 ## [1.1.0] - 2026-12-09
 
