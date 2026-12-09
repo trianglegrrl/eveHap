@@ -365,8 +365,9 @@ treatment (TASKS.md A7, A25, I14).
 
 ### D14. Mixed and ambiguous sites in VCF, FASTA and HSD input
 
-**What differs.** eveHap never calls a site whose input shows two alleles; Haplogrep 3 reads
-some of them as the reference.
+**What differs.** eveHap never reads a mixed site as the reference: it calls the allele that has
+at least 90% of the evidence, or leaves the site unscored. Haplogrep 3 reads some mixed sites as
+the reference.
 
 - VCF. eveHap reads allele depths (`AD`) first: the commonest allele is called when it has at
   least 90% of the reads, and a site under that is left unscored as a mixed site. Without `AD`, a
