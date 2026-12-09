@@ -2300,7 +2300,7 @@
  "tests/test_skill.py::test_example_runs[classify.md#2]": 1.26,
  "tests/test_skill.py::test_example_runs[classify.md#3]": 1.1,
  "tests/test_skill.py::test_example_runs[classify.md#4]": 1.85,
- "tests/test_skill_api.py::test_python_example_runs[python-api.md#1]": 1.25,
+ "tests/test_skill_api.py::test_python_example_runs[python-api.md#1]": 2.46,
  "tests/test_terminal_escapes.py::test_classify_writes_out_a_file_name_on_stderr": 0.99,
  "tests/test_terminal_escapes.py::test_classify_writes_out_a_missing_tree_or_reference[--reference]": 0.006,
  "tests/test_terminal_escapes.py::test_classify_writes_out_a_missing_tree_or_reference[--tree]": 0.008,
