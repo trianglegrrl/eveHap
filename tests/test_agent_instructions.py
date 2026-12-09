@@ -131,7 +131,8 @@ def carries(text: str, version: str) -> bool:
 
 def version_text(name: str, text: str) -> str:
     """The part of a file that states the version: CITATION.cff's ``version:`` line only, so
-    that ``cff-version`` cannot stand in for it."""
+    that ``cff-version`` cannot stand in for it. That the line is the package version is
+    tests/test_packaging.py's test_citation_version_is_the_package_version."""
     if name == "CITATION.cff":
         return "\n".join(re.findall(r"^version:.*$", text, re.M))
     return text
@@ -170,11 +171,6 @@ def test_a_version_ending_a_sentence_counts() -> None:
 
 def test_a_version_after_a_v_counts() -> None:
     assert carries("eveHap v1.1.0 is installed", "1.1.0")
-
-
-def test_citation_cff_names_the_package_version() -> None:
-    text = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
-    assert re.findall(r'^version:\s*"?([^"\s]+)"?\s*$', text, re.M) == [__version__]
 
 
 @pytest.mark.parametrize("text", ["1.1.0.dev0", "1.1.0rc1", "1.1.0-beta", "1.1.0.post1"])
