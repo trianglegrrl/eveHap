@@ -8,6 +8,9 @@ OUT_DIR/ena/). An individual is a candidate when exactly one ENA run matches its
 marks it mitochondrial (MT, chrM, rCRS) is preferred within a run. OUT_DIR/ranked.tsv lists the
 candidates in the order to try: round-robin over library types (ds.half, ds.minus, ss, other),
 at most MAX_PER_PROJECT per project, seeded shuffle; then smaller BAMs first within each type.
+
+ANNO must be a release from v66.p1 on, and an individual v66.p1 withdrew is never a candidate
+(TASKS.md M8, ``validation/aadr_withdrawn.py``).
 """
 
 import csv
@@ -19,6 +22,10 @@ import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+# run as ``python3 -I``: the repository root is not on the path
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from validation.aadr_withdrawn import check_release, is_withdrawn, withdrawn_hashes  # noqa: E402
 
 FIELDS = "run_accession,sample_accession,sample_alias,sample_title,submitted_ftp,submitted_bytes,submitted_md5"
 API = "https://www.ebi.ac.uk/ena/portal/api/filereport?accession={}&result=read_run&fields={}&format=tsv"
@@ -90,6 +97,18 @@ def bam_of(run: dict) -> tuple | None:
     )
 
 
+def annotation_rows(anno: Path, hashes: frozenset[str] = withdrawn_hashes()) -> list[list[str]]:
+    """The rows of ANNO, after its header, less every individual v66.p1 withdrew."""
+    check_release(anno)
+    with open(anno, encoding="utf-8", errors="replace") as handle:
+        rows = list(csv.reader(handle, delimiter="\t"))[1:]
+    return [
+        r
+        for r in rows
+        if not any(is_withdrawn(r[COL[c]].strip(), hashes) for c in ("genetic_id", "individual"))
+    ]
+
+
 def kind(library_type: str) -> str:
     if "ss" in library_type:
         return "ss"
@@ -109,7 +128,7 @@ def main() -> None:
     )
     cache = out / "ena"
     cache.mkdir(parents=True, exist_ok=True)
-    rows = list(csv.reader(open(anno, encoding="utf-8", errors="replace"), delimiter="\t"))[1:]
+    rows = annotation_rows(Path(anno))
     wanted = defaultdict(list)
     for r in rows:
         hg, repo = r[COL["haplogroup"]].strip(), r[COL["repository"]].strip()
