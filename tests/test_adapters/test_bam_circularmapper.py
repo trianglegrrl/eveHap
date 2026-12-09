@@ -227,8 +227,9 @@ def test_an_elongated_contig_with_another_m5_is_refused(tmp_path: Path) -> None:
         {"XT": "R", "X0": 3},
         {"XA": "chrM,+9001,50M,0;"},
         {"XA": "chrM,+16575,50M,0;chrM,+9001,50M,0;"},
+        {"XA": "chrM,-16575,50M,0;"},
     ],
-    ids=["no tags", "three hits", "another place", "twin and another"],
+    ids=["no tags", "three hits", "another place", "twin and another", "other strand"],
 )
 def test_a_low_quality_read_without_only_its_twin_is_not_read(tmp_path: Path, tags: dict) -> None:
     """Only a read whose one other hit is its own copy across the repeat is read below

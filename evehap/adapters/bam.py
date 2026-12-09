@@ -138,7 +138,7 @@ def _is_repeat_twin(read: pysam.AlignedSegment, elongation: int) -> bool:
     own copy there, 16,569 positions away: the aligner could not choose between two
     placements of the same rCRS positions, which is why its mapping quality is low.
     CircularMapper's RealignSAMFile reads such a read the same way (TASKS.md H10). The
-    copy is told by bwa's XA tag (one hit, on the same contig, 16,569 away), or by XT:A:R
+    copy is told by bwa's XA tag (one hit, on the same contig and strand, 16,569 away), or by XT:A:R
     with X0 2 (two best hits) without XA."""
     start, end = read.reference_start, read.reference_end
     if end is None:
@@ -155,10 +155,11 @@ def _is_repeat_twin(read: pysam.AlignedSegment, elongation: int) -> bool:
         if len(fields) < 2 or fields[0] != read.reference_name:
             return False
         try:
-            other = abs(int(fields[1])) - 1
+            signed = int(fields[1])
         except ValueError:
             return False
-        return abs(other - start) == MTDNA_LENGTH
+        same_strand = (signed < 0) == read.is_reverse  # XA gives the strand as the sign
+        return same_strand and abs(abs(signed) - 1 - start) == MTDNA_LENGTH
     return (
         read.has_tag("XT")
         and read.get_tag("XT") == "R"
