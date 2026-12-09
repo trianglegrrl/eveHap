@@ -153,29 +153,23 @@ jobs:
           test "v$citation" = "$TAG" || {
             echo "tag $TAG but CITATION.cff says version $citation"; exit 1; }
 
-      # The tests run against the checkout; this runs the built wheel, from
-      # outside the source tree, with its data directory read-only. python -I keeps the
+      # The tests run against the checkout; this installs the built wheel in a new
+      # venv, makes the package read-only and runs tests/installed from outside the
+      # source tree, as ci.yml's installed job does (TASKS.md K3). python -I keeps the
       # checkout (the current directory) off the import path, so the wheel is what runs
-      - name: The installed wheel classifies from a read-only install
+      - name: The installed wheel passes tests/installed from a read-only install
         run: |
           python -m venv /tmp/run
-          /tmp/run/bin/pip install -q dist/*.whl
-          fixture="$PWD/tests/fixtures/ERR1341839.chrM.bam"
-          cd /tmp
-          data=$(/tmp/run/bin/python -I -c "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent / 'data')")
-          case "$data" in /tmp/run/*) ;; *) echo "evehap imported from $data, not the wheel"; exit 1;; esac
-          test -f "$data/reference/rCRS.fasta.fai"
-          chmod -R a-w "$data"
-          /tmp/run/bin/evehap --version
-          # Read a field by its column name: the TSV gained columns before (input, tree)
-          field() { awk -F'\t' -v want="$1" 'NR==1{for(i=1;i<=NF;i++)if($i==want)c=i;next}{v=$c}END{print v}' "$2"; }
-          # Full coverage with an exact call: the rCRS the wheel ships is H2a2a1
-          /tmp/run/bin/evehap classify "$data/reference/rCRS.fasta" --tree-type rcrs -q --output-format tsv | tee /tmp/rcrs.tsv
-          test "$(field sample_id /tmp/rcrs.tsv) $(field haplogroup /tmp/rcrs.tsv) $(field quality /tmp/rcrs.tsv)" = "rCRS H2a2a1 high"
-          # A BAM read through pysam with the shipped index. Its call is a low,
-          # backed-off one that the back-off work still moves, so only the row is checked
-          /tmp/run/bin/evehap classify "$fixture" --tree-type rcrs -q --output-format tsv | tee /tmp/bam.tsv
-          test "$(field sample_id /tmp/bam.tsv)" = "ERR1341839"
+          /tmp/run/bin/pip install -q dist/*.whl pytest
+          package=$(/tmp/run/bin/python -I -c "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent)")
+          case "$package" in /tmp/run/*) ;; *) echo "evehap imported from $package, not the wheel"; exit 1;; esac
+          chmod -R a-w "$package"
+          dir=/tmp/installed
+          mkdir "$dir"
+          cp tests/installed/test_installed.py tests/fixtures/ERR1341839.chrM.bam \
+            tests/fixtures/ERR1341839.chrM.bam.bai "$dir"
+          cd "$dir"
+          /tmp/run/bin/python -I -m pytest -p no:cacheprovider -v --rootdir "$dir" -c /dev/null "$dir"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

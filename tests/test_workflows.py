@@ -160,13 +160,46 @@ def test_release_checks_the_tag_against_the_wheel_the_package_and_the_citation()
     assert "exit 1" in script
 
 
-def test_release_smoke_test_runs_the_wheel_not_the_checkout() -> None:
-    script = _release_step("build", "The installed wheel classifies")["run"]
-    assert "python -I" in script  # the current directory (the checkout) is off the import path
-    assert "classify" in script
-    assert "chmod -R a-w" in script
-    # the TSV columns have moved before; the smoke test reads them by name
-    assert "cut -f" not in script
+#: What a run of tests/installed needs: the wheel's own venv, its package read-only,
+#: the test file copied out of the checkout, and pytest rooted there with no config
+INSTALLED_RUN = (
+    "chmod -R a-w",
+    "cp tests/installed/test_installed.py",
+    "ERR1341839.chrM.bam.bai",
+    '--rootdir "$dir" -c /dev/null "$dir"',
+)
+
+
+def _assert_runs_tests_installed(script: str) -> None:
+    for part in INSTALLED_RUN:
+        assert part in script, part
+    # python -I: neither the current directory nor PYTHONPATH is on the import path
+    assert re.search(r'python"? -I -m pytest', script)
+    assert re.search(r"cd \"\$dir\"\n", script)  # outside the checkout before pytest starts
+
+
+def test_ci_tests_the_installed_wheel_from_outside_the_checkout() -> None:
+    """TASKS.md K3: a job builds the wheel, installs it in a new venv, makes it read-only
+    and runs tests/installed from a directory outside the checkout; the build waits on it."""
+    workflow = _load("ci.yml")
+    script = _script(workflow["jobs"]["installed"])
+    assert "build --wheel" in script
+    assert "-m venv" in script
+    assert "pip install -e" not in script
+    _assert_runs_tests_installed(script)
+    assert "installed" in workflow["jobs"]["build"]["needs"]
+
+
+def test_release_tests_the_installed_wheel_from_outside_the_checkout() -> None:
+    script = _release_step("build", "The installed wheel passes tests/installed")["run"]
+    assert "pip install -q dist/*.whl" in script
+    _assert_runs_tests_installed(script)
+
+
+def test_the_normal_run_leaves_tests_installed_out() -> None:
+    """tests/installed imports eveHap from site-packages; from the checkout it would fail."""
+    ini = (WORKFLOWS.parent.parent / "pytest.ini").read_text(encoding="utf-8")
+    assert "--ignore=tests/installed" in ini
 
 
 def test_release_refuses_a_tag_that_is_not_on_main(tmp_path: Path) -> None:
