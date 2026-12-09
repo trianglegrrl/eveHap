@@ -1737,6 +1737,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   alone, from a `hotfix-0.1.2` branch off `v0.1.1`.
   _Decided (2026-12-07):_ 0.1.2 is published, which is the supersede this task chose (the decisions block "Made by the owner on 2026-12-07").
 
+## The 1.1.0 gate
+
+_Decided by the owner, 2026-12-09:_ 1.1.0 fixes the bugs. Its gate is M1 and M2 (this round), every open
+task that is a defect, and every bug the M2 fact-check finds:
+
+- wrong or misleading results: E8 (custom-tree roots), H4 (reads and sequences across 16569/1), I11
+  (`distance_to`), I15 (a FASTQ file name as the sample name), I14 (diagnose the AADR double-stranded back-offs;
+  a bug it finds is fixed, a method limit is documented);
+- options and code that do nothing: H5 (`--top-n` and unreachable adapter options), I12 (code the CLI never
+  reaches);
+- latent defects: I6 (VCF told by its format string), I7 (`copy_with` shares observations);
+- `evehap download`: E2's remainder (pinning and checksums);
+- FASTA cost: F3 and F1 (B5's remainder), each proved to change no call on the 70,400-sample simulation and
+  the real FASTA validation sets;
+- tests: K2 (tests that cannot fail) and K3 (test the built wheel, which closes B1);
+- release: L9 (bioconda 1.0.0, then 1.1.0).
+
+The rest of M (M3-M10), E4-E7, F2, H1-H3, H7, I1-I5, I9, I13, K4-K6 are the backlog: done if they come cheap with a
+gate task, otherwise later. The two scoring questions (stable states by position; an unsupported ancestor branch
+as unobserved) stay open for the owner.
+
 ## M. 1.1.0: practices from popmix
 
 From the owner's post on building popmix (https://xbio.ca/posts/building-popmix-ai-first) and the popmix
