@@ -84,7 +84,7 @@ def test_the_text_example_is_what_evehap_prints() -> None:
 
 
 def test_the_tsv_example_is_what_evehap_writes() -> None:
-    """The example row was a FASTA no fixture holds; it is now the fixture BAM's row."""
+    """The TSV example is the row evehap writes for the fixture BAM."""
     assert _first_block(_section("TSV (default)")).strip() == _run("tsv").strip()
 
 
