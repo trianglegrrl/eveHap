@@ -216,3 +216,12 @@ def test_a_later_unpatched_release_is_refused_and_the_message_says_why() -> None
         WithdrawnReleaseError, match="a later unpatched release has not been checked"
     ):
         check_release(Path("v67.0_1240K.aadr.PUB.anno"))
+
+
+def test_selection_without_arguments_prints_its_usage() -> None:
+    ran = subprocess.run(
+        [sys.executable, "-I", str(AADR / "aadr_select.py")], capture_output=True, text=True
+    )
+    assert ran.returncode == 2
+    assert "usage: python3 -I validation/results/aadr/aadr_select.py ANNO" in ran.stderr
+    assert "Traceback" not in ran.stderr

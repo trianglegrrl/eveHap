@@ -26,15 +26,17 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+USAGE = "usage: python3 -I validation/results/aadr/aadr_select.py ANNO OUT_DIR MAX_PER_PROJECT SEED"
+
 # run as ``python3 -I``: the repository root is not on the path
-REPOSITORY = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPOSITORY))
 try:
+    REPOSITORY = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(REPOSITORY))
     from validation.aadr_withdrawn import check_release, is_withdrawn, withdrawn_hashes
-except ImportError:
+except (ImportError, IndexError) as error:
     print(
-        f"aadr_select.py needs the eveHap repository: no validation/aadr_withdrawn.py under "
-        f"{REPOSITORY}. Run it from a checkout, as validation/results/aadr/aadr_select.py.",
+        f"aadr_select.py needs the eveHap repository ({error}). Run it from a checkout, as "
+        "validation/results/aadr/aadr_select.py.",
         file=sys.stderr,
     )
     sys.exit(2)
@@ -132,6 +134,9 @@ def kind(library_type: str) -> str:
 
 
 def main() -> None:
+    if len(sys.argv) != 5 or not (sys.argv[3].isdigit() and sys.argv[4].isdigit()):
+        print(USAGE, file=sys.stderr)
+        sys.exit(2)
     anno, out, per_project, seed = (
         sys.argv[1],
         Path(sys.argv[2]),
