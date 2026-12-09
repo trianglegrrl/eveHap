@@ -686,7 +686,7 @@ does not count as support for a haplogroup.
 
 ```
 input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sha256	options
-sample.fasta	J1c2f_sample	J1c2f	1.000	high	0.99988		kulczynski	rcrs	AMBIGUOUS_BASE	ok		1	0		false		called	53	53	53	0	1	1	1	0	1	1.0.0.dev0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
+sample.fasta	J1c2f_sample	J1c2f	1.000	high	0.99988		kulczynski	rcrs	AMBIGUOUS_BASE	ok		1	0		false		called	53	53	53	0	1	1	1	0	1	1.0.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
 ```
 
 `input` is the file as given on the command line. A file that cannot be read at all has
@@ -830,7 +830,7 @@ its mutation lists are cut to three entries and its alternatives to two):
     "branch_conflicting": 0,
     "tied_nodes": 3,
     "provenance": {
-      "evehap_version": "1.0.0.dev0",
+      "evehap_version": "1.0.0",
       "tree_sha256": "07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be",
       "weights_sha256": "5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23",
       "reference": "rcrs",

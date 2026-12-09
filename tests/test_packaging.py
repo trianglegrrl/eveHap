@@ -187,6 +187,28 @@ def test_citation_dates_are_iso_dates_when_present() -> None:
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(released))
 
 
+def _is_final(version: str) -> bool:
+    return re.fullmatch(r"\d+\.\d+\.\d+", version) is not None
+
+
+def test_a_final_release_has_its_changelog_section_and_release_date() -> None:
+    """TASKS.md L8: the release commit dates the CHANGELOG section and CITATION.cff alike,
+    and the compare links move on from the last release."""
+    version = evehap.__version__
+    changelog = _source_file("CHANGELOG.md").read_text(encoding="utf-8")
+    if not _is_final(version):
+        assert "## [Unreleased]" in changelog
+        return
+    heading = re.search(
+        rf"^## \[{re.escape(version)}\] - (\d{{4}}-\d{{2}}-\d{{2}})$", changelog, re.M
+    )
+    assert heading, f"CHANGELOG.md has no dated section for {version}"
+    assert str(_citation().get("date-released")) == heading.group(1)
+    link = f"[{version}]: https://github.com/trianglegrrl/eveHap/compare/"
+    assert link in changelog, f"CHANGELOG.md has no compare link for {version}"
+    assert f"compare/v{version}...HEAD" in changelog
+
+
 # --- TASKS.md L4: dependencies and Python versions ---
 
 
