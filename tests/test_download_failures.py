@@ -153,7 +153,10 @@ def test_an_http_error_does_not_blame_the_network(serve, tmp_path: Path) -> None
 def test_an_http_error_says_what_to_do(serve, tmp_path: Path) -> None:
     serve({"rCRS.fasta": (404, b"", None)})
     result = _download(tmp_path, "rcrs")
-    hint = "The server refused the file; try again later, and report it if it persists."
+    hint = (
+        "The server answered but did not send the file (HTTP 404); try again later, "
+        "and report it if it persists."
+    )
     assert hint in [line.strip() for line in result.stderr.splitlines()]
 
 

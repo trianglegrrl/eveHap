@@ -424,7 +424,7 @@ def _update_available(local_meta: Dict[str, Any], url: str) -> bool:
 @click.option(
     "--check-updates",
     is_flag=True,
-    help="Say which files in --outdir are missing or have a newer version; download " "nothing",
+    help="Say which files in --outdir are missing or have a newer version; download nothing",
 )
 @click.option(
     "--list",
@@ -594,7 +594,8 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
         # "HTTP Error 404: Not Found": the reason is the server's; it was reached
         click.echo(f"  ✗ Failed: {as_typed_line(str(e))}", err=True)
         click.echo(
-            "     The server refused the file; try again later, and report it if it persists.",
+            f"     The server answered but did not send the file (HTTP {e.code}); "
+            "try again later, and report it if it persists.",
             err=True,
         )
         return False
