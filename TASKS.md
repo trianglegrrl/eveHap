@@ -2114,11 +2114,13 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   bug (popmix's loop: failing test, least code, ask the oracle, fix or record).
   _Done (b-golden, 2026-12-09):_ `DEVIATIONS.md`, D1-D14, linked from the README;
   `tests/test_deviations.py` checks the numbering, the three parts of each entry and that each of
-  the 37 cited tests exists. Found on the C3 data and added: back mutations replayed to states (D5;
+  the 57 cited tests exists. Found on the C3 data and added: back mutations replayed to states (D5;
   Haplogrep 3 keeps `182T` expected under `182C!` on rsrs, so 68 of the 211 rsrs disagreements agree
-  once the tree is rewritten in its same-letter form, shown by a Haplogrep 3.3.2 rerun on the VM),
-  rsrs scored on differences from rCRS (D6), tree polys with no definite state unscored (D7), indel
-  placement (D8), FILTER (D10).
+  once the tree is rewritten in its same-letter form, shown by a Haplogrep 3.3.2 rerun on the VM,
+  committed in `validation/results/1kg-phase3/rsrs-same-letter/` and checked by
+  `tests/test_same_letter_rerun.py`), rsrs scored on differences from rCRS (D6), tree polys with no
+  definite state unscored (D7), indel placement (D8), FILTER (D10), and after review mixed and
+  ambiguous sites (D14; Haplogrep 3's side read from haplogrep-core 3.0.1's source, not tested).
 - [x] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
   A small bundled set of real sequences (1000 Genomes FASTA, public) with Haplogrep 3's calls and an
   agreement floor per tree, run in CI, so the C3 result cannot regress unseen between validation runs.
