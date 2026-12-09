@@ -134,8 +134,9 @@ _QUERY_OPS = _MATCH_OPS | {_INS, 4}  # and S
 #: A region, 1-based (first, last); one across the origin ends past the contig's length
 #: (16569 + k for position k)
 Region = Tuple[int, int]
-#: An indel as it changes rCRS: ("-", last position of its 3'-most placement, past the
-#: contig's length if its placements run across the origin, the bases deleted there) for a deletion; ("+", anchor of its 3'-most placement, the bases inserted there)
+#: An indel as it changes rCRS: ("-", last position of its 3'-most placement (past the
+#: contig's length if its placements run across the origin), the bases deleted there)
+#: for a deletion; ("+", anchor of its 3'-most placement, the bases inserted there)
 Event = Tuple[str, int, str]
 #: A read's view of a region: (its sequence there, which of its bases pass the base
 #: filters (None: all), its query index at the region's first position, its length;
@@ -479,13 +480,13 @@ def indel_regions(
     kept = [
         event for event, span in spans.items() if _is_supported(min(carried[event], span), span)
     ]
-    supported, own = _folded(
+    supported, unwidened = _folded(
         [_widened(regions[event], expected) for event in kept],
         [regions[event] for event in kept],
         length,
     )
     cores: Dict[Region, Region] = {}
-    for widened, (low, high) in zip(supported, own, strict=True):
+    for widened, (low, high) in zip(supported, unwidened, strict=True):
         known = cores.get(widened, (low, high))
         cores[widened] = (min(low, known[0]), max(high, known[1]))
     counted, dropped = _merged(
