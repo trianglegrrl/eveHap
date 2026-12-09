@@ -291,3 +291,22 @@ def test_the_library_fit_counts_reads_wholly_past_16569(tmp_path: Path) -> None:
     elongated = _damaged(tmp_path / "e.bam", LAST + ELONGATION, LAST)
     on_rcrs = _damaged(tmp_path / "r.bam", LAST, 0)
     assert fit_library(elongated) == fit_library(on_rcrs)
+
+
+def test_an_elongated_contig_of_another_name_is_found_by_its_length(tmp_path: Path) -> None:
+    """A contig named none of the known mtDNA names is the mtDNA if it is the only one of
+    rCRS's length, or of an elongated rCRS's."""
+    header = {
+        "HD": {"VN": "1.6", "SO": "coordinate"},
+        "SQ": [{"SN": "1", "LN": 248_956_422}, {"SN": "mito_500", "LN": LAST + ELONGATION}],
+    }
+    path = tmp_path / "named.bam"
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        read = pysam.AlignedSegment(out.header)
+        read.query_name, read.query_sequence = "r", R[1000:1100]
+        read.reference_id, read.reference_start = 1, 1000
+        read.mapping_quality, read.cigartuples = 60, [(0, 100)]
+        read.query_qualities = pysam.qualitystring_to_array("I" * 100)
+        out.write(read)
+    pysam.index(str(path))
+    assert 1050 in BAMAdapter().extract_profile(str(path)).covered_positions

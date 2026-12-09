@@ -19,6 +19,10 @@ KNOWN_LOWER = frozenset(name.lower() for name in MTDNA_CONTIGS)
 RCRS_ACCESSION = "nc_012920"
 #: A contig of this name (any case) holds RSRS coordinates, refused
 RSRS_NAME = "rsrs"
+#: Fewest bases an elongated rCRS (CircularMapper's) repeats past 16569: a contig only a
+#: few bases longer is another sequence, such as hg19's chrM (the Yoruba sequence, 16,571
+#: bp, ``alignments.check_rcrs_contig``)
+MIN_ELONGATION = 10
 #: Contig names quoted in an error message
 CONTIGS_SHOWN = 10
 
@@ -31,8 +35,9 @@ def mtdna_candidates(
     ``preferred`` first, then the known names (MTDNA_CONTIGS) in the header, then any
     other name that is one of them in another case or holds the accession NC_012920
     (``is_mtdna_name``). If none is
-    there and ``by_length``, the only contig of rCRS's length (16,569 bp), whatever its
-    name; two or more of that length cannot be told apart, and none is returned. A
+    there and ``by_length``, the only contig of rCRS's length (16,569 bp) or of an
+    elongated rCRS's (``elongation``), whatever its name; two or more cannot be told
+    apart, and none is returned. A
     contig named RSRS is never one: it is the same length as rCRS with other bases
     (``refuse_rsrs``). The length fallback is for BAM and CRAM, whose contig is then
     checked by its M5; a VCF header has no checksum, so a VCF passes ``by_length=False``.
@@ -49,9 +54,19 @@ def mtdna_candidates(
     if known or not by_length:
         return known
     of_rcrs_length = [
-        name for name, length in lengths.items() if length == MTDNA_LENGTH and not _is_rsrs(name)
+        name
+        for name, length in lengths.items()
+        if length is not None and elongation(length) >= 0 and not _is_rsrs(name)
     ]
     return of_rcrs_length if len(of_rcrs_length) == 1 else []
+
+
+def elongation(length: int) -> int:
+    """How many of rCRS's first bases a contig of ``length`` repeats past 16569: 0 for
+    rCRS itself, N for CircularMapper's elongated rCRS (16,569 + N bp, with
+    MIN_ELONGATION <= N < 16,569); -1 for any other length."""
+    extra = length - MTDNA_LENGTH
+    return extra if extra == 0 or MIN_ELONGATION <= extra < MTDNA_LENGTH else -1
 
 
 def refuse_rsrs(path: str, contigs: Iterable[str]) -> None:
@@ -91,5 +106,7 @@ def no_mtdna_contig(path: str, contigs: List[str]) -> InputError:
     more = ", ..." if len(contigs) > CONTIGS_SHOWN else ""
     return InputError(
         f"{path}: no mtDNA contig: none of its contigs ({', '.join(shown)}{more}) is named "
-        f"{', '.join(MTDNA_CONTIGS)}, and not exactly one is {MTDNA_LENGTH:,} bp long"
+        f"{', '.join(MTDNA_CONTIGS)}, and not exactly one is {MTDNA_LENGTH:,} bp long or "
+        f"CircularMapper's elongated rCRS ({MTDNA_LENGTH + MIN_ELONGATION:,} to "
+        f"{2 * MTDNA_LENGTH - 1:,} bp)"
     )

@@ -23,7 +23,7 @@ from typing import Any, Dict, Iterator, List, Optional
 import pysam
 
 from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
-from evehap.adapters.contigs import mtdna_candidates, refuse_rsrs
+from evehap.adapters.contigs import elongation, mtdna_candidates, refuse_rsrs
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
@@ -227,20 +227,6 @@ def rcrs_md5() -> str:
     """md5 of the bundled rCRS, upper case without line breaks: what a SAM ``@SQ M5`` tag
     holds for rCRS (c68f52674c9fb33aef52dcf399755519)."""
     return hashlib.md5(rcrs_sequence().encode()).hexdigest()
-
-
-#: Fewest bases an elongated rCRS (CircularMapper's) repeats past 16569: a contig only a
-#: few bases longer is another sequence, such as hg19's chrM (the Yoruba sequence, 16,571
-#: bp, ``check_rcrs_contig``)
-MIN_ELONGATION = 10
-
-
-def elongation(length: int) -> int:
-    """How many of rCRS's first bases a contig of ``length`` repeats past 16569: 0 for
-    rCRS itself, N for CircularMapper's elongated rCRS (16,569 + N bp, with
-    MIN_ELONGATION <= N < 16,569); -1 for any other length."""
-    extra = length - MTDNA_LENGTH
-    return extra if extra == 0 or MIN_ELONGATION <= extra < MTDNA_LENGTH else -1
 
 
 @lru_cache(maxsize=None)
