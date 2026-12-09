@@ -89,13 +89,19 @@ def _row_with(tmp_path: Path, sample: str, alt: str) -> dict:
 
 
 #: (GT, ALT) of a genotype of two or more base alleles, no depths
-MIXED_GENOTYPES = [("0/1", ALT), ("1|0", ALT), ("1/2", "G,T")]
+MIXED_GENOTYPES = [
+    ("0/1", ALT),
+    ("1|0", ALT),
+    ("1/2", "G,T"),
+    ("0/1/2", "G,T"),
+    ("0/1", "G,<NON_REF>"),
+]
 
 
 @pytest.mark.parametrize(("sample", "alt"), MIXED_GENOTYPES)
 def test_mixed_genotype_without_depths_is_a_mixed_site(tmp_path, sample, alt):
     profile = _one(tmp_path, sample, fmt="GT", alt=alt)
-    bases = {"0": REF, "1": "G", "2": "T"}
+    bases = {"0": REF, "1": "G", "2": alt.split(",")[-1]}
     _is_a_mixed_site(profile, {bases[i] for i in sample.replace("|", "/").split("/")})
 
 
@@ -110,9 +116,11 @@ def test_a_mixed_genotype_is_counted_and_warned_heteroplasmy(tmp_path, sample, a
     assert "AMBIGUOUS_BASE" not in row["warnings"]
 
 
-@pytest.mark.parametrize(("sample", "alt"), [("./1", ALT), ("0/1", "*"), ("0/1", "<NON_REF>")])
+@pytest.mark.parametrize(
+    ("sample", "alt"), [("./1", ALT), ("0/1", "*"), ("0/1", "<NON_REF>"), ("0/2", ALT)]
+)
 def test_a_genotype_with_an_unknown_allele_is_unobserved(tmp_path, sample, alt):
-    """One allele missing, or not a base: no mixture can be named."""
+    """One allele missing, not a base, or not in the record: no mixture can be named."""
     profile = _one(tmp_path, sample, fmt="GT", alt=alt)
     assert profile.get_observation(POS) is None
     assert POS in profile.unobserved_positions
