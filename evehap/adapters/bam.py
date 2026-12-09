@@ -86,6 +86,14 @@ ESTIMATE_QUALITY = 5
 #: quality used instead of those given. The damage estimate and the library fit do not
 #: follow it: they count at alignments.MIN_BASE_QUALITY whatever the adapter uses
 ADAPTIVE_THRESHOLDS = ((0.25, 10), (0.50, 15))
+#: Share of the called positions differing from rCRS above which the reads are refused
+#: as aligned to another sequence of rCRS's length (a reference rotated to start
+#: elsewhere, such as GATK's chrM shifted by 8000 bases): any rotation differs at about
+#: 70%, a human genome at under 1% (about 100 positions), damage and sequencing errors
+#: at low depth add a few percent
+MAX_RCRS_DIFFERENCE = 0.25
+#: Called positions needed before the share is judged
+MIN_JUDGED_POSITIONS = 200
 #: Index of each base in a position's counts
 BASE_INDEX = {"A": 0, "C": 1, "G": 2, "T": 3}
 
@@ -306,6 +314,29 @@ def _count_read(
     return masked
 
 
+def _refuse_if_not_rcrs(path: str, profile: AlleleProfile) -> None:
+    """Refuse reads whose called bases differ from rCRS at more than MAX_RCRS_DIFFERENCE
+    of MIN_JUDGED_POSITIONS or more positions: they were aligned to another sequence of
+    rCRS's length, whose header has no M5 to tell it (TASKS.md H4).
+
+    Raises:
+        InputError: Naming the file and the share
+    """
+    rcrs = rcrs_sequence()
+    called = [o for o in profile.observations.values() if o.major_allele in BASE_INDEX]
+    if len(called) < MIN_JUDGED_POSITIONS:
+        return
+    differing = sum(1 for o in called if o.major_allele != rcrs[o.position - 1])
+    if differing / len(called) > MAX_RCRS_DIFFERENCE:
+        raise InputError(
+            f"{path}: {differing:,} of the {len(called):,} positions the reads show differ "
+            f"from rCRS (over {MAX_RCRS_DIFFERENCE:.0%}): the reads were aligned to another "
+            "sequence of rCRS's length, such as a reference rotated to start elsewhere "
+            "(GATK's chrM shifted by 8000 bases). Realign to rCRS: chrM of hg38, or MT of "
+            "GRCh37."
+        )
+
+
 class BAMAdapter(InputAdapter):
     """Adapter for BAM/CRAM aligned read files.
 
@@ -424,6 +455,7 @@ class BAMAdapter(InputAdapter):
                 bam, mt_contig, mt_length, thresholds, damage_filter, consensus
             )
             self._add_sites(profile, counts, ref_seq, distances, indels)
+        _refuse_if_not_rcrs(file_path, profile)
         return profile
 
     def _thresholds(self, bam: pysam.AlignmentFile, contig: str, length: int) -> Thresholds:

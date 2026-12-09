@@ -109,3 +109,13 @@ def test_a_deletion_at_the_origin_cannot_be_seen_by_reads_clipped_there(tmp_path
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "clipped.bam", reads))
     assert [profile.get_allele(p) for p in (LAST, 1)] == ["G", "G"]
 
+
+@pytest.mark.parametrize("shift", [1, 8000])
+def test_reads_aligned_to_a_rotated_reference_are_refused(tmp_path: Path, shift: int) -> None:
+    """A reference of rCRS's length whose origin is elsewhere (GATK's mitochondrial
+    pipeline aligns to chrM shifted by 8000 bases) and no M5 to tell it: read as rCRS,
+    most positions differed from it and the call was a haplogroup."""
+    rotated = R[shift:] + R[:shift]
+    reads = [(s, [(0, 100)], rotated[s : s + 100]) for s in range(0, LAST - 100, 50)]
+    with pytest.raises(ValueError, match="differ from rCRS"):
+        BAMAdapter().extract_profile(_manual(tmp_path / "rotated.bam", reads))
