@@ -208,3 +208,8 @@ def test_withdrawn_names_refuses_an_unexpected_count(tmp_path: Path) -> None:
 def test_the_expected_count_is_the_committed_lists() -> None:
     document = json.loads(aadr_withdrawn.LIST_PATH.read_text(encoding="utf-8"))
     assert document["individuals"] == aadr_withdrawn.EXPECTED_INDIVIDUALS
+
+
+def test_a_later_unpatched_release_is_refused_and_the_message_says_why() -> None:
+    with pytest.raises(WithdrawnReleaseError, match="a later unpatched release has not been checked"):
+        check_release(Path("v67.0_1240K.aadr.PUB.anno"))

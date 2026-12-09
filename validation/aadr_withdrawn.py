@@ -108,12 +108,18 @@ def withdrawn_in_repository(root: Path, hashes: frozenset[str]) -> dict[str, lis
 
 
 def check_release(anno: Path) -> None:
-    """Raise unless ``anno`` is a patched release (``vNN.pM_``) from v66 on."""
+    """Raise unless ``anno`` is a patched release (``vNN.pM_``) from v66 on.
+
+    Deliberately strict: every unpatched release is refused, a future one (v67.0) included,
+    because only a patched release is known to leave the withdrawn genomes out. Accept a new
+    unpatched release here only after checking it against ``aadr_withdrawn_v66p1.json``.
+    """
     match = PATCHED_RELEASE.match(anno.name)
     if match is None or int(match.group(1)) < FIRST_RELEASE_WITHOUT:
         raise WithdrawnReleaseError(
-            f"{anno.name}: not an AADR release from v66.p1 on. v62.0 and v66.0 hold the "
-            "individuals v66.p1 withdrew; use v66.p1_1240K.aadr.PUB.anno "
+            f"{anno.name}: only a patched AADR release from v66.p1 on (vNN.pM_...) is accepted. "
+            "v62.0 and v66.0 hold the individuals v66.p1 withdrew, and a later unpatched "
+            "release has not been checked; use v66.p1_1240K.aadr.PUB.anno "
             "(validation/results/aadr/MANIFEST.tsv)."
         )
 
