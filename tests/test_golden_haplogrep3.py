@@ -4,8 +4,9 @@ for the same records on the same trees and weights (C3).
 
 This is concordance, not accuracy. Every disagreement must be listed in ``explained.tsv`` with
 the eveHap call, and each listed one names the entry of ``DEVIATIONS.md`` that explains it, or
-a TASKS.md item. A new disagreement, or a listed one whose call changed, fails; so does one that
-now agrees, until it is taken off the list. The fixture is built by
+a TASKS.md item. A new disagreement, a listed one whose call changed, and a listed one that now
+agrees all fail, in one report that says what to do for each. The floor of exact agreements is
+the records less the listed rows, and never below EXACT_FLOOR. The fixture is built by
 ``scripts/build_golden_set.py``; see ``tests/fixtures/golden/README.md``.
 
 Classifying the 129 records takes about 30 s per tree, so those tests are marked slow.
@@ -17,6 +18,7 @@ import csv
 import gzip
 import hashlib
 import re
+from collections.abc import Mapping
 from functools import cache
 from pathlib import Path
 
@@ -36,8 +38,10 @@ SOURCE_URL = (
 )
 SOURCE_SHA256 = "43751e522a83b79de11347669d35a6f9ea52abdb8da17dfc66e4e3614dad3f39"
 RECORDS = 129
-#: Exact agreements with Haplogrep 3 measured when the set was built; the set is weighted
-#: towards disagreements (see the README), so these are not the C3 rates
+#: The floor of exact agreements with Haplogrep 3 is RECORDS less the rows of explained.tsv
+#: for the tree. This bound, the count when the set was built, stops that list from growing
+#: unseen: a new explained disagreement needs it lowered too. The set is weighted towards
+#: disagreements (see the README), so these are not the C3 rates.
 EXACT_FLOOR = {"rcrs": 110, "rsrs": 70}
 DEVIATION_ID = re.compile(r"^### (D\d+)\. ", re.MULTILINE)
 
@@ -108,10 +112,57 @@ def test_every_explanation_names_a_deviation_or_a_task() -> None:
             assert f"**{reason.split()[1]}**" in tasks, (tree, sample, reason)
 
 
-def test_the_floors_leave_room_only_for_the_listed_disagreements() -> None:
-    for tree in TREES:
-        listed = sum(1 for key in _explained() if key[0] == tree)
-        assert EXACT_FLOOR[tree] == RECORDS - listed, tree
+def _listed(tree: str) -> dict[str, dict[str, str]]:
+    return {sample: row for (t, sample), row in _explained().items() if t == tree}
+
+
+def _floor(tree: str) -> int:
+    return RECORDS - len(_listed(tree))
+
+
+@pytest.mark.parametrize("tree", TREES)
+def test_the_explained_list_has_not_grown_past_the_floor(tree: str) -> None:
+    assert _floor(tree) >= EXACT_FLOOR[tree], (
+        f"explained.tsv lists {len(_listed(tree))} {tree} disagreements, more than the "
+        f"{RECORDS - EXACT_FLOOR[tree]} that EXACT_FLOOR allows; if each new one is explained, "
+        f"set EXACT_FLOOR[{tree!r}] to {_floor(tree)}"
+    )
+
+
+def _mismatch_report(
+    tree: str,
+    calls: dict[str, str],
+    expected: dict[str, str],
+    listed: Mapping[str, Mapping[str, str]],
+) -> str:
+    """Every way ``calls`` departs from ``expected`` and the explained list, with what to do;
+    empty when there is none."""
+    new, changed, agree = [], [], []
+    for sample, call in sorted(calls.items()):
+        row = listed.get(sample)
+        if call == expected[sample]:
+            if row is not None:
+                agree.append(f"{sample}: now agrees ({call})")
+        elif row is None:
+            new.append(f"{sample}: Haplogrep 3 {expected[sample]}, eveHap {call}")
+        elif row["evehap"] != call:
+            changed.append(f"{sample}: listed eveHap {row['evehap']}, now {call}")
+    parts = [
+        (
+            new,
+            "new disagreements: fix the bug, or explain each in DEVIATIONS.md and add it "
+            "to explained.tsv (and lower EXACT_FLOOR)",
+        ),
+        (
+            changed,
+            "explained disagreements whose eveHap call changed: check the new call, "
+            "then update its explained.tsv row",
+        ),
+        (agree, "listed disagreements that now agree: take them off explained.tsv"),
+    ]
+    return "\n".join(
+        f"{tree}: {action}:\n  " + "\n  ".join(lines) for lines, action in parts if lines
+    )
 
 
 @pytest.mark.slow
@@ -122,19 +173,28 @@ def test_calls_agree_with_haplogrep3_or_are_explained(tree: str) -> None:
     calls = {row.sample_id: row.haplogroup for row in run.rows}
     expected = _haplogrep(tree)
     assert sorted(calls) == sorted(expected)
-    explained = {s: row for (t, s), row in _explained().items() if t == tree}
-    new, changed, now_agree = [], [], []
-    for sample, call in calls.items():
-        listed = explained.get(sample)
-        if call == expected[sample]:
-            if listed is not None:
-                now_agree.append(sample)
-        elif listed is None:
-            new.append((sample, expected[sample], call))
-        elif listed["evehap"] != call:
-            changed.append((sample, listed["evehap"], call))
-    assert new == [], f"disagreements with Haplogrep 3 not in explained.tsv: {new}"
-    assert changed == [], f"explained disagreements whose eveHap call changed: {changed}"
-    assert now_agree == [], f"now agree with Haplogrep 3; take off explained.tsv: {now_agree}"
+    report = _mismatch_report(tree, calls, expected, _listed(tree))
+    assert report == "", report
     exact = sum(calls[s] == expected[s] for s in calls)
-    assert exact >= EXACT_FLOOR[tree]
+    assert exact >= max(_floor(tree), EXACT_FLOOR[tree])
+
+
+def test_every_listed_sample_is_in_the_set() -> None:
+    stale = sorted(key for key in _explained() if key[1] not in set(_record_ids()))
+    assert stale == [], f"stale explained.tsv rows (sample not in the golden set): {stale}"
+
+
+def test_one_failure_reports_every_kind_of_mismatch_with_its_action() -> None:
+    expected = {"a": "H1", "b": "H2", "c": "H3", "d": "H4"}
+    calls = {"a": "H", "b": "H", "c": "H3", "d": "H4"}
+    listed = {"b": {"evehap": "H2a"}, "c": {"evehap": "H"}}
+    report = _mismatch_report("rcrs", calls, expected, listed)
+    assert "a: Haplogrep 3 H1, eveHap H" in report
+    assert "b: listed eveHap H2a, now H" in report
+    assert "c: now agrees (H3)" in report
+    assert report.count("explained.tsv") >= 3
+
+
+def test_no_mismatch_gives_no_report() -> None:
+    expected = {"a": "H1", "b": "H2"}
+    assert _mismatch_report("rcrs", {"a": "H1", "b": "H"}, expected, {"b": {"evehap": "H"}}) == ""
