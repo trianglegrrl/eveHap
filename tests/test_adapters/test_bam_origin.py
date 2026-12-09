@@ -265,3 +265,32 @@ def test_reads_starting_at_1_cannot_tell_an_insertion_after_1(tmp_path: Path) ->
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "from1.bam", reads))
     assert profile.inserted_bases(1) is None
     assert profile.inserted_bases(10) == ""
+
+
+# --- a region across the origin and one just after 1 (review of H9) ---
+
+# G inserted after 1 and A after 2 (read as GA after 1), by reads aligned past the end
+BESIDE = R[START:] + R[0] + "G" + R[1] + "A" + R[2:60]
+BESIDE_ACROSS = (START, [(0, 51), (1, 1), (0, 1), (1, 1), (0, 58)], BESIDE)
+# The same molecule read from 1 by a linear aligner: the inserted G clipped, the A after 2
+BESIDE_CLIPPED = (0, [(4, 1), (0, 2), (1, 1), (0, 57)], "G" + R[0:2] + "A" + R[2:59])
+
+
+@pytest.mark.parametrize(("reads", "min_depth"), [(1, 2), (2, 3), (3, 5)])
+def test_reads_past_the_end_vote_once_beside_the_origin(
+    tmp_path: Path, reads: int, min_depth: int
+) -> None:
+    """The region across the origin and the one after 1 were read apart, and the reads
+    past the end voted in both: 1.1GA was called from fewer reads than --min-depth."""
+    path = _manual(tmp_path / "b.bam", [BESIDE_ACROSS] * reads)
+    profile = BAMAdapter(min_depth=min_depth).extract_profile(path)
+    assert profile.inserted_bases(1) is None
+
+
+@pytest.mark.parametrize("clipped", [0, 6, 60])
+def test_reads_clipped_at_1_do_not_outvote_reads_past_the_end(tmp_path: Path, clipped: int) -> None:
+    """Reads clipped at 1 cannot tell the G inserted at the origin: with 60 of them,
+    the region after 1 read the insertion as A after 2 and none after 1."""
+    reads = [BESIDE_ACROSS] * READS + [BESIDE_CLIPPED] * clipped
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "b.bam", reads))
+    assert profile.insertions == {1: "GA"}

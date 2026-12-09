@@ -479,9 +479,13 @@ def indel_regions(
     kept = [
         event for event, span in spans.items() if _is_supported(min(carried[event], span), span)
     ]
-    supported = [_widened(regions[event], expected) for event in kept]
+    supported, own = _folded(
+        [_widened(regions[event], expected) for event in kept],
+        [regions[event] for event in kept],
+        length,
+    )
     cores: Dict[Region, Region] = {}
-    for widened, (low, high) in zip(supported, (regions[event] for event in kept), strict=True):
+    for widened, (low, high) in zip(supported, own, strict=True):
         known = cores.get(widened, (low, high))
         cores[widened] = (min(low, known[0]), max(high, known[1]))
     counted, dropped = _merged(
@@ -492,6 +496,28 @@ def indel_regions(
     )
     unread, unknown = _unread(kept, supported, dropped, length)
     return counted, segments, unread, unknown, kept, across
+
+
+def _folded(
+    regions: List[Region], cores: List[Region], length: int
+) -> Tuple[List[Region], List[Region]]:
+    """The regions (and their ``cores``, before ``_widened``) with each region after 1 that
+    a region across the origin reaches, within JOINED_REGION_GAP, moved past the contig's
+    length beside it, so ``_merged`` reads them as one, or apart by its width rules. Read
+    apart, the reads aligned past the end voted in both (TASKS.md H9)."""
+    regions, cores = list(regions), list(cores)
+    while True:
+        tail = max((high - length for _, high in regions if high > length), default=None)
+        near = [
+            k
+            for k, (low, high) in enumerate(regions)
+            if tail is not None and high <= length and low <= tail + 1 + JOINED_REGION_GAP
+        ]
+        if not near:
+            return regions, cores
+        for k in near:
+            regions[k] = (regions[k][0] + length, regions[k][1] + length)
+            cores[k] = (cores[k][0] + length, cores[k][1] + length)
 
 
 def _add_edges(
