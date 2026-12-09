@@ -1463,12 +1463,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   content) is read as the plain file is: the same calls, rows and warnings. eveHap refuses it today with how to
   decompress it (`formats.py`). Test it with every FASTA case the plain tests cover that matters (one and many
   records, rotated, reverse-complemented, fragments, masked), and the README, `--help` and the skill say so.
-- [ ] **H9** Insertions at the origin the inputs still lose _(b-bam review, 2026-12-09)_  
+- [ ] **H9** Indels at the origin the inputs still lose _(b-bam review, 2026-12-09)_  
   A VCF record `1 G TG` (T inserted before position 1, which is after 16569) is dropped without a
   warning: `inserted_after` has no anchor before 1, so the insertion should be read at 16569 (and placed
   by `right_align_insertion`). An insertion window at anchor 1 (`bam_insertion_evidence.window_starts`,
   `left_align_anchor`) does not reach back across the origin to 16569, so a read must span the window
-  on the 1 side only.
+  on the 1 side only. BAM indel regions do not wrap: a deletion at the origin's edge (a `D` right after
+  16569, which is 1d; 16569d; 16567-16569d) comes out unobserved, not called; an insertion between 16569
+  and 1 is unknown (its region stops at 16569); and anchor 16569 is an unknown insertion in every BAM
+  whose reads run past the end, since after wrapping no read segment spans it. The `tree_spellings`
+  footprint of a deletion across the origin starts at the run's first position: its 5' piece is not
+  left-aligned.
+  _Progress (b-bam):_ one read (or a few, below `_is_supported`) deleting 16569 and 1 among many no
+  longer leaves both unobserved, and an insertion between 16569 and 1 is unknown instead of absent
+  (0b458c9, 32d5bc0).
 
 ## I. Structure
 
