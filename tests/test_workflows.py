@@ -173,6 +173,10 @@ INSTALLED_RUN = (
 def _assert_runs_tests_installed(script: str) -> None:
     for part in INSTALLED_RUN:
         assert part in script, part
+    # pytest at the version .github/tool-versions.txt pins
+    assert re.search(
+        r"pip\"? install -q -c \.github/tool-versions\.txt \\?\s*\S*dist/\*\.whl pytest", script
+    )
     # python -I: neither the current directory nor PYTHONPATH is on the import path
     assert re.search(r'python"? -I -m pytest', script)
     assert re.search(r"cd \"\$dir\"\n", script)  # outside the checkout before pytest starts
@@ -183,7 +187,8 @@ def test_ci_tests_the_installed_wheel_from_outside_the_checkout() -> None:
     and runs tests/installed from a directory outside the checkout; the build waits on it."""
     workflow = _load("ci.yml")
     script = _script(workflow["jobs"]["installed"])
-    assert "build --wheel" in script
+    # the sdist, then the wheel from it, as release.yml builds them
+    assert re.search(r"python -m build --outdir", script)
     assert "-m venv" in script
     assert "pip install -e" not in script
     _assert_runs_tests_installed(script)
@@ -192,7 +197,6 @@ def test_ci_tests_the_installed_wheel_from_outside_the_checkout() -> None:
 
 def test_release_tests_the_installed_wheel_from_outside_the_checkout() -> None:
     script = _release_step("build", "The installed wheel passes tests/installed")["run"]
-    assert "pip install -q dist/*.whl" in script
     _assert_runs_tests_installed(script)
 
 
@@ -260,3 +264,8 @@ def test_release_compares_citation_with_the_version_on_every_run(tmp_path: Path)
     stale = run("1.0.0", "1.0.0.dev0")
     assert stale.returncode == 1
     assert "CITATION.cff says" in stale.stdout
+
+
+def test_the_pytest_that_runs_tests_installed_is_pinned() -> None:
+    pins = (WORKFLOWS.parent / "tool-versions.txt").read_text(encoding="utf-8")
+    assert re.search(r"^pytest==\d+\.\d+\.\d+$", pins, re.MULTILINE)

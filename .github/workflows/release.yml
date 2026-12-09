@@ -160,7 +160,7 @@ jobs:
       - name: The installed wheel passes tests/installed from a read-only install
         run: |
           python -m venv /tmp/run
-          /tmp/run/bin/pip install -q dist/*.whl pytest
+          /tmp/run/bin/pip install -q -c .github/tool-versions.txt dist/*.whl pytest
           package=$(/tmp/run/bin/python -I -c "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent)")
           case "$package" in /tmp/run/*) ;; *) echo "evehap imported from $package, not the wheel"; exit 1;; esac
           chmod -R a-w "$package"
