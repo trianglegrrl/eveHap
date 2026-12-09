@@ -14,7 +14,8 @@ All notable changes to eveHap are written here. The format follows
   damage runs 10-30 bases into the read, a damaged C or G site could be left unscored and the call
   backed off (TASKS.md I14). They are added to `damage_masked_bases`. Without the filter nothing
   changes. On the 100 AADR slices, exact calls among the double-stranded and other rows with the
-  filter go from 38 to 41 of 71 (rcrs). In the simulation, of 16,000 `--damage-filter` calls 17
+  filter go from 38 to 41 of 71 (rcrs), and one exact call becomes more specific (Tep001, AADR
+  K1a, called K1a+195). In the simulation, of 16,000 `--damage-filter` calls 17
   change (13 to exact, 4 to a deeper ancestor) and one call's quality rises; none of the rest
   changes.
 - A BAM/CRAM whose reads differ from rCRS at over 25% of the positions they show (200 or more) is
