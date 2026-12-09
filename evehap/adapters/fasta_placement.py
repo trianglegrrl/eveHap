@@ -30,9 +30,9 @@ from Bio.Align import PairwiseAligner
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.errors import InputError
 
-try:  # no wheel for some machines (Apple silicon, ARM Linux): Biopython scores there
+try:  # no wheel for some machines (Apple silicon, ARM Linux, musl): Biopython scores there
     import parasail
-except ImportError:  # pragma: no cover - depends on the machine
+except (ImportError, OSError):  # pragma: no cover - not installed, or its library failed to load
     parasail = None
 
 #: Bases in an anchor. Every 16-base stretch of rCRS already occurs once in it (at 12

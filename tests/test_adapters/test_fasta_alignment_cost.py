@@ -223,7 +223,7 @@ def test_cuts_lie_inside_exact_matches_in_order() -> None:
     half = ANCHOR_LENGTH // 2
     for i, r in found:
         assert record[i - half : i + half] == REF[r - half : r + half]
-    assert all(b[0] - a[0] >= SPLIT_SPACING for a, b in zip(found, found[1:]))
+    assert all(b[0] - a[0] >= SPLIT_SPACING for a, b in zip(found, found[1:], strict=False))
 
 
 def test_a_record_without_anchors_is_one_piece() -> None:
@@ -423,3 +423,14 @@ def test_a_masked_record_with_an_indel_pair_of_the_references_length_is_aligned(
     assert substitutions == []
     assert profile.observations[16262].alleles == {"-": 1.0}  # 16260d, 3'-most in CCC
     assert profile.insertions == {16193: "C"}
+
+
+def test_without_parasail_biopython_gives_the_same_score(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Where parasail is not installed (no wheel, or its library fails to load) the
+    strand is judged by Biopython's aligner, with the same score."""
+    pytest.importorskip("parasail")
+    rng = random.Random(11)
+    records = [_mutated(rng, REF[start : start + 400], 0.05, 0.2) for start in (0, 8000, 16000)]
+    with_parasail = [fasta_placement._local_score(record, REF) for record in records]
+    monkeypatch.setattr(fasta_placement, "parasail", None)
+    assert [fasta_placement._local_score(record, REF) for record in records] == with_parasail

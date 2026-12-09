@@ -1275,6 +1275,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   passed the count and was read position by position: 52 false substitutions. `_needs_alignment` now also aligns
   when any anchor of the chain (`fasta_alignment.anchor_chain`) lies off its own position. Unmasked records with
   such a pair under 100 differences were read so before F3 too; they are now aligned.
+  _Review fixes (b-fasta, low):_ the cap's message says when a record has no cut at all; the parasail import also
+  catches OSError (its library failing to load); a test sets `parasail = None` and compares with parasail's score; the
+  padded-genome test asserts nothing is aligned; README notes musl Linux has no parasail wheel. Not done: caching
+  the anchor index on the unrotated rCRS (a rotated reference misses the cache, 3.6 ms a record).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting

@@ -173,7 +173,7 @@ def test_a_masked_genome_padded_with_more_ns_than_a_genome_is_read_fast(
     )
     # rCRS's length once its end Ns are off, it is read position by position (F3): its
     # Ns are not differences
-    assert all(len(sample) == len(masked) for sample in aligned)
+    assert aligned == []
     assert profile.get_allele(16069) == "T"  # J1c's 16069T
 
 
