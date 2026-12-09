@@ -593,7 +593,7 @@ quality of 20), so this list may miss one of those.
 | 4 bases | Longest repeat unit an insertion is placed in (shifted to its 3'-most copy) | none |
 | 3 mismatches | Within an indel region, two sequences of one length that differ at no more positions are compared base to base, not aligned | none |
 | 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
-| 25% of 200 positions | Reads whose called bases differ from rCRS at more than this share of the positions they show (when they show 200 or more) are refused as aligned to another sequence of rCRS's length, such as a reference rotated to start elsewhere | none |
+| Over 25% of the positions shown, once 200 or more are shown | Reads whose called bases differ from rCRS this much are refused as aligned to another sequence of rCRS's length, such as a reference rotated to start elsewhere | none |
 
 **Reading a FASTA record**
 

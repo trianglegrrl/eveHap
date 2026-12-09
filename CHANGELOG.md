@@ -5,6 +5,13 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Results change
+
+- A BAM/CRAM whose reads differ from rCRS at over 25% of the positions they show (200 or more) is
+  refused: it was aligned to another sequence of rCRS's length, such as a chrM rotated to start
+  elsewhere, and was classified as if aligned to rCRS. Its row is now an error.
+- An insertion at the origin is written at 1: `16569.1G` is reported as `1.1G`.
+
 ### Added
 
 - BAM/CRAM: `SAMPLE_NAME_IS_FILE_NAME` warns when the read groups' sample name (`SM`) is a file name
