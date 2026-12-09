@@ -1782,7 +1782,7 @@ as unobserved) stay open for the owner.
 From the owner's post on building popmix (https://xbio.ca/posts/building-popmix-ai-first) and the popmix
 repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest are the 1.1.0 backlog.
 
-- [ ] **M1** An agent skill for eveHap, kept true by tests _(owner, 2026-12-09)_  
+- [x] **M1** An agent skill for eveHap, kept true by tests _(owner, 2026-12-09)_  
   As popmix's: the skill is package data (`evehap/skill/`: `SKILL.md`, which command answers which question,
   plus one file per CLI command and `python-api.md`), `skills/evehap` links it, and `evehap install-skill
   [--dest] [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when the skill and the program drift:
