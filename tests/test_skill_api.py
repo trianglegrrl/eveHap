@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 import evehap
+from evehap.adapters.base import SampleProfile
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "evehap" / "skill"
@@ -113,3 +114,21 @@ def test_the_repository_skill_is_the_package_skill() -> None:
     linked = ROOT / "skills" / "evehap"
     assert linked.is_symlink()
     assert linked.resolve() == SKILL.resolve()
+
+
+def test_the_adapters_section_documents_sample_profile() -> None:
+    """``extract_profiles`` yields ``SampleProfile``s, not profiles."""
+    text = section("## The same call as the command line")
+    assert "`SampleProfile`" in text
+    missing = [f.name for f in dataclasses.fields(SampleProfile) if f"`{f.name}`" not in text]
+    assert missing == []
+
+
+def test_the_damage_filter_and_library_mismatch_are_documented() -> None:
+    text = section("## The same call as the command line")
+    assert "damage_filter=DamageFilter(" in text
+    assert "`LIBRARY_MISMATCH`" in text
+
+
+def test_the_runnable_example_checks_itself_against_the_command_line() -> None:
+    assert any("from evehap.cli import main" in body for body in RUNS)

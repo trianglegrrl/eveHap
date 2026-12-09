@@ -21,13 +21,27 @@ adapter), and a `Classifier` that turns a profile into a `HaplogroupResult`.
 
 `evehap classify` loads the tree with its own weights file and passes the reference
 sequence to the classifier; leaving either out gives different results. For the RSRS tree
-use `tree-rsrs.xml` and `weights-rsrs.txt`. The input adapters are in `evehap.adapters`:
-`BAMAdapter`, `VCFAdapter`, `FASTAAdapter`, `HSDAdapter`, `MicroarrayAdapter`; each has
-`extract_profile(path)` for one sample and, for the multi-sample formats,
-`extract_profiles(path)`.
+use `tree-rsrs.xml` and `weights-rsrs.txt`.
+
+The input adapters are in `evehap.adapters`: `BAMAdapter`, `VCFAdapter`, `FASTAAdapter`,
+`HSDAdapter`, `MicroarrayAdapter`. `extract_profile(path)` returns the `AlleleProfile` of
+a one-sample file. `extract_profiles(path)` yields one `SampleProfile` per sample (from
+`evehap.adapters.base`): `sample_id`; `profile`, the `AlleleProfile`, or None when the
+sample could not be read; `error`, why not; `notes`, warnings about the file for stderr.
+
+`--damage-filter` is the BAM adapter's `damage_filter` keyword:
+`extract_profile(path, damage_filter=DamageFilter(library="single-stranded"))`, with
+`DamageFilter` from `evehap.core.damage` (`library` is `double-stranded` by default). The
+command line also measures which library type the damage fits and adds `LIBRARY_MISMATCH`
+when it is the other one (`evehap.inputs.warn_on_library_mismatch`); `Classifier` does
+not. Without `--damage-filter`, the steps below give the command line's call, as the
+example checks.
 
 ```python
 # runs
+import contextlib
+import io
+import json
 from pathlib import Path
 
 import pysam
@@ -35,6 +49,7 @@ import pysam
 import evehap
 from evehap import Classifier, Phylotree
 from evehap.adapters.bam import BAMAdapter
+from evehap.cli import main
 
 data = Path(evehap.__file__).parent / "data"
 tree_file = data / "phylotree" / "tree-rcrs.xml"
@@ -48,9 +63,17 @@ with pysam.FastaFile(str(reference_file)) as fasta:
 profile = BAMAdapter(reference_path=str(reference_file)).extract_profile("ERR1341839.chrM.bam")
 classifier = Classifier(phylotree, reference=reference, weights_path=str(weights_file))
 result = classifier.classify(profile)
-
 print(result.haplogroup, result.quality, result.warnings)
-assert result.status == "ok"
+
+# The same file through the command line
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    args = ["classify", "ERR1341839.chrM.bam", "-q", "--output-format", "json"]
+    main(args, standalone_mode=False)
+row = json.loads(out.getvalue())[0]
+assert result.haplogroup == row["haplogroup"]
+assert f"{result.confidence:.3f}" == f"{row['score']:.3f}"
+assert result.warnings == row["warnings"]
 ```
 
 ## Classes
