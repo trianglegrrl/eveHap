@@ -8,10 +8,10 @@ format, a consumer array export is ``microarray``, and anything else is ``unknow
 """
 
 import gzip
-import zlib
 from pathlib import Path
 from typing import Optional
 
+from evehap.adapters.fasta_reading import GZIP_ERRORS
 from evehap.adapters.hsd import parse_polymorphism, parse_range
 from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.errors import InputError
@@ -104,13 +104,20 @@ def _by_content(file_path: str, head: bytes) -> str:
 
 
 def _gunzipped_start(file_path: str) -> bytes:
-    """The first SNIFF_BYTES of a gzipped (or BGZF) file, decompressed; empty if it does
-    not decompress."""
+    """The first SNIFF_BYTES of a gzipped (or BGZF) file, decompressed: as much as
+    decompresses before the data ends early or is damaged, so that a truncated FASTA is
+    told as one and its reader says what is wrong."""
+    head = b""
     try:
         with gzip.open(file_path, "rb") as handle:
-            return handle.read(SNIFF_BYTES)
-    except (OSError, EOFError, zlib.error):
-        return b""
+            while len(head) < SNIFF_BYTES:
+                piece = handle.read1(SNIFF_BYTES - len(head))
+                if not piece:
+                    break
+                head += piece
+    except (OSError, *GZIP_ERRORS):
+        pass  # the head so far is all there is to tell the format by
+    return head
 
 
 def _text_format(text: str) -> Optional[str]:

@@ -62,11 +62,21 @@ def _open_text(file_path: str) -> TextIO:
 
 def _bad_gzip(file_path: str, error: Exception) -> str:
     """Why a gzip-compressed FASTA cannot be read, and what to do."""
-    reason = str(error) or type(error).__name__
     return (
-        f"{file_path}: the gzip data is truncated or damaged ({reason}); check it with "
-        f"gzip -t {shlex.quote(file_path)}, then download or compress the FASTA again"
+        f"{file_path}: the gzip data {_gzip_fault(error)}; check it with gzip -t "
+        f"{shlex.quote(file_path)}, then download or compress the FASTA again"
     )
+
+
+def _gzip_fault(error: Exception) -> str:
+    """What is wrong with gzip data, from what reading it raised: EOFError at a cut,
+    BadGzipFile "Not a gzipped file" where a member should start after the last one,
+    any other BadGzipFile (a checksum, a length) or zlib.error at damaged data."""
+    if isinstance(error, EOFError):
+        return "ends early (the file is cut short)"
+    if isinstance(error, gzip.BadGzipFile) and str(error).startswith("Not a gzipped file"):
+        return "has bytes after the compressed data"
+    return "is damaged"
 
 
 def _handle_records(handle: TextIO) -> Iterator[FastaRecord]:

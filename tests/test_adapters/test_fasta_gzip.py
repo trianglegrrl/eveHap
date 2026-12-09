@@ -27,7 +27,9 @@ from evehap.adapters.fasta_placement import reverse_complement
 from evehap.adapters.fasta_reading import _records
 from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED
+from evehap.formats import detect_format
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_fasta
 
@@ -156,17 +158,26 @@ def test_a_bgzf_file_of_several_blocks_holds_the_plain_files_records(tmp_path: P
     assert list(_records(str(compressed))) == list(_records(str(plain)))
 
 
+def test_a_gzipped_fasta_is_classified_end_to_end(tmp_path: Path) -> None:
+    plain = write_fasta(tmp_path / "plain.fasta", CASES["one-record"])
+    rows = _json_rows(_run(_gzip(plain, tmp_path / "s.fa.gz")))
+    assert [(row["sample_id"], row["haplogroup"]) for row in rows] == [("J1c2_sample", "J1c2")]
+
+
 @pytest.mark.parametrize(
     "name",
     ["s.fasta.gz", "s.fa.gz", "s.fna.gz", "s.fas.gz", "s.fsa.gz", "S.FASTA.GZ", "s.gz", "reads"],
 )
-def test_every_fasta_name_and_one_told_by_content_is_read(tmp_path: Path, name: str) -> None:
+@pytest.mark.parametrize("compressor", sorted(COMPRESSORS))
+def test_every_fasta_name_and_one_told_by_content_is_read(
+    tmp_path: Path, name: str, compressor: str
+) -> None:
     """A FASTA name is taken at its word; a ``.gz`` or a name without an extension is
     told by its decompressed content (TASKS.md B8)."""
-    plain = write_fasta(tmp_path / "plain.fasta", CASES["one-record"])
-    compressed = _gzip(plain, tmp_path / name)
-    rows = _json_rows(_run(compressed))
-    assert [(row["sample_id"], row["haplogroup"]) for row in rows] == [("J1c2_sample", "J1c2")]
+    plain = write_fasta(tmp_path / "plain.fasta", CASES["many-records-in-file-order"])
+    compressed = COMPRESSORS[compressor](plain, tmp_path / name)
+    assert detect_format(str(compressed)) == "fasta"
+    assert list(_records(str(compressed))) == list(_records(str(plain)))
 
 
 def test_a_compressed_file_that_is_not_fasta_is_refused_as_the_plain_one_is(
@@ -175,13 +186,10 @@ def test_a_compressed_file_that_is_not_fasta_is_refused_as_the_plain_one_is(
     plain = tmp_path / "notes.fa"
     plain.write_text("sample\tJ1c2\nanother\tH2a2a1\n")
     compressed = _gzip(plain, tmp_path / "notes.fa.gz")
-    plain_run, compressed_run = _run(plain), _run(compressed)
-    assert compressed_run.exit_code == EXIT_INPUT_FAILED
-    assert _json_rows(compressed_run)[0]["error"] == f"No samples found in {compressed}"
-    assert _without_input(_json_rows(compressed_run)) == [
-        {**row, "error": f"No samples found in {compressed}"}
-        for row in _without_input(_json_rows(plain_run))
-    ]
+    result = _run(plain, compressed)
+    assert result.exit_code == EXIT_INPUT_FAILED
+    assert _rows_of(result, compressed, plain) == _rows_of(result, plain, plain)
+    assert _rows_of(result, plain, plain)[0]["error"] == f"No samples found in {plain}"
 
 
 def _truncated(data: bytes) -> bytes:
@@ -193,39 +201,72 @@ def _damaged(data: bytes) -> bytes:
     return data[:middle] + bytes(b ^ 0xFF for b in data[middle : middle + 64]) + data[middle + 64 :]
 
 
-@pytest.mark.parametrize("spoil", [_truncated, _damaged], ids=["truncated", "damaged"])
-def test_a_truncated_or_damaged_gzip_fasta_is_one_failed_row(
-    tmp_path: Path, spoil: Callable[[bytes], bytes]
-) -> None:
+def _trailing(data: bytes) -> bytes:
+    return data + b"not gzip"
+
+
+#: How each spoiled file is described, after "the gzip data "
+SPOILED = {
+    "truncated": (_truncated, "ends early (the file is cut short)"),
+    "damaged": (_damaged, "is damaged"),
+    "trailing-bytes": (_trailing, "has bytes after the compressed data"),
+}
+
+
+def _spoiled(tmp_path: Path, how: str, name: str = "s.fasta.gz") -> Path:
     plain = write_fasta(tmp_path / "s.fasta", CASES["many-records-in-file-order"])
-    path = tmp_path / "s.fasta.gz"
-    path.write_bytes(spoil(gzip.compress(plain.read_bytes())))
+    path = tmp_path / name
+    path.write_bytes(SPOILED[how][0](gzip.compress(plain.read_bytes())))
+    return path
+
+
+@pytest.mark.parametrize("how", sorted(SPOILED))
+def test_a_spoiled_gzip_fasta_says_what_is_wrong_and_what_to_do(tmp_path: Path, how: str) -> None:
+    path = _spoiled(tmp_path, how)
+    with pytest.raises(InputError) as raised:
+        list(_records(str(path)))
+    assert str(raised.value) == (
+        f"{path}: the gzip data {SPOILED[how][1]}; check it with gzip -t {path}, then "
+        "download or compress the FASTA again"
+    )
+
+
+def test_a_truncated_gzip_fasta_is_one_failed_row(tmp_path: Path) -> None:
+    """Named ``reads.gz``, it is told by the part that decompresses, and its row says
+    it ends early (it said "Cannot detect format")."""
+    path = _spoiled(tmp_path, "truncated", name="reads.gz")
     result = _run(path)
     rows = _json_rows(result)
     assert result.exit_code == EXIT_INPUT_FAILED
     assert [(row["sample_id"], row["status"]) for row in rows] == [(None, "error")]
-    error = rows[0]["error"]
-    assert error.startswith(f"{path}: the gzip data is truncated or damaged (")
-    assert f"check it with gzip -t {path}" in error
-    assert "\n" not in error
-    assert "unexpected error" not in error
+    assert rows[0]["error"].startswith(f"{path}: the gzip data ends early")
+
+
+def test_a_truncated_gzip_head_is_sniffed_from_what_decompresses(tmp_path: Path) -> None:
+    path = _spoiled(tmp_path, "truncated", name="reads.gz")
+    assert detect_format(str(path)) == "fasta"
 
 
 # The memory bound of TASKS.md B5 holds for a compressed file: the decompressed bases
 # are read a piece at a time, so a small file that expands to a huge record (a gzip
-# bomb) is refused without holding what it expands to.
+# bomb) is refused without holding what it expands to. The bound is lowered to keep
+# the test fast; the measure scales with it.
 
-BOMB_BASES = 20_000_000
-#: Peak memory allowed while reading it: the bases kept up to the bound (10 Mb) and the
-#: read and decompression buffers, far under the 20 Mb it expands to
-PEAK_BYTES = 16_000_000
+BOMB_BOUND = 1_000_000
+BOMB_BASES = 2 * BOMB_BOUND
+#: Peak memory allowed while reading it: the bases kept up to the bound and the read and
+#: decompression buffers, under what it expands to
+PEAK_BYTES = 1_600_000
 #: A compressed size far under what the file expands to
-BOMB_COMPRESSED_BYTES = 1_000_000
+BOMB_COMPRESSED_BYTES = 100_000
 
 
-def test_a_gzip_bomb_is_refused_without_holding_what_it_expands_to(tmp_path: Path) -> None:
+def test_a_gzip_bomb_is_refused_without_holding_what_it_expands_to(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(fasta_reading, "MAX_RECORD_BASES", BOMB_BOUND)
     path = tmp_path / "bomb.fa.gz"
-    chunk = "N" * 1_000_000
+    chunk = "N" * 100_000
     with gzip.open(path, "wt") as handle:
         handle.write(">bomb\n")
         for _ in range(BOMB_BASES // len(chunk)):
@@ -239,6 +280,7 @@ def test_a_gzip_bomb_is_refused_without_holding_what_it_expands_to(tmp_path: Pat
     finally:
         tracemalloc.stop()
     assert bomb.sequence == ""
-    assert bomb.error is not None and "10,000,000" in bomb.error
+    assert bomb.error is not None
+    assert f"{BOMB_BOUND:,}" in bomb.error
     assert (small.id, small.sequence, small.error) == ("rcrs", rcrs_sequence(), None)
     assert peak < PEAK_BYTES, f"peak {peak:,} bytes"
