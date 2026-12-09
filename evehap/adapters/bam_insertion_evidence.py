@@ -20,7 +20,7 @@ from bisect import bisect_left, bisect_right
 from functools import lru_cache
 from typing import Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
-from evehap.core.indels import right_align_insertion
+from evehap.core.indels import right_align_insertion, wrap_position
 from evehap.core.roots import rcrs_sequence
 
 #: Longest repeat unit an insertion is looked for in (523-524's AC repeat is 2)
@@ -76,34 +76,39 @@ def window_starts() -> Tuple[int, ...]:
 def _sample_window(anchor: int, bases: Mapping[int, str]) -> Tuple[int, int]:
     """The anchor's window (1-based first, last) in the sample's own sequence: rCRS's,
     widened over runs the sample's substitutions lengthen (A5b's 961C makes the Cs at
-    956-960 run to 965, so an insertion stored at 960 may be written up to 965)."""
+    956-960 run to 965, so an insertion stored at 960 may be written up to 965). The
+    genome is circular: a run may be widened across the origin, ``first`` below 1 or
+    ``last`` past 16569 (TASKS.md H9)."""
     reference = rcrs_sequence()
+    length = len(reference)
 
     def base(position: int) -> str:
-        return bases.get(position, reference[position - 1])
+        wrapped = wrap_position(position, length)
+        return bases.get(wrapped, reference[wrapped - 1])
 
     first, last = window_starts()[anchor - 1], anchor + 1
     for unit in stored_units()[anchor - 1]:
         size = len(unit)
         low = anchor - size
-        while low >= 1 and base(low) == unit[(low - anchor - 1) % size]:
+        while low > anchor - length and base(low) == unit[(low - anchor - 1) % size]:
             low -= 1
         high = anchor + 1
-        while high <= len(reference) and base(high) == unit[(high - anchor - 1) % size]:
+        while high < anchor + length and base(high) == unit[(high - anchor - 1) % size]:
             high += 1
-        first, last = min(first, max(low, 1)), max(last, min(high, len(reference)))
+        first, last = min(first, low), max(last, high)
     return first, last
 
 
 def _windows(anchors: Iterable[int], bases: Mapping[int, str]) -> List[Tuple[int, int]]:
     """Each anchor's window, 0-based: rCRS's, or the sample's where it has a
     substitution beside it (``_sample_window``)."""
-    near = {p + d for p in bases for d in (-1, 0, 1)}
+    length = len(rcrs_sequence())
+    near = {wrap_position(p + d, length) for p in bases for d in (-1, 0, 1)}
     starts = window_starts()
     windows: List[Tuple[int, int]] = []
     for anchor in anchors:
         first, last = starts[anchor - 1], anchor + 1
-        if near.intersection(range(first - 1, last + 1)):
+        if near.intersection(wrap_position(p, length) for p in range(first - 1, last + 1)):
             first, last = _sample_window(anchor, bases)
         windows.append((first - 1, last - 1))
     return windows

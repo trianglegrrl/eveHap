@@ -308,3 +308,16 @@ def test_reads_clipped_at_1_do_not_outvote_reads_past_the_end(tmp_path: Path, cl
     reads = [BESIDE_ACROSS] * READS + [BESIDE_CLIPPED] * clipped
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "b.bam", reads))
     assert profile.insertions == {1: "GA"}
+
+
+def test_a_run_the_sample_lengthens_across_the_origin_widens_the_window(tmp_path: Path) -> None:
+    """With 16567G and 16568G, 16567-1 are four Gs: a G inserted after 1 may be written
+    after 16566, so reads starting at 16567 cannot tell it. The sample's window stopped at
+    1 and the rCRS window (from 16567) was kept."""
+    molecule = R[: LAST - 3] + "GG" + R[LAST - 1 :]
+    bases = molecule[LAST - 3 :] + molecule[:60]
+    reads = [(LAST - 3, [(0, len(bases))], bases)] * READS
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "g.bam", reads))
+    assert [profile.get_allele(p) for p in (LAST - 2, LAST - 1)] == ["G", "G"]
+    assert profile.inserted_bases(1) is None
+    assert profile.inserted_bases(10) == ""
