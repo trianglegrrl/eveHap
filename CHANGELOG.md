@@ -5,6 +5,18 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `--root rcrs|rsrs` on `classify` and `info` states the root a PhyloTree XML `--tree` file is
+  written against, in place of inferring it. It is recorded in the row's provenance options.
+
+### Fixed
+
+- A `--tree` file's root is inferred only on enough evidence: at least 10 substitutions that fit one
+  root only, and at most 20% as many that fit only the other. Otherwise the tree is refused with
+  exit 3 and a message that names `--root`. Exported subtrees with too few such substitutions
+  (K1a4c1, L2e1 and M35b2 of the RSRS tree) loaded silently with the rCRS root.
+
 ## [1.0.0] - 2026-12-09
 
 ### Results change

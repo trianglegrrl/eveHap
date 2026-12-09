@@ -1181,13 +1181,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
+- [x] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at
   0.54%; L0 and L3e1 load silently as RSRS. Fix: `--root rcrs|rsrs|FASTA`, and a minimum-count rule before
   a root is inferred.
   _Progress:_ a tree with no node equal to the RSRS now warns `ROOT_ASSUMED` on every result the back-off
   decides, a placed call or `NO_SUPPORTED_NODE` (ac015b1; wording 89be1e1);
   the `--root` override is still open.
+  _Progress (b-roots):_ `--root rcrs|rsrs` on `classify` and `info` states the root (35daee4). Without it, a root
+  is inferred only when at least 10 substitutions fit one root only and at most 20% as many fit only the other;
+  otherwise the tree is refused with exit 3 and the message names `--root` (b34a9ef). Over every haplogroup's
+  subtree of both bundled trees, none is inferred with the wrong root. Of the reviewer's subtrees, the rCRS
+  tree's U, U5 and L3e1 and the RSRS tree's L0 load with their own root; the rest are refused. `--root FASTA`
+  is left out: PhyloTree XML trees are written against rCRS or RSRS, and the Python API already takes any
+  root sequence (`root_sequence`).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## F. Performance
