@@ -481,10 +481,11 @@ Long-tail damage is that of libraries without UDG treatment: 30% at the first ba
 factor of 0.78 for each base inward, and never under 1% inside the read. At these depths three
 damaged reads in twenty can put a C or G site under 90%, and without the filter the site is left
 unscored and the call backs off. The filter leaves such minority bases out (Ancient DNA damage
-filtering). Its read-end mask alone, as before 1.1.0, left 19 of the 1,600 long-tail samples less
-specific (1.2%), and 380 of the 800 mixtures. The mixtures are a guard: a true minor haplotype whose C/T or G/A differences the
-filter reads as damage. The call stays on the major haplotype, none is wrong, and more are exact,
-because the minority no longer leaves those sites unscored.
+filtering). A separate run of the same filter cells at commit `c945ea4`, before this rule, when
+the filter was the read-end mask only, left 19 of the 1,600 long-tail samples less specific
+(1.2%), and 380 of the 800 mixtures. The mixtures are a guard: a true minor haplotype whose C/T or
+G/A differences the filter reads as damage. The call stays on the major haplotype, none is wrong,
+and more are exact, because the minority no longer leaves those sites unscored.
 
 **Other inputs** (800 samples per cell; the whole genome unless said)
 
