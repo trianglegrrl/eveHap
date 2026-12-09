@@ -248,3 +248,15 @@ def test_a_contig_not_rcrs_and_part_of_it_again_is_refused(tmp_path: Path, lengt
     path = _write(tmp_path / "x.bam", length, [(1000, 1000, 100, 60, {})])
     with pytest.raises(ValueError, match="bp, not"):
         BAMAdapter().extract_profile(path)
+
+
+def test_a_contig_9_bases_longer_than_rcrs_is_refused(tmp_path: Path) -> None:
+    """MIN_ELONGATION is 10: hg19's chrM is 16,571 bp."""
+    path = _write(tmp_path / "x.bam", LAST + 9, [(1000, 1000, 100, 60, {})])
+    with pytest.raises(ValueError, match="bp, not"):
+        BAMAdapter().extract_profile(path)
+
+
+def test_a_contig_10_bases_longer_than_rcrs_is_read(tmp_path: Path) -> None:
+    path = _write(tmp_path / "x.bam", LAST + 10, [(1000, 1000, 100, 60, {})])
+    assert 1050 in BAMAdapter().extract_profile(path).covered_positions
