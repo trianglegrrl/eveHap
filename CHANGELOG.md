@@ -38,6 +38,10 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- BAM/CRAM, every file: an insertion anchor left unknown (in an indel region too wide to read, or
+  one whose region stops at 16569) is now marked unknown after the indel regions are counted, so
+  no region's reads can give it a call. The anchors of a too-wide region lie outside the regions
+  counted, so this changed no call in the simulated or truth test sets.
 - Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
   `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
   Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.
