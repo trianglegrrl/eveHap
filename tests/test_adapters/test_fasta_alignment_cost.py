@@ -34,6 +34,7 @@ from tests.truth.haplotype import haplotype
 
 REF = rcrs_sequence()
 REFERENCE = str(TREE_TYPES["rcrs"]["reference"])
+H2A2A1 = haplotype("rcrs", "H2a2a1").sequence()
 #: Seconds to judge both strands of a genome masked base by base, twice (0.2-0.4 s with
 #: parasail on the VM; Biopython's aligner took 11 s)
 JUDGING_SECONDS = 3
@@ -434,3 +435,30 @@ def test_without_parasail_biopython_gives_the_same_score(monkeypatch: pytest.Mon
     with_parasail = [fasta_placement._local_score(record, REF) for record in records]
     monkeypatch.setattr(fasta_placement, "parasail", None)
     assert [fasta_placement._local_score(record, REF) for record in records] == with_parasail
+
+
+@pytest.mark.parametrize("copies", [2, 3])
+def test_a_genome_given_more_than_once_is_cut_and_read(copies: int) -> None:
+    """An anchor's 20-mer must not recur in the record near it (a tandem duplication);
+    a copy a genome away does not stop a cut. Counted over the whole record, every
+    20-mer of a genome written twice recurred: it had no cut and was refused at the cap
+    (1.1-work read it whole, 1.5 GB for two copies)."""
+    record = H2A2A1[:300] + "T" + H2A2A1[301:]
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        largest = _largest_table(monkeypatch)
+        start = time.perf_counter()
+        profile = _profile(record * copies)
+        seconds = time.perf_counter() - start
+    assert seconds < ALIGNING_SECONDS * copies
+    assert largest[0] < MAX_ALIGNED_CELLS // 10
+    assert profile["observations"][301].alleles == {"T": 1.0}
+
+
+def test_a_record_with_a_difference_every_50_bases_has_no_cut() -> None:
+    """A cut needs CUT_RUN anchors in a row: 140 bases the same. B5's three copies of
+    rCRS with a base changed every 50 have none, and are refused at the cap."""
+    record = list(REF * 3)
+    for i in range(0, len(record), 50):
+        record[i] = {"A": "C", "C": "A", "G": "T", "T": "G"}.get(record[i], "A")
+    with pytest.raises(InputError, match="no run of exact 20-base matches"):
+        _profile("".join(record))

@@ -1279,6 +1279,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   catches OSError (its library failing to load); a test sets `parasail = None` and compares with parasail's score; the
   padded-genome test asserts nothing is aligned; README notes musl Linux has no parasail wheel. Not done: caching
   the anchor index on the unrotated rCRS (a rotated reference misses the cache, 3.6 ms a record).
+  _Fix (b-fasta):_ "once in the record" left a genome written twice with no anchor at all, so it was refused at the
+  cap (1.1-work read it). An anchor's 20-mer now must not recur within `DUPLICATE_REACH` (2,000) record bases; a copy a
+  genome away does not count. Two and three copies of H2a2a1 are cut and read in under a second. B5's three copies of
+  rCRS with a base changed every 50 have no run of 140 equal bases (`CUT_RUN`) and are refused at the cap; 1.1-work read
+  them in 13 s and 1.7 GB on the VM.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting
