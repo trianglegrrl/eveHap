@@ -109,6 +109,46 @@ def informative_positions(tree_type: str) -> tuple[int, ...]:
     return tuple(sorted({pos for _, pos, _ in branch_substitutions(tree_type)}))
 
 
+@cache
+def _children(tree_type: str) -> dict[str, tuple[str, ...]]:
+    out: dict[str, list[str]] = {}
+    for name, node in sorted(load_tree(tree_type).nodes.items()):
+        if node.parent is not None:
+            out.setdefault(node.parent, []).append(name)
+    return {parent: tuple(names) for parent, names in out.items()}
+
+
+def sister(tree_type: str, node: str, seed: int = SEED) -> str:
+    """The guard cells' minor haplotype (``grid.MINOR_FRACTIONS``): a resolved node sharing
+    the parent of ``node``, or of its nearest ancestor that has one, whose substitutions
+    differ from ``node``'s; for the root (RSRS's mtMRCA), which has no sister, one of its
+    children. Drawn with the seed."""
+    tree, haps = load_tree(tree_type), all_haplotypes(tree_type)
+    own = haps[node].substitutions
+    rng = random.Random(f"{seed}|{tree_type}|sister|{node}")
+
+    def usable(names: tuple[str, ...], other_than: str) -> list[str]:
+        return [
+            name
+            for name in names
+            if name != other_than
+            and name in haps
+            and haps[name].is_resolved
+            and haps[name].substitutions != own
+        ]
+
+    current = node
+    while (parent := tree.nodes[current].parent) is not None:
+        found = usable(_children(tree_type).get(parent, ()), current)
+        if found:
+            return rng.choice(found)
+        current = parent
+    found = usable(_children(tree_type).get(node, ()), node)
+    if not found:
+        raise ValueError(f"{node} has no sister or child node on the {tree_type} tree")
+    return rng.choice(found)
+
+
 def base_at(hap: Haplotype, pos: int) -> str:
     return dict(hap.substitutions).get(pos, rcrs_sequence()[pos - 1])
 

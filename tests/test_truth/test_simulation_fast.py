@@ -4,7 +4,7 @@ Every 20th of the 400 simulated nodes per tree (20 per tree, 40 samples per cell
 chosen to cover the four input formats and the degradations where wrong calls were common
 before the scoring fix (9469cc7): low-depth BAM with base errors or damage, perturbed samples,
 and sparse input. The full tier (``python -m tests.truth.simulation``, or ``pytest -m simulation``)
-runs all 70,400 samples.
+runs all 80,000 samples.
 
 The module fixture starts its own pool of up to four processes, so the file must run on one
 pytest-xdist worker (``xdist_group``; ``--dist loadfile`` keeps it on one too).

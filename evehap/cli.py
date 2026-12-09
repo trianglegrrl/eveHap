@@ -315,7 +315,10 @@ def main(debug: bool) -> None:
     help="BAM/CRAM only: ignore read bases within 3 of a read end that may be ancient DNA "
     "damage. In the read's own orientation that is a T at the 5' end or an A at the 3' "
     "end (double-stranded library), or a T at either end (--library-type "
-    "single-stranded). Soft-clipped bases count towards the distance",
+    "single-stranded). Soft-clipped bases count towards the distance. At any distance "
+    "from the end, a site's minority bases that are a damage-type change from its "
+    "majority base are not counted either: C>T or G>A in the read's orientation "
+    "(single-stranded: C>T only). Use only on damaged libraries (see evehap damage).",
 )
 @click.option(
     "--library-type",

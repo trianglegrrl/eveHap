@@ -666,7 +666,7 @@ def damage_text(result: HaplogroupResult) -> Optional[str]:
     """Text output's line on the read-level damage filter, when it ran (TASKS.md G12)."""
     if not result.damage_filtered:
         return None
-    return f"  Damage filter: {result.damage_masked_bases or 0:,} terminal read bases ignored"
+    return f"  Damage filter: {result.damage_masked_bases or 0:,} damage-type read bases ignored"
 
 
 def format_confidence(confidence: float) -> str:

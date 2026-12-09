@@ -107,7 +107,11 @@ Options:
                                   be ancient DNA damage. In the read's own orientation that is a T
                                   at the 5' end or an A at the 3' end (double-stranded library), or
                                   a T at either end (--library-type single-stranded). Soft-clipped
-                                  bases count towards the distance
+                                  bases count towards the distance. At any distance from the end, a
+                                  site's minority bases that are a damage-type change from its
+                                  majority base are not counted either: C>T or G>A in the read's
+                                  orientation (single-stranded: C>T only). Use only on damaged
+                                  libraries (see evehap damage).
   --library-type [double-stranded|single-stranded]
                                   With --damage-filter: the library it assumes, double-stranded or
                                   single-stranded  [default: double-stranded]
@@ -428,8 +432,8 @@ The best-scoring haplogroup is not always the call. These rules decide what is r
 These figures come from simulated inputs, not real samples. For each tree, 400 nodes were chosen
 across the tree, and each sample was built from a node's haplotype. A cell (one condition, depth
 and read length) holds 800 samples, 400 per tree. The full table is
-`tests/truth/simulation/results/table.txt`; `python -m tests.truth.simulation --workers 12`
-reruns it (about an hour on 12 workers). Each call is one of:
+`tests/truth/simulation/results/table.txt`; `python -m tests.truth.simulation --workers 20`
+reruns it (about 50 minutes on 20 workers). Each call is one of:
 
 - **Exact**: the node itself.
 - **Less specific**: an ancestor of the node. Right, but not as deep as the truth.
@@ -443,8 +447,8 @@ reruns it (about an hour on 12 workers). Each call is one of:
 | 0.1x | 8.2% | 71.6% | 0.46% | 19.7% |
 | 0.5x | 44.1% | 55.2% | 0.49% | 0.2% |
 | 1x | 68.5% | 31.2% | 0.26% | 0.1% |
-| 2x | 88.6% | 11.1% | 0.17% | 0.1% |
-| 5x | 98.8% | 1.1% | 0.04% | 0.0% |
+| 2x | 88.7% | 11.1% | 0.17% | 0.1% |
+| 5x | 98.9% | 1.1% | 0.04% | 0.0% |
 
 **BAM input by condition** (all five depths, 0.1x to 5x; 8,000 samples per row)
 
@@ -454,12 +458,35 @@ reruns it (about an hour on 12 workers). Each call is one of:
 | 0.5% sequencing error | 62.7% | 33.3% | 0.26% | 3.7% |
 | 2% sequencing error | 60.4% | 34.7% | 0.89% | 4.1% |
 | Damage 10% at the first base, no filter | 63.3% | 32.8% | 0.31% | 3.6% |
-| The same, with `--damage-filter` | 59.9% | 35.0% | 0.00% | 5.1% |
+| The same, with `--damage-filter` | 60.0% | 34.9% | 0.00% | 5.1% |
 | Damage 30% at the first base, no filter | 62.3% | 33.8% | 0.51% | 3.4% |
-| The same, with `--damage-filter` | 59.5% | 35.4% | 0.03% | 5.0% |
+| The same, with `--damage-filter` | 59.6% | 35.3% | 0.03% | 5.0% |
 
 Damage falls by a factor of 0.7 for each base inward. If you suspect damage, use
 `--damage-filter`: it gives up some exact calls for far fewer wrong ones.
+
+**BAM input at 10x and 20x** (50-base reads; 1,600 samples per row, 800 at 10x and 800 at 20x,
+except the mixtures, 800 at 20x)
+
+| Reads | Exact | Less specific | Wrong | NA |
+|---|---|---|---|---|
+| No errors, no damage, at 10x and 20x | 100.0% | 0.0% | 0.00% | 0.0% |
+| Damage 30% at the first base, at 10x and 20x, no filter | 99.1% | 0.9% | 0.00% | 0.0% |
+| The same, with `--damage-filter` | 99.9% | 0.1% | 0.00% | 0.0% |
+| Long-tail damage, at 10x and 20x, no filter | 97.4% | 2.6% | 0.00% | 0.0% |
+| The same, with `--damage-filter` | 100.0% | 0.0% | 0.00% | 0.0% |
+| 15% of the reads from a sister haplogroup, at 20x, no filter | 50.9% | 48.9% | 0.00% | 0.2% |
+| The same, with `--damage-filter` | 81.8% | 18.2% | 0.00% | 0.0% |
+
+Long-tail damage is that of libraries without UDG treatment: 30% at the first base, falling by a
+factor of 0.78 for each base inward, and never under 1% inside the read. At these depths three
+damaged reads in twenty can put a C or G site under 90%, and without the filter the site is left
+unscored and the call backs off. The filter leaves such minority bases out (Ancient DNA damage
+filtering). A separate run of the same filter cells at commit `c945ea4`, before this rule, when
+the filter was the read-end mask only, left 19 of the 1,600 long-tail samples less specific
+(1.2%), and 380 of the 800 mixtures. The mixtures are a guard: a true minor haplotype whose C/T or
+G/A differences the filter reads as damage. The call stays on the major haplotype, none is wrong,
+and more are exact, because the minority no longer leaves those sites unscored.
 
 **Other inputs** (800 samples per cell; the whole genome unless said)
 
@@ -479,8 +506,8 @@ What the tables show:
 
 - At 1x, about two calls in three are exact (68.5%) and about one in 400 is wrong (29 of
   11,200). Most of the rest are an ancestor of the right haplogroup, marked `BACKED_OFF`. At 2x,
-  88.6% are exact and 0.17% wrong. 3x was not simulated; expect a figure between the 2x and 5x
-  rows (88.6% and 98.8% exact).
+  88.7% are exact and 0.17% wrong. 3x was not simulated; expect a figure between the 2x and 5x
+  rows (88.7% and 98.9% exact).
 - At 0.1x most calls are an ancestor or `NA`. Do not use a 0.1x call for anything finer than a
   major clade.
 - With half the positions shown, 71.6% of calls are exact and none is wrong; with a tenth, 20.9%
@@ -506,7 +533,8 @@ haplogroups. Each run compares eveHap's call with another call on the same sampl
 a finished sequence; or the haplogroup the Allen Ancient DNA Resource (AADR) lists. Where the two
 agree, both may be wrong; where they differ, either may be.
 
-eveHap ran at commit `b9cabb9` (1.0.0.dev0) on 2026-12-08. Each data set's README in
+eveHap ran at commit `b9cabb9` (1.0.0.dev0) on 2026-12-08; the AADR `--damage-filter` rows were
+re-run at `cf626c1` on 2026-12-09, after the change of TASKS.md I14. Each data set's README in
 `validation/results/` gives its sources, URLs, checksums and commands, and its JSON files hold
 every sample's call. `validation/results/rerun.sh` reruns eveHap on all four data sets from the
 intermediate files each data set's `run.sh` makes.
@@ -530,9 +558,9 @@ of 100 on rcrs, 7 on rsrs).
 | HGDP high coverage | BAM | rsrs | Haplogrep 3, consensus FASTA from the same reads | 828 | 740 (89.4%, 87.1–91.3) | 49 (5.9%, 4.5–7.7) | 37 (4.5%, 3.3–6.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rsrs.vs-haplogrep3-fasta.json` |
 | AADR, 100 ancient | BAM, all libraries | rcrs | AADR's listed haplogroup | 97 | 58 (59.8%, 49.8–69.0) | 22 (22.7%, 15.5–32.0) | 10 (10.3%, 5.7–17.9) | 4 (4.1%, 1.6–10.1) | 3 (3.1%, 1.1–8.7) | `aadr/bam.rcrs.json` |
 | AADR, 100 ancient | BAM, all libraries | rsrs | AADR's listed haplogroup | 93 | 54 (58.1%, 47.9–67.6) | 22 (23.7%, 16.2–33.2) | 10 (10.8%, 5.9–18.7) | 4 (4.3%, 1.7–10.5) | 3 (3.2%, 1.1–9.1) | `aadr/bam.rsrs.json` |
-| AADR, 100 ancient | BAM, double-stranded and other, `--damage-filter` | rcrs | AADR's listed haplogroup | 71 | 38 (53.5%, 42.0–64.6) | 19 (26.8%, 17.9–38.1) | 8 (11.3%, 5.8–20.7) | 3 (4.2%, 1.4–11.7) | 3 (4.2%, 1.4–11.7) | `aadr/bam.rcrs.damage-filter.ds.json` |
+| AADR, 100 ancient | BAM, double-stranded and other, `--damage-filter` | rcrs | AADR's listed haplogroup | 71 | 41 (57.7%, 46.2–68.5) | 15 (21.1%, 13.2–32.0) | 9 (12.7%, 6.8–22.4) | 3 (4.2%, 1.4–11.7) | 3 (4.2%, 1.4–11.7) | `aadr/bam.rcrs.damage-filter.ds.json` |
 | AADR, 100 ancient | BAM, single-stranded, `--damage-filter` | rcrs | AADR's listed haplogroup | 26 | 22 (84.6%, 66.5–93.8) | 3 (11.5%, 4.0–29.0) | 1 (3.8%, 0.7–18.9) | 0 (0.0%, 0.0–12.9) | 0 (0.0%, 0.0–12.9) | `aadr/bam.rcrs.damage-filter.ss.json` |
-| AADR, 100 ancient | BAM, double-stranded and other, `--damage-filter` | rsrs | AADR's listed haplogroup | 69 | 36 (52.2%, 40.6–63.5) | 19 (27.5%, 18.4–39.0) | 8 (11.6%, 6.0–21.2) | 3 (4.3%, 1.5–12.0) | 3 (4.3%, 1.5–12.0) | `aadr/bam.rsrs.damage-filter.ds.json` |
+| AADR, 100 ancient | BAM, double-stranded and other, `--damage-filter` | rsrs | AADR's listed haplogroup | 69 | 39 (56.5%, 44.8–67.6) | 15 (21.7%, 13.6–32.8) | 9 (13.0%, 7.0–23.0) | 3 (4.3%, 1.5–12.0) | 3 (4.3%, 1.5–12.0) | `aadr/bam.rsrs.damage-filter.ds.json` |
 | AADR, 100 ancient | BAM, single-stranded, `--damage-filter` | rsrs | AADR's listed haplogroup | 24 | 20 (83.3%, 64.1–93.3) | 3 (12.5%, 4.3–31.0) | 1 (4.2%, 0.7–20.2) | 0 (0.0%, 0.0–13.8) | 0 (0.0%, 0.0–13.8) | `aadr/bam.rsrs.damage-filter.ss.json` |
 
 What the runs show:
@@ -574,9 +602,26 @@ What the runs show:
   `LOW_COVERAGE` is on 5 of 26 ss rows, 16 of 26 ds.half and 15 of 26 ds.minus. Among the rows
   with neither warning, exact calls are 19 of 21 ss, 7 of 10 ds.half and 4 of 10 ds.minus.
   Every ss individual has a UDG-treated library (AADR's `ss.USER`). The 3 no-calls are all
-  ds.minus. With `--damage-filter`, ds.half and ds.minus each gain one exact call and ss is
-  unchanged. 49 of the 100 warn `LOW_DEPTH`; some slices hold only a few kilobytes of mtDNA
-  reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
+  ds.minus. With `--damage-filter`, exact calls among the double-stranded and other rows go from
+  36 to 41 of 71 on rcrs (39 of 69 on rsrs), and ss is unchanged. On rcrs the filter makes I15556,
+  X16, scy193, I11040, UKR171, UKR169 and poz534 exact; Tep001 (AADR K1a) becomes K1a+195, more
+  specific, and I12980 (D4j1b, at low depth) D4j. Those `--damage-filter` rows were re-run at
+  `cf626c1` (TASKS.md I14); the rest at `b9cabb9`. 49 of the 100 warn `LOW_DEPTH`; some slices
+  hold only a few kilobytes of mtDNA reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
+
+  What the filter cannot fix (`docs/validation/i14-aadr-ds-diagnosis.md`):
+  - X05 (AADR T2a1b1a1, called T2a1b1): no read covers 9117, the only site of the branch above
+    T2a1b1a1. A haplogroup whose parent's own sites are all unobserved needs two observed sites
+    of its own (Scoring and back-off), and T2a1b1a1 has one, 12741T, read in 10 of 10 reads. That
+    is a coverage gap, not damage.
+  - I11542 (J2b1a2a, called J2b1a): no read covers any site below the call.
+  - I2051 (H6a1a, called T2), JK2067 (K1a4a1b, called H1+152) and Falkenstein (U5a2c, called
+    U5b2): the reads are one lineage, and not AADR's. They disagree with AADR's label or the
+    record of which sample the reads are; damaged reads show they are not a modern contaminant.
+    So the "other lineage" count above measures those disagreements, not contamination.
+  - UKR171, UKR169 and UKR006 have no library type in AADR, so they are in the "double-stranded
+    and other" rows and read with the double-stranded filter. `evehap damage` fits all three as
+    single-stranded.
 
 ## Thresholds
 
@@ -784,6 +829,27 @@ either end with `--library-type single-stranded`. Soft-clipped bases count as pa
 when measuring the distance. With the filter on, a change that looks like damage, rests on fewer
 than two reads, and lies within 20 bases of a read end does not count as support for a
 haplogroup.
+
+The filter also leaves out, at any distance from the read end, a site's minority bases that are
+a damage-type change from its majority base: C to T or G to A in the read's own orientation for
+a double-stranded library, C to T only for a single-stranded one. In BAM orientation that is a T
+read over a C majority or an A over a G majority, on either strand (double-stranded), or a T on a
+forward read over a C and an A on a reverse read over a G (single-stranded). Those bases count
+neither towards the share the commonest base needs (`--min-major-fraction`) nor towards
+`HETEROPLASMY`, and are added to `damage_masked_bases`. They do not count towards `--min-depth`
+either: a site left with fewer reads is not called. Libraries without UDG treatment carry
+damage 10 to 30 bases into the read and about 1% beyond, so at 10x or more a C or G site can show
+three damaged reads in twenty and fall under 90%. The majority base is never left out, so a true
+C to T variant that most reads carry keeps its support. A tie leaves out nothing.
+
+Without `--damage-filter` nothing changes: in modern data a 10-20% C/T minor allele can be real
+heteroplasmy. With the filter on, a T minority under a C majority or an A minority under a G
+majority (single-stranded: a T on forward reads, an A on reverse reads) is read as damage and the
+site as its majority base, whatever its share short of a tie: 11 reads of C and 9 of T call C at a
+depth of 11 (double-stranded). Such heteroplasmy, a mixture of two people, or contamination then
+no longer shows as a mixed site or as `HETEROPLASMY`. The other way round, a C minority under a T
+majority or a G under an A, stays a mixed site. Use the filter only on damaged libraries
+(`evehap damage`).
 
 ## Output Formats
 
@@ -997,7 +1063,7 @@ A blank line follows each row. Some lines appear only on some rows:
 - `Back-off stopped at: <root> (not confirmed)`, or `(confirmed, but the sample is too far
   from it)` with `ROOT_TOO_DISTANT`: only when the JSON has `backed_off_to`.
 - `Coverage: not measured for VCF input` for a VCF.
-- `Damage filter: <n> terminal read bases ignored`: only when `--damage-filter` ran.
+- `Damage filter: <n> damage-type read bases ignored`: only when `--damage-filter` ran.
 - `Warnings:`: only when the row has a warning.
 - A failed row has `Input:`, `Sample:` (when known), `Tree:`, `Status: error` and `Error:`,
   and nothing else.
@@ -1116,7 +1182,7 @@ pytest tests/ -n auto --dist loadfile -m "not integration and not simulation and
 ```
 
 A `-m` on the command line replaces the one in `pytest.ini`, so `-m "not slow"` alone also runs
-the simulation tier (`-m simulation`: 70,400 samples, about an hour on 12 workers) and the
+the simulation tier (`-m simulation`: 80,000 samples, about 50 minutes on 20 workers) and the
 integration-marked tests outside `tests/test_integration/`.
 
 ## Project structure

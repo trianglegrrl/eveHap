@@ -40,7 +40,8 @@ reached only from Python:
   (the command line keeps Q20). `min_depth` and `min_major_fraction` are `--min-depth` and
   `--min-major-fraction`. `filter_read_ends` drops every base within `read_end_length` of
   either read end, whatever the base, and the indels there; `--damage-filter` drops only the
-  bases damage could have changed.
+  bases damage could have changed, and a site's minority bases that are a damage-type
+  change from its majority.
 - `VCFAdapter(reference_path, sample_id=None, mt_contig="MT", include_filtered=False)`.
   `reference_path` must exist. `mt_contig` is the contig tried first; the other mtDNA
   names (`chrM`, `chrMT`, ...) follow. `sample_id` and `include_filtered` are `--sample-id`

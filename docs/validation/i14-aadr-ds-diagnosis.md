@@ -250,6 +250,13 @@ is 24 of 46 (52%), and in ss 90 of 193 (47%).
    The existing `b1_ct_bam30` cell should also stay exact. A real-data check on the same 100 AADR
    slices should reproduce the 36 to 41 exact calls above.
 
+## After the fix
+
+The rule went into 1.1.0 (TASKS.md I14, b-damage): with `--damage-filter`, a site's damage-type
+minority bases leave its counts at any distance from the read end. Two calls moved at hotspots
+under it, as under the prototype: JK2067 from H1+152 to H1+16189 (still another lineage than
+AADR's), and Tep001 from K1a to K1a+195 (more specific than AADR).
+
 ## Method
 
 - **Code.** eveHap from `git archive 1.1-work` (`99ac279`) in a new venv on popmix-fast. The

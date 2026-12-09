@@ -1746,7 +1746,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
   `adapters/fasta.py` `_get_aligner` writes 2/-1/-10/-0.5 inline, not the constants in
   `region_alleles.py`; the README's Thresholds gives one set for both. Use the constants.
-- [ ] **I14** AADR double-stranded libraries: diagnose the back-offs _(lead, from C3)_  
+- [x] **I14** AADR double-stranded libraries: diagnose the back-offs _(lead, from C3)_  
   On rcrs, exact among rows with no LOW_DEPTH/LOW_COVERAGE: ss 19/21, ds.half 7/10, ds.minus 4/10. Most of
   the ds gap is depth and UDG treatment (README, Real data), but about 6 ds misses with enough reads back
   off with `HETEROPLASMY` (T2a1b1a1->T2a1b1, U5a2a1->U5a2a, J2b1a2a->J2b1a, H10d->H10a, J1c4->J1c).
@@ -1754,6 +1754,22 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   back-off are the damage pattern; if so, keep read-end C>T/G>A out of mixed sites for ds libraries,
   tested on the simulation's damage axis and a larger ds set. Two other-lineage calls at good depth
   (H6a1a->T2; I2051, JK2067 K1a4a1b->H1+152) look like contamination or AADR labels.
+  _Progress (b-damage, 2026-12-09):_ done. Diagnosis: `docs/validation/i14-aadr-ds-diagnosis.md` (damage
+  decides I15556, X16 and scy193; X05 and I11542 are coverage; I2051, JK2067 and Falkenstein label or
+  provenance). Fix (84c4e6e): with `--damage-filter`, a site's minority bases that are a damage-type change
+  from its majority (ds: C>T or G>A in read orientation; ss: C>T) leave its counts at any distance from
+  the read end, in single-base and indel-region counts alike; nothing changes without the filter.
+  Simulation (cf693df, 512335e; full run ee78e94): 12 deep cells, 50-base reads at 10x/20x. Less specific
+  with the filter: dmg30 0.1% (1 of 1,600; 0.9% without), long tail 0.0% (2.6% without; 1.2% with the
+  read-end mask alone), clean 0.0%; wrong 0 in every deep cell. Guard (15% sister haplotype, 20x): wrong
+  0 with and without, exact 50.9% -> 81.8%. Against c945ea4 every call outside the `df` cells is unchanged
+  (clean, e05, e2, dmg10, dmg30, a, b with b1_ct_bam30, c); of 16,000 `df` calls 17 change (13 to exact,
+  4 to a deeper ancestor) and one call's quality rises (rcrs d_dmg30df_1x_50 H1c17 stays H1c, low to
+  medium). AADR (cf626c1): ds and other exact 36 (plain) / 38 (old filter) -> 41 of 70 by the
+  diagnosis's scorer, as the prototype; the set differs by I11040 gained and I12980 lost, both from the
+  read-end mask. README Real data: rcrs 38 -> 41 of 71, rsrs 36 -> 39 of 69; ss unchanged.
+  _Decided (owner, 2026-12-09):_ no cap on the dropped minority in 1.1.0; a cap (e.g. drop only a minority
+  under 30%) was considered and deferred until users ask for one. The README documents the limit.
 - [x] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
   For 27 of 100 AADR BAMs the read groups' `SM` is not the individual (e.g.
   `AL_JK_2067_S0_L005_R1_001.fastq` for JK2067). eveHap reports what the file says; consider a warning
