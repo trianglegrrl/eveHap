@@ -174,8 +174,8 @@ class IndelCounts:
     ``counts`` and ``end_distances`` hold, for each 0-based position in a region, reads
     per allele of ALLELES and the fewest bases to a read end per allele;
     ``reverse_counts`` the reads of ``counts`` that are reverse reads (counted only with
-    the read-end or damage filter, for ``evehap.adapters.bam._without_damaged_minority``). ``insertions``
-    holds, for each 1-based anchor where a read inserts bases, reads by inserted bases
+    the read-end or damage filter, for ``evehap.adapters.bam._without_damaged_minority``).
+    ``insertions`` holds, for each 1-based anchor where a read inserts bases, reads by inserted bases
     (``""``: none); ``filtered_anchors`` the anchors where a read's insertion was filtered.
     ``regions`` are the regions counted, 1-based (first, last; one across the origin ends
     past the contig's length); ``segments`` the

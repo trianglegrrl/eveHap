@@ -605,8 +605,8 @@ What the runs show:
   36 to 41 of 71 on rcrs (39 of 69 on rsrs), and ss is unchanged. On rcrs the filter makes I15556,
   X16, scy193, I11040, UKR171, UKR169 and poz534 exact; Tep001 (AADR K1a) becomes K1a+195, more
   specific, and I12980 (D4j1b, at low depth) D4j. Those `--damage-filter` rows were re-run at
-  `cf626c1` (TASKS.md I14); the rest at `b9cabb9`. 49 of the 100 warn `LOW_DEPTH`; some slices hold only a few kilobytes of mtDNA
-  reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
+  `cf626c1` (TASKS.md I14); the rest at `b9cabb9`. 49 of the 100 warn `LOW_DEPTH`; some slices
+  hold only a few kilobytes of mtDNA reads. Other lineages: 4 of 97 on rcrs, 4 of 93 on rsrs.
 
   What the filter cannot fix (`docs/validation/i14-aadr-ds-diagnosis.md`):
   - X05 (AADR T2a1b1a1, called T2a1b1): no read covers 9117, the only site of the branch above
