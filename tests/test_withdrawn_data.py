@@ -15,6 +15,7 @@ import importlib.util
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -158,3 +159,16 @@ def test_selection_refuses_a_release_with_the_withdrawn_genomes(tmp_path: Path) 
 
 def test_selection_uses_the_committed_list_by_default() -> None:
     assert load_select().annotation_rows.__defaults__ == (aadr_withdrawn.withdrawn_hashes(),)
+
+
+def test_selection_outside_a_checkout_says_it_needs_the_repository(tmp_path: Path) -> None:
+    script = tmp_path / "aadr_select.py"
+    shutil.copy(AADR / "aadr_select.py", script)
+    ran = subprocess.run(
+        [sys.executable, "-I", str(script), "a.anno", str(tmp_path), "1", "1"],
+        capture_output=True,
+        text=True,
+    )
+    assert ran.returncode == 2
+    assert "needs the eveHap repository" in ran.stderr
+    assert "Traceback" not in ran.stderr

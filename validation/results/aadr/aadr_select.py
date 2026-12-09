@@ -1,6 +1,9 @@
 """Rank AADR individuals with a published mtDNA haplogroup and an indexed BAM at ENA.
 
-python3 -I aadr_select.py ANNO OUT_DIR MAX_PER_PROJECT SEED
+python3 -I validation/results/aadr/aadr_select.py ANNO OUT_DIR MAX_PER_PROJECT SEED
+
+Run it from an eveHap checkout: it imports ``validation.aadr_withdrawn`` from the repository
+three directories up.
 
 Reads the AADR .anno and ENA's portal API (metadata only; each project's report is kept in
 OUT_DIR/ena/). An individual is a candidate when exactly one ENA run matches its Individual ID
@@ -24,8 +27,17 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # run as ``python3 -I``: the repository root is not on the path
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from validation.aadr_withdrawn import check_release, is_withdrawn, withdrawn_hashes  # noqa: E402
+REPOSITORY = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPOSITORY))
+try:
+    from validation.aadr_withdrawn import check_release, is_withdrawn, withdrawn_hashes
+except ImportError:
+    print(
+        f"aadr_select.py needs the eveHap repository: no validation/aadr_withdrawn.py under "
+        f"{REPOSITORY}. Run it from a checkout, as validation/results/aadr/aadr_select.py.",
+        file=sys.stderr,
+    )
+    sys.exit(2)
 
 FIELDS = "run_accession,sample_accession,sample_alias,sample_title,submitted_ftp,submitted_bytes,submitted_md5"
 API = "https://www.ebi.ac.uk/ena/portal/api/filereport?accession={}&result=read_run&fields={}&format=tsv"
