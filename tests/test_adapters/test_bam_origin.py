@@ -263,8 +263,22 @@ def test_reads_starting_at_1_cannot_tell_an_insertion_after_1(tmp_path: Path) ->
     1 stopped at 1, so such reads read it as none."""
     reads = [(0, [(0, 60)], R[:60])] * READS
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "from1.bam", reads))
-    assert profile.inserted_bases(1) is None
+    assert [profile.inserted_bases(a) for a in (1, 2, 3, 4)] == [None] * 4
     assert profile.inserted_bases(10) == ""
+
+
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_reads_starting_at_1_cannot_tell_an_insertion_there_in_an_indel_region(
+    tmp_path: Path, options: dict
+) -> None:
+    """With 3 deleted, anchors 1-4 lie in its region, where the contig's start counted as
+    a read end: reads clipped at 1 read them as no insertion, while outside a region
+    they are unknown. The deletion is still read (but by the read-end filter, two bases
+    from the reads' start)."""
+    reads = [(0, [(0, 2), (2, 1), (0, 57)], R[:2] + R[3:60])] * 20
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "d3.bam", reads))
+    assert [profile.inserted_bases(a) for a in (1, 2, 3, 4)] == [None] * 4
+    assert _deleted(profile) == ([] if options else [3])
 
 
 # --- a region across the origin and one just after 1 (review of H9) ---

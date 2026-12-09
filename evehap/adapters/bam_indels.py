@@ -52,7 +52,7 @@ from typing import (
 
 import pysam
 
-from evehap.adapters.bam_insertion_evidence import MAX_REPEAT_UNIT, Segment
+from evehap.adapters.bam_insertion_evidence import MAX_REPEAT_UNIT, Segment, window_starts
 from evehap.adapters.consensus import major_base
 from evehap.adapters.region_alleles import DELETED as DELETED_BASE
 from evehap.adapters.region_alleles import (
@@ -495,7 +495,25 @@ def indel_regions(
         lambda region: _spans(segments, length, region, across),
     )
     unread, unknown = _unread(kept, supported, dropped, length)
+    unknown |= _origin_anchors(counted, length)
     return counted, segments, unread, unknown, kept, across
+
+
+def _origin_anchors(regions: Iterable[Region], length: int) -> Set[int]:
+    """The anchors in regions not across the origin whose insertion may be written across
+    it (1-4: a G after 1 may be written after 16568; 16569, before 1): a read clipped at
+    the contig's end, which ``_query_span`` takes as a molecule's, cannot tell it, so
+    they are unknown. Outside a region, reads aligned past the end spanning their window
+    tell them (``evehap.adapters.bam_insertion_evidence``); here the region's votes do
+    not say which reads those are, so they stay unknown even then (TASKS.md H9)."""
+    starts = window_starts()
+    return {
+        anchor
+        for low, high in regions
+        if not _is_across((low, high), length)
+        for anchor in range(low, high + 1)
+        if starts[anchor - 1] <= 0 or anchor == length
+    }
 
 
 def _folded(
