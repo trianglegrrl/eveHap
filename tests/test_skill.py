@@ -28,7 +28,7 @@ from pathlib import Path
 
 import click
 import pytest
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 
 import evehap
 from evehap.cli import main
@@ -388,3 +388,103 @@ def test_package_data_names_every_skill_file() -> None:
     files = [p.relative_to(ROOT / "evehap").as_posix() for p in SKILL.rglob("*") if p.is_file()]
     unshipped = [f for f in files if not any(fnmatch.fnmatch(f, g) for g in globs)]
     assert unshipped == []
+
+
+# ---------------------------------------------------------------- evehap install-skill
+
+
+def install(home: Path, *args: str) -> Result:
+    """Run ``evehap install-skill`` with ``home`` as the home directory."""
+    return CliRunner().invoke(main, ["install-skill", *args], env={"HOME": str(home)})
+
+
+def tree(root: Path) -> dict[str, bytes]:
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and "__pycache__" not in p.parts
+    }
+
+
+def test_install_skill_copies_every_file(tmp_path: Path) -> None:
+    dest = tmp_path / "skills" / "evehap"
+    result = install(tmp_path, "--dest", str(dest))
+    assert result.exit_code == 0, result.output
+    assert tree(dest) == tree(SKILL)
+
+
+def test_install_skill_says_the_version_and_where(tmp_path: Path) -> None:
+    dest = tmp_path / "evehap"
+    result = install(tmp_path, "--dest", str(dest))
+    assert f"eveHap {evehap.__version__}" in result.stdout
+    assert str(dest) in result.stdout
+
+
+def test_install_skill_defaults_to_claude_skills_in_home(tmp_path: Path) -> None:
+    result = install(tmp_path)
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / ".claude" / "skills" / "evehap" / "SKILL.md").is_file()
+
+
+def test_install_skill_expands_a_tilde(tmp_path: Path) -> None:
+    result = install(tmp_path, "--dest", "~/elsewhere/evehap")
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "elsewhere" / "evehap" / "SKILL.md").is_file()
+
+
+def test_install_skill_fills_an_empty_directory(tmp_path: Path) -> None:
+    dest = tmp_path / "evehap"
+    dest.mkdir()
+    result = install(tmp_path, "--dest", str(dest))
+    assert result.exit_code == 0, result.output
+    assert tree(dest) == tree(SKILL)
+
+
+def old_skill(dest: Path) -> None:
+    dest.mkdir()
+    (dest / "SKILL.md").write_text("---\nname: evehap\n---\nold\n", encoding="utf-8")
+    (dest / "stale.md").write_text("stale", encoding="utf-8")
+
+
+def test_install_skill_keeps_an_earlier_copy_without_force(tmp_path: Path) -> None:
+    dest = tmp_path / "evehap"
+    old_skill(dest)
+    result = install(tmp_path, "--dest", str(dest))
+    assert result.exit_code == 1
+    assert "--force" in result.stderr
+    assert (dest / "SKILL.md").read_text(encoding="utf-8").endswith("old\n")
+
+
+def test_install_skill_replaces_an_earlier_copy_with_force(tmp_path: Path) -> None:
+    dest = tmp_path / "evehap"
+    old_skill(dest)
+    result = install(tmp_path, "--dest", str(dest), "--force")
+    assert result.exit_code == 0, result.output
+    assert tree(dest) == tree(SKILL)
+
+
+def test_install_skill_never_replaces_something_else(tmp_path: Path) -> None:
+    dest = tmp_path / "notes"
+    dest.mkdir()
+    (dest / "mine.txt").write_text("keep", encoding="utf-8")
+    result = install(tmp_path, "--dest", str(dest), "--force")
+    assert result.exit_code == 1
+    assert "not an eveHap skill" in result.stderr
+    assert tree(dest) == {"mine.txt": b"keep"}
+
+
+def test_install_skill_refuses_a_file(tmp_path: Path) -> None:
+    dest = tmp_path / "evehap"
+    dest.write_text("not a directory", encoding="utf-8")
+    result = install(tmp_path, "--dest", str(dest), "--force")
+    assert result.exit_code == 1
+    assert "not a directory" in result.stderr
+    assert dest.read_text(encoding="utf-8") == "not a directory"
+
+
+def test_install_skill_error_is_one_line(tmp_path: Path) -> None:
+    dest = tmp_path / "evehap"
+    old_skill(dest)
+    result = install(tmp_path, "--dest", str(dest))
+    assert result.stderr.startswith("Error: ")
+    assert result.stderr.count("\n") == 1
