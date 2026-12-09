@@ -28,18 +28,20 @@ import sys
 import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from evehap import __version__
 from evehap.adapters.bam import _sample_id as file_sample_id
-from evehap.cli import TREE_TYPES
+from evehap.cli import ROOT_CHOICES, TREE_TYPES
 from evehap.core.phylotree import Phylotree
 from validation.scoring import Outcome, score_call, scoring_root, summarise
 
 #: ``evehap classify`` options the harness sets itself
-RESERVED_OPTIONS = frozenset({"--tree", "--tree-type", "-o", "--output", "--output-format"})
+RESERVED_OPTIONS = frozenset(
+    {"--tree", "--tree-type", "--root", "-o", "--output", "--output-format"}
+)
 #: ``evehap classify`` exit codes after which its output is read: all rows written
 ROWS_WRITTEN = (0, 1)
 REPOSITORY = Path(__file__).resolve().parent.parent
@@ -72,11 +74,20 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("-o", "--output", required=True, type=Path, help="results JSON")
     parser.add_argument("--tree-type", choices=sorted(TREE_TYPES), default="rcrs")
     parser.add_argument("--tree", type=Path, help="a tree file instead of the bundled one")
+    parser.add_argument(
+        "--root", choices=sorted(ROOT_CHOICES), help="the --tree file's root (classify --root)"
+    )
     parser.add_argument("--workers", type=int, default=1, help="classify processes (1)")
     parser.add_argument(
         "--source-commit", help="eveHap commit, required when the source is not a git checkout"
     )
     return parser
+
+
+def load_tree(tree_path: Path, weights_path: Path, root: str | None) -> Phylotree:
+    """The tree classify reads: from the ``--root`` given, else with its root inferred."""
+    root_sequence = ROOT_CHOICES[root]() if root else None
+    return Phylotree.load(str(tree_path), str(weights_path), root_sequence)
 
 
 def _option_of(arg: str) -> str:
@@ -99,6 +110,8 @@ def _parse(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
         parser.error(f"the harness sets {', '.join(reserved)}; give it before --")
     if args.workers < 1:
         parser.error("--workers must be at least 1")
+    if args.root and not args.tree:
+        parser.error("--root states the root of a --tree file; give --tree")
     return args, extra
 
 
@@ -192,6 +205,7 @@ def _commands(args: argparse.Namespace, extra: list[str]) -> list[list[str]]:
     """One ``evehap classify`` per share of the inputs (without the output options)."""
     evehap = cli_command()
     tree = ["--tree", str(args.tree)] if args.tree else []
+    tree += ["--root", args.root] if args.root else []
     shares = [args.inputs[i :: args.workers] for i in range(args.workers)]
     return [
         [evehap, "classify", *map(str, share), "--tree-type", args.tree_type, *tree, *extra]
@@ -246,7 +260,7 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
     """The results of the run ``argv`` describes, parsed as ``args`` and ``extra``."""
     tree_path = args.tree or Path(TREE_TYPES[args.tree_type]["tree"])
     weights_path = Path(TREE_TYPES[args.tree_type]["weights"])
-    tree = Phylotree.load(str(tree_path), str(weights_path))
+    tree = load_tree(tree_path, weights_path, args.root)
     root = scoring_root(tree)
     expected = read_expected(
         args.expected, args.sample_column, args.haplogroup_column, args.delimiter
@@ -271,7 +285,7 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
         "arguments": argv,
         "commands": commands,
         "python": platform.python_version(),
-        "started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "started": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     with tempfile.TemporaryDirectory() as workdir:
         with ThreadPoolExecutor(max_workers=args.workers) as pool:

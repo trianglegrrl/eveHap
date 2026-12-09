@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.external_data import EVEHAP_ROOT
+from tests.subtrees import write_subtree
 from tests.validation_source import commit_outside_git
 from validation.rescore import main as rescore
 from validation.run_validation import main as run
@@ -80,3 +81,15 @@ def test_a_sample_whose_call_was_not_recorded_is_refused(results: Path, tmp_path
     args = [str(results), "--tree-type", "rcrs", "-o", str(tmp_path / "r.json")]
     with pytest.raises(SystemExit, match="Asia01"):
         rescore([*args, "--expected", str(other), "--expected-source", "other"])
+
+
+def test_a_tree_run_with_root_is_rescored_from_the_root_recorded(tmp_path: Path) -> None:
+    tree = write_subtree("rcrs", "P", tmp_path / "sub.xml")
+    expected = tmp_path / "expected.tsv"
+    expected.write_text("SampleID\tHaplogroup\nEurope01\tP\n")
+    results = tmp_path / "results.json"
+    args = [str(HSD), "--expected", str(expected), "--expected-source", "t", "-o", str(results)]
+    assert run([*args, "--tree", str(tree), "--root", "rcrs"]) == 0
+    output = tmp_path / "rescored.json"
+    argv = [str(results), "--tree-type", "rcrs", "--tree", str(tree), "-o", str(output)]
+    assert rescore(argv) == 0
