@@ -58,6 +58,7 @@ def test_the_call_is_not_among_its_alternatives(hsd: Path) -> None:
     result = CliRunner().invoke(
         main, ["classify", str(hsd), "-q", "--output-format", "json", "--top-n", "10"]
     )
+    assert result.exit_code == 0, result.output
     (row,) = json.loads(result.stdout)
     assert row["haplogroup"] not in [name for name, _ in row["alternative_haplogroups"]]
 
