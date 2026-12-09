@@ -5,9 +5,6 @@ Uses alignment-aware comparison to handle insertions/deletions
 relative to the rCRS reference.
 """
 
-import gzip
-import shlex
-import zlib
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -17,10 +14,8 @@ from typing import (
     Iterable,
     Iterator,
     List,
-    NamedTuple,
     Optional,
     Set,
-    TextIO,
     Tuple,
 )
 
@@ -34,10 +29,10 @@ from evehap.adapters.fasta_placement import (
     Placement,
     place,
 )
+from evehap.adapters.fasta_reading import _records
 from evehap.adapters.samples import read_sample, select_samples
-from evehap.adapters.vcf import GZIP_MAGIC
 from evehap.core.indels import right_align_insertion
-from evehap.core.profile import INSERTED_BASES, MTDNA_LENGTH, AlleleObservation, AlleleProfile
+from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 from evehap.output.result import AMBIGUOUS_BASE
@@ -70,14 +65,6 @@ IUPAC_CODES: Dict[str, str] = {
 
 # Characters an aligned FASTA uses for a gap
 ALIGNMENT_GAPS = ("-", ".")
-
-#: Most bases of one record kept while a FASTA is read (TASKS.md B5): about 600 mtDNA
-#: genomes, far above a genome padded with a megabase of N (still read), far below a
-#: nuclear chromosome (46 Mb and up) given by mistake, whose bases are then not held
-MAX_RECORD_BASES = 10_000_000
-#: Characters read at a time from a FASTA line, so that a record on one unwrapped line
-#: is held a piece at a time
-READ_CHUNK = 64 * 1024
 
 # A file whose records are all shorter than this share of the genome looks like the
 # fragments of one sample (TASKS.md B4); each is still classified as its own sample
@@ -590,7 +577,8 @@ class FASTAAdapter(InputAdapter):
         """Each (id, sequence) of a FASTA file in order, one sequence held at a time.
 
         Raises:
-            ValueError: At a record holding a byte that is not text
+            InputError: At a record holding a byte that is not text, or if the file's
+                gzip data is truncated or damaged
         """
         for record in _records(file_path):
             if record.error is not None:
@@ -614,128 +602,9 @@ class FASTAAdapter(InputAdapter):
         return list(sequences.keys())
 
 
-class FastaRecord(NamedTuple):
-    """One record of a FASTA file: its id, its sequence, and why it cannot be read (the
-    first line holding a byte that is not text), or None."""
-
-    id: str
-    sequence: str
-    error: Optional[str]
-
-
-def _records(file_path: str) -> Iterator[FastaRecord]:
-    """Each record of a FASTA file in order, one sequence held at a time. The id is the
-    header's first word; lines before the first header are ignored. A byte that is not
-    UTF-8 text fails its record only (an id shows it as \\xff). A file compressed with
-    gzip or bgzip (told by its first bytes) is decompressed as it is read, a piece at a
-    time, and read as the plain file is (TASKS.md H8).
-
-    Raises:
-        InputError: If compressed data is truncated or damaged
-    """
-    with _open_text(file_path) as handle:
-        try:
-            yield from _handle_records(handle)
-        except GZIP_ERRORS as error:
-            raise InputError(_bad_gzip(file_path, error)) from error
-
-
-#: What reading a truncated or damaged gzip stream raises: EOFError at a cut, zlib.error
-#: at bad deflate data, BadGzipFile (an OSError) at a bad header or checksum
-GZIP_ERRORS = (EOFError, zlib.error, gzip.BadGzipFile)
-
-
-def _open_text(file_path: str) -> TextIO:
-    """``file_path`` opened as text, through gzip if it starts with the gzip magic
-    bytes (BGZF too: its blocks are gzip members). Undecodable bytes are kept as
-    surrogates (``_undecoded``)."""
-    with open(file_path, "rb") as probe:
-        compressed = probe.read(len(GZIP_MAGIC)) == GZIP_MAGIC
-    if compressed:
-        return gzip.open(file_path, "rt", encoding="utf-8", errors="surrogateescape")
-    return open(file_path, encoding="utf-8", errors="surrogateescape")
-
-
-def _bad_gzip(file_path: str, error: Exception) -> str:
-    """Why a gzip-compressed FASTA cannot be read, and what to do."""
-    reason = str(error) or type(error).__name__
-    return (
-        f"{file_path}: the gzip data is truncated or damaged ({reason}); check it with "
-        f"gzip -t {shlex.quote(file_path)}, then download or compress the FASTA again"
-    )
-
-
-def _handle_records(handle: TextIO) -> Iterator[FastaRecord]:
-    """The records of ``_records`` from an open text handle."""
-    record: Optional[FastaRecord] = None
-    parts: List[str] = []
-    length = 0
-    for number, line_start, piece in _pieces(handle):
-        if line_start and piece.lstrip().startswith(">"):
-            if record is not None:
-                yield record._replace(sequence="".join(parts))
-            header = piece.strip()[1:].split()
-            record = FastaRecord(_readable(header[0]) if header else "unknown", "", None)
-            parts, length = [], 0
-            bases = ""
-        else:
-            bases = "".join(piece.split())
-        if bases and record is not None and length <= MAX_RECORD_BASES:
-            parts.append(bases)
-            length += len(bases)
-            if length > MAX_RECORD_BASES:  # its bases are dropped, not held
-                parts = []
-                record = record._replace(error=_too_long())
-        if record is not None and record.error is None and _undecoded(piece):
-            record = record._replace(error=f"line {number}: {_undecoded(piece)}")
-    if record is not None:
-        yield record._replace(sequence="".join(parts))
-
-
-def _pieces(handle: TextIO) -> Iterator[Tuple[int, bool, str]]:
-    """The file's lines as pieces of at most READ_CHUNK characters, so that one long
-    unwrapped line is never held whole (TASKS.md B5): each with its line number and
-    whether it starts its line. A header line is given whole up to READ_CHUNK; the rest
-    of a longer header is skipped (only its first word is the id)."""
-    number, line_start, in_header = 1, True, False
-    while True:
-        piece = handle.readline(READ_CHUNK)
-        if not piece:
-            return
-        if line_start:
-            in_header = piece.lstrip().startswith(">")
-            yield number, True, piece
-        elif not in_header:
-            yield number, False, piece
-        line_start = piece.endswith("\n")
-        number += line_start
-
-
-def _too_long() -> str:
-    """Why a record over MAX_RECORD_BASES is not read."""
-    return (
-        f"the record has more than {MAX_RECORD_BASES:,} bases; an mtDNA genome has "
-        f"{MTDNA_LENGTH:,}: it is not an mtDNA sequence (a nuclear chromosome or a whole "
-        "genome?), and was not read"
-    )
-
-
 def _has_bases(sequence: str) -> bool:
     """Whether ``sequence`` holds a base of A, C, G or T."""
     return any(base in "ACGT" for base in sequence.upper())
-
-
-def _undecoded(line: str) -> Optional[str]:
-    """What is wrong with a line read with surrogateescape, if a byte was not text."""
-    for column, char in enumerate(line, start=1):
-        if "\udc80" <= char <= "\udcff":
-            return f"byte 0x{ord(char) - 0xDC00:02x} at column {column} is not UTF-8 text"
-    return None
-
-
-def _readable(text: str) -> str:
-    """``text`` with each undecoded byte shown as \\xNN."""
-    return text.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
 
 
 def _free_reference_ends(aligner: Any) -> None:

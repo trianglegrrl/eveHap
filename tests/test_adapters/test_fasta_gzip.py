@@ -22,9 +22,9 @@ import pysam
 import pytest
 from click.testing import CliRunner, Result
 
-from evehap.adapters import fasta
-from evehap.adapters.fasta import _records
+from evehap.adapters import fasta_reading
 from evehap.adapters.fasta_placement import reverse_complement
+from evehap.adapters.fasta_reading import _records
 from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
 from evehap.exit_codes import EXIT_INPUT_FAILED
@@ -120,7 +120,7 @@ def test_gzip_and_bgzip_give_the_plain_files_rows(
 ) -> None:
     """The plain file and its gzip and BGZF copies, classified in one run."""
     if case == "oversized-record":
-        monkeypatch.setattr(fasta, "MAX_RECORD_BASES", SMALL_BOUND)
+        monkeypatch.setattr(fasta_reading, "MAX_RECORD_BASES", SMALL_BOUND)
     plain = write_fasta(tmp_path / "s.fasta", CASES[case])
     copies = [
         compress(plain, tmp_path / f"s.{name}.fasta.gz") for name, compress in COMPRESSORS.items()
