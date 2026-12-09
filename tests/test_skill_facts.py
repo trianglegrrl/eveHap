@@ -237,3 +237,29 @@ def test_an_all_sites_vcf_has_no_measured_coverage(tmp_path: Path) -> None:
 def test_the_docs_do_not_limit_unknown_coverage_to_variant_only_vcf(doc: str) -> None:
     text = re.sub(r"`[^`]*`", "", (CLASSIFY.parent.parent / doc).read_text(encoding="utf-8"))
     assert [s for s in sentences_naming(text, "coverage") if "variant-only" in s] == []
+
+
+GVCF = (
+    "##fileformat=VCFv4.2\n##contig=<ID=chrM,length=16569>\n"
+    '##ALT=<ID=NON_REF,Description="Any other allele">\n'
+    '##INFO=<ID=END,Number=1,Type=Integer,Description="End of the block">\n'
+    '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+    '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">\n'
+    "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n"
+    "chrM\t1\t.\tG\t<NON_REF>\t.\t.\tEND=8000\tGT:DP\t0/0:30\n"
+    "chrM\t8001\t.\tA\t<NON_REF>\t.\t.\tEND=16569\tGT:DP\t0/0:30\n"
+)
+
+
+def test_a_gvcf_of_reference_blocks_is_not_a_vcf_without_called_records(
+    tmp_path: Path,
+) -> None:
+    """The skill advises an all-sites VCF or a gVCF for a sample identical to rCRS
+    (NO_CALLED_RECORDS): a gVCF's reference blocks must count as called records."""
+    path = tmp_path / "sample.g.vcf"
+    path.write_text(GVCF)
+    sample = next(iter(get_adapter("vcf").extract_profiles(str(path))))
+    assert sample.profile is not None
+    assert sample.profile.has_data()
+    text = CLASSIFY.read_text(encoding="utf-8")
+    assert "gVCF" in text
