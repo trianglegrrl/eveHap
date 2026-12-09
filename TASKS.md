@@ -2112,7 +2112,7 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   hotspot-only support never `high`, root shown only when seen, damage filtering, the A33 VCF rule) gets an
   entry: what differs, why, and the test that pins it. A disagreement in validation is explained there or is a
   bug (popmix's loop: failing test, least code, ask the oracle, fix or record).
-  _Done (b-golden, 2026-12-09):_ `DEVIATIONS.md`, D1-D13, linked from the README;
+  _Done (b-golden, 2026-12-09):_ `DEVIATIONS.md`, D1-D14, linked from the README;
   `tests/test_deviations.py` checks the numbering, the three parts of each entry and that each of
   the 37 cited tests exists. Found on the C3 data and added: back mutations replayed to states (D5;
   Haplogrep 3 keeps `182T` expected under `182C!` on rsrs, so 68 of the 211 rsrs disagreements agree

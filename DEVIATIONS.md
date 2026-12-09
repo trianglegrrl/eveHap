@@ -27,6 +27,9 @@ These are the same in both tools:
 - The Kulczynski score.
 - Haplogrep's 13 hotspot polys (`315.1C`, `16519C` and others), which both tools leave out of
   every sample. eveHap adds the warning `HOTSPOT_VARIANT`.
+- An `N` in a FASTA record: the position is unobserved in both. Haplogrep 3 takes `N` positions
+  out of the sample's range (haplogrep-core 3.0.1, `FastaImporter.readCigar`; see D14 for the
+  source).
 
 ## Calls
 
@@ -324,3 +327,49 @@ treatment (TASKS.md A7, A25, I14).
   - `::test_double_stranded_drops_a_damage_type_minority_on_either_strand`
   - `::test_single_stranded_drops_only_c_to_t_in_the_reads_orientation`
   - `::test_without_the_filter_a_damage_type_minority_stays_a_mixed_site`
+
+### D14. Mixed and ambiguous sites in VCF, FASTA and HSD input
+
+**What differs.** eveHap never calls a site whose input shows two alleles; Haplogrep 3 reads
+some of them as the reference.
+
+- VCF. eveHap reads allele depths (`AD`) first: the commonest allele is called when it has at
+  least 90% of the reads, and a site under that is left unscored as a mixed site. Without `AD`, a
+  mixed genotype (`0/1`, `1/2`, `./1`) is unobserved, unless the header names a caller whose
+  FORMAT `AF` meaning is known (mutserve, Mutect2, mity); `AF` from any other caller is not read.
+  `AD` overrides `GT`: `1/1` with depths `990,10` is a reference call. Haplogrep 3 reads no `AD`.
+  It turns only a homozygous ALT genotype into a variant, and a heterozygous one only when it has
+  FORMAT `AF` and the first `AF` value is at least `--hetLevel` (0.9), whatever the caller. Any
+  other genotype adds nothing, and with the whole genome as the range the position is read as
+  the reference.
+- FASTA. A two- or three-base ambiguity code (`R`, `Y` and the others) is a mixed site,
+  unobserved (`AMBIGUOUS_BASE`). Haplogrep 3 writes it as a variant with that letter (`16172Y`)
+  and keeps the position in the range. How Haplogrep 3 then scores such a variant was not
+  checked.
+- HSD. An ambiguity token (`188R`), or a code and a base listed at one position, is a mixed site,
+  unobserved; an `N` token is unobserved. How Haplogrep 3 reads such tokens was not checked.
+
+Haplogrep 3's behaviour is read from its source, not tested: Haplogrep 3.3.2 uses haplogrep-core
+3.0.1 (its `pom.xml`), and the code is `src/importer/VcfImporter.java` (`load`),
+`src/util/ExportUtils.java` (`vcfTohsd`) and `src/importer/FastaImporter.java` (`readCigar`) at
+genepi/haplogrep-core commit `4e03d6c` ("Prepare release v3.0.1").
+
+**Why.** A site with two alleles is not evidence for either. Reading it as the reference
+contradicts a sample whose majority allele is the ALT (TASKS.md A4, G4).
+
+**Effect.** None in the golden set, whose records hold only A, C, G and T.
+
+**Pinned by.**
+
+- `tests/test_adapters/test_vcf_calls.py`
+  - `::test_mixed_genotype_without_depths_is_unobserved`
+  - `::test_sixty_forty_site_is_heteroplasmic_and_unobserved`
+  - `::test_ad_overrides_gt`
+  - `::test_format_af_of_a_known_caller_is_used_when_ad_is_absent`
+  - `::test_format_af_of_an_unknown_caller_leaves_a_mixed_genotype_unobserved`
+- `tests/test_adapters/test_fasta_ambiguity.py`
+  - `::test_an_ambiguity_code_is_a_mixed_site_not_a_call`
+- `tests/test_adapters/test_hsd_ambiguity.py`
+  - `::test_an_ambiguity_token_is_a_mixed_site_not_a_call`
+  - `::test_a_code_and_a_base_at_one_position_are_a_mixed_site`
+  - `::test_an_n_token_is_unobserved`

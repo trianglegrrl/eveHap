@@ -7,7 +7,7 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
-- `DEVIATIONS.md`: every place where eveHap's call can differ from Haplogrep 3's by design (13
+- `DEVIATIONS.md`: every place where eveHap's call can differ from Haplogrep 3's by design (14
   entries), each with what differs, why, and the tests that pin it. A test checks that every cited
   test exists.
 - Golden tests against Haplogrep 3: 129 public 1000 Genomes phase 3 sequences, bundled in
