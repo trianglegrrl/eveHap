@@ -123,8 +123,9 @@ def version_section_paths() -> set[str]:
 
 def carries(text: str, version: str) -> bool:
     """Whether ``text`` names ``version`` itself, not a part of a longer number."""
-    # a full stop may end a sentence after it, but not continue a number
-    pattern = rf"(?<!\d)(?<!\d\.){re.escape(version)}(?!\d)(?!\.\d)"
+    # a full stop may end a sentence after it, but not continue the version (1.1.0.dev0,
+    # 1.1.0.post1); nor may a letter, digit, + or - (1.1.0rc1, 1.1.0-beta, 1.1.0+local)
+    pattern = rf"(?<!\d)(?<!\d\.){re.escape(version)}(?![0-9A-Za-z+\-])(?!\.[0-9A-Za-z])"
     return re.search(pattern, text) is not None
 
 
@@ -174,3 +175,8 @@ def test_a_version_after_a_v_counts() -> None:
 def test_citation_cff_names_the_package_version() -> None:
     text = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
     assert re.findall(r'^version:\s*"?([^"\s]+)"?\s*$', text, re.M) == [__version__]
+
+
+@pytest.mark.parametrize("text", ["1.1.0.dev0", "1.1.0rc1", "1.1.0-beta", "1.1.0.post1"])
+def test_a_pre_dev_or_post_release_does_not_count(text: str) -> None:
+    assert not carries(f"version {text} here", "1.1.0")
