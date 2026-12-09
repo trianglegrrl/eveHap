@@ -5,6 +5,14 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- JSON `alternative_haplogroups` scores no longer differ in the last digit with the order the
+  input lists a sample's sites: an HSD line's polymorphisms in another order, or the same sample
+  as FASTA, VCF and HSD, gave scores such as 0.9698981850376273 and ...274. The sample's weight
+  is now summed in position order (TASKS.md M5). No call, score or quality changes; the
+  scores of alternatives are printed in full.
+
 ## [1.1.0] - 2026-12-09
 
 ### Results change

@@ -155,7 +155,8 @@ class KulczynskiScorer:
         sample_variants: Set[Tuple[int, str]] = set()
         informative = self._informative_states()
 
-        for pos, obs in profile.observations.items():
+        # In position order, not the adapter's: a float sum depends on its order (M5)
+        for pos, obs in sorted(profile.observations.items()):
             if obs.is_variant:
                 sample_variants.add((pos, obs.major_allele))
                 # Only add to sample_weight if phylogenetically informative

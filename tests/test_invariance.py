@@ -35,8 +35,8 @@ from click.testing import CliRunner
 
 from evehap.adapters.hsd import HSDAdapter
 from evehap.cli import _load_classifier, _reference_path, main
-from tests.truth.haplotype import Haplotype, all_haplotypes
-from tests.truth.writers import write_fasta, write_hsd, write_samples_vcf
+from tests.truth.haplotype import Haplotype, all_haplotypes, haplotype
+from tests.truth.writers import hsd_tokens, write_fasta, write_hsd, write_samples_vcf
 
 SEED = 20261209
 TREES = ("rcrs", "rsrs")
@@ -249,3 +249,39 @@ def test_a_partial_sample_as_fasta_and_hsd_gets_one_row(tmp_path: Path, tree_typ
     )
     rows = _run([fasta, hsd], tree_type)
     assert _differences(_by_sample(_of(rows, fasta)), _by_sample(_of(rows, hsd))) == []
+
+
+def _shuffled_hsd(path: Path, samples: Samples) -> Path:
+    """An HSD file of ``samples`` with each line's polymorphisms in a seeded order."""
+    lines = [
+        "\t".join([sample_id, "1-16569", "?", *_shuffled(hsd_tokens(hap), sample_id)])
+        for sample_id, hap in samples
+    ]
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def _same_rows_in_any_poly_order(directory: Path, tree_type: str, samples: Samples) -> None:
+    ordered = write_hsd(directory / "ordered.hsd", samples)
+    shuffled = _shuffled_hsd(directory / "shuffled.hsd", samples)
+    rows = _run([ordered, shuffled], tree_type)
+    assert _differences(_by_sample(_of(rows, ordered)), _by_sample(_of(rows, shuffled))) == []
+
+
+#: A node whose alternatives' scores came out a digit apart when its HSD line was read in
+#: another order: the sample weight was summed in the order the adapter listed the sites
+ORDER_SENSITIVE = ("rcrs", "F1b")
+
+
+def test_polymorphism_order_on_an_hsd_line_changes_no_score(tmp_path: Path) -> None:
+    tree_type, node = ORDER_SENSITIVE
+    hap = haplotype(tree_type, node)
+    _same_rows_in_any_poly_order(tmp_path, tree_type, [("s0", hap)])
+
+
+@pytest.mark.parametrize("tree_type", TREES)
+def test_polymorphism_order_on_an_hsd_line_changes_no_row(tmp_path: Path, tree_type: str) -> None:
+    """An HSD line's polymorphisms in another order: the same row, every alternative's
+    score to the last digit included."""
+    samples = _samples(tree_type, FORMAT_COUNT, "formats")
+    _same_rows_in_any_poly_order(tmp_path, tree_type, samples)
