@@ -141,15 +141,13 @@ def test_an_insertion_past_16569_is_read_at_its_anchor_from_1(
 
 
 @pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
-def test_a_deletion_across_the_origin_in_one_read_is_not_read_as_rcrs(
-    tmp_path: Path, options: dict
-) -> None:
-    """16569 and 1 deleted inside one read: it raised IndexError. The deletion straddles
-    the contig's end, where no indel region can lie: both positions are left unobserved."""
+def test_a_deletion_across_the_origin_in_one_read_is_called(tmp_path: Path, options: dict) -> None:
+    """16569 and 1 deleted inside one read: it raised IndexError, then both positions
+    were left unobserved, no indel region lying across the contig's end (TASKS.md H9)."""
     bases = R[START : LAST - 1] + R[1:60]
     reads = [(START, [(0, 49), (2, 2), (0, 59)], bases)] * READS
     profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "x.bam", reads))
-    assert not {LAST, 1} & profile.covered_positions
+    assert _deleted(profile) == [1, LAST]
 
 
 @pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
@@ -202,25 +200,40 @@ def test_one_read_deleting_across_the_origin_is_an_error_among_many(tmp_path: Pa
     assert {LAST, 1} <= profile.covered_positions
 
 
-@pytest.mark.parametrize("base", ["T", "G"])
-def test_an_insertion_between_16569_and_1_is_not_read_as_none(tmp_path: Path, base: str) -> None:
+@pytest.mark.parametrize("base", ["T", "G", "A"])
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_an_insertion_between_16569_and_1_is_called(
+    tmp_path: Path, options: dict, base: str
+) -> None:
     """Reads aligned past the end with a base inserted after 16569: no indel region
-    reaches past the end, so the insertion cannot be read there; it is unknown, not
-    absent."""
+    reached past the end, so the insertion was unknown (TASKS.md H9)."""
     bases = R[START:] + base + R[:60]
     reads = [(START, [(0, 50), (1, 1), (0, 60)], bases)] * READS
-    profile = BAMAdapter().extract_profile(_manual(tmp_path / "e.bam", reads))
-    anchor, _ = right_align_insertion(LAST, base, R)
-    assert profile.inserted_bases(anchor) is None
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "e.bam", reads))
+    assert profile.insertions == dict([right_align_insertion(LAST, base, R)])
 
 
-def test_a_deletion_right_after_16569_is_not_read_as_rcrs(tmp_path: Path) -> None:
-    """A ``D`` at the contig's end (position 1 deleted): its region cannot wrap, so 1 is
-    left unobserved rather than read from the reads' other bases."""
-    bases = R[START:] + R[1:60]
-    reads = [(START, [(0, 50), (2, 1), (0, 59)], bases)] * READS
-    profile = BAMAdapter().extract_profile(_manual(tmp_path / "e.bam", reads))
-    assert profile.get_allele(1) is None
+# Deletions at the origin's edge, as an aligner of reads running past the end writes
+# them: (the reads' bases, CIGAR, first and last deleted); 16569 and 1 are both G
+EDGE_DELETIONS = {
+    "1d": (R[START:] + R[1:60], [(0, 50), (2, 1), (0, 59)], (1, 1)),
+    "16569d": (R[START : LAST - 1] + R[:60], [(0, 49), (2, 1), (0, 60)], (LAST, LAST)),
+    "16567-16569d": (R[START : LAST - 3] + R[:60], [(0, 47), (2, 3), (0, 60)], (LAST - 2, LAST)),
+}
+
+
+@pytest.mark.parametrize("written", EDGE_DELETIONS, ids=list(EDGE_DELETIONS))
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_a_deletion_at_the_origin_s_edge_is_called(
+    tmp_path: Path, options: dict, written: str
+) -> None:
+    """Its region stopped at the contig's end, where the reads' deletion is: no read
+    spanned it and the deleted positions came out unobserved (TASKS.md H9)."""
+    bases, cigar, deleted = EDGE_DELETIONS[written]
+    reads = [(START, cigar, bases)] * READS
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "e.bam", reads))
+    first, last = right_align_deletion(*deleted, R)
+    assert _deleted(profile) == sorted((p - 1) % LAST + 1 for p in range(first, last + 1))
 
 
 def test_reads_past_the_end_and_from_1_are_each_counted_once(tmp_path: Path) -> None:
@@ -231,3 +244,159 @@ def test_reads_past_the_end_and_from_1_are_each_counted_once(tmp_path: Path) -> 
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "m.bam", reads))
     first, _ = right_align_deletion(21, 22, R)
     assert profile.observations[first].depth == 6
+
+
+# --- insertion windows across the origin (TASKS.md H9) ---
+
+
+def test_reads_running_past_16569_show_no_insertion_after_it(tmp_path: Path) -> None:
+    """Anchor 16569's window runs on to 1: after the reads' bases past the end were
+    counted at 1 onwards, no read segment spanned it, so every BAM whose reads run past
+    the end (CircularMapper's) had an unknown insertion there."""
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "past.bam", _past_end_reads()))
+    assert [profile.inserted_bases(a) for a in (LAST - 1, LAST, 1, 2)] == ["", "", "", ""]
+
+
+def test_reads_starting_at_1_cannot_tell_an_insertion_after_1(tmp_path: Path) -> None:
+    """A G inserted after 1 may be written after 16568 (16569 and 1 are both G): a read
+    starting at 1 shows the same bases whether or not it is there. The window at anchor
+    1 stopped at 1, so such reads read it as none."""
+    reads = [(0, [(0, 60)], R[:60])] * READS
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "from1.bam", reads))
+    assert [profile.inserted_bases(a) for a in (1, 2, 3, 4)] == [None] * 4
+    assert profile.inserted_bases(10) == ""
+
+
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_reads_starting_at_1_cannot_tell_an_insertion_there_in_an_indel_region(
+    tmp_path: Path, options: dict
+) -> None:
+    """With 3 deleted, anchors 1-4 lie in its region, where the contig's start counted as
+    a read end: reads clipped at 1 read them as no insertion, while outside a region
+    they are unknown. The deletion is still read (but by the read-end filter, two bases
+    from the reads' start)."""
+    reads = [(0, [(0, 2), (2, 1), (0, 57)], R[:2] + R[3:60])] * 20
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "d3.bam", reads))
+    assert [profile.inserted_bases(a) for a in (1, 2, 3, 4)] == [None] * 4
+    assert _deleted(profile) == ([] if options else [3])
+
+
+# --- a region across the origin and one just after 1 (review of H9) ---
+
+# G inserted after 1 and A after 2 (read as GA after 1), by reads aligned past the end
+BESIDE = R[START:] + R[0] + "G" + R[1] + "A" + R[2:60]
+BESIDE_ACROSS = (START, [(0, 51), (1, 1), (0, 1), (1, 1), (0, 58)], BESIDE)
+# The same molecule read from 1 by a linear aligner: the inserted G clipped, the A after 2
+BESIDE_CLIPPED = (0, [(4, 1), (0, 2), (1, 1), (0, 57)], "G" + R[0:2] + "A" + R[2:59])
+
+
+@pytest.mark.parametrize(("reads", "min_depth"), [(1, 2), (2, 3), (3, 5)])
+def test_reads_past_the_end_vote_once_beside_the_origin(
+    tmp_path: Path, reads: int, min_depth: int
+) -> None:
+    """The region across the origin and the one after 1 were read apart, and the reads
+    past the end voted in both: 1.1GA was called from fewer reads than --min-depth."""
+    path = _manual(tmp_path / "b.bam", [BESIDE_ACROSS] * reads)
+    profile = BAMAdapter(min_depth=min_depth).extract_profile(path)
+    assert profile.inserted_bases(1) is None
+
+
+@pytest.mark.parametrize("clipped", [0, 6, 60])
+def test_reads_clipped_at_1_do_not_outvote_reads_past_the_end(tmp_path: Path, clipped: int) -> None:
+    """Reads clipped at 1 cannot tell the G inserted at the origin: with 60 of them,
+    the region after 1 read the insertion as A after 2 and none after 1."""
+    reads = [BESIDE_ACROSS] * READS + [BESIDE_CLIPPED] * clipped
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "b.bam", reads))
+    assert profile.insertions == {1: "GA"}
+
+
+def test_a_run_the_sample_lengthens_across_the_origin_widens_the_window(tmp_path: Path) -> None:
+    """With 16567G and 16568G, 16567-1 are four Gs: a G inserted after 1 may be written
+    after 16566, so reads starting at 16567 cannot tell it. The sample's window stopped at
+    1 and the rCRS window (from 16567) was kept."""
+    molecule = R[: LAST - 3] + "GG" + R[LAST - 1 :]
+    bases = molecule[LAST - 3 :] + molecule[:60]
+    reads = [(LAST - 3, [(0, len(bases))], bases)] * READS
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "g.bam", reads))
+    assert [profile.get_allele(p) for p in (LAST - 2, LAST - 1)] == ["G", "G"]
+    assert profile.inserted_bases(1) is None
+    assert profile.inserted_bases(10) == ""
+
+
+# --- the same on CircularMapper's elongated rCRS (before RealignSAMFile) ---
+
+ELONGATION = 500
+
+
+def _on_elongated(path: Path, reads: list[tuple[int, list[tuple[int, int]], str]]) -> str:
+    """Reads on a contig of rCRS and its first ELONGATION bases again (17,069 bp)."""
+    header = {
+        "HD": {"VN": "1.6", "SO": "coordinate"},
+        "SQ": [{"SN": "chrM", "LN": LAST + ELONGATION}],
+    }
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for k, (start, cigar, seq) in enumerate(sorted(reads)):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.query_sequence = f"r{k}", seq
+            read.reference_id, read.reference_start = 0, start
+            read.mapping_quality, read.cigartuples = 60, cigar
+            read.query_qualities = pysam.qualitystring_to_array("I" * len(seq))
+            out.write(read)
+    pysam.index(str(path))
+    return str(path)
+
+
+@pytest.mark.parametrize("written", EDGE_DELETIONS, ids=list(EDGE_DELETIONS))
+def test_a_deletion_at_the_origin_s_edge_is_called_on_the_elongated_rcrs(
+    tmp_path: Path, written: str
+) -> None:
+    bases, cigar, deleted = EDGE_DELETIONS[written]
+    profile = BAMAdapter().extract_profile(
+        _on_elongated(tmp_path / "e.bam", [(START, cigar, bases)] * READS)
+    )
+    first, last = right_align_deletion(*deleted, R)
+    assert _deleted(profile) == sorted((p - 1) % LAST + 1 for p in range(first, last + 1))
+
+
+@pytest.mark.parametrize("base", ["T", "G"])
+def test_an_insertion_between_16569_and_1_is_called_on_the_elongated_rcrs(
+    tmp_path: Path, base: str
+) -> None:
+    bases = R[START:] + base + R[:60]
+    reads = [(START, [(0, 50), (1, 1), (0, 60)], bases)] * READS
+    profile = BAMAdapter().extract_profile(_on_elongated(tmp_path / "e.bam", reads))
+    assert profile.insertions == dict([right_align_insertion(LAST, base, R)])
+
+
+def test_reads_on_the_elongated_rcrs_show_no_insertion_at_the_origin(tmp_path: Path) -> None:
+    profile = BAMAdapter().extract_profile(_on_elongated(tmp_path / "e.bam", _past_end_reads()))
+    assert [profile.inserted_bases(a) for a in (LAST - 1, LAST, 1, 2, 3, 4)] == [""] * 6
+
+
+def test_a_region_after_1_read_apart_from_the_one_across_the_origin_is_read_from_every_read(
+    tmp_path: Path,
+) -> None:
+    """A G between 16569 and 1 and 13-27d: the deletion's region was moved past 16569 to
+    be joined to the insertion's, read apart (too wide), and stayed there, so only the
+    4 reads past the end counted, not the 30 from 1."""
+    molecule = R[START:] + "G" + R[:12] + R[27:90]
+    across = [(START, [(0, 50), (1, 1), (0, 12), (2, 15), (0, 63)], molecule)] * 4
+    linear = [(0, [(0, 12), (2, 15), (0, 63)], R[:12] + R[27:90])] * 30
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "a.bam", across + linear))
+    assert {p: profile.observations[p].depth for p in (13, 20, 27, 28)} == dict.fromkeys(
+        (13, 20, 27, 28), 34
+    )
+    assert profile.insertions == {1: "G"}
+
+
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_an_insertion_reads_from_1_show_away_from_the_origin_is_called(
+    tmp_path: Path, options: dict
+) -> None:
+    """T after 4 (GATC T ACAG) cannot be written across the origin: reads from 1 tell
+    it. Making every anchor 1-4 in such a region unknown lost it."""
+    molecule = R[:4] + "T" + R[4:80]
+    reads = [(0, [(0, 4), (1, 1), (0, 76)], molecule)] * 30
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "t.bam", reads))
+    assert profile.insertions == {4: "T"}
+    assert [profile.inserted_bases(a) for a in (1, 2, 3)] == [None] * 3

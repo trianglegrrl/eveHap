@@ -205,10 +205,11 @@ def inserted_bases(pos: int, ref: str, allele: str) -> Optional[Tuple[int, str]]
     After dropping VCF padding (``trim_alleles``), the ALT bases beyond REF's length are
     read as inserted after the last REF base, then moved to their 3'-most anchor in rCRS.
     """
-    trimmed = inserted_after(*trim_alleles(pos, ref, allele))
+    reference = rcrs_sequence()
+    trimmed = inserted_after(*trim_alleles(pos, ref, allele), len(reference))
     if trimmed is None:
         return None
-    return right_align_insertion(*trimmed, rcrs_sequence())
+    return right_align_insertion(*trimmed, reference)
 
 
 def heteroplasmic_observation(

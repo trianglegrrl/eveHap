@@ -35,6 +35,7 @@ from evehap.adapters.bam_indels import (
     ReadFilters,
     call_insertions,
     count_indel_regions,
+    origin_insertions,
 )
 from evehap.adapters.bam_insertion_evidence import unspanned_anchors
 from evehap.adapters.base import InputAdapter
@@ -613,11 +614,15 @@ class BAMAdapter(InputAdapter):
             profile.add_observation(obs)
         profile.observes_insertions = True
         inserted, unknown = call_insertions(indels, self.min_depth, self.min_major_fraction)
+        inserted, at_origin = origin_insertions(inserted, indels.origin_anchors)
+        unknown = unknown | at_origin
         for anchor, inserted_bases in inserted.items():
             profile.add_insertion(anchor, inserted_bases)
-        in_regions = {p for low, high in indels.regions for p in range(low, high + 1)}
-        anchors = sorted(profile.covered_positions - in_regions)
         rcrs = rcrs_sequence()
+        in_regions = {  # one across the origin ends past 16569
+            (p - 1) % len(rcrs) + 1 for low, high in indels.regions for p in range(low, high + 1)
+        }
+        anchors = sorted(profile.covered_positions - in_regions)
         changed = {
             p: o.major_allele
             for p, o in profile.observations.items()
@@ -626,7 +631,7 @@ class BAMAdapter(InputAdapter):
         profile.unknown_insertions = (
             profile.unknown_insertions
             | unknown
-            | unspanned_anchors(indels.segments, anchors, self.min_depth, changed)
+            | unspanned_anchors(indels.segments, anchors, self.min_depth, changed, indels.across)
         )
 
     def _observation(self, pos_0based: int, site: Sequence[int]) -> AlleleObservation:
