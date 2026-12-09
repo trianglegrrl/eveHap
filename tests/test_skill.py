@@ -31,6 +31,7 @@ import pytest
 from click.testing import CliRunner, Result
 
 import evehap
+from evehap import skill_install
 from evehap.cli import main
 from evehap.output.result import QC_WARNINGS, TSV_COLUMNS
 from tests.truth.haplotype import haplotype
@@ -397,7 +398,8 @@ def test_package_data_names_every_skill_file() -> None:
 
 def install(home: Path, *args: str) -> Result:
     """Run ``evehap install-skill`` with ``home`` as the home directory."""
-    return CliRunner().invoke(main, ["install-skill", *args], env={"HOME": str(home)})
+    env = {"HOME": str(home), "USERPROFILE": str(home)}  # Path.home() on Windows reads the second
+    return CliRunner().invoke(main, ["install-skill", *args], env=env)
 
 
 def tree(root: Path) -> dict[str, bytes]:
@@ -490,3 +492,74 @@ def test_install_skill_error_is_one_line(tmp_path: Path) -> None:
     result = install(tmp_path, "--dest", str(dest))
     assert result.stderr.startswith("Error: ")
     assert result.stderr.count("\n") == 1
+
+
+@pytest.mark.parametrize("dest", [".", ""])
+def test_install_skill_replaces_the_current_directory_safely(
+    dest: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``--dest .`` names the directory by its parent: the copy is staged beside it, not
+    inside it, so --force leaves a whole new skill there."""
+    target = tmp_path / "evehap"
+    old_skill(target)
+    monkeypatch.chdir(target)
+    result = install(tmp_path, "--dest", dest, "--force")
+    assert result.exit_code == 0, result.output
+    assert tree(target) == tree(SKILL)
+
+
+def test_install_skill_refuses_a_symlink_and_leaves_its_target(tmp_path: Path) -> None:
+    real = tmp_path / "real"
+    old_skill(real)
+    link = tmp_path / "evehap"
+    link.symlink_to(real, target_is_directory=True)
+    result = install(tmp_path, "--dest", str(link), "--force")
+    assert result.exit_code == 1
+    assert "symbolic link" in result.stderr
+    assert sorted(tree(real)) == ["SKILL.md", "stale.md"]
+
+
+def test_install_skill_keeps_the_old_copy_when_the_copy_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: object) -> int:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(skill_install, "_copy_tree", fail)
+    dest = tmp_path / "evehap"
+    old_skill(dest)
+    result = install(tmp_path, "--dest", str(dest), "--force")
+    assert result.exit_code == 1
+    assert sorted(tree(dest)) == ["SKILL.md", "stale.md"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["evehap"]  # no staging left
+
+
+def test_install_skill_restores_the_old_copy_when_the_swap_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old copy is moved aside before the new one moves in; if that fails, the old
+    copy is moved back."""
+    real_rename = Path.rename
+
+    def rename(self: Path, target: Path) -> Path:
+        if Path(target).name == "evehap" and self.name == "skill":
+            raise OSError("rename failed")
+        return real_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", rename)
+    dest = tmp_path / "evehap"
+    old_skill(dest)
+    result = install(tmp_path, "--dest", str(dest), "--force")
+    assert result.exit_code == 1
+    assert sorted(tree(dest)) == ["SKILL.md", "stale.md"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["evehap"]
+
+
+def test_install_skill_refuses_a_dest_under_a_file_plainly(tmp_path: Path) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    result = install(tmp_path, "--dest", str(blocker / "evehap"))
+    assert result.exit_code == 1
+    assert "is not a directory" in result.stderr
+    assert "Errno" not in result.stderr and "'" not in result.stderr
+    assert blocker.read_text(encoding="utf-8") == "x"

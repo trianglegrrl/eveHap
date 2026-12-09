@@ -26,10 +26,11 @@ Installed the eveHap 1.0.0 skill (9 files) to <your home>/.claude/skills/evehap
 ```
 
 It fills a missing or empty directory. It refuses, with one `Error: ...` line on stderr and
-exit code 1, when `--dest` is a file or a symbolic link, holds anything other than an
-eveHap skill (even with `--force`), or holds an eveHap skill and `--force` is not given.
-The new copy is written beside `--dest` first, so a copy that fails leaves the old one in
-place. Exit code 2 on a usage error.
+exit code 1, when `--dest` is a file, a symbolic link, the root directory or below a
+file; holds anything other than an eveHap skill (even with `--force`); or holds an eveHap
+skill and `--force` is not given. The new copy is written beside `--dest` first; the old
+one is moved aside, the new one moved in, and only then the old one deleted, so a copy or
+move that fails leaves the old skill in place. Exit code 2 on a usage error.
 
 ## Examples
 
