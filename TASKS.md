@@ -1649,7 +1649,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
      `doi` from C5); `pipelines/nextflow/nextflow.config` (**both** `evehap_version` in `params` and `manifest.version`); `pipelines/snakemake/envs/evehap.yaml` (the conda pin).
      `tests/test_packaging.py` and `tests/test_pipelines.py` fail if any of these disagree with `__version__`; also check by grep for `dev0`.
   2. Run `release.yml` once by `workflow_dispatch` (builds, runs the wheel smoke test, does not publish).
-  3. **Owner, a GitHub setting, not done:** add required reviewers to the `pypi` environment (Settings, Environments), so a tag cannot publish without a human approving.
+  3. **Owner, a GitHub setting, done 2026-12-09:** the `pypi` environment requires trianglegrrl's approval and deploys from `v*` tags only (checked with `gh api`).
   4. Tag `v1.0.0` on a commit that is on `main` (the workflow refuses any other), push the tag; approve the `pypi` deployment.
   5. After PyPI has it: fill `packaging/bioconda/meta.yaml` (`version`, sdist `sha256`) and submit it (owner's go-ahead); once bioconda builds, pass its biocontainer as `--container`.
 - [ ] **L8** CHANGELOG _(handoff)_
