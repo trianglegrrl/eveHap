@@ -8,7 +8,7 @@ All notable changes to eveHap are written here. The format follows
 ### Added
 
 - BAM/CRAM: `SAMPLE_NAME_IS_FILE_NAME` warns when the read groups' sample name (`SM`) is a file name
-  (it ends in .fastq, .fq, .fastq.gz, .fq.gz, .bam, .sam or .cram, in any case). `sample_id` stays the
+  (it ends, in any case, in .fastq or .fq, alone or with .gz, .bz2 or .zst, or in .bam, .sam or .cram). `sample_id` stays the
   name the file gives.
 - An agent skill for Claude Code and other agents, shipped in the package (`evehap/skill/`, linked
   as `skills/evehap`): which command answers which question, every option with its default, how

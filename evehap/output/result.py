@@ -78,10 +78,10 @@ QC_WARNINGS = {
         "together as one, named after the file"
     ),
     "SAMPLE_NAME_IS_FILE_NAME": (
-        "The BAM/CRAM read groups' sample name (SM) is a file name: it ends in .fastq, .fq, "
-        ".fastq.gz, .fq.gz, .bam, .sam or .cram. sample_id is that name, as the file gives "
-        "it; to report the sample, set SM in the read groups (samtools addreplacerg) and "
-        "classify again, or rename sample_id in the output"
+        "The BAM/CRAM read groups' sample name (SM) is a file name: it ends, in any case, "
+        "in .fastq or .fq (alone or with .gz, .bz2 or .zst), .bam, .sam or .cram. sample_id "
+        "is that name, as the file gives it; to report the sample, set SM in the read groups "
+        "(samtools addreplacerg) and classify again, or rename sample_id in the output"
     ),
     "ARRAY_SKIPPED_ROWS": (
         "Array rows on the mtDNA chromosome whose position is not a number or lies outside "

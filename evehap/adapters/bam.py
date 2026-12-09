@@ -82,7 +82,12 @@ POOLED_SAMPLES = "POOLED_SAMPLES"
 SAMPLE_NAME_IS_FILE_NAME = "SAMPLE_NAME_IS_FILE_NAME"
 #: Endings (any case) that make a read-group sample name a file name: a FASTQ or an
 #: alignment file, as 27 of 100 AADR BAMs name theirs (AL_JK_2067_S0_L005_R1_001.fastq)
-FILE_NAME_SUFFIXES = (".fastq", ".fq", ".fastq.gz", ".fq.gz", ".bam", ".sam", ".cram")
+FILE_NAME_SUFFIXES = (
+    *(f".{fastq}{packed}" for fastq in ("fastq", "fq") for packed in ("", ".gz", ".bz2", ".zst")),
+    ".bam",
+    ".sam",
+    ".cram",
+)
 #: Suffixes dropped from a file name to give the sample ID
 SAMPLE_SUFFIXES = (".chrM", ".MT", ".chrMT", ".mito")
 #: Base and mapping quality the adaptive-quality coverage estimate counts reads at
