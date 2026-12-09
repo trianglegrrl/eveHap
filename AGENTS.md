@@ -1,0 +1,112 @@
+# eveHap: instructions for agents
+
+eveHap calls mtDNA haplogroups from BAM/CRAM, VCF, FASTA, HSD and microarray files. A wrong
+call that looks right is the worst outcome, so prove what every change does to calls.
+`tests/test_agent_instructions.py` checks that each path and command here exists.
+
+## Setup and tests
+
+Python 3.11 or newer. Run from the repository root with `PYTHONPATH=.`.
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+
+# Fast tier, as CI runs it; run before every commit (2 workers on a shared laptop)
+PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n 2 --dist loadfile \
+  -m "not integration and not simulation and not slow"
+
+# Whole suite but integration and simulation, as CI's sharded job
+PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n auto --dist loadfile
+
+# Simulation (80,000 samples, about 50 minutes on 20 workers) and integration (needs data/)
+PYTHONPATH=. python -m pytest tests -m simulation
+PYTHONPATH=. python -m pytest -o addopts="" tests/test_integration
+PYTHONPATH=. python -m pytest tests -m integration
+
+# Lint, as CI; lines at most 100 characters
+ruff check evehap/ tests/ .github/scripts/
+black --check evehap/ tests/ .github/scripts/
+mypy evehap/ --ignore-missing-imports
+```
+
+A `-m` on the command line replaces the one in `pytest.ini`, so pass the full expression.
+Run the simulation, many-worker runs and validation on a large machine, not a laptop.
+
+Tests that `tests/durations.json` records at a second or more are marked `slow`
+(`tests/slow_tests.py`). Mark a new test `@pytest.mark.slow` by hand only if it must be slow
+before it has a time. After adding slow tests, refresh the file on a 4-core machine:
+
+```bash
+PYTHONPATH=. python -m pytest -p no:randomly --store-durations --durations-path tests/durations.json
+```
+
+## Rules
+
+- Write the failing test first and see it fail for the expected reason.
+- Commit one task at a time, named by its `TASKS.md` id, with a conventional message.
+- Assert one expectation per assertion.
+- Take expected values from an independent source: the tree, Haplogrep 3, a published call or a
+  hand-worked example.
+- A task is done when it works from the CLI on real data; say which data.
+- Log user-visible changes in `CHANGELOG.md` under `## [Unreleased]`. Changes that move calls
+  go under `### Results change`, with the number moved.
+- Tick the task in `TASKS.md` with a `_Done (branch, date):_` note. Read its decision blocks
+  before changing behaviour.
+- Ask the owner before every outward step: push, merge, tag, publish, open a pull request.
+
+## Proving calls changed or not
+
+Compare base and branch row by row on every field but provenance, and state the counts
+("80,000 calls, 0 differ"). A change meant to move calls lists every call that moved.
+
+- Truth simulation, `tests/truth/`: results in `tests/truth/simulation/results/table.txt` and
+  `tests/truth/simulation/results/calls.tsv.gz`; a slice runs in the fast tier
+  (`tests/test_truth/test_simulation_fast.py`).
+- Real data, `validation/`: `validation/run_validation.py` runs and scores, `validation/rescore.py`
+  re-scores, `validation/results/rerun.sh` re-runs every set. Agreement with another tool is
+  concordance, not accuracy.
+
+```bash
+PYTHONPATH=. python -m tests.truth.simulation --workers 20 --commit $(git rev-parse HEAD)
+```
+
+## Data
+
+- Commit no one's genotypes and put none on shared machines. The one exception is the small
+  public 1000 Genomes golden set (decided 2026-12-09, `TASKS.md`).
+- Use AADR v66.p1 or later; it withdrew 161 genomes. `tests/test_withdrawn_data.py` fails if
+  a tracked file names one (`validation/aadr_withdrawn.py`).
+- Record the source URL and checksum of every download, as `validation/fetch.sh` does in
+  `validation/results/aadr/MANIFEST.tsv`.
+
+## Releasing
+
+Each outward step needs the owner's go-ahead.
+
+1. Bump the version in every file listed below.
+2. In `CHANGELOG.md`, date the `## [Unreleased]` section as `## [X.Y.Z] - YYYY-MM-DD`, add an
+   empty `## [Unreleased]` above it and move the compare links on. Set `date-released` in
+   `CITATION.cff` to the same date.
+3. Merge to `main` with CI green, then push the tag `vX.Y.Z`. `.github/workflows/release.yml`
+   checks, builds and publishes to PyPI once the owner approves the `pypi` environment.
+4. Update Bioconda (`packaging/bioconda/`); Zenodo archives the GitHub release.
+
+### Files that carry the version
+
+- `evehap/__init__.py` (`__version__`; pyproject.toml reads it from here)
+- `CITATION.cff`
+- `pipelines/nextflow/nextflow.config`
+- `pipelines/snakemake/envs/evehap.yaml`
+- `evehap/skill/SKILL.md`
+- `evehap/skill/commands/install-skill.md`
+- `evehap/skill/commands/version.md`
+- `evehap/skill/python-api.md`
+- `README.md` (the Bioconda line and the example output)
+
+## Layout
+
+`evehap/` is the package (`evehap/cli.py`, `evehap/adapters/`, `evehap/core/`,
+`evehap/output/`, `evehap/data/`, and the agent skill `evehap/skill/`). `tests/fixtures/` holds
+small public inputs, `validation/` the real-data harness, `pipelines/` Nextflow and Snakemake.
+`TASKS.md` holds the tasks and the owner's decisions; `SPEC.md` is historical.

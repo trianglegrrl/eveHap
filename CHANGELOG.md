@@ -5,6 +5,28 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A withdrawn-data guard (TASKS.md M8). AADR v66.p1 withdrew the 161 present-day genomes of
+  Jacobs et al. 2019 that v62.0 and v66.0 held. `validation/aadr_withdrawn_v66p1.json` lists them
+  as SHA-256 hashes only; `tests/test_withdrawn_data.py` fails if any tracked file or path names
+  one (also inside a file name such as `ID.DG.bam` or `ID_mt.fa`), or points at a v62.0 or v66.0
+  file, and checks that the AADR validation read v66.p1. The AADR selection script
+  (`validation/results/aadr/aadr_select.py`) refuses an annotation older than v66.p1 and drops a
+  withdrawn individual. No call changes.
+- Project instructions for agents (TASKS.md M9): `AGENTS.md` (setup, the test tiers, lint, the
+  working rules, how a change in calls is proven, data rules, release steps), imported by
+  `CLAUDE.md`. `tests/test_agent_instructions.py` checks that every path and command it names
+  exists and that its list of files carrying the version is the list that does.
+- `DEVIATIONS.md`: every place where eveHap's call can differ from Haplogrep 3's by design (14
+  entries), each with what differs, why, and the tests that pin it. A test checks that every cited
+  test exists. The Haplogrep 3 rerun behind D5 (back mutations) is in
+  `validation/results/1kg-phase3/rsrs-same-letter/`.
+- Golden tests against Haplogrep 3: 129 public 1000 Genomes phase 3 sequences, bundled in
+  `tests/fixtures/golden/`, are classified on both trees and compared with Haplogrep 3.3.2's calls.
+  Exact agreement must stay at or above 110 (rcrs) and 70 (rsrs) of 129, and every disagreement
+  must be one listed, with its `DEVIATIONS.md` entry. The set is weighted towards disagreements.
+
 ### Changed
 
 - VCF: a genotype of two base alleles with no allele depths or allele fractions eveHap can read

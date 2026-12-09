@@ -191,8 +191,9 @@ update bioconda.
 
 Made by the owner on 2026-12-09, after 1.1.0 was tagged:
 
-- **1.2.0 is gated on every open task:** trust (M3, M4, M5), features (H1, H3, H7), cleanup (E4-E7,
-  F2, I1-I5, I9, I13, K4-K6), agents and errors (M7, M8, M9), and G15 (found in M5's review).
+- **1.2.0 is gated on every open task but H2 (the likelihood posterior):** trust (M3, M4, M5),
+  features (H1, H3, H7), cleanup (E4-E7, F2, I1-I5, I9, I13, K4-K6), agents and errors (M7, M8,
+  M9), and G15 (found in M5's review).
 - **M4's golden set bundles a small subset of the public 1000 Genomes mt FASTA** (about 100-200
   records, with source URL and checksum) in the repository, so CI runs it offline. This is an exception
   to the rule that no person's genotypes are committed, for open, consented 1000 Genomes data only.
@@ -2115,14 +2116,36 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   without the file. README.md's copies of `classify --help` and `download --help` need refreshing.
   _Progress (lead, 2026-12-09):_ both lanes reviewed and merged into 1.1-work (7f6ffda, 91e9ff2). The README's copies
   of `classify`, `download` and `damage --help` are now the program's own output, held by a test (79f7b04).
-- [ ] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
+- [x] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
   Each place eveHap's call can differ from Haplogrep 3's by design (back-off to the supported ancestor, `NA`,
   hotspot-only support never `high`, root shown only when seen, damage filtering, the A33 VCF rule) gets an
   entry: what differs, why, and the test that pins it. A disagreement in validation is explained there or is a
   bug (popmix's loop: failing test, least code, ask the oracle, fix or record).
-- [ ] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
+  _Done (b-golden, 2026-12-09):_ `DEVIATIONS.md`, D1-D14, linked from the README;
+  `tests/test_deviations.py` checks the numbering, the three parts of each entry and that each of
+  the 57 cited tests exists. Found on the C3 data and added: back mutations replayed to states (D5;
+  Haplogrep 3 keeps `182T` expected under `182C!` on rsrs, so 68 of the 211 rsrs disagreements agree
+  once the tree is rewritten in its same-letter form, shown by a Haplogrep 3.3.2 rerun on the VM,
+  committed in `validation/results/1kg-phase3/rsrs-same-letter/` and checked by
+  `tests/test_same_letter_rerun.py`), rsrs scored on differences from rCRS (D6), tree polys with no
+  definite state unscored (D7), indel placement (D8), FILTER (D10), and after review mixed and
+  ambiguous sites (D14; Haplogrep 3's side read from haplogrep-core 3.0.1's source, not tested).
+- [x] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
   A small bundled set of real sequences (1000 Genomes FASTA, public) with Haplogrep 3's calls and an
   agreement floor per tree, run in CI, so the C3 result cannot regress unseen between validation runs.
+  _Done (b-golden, 2026-12-09):_ `tests/test_golden_haplogrep3.py` classifies 129 records of the
+  public 1000 Genomes phase 3 chrMT FASTA (`tests/fixtures/golden/`, 103 KB gzip; source URL and
+  sha256 in its MANIFEST and README; built by `scripts/build_golden_set.py` from the committed C3
+  results: 2 + n/100 per macro-haplogroup, 10 back-offs per tree, one of each other kind of
+  disagreement) on both trees against Haplogrep 3.3.2's committed calls. Exact: rcrs 110 of 129,
+  rsrs 70 of 129 (the set is weighted towards disagreements). Each of the 78 disagreements is listed
+  in `explained.tsv` with its eveHap call and a DEVIATIONS.md entry (rcrs: D1 18, D7 1; rsrs: D5 43,
+  D1 10, D6 6); a new or changed disagreement fails, and so does a listed one that now agrees. The
+  six D6 rows (five not backed off; HG01515 backs off from another best-scoring node) are
+  attributed from Haplogrep 3's extended report, not shown by a rerun as D5's are.
+  The two classifying tests take about 30 s each and are marked `slow`; record them in
+  `tests/durations.json` at the next refresh on a GitHub-sized runner. Every eveHap call on the
+  2,534 records, both trees, is unchanged from C3's b9cabb9 at 59bfd1f (VM run).
 - [x] **M5** Invariance checks _(popmix)_  
   The output does not change with sample order in a multi-sample file, input file order on the command line,
   file and sample names, or worker count; one sample written as FASTA, VCF and HSD gets one call (as far as each
@@ -2181,13 +2204,23 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
 - [ ] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
-- [ ] **M8** Withdrawn-data guard _(popmix O6)_  
+- [x] **M8** Withdrawn-data guard _(popmix O6)_  
   The AADR validation uses v66.p1; a test fails if any individual withdrawn in a `.p1` release appears in the
   repository.
-- [ ] **M9** Project instructions for agents _(popmix CLAUDE.md)_  
+  _Done (b-agents, 2026-12-09):_ popmix's hash list (O6, e42abce: 161 JacobsCell2019 individuals, 27
+  populations, 376 SHA-256 hashes, no names) is `validation/aadr_withdrawn_v66p1.json`, with its generator in
+  `validation/aadr_withdrawn.py`. `tests/test_withdrawn_data.py` scans every tracked file's tokens (none found),
+  forbids paths into v62.0 and v66.0 and checks MANIFEST.tsv names v66.p1; `aadr_select.py` refuses an annotation
+  before v66.p1 and drops withdrawn rows. Not regenerated here: the v62.0 annotation is on the VM only.
+- [x] **M9** Project instructions for agents _(popmix CLAUDE.md)_  
   A `CLAUDE.md` (and `AGENTS.md`) with the working rules this review settled on: failing test first, done means
   reachable from the CLI and run on real data, one expectation per assertion, ask an independent oracle, no
   private data on the VM or in the repo, human approval for every outward step.
+  _Done (b-agents, 2026-12-09):_ `AGENTS.md` is canonical; `CLAUDE.md` imports it (`@AGENTS.md`). It holds
+  those rules plus setup, the four test tiers and the durations refresh, lint, row-by-row proof against the
+  simulation and validation, the data rules (the 1000 Genomes golden-set exception, M8's guard) and the
+  release steps. `tests/test_agent_instructions.py` checks its paths, `python -m` modules and pytest markers
+  exist, and that its "Files that carry the version" list equals the tracked files holding `__version__`.
 - [x] **M10** Weak assertions _(popmix)_  
   Find and split `assert a or b` and similar assertions that pass when either half does (with K2).
   _Progress (b-tests, 2026-12-09):_ done. 11 `assert a or b` became one expectation each (26631ae; four more went with the K2 rewrites); 63 tuple-packed

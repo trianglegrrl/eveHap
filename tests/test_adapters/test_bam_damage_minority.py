@@ -132,6 +132,14 @@ def test_the_majority_is_the_sites_not_rcrs(tmp_path: Path) -> None:
     assert _site(_profile(path, DOUBLE_STRANDED), C_SITE) == ("T", MINOR)
 
 
+def test_a_minority_just_short_of_a_tie_is_dropped_too(tmp_path: Path) -> None:
+    """No cap on the share dropped (TASKS.md I14, owner decision 2026-12-09): 11 C and 9 T,
+    which could be real heteroplasmy, call C on the 11 (DEVIATIONS.md D13)."""
+    minority = [(C_SITE, "T", bool(k % 2)) for k in range(9)]
+    path = _write(tmp_path / "h.bam", minority, major=11)
+    assert _site(_profile(path, DOUBLE_STRANDED), C_SITE) == ("C", 11)
+
+
 def test_a_tie_drops_nothing(tmp_path: Path) -> None:
     """With no majority there is no damage-type change to drop: 8 C and 8 T stay a mix."""
     path = _write(tmp_path / "e.bam", [(C_SITE, "T", bool(k % 2)) for k in range(MAJOR)])

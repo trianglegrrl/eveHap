@@ -71,8 +71,6 @@ Thumbs.db
 *.tar.gz
 .cursor/
 
-# Claude Code
-CLAUDE.md
 # oh-my-claudecode agent state (session logs; never commit)
 .omc/
 

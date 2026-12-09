@@ -11,7 +11,8 @@ call the data support.
 
 - Inputs: BAM, CRAM, VCF, FASTA, HSD, and consumer genotyping exports (23andMe, AncestryDNA).
 - Scoring: Kulczynski, as in Haplogrep 3. When the data are incomplete, the call backs off to the
-  deepest ancestor the data support, or is `NA`.
+  deepest ancestor the data support, or is `NA`. Every place where a call can differ from
+  Haplogrep 3's by design is listed, with its reason and tests, in [DEVIATIONS.md](DEVIATIONS.md).
 - Offline: the `rcrs` and `rsrs` trees and the rCRS and RSRS sequences are bundled. Nothing is downloaded
   unless you run `evehap download`, and a downloaded file is always given by its path.
 - The mitoLeaf tree is an optional download (`evehap download`).
