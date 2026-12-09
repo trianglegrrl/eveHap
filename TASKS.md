@@ -1358,6 +1358,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   full, `info` `.1f`. Before/after on 316 CLI runs: only coverage/depth digits changed; no haplogroup,
   label, warning, stderr or exit code.
 
+- [ ] **G14** Text output and `info` call every VCF's coverage "unknown (variant-only VCF)" _(m1-skill, 2026-12-09)_  
+  `UNKNOWN_COVERAGE_TEXT` in `output/result.py` labels every VCF so, an all-sites VCF and a gVCF included;
+  eveHap never measures a VCF's coverage (`vcf.py` sets `coverage_is_measured = False`). Say "unknown (not
+  measured for VCF)", or measure it for all-sites VCF and gVCF with H1. A misleading label: 1.1.0 gate.
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
@@ -1448,6 +1452,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Also unreachable after A7/A19/A20: `BAMAdapter(filter_read_ends, read_end_length, adaptive_quality)`,
   `DamageStats` on `HaplogroupResult.damage_stats` (never set), `DamageFilter.min_damage_rate`, and
   `Phylotree.hotspots` / `is_hotspot` (positions; `hotspot_polys` replaces them).
+  _Progress (b-core):_ `PhyloNode.distance_to` (wrong through any non-root ancestor, no caller) is
+  deleted (22df886, I11).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.
@@ -1460,15 +1466,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
+- [x] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
   `profile.source_format == VCF_FORMAT` picks `NO_CALLED_RECORDS` over `NO_DATA`; the property that
   matters is `not profile.coverage_is_measured`.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I7** `copy_with` shares `AlleleObservation` objects between the copy and the original _(a-damage2; by reading)_  
+  _Progress (b-core):_ the rule is `coverage_is_measured` and `VCF_FORMAT` is gone (1efa231). No adapter
+  reached a wrong warning (only the VCF adapter leaves coverage unmeasured, and it names its format
+  "VCF"); a profile built in Python did: `source_format="vcf"` with unmeasured coverage got NO_DATA, and
+  "VCF" with measured coverage got NO_CALLED_RECORDS (`tests/test_core/test_no_data_warning.py`, 3 of 6
+  failed before). No call changed.
+- [x] **I7** `copy_with` shares `AlleleObservation` objects between the copy and the original _(a-damage2; by reading)_  
   `profile.py` `copy_with` copies each container shallowly; the observations (mutable dataclasses with
   an `alleles` dict) are the same objects in both profiles, while the docstring says changing the copy
   leaves the original as it was. Nothing mutates them today. Fix: freeze `AlleleObservation`, or say so.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-core):_ `AlleleObservation` is a frozen dataclass and its `alleles` a read-only copy
+  (`MappingProxyType`) of those given (d85667e); the adapters already used `dataclasses.replace`. Four
+  tests in `test_profile.py` failed before (changing the copy's allele or field, the original's alleles
+  after, the caller's dict after). Building 16,569 observations costs about 6 ms more. No call changed.
 - [x] **I8** `cli.py` is over 800 lines _(a-adapter)_  
   914 lines after the damage report moved to `output/damage_report.py`; `classify` and the download
   helpers could move out the same way.
@@ -1503,12 +1518,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   runs byte-identical, and every field of 24,000 review-c/review-g samples x 2 trees unchanged.
   Left: `inputs.warn_on_library_mismatch` still appends LIBRARY_MISMATCH to the result it is given; the
   pruning function is 85 lines, moved as it was.
-- [ ] **I11** `PhyloNode.distance_to` counts every distance through the root _(a-valid14; checked)_  
+- [x] **I11** `PhyloNode.distance_to` counts every distance through the root _(a-valid14; checked)_  
   `evehap/core/phylotree.py:125-154` walks the other node's path from the root and stops at the first
   node it shares with this one, which is always the root: siblings b and c under a, under the root, are
   4 apart instead of 2. The tests (`tests/test_core/test_phylotree.py:115-136`) use only the root's
   children, where the answer is right. Nothing in `evehap/` calls it and the validation scorer does not
   use it. Fix the walk (the deepest shared node) or delete it with I2.
+  _Progress (b-core):_ deleted with its three tests and SPEC.md entry (22df886); grep finds no caller in
+  `evehap/`, `validation/` or the test helpers. Noted under I2. No call changed.
 - [ ] **I12** Code the CLI never reaches _(a-docs26; checked by review-docs26)_  
   Pruned scoring (`core/pruning.py`: `EXCELLENT_SCORE`, `MIN_SCORED_BEFORE_STOP`, `min_score=0.15`) runs
   only with `use_pruning=True`, and `classifier.py:188` passes False. `ADAPTIVE_THRESHOLDS` and
@@ -1761,6 +1778,8 @@ task that is a defect, and every bug the M2 fact-check finds:
 - options and code that do nothing: H5 (`--top-n` and unreachable adapter options), I12 (code the CLI never
   reaches);
 - latent defects: I6 (VCF told by its format string), I7 (`copy_with` shares observations);
+- misleading output: G14 (every VCF's coverage labelled "variant-only"), and `--reference` taking a non-rCRS
+  FASTA without a word (noted under M6);
 - `evehap download`: E2's remainder (pinning and checksums);
 - gzipped FASTA: H8 (the owner's requirement);
 - FASTA cost: F3 and F1 (B5's remainder), each proved to change no call on the 70,400-sample simulation and
@@ -1777,7 +1796,7 @@ as unobserved) stay open for the owner.
 From the owner's post on building popmix (https://xbio.ca/posts/building-popmix-ai-first) and the popmix
 repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest are the 1.1.0 backlog.
 
-- [ ] **M1** An agent skill for eveHap, kept true by tests _(owner, 2026-12-09)_  
+- [x] **M1** An agent skill for eveHap, kept true by tests _(owner, 2026-12-09)_  
   As popmix's: the skill is package data (`evehap/skill/`: `SKILL.md`, which command answers which question,
   plus one file per CLI command and `python-api.md`), `skills/evehap` links it, and `evehap install-skill
   [--dest] [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when the skill and the program drift:
@@ -1785,11 +1804,44 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   marked as run execute in the suite; `SKILL.md` states the installed version; `python-api.md` covers
   `evehap.__all__`. Written with the superpowers writing-skills skill. Model: popmix N1-N4, L8,
   `tests/python/test_skill.py`, `test_skill_api.py`.
-- [ ] **M2** Documentation fact-checked against the code and revised for clarity _(owner, 2026-12-09)_  
+  _Progress (m1-skill):_ the skill is `evehap/skill/` (SKILL.md, `commands/` for classify, damage,
+  download, info, install-skill and version, `python-api.md`), package data in pyproject and linked as
+  `skills/evehap` (c6891bc); `evehap install-skill [--dest] [--force]` (d3c6891); two doc gaps a
+  retrieval test found (9b77df1); README "Agent skill" section and CHANGELOG entry (9b7b1e6).
+  tests/test_skill.py and tests/test_skill_api.py enforce every check above, plus every warning code
+  and output column named in classify.md; the six example tests over a second are in
+  tests/durations.json (timed on a Mac, not a GitHub runner).
+  Review fixes: SKILL.md made a router and pitfalls, detail moved to classify.md and example-data.md
+  (47e3dfa); gzipped FASTA said refused, every listed extension read in tests/test_skill_facts.py
+  (9b498da; H8 will flip that row to "read"); install-skill staged beside an absolute target, the old
+  copy moved aside and restored on failure (559a747); a VCF's FORMAT DP depth (afbfcdd) and its always
+  unknown coverage (8fbdd68); gVCF reference blocks count as called records (7105344); SampleProfile,
+  the damage_filter keyword and LIBRARY_MISMATCH in python-api.md, whose example now checks itself
+  against the CLI (d52c146); numbers pinned to constants (3eba28d); reader-filled defaults checked
+  (8719de6); versions and sample outputs checked (dabd556); warnings, columns, JSON fields and choices
+  checked both ways (0352e7b); four wording fixes and a foreign-flag test (3c9880f); README link
+  (6fedafa). Reviewed; merged into 1.1-work.
+- [x] **M2** Documentation fact-checked against the code and revised for clarity _(owner, 2026-12-09)_  
   Every claim in README.md, pipelines/README.md and validation/results/*/README.md, every `--help` text and
   every error message checked against the code; each wrong one fixed (a doc that describes a bug is a failing
   test first), then the prose revised with the writing-clearly-and-concisely skill. SPEC.md stays historical;
   released CHANGELOG entries stay as published.
+  _Progress (m2-readme):_ README.md fact-checked: 92 groups of claims against the code, tests, results files
+  and runs on the fixtures; 13 wrong or imprecise, corrected (32e16e5), among them the Testing section's
+  `-m "not slow"`, which replaces pytest.ini's `-m` and runs the simulation tier, and the mitoLeaf link, which
+  was not the pinned commit. The TSV example and the fast-test command are now pinned by tests. One code bug:
+  classify's stderr counted the loader's top node as a haplogroup (6381 for 6,380), fixed with a test
+  (1c53c86). Clarity revision a7ef421. pipelines/README.md, validation READMEs, `--help` and error messages
+  are other lanes.
+  _Progress (m2-docs):_ pipelines/README.md, validation/results/*/README.md, rerun.sh, every `--help`
+  and every CLI error message checked (README.md is another branch's). Wrong and fixed: 12 validation
+  claims (446f08c, 48c75c3, 3a7cf6c), 13 pipelines claims (271635f), help text that click
+  rewrapped (fbe02de) and 6 help claims (0f3e13d), 4 error messages that said nothing useful or
+  blamed the network (2b2889f); clarity 714aa28; review fixes fab6312, 57900e0, 8777f85. Left for M7: the `--method traversal`
+  error cites TASKS.md A5; VCFAdapter/HSDAdapter.extract_profile (Python API only) say "Available: [...]..."
+  without the file. README.md's copies of `classify --help` and `download --help` need refreshing.
+  _Progress (lead, 2026-12-09):_ both lanes reviewed and merged into 1.1-work (7f6ffda, 91e9ff2). The README's copies
+  of `classify`, `download` and `damage --help` are now the program's own output, held by a test (79f7b04).
 - [ ] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
   Each place eveHap's call can differ from Haplogrep 3's by design (back-off to the supported ancestor, `NA`,
   hotspot-only support never `high`, root shown only when seen, damage filtering, the A33 VCF rule) gets an
@@ -1805,6 +1857,9 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
 - [ ] **M6** Refuse, don't guess _(popmix)_  
   An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
   with FASTA input, `--top-n`: H5). Audit every option against every input format.
+  _Note (m2-readme, 2026-12-09):_ `--reference` accepts a FASTA that is not rCRS without complaint (classifying
+  `rCRS.fasta` with an altered reference still gave H2a2a1), while the README says input is always read against
+  rCRS. Find what `--reference` is used for, and refuse a reference that is not rCRS or say what it changes.
 - [ ] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
 - [ ] **M8** Withdrawn-data guard _(popmix O6)_  

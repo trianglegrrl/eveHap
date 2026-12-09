@@ -143,6 +143,23 @@ def test_a_failed_download_exits_1_and_writes_nothing(
     assert not (tmp_path / "rCRS.fasta").exists()
 
 
+def test_an_http_error_does_not_blame_the_network(serve, tmp_path: Path) -> None:
+    """The server answered, so the connection was not the fault."""
+    serve({"rCRS.fasta": (404, b"", None)})
+    result = _download(tmp_path, "rcrs")
+    assert "Check your network connection" not in result.stderr
+
+
+def test_an_http_error_says_what_to_do(serve, tmp_path: Path) -> None:
+    serve({"rCRS.fasta": (404, b"", None)})
+    result = _download(tmp_path, "rcrs")
+    hint = (
+        "The server answered but did not send the file (HTTP 404); try again later, "
+        "and report it if it persists."
+    )
+    assert hint in [line.strip() for line in result.stderr.splitlines()]
+
+
 def test_one_failure_does_not_stop_the_others(serve, tmp_path: Path) -> None:
     serve({"rCRS.fasta": (404, b"", None), "mitoleaf_tree.json": (200, JSON, None)})
     result = _download(tmp_path, "rcrs", "mitoleaf-tree")

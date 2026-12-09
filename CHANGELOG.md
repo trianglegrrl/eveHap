@@ -7,9 +7,44 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- An agent skill for Claude Code and other agents, shipped in the package (`evehap/skill/`, linked
+  as `skills/evehap`): which command answers which question, every option with its default, how
+  to read the output, examples, caveats and the Python API. `evehap install-skill [--dest DIR]
+  [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when a command, option, warning
+  code or public name is missing from it, and its examples run in the suite.
 - A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, or any
   name, told by its content) is read as the plain file is: the same calls, rows, warnings and sample ids.
   A truncated or damaged one gets a failed row saying so and how to check it.
+
+### Changed
+
+- Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
+  `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
+  Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.
+- Python API: a profile with unmeasured coverage and no informative sites gets `NO_CALLED_RECORDS`, and
+  one with measured coverage gets `NO_DATA`, whatever its `source_format`. The command line is unchanged:
+  only the VCF adapter leaves coverage unmeasured.
+
+### Removed
+
+- Python API: `PhyloNode.distance_to`. It counted every distance through the tree's root, so it was
+  wrong for any two nodes below another, and nothing called it.
+
+### Fixed
+
+- `evehap classify` counted one haplogroup too many on stderr (`tree-rcrs.xml (6381 haplogroups`): the
+  loader's added top node. It now gives the file's count, as `evehap info` does (6,380).
+- `classify --help` and `download --help` print each example on its own line. Click had run
+  the tree list and each example together with the next line.
+- `--help` no longer says that a backed-off call is at most medium quality (it can be low),
+  that `evehap damage` reads only BAM (it reads CRAM too), or that `evehap download` fetches
+  the mitoLeaf tree from forensicgenomics.github.io (it comes from the mitoLeaf GitHub
+  repository at a pinned commit). The `damage` and `info` help give their exit codes: 2 for a
+  path that does not exist or cannot be opened, 1 for a file they cannot read.
+- Four error messages say what to do. A file whose format cannot be told names the formats
+  read and `--format`. A file given as `--format microarray` that is not one says what was
+  expected. A missing bundled file says to reinstall evehap. A download the server answers
+  with an HTTP error gives the code and no longer says to check the network connection.
 
 ## [1.0.0] - 2026-12-09
 

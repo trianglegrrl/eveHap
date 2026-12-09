@@ -1,0 +1,225 @@
+# eveHap Python API
+
+`import evehap` exposes the names below (`evehap.__all__`). The command line is built on
+them: a tree (`Phylotree`), a sample's observations (`AlleleProfile`, made by an input
+adapter), and a `Classifier` that turns a profile into a `HaplogroupResult`.
+
+## Public names
+
+| Name | What it is |
+|------|------------|
+| `Phylotree` | A haplogroup tree, loaded from PhyloTree XML or mitoLeaf JSON, with its mutation weights. |
+| `PhyloNode` | One haplogroup of a tree: its name, parent, children and defining mutations. |
+| `Mutation` | One mutation on a tree branch, or one variant reported for a sample. |
+| `AlleleProfile` | Everything observed in one sample: alleles by position, coverage, insertions. |
+| `AlleleObservation` | The alleles observed at one position, with depth and quality. |
+| `Classifier` | Scores a profile against a tree (Kulczynski similarity) and applies the back-off rule. |
+| `HaplogroupResult` | The call for one sample: one row of `evehap classify`. |
+| `__version__` | The package version, a string such as `"1.0.0"`. |
+
+## The same call as the command line
+
+`evehap classify` loads the tree with its own weights file and passes the reference
+sequence to the classifier; leaving either out gives different results. For the RSRS tree
+use `tree-rsrs.xml` and `weights-rsrs.txt`.
+
+The input adapters are in `evehap.adapters`: `BAMAdapter`, `VCFAdapter`, `FASTAAdapter`,
+`HSDAdapter`, `MicroarrayAdapter`. `extract_profile(path)` returns the `AlleleProfile` of
+a one-sample file. `extract_profiles(path)` yields one `SampleProfile` per sample (from
+`evehap.adapters.base`): `sample_id`; `profile`, the `AlleleProfile`, or None when the
+sample could not be read; `error`, why not; `notes`, warnings about the file for stderr.
+
+`--damage-filter` is the BAM adapter's `damage_filter` keyword:
+`extract_profile(path, damage_filter=DamageFilter(library="single-stranded"))`, with
+`DamageFilter` from `evehap.core.damage` (`library` is `double-stranded` by default). The
+command line also measures which library type the damage fits and adds `LIBRARY_MISMATCH`
+when it is the other one (`evehap.inputs.warn_on_library_mismatch`); `Classifier` does
+not. Without `--damage-filter`, the steps below give the command line's call, as the
+example checks.
+
+```python
+# runs
+import contextlib
+import io
+import json
+from pathlib import Path
+
+import pysam
+
+import evehap
+from evehap import Classifier, Phylotree
+from evehap.adapters.bam import BAMAdapter
+from evehap.cli import main
+
+data = Path(evehap.__file__).parent / "data"
+tree_file = data / "phylotree" / "tree-rcrs.xml"
+weights_file = data / "phylotree" / "weights-rcrs.txt"
+reference_file = data / "reference" / "rCRS.fasta"
+
+phylotree = Phylotree.load(str(tree_file), str(weights_file))
+with pysam.FastaFile(str(reference_file)) as fasta:
+    reference = fasta.fetch(fasta.references[0])
+
+profile = BAMAdapter(reference_path=str(reference_file)).extract_profile("ERR1341839.chrM.bam")
+classifier = Classifier(phylotree, reference=reference, weights_path=str(weights_file))
+result = classifier.classify(profile)
+print(result.haplogroup, result.quality, result.warnings)
+
+# The same file through the command line
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    args = ["classify", "ERR1341839.chrM.bam", "-q", "--output-format", "json"]
+    main(args, standalone_mode=False)
+row = json.loads(out.getvalue())[0]
+assert result.haplogroup == row["haplogroup"]
+assert f"{result.confidence:.3f}" == f"{row['score']:.3f}"
+assert result.warnings == row["warnings"]
+```
+
+## Classes
+
+### `Phylotree`
+
+Load with `Phylotree.load(tree_path, weights_path=None, root_sequence=None)`; a tree
+without weights warns `UnweightedTreeWarning` (a mitoLeaf JSON tree is unweighted by
+design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutations`
+(position to mutations), `hotspots`, `polarity`, `unresolved_back_mutations`.
+
+- `load(tree_path, weights_path=None, root_sequence=None)`: classmethod; reads XML or
+  JSON by extension.
+- `load_xml(tree_path, weights_path=None, root_sequence=None)`: classmethod; a PhyloTree
+  (Haplogrep 3) XML tree.
+- `load_mitoleaf(tree_path)`: classmethod; a mitoLeaf JSON tree.
+- `require_polys(missing)`: raise if no haplogroup defines a mutation (`missing` says what
+  the file lacked).
+- `get_haplogroup(name)`: the `PhyloNode` of that name, or None.
+- `get_root()`: the root node, or None for an empty tree.
+- `expected_mutations(node)`: the states a sample of that haplogroup carries.
+- `sequence_mutations(node)`: the same, with insertions placed as a sequence spells them.
+- `get_defining_positions()`: every position some haplogroup is defined at.
+- `get_mutations_at(position)`: the tree's mutations at a position.
+- `is_hotspot(position)`: whether the position is a known hotspot.
+- `poly_counts()`: a `Counter` of defining mutations by kind (`Mutation.label`).
+- `unscored_poly_count()`: defining mutations never scored (ambiguity codes and the like).
+
+### `PhyloNode`
+
+A dataclass.
+
+- `haplogroup`: its name.
+- `parent`: the parent node, None at the root.
+- `children`: the child nodes.
+- `defining_mutations`: the `Mutation`s on its own branch.
+- `get_path_from_root()`: the nodes from the root down to this one.
+- `get_all_expected_mutations()`: the mutations expected for it, cumulative from the root.
+- `distance_to(other)`: branches between it and another node.
+
+### `Mutation`
+
+A dataclass.
+
+- `position`: rCRS position.
+- `ancestral`, `derived`: the states before and after.
+- `weight`: the scoring weight (1.0 without a weights file).
+- `is_backmutation`: True for a back mutation (`!` in PhyloTree).
+- `kind`: `substitution`, `insertion`, `deletion` or an unscored kind.
+- `insertion_index`: for an insertion, which inserted base (`.1`, `.2`, ...).
+- `end`: for a deletion range, its last position.
+- `notation`: the mutation as the tree wrote it.
+- `is_scored`: property; False for notations that state no definite change.
+- `label`: property; the kind, prefixed `back_` for a back mutation.
+- `state_key`: property; what a sample must carry, such as `G`, `-` or `.1A`.
+- `canonical`: property; one notation for output: `73G`, `8281d`, `315.1C`.
+- `matches(profile)`: whether an `AlleleProfile` carries it; None if not observed.
+
+### `AlleleObservation`
+
+A dataclass.
+
+- `position`: rCRS position.
+- `ref_allele`: the reference base there.
+- `alleles`: allele to frequency (or count).
+- `depth`: read depth, None when the input has none.
+- `quality`: a quality, None when the input has none.
+- `source`: the format it came from.
+- `read_end_distance`: distance of the base from its read's end, for damage handling.
+- `major_allele`: property; the commonest allele.
+- `is_variant`: property; True if the major allele is not the reference.
+- `is_heteroplasmic`: property; True if several alleles are above the heteroplasmy
+  threshold (10%).
+- `allele_frequency(allele)`: the allele's frequency, 0.0 if absent.
+
+### `AlleleProfile`
+
+`AlleleProfile(sample_id, source_format, assumes_full_coverage=False)`. Adapters build
+profiles; build one by hand to classify your own observations. Attributes: `sample_id`,
+`source_format`, `assumes_full_coverage` (positions not listed are read as the
+reference, as for a VCF), `observations` (position to `AlleleObservation`),
+`covered_positions`, `unobserved_positions`, `heteroplasmic_sites`.
+
+- `add_observation(obs)`: record an `AlleleObservation`.
+- `mark_unobserved(position)`: the input has a site here but no usable call.
+- `add_heteroplasmic_site(obs, positions)`: record a mixed site; its positions become
+  unobserved.
+- `add_insertion(anchor, bases)`: bases inserted after `anchor`.
+- `add_unknown_insertion(anchor, bases)`: an insertion that is not all A, C, G or T.
+- `inserted_bases(anchor)`: the bases inserted after `anchor`, `""` if none, None if the
+  input cannot tell.
+- `has_insertion(anchor, index, bases)`: whether `bases` are inserted there.
+- `get_allele(position)`: the major allele, None if not covered.
+- `called_allele(position, reference)`: the allele the sample is scored as.
+- `get_observation(position)`: the `AlleleObservation`, or None.
+- `is_derived(position, derived_allele)`: whether the position carries that allele; None
+  if not observed.
+- `coverage_fraction()`: share of the 16,569 positions covered.
+- `reported_coverage()`: `coverage_fraction()`, or None when coverage is not measured
+  (every VCF).
+- `has_data()`: whether any position is observed or assumed to be the reference.
+- `mean_depth()`: mean read depth over covered positions, None without depth.
+- `get_variants()`: `(position, ref, alt)` for each difference from the reference.
+- `copy_with(**changes)`: a new profile with the given attributes changed.
+
+### `Classifier`
+
+`Classifier(phylotree, method="auto", reference=None, weights_path=None)`. `method` is
+`kulczynski` or `auto` (the same); `traversal` raises `ValueError`. Pass the reference
+sequence (a string) and the weights path, as the command line does.
+
+- `classify(profile)`: the `HaplogroupResult` for an `AlleleProfile`.
+- `read_in_tree_notation(profile)`: the profile with sequences the tree writes another way
+  (indels in repeats) read in the tree's notation; `classify` does this itself.
+
+### `HaplogroupResult`
+
+A dataclass; one row of `evehap classify`. The fields are those of the TSV and JSON
+output (see [classify](commands/classify.md)), under these names:
+
+- `sample_id`, `input`, `tree`: which sample, file and tree.
+- `haplogroup`: the call, `NA` for none.
+- `confidence`: the score in [0, 1] (printed as `score`); not a probability.
+- `quality`: `high`, `medium` or `low`.
+- `method`: `kulczynski`, or `none` for a no-call.
+- `expected_mutations`, `found_mutations`, `missing_mutations`, `extra_mutations`: lists of
+  `Mutation`: expected for the call, found, expected but not found, found but not
+  expected (private mutations).
+- `alternative_haplogroups`: other candidates, as `(name, score)`.
+- `coverage_fraction`: share of positions covered, None if not measured.
+- `mean_depth`: mean read depth, None without depth.
+- `warnings`: the warning codes.
+- `damage_filtered`, `damage_masked_bases`, `damage_stats`: whether the damage filter ran,
+  the bases it ignored, and damage statistics when measured.
+- `backed_off_from`, `best_haplogroups`, `backed_off_to`: where a back-off started, the
+  haplogroups tied for the best score, and the root when the back-off reached it (`NA`).
+- `status`, `error`: `ok` or `error`, and why.
+- `mixed_sites`, `unresolved_mixed_sites`, `low_depth_positions`: counts of mixed and
+  shallow sites.
+- `call_status`: `called`, `resolved_to_ancestor` or `no_call`.
+- `evidence`: the `path_*` and `branch_*` counts of the call, None for a no-call.
+- `tied_nodes`: how many haplogroups tied for the best score.
+- `provenance`: version, file hashes and options of the run.
+- `to_dict()`: the JSON object of the row.
+- `to_tsv_row()`: the TSV line of the row.
+- `tsv_header()`: staticmethod; the TSV header line.
+- `failed(sample_id, error)`: classmethod; the row of a sample that could not be read.
+- `no_call(sample_id, warning, coverage_fraction=0.0)`: classmethod; an `NA` row with one
+  warning code.

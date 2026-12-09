@@ -65,6 +65,9 @@ evehap = [
     "data/reference/*.fasta",
     "data/reference/*.fai",
     "data/NOTICE",
+    # The agent skill (evehap install-skill copies it)
+    "skill/*.md",
+    "skill/commands/*.md",
 ]
 
 # Ruff linter configuration
