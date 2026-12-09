@@ -1555,7 +1555,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/truth/writers.left_aligned_deletion` moves a deletion left past a neighbouring substitution of the
   same sample, so the file is not the node: L0d2b1b (both trees), L1c1c*1 and L1c2b2*2 (rcrs) are called
   their parent. Stop the shift at the sample's own variants.
-- [ ] **K8** CI takes 45-50 minutes a job _(lead, 2026-12-09)_  
+- [x] **K8** CI takes 45-50 minutes a job _(lead, 2026-12-09)_  
   Measured from the timestamps in the CI log of 5802d98 (Ubuntu 3.12): the suite is 155 worker-minutes, and a
   GitHub runner has 4 cores; six jobs (3.11-3.14, macOS) each take 40-50 minutes. 2,531 of 3,466 tests take under
   1 s (4.4 worker-minutes together); about 900 take the rest, most of them a FASTA through the aligner (5-10 s a
@@ -1574,6 +1574,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (965 of 3,502), and is pytest-split's durations file for 8 shards on 3.12 of about 19 worker-minutes each. The
   fast tier took 73 s on 4 local workers. libhts-dev is no longer installed (pysam's wheels carry htslib; macOS never
   had it); ci.yml caches pip, release.yml does not. The determinism test is unchanged: its 6.7 minutes fit a shard.
+  First run (4bf2a01): 12.5 minutes, from about 50; fast tier 2-6 minutes a version, 8 shards 5-12 minutes, 3,453
+  passed. The 12-minute shard holds the determinism test (F1/F3 would shorten it).
 
 ## L. Packaging and release
 
@@ -1674,24 +1676,28 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   2. Run `release.yml` once by `workflow_dispatch` (builds, runs the wheel smoke test, does not publish).
   3. **Owner, a GitHub setting, done 2026-12-09:** the `pypi` environment requires trianglegrrl's approval and deploys from `v*` tags only (checked with `gh api`).
   4. Tag `v1.0.0` on a commit that is on `main` (the workflow refuses any other), push the tag; approve the `pypi` deployment.
+  _Progress (lead, 2026-12-09):_ step 2 done: the dry run on `main` (a22ad30) passed in 14 minutes, the wheel's
+  read-only smoke test included; the publish job was skipped, as on any run by hand.
   5. After PyPI has it: fill `packaging/bioconda/meta.yaml` (`version`, sdist `sha256`) and submit it (owner's go-ahead); once bioconda builds, pass its biocontainer as `--container`.
-- [ ] **L8** CHANGELOG _(handoff)_
+- [x] **L8** CHANGELOG _(handoff)_
   _Note (a-py310):_ there is no CHANGELOG yet. Its first entry must say 1.0.0 requires Python 3.10 or
   newer and click 8.2 (was 3.8 and click 8.0).
-  - [ ] _Reminder (a-lows4, D1):_ the changelog must say every row now has a `tree` field (a
+  - [x] _Reminder (a-lows4, D1):_ the changelog must say every row now has a `tree` field (a
     TSV column directly after `method`, a JSON key, a text `Tree:` line), and that TSV
     readers who count columns past `method` must shift by one.
-  - [ ] _Reminder (a-lows5, review-w):_ the changelog must say a file written with `-o` (TSV,
+  - [x] _Reminder (a-lows5, review-w):_ the changelog must say a file written with `-o` (TSV,
     JSON, text) now ends with exactly one newline, as stdout does; before, TSV and JSON files
     had none, so `wc -l` counted one line fewer.
-  - [ ] _Reminder (a-lows6, review-y):_ the changelog must say TSV and text now print `input`
+  - [x] _Reminder (a-lows6, review-y):_ the changelog must say TSV and text now print `input`
     and `sample_id` as typed, keeping runs of spaces (`a  b.bam` was printed `a b.bam`); only a
     tab or line break still becomes one space, as in the `tree` field.
-  - [ ] _Reminder (a-lows6, review-y):_ the changelog must say text output on stdout no longer
+  - [x] _Reminder (a-lows6, review-y):_ the changelog must say text output on stdout no longer
     ends with a blank line, so it is byte-identical to the same output written with `-o`.
-  - [ ] _Reminder (a-lows7, review-aa):_ the changelog must say a mean depth of 0 is now
+  - [x] _Reminder (a-lows7, review-aa):_ the changelog must say a mean depth of 0 is now
     printed as measured: TSV `depth` is `0.00` (was empty) and `info` prints `Mean depth: 0.00x`
     (was no line); an empty TSV field, a JSON `null` and no `info` line mean "not measured".
+  _Progress (lead, 2026-12-09):_ the release commit dates `## [1.0.0] - 2026-12-09` and CITATION.cff's `date-released` alike,
+  with the compare links moved on; a test holds the three together for any final version. Each reminder above is in it.
 - [ ] **L9** Bioconda recipe _(SR)_  
   Update for 1.0.0 and the licence after PyPI; extend its test beyond `--help` to one real classification.
   _Progress (a-pkg17):_ drafted, not submitted: `packaging/bioconda/meta.yaml` is the updated recipe (MIT, `license_file` LICENSE and `evehap/data/NOTICE`,

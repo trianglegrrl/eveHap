@@ -21,9 +21,10 @@ url: "https://github.com/trianglegrrl/eveHap"
 repository-code: "https://github.com/trianglegrrl/eveHap"
 license: MIT
 # The version is written once, in evehap/__init__.py; tests/test_packaging.py checks this line against it.
-version: "1.0.0.dev0"
-# TODO (release, TASKS.md C5): add `date-released: YYYY-MM-DD` at the release, and `doi:` with Zenodo's
-# all-versions DOI once it archives the GitHub release. The DOI this file used to carry returned 404.
+version: "1.0.0"
+date-released: "2026-12-09"
+# TODO (TASKS.md C5): add `doi:` with Zenodo's all-versions DOI once it archives the GitHub release.
+# The DOI this file used to carry returned 404.
 
 references:
   - type: article
