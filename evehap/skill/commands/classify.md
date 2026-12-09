@@ -55,7 +55,7 @@ rCRS.fasta        rCRS       H2a2a1      1.000  high     0.99994   ...  ok      
 
 Exit codes: 0 every input and sample classified (an `NA` call is classified); 1 at least
 one row has status `error`, or an unexpected error; 2 a usage error (a refused option
-combination included); 3 the tree, weights or reference cannot be found or read; 130
+combination included); 3 the tree, weights or reference cannot be found or read (no row is written); 130
 interrupted (the rows finished are written); 141 the output pipe closed early.
 
 ## Examples

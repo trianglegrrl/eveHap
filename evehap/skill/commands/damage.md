@@ -77,6 +77,8 @@ evehap damage ancient.bam --output-format json > damage.json
 ## Caveats
 
 - Few reads give wide intervals and an `inconclusive` verdict; the example BAM is one.
+  `damage` suggests `--damage-filter` only for an `ancient` verdict. With an inconclusive
+  one, decide from what you know of the sample (its age, a `DAMAGE_SUSPECTED` row).
 - The BAM must be aligned to rCRS coordinates.
 - `damage` only measures. Filtering happens in `classify --damage-filter`, which warns
   `LIBRARY_MISMATCH` when the damage fits the other library type.
