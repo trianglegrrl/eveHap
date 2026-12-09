@@ -23,6 +23,7 @@ import pysam
 from evehap.adapters.alignments import (  # noqa: F401 (rcrs_md5: imported from here)
     MIN_BASE_QUALITY,
     MTDNA_CONTIGS,
+    elongation,
     find_rcrs_contig,
     open_alignments,
     rcrs_md5,
@@ -112,17 +113,57 @@ _CIGAR_INS = 1
 _CIGAR_QUERY_OPS = frozenset({0, 1, 4, 7, 8})  # M, I, S, =, X
 
 
-def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int) -> bool:
+def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int, elongation: int = 0) -> bool:
     """Whether a read counts in the consensus: a mapped primary alignment at the mapping
     quality, neither a duplicate (a copy of a molecule already counted) nor QC-failed
-    (TASKS.md A28; the damage estimate skips the same reads)."""
-    return not (
+    (TASKS.md A28; the damage estimate skips the same reads). On an elongated contig
+    (``elongation`` > 0) a read below the mapping quality counts too if it is only
+    unplaced between its two copies (``_is_repeat_twin``)."""
+    if (
         read.is_unmapped
         or read.is_secondary
         or read.is_supplementary
         or read.is_duplicate
         or read.is_qcfail
-        or read.mapping_quality < min_mapping_quality
+    ):
+        return False
+    if read.mapping_quality >= min_mapping_quality:
+        return True
+    return elongation > 0 and _is_repeat_twin(read, elongation)
+
+
+def _is_repeat_twin(read: pysam.AlignedSegment, elongation: int) -> bool:
+    """Whether a read lies wholly in the repeated part of an elongated contig (rCRS's
+    first ``elongation`` bases, at 1 and again past 16569) and its one other hit is its
+    own copy there, 16,569 positions away: the aligner could not choose between two
+    placements of the same rCRS positions, which is why its mapping quality is low.
+    CircularMapper's RealignSAMFile reads such a read the same way (TASKS.md H10). The
+    copy is told by bwa's XA tag (one hit, on the same contig, 16,569 away), or by XT:A:R
+    with X0 2 (two best hits) without XA."""
+    start, end = read.reference_start, read.reference_end
+    if end is None:
+        return False
+    in_first = 0 <= start and end <= elongation
+    in_copy = MTDNA_LENGTH <= start and end <= MTDNA_LENGTH + elongation
+    if not (in_first or in_copy):
+        return False
+    if read.has_tag("XA"):
+        hits = [hit for hit in str(read.get_tag("XA")).split(";") if hit]
+        if len(hits) != 1:
+            return False
+        fields = hits[0].split(",")
+        if len(fields) < 2 or fields[0] != read.reference_name:
+            return False
+        try:
+            other = abs(int(fields[1])) - 1
+        except ValueError:
+            return False
+        return abs(other - start) == MTDNA_LENGTH
+    return (
+        read.has_tag("XT")
+        and read.get_tag("XT") == "R"
+        and read.has_tag("X0")
+        and read.get_tag("X0") == 2
     )
 
 
@@ -192,10 +233,13 @@ def _consensus(counts: Sequence[Sequence[int]]) -> str:
 
 
 class Thresholds(NamedTuple):
-    """Base and mapping quality a base and its read need to be counted."""
+    """Base and mapping quality a base and its read need to be counted, and the
+    contig's elongation (``alignments.elongation``: 0 for rCRS) the mapping quality is
+    waived in for a read between its two copies (``_is_vote``)."""
 
     base: int
     mapping: int
+    elongation: int = 0
 
 
 def _read_group_samples(header: Dict[str, Any]) -> Set[str]:
@@ -219,11 +263,13 @@ def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
     return stem
 
 
-def _covered_fraction(bam: pysam.AlignmentFile, contig: str, length: int) -> Optional[float]:
+def _covered_fraction(
+    bam: pysam.AlignmentFile, contig: str, length: int, elongation: int = 0
+) -> Optional[float]:
     """The share of positions any read covers at the lowest thresholds
     (ESTIMATE_QUALITY), bases aligned past the end at 1 onwards (``_add_past_end``);
     None if the BAM cannot be counted."""
-    estimate = Thresholds(ESTIMATE_QUALITY, ESTIMATE_QUALITY)
+    estimate = Thresholds(ESTIMATE_QUALITY, ESTIMATE_QUALITY, elongation)
     try:
         counts = _count_coverage(bam, contig, length, estimate)
     except InputError:
@@ -245,7 +291,7 @@ def _count_coverage(
             start=0,
             stop=length,
             quality_threshold=thresholds.base,
-            read_callback=lambda read: _is_vote(read, thresholds.mapping),
+            read_callback=lambda read: _is_vote(read, thresholds.mapping, thresholds.elongation),
         )
     except PYSAM_READ_ERRORS as e:
         raise InputError(f"Failed to count coverage for {contig}: {e}") from e
@@ -273,7 +319,10 @@ def _add_past_end(
         for read in bam.fetch(contig, length - 1):  # to the contig's end
             if read.reference_end is None or read.reference_end <= length:
                 continue
-            if not _is_vote(read, thresholds.mapping) or not read.query_sequence:
+            if (
+                not _is_vote(read, thresholds.mapping, thresholds.elongation)
+                or not read.query_sequence
+            ):
                 continue
             qualities = read.query_qualities
             for query_pos, ref_pos in read.get_aligned_pairs(matches_only=True):
@@ -470,15 +519,16 @@ class BAMAdapter(InputAdapter):
     def _thresholds(self, bam: pysam.AlignmentFile, contig: str, length: int) -> Thresholds:
         """The base and mapping quality thresholds: as given, or with adaptive quality
         lowered where few positions are covered (ADAPTIVE_THRESHOLDS)."""
-        given = Thresholds(self.min_base_quality, self.min_mapping_quality)
+        extra = max(elongation(bam.get_reference_length(contig)), 0)
+        given = Thresholds(self.min_base_quality, self.min_mapping_quality, extra)
         if not self.adaptive_quality:
             return given
-        fraction = _covered_fraction(bam, contig, length)
+        fraction = _covered_fraction(bam, contig, length, extra)
         if fraction is None:  # estimation failed: the thresholds given
             return given
         for below, quality in ADAPTIVE_THRESHOLDS:
             if fraction < below:
-                return Thresholds(quality, quality)
+                return Thresholds(quality, quality, extra)
         return given
 
     def _count_reads(
@@ -498,7 +548,10 @@ class BAMAdapter(InputAdapter):
         read_end = self.read_end_length if self.filter_read_ends else None
         masked = 0
         for read in bam.fetch(contig):  # an elongated contig's past 16569 too
-            if not _is_vote(read, thresholds.mapping) or not read.query_sequence:
+            if (
+                not _is_vote(read, thresholds.mapping, thresholds.elongation)
+                or not read.query_sequence
+            ):
                 continue
             masked += _count_read(read, counts, distances, thresholds.base, read_end, damage_filter)
             if damage_filter is not None:
@@ -517,7 +570,7 @@ class BAMAdapter(InputAdapter):
         """The indel regions counted from the reads (``evehap.adapters.bam_indels``),
         ``consensus`` the sample's bases by the pileup (``_consensus``)."""
         filters = ReadFilters(
-            is_vote=lambda read: _is_vote(read, thresholds.mapping),
+            is_vote=lambda read: _is_vote(read, thresholds.mapping, thresholds.elongation),
             min_base_quality=thresholds.base,
             read_end_length=self.read_end_length if self.filter_read_ends else None,
             damage_filter=damage_filter,

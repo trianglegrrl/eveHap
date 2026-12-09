@@ -6,20 +6,22 @@ as a tool here, and only its output is kept.
 
 | File | What it is | Size | sha256 |
 |---|---|---|---|
-| `elongated.bam` | The reads aligned by `bwa aln` to CircularMapper's elongated rCRS: contig `rCRS`, 17,069 bp (rCRS and its first 500 bases again). The reads across the origin align whole, from 16521-16557 into 16570-16617 | 2,978 B | `877cdc311678a47e9854b848d4ffe92b16ed5dc7c433391a837176b66a5a4cf2` |
-| `elongated.bam.bai` | Its index | 128 B | `7b701c88bb12b43c2dad6a4bfbd3a59a55e275c83c3be92aee1013535ec36437` |
-| `realigned.bam` | `elongated.bam` after RealignSAMFile: contig `rCRS`, 16,569 bp | 3,168 B | `acb467ffceff689ced0d0fa9664ed9fec759a230e5a7d933345c8ef5a3bfa218` |
-| `realigned.bam.bai` | Its index | 128 B | `4c6b31a423057220712b8a4e4c2fadaadbe710f22af6ad6b5c85f3d6cd174207` |
+| `elongated.bam` | The reads aligned by `bwa aln` to CircularMapper's elongated rCRS: contig `rCRS`, 17,069 bp (rCRS and its first 500 bases again). The reads across the origin align whole, from 16521-16557 into 16570-16617; those wholly in the first 500 bases are at mapping quality 0, at either copy | 3,539 B | `b8874d67b0c8814a6f91066bb04059ec081d2686c7feb8cd8a653c9391dace98` |
+| `elongated.bam.bai` | Its index | 128 B | `57c740ea46879b074b102d6c1e3c4765071217f2ea05f74bdd58430b08c27974` |
+| `realigned.bam` | `elongated.bam` after RealignSAMFile: contig `rCRS`, 16,569 bp | 3,679 B | `515fb030abd1ef15b002208084f479422fcf91b7f855845df57e62b3c3652ea8` |
+| `realigned.bam.bai` | Its index | 128 B | `fecd93595654d0d51ef2cc3e8eb7f5bb859748a26eb84489c97fdbd60e654e7d` |
 | `make.sh` | Rebuilds the four files above, byte for byte | | |
-| `origin_reads.py` | Writes the 10 reads across the origin | | |
+| `origin_reads.py` | Writes the 26 synthetic reads near the origin | | |
 
 ## Reads
 
 - The 30 reads of `tests/fixtures/ERR1341839.chrM.bam` (ENA run ERR1341839, public), taken back to
   FASTQ with `samtools fastq`. None of them is near the origin.
-- 10 reads added by `origin_reads.py`: error-free 60-base reads of rCRS starting at 16521, 16525,
-  ..., 16557 and running across 16569 into 1. They are synthetic, so that the files hold reads
-  across the origin.
+- 26 synthetic reads added by `origin_reads.py`, so that the files hold reads near the origin:
+  error-free 60-base reads of the sample as its call gives it (L3'4'6 on the bundled rcrs tree: rCRS
+  with 73G, 182T and 263G there), 10 starting at 16521, 16525, ..., 16557 and running across 16569
+  into 1, 12 wholly in 1-500 (starting at 1, 41, ..., 441) and 4 across 500/501 (starting at 451,
+  461, 471, 481).
 
 ## Tools
 
@@ -65,6 +67,13 @@ allowed).
   read's name: `A` at 16521 as `49M11S` (the part before the origin, the rest soft-clipped) and
   `B` at 1 as `49S11M`. Each carries the whole sequence and qualities. Each base is aligned in one
   record only.
+- In `elongated.bam`, bwa gives each read wholly in 1-500 two equal hits (1-500 and 16570-17069):
+  mapping quality 0, `XT:A:R`, `X0:i:2`, and the other copy in `XA` (for example
+  `XA:Z:rCRS,+16610,60M,0;` for the read at 41). It placed 3 at 1-500 and 9 at 16570-17069.
+  RealignSAMFile moves those at 16570-17069 to 1-500, renames them with a `C` suffix, and sets
+  their mapping quality to 37, as it does for those already at 1-500, but not for the read at
+  441-500, which ends on the elongation's last base: that one stays at mapping quality 0 (it
+  logs 11 reads wholly in the elongation, not 12). eveHap reads all 12 in `elongated.bam`
+  (`_is_repeat_twin`), so it is one read deeper at 441-500 than in `realigned.bam`.
+- The reads across 500/501 have one hit (the copy ends at 17069) and keep mapping quality 37.
 - Reads elsewhere are written as they were.
-- No read lay wholly in 16570-17069 (bwa gives a read in rCRS's first 500 bases two equal hits,
-  so it would be at mapping quality 0 there either way); RealignSAMFile reported 0 such reads.

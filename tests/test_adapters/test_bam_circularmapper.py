@@ -32,7 +32,7 @@ ORIGINAL = FIXTURES / "ERR1341839.chrM.bam"
 R = rcrs_sequence()
 LAST = len(R)
 ELONGATION = 500
-# CircularMapper's reads across the origin start at 16521, 16525, ..., 16557
+# The synthetic reads across the origin start at 16521, 16525, ..., 16557
 ORIGIN_READS = 10
 
 
@@ -65,19 +65,31 @@ def test_the_elongated_and_realigned_fixtures_give_one_profile() -> None:
     assert _alleles(elongated) == _alleles(realigned)
 
 
+def test_the_elongated_fixture_reads_the_repeated_first_500_bases() -> None:
+    """bwa gives a read wholly in 1-500 or 16570-17069 two equal hits and mapping quality
+    0; it is read, as RealignSAMFile reads it (it sets 37), so 1-500 is observed."""
+    elongated = BAMAdapter().extract_profile(str(ELONGATED))
+    assert set(range(1, ELONGATION + 1)) <= elongated.covered_positions
+
+
 def test_the_elongated_and_realigned_fixtures_give_one_depth() -> None:
+    """But for 441-500: RealignSAMFile restores the mapping quality of a read wholly in
+    the first 500 bases only if it ends before 500, so the read at 441-500 stays at 0 in
+    its output, and eveHap reads it in the elongated BAM only."""
     elongated = BAMAdapter().extract_profile(str(ELONGATED))
     realigned = BAMAdapter().extract_profile(str(REALIGNED))
-    depths = {p: o.depth for p, o in realigned.observations.items()}
-    assert {p: o.depth for p, o in elongated.observations.items()} == depths
+    depths = {p: o.depth for p, o in elongated.observations.items()}
+    extra = {p: depths[p] - o.depth for p, o in realigned.observations.items()}
+    assert {p: n for p, n in extra.items() if n} == dict.fromkeys(range(441, 501), 1)
 
 
-@pytest.mark.parametrize("position", [LAST, 1])
-def test_a_read_split_at_the_origin_is_counted_once(position: int) -> None:
+@pytest.mark.parametrize("position, reads", [(LAST, ORIGIN_READS), (1, ORIGIN_READS + 1)])
+def test_a_read_split_at_the_origin_is_counted_once(position: int, reads: int) -> None:
     """RealignSAMFile writes a read across the origin as two records, each with the
-    whole sequence and the other part soft-clipped."""
+    whole sequence and the other part soft-clipped. Position 1 has one read more, the
+    one wholly in 1-60."""
     profile = BAMAdapter().extract_profile(str(REALIGNED))
-    assert profile.observations[position].depth == ORIGIN_READS
+    assert profile.observations[position].depth == reads
 
 
 @pytest.mark.parametrize("path", [ELONGATED, REALIGNED], ids=["elongated", "realigned"])
@@ -88,8 +100,8 @@ def test_a_circularmapper_bam_calls_as_its_reads_did(path: Path) -> None:
 @pytest.mark.parametrize("path", [ELONGATED, REALIGNED], ids=["elongated", "realigned"])
 def test_a_circularmapper_bam_reads_the_original_reads_alike(path: Path) -> None:
     """Where both show a position, the CircularMapper BAM (the same reads, aligned
-    again by another bwa, and 10 reads of rCRS across the origin) shows it as the
-    original fixture does. bwa 0.7.19 places one read differently, so 3797 is not shown."""
+    again by another bwa, and synthetic reads near the origin) shows it as the original
+    fixture does. bwa 0.7.19 places one read differently, so 3797 is not shown."""
     original = _alleles(BAMAdapter().extract_profile(str(ORIGINAL)))
     again = _alleles(BAMAdapter().extract_profile(str(path)))
     shown = original.keys() & again.keys()
@@ -127,33 +139,48 @@ MOLECULE = R[:9] + "C" + R[10:16549] + "A" + R[16550:]
 CIRCULAR = MOLECULE + MOLECULE
 CROSSING = [(LAST - 60 + 5 * k, 100) for k in range(6)]  # 0-based starts, lengths
 PAST = [(LAST + 3 * k, 60) for k in range(6)]  # wholly in 16570-17069
+FIRST = [(5 + 7 * k, 50) for k in range(4)]  # wholly in 1-500
+# Read: (contig start, molecule start, length, mapping quality, tags), 0-based
+Read = tuple[int, int, int, int, dict]
 
 
-def _write(path: Path, length: int, reads: list[tuple[int, int, int]], md5: str = "") -> str:
-    """Reads (contig start, molecule start, length) on a contig of ``length``, all
-    0-based; the bases are the molecule's."""
+def _twin(start: int, shift: int) -> dict:
+    """bwa's tags for a read with two equal hits, the other ``shift`` away."""
+    return {"XT": "R", "X0": 2, "XA": f"chrM,+{start + shift + 1},60M,0;"}
+
+
+def _write(path: Path, length: int, reads: list[Read], md5: str = "") -> str:
+    """Reads on a contig of ``length``; the bases are the molecule's."""
     sq = {"SN": "chrM", "LN": length, **({"M5": md5} if md5 else {})}
     header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [sq]}
     with pysam.AlignmentFile(str(path), "wb", header=header) as out:
-        for k, (start, at, size) in enumerate(sorted(reads)):
+        for k, (start, at, size, quality, tags) in enumerate(sorted(reads, key=lambda r: r[0])):
             read = pysam.AlignedSegment(out.header)
             read.query_name, read.query_sequence = f"r{k}", CIRCULAR[at : at + size]
             read.reference_id, read.reference_start = 0, start
-            read.mapping_quality, read.cigartuples = 60, [(0, size)]
+            read.mapping_quality, read.cigartuples = quality, [(0, size)]
             read.query_qualities = pysam.qualitystring_to_array("I" * size)
+            for tag, value in tags.items():
+                read.set_tag(tag, value)
             out.write(read)
     pysam.index(str(path))
     return str(path)
 
 
 def _elongated(path: Path, md5: str = "") -> str:
-    reads = [(s, s, n) for s, n in CROSSING] + [(s, s, n) for s, n in PAST]
+    """As an aligner writes them: the reads in the repeated part at mapping quality 0,
+    their twin in XA."""
+    reads = [(s, s, n, 60, {}) for s, n in CROSSING]
+    reads += [(s, s, n, 0, _twin(s, -LAST)) for s, n in PAST]
+    reads += [(s, s, n, 0, _twin(s, LAST)) for s, n in FIRST]
     return _write(path, LAST + ELONGATION, reads, md5)
 
 
 def _realigned(path: Path) -> str:
     """The same reads on rCRS: those across the origin past its end, the rest from 1."""
-    reads = [(s, s, n) for s, n in CROSSING] + [(s - LAST, s, n) for s, n in PAST]
+    reads = [(s, s, n, 60, {}) for s, n in CROSSING]
+    reads += [(s - LAST, s, n, 60, {}) for s, n in PAST]
+    reads += [(s, s, n, 60, {}) for s, n in FIRST]
     return _write(path, LAST, reads)
 
 
@@ -188,9 +215,36 @@ def test_an_elongated_contig_with_another_m5_is_refused(tmp_path: Path) -> None:
         BAMAdapter().extract_profile(path)
 
 
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {},
+        {"XT": "R", "X0": 3},
+        {"XA": "chrM,+9001,50M,0;"},
+        {"XA": "chrM,+16575,50M,0;chrM,+9001,50M,0;"},
+    ],
+    ids=["no tags", "three hits", "another place", "twin and another"],
+)
+def test_a_low_quality_read_without_only_its_twin_is_not_read(tmp_path: Path, tags: dict) -> None:
+    """Only a read whose one other hit is its own copy across the repeat is read below
+    the mapping quality."""
+    path = _write(tmp_path / "e.bam", LAST + ELONGATION, [(5, 5, 50, 0, tags)])
+    assert 10 not in BAMAdapter().extract_profile(path).covered_positions
+
+
+def test_a_low_quality_read_partly_outside_the_repeat_is_not_read(tmp_path: Path) -> None:
+    path = _write(tmp_path / "e.bam", LAST + ELONGATION, [(470, 470, 50, 0, _twin(470, LAST))])
+    assert 480 not in BAMAdapter().extract_profile(path).covered_positions
+
+
+def test_on_rcrs_a_low_quality_read_with_a_twin_tag_is_not_read(tmp_path: Path) -> None:
+    path = _write(tmp_path / "r.bam", LAST, [(5, 5, 50, 0, _twin(5, LAST))])
+    assert 10 not in BAMAdapter().extract_profile(path).covered_positions
+
+
 @pytest.mark.parametrize("length", [LAST - 2, 2 * LAST, 2 * LAST + 5])
 def test_a_contig_not_rcrs_and_part_of_it_again_is_refused(tmp_path: Path, length: int) -> None:
-    """Only 16,569 + N with 0 < N < 16,569 can be an elongated rCRS."""
-    path = _write(tmp_path / "x.bam", length, [(1000, 1000, 100)])
+    """Only 16,569 + N with 10 <= N < 16,569 can be an elongated rCRS."""
+    path = _write(tmp_path / "x.bam", length, [(1000, 1000, 100, 60, {})])
     with pytest.raises(ValueError, match="bp, not"):
         BAMAdapter().extract_profile(path)
