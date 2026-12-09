@@ -16,6 +16,21 @@ from pathlib import Path
 import pysam
 import pytest
 
+from evehap import exit_codes
+from evehap.adapters.alignments import MIN_BASE_QUALITY
+from evehap.core.classifier import MIN_INFORMATIVE_SITES
+from evehap.core.damage import ANCIENT_EXCESS, MIN_TERMINAL_BASES
+from evehap.core.damage import MIN_MAPPING_QUALITY as DAMAGE_MAPPING_QUALITY
+from evehap.core.library_fit import FIT_FLOOR, MIN_FIT_BASES
+from evehap.core.mixed_sites import LOW_DEPTH, MIN_HETEROPLASMY_DEPTH, MIN_MINOR_ALLELE_READS
+from evehap.core.reported import (
+    BACKED_OFF_MAX_CONFIDENCE,
+    COVERAGE_FACTORS,
+    HIGH_QUALITY_SCORE,
+    LOW_COVERAGE,
+    MEDIUM_QUALITY_SCORE,
+)
+from evehap.core.root_damage import DAMAGE_SHARE
 from evehap.errors import InputError
 from evehap.formats import GZIPPED_FASTA_SUFFIXES, detect_format
 from evehap.inputs import get_adapter
@@ -23,7 +38,8 @@ from tests.truth.haplotype import haplotype
 from tests.truth.writers import haplotype_records, write_vcf
 
 ROOT = Path(__file__).resolve().parent.parent
-CLASSIFY = ROOT / "evehap" / "skill" / "commands" / "classify.md"
+SKILL_DIR = ROOT / "evehap" / "skill"
+CLASSIFY = SKILL_DIR / "commands" / "classify.md"
 FIXTURES = ROOT / "tests" / "fixtures"
 RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
 BAM = FIXTURES / "ERR1341839.chrM.bam"
@@ -263,3 +279,77 @@ def test_a_gvcf_of_reference_blocks_is_not_a_vcf_without_called_records(
     assert sample.profile.has_data()
     text = CLASSIFY.read_text(encoding="utf-8")
     assert "gVCF" in text
+
+
+# ---------------------------------------------------------------- the numbers an agent acts on
+
+
+def flat(name: str) -> str:
+    """A skill file with its line breaks as spaces, so phrases may span lines."""
+    return " ".join((SKILL_DIR / name).read_text(encoding="utf-8").split())
+
+
+def g(value: float) -> str:
+    return f"{value:g}"
+
+
+def pct(share: float) -> str:
+    return f"{share * 100:g}%"
+
+
+def number_phrases() -> list[tuple[str, str, str]]:
+    """(id, skill file, phrase built from the code's constants) for each number."""
+    (cut1, one), (cut2, f2), (cut3, f3), (_, f4) = COVERAGE_FACTORS
+    exit_text = "commands/classify.md"
+    phrases = [
+        ("MIN_INFORMATIVE_SITES", exit_text, f"fewer than {MIN_INFORMATIVE_SITES} informative"),
+        (
+            "quality bands",
+            exit_text,
+            f"`high` at a printed score of {g(HIGH_QUALITY_SCORE)} or more, `medium` at "
+            f"{g(MEDIUM_QUALITY_SCORE)} or more",
+        ),
+        ("capped score", exit_text, f"capped at {g(BACKED_OFF_MAX_CONFIDENCE)}"),
+        (
+            "COVERAGE_FACTORS",
+            exit_text,
+            f"scaled by {g(f2)} below {pct(cut1)} coverage, {g(f3)} below {pct(cut2)}, "
+            f"{g(f4)} below {pct(cut3)}",
+        ),
+        ("LOW_COVERAGE", exit_text, f"below {g(LOW_COVERAGE)} brings `LOW_COVERAGE`"),
+        ("LOW_DEPTH", exit_text, f"below {LOW_DEPTH} brings `LOW_DEPTH`"),
+        (
+            "HETEROPLASMY reads",
+            exit_text,
+            f"at least {MIN_HETEROPLASMY_DEPTH} reads deep with {MIN_MINOR_ALLELE_READS} "
+            "minor-allele reads",
+        ),
+        ("DAMAGE_SHARE", exit_text, f"at least {pct(DAMAGE_SHARE)} of the read sample's"),
+        ("SKILL LOW_COVERAGE", "SKILL.md", f"Below {pct(LOW_COVERAGE)} coverage"),
+        ("SKILL LOW_DEPTH", "SKILL.md", f"below {LOW_DEPTH}x mean depth"),
+        ("SKILL MIN_INFORMATIVE_SITES", "SKILL.md", f"fewer than {MIN_INFORMATIVE_SITES}"),
+        ("ANCIENT_EXCESS", "commands/damage.md", f"above {pct(ANCIENT_EXCESS)} with 95%"),
+        ("MIN_TERMINAL_BASES", "commands/damage.md", f"enough bases ({MIN_TERMINAL_BASES})"),
+        ("MIN_FIT_BASES", "commands/damage.md", f"at least {MIN_FIT_BASES} bases"),
+        ("FIT_FLOOR", "commands/damage.md", f"own signal is above {pct(FIT_FLOOR)}"),
+        ("damage Q20", "commands/damage.md", f"Q{DAMAGE_MAPPING_QUALITY}"),
+        ("classify Q20", exit_text, f"Q{MIN_BASE_QUALITY}"),
+    ]
+    assert one == 1.0
+    return phrases
+
+
+@pytest.mark.parametrize(
+    "ident, doc, phrase", number_phrases(), ids=[p[0] for p in number_phrases()]
+)
+def test_a_number_matches_the_code(ident: str, doc: str, phrase: str) -> None:
+    assert phrase in flat(doc), f"{doc} should say: {phrase}"
+
+
+EXIT_CODES = {name: value for name, value in vars(exit_codes).items() if name.startswith("EXIT_")}
+
+
+@pytest.mark.parametrize("name", sorted(EXIT_CODES))
+def test_classify_md_gives_every_exit_code(name: str) -> None:
+    text = flat("commands/classify.md").split("Exit codes: ", 1)[1].split(" ## ", 1)[0]
+    assert re.search(rf"(?:^|; ){EXIT_CODES[name]} ", text)
