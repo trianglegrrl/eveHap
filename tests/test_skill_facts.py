@@ -178,3 +178,36 @@ def test_fasta_names_every_gzipped_suffix_it_does_not_list() -> None:
     cells = format_rows()["FASTA"]
     named = set(listed(cells[1])) | set(refused(cells[2]))
     assert sorted(set(GZIPPED_FASTA_SUFFIXES) - named) == []
+
+
+# ---------------------------------------------------------------- depth and coverage of a VCF
+
+DP_VCF = (
+    "##fileformat=VCFv4.2\n##contig=<ID=chrM,length=16569>\n"
+    '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+    '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">\n'
+    "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n"
+    "chrM\t73\t.\tA\tG\t50\tPASS\t.\tGT:DP\t1:4\n"
+    "chrM\t263\t.\tA\tG\t50\tPASS\t.\tGT:DP\t1:4\n"
+)
+
+
+def sentences_naming(text: str, word: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.;])\s", " ".join(text.split())) if word in s]
+
+
+def test_a_vcf_with_dp_has_a_mean_depth(tmp_path: Path) -> None:
+    path = tmp_path / "dp.vcf"
+    path.write_text(DP_VCF)
+    sample = next(iter(get_adapter("vcf").extract_profiles(str(path))))
+    assert sample.profile is not None
+    assert sample.profile.mean_depth() == 4.0
+
+
+@pytest.mark.parametrize("doc, word", [("classify.md", "`depth`"), ("info.md", "Mean depth")])
+def test_the_docs_give_a_vcf_its_depth(doc: str, word: str) -> None:
+    text = (CLASSIFY.parent / doc).read_text(encoding="utf-8")
+    about = sentences_naming(text, word)
+    assert about
+    assert not [s for s in about if "BAM/CRAM only" in s or "for BAM/CRAM" in s]
+    assert any("`DP`" in s for s in about)

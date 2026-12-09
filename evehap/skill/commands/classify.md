@@ -37,7 +37,7 @@ any other name. `--format` overrides it.
 
 | Format | Extensions | Notes |
 |--------|------------|-------|
-| BAM, CRAM | `.bam`, `.cram` | Reads aligned to an rCRS-coordinate mtDNA contig (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`, `rCRS`). One sample per file; read groups naming several samples are pooled (`POOLED_SAMPLES`). The only format with read depth, so the only one `--damage-filter`, `--library-type`, `--min-depth` and `--min-major-fraction` accept. |
+| BAM, CRAM | `.bam`, `.cram` | Reads aligned to an rCRS-coordinate mtDNA contig (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`, `rCRS`). One sample per file; read groups naming several samples are pooled (`POOLED_SAMPLES`). The only format with reads, so the only one `--damage-filter`, `--library-type`, `--min-depth` and `--min-major-fraction` accept. |
 | VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | rCRS coordinates. Every sample, or one with `--sample-id`. Records whose FILTER is not PASS are skipped unless `--include-filtered`. A variant-only VCF does not say which positions were covered, so its coverage is unknown. |
 | FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa` | One consensus sequence per record, each a sample; aligned to rCRS. Fragments are read only where they cover. Gzipped (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`) is refused: decompress it first. |
 | HSD | `.hsd` | Haplogrep's format: id, range, haplogroup, then polymorphisms, tab-separated. A line starting with `#` is a comment. |
@@ -126,8 +126,8 @@ evehap classify *.bam --output-format json -o results.json
   tied; the call is the deepest ancestor the data supports; JSON `best_haplogroups` lists
   the tied best and `backed_off_from` where the back-off started) or `no_call`.
 - `coverage`: the share of the 16,569 rCRS positions the input gives a base for (empty for
-  a variant-only VCF); below 0.5 brings `LOW_COVERAGE`. `depth`: mean read depth
-  (BAM/CRAM only); below 10 brings `LOW_DEPTH`.
+  a variant-only VCF); below 0.5 brings `LOW_COVERAGE`. `depth`: mean read depth, from
+  the reads of a BAM/CRAM or a VCF's FORMAT `DP`; below 10 brings `LOW_DEPTH`.
 - `path_observed / path_sites`: the share of the call's defining sites the input shows.
   `path_conflicting` or `branch_conflicting` above 0 means observed sites disagree with
   the call.
