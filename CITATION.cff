@@ -23,8 +23,9 @@ license: MIT
 # The version is written once, in evehap/__init__.py; tests/test_packaging.py checks this line against it.
 version: "1.0.0"
 date-released: "2026-12-09"
-# TODO (TASKS.md C5): add `doi:` with Zenodo's all-versions DOI once it archives the GitHub release.
-# The DOI this file used to carry returned 404.
+# Zenodo's DOI for every version (each GitHub release is archived under it); 1.0.0 alone is
+# 10.5281/zenodo.25009978. The DOI this file used to carry returned 404.
+doi: "10.5281/zenodo.25009977"
 
 references:
   - type: article
