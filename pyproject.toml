@@ -10,7 +10,7 @@ description = "Universal mtDNA Haplogroup Classifier"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "evehap/data/NOTICE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
     {name = "Alaina Hardie"}
 ]
@@ -19,7 +19,6 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -69,7 +68,7 @@ evehap = [
 
 # Ruff linter configuration
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
@@ -88,7 +87,7 @@ ignore = [
     "C901",  # too complex
 ]
 
-# Upgrades the py310 target asks for in the package (PEP 585/604 annotations, typing imports):
+# Upgrades the py311 target asks for in the package (PEP 585/604 annotations, typing imports):
 # deferred to one mechanical pass, TASKS.md I9. tests/ is not linted in CI (K6)
 [tool.ruff.lint.per-file-ignores]
 "evehap/**" = ["UP006", "UP007", "UP033", "UP035", "UP045"]
@@ -99,11 +98,11 @@ known-first-party = ["evehap"]
 # Black formatter configuration
 [tool.black]
 line-length = 100
-target-version = ["py310", "py311", "py312", "py313", "py314"]
+target-version = ["py311", "py312", "py313", "py314"]
 
 # MyPy type checking configuration
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true

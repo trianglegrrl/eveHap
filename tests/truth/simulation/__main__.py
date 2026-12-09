@@ -52,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
     provenance = {
         "eveHap commit": args.commit or _commit(),
         "eveHap version": evehap.__version__,
-        "run (UTC)": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M"),
+        "run (UTC)": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M"),
         "host": f"{platform.system()} {platform.machine()}, Python {platform.python_version()}",
         "command": "python -m tests.truth.simulation " + " ".join(argv or sys.argv[1:]),
         "seed": str(SEED),

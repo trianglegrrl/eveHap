@@ -77,6 +77,14 @@ def test_ci_tests_on_macos_as_well() -> None:
     assert "macos-latest" in systems
 
 
+def test_ci_and_release_test_every_declared_python_version() -> None:
+    project = (WORKFLOWS.parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+    declared = set(re.findall(r"Programming Language :: Python :: (3\.\d+)", project))
+    for name in ("ci.yml", "release.yml"):
+        matrix = _load(name)["jobs"]["test"]["strategy"]["matrix"]
+        assert set(matrix["python-version"]) == declared, name
+
+
 def test_every_job_has_a_timeout(workflow: dict[str, Any]) -> None:
     for name, job in workflow["jobs"].items():
         assert "timeout-minutes" in job, name

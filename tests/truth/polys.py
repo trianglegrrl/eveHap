@@ -19,10 +19,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 
-class PolyKind(str, Enum):
+class PolyKind(StrEnum):
     SUBSTITUTION = "substitution"
     BACK_SUBSTITUTION = "back_substitution"
     DELETION = "deletion"

@@ -152,8 +152,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 - **The licence is MIT**, from the PolyForm Noncommercial License 1.0.0 of 0.1.1 and 0.1.2 (those releases stay
   under it). `LICENSE` names the copyright holder; the package metadata declares `License-Expression: MIT`.
   Building needs setuptools 77 or newer.
-- Python 3.10 or newer and click 8.2 or newer are required. 0.1.2 needed Python 3.8 and click 8.0.
-  CI tests 3.10 to 3.14.
+- Python 3.11 or newer and click 8.2 or newer are required. 0.1.2 needed Python 3.8 and click 8.0.
+  CI tests 3.11 to 3.14.
 - `--tree-type` defaults to `rcrs`. The README commands run as written.
 - Every row has new fields. TSV has `input` as its first column, and `tree`, `status` and `error` as
   columns. `tree` sits directly after `method`, so readers that count columns past `method` must shift

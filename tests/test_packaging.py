@@ -204,8 +204,8 @@ def test_requirements_txt_runtime_section_is_the_declared_dependencies() -> None
 def test_python_classifiers_cover_every_tested_version() -> None:
     table = _project_table()
     declared = set(re.findall(r"Programming Language :: Python :: (3\.\d+)", table))
-    assert declared == {"3.10", "3.11", "3.12", "3.13", "3.14"}
-    assert re.search(r'^requires-python\s*=\s*">=3\.10"', table, re.M)
+    assert declared == {"3.11", "3.12", "3.13", "3.14"}
+    assert re.search(r'^requires-python\s*=\s*">=3\.11"', table, re.M)
 
 
 def test_the_readme_example_output_states_no_version() -> None:

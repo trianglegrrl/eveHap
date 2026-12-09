@@ -41,7 +41,7 @@ cd eveHap
 pip install -e .
 ```
 
-eveHap needs Python 3.10 or later.
+eveHap needs Python 3.11 or later.
 
 ## Quick Start
 
@@ -1031,7 +1031,7 @@ eveHap/
 
 ## Requirements
 
-- Python 3.10 or later
+- Python 3.11 or later
 - click 8.2 or later
 - pysam 0.21 or later
 - biopython 1.80 or later
