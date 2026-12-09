@@ -341,3 +341,13 @@ def test_without_a_reference_nothing_is_said(hsd: Path) -> None:
 def test_the_help_says_reference_is_deprecated(command: str) -> None:
     option = next(p for p in main.commands[command].params if p.name == "reference")
     assert option.help.startswith("Deprecated, to be removed in 2.0")
+
+
+def test_version_does_not_offer_the_deprecated_option() -> None:
+    """It listed the bundled rCRS as "--reference rcrs", an option that changes nothing."""
+    assert "--reference" not in CliRunner().invoke(main, ["version"]).output
+
+
+def test_version_lists_the_bundled_rcrs() -> None:
+    output = CliRunner().invoke(main, ["version"]).output
+    assert "    ✓ rCRS.fasta  (the rCRS every input is read against, " in output

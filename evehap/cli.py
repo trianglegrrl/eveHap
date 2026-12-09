@@ -1063,9 +1063,12 @@ def version() -> None:
     click.echo("\n  References:")
     if BUNDLED_REFERENCE.exists():
         size_kb = BUNDLED_REFERENCE.stat().st_size / 1024
-        click.echo(f"    ✓ --reference rcrs  ({BUNDLED_REFERENCE.name}, {size_kb:.1f} KB)")
+        click.echo(
+            f"    ✓ {BUNDLED_REFERENCE.name}  (the rCRS every input is read against, "
+            f"{size_kb:.1f} KB)"
+        )
     else:
-        click.echo("    ✗ --reference rcrs  (not found)")
+        click.echo(f"    ✗ {BUNDLED_REFERENCE.name}  (not found)")
     if BUNDLED_RSRS.exists():
         size_kb = BUNDLED_RSRS.stat().st_size / 1024
         shown = as_typed_line(str(BUNDLED_RSRS))
