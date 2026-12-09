@@ -40,8 +40,9 @@ H2A2A1 = haplotype("rcrs", "H2a2a1").sequence()
 JUDGING_SECONDS = 3
 #: Seconds to align a genome one base short of rCRS (about 0.1 s; whole, 1.7-5.7 s)
 ALIGNING_SECONDS = 1
-#: Seconds to refuse a record whose alignment is over the cap (judging its strand, about
-#: 0.4 s with parasail, 3 s without)
+#: Seconds to refuse a record whose alignment is over the cap, with parasail (judging its
+#: strand, about 0.4 s; without parasail Biopython's aligner judges it in 6 s on an M-series
+#: Mac and 15 s on a GitHub macOS runner, so the bound is not checked there)
 REFUSING_SECONDS = 8
 
 
@@ -250,7 +251,8 @@ def test_a_piece_too_large_to_align_is_refused_at_once() -> None:
     start = time.perf_counter()
     with pytest.raises(InputError, match=f"more than {MAX_ALIGNED_CELLS:,}"):
         FASTAAdapter(reference_path=REFERENCE)._profile("s", record)
-    assert time.perf_counter() - start < REFUSING_SECONDS
+    if fasta_placement.parasail is not None:
+        assert time.perf_counter() - start < REFUSING_SECONDS
 
 
 @pytest.mark.parametrize("pad", [1_000, 10_000])

@@ -123,8 +123,10 @@ def test_version_lists_the_bundled_data(tmp_path: Path) -> None:
     assert run.returncode == 0, run.stderr
     assert f"eveHap v{evehap.__version__}" in run.stdout
     assert f"Package directory: {PACKAGE}" in run.stdout
-    for name in ("tree-rcrs.xml", "tree-rsrs.xml", "rCRS.fasta"):
+    for name in ("tree-rcrs.xml", "tree-rsrs.xml"):
         assert f"({name}, " in run.stdout, name
+    for name in ("rCRS.fasta", "RSRS.fasta"):
+        assert f"    ✓ {name}  (" in run.stdout, name
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
