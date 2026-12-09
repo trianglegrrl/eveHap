@@ -181,9 +181,6 @@ NOT_THRESHOLDS = {
     "downloads.MAX_TREE_JSON_BYTES": "download",
     "downloads.MAX_MOTIFS_JSON_BYTES": "download",
     "downloads.MAX_CSV_BYTES": "download",
-    # Not reachable from the command line
-    "core.pruning.EXCELLENT_SCORE": "pruned scoring, which classify does not use",
-    "core.pruning.MIN_SCORED_BEFORE_STOP": "pruned scoring, which classify does not use",
     "adapters.bam.ESTIMATE_QUALITY": "adaptive quality, off and not an option",
     "adapters.bam.ADAPTIVE_THRESHOLDS": "adaptive quality, off and not an option",
 }

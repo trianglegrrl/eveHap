@@ -182,7 +182,7 @@ class Classifier:
             on the way up from the best one is supported
         """
         # Exhaustive search like Haplogrep3; every node, so that all ties are seen
-        scores = self._scorer.score_all(profile, top_n=len(self.phylotree.nodes), use_pruning=False)
+        scores = self._scorer.score_all(profile, top_n=len(self.phylotree.nodes))
         if not scores:
             return _no_call(profile, "NO_MATCH")
         if self._scorer.informative_sites(profile) < MIN_INFORMATIVE_SITES:

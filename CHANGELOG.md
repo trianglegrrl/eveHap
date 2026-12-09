@@ -26,6 +26,9 @@ All notable changes to eveHap are written here. The format follows
 
 - Python API: `PhyloNode.distance_to`. It counted every distance through the tree's root, so it was
   wrong for any two nodes below another, and nothing called it.
+- Python API: pruned scoring (`KulczynskiScorer.score_with_pruning`, `score_all(use_pruning=...)` and
+  `evehap.core.pruning`). Classification always scored every node, so it never ran; `score_all` scores
+  every node.
 
 ### Fixed
 
