@@ -39,10 +39,11 @@ PYTHONPATH=. python -m pytest tests -m integration
 
 - Keep `-n` low on a shared laptop (2 workers). Run the simulation, the slow tier on many
   workers, and validation re-runs on a large machine, not a laptop.
-- `slow` is not a marker you write: `tests/conftest.py` marks every test that
-  `tests/durations.json` records at a second or more (`tests/slow_tests.py`). A new test has
-  no recorded time, so it runs in the fast tier until the file is refreshed. After adding tests
-  that take a second or more, refresh it on a GitHub-sized machine (4 cores) and commit it:
+- `tests/conftest.py` marks `slow` every test that `tests/durations.json` records at a second
+  or more (`tests/slow_tests.py`). A new test has no recorded time, so it runs in the fast tier
+  until the file is refreshed. Mark a test `@pytest.mark.slow` by hand only when it must be slow
+  before it has a recorded time. After adding tests that take a second or more, refresh the file
+  on a GitHub-sized machine (4 cores) and commit it:
 
 ```bash
 PYTHONPATH=. python -m pytest -p no:randomly --store-durations --durations-path tests/durations.json
