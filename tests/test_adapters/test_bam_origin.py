@@ -211,3 +211,36 @@ def _filtered_reads(path: Path, reason: str) -> str:
 def test_the_read_filters_drop_bases_past_16569(tmp_path: Path, options: dict, reason: str) -> None:
     profile = BAMAdapter(**options).extract_profile(_filtered_reads(tmp_path / "f.bam", reason))
     assert VARIANT not in profile.covered_positions
+
+
+# --- review: support for a deletion across the end, insertions at the end ---
+
+CLEAN_PAST_END = 40
+ACROSS_READ = (START, [(0, 49), (2, 2), (0, 59)], R[START : LAST - 1] + R[1:60])
+
+
+def test_one_read_deleting_across_the_origin_is_an_error_among_many(tmp_path: Path) -> None:
+    """One read deleting 16569 and 1 among 40 that do not is a sequencing error: it left
+    both positions unobserved at any depth."""
+    reads = _past_end_reads() * (CLEAN_PAST_END // READS) + [ACROSS_READ]
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "e.bam", reads))
+    assert {LAST, 1} <= profile.covered_positions
+
+
+def test_a_deletion_right_after_16569_is_not_read_as_rcrs(tmp_path: Path) -> None:
+    """A ``D`` at the contig's end (position 1 deleted): its region cannot wrap, so 1 is
+    left unobserved rather than read from the reads' other bases."""
+    bases = R[START:] + R[1:60]
+    reads = [(START, [(0, 50), (2, 1), (0, 59)], bases)] * READS
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "e.bam", reads))
+    assert profile.get_allele(1) is None
+
+
+def test_reads_past_the_end_and_from_1_are_each_counted_once(tmp_path: Path) -> None:
+    """21-22 deleted, read by 3 reads past the end and 3 starting at 1."""
+    past = (START, [(0, 70), (2, 2), (0, 38)], R[START:] + R[:20] + R[22:60])
+    from_1 = (0, [(0, 20), (2, 2), (0, 38)], R[:20] + R[22:60])
+    reads = [past] * 3 + [from_1] * 3
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "m.bam", reads))
+    first, _ = right_align_deletion(21, 22, R)
+    assert profile.observations[first].depth == 6

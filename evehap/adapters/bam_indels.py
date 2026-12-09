@@ -228,7 +228,8 @@ def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Tuple[Ev
 def straddling_deletions(read: pysam.AlignedSegment, length: int) -> Set[int]:
     """The 0-based positions a deletion of the read deletes across the contig's end
     (16569 and 1 in one ``D``), from 0 past the end: no indel region can lie across the
-    end, so they are left unobserved rather than read from the reads that skip them."""
+    end, so where enough reads carry it (``_straddled``) they are left unobserved rather
+    than read from the reads that skip them."""
     deleted: Set[int] = set()
     ref = read.reference_start
     for op, size in read.cigartuples or []:
@@ -236,6 +237,21 @@ def straddling_deletions(read: pysam.AlignedSegment, length: int) -> Set[int]:
             deleted.update(p % length for p in range(ref, ref + size))
         ref += size if op in _REF_OPS else 0
     return deleted
+
+
+def _straddled(carriers: Counter, segments: Counter, length: int) -> Set[int]:
+    """The positions of the deletions across the contig's end (``carriers``: reads per
+    set of 0-based positions) that enough of the reads covering them carry
+    (``_is_supported``); one carried by a read or two among many is an error in them."""
+    if not carriers:
+        return set()
+    covering = _depths(segments, length)
+    unread: Set[int] = set()
+    for positions, reads in carriers.items():
+        depth = max(covering[p] for p in positions)
+        if _is_supported(reads, max(depth, reads)):
+            unread.update(positions)
+    return unread
 
 
 def _repeated(bases: str, unit: str) -> int:
@@ -418,14 +434,15 @@ def indel_regions(
     highs: Counter = Counter()
     carried: Counter = Counter()
     segments: Counter = Counter()
-    straddled: Set[int] = set()
+    straddled: Counter = Counter()
     for read in bam.fetch(contig, 0, length):
         ops = read.cigartuples
         if not ops or not filters.is_vote(read):
             continue
         segments.update(_wrapped(_segments(read.reference_start, ops), length))
         if any(op in _INDEL_OPS for op, _ in ops):
-            straddled.update(straddling_deletions(read, length))
+            straddling = straddling_deletions(read, length)
+            straddled.update([frozenset(straddling)] if straddling else [])
             own = dict(_event_regions(read, length))
             carried.update(own.keys())
             for event, region in own.items():
@@ -453,7 +470,8 @@ def indel_regions(
         lambda region: _spans(segments, length, region),
     )
     unread, unknown = _unread(kept, supported, dropped)
-    return counted, segments, unread | straddled, unknown, kept
+    unread |= _straddled(straddled, segments, length)
+    return counted, segments, unread, unknown, kept
 
 
 def _add_edges(
