@@ -14,7 +14,7 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
-- BAM/CRAM aligned to CircularMapper's elongated rCRS (a contig of 16,569 + N bp, rCRS with its first N
+- A BAM aligned to CircularMapper's elongated rCRS (a contig of 16,569 + N bp, rCRS with its first N
   bases appended, N from 10 to 16,568) is read without its RealignSAMFile step: positions past 16569
   are 1 onwards, each base counted once. A read wholly in the repeated first N bases, which the
   aligner gives mapping quality 0 for its two equal hits, is read when its one other hit is its own
