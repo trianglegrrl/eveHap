@@ -116,6 +116,10 @@ class RootSequenceError(TreeError):
     """A tree does not fit its root: neither known root, or H2a2a1 is not rCRS."""
 
 
+class RootNotInferredError(RootSequenceError):
+    """A tree's substitutions do not tell its root: the caller must give it."""
+
+
 @dataclass(frozen=True)
 class Redundancy:
     """Forward substitutions to the state already present, out of all of them."""
@@ -201,7 +205,7 @@ def choose_root(tree: "Phylotree") -> str:
     """The known root the tree's substitutions fit (see module docstring).
 
     Raises:
-        RootSequenceError: If the tree fits neither root
+        RootNotInferredError: If the tree fits neither root
     """
     candidates = {RCRS_ROOT: rcrs_sequence(), RSRS_ROOT: rsrs_root_sequence()}
     fits = {name: redundant_substitutions(tree, seq) for name, seq in candidates.items()}
@@ -209,7 +213,7 @@ def choose_root(tree: "Phylotree") -> str:
     best = min(fits, key=lambda name: fits[name].redundant)
     if fits[best].fraction > MAX_REDUNDANT_FRACTION:
         shown = ", ".join(f"{n}: {f.redundant} of {f.total}" for n, f in fits.items())
-        raise RootSequenceError(
+        raise RootNotInferredError(
             f"tree fits neither root: too many substitutions restate the state already "
             f"present ({shown}; at most {MAX_REDUNDANT_FRACTION:.1%} allowed)"
         )
