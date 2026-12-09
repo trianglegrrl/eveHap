@@ -191,8 +191,9 @@ update bioconda.
 
 Made by the owner on 2026-12-09, after 1.1.0 was tagged:
 
-- **1.2.0 is gated on every open task:** trust (M3, M4, M5), features (H1, H3, H7), cleanup (E4-E7,
-  F2, I1-I5, I9, I13, K4-K6) and agents and errors (M7, M8, M9).
+- **1.2.0 is gated on every open task but H2 (the likelihood posterior):** trust (M3, M4, M5),
+  features (H1, H3, H7), cleanup (E4-E7, F2, I1-I5, I9, I13, K4-K6) and agents and errors (M7, M8,
+  M9).
 - **M4's golden set bundles a small subset of the public 1000 Genomes mt FASTA** (about 100-200
   records, with source URL and checksum) in the repository, so CI runs it offline. This is an exception
   to the rule that no person's genotypes are committed, for open, consented 1000 Genomes data only.
