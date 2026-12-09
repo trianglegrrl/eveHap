@@ -393,6 +393,8 @@ class DamageCounts:
         rows_and_ends = tuple(
             zip((self.ct, self.ga), end_substitutions(self.library, read.is_reverse), strict=True)
         )
+        # Bases aligned past the contig's end (a read across the origin) are skipped:
+        # the estimates are shares over every read's ends, which these few bases barely move
         for qpos, rpos in read.get_aligned_pairs(matches_only=True):
             if rpos >= len(reference) or not is_counted_base(read, qpos):
                 continue

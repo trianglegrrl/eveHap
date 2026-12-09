@@ -216,19 +216,14 @@ def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
 
 def _covered_fraction(bam: pysam.AlignmentFile, contig: str, length: int) -> Optional[float]:
     """The share of positions any read covers at the lowest thresholds
-    (ESTIMATE_QUALITY); None if the BAM cannot be counted."""
+    (ESTIMATE_QUALITY), bases aligned past the end at 1 onwards (``_add_past_end``);
+    None if the BAM cannot be counted."""
+    estimate = Thresholds(ESTIMATE_QUALITY, ESTIMATE_QUALITY)
     try:
-        coverage = bam.count_coverage(
-            contig,
-            start=0,
-            stop=length,
-            quality_threshold=ESTIMATE_QUALITY,
-            read_callback=lambda read: _is_vote(read, ESTIMATE_QUALITY),
-        )
-    except PYSAM_READ_ERRORS:
+        counts = _count_coverage(bam, contig, length, estimate)
+    except InputError:
         return None
-    covered = sum(1 for bases in zip(*coverage, strict=True) if sum(bases) > 0)
-    return covered / length
+    return sum(1 for bases in counts if sum(bases) > 0) / length
 
 
 def _count_coverage(

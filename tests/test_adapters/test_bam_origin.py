@@ -14,7 +14,7 @@ from pathlib import Path
 import pysam
 import pytest
 
-from evehap.adapters.bam import BAMAdapter
+from evehap.adapters.bam import BAMAdapter, _covered_fraction
 from evehap.core.indels import right_align_deletion, right_align_insertion
 from tests.test_adapters.test_bam_indels import _manual
 from tests.truth.haplotype import rcrs_sequence
@@ -176,3 +176,12 @@ def test_a_deletion_across_the_origin_in_one_read_leaves_the_rest_read(
     reads = [(START, [(0, 49), (2, 2), (0, 59)], bases)] * READS
     profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "x.bam", reads))
     assert set(range(10, 50)) <= profile.covered_positions
+
+
+def test_the_adaptive_coverage_estimate_counts_positions_past_16569(tmp_path: Path) -> None:
+    """``--adaptive-quality``'s share of covered positions: the past-end bases cover
+    1-30 as for the calls."""
+    path = _manual(tmp_path / "past.bam", _past_end_reads())
+    with pysam.AlignmentFile(path) as bam:
+        assert _covered_fraction(bam, "chrM", LAST) == pytest.approx(80 / LAST)
+

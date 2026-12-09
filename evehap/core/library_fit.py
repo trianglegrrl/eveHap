@@ -139,6 +139,8 @@ class _FitCounts:
             return
         last = len(seq) - 1
         ends = [(self.rows[lib], only[read.is_reverse]) for lib, only in _LIBRARY_ONLY.items()]
+        # Bases aligned past the contig's end (a read across the origin) are skipped:
+        # the estimates are shares over every read's ends, which these few bases barely move
         for qpos, rpos in read.get_aligned_pairs(matches_only=True):
             if rpos >= len(reference) or not is_counted_base(read, qpos):
                 continue
