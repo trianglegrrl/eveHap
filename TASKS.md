@@ -1048,6 +1048,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   mutation; an XML haplogroup without a name), `test_tree_refusals.py`. `classify` and `info` say a tree's warnings as one
   `Warning: <file>: <text>` stderr line each (`_tree_warnings`; `info` still drops `UnweightedTreeWarning`, which
   `Phylotree.load` still issues as before). Done.
+- [ ] **B20** A small gzipped FASTA can expand to millions of tiny records _(review of H8; measured)_  
+  The B5 bound limits the bases of one record, not the number of records. A 76 KB `.fa.gz` of 10.5 million
+  one-base records ran for minutes (the file is read three times: the fragment note, the ids, the records),
+  in bounded memory. A plain FASTA of that many records costs the same, but a gzipped one is far smaller.
+  Follow-up: a per-file record cap, refused with a message that names the file and the cap.
 
 ## C. Validation
 
@@ -1439,6 +1444,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `gzip -t`. `test_fasta_gzip.py`: plain, gzip and BGZF copies of one and many records, rotated,
   reverse-complemented, fragments, N-masked, unrelated and oversized records give the same JSON rows and
   stderr but for the path; TSV likewise. The skill's format table is on another branch (see the report).
+  _Review fixes (b-gzip):_ the skill's classify.md lists the five gzipped suffixes as read (89692b7,
+  `test_skill_facts.py` reads a file under each). The reading code moved to `adapters/fasta_reading.py`
+  (f885df5; `fasta.py` 743 lines). A spoiled file's row says the gzip data "ends early", "is damaged" or "has
+  bytes after the compressed data"; the format sniff keeps what decompressed before a cut, so a truncated
+  `reads.gz` gets that row, not "Cannot detect format" (93a22e3). A FASTA starting with a UTF-8 BOM is read,
+  plain or gzipped (0df0ed2). The heavy comparisons are recorded as slow (durations.json).
 ## I. Structure
 
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
@@ -1860,6 +1871,11 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Note (m2-readme, 2026-12-09):_ `--reference` accepts a FASTA that is not rCRS without complaint (classifying
   `rCRS.fasta` with an altered reference still gave H2a2a1), while the README says input is always read against
   rCRS. Find what `--reference` is used for, and refuse a reference that is not rCRS or say what it changes.
+  _Note (b-gzip, H8):_ the FASTA adapter reads its reference through the same reader as a sample, so a
+  gzipped `--reference` is decompressed there too. `classify` first loads `--reference` with
+  `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a
+  bgzipped one, writing `.fai` and `.gzi` beside it; a bgzipped reference now classifies a FASTA (it gave H2a2a1
+  for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
 - [ ] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
 - [ ] **M8** Withdrawn-data guard _(popmix O6)_  
