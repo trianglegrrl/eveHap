@@ -313,6 +313,12 @@ input. They are listed because they change the call from what the consensus sequ
   double-stranded library, C>T only for a single-stranded one. They no longer pull the site under
   90% (D12).
 
+The minority rule cannot tell damage from a real minor allele. A true C>T or G>A heteroplasmy, a
+mixture of two people or contamination is dropped too, whatever its share short of a tie (11
+reads of C and 9 of T call C), and no longer shows as a mixed site or `HETEROPLASMY`. There is
+no cap on the share dropped: the owner decided on 2026-12-09 to add none until users ask for one
+(TASKS.md I14, Decisions).
+
 Without the flag nothing is filtered. Haplogrep 3 has no damage filter.
 
 **Why.** Deamination makes C>T and G>A changes near read ends. Without the filter, they place
@@ -333,6 +339,8 @@ treatment (TASKS.md A7, A25, I14).
   - `::test_double_stranded_drops_a_damage_type_minority_on_either_strand`
   - `::test_single_stranded_drops_only_c_to_t_in_the_reads_orientation`
   - `::test_without_the_filter_a_damage_type_minority_stays_a_mixed_site`
+  - `::test_a_minority_just_short_of_a_tie_is_dropped_too`
+  - `::test_a_tie_drops_nothing`
 
 ### D14. Mixed and ambiguous sites in VCF, FASTA and HSD input
 
