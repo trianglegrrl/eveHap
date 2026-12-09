@@ -1526,7 +1526,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (0b458c9, 32d5bc0).
 ## I. Structure
 
-- [ ] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  
+- [x] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  
   CircularMapper maps to an elongated reference (rCRS plus its first N bases, N commonly 500) and can realign
   reads back to rCRS, leaving reads aligned past 16569 (read at 1 onwards since H4). Also needed: (a) a BAM/CRAM
   aligned to the elongated reference without the realign step, whose mtDNA contig is 16,569 + N long, is read
@@ -1553,6 +1553,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   there. Only a BAM is documented as read on the elongated rCRS (79a8695). The floor is pinned at
   N = 9 refused, 10 read (19b833f). The damage estimate and library fit read bases past 16569 at their
   position from 1 (bf6f775). An elongated contig of any name is found by its length (2fe9d9c).
+  _Done (b-bam2, b-options, 2026-12-09):_ an XA twin counts only on its own strand, and the damage estimate and
+  library fit take repeat-twin reads (b-bam2). A CRAM on the elongated rCRS is decoded with the bundled rCRS and
+  its first N bases (38c096e; fixture `elongated.cram`). (b): `--reference` (deprecated) accepts the elongated
+  FASTA as rCRS, and every input is read against the bundled rCRS (b-options). Only bwa's tags let 1..N be read.
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
