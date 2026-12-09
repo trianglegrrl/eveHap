@@ -338,3 +338,25 @@ def test_the_library_fit_reads_repeat_twins(tmp_path: Path) -> None:
     elongated = _damaged(tmp_path / "e.bam", LAST + ELONGATION, LAST, twin=True)
     on_rcrs = _damaged(tmp_path / "r.bam", LAST, 0)
     assert fit_library(elongated) == fit_library(on_rcrs)
+
+
+def test_a_scaffold_taken_by_its_length_says_so_when_refused(tmp_path: Path) -> None:
+    """An unnamed contig of an elongated rCRS's length is taken as the mtDNA by its
+    length alone; when its reads are not rCRS, the refusal says it was taken that way."""
+    other = "".join("ACGT"[(k * 7 + k // 3) % 4] for k in range(LAST + 31))
+    header = {
+        "HD": {"VN": "1.6", "SO": "coordinate"},
+        "SQ": [{"SN": "scaffold_9", "LN": LAST + 31}],
+    }
+    path = tmp_path / "scaffold.bam"
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for k, start in enumerate(range(0, 3000, 50)):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.query_sequence = f"r{k}", other[start : start + 100]
+            read.reference_id, read.reference_start = 0, start
+            read.mapping_quality, read.cigartuples = 60, [(0, 100)]
+            read.query_qualities = pysam.qualitystring_to_array("I" * 100)
+            out.write(read)
+    pysam.index(str(path))
+    with pytest.raises(ValueError, match="by its length alone"):
+        BAMAdapter().extract_profile(str(path))

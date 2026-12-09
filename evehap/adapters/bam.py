@@ -39,7 +39,7 @@ from evehap.adapters.bam_indels import (
 from evehap.adapters.bam_insertion_evidence import unspanned_anchors
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.consensus import major_base
-from evehap.adapters.contigs import no_mtdna_contig
+from evehap.adapters.contigs import is_mtdna_name, no_mtdna_contig
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.profile import (
@@ -369,10 +369,12 @@ def _count_read(
     return masked
 
 
-def _refuse_if_not_rcrs(path: str, profile: AlleleProfile) -> None:
+def _refuse_if_not_rcrs(path: str, profile: AlleleProfile, by_length: str = "") -> None:
     """Refuse reads whose called bases differ from rCRS at more than MAX_RCRS_DIFFERENCE
     of MIN_JUDGED_POSITIONS or more positions: they were aligned to another sequence of
-    rCRS's length, whose header has no M5 to tell it (TASKS.md H4).
+    rCRS's length, whose header has no M5 to tell it (TASKS.md H4). ``by_length`` names
+    a contig taken as an elongated rCRS by its length alone, which the message then
+    blames (TASKS.md H10).
 
     Raises:
         InputError: Naming the file and the share
@@ -382,6 +384,14 @@ def _refuse_if_not_rcrs(path: str, profile: AlleleProfile) -> None:
     if len(called) < MIN_JUDGED_POSITIONS:
         return
     differing = sum(1 for o in called if o.major_allele != rcrs[o.position - 1])
+    if differing / len(called) > MAX_RCRS_DIFFERENCE and by_length:
+        raise InputError(
+            f"{path}: {differing:,} of the {len(called):,} positions the reads show differ "
+            f"from rCRS (over {MAX_RCRS_DIFFERENCE:.0%}): the contig {by_length!r}, taken as "
+            "the mtDNA by its length alone as CircularMapper's elongated rCRS, is another "
+            "sequence. Name the mtDNA contig chrM or MT, or realign to rCRS: chrM of hg38, "
+            "or MT of GRCh37."
+        )
     if differing / len(called) > MAX_RCRS_DIFFERENCE:
         raise InputError(
             f"{path}: {differing:,} of the {len(called):,} positions the reads show differ "
@@ -514,7 +524,9 @@ class BAMAdapter(InputAdapter):
                 bam, mt_contig, mt_length, thresholds, damage_filter, consensus
             )
             self._add_sites(profile, counts, ref_seq, distances, indels)
-        _refuse_if_not_rcrs(file_path, profile)
+            by_length = mt_contig if elongation(bam.get_reference_length(mt_contig)) > 0 else ""
+            by_length = "" if is_mtdna_name(by_length) else by_length
+        _refuse_if_not_rcrs(file_path, profile, by_length)
         return profile
 
     def _thresholds(self, bam: pysam.AlignmentFile, contig: str, length: int) -> Thresholds:
