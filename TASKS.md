@@ -1877,6 +1877,15 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   share a multi-reference slice with chr1's (pysam, `multi_seq_per_slice=1`) decodes both with that
   FASTA and, without `--reference`, with the bundled rCRS alone (tested). Not done: a CircularMapper
   BAM/CRAM's 17,069-bp contig is still refused by `check_rcrs_contig` (H10's remainder).
+  _Progress (b-options, re-review, 2026-12-09):_ nothing is read from `--reference` once it is shown to
+  hold the rCRS: a BAM had taken its reference bases from the file's sequence of its contig's name (an
+  altered chrM beside an unnamed rCRS gave a T2b BAM an extra mutation every 50 bases), and a CRAM was
+  decoded with the file (an elongated chrM failed the header M5; an rCRS named MT could not decode a CRAM
+  on chrM). Every input is now read, and every CRAM decoded, with the bundled rCRS (8e118c2). Provenance
+  records `reference_sequence` and `reference_md5` in place of hashing the whole file (00ffe52).
+  _Decided by the owner (2026-12-09):_ `--reference` is deprecated in 1.1.0 and removed in 2.0. `classify`
+  and `info` still take it and refuse a FASTA without the rCRS (exit 2), and warn on stderr when it is
+  given, under -q too (3b7c1eb).
 - [ ] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
 - [ ] **M8** Withdrawn-data guard _(popmix O6)_  
