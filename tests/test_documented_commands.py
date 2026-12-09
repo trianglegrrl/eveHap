@@ -202,3 +202,13 @@ def test_the_command_download_prints_runs(
     commands = [line.strip() for line in printed.splitlines() if "evehap classify" in line]
     assert len(commands) == 1, printed
     _run_downloaded(commands[0], tmp_path)
+
+
+@pytest.mark.parametrize("command", ["classify", "download"])
+def test_each_example_in_help_is_printed_on_its_own_line(command: str) -> None:
+    """click rewraps a help paragraph unless it is marked with \\b: an example must not
+    be run together with its comment or the next example."""
+    printed = CliRunner().invoke(main, [command, "--help"], terminal_width=200).output
+    lines = {line.strip() for line in printed.splitlines()}
+    for example in _help_commands(command):
+        assert example in lines, f"{example!r} is not on a line of its own"

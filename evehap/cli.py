@@ -128,6 +128,7 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
 
     --tree-type chooses the bundled phylotree:
 
+    \b
       - rcrs (the default): rCRS-rooted tree (matches Haplogrep3, for modern DNA)
       - rsrs: RSRS-rooted tree (for ancient DNA and population genetics studies)
       - mitoleaf: the mitoLeaf tree, given with --tree (download it with evehap
@@ -136,15 +137,19 @@ CLASSIFY_HELP = """Classify mtDNA haplogroup from input file(s).
 
     Examples:
 
+    \b
         # Modern DNA with the rCRS tree (the default; matches Haplogrep3)
         evehap classify sample.bam
 
+    \b
         # Ancient DNA with RSRS tree and damage filtering
         evehap classify ancient.bam --tree-type rsrs --damage-filter
 
+    \b
         # VCF file with specific sample
         evehap classify population.vcf.gz --sample-id NA12878
 
+    \b
         # Custom tree file (overrides the bundled tree; rcrs weights and reference)
         evehap classify sample.bam --tree ./custom_tree.xml
 

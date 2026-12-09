@@ -5,6 +5,11 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `classify --help` and `download --help` print each example on its own line. Click had run
+  the tree list and each example together with the next line.
+
 ## [1.0.0] - 2026-12-09
 
 ### Results change

@@ -444,14 +444,15 @@ def download(
     Downloads from phylotree.org and forensicgenomics.github.io/mitoLeaf
     to the specified output directory.
 
+    \b
     Examples:
         evehap download --outdir ./evehap_data/
         evehap download --outdir ./data/ --resource mitoleaf-tree
         evehap download --outdir ./data/ --check-updates
 
+    \b
     Then use with classify:
-        evehap classify sample.bam --tree-type mitoleaf
-            --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
+        evehap classify sample.bam --tree-type mitoleaf --tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta
     """
     download_dir = Path(outdir)
 
