@@ -1790,7 +1790,7 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   marked as run execute in the suite; `SKILL.md` states the installed version; `python-api.md` covers
   `evehap.__all__`. Written with the superpowers writing-skills skill. Model: popmix N1-N4, L8,
   `tests/python/test_skill.py`, `test_skill_api.py`.
-- [ ] **M2** Documentation fact-checked against the code and revised for clarity _(owner, 2026-12-09)_  
+- [x] **M2** Documentation fact-checked against the code and revised for clarity _(owner, 2026-12-09)_  
   Every claim in README.md, pipelines/README.md and validation/results/*/README.md, every `--help` text and
   every error message checked against the code; each wrong one fixed (a doc that describes a bug is a failing
   test first), then the prose revised with the writing-clearly-and-concisely skill. SPEC.md stays historical;
@@ -1809,6 +1809,8 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   blamed the network (2b2889f); clarity 714aa28; review fixes fab6312, 57900e0, 8777f85. Left for M7: the `--method traversal`
   error cites TASKS.md A5; VCFAdapter/HSDAdapter.extract_profile (Python API only) say "Available: [...]..."
   without the file. README.md's copies of `classify --help` and `download --help` need refreshing.
+  _Progress (lead, 2026-12-09):_ both lanes reviewed and merged into 1.1-work (7f6ffda, 91e9ff2). The README's copies
+  of `classify`, `download` and `damage --help` are now the program's own output, held by a test (79f7b04).
 - [ ] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
   Each place eveHap's call can differ from Haplogrep 3's by design (back-off to the supported ancestor, `NA`,
   hotspot-only support never `high`, root shown only when seen, damage filtering, the A33 VCF rule) gets an
