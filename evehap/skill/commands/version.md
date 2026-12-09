@@ -1,6 +1,6 @@
 # evehap version
 
-Show eveHap's version, where the package is installed, the bundled trees and reference
+Show eveHap's version, where the package is installed, the bundled trees and references
 with their sources and licences, the downloadable resources and example commands.
 
 ## Synopsis
@@ -31,6 +31,7 @@ Bundled resources (offline-ready):
 
   References:
     ✓ --reference rcrs  (rCRS.fasta, 16.7 KB)
+    ✓ RSRS.fasta  (.../evehap/data/reference/RSRS.fasta, 16.7 KB)
 
   Sources (full notices: evehap/data/NOTICE):
     ...
@@ -48,7 +49,8 @@ evehap --version
 
 ## Reading the result
 
-A `✗` instead of `✓` means a bundled file is missing: the installation is broken, and
+`RSRS.fasta` is the published RSRS, bundled for your own use at the path shown; eveHap reads
+every sample against rCRS and never reads it. A `✗` instead of `✓` means a bundled file is missing: the installation is broken, and
 `classify` exits 3. `evehap --version` prints only the version number.
 
 ## Caveats

@@ -12,7 +12,7 @@ call the data support.
 - Inputs: BAM, CRAM, VCF, FASTA, HSD, and consumer genotyping exports (23andMe, AncestryDNA).
 - Scoring: Kulczynski, as in Haplogrep 3. When the data are incomplete, the call backs off to the
   deepest ancestor the data support, or is `NA`.
-- Offline: the `rcrs` and `rsrs` trees and the rCRS reference are bundled. Nothing is downloaded
+- Offline: the `rcrs` and `rsrs` trees and the rCRS and RSRS sequences are bundled. Nothing is downloaded
   unless you run `evehap download`, and a downloaded file is always given by its path.
 - The mitoLeaf tree is an optional download (`evehap download`).
 - Ancient DNA: `evehap damage` measures deamination, and `--damage-filter` ignores likely damaged
@@ -255,7 +255,7 @@ measured.
 
 ### version
 
-Show the version, the package directory, the bundled trees and reference with their sizes, the
+Show the version, the package directory, the bundled trees and references with their sizes, the
 source of each bundled data file (the full notices are in `evehap/data/NOTICE`), the
 downloadable resources, and example commands.
 
@@ -272,6 +272,7 @@ Bundled resources (offline-ready):
 
   References:
     ✓ --reference rcrs  (rCRS.fasta, 16.7 KB)
+    ✓ RSRS.fasta  (/path/to/evehap/data/reference/RSRS.fasta, 16.7 KB)
 
   Sources (full notices: evehap/data/NOTICE):
     Source: phylotree/tree-rcrs.xml  https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97.../src/tree.xml  (commit 75fde97; MIT)
@@ -683,7 +684,9 @@ eveHap reads every input against rCRS, the Revised Cambridge Reference Sequence 
 NC_012920.1): positions and bases are rCRS's, whichever tree you use. Most BAM, VCF and FASTA
 files are aligned to rCRS, and it is bundled as `rCRS.fasta`. RSRS, the Reconstructed Sapiens
 Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
-`--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting.
+`--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting. RSRS is
+bundled too, as `RSRS.fasta` (Behar et al. 2012, from genepi/phylotree-rsrs-17), for your own
+use; `evehap version` prints its path. eveHap does not read it: samples are read against rCRS.
 `evehap download` fetches both sequences as phylotree.org published them, from the Internet
 Archive's copies, and checks their sha256.
 
@@ -1083,7 +1086,7 @@ eveHap/
 │   ├── adapters/       # One reader per input format (BAM/CRAM, VCF, FASTA, HSD, microarray)
 │   ├── core/           # Scoring, back-off, damage estimate, tree loading
 │   ├── output/         # Result rows, reports
-│   └── data/           # Bundled trees, weights, rCRS reference, and NOTICE
+│   └── data/           # Bundled trees, weights, rCRS and RSRS references, and NOTICE
 ├── tests/              # Test suite
 ├── pipelines/          # Nextflow and Snakemake workflows
 ├── validation/         # Validation scripts

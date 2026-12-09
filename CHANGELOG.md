@@ -12,6 +12,9 @@ All notable changes to eveHap are written here. The format follows
   to read the output, examples, caveats and the Python API. `evehap install-skill [--dest DIR]
   [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when a command, option, warning
   code or public name is missing from it, and its examples run in the suite.
+- RSRS is bundled as `evehap/data/reference/RSRS.fasta`, byte-identical to genepi/phylotree-rsrs-17
+  at commit 1b6e677 (MIT; Behar et al. 2012), and `evehap version` prints its path. It is a file
+  for your own use: eveHap reads every sample against rCRS.
 - `--root rcrs|rsrs` on `classify` and `info` states the root a PhyloTree XML `--tree` file is
   written against, in place of inferring it. It is recorded in the row's provenance options. A
   stated root is refused when the tree's substitutions clearly point to the other one. The
@@ -51,6 +54,9 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- `evehap/data/NOTICE` names where the bundled `rCRS.fasta` comes from: it is byte-identical to
+  phylotree.org's `resources/rCRS.fasta`, as the Internet Archive has held it since 2012. NOTICE
+  said its source was not established.
 - A `--tree` file's root is inferred only on enough evidence: at least 10 substitutions that fit one
   root only, and at most 20% as many that fit only the other. Otherwise the tree is refused with
   exit 3 and a message that names `--root`. Exported subtrees with too few such substitutions
