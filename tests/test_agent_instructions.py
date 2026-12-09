@@ -33,7 +33,15 @@ FILE_SUFFIX = re.compile(r"\.(md|py|toml|ini|cff|yml|yaml|json|tsv|sh|config|txt
 MADE_BY_SETUP = (".venv/",)
 VERSION_SECTION = "### Files that carry the version"
 #: Files that name the current version as history or data, not as the version to bump
-VERSION_HISTORY = ("CHANGELOG.md", "TASKS.md", "SPEC.md", "AGENTS.md", "docs/", "validation/")
+VERSION_HISTORY = (
+    "CHANGELOG.md",
+    "TASKS.md",
+    "SPEC.md",
+    "AGENTS.md",
+    "DEVIATIONS.md",
+    "docs/",
+    "validation/",
+)
 
 
 def agents_text() -> str:
