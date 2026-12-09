@@ -15,11 +15,12 @@ The subset is chosen from the committed validation results of C3
 records are written as both tools read them in C3 (see the validation README): gaps removed,
 upper case, LF line ends, in the source file's order, gzip-compressed with no time stamp.
 
-Usage::
+The script does not download anything. Download the source file from SOURCE_URL first, then
+give its path; its sha256 is checked against SOURCE_SHA256 before anything is written::
 
+    curl -O https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/MT/\
+chrMT_sequences_2534.20160505.fasta.gz
     python scripts/build_golden_set.py chrMT_sequences_2534.20160505.fasta.gz
-
-The source file is downloaded from SOURCE_URL; its sha256 is checked before anything is written.
 """
 
 from __future__ import annotations
