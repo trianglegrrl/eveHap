@@ -115,7 +115,8 @@ def test_unknown_sample_id_fails_the_file_naming_both(tmp_path: Path, fmt: str) 
     path = WRITERS[fmt](tmp_path / f"multi.{fmt}", HAPS)
     result = _run([path], "--sample-id", "nobody")
     assert result.exit_code != 0
-    assert "'nobody'" in result.stderr and str(path) in result.stderr
+    assert "'nobody'" in result.stderr
+    assert str(path) in result.stderr
     assert '"sample_id": "s1"' not in result.stdout
 
 
@@ -177,5 +178,6 @@ def test_sample_id_is_refused_for_single_sample_formats(tmp_path: Path, name: st
     multi = _hsd(tmp_path / "multi.hsd", HAPS)
     result = _run([multi, single], "--sample-id", "s1")
     assert result.exit_code == 2
-    assert "--sample-id" in result.stderr and str(single) in result.stderr
+    assert "--sample-id" in result.stderr
+    assert str(single) in result.stderr
     assert result.stdout == ""

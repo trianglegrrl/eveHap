@@ -88,7 +88,8 @@ def test_a_tree_without_the_rcrs_haplogroup_warns_in_eveHap_words(tmp_path: Path
     assert ".py:" not in result.stderr
     lines = [line for line in result.stderr.splitlines() if "H2a2a1" in line]
     assert len(lines) == 1
-    assert lines[0].startswith("Warning: ") and str(tree) in lines[0]
+    assert lines[0].startswith("Warning: ")
+    assert str(tree) in lines[0]
     assert "return cls" not in result.stderr
 
 

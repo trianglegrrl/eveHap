@@ -119,7 +119,8 @@ def _accepted_tree_types(run: str) -> tuple[list[str], str]:
     else:
         accepted = re.search(r"TREE_TYPE not in \((.*?)\)", SNAKEFILE.read_text())
         default = re.search(r'^tree_type: "(\w+)"', CONFIG.read_text(), re.M)
-    assert accepted and default, run
+    assert accepted, run
+    assert default, run
     return re.findall(r"['\"](\w+)['\"]", accepted.group(1)), default.group(1)
 
 

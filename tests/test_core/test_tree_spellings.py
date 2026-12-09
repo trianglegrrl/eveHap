@@ -76,7 +76,8 @@ def test_another_spelling_of_t2f_is_read_as_the_tree_writes_it() -> None:
     assert _shown(read, 8270, 8289) == {8270: "T", **kept, **_deleted(8281, 8289)}
     assert read.get_allele(73) == "G"
     # The sample given is unchanged
-    assert sample.get_allele(8270) == DELETED and sample.get_allele(8281) is None
+    assert sample.get_allele(8270) == DELETED
+    assert sample.get_allele(8281) is None
 
 
 def test_another_spelling_of_an_insertion_is_read_as_the_tree_writes_it() -> None:
@@ -84,7 +85,8 @@ def test_another_spelling_of_an_insertion_is_read_as_the_tree_writes_it() -> Non
     read = read_in_tree_notation(sample, _clusters(), REF)
     assert read.get_allele(58) == "C"
     assert read.insertions == {60: "T"}
-    assert sample.insertions == {57: "C"} and sample.get_allele(58) is None
+    assert sample.insertions == {57: "C"}
+    assert sample.get_allele(58) is None
 
 
 def test_a_sample_already_in_the_tree_notation_is_returned_as_given() -> None:

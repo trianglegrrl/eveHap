@@ -95,7 +95,8 @@ def test_a_failed_sample_has_its_row_in_file_order(tmp_path: Path) -> None:
         ("s2", "error"),
         ("s3", "ok"),
     ]
-    assert str(path) in rows[1]["error"] and "outside 1-16569" in rows[1]["error"]
+    assert str(path) in rows[1]["error"]
+    assert "outside 1-16569" in rows[1]["error"]
 
 
 def test_tsv_rows_carry_status_and_error(tmp_path: Path) -> None:
@@ -109,7 +110,8 @@ def test_tsv_rows_carry_status_and_error(tmp_path: Path) -> None:
         (str(good), "s1", "ok"),
         (str(bad), "", "error"),
     ]
-    assert rows[0]["error"] == "" and str(bad) in rows[1]["error"]
+    assert rows[0]["error"] == ""
+    assert str(bad) in rows[1]["error"]
     assert rows[1]["haplogroup"] == rows[1]["score"] == ""
 
 
@@ -127,7 +129,8 @@ def test_unknown_format_is_a_failed_row(tmp_path: Path) -> None:
     rows = json.loads(result.stdout)
     assert [r["status"] for r in rows] == ["ok", "error"]
     # The whole file failed: no sample id, the path in input
-    assert rows[1]["sample_id"] is None and rows[1]["input"] == str(other)
+    assert rows[1]["sample_id"] is None
+    assert rows[1]["input"] == str(other)
 
 
 def test_an_hsd_line_without_a_range_column_is_not_a_sample(tmp_path: Path) -> None:
@@ -138,7 +141,8 @@ def test_an_hsd_line_without_a_range_column_is_not_a_sample(tmp_path: Path) -> N
     result = _run(str(path))
     assert result.exit_code == 1
     (row,) = json.loads(result.stdout)
-    assert row["status"] == "error" and "tab" in row["error"]
+    assert row["status"] == "error"
+    assert "tab" in row["error"]
 
 
 @pytest.mark.parametrize("option", ["--tree", "--reference"])
@@ -153,7 +157,8 @@ def test_a_tree_without_haplogroups_exits_3(tmp_path: Path) -> None:
     tree.write_text('<?xml version="1.0"?><phylotree></phylotree>\n')
     result = _run(str(_good_hsd(tmp_path)), "--tree", str(tree))
     assert result.exit_code == 3
-    assert str(tree) in result.stderr and "no haplogroup defines a mutation" in result.stderr
+    assert str(tree) in result.stderr
+    assert "no haplogroup defines a mutation" in result.stderr
 
 
 def test_an_unreadable_tree_exits_3(tmp_path: Path) -> None:

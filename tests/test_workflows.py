@@ -114,7 +114,8 @@ def test_the_whole_suite_runs_in_shards_one_job_each() -> None:
         assert "--durations-path tests/durations.json" in script, name
         assert '-m "' not in script.replace('-m "not integration and not simulation"', ""), name
         needs = workflow["jobs"]["build"]["needs"]
-        assert "suite" in needs and "test" in needs, name
+        assert "suite" in needs, name
+        assert "test" in needs, name
 
 
 def test_every_job_has_a_timeout(workflow: dict[str, Any]) -> None:
@@ -134,7 +135,8 @@ def test_release_builds_the_tag_and_publishes_only_from_a_tag_push() -> None:
     release = _load("release.yml")
     assert release[True]["push"]["tags"] == ["v*"]  # YAML reads the key `on` as True
     publish = release["jobs"]["publish"]
-    assert "refs/tags/v" in publish["if"] and "github.event_name == 'push'" in publish["if"]
+    assert "refs/tags/v" in publish["if"]
+    assert "github.event_name == 'push'" in publish["if"]
     assert "build" in publish["needs"]
 
 
@@ -147,7 +149,8 @@ def test_release_publishes_by_trusted_publishing_with_no_token() -> None:
         if name != "publish":
             assert "id-token" not in job.get("permissions", {}), name
     text = (WORKFLOWS / "release.yml").read_text()
-    assert "PYPI_API_TOKEN" not in text and "password:" not in text
+    assert "PYPI_API_TOKEN" not in text
+    assert "password:" not in text
 
 
 def test_release_checks_the_tag_against_the_wheel_the_package_and_the_citation() -> None:
@@ -160,7 +163,8 @@ def test_release_checks_the_tag_against_the_wheel_the_package_and_the_citation()
 def test_release_smoke_test_runs_the_wheel_not_the_checkout() -> None:
     script = _release_step("build", "The installed wheel classifies")["run"]
     assert "python -I" in script  # the current directory (the checkout) is off the import path
-    assert "classify" in script and "chmod -R a-w" in script
+    assert "classify" in script
+    assert "chmod -R a-w" in script
     # the TSV columns have moved before; the smoke test reads them by name
     assert "cut -f" not in script
 
@@ -201,7 +205,8 @@ def test_release_refuses_a_tag_that_is_not_on_main(tmp_path: Path) -> None:
 
     assert run(main).returncode == 0
     refused = run(side)
-    assert refused.returncode == 1 and "is not on main" in refused.stdout
+    assert refused.returncode == 1
+    assert "is not on main" in refused.stdout
 
 
 def test_release_compares_citation_with_the_version_on_every_run(tmp_path: Path) -> None:
@@ -220,4 +225,5 @@ def test_release_compares_citation_with_the_version_on_every_run(tmp_path: Path)
 
     assert run("1.0.0.dev0", "1.0.0.dev0").returncode == 0
     stale = run("1.0.0", "1.0.0.dev0")
-    assert stale.returncode == 1 and "CITATION.cff says" in stale.stdout
+    assert stale.returncode == 1
+    assert "CITATION.cff says" in stale.stdout

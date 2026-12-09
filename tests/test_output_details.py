@@ -62,4 +62,5 @@ def test_a_no_call_from_reads_reports_its_depth() -> None:
     result = CliRunner().invoke(main, ["classify", str(NA_BAM), "-q", "--output-format", "json"])
     (row,) = json.loads(result.stdout)
     assert row["haplogroup"] == "NA"
-    assert row["mean_depth"] is not None and row["mean_depth"] > 0
+    assert row["mean_depth"] is not None
+    assert row["mean_depth"] > 0

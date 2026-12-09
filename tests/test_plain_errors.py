@@ -140,9 +140,13 @@ def test_a_broken_input_fails_its_row_in_plain_words(
     assert row["status"] == "error"
     assert str(path) in error
     assert phrase in error
-    assert "\n" not in error and "Traceback" not in error
-    assert "b'" not in error and "[Errno" not in error and "mode=" not in error
-    assert "[E::" not in htslib and "[W::" not in htslib
+    assert "\n" not in error
+    assert "Traceback" not in error
+    assert "b'" not in error
+    assert "[Errno" not in error
+    assert "mode=" not in error
+    assert "[E::" not in htslib
+    assert "[W::" not in htslib
 
 
 @pytest.mark.parametrize("make", [_damaged_bam, _truncated_bam], ids=["damaged", "truncated"])
@@ -155,8 +159,10 @@ def test_info_and_damage_say_a_broken_bam_is_damaged_in_plain_words(
     htslib = capfd.readouterr().err
     assert result.exit_code == 1, result.output
     assert f"{path}: the file is" in result.stderr
-    assert "No such file" not in result.stderr and "[Errno" not in result.stderr
-    assert "[E::" not in htslib and "[W::" not in htslib
+    assert "No such file" not in result.stderr
+    assert "[Errno" not in result.stderr
+    assert "[E::" not in htslib
+    assert "[W::" not in htslib
 
 
 def test_a_damaged_bam_names_how_many_reads_were_read(tmp_path: Path) -> None:

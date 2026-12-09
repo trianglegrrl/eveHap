@@ -31,5 +31,6 @@ def test_t2f_with_an_error_read_in_its_cluster_is_called_t2f(tmp_path: Path):
     spellings = [good] * 29 + [_with_error(good, 8285)]
     path = _tiled(tmp_path / "t2f.bam", spellings)
     observation = BAMAdapter().extract_profile(path).observations[8285]
-    assert len(observation.alleles) == 2 and observation.major_allele == "C"
+    assert len(observation.alleles) == 2
+    assert observation.major_allele == "C"
     assert _call(path) == "T2f"

@@ -41,7 +41,8 @@ def test_only_the_version_and_the_sha256_are_left_to_fill() -> None:
 
 def test_licence_is_mit_with_the_notice() -> None:
     about = _recipe()["about"]
-    assert about["license"] == "MIT" and about["license_family"] == "MIT"
+    assert about["license"] == "MIT"
+    assert about["license_family"] == "MIT"
     assert about["license_file"] == ["LICENSE", "evehap/data/NOTICE"]
 
 

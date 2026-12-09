@@ -75,7 +75,8 @@ def test_the_wilson_interval_stays_inside_zero_and_one() -> None:
 
 def test_the_wilson_interval_of_no_samples_is_undefined() -> None:
     low, high = wilson_interval(0, 0)
-    assert math.isnan(low) and math.isnan(high)
+    assert math.isnan(low)
+    assert math.isnan(high)
 
 
 def test_the_summary_counts_each_outcome_over_the_scored_samples() -> None:

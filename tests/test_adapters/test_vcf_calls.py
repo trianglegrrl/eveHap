@@ -41,7 +41,8 @@ def test_minor_alt_allele_is_a_reference_call(tmp_path):
 def test_majority_alt_allele_is_called_with_its_fraction(tmp_path):
     profile = _one(tmp_path, "0/1:30,970")
     obs = profile.get_observation(POS)
-    assert obs is not None and obs.major_allele == ALT
+    assert obs is not None
+    assert obs.major_allele == ALT
     assert obs.alleles[ALT] == pytest.approx(0.97)
 
 
@@ -329,7 +330,8 @@ def test_reference_call_at_an_alt_that_also_inserts_does_not_refuse_the_shorter_
         VcfRecord(16183, "ACCCCCT", "CCCCCCC", ("1",)),
     ]
     profile = _profile(tmp_path, records)
-    assert profile.get_allele(16183) == "C" and profile.get_allele(16189) == "C"
+    assert profile.get_allele(16183) == "C"
+    assert profile.get_allele(16189) == "C"
     assert profile.metadata["vcf_conflicting_positions"] == 0
 
 

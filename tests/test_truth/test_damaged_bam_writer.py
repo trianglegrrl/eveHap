@@ -51,8 +51,10 @@ def test_reverse_reads_carry_damage_at_their_own_molecule_ends(tmp_path: Path) -
     assert len(molecules) > 300
     first_c = [m[0] for m, r in molecules if r[0] == "C"]
     last_g = [m[-1] for m, r in molecules if r[-1] == "G"]
-    assert first_c and set(first_c) == {"T"}
-    assert last_g and set(last_g) == {"A"}
+    assert first_c
+    assert set(first_c) == {"T"}
+    assert last_g
+    assert set(last_g) == {"A"}
     # The other substitutions are never at those ends
     assert all(m[0] != "A" for m, r in molecules if r[0] == "G")
     assert all(m[-1] != "T" for m, r in molecules if r[-1] == "C")

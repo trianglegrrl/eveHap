@@ -219,7 +219,8 @@ def _lost(tree: Phylotree, name: str):
 
 def test_a_lost_insertion_matches_one_earlier_on_its_own_node(tmp_path):
     tree = _json_tree(tmp_path, {"name": "X", "HG": "100.1A -100.1"})
-    assert _lost(tree, "X").kind == INSERTION and _lost(tree, "X").derived == "A"
+    assert _lost(tree, "X").kind == INSERTION
+    assert _lost(tree, "X").derived == "A"
     assert not any(s.startswith("100.") for s in _expected(tree, "X"))
 
 

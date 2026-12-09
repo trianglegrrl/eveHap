@@ -204,7 +204,8 @@ def test_a_programming_error_in_the_fit_is_not_a_note(
     result = CliRunner().invoke(main, args + ["--damage-filter", "-q"])
     assert "library fit not measured" not in result.stderr
     (row,) = json.loads(result.stdout)
-    assert row["status"] == "error" and "a bug" in row["error"]
+    assert row["status"] == "error"
+    assert "a bug" in row["error"]
 
 
 def test_the_mismatch_warning_is_added_to_a_new_result(monkeypatch: pytest.MonkeyPatch) -> None:

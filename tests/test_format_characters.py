@@ -99,7 +99,8 @@ def test_download_writes_out_the_outdir_and_resource(tmp_path: Path) -> None:
     result = _run("download", "--outdir", str(tmp_path / f"d{RLO}"), "--resource", f"r{RLO}")
     assert result.exit_code == 1
     printed = _clean(result)
-    assert f"r{RLO_OUT}" in printed and f"d{RLO_OUT}" in printed
+    assert f"r{RLO_OUT}" in printed
+    assert f"d{RLO_OUT}" in printed
 
 
 def _vcf_sample(path: Path) -> Path:

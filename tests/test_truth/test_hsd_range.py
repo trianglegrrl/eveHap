@@ -63,7 +63,8 @@ def test_control_region_hsd_is_not_called_below_what_it_shows(tmp_path, tree_typ
     # the G9/A1 fixes, J1c2, B4 and L3e2 were exact and U5b1 was U5b, on both trees;
     # a call at most 1 level up is required
     found = placements(tree_type, {"s": node}, {"s": row.haplogroup})
-    assert found.called == 1 and found.mean_levels_above <= 1, row
+    assert found.called == 1, row
+    assert found.mean_levels_above <= 1, row
     assert row.quality != "high"
     assert row.coverage_fraction == pytest.approx(CONTROL_REGION_LENGTH / 16569, abs=1e-4)
 
@@ -140,7 +141,8 @@ def test_an_unreadable_range_is_reported_for_its_sample(tmp_path):
     good = _write(tmp_path / "good.hsd", "good", "1-16569", tokens)
     run = classify([bad, good], "rcrs")
     assert [(row.sample_id, row.status) for row in run.rows] == [("bad", "error"), ("good", "ok")]
-    assert "1-16569x" in run.stderr and "1-16569x" in run.rows[0].error
+    assert "1-16569x" in run.stderr
+    assert "1-16569x" in run.rows[0].error
     assert run.exit_code == 1
 
 

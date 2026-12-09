@@ -42,7 +42,8 @@ def test_a_vcf_on_the_rsrs_is_refused(tmp_path: Path, name: str) -> None:
         VCFAdapter(BUNDLED_RCRS).extract_profile(vcf)
     result = CliRunner().invoke(main, ["classify", vcf, "-q"])
     assert result.exit_code == 1
-    assert "\terror\t" in result.stdout and "H2a2a1" not in result.stdout
+    assert "\terror\t" in result.stdout
+    assert "H2a2a1" not in result.stdout
 
 
 def test_a_vcf_contig_of_another_name_is_not_taken_by_length(tmp_path: Path) -> None:
@@ -90,6 +91,7 @@ def test_the_ref_refusal_names_the_first_mismatch_and_counts_them(tmp_path: Path
     with pytest.raises(InputError) as refused:
         VCFAdapter(BUNDLED_RCRS).extract_profile(vcf)
     message = str(refused.value)
-    assert "MT:3594" in message and "7146" not in message
+    assert "MT:3594" in message
+    assert "7146" not in message
     assert "2 records" in message
     assert "lift the calls over from hg19/Yoruba chrM to rCRS" in message

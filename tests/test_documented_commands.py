@@ -152,7 +152,8 @@ def test_top_n_help_says_it_has_no_effect() -> None:
     option = next(
         p for p in main.get_command(click.Context(main), "classify").params if p.name == "top_n"
     )
-    assert option.help is not None and "no effect" in option.help
+    assert option.help is not None
+    assert "no effect" in option.help
 
 
 MITOLEAF_FIXTURE = FIXTURES / "mitoleaf" / "tree-fragment.json"

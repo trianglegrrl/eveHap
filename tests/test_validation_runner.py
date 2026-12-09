@@ -132,7 +132,8 @@ def test_the_results_record_what_was_run(hsd: Path, expected: Path, tmp_path: Pa
     assert run["arguments"] == [*args, "-o", str(output), "--tree-type", "rsrs"]
     [command] = run["commands"]
     assert command[1:3] == ["classify", str(hsd)]
-    assert "--tree-type" in command and "rsrs" in command
+    assert "--tree-type" in command
+    assert "rsrs" in command
 
 
 def test_inputs_are_shared_among_workers(tmp_path: Path, expected: Path) -> None:

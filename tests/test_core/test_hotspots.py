@@ -45,7 +45,8 @@ def test_hotspot_polys_become_unobserved() -> None:
     excluded, found = exclude_hotspots(profile, HAPLOGREP_HOTSPOTS)
     assert set(found) == {"16519C", "523d", "524d", "315.1C", "16193.1C"}
     for pos in (16519, 523, 524):
-        assert excluded.get_allele(pos) is None and pos in excluded.unobserved_positions
+        assert excluded.get_allele(pos) is None
+        assert pos in excluded.unobserved_positions
     assert excluded.get_allele(73) == "G"
     assert excluded.insertions == {2232: "A"}
     assert excluded.input_warnings == [HOTSPOT_WARNING]
@@ -55,15 +56,18 @@ def test_tree_polys_at_hotspot_positions_stay() -> None:
     profile = _profile({16519: ("T", "A"), 16193: ("C", "T"), 309: ("C", DELETED)})
     excluded, found = exclude_hotspots(profile, HAPLOGREP_HOTSPOTS)
     assert found == ()
-    assert excluded.get_allele(16519) == "A" and excluded.get_allele(16193) == "T"
+    assert excluded.get_allele(16519) == "A"
+    assert excluded.get_allele(16193) == "T"
     assert excluded.input_warnings == []
 
 
 def test_the_original_profile_is_not_changed() -> None:
     profile = _profile({16519: ("T", "C")}, {315: "C"})
     exclude_hotspots(profile, HAPLOGREP_HOTSPOTS)
-    assert profile.get_allele(16519) == "C" and profile.insertions == {315: "C"}
-    assert not profile.unobserved_positions and not profile.input_warnings
+    assert profile.get_allele(16519) == "C"
+    assert profile.insertions == {315: "C"}
+    assert not profile.unobserved_positions
+    assert not profile.input_warnings
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])

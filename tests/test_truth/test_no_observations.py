@@ -75,7 +75,8 @@ def test_no_called_records_message_says_what_to_supply():
     message = QC_WARNINGS["NO_CALLED_RECORDS"]
     assert "no called mtDNA record" in message
     assert "rCRS" in message
-    assert "gVCF" in message and "all-sites VCF" in message
+    assert "gVCF" in message
+    assert "all-sites VCF" in message
 
 
 @pytest.mark.parametrize("method", ["kulczynski", "auto"])

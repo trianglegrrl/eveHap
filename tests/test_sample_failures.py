@@ -78,7 +78,8 @@ def test_an_unexpected_error_fails_that_sample_only(
     assert [rows[0]["haplogroup"], rows[2]["haplogroup"]] == ["H1", "U5b1"]
     error = rows[1]["error"]
     assert "unexpected error OverflowError: too many" in error
-    assert str(path) in error and repr(BROKEN) in error
+    assert str(path) in error
+    assert repr(BROKEN) in error
     assert result.exit_code == EXIT_INPUT_FAILED
 
 

@@ -131,7 +131,8 @@ def test_the_message_says_a_called_mixed_site_was_scored() -> None:
     """A 27:3 site is called and scored on its major allele, and counted: the warning
     must not say every counted site was left out."""
     message = QC_WARNINGS[HETEROPLASMY]
-    assert "major allele" in message and "not called" in message
+    assert "major allele" in message
+    assert "not called" in message
     readme = (Path(__file__).parents[1] / "README.md").read_text()
     (row,) = [line for line in readme.splitlines() if line.startswith("| `mixed_sites` |")]
     assert "major allele" in row

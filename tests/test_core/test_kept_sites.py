@@ -161,4 +161,5 @@ def test_the_rooting_carries_its_kept_sites(tree_type):
     assert not rooting.root_assumed
     with pytest.raises(TypeError):
         Rooting(parents=rooting.parents)  # type: ignore[call-arg]
-    assert not hasattr(classifier, "_kept") and not hasattr(classifier, "_parents")
+    assert not hasattr(classifier, "_kept")
+    assert not hasattr(classifier, "_parents")

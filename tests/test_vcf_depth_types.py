@@ -62,7 +62,8 @@ def test_a_dp_that_is_not_a_number_is_ignored_with_one_warning(tmp_path: Path) -
     assert [(row["status"], row["mean_depth"]) for row in rows] == [("ok", None), ("ok", None)]
     warnings = [line for line in result.stderr.splitlines() if "DP" in line]
     assert len(warnings) == 1
-    assert "'deep'" in warnings[0] and "is not a depth" in warnings[0]
+    assert "'deep'" in warnings[0]
+    assert "is not a depth" in warnings[0]
     assert "Type=String" in warnings[0]
     assert "depth.vcf" in warnings[0]
 
@@ -86,7 +87,8 @@ def test_a_float_dp_that_is_not_a_depth_is_ignored_with_one_warning(
     assert [(row["status"], row["mean_depth"]) for row in rows] == [("ok", None), ("ok", None)]
     warnings = [line for line in result.stderr.splitlines() if "DP" in line]
     assert len(warnings) == 1, result.stderr
-    assert "depth.vcf" in warnings[0] and "is not a depth" in warnings[0]
+    assert "depth.vcf" in warnings[0]
+    assert "is not a depth" in warnings[0]
 
 
 def test_an_infinite_dp_in_one_file_loses_no_other_files_row(tmp_path: Path) -> None:

@@ -48,7 +48,8 @@ def test_a_bad_byte_fails_its_record_only(
     assert result.exit_code == EXIT_INPUT_FAILED
     assert [row["status"] for row in rows] == ["ok", "ok", "error"]
     assert [row["haplogroup"] for row in rows[:2]] == ["J1c2", "J1c2"]
-    assert "0xff" in rows[2]["error"] and f"line {line}:" in rows[2]["error"]
+    assert "0xff" in rows[2]["error"]
+    assert f"line {line}:" in rows[2]["error"]
 
 
 def test_records_after_a_bad_one_are_still_read(tmp_path: Path) -> None:
@@ -95,7 +96,8 @@ def test_a_gzip_compressed_fasta_says_so(tmp_path: Path) -> None:
     rows = json.loads(result.stdout)
     assert result.exit_code == EXIT_INPUT_FAILED
     assert rows[0]["status"] == "error"
-    assert "is gzip-compressed" in rows[0]["error"] and "gunzip" in rows[0]["error"]
+    assert "is gzip-compressed" in rows[0]["error"]
+    assert "gunzip" in rows[0]["error"]
 
 
 @pytest.mark.parametrize("name", ["gz.fasta.gz", "gz.fa.gz", "gz.fna.gz", "GZ.FASTA.GZ"])

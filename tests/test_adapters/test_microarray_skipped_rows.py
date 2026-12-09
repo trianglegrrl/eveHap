@@ -45,7 +45,8 @@ def test_a_clean_export_has_no_warning(tmp_path: Path) -> None:
     path = tmp_path / "chip.txt"
     path.write_text(TWENTY_THREE + "rs1\tMT\t73\tG\nrs4\t1\t100\tAA\n")
     (sample,) = MicroarrayAdapter().extract_profiles(str(path))
-    assert sample.profile is not None and sample.notes == ()
+    assert sample.profile is not None
+    assert sample.notes == ()
     assert ARRAY_SKIPPED_ROWS not in sample.profile.input_warnings
 
 

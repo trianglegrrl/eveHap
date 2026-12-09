@@ -327,7 +327,8 @@ class TestAlleleProfileCopy:
         assert 200 not in profile.unobserved_positions
         assert profile.input_warnings == ["HSD_NO_RANGE"]
         assert "other" not in profile.metadata
-        assert 263 not in profile.observations and 263 not in profile.covered_positions
+        assert 263 not in profile.observations
+        assert 263 not in profile.covered_positions
 
     def test_changes_apply_to_the_copy_only(self) -> None:
         profile = self._full_profile()
