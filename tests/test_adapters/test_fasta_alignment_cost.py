@@ -401,3 +401,25 @@ def test_two_insertions_stored_at_one_anchor_are_both_kept() -> None:
     together = adapter._extract_variants_from_alignment(*_with_gaps({305: "CC"}), "s")
     assert together.insertions == {309: "CC"}
     assert apart.insertions == together.insertions
+
+
+def test_a_masked_record_with_an_indel_pair_of_the_references_length_is_aligned(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """16193.1C and a C deleted at 16260 keep rCRS's length; with 300 Ns the record had fewer than
+    NAIVE_DIFF_THRESHOLD differences and was read position by position: 52 false
+    substitutions between them. Read so only when every anchor lies on its own position."""
+    record = REF[:16193] + "C" + REF[16193:16259] + REF[16260:]
+    record = record[:2000] + "N" * 300 + record[2300:]
+    assert len(record) == len(REF)
+    aligned = _aligned(monkeypatch)
+    profile = FASTAAdapter(reference_path=REFERENCE)._profile("s", record)
+    assert len(aligned) == 1
+    substitutions = [
+        position
+        for position, obs in profile.observations.items()
+        if obs.alleles != {obs.ref_allele: 1.0} and "-" not in obs.alleles
+    ]
+    assert substitutions == []
+    assert profile.observations[16262].alleles == {"-": 1.0}  # 16260d, 3'-most in CCC
+    assert profile.insertions == {16193: "C"}

@@ -1271,6 +1271,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (b-fasta, 2026-12-09):_ an N or another ambiguity code (`AMBIGUITY_CODES`, `fasta.py`) is missing, not a
   difference, in `_count_naive_differences`: a 16,569-bp record with N, R or Y runs is read position by position
   with the calls the aligned path gave (`test_fasta_alignment_cost.py`). A base that differs still counts.
+  _Review fix (b-fasta):_ an indel pair that keeps the length (16193.1C, a C deleted at 16260) in a record with 300 Ns
+  passed the count and was read position by position: 52 false substitutions. `_needs_alignment` now also aligns
+  when any anchor of the chain (`fasta_alignment.anchor_chain`) lies off its own position. Unmasked records with
+  such a pair under 100 differences were read so before F3 too; they are now aligned.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting

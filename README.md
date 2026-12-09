@@ -617,7 +617,7 @@ quality of 20), so this list may miss one of those.
 | Value | Meaning |
 |---|---|
 | match 2, mismatch -1, gap -10, extension -0.5 | Alignment scores against rCRS, for FASTA records and for reads across an indel region |
-| 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer (an N or another ambiguity code is not a difference) is read position by position, without aligning it |
+| 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer (an N or another ambiguity code is not a difference), and whose exact 20-base matches to rCRS all lie at their own positions (no insertion and deletion shift the bases between them), is read position by position, without aligning it |
 | 16,519 bases or more | A record this long (rCRS's 16,569 less 50) is a complete genome, aligned end to end, however long. A shorter one is a fragment: the positions beyond its ends are not observed |
 | 40 bases, 8 matching | A fragment's positions are not read from each end up to its first 40 aligned bases in a row without a gap, the first 8 of them matching rCRS (`FRAGMENT_ENDS_ONLY` when nothing is left) |
 | under 50% of the genome | When every record of a file is this short, stderr says they look like fragments of one sample; each is still classified alone |

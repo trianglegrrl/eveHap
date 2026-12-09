@@ -111,7 +111,7 @@ def cuts(ref: str, sample: str) -> List[Tuple[int, int]]:
     an anchor of the longest chain (anchors in order on both sequences) at the centre of
     CUT_RUN chain anchors in a row on its diagonal, at least SPLIT_SPACING sample bases
     after the last cut and before the sample's end."""
-    chain = _longest_chain(_anchors(ref.upper(), sample.upper()))
+    chain = anchor_chain(ref, sample)
     linked = set(chain)
     side = CUT_RUN // 2
     found: List[Tuple[int, int]] = []
@@ -126,6 +126,12 @@ def cuts(ref: str, sample: str) -> List[Tuple[int, int]]:
             found.append((i + middle, r + middle))
             last = i + middle
     return found
+
+
+def anchor_chain(ref: str, sample: str) -> List[Tuple[int, int]]:
+    """The longest chain of anchors (sample index, reference index) in order on both
+    sequences: stretches of ANCHOR_LENGTH bases occurring once in each."""
+    return _longest_chain(_anchors(ref.upper(), sample.upper()))
 
 
 @lru_cache(maxsize=4)

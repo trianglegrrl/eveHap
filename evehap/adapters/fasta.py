@@ -28,6 +28,7 @@ from evehap.adapters.fasta_alignment import (
     MAX_ALIGNED_CELLS,
     NO_FREE_ENDS,
     align,
+    anchor_chain,
 )
 from evehap.adapters.fasta_junction import junction
 from evehap.adapters.fasta_placement import (
@@ -219,7 +220,11 @@ class FASTAAdapter(InputAdapter):
 
         # For exact-length sequences, check naive difference count
         naive_diffs = self._count_naive_differences(ref_sequence, sample_sequence)
-        return naive_diffs > self.NAIVE_DIFF_THRESHOLD
+        if naive_diffs > self.NAIVE_DIFF_THRESHOLD:
+            return True
+        # An insertion and a deletion that keep the length shift the bases between them,
+        # which Ns may hide from the count: every anchor must lie on its own position
+        return any(i != r for i, r in anchor_chain(ref_sequence, sample_sequence))
 
     def _align_sequences(self, ref: str, sample: str, fragment: bool = False) -> Tuple[str, str]:
         """Align sample to reference globally, in pieces between exact matches
