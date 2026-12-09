@@ -12,6 +12,7 @@ import configparser
 import importlib.util
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -65,7 +66,8 @@ def command_tokens(text: str) -> Iterator[str]:
 
 def after_dash_m(text: str) -> tuple[set[str], set[str]]:
     """(modules run with ``python -m``, pytest ``-m`` marker expressions) in the commands."""
-    modules, markers = set(), set()
+    modules: set[str] = set()
+    markers: set[str] = set()
     for line in command_lines(text):
         tokens = shlex.split(line)
         for before, flag, value in zip(tokens, tokens[1:], tokens[2:], strict=False):
@@ -152,7 +154,7 @@ def files_carrying_the_version() -> set[str]:
 
 
 def test_the_version_files_listed_are_the_ones_that_carry_it() -> None:
-    if not (ROOT / ".git").exists():
+    if shutil.which("git") is None or not (ROOT / ".git").exists():
         pytest.skip("not a git checkout")
     assert version_section_paths() == files_carrying_the_version()
 
