@@ -1,7 +1,7 @@
 """What ``evehap download`` says and leaves when it fails: a refused tree names
 its fault as ``--tree`` would; a JSON body nested too deeply is refused, not a traceback;
-two downloads of one file at once do not share a temporary file; metadata that cannot be
-read is taken as missing; Ctrl-C while metadata is saved says the new file is in place;
+two downloads of one file at once do not share a temporary file; Ctrl-C while metadata
+is saved says the new file is in place;
 errors are plain words, not Python's. A local HTTP server only (127.0.0.1)."""
 
 from __future__ import annotations
@@ -93,26 +93,6 @@ def test_the_temporary_file_is_removed_when_the_check_fails(tmp_path: Path) -> N
     with pytest.raises(downloads.DownloadFailed):
         downloads._save_body(dest, _Body(b"<html>"), _SIZE, _NO_DEADLINE)
     assert list(tmp_path.iterdir()) == []
-
-
-@pytest.mark.parametrize(
-    ("meta", "reason"),
-    [('{"etag": "abc', "it is not JSON"), ("[1, 2]", "it is not a JSON object")],
-    ids=["cut-short", "a-list"],
-)
-def test_metadata_that_cannot_be_read_is_treated_as_missing(
-    tmp_path: Path, meta: str, reason: str
-) -> None:
-    (tmp_path / "rCRS.fasta").write_bytes(FASTA)
-    (tmp_path / ".rCRS.fasta.meta").write_text(meta)
-    args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--check-updates"]
-    result = CliRunner().invoke(main, args)
-    assert result.exception is None or isinstance(result.exception, SystemExit)
-    assert result.exit_code == 0, result.output
-    assert "↑ rcrs: Update available" in result.stdout
-    assert f"rcrs: its saved metadata cannot be read ({reason}); taken as missing" in (
-        result.stderr
-    )
 
 
 def test_ctrl_c_while_saving_the_metadata_says_the_file_was_replaced(
@@ -223,28 +203,6 @@ def test_a_tree_nested_too_deeply_is_said_as_tree_says_it(
     assert result.exit_code == 1, result.output
     assert "mitoLeaf tree" in result.stderr
     assert ": the JSON is nested too deeply to read" in result.stderr
-
-
-def test_check_updates_reads_each_saved_metadata_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A 300 MB ``.meta`` was read twice (651 MB of memory)."""
-    (tmp_path / "rCRS.fasta").write_bytes(FASTA)
-    (tmp_path / ".rCRS.fasta.meta").write_text('{"etag": "a"}')
-    read = []
-    real = downloads.read_metadata
-
-    def counted(dest: Path) -> tuple:
-        read.append(dest.name)
-        return real(dest)
-
-    monkeypatch.setattr(downloads, "read_metadata", counted)
-    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {"etag": "a"})
-    args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--check-updates"]
-    result = CliRunner().invoke(main, args)
-    assert result.exit_code == 0, result.output
-    assert "✓ rcrs: Up to date" in result.output
-    assert read == ["rCRS.fasta"]
 
 
 def test_a_tree_with_a_name_spaced_around_is_refused(serve, tmp_path: Path) -> None:  # noqa: F811

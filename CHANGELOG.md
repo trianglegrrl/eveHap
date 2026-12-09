@@ -21,6 +21,10 @@ All notable changes to eveHap are written here. The format follows
   phylotree.org's (the same bytes since 2012 and 2015), the mitoLeaf motifs and representatives
   from mitoLeaf commit 25b6076, as the tree already did. A file already in `--outdir` that is
   not the pinned one is downloaded again.
+- `evehap download --check-updates` says whether each file in `--outdir` is the pinned one, and
+  whether phylotree.org or mitoLeaf now serve a newer version than the pinned one (it downloads
+  nothing). When they cannot be reached it says it could not check and exits 1; it said "Up to
+  date" offline.
 - Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
   `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
   Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.

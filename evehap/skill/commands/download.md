@@ -17,7 +17,7 @@ evehap download --outdir DIR [--category CATEGORY] [--resource NAME ...] [--forc
 | `--category` | choice: `all`, `reference`, `phylotree` | `all` | Which resources to fetch when `--resource` is not given. |
 | `--resource` | text, repeatable | every resource of `--category` | A resource by name: `rsrs`, `rcrs`, `mitoleaf-tree`, `mitoleaf-motifs`, `mitoleaf-representatives`. An unknown name exits 1. |
 | `--force` | flag | off | Download again even when the file is there. |
-| `--check-updates` | flag | off | Say which chosen resources are missing or have a newer version upstream, and the command that fetches them; download nothing. |
+| `--check-updates` | flag | off | Say whether each chosen resource in `--outdir` is the pinned file, and whether upstream serves a newer version; print the command that fetches those missing or not pinned; download nothing. Exits 1 if upstream cannot be reached. |
 | `--list` | flag | off | List every resource and whether it is in `--outdir`; download nothing. |
 
 ## Inputs and outputs
@@ -47,11 +47,11 @@ Exit code 1 if any resource failed (the others are still fetched) or a name is u
 ```bash
 # runs
 evehap download --outdir evehap_data --list
-evehap download --outdir evehap_data --check-updates
 ```
 
 ```bash
 # not run: needs the network
+evehap download --outdir evehap_data --check-updates
 evehap download --outdir evehap_data
 evehap download --outdir evehap_data --resource mitoleaf-tree
 evehap download --outdir evehap_data --category reference --force
@@ -61,12 +61,16 @@ evehap classify sample.bam --tree-type mitoleaf --tree evehap_data/mitoleaf_tree
 ## Reading the result
 
 `--list` marks each resource `✓` (in `--outdir`) or `✗`. `--check-updates` marks each `✓`
-up to date, `↑` update available or `✗` not downloaded, then prints the `evehap download`
-command that fetches those not up to date.
+the pinned file, `↑` not the pinned file or `✗` not downloaded, and under it says what
+upstream serves: `the same file`, `a newer version (sha256 ...)`, or `could not check
+(reason)`. Then it prints the `evehap download` command that fetches the files missing or not
+pinned. A newer upstream version changes nothing: eveHap downloads the pinned file until a
+release pins the newer one. Exit code 1 when upstream could not be checked for any
+resource; it never calls a resource current that it could not check.
 
 ## Caveats
 
-- Needs the network, except `--list` and `--check-updates` on files not yet downloaded.
+- Needs the network, except `--list`. `--check-updates` offline exits 1.
 - `classify` reads the mitoLeaf tree only with `--tree`, and with `--tree-type mitoleaf` or a
   `.json` file name.
 - The mitoLeaf files are under the Mozilla Public License 2.0; the bundled trees and

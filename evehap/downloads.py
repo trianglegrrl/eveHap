@@ -7,6 +7,7 @@ and re-exports the names below.
 import glob
 import hashlib
 import http.client
+import io
 import os
 import re
 import shlex
@@ -24,7 +25,6 @@ from evehap.download_http import Deadline, opener
 from evehap.download_metadata import (
     InterruptedAfterSaving,
     load_metadata,
-    read_metadata,
     record_metadata,
 )
 from evehap.exit_codes import EXIT_INTERRUPTED
@@ -106,13 +106,22 @@ RCRS_CAPTURE = (
 #: Where a pinned file that cannot be downloaded is reported
 ISSUES_URL = "https://github.com/trianglegrrl/eveHap/issues"
 
+#: Where mitoLeaf serves its files today, as the latest commit has them
+MITOLEAF_LIVE = "https://forensicgenomics.github.io/mitoLeaf/data"
+
+#: Where phylotree.org serves the reference sequences today
+PHYLOTREE_LIVE = "https://www.phylotree.org/resources"
+
 # Download resources configuration. Each comes from an immutable URL ("url") and is
 # checked against the sha256 and size of the file there ("sha256", "size"), read from a
-# download of each (2026-12-09). Note: 'filename' is relative to the download directory
+# download of each (2026-12-09). "upstream" is where its source serves it today, which
+# --check-updates compares with the pin. Note: 'filename' is relative to the download
+# directory
 DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
     # Reference sequences from phylotree.org
     "rsrs": {
         "url": RSRS_CAPTURE,
+        "upstream": f"{PHYLOTREE_LIVE}/RSRS.fasta",
         "sha256": "56402d7344cc3986cb415edcbca86f9f44e5824939e1b49a3fb4a2140cc8f1eb",
         "size": 17128,
         "filename": "RSRS.fasta",
@@ -122,6 +131,7 @@ DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
     },
     "rcrs": {
         "url": RCRS_CAPTURE,
+        "upstream": f"{PHYLOTREE_LIVE}/rCRS.fasta",
         "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5",
         "size": 17128,
         "filename": "rCRS.fasta",
@@ -134,6 +144,7 @@ DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
     # tests/fixtures/mitoleaf/README.md)
     "mitoleaf-tree": {
         "url": f"{MITOLEAF_AT_COMMIT}/tree.json",
+        "upstream": f"{MITOLEAF_LIVE}/tree.json",
         "sha256": MITOLEAF_TREE_SHA256,
         "size": 16030855,
         "filename": "mitoleaf_tree.json",
@@ -143,6 +154,7 @@ DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
     },
     "mitoleaf-motifs": {
         "url": f"{MITOLEAF_AT_COMMIT}/hgmotifs.json",
+        "upstream": f"{MITOLEAF_LIVE}/hgmotifs.json",
         "sha256": "9796a4832f5185b08da7a33438956c63136437f95b97e0362a20aeca028ffa6a",
         "size": 1605285,
         "filename": "mitoleaf_motifs.json",
@@ -152,6 +164,7 @@ DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
     },
     "mitoleaf-representatives": {
         "url": f"{MITOLEAF_AT_COMMIT}/mito_representatives.csv",
+        "upstream": f"{MITOLEAF_LIVE}/mito_representatives.csv",
         "sha256": "fecf024d2e41a57266d8c734dcbe0b5b1cc80032615cb333ae44073eff66307f",
         "size": 830331,
         "filename": "mitoleaf_representatives.csv",
@@ -469,7 +482,11 @@ def _update_available(local_meta: Dict[str, Any], url: str) -> bool:
 @click.option(
     "--check-updates",
     is_flag=True,
-    help="Say which files in --outdir are missing or have a newer version; download nothing",
+    help=(
+        "Say which files in --outdir are missing or not the pinned ones, and whether "
+        "upstream has a newer version; download nothing. Exits 1 if upstream cannot be "
+        "reached"
+    ),
 )
 @click.option(
     "--list",
@@ -587,34 +604,102 @@ def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, 
 
 
 def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, outdir: str) -> None:
-    """``--check-updates``: say which resources are missing or have a newer version, and
-    the command that fetches them."""
+    """``--check-updates``: say whether each resource in ``download_dir`` is the pinned file,
+    and whether upstream serves a newer version than the pinned one, then the command that
+    fetches the files missing or not pinned; download nothing. Exit 1 naming the resources
+    whose upstream could not be checked."""
     click.echo(f"Checking for updates in {as_typed_line(str(download_dir))}...\n")
-    updates_available = []
+    to_fetch, newer, unchecked = [], [], []
     for name, info in resources.items():
-        dest = download_dir / info["filename"]
-        local_meta, unreadable = read_metadata(dest)
-        if unreadable is not None:
-            click.echo(
-                f"  ! {name}: its saved metadata cannot be read ({unreadable}); taken as missing",
-                err=True,
-            )
-        if not dest.exists():
-            click.echo(f"  ✗ {name}: Not downloaded")
-            updates_available.append(name)
-        elif _update_available(local_meta, info["url"]):
-            click.echo(f"  ↑ {name}: Update available")
-            updates_available.append(name)
-        else:
-            click.echo(f"  ✓ {name}: Up to date")
-    if updates_available:
-        resources_arg = " --resource ".join(updates_available)
-        click.echo("\nTo update, run:")
+        if _check_local(name, info, download_dir / info["filename"]):
+            to_fetch.append(name)
+        upstream_newer = _check_upstream(info)
+        if upstream_newer is None:
+            unchecked.append(name)
+        elif upstream_newer:
+            newer.append(name)
+    if to_fetch:
+        resources_arg = " --resource ".join(to_fetch)
+        click.echo("\nTo download the pinned files, run:")
+        shown = as_typed_line(shlex.quote(outdir))
+        click.echo(f"  evehap download --outdir {shown} --resource {resources_arg}")
+    if newer:
         click.echo(
-            f"  evehap download --outdir {as_typed_line(shlex.quote(outdir))} "
-            f"--resource {resources_arg} "
-            "--force"
+            f"\nUpstream has a newer version of: {', '.join(newer)}. eveHap downloads the "
+            "pinned files; a later eveHap release may pin the newer ones."
         )
+    if unchecked:
+        click.echo(
+            f"\nCould not check upstream for: {', '.join(unchecked)}. "
+            "Check your network connection and try again.",
+            err=True,
+        )
+        sys.exit(1)
+
+
+def _check_local(name: str, info: Dict[str, Any], dest: Path) -> bool:
+    """Say whether ``dest`` is resource ``name``'s pinned file; True if it is missing or
+    not the pinned file, so must be downloaded."""
+    if not dest.exists():
+        click.echo(f"  ✗ {name}: Not downloaded")
+        return True
+    stale = pinned_mismatch(dest, info.get("sha256"))
+    if stale is not None:
+        click.echo(f"  ↑ {name}: not the pinned file ({as_typed_line(stale)})")
+        return True
+    click.echo(f"  ✓ {name}: the pinned file")
+    return False
+
+
+def _check_upstream(info: Dict[str, Any]) -> Optional[bool]:
+    """Say whether upstream serves another file than the pinned one; whether it does,
+    or None if it could not be checked."""
+    try:
+        found = _upstream_sha256(info)
+    except (DownloadFailed, *DOWNLOAD_ERRORS) as e:
+        click.echo(f"      upstream: could not check ({as_typed_line(_failure_text(e))})")
+        return None
+    if found == info.get("sha256"):
+        click.echo("      upstream: the same file")
+        return False
+    click.echo(f"      upstream: a newer version (sha256 {found}); eveHap downloads the pinned one")
+    return True
+
+
+def _upstream_sha256(info: Dict[str, Any]) -> str:
+    """The sha256 of the file resource ``info``'s upstream serves now, read whole within
+    DOWNLOAD_DEADLINE and its limits (``max_bytes``, the format check)."""
+    import urllib.request
+
+    with Deadline(DOWNLOAD_DEADLINE) as deadline:
+        try:
+            request = urllib.request.Request(
+                info["upstream"], headers={"Accept-Encoding": IDENTITY}
+            )
+            with _open_url(request, deadline) as response:
+                _check_encoding(response.headers)
+                declared = _content_length(response.headers.get("Content-Length"))
+                size = BodySize(declared, info["max_bytes"], info["filename"])
+                _check_declared(size)
+                body = io.BytesIO()
+                _stream_body(response, body, size, deadline)
+        except DOWNLOAD_ERRORS:
+            _check_deadline(deadline)
+            raise
+    content = body.getvalue()
+    check_body(info["filename"], content, declared)
+    return hashlib.sha256(content).hexdigest()
+
+
+def _failure_text(error: Exception) -> str:
+    """Why a request failed, in plain words."""
+    import urllib.error
+
+    if isinstance(error, urllib.error.HTTPError):
+        return f"the server answered HTTP {error.code}"
+    if isinstance(error, urllib.error.URLError):
+        return f"cannot reach the server: {_reason(error.reason)}"
+    return _reason(error) if isinstance(error, OSError) else str(error) or type(error).__name__
 
 
 def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> bool:

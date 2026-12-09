@@ -154,8 +154,9 @@ Options:
                                   Download only the resources of this category  [default: all]
   --resource TEXT                 Download only this resource (repeat for more; --list names them)
   --force                         Download again a file that is already there
-  --check-updates                 Say which files in --outdir are missing or have a newer version;
-                                  download nothing
+  --check-updates                 Say which files in --outdir are missing or not the pinned ones,
+                                  and whether upstream has a newer version; download nothing. Exits
+                                  1 if upstream cannot be reached
   --list                          List the resources, marking those already in --outdir
   --help                          Show this message and exit.
 ```
@@ -166,6 +167,11 @@ the file's format (an HTML error page, say), or not the recorded file is refused
 the refusal names the resource and both sha256s. A failed resource does not stop the others;
 `download` then names the ones that failed and exits 1. A file already in `--outdir` that is not
 the recorded one is downloaded again.
+
+`--check-updates` says whether each file in `--outdir` is the pinned one, and compares the pin with
+what the source serves today (phylotree.org, forensicgenomics.github.io/mitoLeaf): `the same file`,
+or `a newer version`, which eveHap does not download until a release pins it. When the source cannot
+be reached it says it could not check and exits 1.
 
 **Resources**
 
@@ -192,7 +198,7 @@ evehap download --outdir ./evehap_data/ --category phylotree
 # Download the mitoLeaf tree only
 evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 
-# Check for updates to installed resources
+# Check the files are the pinned ones, and whether upstream has newer versions
 evehap download --outdir ./evehap_data/ --check-updates
 
 # Download everything again, replacing the files

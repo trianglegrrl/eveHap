@@ -194,7 +194,10 @@ def test_download_writes_out_the_outdir_of_files_in_place(
     assert f"Downloaded to: {outdir.parent}/d{WRITTEN_OUT}" in printed
 
 
-def test_download_writes_out_the_outdir_when_checking_for_updates(tmp_path: Path) -> None:
+def test_download_writes_out_the_outdir_when_checking_for_updates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(downloads, "_upstream_sha256", lambda info: info["sha256"])  # offline
     outdir = tmp_path / f"d{OSC}"
     result = _run("download", "--outdir", str(outdir), "--resource", "rcrs", "--check-updates")
     assert result.exit_code == 0, result.output
