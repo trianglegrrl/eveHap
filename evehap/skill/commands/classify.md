@@ -25,7 +25,7 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `--method` | text | `auto` | Scoring method: `kulczynski`, or `auto`, which is the same. `traversal` was removed in 1.0.0 and is refused. |
 | `--min-depth` | integer, at least 1 | 1 (BAM/CRAM only) | Reads needed to call a position. Refused for formats without reads. |
 | `--min-major-fraction` | number, above 0.5 up to 1.0 | 0.9 (BAM/CRAM only) | Share of reads the commonest base needs for a call. Below 1.0, one read disagreeing with all others is also tolerated from 4 reads up. A site not called is not scored; it is `HETEROPLASMY` when at least 10 reads deep with 3 minor-allele reads, else counted in `unresolved_mixed_sites`. Refused for formats without reads. |
-| `--top-n` | integer, at least 1 | 5 | Has no effect: the list of alternatives is fixed. |
+| `--top-n` | integer, at least 1 | 4 | JSON output only: how many alternatives a row lists (`alternative_haplogroups`), the best-scoring nodes other than the call, best first. Refused, exit 2, with TSV or text output. |
 | `--sample-id` | text | every sample | Classify only this sample of a multi-sample VCF, HSD or FASTA. Refused for BAM/CRAM and microarray input. |
 | `--include-filtered` | flag | off | VCF: also read records whose FILTER is not PASS. |
 | `--quiet`, `-q` | flag | off | No progress lines on stderr (which tree and reference are used). Warnings and errors still print. |
@@ -176,7 +176,7 @@ evehap classify *.bam --output-format json -o results.json
   `DAMAGE_SUSPECTED`.
 - The read-only options (`--damage-filter`, `--library-type`, `--min-depth`,
   `--min-major-fraction`) are refused, exit 2, when any input is not BAM/CRAM.
-- `--top-n` changes nothing.
+- `--top-n` needs `--output-format json`; TSV and text output list no alternatives.
 - In an HSD file a sample id must not start with `#`: the line is a comment.
 - A VCF's coverage is always empty, an all-sites VCF's included (the text output says
   `unknown (variant-only VCF)`); positions without a record are read as the reference.

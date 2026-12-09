@@ -181,9 +181,10 @@ reference, as for a VCF), `observations` (position to `AlleleObservation`),
 
 ### `Classifier`
 
-`Classifier(phylotree, method="auto", reference=None, weights_path=None)`. `method` is
-`kulczynski` or `auto` (the same); `traversal` raises `ValueError`. Pass the reference
-sequence (a string) and the weights path, as the command line does.
+`Classifier(phylotree, method="auto", reference=None, weights_path=None, top_n=4)`. `method`
+is `kulczynski` or `auto` (the same); `traversal` raises `ValueError`. Pass the reference
+sequence (a string) and the weights path, as the command line does. `top_n` is how many
+`alternative_haplogroups` a result lists (`classify --top-n`); below 1 raises `ValueError`.
 
 - `classify(profile)`: the `HaplogroupResult` for an `AlleleProfile`.
 - `read_in_tree_notation(profile)`: the profile with sequences the tree writes another way

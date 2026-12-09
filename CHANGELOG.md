@@ -15,6 +15,9 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- `classify --top-n N` lists N alternatives in each JSON row (`alternative_haplogroups`), the
+  best-scoring nodes other than the call; without it, 4, as before. It had no effect. TSV and text
+  output list no alternatives, so `--top-n` with them now exits 2. Python API: `Classifier(top_n=...)`.
 - Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
   `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
   Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.

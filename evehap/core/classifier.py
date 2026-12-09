@@ -31,6 +31,7 @@ from evehap.core.profile import (
     AlleleProfile,
 )
 from evehap.core.reported import (
+    DEFAULT_TOP_N,
     own_branch_evidence,
     path_evidence,
     placed_result,
@@ -78,6 +79,7 @@ class Classifier:
         method: str = "auto",
         reference: Optional[str] = None,
         weights_path: Optional[str] = None,
+        top_n: int = DEFAULT_TOP_N,
     ) -> None:
         """Initialize classifier.
 
@@ -88,12 +90,18 @@ class Classifier:
                       positions in VCF profiles will be assumed to match reference.
             weights_path: Weights file to score with instead of the tree's own
                 (``Phylotree.weights_path``); see ``KulczynskiScorer``.
+            top_n: How many alternatives a placed result lists
+                (``alternative_haplogroups``): the best-scoring nodes other than the call
 
         Raises:
-            ValueError: If ``method`` is not one of METHODS (``traversal`` was removed)
+            ValueError: If ``method`` is not one of METHODS (``traversal`` was removed),
+                or ``top_n`` is below 1
             FileNotFoundError: If the weights file does not exist
         """
         check_method(method)
+        if top_n < 1:
+            raise ValueError(f"top_n must be at least 1, got {top_n}")
+        self.top_n = top_n
         self.phylotree = phylotree
         self.method = method
         self.reference = reference
@@ -237,7 +245,16 @@ class Classifier:
             self.phylotree, rooting.parents, node.haplogroup, expected, carries, weak
         )
         return placed_result(
-            profile, self.phylotree, placement, scores, score, own, carries, hotspots_only, path
+            profile,
+            self.phylotree,
+            placement,
+            scores,
+            score,
+            own,
+            carries,
+            hotspots_only,
+            path,
+            self.top_n,
         )
 
     def _with_damage_hint(

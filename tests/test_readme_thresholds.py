@@ -131,6 +131,7 @@ NOT_THRESHOLDS = {
     "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
     # How numbers are printed (README: Output Formats)
     "output.result.CONFIDENCE_DECIMALS": "printing",
+    "core.reported.DEFAULT_TOP_N": "how many alternatives JSON output lists (--top-n)",
     "output.result.COVERAGE_DECIMALS": "printing",
     "output.result.DEPTH_DECIMALS": "printing",
     "output.result.DEPTH_DIGITS": "printing",

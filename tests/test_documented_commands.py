@@ -147,14 +147,6 @@ def test_the_examples_in_help_parse(command: str, tmp_path: Path) -> None:
             pytest.fail(f"{example}: {e.format_message()}")
 
 
-def test_top_n_help_says_it_has_no_effect() -> None:
-    """--top-n changes nothing yet (TASKS.md H5); its help must not claim otherwise."""
-    option = next(
-        p for p in main.get_command(click.Context(main), "classify").params if p.name == "top_n"
-    )
-    assert option.help is not None and "no effect" in option.help
-
-
 MITOLEAF_FIXTURE = FIXTURES / "mitoleaf" / "tree-fragment.json"
 BUNDLED_RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
 

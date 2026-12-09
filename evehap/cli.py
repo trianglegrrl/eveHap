@@ -23,6 +23,7 @@ from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.library_fit import measure_libraries
 from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.profile import AlleleProfile
+from evehap.core.reported import DEFAULT_TOP_N
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 from evehap.core.weights import BUNDLED_TREE_WEIGHTS
 from evehap.debug import DEBUG_OPTION, DebugGroup, echo_traceback
@@ -297,9 +298,9 @@ def main(debug: bool) -> None:
 @click.option(
     "--top-n",
     type=click.IntRange(min=1),
-    default=5,
-    show_default=True,
-    help="Has no effect yet: the list of alternatives is fixed",
+    default=None,
+    help="JSON output only: how many alternative haplogroups a row lists, the "
+    f"best-scoring nodes other than the call  [default: {DEFAULT_TOP_N}]",
 )
 @click.option(
     "--sample-id",
@@ -330,7 +331,7 @@ def classify(
     min_depth: Optional[int],
     min_major_fraction: Optional[float],
     method: str,
-    top_n: int,
+    top_n: Optional[int],
     sample_id: Optional[str],
     include_filtered: bool,
     quiet: bool,
@@ -340,6 +341,11 @@ def classify(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
+    if top_n is not None and output_format != "json":
+        raise click.UsageError(
+            f"--top-n sets how many alternatives a JSON row lists; {output_format} output "
+            "lists none. Add --output-format json, or leave --top-n out"
+        )
     tree_type = _tree_type_for(tree, tree_type)
     options = (
         ("format", input_format),
@@ -354,7 +360,9 @@ def classify(
         # Hashed before anything is read, so the rows name the files as they were loaded
         # and a Ctrl-C here loses no finished row (TASKS.md G5)
         provenance = _provenance(tree, tree_type, reference, options)
-        classifier, reference_path = _load_classifier(tree, tree_type, reference, method, quiet)
+        classifier, reference_path = _load_classifier(
+            tree, tree_type, reference, method, quiet, top_n or DEFAULT_TOP_N
+        )
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
         _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
@@ -597,9 +605,15 @@ def _load_reference_sequence(reference_path: str) -> str:
 
 
 def _load_classifier(
-    tree: Optional[str], tree_type: str, reference: Optional[str], method: str, quiet: bool
+    tree: Optional[str],
+    tree_type: str,
+    reference: Optional[str],
+    method: str,
+    quiet: bool,
+    top_n: int = DEFAULT_TOP_N,
 ) -> Tuple[Classifier, str]:
-    """The classifier for the tree and reference chosen, and the reference's path."""
+    """The classifier for the tree and reference chosen, listing ``top_n`` alternatives,
+    and the reference's path."""
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
@@ -612,6 +626,7 @@ def _load_classifier(
         method=method,
         reference=reference_sequence,
         weights_path=weights_path,
+        top_n=top_n,
     )
     return classifier, reference_path
 
