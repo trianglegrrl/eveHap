@@ -13,7 +13,9 @@ All notable changes to eveHap are written here. The format follows
   towards the 90% major fraction and `HETEROPLASMY`, so in libraries without UDG treatment, whose
   damage runs 10-30 bases into the read, a damaged C or G site could be left unscored and the call
   backed off (TASKS.md I14). They are added to `damage_masked_bases`. Without the filter nothing
-  changes.
+  changes. On the 100 AADR slices, exact calls among the double-stranded and other rows with the
+  filter go from 38 to 41 of 71 (rcrs); in the simulation, 18 of 16,000 `--damage-filter` calls
+  change, all to exact or a deeper ancestor, and none of the rest.
 - A BAM/CRAM whose reads differ from rCRS at over 25% of the positions they show (200 or more) is
   refused: it was aligned to another sequence of rCRS's length, such as a chrM rotated to start
   elsewhere, and was classified as if aligned to rCRS. Its row is now an error.
