@@ -1201,6 +1201,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
   A 16,569-bp FASTA with N runs takes the alignment path (2-5 s each, F1) instead of the direct
   comparison. Treat `N` (and other ambiguity codes, B4) as missing before deciding to align.
+  _Note (2026-12-09, K8):_ profiled: of 32.7 s for six half-masked G2a1 records, 18.2 s is the two local alignments
+  that judge the strand (`fasta_placement._judged_reverse`) and 10.2 s the global alignment; scoring is 3.7 s. It is
+  also most of CI's time (K8). Any change here must leave every call the same: the 70,400-sample simulation and the
+  real FASTA validation sets.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting
@@ -1551,6 +1555,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/truth/writers.left_aligned_deletion` moves a deletion left past a neighbouring substitution of the
   same sample, so the file is not the node: L0d2b1b (both trees), L1c1c*1 and L1c2b2*2 (rcrs) are called
   their parent. Stop the shift at the sample's own variants.
+- [ ] **K8** CI takes 45-50 minutes a job _(lead, 2026-12-09)_  
+  Measured from the timestamps in the CI log of 5802d98 (Ubuntu 3.12): the suite is 155 worker-minutes, and a
+  GitHub runner has 4 cores; six jobs (3.11-3.14, macOS) each take 40-50 minutes. 2,531 of 3,466 tests take under
+  1 s (4.4 worker-minutes together); about 900 take the rest, most of them a FASTA through the aligner (5-10 s a
+  test, F1/F3) or a truth test that runs the whole program. Worst files: `test_determinism.py` 13 min (2 tests;
+  each masked FASTA record aligns, 5 s a record locally, 60% of it the two reverse-strand local alignments in
+  `fasta_placement._judged_reverse`), `test_adapters/test_fasta_genome_ends.py` 11 min,
+  `test_truth/test_tree_spellings_round_trip.py` 9.5 min, `test_fasta_ambiguity.py` and `test_fasta_placement.py`
+  4.5 min each. The repository is public, so standard runners are free and up to 20 jobs run at once.
+  Plan: (1) mark tests over about 1 s `slow` (the marker is in `pytest.ini`); 3.11-3.14 and macOS run the rest, about
+  3 minutes a job, and a test keeps the fast tier fast. (2) The full suite once, on 3.12, split by `pytest-split` over
+  about 6 parallel jobs from recorded durations, distributed per test rather than per file; shorten the determinism
+  test's masked FASTA, checked to still fail on the old rounding. A run then takes about 8 minutes. (3) is F1/F3.
+  _Decided (2026-12-09):_ the owner wants CI to take a few minutes; do (1) and (2) after 1.0.0 is released, (3) in 1.x.
 
 ## L. Packaging and release
 
