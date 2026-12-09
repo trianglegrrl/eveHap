@@ -179,7 +179,7 @@ def test_the_masked_count_includes_a_regions_dropped_bases(tmp_path: Path) -> No
 @pytest.mark.parametrize(
     ("site", "kept"),
     [
-        ((0, 0, 0, 2, 8), (0, 0, 0, 2, 8)),  # a deletion in the lead
+        ((0, 3, 0, 2, 8), (0, 3, 0, 2, 8)),  # a deletion ahead of C: the T under C stays
         ((0, 5, 0, 1, 5), (0, 5, 0, 1, 5)),  # a deletion tied with C
         ((0, 6, 0, 2, 5), (0, 6, 0, 0, 5)),  # C ahead of a deletion: the T is dropped
     ],
