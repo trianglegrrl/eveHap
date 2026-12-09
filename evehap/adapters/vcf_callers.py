@@ -31,8 +31,9 @@ read only when the header names a caller whose meaning is known from its own sou
   https://github.com/KCCG/mity/blob/master/mitylib/normalise.py
   https://github.com/freebayes/freebayes/blob/master/src/AlleleParser.cpp
 
-For any other caller, ``AF`` without ``AD`` is not read: a mixed genotype is then
-unobserved and a single-allele genotype is trusted (``vcf_calls``).
+For any other caller, ``AF`` without ``AD`` is not read: a mixed genotype is then a
+mixed site, unscored (``MIXED_GENOTYPE``), and a single-allele genotype is trusted
+(``vcf_calls``).
 """
 
 from typing import Any, List, Optional, Sequence, Tuple
