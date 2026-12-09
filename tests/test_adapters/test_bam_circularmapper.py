@@ -20,7 +20,7 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.adapters.alignments import elongated_md5
-from evehap.adapters.bam import BAMAdapter
+from evehap.adapters.bam import BAMAdapter, is_repeat_twin
 from evehap.cli import main
 from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import fit_library
@@ -135,13 +135,17 @@ def test_a_circularmapper_bam_reads_the_original_reads_alike(path: Path) -> None
 
 def _on_rcrs_contig(path: Path, out: Path) -> str:
     """The elongated fixture's records on a 16,569-bp contig: its reads across the
-    origin then run past the end."""
+    origin then run past the end, and those in the repeat (mapping quality 0, their copy
+    in XA) are at mapping quality 37, as RealignSAMFile writes them."""
     with pysam.AlignmentFile(str(path)) as bam:
         header = bam.header.to_dict()
         header["SQ"] = [{"SN": header["SQ"][0]["SN"], "LN": LAST}]
         with pysam.AlignmentFile(str(out), "wb", header=header) as written:
             for read in bam.fetch(until_eof=True):
-                written.write(pysam.AlignedSegment.from_dict(read.to_dict(), written.header))
+                moved = pysam.AlignedSegment.from_dict(read.to_dict(), written.header)
+                if is_repeat_twin(read, ELONGATION):
+                    moved.mapping_quality = 37
+                written.write(moved)
     pysam.index(str(out))
     return str(out)
 
@@ -247,8 +251,9 @@ def test_an_elongated_contig_with_another_m5_is_refused(tmp_path: Path) -> None:
         {"XT": "R", "X0": 3},
         {"XA": "chrM,+9001,50M,0;"},
         {"XA": "chrM,+16575,50M,0;chrM,+9001,50M,0;"},
+        {"XA": "chrM,-16575,50M,0;"},
     ],
-    ids=["no tags", "three hits", "another place", "twin and another"],
+    ids=["no tags", "three hits", "another place", "twin and another", "other strand"],
 )
 def test_a_low_quality_read_without_only_its_twin_is_not_read(tmp_path: Path, tags: dict) -> None:
     """Only a read whose one other hit is its own copy across the repeat is read below
@@ -287,9 +292,10 @@ def test_a_contig_10_bases_longer_than_rcrs_is_read(tmp_path: Path) -> None:
     assert 1050 in BAMAdapter().extract_profile(path).covered_positions
 
 
-def _damaged(path: Path, length: int, shift: int) -> str:
+def _damaged(path: Path, length: int, shift: int, twin: bool = False) -> str:
     """Reads of rCRS's first 500 bases, each starting on a C read as T (damage), written
-    ``shift`` along the contig (16,569: on the elongated copy)."""
+    ``shift`` along the contig (16,569: on the elongated copy); with ``twin``, at mapping
+    quality 0 with their copy in XA, as bwa writes them there."""
     starts = [s for s in range(0, ELONGATION - 50) if R[s] == "C"][:20]
     header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": length}]}
     with pysam.AlignmentFile(str(path), "wb", header=header) as out:
@@ -297,8 +303,10 @@ def _damaged(path: Path, length: int, shift: int) -> str:
             read = pysam.AlignedSegment(out.header)
             read.query_name, read.query_sequence = f"r{k}", "T" + R[start + 1 : start + 50]
             read.reference_id, read.reference_start = 0, start + shift
-            read.mapping_quality, read.cigartuples = 60, [(0, 50)]
+            read.mapping_quality, read.cigartuples = 0 if twin else 60, [(0, 50)]
             read.query_qualities = pysam.qualitystring_to_array("I" * 50)
+            for tag, value in (_twin(start + shift, -shift) if twin else {}).items():
+                read.set_tag(tag, value)
             out.write(read)
     pysam.index(str(path))
     return str(path)
@@ -335,3 +343,40 @@ def test_an_elongated_contig_of_another_name_is_found_by_its_length(tmp_path: Pa
         out.write(read)
     pysam.index(str(path))
     assert 1050 in BAMAdapter().extract_profile(str(path)).covered_positions
+
+
+def test_the_damage_estimate_reads_repeat_twins(tmp_path: Path) -> None:
+    """Reads in the repeated first bases at mapping quality 0, their copy in XA: the
+    damage estimate takes them as the calls do."""
+    elongated = _damaged(tmp_path / "e.bam", LAST + ELONGATION, LAST, twin=True)
+    on_rcrs = _damaged(tmp_path / "r.bam", LAST, 0)
+    damage = DamageFilter()
+    assert damage.estimate_damage(elongated) == damage.estimate_damage(on_rcrs)
+
+
+def test_the_library_fit_reads_repeat_twins(tmp_path: Path) -> None:
+    elongated = _damaged(tmp_path / "e.bam", LAST + ELONGATION, LAST, twin=True)
+    on_rcrs = _damaged(tmp_path / "r.bam", LAST, 0)
+    assert fit_library(elongated) == fit_library(on_rcrs)
+
+
+def test_a_scaffold_taken_by_its_length_says_so_when_refused(tmp_path: Path) -> None:
+    """An unnamed contig of an elongated rCRS's length is taken as the mtDNA by its
+    length alone; when its reads are not rCRS, the refusal says it was taken that way."""
+    other = "".join("ACGT"[(k * 7 + k // 3) % 4] for k in range(LAST + 31))
+    header = {
+        "HD": {"VN": "1.6", "SO": "coordinate"},
+        "SQ": [{"SN": "scaffold_9", "LN": LAST + 31}],
+    }
+    path = tmp_path / "scaffold.bam"
+    with pysam.AlignmentFile(str(path), "wb", header=header) as out:
+        for k, start in enumerate(range(0, 3000, 50)):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.query_sequence = f"r{k}", other[start : start + 100]
+            read.reference_id, read.reference_start = 0, start
+            read.mapping_quality, read.cigartuples = 60, [(0, 100)]
+            read.query_qualities = pysam.qualitystring_to_array("I" * 100)
+            out.write(read)
+    pysam.index(str(path))
+    with pytest.raises(ValueError, match="by its length alone"):
+        BAMAdapter().extract_profile(str(path))

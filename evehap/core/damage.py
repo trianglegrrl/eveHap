@@ -35,7 +35,8 @@ from evehap.adapters.alignments import (
     is_counted_base,
     open_alignments,
 )
-from evehap.adapters.contigs import no_mtdna_contig
+from evehap.adapters.bam import is_repeat_twin
+from evehap.adapters.contigs import elongation, no_mtdna_contig
 from evehap.core.library import DOUBLE_STRANDED, check_library, end_substitutions
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
@@ -357,7 +358,10 @@ def _nothing_measured(stats: DamageStats, bam_path: str, others: Sequence[Damage
 
 def _sample_reads(bam: pysam.AlignmentFile, contig: str, max_reads: int) -> Iterator:
     """Primary mapped reads on ``contig``, every k-th one so at most ``max_reads`` are taken
-    and they are spread over the whole contig."""
+    and they are spread over the whole contig. On an elongated rCRS a read in its repeated
+    first bases below the mapping quality is taken when the calls take it
+    (``evehap.adapters.bam.is_repeat_twin``, TASKS.md H10)."""
+    extra = max(elongation(bam.get_reference_length(contig)), 0)
     mapped = sum(s.mapped for s in bam.get_index_statistics() if s.contig == contig)
     step = max(1, math.ceil(mapped / max(1, max_reads)))
     taken = 0
@@ -366,7 +370,11 @@ def _sample_reads(bam: pysam.AlignmentFile, contig: str, max_reads: int) -> Iter
             return
         if i % step or read.is_unmapped or read.is_secondary or read.is_supplementary:
             continue
-        if read.is_duplicate or read.is_qcfail or read.mapping_quality < MIN_MAPPING_QUALITY:
+        if read.is_duplicate or read.is_qcfail:
+            continue
+        if read.mapping_quality < MIN_MAPPING_QUALITY and not (
+            extra and is_repeat_twin(read, extra)
+        ):
             continue
         taken += 1
         yield read

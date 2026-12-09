@@ -76,6 +76,6 @@ allowed).
   their mapping quality to 37, as it does for those already at 1-500, but not for the read at
   441-500, which ends on the elongation's last base: that one stays at mapping quality 0 (it
   logs 11 reads wholly in the elongation, not 12). eveHap reads all 12 in `elongated.bam`
-  (`_is_repeat_twin`), so it is one read deeper at 441-500 than in `realigned.bam`.
+  (`is_repeat_twin`), so it is one read deeper at 441-500 than in `realigned.bam`.
 - The reads across 500/501 have one hit (the copy ends at 17069) and keep mapping quality 37.
 - Reads elsewhere are written as they were.

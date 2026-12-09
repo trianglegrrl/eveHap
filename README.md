@@ -698,7 +698,10 @@ The genome is circular: position 1 follows 16569. A BAM or CRAM may be aligned t
 16,569-bp contig) or to CircularMapper's elongated rCRS (16,569 + N bp: rCRS with its first N bases
 appended, N from 10 to 16,568), as it is before CircularMapper's RealignSAMFile step; a CRAM on the
 elongated rCRS is decoded with the bundled rCRS and its first N bases. Bases aligned past 16569 are read as positions 1
-onwards, each once. A contig of any other length is
+onwards, each once. A read wholly in the repeated first N bases has two equal hits, and the aligner
+gives it mapping quality 0; it is read when bwa's tags (`XA`, or `XT:A:R` with `X0:i:2`) show that its
+only other hit is its own copy. Only bwa's tags are understood: aligned by minimap2 or another aligner
+to the elongated rCRS, positions 1 to N stay unread. A contig of any other length is
 refused, as is one whose `M5` is not that of rCRS (or of the elongated rCRS).
 
 `--reference` (on `classify` and `info`) is deprecated and will be removed in 2.0: it changes

@@ -39,7 +39,7 @@ from evehap.adapters.bam_indels import (
 from evehap.adapters.bam_insertion_evidence import unspanned_anchors
 from evehap.adapters.base import InputAdapter
 from evehap.adapters.consensus import major_base
-from evehap.adapters.contigs import no_mtdna_contig
+from evehap.adapters.contigs import is_mtdna_name, no_mtdna_contig
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.profile import (
@@ -112,7 +112,7 @@ def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int, elongation: i
     quality, neither a duplicate (a copy of a molecule already counted) nor QC-failed
     (TASKS.md A28; the damage estimate skips the same reads). On an elongated contig
     (``elongation`` > 0) a read below the mapping quality counts too if it is only
-    unplaced between its two copies (``_is_repeat_twin``)."""
+    unplaced between its two copies (``is_repeat_twin``)."""
     if (
         read.is_unmapped
         or read.is_secondary
@@ -123,16 +123,16 @@ def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int, elongation: i
         return False
     if read.mapping_quality >= min_mapping_quality:
         return True
-    return elongation > 0 and _is_repeat_twin(read, elongation)
+    return elongation > 0 and is_repeat_twin(read, elongation)
 
 
-def _is_repeat_twin(read: pysam.AlignedSegment, elongation: int) -> bool:
+def is_repeat_twin(read: pysam.AlignedSegment, elongation: int) -> bool:
     """Whether a read lies wholly in the repeated part of an elongated contig (rCRS's
     first ``elongation`` bases, at 1 and again past 16569) and its one other hit is its
     own copy there, 16,569 positions away: the aligner could not choose between two
     placements of the same rCRS positions, which is why its mapping quality is low.
     CircularMapper's RealignSAMFile reads such a read the same way (TASKS.md H10). The
-    copy is told by bwa's XA tag (one hit, on the same contig, 16,569 away), or by XT:A:R
+    copy is told by bwa's XA tag (one hit, on the same contig and strand, 16,569 away), or by XT:A:R
     with X0 2 (two best hits) without XA."""
     start, end = read.reference_start, read.reference_end
     if end is None:
@@ -149,10 +149,11 @@ def _is_repeat_twin(read: pysam.AlignedSegment, elongation: int) -> bool:
         if len(fields) < 2 or fields[0] != read.reference_name:
             return False
         try:
-            other = abs(int(fields[1])) - 1
+            signed = int(fields[1])
         except ValueError:
             return False
-        return abs(other - start) == MTDNA_LENGTH
+        same_strand = (signed < 0) == read.is_reverse  # XA gives the strand as the sign
+        return same_strand and abs(abs(signed) - 1 - start) == MTDNA_LENGTH
     return (
         read.has_tag("XT")
         and read.get_tag("XT") == "R"
@@ -348,10 +349,12 @@ def _count_read(
     return masked
 
 
-def _refuse_if_not_rcrs(path: str, profile: AlleleProfile) -> None:
+def _refuse_if_not_rcrs(path: str, profile: AlleleProfile, by_length: str = "") -> None:
     """Refuse reads whose called bases differ from rCRS at more than MAX_RCRS_DIFFERENCE
     of MIN_JUDGED_POSITIONS or more positions: they were aligned to another sequence of
-    rCRS's length, whose header has no M5 to tell it (TASKS.md H4).
+    rCRS's length, whose header has no M5 to tell it (TASKS.md H4). ``by_length`` names
+    a contig taken as an elongated rCRS by its length alone, which the message then
+    blames (TASKS.md H10).
 
     Raises:
         InputError: Naming the file and the share
@@ -361,6 +364,14 @@ def _refuse_if_not_rcrs(path: str, profile: AlleleProfile) -> None:
     if len(called) < MIN_JUDGED_POSITIONS:
         return
     differing = sum(1 for o in called if o.major_allele != rcrs[o.position - 1])
+    if differing / len(called) > MAX_RCRS_DIFFERENCE and by_length:
+        raise InputError(
+            f"{path}: {differing:,} of the {len(called):,} positions the reads show differ "
+            f"from rCRS (over {MAX_RCRS_DIFFERENCE:.0%}): the contig {by_length!r}, taken as "
+            "the mtDNA by its length alone as CircularMapper's elongated rCRS, is another "
+            "sequence. Name the mtDNA contig chrM or MT, or realign to rCRS: chrM of hg38, "
+            "or MT of GRCh37."
+        )
     if differing / len(called) > MAX_RCRS_DIFFERENCE:
         raise InputError(
             f"{path}: {differing:,} of the {len(called):,} positions the reads show differ "
@@ -491,7 +502,9 @@ class BAMAdapter(InputAdapter):
                 bam, mt_contig, mt_length, thresholds, damage_filter, consensus
             )
             self._add_sites(profile, counts, distances, indels)
-        _refuse_if_not_rcrs(file_path, profile)
+            by_length = mt_contig if elongation(bam.get_reference_length(mt_contig)) > 0 else ""
+            by_length = "" if is_mtdna_name(by_length) else by_length
+        _refuse_if_not_rcrs(file_path, profile, by_length)
         return profile
 
     def _count_reads(
