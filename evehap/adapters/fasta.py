@@ -63,6 +63,13 @@ IUPAC_CODES: Dict[str, str] = {
     ".": "",  # gap - treat as missing
 }
 
+# Codes for more than one base, or none: missing, not a difference, when deciding
+# whether a record of the reference's length needs aligning (TASKS.md F3)
+AMBIGUITY_CODES = frozenset(code for code, bases in IUPAC_CODES.items() if len(bases) != 1) - {
+    "-",
+    ".",
+}
+
 # Characters an aligned FASTA uses for a gap
 ALIGNMENT_GAPS = ("-", ".")
 
@@ -174,10 +181,15 @@ class FASTAAdapter(InputAdapter):
     def _count_naive_differences(self, ref: str, sample: str) -> int:
         """Count differences using naive position-by-position comparison.
 
-        Used to determine if alignment is needed.
+        Used to determine if alignment is needed. An N or another ambiguity code is
+        missing, not a difference: a masked record is not aligned for its Ns (TASKS.md F3).
         """
         max_len = min(len(ref), len(sample))
-        return sum(1 for i in range(max_len) if ref[i].upper() != sample[i].upper())
+        return sum(
+            1
+            for i in range(max_len)
+            if ref[i].upper() != sample[i].upper() and sample[i].upper() not in AMBIGUITY_CODES
+        )
 
     def _needs_alignment(self, ref_sequence: str, sample_sequence: str) -> bool:
         """Determine if alignment is needed.

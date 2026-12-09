@@ -1236,6 +1236,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   that judge the strand (`fasta_placement._judged_reverse`) and 10.2 s the global alignment; scoring is 3.7 s. It is
   also most of CI's time (K8). Any change here must leave every call the same: the 70,400-sample simulation and the
   real FASTA validation sets.
+  _Progress (b-fasta, 2026-12-09):_ an N or another ambiguity code (`AMBIGUITY_CODES`, `fasta.py`) is missing, not a
+  difference, in `_count_naive_differences`: a 16,569-bp record with N, R or Y runs is read position by position
+  with the calls the aligned path gave (`test_fasta_alignment_cost.py`). A base that differs still counts.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting

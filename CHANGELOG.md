@@ -42,6 +42,10 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- FASTA: an N or another ambiguity code no longer counts as a difference when deciding whether a
+  record of rCRS's length needs aligning, so an N-masked 16,569-bp record is read position by
+  position, as an unmasked one is, instead of being aligned (2-5 s a record). No call changed on the
+  70,400-sample simulation or the real FASTA validation sets.
 - Provenance: a row records `reference_sequence` (the name of the rCRS sequence found in the
   reference) and `reference_md5` (the rCRS every input is read against, always the bundled rCRS's).
 - `classify --reference` and `info --reference` take a FASTA that holds the rCRS: alone under any
