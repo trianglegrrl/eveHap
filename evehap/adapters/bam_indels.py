@@ -496,8 +496,17 @@ def indel_regions(
         lambda region: _spans(segments, length, region, across),
     )
     unread, unknown = _unread(kept, supported, dropped, length)
+    counted = sorted(_unfolded(region, length) for region in counted)
     unknown |= _origin_anchors(counted, length)
     return counted, segments, unread, unknown, kept, across
+
+
+def _unfolded(region: Region, length: int) -> Region:
+    """A region ``_folded`` moved past the contig's length that ``_merged`` read apart
+    from the one across the origin, back at its own positions: past the length it is
+    read from the reads aligned past the end only."""
+    low, high = region
+    return (low - length, high - length) if low > length else region
 
 
 def _origin_anchors(regions: Iterable[Region], length: int) -> Set[int]:

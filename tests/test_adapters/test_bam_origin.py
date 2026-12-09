@@ -371,3 +371,19 @@ def test_an_insertion_between_16569_and_1_is_called_on_the_elongated_rcrs(
 def test_reads_on_the_elongated_rcrs_show_no_insertion_at_the_origin(tmp_path: Path) -> None:
     profile = BAMAdapter().extract_profile(_on_elongated(tmp_path / "e.bam", _past_end_reads()))
     assert [profile.inserted_bases(a) for a in (LAST - 1, LAST, 1, 2, 3, 4)] == [""] * 6
+
+
+def test_a_region_after_1_read_apart_from_the_one_across_the_origin_is_read_from_every_read(
+    tmp_path: Path,
+) -> None:
+    """A G between 16569 and 1 and 13-27d: the deletion's region was moved past 16569 to
+    be joined to the insertion's, read apart (too wide), and stayed there, so only the
+    4 reads past the end counted, not the 30 from 1."""
+    molecule = R[START:] + "G" + R[:12] + R[27:90]
+    across = [(START, [(0, 50), (1, 1), (0, 12), (2, 15), (0, 63)], molecule)] * 4
+    linear = [(0, [(0, 12), (2, 15), (0, 63)], R[:12] + R[27:90])] * 30
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "a.bam", across + linear))
+    assert {p: profile.observations[p].depth for p in (13, 20, 27, 28)} == dict.fromkeys(
+        (13, 20, 27, 28), 34
+    )
+    assert profile.insertions == {1: "G"}
