@@ -572,6 +572,7 @@ list may miss one of those.
 |---|---|
 | 1.01 | A record's allele fractions summing to more are not used |
 | 0.5% | A `--tree` file must fit rCRS or RSRS as its root: it is refused when more than 0.5% of its substitutions restate the state already present from both |
+| 10 substitutions, 20% | Without `--root`, a `--tree` file's root is inferred only when 10 of its substitutions fit one root only and at most 20% as many fit only the other; else the tree is refused |
 | 300 levels, 100,000 nodes | The deepest and largest mitoLeaf JSON tree read |
 
 **Reading a consumer-array export**

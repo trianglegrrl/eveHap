@@ -77,6 +77,8 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta_placement.MAX_JUDGED_LENGTH": (33_138, "2 genomes ({:,})"),
     "adapters.fasta_placement.MAX_UNANCHORED_LENGTH": (49_707, "3 genomes ({:,})"),
     "core.roots.MAX_REDUNDANT_FRACTION": (0.005, "| {:.1%} |"),
+    "core.roots.MIN_ROOT_VOTES": (10, "| {} substitutions, 20% |"),
+    "core.roots.MAX_CONTRARY_VOTE_SHARE": (0.2, "| 10 substitutions, {:.0%} |"),
     "core.mitoleaf_json.MAX_TREE_DEPTH": (300, "| {} levels, 100,000 nodes |"),
     "core.mitoleaf_json.MAX_TREE_NODES": (100_000, "| 300 levels, {:,} nodes |"),
     "core.classifier.MIN_INFORMATIVE_SITES": (20, "| {} sites |"),

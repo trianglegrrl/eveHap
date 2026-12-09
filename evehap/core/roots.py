@@ -16,7 +16,11 @@ substitutions whose letter is the state already present (``redundant_substitutio
 A tree written against its true root has almost none; read from the other root, every
 branch that restores a root difference looks redundant. The root with fewer wins; if
 even that one has more than ``MAX_REDUNDANT_FRACTION`` of the tree's substitutions
-redundant, the tree fits neither and the load fails.
+redundant, the tree fits neither and the load fails. The win must also rest on enough
+evidence: a substitution redundant from one root only is a vote for the other
+(``root_votes``); the winner needs ``MIN_ROOT_VOTES`` votes and the loser at most
+``MAX_CONTRARY_VOTE_SHARE`` of the winner's, else the load fails. Either failure is a
+``RootNotInferredError``: the caller must give the root.
 
 The check: a tree that contains the rCRS-identical haplogroup ``H2a2a1`` must, replayed
 from its root, give that node no difference from rCRS. ``verify_polarity`` raises
@@ -107,6 +111,16 @@ RSRS_ROOT_DIFFERENCES: Tuple[Tuple[int, str], ...] = (
 # (an independent count, also over deletions: 52 vs 1,341 and 26 vs 220).
 # 0.5% sits between the two by a factor of four on either side.
 MAX_REDUNDANT_FRACTION = 0.005
+
+# Votes the inferred root needs, and the largest share of that the other root may have.
+# A subtree exported without the branches above it (TASKS.md E8) has few votes, and
+# some mislead. Over every haplogroup's subtree of the bundled trees, the most votes
+# for the wrong root were 3 with none for the right one (the RSRS tree's L3d3a and its
+# ancestors up to L3c'd) and 9 against 101 (L3); the whole trees have 1,317 to 0 (rCRS)
+# and 216 to 0 (RSRS). 10 votes is three times the 3; 20% keeps R (37 to 6) and
+# refuses the RSRS tree's U (6 to 2).
+MIN_ROOT_VOTES = 10
+MAX_CONTRARY_VOTE_SHARE = 0.2
 
 RCRS_ROOT = "rCRS"
 RSRS_ROOT = "RSRS"
@@ -201,11 +215,34 @@ def redundant_substitutions(tree: "Phylotree", root: str) -> Redundancy:
     return Redundancy(redundant, total)
 
 
+def root_votes(tree: "Phylotree") -> Dict[str, int]:
+    """Forward substitutions redundant from one known root only, as votes for the other.
+
+    Raises:
+        TreeError: If a substitution lies beyond the root sequences
+    """
+    rcrs, rsrs = rcrs_sequence(), rsrs_root_sequence()
+    votes = {RCRS_ROOT: 0, RSRS_ROOT: 0}
+    for node, history in _walk(tree):
+        for m in node.defining_mutations:
+            if m.kind != SUBSTITUTION or m.is_backmutation:
+                continue
+            if m.position > len(rcrs):
+                raise TreeError(f"tree position {m.position} is beyond the root sequence")
+            states = history.get(m.position, ())
+            if not states and rcrs[m.position - 1] != rsrs[m.position - 1]:
+                votes[RCRS_ROOT] += m.derived == rsrs[m.position - 1]
+                votes[RSRS_ROOT] += m.derived == rcrs[m.position - 1]
+            history = {**history, m.position: states + (m.derived,)}
+    return votes
+
+
 def choose_root(tree: "Phylotree") -> str:
     """The known root the tree's substitutions fit (see module docstring).
 
     Raises:
-        RootNotInferredError: If the tree fits neither root
+        RootNotInferredError: If the tree fits neither root, or too few of its
+            substitutions tell the two apart
     """
     candidates = {RCRS_ROOT: rcrs_sequence(), RSRS_ROOT: rsrs_root_sequence()}
     fits = {name: redundant_substitutions(tree, seq) for name, seq in candidates.items()}
@@ -216,6 +253,15 @@ def choose_root(tree: "Phylotree") -> str:
         raise RootNotInferredError(
             f"tree fits neither root: too many substitutions restate the state already "
             f"present ({shown}; at most {MAX_REDUNDANT_FRACTION:.1%} allowed)"
+        )
+    votes = root_votes(tree)
+    other = RSRS_ROOT if best == RCRS_ROOT else RCRS_ROOT
+    if votes[best] < MIN_ROOT_VOTES or votes[other] > MAX_CONTRARY_VOTE_SHARE * votes[best]:
+        raise RootNotInferredError(
+            f"cannot tell whether the tree is rooted at rCRS or RSRS: {votes[RCRS_ROOT]} "
+            f"substitutions fit only rCRS and {votes[RSRS_ROOT]} only RSRS (inferring a root "
+            f"needs {MIN_ROOT_VOTES} for it and at most {MAX_CONTRARY_VOTE_SHARE:.0%} as many "
+            "for the other)"
         )
     return candidates[best]
 
