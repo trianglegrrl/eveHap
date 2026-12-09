@@ -57,6 +57,8 @@ rsrs rows.
   - `::test_a_branch_with_nothing_observed_is_not_supported`
   - `::test_one_conflict_is_tolerated_on_a_well_supported_branch`
   - `::test_placement_names_every_node_tied_for_the_best_score`
+- `tests/test_golden_haplogrep3.py`
+  - `::test_calls_agree_with_haplogrep3_or_are_explained`
 
 ### D2. `NA` instead of a forced call
 
@@ -151,6 +153,8 @@ disagreements. The script, the commands and Haplogrep 3's calls are in
 - `tests/test_same_letter_rerun.py`
   - `::test_the_rerun_agrees_on_68_of_the_211_disagreements`
   - `::test_every_golden_row_put_down_to_d5_agrees_on_the_rewritten_tree`
+- `tests/test_golden_haplogrep3.py`
+  - `::test_calls_agree_with_haplogrep3_or_are_explained`
 
 ### D6. The RSRS tree is scored on differences from rCRS
 
@@ -176,6 +180,8 @@ extended report. No rerun was made to confirm it, as there was for D5.
   - `::test_states_equal_to_the_reference_are_not_expected`
   - `::test_untouched_root_differences_are_expected`
   - `::test_reverting_to_a_root_state_that_differs_from_the_reference_is_expected`
+- `tests/test_golden_haplogrep3.py`
+  - `::test_calls_agree_with_haplogrep3_or_are_explained`
 
 ### D7. Tree polys with no definite state are not expected
 
@@ -194,6 +200,8 @@ as expected and not found. That lowers the score of every node below them.
   - `::test_unscored_polys_are_not_expected`
 - `tests/test_truth/test_unevaluated_depth.py`
   - `::test_vcf_parent_of_unscored_child_is_called_itself`
+- `tests/test_golden_haplogrep3.py`
+  - `::test_calls_agree_with_haplogrep3_or_are_explained`
 
 ### D8. Indels are compared at one placement
 
