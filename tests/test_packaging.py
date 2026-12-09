@@ -167,6 +167,20 @@ def test_citation_has_no_unregistered_doi() -> None:
     assert "10.5281/zenodo.18305868" not in _source_file("CITATION.cff").read_text()
 
 
+def test_the_readme_cites_no_unregistered_doi() -> None:
+    """The README's Citation section kept the 404 DOI after CITATION.cff dropped it."""
+    assert "10.5281/zenodo.18305868" not in _source_file("README.md").read_text()
+
+
+def test_citation_describes_the_archive() -> None:
+    """Zenodo's GitHub link reads CITATION.cff (there is no .zenodo.json) for the
+    record's title, authors, licence, description and keywords."""
+    citation = _citation()
+    assert citation["abstract"].strip()
+    assert citation["keywords"]
+    assert not (CHECKOUT / ".zenodo.json").exists(), "it would override CITATION.cff"
+
+
 def test_citation_dates_are_iso_dates_when_present() -> None:
     released = _citation().get("date-released")
     if released is not None:

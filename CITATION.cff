@@ -2,6 +2,18 @@ cff-version: 1.2.0
 message: "If you use this software, please cite both eveHap and Haplogrep 3."
 title: "eveHap: Universal mtDNA Haplogroup Classifier"
 type: software
+abstract: >-
+  eveHap classifies mitochondrial DNA (mtDNA) haplogroups from BAM, CRAM, VCF, FASTA and HSD files
+  and consumer genotyping exports (23andMe, AncestryDNA). It uses Haplogrep 3's phylogenetic trees
+  and Kulczynski scoring, reads low-depth and ancient DNA, and says how much of each call the data
+  supports. The release includes its validation against published haplogroup calls for 1000 Genomes, HGDP and AADR samples.
+keywords:
+  - mtDNA
+  - haplogroup
+  - mitochondrial DNA
+  - ancient DNA
+  - phylogenetics
+  - bioinformatics
 authors:
   - family-names: Hardie
     given-names: Alaina
@@ -10,8 +22,8 @@ repository-code: "https://github.com/trianglegrrl/eveHap"
 license: MIT
 # The version is written once, in evehap/__init__.py; tests/test_packaging.py checks this line against it.
 version: "1.0.0.dev0"
-# TODO (release, TASKS.md C5): add `date-released: YYYY-MM-DD` and `doi: <the Zenodo DOI>` when the
-# release is archived. The DOI is not reserved yet, and the one this file used to carry returned 404.
+# TODO (release, TASKS.md C5): add `date-released: YYYY-MM-DD` at the release, and `doi:` with Zenodo's
+# all-versions DOI once it archives the GitHub release. The DOI this file used to carry returned 404.
 
 references:
   - type: article
