@@ -144,6 +144,7 @@ def _by_sample(rows: Sequence[dict], names: dict[str, str] | None = None) -> dic
     out: dict[str, dict] = {}
     for row in rows:
         sample_id = names.get(row["sample_id"], row["sample_id"])
+        assert sample_id not in out, f"sample id {sample_id!r} has two rows"
         out[sample_id] = {**row, "input": None, "sample_id": sample_id}
     return out
 
@@ -152,14 +153,24 @@ def _of(rows: Sequence[dict], path: Path) -> list[dict]:
     return [row for row in rows if row["input"] == str(path)]
 
 
+class _Missing:
+    def __repr__(self) -> str:
+        return "<no such field>"
+
+
+MISSING = _Missing()
+
+
 def _differences(expected: dict[str, dict], got: dict[str, dict]) -> list[str]:
-    """One line per sample and field that differ, for a readable failure."""
+    """One line per sample and field that differ (a field missing from one row included),
+    for a readable failure."""
     assert sorted(expected) == sorted(got)
     return [
-        f"{sample_id}.{field}: {expected[sample_id][field]!r} != {got[sample_id].get(field)!r}"
+        f"{sample_id}.{field}: {expected[sample_id].get(field, MISSING)!r} "
+        f"!= {got[sample_id].get(field, MISSING)!r}"
         for sample_id in sorted(expected)
-        for field in expected[sample_id]
-        if expected[sample_id][field] != got[sample_id].get(field)
+        for field in sorted(expected[sample_id].keys() | got[sample_id].keys())
+        if expected[sample_id].get(field, MISSING) != got[sample_id].get(field, MISSING)
     ]
 
 
