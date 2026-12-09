@@ -22,6 +22,7 @@ from evehap.core.roots import (
     RootNotInferredError,
     choose_root,
     rcrs_sequence,
+    root_votes,
     rsrs_root_sequence,
 )
 from tests.subtrees import SOURCE_ROOTS, write_subtree
@@ -120,3 +121,16 @@ def test_a_stated_root_is_kept_for_a_tree_with_little_evidence(tmp_path, stated)
         "<details><poly>73G</poly></details></haplogroup></haplogroup></phylotree>"
     )
     assert _root_name(_load(path, ROOTS[stated])) == stated
+
+
+def test_a_substitution_after_a_deletion_at_its_position_is_no_vote(tmp_path):
+    """73G below 73d changes a deleted position: not the first state there, so it says
+    nothing about the root's base at 73."""
+    path = tmp_path / "deleted.xml"
+    path.write_text(
+        '<phylotree><haplogroup name="A"><details><poly>73d</poly></details>'
+        '<haplogroup name="B"><details><poly>73G</poly></details></haplogroup>'
+        "</haplogroup></phylotree>"
+    )
+    tree = _load(path, ROOTS["rCRS"])
+    assert root_votes(tree) == {"rCRS": 0, "RSRS": 0}

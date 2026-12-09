@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Tuple
 
 from evehap.core.expected import Polarity, make_polarity
-from evehap.core.polys import SUBSTITUTION
+from evehap.core.polys import DELETION, SUBSTITUTION
 from evehap.errors import TreeError
 
 if TYPE_CHECKING:
@@ -185,16 +185,18 @@ def _walk(tree: "Phylotree") -> Iterator[Tuple["PhyloNode", Dict[int, Tuple[str,
 
 
 def _after(node: "PhyloNode", history: Dict[int, Tuple[str, ...]]) -> Dict[int, Tuple[str, ...]]:
-    """The history below ``node``: substitutions push a state, back mutations undo one."""
+    """The history below ``node``: substitutions and deletions (``-`` at each position
+    deleted) push a state, back mutations undo one."""
     updated = dict(history)
     for m in node.defining_mutations:
-        if m.kind != SUBSTITUTION:
+        if m.kind not in (SUBSTITUTION, DELETION):
             continue
-        states = updated.get(m.position, ())
-        if m.is_backmutation and states and states[-1] == m.derived:
-            updated[m.position] = states[:-1]
-        else:
-            updated[m.position] = states + (m.derived,)
+        for position in range(m.position, (m.end or m.position) + 1):
+            states = updated.get(position, ())
+            if m.is_backmutation and states and states[-1] == m.derived:
+                updated[position] = states[:-1]
+            else:
+                updated[position] = states + (m.derived,)
     return updated
 
 
