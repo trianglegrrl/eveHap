@@ -118,7 +118,7 @@ def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int, elongation: i
     quality, neither a duplicate (a copy of a molecule already counted) nor QC-failed
     (TASKS.md A28; the damage estimate skips the same reads). On an elongated contig
     (``elongation`` > 0) a read below the mapping quality counts too if it is only
-    unplaced between its two copies (``_is_repeat_twin``)."""
+    unplaced between its two copies (``is_repeat_twin``)."""
     if (
         read.is_unmapped
         or read.is_secondary
@@ -129,10 +129,10 @@ def _is_vote(read: pysam.AlignedSegment, min_mapping_quality: int, elongation: i
         return False
     if read.mapping_quality >= min_mapping_quality:
         return True
-    return elongation > 0 and _is_repeat_twin(read, elongation)
+    return elongation > 0 and is_repeat_twin(read, elongation)
 
 
-def _is_repeat_twin(read: pysam.AlignedSegment, elongation: int) -> bool:
+def is_repeat_twin(read: pysam.AlignedSegment, elongation: int) -> bool:
     """Whether a read lies wholly in the repeated part of an elongated contig (rCRS's
     first ``elongation`` bases, at 1 and again past 16569) and its one other hit is its
     own copy there, 16,569 positions away: the aligner could not choose between two
