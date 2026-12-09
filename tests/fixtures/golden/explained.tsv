@@ -1,0 +1,79 @@
+tree	sample_id	haplogrep3	evehap	outcome	explained_by	note
+rcrs	HG00543	R30	B5a	other	D1	backed off from B5a2, which Haplogrep 3 ranks 2nd: it expects 16266T and 16266A (D5)
+rcrs	HG00610	B5b1	B5b	ancestor	D1	backed off from B5b1
+rcrs	HG01323	L3e1e2	L3e1e	ancestor	D1	backed off from L3e1e2
+rcrs	HG01700	V3a*	V3a	ancestor	D1	backed off from V3a*
+rcrs	HG01846	M7b1a1a3	M7b1a1a	ancestor	D1	backed off from M7b1a1a3
+rcrs	HG02397	D4b2b	D4b2	ancestor	D1	backed off from D4b2b
+rcrs	HG02427	L1c1a*	L1c1a	ancestor	D1	backed off from L1c1a*
+rcrs	HG02804	L2b3c*	L2b	ancestor	D1	backed off from L2b3c*
+rcrs	HG02941	L2a1a2a1a	L2a1a	ancestor	D1	backed off from L2a1a2a1a
+rcrs	HG03354	L2c2b1a	L2c2b1	ancestor	D1	backed off from L2c2b1a
+rcrs	HG03640	M45	M4"67	ancestor	D1	backed off from M45
+rcrs	HG03736	R8b1a*	R8b1a	ancestor	D1	backed off from R8b1a*
+rcrs	HG03770	R5a2b	R5a2	ancestor	D1	backed off from R5a2b
+rcrs	HG03976	M3d	M3	ancestor	D1	backed off from M3d
+rcrs	NA18881	L3f1b1a	L3'4	ancestor	D1	backed off from L3f1b1a
+rcrs	NA19011	M7a+16324	M7a1	descendant	D7	Haplogrep 3 counts M7a1's 5899.XC as not found
+rcrs	NA19383	L4b1	L3'4	ancestor	D1	backed off from L4b1
+rcrs	NA20801	HV1b2	HV1b	ancestor	D1	backed off from HV1b2
+rcrs	NA20858	W4	W+194	ancestor	D1	backed off from W4
+rsrs	HG00137	H3am	H3	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG00252	H3am	H3ag	other	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG00278	H1n+146T!	H1n4	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG00382	H1h	H1h1	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG00406	N9a10b	N9a10+16311T!	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG00610	B5b1	B5b	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG00675	F2a	F2a1	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG00844	C7a2	C7a	ancestor	D1	backed off from C7a2
+rsrs	HG01051	K1a4a1e	K1a4a1h	other	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01122	A2+(64T)	A2+(64T) +16111C!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01323	L3e1e2	L3e1e	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01369	C1d1d	C	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01500	H3am	H3c	other	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01515	H1+16189!	H	ancestor	D6	eveHap's best-scoring node is H2+152C! 16311T! (0.766; H1+16189! 0.759); it backed off from there to H (D1)
+rsrs	HG01516	H3am	H3+73!	other	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01536	K1a4a1e	K1a4a1	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01610	U5a1e	U5a1+16192!	other	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01746	U5b3a2	U5b	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01785	H3am	H	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01800	F1a1a	F1a1	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG01846	M7b1a1a3	M7b1a1a	ancestor	D1	backed off from M7b1a1a3
+rsrs	HG02130	F2a	F2a+16291C!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG02231	H3am	H3+152!	other	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG02301	A2+(64T)	A2+153!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG02397	D4b2b	D4b2	ancestor	D1	backed off from D4b2b
+rsrs	HG02419	L2a1+143A +16189T! (16192T)	L2a1+143A +16189T! (16192T) +16309A!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG02427	L1c1a	L1c1a+198C!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG02610	L3d1c	L3d1	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG02792	M65a	M65a+16311T!!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG02941	L2a1a2a1a	L2a1a	ancestor	D1	backed off from L2a1a2a1a
+rsrs	HG03291	L2b1	L2b1a	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG03354	L2c2b1a	L2c2b1	ancestor	D1	backed off from L2c2b1a
+rsrs	HG03640	M45	M4''67	ancestor	D6	M45's 16189T! returns to the rCRS base, which weighs nothing in rCRS-relative states; eveHap scores M4''67 0.8270, M45 0.8266
+rsrs	HG03770	R5a2b	R5a2	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG03896	M36d	M36	ancestor	D6	Haplogrep 3 scores M36 0.8719 against 0.8742; on rcrs it calls M36
+rsrs	HG03976	M3d	M3	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	HG04029	R7b2	R7b	ancestor	D1	backed off from R7b2
+rsrs	HG04033	M5	M	ancestor	D6	Haplogrep 3 scores M 0.8173 against 0.8176; on rcrs it calls M
+rsrs	NA11893	V23	V+72T!	other	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA12045	H18	H18b	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA12776	U3a1	U3a1a	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA12813	U5a2a1	U5a2a	ancestor	D6	Haplogrep 3 scores U5a2a 0.9349 against 0.9367; on rcrs it calls U5a2a
+rsrs	NA18530	D5a2a1	D5a2a1+16172T!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA18541	B4i1	R+16189T!	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA18550	M7b1a1c1	M7b1a1c	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA18566	C5+16093C	C	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA18623	D5a	D5a2a1+16172T!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA18881	L3f1b1a	L3'4	ancestor	D1	backed off from L3f1b1a
+rsrs	NA19247	L2b3c	L2b	ancestor	D6	Haplogrep 3 scores L2b 0.9349 against 0.9357; on rcrs it calls L2b
+rsrs	NA19383	L4b1	L3'4	ancestor	D1	backed off from L4b1
+rsrs	NA19732	C1c	C	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA19913	L3b1a	L3b1a+16124T!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA20503	W4	W4c	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA20540	U5b1+16189!	U5b1+16192!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA20763	HV	HV9c	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA20797	V	V2	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA20801	HV1b2	HV1b	ancestor	D1	backed off from HV1b2
+rsrs	NA20822	U5a1a2	U5a1a2b	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
+rsrs	NA20858	W4	W+194T	ancestor	D1	backed off from W4

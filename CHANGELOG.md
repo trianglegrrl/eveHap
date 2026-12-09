@@ -18,6 +18,14 @@ All notable changes to eveHap are written here. The format follows
   working rules, how a change in calls is proven, data rules, release steps), imported by
   `CLAUDE.md`. `tests/test_agent_instructions.py` checks that every path and command it names
   exists and that its list of files carrying the version is the list that does.
+- `DEVIATIONS.md`: every place where eveHap's call can differ from Haplogrep 3's by design (14
+  entries), each with what differs, why, and the tests that pin it. A test checks that every cited
+  test exists. The Haplogrep 3 rerun behind D5 (back mutations) is in
+  `validation/results/1kg-phase3/rsrs-same-letter/`.
+- Golden tests against Haplogrep 3: 129 public 1000 Genomes phase 3 sequences, bundled in
+  `tests/fixtures/golden/`, are classified on both trees and compared with Haplogrep 3.3.2's calls.
+  Exact agreement must stay at or above 110 (rcrs) and 70 (rsrs) of 129, and every disagreement
+  must be one listed, with its `DEVIATIONS.md` entry. The set is weighted towards disagreements.
 
 ## [1.1.0] - 2026-12-09
 
