@@ -1358,10 +1358,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   full, `info` `.1f`. Before/after on 316 CLI runs: only coverage/depth digits changed; no haplogroup,
   label, warning, stderr or exit code.
 
-- [ ] **G14** Text output and `info` call every VCF's coverage "unknown (variant-only VCF)" _(m1-skill, 2026-12-09)_  
+- [x] **G14** Text output and `info` call every VCF's coverage "unknown (variant-only VCF)" _(m1-skill, 2026-12-09)_  
   `UNKNOWN_COVERAGE_TEXT` in `output/result.py` labels every VCF so, an all-sites VCF and a gVCF included;
   eveHap never measures a VCF's coverage (`vcf.py` sets `coverage_is_measured = False`). Say "unknown (not
   measured for VCF)", or measure it for all-sites VCF and gVCF with H1. A misleading label: 1.1.0 gate.
+  _Progress (b-download, 2026-12-09):_ done. The label is `not measured for VCF input`
+  (`UNKNOWN_COVERAGE_TEXT`); README, the skill's `info.md` and `classify.md` quote it, and
+  `tests/test_skill_facts.py` fails if one of them stops quoting it. Measuring it is H1.
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_

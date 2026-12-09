@@ -204,8 +204,9 @@ EVIDENCE_FIELDS = (
 )
 
 
-# Text and TSV shown for a coverage that was not measured (only a variant-only VCF)
-UNKNOWN_COVERAGE_TEXT = "unknown (variant-only VCF)"
+# Text and TSV shown for a coverage that was not measured: every VCF's (vcf.py never
+# measures it), an all-sites VCF's and a gVCF's included
+UNKNOWN_COVERAGE_TEXT = "not measured for VCF input"
 UNKNOWN_COVERAGE_TSV = ""
 
 

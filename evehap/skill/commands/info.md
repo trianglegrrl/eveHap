@@ -33,7 +33,7 @@ Variants from reference: 13
 
 `Mean depth: 1.20x` follows `Coverage` for a BAM/CRAM, and for a VCF whose records carry
 FORMAT `DP`. For a VCF the line reads `Positions with a record`, and the coverage is
-unknown, all-sites VCFs included (shown as `unknown (variant-only VCF)`).
+not measured, all-sites VCFs and gVCFs included (shown as `not measured for VCF input`).
 
 For a tree file:
 

@@ -931,7 +931,7 @@ A blank line follows each row. Some lines appear only on some rows:
   `best_haplogroups`.
 - `Back-off stopped at: <root> (not confirmed)`, or `(confirmed, but the sample is too far
   from it)` with `ROOT_TOO_DISTANT`: only when the JSON has `backed_off_to`.
-- `Coverage: unknown (variant-only VCF)` for a VCF.
+- `Coverage: not measured for VCF input` for a VCF.
 - `Damage filter: <n> terminal read bases ignored`: only when `--damage-filter` ran.
 - `Warnings:`: only when the row has a warning.
 - A failed row has `Input:`, `Sample:` (when known), `Tree:`, `Status: error` and `Error:`,

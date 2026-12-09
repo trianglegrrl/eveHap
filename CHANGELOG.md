@@ -42,6 +42,9 @@ All notable changes to eveHap are written here. The format follows
   read and `--format`. A file given as `--format microarray` that is not one says what was
   expected. A missing bundled file says to reinstall evehap. A download the server answers
   with an HTTP error gives the code and no longer says to check the network connection.
+- Text output and `evehap info` say a VCF's coverage is `not measured for VCF input`. They said
+  `unknown (variant-only VCF)` for every VCF, though eveHap measures no VCF's coverage, an
+  all-sites VCF's and a gVCF's included.
 
 ## [1.0.0] - 2026-12-09
 

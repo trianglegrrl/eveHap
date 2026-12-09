@@ -34,6 +34,7 @@ from evehap.core.root_damage import DAMAGE_SHARE
 from evehap.errors import InputError
 from evehap.formats import GZIPPED_FASTA_SUFFIXES, detect_format
 from evehap.inputs import get_adapter
+from evehap.output.result import UNKNOWN_COVERAGE_TEXT
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import haplotype_records, write_vcf
 
@@ -253,6 +254,13 @@ def test_an_all_sites_vcf_has_no_measured_coverage(tmp_path: Path) -> None:
 def test_the_docs_do_not_limit_unknown_coverage_to_variant_only_vcf(doc: str) -> None:
     text = re.sub(r"`[^`]*`", "", (CLASSIFY.parent.parent / doc).read_text(encoding="utf-8"))
     assert [s for s in sentences_naming(text, "coverage") if "variant-only" in s] == []
+
+
+@pytest.mark.parametrize(
+    "doc", [CLASSIFY, SKILL_DIR / "commands" / "info.md", ROOT / "README.md"], ids=lambda p: p.name
+)
+def test_the_docs_quote_the_unknown_coverage_label_as_printed(doc: Path) -> None:
+    assert UNKNOWN_COVERAGE_TEXT in doc.read_text(encoding="utf-8")
 
 
 GVCF = (

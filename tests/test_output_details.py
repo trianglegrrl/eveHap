@@ -54,7 +54,7 @@ def test_info_on_a_vcf_does_not_call_its_records_coverage(tmp_path: Path) -> Non
     lines = CliRunner().invoke(main, ["info", str(path)]).stdout.splitlines()
     assert not any(line.startswith("Positions covered") for line in lines)
     assert any(line.startswith("Positions with a record: ") for line in lines)
-    assert "Coverage: unknown (variant-only VCF)" in lines
+    assert "Coverage: not measured for VCF input" in lines
 
 
 def test_a_no_call_from_reads_reports_its_depth() -> None:

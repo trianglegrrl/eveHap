@@ -179,4 +179,4 @@ evehap classify *.bam --output-format json -o results.json
 - `--top-n` changes nothing.
 - In an HSD file a sample id must not start with `#`: the line is a comment.
 - A VCF's coverage is always empty, an all-sites VCF's included (the text output says
-  `unknown (variant-only VCF)`); positions without a record are read as the reference.
+  `not measured for VCF input`); positions without a record are read as the reference.
