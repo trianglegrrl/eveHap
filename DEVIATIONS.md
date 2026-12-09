@@ -216,7 +216,7 @@ otherwise counts as two different polys (TASKS.md A13).
 
 ## Reporting
 
-### D9. Quality labels: back-offs and hotspot-only support are never "high"
+### D9. Scores and quality labels: back-offs and hotspot-only support are never "high"
 
 **What differs.** Haplogrep 3 reports a numeric quality. eveHap reports a score and a label
 ("high", "medium", "low"). Two kinds of call are at most "medium":
@@ -226,7 +226,10 @@ otherwise counts as two different polys (TASKS.md A13).
   more branches, such as 16311C, 16189C, or H1's 3010A on the rcrs tree).
 
 A backed-off call's score is its own branch's share of supporting sites, at most the best node's
-score. This changes no call, only how certain it reads.
+score. Below 50% coverage every score is scaled down, and the row warns `LOW_COVERAGE`: by 0.7
+from 25% to 50%, by 0.5 from 10% to 25%, by 0.3 below 10% (`COVERAGE_FACTORS` in
+`evehap/core/reported.py`; the score in `classify --help`). That factor is eveHap's own, not
+taken from Haplogrep 3. None of this changes a call, only how certain it reads.
 
 **Why.** One wrong base at a hotspot moves a call to a twig that scores near 1. On the simulation,
 the cap took "high" wrong calls from 20 to 10 (TASKS.md A17, G9).
@@ -235,6 +238,8 @@ the cap took "high" wrong calls from 20 to 10 (TASKS.md A17, G9).
 
 - `tests/test_core/test_reported_hotspot_support.py`
   - `::test_a_call_resting_on_a_hotspot_state_is_not_high`
+- `tests/test_core/test_reported.py`
+  - `::test_coverage_adjustment_is_unchanged`
 - `tests/test_truth/test_back_off.py`
   - `::test_a_backed_off_call_is_no_more_certain_than_the_best_scoring_node`
 
