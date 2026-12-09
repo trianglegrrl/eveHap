@@ -23,7 +23,8 @@ def right_align_deleted(
 
     The aligner may open a gap anywhere in a repeat, and a normalising variant caller
     writes its 5' end (8272-8280 for PhyloTree's 8281-8289d), and may pass 16569 into 1
-    (``evehap.core.indels.right_align_deletion``). The run moves only across
+    (``evehap.core.indels.right_align_deletion``); a run written on both sides of the
+    origin is one run (``evehap.core.indels.deletion_runs``). The run moves only across
     positions the sample shows in the reference state, so the shift is checked against
     the sample's own sequence: it stops before a substitution or an unobserved position
     (N9b4's deletion, written at 16184, moves to 16187 and stops beside its 16188T), and
@@ -49,7 +50,7 @@ def right_align_deleted(
 
     result = dict(observed)
     deleted = [p for p, obs in observed.items() if obs.major_allele == DELETED]
-    for first, last in deletion_runs(deleted):
+    for first, last in deletion_runs(deleted, len(reference)):
         end = _shifted_end(first, last, observed, reference, absent_is_reference, unobserved, mixed)
         if end == last:
             continue
@@ -105,7 +106,7 @@ def _moved_run(
     ``absent_is_reference``), newly reached ones hold the run's deletion."""
     start = first + end - last
     template = observed[first]
-    old = set(range(first, last + 1))
+    old = {wrap_position(p, len(reference)) for p in range(first, last + 1)}
     new = {wrap_position(p, len(reference)) for p in range(start, end + 1)}
     placed = {p: replace(template, position=p, ref_allele=reference[p - 1]) for p in new - old}
     if absent_is_reference:
@@ -157,7 +158,7 @@ def placements_across_codes(
     ``right_align_deleted`` gives. Runs crossing no code have no entry."""
     found: List[Tuple[DeletionReading, ...]] = []
     deleted = [p for p, obs in observed.items() if obs.major_allele == DELETED]
-    for first, last in deletion_runs(deleted):
+    for first, last in deletion_runs(deleted, len(reference)):
         end = _shifted_end(first, last, observed, reference, False, frozenset(), mixed)
         crossed = {wrap_position(p, len(reference)) for p in range(last + 1, end + 1)}
         if not crossed & set(mixed):

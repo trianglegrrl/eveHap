@@ -605,6 +605,8 @@ quality of 20), so this list may miss one of those.
 | 4 bases | Longest repeat unit an insertion is placed in (shifted to its 3'-most copy) | none |
 | 3 mismatches | Within an indel region, two sequences of one length that differ at no more positions are compared base to base, not aligned | none |
 | 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
+| Over 25% of the positions shown, once 200 or more are shown | Reads whose called bases differ from rCRS this much are refused as aligned to another sequence of rCRS's length, such as a reference rotated to start elsewhere | none |
+| 10 to 16,568 bases | A BAM contig this many bases longer than rCRS is read as CircularMapper's elongated rCRS; one only a few bases longer is another sequence, such as hg19's 16,571-bp chrM, and is refused | none |
 
 **Reading a FASTA record**
 
@@ -687,6 +689,13 @@ Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
 bundled too, as `RSRS.fasta` (Behar et al. 2012, from genepi/phylotree-rsrs-17), for your own
 use; `evehap version` prints its path. eveHap does not read it: samples are read against rCRS.
 `evehap download` fetches neither: both are bundled.
+
+The genome is circular: position 1 follows 16569. A BAM or CRAM may be aligned to rCRS (a
+16,569-bp contig), and a BAM also to CircularMapper's elongated rCRS (16,569 + N bp: rCRS with its
+first N bases appended, N from 10 to 16,568), as it is before CircularMapper's RealignSAMFile step; a
+CRAM on the elongated rCRS is not supported yet. Bases aligned past 16569 are read as positions 1
+onwards, each once. A contig of any other length is
+refused, as is one whose `M5` is not that of rCRS (or of the elongated rCRS).
 
 ## Phylogenetic trees
 
@@ -978,6 +987,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `BACKED_OFF` | The best-scoring haplogroup's own defining sites were not observed (or were tied with other branches); the call is the deepest ancestor the data supports. |
 | `HSD_NO_RANGE` | The HSD line gives no range: only its listed polymorphisms are read as observed. |
 | `POOLED_SAMPLES` | The BAM/CRAM read groups name several samples: their reads were classified together as one, named after the file. |
+| `SAMPLE_NAME_IS_FILE_NAME` | The BAM/CRAM read groups' sample name (SM) is a file name: it ends, in any case, in .fastq or .fq (alone or with .gz, .bz2 or .zst), .bam, .sam or .cram. `sample_id` is that name, as the file gives it; to report the sample, set SM in the read groups (samtools addreplacerg) and classify again, or rename `sample_id` in the output. |
 | `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped (stderr says how many). |
 | `ARRAY_HALF_CALLS` | Array genotypes with one base and one missing allele (A-, AN, G and 0) were read as the one base (stderr says how many). |
 | `ARRAY_COORDINATES_SHIFTED` | The array export's mtDNA positions fit another sequence than rCRS (the Yoruba sequence of hg18 and hg19 chrM, in older exports) and were moved to rCRS (stderr names the table and the share of bases that match rCRS under each). |

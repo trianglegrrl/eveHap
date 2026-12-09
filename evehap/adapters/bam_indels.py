@@ -189,13 +189,19 @@ def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Tuple[Ev
     where the indel may be written, on rCRS and in the read's own sequence (a sample's
     run may be longer than rCRS's: 16184-16193 is ten Cs with 16189C), across the repeat
     of the indel's bases and, for a deletion, across a run the read shows on both sides
-    of it (BWA writes one C fewer in those ten as 16189d), and one position either side."""
+    of it (BWA writes one C fewer in those ten as 16189d), and one position either side.
+    An indel in the part of a read aligned past the contig's end is at its position from
+    1 on (the genome is circular, TASKS.md H4); a deletion across the end is not one
+    (``straddling_deletions``)."""
     ops = read.cigartuples or []
     sequence = (read.query_sequence or "").upper()
     reference = rcrs_sequence()
     ref, query = read.reference_start, 0
     for i, (op, size) in enumerate(ops):
-        if op in _INDEL_OPS and _between_bases(ops, i):
+        past_end = op == _DEL and ref >= length or op == _INS and ref > length
+        straddles = op == _DEL and ref < length < ref + size
+        if op in _INDEL_OPS and _between_bases(ops, i) and not straddles:
+            ref -= length if past_end else 0
             end = query + (size if op == _INS else 0)
             before = sequence[max(query - ops[i - 1][1], 0) : query]
             after = sequence[end : end + ops[i + 1][1]]
@@ -214,8 +220,51 @@ def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Tuple[Ev
             low = min(low, first - _repeated(before[::-1], joined))
             high = max(high, last + _repeated(after, unit), last + _repeated(after, joined))
             yield event, (max(low - 1, 1), min(high + 1, length))
+            ref += length if past_end else 0
         ref += size if op in _REF_OPS else 0
         query += size if op in _QUERY_OPS else 0
+
+
+def straddling_deletions(read: pysam.AlignedSegment, length: int) -> Set[int]:
+    """The 0-based positions a deletion of the read deletes across the contig's end
+    (16569 and 1 in one ``D``), from 0 past the end: no indel region can lie across the
+    end, so where enough reads carry it (``_straddled``) they are left unobserved rather
+    than read from the reads that skip them."""
+    deleted: Set[int] = set()
+    ref = read.reference_start
+    for op, size in read.cigartuples or []:
+        if op == _DEL and ref < length < ref + size:
+            deleted.update(p % length for p in range(ref, ref + size))
+        ref += size if op in _REF_OPS else 0
+    return deleted
+
+
+def _straddled(carriers: Counter, segments: Counter, length: int) -> Set[int]:
+    """The positions of the deletions across the contig's end (``carriers``: reads per
+    set of 0-based positions) that enough of the reads covering them carry
+    (``_is_supported``); one carried by a read or two among many is an error in them."""
+    if not carriers:
+        return set()
+    covering = _depths(segments, length)
+    unread: Set[int] = set()
+    for positions, reads in carriers.items():
+        depth = max(covering[p] for p in positions)
+        if _is_supported(reads, max(depth, reads)):
+            unread.update(positions)
+    return unread
+
+
+def _capped_insertions(
+    kept: Iterable[Event], regions: Dict[Event, Region], length: int
+) -> Set[int]:
+    """The anchors of insertions whose region reaches the contig's end, with 16569: the
+    region cannot run past it, so an insertion between 16569 and 1 is not in the reads'
+    view of it and would be read as none. It is unknown instead."""
+    anchors: Set[int] = set()
+    for event in kept:
+        if event[0] == "+" and regions[event][1] == length:
+            anchors.update((event[1], length))
+    return anchors
 
 
 def _repeated(bases: str, unit: str) -> int:
@@ -398,12 +447,15 @@ def indel_regions(
     highs: Counter = Counter()
     carried: Counter = Counter()
     segments: Counter = Counter()
-    for read in bam.fetch(contig, 0, length):
+    straddled: Counter = Counter()
+    for read in bam.fetch(contig):  # an elongated contig's past 16569 too
         ops = read.cigartuples
         if not ops or not filters.is_vote(read):
             continue
-        segments.update(_segments(read.reference_start, ops))
+        segments.update(_wrapped(_segments(read.reference_start, ops), length))
         if any(op in _INDEL_OPS for op, _ in ops):
+            straddling = straddling_deletions(read, length)
+            straddled.update([frozenset(straddling)] if straddling else [])
             own = dict(_event_regions(read, length))
             carried.update(own.keys())
             for event, region in own.items():
@@ -431,6 +483,8 @@ def indel_regions(
         lambda region: _spans(segments, length, region),
     )
     unread, unknown = _unread(kept, supported, dropped)
+    unread |= _straddled(straddled, segments, length)
+    unknown |= _capped_insertions(kept, regions, length)
     return counted, segments, unread, unknown, kept
 
 
@@ -498,6 +552,20 @@ def _repeat_end(sample: str, edge: int, unit: int, step: int) -> int:
             break
         at += step
     return at if abs(at - edge) >= unit else edge
+
+
+def _wrapped(segments: List[Segment], length: int) -> List[Segment]:
+    """The segments with their part past the contig's end at 0 onwards (the genome is
+    circular: a read aligned past 16569 covers 1 onwards, TASKS.md H4)."""
+    wrapped: List[Segment] = []
+    for first, last in segments:
+        if last < length:
+            wrapped.append((first, last))
+        elif first >= length:
+            wrapped.append((first - length, last - length))
+        else:
+            wrapped += [(first, length - 1), (0, last - length)]
+    return wrapped
 
 
 def _segments(start: int, ops: List[Tuple[int, int]]) -> List[Segment]:
@@ -581,11 +649,15 @@ def _from_end(query: int, read_length: int) -> int:
 
 
 def _read_key(
-    read: pysam.AlignedSegment, region: Region, length: int, filters: ReadFilters
+    read: pysam.AlignedSegment,
+    region: Region,
+    length: int,
+    filters: ReadFilters,
+    turn: int = 0,
 ) -> Optional[ReadKey]:
     """The read's view of ``region`` if it spans it, anchored (``_query_span``), else
-    None."""
-    span = _query_span(read, region[0] - 1, region[1] - 1, length)
+    None; with ``turn`` (the contig's length), its view of the region past the end."""
+    span = _query_span(read, region[0] - 1 + turn, region[1] - 1 + turn, length + turn)
     if span is None:
         return None
     first, last = span
@@ -612,13 +684,19 @@ def _region_reads(
     if not regions:
         return keys
     highs = [high for _, high in regions]
-    for read in bam.fetch(contig, 0, length):
+    for read in bam.fetch(contig):  # an elongated contig's past 16569 too
         if not read.query_sequence or not filters.is_vote(read):
             continue
         end = read.reference_end or 0
         k = bisect_left(highs, read.reference_start + 1)
         while k < len(regions) and regions[k][0] <= end:
             key = _read_key(read, regions[k], length, filters)
+            if key is not None:
+                keys[k][key] += 1
+            k += 1
+        k = 0
+        while end > length and k < len(regions) and regions[k][0] <= end - length:
+            key = _read_key(read, regions[k], length, filters, turn=length)
             if key is not None:
                 keys[k][key] += 1
             k += 1
@@ -634,12 +712,12 @@ def count_indel_regions(
     for position in unread:
         result.counts[position] = [0] * len(ALLELES)
         result.end_distances[position] = [NO_READ] * len(ALLELES)
-    for anchor in unknown:
-        result.insertions[anchor] = Counter()
-        result.filtered_anchors.add(anchor)
     reads = _region_reads(bam, contig, length, regions, filters)
     for region, keys in zip(regions, reads, strict=True):
         _count_region(result, region, keys, filters, events)
+    for anchor in unknown:  # after the regions: their votes do not show it
+        result.insertions[anchor] = Counter()
+        result.filtered_anchors.add(anchor)
     return result
 
 

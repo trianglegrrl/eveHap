@@ -21,7 +21,9 @@ def right_align_insertion(anchor: int, bases: str, reference: str) -> Tuple[int,
 
     Inserting ``bases`` after ``anchor`` gives the same sequence as inserting them,
     rotated by one, after ``anchor + 1`` whenever the next reference base equals the
-    first inserted base.
+    first inserted base. The genome is circular: the base after 16569 is position 1, so
+    a G inserted after 16569 (rCRS 16569 and 1 are both G) is placed after 1, as
+    ``16569d`` is placed at 1 (``right_align_deletion``).
 
     Args:
         anchor: 1-based reference position the bases are inserted after
@@ -29,15 +31,18 @@ def right_align_insertion(anchor: int, bases: str, reference: str) -> Tuple[int,
         reference: Reference sequence (rCRS)
 
     Returns:
-        (anchor, bases) at the 3'-most placement
+        (anchor, bases) at the 3'-most placement, the anchor in 1..len(reference)
     """
-    while anchor < len(reference) and reference[anchor] == bases[0]:
+    length = len(reference)
+    for _ in range(length):  # never a whole turn
+        if reference[anchor % length] != bases[0]:
+            break
         bases = bases[1:] + bases[0]
         anchor += 1
-    return anchor, bases
+    return wrap_position(anchor, length), bases
 
 
-def insertion_anchors(anchor: int, bases: str, reference: str) -> range:
+def insertion_anchors(anchor: int, bases: str, reference: str) -> Tuple[int, ...]:
     """Every anchor bases inserted after ``anchor`` may be stored at, a base other than
     A, C, G or T (N, an ambiguity code) standing for any base.
 
@@ -45,23 +50,26 @@ def insertion_anchors(anchor: int, bases: str, reference: str) -> range:
     reference base equals the first inserted base, rotating them: after k steps the
     reference bases passed are the inserted bases repeated. An unknown base matches any
     reference base, but the same one each time it comes round. Over all readings of the
-    unknown bases, the stored anchor is any from ``anchor`` to the furthest such step.
+    unknown bases, the stored anchor is any from ``anchor`` to the furthest such step,
+    past 16569 to 1 onwards (the genome is circular, as for ``right_align_insertion``).
 
     Args:
         anchor: 1-based reference position the bases are inserted after
         bases: Inserted bases (upper case)
         reference: Reference sequence (rCRS)
     """
+    length = len(reference)
     reading = list(bases)
     end = anchor
-    while end < len(reference):
+    while end - anchor < length - 1:
         i = (end - anchor) % len(bases)
+        following = reference[end % length]
         if reading[i] not in "ACGT":
-            reading[i] = reference[end]
-        elif reading[i] != reference[end]:
+            reading[i] = following
+        elif reading[i] != following:
             break
         end += 1
-    return range(anchor, end + 1)
+    return tuple(wrap_position(stored, length) for stored in range(anchor, end + 1))
 
 
 def wrap_position(position: int, length: int) -> int:
@@ -120,17 +128,29 @@ def insertion_footprint(anchor: int, bases: str, reference: str) -> Tuple[int, i
     the anchor of their 5'-most placement to the position after their 3'-most anchor."""
     left_anchor = left_align_anchor(anchor, bases, reference)
     right_anchor, _ = right_align_insertion(anchor, bases, reference)
+    if right_anchor < anchor:  # placed past 16569: the footprint stops at the end
+        right_anchor = len(reference)
     return max(left_anchor, 1), min(right_anchor + 1, len(reference))
 
 
-def deletion_runs(positions: Iterable[int]) -> Tuple[Tuple[int, int], ...]:
-    """Group deleted positions into (first, last) runs of consecutive positions."""
+def deletion_runs(
+    positions: Iterable[int], length: Optional[int] = None
+) -> Tuple[Tuple[int, int], ...]:
+    """Group deleted positions into (first, last) runs of consecutive positions.
+
+    With the genome's ``length``, a run ending at ``length`` and one starting at 1 are
+    one run across the origin (the genome is circular), last in the result as
+    ``(first, length + k)`` with ``k`` its last position after the origin;
+    ``wrap_position`` maps the positions past ``length`` back.
+    """
     runs: List[Tuple[int, int]] = []
     for position in sorted(set(positions)):
         if runs and runs[-1][1] == position - 1:
             runs[-1] = (runs[-1][0], position)
         else:
             runs.append((position, position))
+    if length is not None and len(runs) > 1 and runs[0][0] == 1 and runs[-1][1] == length:
+        runs = runs[1:-1] + [(runs[-1][0], length + runs[0][1])]
     return tuple(runs)
 
 

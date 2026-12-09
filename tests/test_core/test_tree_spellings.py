@@ -236,3 +236,12 @@ def _with_t2f_deletion_moved() -> Haplotype:
     dels = tuple(range(8270, 8279))
     assert set(t2f.deletions) == set(range(8281, 8290))
     return Haplotype("T2f", subs, dels, t2f.insertions, ())
+
+
+def test_a_tree_deletion_across_the_origin_is_one_event_for_its_cluster() -> None:
+    """``16568d 16569d 1d 2d`` is one deletion, whose 3'-most placement is 16569 + 1-3
+    (TASKS.md H4): its cluster reaches CLUSTER_REACH past 3, to 6. As two runs it
+    stopped at 2."""
+    deleted = {(p, DELETED) for p in (16568, 16569, 1, 2)}
+    clusters = tree_clusters([{*deleted, (3 + CLUSTER_REACH, "T")}], REF)
+    assert any(c.first <= 3 + CLUSTER_REACH <= c.last for c in clusters)

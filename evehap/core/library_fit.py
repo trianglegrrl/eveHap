@@ -139,10 +139,12 @@ class _FitCounts:
             return
         last = len(seq) - 1
         ends = [(self.rows[lib], only[read.is_reverse]) for lib, only in _LIBRARY_ONLY.items()]
+        # A base aligned past the contig's end (a read across the origin, or on an
+        # elongated contig's copy of rCRS's first bases) is at its position from 1
         for qpos, rpos in read.get_aligned_pairs(matches_only=True):
-            if rpos >= len(reference) or not is_counted_base(read, qpos):
+            if not is_counted_base(read, qpos):
                 continue
-            ref, base = reference[rpos], seq[qpos].upper()
+            ref, base = reference[rpos % len(reference)], seq[qpos].upper()
             for rows, end in ends:
                 if ref != end.ref or base not in (end.ref, end.alt):
                     continue

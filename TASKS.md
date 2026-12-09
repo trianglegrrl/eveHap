@@ -1405,10 +1405,32 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
+- [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-bam):_ every place the origin matters, each with a test. Wrong before, right now:
+  a deletion written on both sides of the origin is one run (f7d90da): `16568d 16569d 1d 2d` (HSD, tree)
+  and VCF `16566 GATG>G` + `1 GA>A` stayed put, while `16566-16569d` went to `16569d 1d 2d 3d`; a BAM read
+  aligned past 16569 (CircularMapper's output) has its bases there counted at 1 onwards (48624b7;
+  they were dropped); a BAM aligned to a reference rotated off the origin (GATK's chrM shifted by 8000) with no M5
+  was read as rCRS and called H2a2a1h, exit 0: refused when over 25% of 200+ called positions differ
+  from rCRS (16fd9e6, eb93954; heavy damage at 0.1x with 1% errors reaches 3.2%); an insertion at
+  the origin wraps like a deletion, `16569.1G` and `16568.1G` are `1.1G` (a9e15c3). Honest and pinned:
+  bases clipped across the origin say nothing, positions no read shows are unobserved and out of the
+  coverage, a contig extended past 16569 is refused (its length), and a 16569d/1d deletion cannot be
+  seen by reads clipped at the origin (they read rCRS at both; no bundled tree has it). Already right
+  and pinned: a FASTA fragment 16024-16569 + 1-576 with variants, a deletion and an insertion at the
+  origin (ecd4ab6); VCF records at 16569 then 1 (unsorted) read fine.
+  _Progress (b-bam, review fixes):_ an indel in the part of a read aligned past 16569 raised IndexError
+  (deletion_footprint/insertion_footprint indexed rCRS past its end) on both BAM paths, so one indel
+  stopped a CircularMapper BAM: it is now placed at its position from 1, the reads' stretches past the
+  end count from 0, and those reads are read for the indel regions near 1 (cd33da8; deletion of 21-22,
+  T after 20). A deletion of 16569 and 1 in one read cannot lie in a region and leaves both positions
+  unobserved (pinned). The adaptive coverage estimate counts the past-end bases (6e31fbe); the damage
+  estimate and library fit skip them (shares over every read's ends; commented). The read filters drop
+  past-end bases on both paths (c359e73). `tree_spellings` joins runs across the origin (5031ed8).
+  Left: see H9.
 - [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
@@ -1479,6 +1501,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   bytes after the compressed data"; the format sniff keeps what decompressed before a cut, so a truncated
   `reads.gz` gets that row, not "Cannot detect format" (93a22e3). A FASTA starting with a UTF-8 BOM is read,
   plain or gzipped (0df0ed2). The heavy comparisons are recorded as slow (durations.json).
+- [ ] **H9** Indels at the origin the inputs still lose _(b-bam review, 2026-12-09)_  
+  A VCF record `1 G TG` (T inserted before position 1, which is after 16569) is dropped without a
+  warning: `inserted_after` has no anchor before 1, so the insertion should be read at 16569 (and placed
+  by `right_align_insertion`). An insertion window at anchor 1 (`bam_insertion_evidence.window_starts`,
+  `left_align_anchor`) does not reach back across the origin to 16569, so a read must span the window
+  on the 1 side only. BAM indel regions do not wrap: a deletion at the origin's edge (a `D` right after
+  16569, which is 1d; 16569d; 16567-16569d) comes out unobserved, not called; an insertion between 16569
+  and 1 is unknown (its region stops at 16569); and anchor 16569 is an unknown insertion in every BAM
+  whose reads run past the end, since after wrapping no read segment spans it. The `tree_spellings`
+  footprint of a deletion across the origin starts at the run's first position: its 5' piece is not
+  left-aligned.
+  _Progress (b-bam):_ one read (or a few, below `_is_supported`) deleting 16569 and 1 among many no
+  longer leaves both unobserved, and an insertion between 16569 and 1 is unknown instead of absent
+  (0b458c9, 32d5bc0).
 ## I. Structure
 
 - [ ] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  
@@ -1488,6 +1524,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   with positions 16,570..16,569+N as 1..N, not refused by length; (b) the elongated FASTA given as
   `--reference` (alone or inside a multi-sequence FASTA) is recognised as the rCRS, and eveHap uses the
   16,569-bp rCRS part.
+  _Progress (b-bam):_ (a) done (f1bd516; fixtures 800f95d). A contig of 16,569 + N bp with 10 <= N < 16,569
+  is accepted (`alignments.elongation`); its `M5`, if given, must be that of rCRS + rCRS[:N]; with no `M5`
+  the 25% check applies to the 16,569 positions as before. N below 10 stays refused (hg19's chrM is
+  16,571 bp). Positions past 16569 are read as 1 onwards by the H4 machinery (pileup and per-read counts,
+  indel regions, coverage estimate), the reads fetched over the whole contig. Fixtures made by the real
+  CircularMapper 1.93.5 (bwa 0.7.19, samtools 1.25) from ERR1341839's 30 reads and 10 synthetic reads
+  across the origin (`tests/fixtures/circularmapper/`, `make.sh`): the elongated BAM (17,069 bp) and its
+  RealignSAMFile output give one profile and one depth at every position, and call as ERR1341839.chrM.bam
+  does; the damage estimate and library fit equal those of the same reads on a 16,569-bp contig.
+  RealignSAMFile writes a read across the origin as two primary records (`<name>A` at 16521 `49M11S`,
+  `<name>B` at 1 `49S11M`), each with the whole sequence; the header is 16,569 bp and no read runs past
+  16569; each base is aligned once, so each is counted once. (b), the elongated `--reference`, is not
+  done here. A CRAM on the elongated reference is not tested.
+  _Review fixes (b-bam):_ reads wholly in the repeated 1..N, which bwa writes at mapping quality 0 with
+  their copy in `XA` (or `XT:A:R`, `X0:i:2`), are read as RealignSAMFile reads them, so 1-500 is observed
+  (f5a92b3; fixtures rebuilt with 16 more synthetic reads in and across 1-500). RealignSAMFile leaves a
+  read ending on base N at mapping quality 0 (the read at 441-500), so its output is one read shallower
+  there. Only a BAM is documented as read on the elongated rCRS (79a8695). The floor is pinned at
+  N = 9 refused, 10 read (19b833f). The damage estimate and library fit read bases past 16569 at their
+  position from 1 (bf6f775). An elongated contig of any name is found by its length (2fe9d9c).
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
@@ -1589,10 +1645,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   back-off are the damage pattern; if so, keep read-end C>T/G>A out of mixed sites for ds libraries,
   tested on the simulation's damage axis and a larger ds set. Two other-lineage calls at good depth
   (H6a1a->T2; I2051, JK2067 K1a4a1b->H1+152) look like contamination or AADR labels.
-- [ ] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
+- [x] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
   For 27 of 100 AADR BAMs the read groups' `SM` is not the individual (e.g.
   `AL_JK_2067_S0_L005_R1_001.fastq` for JK2067). eveHap reports what the file says; consider a warning
   when `SM` looks like a file name.
+  _Progress (b-bam):_ done (738ef77): `SAMPLE_NAME_IS_FILE_NAME` when the one sample the read groups
+  name ends (any case) in .fastq or .fq (alone or with .gz, .bz2 or .zst; .bz2 and .zst in 8f35032),
+  .bam, .sam or .cram; `sample_id` stays the SM. A file-name fallback (no SM, or pooled) is not warned. `--sample-id` is refused for BAM, so the
+  warning says to set SM (samtools addreplacerg) or rename `sample_id` in the output.
 
 ## K. Tests
 

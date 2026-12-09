@@ -187,16 +187,20 @@ def _unchanged_reference(states: Dict[int, Mutation], reference: str) -> str:
 def _right_aligned_deletions(states: Dict[int, Mutation], reference: str) -> Dict[int, Mutation]:
     """``states`` with each run of deleted positions at its 3'-most placement.
 
-    A run is left where it is if moving it would cross a position with another state,
-    or a deleted position across the origin (runs are not joined across 16569/1).
+    A run is left where it is if moving it would cross a position with another state.
+    A run written on both sides of the origin (16569/1) is one run (``deletion_runs``).
     """
+    length = len(reference)
     moved = {p: m for p, m in states.items() if m.derived != DELETED}
-    for first, last in deletion_runs(p for p, m in states.items() if m.derived == DELETED):
+    for first, last in deletion_runs(
+        (p for p, m in states.items() if m.derived == DELETED), length
+    ):
         start, end = right_align_deletion(first, last, reference)
-        if any(wrap_position(p, len(reference)) in states for p in range(last + 1, end + 1)):
+        if any(wrap_position(p, length) in states for p in range(last + 1, end + 1)):
             start = first
-        for offset, position in enumerate(range(first, last + 1)):
-            new = wrap_position(start + offset, len(reference))
+        for offset, written in enumerate(range(first, last + 1)):
+            position = wrap_position(written, length)
+            new = wrap_position(start + offset, length)
             moved[new] = states[position]
             if new != position:
                 notation = f"{new}d"
