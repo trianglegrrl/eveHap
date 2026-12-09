@@ -1358,6 +1358,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   full, `info` `.1f`. Before/after on 316 CLI runs: only coverage/depth digits changed; no haplogroup,
   label, warning, stderr or exit code.
 
+- [ ] **G14** Text output and `info` call every VCF's coverage "unknown (variant-only VCF)" _(m1-skill, 2026-12-09)_  
+  `UNKNOWN_COVERAGE_TEXT` in `output/result.py` labels every VCF so, an all-sites VCF and a gVCF included;
+  eveHap never measures a VCF's coverage (`vcf.py` sets `coverage_is_measured = False`). Say "unknown (not
+  measured for VCF)", or measure it for all-sites VCF and gVCF with H1. A misleading label: 1.1.0 gate.
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
@@ -1766,6 +1770,8 @@ task that is a defect, and every bug the M2 fact-check finds:
 - options and code that do nothing: H5 (`--top-n` and unreachable adapter options), I12 (code the CLI never
   reaches);
 - latent defects: I6 (VCF told by its format string), I7 (`copy_with` shares observations);
+- misleading output: G14 (every VCF's coverage labelled "variant-only"), and `--reference` taking a non-rCRS
+  FASTA without a word (noted under M6);
 - `evehap download`: E2's remainder (pinning and checksums);
 - gzipped FASTA: H8 (the owner's requirement);
 - FASTA cost: F3 and F1 (B5's remainder), each proved to change no call on the 70,400-sample simulation and
@@ -1843,6 +1849,9 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
 - [ ] **M6** Refuse, don't guess _(popmix)_  
   An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
   with FASTA input, `--top-n`: H5). Audit every option against every input format.
+  _Note (m2-readme, 2026-12-09):_ `--reference` accepts a FASTA that is not rCRS without complaint (classifying
+  `rCRS.fasta` with an altered reference still gave H2a2a1), while the README says input is always read against
+  rCRS. Find what `--reference` is used for, and refuse a reference that is not rCRS or say what it changes.
 - [ ] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
 - [ ] **M8** Withdrawn-data guard _(popmix O6)_  
