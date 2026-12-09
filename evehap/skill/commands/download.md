@@ -1,0 +1,68 @@
+# evehap download
+
+Download the mitoLeaf tree, its motif and representative tables, and the RSRS and rCRS
+reference sequences into a directory. The bundled trees need no download.
+
+## Synopsis
+
+```text
+evehap download --outdir DIR [--category CATEGORY] [--resource NAME ...] [--force] [--check-updates] [--list]
+```
+
+## Arguments and options
+
+| Option | Type | Default | Meaning |
+|--------|------|---------|---------|
+| `--outdir`, `-o` | path | required | Directory to save to; created when downloading. Also where `--list` and `--check-updates` look. |
+| `--category` | choice: `all`, `reference`, `phylotree` | `all` | Which resources to fetch when `--resource` is not given. |
+| `--resource` | text, repeatable | every resource of `--category` | A resource by name: `rsrs`, `rcrs`, `mitoleaf-tree`, `mitoleaf-motifs`, `mitoleaf-representatives`. An unknown name exits 1. |
+| `--force` | flag | off | Download again even when the file is there. |
+| `--check-updates` | flag | off | Say which chosen resources are missing or have a newer version upstream, and the command that fetches them; download nothing. |
+| `--list` | flag | off | List every resource and whether it is in `--outdir`; download nothing. |
+
+## Inputs and outputs
+
+| Resource | Category | File |
+|----------|----------|------|
+| `rsrs` | reference | `RSRS.fasta` |
+| `rcrs` | reference | `rCRS.fasta` |
+| `mitoleaf-tree` | phylotree | `mitoleaf_tree.json` (about 15 MB; pinned to one mitoLeaf commit and checked by sha256) |
+| `mitoleaf-motifs` | phylotree | `mitoleaf_motifs.json` |
+| `mitoleaf-representatives` | phylotree | `mitoleaf_representatives.csv` |
+
+Writes each file into `--outdir`, with its metadata beside it, and prints a line per
+resource (`✓` already there, `↓` downloading, `✗` failed) and how to use the files with
+`classify`. A file already present is kept unless `--force`; a mitoLeaf tree that is not
+the pinned one is fetched again. An interrupted download leaves the old file, if any.
+Exit code 1 if any resource failed (the others are still fetched) or a name is unknown;
+130 when interrupted.
+
+## Examples
+
+```bash
+# runs
+evehap download --outdir evehap_data --list
+evehap download --outdir evehap_data --check-updates
+```
+
+```bash
+# not run: needs the network
+evehap download --outdir evehap_data
+evehap download --outdir evehap_data --resource mitoleaf-tree
+evehap download --outdir evehap_data --category reference --force
+evehap classify sample.bam --tree-type mitoleaf --tree evehap_data/mitoleaf_tree.json
+```
+
+## Reading the result
+
+`--list` marks each resource `✓` (in `--outdir`) or `✗`. `--check-updates` marks each `✓`
+up to date, `↑` update available or `✗` not downloaded, then prints the `evehap download`
+command that fetches those not up to date.
+
+## Caveats
+
+- Needs the network, except `--list` and `--check-updates` on files not yet downloaded.
+- `classify` reads the mitoLeaf tree only with `--tree`; give `--tree-type mitoleaf` or a
+  `.json` file name.
+- The mitoLeaf files are under the Mozilla Public License 2.0; the bundled trees and
+  rCRS are what `classify` uses without them.

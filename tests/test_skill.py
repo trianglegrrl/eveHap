@@ -1,0 +1,390 @@
+"""The agent skill (TASKS.md M1) documents the command line exactly, and its examples run.
+
+The skill is ``evehap/skill/`` (``skills/evehap`` in the repository): ``SKILL.md``,
+``python-api.md`` (tests/test_skill_api.py) and one file per command,
+``commands/<command>.md``. These tests walk the Click tree, so a command or option added,
+renamed or removed without its documentation fails here:
+
+- every command has exactly one file and every file one command;
+- every argument and option has a row in its file's options table, under each of its
+  flag spellings, with its type and its default;
+- every ``evehap`` line in a shell block names a real command and real flags;
+- every shell block is marked ``# runs`` or ``# not run: <reason>``, and each ``# runs``
+  block's commands exit 0, run in a directory holding the bundled data SKILL.md names;
+- SKILL.md states eveHap's version and the package data ships every skill file.
+
+``evehap install-skill`` is tested at the end.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import re
+import shlex
+import shutil
+import tomllib
+from importlib import resources
+from pathlib import Path
+
+import click
+import pytest
+from click.testing import CliRunner
+
+import evehap
+from evehap.cli import main
+from evehap.output.result import QC_WARNINGS, TSV_COLUMNS
+from tests.truth.haplotype import haplotype
+from tests.truth.writers import haplotype_records, write_vcf
+
+try:
+    from click._utils import UNSET
+except ImportError:  # click before 8.3: a parameter without a default has None
+    UNSET = None
+
+ROOT = Path(__file__).resolve().parent.parent
+SKILL = ROOT / "evehap" / "skill"
+COMMANDS = SKILL / "commands"
+FIXTURES = ROOT / "tests" / "fixtures"
+REFERENCE = ROOT / "evehap" / "data" / "reference"
+
+SECTIONS = (
+    "## Synopsis",
+    "## Arguments and options",
+    "## Inputs and outputs",
+    "## Examples",
+    "## Reading the result",
+    "## Caveats",
+)
+
+ALL: dict[str, click.Command] = dict(main.commands)
+
+
+def doc(stem: str) -> str:
+    return (COMMANDS / f"{stem}.md").read_text(encoding="utf-8")
+
+
+def skill_md() -> str:
+    return (SKILL / "SKILL.md").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- tables
+
+
+def table_rows(text: str) -> list[list[str]]:
+    """Cells of every markdown table row, header and separator rows dropped."""
+    rows = []
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r":?-+:?", c) for c in cells) or cells[0] in ("Option", "Argument"):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def spellings(param: click.Parameter) -> set[str]:
+    if isinstance(param, click.Argument):
+        return {param.human_readable_name}
+    return {*param.opts, *param.secondary_opts}
+
+
+def row_for(param: click.Parameter, rows: list[list[str]]) -> list[str] | None:
+    names = spellings(param)
+    for cells in rows:
+        if names <= set(re.findall(r"`([^`]+)`", cells[0])):
+            return cells
+    return None
+
+
+def type_word(param: click.Parameter) -> str | None:
+    """What the type cell must say; None for text, which may say 'text' or 'path'."""
+    kind = param.type
+    if isinstance(param, click.Option) and param.is_flag:
+        return "flag"
+    if isinstance(kind, (click.types.IntParamType, click.IntRange)):
+        return "integer"
+    if isinstance(kind, (click.types.FloatParamType, click.FloatRange)):
+        return "number"
+    if isinstance(kind, click.Path):
+        return "path"
+    return None
+
+
+def check_row(label: str, param: click.Parameter, cells: list[str]) -> list[str]:
+    if len(cells) < 4:
+        return [f"{label}: the row needs Option | Type | Default | Meaning"]
+    errors = []
+    kind, row = cells[1].lower(), " ".join(cells)
+    if isinstance(param.type, click.Choice):
+        missing = [c for c in param.type.choices if f"`{c}`" not in row]
+        if missing:
+            errors.append(f"{label}: choices {missing} not in its row")
+    elif (word := type_word(param)) is not None and word not in kind:
+        errors.append(f"{label}: type cell {cells[1]!r} should say {word!r}")
+    elif type_word(param) is None and not ("text" in kind or "path" in kind):
+        errors.append(f"{label}: type cell {cells[1]!r} should say 'text' or 'path'")
+    if not cells[3]:
+        errors.append(f"{label}: no meaning")
+    return errors + check_default(label, param, cells[2])
+
+
+def check_default(label: str, param: click.Parameter, cell: str) -> list[str]:
+    if param.required:
+        return [] if "required" in cell else [f"{label}: the default cell should say 'required'"]
+    default = param.default
+    flag = isinstance(param, click.Option) and param.is_flag
+    if default is UNSET:
+        default = False if flag else None
+    if flag:
+        want = "on" if default else "off"
+        return [] if cell.strip("* ") == want else [f"{label}: the default should be '{want}'"]
+    if default in (None, "", ()):
+        return [] if cell else [f"{label}: empty default cell"]
+    if isinstance(default, (int, float)):
+        numbers = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", cell)]
+        ok = any(abs(x - default) <= 1e-12 * max(1.0, abs(default)) for x in numbers)
+        return [] if ok else [f"{label}: default cell {cell!r} should give {default!r}"]
+    return (
+        []
+        if f"`{default}`" in cell
+        else [f"{label}: default cell {cell!r} should give `{default}`"]
+    )
+
+
+# ---------------------------------------------------------------- shell blocks
+
+
+def shell_blocks(text: str) -> list[tuple[int, str]]:
+    """(line number, body) of every ```bash block."""
+    out, lines, i = [], text.splitlines(), 0
+    while i < len(lines):
+        if re.match(r"^```(bash|sh|shell|console)\s*$", lines[i]):
+            start, body = i + 1, []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                body.append(lines[i])
+                i += 1
+            out.append((start + 1, "\n".join(body)))
+        i += 1
+    return out
+
+
+def command_lines(body: str) -> list[str]:
+    """The ``evehap`` lines of a block, continuations joined, trailing comments dropped."""
+    out = []
+    for line in body.replace("\\\n", " ").splitlines():
+        text = re.sub(r"^\$\s+", "", line.strip())
+        if text.startswith("evehap ") or text == "evehap":
+            out.append(re.split(r"\s(?:#|\||>|2>|&&|;)\s?", text)[0].strip())
+    return out
+
+
+def flags(command: click.Command) -> set[str]:
+    return {o for p in command.params for o in (*p.opts, *p.secondary_opts)} | {"--help"}
+
+
+def check_command_line(text: str) -> str | None:
+    words = shlex.split(text)[1:]
+    while words and words[0].startswith("-"):
+        flag = words.pop(0)
+        if flag not in flags(main):
+            return f"unknown global option {flag}"
+    if not words:
+        return None
+    if words[0] not in ALL:
+        return f"no command {words[0]!r}"
+    known = flags(ALL[words[0]])
+    for word in words[1:]:
+        if word.startswith("-") and word.split("=")[0] not in known:
+            return f"no option {word}"
+    return None
+
+
+def skill_files() -> list[Path]:
+    """SKILL.md and the command files (those present: a missing one fails other tests)."""
+    return [p for p in (SKILL / "SKILL.md", *sorted(COMMANDS.glob("*.md"))) if p.is_file()]
+
+
+def runnable_blocks() -> list[tuple[str, int, str]]:
+    """(file name, line, body) of every ``# runs`` block of the skill."""
+    return [
+        (path.name, line, body)
+        for path in skill_files()
+        for line, body in shell_blocks(path.read_text(encoding="utf-8"))
+        if body.startswith("# runs")
+    ]
+
+
+def block_ids(blocks: list[tuple[str, int, str]]) -> list[str]:
+    """``classify.md#2`` for a file's second ``# runs`` block: an id that stays put when
+    lines above it change, so tests/durations.json keeps finding it."""
+    ids: list[str] = []
+    seen: dict[str, int] = {}
+    for name, _, _ in blocks:
+        seen[name] = seen.get(name, 0) + 1
+        ids.append(f"{name}#{seen[name]}")
+    return ids
+
+
+# ---------------------------------------------------------------- the documentation
+
+
+def test_every_command_has_exactly_one_file() -> None:
+    files = {p.stem for p in COMMANDS.glob("*.md")}
+    assert sorted(set(ALL) - files) == [], "commands without a doc file"
+    assert sorted(files - set(ALL)) == [], "doc files without a command"
+
+
+@pytest.mark.parametrize("stem", sorted(ALL))
+def test_file_names_its_command(stem: str) -> None:
+    assert doc(stem).splitlines()[0] == f"# evehap {stem}"
+
+
+@pytest.mark.parametrize("stem", sorted(ALL))
+def test_every_parameter_is_documented(stem: str) -> None:
+    rows = table_rows(doc(stem))
+    errors = []
+    for param in ALL[stem].params:
+        label = f"{stem}: {'/'.join(sorted(spellings(param)))}"
+        cells = row_for(param, rows)
+        errors += [f"{label}: no table row"] if cells is None else check_row(label, param, cells)
+    assert errors == []
+
+
+@pytest.mark.parametrize("stem", sorted(ALL))
+def test_no_row_for_a_parameter_that_does_not_exist(stem: str) -> None:
+    known = {s for p in ALL[stem].params for s in spellings(p)}
+    table = doc(stem).split("## Arguments and options", 1)[-1].split("\n## ", 1)[0]
+    stale = [t for cells in table_rows(table) for t in re.findall(r"`([^`]+)`", cells[0])]
+    assert [t for t in stale if t not in known] == []
+
+
+@pytest.mark.parametrize("stem", sorted(ALL))
+def test_file_has_the_sections(stem: str) -> None:
+    missing = [s for s in SECTIONS if f"\n{s}\n" not in doc(stem)]
+    assert missing == []
+
+
+def test_global_options_are_documented() -> None:
+    rows = table_rows(skill_md())
+    errors = []
+    for param in main.params:
+        label = f"SKILL.md: {'/'.join(sorted(spellings(param)))}"
+        cells = row_for(param, rows)
+        errors += [f"{label}: no table row"] if cells is None else check_row(label, param, cells)
+    assert errors == []
+
+
+def test_skill_md_has_frontmatter_with_name_and_trigger() -> None:
+    front = re.match(r"^---\n(.*?)\n---\n", skill_md(), re.S)
+    assert front, "SKILL.md needs YAML frontmatter"
+    assert re.search(r"^name: evehap$", front.group(1), re.M)
+    description = re.search(r"^description: (.+)$", front.group(1), re.M)
+    assert description is not None
+    assert description.group(1).startswith("Use when")
+    assert len(front.group(1)) <= 1024
+
+
+@pytest.mark.parametrize("stem", sorted(ALL))
+def test_skill_md_links_each_command_file(stem: str) -> None:
+    assert f"(commands/{stem}.md)" in skill_md()
+
+
+def test_skill_states_the_evehap_version() -> None:
+    stated = re.search(r"^This skill documents eveHap (\S+)\.$", skill_md(), re.M)
+    assert stated, "SKILL.md must say 'This skill documents eveHap <version>.'"
+    assert stated.group(1) == evehap.__version__
+
+
+@pytest.mark.parametrize("path", skill_files(), ids=lambda p: p.name)
+def test_shell_blocks_are_marked_and_use_real_flags(path: Path) -> None:
+    errors = []
+    for line, body in shell_blocks(path.read_text(encoding="utf-8")):
+        first = body.splitlines()[0] if body else ""
+        if not (first == "# runs" or first.startswith("# not run: ")):
+            errors.append(f"{path.name}:{line}: first line must be '# runs' or '# not run: <why>'")
+        for text in command_lines(body):
+            problem = check_command_line(text)
+            if problem:
+                errors.append(f"{path.name}:{line}: {text}: {problem}")
+    assert errors == []
+
+
+@pytest.mark.parametrize("stem", sorted(ALL))
+def test_every_command_has_an_example_that_runs(stem: str) -> None:
+    assert any(body.startswith("# runs") for _, body in shell_blocks(doc(stem)))
+
+
+@pytest.mark.parametrize("code", sorted(QC_WARNINGS))
+def test_every_warning_code_is_explained(code: str) -> None:
+    table = doc("classify").split("### Warning codes", 1)[-1]
+    assert f"| `{code}` |" in table
+
+
+@pytest.mark.parametrize("column", TSV_COLUMNS)
+def test_every_output_column_is_named(column: str) -> None:
+    assert f"`{column}`" in doc("classify").split("## Inputs and outputs", 1)[-1]
+
+
+# ---------------------------------------------------------------- the examples run
+
+
+def example_data(directory: Path) -> None:
+    """The files SKILL.md's "Example data" names, in ``directory``."""
+    for name in ("rCRS.fasta", "rCRS.fasta.fai"):
+        shutil.copy(REFERENCE / name, directory / name)
+    for name in ("ERR1341839.chrM.bam", "ERR1341839.chrM.bam.bai"):
+        shutil.copy(FIXTURES / name, directory / name)
+    shutil.copy(FIXTURES / "synthetic_samples.hsd", directory / "samples.hsd")
+    shutil.copy(FIXTURES / "arrays" / "yoruba_23andme.txt", directory / "genome_23andme.txt")
+    shutil.copy(FIXTURES / "mitoleaf" / "tree-fragment.json", directory / "mitoleaf_tree.json")
+    write_vcf(directory / "samples.vcf.gz", ["HG00096"], haplotype_records(haplotype("rcrs", "H1")))
+
+
+def test_runs_blocks_hold_only_evehap_commands() -> None:
+    """A ``# runs`` block is run line by line in-process, so it holds nothing else."""
+    others = [
+        f"{name}:{line}: {text}"
+        for name, line, body in runnable_blocks()
+        for text in body.replace("\\\n", " ").splitlines()[1:]
+        if text.strip() and not text.strip().startswith(("#", "evehap "))
+    ]
+    assert others == []
+
+
+@pytest.mark.parametrize("name, line, body", runnable_blocks(), ids=block_ids(runnable_blocks()))
+def test_example_runs(
+    name: str, line: int, body: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+    example_data(work)
+    monkeypatch.chdir(work)
+    monkeypatch.setenv("HOME", str(tmp_path))  # never the real ~/.claude
+    for text in command_lines(body):
+        result = CliRunner().invoke(main, shlex.split(text)[1:])
+        assert result.exit_code == 0, f"{name}:{line}: {text}\n{result.output}"
+    if name != "install-skill.md":
+        assert not (tmp_path / ".claude").exists()
+
+
+# ---------------------------------------------------------------- shipping
+
+
+def test_skill_ships_in_the_package() -> None:
+    shipped = resources.files("evehap") / "skill"
+    assert (shipped / "SKILL.md").is_file()
+    commands = sorted(p.name for p in (shipped / "commands").iterdir() if p.name.endswith(".md"))
+    assert commands == sorted(f"{stem}.md" for stem in ALL)
+
+
+def test_package_data_names_every_skill_file() -> None:
+    """The wheel holds only what pyproject's package-data globs match."""
+    pyproject = ROOT / "pyproject.toml"
+    if not pyproject.is_file():
+        pytest.skip("pyproject.toml is only present in a source tree")
+    globs = tomllib.loads(pyproject.read_text())["tool"]["setuptools"]["package-data"]["evehap"]
+    files = [p.relative_to(ROOT / "evehap").as_posix() for p in SKILL.rglob("*") if p.is_file()]
+    unshipped = [f for f in files if not any(fnmatch.fnmatch(f, g) for g in globs)]
+    assert unshipped == []
