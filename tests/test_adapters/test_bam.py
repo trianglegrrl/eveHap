@@ -297,14 +297,13 @@ class TestBAMAdapterExtractProfile:
 
     @pytest.mark.integration
     def test_all_features_combined(self, sample_bam: Path) -> None:
-        """Test all new features working together: damage filter, min_depth, adaptive quality, read-end filtering."""
+        """Test all new features working together: damage filter, min_depth, read-end filtering."""
         from evehap.core.damage import DamageFilter
 
         # Create adapter with all features enabled
         damage_filter = DamageFilter(end_positions=3)
         adapter = BAMAdapter(
             min_depth=2,
-            adaptive_quality=True,
             filter_read_ends=True,
             read_end_length=3,
         )
@@ -330,36 +329,7 @@ class TestBAMAdapterExtractProfile:
         # Should work as before
         assert len(profile_default.covered_positions) > 0
         assert adapter_default.min_depth == 1
-        assert adapter_default.adaptive_quality is False
         assert adapter_default.filter_read_ends is False
-
-    @pytest.mark.integration
-    def test_extract_profile_adaptive_quality(self, sample_bam: Path) -> None:
-        """Test that adaptive quality thresholds are applied for low-coverage samples."""
-        # Extract with adaptive quality enabled
-        adapter_adaptive = BAMAdapter(adaptive_quality=True)
-        profile_adaptive = adapter_adaptive.extract_profile(str(sample_bam))
-
-        # Extract with fixed quality thresholds
-        adapter_fixed = BAMAdapter(
-            adaptive_quality=False, min_base_quality=20, min_mapping_quality=20
-        )
-        profile_fixed = adapter_fixed.extract_profile(str(sample_bam))
-
-        # Both should produce valid profiles
-        assert len(profile_adaptive.covered_positions) > 0
-        assert len(profile_fixed.covered_positions) > 0
-
-    @pytest.mark.integration
-    def test_adaptive_quality_low_coverage(self, sample_bam: Path) -> None:
-        """Test that adaptive quality lowers thresholds for low-coverage samples."""
-        # This test verifies the mechanism works, not necessarily the exact thresholds
-        # since we don't know the coverage of the test sample
-        adapter = BAMAdapter(adaptive_quality=True)
-        profile = adapter.extract_profile(str(sample_bam))
-
-        # Should have coverage
-        assert len(profile.covered_positions) > 0
 
     @pytest.mark.integration
     def test_extract_profile_read_end_filtering(self, sample_bam: Path) -> None:

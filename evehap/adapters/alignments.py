@@ -33,10 +33,7 @@ from evehap.errors import InputError
 MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
 #: Lowest base quality a base is counted at: by the BAM adapter (its default), the damage
-#: estimate and the library fit alike (TASKS.md A27). One divergence: the adapter's
-#: ``adaptive_quality`` (off by default, not reachable from the CLI) lowers the adapter to
-#: Q10 or Q15 on sparse data (``bam.ADAPTIVE_THRESHOLDS``), while the estimate and the fit
-#: stay at this threshold
+#: estimate and the library fit alike (TASKS.md A27)
 MIN_BASE_QUALITY = 20
 
 # htslib's reference lookup. While any CRAM is decoded both point at one empty temporary

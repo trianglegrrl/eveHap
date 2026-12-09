@@ -80,12 +80,6 @@ PLACEHOLDER_SAMPLE_NAMES = frozenset({"", "sample", "sm", "unknown", "na"})
 POOLED_SAMPLES = "POOLED_SAMPLES"
 #: Suffixes dropped from a file name to give the sample ID
 SAMPLE_SUFFIXES = (".chrM", ".MT", ".chrMT", ".mito")
-#: Base and mapping quality the adaptive-quality coverage estimate counts reads at
-ESTIMATE_QUALITY = 5
-#: Adaptive quality: below each share of covered positions, the base and mapping
-#: quality used instead of those given. The damage estimate and the library fit do not
-#: follow it: they count at alignments.MIN_BASE_QUALITY whatever the adapter uses
-ADAPTIVE_THRESHOLDS = ((0.25, 10), (0.50, 15))
 #: Index of each base in a position's counts
 BASE_INDEX = {"A": 0, "C": 1, "G": 2, "T": 3}
 
@@ -201,23 +195,6 @@ def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
     return stem
 
 
-def _covered_fraction(bam: pysam.AlignmentFile, contig: str, length: int) -> Optional[float]:
-    """The share of positions any read covers at the lowest thresholds
-    (ESTIMATE_QUALITY); None if the BAM cannot be counted."""
-    try:
-        coverage = bam.count_coverage(
-            contig,
-            start=0,
-            stop=length,
-            quality_threshold=ESTIMATE_QUALITY,
-            read_callback=lambda read: _is_vote(read, ESTIMATE_QUALITY),
-        )
-    except PYSAM_READ_ERRORS:
-        return None
-    covered = sum(1 for bases in zip(*coverage, strict=True) if sum(bases) > 0)
-    return covered / length
-
-
 def _count_coverage(
     bam: pysam.AlignmentFile, contig: str, length: int, thresholds: Thresholds
 ) -> List[Tuple[int, ...]]:
@@ -284,7 +261,6 @@ class BAMAdapter(InputAdapter):
         min_base_quality: int = MIN_BASE_QUALITY,
         min_mapping_quality: int = 20,
         min_depth: int = DEFAULT_MIN_DEPTH,
-        adaptive_quality: bool = False,
         filter_read_ends: bool = False,
         read_end_length: int = 3,
         min_major_fraction: float = MIN_MAJOR_ALLELE_FRACTION,
@@ -299,7 +275,6 @@ class BAMAdapter(InputAdapter):
             min_mapping_quality: Minimum mapping quality to include (default: 20)
             min_depth: Reads needed to call a position (default: 1); below it the
                 position is uncovered
-            adaptive_quality: Automatically lower quality thresholds for low-coverage samples
             filter_read_ends: Exclude bases within read_end_length of read start/end (default: False)
             read_end_length: Number of bases to filter from read ends (default: 3)
             min_major_fraction: Share of the reads the commonest base needs for a call
@@ -319,7 +294,6 @@ class BAMAdapter(InputAdapter):
         self.min_base_quality = min_base_quality
         self.min_mapping_quality = min_mapping_quality
         self.min_depth = min_depth
-        self.adaptive_quality = adaptive_quality
         self.filter_read_ends = filter_read_ends
         self.read_end_length = read_end_length
         self.min_major_fraction = min_major_fraction
@@ -373,7 +347,7 @@ class BAMAdapter(InputAdapter):
             ref_lengths = dict(zip(bam.references, bam.lengths, strict=True))
             mt_length = ref_lengths.get(mt_contig, MTDNA_LENGTH)
             ref_seq = self._get_reference_sequence(bam, mt_contig, mt_length)
-            thresholds = self._thresholds(bam, mt_contig, mt_length)
+            thresholds = Thresholds(self.min_base_quality, self.min_mapping_quality)
             counts: Sequence[Sequence[int]]
             distances: Optional[Sequence[Sequence[int]]]
             if damage_filter is not None or self.filter_read_ends:
@@ -390,20 +364,6 @@ class BAMAdapter(InputAdapter):
             )
             self._add_sites(profile, counts, ref_seq, distances, indels)
         return profile
-
-    def _thresholds(self, bam: pysam.AlignmentFile, contig: str, length: int) -> Thresholds:
-        """The base and mapping quality thresholds: as given, or with adaptive quality
-        lowered where few positions are covered (ADAPTIVE_THRESHOLDS)."""
-        given = Thresholds(self.min_base_quality, self.min_mapping_quality)
-        if not self.adaptive_quality:
-            return given
-        fraction = _covered_fraction(bam, contig, length)
-        if fraction is None:  # estimation failed: the thresholds given
-            return given
-        for below, quality in ADAPTIVE_THRESHOLDS:
-            if fraction < below:
-                return Thresholds(quality, quality)
-        return given
 
     def _count_reads(
         self,

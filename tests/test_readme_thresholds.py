@@ -181,8 +181,6 @@ NOT_THRESHOLDS = {
     "downloads.MAX_TREE_JSON_BYTES": "download",
     "downloads.MAX_MOTIFS_JSON_BYTES": "download",
     "downloads.MAX_CSV_BYTES": "download",
-    "adapters.bam.ESTIMATE_QUALITY": "adaptive quality, off and not an option",
-    "adapters.bam.ADAPTIVE_THRESHOLDS": "adaptive quality, off and not an option",
 }
 
 

@@ -99,12 +99,9 @@ def _unindexed_bam(tmp_path: Path) -> Path:
     return bam
 
 
-@pytest.mark.parametrize("adaptive", [False, True], ids=["fixed", "adaptive"])
-def test_coverage_of_a_bam_without_an_index_is_reported_as_such(
-    tmp_path: Path, adaptive: bool
-) -> None:
-    # pysam raises ValueError (no index); the adaptive estimate passes it on to the count
-    adapter = BAMAdapter(adaptive_quality=adaptive)
+def test_coverage_of_a_bam_without_an_index_is_reported_as_such(tmp_path: Path) -> None:
+    # pysam raises ValueError (no index)
+    adapter = BAMAdapter()
     with pytest.raises(ValueError, match="^Failed to count coverage for MT: fetch called"):
         adapter.extract_profile(str(_unindexed_bam(tmp_path)))
 

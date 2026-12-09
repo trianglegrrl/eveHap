@@ -29,6 +29,8 @@ All notable changes to eveHap are written here. The format follows
 - Python API: pruned scoring (`KulczynskiScorer.score_with_pruning`, `score_all(use_pruning=...)` and
   `evehap.core.pruning`). Classification always scored every node, so it never ran; `score_all` scores
   every node.
+- Python API: `BAMAdapter(adaptive_quality=...)`, which lowered the base and mapping quality to Q10 or
+  Q15 on sparse data. It was off by default and no command set it.
 
 ### Fixed
 
