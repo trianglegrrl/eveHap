@@ -41,7 +41,7 @@ jobs:
   # The same Python versions as ci.yml's test job
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
@@ -55,7 +55,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
       - name: Run the test suite
-        run: pytest -q -p no:cacheprovider
+        # One worker per core, as in ci.yml: serially the suite takes over 45 minutes
+        run: pytest -q -p no:cacheprovider -n auto --dist loadfile
 
   build:
     needs: [lint, test]

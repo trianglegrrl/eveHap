@@ -85,6 +85,16 @@ def test_ci_and_release_test_every_declared_python_version() -> None:
         assert set(matrix["python-version"]) == declared, name
 
 
+def test_ci_and_release_run_the_suite_on_every_core() -> None:
+    """Run serially the suite takes over 45 minutes on a GitHub runner, release.yml's
+    test job's limit."""
+    for name in ("ci.yml", "release.yml"):
+        test = _load(name)["jobs"]["test"]
+        script = " ".join(step.get("run", "") for step in test["steps"])
+        assert re.search(r"pytest [^\n]*-n auto", script), name
+        assert test["timeout-minutes"] >= 60, name
+
+
 def test_every_job_has_a_timeout(workflow: dict[str, Any]) -> None:
     for name, job in workflow["jobs"].items():
         assert "timeout-minutes" in job, name
