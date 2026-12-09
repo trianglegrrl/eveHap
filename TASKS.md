@@ -1250,6 +1250,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   middle of `CUT_RUN` (121) chain anchors in a row on its diagonal, and an anchor's 20-mer must occur once in the record
   too. Seeded windows (300 in the fast tier, 3,000 marked slow) and the reviewer's 8 genomes: the pieces score as the
   whole. Genomes keep 14-15 of 15 cuts; rCRS one base short 0.11 s, 73 MB.
+  _Review fix (b-fasta):_ two FASTA insertions stored at one anchor overwrote each other (`add_insertion` replaces);
+  `fasta._add_insertions` now joins them in record order (309.1C + 309.1C is 309.1CC). FASTA only: VCF, HSD and BAM
+  still replace.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.

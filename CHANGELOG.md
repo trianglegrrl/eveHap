@@ -126,6 +126,9 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- FASTA: two insertions stored at the same anchor (their 3'-most placement) are joined in record
+  order: two Cs inserted apart in the C tract 303-309 are 309.1CC. The second replaced the first
+  (309.1C), losing its bases.
 - FASTA: a file with more than 1,000,000 records fails with a message naming the file and the cap, after
   reading them once (about 2 s). A 76 KB `.fa.gz` of 10.5 million one-base records ran for minutes.
 - FASTA: the alignment is capped. A record whose alignment needs a table over 300,000,000 cells in one

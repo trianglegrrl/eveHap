@@ -652,7 +652,10 @@ def _add_insertions(
     stored just before an end margin, or at an ``unknown`` anchor, is present but its
     bases are unknown: its anchor is marked unobserved. One holding N or an ambiguity
     code is inserted bases, but not which: the insertion is unknown wherever they may be
-    stored (AlleleProfile.add_unknown_insertion), not N matching nothing."""
+    stored (AlleleProfile.add_unknown_insertion), not N matching nothing. Insertions
+    stored at the same anchor are joined in record order (two Cs inserted apart in a C
+    tract are its CC); add_insertion would keep only the last."""
+    joined: Set[int] = set()
     for anchor, bases in inserted.items():
         stored = _stored_anchor(anchor, bases)
         if stored in margins:
@@ -660,7 +663,12 @@ def _add_insertions(
         if anchor in unknown or stored % length + 1 in margins:
             profile.mark_unobserved(stored)
         elif set(bases) <= INSERTED_BASES - {"N"}:
-            profile.add_insertion(anchor, bases)
+            if stored in joined and stored in profile.insertions:
+                _, placed = right_align_insertion(anchor, bases, rcrs_sequence())
+                profile.add_insertion(stored, profile.insertions[stored] + placed)
+            else:
+                profile.add_insertion(anchor, bases)
+            joined.add(stored)
         else:
             profile.add_unknown_insertion(anchor, bases)
 

@@ -365,3 +365,25 @@ def test_pieces_score_as_the_whole_beside_indels_and_duplications() -> None:
 @pytest.mark.slow
 def test_pieces_score_as_the_whole_beside_indels_and_duplications_many() -> None:
     assert _equivalence_trials(99, 3000) == []
+
+
+def _with_gaps(insertions: dict[int, str]) -> tuple[str, str]:
+    """rCRS aligned to itself with ``insertions`` (bases after each 1-based position)."""
+    aligned_ref, aligned_sample = [], []
+    for position, base in enumerate(REF, start=1):
+        aligned_ref.append(base)
+        aligned_sample.append(base)
+        bases = insertions.get(position, "")
+        aligned_ref.append("-" * len(bases))
+        aligned_sample.append(bases)
+    return "".join(aligned_ref), "".join(aligned_sample)
+
+
+def test_two_insertions_stored_at_one_anchor_are_both_kept() -> None:
+    """Two single Cs inserted in the C tract 303-309 are 309.1CC, as one CC there is;
+    the second replaced the first (309.1C), losing a base. Two pieces can each hold one."""
+    adapter = FASTAAdapter(reference_path=REFERENCE)
+    apart = adapter._extract_variants_from_alignment(*_with_gaps({304: "C", 307: "C"}), "s")
+    together = adapter._extract_variants_from_alignment(*_with_gaps({305: "CC"}), "s")
+    assert together.insertions == {309: "CC"}
+    assert apart.insertions == together.insertions
