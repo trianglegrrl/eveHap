@@ -17,7 +17,7 @@ import pytest
 
 from evehap import downloads
 from evehap.download_http import Deadline, opener
-from tests.test_download_failures import _download
+from tests.test_download_failures import _download, _unpinned
 
 #: The deadline the tests set, and how long a stopped download may take at most
 DEADLINE = 1.0
@@ -70,7 +70,9 @@ def stalling_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[object]:
         threading.Thread(target=_serve, args=(listener, answer), daemon=True).start()
         info = downloads.DOWNLOAD_RESOURCES["rcrs"]
         url = f"https://127.0.0.1:{listener.getsockname()[1]}/rCRS.fasta"
-        monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**info, "url": url}})
+        monkeypatch.setattr(
+            downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}}
+        )
         monkeypatch.setattr(downloads, "DOWNLOAD_DEADLINE", DEADLINE)
 
     yield start

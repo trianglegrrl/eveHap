@@ -160,21 +160,24 @@ Options:
   --help                          Show this message and exit.
 ```
 
-`download` checks each file before it saves it. A reply that is cut short, empty, or not in the
-file's format (an HTML error page, say) is refused and leaves no file. A failed resource does not
-stop the others; `download` then names the ones that failed and exits 1.
+`download` checks each file before it saves it. Every resource comes from a fixed URL, and the
+file must have the sha256 and size eveHap records for it. A reply that is cut short, empty, not in
+the file's format (an HTML error page, say), or not the recorded file is refused and leaves no file;
+the refusal names the resource and both sha256s. A failed resource does not stop the others;
+`download` then names the ones that failed and exits 1. A file already in `--outdir` that is not
+the recorded one is downloaded again.
 
 **Resources**
 
 | Resource | Source | Description |
 |----------|--------|-------------|
 | **Reference sequences** | | |
-| `rsrs` | [phylotree.org](https://www.phylotree.org/resources/RSRS.fasta) | Reconstructed Sapiens Reference Sequence |
-| `rcrs` | [phylotree.org](https://www.phylotree.org/resources/rCRS.fasta) | Revised Cambridge Reference Sequence |
+| `rsrs` | phylotree.org, as the Internet Archive [captured it](https://web.archive.org/web/20250216181624id_/http://phylotree.org/resources/RSRS.fasta) (unchanged since 2015) | Reconstructed Sapiens Reference Sequence |
+| `rcrs` | phylotree.org, as the Internet Archive [captured it](https://web.archive.org/web/20250708051247id_/http://phylotree.org/resources/rCRS.fasta) (unchanged since 2012) | Revised Cambridge Reference Sequence |
 | **mitoLeaf phylotree data** | | |
 | `mitoleaf-tree` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/tree.json), at commit 25b6076 | Complete phylotree in JSON format (~15MB) |
-| `mitoleaf-motifs` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/hgmotifs.json) | Haplogroup defining mutations |
-| `mitoleaf-representatives` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/mito_representatives.csv) | Representative sequences per haplogroup |
+| `mitoleaf-motifs` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/hgmotifs.json), at commit 25b6076 | Haplogroup defining mutations |
+| `mitoleaf-representatives` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/mito_representatives.csv), at commit 25b6076 | Representative sequences per haplogroup |
 
 ```bash
 # Download all resources
@@ -667,7 +670,8 @@ NC_012920.1): positions and bases are rCRS's, whichever tree you use. Most BAM, 
 files are aligned to rCRS, and it is bundled as `rCRS.fasta`. RSRS, the Reconstructed Sapiens
 Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
 `--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting.
-`evehap download` fetches both sequences from phylotree.org.
+`evehap download` fetches both sequences as phylotree.org published them, from the Internet
+Archive's copies, and checks their sha256.
 
 ## Phylogenetic trees
 

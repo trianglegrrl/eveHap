@@ -20,7 +20,7 @@ from evehap import download_metadata, downloads
 from evehap.cli import main
 from evehap.download_http import Deadline
 from tests.test_download_bodies import serve  # noqa: F401  (a fixture)
-from tests.test_download_failures import FASTA, _download
+from tests.test_download_failures import FASTA, _download, _unpinned
 
 #: Another rCRS body, saved by a second download of the same file
 OTHER_FASTA = b">other\nACGT\n"
@@ -166,7 +166,7 @@ def test_a_server_that_cannot_be_reached_is_said_in_plain_words(
 ) -> None:
     info = downloads.DOWNLOAD_RESOURCES["rcrs"]
     url = f"http://127.0.0.1:{_closed_port()}/rCRS.fasta"
-    monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**info, "url": url}})
+    monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}})
     result = _download(tmp_path, "rcrs")
     assert result.exit_code == 1, result.output
     assert "✗ Failed: cannot reach the server: Connection refused" in result.stderr

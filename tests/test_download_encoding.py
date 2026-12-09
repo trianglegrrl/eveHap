@@ -16,7 +16,7 @@ from click.testing import CliRunner
 
 from evehap import downloads
 from evehap.cli import main
-from tests.test_download_failures import CSV
+from tests.test_download_failures import CSV, _unpinned
 
 #: The good file a refused download must leave in place
 OLD = b"haplogroup,accession\nOLD,KEEP\n"
@@ -62,7 +62,7 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., list[str | 
         servers.append(server)
         info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
         url = f"http://127.0.0.1:{server.server_port}/{info['filename']}"
-        resources = {"mitoleaf-representatives": {**info, "url": url}}
+        resources = {"mitoleaf-representatives": {**_unpinned(info), "url": url}}
         monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", resources)
         return seen
 

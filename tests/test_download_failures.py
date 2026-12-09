@@ -47,9 +47,9 @@ def _handler(replies: dict[str, Reply]) -> type:
 
 
 def _unpinned(info: dict) -> dict:
-    """A resource without its sha256 pin: the bodies served here stand in for the real
-    files (the pin is tested in test_download_pinned_tree.py)."""
-    return {key: value for key, value in info.items() if key != "sha256"}
+    """A resource without its sha256 and size pin: the bodies served here stand in for the
+    real files (the pins are tested in test_download_pins.py)."""
+    return {key: value for key, value in info.items() if key not in ("sha256", "size")}
 
 
 @pytest.fixture

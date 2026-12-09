@@ -14,6 +14,7 @@ from click.testing import CliRunner
 
 from evehap import downloads
 from evehap.cli import main
+from tests.test_download_failures import _unpinned
 
 BODY = b">rCRS\nACGT\n"
 #: A FASTA body over 1 MB, so the size line is printed: 1.5 MB
@@ -69,7 +70,7 @@ def serve(monkeypatch) -> Iterator[Callable[[type], None]]:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
         resource = {
-            **downloads.DOWNLOAD_RESOURCES["rcrs"],
+            **_unpinned(downloads.DOWNLOAD_RESOURCES["rcrs"]),
             "url": f"http://127.0.0.1:{server.server_port}/rCRS.fasta",
         }
         monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": resource})

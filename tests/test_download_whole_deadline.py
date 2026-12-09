@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from evehap import downloads
-from tests.test_download_failures import _download
+from tests.test_download_failures import _download, _unpinned
 
 #: Seconds between header lines, and how many: 40 s in all
 HEADER_GAP = 0.2
@@ -70,7 +70,9 @@ def slow_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[object]:
         servers.append(server)
         info = downloads.DOWNLOAD_RESOURCES["rcrs"]
         url = f"http://127.0.0.1:{server.server_port}/rCRS.fasta"
-        monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**info, "url": url}})
+        monkeypatch.setattr(
+            downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}}
+        )
         monkeypatch.setattr(downloads, "DOWNLOAD_DEADLINE", DEADLINE)
 
     yield start

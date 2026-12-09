@@ -15,6 +15,12 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- `evehap download` fetches every resource from a fixed URL and refuses a file whose sha256 or
+  size is not the one eveHap records for it, keeping nothing and exiting 1; the message names the
+  resource and both sha256s. The reference sequences come from the Internet Archive's copies of
+  phylotree.org's (the same bytes since 2012 and 2015), the mitoLeaf motifs and representatives
+  from mitoLeaf commit 25b6076, as the tree already did. A file already in `--outdir` that is
+  not the pinned one is downloaded again.
 - Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
   `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
   Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.

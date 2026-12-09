@@ -17,7 +17,7 @@ import pytest
 
 from evehap import downloads
 from evehap.download_http import Deadline, opener
-from tests.test_download_failures import FASTA, _download
+from tests.test_download_failures import FASTA, _download, _unpinned
 
 
 def _handler(location: str) -> type:
@@ -59,7 +59,9 @@ def redirect_to(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], Non
         servers.append(server)
         info = downloads.DOWNLOAD_RESOURCES["rcrs"]
         url = f"http://127.0.0.1:{server.server_port}/rCRS.fasta"
-        monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**info, "url": url}})
+        monkeypatch.setattr(
+            downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}}
+        )
 
     yield start
     for server in servers:

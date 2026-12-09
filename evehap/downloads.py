@@ -82,51 +82,78 @@ MAX_TREE_JSON_BYTES = 32 * BYTES_PER_MB
 MAX_MOTIFS_JSON_BYTES = 16 * BYTES_PER_MB
 MAX_CSV_BYTES = 16 * BYTES_PER_MB
 
-#: The mitoLeaf commit the tree is downloaded from, and the tree's sha256 there
-MITOLEAF_TREE_COMMIT = "25b60760d4a58e6f13172d4cf1b01c9750104d01"
+#: The mitoLeaf commit every mitoLeaf file is downloaded from (2026-08-19), and the tree's
+#: sha256 there
+MITOLEAF_COMMIT = "25b60760d4a58e6f13172d4cf1b01c9750104d01"
 MITOLEAF_TREE_SHA256 = "bc881cedd59d16cd0fadfe2ab31f33d4b140c6a69f6a075fefb0e442376b0452"
 
-# Download resources configuration
-# Note: 'dest' is relative path within the download directory
+#: The mitoLeaf files at MITOLEAF_COMMIT (``forensicgenomics.github.io/mitoLeaf`` serves
+#: the ``docs/`` directory of the latest commit)
+MITOLEAF_AT_COMMIT = (
+    f"https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/{MITOLEAF_COMMIT}/docs/data"
+)
+
+#: phylotree.org's reference sequences as the Wayback Machine archived them (``id_``: the
+#: bytes as served). phylotree.org's own URLs are not versioned; the archive's captures of
+#: them have had these bytes since 2012 (rCRS) and 2015 (RSRS)
+RSRS_CAPTURE = (
+    "https://web.archive.org/web/20250216181624id_/http://phylotree.org/resources/RSRS.fasta"
+)
+RCRS_CAPTURE = (
+    "https://web.archive.org/web/20250708051247id_/http://phylotree.org/resources/rCRS.fasta"
+)
+
+#: Where a pinned file that cannot be downloaded is reported
+ISSUES_URL = "https://github.com/trianglegrrl/eveHap/issues"
+
+# Download resources configuration. Each comes from an immutable URL ("url") and is
+# checked against the sha256 and size of the file there ("sha256", "size"), read from a
+# download of each (2026-12-09). Note: 'filename' is relative to the download directory
 DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
     # Reference sequences from phylotree.org
     "rsrs": {
-        "url": "https://www.phylotree.org/resources/RSRS.fasta",
+        "url": RSRS_CAPTURE,
+        "sha256": "56402d7344cc3986cb415edcbca86f9f44e5824939e1b49a3fb4a2140cc8f1eb",
+        "size": 17128,
         "filename": "RSRS.fasta",
         "category": "reference",
         "description": "Reconstructed Sapiens Reference Sequence",
         "max_bytes": MAX_FASTA_BYTES,
     },
     "rcrs": {
-        "url": "https://www.phylotree.org/resources/rCRS.fasta",
+        "url": RCRS_CAPTURE,
+        "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5",
+        "size": 17128,
         "filename": "rCRS.fasta",
         "category": "reference",
         "description": "Revised Cambridge Reference Sequence",
         "max_bytes": MAX_FASTA_BYTES,
     },
-    # mitoLeaf phylotree data from forensicgenomics.github.io. The tree is pinned to one
-    # commit and its sha256 (TASKS.md A9): the file eveHap's mitoLeaf parser was written
-    # and measured against (2026-08-19, 6,409 nodes; tests/fixtures/mitoleaf/README.md)
+    # mitoLeaf phylotree data, at one commit. The tree there is the file eveHap's mitoLeaf
+    # parser was written and measured against (TASKS.md A9; 6,409 nodes;
+    # tests/fixtures/mitoleaf/README.md)
     "mitoleaf-tree": {
-        "url": (
-            "https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/"
-            f"{MITOLEAF_TREE_COMMIT}/docs/data/tree.json"
-        ),
+        "url": f"{MITOLEAF_AT_COMMIT}/tree.json",
         "sha256": MITOLEAF_TREE_SHA256,
+        "size": 16030855,
         "filename": "mitoleaf_tree.json",
         "category": "phylotree",
         "description": "Complete phylotree (JSON format, ~15MB)",
         "max_bytes": MAX_TREE_JSON_BYTES,
     },
     "mitoleaf-motifs": {
-        "url": "https://forensicgenomics.github.io/mitoLeaf/data/hgmotifs.json",
+        "url": f"{MITOLEAF_AT_COMMIT}/hgmotifs.json",
+        "sha256": "9796a4832f5185b08da7a33438956c63136437f95b97e0362a20aeca028ffa6a",
+        "size": 1605285,
         "filename": "mitoleaf_motifs.json",
         "category": "phylotree",
         "description": "Haplogroup defining mutations",
         "max_bytes": MAX_MOTIFS_JSON_BYTES,
     },
     "mitoleaf-representatives": {
-        "url": "https://forensicgenomics.github.io/mitoLeaf/data/mito_representatives.csv",
+        "url": f"{MITOLEAF_AT_COMMIT}/mito_representatives.csv",
+        "sha256": "fecf024d2e41a57266d8c734dcbe0b5b1cc80032615cb333ae44073eff66307f",
+        "size": 830331,
         "filename": "mitoleaf_representatives.csv",
         "category": "phylotree",
         "description": "Representative sequences per haplogroup",
@@ -228,6 +255,26 @@ class BodySize(NamedTuple):
         return f"the {self.most} bytes {self.filename} can be ({self.most / BYTES_PER_MB:g} MiB)"
 
 
+class Pin(NamedTuple):
+    """The file a resource is pinned to: its sha256 and size (None: not recorded)."""
+
+    sha256: str
+    size: Optional[int]
+
+
+def _pin_of(info: Dict[str, Any]) -> Optional[Pin]:
+    """The pin of resource ``info``; None if it records no sha256."""
+    return None if info.get("sha256") is None else Pin(info["sha256"], info.get("size"))
+
+
+class NotPinnedFile(DownloadFailed):
+    """A body that is not the file its resource is pinned to."""
+
+    def __init__(self, found: str, received: int, pin: Pin) -> None:
+        expected = pin.sha256 if pin.size is None else f"{pin.sha256} ({pin.size} bytes)"
+        super().__init__(f"sha256 {found} ({received} bytes), expected {expected}")
+
+
 def _check_received(total: int, size: BodySize) -> None:
     """Raise DownloadFailed once ``total`` bytes are more than the server announced or
     than the resource can be (a body with no Content-Length had no limit)."""
@@ -264,10 +311,10 @@ def _stream_body(response: Any, handle: BinaryIO, size: BodySize, deadline: Dead
 
 
 def _save_body(
-    dest: Path, response: Any, size: BodySize, deadline: Deadline, sha256: Optional[str] = None
+    dest: Path, response: Any, size: BodySize, deadline: Deadline, pin: Optional[Pin] = None
 ) -> int:
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
-    (``check_body``, and against ``sha256`` if given), then move it into place; the bytes
+    (``check_body``, and against ``pin`` if given), then move it into place; the bytes
     saved. A failure never
     leaves a partial ``dest`` or replaces the one there. The temporary file's name is
     this download's own, so two downloads into one directory do not share it;
@@ -279,7 +326,7 @@ def _save_body(
             saved = _stream_body(response, handle, size, deadline)
         content = part.read_bytes()
         check_body(dest.name, content, size.declared)
-        _check_sha256(content, sha256)
+        _check_pinned(content, pin)
         os.replace(part, dest)
     finally:
         part.unlink(missing_ok=True)
@@ -307,15 +354,13 @@ def pinned_mismatch(path: Path, expected: Optional[str]) -> Optional[str]:
     return None if found == expected else f"sha256 {found}, not {expected}"
 
 
-def _check_sha256(content: bytes, expected: Optional[str]) -> None:
-    """Raise DownloadFailed if ``content``'s sha256 is not ``expected`` (when given)."""
-    if expected is None:
+def _check_pinned(content: bytes, pin: Optional[Pin]) -> None:
+    """Raise NotPinnedFile if ``content``'s sha256 or size is not ``pin``'s (when given)."""
+    if pin is None:
         return
     found = hashlib.sha256(content).hexdigest()
-    if found != expected:
-        raise DownloadFailed(
-            f"the file's sha256 is {found}, not {expected}, the one eveHap is pinned to"
-        )
+    if found != pin.sha256 or (pin.size is not None and len(content) != pin.size):
+        raise NotPinnedFile(found, len(content), pin)
 
 
 def _is_our_part(name: str, dest: Path) -> bool:
@@ -442,10 +487,10 @@ def download(
 ) -> None:
     """Download reference sequences and phylotree resources.
 
-    The reference sequences come from phylotree.org, the mitoLeaf tree from the
-    mitoLeaf GitHub repository at the commit eveHap is pinned to (its sha256 is
-    checked), and the other mitoLeaf files from forensicgenomics.github.io/mitoLeaf.
-    Exits 1 if any resource fails; the others are still downloaded.
+    Each file comes from a fixed URL and must have the sha256 and size eveHap
+    records for it: the reference sequences from the Internet Archive's copies of
+    phylotree.org's, the mitoLeaf files from the mitoLeaf GitHub repository at one
+    commit. Exits 1 if any resource fails; the others are still downloaded.
 
     \b
     Examples:
@@ -604,6 +649,17 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
         click.echo(f"  ✗ Failed: cannot reach the server: {reason}", err=True)
         click.echo("     Check your network connection and try again.", err=True)
         return False
+    except NotPinnedFile as e:
+        click.echo(
+            f"  ✗ Failed: {name} is not the file eveHap is pinned to: {e}; nothing was saved",
+            err=True,
+        )
+        click.echo(
+            "     The server sent another file than the one this eveHap is pinned to. Try "
+            f"again later; if it persists, report it at {ISSUES_URL}.",
+            err=True,
+        )
+        return False
     except DownloadFailed as e:
         click.echo(f"  ✗ Failed: {as_typed_line(str(e))}; nothing was saved", err=True)
         return False
@@ -632,7 +688,7 @@ def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> Tuple[int, d
             declared = _content_length(response.headers.get("Content-Length"))
             limits = BodySize(declared, info["max_bytes"], dest.name)
             _check_declared(limits)
-            saved = _save_body(dest, response, limits, deadline, info.get("sha256"))
+            saved = _save_body(dest, response, limits, deadline, _pin_of(info))
             return saved, remote_meta
     except DOWNLOAD_ERRORS:
         _check_deadline(deadline)

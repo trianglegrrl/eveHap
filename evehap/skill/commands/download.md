@@ -26,14 +26,19 @@ evehap download --outdir DIR [--category CATEGORY] [--resource NAME ...] [--forc
 |----------|----------|------|
 | `rsrs` | reference | `RSRS.fasta` |
 | `rcrs` | reference | `rCRS.fasta` |
-| `mitoleaf-tree` | phylotree | `mitoleaf_tree.json` (about 15 MB; pinned to one mitoLeaf commit and checked by sha256) |
+| `mitoleaf-tree` | phylotree | `mitoleaf_tree.json` (about 15 MB) |
 | `mitoleaf-motifs` | phylotree | `mitoleaf_motifs.json` |
 | `mitoleaf-representatives` | phylotree | `mitoleaf_representatives.csv` |
 
+Every resource is pinned: it comes from a fixed URL (the reference sequences from the
+Internet Archive's copies of phylotree.org's, the mitoLeaf files from one mitoLeaf commit),
+and the file must have the sha256 and size eveHap records for it. A file that does not is
+refused, nothing is kept, and the message names the resource and both sha256s.
+
 Writes each file into `--outdir`, with its metadata beside it, and prints a line per
 resource (`✓` already there, `↓` downloading, `✗` failed) and how to use the files with
-`classify`. A file already present is kept unless `--force`; a mitoLeaf tree that is not
-the pinned one is fetched again. An interrupted download leaves the old file, if any.
+`classify`. A file already present is kept unless `--force`; one that is not the pinned
+file is fetched again. An interrupted download leaves the old file, if any.
 Exit code 1 if any resource failed (the others are still fetched) or a name is unknown;
 130 when interrupted.
 

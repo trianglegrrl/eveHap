@@ -17,6 +17,7 @@ from click.testing import CliRunner, Result
 
 from evehap import downloads
 from evehap.cli import main
+from tests.test_download_failures import _unpinned
 
 #: A CSV body in pieces: a header line, then rows
 HEADER = b"haplogroup,accession\n"
@@ -87,7 +88,7 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[type], None]]:
         servers.append(server)
         info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
         url = f"http://127.0.0.1:{server.server_port}/{info['filename']}"
-        resources = {"mitoleaf-representatives": {**info, "url": url}}
+        resources = {"mitoleaf-representatives": {**_unpinned(info), "url": url}}
         monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", resources)
 
     yield start

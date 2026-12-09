@@ -6,6 +6,7 @@ not UTF-8 prints it, not a traceback. JSON escapes for itself and is not changed
 
 from __future__ import annotations
 
+import hashlib
 import http.server
 import os
 import threading
@@ -18,6 +19,7 @@ from click.testing import CliRunner, Result
 from evehap import cli, downloads
 from evehap.cli import format_output, main
 from evehap.output.result import HaplogroupResult
+from tests.test_download_failures import _unpinned
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import VcfRecord, variant_alleles, write_vcf
 
@@ -175,10 +177,16 @@ def test_download_writes_out_an_unknown_resource_and_the_outdir(tmp_path: Path) 
     assert f"r{WRITTEN_OUT}" in printed and f"d{WRITTEN_OUT}" in printed
 
 
-def test_download_writes_out_the_outdir_of_files_in_place(tmp_path: Path) -> None:
+def test_download_writes_out_the_outdir_of_files_in_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     outdir = tmp_path / f"d{OSC}"
     outdir.mkdir()
-    (outdir / "rCRS.fasta").write_text(">rCRS\nACGT\n")
+    body = b">rCRS\nACGT\n"
+    (outdir / "rCRS.fasta").write_bytes(body)
+    rcrs = downloads.DOWNLOAD_RESOURCES["rcrs"]  # pinned to this file, so kept, not fetched
+    monkeypatch.setitem(rcrs, "sha256", hashlib.sha256(body).hexdigest())
+    monkeypatch.setitem(rcrs, "size", len(body))
     result = _run("download", "--outdir", str(outdir), "--resource", "rcrs")
     assert result.exit_code == 0, result.output
     printed = _clean(result)
@@ -221,7 +229,9 @@ def test_download_writes_out_the_server_s_reason(
     try:
         info = downloads.DOWNLOAD_RESOURCES["rcrs"]
         url = f"http://127.0.0.1:{server.server_port}/rCRS.fasta"
-        monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**info, "url": url}})
+        monkeypatch.setattr(
+            downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**_unpinned(info), "url": url}}
+        )
         result = _run("download", "--outdir", str(tmp_path), "--resource", "rcrs")
     finally:
         server.shutdown()
