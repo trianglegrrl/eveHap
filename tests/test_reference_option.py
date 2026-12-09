@@ -310,3 +310,34 @@ def test_an_unindexable_reference_is_told_where_to_index(
 ) -> None:
     expected = "its directory cannot be written, so its index (.fai) cannot be made"
     assert expected in _classify(hsd, read_only_reference).stderr
+
+
+# Deprecated (owner, 2026-12-09): it changes nothing, so a run that gives it is told so
+
+DEPRECATED = (
+    "Warning: --reference is deprecated and will be removed in 2.0: every input is read "
+    "against the bundled rCRS (CRAM too), so it changes nothing; leave it out"
+)
+
+
+def test_info_with_a_reference_says_it_is_deprecated(hsd: Path) -> None:
+    assert DEPRECATED in _info(hsd, "rcrs").stderr
+
+
+def test_classify_with_a_reference_says_it_is_deprecated_even_with_q(
+    hsd: Path, tmp_path: Path
+) -> None:
+    """Refused before classifying, so quick; -q hides progress, not warnings."""
+    reference = write_fasta(tmp_path / "other.fa", ("chrM", altered()))
+    assert DEPRECATED in _classify(hsd, reference).stderr
+
+
+def test_without_a_reference_nothing_is_said(hsd: Path) -> None:
+    result = CliRunner().invoke(main, ["info", str(hsd)])
+    assert "--reference" not in result.stderr
+
+
+@pytest.mark.parametrize("command", ["classify", "info"])
+def test_the_help_says_reference_is_deprecated(command: str) -> None:
+    option = next(p for p in main.commands[command].params if p.name == "reference")
+    assert option.help.startswith("Deprecated, to be removed in 2.0")

@@ -17,7 +17,8 @@ tree_type: "rcrs"
 # tree, e.g. "/path/to/mitoleaf_tree.json" (null: the bundled tree)
 tree: null
 
-# Optional: a reference FASTA, e.g. "/path/to/rCRS.fasta" (null: the bundled rCRS)
+# Deprecated, removed in 2.0: --reference changes nothing (every input is read against the
+# bundled rCRS) and warns; it is passed only when set
 reference: null
 
 # Classification options
@@ -46,6 +47,5 @@ json: false                   # Also write a JSON result per sample (a second ru
 # First run: evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
 # tree_type: mitoleaf
 # tree: ./evehap_data/mitoleaf_tree.json
-# reference: ./evehap_data/rCRS.fasta
 # method: auto
 # damage_filter: false

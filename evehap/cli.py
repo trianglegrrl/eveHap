@@ -127,10 +127,15 @@ INCOMPLETE_INSTALLATION = "The installation is incomplete: reinstall evehap."
 
 #: --reference's help, on classify and info
 REFERENCE_HELP = (
-    "Reference FASTA holding the rCRS: alone, among other sequences (chrM or MT of a "
-    "whole-genome FASTA) or elongated as CircularMapper writes it; else exit 2. It changes no "
-    "call: every input is read, and a CRAM decoded, with the bundled rCRS. rcrs names the "
-    "bundled rCRS"
+    "Deprecated, to be removed in 2.0: it changes nothing, as every input is read, and a "
+    "CRAM decoded, with the bundled rCRS. A FASTA given must hold the rCRS (alone, among "
+    "other sequences as chrM or MT, or elongated as CircularMapper writes it), else exit 2. "
+    "rcrs names the bundled rCRS"
+)
+#: Printed when --reference is given, under -q too: it is a warning, not progress
+REFERENCE_DEPRECATED = (
+    "Warning: --reference is deprecated and will be removed in 2.0: every input is read "
+    "against the bundled rCRS (CRAM too), so it changes nothing; leave it out"
 )
 
 #: A gzip file's first bytes: a reference compressed with gzip, not bgzip, cannot be indexed
@@ -367,6 +372,7 @@ def classify(
     quiet: bool,
 ) -> None:
     """Classify every input (help text: CLASSIFY_HELP)."""
+    _warn_if_reference(reference)
     bam_options, dmg_filter = _read_options(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
@@ -625,6 +631,12 @@ def _unscored_text(phylotree: Phylotree) -> str:
     return f", {unscored:,} polys unscored" if unscored else ""
 
 
+def _warn_if_reference(reference: Optional[str]) -> None:
+    """Say on stderr, under -q too, that --reference is deprecated, if it was given."""
+    if reference is not None:
+        click.echo(REFERENCE_DEPRECATED, err=True)
+
+
 def _check_reference(reference_path: str) -> str:
     """The name of the reference FASTA's rCRS sequence (``reference_fasta.rcrs_name``,
     TASKS.md M6); exit 2 if it holds none, 3 if it cannot be read."""
@@ -802,6 +814,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
     or is given with a tree file; 1 if it is a directory or not an input or tree file
     eveHap can read; 3 if --reference cannot be found or read.
     """
+    _warn_if_reference(reference)
     path = Path(input_file)
     unreadable = not_a_file(input_file)
     if unreadable is not None:

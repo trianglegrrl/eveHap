@@ -27,8 +27,7 @@ evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
 # 2. Name the downloaded files
 evehap classify sample.bam \
     --tree-type mitoleaf \
-    --tree ./evehap_data/mitoleaf_tree.json \
-    --reference ./evehap_data/rCRS.fasta
+    --tree ./evehap_data/mitoleaf_tree.json
 ```
 
 `evehap download --resource mitoleaf-tree` fetches the mitoLeaf tree at the commit eveHap is
@@ -50,7 +49,6 @@ nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
     --tree_type mitoleaf \
     --tree /path/to/mitoleaf_tree.json \
-    --reference /path/to/rCRS.fasta \
     --outdir results/
 
 # SLURM cluster, RSRS tree
@@ -73,8 +71,7 @@ snakemake --cores 4 --config \
 snakemake --cores 4 --config \
     input_dir=../../samples \
     tree_type=mitoleaf \
-    tree=/path/to/mitoleaf_tree.json \
-    reference=/path/to/rCRS.fasta
+    tree=/path/to/mitoleaf_tree.json
 
 # SLURM cluster, RSRS tree
 snakemake --profile profiles/slurm --config \
@@ -106,7 +103,7 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 |-------------------|----------|-----------|-------------|---------|
 | `--tree-type` | `--tree_type` | `tree_type` | `rcrs` or `rsrs` (bundled), or `mitoleaf` (a downloaded mitoLeaf tree, given with `--tree`) | `rcrs` |
 | `--tree` | `--tree` | `tree` | Path to a tree file: a PhyloTree XML file, or the mitoLeaf JSON tree with `mitoleaf` | the bundled tree |
-| `--reference` | `--reference` | `reference` | `rcrs` for the bundled rCRS, or a FASTA holding the rCRS: alone, in a whole-genome FASTA (`chrM` or `MT`), or elongated as CircularMapper writes it. Any other FASTA exits 2. Changes no call: inputs are read, and CRAMs decoded, with the bundled rCRS | the bundled rCRS |
+| `--reference` | `--reference` | `reference` | Deprecated, to be removed in 2.0: it changes nothing, as inputs are read, and CRAMs decoded, with the bundled rCRS, and each run that gives it warns. The pipelines pass it only when set. A FASTA given must still hold the rCRS (alone, in a whole-genome FASTA as `chrM` or `MT`, or elongated as CircularMapper writes it), else exit 2 | not passed |
 
 ### Other options
 
@@ -199,7 +196,6 @@ nextflow run pipelines/nextflow/main.nf \
     --outdir /scratch/results/ \
     --tree_type mitoleaf \
     --tree /shared/evehap_data/mitoleaf_tree.json \
-    --reference /shared/evehap_data/rCRS.fasta \
     -profile slurm \
     -resume
 
@@ -213,20 +209,19 @@ tail -f /scratch/results/reports/trace.txt
 
 Without options, `evehap classify` uses the bundled rCRS tree and reference. `--tree-type rsrs`
 selects the bundled RSRS tree, and `--tree-type mitoleaf` a downloaded mitoLeaf tree.
-`--tree` and `--reference` take paths to other files; `--reference rcrs` names the bundled
-rCRS.
+`--tree` takes a path to another tree file. `--reference` is deprecated (see below).
 
 ```bash
 # Use bundled resources (the rCRS tree)
 evehap classify sample.bam
 
 # Or use downloaded files
-evehap classify sample.bam --tree-type mitoleaf --tree ./data/mitoleaf_tree.json --reference ./data/rCRS.fasta
+evehap classify sample.bam --tree-type mitoleaf --tree ./data/mitoleaf_tree.json
 ```
 
 ### "Tree file not found"
 
-`--tree` takes a path, not a name, and `--reference` a path or `rcrs` (the bundled rCRS).
+`--tree` takes a path, not a name.
 Check that the path exists, or leave the option out to use the bundled file; `--tree-type
 rcrs` or `rsrs` chooses a bundled tree.
 

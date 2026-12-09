@@ -36,6 +36,13 @@ All notable changes to eveHap are written here. The format follows
   one with measured coverage gets `NO_DATA`, whatever its `source_format`. The command line is unchanged:
   only the VCF adapter leaves coverage unmeasured.
 
+### Deprecated
+
+- `classify --reference` and `info --reference`, to be removed in 2.0. They change nothing: every
+  input is read, and every CRAM decoded, with the bundled rCRS. A run that gives one prints a
+  warning on stderr, under `-q` too; a FASTA given must still hold the rCRS. The pipelines pass it
+  only when it is set.
+
 ### Removed
 
 - Python API: `PhyloNode.distance_to`. It counted every distance through the tree's root, so it was

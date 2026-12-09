@@ -94,10 +94,10 @@ Options:
                                   Output format  [default: tsv]
   --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
                                   mitoLeaf JSON
-  --reference TEXT                Reference FASTA holding the rCRS: alone, among other sequences
-                                  (chrM or MT of a whole-genome FASTA) or elongated as
-                                  CircularMapper writes it; else exit 2. It changes no call: every
-                                  input is read, and a CRAM decoded, with the bundled rCRS. rcrs
+  --reference TEXT                Deprecated, to be removed in 2.0: it changes nothing, as every
+                                  input is read, and a CRAM decoded, with the bundled rCRS. A FASTA
+                                  given must hold the rCRS (alone, among other sequences as chrM or
+                                  MT, or elongated as CircularMapper writes it), else exit 2. rcrs
                                   names the bundled rCRS  [default: rcrs]
   --damage-filter                 BAM/CRAM only: ignore read bases within 3 of a read end that may
                                   be ancient DNA damage. In the read's own orientation that is a T
@@ -673,7 +673,9 @@ Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
 `--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting.
 `evehap download` fetches both sequences from phylotree.org.
 
-`--reference` (on `classify` and `info`) takes a FASTA that holds the rCRS, in either case:
+`--reference` (on `classify` and `info`) is deprecated and will be removed in 2.0: it changes
+nothing, and a run that gives it prints a warning (under `-q` too). Until then it takes a FASTA
+that holds the rCRS, in either case:
 
 - alone, under any name;
 - among other sequences, as a whole-genome FASTA holds it (GRCh38's `chrM`, b37's `MT`). Of
@@ -1012,8 +1014,7 @@ evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
 # Classify with the downloaded files
 evehap classify sample.bam \
     --tree-type mitoleaf \
-    --tree ./evehap_data/mitoleaf_tree.json \
-    --reference ./evehap_data/rCRS.fasta
+    --tree ./evehap_data/mitoleaf_tree.json
 ```
 
 `evehap download --resource mitoleaf-tree` fetches the mitoLeaf tree at the commit eveHap is
@@ -1035,7 +1036,6 @@ nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
     --tree_type mitoleaf \
     --tree ./evehap_data/mitoleaf_tree.json \
-    --reference ./evehap_data/rCRS.fasta \
     --outdir results/
 
 # SLURM cluster, RSRS tree
@@ -1056,8 +1056,7 @@ snakemake --cores 4 --config input_dir=../../samples
 # Using downloaded resources (the mitoLeaf tree)
 snakemake --cores 4 --config input_dir=../../samples \
     tree_type=mitoleaf \
-    tree=../../evehap_data/mitoleaf_tree.json \
-    reference=../../evehap_data/rCRS.fasta
+    tree=../../evehap_data/mitoleaf_tree.json
 
 # SLURM cluster, RSRS tree
 snakemake --profile profiles/slurm --config tree_type=rsrs
