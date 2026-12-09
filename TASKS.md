@@ -1094,6 +1094,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   published.
   _Decided (2026-12-07):_ archiving on Zenodo waits for the owner's go-ahead, with the push, the tag, the release and the
   bioconda update (the decisions block "Made by the owner on 2026-12-07").
+  _Decided (2026-12-09):_ the owner turned on Zenodo's GitHub link for trianglegrrl/eveHap, so publishing the
+  v1.0.0 GitHub release archives it. CITATION.cff has an abstract and keywords for the record and the README
+  no longer cites the 404 DOI (42bcabc). After the release: add the all-versions DOI to CITATION.cff and README.
 - [x] **C6** `.github/workflows/validation.yml` cannot validate _(SR, AI; reviewer-verified)_  
   Download step commented out, last step an unconditional `echo`, Haplogrep3 fetched without a checksum,
   workflow inputs interpolated into `run:`. Make it real or delete it.
