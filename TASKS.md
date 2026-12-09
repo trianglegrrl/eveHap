@@ -1462,6 +1462,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   plain or gzipped (0df0ed2). The heavy comparisons are recorded as slow (durations.json).
 ## I. Structure
 
+- [ ] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  
+  CircularMapper maps to an elongated reference (rCRS plus its first N bases, N commonly 500) and can realign
+  reads back to rCRS, leaving reads aligned past 16569 (read at 1 onwards since H4). Also needed: (a) a BAM/CRAM
+  aligned to the elongated reference without the realign step, whose mtDNA contig is 16,569 + N long, is read
+  with positions 16,570..16,569+N as 1..N, not refused by length; (b) the elongated FASTA given as
+  `--reference` (alone or inside a multi-sequence FASTA) is recognised as the rCRS, and eveHap uses the
+  16,569-bp rCRS part.
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
@@ -1803,6 +1810,7 @@ task that is a defect, and every bug the M2 fact-check finds:
   FASTA without a word (noted under M6);
 - `evehap download`: E2's remainder (pinning and checksums);
 - gzipped FASTA: H8 (the owner's requirement);
+- CircularMapper: H10 (the owner's requirement);
 - FASTA cost: F3 and F1 (B5's remainder), each proved to change no call on the 70,400-sample simulation and
   the real FASTA validation sets;
 - tests: K2 (tests that cannot fail) and K3 (test the built wheel, which closes B1);
