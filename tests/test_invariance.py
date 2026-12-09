@@ -12,13 +12,17 @@ What each format cannot carry, so is not compared across formats:
   null; a FASTA's ``N`` or an HSD range has no VCF spelling short of a gVCF.
 - HSD: read depth and base quality (as FASTA); it carries the observed range.
 - FASTA: depth and quality; the observed range is its non-``N`` bases.
+- A heteroplasmy: an IUPAC code in FASTA and HSD is a mixed site (AMBIGUOUS_BASE); a VCF
+  ``0/1`` without depths is left unobserved and unreported. The site is unscored in all.
 
 ``evehap classify`` has no worker option: it classifies its inputs one after another. The
 parallelism users have is the pipelines' (Snakemake, Nextflow), one ``classify`` per input
 with the rows concatenated, and threads sharing a ``Classifier`` from Python; both are
 checked here.
 
-Nodes are drawn with a fixed seed from each tree's resolved haplotypes (indels included).
+Nodes are drawn with a fixed seed from each tree's resolved haplotypes (indels included);
+hand-built samples add a heteroplasmy, a call that backs off, a position not observed (a VCF
+``.`` GT) and an ``NA``.
 """
 
 from __future__ import annotations
@@ -36,7 +40,14 @@ from click.testing import CliRunner
 from evehap.adapters.hsd import HSDAdapter
 from evehap.cli import _load_classifier, _reference_path, main
 from tests.truth.haplotype import Haplotype, all_haplotypes, haplotype
-from tests.truth.writers import hsd_tokens, write_fasta, write_hsd, write_samples_vcf
+from tests.truth.sample_files import (
+    Sample,
+    hsd_line,
+    write_samples_fasta,
+    write_samples_hsd,
+    write_samples_vcf,
+)
+from tests.truth.writers import hsd_tokens
 
 SEED = 20261209
 TREES = ("rcrs", "rsrs")
@@ -47,23 +58,51 @@ THREADED_COUNT, WORKERS = 8, 4
 #: Samples written in every format; more than COUNT, as the rows hold every alternative's
 #: score in full, which a sum taken in another order can change in its last digit
 FORMAT_COUNT = 10
-#: The control region as an HSD range, and the same span for a FASTA (1-based, inclusive)
-CONTROL_RANGE = "16024-16569;1-576"
+#: The control region (1-based, inclusive)
 CONTROL_SPANS = ((16024, 16569), (1, 576))
 
-Samples = Sequence[tuple[str, Haplotype]]
-
-
-def _fasta(path: Path, samples: Samples) -> Path:
-    return write_fasta(path, [(sample_id, hap.sequence()) for sample_id, hap in samples])
-
+Samples = Sequence[Sample]
 
 WRITERS: dict[str, Callable[[Path, Samples], Path]] = {
-    "fasta": _fasta,
-    "hsd": write_hsd,
+    "fasta": write_samples_fasta,
+    "hsd": write_samples_hsd,
     "vcf": write_samples_vcf,
 }
 FORMATS = tuple(sorted(WRITERS))
+
+
+def _without(hap: Haplotype, position: int) -> Haplotype:
+    subs = tuple((pos, alt) for pos, alt in hap.substitutions if pos != position)
+    return replace(hap, substitutions=subs)
+
+
+def _hand_built() -> dict[str, Sample]:
+    """Samples that are no node's sequence, in rCRS coordinates (so on either tree): a
+    heteroplasmic site (an IUPAC code, a VCF ``0/1``), a call that backs off (rCRS tree:
+    J1c without 185A, to J1), one position not observed (an ``N``, a gap in the HSD range,
+    a VCF ``.``), and an ``NA`` (one site in 16050-16100 observed)."""
+    j1c2 = haplotype("rcrs", "J1c2")
+    return {
+        "het": Sample("h_het", haplotype("rcrs", "H1"), mixed=((16189, "Y"),)),
+        "back_off": Sample("h_back_off", _without(haplotype("rcrs", "J1c"), 185)),
+        "no_call": Sample("h_no_call", j1c2, hidden=(16069,)),
+        "na": Sample("h_na", replace(j1c2, substitutions=((16069, "T"),)), spans=((16050, 16100),)),
+    }
+
+
+#: The call status each hand-built sample gets, on either tree
+HAND_BUILT_STATUS = {
+    "het": "called",
+    "back_off": "resolved_to_ancestor",
+    "no_call": "called",
+    "na": "no_call",
+}
+#: The hand-built samples each format can carry (a VCF has no observed range)
+HAND_BUILT = {
+    "fasta": ("het", "back_off", "no_call", "na"),
+    "hsd": ("het", "back_off", "no_call", "na"),
+    "vcf": ("het", "back_off", "no_call"),
+}
 
 
 def _nodes(tree_type: str, count: int, salt: str = "") -> tuple[str, ...]:
@@ -72,9 +111,14 @@ def _nodes(tree_type: str, count: int, salt: str = "") -> tuple[str, ...]:
     return tuple(random.Random(f"{SEED}-{tree_type}-{salt}").sample(names, count))
 
 
-def _samples(tree_type: str, count: int = COUNT, salt: str = "") -> list[tuple[str, Haplotype]]:
+def _samples(tree_type: str, count: int = COUNT, salt: str = "") -> list[Sample]:
     haps = all_haplotypes(tree_type)
-    return [(f"s{i}", haps[node]) for i, node in enumerate(_nodes(tree_type, count, salt))]
+    return [Sample(f"s{i}", haps[node]) for i, node in enumerate(_nodes(tree_type, count, salt))]
+
+
+def _with_hand_built(samples: Samples, fmt: str) -> list[Sample]:
+    built = _hand_built()
+    return [*samples, *(built[name] for name in HAND_BUILT[fmt])]
 
 
 def _shuffled(items: Sequence, salt: str) -> list:
@@ -123,11 +167,15 @@ def _differences(expected: dict[str, dict], got: dict[str, dict]) -> list[str]:
 @pytest.mark.parametrize("tree_type", TREES)
 def test_sample_order_in_a_file_changes_no_row(tmp_path: Path, tree_type: str, fmt: str) -> None:
     """The same samples in another order, in one run: every sample's row is the same."""
-    samples = _samples(tree_type)
+    samples = _with_hand_built(_samples(tree_type), fmt)
     first = WRITERS[fmt](tmp_path / f"ordered.{fmt}", samples)
     second = WRITERS[fmt](tmp_path / f"shuffled.{fmt}", _shuffled(samples, "order"))
     rows = _run([first, second], tree_type)
-    assert _differences(_by_sample(_of(rows, first)), _by_sample(_of(rows, second))) == []
+    ordered = _by_sample(_of(rows, first))
+    built = _hand_built()
+    statuses = {name: ordered[built[name].sample_id]["call_status"] for name in HAND_BUILT[fmt]}
+    assert statuses == {name: HAND_BUILT_STATUS[name] for name in HAND_BUILT[fmt]}
+    assert _differences(ordered, _by_sample(_of(rows, second))) == []
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
@@ -136,12 +184,12 @@ def test_file_and_sample_names_change_no_row(tmp_path: Path, tree_type: str, fmt
     """The same file under another name, its samples under other ids: only ``input`` and
     ``sample_id`` change."""
     samples = _samples(tree_type)
-    renamed = {sample_id: f"Other.name_{i}-x{9 - i}" for i, (sample_id, _) in enumerate(samples)}
+    renamed = {s.sample_id: f"Other.name_{i}-x{9 - i}" for i, s in enumerate(samples)}
     first = WRITERS[fmt](tmp_path / f"a.{fmt}", samples)
     (tmp_path / "a dir").mkdir()
     second = WRITERS[fmt](
         tmp_path / "a dir" / f"zz copy #2.{fmt}",
-        [(renamed[sample_id], hap) for sample_id, hap in samples],
+        [replace(s, sample_id=renamed[s.sample_id]) for s in samples],
     )
     rows = _run([first, second], tree_type)
     back = {new: old for old, new in renamed.items()}
@@ -185,7 +233,7 @@ def test_threads_sharing_a_classifier_give_the_rows_of_one(tmp_path: Path, tree_
     """``Classifier.classify`` from several threads at once, as from one. The threads
     start on a fresh classifier, its caches cold, so they build them together; another
     fresh classifier gives the serial rows."""
-    path = write_hsd(tmp_path / "s.hsd", _samples(tree_type, THREADED_COUNT, "threads"))
+    path = write_samples_hsd(tmp_path / "s.hsd", _samples(tree_type, THREADED_COUNT, "threads"))
     profiles = [s.profile for s in HSDAdapter().extract_profiles(str(path))]
     reference = _reference_path(None, tree_type)
     shared_classifier = _load_classifier(None, tree_type, reference, "kulczynski", True)
@@ -198,18 +246,29 @@ def test_threads_sharing_a_classifier_give_the_rows_of_one(tmp_path: Path, tree_
 
 #: Fields a VCF cannot carry (see the module docstring)
 NOT_IN_VCF = ("coverage_fraction",)
+#: And for a heteroplasmy as a bare GT ``0/1``: with no depths the VCF reader leaves the
+#: site unobserved and unreported (``vcf_calls.py``), where a FASTA's or HSD's IUPAC code is
+#: a mixed site with AMBIGUOUS_BASE. The site is unscored in all three
+NOT_IN_A_BARE_VCF_GT = ("warnings", "mixed_sites")
+
+
+def _without_fields(row: dict, het: str) -> dict:
+    """``row`` with NOT_IN_VCF, and for the ``het`` sample NOT_IN_A_BARE_VCF_GT, blanked."""
+    fields = NOT_IN_VCF + (NOT_IN_A_BARE_VCF_GT if row["sample_id"] == het else ())
+    return {**row, **dict.fromkeys(fields)}
 
 
 @pytest.mark.parametrize("tree_type", TREES)
 def test_one_sample_in_every_format_gets_one_row(tmp_path: Path, tree_type: str) -> None:
     """Each sample written as FASTA, VCF and HSD: the same row in all three, but for
-    ``coverage_fraction``, which a VCF does not carry."""
-    samples = _samples(tree_type, FORMAT_COUNT, "formats")
+    ``coverage_fraction``, which a VCF does not carry, and how a bare ``0/1`` is reported."""
+    samples = _with_hand_built(_samples(tree_type, FORMAT_COUNT, "formats"), "vcf")
     paths = {fmt: WRITERS[fmt](tmp_path / f"s.{fmt}", samples) for fmt in FORMATS}
     rows = _run(list(paths.values()), tree_type)
     by_format = {fmt: _by_sample(_of(rows, path)) for fmt, path in paths.items()}
+    het = _hand_built()["het"].sample_id
     vcf_free = {
-        fmt: {s: {**row, **dict.fromkeys(NOT_IN_VCF)} for s, row in by_sample.items()}
+        fmt: {s: _without_fields(row, het) for s, row in by_sample.items()}
         for fmt, by_sample in by_format.items()
     }
     assert _differences(by_format["fasta"], by_format["hsd"]) == []
@@ -217,27 +276,18 @@ def test_one_sample_in_every_format_gets_one_row(tmp_path: Path, tree_type: str)
     assert all(row["coverage_fraction"] is None for row in by_format["vcf"].values())
 
 
-CONTROL_POSITIONS = frozenset(
-    pos for first, last in CONTROL_SPANS for pos in range(first, last + 1)
-)
-
-
 def _control_region(hap: Haplotype) -> Haplotype:
-    """``hap``'s substitutions in CONTROL_SPANS alone (an HSD lists only those)."""
-    subs = tuple((pos, alt) for pos, alt in hap.substitutions if pos in CONTROL_POSITIONS)
+    """``hap``'s substitutions in CONTROL_SPANS alone."""
+    shown = {pos for first, last in CONTROL_SPANS for pos in range(first, last + 1)}
+    subs = tuple((pos, alt) for pos, alt in hap.substitutions if pos in shown)
     return replace(hap, substitutions=subs)
-
-
-def _masked(sequence: str) -> str:
-    """``sequence`` (rCRS coordinates: no indel) with every base outside CONTROL_SPANS
-    an ``N``."""
-    return "".join(base if i + 1 in CONTROL_POSITIONS else "N" for i, base in enumerate(sequence))
 
 
 @pytest.mark.parametrize("tree_type", TREES)
 def test_a_partial_sample_as_fasta_and_hsd_gets_one_row(tmp_path: Path, tree_type: str) -> None:
-    """The control region alone, as an HSD range and as a FASTA masked with ``N``: the same
-    row, coverage included. (A VCF cannot say which positions were observed.)"""
+    """The control region alone, as an HSD range and as a FASTA masked with ``N``, and an
+    ``NA`` sample: the same row, coverage included. (A VCF cannot say which positions were
+    observed.)"""
     haps = all_haplotypes(tree_type)
     names = sorted(
         name
@@ -245,27 +295,26 @@ def test_a_partial_sample_as_fasta_and_hsd_gets_one_row(tmp_path: Path, tree_typ
         if hap.is_resolved and not hap.deletions and not hap.insertions
     )
     nodes = random.Random(f"{SEED}-{tree_type}-partial").sample(names, COUNT)
-    samples = [(f"p{i}", _control_region(haps[node])) for i, node in enumerate(nodes)]
-    hsd = write_hsd(tmp_path / "p.hsd", samples, CONTROL_RANGE)
-    fasta = write_fasta(
-        tmp_path / "p.fasta", [(sample_id, _masked(hap.sequence())) for sample_id, hap in samples]
-    )
+    samples = [
+        Sample(f"p{i}", _control_region(haps[node]), spans=CONTROL_SPANS)
+        for i, node in enumerate(nodes)
+    ]
+    samples.append(_hand_built()["na"])
+    hsd = write_samples_hsd(tmp_path / "p.hsd", samples)
+    fasta = write_samples_fasta(tmp_path / "p.fasta", samples)
     rows = _run([fasta, hsd], tree_type)
     assert _differences(_by_sample(_of(rows, fasta)), _by_sample(_of(rows, hsd))) == []
 
 
 def _shuffled_hsd(path: Path, samples: Samples) -> Path:
     """An HSD file of ``samples`` with each line's polymorphisms in a seeded order."""
-    lines = [
-        "\t".join([sample_id, "1-16569", "?", *_shuffled(hsd_tokens(hap), sample_id)])
-        for sample_id, hap in samples
-    ]
+    lines = [hsd_line(s, _shuffled(hsd_tokens(s.hap), s.sample_id)) for s in samples]
     path.write_text("\n".join(lines) + "\n")
     return path
 
 
 def _same_rows_in_any_poly_order(directory: Path, tree_type: str, samples: Samples) -> None:
-    ordered = write_hsd(directory / "ordered.hsd", samples)
+    ordered = write_samples_hsd(directory / "ordered.hsd", samples)
     shuffled = _shuffled_hsd(directory / "shuffled.hsd", samples)
     rows = _run([ordered, shuffled], tree_type)
     assert _differences(_by_sample(_of(rows, ordered)), _by_sample(_of(rows, shuffled))) == []
@@ -279,7 +328,7 @@ ORDER_SENSITIVE = ("rcrs", "F1b")
 def test_polymorphism_order_on_an_hsd_line_changes_no_score(tmp_path: Path) -> None:
     tree_type, node = ORDER_SENSITIVE
     hap = haplotype(tree_type, node)
-    _same_rows_in_any_poly_order(tmp_path, tree_type, [("s0", hap)])
+    _same_rows_in_any_poly_order(tmp_path, tree_type, [Sample("s0", hap)])
 
 
 @pytest.mark.parametrize("tree_type", TREES)
