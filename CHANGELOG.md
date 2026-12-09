@@ -44,6 +44,9 @@ All notable changes to eveHap are written here. The format follows
   is `1d`. The two spellings did not match. Neither bundled tree has an insertion there.
 - BAM/CRAM: a read aligned past 16569 (as tools that map to an extended reference leave a read
   across the origin) is read at positions 1 onwards. Its bases past 16569 were dropped.
+- BAM/CRAM: an insertion or deletion in the part of a read aligned past 16569 is read at its position
+  from 1, and reads aligned past 16569 count in the indel regions near 1. Such an indel stopped the file
+  with an IndexError. A deletion of 16569 and 1 in one read leaves both positions unobserved.
 - BAM/CRAM: reads aligned to another sequence of rCRS's length with no `M5` to tell it, such as a
   reference rotated to start elsewhere (GATK's chrM shifted by 8000 bases), are refused. Read as
   rCRS, most positions differed from it and a haplogroup was called.

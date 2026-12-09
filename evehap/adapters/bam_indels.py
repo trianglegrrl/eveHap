@@ -189,13 +189,19 @@ def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Tuple[Ev
     where the indel may be written, on rCRS and in the read's own sequence (a sample's
     run may be longer than rCRS's: 16184-16193 is ten Cs with 16189C), across the repeat
     of the indel's bases and, for a deletion, across a run the read shows on both sides
-    of it (BWA writes one C fewer in those ten as 16189d), and one position either side."""
+    of it (BWA writes one C fewer in those ten as 16189d), and one position either side.
+    An indel in the part of a read aligned past the contig's end is at its position from
+    1 on (the genome is circular, TASKS.md H4); a deletion across the end is not one
+    (``straddling_deletions``)."""
     ops = read.cigartuples or []
     sequence = (read.query_sequence or "").upper()
     reference = rcrs_sequence()
     ref, query = read.reference_start, 0
     for i, (op, size) in enumerate(ops):
-        if op in _INDEL_OPS and _between_bases(ops, i):
+        past_end = op == _DEL and ref >= length or op == _INS and ref > length
+        straddles = op == _DEL and ref < length < ref + size
+        if op in _INDEL_OPS and _between_bases(ops, i) and not straddles:
+            ref -= length if past_end else 0
             end = query + (size if op == _INS else 0)
             before = sequence[max(query - ops[i - 1][1], 0) : query]
             after = sequence[end : end + ops[i + 1][1]]
@@ -214,8 +220,22 @@ def _event_regions(read: pysam.AlignedSegment, length: int) -> Iterable[Tuple[Ev
             low = min(low, first - _repeated(before[::-1], joined))
             high = max(high, last + _repeated(after, unit), last + _repeated(after, joined))
             yield event, (max(low - 1, 1), min(high + 1, length))
+            ref += length if past_end else 0
         ref += size if op in _REF_OPS else 0
         query += size if op in _QUERY_OPS else 0
+
+
+def straddling_deletions(read: pysam.AlignedSegment, length: int) -> Set[int]:
+    """The 0-based positions a deletion of the read deletes across the contig's end
+    (16569 and 1 in one ``D``), from 0 past the end: no indel region can lie across the
+    end, so they are left unobserved rather than read from the reads that skip them."""
+    deleted: Set[int] = set()
+    ref = read.reference_start
+    for op, size in read.cigartuples or []:
+        if op == _DEL and ref < length < ref + size:
+            deleted.update(p % length for p in range(ref, ref + size))
+        ref += size if op in _REF_OPS else 0
+    return deleted
 
 
 def _repeated(bases: str, unit: str) -> int:
@@ -398,12 +418,14 @@ def indel_regions(
     highs: Counter = Counter()
     carried: Counter = Counter()
     segments: Counter = Counter()
+    straddled: Set[int] = set()
     for read in bam.fetch(contig, 0, length):
         ops = read.cigartuples
         if not ops or not filters.is_vote(read):
             continue
-        segments.update(_segments(read.reference_start, ops))
+        segments.update(_wrapped(_segments(read.reference_start, ops), length))
         if any(op in _INDEL_OPS for op, _ in ops):
+            straddled.update(straddling_deletions(read, length))
             own = dict(_event_regions(read, length))
             carried.update(own.keys())
             for event, region in own.items():
@@ -431,7 +453,7 @@ def indel_regions(
         lambda region: _spans(segments, length, region),
     )
     unread, unknown = _unread(kept, supported, dropped)
-    return counted, segments, unread, unknown, kept
+    return counted, segments, unread | straddled, unknown, kept
 
 
 def _add_edges(
@@ -498,6 +520,20 @@ def _repeat_end(sample: str, edge: int, unit: int, step: int) -> int:
             break
         at += step
     return at if abs(at - edge) >= unit else edge
+
+
+def _wrapped(segments: List[Segment], length: int) -> List[Segment]:
+    """The segments with their part past the contig's end at 0 onwards (the genome is
+    circular: a read aligned past 16569 covers 1 onwards, TASKS.md H4)."""
+    wrapped: List[Segment] = []
+    for first, last in segments:
+        if last < length:
+            wrapped.append((first, last))
+        elif first >= length:
+            wrapped.append((first - length, last - length))
+        else:
+            wrapped += [(first, length - 1), (0, last - length)]
+    return wrapped
 
 
 def _segments(start: int, ops: List[Tuple[int, int]]) -> List[Segment]:
@@ -581,11 +617,15 @@ def _from_end(query: int, read_length: int) -> int:
 
 
 def _read_key(
-    read: pysam.AlignedSegment, region: Region, length: int, filters: ReadFilters
+    read: pysam.AlignedSegment,
+    region: Region,
+    length: int,
+    filters: ReadFilters,
+    turn: int = 0,
 ) -> Optional[ReadKey]:
     """The read's view of ``region`` if it spans it, anchored (``_query_span``), else
-    None."""
-    span = _query_span(read, region[0] - 1, region[1] - 1, length)
+    None; with ``turn`` (the contig's length), its view of the region past the end."""
+    span = _query_span(read, region[0] - 1 + turn, region[1] - 1 + turn, length + turn)
     if span is None:
         return None
     first, last = span
@@ -619,6 +659,12 @@ def _region_reads(
         k = bisect_left(highs, read.reference_start + 1)
         while k < len(regions) and regions[k][0] <= end:
             key = _read_key(read, regions[k], length, filters)
+            if key is not None:
+                keys[k][key] += 1
+            k += 1
+        k = 0
+        while end > length and k < len(regions) and regions[k][0] <= end - length:
+            key = _read_key(read, regions[k], length, filters, turn=length)
             if key is not None:
                 keys[k][key] += 1
             k += 1

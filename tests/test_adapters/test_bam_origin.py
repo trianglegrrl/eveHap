@@ -15,6 +15,7 @@ import pysam
 import pytest
 
 from evehap.adapters.bam import BAMAdapter
+from evehap.core.indels import right_align_deletion, right_align_insertion
 from tests.test_adapters.test_bam_indels import _manual
 from tests.truth.haplotype import rcrs_sequence
 
@@ -119,3 +120,59 @@ def test_reads_aligned_to_a_rotated_reference_are_refused(tmp_path: Path, shift:
     reads = [(s, [(0, 100)], rotated[s : s + 100]) for s in range(0, LAST - 100, 50)]
     with pytest.raises(ValueError, match="differ from rCRS"):
         BAMAdapter().extract_profile(_manual(tmp_path / "rotated.bam", reads))
+
+
+# --- indels in the part of a read aligned past 16569 ---
+
+PATHS = [{}, {"filter_read_ends": True}]
+PATH_IDS = ["pileup", "per read"]
+
+
+def _deleted(profile) -> list[int]:
+    return sorted(p for p, o in profile.observations.items() if o.major_allele == "-")
+
+
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_a_deletion_past_16569_is_read_at_its_position_from_1(
+    tmp_path: Path, options: dict
+) -> None:
+    """Positions 21-22 deleted in reads running past the end: it raised IndexError."""
+    bases = R[START:] + R[:20] + R[22:60]
+    reads = [(START, [(0, 70), (2, 2), (0, 38)], bases)] * READS
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "d.bam", reads))
+    first, last = right_align_deletion(21, 22, R)
+    assert _deleted(profile) == list(range(first, last + 1))
+
+
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_an_insertion_past_16569_is_read_at_its_anchor_from_1(
+    tmp_path: Path, options: dict
+) -> None:
+    """T inserted after 20 in reads running past the end: it raised IndexError."""
+    bases = R[START:] + R[:20] + "T" + R[20:60]
+    reads = [(START, [(0, 70), (1, 1), (0, 40)], bases)] * READS
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "i.bam", reads))
+    anchor, inserted = right_align_insertion(20, "T", R)
+    assert profile.insertions == {anchor: inserted}
+
+
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_a_deletion_across_the_origin_in_one_read_is_not_read_as_rcrs(
+    tmp_path: Path, options: dict
+) -> None:
+    """16569 and 1 deleted inside one read: it raised IndexError. The deletion straddles
+    the contig's end, where no indel region can lie: both positions are left unobserved."""
+    bases = R[START : LAST - 1] + R[1:60]
+    reads = [(START, [(0, 49), (2, 2), (0, 59)], bases)] * READS
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "x.bam", reads))
+    assert not {LAST, 1} & profile.covered_positions
+
+
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_a_deletion_across_the_origin_in_one_read_leaves_the_rest_read(
+    tmp_path: Path, options: dict
+) -> None:
+    bases = R[START : LAST - 1] + R[1:60]
+    reads = [(START, [(0, 49), (2, 2), (0, 59)], bases)] * READS
+    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "x.bam", reads))
+    assert set(range(10, 50)) <= profile.covered_positions
