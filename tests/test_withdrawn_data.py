@@ -114,13 +114,30 @@ def test_the_aadr_validation_read_v66p1() -> None:
     assert {Path(row["file"]).name.split("_", 1)[0] for row in rows} == {"v66.p1"}
 
 
+#: A path into a release that holds the withdrawn genomes (v62.0_..., v66.0/, v66.0.anno,
+#: v62.0-HO); "v62.0 and v66.0" in prose is not one
+RELEASE_PATH = re.compile(r"\bv(62|66)\.0[_/.\-]")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["aadr/v66.0/x.anno", "v62.0_1240k_public.anno", "v66.0.anno", "data/v62.0-HO.geno"],
+)
+def test_a_path_into_a_release_with_the_withdrawn_genomes_is_found(text: str) -> None:
+    assert RELEASE_PATH.search(text) is not None
+
+
+@pytest.mark.parametrize("text", ["v62.0 and v66.0 hold them.", "xv66.0_y", "v66.p1_1240K"])
+def test_prose_and_other_releases_are_not_paths_into_them(text: str) -> None:
+    assert RELEASE_PATH.search(text) is None
+
+
 def test_no_tracked_file_points_at_a_release_with_the_withdrawn_genomes() -> None:
     """This file names them to test the refusal; no other file does."""
-    path = re.compile(r"v(62|66)\.0[_/]")
     found = [
         str(p.relative_to(ROOT))
         for p in tracked_files()
-        if p != Path(__file__).resolve() and path.search(text_of(p) or "")
+        if p != Path(__file__).resolve() and RELEASE_PATH.search(text_of(p) or "")
     ]
     assert found == []
 
