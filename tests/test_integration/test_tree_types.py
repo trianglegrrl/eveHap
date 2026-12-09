@@ -22,7 +22,9 @@ VCF_PATH = str(ONEKG_VCF)
 HGDP_BAM_DIR = str(HGDP_BAM_PATH)
 
 # Skip if test data not available
-pytestmark = pytest.mark.skipif(not readable(ONEKG_VCF), reason="Test data not available")
+pytestmark = pytest.mark.skipif(
+    not readable(ONEKG_VCF), reason=f"private data, not in the repository: {ONEKG_VCF}"
+)
 
 
 @cache
@@ -205,7 +207,9 @@ class TestBAMWithTreeTypes:
         return classify
 
     @pytest.mark.integration
-    @pytest.mark.skipif(not readable(HGDP_BAM_PATH), reason="HGDP BAM files not available")
+    @pytest.mark.skipif(
+        not readable(HGDP_BAM_PATH), reason=f"private data, not in the repository: {HGDP_BAM_PATH}"
+    )
     def test_bam_rcrs_works(self, evehap_classify_bam):
         """Test BAM with rCRS tree produces valid results."""
         import glob
@@ -220,7 +224,9 @@ class TestBAMWithTreeTypes:
             assert evehap_hg in _node_names("rcrs")
 
     @pytest.mark.integration
-    @pytest.mark.skipif(not readable(HGDP_BAM_PATH), reason="HGDP BAM files not available")
+    @pytest.mark.skipif(
+        not readable(HGDP_BAM_PATH), reason=f"private data, not in the repository: {HGDP_BAM_PATH}"
+    )
     def test_bam_rsrs_works(self, evehap_classify_bam):
         """Test BAM with RSRS tree produces valid results."""
         import glob

@@ -122,7 +122,7 @@ class TestMultiFormatConsistency:
         """Test BAM format classification."""
         bam_dir = hgdp_data["bam_dir"]
         if not bam_dir.exists():
-            pytest.skip("HGDP BAM files not available")
+            pytest.skip(f"private data, not in the repository: {bam_dir}")
 
         bams = list(bam_dir.glob("*.bam"))
         if not bams:
