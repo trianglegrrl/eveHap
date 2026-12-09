@@ -1756,10 +1756,10 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   test first), then the prose revised with the writing-clearly-and-concisely skill. SPEC.md stays historical;
   released CHANGELOG entries stay as published.
   _Progress (m2-docs):_ pipelines/README.md, validation/results/*/README.md, rerun.sh, every `--help`
-  and every CLI error message checked (README.md is another branch's). Wrong and fixed: five validation
-  counts and claims (446f08c, 48c75c3, 3a7cf6c), eleven pipelines README claims (271635f), help text
-  that click rewrapped (fbe02de) and six help claims (0f3e13d), four error messages that said nothing
-  useful or blamed the network (2b2889f); clarity 714aa28. Left for M7: the `--method traversal`
+  and every CLI error message checked (README.md is another branch's). Wrong and fixed: 12 validation
+  claims (446f08c, 48c75c3, 3a7cf6c), 13 pipelines claims (271635f), help text that click
+  rewrapped (fbe02de) and 6 help claims (0f3e13d), 4 error messages that said nothing useful or
+  blamed the network (2b2889f); clarity 714aa28; review fixes fab6312, 57900e0, 8777f85. Left for M7: the `--method traversal`
   error cites TASKS.md A5; VCFAdapter/HSDAdapter.extract_profile (Python API only) say "Available: [...]..."
   without the file. README.md's copies of `classify --help` and `download --help` need refreshing.
 - [ ] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
