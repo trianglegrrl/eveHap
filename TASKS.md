@@ -1422,6 +1422,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Both workflows classify each sample twice to get both.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
+- [ ] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
+  A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, and one found by
+  content) is read as the plain file is: the same calls, rows and warnings. eveHap refuses it today with how to
+  decompress it (`formats.py`). Test it with every FASTA case the plain tests cover that matters (one and many
+  records, rotated, reverse-complemented, fragments, masked), and the README, `--help` and the skill say so.
 ## I. Structure
 
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
@@ -1749,6 +1754,7 @@ task that is a defect, and every bug the M2 fact-check finds:
   reaches);
 - latent defects: I6 (VCF told by its format string), I7 (`copy_with` shares observations);
 - `evehap download`: E2's remainder (pinning and checksums);
+- gzipped FASTA: H8 (the owner's requirement);
 - FASTA cost: F3 and F1 (B5's remainder), each proved to change no call on the 70,400-sample simulation and
   the real FASTA validation sets;
 - tests: K2 (tests that cannot fail) and K3 (test the built wheel, which closes B1);
