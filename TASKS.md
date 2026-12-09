@@ -1048,6 +1048,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   mutation; an XML haplogroup without a name), `test_tree_refusals.py`. `classify` and `info` say a tree's warnings as one
   `Warning: <file>: <text>` stderr line each (`_tree_warnings`; `info` still drops `UnweightedTreeWarning`, which
   `Phylotree.load` still issues as before). Done.
+- [ ] **B20** A small gzipped FASTA can expand to millions of tiny records _(review of H8; measured)_  
+  The B5 bound limits the bases of one record, not the number of records. A 76 KB `.fa.gz` of 10.5 million
+  one-base records ran for minutes (the file is read three times: the fragment note, the ids, the records),
+  in bounded memory. A plain FASTA of that many records costs the same, but a gzipped one is far smaller.
+  Follow-up: a per-file record cap, refused with a message that names the file and the cap.
 
 ## C. Validation
 
@@ -1191,13 +1196,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
+- [x] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at
   0.54%; L0 and L3e1 load silently as RSRS. Fix: `--root rcrs|rsrs|FASTA`, and a minimum-count rule before
   a root is inferred.
   _Progress:_ a tree with no node equal to the RSRS now warns `ROOT_ASSUMED` on every result the back-off
   decides, a placed call or `NO_SUPPORTED_NODE` (ac015b1; wording 89be1e1);
   the `--root` override is still open.
+  _Progress (b-roots):_ `--root rcrs|rsrs` on `classify` and `info` states the root (35daee4). Without it, a root
+  is inferred only when at least 10 substitutions fit one root only and at most 20% as many fit only the other;
+  otherwise the tree is refused with exit 3 and the message names `--root` (b34a9ef). Over every haplogroup's
+  subtree of both bundled trees, none is inferred with the wrong root. Of the reviewer's subtrees, the rCRS
+  tree's U, U5 and L3e1 and the RSRS tree's L0 load with their own root; the rest are refused. `--root FASTA`
+  is left out: PhyloTree XML trees are written against rCRS or RSRS, and the Python API already takes any
+  root sequence (`root_sequence`).
+  _Progress (b-roots, review fixes):_ a stated root the tree's substitutions contradict is refused, and a wrong
+  `--root` is reported as not fitting it (012c265); a substitution below a deletion at its position is no vote
+  (2c38c7b); the singular in the refusal (fe58a90); `--root` in the validation runner and rescore (ceb5044).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## F. Performance
@@ -1439,11 +1454,25 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Both workflows classify each sample twice to get both.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
-- [ ] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
+- [x] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
   A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, and one found by
   content) is read as the plain file is: the same calls, rows and warnings. eveHap refuses it today with how to
   decompress it (`formats.py`). Test it with every FASTA case the plain tests cover that matters (one and many
   records, rotated, reverse-complemented, fragments, masked), and the README, `--help` and the skill say so.
+  _Progress (b-gzip):_ done (4c44eec, 07ca1de). `adapters/fasta.py` `_records` opens a file whose first
+  bytes are the gzip magic with `gzip.open` in text mode (BGZF blocks are gzip members), so detection by name
+  or content, sample ids, the `input` column, fragments' note and every refusal take the plain path. The B5
+  bound holds on the decompressed text, read a piece at a time: a 20 Mb record compressed to under 1 MB is
+  refused with a peak under 16 MB. Truncated or damaged gzip data is one failed row, exit 1, naming
+  `gzip -t`. `test_fasta_gzip.py`: plain, gzip and BGZF copies of one and many records, rotated,
+  reverse-complemented, fragments, N-masked, unrelated and oversized records give the same JSON rows and
+  stderr but for the path; TSV likewise. The skill's format table is on another branch (see the report).
+  _Review fixes (b-gzip):_ the skill's classify.md lists the five gzipped suffixes as read (89692b7,
+  `test_skill_facts.py` reads a file under each). The reading code moved to `adapters/fasta_reading.py`
+  (f885df5; `fasta.py` 743 lines). A spoiled file's row says the gzip data "ends early", "is damaged" or "has
+  bytes after the compressed data"; the format sniff keeps what decompressed before a cut, so a truncated
+  `reads.gz` gets that row, not "Cannot detect format" (93a22e3). A FASTA starting with a UTF-8 BOM is read,
+  plain or gzipped (0df0ed2). The heavy comparisons are recorded as slow (durations.json).
 ## I. Structure
 
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
@@ -1865,6 +1894,11 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Note (m2-readme, 2026-12-09):_ `--reference` accepts a FASTA that is not rCRS without complaint (classifying
   `rCRS.fasta` with an altered reference still gave H2a2a1), while the README says input is always read against
   rCRS. Find what `--reference` is used for, and refuse a reference that is not rCRS or say what it changes.
+  _Note (b-gzip, H8):_ the FASTA adapter reads its reference through the same reader as a sample, so a
+  gzipped `--reference` is decompressed there too. `classify` first loads `--reference` with
+  `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a
+  bgzipped one, writing `.fai` and `.gzi` beside it; a bgzipped reference now classifies a FASTA (it gave H2a2a1
+  for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
 - [ ] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
 - [ ] **M8** Withdrawn-data guard _(popmix O6)_  

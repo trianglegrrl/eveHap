@@ -11,6 +11,7 @@ import pytest
 from evehap.core.classifier import KulczynskiScorer
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.roots import rcrs_sequence
 from tests.truth.bam_writer import write_bam
 from tests.truth.cli import classify
 from tests.truth.haplotype import DATA_DIR, all_haplotypes
@@ -83,7 +84,7 @@ def _two_node_tree(tmp_path: Path) -> Phylotree:
         "<details><poly>73G</poly><poly>263G</poly></details>"
         "</haplogroup></haplogroup></phylotree>"
     )
-    return Phylotree.load(str(path))
+    return Phylotree.load(str(path), root_sequence=rcrs_sequence())
 
 
 def _observe(profile: AlleleProfile, position: int, ref: str, allele: str) -> None:

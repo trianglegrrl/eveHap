@@ -14,13 +14,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-from evehap.cli import TREE_TYPES
-from evehap.core.phylotree import Phylotree
+from evehap.cli import ROOT_CHOICES, TREE_TYPES
 from validation.run_validation import (
     file_sha256,
+    load_tree,
     read_expected,
     scored,
     source_commit,
@@ -34,6 +34,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("results", type=Path)
     parser.add_argument("--tree-type", choices=sorted(TREE_TYPES), required=True)
     parser.add_argument("--tree", type=Path, help="a tree file instead of the bundled one")
+    parser.add_argument(
+        "--root",
+        choices=sorted(ROOT_CHOICES),
+        help="the --tree file's root (default: the --root the results' run gave, if any)",
+    )
     parser.add_argument("-o", "--output", required=True, type=Path)
     parser.add_argument("--source-commit")
     parser.add_argument("--expected", type=Path, help="score against this file instead")
@@ -42,6 +47,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--haplogroup-column", default="Haplogroup")
     parser.add_argument("--delimiter", default="\t")
     return parser
+
+
+def _recorded_root(results: dict) -> str | None:
+    """The ``--root`` the results' classify commands were given, or None."""
+    command = results["provenance"]["commands"][0]
+    return str(command[command.index("--root") + 1]) if "--root" in command else None
 
 
 def _against(results: dict, args: argparse.Namespace) -> tuple[list[dict], dict, dict, set]:
@@ -82,19 +93,20 @@ def main(argv: list[str] | None = None) -> int:
     recorded = results["provenance"]["tree"]["sha256"]
     if file_sha256(tree_path) != recorded:
         raise SystemExit(f"{tree_path}: sha256 differs from the tree the results record")
-    tree = Phylotree.load(str(tree_path), str(TREE_TYPES[args.tree_type]["weights"]))
-    root = scoring_root(tree)
+    root = args.root or _recorded_root(results)
+    tree = load_tree(tree_path, Path(TREE_TYPES[args.tree_type]["weights"]), root)
+    scored_root = scoring_root(tree)
     rows, expected, expected_source, called = _against(results, args)
-    samples = scored(rows, expected, tree, root)
+    samples = scored(rows, expected, tree, scored_root)
     provenance = {
         **results["provenance"],
         "expected": expected_source,
         "rescored": {
             "original_expected": results["provenance"]["expected"],
             **source_commit(args.source_commit),
-            "scoring_root": root,
+            "scoring_root": scored_root,
             "arguments": argv,
-            "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "date": datetime.now(UTC).isoformat(timespec="seconds"),
         },
     }
     rescored = {

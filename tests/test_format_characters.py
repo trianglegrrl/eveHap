@@ -177,5 +177,6 @@ def test_a_tree_node_with_an_ordinary_non_ascii_name_loads(tmp_path: Path, kind:
     write = _json_tree if kind == "json" else _xml_tree
     tree = write(tmp_path / f"tree.{kind}", "Zoë_漢字é")
     hsd = write_hsd(tmp_path / "one.hsd", [("s1", H1)])
-    result = _run("classify", str(hsd), "-q", "--tree", str(tree))
+    root = ["--root", "rcrs"] if kind == "xml" else []
+    result = _run("classify", str(hsd), "-q", "--tree", str(tree), *root)
     assert result.exit_code == 0, result.output

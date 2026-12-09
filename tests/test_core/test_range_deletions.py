@@ -25,7 +25,7 @@ def _tree(tmp_path: Path, polys: str, grandchild: str = "") -> Phylotree:
         f"<details><poly>16189C</poly>{polys}</details>{inner}"
         "</haplogroup></haplogroup></phylotree>"
     )
-    return Phylotree.load(str(path))
+    return Phylotree.load(str(path), root_sequence=rcrs_sequence())
 
 
 def _deleted(tree: Phylotree, name: str) -> tuple:

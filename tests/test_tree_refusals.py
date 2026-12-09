@@ -82,7 +82,9 @@ def test_a_tree_without_the_rcrs_haplogroup_warns_in_eveHap_words(tmp_path: Path
         '<phylotree><haplogroup name="A"><details><poly>73G</poly></details></haplogroup>'
         "</phylotree>",
     )
-    result = CliRunner().invoke(main, ["classify", RCRS_FASTA, "-q", "--tree", str(tree)])
+    result = CliRunner().invoke(
+        main, ["classify", RCRS_FASTA, "-q", "--tree", str(tree), "--root", "rcrs"]
+    )
     assert result.exit_code == 0, result.stderr
     assert "UserWarning" not in result.stderr
     assert ".py:" not in result.stderr
@@ -99,6 +101,6 @@ def test_a_tree_warning_is_one_line_in_info_too(tmp_path: Path) -> None:
         '<phylotree><haplogroup name="A"><details><poly>73G</poly></details></haplogroup>'
         "</phylotree>",
     )
-    result = CliRunner().invoke(main, ["info", str(tree)])
+    result = CliRunner().invoke(main, ["info", str(tree), "--root", "rcrs"])
     assert "UserWarning" not in result.stderr
     assert len([line for line in result.stderr.splitlines() if "H2a2a1" in line]) == 1
