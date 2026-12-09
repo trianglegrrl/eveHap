@@ -88,7 +88,8 @@ Options:
                                   mitoleaf (a downloaded tree, given with --tree)  [default: rcrs]
   --format [auto|bam|vcf|fasta|hsd|microarray]
                                   Input format. auto goes by the extension, and reads a .txt, .csv
-                                  or unknown file to tell its format  [default: auto]
+                                  or unknown file to tell its format. A FASTA may be compressed with
+                                  gzip or bgzip  [default: auto]
   -o, --output FILE               Output file; its directory must exist  [default: standard output]
   --output-format [json|tsv|text]
                                   Output format  [default: tsv]
@@ -340,13 +341,15 @@ adapters (`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`, `MicroarrayAdapter`) are i
 |--------|-----------|-------------|
 | BAM/CRAM | `.bam`, `.cram` | Aligned sequencing reads |
 | VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | Variant call format |
-| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa` | Consensus sequences |
+| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa`, each also gzipped or bgzipped (`.fasta.gz`, `.fa.gz`, ...) | Consensus sequences |
 | HSD | `.hsd` | Haplogrep polymorphism format |
 | Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA raw data |
 
 eveHap reads a `.txt` or `.csv` file, or one with another extension, to tell its format: an HSD,
 FASTA or VCF saved as `.txt` is read as such, and a file that is none of these is refused. A SAM
-file is refused with the commands that convert it to an indexed BAM.
+file is refused with the commands that convert it to an indexed BAM. A FASTA compressed with gzip
+or bgzip is read as the plain file is, with the same calls, rows and warnings; one named `.gz` or
+with another extension is told by its decompressed content.
 
 A consumer-array export may be tab- or comma-separated, with the mtDNA chromosome named `MT`, `M`,
 `chrM`, `chrMT` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included,

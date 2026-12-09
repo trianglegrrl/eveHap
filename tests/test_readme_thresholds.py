@@ -62,7 +62,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta.FRAGMENT_END_MARGIN": (40, "| {} bases, 8 matching |"),
     "adapters.fasta.MARGIN_SEED": (8, "| 40 bases, {} matching |"),
     "adapters.fasta.FRAGMENT_FRACTION": (0.5, "| under {:.0%} of the genome |"),
-    "adapters.fasta.MAX_RECORD_BASES": (10_000_000, "| {:,} bases |"),
+    "adapters.fasta_reading.MAX_RECORD_BASES": (10_000_000, "| {:,} bases |"),
     "adapters.fasta.FASTAAdapter.NAIVE_DIFF_THRESHOLD": (100, "| {} differences |"),
     "adapters.fasta_placement.COMPLETE_GENOME_SLACK": (
         50,
@@ -166,7 +166,7 @@ NOT_THRESHOLDS = {
     "output.output_path.PERMISSION_BITS": "file modes",
     "output.output_path.NEW_FILE_MODE": "file modes",
     # How much is read at a time: speed and memory, never a result
-    "adapters.fasta.READ_CHUNK": "chunk size",
+    "adapters.fasta_reading.READ_CHUNK": "chunk size",
     "adapters.vcf.SAMPLES_PER_PASS": "chunk size",
     "output.provenance._CHUNK": "chunk size",
     "formats.SNIFF_BYTES": "format detection: how much is read to tell the format",

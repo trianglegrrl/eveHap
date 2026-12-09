@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from evehap.adapters import fasta
-from evehap.adapters.fasta import _records
+from evehap.adapters import fasta_reading
+from evehap.adapters.fasta_reading import _records
 from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
 
@@ -34,13 +34,13 @@ def _write(path: Path, records: list[tuple[str, str]]) -> str:
 
 def test_the_bound_is_far_above_a_padded_genome() -> None:
     """A genome with 500 kb of N on each side is still read (test_fasta_long_records)."""
-    assert fasta.MAX_RECORD_BASES >= 10 * 1_000_000
+    assert fasta_reading.MAX_RECORD_BASES >= 10 * 1_000_000
 
 
 def test_a_record_over_the_bound_is_refused_without_its_bases(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(fasta, "MAX_RECORD_BASES", 1_000)
+    monkeypatch.setattr(fasta_reading, "MAX_RECORD_BASES", 1_000)
     path = _write(tmp_path / "s.fasta", [("big", "ACGT" * 1_000), ("small", "ACGT" * 10)])
     big, small = list(_records(path))
     assert big.sequence == ""
@@ -51,7 +51,7 @@ def test_a_record_over_the_bound_is_refused_without_its_bases(
 def test_classify_reports_the_long_record_and_reads_the_others(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(fasta, "MAX_RECORD_BASES", 20_000)
+    monkeypatch.setattr(fasta_reading, "MAX_RECORD_BASES", 20_000)
     path = _write(tmp_path / "s.fasta", [("chr1", "ACGT" * 10_000), ("rcrs", rcrs_sequence())])
     result = CliRunner().invoke(main, ["classify", path, "-q"])
     assert result.exit_code == 1
