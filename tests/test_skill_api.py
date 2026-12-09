@@ -22,6 +22,7 @@ from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.base import SampleProfile
 from evehap.adapters.fasta import FASTAAdapter
 from evehap.adapters.hsd import HSDAdapter
+from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.adapters.vcf import VCFAdapter
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -128,14 +129,23 @@ def test_the_adapters_section_documents_sample_profile() -> None:
     assert missing == []
 
 
-@pytest.mark.parametrize(
-    "adapter", [BAMAdapter, VCFAdapter, FASTAAdapter, HSDAdapter], ids=lambda a: a.__name__
-)
-def test_every_adapter_keyword_is_documented(adapter: type) -> None:
-    """A keyword the command line does not pass is still reached from Python (TASKS.md H5)."""
+ADAPTERS = [BAMAdapter, VCFAdapter, FASTAAdapter, HSDAdapter, MicroarrayAdapter]
+
+
+def adapter_entry(adapter: type) -> str:
+    """The list item of python-api.md that begins with the adapter's call."""
     text = section("## The same call as the command line")
+    match = re.search(rf"^- `{adapter.__name__}\(.*?(?=^- |^\n|\Z)", text, re.S | re.M)
+    assert match, f"python-api.md has no item for {adapter.__name__}"
+    return match.group(0)
+
+
+@pytest.mark.parametrize("adapter", ADAPTERS, ids=lambda a: a.__name__)
+def test_every_adapter_keyword_is_documented_in_its_own_entry(adapter: type) -> None:
+    """A keyword the command line does not pass is still reached from Python (TASKS.md H5)."""
+    entry = adapter_entry(adapter)
     keywords = list(inspect.signature(adapter).parameters)
-    assert [k for k in keywords if f"`{k}`" not in text] == []
+    assert [k for k in keywords if f"`{k}`" not in entry] == []
 
 
 def test_the_damage_filter_and_library_mismatch_are_documented() -> None:

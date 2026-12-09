@@ -45,11 +45,16 @@ reached only from Python:
   names (`chrM`, `chrMT`, ...) follow. `sample_id` and `include_filtered` are `--sample-id`
   and `--include-filtered`.
 - `FASTAAdapter(reference_path, sequence_index=0, force_alignment=False, sample_id=None)`.
-  Sequences are aligned to the first sequence of `reference_path`. `sequence_index` is
-  the sequence `extract_profile` reads. `force_alignment` aligns a 16,569-base sequence
-  too, which is otherwise compared base by base when it differs from rCRS at few positions.
+  Sequences are aligned to the first sequence of `reference_path`, as given: the command
+  line passes the bundled rCRS. `sequence_index` is the sequence `extract_profile` reads.
+  `force_alignment` aligns a 16,569-base sequence too, which is otherwise compared base by
+  base when it differs from rCRS at few positions. `sample_id` is `--sample-id`: the one
+  sequence `extract_profiles` reads.
 - `HSDAdapter(sample_id=None)`: an HSD line lists its differences from rCRS within its
-  range, so no reference is read.
+  range, so no reference is read. `sample_id` is `--sample-id`.
+- `MicroarrayAdapter(format_type="auto")`. `format_type` is `23andme` or `ancestry` to take
+  the file as that export without detecting it, or `auto`; the layout is still read from
+  each row's column count.
 
 `--damage-filter` is the BAM adapter's `damage_filter` keyword:
 `extract_profile(path, damage_filter=DamageFilter(library="single-stranded"))`, with
