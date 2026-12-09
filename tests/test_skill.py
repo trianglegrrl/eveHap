@@ -632,3 +632,22 @@ def test_install_skill_sample_output_is_what_it_prints(tmp_path: Path) -> None:
 def test_version_sample_output_starts_as_it_prints() -> None:
     printed = CliRunner().invoke(main, ["version"]).output.splitlines()[0]
     assert f"\n{printed}\n" in doc("version")
+
+
+def sentences(text: str) -> list[str]:
+    prose = re.sub(r"```.*?```", "", text, flags=re.S)
+    return re.split(r"(?<=[.:;])\s", " ".join(prose.split()))
+
+
+@pytest.mark.parametrize("stem", sorted(ALL))
+def test_a_flag_of_another_command_names_that_command(stem: str) -> None:
+    """An option a command lacks may be mentioned only beside the command that has it
+    (``classify --format``, or a sentence naming classify)."""
+    own = flags(ALL[stem])
+    wrong = []
+    for sentence in sentences(doc(stem)):
+        for flag in re.findall(r"`(--[\w-]+)", sentence):
+            owners = [name for name, command in ALL.items() if flag in flags(command)]
+            if flag not in own and not any(re.search(rf"\b{o}\b", sentence) for o in owners):
+                wrong.append(f"{flag}: {sentence}")
+    assert wrong == []

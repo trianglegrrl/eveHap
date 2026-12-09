@@ -68,7 +68,7 @@ evehap info cohort.vcf.gz
 ## Reading the result
 
 - `Format` is what `classify --format auto` would read the file as. `unknown` means
-  `classify` will refuse it; pass `--format` if you know better.
+  `classify` will refuse it; give `classify --format` if you know the format.
 - `Samples` counts every sample; the lines after it describe only the first.
 - `Coverage` is the share of the 16,569 rCRS positions with a base. Below 0.5, `classify`
   scales the score down and warns `LOW_COVERAGE`. `Mean depth` below 10x brings

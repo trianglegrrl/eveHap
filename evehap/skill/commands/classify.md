@@ -16,7 +16,7 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `INPUT_FILES` | path, one or more | required | Input files; each must exist. Formats may be mixed. A file that cannot be read gets one row with status `error`; the others still run. |
 | `--tree-type` | choice: `rcrs`, `rsrs`, `mitoleaf` | `rcrs` | Which tree. `rcrs`: the bundled rCRS-rooted PhyloTree 17 Forensic Update (Haplogrep 3's default). `rsrs`: the bundled RSRS-rooted PhyloTree 17. `mitoleaf`: the mitoLeaf JSON tree, which is not bundled and needs `--tree` (fetch it with [download](download.md)); scored without weights. A `.json` `--tree` without `--tree-type` is read as `mitoleaf`. |
 | `--format` | choice: `auto`, `bam`, `vcf`, `fasta`, `hsd`, `microarray` | `auto` | Input format for every input. `auto` goes by extension, and reads a `.txt`, `.csv` or unknown extension to tell. `bam` covers CRAM. |
-| `--output`, `-o` | path | stdout | Write the rows to this file. Its directory must exist and be writable; an existing file is replaced (stderr says so). |
+| `--output`, `-o` | path | stdout | Write the rows to this file. Its directory must exist and be writable; an existing file is replaced (stderr says so, unless `-q`). |
 | `--output-format` | choice: `tsv`, `json`, `text` | `tsv` | `tsv`: a header and one row per sample. `json`: a list of objects, with the mutation lists and alternatives. `text`: a block per sample for reading. |
 | `--tree` | text (path) | the bundled tree of `--tree-type` | A tree file to use instead: PhyloTree XML (scored with the `--tree-type`'s weights) or mitoLeaf JSON (unweighted). Missing: exit 3. |
 | `--reference` | text (path) | the bundled rCRS | Reference FASTA the inputs are read against; `rcrs` names the bundled one. Missing: exit 3. |

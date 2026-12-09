@@ -44,6 +44,10 @@ evehap install-skill
 ```bash
 # not run: writes to your home directory
 evehap install-skill --force
+```
+
+```bash
+# not run: a project skill, under the current directory (run it in the project)
 evehap install-skill --dest .claude/skills/evehap
 ```
 

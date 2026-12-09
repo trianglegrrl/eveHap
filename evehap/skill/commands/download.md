@@ -62,7 +62,7 @@ command that fetches those not up to date.
 ## Caveats
 
 - Needs the network, except `--list` and `--check-updates` on files not yet downloaded.
-- `classify` reads the mitoLeaf tree only with `--tree`; give `--tree-type mitoleaf` or a
+- `classify` reads the mitoLeaf tree only with `--tree`, and with `--tree-type mitoleaf` or a
   `.json` file name.
 - The mitoLeaf files are under the Mozilla Public License 2.0; the bundled trees and
   rCRS are what `classify` uses without them.

@@ -21,20 +21,24 @@ evehap damage [--library-type TYPE] [--output-format FORMAT] BAM_FILE
 
 ## Inputs and outputs
 
-Reads the BAM against the bundled rCRS (bases and mapping quality of Q20 or more). Text
-output:
+Reads the BAM against the bundled rCRS (bases and mapping quality of Q20 or more). A BAM
+with more than 10,000 mapped reads on the mtDNA is sampled: every k-th read, so at most
+10,000 reads are analysed. Text output (lines marked `[...]` left out here):
 
 ```text
+Analyzing: ERR1341839.chrM.bam
+Library: double-stranded
+
 Reads analyzed: 26
 
 C->T from the 5' end (position: rate [95% interval] damaged/total):
   1: 26.67% [10.90%-51.95%] 4/15
-  ...
+  [...] positions 2 to 5 and the interior, then the same for G->A from the 3' end
 Excess over interior: C->T 26.67% (5'), G->A 50.00% (3')
 Verdict: too few reads, or rates too uncertain, to decide
 
 Library fit: cannot tell (substitutions only one library type makes):
-  ...
+  [...] one line per library type, and the rule
 ```
 
 When the verdict is ancient, a last line reads `Consider: evehap classify ...
@@ -77,7 +81,7 @@ evehap damage ancient.bam --output-format json > damage.json
 ## Caveats
 
 - Few reads give wide intervals and an `inconclusive` verdict; the example BAM is one.
-  `damage` suggests `--damage-filter` only for an `ancient` verdict. With an inconclusive
+  `damage` suggests `classify --damage-filter` only for an `ancient` verdict. With an inconclusive
   one, decide from what you know of the sample (its age, a `DAMAGE_SUSPECTED` row).
 - The BAM must be aligned to rCRS coordinates.
 - `damage` only measures. Filtering happens in `classify --damage-filter`, which warns

@@ -19,7 +19,7 @@ import pytest
 from evehap import exit_codes
 from evehap.adapters.alignments import MIN_BASE_QUALITY
 from evehap.core.classifier import MIN_INFORMATIVE_SITES
-from evehap.core.damage import ANCIENT_EXCESS, MIN_TERMINAL_BASES
+from evehap.core.damage import ANCIENT_EXCESS, DEFAULT_MAX_READS, MIN_TERMINAL_BASES
 from evehap.core.damage import MIN_MAPPING_QUALITY as DAMAGE_MAPPING_QUALITY
 from evehap.core.library_fit import FIT_FLOOR, MIN_FIT_BASES
 from evehap.core.mixed_sites import LOW_DEPTH, MIN_HETEROPLASMY_DEPTH, MIN_MINOR_ALLELE_READS
@@ -334,6 +334,7 @@ def number_phrases() -> list[tuple[str, str, str]]:
         ("FIT_FLOOR", "commands/damage.md", f"own signal is above {pct(FIT_FLOOR)}"),
         ("damage Q20", "commands/damage.md", f"Q{DAMAGE_MAPPING_QUALITY}"),
         ("classify Q20", exit_text, f"Q{MIN_BASE_QUALITY}"),
+        ("DEFAULT_MAX_READS", "commands/damage.md", f"at most {DEFAULT_MAX_READS:,} reads"),
     ]
     assert one == 1.0
     return phrases
