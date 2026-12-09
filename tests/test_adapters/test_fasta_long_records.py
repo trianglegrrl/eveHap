@@ -171,7 +171,9 @@ def test_a_masked_genome_padded_with_more_ns_than_a_genome_is_read_fast(
     profile = FASTAAdapter(reference_path=reference)._profile(
         "s", "N" * 500_000 + masked + "N" * 500_000
     )
-    assert [len(sample) for sample in aligned] == [len(masked)]
+    # rCRS's length once its end Ns are off, it is read position by position (F3): its
+    # Ns are not differences
+    assert all(len(sample) == len(masked) for sample in aligned)
     assert profile.get_allele(16069) == "T"  # J1c's 16069T
 
 
