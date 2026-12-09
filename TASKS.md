@@ -2161,7 +2161,7 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Done (b-agents, 2026-12-09):_ popmix's hash list (O6, e42abce: 161 JacobsCell2019 individuals, 27
   populations, 376 SHA-256 hashes, no names) is `validation/aadr_withdrawn_v66p1.json`, with its generator in
   `validation/aadr_withdrawn.py`. `tests/test_withdrawn_data.py` scans every tracked file's tokens (none found),
-  forbids v62.0/v66.0 1240K paths and checks MANIFEST.tsv names v66.p1; `aadr_select.py` refuses an annotation
+  forbids paths into v62.0 and v66.0 and checks MANIFEST.tsv names v66.p1; `aadr_select.py` refuses an annotation
   before v66.p1 and drops withdrawn rows. Not regenerated here: the v62.0 annotation is on the VM only.
 - [x] **M9** Project instructions for agents _(popmix CLAUDE.md)_  
   A `CLAUDE.md` (and `AGENTS.md`) with the working rules this review settled on: failing test first, done means

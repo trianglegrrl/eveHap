@@ -110,7 +110,7 @@ def test_the_aadr_validation_read_v66p1() -> None:
 
 def test_no_tracked_file_points_at_a_release_with_the_withdrawn_genomes() -> None:
     """This file names them to test the refusal; no other file does."""
-    path = re.compile(r"v6[26]\.0_1240[kK]")
+    path = re.compile(r"v(62|66)\.0[_/]")
     found = [
         str(p.relative_to(ROOT))
         for p in tracked_files()
