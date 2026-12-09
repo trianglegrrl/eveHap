@@ -1790,6 +1790,23 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   marked as run execute in the suite; `SKILL.md` states the installed version; `python-api.md` covers
   `evehap.__all__`. Written with the superpowers writing-skills skill. Model: popmix N1-N4, L8,
   `tests/python/test_skill.py`, `test_skill_api.py`.
+  _Progress (m1-skill):_ the skill is `evehap/skill/` (SKILL.md, `commands/` for classify, damage,
+  download, info, install-skill and version, `python-api.md`), package data in pyproject and linked as
+  `skills/evehap` (c6891bc); `evehap install-skill [--dest] [--force]` (d3c6891); two doc gaps a
+  retrieval test found (9b77df1); README "Agent skill" section and CHANGELOG entry (9b7b1e6).
+  tests/test_skill.py and tests/test_skill_api.py enforce every check above, plus every warning code
+  and output column named in classify.md; the six example tests over a second are in
+  tests/durations.json (timed on a Mac, not a GitHub runner).
+  Review fixes: SKILL.md made a router and pitfalls, detail moved to classify.md and example-data.md
+  (47e3dfa); gzipped FASTA said refused, every listed extension read in tests/test_skill_facts.py
+  (9b498da; H8 will flip that row to "read"); install-skill staged beside an absolute target, the old
+  copy moved aside and restored on failure (559a747); a VCF's FORMAT DP depth (afbfcdd) and its always
+  unknown coverage (8fbdd68); gVCF reference blocks count as called records (7105344); SampleProfile,
+  the damage_filter keyword and LIBRARY_MISMATCH in python-api.md, whose example now checks itself
+  against the CLI (d52c146); numbers pinned to constants (3eba28d); reader-filled defaults checked
+  (8719de6); versions and sample outputs checked (dabd556); warnings, columns, JSON fields and choices
+  checked both ways (0352e7b); four wording fixes and a foreign-flag test (3c9880f); README link
+  (6fedafa). Reviewed; merged into 1.1-work.
 - [x] **M2** Documentation fact-checked against the code and revised for clarity _(owner, 2026-12-09)_  
   Every claim in README.md, pipelines/README.md and validation/results/*/README.md, every `--help` text and
   every error message checked against the code; each wrong one fixed (a doc that describes a bug is a failing

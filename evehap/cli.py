@@ -65,6 +65,7 @@ from evehap.output.result import (
     format_depth,
     one_line,
 )
+from evehap.skill_install import install_skill
 
 # Default data paths (relative to package)
 PACKAGE_DIR = Path(__file__).parent
@@ -877,6 +878,7 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
 
 
 main.add_command(download)
+main.add_command(install_skill)
 
 
 @main.command()
