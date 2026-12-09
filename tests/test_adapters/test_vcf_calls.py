@@ -132,7 +132,8 @@ def test_format_af_of_a_known_caller_is_used_when_ad_is_absent(tmp_path, af, cal
     profile = VCFAdapter(str(REFERENCE)).extract_profile(str(path))
     assert profile.get_allele(POS) == called
     assert (POS in profile.heteroplasmic_sites) is heteroplasmic
-    assert POS not in profile.unobserved_positions or heteroplasmic
+    # A mixed site is not a call, so it is unobserved; a called or absent site is not
+    assert (POS in profile.unobserved_positions) is heteroplasmic
 
 
 @pytest.mark.parametrize("af", ["0.97", "0.03", "0.4"])

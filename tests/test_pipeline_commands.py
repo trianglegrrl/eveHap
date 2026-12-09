@@ -202,7 +202,8 @@ def test_a_documented_pipeline_run_builds_an_evehap_command_that_runs(run: str) 
     accepted, default = _accepted_tree_types(run)
     tree_type = params.get("tree_type", default)
     assert tree_type in accepted, (run, accepted)
-    assert tree_type != "mitoleaf" or "tree" in params, run
+    if tree_type == "mitoleaf":  # not bundled: the run must name its tree file
+        assert "tree" in params, run
     build = _nextflow_args if run.startswith("nextflow") else _snakemake_args
     args = ["classify", *(_local(arg) for arg in build(params))]
     result = CliRunner().invoke(main, [*args, "--", str(GOOD_BAM)])

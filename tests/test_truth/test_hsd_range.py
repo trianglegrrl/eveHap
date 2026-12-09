@@ -57,7 +57,8 @@ def test_control_region_hsd_is_not_called_below_what_it_shows(tmp_path, tree_typ
     tokens = [t for t in hsd_tokens(all_haplotypes(tree_type)[node]) if _in_control_region(t)]
     row = classify([_write(tmp_path / "s.hsd", "s", CONTROL_REGION, tokens)], tree_type).rows[0]
     tree = load_tree(tree_type)
-    assert row.haplogroup == "NA" or row.haplogroup in tree.phylogenetic_ancestors_or_self(node)
+    not_below = {"NA", *tree.phylogenetic_ancestors_or_self(node)}
+    assert row.haplogroup in not_below
     # Regression floor, not a target (tests/truth/floors.py): on ac015b1, and again after
     # the G9/A1 fixes, J1c2, B4 and L3e2 were exact and U5b1 was U5b, on both trees;
     # a call at most 1 level up is required

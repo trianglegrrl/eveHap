@@ -91,4 +91,4 @@ def test_rcrs_at_90_percent_is_a_high_h2a2a1(tmp_path, tree_type):
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_rcrs_at_2_percent_is_not_a_confident_call(tmp_path, tree_type):
     row = classify([_partial_bam(tmp_path, tree_type, "H2a2a1", 2)], tree_type).rows[0]
-    assert row.haplogroup == "NA" or row.quality == "low", row
+    assert row.quality == "low", row  # an NA row is low as well

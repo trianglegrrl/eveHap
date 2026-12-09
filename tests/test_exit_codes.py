@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -175,7 +176,7 @@ def test_help_documents_the_exit_codes() -> None:
     help_text = CliRunner().invoke(main, ["classify", "--help"], terminal_width=200).stdout
     assert "Exit codes" in help_text
     for code in ("0", "1", "2", "3", "130"):
-        assert f"  {code}  " in help_text or f"{code}: " in help_text
+        assert re.search(rf"^ +{code} {{2,}}\S", help_text, re.MULTILINE), code
 
 
 def test_info_on_an_unreadable_file_exits_1(tmp_path: Path) -> None:

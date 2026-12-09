@@ -51,8 +51,9 @@ def test_six_read_bam_gets_no_terminal_haplogroup():
     run = classify([FIXTURES / "ERR1341819.chrM.bam"], "rcrs")
     assert len(run.rows) == 1, run.stderr
     call = run.rows[0].haplogroup
-    has_children = any(node.parent == call for node in tree.nodes.values())
-    assert call == "NA" or has_children, f"terminal haplogroup {call} from 6 reads"
+    parents = {node.parent for node in tree.nodes.values()}
+    terminal = set(tree.nodes) - parents
+    assert call not in terminal, f"terminal haplogroup {call} from 6 reads"
 
 
 def test_bundled_rcrs_fasta_is_h2a2a1():
