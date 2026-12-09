@@ -211,3 +211,29 @@ def test_the_docs_give_a_vcf_its_depth(doc: str, word: str) -> None:
     assert about
     assert not [s for s in about if "BAM/CRAM only" in s or "for BAM/CRAM" in s]
     assert any("`DP`" in s for s in about)
+
+
+ALL_SITES_HEADER = (
+    "##fileformat=VCFv4.2\n##contig=<ID=chrM,length=16569>\n"
+    '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+    "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n"
+)
+
+
+def test_an_all_sites_vcf_has_no_measured_coverage(tmp_path: Path) -> None:
+    """Every VCF's coverage is unknown, not only a variant-only one's."""
+    rcrs = "".join(RCRS.read_text().splitlines()[1:])
+    records = "".join(
+        f"chrM\t{p}\t.\t{rcrs[p - 1]}\t.\t50\tPASS\t.\tGT\t0\n" for p in range(1, 16570)
+    )
+    path = tmp_path / "all.vcf"
+    path.write_text(ALL_SITES_HEADER + records)
+    sample = next(iter(get_adapter("vcf").extract_profiles(str(path))))
+    assert sample.profile is not None
+    assert sample.profile.reported_coverage() is None
+
+
+@pytest.mark.parametrize("doc", ["commands/classify.md", "commands/info.md", "python-api.md"])
+def test_the_docs_do_not_limit_unknown_coverage_to_variant_only_vcf(doc: str) -> None:
+    text = re.sub(r"`[^`]*`", "", (CLASSIFY.parent.parent / doc).read_text(encoding="utf-8"))
+    assert [s for s in sentences_naming(text, "coverage") if "variant-only" in s] == []

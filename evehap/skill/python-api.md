@@ -150,7 +150,7 @@ reference, as for a VCF), `observations` (position to `AlleleObservation`),
   if not observed.
 - `coverage_fraction()`: share of the 16,569 positions covered.
 - `reported_coverage()`: `coverage_fraction()`, or None when coverage is not measured
-  (a variant-only VCF).
+  (every VCF).
 - `has_data()`: whether any position is observed or assumed to be the reference.
 - `mean_depth()`: mean read depth over covered positions, None without depth.
 - `get_variants()`: `(position, ref, alt)` for each difference from the reference.

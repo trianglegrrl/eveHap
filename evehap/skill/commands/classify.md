@@ -38,7 +38,7 @@ any other name. `--format` overrides it.
 | Format | Extensions | Notes |
 |--------|------------|-------|
 | BAM, CRAM | `.bam`, `.cram` | Reads aligned to an rCRS-coordinate mtDNA contig (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`, `rCRS`). One sample per file; read groups naming several samples are pooled (`POOLED_SAMPLES`). The only format with reads, so the only one `--damage-filter`, `--library-type`, `--min-depth` and `--min-major-fraction` accept. |
-| VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | rCRS coordinates. Every sample, or one with `--sample-id`. Records whose FILTER is not PASS are skipped unless `--include-filtered`. A variant-only VCF does not say which positions were covered, so its coverage is unknown. |
+| VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | rCRS coordinates. Every sample, or one with `--sample-id`. Records whose FILTER is not PASS are skipped unless `--include-filtered`. Its coverage is unknown (empty), even for an all-sites VCF; positions without a record are read as the reference. |
 | FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa` | One consensus sequence per record, each a sample; aligned to rCRS. Fragments are read only where they cover. Gzipped (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`) is refused: decompress it first. |
 | HSD | `.hsd` | Haplogrep's format: id, range, haplogroup, then polymorphisms, tab-separated. A line starting with `#` is a comment. |
 | Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA and similar raw data. Only the mtDNA rows are read; an array has few mtDNA probes, so calls are shallow. |
@@ -126,7 +126,7 @@ evehap classify *.bam --output-format json -o results.json
   tied; the call is the deepest ancestor the data supports; JSON `best_haplogroups` lists
   the tied best and `backed_off_from` where the back-off started) or `no_call`.
 - `coverage`: the share of the 16,569 rCRS positions the input gives a base for (empty for
-  a variant-only VCF); below 0.5 brings `LOW_COVERAGE`. `depth`: mean read depth, from
+  any VCF); below 0.5 brings `LOW_COVERAGE`. `depth`: mean read depth, from
   the reads of a BAM/CRAM or a VCF's FORMAT `DP`; below 10 brings `LOW_DEPTH`.
 - `path_observed / path_sites`: the share of the call's defining sites the input shows.
   `path_conflicting` or `branch_conflicting` above 0 means observed sites disagree with
@@ -178,5 +178,5 @@ evehap classify *.bam --output-format json -o results.json
   `--min-major-fraction`) are refused, exit 2, when any input is not BAM/CRAM.
 - `--top-n` changes nothing.
 - In an HSD file a sample id must not start with `#`: the line is a comment.
-- A variant-only VCF does not say which positions were sequenced: its coverage is empty
-  and unlisted positions are read as the reference.
+- A VCF's coverage is always empty, an all-sites VCF's included (the text output says
+  `unknown (variant-only VCF)`); positions without a record are read as the reference.
