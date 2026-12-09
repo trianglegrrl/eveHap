@@ -132,3 +132,17 @@ def test_an_existing_file_that_is_not_the_pinned_one_is_fetched_again(
     result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
     assert (tmp_path / "mitoleaf_representatives.csv").read_bytes() == CSV
+
+
+def test_a_failed_refetch_says_the_file_kept_is_not_the_pinned_one(
+    serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    serve({"mitoleaf_representatives.csv": (404, b"", None)})
+    _pin(monkeypatch, "mitoleaf-representatives", CSV, len(CSV))
+    (tmp_path / "mitoleaf_representatives.csv").write_bytes(b"haplogroup,accession\nold,X4\n")
+    result = _download(tmp_path, "mitoleaf-representatives")
+    assert result.exit_code == 1, result.output
+    assert (
+        "Failed: mitoleaf-representatives (its file was kept, but is not the pinned one)"
+        in result.stderr
+    )

@@ -437,8 +437,9 @@ def _download_all(
     failed = []
     for name, info in resources.items():
         try:
-            if not _download_one(name, info, download_dir / info["filename"], force):
-                failed.append(name)
+            dest = download_dir / info["filename"]
+            if not _download_one(name, info, dest, force):
+                failed.append(_failed_text(name, info, dest))
         except KeyboardInterrupt:
             click.echo(
                 f"\nInterrupted while downloading {name}; its file, if it had one, was kept",
@@ -446,6 +447,14 @@ def _download_all(
             )
             sys.exit(EXIT_INTERRUPTED)
     return failed
+
+
+def _failed_text(name: str, info: Dict[str, Any], dest: Path) -> str:
+    """``name`` as the closing "Failed:" line gives it, saying when the file kept in its
+    place is not the pinned one (a download to replace it failed)."""
+    if dest.exists() and pinned_mismatch(dest, info.get("sha256")) is not None:
+        return f"{name} (its file was kept, but is not the pinned one)"
+    return name
 
 
 def _list_resources(download_dir: Path) -> None:

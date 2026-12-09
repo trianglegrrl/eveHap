@@ -29,7 +29,8 @@ All notable changes to eveHap are written here. The format follows
   size is not the one eveHap records for it, keeping nothing and exiting 1; the message names the
   resource and both sha256s. The mitoLeaf motifs and representatives come from mitoLeaf commit
   25b6076, as the tree already did. A file already in `--outdir` that is not the pinned one is
-  downloaded again.
+  downloaded again; if that fails, the closing `Failed:` line says the file kept is not the
+  pinned one.
 - The reference sequences are bundled, not downloaded: `rCRS.fasta` and `RSRS.fasta` ship in
   `evehap/data/reference/`. `evehap download --category reference`, `--resource rcrs` and
   `--resource rsrs` are usage errors (exit 2) that name the bundled files.
