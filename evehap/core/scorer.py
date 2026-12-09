@@ -59,8 +59,9 @@ class KulczynskiScorer:
         self._cache: Dict[str, Set[Tuple[int, str]]] = {}
         # The same states in a defined order, for float sums (TASKS.md G13)
         self._ordered: Dict[str, Tuple[Tuple[int, str], ...]] = {}
-        self._informative: Optional[Set[Tuple[int, str]]] = None
-        self._informative_ordered: Tuple[Tuple[int, str], ...] = ()
+        # The informative states as a set and sorted, published together in one
+        # assignment, so a thread never sees one without the other
+        self._informative: Optional[Tuple[Set[Tuple[int, str]], Tuple[Tuple[int, str], ...]]] = None
         if weights_path is None:
             weights_path = phylotree.weights_path
         self.weights = {} if weights_path is None else load_mutation_weights(weights_path)
@@ -126,18 +127,22 @@ class KulczynskiScorer:
         They come from the nodes' replayed expected states, so an RSRS root state that
         differs from rCRS is informative.
         """
+        return self._informative_pair()[0]
+
+    def _ordered_informative(self) -> Tuple[Tuple[int, str], ...]:
+        """``_informative_states()`` sorted, for sums (see ``_ordered_expected``)."""
+        return self._informative_pair()[1]
+
+    def _informative_pair(
+        self,
+    ) -> Tuple[Set[Tuple[int, str]], Tuple[Tuple[int, str], ...]]:
+        """The informative states and the same sorted, built once."""
         if self._informative is None:
             informative: Set[Tuple[int, str]] = set()
             for node in self.phylotree.nodes.values():
                 informative |= self._get_expected_positions(node)
-            self._informative = informative
-            self._informative_ordered = tuple(sorted(informative))
+            self._informative = (informative, tuple(sorted(informative)))
         return self._informative
-
-    def _ordered_informative(self) -> Tuple[Tuple[int, str], ...]:
-        """``_informative_states()`` sorted, for sums (see ``_ordered_expected``)."""
-        self._informative_states()
-        return self._informative_ordered
 
     def precompute_sample_info(self, profile: AlleleProfile) -> Tuple[Set[Tuple[int, str]], float]:
         """Pre-compute sample variants and weight once for all haplogroups.
@@ -155,7 +160,8 @@ class KulczynskiScorer:
         sample_variants: Set[Tuple[int, str]] = set()
         informative = self._informative_states()
 
-        for pos, obs in profile.observations.items():
+        # In position order, not the adapter's: a float sum depends on its order (M5)
+        for pos, obs in sorted(profile.observations.items()):
             if obs.is_variant:
                 sample_variants.add((pos, obs.major_allele))
                 # Only add to sample_weight if phylogenetically informative

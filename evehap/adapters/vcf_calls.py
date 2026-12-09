@@ -1,13 +1,15 @@
 """What one VCF record says about one sample's mtDNA.
 
-A record gives one of three answers for the sample:
+A record gives one of four answers for the sample:
 
 - ``CALLED``: one allele, the true majority, is the sample's state (it may be REF);
 - ``HETEROPLASMIC``: allele fractions are known and no allele reaches
   ``MIN_MAJOR_ALLELE_FRACTION``; the site is reported but not scored;
-- ``UNOBSERVED``: the record cannot say which allele the sample carries (a
-  heterozygous-looking GT without depths or a known caller's fractions, a spanning
-  deletion or symbolic allele as the majority).
+- ``MIXED_GENOTYPE``: a GT of two or more base alleles without depths or a known
+  caller's fractions (``0/1``); reported as a mixed site (HETEROPLASMY, as the owner
+  decided on 2026-12-07; an ambiguity code in FASTA or HSD is AMBIGUOUS_BASE), not scored;
+- ``UNOBSERVED``: the record cannot say which allele the sample carries (a GT with a
+  missing allele, a spanning deletion or symbolic allele in the call).
 """
 
 import math
@@ -34,6 +36,7 @@ _BASE_ALLELE = re.compile(r"^[ACGTN]+$", re.IGNORECASE)
 
 CALLED = "called"
 HETEROPLASMIC = "heteroplasmic"
+MIXED_GENOTYPE = "mixed_genotype"
 UNOBSERVED = "unobserved"
 
 
@@ -42,10 +45,11 @@ class SiteCall:
     """One record's answer for one sample.
 
     Attributes:
-        kind: CALLED, HETEROPLASMIC or UNOBSERVED
+        kind: CALLED, HETEROPLASMIC, MIXED_GENOTYPE or UNOBSERVED
         allele_index: Index of the called allele (0 = REF); CALLED only
         fraction: Fraction of the called allele (1.0 when only GT was available)
-        fractions: Fraction of every allele, REF first, when AD or AF was used
+        fractions: Fraction of every allele, REF first, when AD or AF was used; for
+            MIXED_GENOTYPE, an equal share for each allele of the GT
     """
 
     kind: str
@@ -130,14 +134,17 @@ def _call_from_fractions(fractions: Tuple[float, ...]) -> SiteCall:
     return SiteCall(CALLED, allele_index=major, fraction=fractions[major], fractions=fractions)
 
 
-def _call_from_genotype(gt: Tuple[Optional[int], ...]) -> SiteCall:
-    indices = set(gt)
+def _call_from_genotype(gt: Tuple[Optional[int], ...], n_alleles: int) -> SiteCall:
+    indices = {i for i in gt if i is not None}
+    if len(indices) != len(set(gt)) or max(indices) >= n_alleles:
+        # ./1: one allele unknown
+        return SiteCall(UNOBSERVED)
     if len(indices) != 1:
-        # 0/1 or ./1 without allele depths: no way to tell which allele dominates
-        return SiteCall(UNOBSERVED)
+        # 0/1 without allele depths: a mixture, with no way to tell which allele dominates
+        share = 1.0 / len(indices)
+        fractions = tuple(share if i in indices else 0.0 for i in range(n_alleles))
+        return SiteCall(MIXED_GENOTYPE, fractions=fractions)
     (index,) = indices
-    if index is None:
-        return SiteCall(UNOBSERVED)
     return SiteCall(CALLED, allele_index=index)
 
 
@@ -152,10 +159,14 @@ def interpret_sample(record: Any, sample: Any, caller: str = UNKNOWN_CALLER) -> 
 
     alleles = (record.ref,) + tuple(record.alts or ())
     fractions = allele_fractions(sample, gt, len(alleles), caller)
-    call = _call_from_fractions(fractions) if fractions else _call_from_genotype(gt)
+    call = _call_from_fractions(fractions) if fractions else _call_from_genotype(gt, len(alleles))
 
     if call.kind == CALLED and not (
         call.allele_index < len(alleles) and is_base_allele(alleles[call.allele_index])
+    ):
+        return SiteCall(UNOBSERVED)
+    if call.kind == MIXED_GENOTYPE and not all(
+        is_base_allele(allele) for allele, f in zip(alleles, call.fractions, strict=True) if f
     ):
         return SiteCall(UNOBSERVED)
     return call

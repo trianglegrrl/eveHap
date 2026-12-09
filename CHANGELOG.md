@@ -27,6 +27,30 @@ All notable changes to eveHap are written here. The format follows
   Exact agreement must stay at or above 110 (rcrs) and 70 (rsrs) of 129, and every disagreement
   must be one listed, with its `DEVIATIONS.md` entry. The set is weighted towards disagreements.
 
+### Changed
+
+- VCF: a genotype of two base alleles with no allele depths or allele fractions eveHap can read
+  (a bare `0/1`, `1/2`, or an AF from an unknown caller) is reported as a mixed site: counted in
+  `mixed_sites`, with the `HETEROPLASMY` warning, as an ambiguity code in FASTA or HSD is counted
+  (there with `AMBIGUOUS_BASE`). It was left unobserved and not reported. It is still not scored,
+  and the same positions are unobserved, so no call, score or quality changes. A genotype with a
+  missing allele (`./1`) or a non-base allele stays unobserved and unreported (TASKS.md M5).
+
+### Fixed
+
+- JSON `alternative_haplogroups` scores no longer differ in the last digit with the order the
+  input lists a sample's sites: an HSD line's polymorphisms in another order, or the same sample
+  as FASTA, VCF and HSD, gave scores such as 0.9698981850376273 and ...274. The sample's weight
+  is now summed in position order (TASKS.md M5). No call, score or quality changes; the
+  scores of alternatives are printed in full.
+- Python API: threads sharing a new `Classifier` could score a sample against an empty list of
+  the tree's informative states, so the root's reference evidence came out 0. The scorer now
+  stores the sorted states before the set that says they are built (TASKS.md M5). The command
+  line classifies one sample at a time and was not affected.
+- A sample's mean depth is summed exactly (`math.fsum`), so it no longer depends on the order the
+  input lists its sites in the last digit, which the depth printed two decimals rounded down could
+  show at a boundary (TASKS.md M5).
+
 ## [1.1.0] - 2026-12-09
 
 ### Results change

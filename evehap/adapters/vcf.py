@@ -35,6 +35,7 @@ from evehap.adapters.samples import SelectedSample, describe_error, select_sampl
 from evehap.adapters.vcf_callers import caller_from_header
 from evehap.adapters.vcf_calls import (
     HETEROPLASMIC,
+    MIXED_GENOTYPE,
     UNOBSERVED,
     allele_observations,
     heteroplasmic_observation,
@@ -452,7 +453,7 @@ class VCFAdapter(InputAdapter):
 
         ref = _ref(record)
         alleles = (ref,) + tuple(record.alts or ())
-        if call.kind == HETEROPLASMIC:
+        if call.kind in (HETEROPLASMIC, MIXED_GENOTYPE):
             site = heteroplasmic_observation(record.pos, alleles, call.fractions, self.format_name)
             profile.add_heteroplasmic_site(site, _ref_span(record))
         elif call.kind == UNOBSERVED:

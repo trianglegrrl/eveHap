@@ -370,9 +370,12 @@ at least 90% of the evidence, or leaves the site unscored. Haplogrep 3 reads som
 the reference.
 
 - VCF. eveHap reads allele depths (`AD`) first: the commonest allele is called when it has at
-  least 90% of the reads, and a site under that is left unscored as a mixed site. Without `AD`, a
-  mixed genotype (`0/1`, `1/2`, `./1`) is unobserved, unless the header names a caller whose
-  FORMAT `AF` meaning is known (mutserve, Mutect2, mity); `AF` from any other caller is not read.
+  least 90% of the reads, and a site under that is left unscored as a mixed site. Without `AD`,
+  the header may name a caller whose FORMAT `AF` meaning is known (mutserve, Mutect2, mity); `AF`
+  from any other caller is not read. A genotype of two or more base alleles with neither (`0/1`,
+  `1/2`) is a mixed site too: unscored, counted in `mixed_sites` and warned `HETEROPLASMY`
+  (owner, 2026-12-09). A genotype with a missing allele (`./1`) or a non-base allele (`*`,
+  `<NON_REF>`) is unobserved, and not reported.
   `AD` overrides `GT`: `1/1` with depths `990,10` is a reference call. Haplogrep 3 reads no `AD`.
   It turns only a homozygous ALT genotype into a variant, and a heterozygous one only when it has
   FORMAT `AF` and the first `AF` value is at least `--hetLevel` (0.9), whatever the caller. Any
@@ -398,11 +401,12 @@ contradicts a sample whose majority allele is the ALT (TASKS.md A4, G4).
 **Pinned by.**
 
 - `tests/test_adapters/test_vcf_calls.py`
-  - `::test_mixed_genotype_without_depths_is_unobserved`
+  - `::test_mixed_genotype_without_depths_is_a_mixed_site`
+  - `::test_a_genotype_with_an_unknown_allele_is_unobserved`
   - `::test_sixty_forty_site_is_heteroplasmic_and_unobserved`
   - `::test_ad_overrides_gt`
   - `::test_format_af_of_a_known_caller_is_used_when_ad_is_absent`
-  - `::test_format_af_of_an_unknown_caller_leaves_a_mixed_genotype_unobserved`
+  - `::test_format_af_of_an_unknown_caller_leaves_a_mixed_genotype_a_mixed_site`
 - `tests/test_adapters/test_fasta_ambiguity.py`
   - `::test_an_ambiguity_code_is_a_mixed_site_not_a_call`
 - `tests/test_adapters/test_hsd_ambiguity.py`

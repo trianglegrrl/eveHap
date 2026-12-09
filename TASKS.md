@@ -192,12 +192,15 @@ update bioconda.
 Made by the owner on 2026-12-09, after 1.1.0 was tagged:
 
 - **1.2.0 is gated on every open task but H2 (the likelihood posterior):** trust (M3, M4, M5),
-  features (H1, H3, H7), cleanup (E4-E7, F2, I1-I5, I9, I13, K4-K6) and agents and errors (M7, M8,
-  M9).
+  features (H1, H3, H7), cleanup (E4-E7, F2, I1-I5, I9, I13, K4-K6), agents and errors (M7, M8,
+  M9), and G15 (found in M5's review).
 - **M4's golden set bundles a small subset of the public 1000 Genomes mt FASTA** (about 100-200
   records, with source URL and checksum) in the repository, so CI runs it offline. This is an exception
   to the rule that no person's genotypes are committed, for open, consented 1000 Genomes data only.
 - **No cap on the `--damage-filter` minority (I14)** until users ask for one.
+- **A bare VCF `0/1` is a mixed site (M5):** a genotype of two or more base alleles with no usable
+  `AD` or `AF` is counted in `mixed_sites`, warned `HETEROPLASMY` (the 2026-12-07 split), and not
+  scored, as an ambiguity code in FASTA or HSD is.
 
 Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and input handling B;
 (3) reference data E; (4) validation C; (5) honest reporting G; (6) structure I and performance F;
@@ -1471,6 +1474,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (b-download, 2026-12-09):_ done. The label is `not measured for VCF input`
   (`UNKNOWN_COVERAGE_TEXT`); README, the skill's `info.md` and `classify.md` quote it, and
   `tests/test_skill_facts.py` fails if one of them stops quoting it. Measuring it is H1.
+- [ ] **G15** Nodes tied within the tolerance are ordered by float noise _(b-invariance review)_  
+  `KulczynskiScorer.score_all` sorts on the exact `-score` first; the evidence, path-length and name
+  keys break only exact ties. The back-off takes scores within `TIE_TOLERANCE` (1e-9) of the best as
+  tied (`backoff.py` `_tied_names`), but which tied node is first is decided by a last-digit
+  difference, and it sets `Placement.best`, `backed_off_from` and the order of `best_haplogroups`.
+  Fix: sort on the score rounded to the tolerance (or group within it) before the other keys, with a
+  test of two nodes whose scores differ by less than 1e-9. Found by the M5 review; not fixed there.
+  1.2.0 gate.
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
@@ -2138,10 +2149,28 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   The two classifying tests take about 30 s each and are marked `slow`; record them in
   `tests/durations.json` at the next refresh on a GitHub-sized runner. Every eveHap call on the
   2,534 records, both trees, is unchanged from C3's b9cabb9 at 59bfd1f (VM run).
-- [ ] **M5** Invariance checks _(popmix)_  
+- [x] **M5** Invariance checks _(popmix)_  
   The output does not change with sample order in a multi-sample file, input file order on the command line,
   file and sample names, or worker count; one sample written as FASTA, VCF and HSD gets one call (as far as each
   format can carry it). Determinism under hash seeds is already G13.
+  _Done (b-invariance, 2026-12-09):_ `tests/test_invariance.py` (97aa027), seeded tree haplotypes on
+  both trees, JSON rows compared by sample with only `input` and `sample_id` ignored. Hold: sample
+  order in a FASTA, VCF and HSD; file order; file and sample names; one run per input (the
+  pipelines' workers; `classify` has no worker option) and 4 threads sharing a `Classifier`; one
+  sample as FASTA, VCF and HSD (a VCF carries no coverage, so `coverage_fraction` is null), and a
+  control-region HSD range against an N-masked FASTA. Failed and fixed (ae0a277): JSON alternative
+  scores differed in the last digit with the order an input lists a sample's sites (HSD polymorphism
+  order, FASTA against HSD); the sample weight is now summed in position order. Every test is over a
+  second, so all are in the slow tier (durations.json).
+  Review fixes: a thread could read the scorer's sorted informative states as `()` while they
+  were built (940f7cf; the thread test now starts cold); a fast-tier scorer test of site order
+  (e5686d4); hand-built heteroplasmy, back-off, unobserved-site (VCF `.`) and NA samples (5c727ae;
+  a bare VCF `0/1` is unobserved and unreported where an IUPAC code is AMBIGUOUS_BASE); the mean
+  depth summed with `math.fsum` (c71ce6e); G15 filed for tied nodes ordered by float noise.
+  Owner decision (2026-12-09) applied: a bare VCF `0/1` (no AD or readable AF) is a mixed site,
+  counted in `mixed_sites` with `HETEROPLASMY` (the 2026-12-07 split: `AMBIGUOUS_BASE` stays for
+  FASTA and HSD codes); still unscored, the same positions unobserved, so no call moves. The
+  every-format test now compares that sample too, mapping the warning name per format.
 - [ ] **M6** Refuse, don't guess _(popmix)_  
   An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
   with FASTA input, `--top-n`: H5). Audit every option against every input format.
