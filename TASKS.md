@@ -192,7 +192,7 @@ update bioconda.
 Made by the owner on 2026-12-09, after 1.1.0 was tagged:
 
 - **1.2.0 is gated on every open task:** trust (M3, M4, M5), features (H1, H3, H7), cleanup (E4-E7,
-  F2, I1-I5, I9, I13, K4-K6) and agents and errors (M7, M8, M9).
+  F2, I1-I5, I9, I13, K4-K6), agents and errors (M7, M8, M9), and G15 (found in M5's review).
 - **M4's golden set bundles a small subset of the public 1000 Genomes mt FASTA** (about 100-200
   records, with source URL and checksum) in the repository, so CI runs it offline. This is an exception
   to the rule that no person's genotypes are committed, for open, consented 1000 Genomes data only.
@@ -1470,6 +1470,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (b-download, 2026-12-09):_ done. The label is `not measured for VCF input`
   (`UNKNOWN_COVERAGE_TEXT`); README, the skill's `info.md` and `classify.md` quote it, and
   `tests/test_skill_facts.py` fails if one of them stops quoting it. Measuring it is H1.
+- [ ] **G15** Nodes tied within the tolerance are ordered by float noise _(b-invariance review)_  
+  `KulczynskiScorer.score_all` sorts on the exact `-score` first; the evidence, path-length and name
+  keys break only exact ties. The back-off takes scores within `TIE_TOLERANCE` (1e-9) of the best as
+  tied (`backoff.py` `_tied_names`), but which tied node is first is decided by a last-digit
+  difference, and it sets `Placement.best`, `backed_off_from` and the order of `best_haplogroups`.
+  Fix: sort on the score rounded to the tolerance (or group within it) before the other keys, with a
+  test of two nodes whose scores differ by less than 1e-9. Found by the M5 review; not fixed there.
+  1.2.0 gate.
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
