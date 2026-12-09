@@ -16,6 +16,9 @@ All notable changes to eveHap are written here. The format follows
   the tree's informative states, so the root's reference evidence came out 0. The scorer now
   stores the sorted states before the set that says they are built (TASKS.md M5). The command
   line classifies one sample at a time and was not affected.
+- A sample's mean depth is summed exactly (`math.fsum`), so it no longer depends on the order the
+  input lists its sites in the last digit, which the depth printed two decimals rounded down could
+  show at a boundary (TASKS.md M5).
 
 ## [1.1.0] - 2026-12-09
 

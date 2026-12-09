@@ -378,3 +378,26 @@ class TestAlleleObservationImmutable:
         obs = AlleleObservation(73, "A", {"G": 1.0})
         dataclasses.replace(obs, alleles={"A": 1.0})
         assert obs.alleles == {"G": 1.0}
+
+
+def _depth_profile(depths: list[float], order: list[int]) -> AlleleProfile:
+    """Depth ``depths[i]`` at position ``i + 1``, the sites added in ``order``."""
+    profile = AlleleProfile(sample_id="s", source_format="bam")
+    for i in order:
+        obs = AlleleObservation(position=i + 1, ref_allele="A", alleles={"A": 1.0}, depth=depths[i])
+        profile.add_observation(obs)
+    return profile
+
+
+#: Depths whose float sum differs with its order: under Python 3.11's plain sum, and (the
+#: second) under 3.12's compensated sum too
+ORDER_SENSITIVE_DEPTHS = ([0.1, 0.2, 0.3], [3.3, 1e16, 1.0, 1.0, 1e16, 0.7])
+
+
+@pytest.mark.parametrize("depths", ORDER_SENSITIVE_DEPTHS)
+def test_mean_depth_does_not_depend_on_the_order_of_the_sites(depths: list[float]) -> None:
+    """A float sum in another order can differ in its last digit (TASKS.md M5)."""
+    forward = _depth_profile(depths, list(range(len(depths)))).mean_depth()
+    backward = _depth_profile(depths, list(reversed(range(len(depths))))).mean_depth()
+    assert forward is not None and backward is not None
+    assert backward.hex() == forward.hex()

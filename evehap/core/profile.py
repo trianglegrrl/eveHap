@@ -5,6 +5,7 @@ from any input source (BAM, VCF, FASTA, etc.).
 """
 
 import copy
+import math
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
@@ -409,7 +410,8 @@ class AlleleProfile:
         depths = [obs.depth for obs in self.observations.values() if obs.depth is not None]
         if not depths:
             return None
-        return sum(depths) / len(depths)
+        # fsum: exact, so the mean does not depend on the order the sites were added (M5)
+        return math.fsum(depths) / len(depths)
 
     def get_variants(self) -> List[Tuple[int, str, str]]:
         """Return list of (position, ref, alt) variants vs reference.
