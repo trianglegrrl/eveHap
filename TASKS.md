@@ -800,7 +800,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   70%-masked reverse complement is turned (`REVERSE_COMPLEMENTED`, checked on the rCRS) and called H2a2a at
   0.30 coverage; a record too long to judge is refused whatever its Ns (cac9d82, 64fa01b, c184a00). Fragments,
   rotation and reverse complement came with f29493e and 66c8d09.
-- [ ] **B5** An unrelated or oversized FASTA uses gigabytes _(SR; reviewer-verified)_  
+- [x] **B5** An unrelated or oversized FASTA uses gigabytes _(SR; reviewer-verified)_  
   `fasta.py:119-201`: 200 kb of random sequence reached 7.15 GB before being killed. Fix: reject lengths
   outside a plausible window before aligning; cap the alignment.
   _Progress (ticks15, 2026-12-07):_ an unrelated or oversized record is refused before any alignment (98d6a00, c184a00, cac9d82): 200 kb of
@@ -1059,7 +1059,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   mutation; an XML haplogroup without a name), `test_tree_refusals.py`. `classify` and `info` say a tree's warnings as one
   `Warning: <file>: <text>` stderr line each (`_tree_warnings`; `info` still drops `UnweightedTreeWarning`, which
   `Phylotree.load` still issues as before). Done.
-- [ ] **B20** A small gzipped FASTA can expand to millions of tiny records _(review of H8; measured)_  
+- [x] **B20** A small gzipped FASTA can expand to millions of tiny records _(review of H8; measured)_  
   The B5 bound limits the bases of one record, not the number of records. A 76 KB `.fa.gz` of 10.5 million
   one-base records ran for minutes (the file is read three times: the fragment note, the ids, the records),
   in bounded memory. A plain FASTA of that many records costs the same, but a gzipped one is far smaller.
@@ -1236,7 +1236,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## F. Performance
 
-- [ ] **F1** FASTA alignment path: 5.7 s and 773 MB for a 1-bp length difference _(PD; reviewer-verified)_  
+- [x] **F1** FASTA alignment path: 5.7 s and 773 MB for a 1-bp length difference _(PD; reviewer-verified)_  
   Any sequence not exactly 16,569 bp takes it. Use a banded aligner (`edlib`/`parasail`).
   _Progress (b-fasta, 2026-12-09):_ the strand judge (`_judged_reverse`) scores with parasail's striped Smith-Waterman
   (`sw_striped_sat`, the same +1/-1/-4/-1 scoring, N 0): equal to Biopython's score on 400 random records and
@@ -1261,7 +1261,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
+- [x] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
   A 16,569-bp FASTA with N runs takes the alignment path (2-5 s each, F1) instead of the direct
   comparison. Treat `N` (and other ambiguity codes, B4) as missing before deciding to align.
   _Note (2026-12-09, K8):_ profiled: of 32.7 s for six half-masked G2a1 records, 18.2 s is the two local alignments
