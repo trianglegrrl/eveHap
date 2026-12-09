@@ -87,6 +87,12 @@ def test_a_listed_name_before_an_underscore_suffix_is_found() -> None:
     assert withdrawn_names_in("reads/Kx99_mt.fa", hashes) == {"Kx99"}
 
 
+@pytest.mark.parametrize("text", ["Kx99-trimmed.bam", "lib-Kx99.bam", "Kx99(a).bam", "(Kx99)"])
+def test_a_listed_name_beside_a_hyphen_or_parenthesis_is_found(text: str) -> None:
+    hashes = frozenset({hashlib.sha256(b"Kx99").hexdigest()})
+    assert withdrawn_names_in(text, hashes) == {"Kx99"}
+
+
 def test_a_listed_name_in_a_tracked_path_is_found(tmp_path: Path) -> None:
     if shutil.which("git") is None:
         pytest.skip("git not available")

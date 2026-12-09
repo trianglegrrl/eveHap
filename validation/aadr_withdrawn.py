@@ -34,6 +34,8 @@ WITHDRAWN_PUBLICATION = "JacobsCell2019"
 EXPECTED_INDIVIDUALS = 161
 #: A sample or population name: letters, digits, ``_ . - ( )``; ``:`` joins some pairs
 TOKEN = re.compile(r"[A-Za-z0-9_.()\-]+")
+#: Where a token is cut into the pieces a file name may join an ID with
+SEPARATORS = re.compile(r"[-()]")
 #: A patched AADR release from v66 on: ``v66.p1_1240K.aadr.PUB.anno``
 PATCHED_RELEASE = re.compile(r"^v(\d+)\.p\d+_")
 FIRST_RELEASE_WITHOUT = 66
@@ -53,6 +55,7 @@ def withdrawn_hashes() -> frozenset[str]:
     return frozenset(data["sha256"])
 
 
+@cache
 def _digest(name: str) -> str:
     return hashlib.sha256(name.encode()).hexdigest()
 
@@ -61,16 +64,19 @@ def is_withdrawn(name: str, hashes: frozenset[str]) -> bool:
     return _digest(name) in hashes
 
 
-def _candidates(token: str) -> set[str]:
-    """``token``, each of its dot-prefixes (``ID.DG.bam`` -> ``ID``, ``ID.DG``), and each
-    underscore-prefix of those (``ID_mt.fa`` -> ``ID``): a file name built on an ID."""
-    parts = token.split(".")
-    dotted = {".".join(parts[:i]) for i in range(1, len(parts) + 1)}
-    underscored = set()
-    for name in dotted:
-        pieces = name.split("_")
-        underscored |= {"_".join(pieces[:i]) for i in range(1, len(pieces))}
-    return (dotted | underscored) - {""}
+def _prefixes(name: str) -> set[str]:
+    """``name`` and each prefix of it ending before a ``.`` or ``_`` (``ID.DG.bam`` -> ``ID``,
+    ``ID.DG``; ``ID_mt.fa`` -> ``ID``, ``ID_mt``)."""
+    ends = [i for i, c in enumerate(name) if c in "._"]
+    return {name} | {name[:i] for i in ends}
+
+
+@cache
+def _candidates(token: str) -> frozenset[str]:
+    """The names a token may hold: its prefixes, and those of each piece between ``-``, ``(``
+    and ``)`` (``lib-ID.bam``, ``ID-trimmed.bam``, ``ID(a).bam`` -> ``ID``)."""
+    pieces = {token, *SEPARATORS.split(token)}
+    return frozenset(set().union(*(_prefixes(p) for p in pieces)) - {""})
 
 
 def withdrawn_names_in(text: str, hashes: frozenset[str]) -> set[str]:
