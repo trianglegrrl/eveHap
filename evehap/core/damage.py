@@ -15,6 +15,9 @@ follow it (TASKS.md H6).
 This module:
 1. Estimates damage from a BAM against the rCRS sequence (no MD tag needed)
 2. Decides, per read base, whether it may be a deaminated base (read-level filter)
+3. Decides whether a site's minority base is a damage-type change from its majority
+   (``is_damage_change``): with the filter on, the BAM adapter leaves such bases out of
+   the site's counts at any distance from the read end (TASKS.md I14)
 
 Filtering happens on reads only (TASKS.md A15). The profile-level filters that removed
 every C>T and G>A variant, true ones included, are gone: a consensus call cannot tell
@@ -247,6 +250,20 @@ class DamageFilter:
             if enabled and base == end.alt and from_end < self.end_positions:
                 return True
         return False
+
+    def is_damage_change(self, major: str, base: str, is_reverse: bool) -> bool:
+        """Whether a read's ``base`` where the site's majority is ``major`` (both in stored
+        orientation) is a damage-type change, at any distance from the read end (TASKS.md
+        I14). Double-stranded: C>T or G>A in the read's orientation, which in stored
+        orientation is a T over a C or an A over a G on either strand. Single-stranded: C>T
+        in the read's orientation only, a T over a C on a forward read or an A over a G on
+        a reverse one."""
+        ends = end_substitutions(self.library, is_reverse)
+        enabled = (self.filter_ct_5prime, self.filter_ga_3prime)
+        return any(
+            on and end.ref == major and end.alt == base
+            for on, end in zip(enabled, ends, strict=True)
+        )
 
     def estimate_damage(
         self,

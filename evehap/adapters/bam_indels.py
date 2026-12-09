@@ -139,9 +139,10 @@ Region = Tuple[int, int]
 #: for a deletion; ("+", anchor of its 3'-most placement, the bases inserted there)
 Event = Tuple[str, int, str]
 #: A read's view of a region: (its sequence there, which of its bases pass the base
-#: filters (None: all), its query index at the region's first position, its length;
-#: the last two are 0 unless the read-end or damage filter needs them)
-ReadKey = Tuple[str, Optional[Tuple[bool, ...]], int, int]
+#: filters (None: all), its query index at the region's first position, its length,
+#: whether it is a reverse read; the last three are 0 (False) unless the read-end or
+#: damage filter needs them)
+ReadKey = Tuple[str, Optional[Tuple[bool, ...]], int, int, bool]
 
 
 @dataclass(frozen=True)
@@ -171,7 +172,9 @@ class IndelCounts:
     """Counts of the regions around indels, built by ``count_indel_regions``.
 
     ``counts`` and ``end_distances`` hold, for each 0-based position in a region, reads
-    per allele of ALLELES and the fewest bases to a read end per allele. ``insertions``
+    per allele of ALLELES and the fewest bases to a read end per allele;
+    ``reverse_counts`` the reads of ``counts`` that are reverse reads (counted only with
+    the read-end or damage filter, for ``evehap.adapters.bam._without_damaged_minority``). ``insertions``
     holds, for each 1-based anchor where a read inserts bases, reads by inserted bases
     (``""``: none); ``filtered_anchors`` the anchors where a read's insertion was filtered.
     ``regions`` are the regions counted, 1-based (first, last; one across the origin ends
@@ -184,6 +187,7 @@ class IndelCounts:
     regions: List[Region] = field(default_factory=list)
     counts: Dict[int, List[int]] = field(default_factory=dict)
     end_distances: Dict[int, List[int]] = field(default_factory=dict)
+    reverse_counts: Dict[int, List[int]] = field(default_factory=dict)
     insertions: Dict[int, Counter] = field(default_factory=dict)
     filtered_anchors: Set[int] = field(default_factory=set)
     segments: Counter = field(default_factory=Counter)
@@ -736,12 +740,13 @@ def _read_key(
     sequence = (read.query_sequence or "")[first : last + 1].upper()
     if filters.per_read:
         mask = tuple(_counted(read, q, filters) for q in range(first, last + 1))
-        return sequence, mask, first, len(read.query_sequence or "")
+        return sequence, mask, first, len(read.query_sequence or ""), read.is_reverse
     qualities = read.query_qualities
     passes = qualities is None or min(qualities[first : last + 1]) >= filters.min_base_quality
     if passes and not sequence.strip("ACGT"):
-        return sequence, None, 0, 0
-    return sequence, tuple(_counted(read, q, filters) for q in range(first, last + 1)), 0, 0
+        return sequence, None, 0, 0, False
+    mask = tuple(_counted(read, q, filters) for q in range(first, last + 1))
+    return sequence, mask, 0, 0, False
 
 
 def _region_reads(
@@ -784,6 +789,7 @@ def count_indel_regions(
     result.origin_anchors = _origin_anchors(regions, length)
     for position in unread:
         result.counts[position] = [0] * len(ALLELES)
+        result.reverse_counts[position] = [0] * len(ALLELES)
         result.end_distances[position] = [NO_READ] * len(ALLELES)
     reads = _region_reads(bam, contig, length, regions, filters)
     for region, keys in zip(regions, reads, strict=True):
@@ -807,11 +813,12 @@ def _count_region(
     length = len(rcrs_sequence())
     for position in range(low - 1, high):
         result.counts[position % length] = [0] * len(ALLELES)
+        result.reverse_counts[position % length] = [0] * len(ALLELES)
         result.end_distances[position % length] = [NO_READ] * len(ALLELES)
     if not keys:
         return
     by_sequence: Counter = Counter()
-    for (sequence, _, _, _), n in keys.items():
+    for (sequence, *_), n in keys.items():
         by_sequence[sequence] += n
     major = min(by_sequence, key=lambda s: (-by_sequence[s], s))
     reference = (rcrs_sequence() * 2)[low - 1 : high]
@@ -939,20 +946,23 @@ def _count_bases(
     filters: ReadFilters,
 ) -> None:
     """Add ``n`` reads' bases and deletions in the region."""
-    sequence, mask, first, read_length = key
+    sequence, mask, first, read_length, reverse = key
     for offset, base, index in allele.shown:
         position = (low - 1 + offset) % len(rcrs_sequence())
         query = first + index
         if base == DELETED_BASE:
             if _near_end(query, read_length, filters):
                 continue
-            _add(result, position, DELETION, n, min(query, read_length - query))
+            _add(result, position, DELETION, n, min(query, read_length - query), reverse)
         elif mask is None or mask[index]:
-            _add(result, position, ALLELES.index(base), n, _from_end(query, read_length))
+            _add(result, position, ALLELES.index(base), n, _from_end(query, read_length), reverse)
 
 
-def _add(result: IndelCounts, position: int, allele: int, n: int, from_end: int) -> None:
+def _add(
+    result: IndelCounts, position: int, allele: int, n: int, from_end: int, reverse: bool
+) -> None:
     result.counts[position][allele] += n
+    result.reverse_counts[position][allele] += n * reverse
     distances = result.end_distances[position]
     distances[allele] = min(distances[allele], from_end)
 
@@ -969,7 +979,7 @@ def _insertions(allele: RegionAllele, key: ReadKey, low: int) -> Dict[int, Optio
     """The reads' insertions by their 3'-most anchor: the bases, or None if a base
     filter drops a base the insertion may be written as (``_written_as``), or two
     insertions share the anchor."""
-    sequence, mask, _, _ = key
+    sequence, mask, *_ = key
     inserted: Dict[int, Optional[str]] = {}
     for offset, indices in allele.inserted:
         bases = "".join(sequence[i] for i in indices)

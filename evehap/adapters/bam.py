@@ -350,6 +350,28 @@ def _count_read(
     return masked
 
 
+def _without_damaged_minority(
+    site: Sequence[int], on_reverse: Sequence[int], damage_filter: "DamageFilter"
+) -> Tuple[Tuple[int, ...], int]:
+    """A site's reads per allele with the minority bases that are a damage-type change
+    from its majority left out (``DamageFilter.is_damage_change``, TASKS.md I14), and how
+    many were. ``on_reverse`` counts the site's bases on reverse reads. The majority is the
+    commonest base, ahead of every other allele; a tie, or a deletion ahead, drops
+    nothing."""
+    ranked = sorted(range(len(site)), key=lambda i: site[i], reverse=True)
+    first = ranked[0]
+    if first >= len(BASE_INDEX) or not site[first] or site[ranked[1]] == site[first]:
+        return tuple(site), 0
+    major = "ACGT"[first]
+    kept = list(site)
+    for allele, base in enumerate("ACGT"):
+        reverse = on_reverse[allele]
+        forward = site[allele] - reverse
+        kept[allele] -= forward * damage_filter.is_damage_change(major, base, False)
+        kept[allele] -= reverse * damage_filter.is_damage_change(major, base, True)
+    return tuple(kept), sum(site) - sum(kept)
+
+
 def _refuse_if_not_rcrs(path: str, profile: AlleleProfile, by_length: str = "") -> None:
     """Refuse reads whose called bases differ from rCRS at more than MAX_RCRS_DIFFERENCE
     of MIN_JUDGED_POSITIONS or more positions: they were aligned to another sequence of
@@ -490,19 +512,21 @@ class BAMAdapter(InputAdapter):
             thresholds = Thresholds(self.min_base_quality, self.min_mapping_quality, extra)
             counts: Sequence[Sequence[int]]
             distances: Optional[Sequence[Sequence[int]]]
+            on_reverse: Optional[Sequence[Sequence[int]]] = None
+            masked = 0
             if damage_filter is not None or self.filter_read_ends:
                 counted = self._count_reads(bam, mt_contig, mt_length, thresholds, damage_filter)
-                counts, distances, masked = counted
-                if damage_filter is not None:
-                    profile.metadata[DAMAGE_FILTERED] = True
-                    profile.metadata[DAMAGE_MASKED_BASES] = masked
+                counts, on_reverse, distances, masked = counted
             else:
                 counts, distances = _count_coverage(bam, mt_contig, mt_length, thresholds), None
             consensus = _consensus(counts)
             indels = self._count_indels(
                 bam, mt_contig, mt_length, thresholds, damage_filter, consensus
             )
-            self._add_sites(profile, counts, distances, indels)
+            masked += self._add_sites(profile, counts, distances, indels, on_reverse, damage_filter)
+            if damage_filter is not None:
+                profile.metadata[DAMAGE_FILTERED] = True
+                profile.metadata[DAMAGE_MASKED_BASES] = masked
             by_length = mt_contig if elongation(bam.get_reference_length(mt_contig)) > 0 else ""
             by_length = "" if is_mtdna_name(by_length) else by_length
         _refuse_if_not_rcrs(file_path, profile, by_length)
@@ -515,12 +539,13 @@ class BAMAdapter(InputAdapter):
         length: int,
         thresholds: Thresholds,
         damage_filter: Optional["DamageFilter"],
-    ) -> Tuple[List[List[int]], List[List[int]], int]:
-        """Read by read, for each position the reads per base (A, C, G, T) and the
-        fewest bases to a read end per base (core/backoff.py: damage-like support), and
-        the bases the damage filter masked (TASKS.md A7), with the read-end and damage
-        filters applied."""
-        counts: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
+    ) -> Tuple[List[List[int]], List[List[int]], List[List[int]], int]:
+        """Read by read, for each position the reads per base (A, C, G, T), those of
+        them on reverse reads (``_without_damaged_minority``), the fewest bases to a read
+        end per base (core/backoff.py: damage-like support), and the bases the damage
+        filter masked (TASKS.md A7), with the read-end and damage filters applied."""
+        forward: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
+        reverse: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
         distances: List[List[int]] = [[_NO_READ] * 4 for _ in range(length)]
         read_end = self.read_end_length if self.filter_read_ends else None
         masked = 0
@@ -530,10 +555,15 @@ class BAMAdapter(InputAdapter):
                 or not read.query_sequence
             ):
                 continue
-            masked += _count_read(read, counts, distances, thresholds.base, read_end, damage_filter)
+            strand = reverse if read.is_reverse else forward
+            masked += _count_read(read, strand, distances, thresholds.base, read_end, damage_filter)
             if damage_filter is not None:
                 masked += _masked_insertions(read, damage_filter, thresholds.base, read_end)
-        return counts, distances, masked
+        counts = [
+            [f + r for f, r in zip(*site, strict=True)]
+            for site in zip(forward, reverse, strict=True)
+        ]
+        return counts, reverse, distances, masked
 
     def _count_indels(
         self,
@@ -564,9 +594,12 @@ class BAMAdapter(InputAdapter):
         counts: Iterable[Sequence[int]],
         end_distances: Optional[Sequence[Sequence[int]]],
         indels: IndelCounts,
-    ) -> None:
+        on_reverse: Optional[Sequence[Sequence[int]]] = None,
+        damage_filter: Optional["DamageFilter"] = None,
+    ) -> int:
         """Call each position from its (A, C, G, T) read counts (TASKS.md A19), and the
-        insertions and deletions the reads carry (A21, ``evehap.adapters.bam_indels``).
+        insertions and deletions the reads carry (A21, ``evehap.adapters.bam_indels``);
+        return how many minority bases ``damage_filter`` left out.
 
         Where reads carry an indel, a position's counts are those of the reads spanning
         the indel's region, with deleted reads as a fifth allele (``-``). A position below
@@ -575,11 +608,19 @@ class BAMAdapter(InputAdapter):
         permit) is recorded as heteroplasmic (reported, unobserved), as in VCF input. A
         run of deleted positions is moved to its 3'-most placement, as in FASTA and VCF
         input. ``end_distances`` (per position and base, the fewest bases to a read end)
-        gives a called site its ``read_end_distance``.
+        gives a called site its ``read_end_distance``. With ``damage_filter`` (and
+        ``on_reverse``, the counts on reverse reads), minority bases that are a damage-type
+        change from the site's majority are left out first (``_without_damaged_minority``),
+        in a region's counts as in a single base's.
         """
         observed: Dict[int, AlleleObservation] = {}
+        dropped = 0
         for pos_0based, bases in enumerate(counts):
             site: Sequence[int] = indels.counts.get(pos_0based, (*bases, 0))
+            if damage_filter is not None and on_reverse is not None:
+                reverse = indels.reverse_counts.get(pos_0based, on_reverse[pos_0based])
+                site, left_out = _without_damaged_minority(site, reverse, damage_filter)
+                dropped += left_out
             distances = None
             if end_distances is not None:
                 distances = indels.end_distances.get(pos_0based, end_distances[pos_0based])
@@ -594,6 +635,7 @@ class BAMAdapter(InputAdapter):
                 end_distance = distances[called] if distances is not None else None
                 observed[obs.position] = replace(obs, read_end_distance=end_distance)
         self._add_called(profile, observed, indels)
+        return dropped
 
     def _add_called(
         self,
