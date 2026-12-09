@@ -164,8 +164,8 @@ CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
 
     score (confidence in JSON) is in [0, 1] and is not a probability. It is the
     Kulczynski similarity of the sample to the call, or, for a call backed off to an
-    ancestor, the share of the call's own branch sites seen as expected; below 50%
-    coverage it is scaled down. quality is read from the printed score: high at 0.9
+    ancestor, the share of the call's own observed branch sites seen as expected;
+    below 50% coverage it is scaled down. quality is read from the printed score: high at 0.9
     or more, medium at 0.7 or more, low below. A backed-off call, a root partly
     shown, or a call resting only on hotspot sites scores at most 0.899 and is never
     high. call_status and the path_ and branch_ counts say what the call rests on.
@@ -180,7 +180,8 @@ CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
       0    every input and sample classified (an NA call is classified)
       1    at least one input or sample could not be read or classified, or an
            unexpected error (evehap --debug classify ... prints its traceback)
-      2    usage error
+      2    usage error, among them an input path that does not exist or cannot
+           be read
       3    the tree or the reference cannot be found or read
       130  interrupted
       141  the output pipe was closed early (as by | head)
@@ -252,7 +253,7 @@ def main(debug: bool) -> None:
 @click.option(
     "--reference",
     required=False,
-    help="Reference FASTA in rCRS coordinates; rcrs names the bundled rCRS  " "[default: rcrs]",
+    help="Reference FASTA in rCRS coordinates; rcrs names the bundled rCRS  [default: rcrs]",
 )
 @click.option(
     "--damage-filter",
@@ -287,8 +288,8 @@ def main(debug: bool) -> None:
     type=click.FloatRange(0.5, 1.0, min_open=True),
     default=None,
     help="BAM/CRAM only: share of the reads the commonest base needs for a call. Below "
-    "1.0, one read disagreeing with all the others is also tolerated from 4 reads up; at 1.0 every read must "
-    "agree. A site not called is not scored: it is HETEROPLASMY when 10 or more reads "
+    "1.0, one read disagreeing with all the others is also tolerated from 4 reads up; "
+    "at 1.0 every read must agree. A site not called is not scored: it is HETEROPLASMY when 10 or more reads "
     "deep with 3 or more minor-allele reads, else counted in unresolved_mixed_sites  "
     "[default: 0.9]",
 )
@@ -721,7 +722,8 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
     For an input: its format, size, sample count, and the first sample's coverage,
     depth and variants. For a tree (.xml or .json): its haplogroups, root and polys.
-    Exits 1 if the file cannot be read.
+    Exits 2 if the file does not exist or cannot be opened, 1 if it is not an input
+    or tree file eveHap can read.
     """
     path = Path(input_file)
     unreadable = not_a_file(input_file)
@@ -847,8 +849,9 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
     or C->T (single-stranded), on both strands, against the bundled rCRS, and subtracts
     the rate inside reads (true variants and errors). Also says which library type the
     damage fits, from the substitutions only one type makes, or "cannot tell"; this
-    never changes --library-type. Exits 1 if BAM_FILE cannot be read or is not a
-    regular file, or if nothing could be measured.
+    never changes --library-type. Exits 2 if BAM_FILE does not exist or cannot be
+    opened; 1 if it is not a regular file or not alignments eveHap can read, or if
+    nothing could be measured.
     """
     unreadable = not_a_file(bam_file)
     if unreadable is not None:
@@ -916,7 +919,7 @@ def version() -> None:
     click.echo("  # Using bundled resources (offline-ready):")
     click.echo("  evehap classify sample.bam")
     click.echo("")
-    click.echo("  # Download and use mitoLeaf (6400+ haplogroups):")
+    click.echo("  # Download and use the mitoLeaf tree (6,409 nodes):")
     click.echo("  evehap download --outdir ./evehap_data/")
     click.echo(
         "  evehap classify sample.bam --tree-type mitoleaf "

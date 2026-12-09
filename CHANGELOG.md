@@ -9,10 +9,15 @@ All notable changes to eveHap are written here. The format follows
 
 - `classify --help` and `download --help` print each example on its own line. Click had run
   the tree list and each example together with the next line.
+- `--help` no longer says that a backed-off call is at most medium quality (it can be low),
+  that `evehap damage` reads only BAM (it reads CRAM too), or that `evehap download` fetches
+  the mitoLeaf tree from forensicgenomics.github.io (it comes from the mitoLeaf GitHub
+  repository at a pinned commit). The `damage` and `info` help give their exit codes: 2 for a
+  path that does not exist or cannot be opened, 1 for a file they cannot read.
 - Four error messages say what to do. A file whose format cannot be told names the formats
   read and `--format`. A file given as `--format microarray` that is not one says what was
-  expected. A missing bundled file says to reinstall evehap. A download the server refuses
-  no longer says to check the network connection.
+  expected. A missing bundled file says to reinstall evehap. A download the server answers
+  with an HTTP error gives the code and no longer says to check the network connection.
 
 ## [1.0.0] - 2026-12-09
 
