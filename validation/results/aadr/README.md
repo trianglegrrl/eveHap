@@ -20,6 +20,9 @@ Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
   `v66.p1_1240K.aadr.PUB.anno` (https://dataverse.harvard.edu/api/access/datafile/13994515,
   13,443,726 bytes). Its MD5 `a2db1ac16f0f3558ed66fb251e1d5c7d` matches Dataverse's. Its sha256 is
   `4a8e15d0b8d5a8bd6c929ccab7ff83a17091dc91b5e0d8015d9896dd9a5f7f7a` (`MANIFEST.tsv`).
+  v66.p1 withdrew the 161 present-day genomes of Jacobs et al. 2019 that v62.0 and v66.0 hold:
+  `aadr_select.py` refuses an older annotation and drops a withdrawn individual, and
+  `tests/test_withdrawn_data.py` fails if a tracked file names one (`../../aadr_withdrawn.py`).
 - **Reads.** The AADR genotype files carry no mtDNA, so the reads come from ENA. AADR gives each
   individual's ENA project. ENA's portal API (metadata only) gives each project's runs and
   submitted files.
