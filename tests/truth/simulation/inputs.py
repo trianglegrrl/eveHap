@@ -6,9 +6,9 @@ import dataclasses
 from pathlib import Path
 
 from tests.truth import bam_writer, writers
-from tests.truth.haplotype import Haplotype
+from tests.truth.haplotype import Haplotype, all_haplotypes
 from tests.truth.simulation.grid import bam_cell, input_format
-from tests.truth.simulation.samples import observed_positions, rng_for, sample_haplotype
+from tests.truth.simulation.samples import observed_positions, rng_for, sample_haplotype, sister
 
 #: Depth and read length of the complete BAM cells
 COMPLETE_BAM_DEPTH = 30
@@ -64,6 +64,17 @@ def write_input(
     elif cell.startswith("d_"):
         params = bam_cell(cell)
         seed = rng_for(tree_type, params.seed_cell, node).randrange(1 << 30)
+        if params.minor_fraction:
+            bam_writer.write_mixed_bam(
+                path,
+                hap,
+                all_haplotypes(tree_type)[sister(tree_type, node)],
+                params.minor_fraction,
+                depth=params.depth,
+                read_length=params.read_length,
+                seed=seed,
+            )
+            return path, hap
         bam_writer.write_damaged_bam(
             path,
             hap,
