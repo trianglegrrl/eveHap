@@ -114,7 +114,8 @@ def test_the_whole_suite_runs_in_shards_one_job_each() -> None:
         assert "--durations-path tests/durations.json" in script, name
         assert '-m "' not in script.replace('-m "not integration and not simulation"', ""), name
         needs = workflow["jobs"]["build"]["needs"]
-        assert "suite" in needs and "test" in needs, name
+        assert "suite" in needs, name
+        assert "test" in needs, name
 
 
 def test_every_job_has_a_timeout(workflow: dict[str, Any]) -> None:
@@ -134,7 +135,8 @@ def test_release_builds_the_tag_and_publishes_only_from_a_tag_push() -> None:
     release = _load("release.yml")
     assert release[True]["push"]["tags"] == ["v*"]  # YAML reads the key `on` as True
     publish = release["jobs"]["publish"]
-    assert "refs/tags/v" in publish["if"] and "github.event_name == 'push'" in publish["if"]
+    assert "refs/tags/v" in publish["if"]
+    assert "github.event_name == 'push'" in publish["if"]
     assert "build" in publish["needs"]
 
 
@@ -147,7 +149,8 @@ def test_release_publishes_by_trusted_publishing_with_no_token() -> None:
         if name != "publish":
             assert "id-token" not in job.get("permissions", {}), name
     text = (WORKFLOWS / "release.yml").read_text()
-    assert "PYPI_API_TOKEN" not in text and "password:" not in text
+    assert "PYPI_API_TOKEN" not in text
+    assert "password:" not in text
 
 
 def test_release_checks_the_tag_against_the_wheel_the_package_and_the_citation() -> None:
@@ -157,12 +160,50 @@ def test_release_checks_the_tag_against_the_wheel_the_package_and_the_citation()
     assert "exit 1" in script
 
 
-def test_release_smoke_test_runs_the_wheel_not_the_checkout() -> None:
-    script = _release_step("build", "The installed wheel classifies")["run"]
-    assert "python -I" in script  # the current directory (the checkout) is off the import path
-    assert "classify" in script and "chmod -R a-w" in script
-    # the TSV columns have moved before; the smoke test reads them by name
-    assert "cut -f" not in script
+#: What a run of tests/installed needs: the wheel's own venv, its package read-only,
+#: the test file copied out of the checkout, and pytest rooted there with no config
+INSTALLED_RUN = (
+    "chmod -R a-w",
+    "cp tests/installed/test_installed.py",
+    "ERR1341839.chrM.bam.bai",
+    '--rootdir "$dir" -c /dev/null "$dir"',
+)
+
+
+def _assert_runs_tests_installed(script: str) -> None:
+    for part in INSTALLED_RUN:
+        assert part in script, part
+    # pytest at the version .github/tool-versions.txt pins
+    assert re.search(
+        r"pip\"? install -q -c \.github/tool-versions\.txt \\?\s*\S*dist/\*\.whl pytest", script
+    )
+    # python -I: neither the current directory nor PYTHONPATH is on the import path
+    assert re.search(r'python"? -I -m pytest', script)
+    assert re.search(r"cd \"\$dir\"\n", script)  # outside the checkout before pytest starts
+
+
+def test_ci_tests_the_installed_wheel_from_outside_the_checkout() -> None:
+    """TASKS.md K3: a job builds the wheel, installs it in a new venv, makes it read-only
+    and runs tests/installed from a directory outside the checkout; the build waits on it."""
+    workflow = _load("ci.yml")
+    script = _script(workflow["jobs"]["installed"])
+    # the sdist, then the wheel from it, as release.yml builds them
+    assert re.search(r"python -m build --outdir", script)
+    assert "-m venv" in script
+    assert "pip install -e" not in script
+    _assert_runs_tests_installed(script)
+    assert "installed" in workflow["jobs"]["build"]["needs"]
+
+
+def test_release_tests_the_installed_wheel_from_outside_the_checkout() -> None:
+    script = _release_step("build", "The installed wheel passes tests/installed")["run"]
+    _assert_runs_tests_installed(script)
+
+
+def test_the_normal_run_leaves_tests_installed_out() -> None:
+    """tests/installed imports eveHap from site-packages; from the checkout it would fail."""
+    ini = (WORKFLOWS.parent.parent / "pytest.ini").read_text(encoding="utf-8")
+    assert "--ignore=tests/installed" in ini
 
 
 def test_release_refuses_a_tag_that_is_not_on_main(tmp_path: Path) -> None:
@@ -201,7 +242,8 @@ def test_release_refuses_a_tag_that_is_not_on_main(tmp_path: Path) -> None:
 
     assert run(main).returncode == 0
     refused = run(side)
-    assert refused.returncode == 1 and "is not on main" in refused.stdout
+    assert refused.returncode == 1
+    assert "is not on main" in refused.stdout
 
 
 def test_release_compares_citation_with_the_version_on_every_run(tmp_path: Path) -> None:
@@ -220,4 +262,10 @@ def test_release_compares_citation_with_the_version_on_every_run(tmp_path: Path)
 
     assert run("1.0.0.dev0", "1.0.0.dev0").returncode == 0
     stale = run("1.0.0", "1.0.0.dev0")
-    assert stale.returncode == 1 and "CITATION.cff says" in stale.stdout
+    assert stale.returncode == 1
+    assert "CITATION.cff says" in stale.stdout
+
+
+def test_the_pytest_that_runs_tests_installed_is_pinned() -> None:
+    pins = (WORKFLOWS.parent / "tool-versions.txt").read_text(encoding="utf-8")
+    assert re.search(r"^pytest==\d+\.\d+\.\d+$", pins, re.MULTILINE)

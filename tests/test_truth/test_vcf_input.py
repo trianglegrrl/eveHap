@@ -142,7 +142,8 @@ def test_mtdna_contig_of_another_length_is_an_error(tmp_path, length):
     assert run.exit_code != 0
     assert [row.status for row in run.rows] == ["error"]  # its row says why (B6)
     assert str(length) in run.stderr
-    assert "NC_001807" in run.stderr and "rCRS" in run.stderr
+    assert "NC_001807" in run.stderr
+    assert "rCRS" in run.stderr
 
 
 @pytest.mark.parametrize("name", ["s.vcf", "s.vcf.gz"])
@@ -163,7 +164,8 @@ def test_declared_contigs_without_mtdna_and_no_records_is_an_error(tmp_path):
 def test_csi_index_is_used(tmp_path):
     path = write_vcf(tmp_path / "s.vcf.gz", ("s",), _records())
     pysam.tabix_index(str(path), preset="vcf", force=True, keep_original=True, csi=True)
-    assert Path(f"{path}.csi").exists() and not Path(f"{path}.tbi").exists()
+    assert Path(f"{path}.csi").exists()
+    assert not Path(f"{path}.tbi").exists()
     run = classify([path], "rcrs")
     assert run.exit_code == 0, run.stderr
     assert run.rows[0].haplogroup == TRUTH

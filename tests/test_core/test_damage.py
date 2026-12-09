@@ -1,10 +1,14 @@
 """Tests for evehap.core.damage module."""
 
+import math
 from pathlib import Path
 
+import pysam
 import pytest
 
 from evehap.core.damage import BaseCount, DamageFilter, DamageStats
+from tests.truth.bam_writer import write_damaged_bam
+from tests.truth.haplotype import all_haplotypes
 
 
 class TestDamageStats:
@@ -103,42 +107,30 @@ class TestDamageFilter:
 
 
 class TestDamageFilterEstimate:
-    """Tests for damage rate estimation."""
+    """Tests for damage rate estimation, on a synthetic BAM with no damage."""
 
-    @pytest.fixture
-    def hgdp_bam_dir(self, mtdna_poc_data_dir: Path) -> Path:
-        """Return HGDP BAM directory."""
-        return mtdna_poc_data_dir / "hgdp" / "bams"
-
-    @pytest.fixture
-    def sample_bam(self, hgdp_bam_dir: Path) -> Path:
-        """Return a sample BAM file."""
-        if not hgdp_bam_dir.exists():
-            pytest.skip("HGDP BAM directory not available")
-
-        bams = list(hgdp_bam_dir.glob("*.bam"))
-        if not bams:
-            pytest.skip("No BAM files found")
-
-        return bams[0]
+    @pytest.fixture(scope="class")
+    def sample_bam(self, tmp_path_factory: pytest.TempPathFactory) -> Path:
+        """Reads copied from H2a2a1 (rCRS) at depth 2 with no deamination: a modern sample."""
+        hap = all_haplotypes("rcrs")["H2a2a1"]
+        return write_damaged_bam(
+            tmp_path_factory.mktemp("damage") / "modern.bam", hap, 2.0, rates=()
+        )
 
     def test_estimate_damage_modern(self, sample_bam: Path) -> None:
-        """Test damage estimation on modern DNA sample."""
-        df = DamageFilter()
-
-        stats = df.estimate_damage(str(sample_bam))
-
-        assert isinstance(stats, DamageStats)
-        # Modern samples should have low damage rates
-        assert stats.ct_5prime_rate < 0.05
-        assert stats.ga_3prime_rate < 0.05
+        """Reads with no deamination show no C>T or G>A at their ends."""
+        stats = DamageFilter().estimate_damage(str(sample_bam))
+        assert stats.ct_5prime_rate == 0.0
+        assert stats.ga_3prime_rate == 0.0
+        assert stats.is_ancient is False
 
     def test_estimate_damage_sample_size(self, sample_bam: Path) -> None:
-        """Test that damage estimation samples reads."""
-        df = DamageFilter()
-
-        stats = df.estimate_damage(str(sample_bam), max_reads=1000)
-
-        # Should have analyzed some reads
-        assert stats.total_reads > 0
-        assert stats.total_reads <= 1000
+        """Without a cap every read is analysed; max_reads=100 takes every k-th read, k the
+        smallest step that keeps to 100, so the reads are spread over the contig."""
+        with pysam.AlignmentFile(str(sample_bam)) as bam:
+            mapped = bam.mapped
+        step = math.ceil(mapped / 100)
+        assert step > 1
+        assert DamageFilter().estimate_damage(str(sample_bam)).total_reads == mapped
+        capped = DamageFilter().estimate_damage(str(sample_bam), max_reads=100)
+        assert capped.total_reads == len(range(0, mapped, step))

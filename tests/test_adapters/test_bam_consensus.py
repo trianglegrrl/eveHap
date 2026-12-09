@@ -84,7 +84,8 @@ def test_a_mixed_site_in_the_reads_is_heteroplasmy_not_an_ambiguous_base(tmp_pat
     result = CliRunner().invoke(main, ["classify", str(path), "--output-format", "json", "-q"])
     assert result.exit_code == 0, result.output
     warnings = json.loads(result.stdout)[0]["warnings"]
-    assert "HETEROPLASMY" in warnings and "AMBIGUOUS_BASE" not in warnings
+    assert "HETEROPLASMY" in warnings
+    assert "AMBIGUOUS_BASE" not in warnings
 
 
 def test_clear_majority_is_called(tmp_path: Path) -> None:
@@ -129,7 +130,8 @@ def test_fraction_one_means_every_read_agrees(tmp_path: Path, bases: str) -> Non
     3:1 were called A)."""
     strict = BAMAdapter(min_major_fraction=1.0)
     profile = strict.extract_profile(_bam(tmp_path / "s.bam", bases))
-    assert profile.get_allele(SITE) is None and SITE in profile.heteroplasmic_sites
+    assert profile.get_allele(SITE) is None
+    assert SITE in profile.heteroplasmic_sites
     assert strict.extract_profile(_bam(tmp_path / "u.bam", "A" * 10)).get_allele(SITE) == "A"
 
 
@@ -143,7 +145,8 @@ def test_the_allowance_applies_below_one(tmp_path: Path) -> None:
 def test_help_states_the_rule_at_one() -> None:
     result = CliRunner().invoke(main, ["classify", "--help"], terminal_width=200)
     text = " ".join(result.output.split()).lower()
-    assert "below 1.0" in text and "1.0 every read must agree" in text
+    assert "below 1.0" in text
+    assert "1.0 every read must agree" in text
 
 
 def test_fraction_threshold_is_configurable(tmp_path: Path) -> None:
@@ -155,7 +158,8 @@ def test_depth_floor(tmp_path: Path) -> None:
     bam = _bam(tmp_path / "one.bam", "A")
     assert BAMAdapter().extract_profile(bam).get_allele(SITE) == "A"
     profile = BAMAdapter(min_depth=2).extract_profile(bam)
-    assert profile.get_allele(SITE) is None and not profile.covered_positions
+    assert profile.get_allele(SITE) is None
+    assert not profile.covered_positions
 
 
 def test_the_rule_is_the_same_with_the_damage_filter(tmp_path: Path) -> None:
@@ -164,7 +168,8 @@ def test_the_rule_is_the_same_with_the_damage_filter(tmp_path: Path) -> None:
 
     bam = _bam(tmp_path / "mixed.bam", "AAG")
     profile = BAMAdapter().extract_profile(bam, damage_filter=DamageFilter())
-    assert profile.get_allele(SITE) is None and SITE in profile.heteroplasmic_sites
+    assert profile.get_allele(SITE) is None
+    assert SITE in profile.heteroplasmic_sites
 
 
 @pytest.mark.parametrize("option", [("--min-depth", "4"), ("--min-major-fraction", "0.6")])
@@ -181,4 +186,6 @@ def test_cli_options_are_refused_without_reads(tmp_path: Path) -> None:
     vcf = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", all_haplotypes("rcrs")["H2a2a1"])
     args = ["classify", str(vcf), "--tree-type", "rcrs", "-q", "--min-depth", "2"]
     result = CliRunner().invoke(main, args)
-    assert result.exit_code == 2 and "--min-depth" in result.output and "BAM" in result.output
+    assert result.exit_code == 2
+    assert "--min-depth" in result.output
+    assert "BAM" in result.output

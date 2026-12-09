@@ -135,8 +135,10 @@ class TestJson:
         assert report["library_fit"]["verdict"] == SINGLE_STRANDED
         signals = report["library_fit"]["signals"]
         assert signals[SINGLE_STRANDED]["terminal"]["total"] >= MIN_FIT_BASES
-        assert signals[SINGLE_STRANDED]["present"] and not signals[SINGLE_STRANDED]["absent"]
-        assert signals[DOUBLE_STRANDED]["absent"] and not signals[DOUBLE_STRANDED]["present"]
+        assert signals[SINGLE_STRANDED]["present"]
+        assert not signals[SINGLE_STRANDED]["absent"]
+        assert signals[DOUBLE_STRANDED]["absent"]
+        assert not signals[DOUBLE_STRANDED]["present"]
         assert report["verdict"] == report["models"][DOUBLE_STRANDED]["verdict"]
         assert report["suggested_options"] == [
             "--damage-filter",

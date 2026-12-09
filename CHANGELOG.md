@@ -30,6 +30,9 @@ All notable changes to eveHap are written here. The format follows
   written against, in place of inferring it. It is recorded in the row's provenance options. A
   stated root is refused when the tree's substitutions clearly point to the other one. The
   validation runner and `validation.rescore` take `--root` too.
+- A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, or any
+  name, told by its content) is read as the plain file is: the same calls, rows, warnings and sample ids.
+  A truncated or damaged one gets a failed row saying so and how to check it.
 
 ### Changed
 
@@ -69,6 +72,8 @@ All notable changes to eveHap are written here. The format follows
   Trees that loaded before may now need `--root`: most exported subtrees and small hand-written
   trees. In the Python API, `Phylotree.load` raises `RootNotInferredError` for them; pass
   `root_sequence=rcrs_sequence()` (or `rsrs_root_sequence()`, both from `evehap.core.roots`).
+- A FASTA that starts with a UTF-8 byte order mark (as some Windows editors save one) is read. Its
+  first header was not seen, so the file had no samples.
 - `evehap classify` counted one haplogroup too many on stderr (`tree-rcrs.xml (6381 haplogroups`): the
   loader's added top node. It now gives the file's count, as `evehap info` does (6,380).
 - `classify --help` and `download --help` print each example on its own line. Click had run

@@ -31,7 +31,8 @@ H1 = haplotype("rcrs", "H1")
 def _clean(result: Result) -> str:
     """Everything the command printed, checked to hold no ESC or BEL."""
     printed = result.output + result.stderr
-    assert "\x1b" not in printed and "\x07" not in printed, printed
+    assert "\x1b" not in printed, printed
+    assert "\x07" not in printed, printed
     return printed
 
 
@@ -163,7 +164,8 @@ def test_text_output_writes_out_haplogroup_names() -> None:
         backed_off_to=f"H{OSC}",
     )
     text = format_output([row], "text")
-    assert "\x1b" not in text and "\x07" not in text
+    assert "\x1b" not in text
+    assert "\x07" not in text
     assert f"Haplogroup: H{WRITTEN_OUT}" in text
     assert f"Backed off from: H1{WRITTEN_OUT}" in text
 
@@ -172,7 +174,8 @@ def test_download_writes_out_an_unknown_resource_and_the_outdir(tmp_path: Path) 
     result = _run("download", "--outdir", str(tmp_path / f"d{OSC}"), "--resource", f"r{OSC}")
     assert result.exit_code == 1
     printed = _clean(result)
-    assert f"r{WRITTEN_OUT}" in printed and f"d{WRITTEN_OUT}" in printed
+    assert f"r{WRITTEN_OUT}" in printed
+    assert f"d{WRITTEN_OUT}" in printed
 
 
 def test_download_writes_out_the_outdir_of_files_in_place(tmp_path: Path) -> None:

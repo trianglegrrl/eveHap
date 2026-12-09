@@ -96,7 +96,8 @@ def test_a_sample_showing_only_the_root_states_is_not_the_root(tree_type):
     at its kept sites, but L0 only at 263G, which a third of L0's descendants carry
     again: nothing shows the sample is not on L0."""
     result = _classifier(tree_type).classify(_observed(_rsrs_states()))
-    assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
+    assert result.haplogroup == "NA"
+    assert result.backed_off_to == ROOTS[tree_type]
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
@@ -160,7 +161,8 @@ def test_two_kept_sites_per_child_branch_confirm_the_root(tree_type, shown):
     if shown == 2:
         assert result.haplogroup == ROOTS[tree_type]
     else:
-        assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
+        assert result.haplogroup == "NA"
+        assert result.backed_off_to == ROOTS[tree_type]
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
@@ -170,7 +172,8 @@ def test_sites_the_descendants_revert_do_not_confirm_the_root(tree_type):
     masked except 182 was the root, "high"); L0 at all its kept sites."""
     per_child = {"L0": KEPT_POSITIONS["L0"], "L1'2'3'4'5'6": {146, 182, 11914}}
     result = _classifier(tree_type).classify(_observed(_root_side(tree_type, per_child)))
-    assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
+    assert result.haplogroup == "NA"
+    assert result.backed_off_to == ROOTS[tree_type]
 
 
 #: A random probe (seed 7): 60 random tree positions of D1g4, in D1g4's
@@ -247,7 +250,8 @@ def test_a_sequence_further_from_the_root_than_any_branch_is_not_the_root(tree_t
     """More differences than the longest branch of the tree changes: an outgroup-like
     sequence, NA with a warning that says so (it was the root, "medium" or "low")."""
     result = _classifier(tree_type).classify(_rsrs_with_changes(tree_type, count))
-    assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
+    assert result.haplogroup == "NA"
+    assert result.backed_off_to == ROOTS[tree_type]
     assert ROOT_TOO_DISTANT in result.warnings
     assert "NO_SUPPORTED_NODE" not in result.warnings
 
@@ -280,7 +284,8 @@ def test_the_difference_limit_scales_with_the_share_shown(tree_type, count):
     profile = _rsrs_half_shown(tree_type, count)
     assert 0.5 <= profile.coverage_fraction() < 0.51
     result = _classifier(tree_type).classify(profile)
-    assert (result.haplogroup, result.backed_off_to) == ("NA", ROOTS[tree_type])
+    assert result.haplogroup == "NA"
+    assert result.backed_off_to == ROOTS[tree_type]
     assert ROOT_TOO_DISTANT in result.warnings
 
 
@@ -321,7 +326,8 @@ def test_a_full_sequence_at_the_limit_is_the_root(tree_type):
 def test_the_full_rsrs_is_the_root_with_high_quality(tree_type):
     rsrs = all_haplotypes(tree_type)[ROOTS[tree_type]].sequence()
     result = _classifier(tree_type).classify(_full(rsrs))
-    assert (result.haplogroup, result.quality) == (ROOTS[tree_type], "high")
+    assert result.haplogroup == ROOTS[tree_type]
+    assert result.quality == "high"
     assert ROOT_PARTLY_SHOWN not in result.warnings
 
 

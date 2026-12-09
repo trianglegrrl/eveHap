@@ -43,7 +43,8 @@ def _hsd(tmp_path: Path, coverage: str, *polys: str):
 
 
 def test_the_reference_allows_it() -> None:
-    assert R[LAST - 1] == R[0] == "G" and R[1] == "A"
+    assert R[LAST - 1] == R[0] == "G"
+    assert R[1] == "A"
 
 
 def test_placement_wraps_past_16569() -> None:

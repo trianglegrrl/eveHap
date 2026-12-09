@@ -74,7 +74,8 @@ def test_the_finished_rows_are_written_as_tsv_and_text(
     tsv = _run(paths, "--output-format", "tsv")
     assert tsv.exit_code == EXIT_INTERRUPTED
     lines = tsv.stdout.splitlines()
-    assert lines[0].startswith("input\tsample_id\t") and len(lines) == 2
+    assert lines[0].startswith("input\tsample_id\t")
+    assert len(lines) == 2
     assert lines[1].split("\t")[1:3] == ["s0", "H1"]
     _interrupt_on_call(monkeypatch, 2)
     text = _run(paths, "--output-format", "text")
@@ -149,4 +150,5 @@ def test_ctrl_c_in_info_and_damage_exits_130(
     monkeypatch.setattr(where, _interrupt)
     result = CliRunner().invoke(main, [command, str(BAM)])
     assert result.exit_code == EXIT_INTERRUPTED, result.output
-    assert "Interrupted" in result.stderr and "Aborted" not in result.stderr
+    assert "Interrupted" in result.stderr
+    assert "Aborted" not in result.stderr

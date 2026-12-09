@@ -67,7 +67,8 @@ def test_text_rows_name_the_input(in_tmp: Path) -> None:
 
 def test_a_whole_file_failure_names_its_path_once(in_tmp: Path) -> None:
     (row,) = json.loads(_run("junk.vcf").stdout)
-    assert row["sample_id"] is None and row["input"] == "junk.vcf"
+    assert row["sample_id"] is None
+    assert row["input"] == "junk.vcf"
     assert row["error"].count("junk.vcf") == 1
 
 
@@ -105,5 +106,6 @@ def test_a_tree_with_an_unverified_root_does_not_exit_3(in_tmp: Path) -> None:
     result = _run("two.hsd", "--tree", str(tree), "--root", "rcrs")
     assert result.exit_code == 0, result.stderr
     # The CLI reports a tree warning as one plain line on stderr (TASKS.md B19)
-    assert f"Warning: {tree}:" in result.stderr and "cannot be verified" in result.stderr
+    assert f"Warning: {tree}:" in result.stderr
+    assert "cannot be verified" in result.stderr
     assert [r["status"] for r in json.loads(result.stdout)] == ["ok", "ok"]

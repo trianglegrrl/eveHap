@@ -240,7 +240,7 @@ def main(debug: bool) -> None:
     default="auto",
     type=click.Choice(FORMAT_CHOICES),
     help="Input format. auto goes by the extension, and reads a .txt, .csv or unknown "
-    "file to tell its format  [default: auto]",
+    "file to tell its format. A FASTA may be compressed with gzip or bgzip  [default: auto]",
 )
 @click.option(
     "--output",

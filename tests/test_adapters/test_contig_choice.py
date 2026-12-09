@@ -175,5 +175,6 @@ def test_an_unindexed_file_with_both_contigs_is_refused_until_indexed(
     message = str(refused.value)
     assert message.startswith(f"{bam}: ")
     first = message.removeprefix(f"{bam}: ").split(". ")[0]
-    assert NO_INDEX in first and "samtools index" in first
+    assert NO_INDEX in first
+    assert "samtools index" in first
     assert "holds reads" not in message

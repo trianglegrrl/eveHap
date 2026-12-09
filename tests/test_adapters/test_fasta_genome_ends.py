@@ -76,7 +76,8 @@ def test_every_rotation_near_the_origin_is_cut_like_any_other(case: str) -> None
     far = place(_rotated(genome, 8000), REF)
     for shift in SHIFTS:
         near = place(_rotated(genome, shift), REF)
-        assert (near.sequence, near.rotation) == (far.sequence, far.rotation), shift
+        assert near.sequence == far.sequence, shift
+        assert near.rotation == far.rotation, shift
 
 
 @pytest.mark.parametrize("case", list(JUNCTION_CASES))

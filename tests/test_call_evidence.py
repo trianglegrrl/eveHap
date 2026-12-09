@@ -57,7 +57,9 @@ def _consistent(row: dict) -> None:
 def test_a_full_sequence_call_is_called_with_its_whole_path_seen(tmp_path: Path) -> None:
     fasta = write_fasta(tmp_path / "j.fasta", [("s", haplotype("rcrs", "J1c2f").sequence())])
     row = _json(fasta)
-    assert (row["haplogroup"], row["call_status"], row["tied_nodes"]) == ("J1c2f", CALL_CALLED, 1)
+    assert row["haplogroup"] == "J1c2f"
+    assert row["call_status"] == CALL_CALLED
+    assert row["tied_nodes"] == 1
     _consistent(row)
     assert row["path_conflicting"] == 0
     assert row["path_observed"] == row["path_sites"] > 20
@@ -75,7 +77,8 @@ def test_a_backed_off_call_is_resolved_to_an_ancestor() -> None:
 
 def test_a_no_call_has_the_same_fields_empty() -> None:
     row = _json(NA_BAM)
-    assert (row["haplogroup"], row["call_status"]) == ("NA", CALL_NO_CALL)
+    assert row["haplogroup"] == "NA"
+    assert row["call_status"] == CALL_NO_CALL
     assert all(row[name] is None for name in EVIDENCE_FIELDS if name != "tied_nodes")
     tsv = _tsv(NA_BAM)
     assert tsv["call_status"] == CALL_NO_CALL

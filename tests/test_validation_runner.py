@@ -133,7 +133,8 @@ def test_the_results_record_what_was_run(hsd: Path, expected: Path, tmp_path: Pa
     assert run["arguments"] == [*args, "-o", str(output), "--tree-type", "rsrs"]
     [command] = run["commands"]
     assert command[1:3] == ["classify", str(hsd)]
-    assert "--tree-type" in command and "rsrs" in command
+    assert "--tree-type" in command
+    assert "rsrs" in command
 
 
 def test_inputs_are_shared_among_workers(tmp_path: Path, expected: Path) -> None:
@@ -196,7 +197,8 @@ def test_a_row_that_failed_is_no_call(tmp_path: Path, expected: Path) -> None:
         output,
     )
     [sample] = [s for s in results["samples"] if s["sample_id"] == "Africa01"]
-    assert (sample["status"], sample["outcome"]) == ("error", "no_call")
+    assert sample["status"] == "error"
+    assert sample["outcome"] == "no_call"
     assert sample["error"]
 
 
@@ -221,7 +223,8 @@ def test_a_call_above_the_expected_node_on_the_rcrs_spine_is_an_ancestor(
     output = tmp_path / "results.json"
     args = [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
     [sample] = _run(args, output)["samples"]
-    assert (sample["haplogroup"], sample["outcome"]) == ("R0", "ancestor")
+    assert sample["haplogroup"] == "R0"
+    assert sample["outcome"] == "ancestor"
 
 
 def test_a_sample_in_two_rows_is_refused(hsd: Path, expected: Path, tmp_path: Path) -> None:

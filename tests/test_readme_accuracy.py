@@ -202,7 +202,8 @@ def test_the_real_data_table_has_a_row_for_every_results_file() -> None:
     committed = {str(path.relative_to(RESULTS)) for path in RESULTS.glob("*/*.json")}
     assert files == committed - set(LEFT_OUT)
     for name, reason in LEFT_OUT.items():
-        assert name in REAL_DATA and reason in REAL_DATA, name
+        assert name in REAL_DATA, name
+        assert reason in REAL_DATA, name
 
 
 @pytest.mark.parametrize("row", _real_data_rows(), ids=lambda row: row[-1].strip("`"))

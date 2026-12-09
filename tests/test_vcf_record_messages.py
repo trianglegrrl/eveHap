@@ -93,7 +93,8 @@ def test_a_record_with_too_few_sample_columns_is_named(
     assert error.startswith(f"{path}: ")
     assert "line 6 (chrM:263)" in error
     assert "1 sample column where the header declares 5" in error
-    assert "[E::" not in htslib and "[W::" not in htslib
+    assert "[E::" not in htslib
+    assert "[W::" not in htslib
 
 
 @pytest.mark.parametrize(
@@ -153,7 +154,8 @@ def test_an_indexed_file_names_the_mtdna_record_not_an_earlier_unread_one(
     assert result.exit_code == 1
     error = rows[0]["error"]
     assert "line 8 (chrM:263): 1 sample column where the header declares 5" in error
-    assert "vcf_parse" not in error and "chr1" not in error
+    assert "vcf_parse" not in error
+    assert "chr1" not in error
     assert "[E::" not in htslib
 
 
@@ -278,7 +280,8 @@ def test_a_file_system_error_while_reading_is_raised_as_it_is(tmp_path: Path) ->
     with pytest.raises(OSError) as raised:
         with _open_vcf(path):
             raise OSError(errno.EIO, "Input/output error")
-    assert raised.type is OSError and raised.value.errno == errno.EIO
+    assert raised.type is OSError
+    assert raised.value.errno == errno.EIO
 
 
 def test_a_sample_named_twice_in_a_gzipped_vcf_is_named(tmp_path: Path) -> None:

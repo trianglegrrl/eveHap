@@ -70,9 +70,8 @@ def test_one_state_below_an_unobserved_parent_branch_does_not_place_a_bam_sample
     result = _classifier(tree_type).classify(_profile(tree_type, OWN))
     assert result.haplogroup != "G1a1b"
     assert result.backed_off_from == "G1a1b"
-    assert result.haplogroup == "NA" or (
-        result.haplogroup in load_tree(tree_type).phylogenetic_ancestors_or_self("G1a1b")
-    )
+    lineage = {"NA", *load_tree(tree_type).phylogenetic_ancestors_or_self("G1a1b")}
+    assert result.haplogroup in lineage
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
@@ -102,6 +101,7 @@ def test_a_parent_with_an_empty_branch_is_looked_through(tree_type):
     not enough, and the call is U5a2; with 9548 shown it is U5a2b1a."""
     classifier = _classifier(tree_type)
     hidden = classifier.classify(_whole(tree_type, "U5a2b1a", {9548: "N"}, "BAM"))
-    assert (hidden.haplogroup, hidden.backed_off_from) == ("U5a2", "U5a2b1a")
+    assert hidden.haplogroup == "U5a2"
+    assert hidden.backed_off_from == "U5a2b1a"
     shown = classifier.classify(_whole(tree_type, "U5a2b1a", {}, "BAM"))
     assert shown.haplogroup == "U5a2b1a"

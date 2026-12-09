@@ -66,7 +66,9 @@ def test_a_control_character_in_a_path_is_written_out(tmp_path: Path, fmt: str) 
         tree="t\x1b]0;title\x07.json",
     )
     text = format_output([row], fmt)
-    assert "\x1b" not in text and "\x07" not in text and "\x7f" not in text
+    assert "\x1b" not in text
+    assert "\x07" not in text
+    assert "\x7f" not in text
     assert "esc\\x1b[31mred\\x07\\x7f.bam" in text
     assert "t\\x1b]0;title\\x07.json" in text
     assert "s\\x1b[31m" in text
