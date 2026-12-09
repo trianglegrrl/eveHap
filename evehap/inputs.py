@@ -109,6 +109,12 @@ SAM_REFUSAL = (
     "indexed BAM: samtools sort -o reads.bam reads.sam && samtools index reads.bam"
 )
 
+#: Why a file whose format cannot be told is not read
+UNKNOWN_FORMAT = (
+    "cannot tell its format: not BAM/CRAM, VCF, FASTA, HSD or a genotyping array export; "
+    "give --format if it is one of them"
+)
+
 #: What ``fit_library`` raises for a file it cannot fit: missing or unreadable (OSError,
 #: pysam's included), not alignments, no rCRS contig or not decodable (InputError)
 FIT_ERRORS = (OSError, InputError)
@@ -202,7 +208,7 @@ def _file_rows(
     try:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt == UNKNOWN:
-            yield _failed("", f"Cannot detect format for {input_file}")
+            yield _failed("", f"{input_file}: {UNKNOWN_FORMAT}")
             return
         adapter = get_adapter(fmt, *adapter_args)
         for note in adapter.file_notes(input_file):  # under -q too: no row records it

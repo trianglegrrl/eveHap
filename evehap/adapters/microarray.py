@@ -181,7 +181,10 @@ class MicroarrayAdapter(InputAdapter):
         if detected == "auto":
             detected = self._detect_format(file_path) or ""
             if not detected:
-                raise InputError(f"Cannot detect format of: {file_path}")
+                raise InputError(
+                    f"{file_path}: not a 23andMe or AncestryDNA export: no header names "
+                    "either, and the first row is not rsid, chromosome, position and genotype"
+                )
         if detected not in ("23andme", "ancestry"):
             raise InputError(f"Unknown format: {detected}")
 

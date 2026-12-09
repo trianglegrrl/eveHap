@@ -77,7 +77,38 @@ def test_an_unknown_format_is_reported_on_stderr(tmp_path: Path) -> None:
     path.write_text("anything\n")
     result = _run(str(path), "--tree-type", "rcrs")
     assert result.exit_code == 1
-    assert f"  Error: Cannot detect format for {path}" in result.stderr.splitlines()
+    expected = (
+        f"  Error: {path}: cannot tell its format: not BAM/CRAM, VCF, FASTA, HSD or a "
+        "genotyping array export; give --format if it is one of them"
+    )
+    assert expected in result.stderr.splitlines()
+
+
+def test_a_file_given_as_microarray_that_is_not_one_says_what_was_expected(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "sample.txt"
+    path.write_text("anything\n")
+    result = _run(str(path), "--format", "microarray")
+    expected = (
+        f"  Error: {path}: not a 23andMe or AncestryDNA export: no header names either, "
+        "and the first row is not rsid, chromosome, position and genotype"
+    )
+    assert expected in result.stderr.splitlines()
+
+
+@pytest.mark.parametrize("bundled", ["tree", "reference"])
+def test_a_missing_bundled_file_says_to_reinstall(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bundled: str
+) -> None:
+    from evehap import cli
+
+    monkeypatch.setitem(cli.TREE_TYPES["rcrs"], bundled, tmp_path / "gone")
+    if bundled == "reference":
+        monkeypatch.setattr(cli, "BUNDLED_REFERENCE", tmp_path / "gone")
+    result = _run(str(_hsd(tmp_path)))
+    assert result.exit_code == 3
+    assert "The installation is incomplete: reinstall evehap." in result.stderr.splitlines()
 
 
 def test_the_output_file_is_named_on_stderr(tmp_path: Path) -> None:

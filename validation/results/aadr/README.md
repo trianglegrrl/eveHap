@@ -44,11 +44,12 @@ Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
    - The BAM header was read remotely.
    - The contig named MT, chrM, chrMT, M, NC_012920.1 or rCRS with length 16,569 was sliced
      through the `.bai`, with no whole-BAM download.
-   - 199 were tried: 100 sliced; 66 slices, 29 `.bai` downloads and 5 headers failed. Almost all
+   - 200 were tried: 100 sliced; 66 slices, 29 `.bai` downloads and 5 headers failed. Almost all
      failures were ENA refusing connections (`Connection refused`, `retrieval of region #0
      failed`), so they bear no relation to the data.
    - The 100 are from 36 projects: 26 ds.half, 26 ds.minus, 26 ss and 22 other.
-   - Transfer was about 0.55 GB: 69 MB of slices and 478 MB of `.bai` files. The cap was 100 GB.
+   - Transfer was about 0.87 GB: 69 MB of slices and 799 MB of `.bai` files, 321 MB of them
+     for the 66 slices that failed. The cap was 100 GB.
 4. **Expected file (`expected.tsv`).** Each individual's AADR haplogroup and library type.
    eveHap names a BAM by its read groups' sample (`SM`) when they name exactly one, and by
    the file name otherwise. For 27 of the 100 that name is not the AADR Individual ID (e.g.
@@ -104,9 +105,8 @@ Files:
     haplogroup for such an individual may come from other data.
 - **The damage filter changes little here.** One more exact call each for ds.half and ds.minus;
   no change for ss or other.
-- **Other-lineage calls are 4 of 97 on rcrs and 4 of 93 on rsrs.** Before the true-root
-  re-scoring, rcrs showed 9; five were calls on the reversed rcrs spine, e.g. `N` against AADR's
-  `H66`. The four left on rsrs include `T2` against `H6a1a` and `H1+152!` against `K1a4a1b`
-  (I2051, JK2067). They are worth a look.
+- **Other-lineage calls are 4 of 97 on rcrs and 4 of 93 on rsrs.** They are the same four
+  individuals on both trees, among them `T2` against `H6a1a` (I2051) and `H1+152` (rsrs
+  `H1+152!`) against `K1a4a1b` (JK2067). They are worth a look.
 - **AADR names missing from the trees:** 7 of 100 on rsrs, 3 on rcrs. Examples are `A2cb`,
   `M42a1b2`, and `NA`, which AADR writes for one individual.

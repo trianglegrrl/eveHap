@@ -252,8 +252,9 @@ def _relations(tree: str) -> dict[str, int]:
     vcf-vs-fasta.tsv on ``tree``, by the bundled tree's nesting (rooted at its top
     node): counts of ``less``, ``more`` and ``other``."""
     root = ET.parse(ROOT / "evehap" / "data" / "phylotree" / f"tree-{tree}.xml").getroot()
+    # eveHap strips a name's surrounding spaces ("G2a1+16189T! " in tree-rsrs.xml)
     parent = {
-        child.get("name"): node.get("name")
+        child.get("name", "").strip(): node.get("name", "").strip()
         for node in root.iter("haplogroup")
         for child in node.findall("haplogroup")
     }
@@ -289,10 +290,12 @@ def test_the_vcf_and_fasta_differences_are_described_as_the_tree_has_them() -> N
         f"Of the {sum(rcrs.values())} on rcrs, {rcrs['less']} VCF calls are less specific" in phase3
     )
     assert f"and {rcrs['more']} is more specific" in phase3
-    assert (
-        f"On rsrs, {rsrs['less']} are less specific, {rsrs['more']} more specific and "
-        f"{rsrs['other']} another lineage" in phase3
-    )
+    assert f"On rsrs, {rsrs['less']} are less specific and {rsrs['more']} more specific" in phase3
+
+
+def test_no_vcf_and_fasta_difference_on_rsrs_is_another_lineage() -> None:
+    """G2a1+16189T! lies on G2a1c2's path once its name is read as eveHap reads it."""
+    assert _relations("rsrs")["other"] == 0
 
 
 def test_the_hgdp_readme_counts_heteroplasmy_as_the_results_file() -> None:
