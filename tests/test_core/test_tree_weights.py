@@ -26,9 +26,12 @@ from evehap.core.weights import load_mutation_weights
 
 
 def _load(tree_path: Path, weights_path: str | None = None) -> Phylotree:
+    """Load ``tree_path``: a bundled tree's root is inferred, a custom one's is rCRS."""
+    bundled = tree_path in {Path(t["tree"]) for t in TREE_TYPES.values() if "tree" in t}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return Phylotree.load(str(tree_path), weights_path, root_sequence=rcrs_sequence())
+        root = None if bundled else rcrs_sequence()
+        return Phylotree.load(str(tree_path), weights_path, root_sequence=root)
 
 
 def _custom_tree(path: Path) -> Path:

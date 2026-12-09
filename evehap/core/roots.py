@@ -134,6 +134,10 @@ class RootNotInferredError(RootSequenceError):
     """A tree's substitutions do not tell its root: the caller must give it."""
 
 
+class RootContradictedError(RootSequenceError):
+    """A tree's substitutions point to the other known root than the one given."""
+
+
 @dataclass(frozen=True)
 class Redundancy:
     """Forward substitutions to the state already present, out of all of them."""
@@ -264,6 +268,29 @@ def choose_root(tree: "Phylotree") -> str:
             "for the other)"
         )
     return candidates[best]
+
+
+def check_stated_root(tree: "Phylotree", root_sequence: str) -> None:
+    """Refuse a given known root when the tree's substitutions would infer the other one;
+    a tree that infers neither keeps the root given.
+
+    Raises:
+        RootContradictedError: If ``choose_root`` picks the other known root
+    """
+    names = {rcrs_sequence(): RCRS_ROOT, rsrs_root_sequence(): RSRS_ROOT}
+    stated = names.get(root_sequence)
+    if stated is None:
+        return
+    try:
+        inferred = names[choose_root(tree)]
+    except RootNotInferredError:
+        return
+    if inferred != stated:
+        votes = root_votes(tree)
+        raise RootContradictedError(
+            f"the tree's substitutions point to {inferred} ({votes[inferred]} to "
+            f"{votes[stated]}), not {stated}"
+        )
 
 
 def resolve_polarity(tree: "Phylotree", root_sequence: Optional[str]) -> Polarity:

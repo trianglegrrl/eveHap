@@ -23,7 +23,12 @@ from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.library_fit import measure_libraries
 from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.profile import AlleleProfile
-from evehap.core.roots import RootNotInferredError, rcrs_sequence, rsrs_root_sequence
+from evehap.core.roots import (
+    RootNotInferredError,
+    RootSequenceError,
+    rcrs_sequence,
+    rsrs_root_sequence,
+)
 from evehap.core.weights import BUNDLED_TREE_WEIGHTS
 from evehap.debug import DEBUG_OPTION, DebugGroup, echo_traceback
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
@@ -593,12 +598,24 @@ def _load_phylotree(
         # wrong as ValueError, a JSON tree's shape is checked first (core/mitoleaf_json.py);
         # anything else is a bug, reported as an unexpected error (evehap.debug)
         echo_traceback(e)
-        hint = "" if tree_path.lower().endswith(".json") else f"; {TREE_FORMATS_HINT}"
-        hint = f"; {ROOT_HINT}" if isinstance(e, RootNotInferredError) else hint
+        default = "" if tree_path.lower().endswith(".json") else TREE_FORMATS_HINT
+        hint = _tree_hint(e, root, default)
+        hint = f"; {hint}" if hint else ""
         reason = as_typed_line(f"{tree_path}: {e}")
         click.echo(f"Error loading phylotree {reason}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
+
+
+def _tree_hint(error: BaseException, root: Optional[str], default: str) -> str:
+    """What to do about a tree that could not be loaded: for a root error, give the other
+    --root or none (with --root), or pass --root (without); else ``default``."""
+    if root is not None and isinstance(error, RootSequenceError):
+        other = "rsrs" if root == "rcrs" else "rcrs"
+        return f"the tree does not fit --root {root}: give --root {other} or leave --root out"
+    if isinstance(error, RootNotInferredError):
+        return ROOT_HINT
+    return default
 
 
 def _warn_if_not_pinned(tree_path: str) -> None:
@@ -795,7 +812,7 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
             echo_traceback(e)
             detail = TOO_DEEP if isinstance(e, RecursionError) else e
             reason = as_typed_line(f"{input_file}: {detail}")
-            hint = ROOT_HINT if isinstance(e, RootNotInferredError) else TREE_FORMATS_HINT
+            hint = _tree_hint(e, root, TREE_FORMATS_HINT)
             click.echo(f"Error reading file: {reason}; {hint}", err=True)
             sys.exit(EXIT_INPUT_FAILED)
         _tree_info(path, tree)

@@ -3,7 +3,8 @@
 Subtrees exported from the bundled trees lack the branches above their top node, so few
 of their substitutions tell rCRS from RSRS, and some of those mislead. Each one either
 loads with its source tree's root or is refused with ``RootNotInferredError``; none
-loads with the other root. With the root stated, each loads with that root.
+loads with the other root. With the root stated, each loads with that root; a stated
+root that the evidence would reject for the other one is refused.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import pytest
 from evehap.core.phylotree import Phylotree
 from evehap.core.roots import (
     DATA_DIR,
+    RootContradictedError,
     RootNotInferredError,
     choose_root,
     rcrs_sequence,
@@ -100,3 +102,21 @@ def test_no_subtree_of_a_bundled_tree_is_inferred_with_the_other_root(source):
         if root != ROOTS[SOURCE_ROOTS[source]]:
             wrong.append(name)
     assert wrong == []
+
+
+@pytest.mark.parametrize(("source", "stated"), [("rcrs", "RSRS"), ("rsrs", "rCRS")])
+def test_a_stated_root_the_tree_contradicts_is_refused(source, stated):
+    other = SOURCE_ROOTS[source]
+    with pytest.raises(RootContradictedError, match=f"point to {other} .*, not {stated}"):
+        _load(DATA_DIR / "phylotree" / f"tree-{source}.xml", ROOTS[stated])
+
+
+@pytest.mark.parametrize("stated", sorted(ROOTS))
+def test_a_stated_root_is_kept_for_a_tree_with_little_evidence(tmp_path, stated):
+    """73G restates RSRS's state: one vote for rCRS, too few to overrule a stated RSRS."""
+    path = tmp_path / "thin.xml"
+    path.write_text(
+        '<phylotree><haplogroup name="Top"><haplogroup name="X">'
+        "<details><poly>73G</poly></details></haplogroup></haplogroup></phylotree>"
+    )
+    assert _root_name(_load(path, ROOTS[stated])) == stated
