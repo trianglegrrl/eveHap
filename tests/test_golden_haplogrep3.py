@@ -59,11 +59,20 @@ def _haplogrep(tree: str) -> dict[str, str]:
         return {row["SampleID"]: lookup_key(row["Haplogroup"]) for row in rows}
 
 
+def _index_explained(rows: list[dict[str, str]]) -> dict[tuple[str, str], dict[str, str]]:
+    """The rows by (tree, sample id); a repeated pair fails."""
+    indexed: dict[tuple[str, str], dict[str, str]] = {}
+    for row in rows:
+        key = (row["tree"], row["sample_id"])
+        assert key not in indexed, f"explained.tsv lists {key[0]} {key[1]} twice"
+        indexed[key] = row
+    return indexed
+
+
 @cache
 def _explained() -> dict[tuple[str, str], dict[str, str]]:
     with (GOLDEN / "explained.tsv").open(encoding="utf-8", newline="") as handle:
-        rows = list(csv.DictReader(handle, delimiter="\t"))
-    return {(row["tree"], row["sample_id"]): row for row in rows}
+        return _index_explained(list(csv.DictReader(handle, delimiter="\t")))
 
 
 def _record_ids() -> list[str]:
@@ -198,3 +207,10 @@ def test_one_failure_reports_every_kind_of_mismatch_with_its_action() -> None:
 def test_no_mismatch_gives_no_report() -> None:
     expected = {"a": "H1", "b": "H2"}
     assert _mismatch_report("rcrs", {"a": "H1", "b": "H"}, expected, {"b": {"evehap": "H"}}) == ""
+
+
+def test_a_repeated_explained_row_is_refused() -> None:
+    rows = [{"tree": "rcrs", "sample_id": "a"}, {"tree": "rcrs", "sample_id": "a"}]
+    with pytest.raises(AssertionError, match="explained.tsv lists rcrs a twice"):
+        _index_explained(rows)
+    assert set(_index_explained(rows[:1])) == {("rcrs", "a")}
