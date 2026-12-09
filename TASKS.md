@@ -1568,7 +1568,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   3 minutes a job, and a test keeps the fast tier fast. (2) The full suite once, on 3.12, split by `pytest-split` over
   about 6 parallel jobs from recorded durations, distributed per test rather than per file; shorten the determinism
   test's masked FASTA, checked to still fail on the old rounding. A run then takes about 8 minutes. (3) is F1/F3.
-  _Decided (2026-12-09):_ the owner wants CI to take a few minutes; do (1) and (2) after 1.0.0 is released, (3) in 1.x.
+  _Decided (2026-12-09):_ the owner wants CI to take a few minutes; (1) and (2) now, before the release's own CI runs, (3) in 1.x.
+  _Progress (lead, 2026-12-09):_ (1) and (2) in both workflows. `tests/durations.json` holds each test's seconds from that
+  CI log (two ids GitHub masked are left out); `tests/slow_tests.py` marks `slow` any test recorded at 1 s or more
+  (965 of 3,502), and is pytest-split's durations file for 8 shards on 3.12 of about 19 worker-minutes each. The
+  fast tier took 73 s on 4 local workers. libhts-dev is no longer installed (pysam's wheels carry htslib; macOS never
+  had it); ci.yml caches pip, release.yml does not. The determinism test is unchanged: its 6.7 minutes fit a shard.
 
 ## L. Packaging and release
 

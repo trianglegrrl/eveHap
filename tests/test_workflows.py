@@ -85,14 +85,36 @@ def test_ci_and_release_test_every_declared_python_version() -> None:
         assert set(matrix["python-version"]) == declared, name
 
 
+def _script(job: dict[str, Any]) -> str:
+    return " ".join(step.get("run", "") for step in job["steps"])
+
+
 def test_ci_and_release_run_the_suite_on_every_core() -> None:
-    """Run serially the suite takes over 45 minutes on a GitHub runner (release.yml's
-    old limit); in parallel it takes 17 to 52 minutes, varying with the runner."""
+    """Run serially the suite takes over 45 minutes on a GitHub runner; whole, in
+    parallel, 17 to 52 minutes (TASKS.md K8)."""
     for name in ("ci.yml", "release.yml"):
-        test = _load(name)["jobs"]["test"]
-        script = " ".join(step.get("run", "") for step in test["steps"])
-        assert re.search(r"pytest [^\n]*-n auto", script), name
-        assert test["timeout-minutes"] >= 90, name
+        for job in ("test", "suite"):
+            assert re.search(r"pytest [^\n]*-n auto", _script(_load(name)["jobs"][job])), name
+
+
+def test_every_python_version_runs_the_tests_that_are_not_slow() -> None:
+    for name in ("ci.yml", "release.yml"):
+        assert re.search(r'-m "[^"]*not slow"', _script(_load(name)["jobs"]["test"])), name
+
+
+def test_the_whole_suite_runs_in_shards_one_job_each() -> None:
+    """Every shard of --splits N runs, each as its own job (pytest-split)."""
+    for name in ("ci.yml", "release.yml"):
+        workflow = _load(name)
+        suite = workflow["jobs"]["suite"]
+        script = _script(suite)
+        splits = int(re.search(r"--splits (\d+)", script).group(1))
+        assert "--group ${{ matrix.group }}" in script, name
+        assert suite["strategy"]["matrix"]["group"] == list(range(1, splits + 1)), name
+        assert "--durations-path tests/durations.json" in script, name
+        assert '-m "' not in script.replace('-m "not integration and not simulation"', ""), name
+        needs = workflow["jobs"]["build"]["needs"]
+        assert "suite" in needs and "test" in needs, name
 
 
 def test_every_job_has_a_timeout(workflow: dict[str, Any]) -> None:

@@ -6,6 +6,15 @@ from pathlib import Path
 import pytest
 
 from tests.external_data import EVEHAP_ROOT, EXTERNAL_DATA_DIR, readable
+from tests.slow_tests import is_slow, recorded_durations
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Mark ``slow`` the tests recorded at a second or more (tests/slow_tests.py)."""
+    durations = recorded_durations()
+    for item in items:
+        if is_slow(item.nodeid, durations):
+            item.add_marker(pytest.mark.slow)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
