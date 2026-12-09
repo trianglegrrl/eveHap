@@ -119,6 +119,21 @@ def version_section_paths() -> set[str]:
     return {t for t in INLINE.findall(section) if is_repo_path(t)}
 
 
+def carries(text: str, version: str) -> bool:
+    """Whether ``text`` names ``version`` itself, not a part of a longer number."""
+    # a full stop may end a sentence after it, but not continue a number
+    pattern = rf"(?<!\d)(?<!\d\.){re.escape(version)}(?!\d)(?!\.\d)"
+    return re.search(pattern, text) is not None
+
+
+def version_text(name: str, text: str) -> str:
+    """The part of a file that states the version: CITATION.cff's ``version:`` line only, so
+    that ``cff-version`` cannot stand in for it."""
+    if name == "CITATION.cff":
+        return "\n".join(re.findall(r"^version:.*$", text, re.M))
+    return text
+
+
 def files_carrying_the_version() -> set[str]:
     listing = subprocess.run(
         ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True
@@ -129,7 +144,7 @@ def files_carrying_the_version() -> set[str]:
         if name.startswith(VERSION_HISTORY) or name.startswith("tests/") or not path.is_file():
             continue
         try:
-            if __version__ in path.read_text(encoding="utf-8"):
+            if carries(version_text(name, path.read_text(encoding="utf-8")), __version__):
                 found.add(name)
         except UnicodeDecodeError:
             continue
@@ -140,3 +155,20 @@ def test_the_version_files_listed_are_the_ones_that_carry_it() -> None:
     if not (ROOT / ".git").exists():
         pytest.skip("not a git checkout")
     assert version_section_paths() == files_carrying_the_version()
+
+
+def test_a_version_inside_a_longer_one_does_not_count() -> None:
+    assert not carries("cff-version: 11.1.0.2", "1.1.0")
+
+
+def test_a_version_ending_a_sentence_counts() -> None:
+    assert carries("This skill documents eveHap 1.1.0.", "1.1.0")
+
+
+def test_a_version_after_a_v_counts() -> None:
+    assert carries("eveHap v1.1.0 is installed", "1.1.0")
+
+
+def test_citation_cff_names_the_package_version() -> None:
+    text = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    assert re.findall(r'^version:\s*"?([^"\s]+)"?\s*$', text, re.M) == [__version__]
