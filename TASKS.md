@@ -2136,6 +2136,11 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   scores differed in the last digit with the order an input lists a sample's sites (HSD polymorphism
   order, FASTA against HSD); the sample weight is now summed in position order. Every test is over a
   second, so all are in the slow tier (durations.json).
+  Review fixes: a thread could read the scorer's sorted informative states as `()` while they
+  were built (940f7cf; the thread test now starts cold); a fast-tier scorer test of site order
+  (e5686d4); hand-built heteroplasmy, back-off, unobserved-site (VCF `.`) and NA samples (5c727ae;
+  a bare VCF `0/1` is unobserved and unreported where an IUPAC code is AMBIGUOUS_BASE); the mean
+  depth summed with `math.fsum` (c71ce6e); G15 filed for tied nodes ordered by float noise.
 - [ ] **M6** Refuse, don't guess _(popmix)_  
   An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
   with FASTA input, `--top-n`: H5). Audit every option against every input format.
