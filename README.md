@@ -84,48 +84,45 @@ evehap classify [OPTIONS] INPUT_FILES...
 
 Options:
   --tree-type [rcrs|rsrs|mitoleaf]
-                                  Phylotree: rcrs (rCRS-rooted, matches Haplogrep3), rsrs
-                                  (RSRS-rooted, for ancient DNA) or mitoleaf (downloaded; needs
-                                  --tree)  [default: rcrs]
+                                  Tree: rcrs (rCRS-rooted, as in Haplogrep 3), rsrs (RSRS-rooted) or
+                                  mitoleaf (a downloaded tree, given with --tree)  [default: rcrs]
   --format [auto|bam|vcf|fasta|hsd|microarray]
-                                  Input format; auto reads a .txt, .csv or unknown extension to
-                                  tell its format
-  -o, --output FILE               Output file (default: stdout); its directory must exist and be
-                                  writable
+                                  Input format. auto goes by the extension, and reads a .txt, .csv
+                                  or unknown file to tell its format  [default: auto]
+  -o, --output FILE               Output file; its directory must exist  [default: standard output]
   --output-format [json|tsv|text]
-                                  Output format
-  --tree TEXT                     Override phylotree file path (default: auto-select based on
-                                  --tree-type)
-  --reference TEXT                Override reference FASTA path (default: bundled rCRS)
+                                  Output format  [default: tsv]
+  --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
+                                  mitoLeaf JSON
+  --reference TEXT                Reference FASTA in rCRS coordinates; rcrs names the bundled rCRS
+                                  [default: rcrs]
   --damage-filter                 BAM/CRAM only: ignore read bases within 3 of a read end that may
-                                  be ancient DNA deamination, in the read's own orientation: a T at
-                                  the 5' end and an A at the 3' end (double-stranded library, the
-                                  default), or a T at either end (--library-type single-stranded).
-                                  Distances from a read end count soft-clipped bases as part of the
-                                  read
+                                  be ancient DNA damage. In the read's own orientation that is a T
+                                  at the 5' end or an A at the 3' end (double-stranded library), or
+                                  a T at either end (--library-type single-stranded). Soft-clipped
+                                  bases count towards the distance
   --library-type [double-stranded|single-stranded]
-                                  With --damage-filter: double-stranded (default; T at a read's 5'
-                                  end, A at its 3' end) or single-stranded (T near both ends of the
-                                  read as sequenced)
-  --method TEXT                   Classification method: kulczynski (auto means the same; traversal
-                                  was removed in 1.0.0)
-  --min-depth INTEGER RANGE       BAM/CRAM only: reads needed to call a position (default 1)  [x>=1]
+                                  With --damage-filter: the library it assumes, double-stranded or
+                                  single-stranded  [default: double-stranded]
+  --method TEXT                   Classification method: kulczynski, or auto, which is the same
+                                  [default: auto]
+  --min-depth INTEGER RANGE       BAM/CRAM only: reads needed to call a position  [default: 1]
+                                  [x>=1]
   --min-major-fraction FLOAT RANGE
                                   BAM/CRAM only: share of the reads the commonest base needs for a
-                                  call (default 0.9). Below 1.0, one read disagreeing with all the
-                                  others is also tolerated from 4 reads up, whatever the share; at
-                                  1.0 every read must agree. A site not called (a tie, or more
-                                  discordant reads than this allows) is not scored; it is
-                                  HETEROPLASMY when at least 10 reads deep with 3 reads of the minor
-                                  allele, else counted in unresolved_mixed_sites  [0.5<x<=1.0]
-  --top-n INTEGER RANGE           Currently has no effect: the list of alternatives is fixed
-                                  (tracked as H5)  [default: 5; x>=1]
-  --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA
-                                  (default: every sample, one row each, in file order); refused for
-                                  BAM/CRAM and microarray input
+                                  call. Below 1.0, one read disagreeing with all the others is also
+                                  tolerated from 4 reads up; at 1.0 every read must agree. A site
+                                  not called is not scored: it is HETEROPLASMY when 10 or more reads
+                                  deep with 3 or more minor-allele reads, else counted in
+                                  unresolved_mixed_sites  [default: 0.9]  [0.5<x<=1.0]
+  --top-n INTEGER RANGE           Has no effect yet: the list of alternatives is fixed  [default: 5;
+                                  x>=1]
+  --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA;
+                                  refused for BAM/CRAM and microarray input  [default: every sample,
+                                  in file order]
   --include-filtered              VCF: also read records whose FILTER is not PASS (skipped by
                                   default)
-  -q, --quiet                     Suppress progress output
+  -q, --quiet                     Print no progress lines (errors and warnings are still printed)
   --help                          Show this message and exit.
 ```
 
@@ -152,12 +149,15 @@ Download reference sequences and trees.
 evehap download [OPTIONS]
 
 Options:
-  -o, --outdir PATH                     REQUIRED: Directory to save downloaded files
-  --category [all|reference|phylotree]  Category of resources (default: all)
-  --resource TEXT                       Specific resource(s) to download
-  --force                               Overwrite existing files
-  --check-updates                       Check for updates without downloading
-  --list                                List available resources
+  -o, --outdir PATH               Directory to save the files in; created if missing  [required]
+  --category [all|reference|phylotree]
+                                  Download only the resources of this category  [default: all]
+  --resource TEXT                 Download only this resource (repeat for more; --list names them)
+  --force                         Download again a file that is already there
+  --check-updates                 Say which files in --outdir are missing or have a newer version;
+                                  download nothing
+  --list                          List the resources, marking those already in --outdir
+  --help                          Show this message and exit.
 ```
 
 `download` checks each file before it saves it. A reply that is cut short, empty, or not in the
@@ -210,14 +210,19 @@ evehap info sample.bam
 
 ### damage
 
-Estimate ancient DNA damage from a BAM file aligned to rCRS.
+Estimate ancient DNA damage from a BAM or CRAM file aligned to rCRS.
 
 ```bash
 evehap damage [OPTIONS] BAM_FILE
 
 Options:
-  --library-type [double-stranded|single-stranded]   [default: double-stranded]
-  --output-format [text|json]                        [default: text]
+  --library-type [double-stranded|single-stranded]
+                                  Library the rates are reported for. double-stranded: C->T at the
+                                  5' end, G->A at the 3' end; single-stranded: C->T at both ends
+                                  [default: double-stranded]
+  --output-format [text|json]     json also gives both library models, the library fit and the
+                                  classify options it suggests  [default: text]
+  --help                          Show this message and exit.
 ```
 
 `damage` counts C to T changes at the 5' end of reads and, at the 3' end, G to A changes
