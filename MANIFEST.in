@@ -1,0 +1,4 @@
+# The sdist is the package, not its test suite: the tests read the repository's data/
+# directory and tests/ helpers and fixtures, so they run from a git checkout. Without
+# this, setuptools shipped tests/test*.py alone, without what they read (TASKS.md L5)
+prune tests

@@ -1,11 +1,7 @@
-"""eveHap validation suite.
+"""eveHap validation: run the installed ``evehap classify`` against expected haplogroups.
 
-This module provides comprehensive validation against ground truth datasets.
-It is NOT run as part of regular unit tests - it requires external data.
+Not part of the unit tests: it needs external data. See ``run_validation.py``.
 
 Usage:
     python -m validation.run_validation --help
-    python -m validation.run_validation --max-samples 100
-    python -m validation.run_validation --dataset 1kg
 """
-

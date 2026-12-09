@@ -16,7 +16,6 @@ import csv
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 # Add parent to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -32,7 +31,7 @@ EVEHAP_ROOT = Path(__file__).parent.parent
 DATA_DIR = EVEHAP_ROOT.parent / "data"
 
 
-def select_samples(items: List, count: int, seed: Optional[int] = None) -> List:
+def select_samples(items: list, count: int, seed: int | None = None) -> list:
     """Select a subset of samples."""
     import random
 
@@ -56,7 +55,7 @@ def get_major_clade(haplogroup: str) -> str:
     return haplogroup[0]
 
 
-def load_1kg_haplogroups() -> Dict[str, str]:
+def load_1kg_haplogroups() -> dict[str, str]:
     """Load 1000 Genomes ground truth."""
     hg_file = DATA_DIR / "haplogroups" / "1kg_haplogroups_simple.csv"
     if not hg_file.exists():
@@ -70,7 +69,7 @@ def load_1kg_haplogroups() -> Dict[str, str]:
     return haplogroups
 
 
-def load_hgdp_haplogroups() -> Dict[str, str]:
+def load_hgdp_haplogroups() -> dict[str, str]:
     """Load HGDP ground truth."""
     hg_file = DATA_DIR / "hgdp" / "haplogroups" / "haplogroups.csv"
     if not hg_file.exists():
@@ -91,8 +90,8 @@ def test_1kg(
     phylotree: Phylotree,
     reference_path: str,
     sample_count: int,
-    random_seed: Optional[int],
-) -> Tuple[int, int, int]:
+    random_seed: int | None,
+) -> tuple[int, int, int]:
     """Test 1000 Genomes VCF classification."""
     print("\n" + "=" * 60)
     print("1000 GENOMES VCF INTEGRATION TEST")
@@ -158,8 +157,8 @@ def test_hgdp(
     phylotree: Phylotree,
     reference_path: str,
     sample_count: int,
-    random_seed: Optional[int],
-) -> Tuple[int, int, int]:
+    random_seed: int | None,
+) -> tuple[int, int, int]:
     """Test HGDP BAM classification."""
     print("\n" + "=" * 60)
     print("HGDP BAM INTEGRATION TEST")
@@ -231,8 +230,8 @@ def test_aadr(
     phylotree: Phylotree,
     reference_path: str,
     sample_count: int,
-    random_seed: Optional[int],
-) -> Tuple[int, int, int]:
+    random_seed: int | None,
+) -> tuple[int, int, int]:
     """Test AADR ancient DNA BAM classification."""
     print("\n" + "=" * 60)
     print("AADR ANCIENT DNA INTEGRATION TEST")
@@ -253,7 +252,7 @@ def test_aadr(
 
     adapter = BAMAdapter(reference_path=reference_path)
     damage_filter = DamageFilter()
-    classifier = Classifier(phylotree, method="traversal", damage_filter=damage_filter)
+    classifier = Classifier(phylotree)
 
     errors = 0
     results = []
@@ -262,7 +261,7 @@ def test_aadr(
         sample_id = bam.stem.split(".")[0]
 
         try:
-            profile = adapter.extract_profile(str(bam))
+            profile = adapter.extract_profile(str(bam), damage_filter=damage_filter)
             result = classifier.classify(profile)
             coverage = getattr(result, "coverage_fraction", 0.0) or 0.0
             results.append((sample_id, result.haplogroup, result.confidence, coverage))

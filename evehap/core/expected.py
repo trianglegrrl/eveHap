@@ -1,0 +1,240 @@
+"""What a tree node expects a sample to carry, by replaying its root-to-node path.
+
+Each position has a stack of the states set by substitutions and deletions on the path;
+the latest event wins. A back mutation (``X!``) whose letter equals the current state
+undoes the event that set it, so the position returns to the state before, which is the
+tree's root state when nothing earlier on the path set it (Haplogrep's convention:
+``182T`` then ``182T!``). A back mutation whose letter differs from the current state
+sets that letter (the RSRS tree's convention: ``263A`` then ``263G!``). An insertion is
+keyed by its anchor and index; its back mutation removes it. Unscored notations change
+nothing.
+
+Samples are read against rCRS, so with a ``Polarity`` the node's state is reported as
+its differences from the reference: positions where the replayed state (or, if nothing
+on the path touched it, the root state) differs from rCRS. For the rCRS tree the root is
+rCRS and this is simply the path's surviving mutations; for the RSRS tree it also brings
+in the RSRS root states the path never changed. Without a ``Polarity`` the result is the
+surviving mutations alone.
+
+With a ``Polarity``, insertions and deletions are then moved to their 3'-most placement in
+the reference (``evehap.core.indels``), where the adapters put the sample's. This is done on
+the replayed state, not poly by poly, because the tree writes one event as several polys
+(``8281d`` ... ``8289d``) and only the whole run can be placed.
+"""
+
+from dataclasses import dataclass, replace
+from typing import Dict, Iterable, List, Optional, Tuple
+
+from evehap.core.indels import (
+    deletion_runs,
+    right_align_deletion,
+    right_align_insertion,
+    wrap_position,
+)
+from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
+from evehap.errors import TreeError
+
+PositionStacks = Dict[int, List[Mutation]]
+InsertionSlots = Dict[Tuple[int, int], Mutation]
+
+_BASES = frozenset("ACGT")
+
+
+@dataclass(frozen=True)
+class Polarity:
+    """The tree's root sequence and the reference samples are read against.
+
+    Attributes:
+        root: Root sequence of the tree (1-based position p is ``root[p - 1]``)
+        reference: Reference sequence (rCRS), same length as ``root``
+        root_differences: One mutation per position where both are bases and differ
+    """
+
+    root: str
+    reference: str
+    root_differences: Tuple[Mutation, ...]
+
+
+def make_polarity(root: str, reference: str) -> Polarity:
+    """Build a ``Polarity`` from two sequences of equal length.
+
+    Raises:
+        ValueError: If the lengths differ
+    """
+    root, reference = root.upper(), reference.upper()
+    if len(root) != len(reference):
+        raise ValueError(
+            f"root sequence ({len(root)} bp) and reference ({len(reference)} bp) differ in length"
+        )
+    differences = tuple(
+        Mutation(position=i + 1, ancestral=ref, derived=base)
+        for i, (base, ref) in enumerate(zip(root, reference, strict=True))
+        if base != ref and base in _BASES and ref in _BASES
+    )
+    return Polarity(root, reference, differences)
+
+
+def _apply_insertion(insertions: InsertionSlots, mutation: Mutation) -> None:
+    slot = (mutation.position, mutation.insertion_index or 1)
+    if not mutation.is_backmutation:
+        insertions[slot] = mutation
+    elif slot in insertions and insertions[slot].derived == mutation.derived:
+        del insertions[slot]
+    # A back insertion with nothing matching to undo leaves the path unchanged
+
+
+def _apply_state(stacks: PositionStacks, mutation: Mutation) -> None:
+    stack = stacks.setdefault(mutation.position, [])
+    if mutation.is_backmutation and stack and stack[-1].derived == mutation.derived:
+        stack.pop()
+    else:
+        stack.append(mutation)
+
+
+def _replay(path_mutations: Iterable[Mutation]) -> Tuple[PositionStacks, InsertionSlots]:
+    stacks: PositionStacks = {}
+    insertions: InsertionSlots = {}
+    for mutation in path_mutations:
+        if not mutation.is_scored:
+            continue
+        if mutation.kind == INSERTION:
+            _apply_insertion(insertions, mutation)
+        else:
+            for state in _per_position(mutation):
+                _apply_state(stacks, state)
+    return stacks, insertions
+
+
+def _per_position(mutation: Mutation) -> Tuple[Mutation, ...]:
+    """A range deletion (``8281-8289d``) as one deleted state per position."""
+    if mutation.kind != DELETION or mutation.end is None or mutation.end == mutation.position:
+        return (mutation,)
+    return tuple(
+        replace(mutation, position=p, end=p, notation=f"{p}d")
+        for p in range(mutation.position, mutation.end + 1)
+    )
+
+
+def _against_reference(stacks: PositionStacks, polarity: Polarity) -> Dict[int, Mutation]:
+    states = {m.position: m for m in polarity.root_differences}
+    for position, stack in stacks.items():
+        if position > len(polarity.reference):
+            raise TreeError(f"tree position {position} is beyond the reference sequence")
+        ref = polarity.reference[position - 1]
+        if stack:
+            state = stack[-1]
+        else:
+            # Reverted to the root state
+            root = polarity.root[position - 1]
+            state = Mutation(position=position, ancestral=ref, derived=root, is_backmutation=True)
+        if state.derived == ref:
+            states.pop(position, None)
+        else:
+            states[position] = state
+    return states
+
+
+def replay_path(
+    path_mutations: Iterable[Mutation], polarity: Optional[Polarity] = None
+) -> Tuple[Mutation, ...]:
+    """The mutations that make up a node's expected state at the end of its path.
+
+    Args:
+        path_mutations: Defining mutations from the root down to the node, in order
+        polarity: Root and reference sequences; if given, the state is reported as
+            differences from the reference (see the module docstring)
+
+    Returns:
+        One mutation per expected position (substitution or deletion) and per
+        expected insertion slot, sorted by position
+    """
+    stacks, insertions = _replay(path_mutations)
+    if polarity is None:
+        states = {position: stack[-1] for position, stack in stacks.items() if stack}
+        inserted = [insertions[slot] for slot in sorted(insertions)]
+    else:
+        states = _right_aligned_deletions(_against_reference(stacks, polarity), polarity.reference)
+        inserted = _right_aligned_insertions(insertions, polarity.reference)
+    return tuple(sorted(list(states.values()) + inserted, key=lambda m: m.position))
+
+
+def replay_sequence(path_mutations: Iterable[Mutation], polarity: Polarity) -> Tuple[Mutation, ...]:
+    """``replay_path``'s states with each insertion moved along rCRS only up to the node's
+    own states, never past one: states that spell the node's sequence.
+
+    ``replay_path`` moves an insertion along rCRS whatever the node's substitutions, as a
+    sample's is moved (``AlleleProfile.add_insertion``), so both sides share one key. Past
+    one of the node's own states the key spells another sequence: L2b3a*2's 15944.1C with
+    15945T (TTTTT C T C) is keyed 15946.1C with 15945T (TTTTT T C C). These states are for
+    comparing sequences (``evehap.core.tree_spellings``), not keys (TASKS.md A21).
+    """
+    stacks, insertions = _replay(path_mutations)
+    states = _right_aligned_deletions(_against_reference(stacks, polarity), polarity.reference)
+    unchanged = _unchanged_reference(states, polarity.reference)
+    inserted = _right_aligned_insertions(insertions, unchanged)
+    return tuple(sorted(list(states.values()) + inserted, key=lambda m: m.position))
+
+
+def _unchanged_reference(states: Dict[int, Mutation], reference: str) -> str:
+    """``reference`` with ``-`` at every position ``states`` changes, which no inserted
+    base matches: an insertion moved along it stops before the node's own states."""
+    bases = list(reference)
+    for position in states:
+        bases[position - 1] = DELETED
+    return "".join(bases)
+
+
+def _right_aligned_deletions(states: Dict[int, Mutation], reference: str) -> Dict[int, Mutation]:
+    """``states`` with each run of deleted positions at its 3'-most placement.
+
+    A run is left where it is if moving it would cross a position with another state,
+    or a deleted position across the origin (runs are not joined across 16569/1).
+    """
+    moved = {p: m for p, m in states.items() if m.derived != DELETED}
+    for first, last in deletion_runs(p for p, m in states.items() if m.derived == DELETED):
+        start, end = right_align_deletion(first, last, reference)
+        if any(wrap_position(p, len(reference)) in states for p in range(last + 1, end + 1)):
+            start = first
+        for offset, position in enumerate(range(first, last + 1)):
+            new = wrap_position(start + offset, len(reference))
+            moved[new] = states[position]
+            if new != position:
+                notation = f"{new}d"
+                moved[new] = replace(
+                    states[position],
+                    position=new,
+                    end=new,
+                    ancestral=reference[new - 1],
+                    notation=notation,
+                )
+    return moved
+
+
+def _right_aligned_insertions(insertions: InsertionSlots, reference: str) -> List[Mutation]:
+    """One list of insertion states, each anchor's bases at their 3'-most placement.
+
+    The bases inserted at an anchor are read in index order. An anchor whose indices
+    are not 1, 2, ... (a slot set without the ones before it) is left as written.
+    """
+    by_anchor: Dict[int, Dict[int, Mutation]] = {}
+    for (anchor, index), mutation in insertions.items():
+        by_anchor.setdefault(anchor, {})[index] = mutation
+    result: List[Mutation] = []
+    for anchor in sorted(by_anchor):
+        slots = [by_anchor[anchor][i] for i in sorted(by_anchor[anchor])]
+        bases = "".join(m.derived for m in slots)
+        contiguous = sorted(by_anchor[anchor]) == list(range(1, len(slots) + 1))
+        new_anchor, new_bases = right_align_insertion(anchor, bases, reference)
+        if not contiguous or new_anchor == anchor:
+            result.extend(slots)
+            continue
+        result.append(
+            replace(
+                slots[0],
+                position=new_anchor,
+                derived=new_bases,
+                insertion_index=1,
+                notation=f"{new_anchor}.1{new_bases}",
+            )
+        )
+    return result

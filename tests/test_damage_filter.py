@@ -22,8 +22,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from evehap.adapters.bam import BAMAdapter
-from evehap.core.damage import DamageFilter, DamageStats
-from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.damage import BaseCount, DamageFilter, DamageStats
 
 # Fixtures directory
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
@@ -37,138 +36,44 @@ class TestDamageStats:
     """Test DamageStats dataclass."""
 
     def test_is_ancient_low_damage(self):
-        """Low damage rate should not be classified as ancient."""
-        stats = DamageStats(ct_5prime_rate=0.01, ga_3prime_rate=0.01)
+        """1% at the first base over the interior: not ancient."""
+        stats = DamageStats(1, (BaseCount(10, 1000),), (BaseCount(10, 1000),))
         assert not stats.is_ancient
 
     def test_is_ancient_high_damage(self):
-        """High damage rate should be classified as ancient."""
-        stats = DamageStats(ct_5prime_rate=0.15, ga_3prime_rate=0.10)
+        """15% / 10% over the interior: ancient."""
+        stats = DamageStats(1, (BaseCount(150, 1000),), (BaseCount(100, 1000),))
         assert stats.is_ancient
 
     def test_damage_rate(self):
-        """Test average damage rate calculation."""
-        stats = DamageStats(ct_5prime_rate=0.20, ga_3prime_rate=0.10)
+        """Average of the two terminal excess rates."""
+        stats = DamageStats(1, (BaseCount(20, 100),), (BaseCount(10, 100),))
         assert stats.damage_rate == pytest.approx(0.15)
 
 
 class TestDamageFilter:
-    """Test DamageFilter class."""
+    """Test DamageFilter.should_filter, in reference orientation."""
 
     def test_should_filter_ct_5prime(self):
-        """C→T at 5' end should be filtered."""
-        filt = DamageFilter(end_positions=3)
-        # Position 0 in read (5' end), C→T
-        assert filt.should_filter(
-            position=100, ref="C", alt="T", read_position=0, read_length=50, is_reverse=False
-        )
+        """T at the left end (read 5', C>T) is filtered."""
+        assert DamageFilter(end_positions=3).should_filter("T", 0, 50)
 
     def test_should_not_filter_ct_middle(self):
-        """C→T in middle of read should not be filtered."""
-        filt = DamageFilter(end_positions=3)
-        # Position 25 in read (middle), C→T
-        assert not filt.should_filter(
-            position=100, ref="C", alt="T", read_position=25, read_length=50, is_reverse=False
-        )
+        """T in the middle of a read is kept."""
+        assert not DamageFilter(end_positions=3).should_filter("T", 25, 50)
 
     def test_should_filter_ga_3prime(self):
-        """G→A at 3' end should be filtered."""
-        filt = DamageFilter(end_positions=3)
-        # Position 49 in 50bp read (3' end), G→A
-        assert filt.should_filter(
-            position=100, ref="G", alt="A", read_position=49, read_length=50, is_reverse=False
-        )
+        """A at the right end (read 3', G>A) is filtered."""
+        assert DamageFilter(end_positions=3).should_filter("A", 49, 50)
 
     def test_should_not_filter_ga_5prime(self):
-        """G→A at 5' end should not be filtered (wrong end)."""
-        filt = DamageFilter(end_positions=3)
-        # Position 0 in read (5' end), G→A
-        assert not filt.should_filter(
-            position=100, ref="G", alt="A", read_position=0, read_length=50, is_reverse=False
-        )
+        """A at the left end is kept (wrong end)."""
+        assert not DamageFilter(end_positions=3).should_filter("A", 0, 50)
 
     def test_should_filter_reverse_strand(self):
-        """Damage filter should handle reverse strand correctly."""
-        filt = DamageFilter(end_positions=3)
-        # On reverse strand, 3' end is at low read positions
-        # Position 0 on reverse = 3' end
-        assert filt.should_filter(
-            position=100, ref="G", alt="A", read_position=0, read_length=50, is_reverse=True
-        )
-
-
-class TestDamageFilterProfile:
-    """Test profile-level damage filtering."""
-
-    def test_filter_removes_ct_variants(self):
-        """Filter should remove C→T variants when reference provided."""
-        # Create a profile with mixed variants
-        profile = AlleleProfile(sample_id="test", source_format="test")
-
-        # C→T variant at position 100 (should be removed)
-        obs1 = AlleleObservation(position=100, depth=10, ref_allele="C", alleles={"T": 1.0})
-        profile.add_observation(obs1)
-
-        # G→A variant at position 200 (should be removed)
-        obs2 = AlleleObservation(position=200, depth=10, ref_allele="G", alleles={"A": 1.0})
-        profile.add_observation(obs2)
-
-        # A→G variant at position 300 (should be kept)
-        obs3 = AlleleObservation(position=300, depth=10, ref_allele="A", alleles={"G": 1.0})
-        profile.add_observation(obs3)
-
-        # Create a fake reference (just need positions 100, 200, 300)
-        reference = "N" * 99 + "C" + "N" * 99 + "G" + "N" * 99 + "A" + "N" * 100
-
-        filt = DamageFilter()
-        filtered = filt.filter_profile(profile, remove_potential_damage=True, reference=reference)
-
-        # Should only have position 300 remaining
-        assert len(filtered.observations) == 1
-        assert 300 in filtered.observations
-        assert 100 not in filtered.observations
-        assert 200 not in filtered.observations
-
-    def test_filter_without_reference_removes_t_variants(self):
-        """Without reference, filter should remove all T variants conservatively."""
-        profile = AlleleProfile(sample_id="test", source_format="test")
-
-        # T variant
-        obs1 = AlleleObservation(position=100, depth=10, ref_allele="N", alleles={"T": 1.0})
-        profile.add_observation(obs1)
-
-        # G variant (should be kept)
-        obs2 = AlleleObservation(position=200, depth=10, ref_allele="N", alleles={"G": 1.0})
-        profile.add_observation(obs2)
-
-        filt = DamageFilter()
-        filtered = filt.filter_profile(profile, remove_potential_damage=True, reference=None)
-
-        # T variant should be removed, G should remain
-        assert len(filtered.observations) == 1
-        assert 200 in filtered.observations
-
-    def test_filter_tracks_removal_stats(self):
-        """Filter should track how many variants were removed."""
-        profile = AlleleProfile(sample_id="test", source_format="test")
-
-        # Add 3 C→T variants
-        for i in range(3):
-            obs = AlleleObservation(position=100 + i, depth=10, ref_allele="C", alleles={"T": 1.0})
-            profile.add_observation(obs)
-
-        # Add 1 A→G variant
-        obs = AlleleObservation(position=200, depth=10, ref_allele="A", alleles={"G": 1.0})
-        profile.add_observation(obs)
-
-        reference = "N" * 99 + "CCC" + "N" * 97 + "A" + "N" * 100
-
-        filt = DamageFilter()
-        filtered = filt.filter_profile(profile, remove_potential_damage=True, reference=reference)
-
-        assert filtered.metadata.get("damage_filtered") is True
-        assert filtered.metadata.get("damage_removed") == 3
-        assert filtered.metadata.get("original_variants") == 4
+        """Strand does not change the ends: a reverse read stored reverse-complemented
+        shows its 5' C>T as an A at the right end (A14)."""
+        assert DamageFilter(end_positions=3).should_filter("A", 49, 50)
 
 
 @pytest.mark.skipif(
@@ -203,7 +108,7 @@ class TestDamageFilterWithRealData:
         # Count T variants (likely C→T damage)
         t_variants = 0
         total_variants = 0
-        for pos, obs in profile.observations.items():
+        for obs in profile.observations.values():
             if obs.is_variant and obs.major_allele:
                 total_variants += 1
                 if obs.major_allele == "T":
@@ -222,36 +127,18 @@ class TestDamageFilterWithRealData:
             ), f"Expected >50% T variants in damaged sample, got {t_variants}/{total_variants}"
 
     def test_filter_reduces_variants(self):
-        """Damage filtering should reduce variant count in damaged sample."""
+        """The read-level damage filter leaves fewer variants in a damaged sample."""
         bam_path = str(FIXTURES_DIR / "ERR1341839.chrM.bam")
-        ref_path = str(Path(__file__).parent.parent / "data" / "reference" / "rCRS.fasta")
 
-        adapter = BAMAdapter(reference_path=ref_path)
-        profile = adapter.extract_profile(bam_path)
-
-        # Load reference for filtering
-        with open(ref_path) as f:
-            lines = f.readlines()
-            reference = "".join(line.strip() for line in lines if not line.startswith(">"))
-
-        # Count variants before filtering
-        before = sum(1 for obs in profile.observations.values() if obs.is_variant)
-
-        # Apply damage filter
-        filt = DamageFilter()
-        filtered = filt.filter_profile(profile, remove_potential_damage=True, reference=reference)
-
-        # Count variants after filtering
+        adapter = BAMAdapter()
+        before = sum(
+            1 for obs in adapter.extract_profile(bam_path).observations.values() if obs.is_variant
+        )
+        filtered = adapter.extract_profile(bam_path, damage_filter=DamageFilter())
         after = sum(1 for obs in filtered.observations.values() if obs.is_variant)
 
-        print(f"Variants before: {before}")
-        print(f"Variants after: {after}")
-        print(f"Removed: {before - after}")
-
-        # Should have removed some variants
-        assert after < before, "Damage filter should remove some variants"
-        # But shouldn't remove everything
-        assert after >= 0
+        assert after < before, (before, after)
+        assert filtered.metadata["damage_masked_bases"] > 0
 
 
 if __name__ == "__main__":

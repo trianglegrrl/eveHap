@@ -1,0 +1,209 @@
+"""The pipelines' eveHap commands read every input as a path: an input staged
+as ``-x.bam`` was read as an option. Each command ends ``-- INPUT``, and the command
+built that way runs."""
+
+from __future__ import annotations
+
+import re
+import shlex
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from evehap.cli import main
+
+ROOT = Path(__file__).parent.parent
+NEXTFLOW = ROOT / "pipelines" / "nextflow" / "main.nf"
+SNAKEFILE = ROOT / "pipelines" / "snakemake" / "Snakefile"
+GOOD_BAM = Path(__file__).parent / "fixtures" / "ERR1341839.chrM.bam"
+#: An eveHap command in a pipeline, joined across its backslash-continued lines
+COMMAND = re.compile(r"evehap (?:classify|damage)\b(?:[^\n]*\\\\?\n)*[^\n]*")
+
+
+def _commands(path: Path) -> list[str]:
+    text = path.read_text()
+    return [" ".join(m.group(0).replace("\\\\\n", " ").split()) for m in COMMAND.finditer(text)]
+
+
+def test_every_pipeline_command_ends_with_its_input_after_a_double_dash() -> None:
+    inputs = {NEXTFLOW: ("${input_arg}", "${shellQuote(bam_file)}"), SNAKEFILE: ("{input:q}",)}
+    for path, placeholders in inputs.items():
+        commands = _commands(path)
+        assert commands, path
+        for command in commands:
+            before_redirect = re.split(r" [0-9]?>{1,2} ", command)[0]
+            assert any(
+                before_redirect.endswith(f" -- {placeholder}") for placeholder in placeholders
+            ), (path.name, command)
+
+
+def test_a_path_that_starts_with_a_dash_is_read_as_an_input(tmp_path: Path, monkeypatch) -> None:
+    shutil.copy(GOOD_BAM, tmp_path / "-x.bam")
+    shutil.copy(f"{GOOD_BAM}.bai", tmp_path / "-x.bam.bai")
+    monkeypatch.chdir(tmp_path)
+    args = ["classify", "-q", "--output-format", "tsv", "-o", "-x.haplogroup.tsv", "--", "-x.bam"]
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 0, result.output
+    rows = (tmp_path / "-x.haplogroup.tsv").read_text().splitlines()
+    assert rows[1].split("\t")[:2] == ["-x.bam", "-x"]
+    damage = CliRunner().invoke(main, ["damage", "--", "-x.bam"])
+    assert damage.exit_code == 0, damage.output
+
+
+def _summary_field_function() -> str:
+    """The Snakefile summary's shell function ``field``, as the shell runs it (Snakemake
+    writes ``{{`` and ``}}`` for braces)."""
+    text = SNAKEFILE.read_text()
+    match = re.search(r"field\(\) \{\{\n.*?\n\s*\}\}\n", text, re.DOTALL)
+    assert match, "no field() in the Snakefile"
+    return match.group(0).replace("{{", "{").replace("}}", "}")
+
+
+def _field(tmp_path: Path, name: str) -> subprocess.CompletedProcess:
+    table = tmp_path / "all.tsv"
+    table.write_text("input\thaplogroup\tstatus\na.bam\tH2a\tok\nb.bam\tL3\tok\n")
+    script = f'set -euo pipefail\n{_summary_field_function()}\nfield {name} "$1" | sort\n'
+    return subprocess.run(
+        ["bash", "-c", script, "bash", str(table)], capture_output=True, text=True, check=False
+    )
+
+
+def test_the_summary_reads_a_column_by_its_header_name(tmp_path: Path) -> None:
+    run = _field(tmp_path, "haplogroup")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.split() == ["H2a", "L3"]
+
+
+def test_the_summary_says_which_column_is_missing(tmp_path: Path) -> None:
+    run = _field(tmp_path, "quality")
+    assert run.returncode != 0
+    assert "no column named quality" in run.stderr
+    assert "illegal field" not in run.stderr
+
+
+README_FILES = (ROOT / "README.md", ROOT / "pipelines" / "README.md")
+CONFIG = ROOT / "pipelines" / "snakemake" / "config.yaml"
+MITOLEAF_FIXTURE = Path(__file__).parent / "fixtures" / "mitoleaf" / "tree-fragment.json"
+BUNDLED_RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
+#: A documented pipeline run: ``nextflow run`` or ``snakemake``, continuations joined
+PIPELINE_RUN = re.compile(r"^(?:nextflow run|snakemake) .*$", re.M)
+
+
+def _documented_runs() -> list[str]:
+    runs = []
+    for path in README_FILES:
+        for block in re.findall(r"```bash\n(.*?)```", path.read_text(), re.S):
+            runs += PIPELINE_RUN.findall(block.replace("\\\n", " "))
+    return sorted({" ".join(run.split(" #")[0].split()) for run in runs})
+
+
+def _pipeline_params(run: str) -> dict[str, str]:
+    """The pipeline parameters a run sets: Nextflow's ``--name value``, Snakemake's
+    ``--config name=value ...``."""
+    words = shlex.split(run)
+    if words[0] == "nextflow":
+        return {w[2:]: v for w, v in zip(words, words[1:], strict=False) if w.startswith("--")}
+    config = words[words.index("--config") + 1 :] if "--config" in words else []
+    return dict(w.split("=", 1) for w in config if "=" in w and not w.startswith("-"))
+
+
+def _accepted_tree_types(run: str) -> tuple[list[str], str]:
+    """The tree types the run's pipeline accepts, and its default."""
+    if run.startswith("nextflow"):
+        text = NEXTFLOW.read_text()
+        accepted = re.search(r"params\.tree_type in \[(.*?)\]", text)
+        default = re.search(r"params\.tree_type = '(\w+)'", text)
+    else:
+        accepted = re.search(r"TREE_TYPE not in \((.*?)\)", SNAKEFILE.read_text())
+        default = re.search(r'^tree_type: "(\w+)"', CONFIG.read_text(), re.M)
+    assert accepted and default, run
+    return re.findall(r"['\"](\w+)['\"]", accepted.group(1)), default.group(1)
+
+
+def _local(path: str) -> str:
+    """A downloaded file a run names, replaced by a fixture."""
+    if path.endswith("mitoleaf_tree.json"):
+        return str(MITOLEAF_FIXTURE)
+    return str(BUNDLED_RCRS) if path.endswith("rCRS.fasta") else path
+
+
+def _config_defaults() -> dict[str, object]:
+    """config.yaml's top-level ``key: value`` settings (no YAML parser is a dependency):
+    null, true and false as Python's, a quoted or bare string as it is."""
+    words = {"null": None, "true": True, "false": False}
+    settings: dict[str, object] = {}
+    for line in CONFIG.read_text().splitlines():
+        match = re.match(r'^(\w+):\s*("[^"]*"|\S+)', line)
+        if match:
+            value = match.group(2)
+            settings[match.group(1)] = words.get(value, value.strip('"'))
+    return settings
+
+
+def _snakemake_args(params: dict[str, str]) -> list[str]:
+    """The classify options the Snakefile builds for ``params``: its own configuration
+    lines and ``get_evehap_opts``, run with config.yaml's values and ``params``."""
+    text = SNAKEFILE.read_text()
+    settings = text[text.index('configfile: "config.yaml"\n') : text.index("# Validate parameters")]
+    settings = settings.split("\n", 1)[1]
+    function = re.search(r"^def get_evehap_opts\(.*?\n(?=\S)", text, re.M | re.S)
+    assert function, "no get_evehap_opts in the Snakefile"
+    config = {**_config_defaults(), **params}
+    namespace: dict[str, object] = {"config": config, "shlex": shlex}
+    exec(settings + function.group(0), namespace)  # noqa: S102 - the repository's own file
+    build = namespace["get_evehap_opts"]
+    assert callable(build)
+    return shlex.split(build())
+
+
+def _nextflow_args(params: dict[str, str]) -> list[str]:
+    """The classify options main.nf builds for ``params``, as its script block writes
+    them (checked by ``test_the_pipelines_pass_the_options_they_build``)."""
+    accepted, default = _accepted_tree_types("nextflow")
+    args = ["--tree-type", params.get("tree_type", default)]
+    for name in ("tree", "reference"):
+        if name in params:
+            args += [f"--{name}", params[name]]
+    return [*args, "--method", params.get("method", "auto"), "-q"]
+
+
+def test_the_pipelines_pass_the_options_they_build() -> None:
+    """main.nf's classify process writes ``--tree-type`` and the tree and reference
+    options into its command, and the Snakefile's classify rule writes the options
+    ``get_evehap_opts`` builds."""
+    script = NEXTFLOW.read_text()
+    process = script[
+        script.index("process EVEHAP_CLASSIFY") : script.index("process EVEHAP_DAMAGE")
+    ]
+    definitions = {
+        "tree_type_opt": '"--tree-type ${shellQuote(params.tree_type)}"',
+        "tree_opt": 'params.tree ? "--tree ${shellQuote(params.tree)}" : ""',
+        "ref_opt": 'params.reference ? "--reference ${shellQuote(params.reference)}" : ""',
+    }
+    command = process[process.rindex('"""\n    evehap classify') :]
+    for name, definition in definitions.items():
+        assert f"def {name} = {definition}" in process, name
+        assert f"${{{name}}}" in command, name
+    snakefile = SNAKEFILE.read_text()
+    rule = snakefile[snakefile.index("rule classify:") : snakefile.index("rule classify_json:")]
+    assert "opts = get_evehap_opts()" in rule
+    assert "evehap classify {params.opts}" in rule
+
+
+@pytest.mark.parametrize("run", _documented_runs())
+def test_a_documented_pipeline_run_builds_an_evehap_command_that_runs(run: str) -> None:
+    """Each documented Nextflow or Snakemake run passes the pipeline's own tree-type
+    check, and the classify command the pipeline builds from its parameters runs; a
+    downloaded file is replaced by a fixture."""
+    params = _pipeline_params(run)
+    accepted, default = _accepted_tree_types(run)
+    tree_type = params.get("tree_type", default)
+    assert tree_type in accepted, (run, accepted)
+    assert tree_type != "mitoleaf" or "tree" in params, run
+    build = _nextflow_args if run.startswith("nextflow") else _snakemake_args
+    args = ["classify", *(_local(arg) for arg in build(params))]
+    result = CliRunner().invoke(main, [*args, "--", str(GOOD_BAM)])
+    assert result.exit_code == 0, (run, args, result.output)

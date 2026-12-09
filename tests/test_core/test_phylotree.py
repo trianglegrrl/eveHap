@@ -79,12 +79,12 @@ class TestPhyloNode:
     def test_path_from_root_chain(self) -> None:
         """Test path from root for chain of nodes."""
         root = PhyloNode(haplogroup="root")
-        l = PhyloNode(haplogroup="L", parent=root)
-        l3 = PhyloNode(haplogroup="L3", parent=l)
+        node_l = PhyloNode(haplogroup="L", parent=root)
+        l3 = PhyloNode(haplogroup="L3", parent=node_l)
         n = PhyloNode(haplogroup="N", parent=l3)
 
-        root.children = [l]
-        l.children = [l3]
+        root.children = [node_l]
+        node_l.children = [l3]
         l3.children = [n]
 
         path = n.get_path_from_root()
@@ -130,10 +130,10 @@ class TestPhyloNode:
         """Test distance between siblings is 2."""
         root = PhyloNode(haplogroup="root")
         h = PhyloNode(haplogroup="H", parent=root)
-        l = PhyloNode(haplogroup="L", parent=root)
-        root.children = [h, l]
+        node_l = PhyloNode(haplogroup="L", parent=root)
+        root.children = [h, node_l]
 
-        assert h.distance_to(l) == 2
+        assert h.distance_to(node_l) == 2
 
 
 class TestPhylotree:
@@ -245,7 +245,7 @@ class TestPhylotreeLoad:
         tree = Phylotree.load(str(tree_path), str(weights_path))
 
         # Mutations should have weights assigned
-        for pos, mutations in tree.mutations.items():
+        for mutations in tree.mutations.values():
             for mut in mutations:
                 # Most mutations should have weight > 0
                 assert mut.weight >= 0

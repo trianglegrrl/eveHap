@@ -1,32 +1,32 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "evehap"
-version = "0.1.1"
+# The version is written once, in evehap/__init__.py ([tool.setuptools.dynamic])
+dynamic = ["version"]
 description = "Universal mtDNA Haplogroup Classifier"
 readme = "README.md"
-license = {text = "PolyForm Noncommercial License 1.0.0"}
-requires-python = ">=3.8"
+license = "MIT"
+license-files = ["LICENSE", "evehap/data/NOTICE"]
+requires-python = ">=3.11"
 authors = [
-    {name = "eveHap Authors"}
+    {name = "Alaina Hardie"}
 ]
 keywords = ["mtdna", "haplogroup", "genetics", "phylogenetics", "ancient-dna"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
-    "License :: Other/Proprietary License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 dependencies = [
-    "click>=8.0",
+    "click>=8.2",
     "pysam>=0.21.0",
     "biopython>=1.80",
 ]
@@ -35,14 +35,12 @@ dependencies = [
 dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
+    "pytest-xdist>=3.0",
+    "pytest-split>=0.11",
     "ruff>=0.1.0",
     "mypy>=1.0",
     "black>=23.0",
-]
-validation = [
-    "tqdm>=4.65",
-    "pandas>=2.0",
-    "tabulate>=0.9",
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]
@@ -53,6 +51,9 @@ Homepage = "https://github.com/trianglegrrl/eveHap"
 Documentation = "https://github.com/trianglegrrl/eveHap#readme"
 Repository = "https://github.com/trianglegrrl/eveHap"
 
+[tool.setuptools.dynamic]
+version = {attr = "evehap.__version__"}
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["evehap*"]
@@ -62,27 +63,13 @@ evehap = [
     "data/phylotree/*.xml",
     "data/phylotree/*.txt",
     "data/reference/*.fasta",
-]
-
-# Pytest configuration
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
-addopts = "-v --tb=short"
-markers = [
-    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
-    "integration: marks tests as integration tests (excluded by default)",
-]
-# Exclude integration tests by default
-filterwarnings = [
-    "ignore::DeprecationWarning",
+    "data/reference/*.fai",
+    "data/NOTICE",
 ]
 
 # Ruff linter configuration
 [tool.ruff]
-target-version = "py38"
+target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
@@ -101,17 +88,22 @@ ignore = [
     "C901",  # too complex
 ]
 
+# Upgrades the py311 target asks for in the package (PEP 585/604 annotations, typing imports):
+# deferred to one mechanical pass, TASKS.md I9. tests/ is not linted in CI (K6)
+[tool.ruff.lint.per-file-ignores]
+"evehap/**" = ["UP006", "UP007", "UP033", "UP035", "UP045"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["evehap"]
 
 # Black formatter configuration
 [tool.black]
 line-length = 100
-target-version = ["py38", "py39", "py310", "py311", "py312"]
+target-version = ["py311", "py312", "py313", "py314"]
 
 # MyPy type checking configuration
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true

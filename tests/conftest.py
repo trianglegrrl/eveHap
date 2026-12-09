@@ -2,13 +2,19 @@
 
 import random
 from pathlib import Path
-from typing import List
 
 import pytest
 
-# Project root directories
-EVEHAP_ROOT = Path(__file__).parent.parent
-MTDNA_POC_ROOT = EVEHAP_ROOT.parent
+from tests.external_data import EVEHAP_ROOT, EXTERNAL_DATA_DIR, readable
+from tests.slow_tests import is_slow, recorded_durations
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Mark ``slow`` the tests recorded at a second or more (tests/slow_tests.py)."""
+    durations = recorded_durations()
+    for item in items:
+        if is_slow(item.nodeid, durations):
+            item.add_marker(pytest.mark.slow)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -51,7 +57,7 @@ def random_seed(request: pytest.FixtureRequest) -> int:
     return seed
 
 
-def select_samples(items: List, count: int, seed: int = None) -> List:
+def select_samples(items: list, count: int, seed: int = None) -> list:
     """Select a subset of samples, optionally randomized.
 
     Args:
@@ -80,8 +86,10 @@ def evehap_data_dir() -> Path:
 
 @pytest.fixture
 def mtdna_poc_data_dir() -> Path:
-    """Return the parent mtdna_poc data directory."""
-    return MTDNA_POC_ROOT / "data"
+    """Return the data directory beside the repository; skip when it is absent or unreadable."""
+    if not readable(EXTERNAL_DATA_DIR):
+        pytest.skip(f"external data directory not available: {EXTERNAL_DATA_DIR}")
+    return EXTERNAL_DATA_DIR
 
 
 @pytest.fixture

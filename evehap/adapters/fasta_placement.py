@@ -1,0 +1,301 @@
+"""Where a FASTA record lies on the circular reference, and on which strand (TASKS.md B4).
+
+A record may be the reverse complement of the genome, or start elsewhere on the circle
+than position 1 (a rotated genome, or a control-region fragment read across the origin,
+16024-16569 then 1-576). Aligned as given, a reverse complement made the aligner fail
+(it counted its optimal alignments past 2**63) and a rotated genome gave a wrong call.
+
+Each ANCHOR_LENGTH-base stretch of the record that occurs once in the reference says
+where the record's first base would be; the strand with more such anchors is the
+record's. A fragment is rotated when its anchors show that it runs across the origin,
+its first anchor giving the start. A complete genome that does not start at the origin
+(rotated, or with bases before position 1, or a trimmed start) is cut at the anchor
+nearest the middle of the reference, so that its own start and end, wherever they lie,
+meet inside the alignment (``fasta_junction`` reads them there). A record with fewer
+than MIN_ANCHORS anchors on both strands (a short one, or one whose variants lie closer
+together than ANCHOR_LENGTH) is refused at once if it is long (MAX_UNANCHORED_LENGTH,
+MAX_JUDGED_LENGTH, MAX_JUDGED_BASES), else
+judged by its best local alignment to the reference instead: it is turned if that is better on the other strand, and refused as not human
+mtDNA if it scores less than MIN_LOCAL_SCORE per base. One with fewer than
+MIN_CHECKED_BASES bases of A, C, G and T is read as given.
+"""
+
+import re
+from collections import Counter
+from functools import lru_cache
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+
+from Bio.Align import PairwiseAligner
+
+from evehap.core.profile import MTDNA_LENGTH
+from evehap.errors import InputError
+
+#: Bases in an anchor. Every 16-base stretch of rCRS already occurs once in it (at 12
+#: bases, 58 do not); 20 leaves room, and a 20-base stretch of random DNA matches one by
+#: chance with probability 16,569 / 4**20 = 1.5e-8, so a random genome has none
+ANCHOR_LENGTH = 20
+#: Anchors a strand needs before the record is turned or rotated by them alone: with
+#: chance anchors that rare, 10 is little more than an error-free 29-base stretch. A
+#: record with fewer is judged by its best local alignment instead
+MIN_ANCHORS = 10
+#: Bases of A, C, G and T a record needs before it is judged: random DNA of 50 bases
+#: scores at most 0.36 per base on either strand (2,000 seeds), still well below
+#: MIN_LOCAL_SCORE; shorter, chance matches weigh more. A shorter record is read as given
+MIN_CHECKED_BASES = 50
+#: Best local alignment score (+1 a match, -1 a mismatch, -4 to open a gap, -1 to
+#: extend it; N scores 0) per base of A, C, G and T that a record judged needs on one
+#: strand to be human mtDNA. Measured: every window of 100-200 bases of the 3,525
+#: distinct control regions of both trees with fewer than MIN_ANCHORS anchors scores at
+#: least 0.80, human 100-200 bp reads with 10% of their bases wrong at least 0.68
+#: (40,000 reads); random, shuffled, reversed or complemented DNA of 60-2,000 bases at
+#: most 0.32 (100 seeds each), rCRS with 40% of its bases substituted 0.20. Half lies
+#: between them
+MIN_LOCAL_SCORE = 0.5
+#: Bases in stretches of A, C, G and T long enough to hold an anchor (ANCHOR_LENGTH or
+#: more without another character) above which a record with fewer than MIN_ANCHORS
+#: anchors is refused without being judged: judging aligns it against the whole circular
+#: reference, which took 168 s for a random 1-Mb record. Human records (windows of
+#: 200-16,500 bases of the 6,454 distinct node sequences, clean or with 10% errors
+#: including indels, N-masked in islands or base by base; 27,816 records) with more than
+#: 1,000 such bases have at least 11 anchors, with more than 2,000 at least 52. Judging a
+#: 2,000-base record takes 0.2 s
+MAX_JUDGED_BASES = 2000
+#: Bases other than N above which a record with fewer than MIN_ANCHORS anchors is refused
+#: without being judged: two genomes (Ns padding a masked genome do not count). One with
+#: an N every 15 bases has no stretch MAX_JUDGED_BASES counts, and judging took about 3
+#: minutes per Mb; a genome N-masked base by base, the longest record judged and read, is
+#: one genome. Judging this length takes about 6 s
+MAX_JUDGED_LENGTH = 2 * MTDNA_LENGTH
+#: Length, Ns between its first and last other base included, above which a record with
+#: fewer than MIN_ANCHORS anchors is refused without being judged: three genomes. The
+#: Ns at a record's ends are neither counted nor judged (``_judged_reverse``), nor, in
+#: a record longer than this, aligned when it is read: a masked genome with 500 kb of N
+#: on each side is judged and read in seconds (it took 155 s to judge
+#: and 64 s to read with them)
+MAX_UNANCHORED_LENGTH = 3 * MTDNA_LENGTH
+#: Bases of leeway for indels between anchors: an anchor whose start is within this of
+#: the most common start agrees with it. The indels between a record's first anchor and
+#: most of the others sum to far less: the largest common one, 8281-8289d, is 9 bases,
+#: and the control-region C-tract length variants a few more
+INDEL_SLACK = 50
+#: A record within this many bases of the reference's length is a complete circular
+#: genome: aligned end to end, and reference bases it lacks at its ends are deleted
+#: (16569d). A shorter record is a fragment: aligned semi-globally, and the reference
+#: positions beyond its ends are not observed (TASKS.md B4). Every genome of both trees
+#: is 16,559-16,587 bases (-10 to +18 against rCRS); 50 keeps them all complete with
+#: room for a few trimmed end bases, and a record missing more than 50 is a fragment
+COMPLETE_GENOME_SLACK = 50
+
+#: Warning code: the record was the reverse complement of the genome, and was read turned
+REVERSE_COMPLEMENTED = "REVERSE_COMPLEMENTED"
+#: Warning code: the record started elsewhere than position 1 and was read around the origin
+ROTATED = "ROTATED"
+
+_ANCHORABLE = re.compile(f"[ACGT]{{{ANCHOR_LENGTH},}}")
+_COMPLEMENT = str.maketrans("ACGTUNRYKMSWBDHVacgtunrykmswbdhv", "TGCAANYRMKSWVHDBtgcaanyrmkswvhdb")
+
+
+class Placement(NamedTuple):
+    """A record as it is read: on the reference's strand, aligned to the reference
+    started at index ``rotation`` (0-based), and the warning codes saying what was done
+    to it. For a complete genome cut at an anchor, ``cut`` is the index of the turned
+    record at which ``sequence`` starts (ROTATED is then decided by
+    ``fasta_junction.junction``)."""
+
+    sequence: str
+    rotation: int
+    warnings: Tuple[str, ...]
+    cut: Optional[int] = None
+
+
+def reverse_complement(sequence: str) -> str:
+    """The reverse complement, IUPAC codes included; other characters kept as they are."""
+    return sequence.translate(_COMPLEMENT)[::-1]
+
+
+@lru_cache(maxsize=4)
+def _anchor_index(reference: str) -> Dict[str, int]:
+    """Each ANCHOR_LENGTH-base stretch occurring once on the circular ``reference``, and
+    its 0-based start."""
+    circular = reference.upper() + reference[: ANCHOR_LENGTH - 1].upper()
+    starts: Dict[str, List[int]] = {}
+    for start in range(len(reference)):
+        starts.setdefault(circular[start : start + ANCHOR_LENGTH], []).append(start)
+    return {kmer: found[0] for kmer, found in starts.items() if len(found) == 1}
+
+
+def _anchors(sequence: str, reference: str) -> List[Tuple[int, int]]:
+    """For each anchor of ``sequence`` in record order, its index in the record and in
+    the reference."""
+    index = _anchor_index(reference)
+    upper = sequence.upper()
+    return [
+        (i, index[upper[i : i + ANCHOR_LENGTH]])
+        for i in range(len(upper) - ANCHOR_LENGTH + 1)
+        if upper[i : i + ANCHOR_LENGTH] in index
+    ]
+
+
+def place(sequence: str, reference: str) -> Placement:
+    """How to read ``sequence`` against the circular ``reference``: as given, turned to
+    the reference's strand, and/or rotated so that it is read around the origin.
+
+    Raises:
+        ValueError: If the record does not look like human mtDNA
+    """
+    forward = _anchors(sequence, reference)
+    turned = reverse_complement(sequence)
+    backward = _anchors(turned, reference)
+    if max(len(forward), len(backward)) >= MIN_ANCHORS:
+        reverse = len(backward) > len(forward)
+    else:
+        _check_unanchored_length(sequence, max(len(forward), len(backward)))
+        reverse = _judged_reverse(sequence, turned, reference)
+    read = turned if reverse else sequence
+    anchors = backward if reverse else forward
+    turn = (REVERSE_COMPLEMENTED,) * reverse
+    if not anchors:
+        return Placement(read, 0, turn)
+    if len(read) >= len(reference) - COMPLETE_GENOME_SLACK:
+        return _cut_genome(read, anchors, len(reference), turn)
+    rotation = _rotation(anchors, len(reference))
+    return Placement(read, rotation, turn + (ROTATED,) * bool(rotation))
+
+
+def _cut_genome(
+    read: str, anchors: List[Tuple[int, int]], reference_length: int, warnings: Tuple[str, ...]
+) -> Placement:
+    """A complete genome whose first agreeing anchor puts its start at the origin and
+    whose last leaves no more bases after it than the reference has, as given; any other
+    (rotated, or with bases before or after the genome) cut at its agreeing anchor
+    nearest the middle of the reference (the same anchor however the record is rotated,
+    and far from the origin)."""
+    agreeing = _agreeing(anchors, reference_length)
+    first_index, first_ref = agreeing[0]
+    last_index, last_ref = agreeing[-1]
+    runs_on = len(read) - last_index > reference_length - last_ref
+    if first_ref == first_index % reference_length and not runs_on:
+        return Placement(read, 0, warnings)
+    middle = reference_length // 2
+    cut, start = min(agreeing, key=lambda anchor: abs(anchor[1] - middle))
+    return Placement(read[cut:] + read[:cut], start, warnings, cut)
+
+
+def _check_unanchored_length(sequence: str, anchors: int) -> None:
+    """Refuse a record with too few anchors to place it that is longer than
+    MAX_UNANCHORED_LENGTH without the Ns at its ends (they are not judged), or has more
+    than MAX_JUDGED_LENGTH bases other than N, or whose stretches that could hold one
+    sum to more than MAX_JUDGED_BASES: a human record that long has dozens.
+
+    Raises:
+        ValueError: If the record is that long, has that many bases, or has more than
+            MAX_JUDGED_BASES such bases
+    """
+    judged = len(sequence.strip("Nn"))  # the Ns at its ends are not judged
+    if judged > MAX_UNANCHORED_LENGTH:
+        raise InputError(
+            f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
+            f"stretches occur in the reference, and at {judged:,} bases from its first "
+            f"base other than N to its last, Ns between included, it is longer than any "
+            f"mtDNA record ({MAX_UNANCHORED_LENGTH:,})"
+        )
+    bases = len(sequence) - sequence.upper().count("N")
+    if bases > MAX_JUDGED_LENGTH:
+        raise InputError(
+            f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
+            f"stretches occur in the reference, and with {bases:,} bases other than N it is "
+            f"longer than any mtDNA record ({MAX_JUDGED_LENGTH:,})"
+        )
+    anchorable = sum(len(stretch) for stretch in _ANCHORABLE.findall(sequence.upper()))
+    if anchorable > MAX_JUDGED_BASES:
+        raise InputError(
+            f"does not look like human mtDNA: {anchorable:,} of its {len(sequence):,} bases "
+            f"lie in stretches of {ANCHOR_LENGTH} or more without an N, but only {anchors} "
+            f"of its {ANCHOR_LENGTH}-base stretches occur in the reference (a human record "
+            f"with more than {MAX_JUDGED_BASES:,} such bases has dozens)"
+        )
+
+
+def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:
+    """Whether a record with too few anchors to place it reads better turned, by its
+    best local alignment on each strand; False if it is too short to judge.
+
+    Raises:
+        ValueError: If neither strand scores MIN_LOCAL_SCORE per base
+    """
+    bases = sum(base in "ACGT" for base in sequence.upper())
+    if bases < MIN_CHECKED_BASES:
+        return False
+    # The Ns at its ends score nothing in a local alignment, and are not aligned
+    forward = _local_score(sequence.upper().strip("N"), reference)
+    backward = _local_score(turned.upper().strip("N"), reference)
+    best = max(forward, backward)
+    if best < MIN_LOCAL_SCORE * bases:
+        raise InputError(
+            f"does not look like human mtDNA: its best match to the reference on either "
+            f"strand scores {best:.0f} over its {bases:,} bases (+1 a matching base, -1 "
+            f"a mismatch; a human sequence scores at least {MIN_LOCAL_SCORE:.0%} of "
+            "its bases)"
+        )
+    return backward > forward
+
+
+def _local_score(sequence: str, reference: str) -> float:
+    """The best local alignment score of ``sequence`` (gaps removed) anywhere on the
+    circular ``reference``."""
+    record = sequence.upper().replace("-", "").replace(".", "")
+    circular = reference.upper() + reference[: len(record)].upper()
+    return float(_local_aligner().score(circular, record))
+
+
+@lru_cache(maxsize=1)
+def _local_aligner() -> Any:
+    """The aligner MIN_LOCAL_SCORE is measured with."""
+    aligner = PairwiseAligner()
+    aligner.mode = "local"
+    aligner.match_score = 1
+    aligner.mismatch_score = -1
+    aligner.open_gap_score = -4
+    aligner.extend_gap_score = -1
+    aligner.wildcard = "N"
+    return aligner
+
+
+def _rotation(anchors: List[Tuple[int, int]], reference_length: int) -> int:
+    """Where to start the reference so that the record does not cross its end: the
+    record's start, from its first anchor agreeing with most of the others, if those
+    anchors run across the origin; else 0."""
+    agreeing = _agreeing(anchors, reference_length)
+    if not _crosses_origin([ref for _, ref in agreeing], reference_length):
+        return 0
+    index, ref = agreeing[0]
+    return (ref - index) % reference_length
+
+
+def _agreeing(anchors: List[Tuple[int, int]], reference_length: int) -> List[Tuple[int, int]]:
+    """The anchors, in record order, whose start (where they put the record's first
+    base) is within INDEL_SLACK of the most common one."""
+    starts = [(ref - i) % reference_length for i, ref in anchors]
+    common, _ = Counter(starts).most_common(1)[0]
+    return [
+        anchor
+        for start, anchor in zip(starts, anchors, strict=True)
+        if _distance(start, common, reference_length) <= INDEL_SLACK
+    ]
+
+
+def _crosses_origin(positions: List[int], reference_length: int) -> bool:
+    """Whether anchors at these reference indices, in record order, run across the
+    origin: one spans it, or one lies far before the one ahead of it in the record. Two
+    agreeing anchors fall back by at most twice INDEL_SLACK (a short duplication) unless
+    the record crosses the origin between them; then they fall back by most of the
+    genome, so half of it tells the two apart."""
+    spans = any(ref + ANCHOR_LENGTH > reference_length for ref in positions)
+    fall = reference_length // 2
+    return spans or any(b < a - fall for a, b in zip(positions, positions[1:], strict=False))
+
+
+def _distance(a: int, b: int, length: int) -> int:
+    """Distance between two indices on a circle of ``length``."""
+    gap = abs(a - b) % length
+    return min(gap, length - gap)

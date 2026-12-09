@@ -4,14 +4,30 @@ These are the core data structures that represent mtDNA allele observations
 from any input source (BAM, VCF, FASTA, etc.).
 """
 
+import copy
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+
+from evehap.core.indels import insertion_anchors, right_align_insertion
+from evehap.core.roots import rcrs_sequence
+from evehap.output.result import HETEROPLASMY
 
 # mtDNA genome length (rCRS)
 MTDNA_LENGTH = 16569
 
 # Heteroplasmy threshold (minor allele frequency to consider heteroplasmic)
 HETEROPLASMY_THRESHOLD = 0.10
+
+# Bases an insertion may hold
+INSERTED_BASES = frozenset("ACGTN")
+
+# Profile metadata keys set when the read-level damage filter ran (adapters/bam.py):
+# whether it ran, and how many read bases it ignored
+DAMAGE_FILTERED = "damage_filtered"
+DAMAGE_MASKED_BASES = "damage_masked_bases"
+
+#: source_format of profiles read from BAM or CRAM reads (BAMAdapter.format_name)
+READS_FORMAT = "BAM"
 
 
 @dataclass
@@ -25,17 +41,23 @@ class AlleleObservation:
         position: 1-based position in mtDNA (1-16569)
         ref_allele: rCRS reference allele at this position
         alleles: Dictionary mapping allele to frequency (e.g., {'G': 0.98, 'A': 0.02})
-        depth: Read depth at position (None for FASTA/microarray)
+        depth: Read depth at position (None for FASTA/microarray); a VCF's FORMAT DP
+            declared Type=Float is a float
         quality: Mean base quality (None if unavailable)
         source: Source format identifier ('bam', 'vcf', 'fasta', etc.)
+        read_end_distance: Fewest bases between the called base and its read's nearer end,
+            among the reads showing the called base (soft clips counted as part of the
+            read, as the damage filter counts them); None unless the BAM adapter read
+            each read (``--damage-filter``)
     """
 
     position: int
     ref_allele: str
     alleles: Dict[str, float]
-    depth: Optional[int] = None
+    depth: Optional[float] = None
     quality: Optional[float] = None
     source: str = "unknown"
+    read_end_distance: Optional[int] = None
 
     def __post_init__(self) -> None:
         """Validate the observation."""
@@ -91,6 +113,11 @@ class AlleleObservation:
         return self.alleles.get(allele, 0.0)
 
 
+#: One placement of a deletion beside ambiguity codes: the observation at each position
+#: it may cover, None for one with none
+DeletionReading = Dict[int, Optional[AlleleObservation]]
+
+
 class AlleleProfile:
     """Complete mtDNA allele profile for a sample.
 
@@ -125,7 +152,53 @@ class AlleleProfile:
         self.assumes_full_coverage = assumes_full_coverage
         self.observations: Dict[int, AlleleObservation] = {}
         self.covered_positions: Set[int] = set()
+        # Positions the input has a record for but no usable call (no-call, ambiguous
+        # genotype, heteroplasmic site). Never read as reference, even when
+        # assumes_full_coverage is True.
+        self.unobserved_positions: Set[int] = set()
+        # Heteroplasmic sites left out of scoring, kept so they can be reported
+        self.heteroplasmic_sites: Dict[int, AlleleObservation] = {}
+        # The QC warning a mixed site raises: HETEROPLASMY for reads or a genotype that
+        # show a mixture, AMBIGUOUS_BASE where the input wrote an ambiguity code (FASTA, HSD)
+        self.mixed_site_warning = HETEROPLASMY
+        # Inserted bases after an anchor position. Only meaningful if the input can
+        # show insertions (observes_insertions); microarray input cannot.
+        self.insertions: Dict[int, str] = {}
+        self.observes_insertions = False
+        # Anchors whose base is observed but whether bases are inserted after it is not
+        # (no read spans the repeat an insertion there may be written in)
+        self.unknown_insertions: Set[int] = set()
+        # Anchors an insertion holding N or an ambiguity code may be stored at
+        # (add_unknown_insertion): no insertion is known there, whatever else is added
+        self.unknown_insertion_anchors: Set[int] = set()
+        # For each deletion beside an ambiguity code that the sample's sequence lets
+        # sit at several placements, its reading at each (5' to 3'); the profile holds
+        # the 3'-most until the tree's states choose (evehap.core.deletion_placement)
+        self.deletion_placements: List[Tuple[DeletionReading, ...]] = []
+        # False when the input cannot say which positions were measured (a variant-only
+        # VCF): coverage is then reported as unknown, see reported_coverage()
+        self.coverage_is_measured = True
+        # QC warning codes the adapter raises about its input (keys of QC_WARNINGS)
+        self.input_warnings: List[str] = []
         self.metadata: Dict[str, Any] = {}
+
+    def copy_with(self, **changes: Any) -> "AlleleProfile":
+        """A new profile carrying every attribute of this one, with ``changes`` applied.
+
+        Every attribute is copied, so a profile derived from another (filtered, translated)
+        keeps its no-calls, insertions, coverage flags and warnings (TASKS.md B14), and
+        containers are copied so that changing the new profile leaves this one as it was.
+
+        Raises:
+            TypeError: If a change names an attribute the profile does not have
+        """
+        unknown = sorted(set(changes) - set(vars(self)))
+        if unknown:
+            raise TypeError(f"AlleleProfile has no attribute(s) {', '.join(unknown)}")
+        new = copy.copy(self)
+        for name, value in vars(self).items():
+            setattr(new, name, changes[name] if name in changes else copy.copy(value))
+        return new
 
     def add_observation(self, obs: AlleleObservation) -> None:
         """Add an allele observation at a position.
@@ -137,6 +210,95 @@ class AlleleProfile:
         """
         self.observations[obs.position] = obs
         self.covered_positions.add(obs.position)
+
+    def mark_unobserved(self, position: int) -> None:
+        """Record that the input has a site here but no usable call.
+
+        Args:
+            position: 1-based mtDNA position
+        """
+        self.unobserved_positions.add(position)
+
+    def add_heteroplasmic_site(self, obs: AlleleObservation, positions: Iterable[int]) -> None:
+        """Record a heteroplasmic site for reporting; its positions become unobserved.
+
+        Args:
+            obs: Observation holding the site's alleles and fractions
+            positions: The positions the site spans
+        """
+        self.heteroplasmic_sites[obs.position] = obs
+        for position in positions:
+            self.mark_unobserved(position)
+
+    def add_insertion(self, anchor: int, bases: str) -> None:
+        """Record bases inserted after ``anchor`` (replaces any earlier record there).
+
+        The insertion is stored at its 3'-most equivalent anchor in rCRS, where the
+        tree's insertions are compared (``evehap.core.indels``): ``56.1T`` is kept as
+        ``60.1T``.
+
+        Raises:
+            ValueError: If the anchor is out of range or the bases are not A, C, G, T, N
+        """
+        bases = bases.upper()
+        if not 1 <= anchor <= MTDNA_LENGTH:
+            raise ValueError(f"Insertion anchor {anchor} out of range [1, {MTDNA_LENGTH}]")
+        if not bases or not set(bases) <= INSERTED_BASES:
+            raise ValueError(f"Inserted bases must be A, C, G, T or N, got {bases!r}")
+        anchor, bases = right_align_insertion(anchor, bases, rcrs_sequence())
+        if anchor not in self.unknown_insertion_anchors:
+            self.insertions[anchor] = bases
+
+    def add_unknown_insertion(self, anchor: int, bases: str) -> None:
+        """Record bases inserted after ``anchor`` that are not all A, C, G or T (an N or an
+        ambiguity code): bases are inserted, but not which, so the insertion is unknown
+        at every anchor they may be stored at (``evehap.core.indels.insertion_anchors``),
+        not read as a base that matches nothing. The anchors' own bases stay observed.
+        A known insertion at one of those anchors, added before or after, is unknown too:
+        it may be all of what is inserted there or part of it.
+
+        Raises:
+            ValueError: If the anchor is out of range or no bases are given
+        """
+        if not 1 <= anchor <= MTDNA_LENGTH:
+            raise ValueError(f"Insertion anchor {anchor} out of range [1, {MTDNA_LENGTH}]")
+        if not bases:
+            raise ValueError("No inserted bases given")
+        for stored in insertion_anchors(anchor, bases.upper(), rcrs_sequence()):
+            self.insertions.pop(stored, None)
+            self.unknown_insertions.add(stored)
+            self.unknown_insertion_anchors.add(stored)
+
+    def inserted_bases(self, anchor: int) -> Optional[str]:
+        """Bases inserted after ``anchor``: ``""`` if none, None if the input cannot tell.
+
+        The input can tell if it shows insertions at all and the anchor is observed
+        (covered, or assumed reference and not marked unobserved), and its insertion is
+        not marked unknown (``unknown_insertions``).
+        """
+        if not self.observes_insertions:
+            return None
+        if anchor in self.insertions:
+            return self.insertions[anchor]
+        if anchor in self.unobserved_positions or anchor in self.unknown_insertions:
+            return None
+        if anchor in self.covered_positions or self.assumes_full_coverage:
+            return ""
+        return None
+
+    def has_insertion(self, anchor: int, index: int, bases: str) -> Optional[bool]:
+        """Whether ``bases`` are inserted after ``anchor``, starting at insertion ``index``.
+
+        ``2232.1A`` is (2232, 1, "A"); ``8289.2C`` asks for C as the second inserted base.
+
+        Returns:
+            True or False, or None if the input cannot show insertions at the anchor
+        """
+        inserted = self.inserted_bases(anchor)
+        if inserted is None:
+            return None
+        start = index - 1
+        return inserted[start : start + len(bases)] == bases.upper()
 
     def get_allele(self, position: int) -> Optional[str]:
         """Get major allele at position, None if not covered.
@@ -151,6 +313,28 @@ class AlleleProfile:
         if obs is None:
             return None
         return obs.major_allele
+
+    def called_allele(self, position: int, reference: Optional[str]) -> Optional[str]:
+        """The allele the sample is read as at ``position`` when it is scored.
+
+        An observation is a call (the adapter called it by its own rule; a site it could
+        not call is not an observation), read as its major allele, whatever minor alleles
+        it lists. A position without one is read as ``reference``'s base if the profile
+        assumes full coverage and the position is not marked unobserved; otherwise None.
+
+        Args:
+            position: 1-based mtDNA position
+            reference: The sequence positions without an observation are read from, or
+                None if none is
+        """
+        obs = self.observations.get(position)
+        if obs is not None:
+            return obs.major_allele
+        if reference is None or not self.assumes_full_coverage:
+            return None
+        if position in self.unobserved_positions or position > len(reference):
+            return None
+        return reference[position - 1].upper()
 
     def get_observation(self, position: int) -> Optional[AlleleObservation]:
         """Get full observation at position.
@@ -182,14 +366,32 @@ class AlleleProfile:
     def coverage_fraction(self) -> float:
         """Fraction of mtDNA genome covered (0.0-1.0).
 
-        If assumes_full_coverage is True (e.g., VCF data), returns 1.0.
+        If assumes_full_coverage is True (variant-only VCF), every position without
+        a record is assumed covered, so this is 1.0 less the positions marked
+        unobserved. That is an assumption, not a measurement (TASKS.md G3, H1).
 
         Returns:
             Fraction of the 16569 bp mtDNA genome that has coverage
         """
         if self.assumes_full_coverage:
-            return 1.0
+            unobserved = self.unobserved_positions - self.covered_positions
+            return (MTDNA_LENGTH - len(unobserved)) / MTDNA_LENGTH
         return len(self.covered_positions) / MTDNA_LENGTH
+
+    def reported_coverage(self) -> Optional[float]:
+        """Coverage to show the user: coverage_fraction(), or None if it is not measured.
+
+        A variant-only VCF never says which positions were sequenced, so its coverage
+        is unknown. Method selection and confidence still use coverage_fraction(),
+        where unlisted positions are assumed reference (TASKS.md H1).
+        """
+        if not self.coverage_is_measured:
+            return None
+        return self.coverage_fraction()
+
+    def has_data(self) -> bool:
+        """True if any position is observed or assumed to be reference."""
+        return self.assumes_full_coverage or bool(self.covered_positions)
 
     def mean_depth(self) -> Optional[float]:
         """Mean read depth across covered positions.

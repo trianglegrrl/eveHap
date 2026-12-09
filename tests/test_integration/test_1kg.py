@@ -16,7 +16,6 @@ Usage:
 
 import csv
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import pytest
 
@@ -63,7 +62,7 @@ class Test1KGIntegration:
         return vcf
 
     @pytest.fixture
-    def haplogroups(self, mtdna_poc_data_dir: Path) -> Dict[str, str]:
+    def haplogroups(self, mtdna_poc_data_dir: Path) -> dict[str, str]:
         """Load 1000 Genomes haplogroup ground truth."""
         hg_file = mtdna_poc_data_dir / "haplogroups" / "1kg_haplogroups_simple.csv"
         if not hg_file.exists():
@@ -105,14 +104,14 @@ class Test1KGIntegration:
         assert vcf_path.exists()
         assert vcf_path.stat().st_size > 0
 
-    def test_haplogroups_loaded(self, haplogroups: Dict[str, str]) -> None:
+    def test_haplogroups_loaded(self, haplogroups: dict[str, str]) -> None:
         """Test that we have ground truth haplogroups."""
         assert len(haplogroups) > 100, "Expected at least 100 ground truth samples"
 
     def test_classify_single_sample(
         self,
         vcf_path: Path,
-        haplogroups: Dict[str, str],
+        haplogroups: dict[str, str],
         phylotree: Phylotree,
         reference_path: str,
     ) -> None:
@@ -143,7 +142,7 @@ class Test1KGIntegration:
     def test_classify_multiple_samples(
         self,
         vcf_path: Path,
-        haplogroups: Dict[str, str],
+        haplogroups: dict[str, str],
         phylotree: Phylotree,
         reference_path: str,
         sample_count: int,
@@ -163,7 +162,7 @@ class Test1KGIntegration:
 
         classifier = Classifier(phylotree)
 
-        results: List[Tuple[str, str, str, float]] = []
+        results: list[tuple[str, str, str, float]] = []
         clade_correct = 0
         total_classified = 0
 
@@ -216,7 +215,7 @@ class Test1KGBenchmark:
         return vcf
 
     @pytest.fixture
-    def haplogroups(self, mtdna_poc_data_dir: Path) -> Dict[str, str]:
+    def haplogroups(self, mtdna_poc_data_dir: Path) -> dict[str, str]:
         """Load 1000 Genomes haplogroup ground truth."""
         hg_file = mtdna_poc_data_dir / "haplogroups" / "1kg_haplogroups_simple.csv"
         if not hg_file.exists():
@@ -256,7 +255,7 @@ class Test1KGBenchmark:
     def test_full_1kg_benchmark(
         self,
         vcf_path: Path,
-        haplogroups: Dict[str, str],
+        haplogroups: dict[str, str],
         phylotree: Phylotree,
         reference_path: str,
         sample_count: int,

@@ -1,0 +1,93 @@
+"""The lines ``evehap classify`` writes to stderr without -q: which tree and reference it
+used, the per-sample progress line, the damage filter's count, the failed row's reason
+and where the results were written."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner, Result
+
+from evehap.cli import main
+from evehap.inputs import _echo_result
+from evehap.output.result import HaplogroupResult
+from tests.truth.haplotype import haplotype
+from tests.truth.writers import write_hsd
+
+FIXTURES = Path(__file__).parent / "fixtures"
+DAMAGED_BAM = FIXTURES / "ERR1341839.chrM.bam"
+RSRS_TREE = Path(__file__).parent.parent / "evehap" / "data" / "phylotree" / "tree-rsrs.xml"
+
+
+def _run(*args: str, output_format: str = "json") -> Result:
+    """``evehap classify ARGS --output-format OUTPUT_FORMAT`` without -q."""
+    return CliRunner().invoke(main, ["classify", *args, "--output-format", output_format])
+
+
+def _hsd(tmp_path: Path) -> Path:
+    return write_hsd(tmp_path / "one.hsd", [("s1", haplotype("rcrs", "H1"))])
+
+
+def test_tree_overrides_the_tree_of_tree_type(tmp_path: Path) -> None:
+    result = _run(str(_hsd(tmp_path)), "--tree-type", "rcrs", "--tree", str(RSRS_TREE))
+    assert result.exit_code == 0, result.stderr
+    assert "Using phylotree: tree-rsrs.xml" in result.stderr
+
+
+def test_reference_rcrs_is_the_bundled_reference(tmp_path: Path) -> None:
+    result = _run(str(_hsd(tmp_path)), "--tree-type", "rcrs", "--reference", "rcrs")
+    assert result.exit_code == 0, result.stderr
+    assert "Using reference: rCRS.fasta" in result.stderr
+
+
+def test_the_progress_line_prints_the_call_as_the_rows_do(tmp_path: Path) -> None:
+    """The same haplogroup, confidence digits and quality as the TSV row."""
+    result = _run(str(_hsd(tmp_path)), "--tree-type", "rcrs", output_format="tsv")
+    assert result.exit_code == 0, result.stderr
+    header, line = result.stdout.splitlines()
+    row = dict(zip(header.split("\t"), line.split("\t"), strict=True))
+    expected = f"  → {row['haplogroup']} (score: {row['score']}, quality: {row['quality']})"
+    assert expected in result.stderr.splitlines()
+
+
+def test_the_damage_filter_says_how_many_bases_it_ignored() -> None:
+    result = _run(str(DAMAGED_BAM), "--tree-type", "rsrs", "--damage-filter")
+    assert result.exit_code == 0, result.stderr
+    (row,) = json.loads(result.stdout)
+    assert row["damage_masked_bases"] > 0
+    line = f"  Damage filter: {row['damage_masked_bases']:,} terminal read bases ignored"
+    assert line in result.stderr.splitlines()
+
+
+def test_an_unknown_format_is_reported_on_stderr(tmp_path: Path) -> None:
+    path = tmp_path / "sample.unknown"
+    path.write_text("anything\n")
+    result = _run(str(path), "--tree-type", "rcrs")
+    assert result.exit_code == 1
+    assert f"  Error: Cannot detect format for {path}" in result.stderr.splitlines()
+
+
+def test_the_output_file_is_named_on_stderr(tmp_path: Path) -> None:
+    out = tmp_path / "out.json"
+    result = _run(str(_hsd(tmp_path)), "--tree-type", "rcrs", "-o", str(out))
+    assert result.exit_code == 0, result.stderr
+    assert f"Results written to: {out}" in result.stderr.splitlines()
+    assert json.loads(out.read_text())[0]["status"] == "ok"
+
+
+def test_each_input_is_named_as_it_is_processed(tmp_path: Path) -> None:
+    hsd = _hsd(tmp_path)
+    result = _run(str(hsd))
+    assert result.exit_code == 0, result.stderr
+    assert f"Processing: {hsd}" in result.stderr.splitlines()
+
+
+def test_the_damage_count_has_thousands_separators(capsys: pytest.CaptureFixture) -> None:
+    result = HaplogroupResult(
+        sample_id="s1", haplogroup="H1", damage_filtered=True, damage_masked_bases=12345
+    )
+    _echo_result(result)
+    lines = capsys.readouterr().err.splitlines()
+    assert "  Damage filter: 12,345 terminal read bases ignored" in lines

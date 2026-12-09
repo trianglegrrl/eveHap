@@ -1,0 +1,221 @@
+"""What one VCF record says about one sample's mtDNA.
+
+A record gives one of three answers for the sample:
+
+- ``CALLED``: one allele, the true majority, is the sample's state (it may be REF);
+- ``HETEROPLASMIC``: allele fractions are known and no allele reaches
+  ``MIN_MAJOR_ALLELE_FRACTION``; the site is reported but not scored;
+- ``UNOBSERVED``: the record cannot say which allele the sample carries (a
+  heterozygous-looking GT without depths or a known caller's fractions, a spanning
+  deletion or symbolic allele as the majority).
+"""
+
+import math
+import re
+from dataclasses import dataclass
+from typing import Any, Optional, Sequence, Tuple
+
+from evehap.adapters.vcf_callers import UNKNOWN_CALLER, caller_fractions
+from evehap.core.indels import inserted_after, right_align_insertion, trim_alleles
+from evehap.core.profile import HETEROPLASMY_THRESHOLD, AlleleObservation
+from evehap.core.roots import rcrs_sequence
+
+# The major allele must carry at least this fraction of the reads (AD) or of the
+# caller's allele fraction (see vcf_callers.py) for the site to be called. 0.9 means a minor allele at 10% or more makes
+# the site heteroplasmic, the same line as HETEROPLASMY_THRESHOLD in core/profile.py.
+MIN_MAJOR_ALLELE_FRACTION = 1.0 - HETEROPLASMY_THRESHOLD
+
+# FILTER values that mean the record passed. A missing FILTER (".") also passes.
+PASSING_FILTERS = frozenset({"PASS"})
+
+# Alleles that are bases. Anything else (the spanning deletion "*", symbolic alleles such
+# as <NON_REF> or <DEL>, breakends) never becomes a mutation.
+_BASE_ALLELE = re.compile(r"^[ACGTN]+$", re.IGNORECASE)
+
+CALLED = "called"
+HETEROPLASMIC = "heteroplasmic"
+UNOBSERVED = "unobserved"
+
+
+@dataclass(frozen=True)
+class SiteCall:
+    """One record's answer for one sample.
+
+    Attributes:
+        kind: CALLED, HETEROPLASMIC or UNOBSERVED
+        allele_index: Index of the called allele (0 = REF); CALLED only
+        fraction: Fraction of the called allele (1.0 when only GT was available)
+        fractions: Fraction of every allele, REF first, when AD or AF was used
+    """
+
+    kind: str
+    allele_index: int = 0
+    fraction: float = 1.0
+    fractions: Tuple[float, ...] = ()
+
+
+def is_base_allele(allele: str) -> bool:
+    """True if the allele is a run of bases rather than ``*`` or a symbolic allele."""
+    return bool(_BASE_ALLELE.match(allele))
+
+
+def record_passes(record: Any) -> bool:
+    """True if the record's FILTER is PASS or missing."""
+    filters = set(record.filter.keys())
+    return not filters or filters <= PASSING_FILTERS
+
+
+def _complete(values: Optional[Sequence[Optional[Any]]], length: int) -> Optional[list]:
+    """The values if there are ``length`` of them and none is missing, else None."""
+    if values is None:
+        return None
+    present = [value for value in values if value is not None]
+    return present if len(present) == len(values) == length else None
+
+
+def whole_number(value: Any) -> Optional[int]:
+    """``value`` if it is an int, else None: a FORMAT field the header does not declare
+    is read by htslib as text (TASKS.md B12), and its digits are not a count."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def numeric_depth(value: Any) -> Optional[float]:
+    """A FORMAT DP as a depth: an int (Type=Integer) or a float (Type=Float, which some
+    callers write) of zero or more is used as it is; anything else (text, a list, a
+    negative, infinite or NaN number, missing) is None (inf crashed the output
+    and nan printed as NaN, which is not JSON). One value declared Number=. is read by
+    pysam as a tuple of one, and is that value."""
+    if isinstance(value, tuple) and len(value) == 1:
+        return numeric_depth(value[0])
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value < 0:
+        return None
+    return value
+
+
+def _depth_fractions(ad: Any, n_alleles: int) -> Optional[tuple]:
+    depths = _complete(ad, n_alleles)
+    # An undeclared AD is one string, whose characters are not depths
+    if depths is None or any(whole_number(depth) is None for depth in depths):
+        return None
+    total = sum(depths)
+    if total <= 0:
+        return None
+    return tuple(depth / total for depth in depths)
+
+
+def allele_fractions(
+    sample: Any,
+    gt: Tuple[Optional[int], ...],
+    n_alleles: int,
+    caller: str = UNKNOWN_CALLER,
+) -> Optional[Tuple[float, ...]]:
+    """Fraction of each allele, REF first; None if the record does not give them.
+
+    FORMAT AD (read depths) is used first. Without it, the caller's own fraction field
+    is read only for a caller whose meaning is known (``vcf_callers``); FORMAT AF from
+    any other caller is not read. INFO AF (a population frequency) is never read.
+    """
+    fractions = _depth_fractions(sample.get("AD"), n_alleles)
+    if fractions is None:
+        fractions = caller_fractions(caller, sample, gt, n_alleles)
+    return fractions
+
+
+def _call_from_fractions(fractions: Tuple[float, ...]) -> SiteCall:
+    major = max(range(len(fractions)), key=lambda i: fractions[i])
+    if fractions[major] < MIN_MAJOR_ALLELE_FRACTION:
+        return SiteCall(HETEROPLASMIC, fractions=fractions)
+    return SiteCall(CALLED, allele_index=major, fraction=fractions[major], fractions=fractions)
+
+
+def _call_from_genotype(gt: Tuple[Optional[int], ...]) -> SiteCall:
+    indices = set(gt)
+    if len(indices) != 1:
+        # 0/1 or ./1 without allele depths: no way to tell which allele dominates
+        return SiteCall(UNOBSERVED)
+    (index,) = indices
+    if index is None:
+        return SiteCall(UNOBSERVED)
+    return SiteCall(CALLED, allele_index=index)
+
+
+def interpret_sample(record: Any, sample: Any, caller: str = UNKNOWN_CALLER) -> Optional[SiteCall]:
+    """What the record says about this sample, read as ``caller`` writes it.
+
+    Returns None when the genotype is missing (``.`` or ``./.``).
+    """
+    gt = sample.get("GT")
+    if gt is None or all(index is None for index in gt):
+        return None
+
+    alleles = (record.ref,) + tuple(record.alts or ())
+    fractions = allele_fractions(sample, gt, len(alleles), caller)
+    call = _call_from_fractions(fractions) if fractions else _call_from_genotype(gt)
+
+    if call.kind == CALLED and not (
+        call.allele_index < len(alleles) and is_base_allele(alleles[call.allele_index])
+    ):
+        return SiteCall(UNOBSERVED)
+    return call
+
+
+def allele_observations(
+    pos: int,
+    ref: str,
+    allele: str,
+    freq: float,
+    depth: Optional[float],
+    quality: Optional[float],
+    source: str,
+) -> Tuple[AlleleObservation, ...]:
+    """Observations implied by calling ``allele`` at a record with this REF.
+
+    The bases REF and ALT share (VCF padding) are dropped first. Bases replaced one for
+    one give an observation each; deleted bases a ``-`` at each deleted position, as
+    written. The VCF adapter moves deletions to their 3'-most placement once all the
+    sample's records are read (``evehap.adapters.deletions``), because a substitution in
+    another record can stop the move. Inserted bases come from ``inserted_bases``.
+    """
+
+    def observe(at: int, ref_base: str, alt_base: str) -> AlleleObservation:
+        return AlleleObservation(
+            position=at,
+            ref_allele=ref_base.upper(),
+            alleles={alt_base.upper(): freq},
+            depth=depth,
+            quality=quality,
+            source=source,
+        )
+
+    pos, ref, allele = trim_alleles(pos, ref, allele)
+    # REF and the allele may differ in length: their shared prefix is compared here, and
+    # REF's extra bases are deleted below
+    replaced = tuple(
+        observe(pos + i, r, a) for i, (r, a) in enumerate(zip(ref, allele, strict=False)) if r != a
+    )
+    deleted = tuple(observe(pos + i, ref[i], "-") for i in range(len(allele), len(ref)))
+    return replaced + deleted
+
+
+def inserted_bases(pos: int, ref: str, allele: str) -> Optional[Tuple[int, str]]:
+    """(anchor, bases) if calling ``allele`` at a record with this REF inserts bases.
+
+    After dropping VCF padding (``trim_alleles``), the ALT bases beyond REF's length are
+    read as inserted after the last REF base, then moved to their 3'-most anchor in rCRS.
+    """
+    trimmed = inserted_after(*trim_alleles(pos, ref, allele))
+    if trimmed is None:
+        return None
+    return right_align_insertion(*trimmed, rcrs_sequence())
+
+
+def heteroplasmic_observation(
+    pos: int, alleles: Sequence[str], fractions: Sequence[float], source: str
+) -> AlleleObservation:
+    """An observation that records a heteroplasmic site's alleles for reporting only."""
+    present = {allele.upper(): f for allele, f in zip(alleles, fractions, strict=True) if f > 0}
+    return AlleleObservation(
+        position=pos, ref_allele=alleles[0][0].upper(), alleles=present, source=source
+    )

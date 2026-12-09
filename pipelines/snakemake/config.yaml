@@ -1,28 +1,29 @@
 # eveHap Snakemake Configuration
 #
 # Copy this file and modify for your analysis.
-# IMPORTANT: 'tree' and 'reference' are REQUIRED!
+# Nothing is required: the bundled rCRS tree and reference are the default.
 
 # Input/Output
 input_dir: "samples"          # Directory containing input files
 outdir: "results"             # Output directory
 
-# REQUIRED: Phylotree
-# Options:
-#   rsrs - Bundled RSRS tree (~5400 haplogroups, offline-ready)
-#   rcrs - Bundled rCRS tree (~2400 haplogroups, offline-ready)
-#   /path/to/tree.json - Custom tree file
-tree: null    # <-- CHANGE THIS! e.g., "rsrs" or "/path/to/mitoleaf_tree.json"
+# Phylotree:
+#   rcrs     - the bundled rCRS-rooted tree (the default; offline-ready)
+#   rsrs     - the bundled RSRS-rooted tree (offline-ready)
+#   mitoleaf - the downloaded mitoLeaf tree, given as tree: below
+tree_type: "rcrs"
 
-# REQUIRED: Reference FASTA
-# Options:
-#   rcrs - Bundled rCRS reference (offline-ready)
-#   /path/to/reference.fasta - Custom reference
-reference: null    # <-- CHANGE THIS! e.g., "rcrs" or "/path/to/rCRS.fasta"
+# Optional: a tree file: a PhyloTree XML file, or with tree_type: mitoleaf the mitoLeaf
+# tree, e.g. "/path/to/mitoleaf_tree.json" (null: the bundled tree)
+tree: null
+
+# Optional: a reference FASTA, e.g. "/path/to/rCRS.fasta" (null: the bundled rCRS)
+reference: null
 
 # Classification options
-method: "auto"                # Method: 'auto', 'kulczynski', 'traversal'
+method: "auto"                # Method: 'auto' or 'kulczynski' (the same; traversal removed in 1.0.0)
 damage_filter: false          # Enable ancient DNA damage filtering
+json: false                   # Also write a JSON result per sample (a second run of evehap)
 
 
 # ============================================================================
@@ -31,21 +32,19 @@ damage_filter: false          # Enable ancient DNA damage filtering
 
 # Modern DNA with bundled resources (simplest, offline-ready):
 # ------------------------------------------------------------
-# tree: rsrs
-# reference: rcrs
+# tree_type: rcrs
 # method: auto
 # damage_filter: false
 
 # Ancient DNA with damage filtering:
 # ----------------------------------
-# tree: rsrs
-# reference: rcrs
-# method: traversal
+# tree_type: rsrs
 # damage_filter: true
 
 # Using downloaded mitoLeaf tree (most comprehensive):
 # ---------------------------------------------------
-# First run: evehap download --outdir ./evehap_data/
+# First run: evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
+# tree_type: mitoleaf
 # tree: ./evehap_data/mitoleaf_tree.json
 # reference: ./evehap_data/rCRS.fasta
 # method: auto

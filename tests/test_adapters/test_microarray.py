@@ -108,7 +108,7 @@ class TestMicroarrayAdapterExtractProfile:
 
     def test_extract_profile_23andme(self, sample_23andme: Path) -> None:
         """Test extracting profile from 23andMe format."""
-        adapter = MicroarrayAdapter(format_type="23andme", rsid_only=False)
+        adapter = MicroarrayAdapter(format_type="23andme")
 
         profile = adapter.extract_profile(str(sample_23andme))
 
@@ -133,7 +133,7 @@ class TestMicroarrayAdapterExtractProfile:
 
     def test_extract_profile_auto_detect(self, sample_23andme: Path) -> None:
         """Test auto-detection of format."""
-        adapter = MicroarrayAdapter(format_type="auto", rsid_only=False)
+        adapter = MicroarrayAdapter(format_type="auto")
 
         profile = adapter.extract_profile(str(sample_23andme))
 
@@ -149,7 +149,7 @@ class TestMicroarrayAdapterExtractProfile:
 
     def test_extract_profile_variants(self, sample_23andme: Path) -> None:
         """Test that variants are correctly extracted."""
-        adapter = MicroarrayAdapter(format_type="23andme", rsid_only=False)
+        adapter = MicroarrayAdapter(format_type="23andme")
 
         profile = adapter.extract_profile(str(sample_23andme))
 
@@ -157,3 +157,54 @@ class TestMicroarrayAdapterExtractProfile:
         obs = profile.observations.get(73)
         assert obs is not None
         assert "G" in obs.alleles
+
+
+def test_observations_carry_the_rcrs_base_and_skip_positions_outside_the_genome(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "s.txt"
+    path.write_text(
+        "# rsid\tchromosome\tposition\tgenotype\n"
+        "rs73\tMT\t73\tA\nrs263\tMT\t263\tG\nrs0\tMT\t0\tA\nrs99\tMT\t16570\tC\n"
+    )
+    profile = MicroarrayAdapter().extract_profile(str(path))
+    assert sorted(profile.observations) == [73, 263]
+    assert profile.observations[73].ref_allele == "A"
+    assert not profile.observations[73].is_variant
+    assert profile.observations[263].is_variant
+
+
+@pytest.mark.parametrize("genotype", ["AG", "GA", "CT", "A/G", "A G"])
+def test_a_23andme_genotype_with_two_bases_is_unobserved(tmp_path: Path, genotype: str) -> None:
+    """Two different letters are a heteroplasmic or ambiguous call: unobserved, as for VCF
+    and BAM input, never one base picked alphabetically."""
+    path = tmp_path / "s.txt"
+    path.write_text(
+        "# rsid\tchromosome\tposition\tgenotype\n" f"rs73\tMT\t73\t{genotype}\nrs263\tMT\t263\tGG\n"
+    )
+    profile = MicroarrayAdapter(format_type="23andme").extract_profile(str(path))
+    assert sorted(profile.observations) == [263]
+    assert profile.observations[263].major_allele == "G"
+    assert 73 in profile.unobserved_positions
+    assert 73 in profile.heteroplasmic_sites
+
+
+def test_an_ancestry_genotype_with_two_bases_is_unobserved(tmp_path: Path) -> None:
+    path = tmp_path / "s.txt"
+    path.write_text(
+        "#AncestryDNA raw data download\n"
+        "rsid\tchromosome\tposition\tallele1\tallele2\n"
+        "rs73\t26\t73\tA\tG\nrs263\t26\t263\tG\tG\n"
+    )
+    profile = MicroarrayAdapter(format_type="ancestry").extract_profile(str(path))
+    assert sorted(profile.observations) == [263]
+    assert 73 in profile.unobserved_positions
+
+
+@pytest.mark.parametrize("genotype", ["G/G", "G G"])
+def test_a_genotype_written_with_a_slash_or_space_is_read(tmp_path: Path, genotype: str) -> None:
+    path = tmp_path / "s.txt"
+    path.write_text(f"rs263\tMT\t263\t{genotype}\nrs73\tMT\t73\tA\n")
+    profile = MicroarrayAdapter().extract_profile(str(path))
+    assert sorted(profile.observations) == [73, 263]
+    assert profile.observations[263].major_allele == "G"

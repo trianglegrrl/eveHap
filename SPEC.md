@@ -1,4 +1,10 @@
-# eveHap - Technical Specification
+# eveHap - Technical Specification (historical)
+
+> **Historical design note.** This is the specification written before eveHap 0.1.0. It does not
+> describe the program. Several things it lists were never built or were removed: `evehap validate`,
+> `--parallel`, the exception hierarchy, FASTQ input on the command line, the tree-traversal method, and the acceptance
+> targets (such as ">90% test coverage"; measured 62%). For what eveHap does, read
+> [README.md](README.md) and `evehap --help`.
 
 ## Version 0.1.0
 
@@ -331,7 +337,7 @@ class FASTAAdapter(InputAdapter):
         Extract profile from FASTA.
 
         Compares each position to rCRS reference.
-        Handles IUPAC ambiguity codes as heteroplasmy.
+        Handles IUPAC ambiguity codes as unscored mixed sites (AMBIGUOUS_BASE).
         """
 ```
 
@@ -633,9 +639,7 @@ QC_WARNINGS = {
     'LOW_COVERAGE': 'Coverage below 50% - reduced confidence',
     'LOW_DEPTH': 'Mean depth below 10x - may have errors',
     'HETEROPLASMY': 'Heteroplasmic positions detected',
-    'MISSING_KEY_MUTATIONS': 'Key defining mutations not covered',
-    'CONFLICTING_MUTATIONS': 'Multiple conflicting mutations found',
-    'DAMAGE_DETECTED': 'Ancient DNA damage patterns detected',
+    'AMBIGUOUS_BASE': 'Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence were left out of classification',
     'HOTSPOT_VARIANT': 'Variant at known hotspot position',
 }
 ```
@@ -776,7 +780,7 @@ pysam>=0.21.0          # BAM/CRAM handling
 pyfaidx>=0.7.0         # FASTA indexing
 numpy>=1.24.0          # Numerical operations
 pandas>=2.0.0          # Data handling
-click>=8.0.0           # CLI framework
+click>=8.2             # CLI framework
 ```
 
 ### 10.2 Development Dependencies

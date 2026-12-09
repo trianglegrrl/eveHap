@@ -4,8 +4,8 @@ Production-ready pipeline templates for batch mtDNA haplogroup classification.
 
 ## Features
 
-- **Pipeline-friendly**: Explicit file paths required - no hidden auto-downloads
-- **Offline-ready**: Use bundled `rsrs`/`rcrs` resources or pre-downloaded files
+- **Pipeline-friendly**: no hidden auto-downloads; custom files are given by path
+- **Offline-ready**: Use the bundled trees (`rcrs`, the default, or `rsrs`) and rCRS, or pre-downloaded files
 - **HPC-ready**: Profiles for SLURM, PBS, and other schedulers
 - **Container support**: Docker and Singularity configurations
 
@@ -14,44 +14,52 @@ Production-ready pipeline templates for batch mtDNA haplogroup classification.
 ### Using Bundled Resources (Offline-Ready)
 
 ```bash
-# Bundled resources require NO internet access
-evehap classify sample.bam --tree rsrs --reference rcrs
+# Bundled resources require NO internet access (the rCRS tree)
+evehap classify sample.bam
+
+# The bundled RSRS tree
+evehap classify sample.bam --tree-type rsrs
 ```
 
 ### Using Downloaded Resources
 
 ```bash
-# 1. Download mitoLeaf (more complete tree, 6400+ haplogroups)
-evehap download --outdir ./evehap_data/
+# 1. Download the pinned mitoLeaf tree (6400+ haplogroups) and rCRS
+evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
 
 # 2. Use downloaded files explicitly
 evehap classify sample.bam \
+    --tree-type mitoleaf \
     --tree ./evehap_data/mitoleaf_tree.json \
     --reference ./evehap_data/rCRS.fasta
 ```
 
+`evehap download --resource mitoleaf-tree` fetches the mitoLeaf tree at the commit eveHap is
+pinned to and checks its sha256; `evehap classify` warns when a file named `mitoleaf_tree.json`
+is not that one. A mitoLeaf tree is read with `--tree-type mitoleaf` and scored without weights.
+A pipeline always passes its tree type, so give `mitoleaf` with the tree: with the default
+`rcrs`, a JSON tree is refused.
+
 ### Nextflow
 
 ```bash
-# Using bundled resources
+# Using bundled resources (the rCRS tree; --tree_type rsrs for the RSRS tree)
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
-    --tree rsrs \
-    --reference rcrs \
     --outdir results/
 
-# Using custom/downloaded resources
+# Using downloaded resources (the mitoLeaf tree)
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
+    --tree_type mitoleaf \
     --tree /path/to/mitoleaf_tree.json \
     --reference /path/to/rCRS.fasta \
     --outdir results/
 
-# SLURM cluster
+# SLURM cluster, RSRS tree
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
-    --tree rsrs \
-    --reference rcrs \
+    --tree_type rsrs \
     -profile slurm
 ```
 
@@ -60,23 +68,21 @@ nextflow run pipelines/nextflow/main.nf \
 ```bash
 cd pipelines/snakemake
 
-# Using bundled resources
+# Using bundled resources (the rCRS tree; tree_type=rsrs for the RSRS tree)
 snakemake --cores 4 --config \
-    input_dir=../../samples \
-    tree=rsrs \
-    reference=rcrs
+    input_dir=../../samples
 
-# Using custom resources
+# Using downloaded resources (the mitoLeaf tree)
 snakemake --cores 4 --config \
     input_dir=../../samples \
+    tree_type=mitoleaf \
     tree=/path/to/mitoleaf_tree.json \
     reference=/path/to/rCRS.fasta
 
-# SLURM cluster
+# SLURM cluster, RSRS tree
 snakemake --profile profiles/slurm --config \
     input_dir=../../samples \
-    tree=rsrs \
-    reference=rcrs
+    tree_type=rsrs
 ```
 
 ## Download Resources for Offline Use
@@ -97,12 +103,13 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 
 ## Configuration Options
 
-### Required Arguments
+### Tree and Reference
 
-| Argument | Description | Examples |
-|----------|-------------|----------|
-| `--tree` | REQUIRED: Phylotree | `rsrs`, `rcrs`, `/path/to/tree.json` |
-| `--reference` | REQUIRED: Reference FASTA | `rcrs`, `/path/to/reference.fasta` |
+| `evehap classify` | Nextflow | Snakemake | Description | Default |
+|-------------------|----------|-----------|-------------|---------|
+| `--tree-type` | `--tree_type` | `tree_type` | `rcrs` or `rsrs` (bundled), or `mitoleaf` (a downloaded mitoLeaf tree, given with `--tree`) | `rcrs` |
+| `--tree` | `--tree` | `tree` | Path to a tree file: a PhyloTree XML file, or the mitoLeaf JSON tree with `mitoleaf` | the bundled tree |
+| `--reference` | `--reference` | `reference` | Path to a reference FASTA, or `rcrs` for the bundled rCRS | the bundled rCRS |
 
 ### Optional Arguments
 
@@ -113,26 +120,28 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 | `--sample-id` | Sample ID for multi-sample VCF | none |
 | `-o, --output` | Output file | stdout |
 | `--output-format` | Output format: json, tsv, text | tsv |
+| `--json` (Nextflow), `json` (Snakemake) | Also write `{sample}.haplogroup.json`: a second run of evehap per sample | false |
 
 ### Available Trees
 
 | Name | Haplogroups | Type | Notes |
 |------|-------------|------|-------|
-| `rsrs` | ~5400 | Bundled | RSRS-rooted, offline-ready |
-| `rcrs` | ~2400 | Bundled | rCRS-rooted, offline-ready |
-| `mitoleaf_tree.json` | ~6400 | Downloaded | Most complete, requires download |
+| `rcrs` | 6,380 | Bundled | rCRS-rooted, offline-ready, the default |
+| `rsrs` | 5,435 | Bundled | RSRS-rooted, offline-ready |
+| `mitoleaf_tree.json` | 6,409 nodes | Downloaded | `--tree-type mitoleaf`; pinned by `evehap download`; scored without weights |
 
 ## Output Files
 
 ```
 results/
 ├── {sample}.haplogroup.tsv   # Per-sample TSV results
-├── {sample}.haplogroup.json  # Per-sample JSON results
+├── {sample}.haplogroup.json  # Per-sample JSON results (only with --json / json: true)
 ├── all_haplogroups.tsv       # Merged results
-├── summary.txt               # Distribution statistics
-├── damage/                   # Damage analysis (BAM only)
+├── summary.txt               # Distribution statistics (Snakemake)
+├── damage/                   # Damage analysis (BAM and CRAM only)
 │   └── {sample}.damage.txt
-└── logs/                     # Execution logs
+├── logs/                     # Per-sample logs (Snakemake)
+└── reports/                  # Execution report, timeline and trace (Nextflow)
 ```
 
 ## HPC Integration
@@ -143,40 +152,47 @@ results/
 # Nextflow
 nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
-    --tree rsrs \
-    --reference rcrs \
     -profile slurm
 
-# Snakemake
-snakemake --profile profiles/slurm --config tree=rsrs reference=rcrs
+# Snakemake 8 or newer, with: pip install snakemake-executor-plugin-slurm
+snakemake --profile profiles/slurm
 ```
 
 ### PBS/Torque
 
 ```bash
-nextflow run pipelines/nextflow/main.nf --tree rsrs --reference rcrs -profile pbs
+nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' -profile pbs
 ```
+
+### Conda
+
+Both pipelines can install the evehap release they came with from bioconda: `-profile conda`
+(Nextflow, `params.evehap_version`) or `--use-conda` (Snakemake, `envs/evehap.yaml`).
 
 ### Docker/Singularity
 
+The profiles need the image: `--container IMAGE`, for example the biocontainer of the release you
+want (`quay.io/biocontainers/evehap`).
+
 ```bash
 # Docker
-nextflow run pipelines/nextflow/main.nf --tree rsrs --reference rcrs -profile docker
+nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' --container IMAGE -profile docker
 
 # Singularity (HPC-friendly)
-nextflow run pipelines/nextflow/main.nf --tree rsrs --reference rcrs -profile singularity
+nextflow run pipelines/nextflow/main.nf --input 'samples/*.bam' --container IMAGE -profile singularity
 ```
 
 ## Example: Large-Scale Analysis
 
 ```bash
 # 1. Download resources (on machine with internet)
-evehap download --outdir /shared/evehap_data/
+evehap download --outdir /shared/evehap_data/ --resource mitoleaf-tree --resource rcrs
 
 # 2. Run on 1000 samples with SLURM
 nextflow run pipelines/nextflow/main.nf \
     --input '/data/samples/*.bam' \
     --outdir /scratch/results/ \
+    --tree_type mitoleaf \
     --tree /shared/evehap_data/mitoleaf_tree.json \
     --reference /shared/evehap_data/rCRS.fasta \
     -profile slurm \
@@ -188,21 +204,26 @@ tail -f /scratch/results/reports/execution_report.html
 
 ## Troubleshooting
 
-### "Error: --tree is required"
+### Choosing a tree
 
-All runs require explicit `--tree` and `--reference` arguments:
+Without options, `evehap classify` uses the bundled rCRS tree and reference. `--tree-type rsrs`
+selects the bundled RSRS tree, and `--tree-type mitoleaf` a downloaded mitoLeaf tree;
+`--tree` and `--reference` take paths to other files (`--reference rcrs` also names the
+bundled rCRS):
 
 ```bash
-# Use bundled resources
-evehap classify sample.bam --tree rsrs --reference rcrs
+# Use bundled resources (the rCRS tree)
+evehap classify sample.bam
 
 # Or use downloaded files
-evehap classify sample.bam --tree ./data/mitoleaf_tree.json --reference ./data/rCRS.fasta
+evehap classify sample.bam --tree-type mitoleaf --tree ./data/mitoleaf_tree.json --reference ./data/rCRS.fasta
 ```
 
 ### "Tree file not found"
 
-Make sure the path exists or use bundled resource names (`rsrs`, `rcrs`):
+`--tree` takes a path, not a name, and `--reference` a path or `rcrs` (the bundled rCRS):
+make sure the path exists, or leave them out for the bundled files (`--tree-type rcrs` or
+`rsrs` chooses the bundled tree):
 
 ```bash
 # Check what's bundled
@@ -218,5 +239,5 @@ evehap download --outdir ./evehap_data/
 Multi-sample VCFs are memory-intensive. Use `--sample-id` to extract one sample at a time:
 
 ```bash
-evehap classify large.vcf.gz --tree rsrs --reference rcrs --sample-id SAMPLE001
+evehap classify large.vcf.gz --sample-id SAMPLE001
 ```

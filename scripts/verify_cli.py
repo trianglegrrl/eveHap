@@ -25,7 +25,7 @@ from typing import Dict, List, Optional, Tuple
 # Paths relative to this script
 SCRIPT_DIR = Path(__file__).parent
 EVEHAP_ROOT = SCRIPT_DIR.parent
-DATA_ROOT = Path("/home/a/mtdna_poc/data")
+DATA_ROOT = EVEHAP_ROOT.parent / "data"  # the data directory beside the repository
 
 # Data paths - HGDP for BAM/FASTA, 1KG for HSD (cleaner format)
 HGDP_BAM_DIR = DATA_ROOT / "hgdp" / "bams"

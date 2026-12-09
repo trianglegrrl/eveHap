@@ -16,7 +16,6 @@ Usage:
 
 import csv
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import pytest
 
@@ -58,7 +57,7 @@ class TestHGDPIntegration:
         return bam_dir
 
     @pytest.fixture
-    def hgdp_haplogroups(self, mtdna_poc_data_dir: Path) -> Dict[str, str]:
+    def hgdp_haplogroups(self, mtdna_poc_data_dir: Path) -> dict[str, str]:
         """Load HGDP haplogroup ground truth."""
         hg_file = mtdna_poc_data_dir / "hgdp" / "haplogroups" / "haplogroups.csv"
         if not hg_file.exists():
@@ -94,7 +93,7 @@ class TestHGDPIntegration:
     def test_classify_single_sample(
         self,
         hgdp_bam_dir: Path,
-        hgdp_haplogroups: Dict[str, str],
+        hgdp_haplogroups: dict[str, str],
         phylotree: Phylotree,
     ) -> None:
         """Test classification of a single HGDP sample."""
@@ -139,7 +138,7 @@ class TestHGDPIntegration:
     def test_classify_multiple_samples(
         self,
         hgdp_bam_dir: Path,
-        hgdp_haplogroups: Dict[str, str],
+        hgdp_haplogroups: dict[str, str],
         phylotree: Phylotree,
         sample_count: int,
         random_seed: int,
@@ -162,7 +161,7 @@ class TestHGDPIntegration:
         adapter = BAMAdapter()
         classifier = Classifier(phylotree)
 
-        results: List[Tuple[str, str, str, float]] = []
+        results: list[tuple[str, str, str, float]] = []
         clade_correct = 0
         total_classified = 0
 
@@ -218,7 +217,7 @@ class TestHGDPBenchmark:
         return bam_dir
 
     @pytest.fixture
-    def hgdp_haplogroups(self, mtdna_poc_data_dir: Path) -> Dict[str, str]:
+    def hgdp_haplogroups(self, mtdna_poc_data_dir: Path) -> dict[str, str]:
         """Load HGDP haplogroup ground truth."""
         hg_file = mtdna_poc_data_dir / "hgdp" / "haplogroups" / "haplogroups.csv"
         if not hg_file.exists():
@@ -250,7 +249,7 @@ class TestHGDPBenchmark:
     def test_full_hgdp_benchmark(
         self,
         hgdp_bam_dir: Path,
-        hgdp_haplogroups: Dict[str, str],
+        hgdp_haplogroups: dict[str, str],
         phylotree: Phylotree,
         sample_count: int,
         random_seed: int,
