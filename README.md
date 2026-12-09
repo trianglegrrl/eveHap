@@ -96,9 +96,9 @@ Options:
                                   mitoLeaf JSON
   --reference TEXT                Reference FASTA holding the rCRS: alone, among other sequences
                                   (chrM or MT of a whole-genome FASTA) or elongated as
-                                  CircularMapper writes it; else exit 2. Inputs are read against
-                                  that rCRS, and a CRAM is decoded with the file. rcrs names the
-                                  bundled rCRS  [default: rcrs]
+                                  CircularMapper writes it; else exit 2. It changes no call: every
+                                  input is read, and a CRAM decoded, with the bundled rCRS. rcrs
+                                  names the bundled rCRS  [default: rcrs]
   --damage-filter                 BAM/CRAM only: ignore read bases within 3 of a read end that may
                                   be ancient DNA damage. In the read's own orientation that is a T
                                   at the 5' end or an A at the 3' end (double-stranded library), or
@@ -684,12 +684,11 @@ Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
   to 16,568, commonly 500).
 
 Any other FASTA exits 2, saying what was looked for. A FASTA that cannot be read exits 3; one
-compressed with gzip must be compressed with bgzip instead. Inputs are then read against the
-16,569 bp rCRS, never the elongation or another sequence, so `--reference` changes no call. A CRAM
-is decoded with the file as given, so it must hold the rCRS under the CRAM's contig name. Without
-`--reference`, a CRAM is decoded with the bundled rCRS under its own contig name, which works for
-a CRAM written against a whole-genome FASTA too, even when its mtDNA reads share a slice with
-another contig's. `reference` and `reference_sha256` in the provenance name the file given (the
+compressed with gzip must be compressed with bgzip instead. Nothing is read from the file once it
+is shown to hold the rCRS: every input is read against the bundled rCRS, and a CRAM is decoded
+with the bundled rCRS under the CRAM's own contig name, so `--reference` changes no call. That
+decodes a CRAM written against a whole-genome FASTA too, even when its mtDNA reads share a slice
+with another contig's. `reference` and `reference_sha256` in the provenance name the file given (the
 whole file is hashed).
 
 ## Phylogenetic trees

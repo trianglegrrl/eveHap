@@ -25,6 +25,7 @@ from click.testing import CliRunner, Result
 
 from evehap.cli import main
 from evehap.reference_fasta import ReferenceRefused, is_rcrs, rcrs_name
+from tests.truth.bam_writer import write_damaged_bam
 from tests.truth.haplotype import haplotype, rcrs_sequence
 from tests.truth.writers import write_fasta, write_hsd, write_indexed_vcf
 
@@ -327,3 +328,54 @@ def test_the_whole_genome_reference_gives_the_bundled_rcrs_row(
 ) -> None:
     cram, reference = genome_cram
     assert _row(cram, reference) == _row(cram, "rcrs")
+
+
+# Every input takes its reference bases from the bundled rCRS, whatever --reference holds
+
+
+@pytest.fixture
+def t2b_bam(tmp_path: Path) -> Path:
+    return write_damaged_bam(tmp_path / "t2b.bam", haplotype("rcrs", "T2b"), rates=())
+
+
+@pytest.fixture
+def t2b_cram(tmp_path: Path, t2b_bam: Path) -> Path:
+    """The T2b reads as a CRAM on chrM, written against the rCRS (header M5 rCRS's)."""
+    encoding = _fasta(tmp_path / "encoding.fa", ("chrM", rcrs_sequence()))
+    cram = tmp_path / "t2b.cram"
+    pysam.samtools.view(
+        "-C", "-T", str(encoding), "-o", str(cram), str(t2b_bam), catch_stdout=False
+    )
+    pysam.index(str(cram))
+    for path in (encoding, Path(f"{encoding}.fai")):
+        path.unlink()
+    return cram
+
+
+def _decoy_reference(tmp_path: Path) -> Path:
+    """chrM and MT are not the rCRS; the rCRS is under another name, so it is accepted."""
+    return _fasta(
+        tmp_path / "decoy.fa", ("chrM", _altered()), ("MT", _altered()), ("other", rcrs_sequence())
+    )
+
+
+@pytest.mark.parametrize("sample", ["t2b_bam", "t2b_cram"])
+def test_reads_take_no_base_from_the_reference_s_own_contig(
+    tmp_path: Path, sample: str, request: pytest.FixtureRequest
+) -> None:
+    """The BAM's chrM was looked up in --reference by name: an altered chrM there gave
+    the sample extra mutations at every 50th position."""
+    path = request.getfixturevalue(sample)
+    assert _row(path, _decoy_reference(tmp_path)) == _row(path, "rcrs")
+
+
+def test_a_cram_decodes_with_an_elongated_reference(t2b_cram: Path, tmp_path: Path) -> None:
+    """CircularMapper's chrM is 17,069 bp: as a decoding FASTA it failed the header M5."""
+    reference = _fasta(tmp_path / "elongated.fa", ("chrM", _elongated()))
+    assert _row(t2b_cram, reference)["haplogroup"] == "T2b"
+
+
+def test_a_cram_on_chrm_decodes_with_the_rcrs_named_mt(t2b_cram: Path, tmp_path: Path) -> None:
+    """A FASTA holding the rCRS as MT had "no sequence named chrM" to decode with."""
+    reference = _fasta(tmp_path / "b37.fa", ("MT", rcrs_sequence()))
+    assert _row(t2b_cram, reference)["haplogroup"] == "T2b"

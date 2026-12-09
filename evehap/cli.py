@@ -127,8 +127,9 @@ INCOMPLETE_INSTALLATION = "The installation is incomplete: reinstall evehap."
 #: --reference's help, on classify and info
 REFERENCE_HELP = (
     "Reference FASTA holding the rCRS: alone, among other sequences (chrM or MT of a "
-    "whole-genome FASTA) or elongated as CircularMapper writes it; else exit 2. Inputs are "
-    "read against that rCRS, and a CRAM is decoded with the file. rcrs names the bundled rCRS"
+    "whole-genome FASTA) or elongated as CircularMapper writes it; else exit 2. It changes no "
+    "call: every input is read, and a CRAM decoded, with the bundled rCRS. rcrs names the "
+    "bundled rCRS"
 )
 
 #: A gzip file's first bytes: a reference compressed with gzip, not bgzip, cannot be indexed
@@ -376,13 +377,13 @@ def classify(
         # Hashed before anything is read, so the rows name the files as they were loaded
         # and a Ctrl-C here loses no finished row (TASKS.md G5)
         provenance = _provenance(tree, tree_type, reference, options)
-        classifier, reference_path = _load_classifier(
+        classifier = _load_classifier(
             tree, tree_type, reference, method, quiet, top_n or DEFAULT_TOP_N
         )
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
         _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
-    adapter_args = (reference_path, sample_id, include_filtered, bam_options)
+    adapter_args = (sample_id, include_filtered, bam_options)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
     named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
     _write_results(run._replace(results=named), len(input_files), output, output_format, quiet)
@@ -643,9 +644,9 @@ def _load_classifier(
     method: str,
     quiet: bool,
     top_n: int = DEFAULT_TOP_N,
-) -> Tuple[Classifier, str]:
-    """The classifier for the tree and reference chosen, listing ``top_n`` alternatives,
-    and the reference's path."""
+) -> Classifier:
+    """The classifier for the tree chosen, listing ``top_n`` alternatives, after checking
+    that the reference holds the rCRS (which the classifier is given, not the file)."""
     tree_path = _tree_path(tree, tree_type)
     reference_path = _reference_path(reference, tree_type)
     _check_reference(reference_path)  # before the tree, which takes longer to load
@@ -653,15 +654,13 @@ def _load_classifier(
     weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet)
-    classifier = Classifier(
+    return Classifier(
         phylotree,
         method=method,
-        # What --reference holds, shown to be the rCRS: never an elongation or another sequence
         reference=rcrs_sequence(),
         weights_path=weights_path,
         top_n=top_n,
     )
-    return classifier, reference_path
 
 
 def _write_results(
@@ -801,7 +800,7 @@ def info(input_file: str, reference: Optional[str]) -> None:
     click.echo(f"Size: {path.stat().st_size:,} bytes")
 
     try:
-        adapter = get_adapter(fmt, reference_path)
+        adapter = get_adapter(fmt)
         samples = _sample_count(adapter, fmt, input_file)
         profile = _first_profile(adapter, input_file)
 
