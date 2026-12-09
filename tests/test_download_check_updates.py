@@ -21,15 +21,12 @@ from click.testing import CliRunner, Result
 from evehap import downloads
 from evehap.cli import main
 from tests.test_download_bodies import MOTIFS
-from tests.test_download_failures import CSV, Reply, _handler
+from tests.test_download_failures import CSV, POLL, Reply, _handler
 
 #: Another representatives body: what upstream serves once it has changed
 NEWER = b"haplogroup,accession\nH,X3\n"
 
 Serve = Callable[[Reply], None]
-
-#: How often a test server looks for its shutdown: shuts down in 0.05 s, not 0.5 s
-POLL = 0.05
 
 
 def _pinned(body: bytes) -> dict:

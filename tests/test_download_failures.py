@@ -20,6 +20,8 @@ from evehap.cli import main
 JSON = b'{"name": "mtMRCA", "children": []}'
 CSV = b"haplogroup,accession\nH2a2a1,NC_012920\n"
 HTML = b"<html><body>Rate limited</body></html>"
+#: How often a test server looks for its shutdown: it stops in 0.05 s, not 0.5 s
+POLL = 0.05
 #: What each served path answers: status, body, Content-Length (None: the body's own)
 Reply = tuple[int, bytes, "str | None"]
 
@@ -58,7 +60,7 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[dict[str, Reply
 
     def start(replies: dict[str, Reply]) -> None:
         server = http.server.HTTPServer(("127.0.0.1", 0), _handler(replies))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(POLL,), daemon=True).start()
         servers.append(server)
         resources = {
             name: {

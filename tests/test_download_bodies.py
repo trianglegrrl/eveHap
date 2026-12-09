@@ -17,7 +17,7 @@ from click.testing import CliRunner
 
 from evehap import downloads
 from evehap.cli import main
-from tests.test_download_failures import CSV, JSON, Reply, _download, _handler, _unpinned
+from tests.test_download_failures import CSV, JSON, POLL, Reply, _download, _handler, _unpinned
 
 MOTIFS = json.dumps({"mt-MRCA": "73G 263G", "L0": "73G 1048T"}).encode()
 
@@ -29,7 +29,7 @@ def serve(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[dict[str, Reply
 
     def start(replies: dict[str, Reply]) -> None:
         server = http.server.HTTPServer(("127.0.0.1", 0), _handler(replies))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(POLL,), daemon=True).start()
         servers.append(server)
         resources = {
             name: {

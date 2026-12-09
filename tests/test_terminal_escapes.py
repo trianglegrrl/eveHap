@@ -19,7 +19,7 @@ from click.testing import CliRunner, Result
 from evehap import cli, downloads
 from evehap.cli import format_output, main
 from evehap.output.result import HaplogroupResult
-from tests.test_download_failures import _unpinned
+from tests.test_download_failures import POLL, _unpinned
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import VcfRecord, variant_alleles, write_vcf
 
@@ -239,7 +239,7 @@ def test_download_writes_out_the_server_s_reason(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server = http.server.HTTPServer(("127.0.0.1", 0), _reason_handler(f"Gone{OSC}"))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(POLL,), daemon=True).start()
     try:
         info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
         url = f"http://127.0.0.1:{server.server_port}/mitoleaf_representatives.csv"

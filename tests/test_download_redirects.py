@@ -17,7 +17,7 @@ import pytest
 
 from evehap import downloads
 from evehap.download_http import Deadline, opener
-from tests.test_download_failures import CSV, _download, _unpinned
+from tests.test_download_failures import CSV, POLL, _download, _unpinned
 
 
 def _handler(location: str) -> type:
@@ -55,7 +55,7 @@ def redirect_to(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], Non
 
     def start(location: str) -> None:
         server = http.server.HTTPServer(("127.0.0.1", 0), _handler(location))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(POLL,), daemon=True).start()
         servers.append(server)
         info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
         url = f"http://127.0.0.1:{server.server_port}/mitoleaf_representatives.csv"

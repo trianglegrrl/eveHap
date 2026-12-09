@@ -15,13 +15,11 @@ from click.testing import CliRunner
 
 from evehap import downloads
 from evehap.cli import main
-from tests.test_download_failures import _unpinned
+from tests.test_download_failures import POLL, _unpinned
 
 BODY = b"haplogroup,accession\nH,X1\n"
 #: A CSV body over 1 MB, so the size line is printed: 1.5 MB
 LARGE_BODY = b"h,a\n" + b"A" * (3 * 512 * 1024 - 4)
-#: How often a test server looks for its shutdown
-POLL = 0.05
 
 
 def _handler(body: bytes, length: str, methods: list[str] | None = None) -> type:

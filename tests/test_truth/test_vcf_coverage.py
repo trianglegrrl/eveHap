@@ -1,4 +1,5 @@
-"""A variant-only VCF does not measure coverage: it is reported as unknown (TASKS.md A3, G3).
+"""A VCF's coverage is not measured, an all-sites VCF's and a gVCF's included: it is
+reported as not measured (TASKS.md A3, G3, G14).
 
 Scoring still assumes unlisted positions are reference, so calls and confidence are the
 values recorded before coverage was reported as unknown.
