@@ -231,3 +231,24 @@ def test_reads_past_the_end_and_from_1_are_each_counted_once(tmp_path: Path) -> 
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "m.bam", reads))
     first, _ = right_align_deletion(21, 22, R)
     assert profile.observations[first].depth == 6
+
+
+# --- insertion windows across the origin (TASKS.md H9) ---
+
+
+def test_reads_running_past_16569_show_no_insertion_after_it(tmp_path: Path) -> None:
+    """Anchor 16569's window runs on to 1: after the reads' bases past the end were
+    counted at 1 onwards, no read segment spanned it, so every BAM whose reads run past
+    the end (CircularMapper's) had an unknown insertion there."""
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "past.bam", _past_end_reads()))
+    assert [profile.inserted_bases(a) for a in (LAST - 1, LAST, 1, 2)] == ["", "", "", ""]
+
+
+def test_reads_starting_at_1_cannot_tell_an_insertion_after_1(tmp_path: Path) -> None:
+    """A G inserted after 1 may be written after 16568 (16569 and 1 are both G): a read
+    starting at 1 shows the same bases whether or not it is there. The window at anchor
+    1 stopped at 1, so such reads read it as none."""
+    reads = [(0, [(0, 60)], R[:60])] * READS
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "from1.bam", reads))
+    assert profile.inserted_bases(1) is None
+    assert profile.inserted_bases(10) == ""

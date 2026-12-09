@@ -115,6 +115,11 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- BAM/CRAM: the insertion after 16569 was unknown in every file whose reads run past the end
+  (CircularMapper's), since no read was taken to span it once its bases past 16569 were counted at 1
+  onwards; such reads now show it. An insertion after 1 (a G there may be written after 16568) is
+  unknown in reads clipped at the origin, which cannot tell it, instead of read as none. Neither
+  bundled tree has an insertion near the origin, so no call changes.
 - A tree deletion at the origin is compared over every place it may be written: `16568d 16569d 1d 2d`
   from 16566 (it may be written 16566-16569d), `1d` and `16569d` on both sides of the origin. Neither
   bundled tree has an indel within 40 bases of the origin, so no call changes.

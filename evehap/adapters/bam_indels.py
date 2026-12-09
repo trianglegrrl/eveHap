@@ -169,7 +169,8 @@ class IndelCounts:
     (``""``: none); ``filtered_anchors`` the anchors where a read's insertion was filtered.
     ``regions`` are the regions counted, 1-based (first, last); ``segments`` the
     0-based reference stretches the reads passing the read filters align to, each with
-    the number of reads aligning to it.
+    the number of reads aligning to it, the part past the contig's end at 0 onwards;
+    ``across`` those running past the end, not wrapped (TASKS.md H9).
     """
 
     regions: List[Region] = field(default_factory=list)
@@ -178,6 +179,7 @@ class IndelCounts:
     insertions: Dict[int, Counter] = field(default_factory=dict)
     filtered_anchors: Set[int] = field(default_factory=set)
     segments: Counter = field(default_factory=Counter)
+    across: Counter = field(default_factory=Counter)
 
 
 def _between_bases(ops: List[Tuple[int, int]], i: int) -> bool:
@@ -436,23 +438,27 @@ def _support_depths(
 
 def indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
-) -> Tuple[List[Region], Counter, Set[int], Set[int], List[Event]]:
+) -> Tuple[List[Region], Counter, Set[int], Set[int], List[Event], Counter]:
     """The regions to count again (1-based, merged), from the indels enough of the reads
     passing the read filters carry (``_is_supported``); the reference stretches those
     reads align to, counted (``_segments``); the 0-based positions to leave unobserved
     and the anchors whose insertion is unknown in the regions too wide to read
-    (``_unread``); and those indels."""
+    (``_unread``); those indels; and the stretches running past the contig's end, not
+    wrapped (``_across``)."""
     first_seen: Dict[Event, Region] = {}
     lows: Counter = Counter()
     highs: Counter = Counter()
     carried: Counter = Counter()
     segments: Counter = Counter()
     straddled: Counter = Counter()
+    across: Counter = Counter()
     for read in bam.fetch(contig):  # an elongated contig's past 16569 too
         ops = read.cigartuples
         if not ops or not filters.is_vote(read):
             continue
-        segments.update(_wrapped(_segments(read.reference_start, ops), length))
+        own_segments = _segments(read.reference_start, ops)
+        segments.update(_wrapped(own_segments, length))
+        across.update(_across(own_segments, length))
         if any(op in _INDEL_OPS for op, _ in ops):
             straddling = straddling_deletions(read, length)
             straddled.update([frozenset(straddling)] if straddling else [])
@@ -485,7 +491,7 @@ def indel_regions(
     unread, unknown = _unread(kept, supported, dropped)
     unread |= _straddled(straddled, segments, length)
     unknown |= _capped_insertions(kept, regions, length)
-    return counted, segments, unread, unknown, kept
+    return counted, segments, unread, unknown, kept, across
 
 
 def _add_edges(
@@ -566,6 +572,11 @@ def _wrapped(segments: List[Segment], length: int) -> List[Segment]:
         else:
             wrapped += [(first, length - 1), (0, last - length)]
     return wrapped
+
+
+def _across(segments: List[Segment], length: int) -> List[Segment]:
+    """The segments running past the contig's end, as aligned (TASKS.md H9)."""
+    return [(first, last) for first, last in segments if first < length <= last]
 
 
 def _segments(start: int, ops: List[Tuple[int, int]]) -> List[Segment]:
@@ -707,8 +718,8 @@ def count_indel_regions(
     bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
 ) -> IndelCounts:
     """Each indel region counted from the reads that span it (see the module docstring)."""
-    regions, segments, unread, unknown, events = indel_regions(bam, contig, length, filters)
-    result = IndelCounts(regions=regions, segments=segments)
+    regions, segments, unread, unknown, events, across = indel_regions(bam, contig, length, filters)
+    result = IndelCounts(regions=regions, segments=segments, across=across)
     for position in unread:
         result.counts[position] = [0] * len(ALLELES)
         result.end_distances[position] = [NO_READ] * len(ALLELES)

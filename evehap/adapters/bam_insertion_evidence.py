@@ -9,13 +9,18 @@ run has one C more, so it says nothing about an insertion there, in either direc
 Where enough reads carry an indel, its region is read from the reads spanning it
 (``evehap.adapters.bam_indels``). Elsewhere, the insertion after a covered anchor is
 unknown when fewer than ``min_depth`` reads span the anchor's window.
+
+The genome is circular (TASKS.md H9): the window of anchor 16569 runs on to 1, and a G
+inserted after 1 may be written after 16568 (16569 and 1 are both G). A window across the
+origin is spanned only by reads aligned past 16569 (CircularMapper's), not by reads
+clipped at either end of the contig.
 """
 
 from bisect import bisect_left, bisect_right
 from functools import lru_cache
-from typing import Dict, Iterable, List, Mapping, Set, Tuple
+from typing import Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
-from evehap.core.indels import left_align_anchor, right_align_insertion
+from evehap.core.indels import right_align_insertion
 from evehap.core.roots import rcrs_sequence
 
 #: Longest repeat unit an insertion is looked for in (523-524's AC repeat is 2)
@@ -28,27 +33,42 @@ Segment = Tuple[int, int]
 @lru_cache(maxsize=1)
 def stored_units() -> Tuple[Tuple[str, ...], ...]:
     """For each anchor (index ``anchor - 1``), the copies of the 1 to MAX_REPEAT_UNIT
-    bases before it whose insertion is stored there (whose 3'-most placement in rCRS
-    it is)."""
+    bases before it (across the origin: 16569 is before 1) whose insertion is stored
+    there (whose 3'-most placement in rCRS it is)."""
     reference = rcrs_sequence()
+    turned = reference + reference
+    length = len(reference)
     return tuple(
         tuple(
-            reference[anchor - size : anchor]
-            for size in range(1, min(MAX_REPEAT_UNIT, anchor) + 1)
-            if right_align_insertion(anchor, reference[anchor - size : anchor], reference)[0]
-            == anchor
+            unit
+            for unit in (
+                turned[anchor - size + length : anchor + length]
+                for size in range(1, MAX_REPEAT_UNIT + 1)
+            )
+            if right_align_insertion(anchor, unit, reference)[0] == anchor
         )
-        for anchor in range(1, len(reference) + 1)
+        for anchor in range(1, length + 1)
     )
+
+
+def _left_anchor(anchor: int, unit: str, reference: str) -> int:
+    """The anchor of ``unit`` inserted after ``anchor`` at its 5'-most placement on the
+    circular genome: 0 is 16569, -1 is 16568."""
+    length = len(reference)
+    start = anchor
+    while anchor > start - length and reference[(anchor - 1) % length] == unit[-1]:
+        unit, anchor = unit[-1] + unit[:-1], anchor - 1
+    return anchor
 
 
 @lru_cache(maxsize=1)
 def window_starts() -> Tuple[int, ...]:
     """For each anchor (index ``anchor - 1``), the 1-based first position of its
-    window in rCRS: the 5'-most anchor of an insertion stored there (``stored_units``)."""
+    window in rCRS: the 5'-most anchor of an insertion stored there (``stored_units``),
+    0 or below where it lies before the origin (0 is 16569)."""
     reference = rcrs_sequence()
     return tuple(
-        max(min([anchor, *(left_align_anchor(anchor, u, reference) for u in units)]), 1)
+        min([anchor, *(_left_anchor(anchor, u, reference) for u in units)])
         for anchor, units in enumerate(stored_units(), start=1)
     )
 
@@ -94,12 +114,16 @@ def unspanned_anchors(
     anchors: Iterable[int],
     min_depth: int,
     bases: Mapping[int, str],
+    across: Optional[Mapping[Segment, int]] = None,
 ) -> Set[int]:
     """The ``anchors`` (1-based) fewer than ``min_depth`` read segments span the window
     of: from its first position to the base after the last anchor an insertion stored
     there may be written at, in the sample's own sequence (``_windows``; ``bases``: the
     sample's called bases that differ from rCRS). ``segments``: each distinct segment
-    and the reads aligning to it."""
+    and the reads aligning to it, wrapped at the contig's end; ``across``: the segments
+    running past the end, not wrapped (positions past 16569 from 16569 on), which alone
+    span a window across the origin."""
+    length = len(rcrs_sequence())
     firsts, first_reads = _cumulative(segments, 0)
     lasts, last_reads = _cumulative(segments, 1)
     anchors = list(anchors)
@@ -108,6 +132,14 @@ def unspanned_anchors(
     short = [(s, n) for s, n in segments.items() if s[1] - s[0] < longest]
     unspanned: Set[int] = set()
     for anchor, (low, high) in zip(anchors, windows, strict=True):
+        if low < 0 or high >= length:
+            turn = length if low < 0 else 0
+            spans = sum(
+                n for (a, b), n in (across or {}).items() if a <= low + turn and b >= high + turn
+            )
+            if spans < min_depth:
+                unspanned.add(anchor)
+            continue
         # reads starting by low, less those ending before high (a read inside the
         # window is in both counts only if it starts after low: added back)
         inside = sum(n for (first, last), n in short if first > low and last < high)

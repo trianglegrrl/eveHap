@@ -626,7 +626,7 @@ class BAMAdapter(InputAdapter):
         profile.unknown_insertions = (
             profile.unknown_insertions
             | unknown
-            | unspanned_anchors(indels.segments, anchors, self.min_depth, changed)
+            | unspanned_anchors(indels.segments, anchors, self.min_depth, changed, indels.across)
         )
 
     def _observation(self, pos_0based: int, site: Sequence[int]) -> AlleleObservation:
