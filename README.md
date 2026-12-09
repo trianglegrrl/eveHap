@@ -107,7 +107,10 @@ Options:
                                   be ancient DNA damage. In the read's own orientation that is a T
                                   at the 5' end or an A at the 3' end (double-stranded library), or
                                   a T at either end (--library-type single-stranded). Soft-clipped
-                                  bases count towards the distance
+                                  bases count towards the distance. At any distance from the end, a
+                                  site's minority bases that are a damage-type change from its
+                                  majority base are not counted either: C>T or G>A in the read's
+                                  orientation (single-stranded: C>T only)
   --library-type [double-stranded|single-stranded]
                                   With --damage-filter: the library it assumes, double-stranded or
                                   single-stranded  [default: double-stranded]
@@ -782,6 +785,21 @@ either end with `--library-type single-stranded`. Soft-clipped bases count as pa
 when measuring the distance. With the filter on, a change that looks like damage, rests on fewer
 than two reads, and lies within 20 bases of a read end does not count as support for a
 haplogroup.
+
+The filter also leaves out, at any distance from the read end, a site's minority bases that are
+a damage-type change from its majority base: C to T or G to A in the read's own orientation for
+a double-stranded library, C to T only for a single-stranded one. In BAM orientation that is a T
+read over a C majority or an A over a G majority, on either strand (double-stranded), or a T on a
+forward read over a C and an A on a reverse read over a G (single-stranded). Those bases count
+neither towards the share the commonest base needs (`--min-major-fraction`) nor towards
+`HETEROPLASMY`, and are added to `damage_masked_bases`. Libraries without UDG treatment carry
+damage 10 to 30 bases into the read and about 1% beyond, so at 10x or more a C or G site can show
+three damaged reads in twenty and fall under 90%. The majority base is never left out, so a true
+C to T variant that most reads carry keeps its support. A tie leaves out nothing.
+
+Without `--damage-filter` nothing changes: in modern data a 10-20% C/T minor allele can be real
+heteroplasmy. With the filter on, such a minor allele is read as damage and the site as its
+majority base.
 
 ## Output Formats
 
