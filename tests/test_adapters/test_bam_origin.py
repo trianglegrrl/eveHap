@@ -17,6 +17,7 @@ import pytest
 from evehap.adapters.bam import BAMAdapter, _covered_fraction
 from evehap.core.indels import right_align_deletion, right_align_insertion
 from tests.test_adapters.test_bam_indels import _manual
+from tests.truth.bam_writer import _header
 from tests.truth.haplotype import rcrs_sequence
 
 R = rcrs_sequence()
@@ -185,3 +186,28 @@ def test_the_adaptive_coverage_estimate_counts_positions_past_16569(tmp_path: Pa
     with pysam.AlignmentFile(path) as bam:
         assert _covered_fraction(bam, "chrM", LAST) == pytest.approx(80 / LAST)
 
+
+def _filtered_reads(path: Path, reason: str) -> str:
+    """The past-end reads, each failing one filter: mapping quality, base quality, or
+    marked a duplicate."""
+    bases = MOLECULE[START:] + MOLECULE[:PAST_END]
+    with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
+        for k in range(READS):
+            read = pysam.AlignedSegment(out.header)
+            read.query_name, read.query_sequence = f"r{k}", bases
+            read.reference_id, read.reference_start = 0, START
+            read.mapping_quality = 0 if reason == "mapping quality" else 60
+            read.cigartuples = [(0, len(bases))]
+            quality = "#" if reason == "base quality" else "I"
+            read.query_qualities = pysam.qualitystring_to_array(quality * len(bases))
+            read.flag = 1024 if reason == "duplicate" else 0
+            out.write(read)
+    pysam.index(str(path))
+    return str(path)
+
+
+@pytest.mark.parametrize("reason", ["mapping quality", "base quality", "duplicate"])
+@pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
+def test_the_read_filters_drop_bases_past_16569(tmp_path: Path, options: dict, reason: str) -> None:
+    profile = BAMAdapter(**options).extract_profile(_filtered_reads(tmp_path / "f.bam", reason))
+    assert VARIANT not in profile.covered_positions
