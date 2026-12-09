@@ -1,4 +1,5 @@
-"""A variant-only VCF does not measure coverage: it is reported as unknown (TASKS.md A3, G3).
+"""A VCF's coverage is not measured, an all-sites VCF's and a gVCF's included: it is
+reported as not measured (TASKS.md A3, G3, G14).
 
 Scoring still assumes unlisted positions are reference, so calls and confidence are the
 values recorded before coverage was reported as unknown.
@@ -81,18 +82,23 @@ def test_json_coverage_is_null(tmp_path):
     assert _coverage_in_json(_vcf(tmp_path, "rcrs", "J1c2", SMALL_GAP)) is None
 
 
-def test_text_and_info_say_unknown(tmp_path):
+def test_text_and_info_show_the_unknown_coverage_label(tmp_path):
     path = _vcf(tmp_path, "rcrs", "J1c2", SMALL_GAP)
     text = _invoke("classify", str(path), "--tree-type", "rcrs", "-q", "--output-format", "text")
     assert f"Coverage: {UNKNOWN_COVERAGE_TEXT}" in text
-    assert UNKNOWN_COVERAGE_TEXT == "unknown (variant-only VCF)"
     assert f"Coverage: {UNKNOWN_COVERAGE_TEXT}" in _invoke("info", str(path))
+
+
+def test_the_unknown_coverage_label_says_vcf_coverage_is_not_measured():
+    """Every VCF's coverage is unmeasured, an all-sites VCF's and a gVCF's included."""
+    assert UNKNOWN_COVERAGE_TEXT == "not measured for VCF input"
 
 
 def test_vcf_no_call_coverage_is_unknown_too(tmp_path):
     path = write_vcf(tmp_path / "s.vcf", ("s",), [])
     row = classify([path], "rcrs").rows[0]
-    assert (row.haplogroup, row.coverage) == ("NA", "")
+    assert row.haplogroup == "NA"
+    assert row.coverage == ""
     assert _coverage_in_json(path) is None
 
 

@@ -150,7 +150,8 @@ def test_a_backed_off_call_says_so(tmp_path, tree_type):
         assert result["backed_off_from"] not in (None, result["haplogroup"])
     for result in results:
         if result not in backed_off and result["backed_off_to"] is None:
-            assert (result["backed_off_from"], result["best_haplogroups"]) == (None, [])
+            assert result["backed_off_from"] is None
+            assert result["best_haplogroups"] == []
 
 
 #: Full VCFs of a node with two path substitutions reverted and three private transitions

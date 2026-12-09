@@ -75,13 +75,21 @@ Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
 Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
 Note: Byte-identical to the upstream file.
 
+File: reference/RSRS.fasta
+Source: https://github.com/genepi/phylotree-rsrs-17/blob/1b6e6778b836ec2dacceb03c8322f24e8dcca6d9/src/rsrs.fasta
+Commit: 1b6e6778b836ec2dacceb03c8322f24e8dcca6d9
+SHA-256: 56402d7344cc3986cb415edcbca86f9f44e5824939e1b49a3fb4a2140cc8f1eb
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002
+Note: The Reconstructed Sapiens Reference Sequence, 16,569 bases. Byte-identical to the upstream file (CRLF line endings) and to http://phylotree.org/resources/RSRS.fasta as the Internet Archive captured it (https://web.archive.org/web/20250216181624id_/http://phylotree.org/resources/RSRS.fasta). Bundled for users; the RSRS root eveHap scores from is rCRS with the RSRS root differences (evehap/core/roots.py), which differs from this file at 523-524 (written N here) and 16519.
+
 File: reference/rCRS.fasta
-Source: https://www.ncbi.nlm.nih.gov/nuccore/NC_012920.1
-Commit: not established
+Source: http://phylotree.org/resources/rCRS.fasta
+Commit: none (phylotree.org is not versioned)
 SHA-256: 56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5
 Licence: Public sequence record (GenBank NC_012920.1); the upstream copy is MIT as above
 Citation: Andrews RM, Kubacka I, Chinnery PF, Lightowlers RN, Turnbull DM, Howell N. Reanalysis and revision of the Cambridge reference sequence for human mitochondrial DNA. Nat Genet 1999;23(2):147. doi:10.1038/13779
-Note: Upstream copy of the same sequence: https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/rcrs.fasta. The nucleotide sequence (16,569 bases) is identical to NC_012920.1 and to the upstream rcrs.fasta (sha256 of the sequence without header or line breaks: f156ff3f65bbcc80c7ebb9936dceb96b1477b4f8f535c4e1dbe7baea225cbc66). This file is NOT byte-identical to the upstream one (CRLF line endings), and where this exact copy came from was not recorded in the repository, so its source is not established.
+Note: Byte-identical to http://phylotree.org/resources/rCRS.fasta as the Internet Archive captured it (https://web.archive.org/web/20250708051247id_/http://phylotree.org/resources/rCRS.fasta; the archive holds the same bytes in every capture since 2012). The nucleotide sequence (16,569 bases) is identical to GenBank NC_012920.1 (https://www.ncbi.nlm.nih.gov/nuccore/NC_012920.1) and to https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/rcrs.fasta (sha256 of the sequence without header or line breaks: f156ff3f65bbcc80c7ebb9936dceb96b1477b4f8f535c4e1dbe7baea225cbc66), though not byte-identical to that upstream file.
 
 File: reference/rCRS.fasta.fai
 Source: generated from reference/rCRS.fasta (samtools faidx format)

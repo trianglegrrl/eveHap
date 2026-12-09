@@ -52,7 +52,8 @@ def _reads_profile(reads: dict, called: bool = False) -> AlleleProfile:
 def test_a_shallow_or_thin_mixture_is_unresolved_not_heteroplasmy(reads: dict) -> None:
     profile = _reads_profile(reads)
     counts = mixed_site_counts(profile)
-    assert (counts.mixed, counts.unresolved) == (0, 1)
+    assert counts.mixed == 0
+    assert counts.unresolved == 1
     assert HETEROPLASMY not in _warnings(profile)
 
 
@@ -60,12 +61,14 @@ def test_a_shallow_or_thin_mixture_is_unresolved_not_heteroplasmy(reads: dict) -
 def test_a_deep_mixture_with_enough_minor_reads_is_heteroplasmy(reads: dict) -> None:
     profile = _reads_profile(reads)
     counts = mixed_site_counts(profile)
-    assert (counts.mixed, counts.unresolved) == (1, 0)
+    assert counts.mixed == 1
+    assert counts.unresolved == 0
     assert HETEROPLASMY in _warnings(profile)
 
 
 def test_the_thresholds_are_the_documented_ones() -> None:
-    assert (MIN_HETEROPLASMY_DEPTH, MIN_MINOR_ALLELE_READS) == (10, 3)
+    assert MIN_HETEROPLASMY_DEPTH == 10
+    assert MIN_MINOR_ALLELE_READS == 3
     at_floor = {"A": MIN_HETEROPLASMY_DEPTH - MIN_MINOR_ALLELE_READS, "G": MIN_MINOR_ALLELE_READS}
     assert mixed_site_counts(_reads_profile(at_floor)).mixed == 1
     one_short = {"A": MIN_HETEROPLASMY_DEPTH - 1 - 2, "G": 2}
@@ -77,7 +80,8 @@ def test_a_called_site_with_one_stray_read_is_neither() -> None:
     unresolved (the site was scored)."""
     profile = _reads_profile({"A": 9, "G": 1}, called=True)
     counts = mixed_site_counts(profile)
-    assert (counts.mixed, counts.unresolved) == (0, 0)
+    assert counts.mixed == 0
+    assert counts.unresolved == 0
     assert HETEROPLASMY not in _warnings(profile)
 
 
@@ -111,13 +115,15 @@ def test_the_counts_are_in_every_format(tmp_path: Path) -> None:
     json_run = CliRunner().invoke(main, ["classify", path, "--output-format", "json", "-q"])
     assert json_run.exit_code == 0, json_run.output
     row = json.loads(json_run.stdout)[0]
-    assert (row["mixed_sites"], row["unresolved_mixed_sites"]) == (0, 1)
+    assert row["mixed_sites"] == 0
+    assert row["unresolved_mixed_sites"] == 1
     assert row["low_depth_positions"] == 99  # 100 positions read by 2 reads, 1 unobserved
     tsv_run = CliRunner().invoke(main, ["classify", path, "-q"])
     header, values = (line.split("\t") for line in tsv_run.stdout.splitlines()[:2])
     assert header == list(TSV_COLUMNS)
     fields = dict(zip(header, values, strict=True))
-    assert (fields["mixed_sites"], fields["unresolved_mixed_sites"]) == ("0", "1")
+    assert fields["mixed_sites"] == "0"
+    assert fields["unresolved_mixed_sites"] == "1"
     assert fields["low_depth_positions"] == "99"
 
 
@@ -125,7 +131,8 @@ def test_the_message_says_a_called_mixed_site_was_scored() -> None:
     """A 27:3 site is called and scored on its major allele, and counted: the warning
     must not say every counted site was left out."""
     message = QC_WARNINGS[HETEROPLASMY]
-    assert "major allele" in message and "not called" in message
+    assert "major allele" in message
+    assert "not called" in message
     readme = (Path(__file__).parents[1] / "README.md").read_text()
     (row,) = [line for line in readme.splitlines() if line.startswith("| `mixed_sites` |")]
     assert "major allele" in row

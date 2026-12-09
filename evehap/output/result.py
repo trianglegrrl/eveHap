@@ -77,6 +77,12 @@ QC_WARNINGS = {
         "The BAM/CRAM read groups name several samples: their reads were classified "
         "together as one, named after the file"
     ),
+    "SAMPLE_NAME_IS_FILE_NAME": (
+        "The BAM/CRAM read groups' sample name (SM) is a file name: it ends, in any case, "
+        "in .fastq or .fq (alone or with .gz, .bz2 or .zst), .bam, .sam or .cram. sample_id "
+        "is that name, as the file gives it; to report the sample, set SM in the read groups "
+        "(samtools addreplacerg) and classify again, or rename sample_id in the output"
+    ),
     "ARRAY_SKIPPED_ROWS": (
         "Array rows on the mtDNA chromosome whose position is not a number or lies outside "
         "1-16569 were skipped (stderr says how many)"
@@ -204,8 +210,9 @@ EVIDENCE_FIELDS = (
 )
 
 
-# Text and TSV shown for a coverage that was not measured (only a variant-only VCF)
-UNKNOWN_COVERAGE_TEXT = "unknown (variant-only VCF)"
+# Text and TSV shown for a coverage that was not measured: every VCF's (vcf.py never
+# measures it), an all-sites VCF's and a gVCF's included
+UNKNOWN_COVERAGE_TEXT = "not measured for VCF input"
 UNKNOWN_COVERAGE_TSV = ""
 
 

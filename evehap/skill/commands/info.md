@@ -15,6 +15,7 @@ evehap info [--reference PATH] INPUT_FILE
 |--------|------|---------|---------|
 | `INPUT_FILE` | path | required | An input file in any format `classify` reads, or a PhyloTree XML (`.xml`) or mitoLeaf JSON (`.json`) tree. |
 | `--reference` | text (path) | the bundled rCRS | Deprecated, to be removed in 2.0; leave it out (a run that gives it warns). As for [classify](classify.md): a FASTA holding the rCRS (alone, in a whole-genome FASTA, or elongated as CircularMapper writes it); `rcrs` names the bundled one. No rCRS: exit 2; missing or unreadable: exit 3; with a tree file: exit 2. Changes nothing shown. Usually left out. |
+| `--root` | choice: `rcrs`, `rsrs` | inferred from the tree | For a PhyloTree XML tree file: the root its polys are written against, as for `classify --root`; the `Root:` line shows the root used. A tree whose root cannot be inferred, or that contradicts the stated root, exits 1. Usage error (exit 2) for a file that is not `.xml`. |
 
 ## Inputs and outputs
 
@@ -33,7 +34,7 @@ Variants from reference: 13
 
 `Mean depth: 1.20x` follows `Coverage` for a BAM/CRAM, and for a VCF whose records carry
 FORMAT `DP`. For a VCF the line reads `Positions with a record`, and the coverage is
-unknown, all-sites VCFs included (shown as `unknown (variant-only VCF)`).
+not measured, all-sites VCFs and gVCFs included (shown as `not measured for VCF input`).
 
 For a tree file:
 

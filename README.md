@@ -12,7 +12,7 @@ call the data support.
 - Inputs: BAM, CRAM, VCF, FASTA, HSD, and consumer genotyping exports (23andMe, AncestryDNA).
 - Scoring: Kulczynski, as in Haplogrep 3. When the data are incomplete, the call backs off to the
   deepest ancestor the data support, or is `NA`.
-- Offline: the `rcrs` and `rsrs` trees and the rCRS reference are bundled. Nothing is downloaded
+- Offline: the `rcrs` and `rsrs` trees and the rCRS and RSRS sequences are bundled. Nothing is downloaded
   unless you run `evehap download`, and a downloaded file is always given by its path.
 - The mitoLeaf tree is an optional download (`evehap download`).
 - Ancient DNA: `evehap damage` measures deamination, and `--damage-filter` ignores likely damaged
@@ -88,7 +88,8 @@ Options:
                                   mitoleaf (a downloaded tree, given with --tree)  [default: rcrs]
   --format [auto|bam|vcf|fasta|hsd|microarray]
                                   Input format. auto goes by the extension, and reads a .txt, .csv
-                                  or unknown file to tell its format  [default: auto]
+                                  or unknown file to tell its format. A FASTA may be compressed with
+                                  gzip or bgzip  [default: auto]
   -o, --output FILE               Output file; its directory must exist  [default: standard output]
   --output-format [json|tsv|text]
                                   Output format  [default: tsv]
@@ -99,6 +100,9 @@ Options:
                                   given must hold the rCRS (alone, among other sequences as chrM or
                                   MT, or elongated as CircularMapper writes it), else exit 2. rcrs
                                   names the bundled rCRS  [default: rcrs]
+  --root [rcrs|rsrs]              With an XML --tree: the root its polys are written against
+                                  (default: inferred from the tree; a tree that does not show it is
+                                  refused)
   --damage-filter                 BAM/CRAM only: ignore read bases within 3 of a read end that may
                                   be ancient DNA damage. In the read's own orientation that is a T
                                   at the 5' end or an A at the 3' end (double-stranded library), or
@@ -147,7 +151,7 @@ evehap --debug classify sample.bam
 
 ### download
 
-Download reference sequences and trees.
+Download the mitoLeaf tree and its tables. The reference sequences are bundled, not downloaded.
 
 ```bash
 evehap download [OPTIONS]
@@ -155,37 +159,45 @@ evehap download [OPTIONS]
 Options:
   -o, --outdir PATH               Directory to save the files in; created if missing  [required]
   --category [all|reference|phylotree]
-                                  Download only the resources of this category  [default: all]
+                                  Download only the resources of this category; reference is
+                                  refused: the reference sequences are bundled  [default: all]
   --resource TEXT                 Download only this resource (repeat for more; --list names them)
   --force                         Download again a file that is already there
-  --check-updates                 Say which files in --outdir are missing or have a newer version;
-                                  download nothing
+  --check-updates                 Say which files in --outdir are missing or not the pinned ones,
+                                  and whether upstream serves a different file; download nothing.
+                                  Exits 1 if upstream cannot be checked
   --list                          List the resources, marking those already in --outdir
   --help                          Show this message and exit.
 ```
 
-`download` checks each file before it saves it. A reply that is cut short, empty, or not in the
-file's format (an HTML error page, say) is refused and leaves no file. A failed resource does not
-stop the others; `download` then names the ones that failed and exits 1.
+The rCRS and RSRS reference sequences are bundled (`evehap version` prints where), so `download`
+fetches neither: `--category reference`, `--resource rcrs` and `--resource rsrs` are usage errors
+(exit 2) that name the bundled files.
+
+`download` checks each file before it saves it. Every resource comes from a fixed URL, and the
+file must have the sha256 and size eveHap records for it. A reply that is cut short, empty, not in
+the file's format (an HTML error page, say), or not the recorded file is refused and leaves no file;
+the refusal names the resource and both sha256s. A failed resource does not stop the others;
+`download` then names the ones that failed and exits 1. A file already in `--outdir` that is not
+the recorded one is downloaded again.
+
+`--check-updates` says whether each file in `--outdir` is the pinned one, and compares the pin with
+what mitoLeaf serves today (forensicgenomics.github.io/mitoLeaf): `the same file`,
+or `a different file (sha256 ...)`, which eveHap does not download until a release pins it. When
+mitoLeaf cannot be reached, answers with an HTTP error or sends a body that is not the file, it says
+it could not check, and why, and exits 1.
 
 **Resources**
 
 | Resource | Source | Description |
 |----------|--------|-------------|
-| **Reference sequences** | | |
-| `rsrs` | [phylotree.org](https://www.phylotree.org/resources/RSRS.fasta) | Reconstructed Sapiens Reference Sequence |
-| `rcrs` | [phylotree.org](https://www.phylotree.org/resources/rCRS.fasta) | Revised Cambridge Reference Sequence |
-| **mitoLeaf phylotree data** | | |
 | `mitoleaf-tree` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/tree.json), at commit 25b6076 | Complete phylotree in JSON format (~15MB) |
-| `mitoleaf-motifs` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/hgmotifs.json) | Haplogroup defining mutations |
-| `mitoleaf-representatives` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/mito_representatives.csv) | Representative sequences per haplogroup |
+| `mitoleaf-motifs` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/hgmotifs.json), at commit 25b6076 | Haplogroup defining mutations |
+| `mitoleaf-representatives` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/mito_representatives.csv), at commit 25b6076 | Representative sequences per haplogroup |
 
 ```bash
 # Download all resources
 evehap download --outdir ./evehap_data/
-
-# Download only reference sequences
-evehap download --outdir ./evehap_data/ --category reference
 
 # Download only phylotree data
 evehap download --outdir ./evehap_data/ --category phylotree
@@ -193,7 +205,7 @@ evehap download --outdir ./evehap_data/ --category phylotree
 # Download the mitoLeaf tree only
 evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 
-# Check for updates to installed resources
+# Check the files are the pinned ones, and whether upstream serves different ones
 evehap download --outdir ./evehap_data/ --check-updates
 
 # Download everything again, replacing the files
@@ -206,7 +218,8 @@ evehap download --outdir ./evehap_data/ --list
 ### info
 
 Show an input file's format, sample count, coverage, depth and differences from rCRS. Given a
-tree file, it shows the tree's haplogroup and poly counts.
+tree file, it shows the tree's haplogroup and poly counts and its root; `--root rcrs` or
+`--root rsrs` states the root of a PhyloTree XML tree whose root cannot be inferred.
 
 ```bash
 evehap info sample.bam
@@ -245,7 +258,7 @@ measured.
 
 ### version
 
-Show the version, the package directory, the bundled trees and reference with their sizes, the
+Show the version, the package directory, the bundled trees and references with their sizes, the
 source of each bundled data file (the full notices are in `evehap/data/NOTICE`), the
 downloadable resources, and example commands.
 
@@ -262,6 +275,7 @@ Bundled resources (offline-ready):
 
   References:
     ✓ --reference rcrs  (rCRS.fasta, 16.7 KB)
+    ✓ RSRS.fasta  (/path/to/evehap/data/reference/RSRS.fasta, 16.7 KB)
 
   Sources (full notices: evehap/data/NOTICE):
     Source: phylotree/tree-rcrs.xml  https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97.../src/tree.xml  (commit 75fde97; MIT)
@@ -340,13 +354,15 @@ adapters (`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`, `MicroarrayAdapter`) are i
 |--------|-----------|-------------|
 | BAM/CRAM | `.bam`, `.cram` | Aligned sequencing reads |
 | VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | Variant call format |
-| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa` | Consensus sequences |
+| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa`, each also gzipped or bgzipped (`.fasta.gz`, `.fa.gz`, ...) | Consensus sequences |
 | HSD | `.hsd` | Haplogrep polymorphism format |
 | Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA raw data |
 
 eveHap reads a `.txt` or `.csv` file, or one with another extension, to tell its format: an HSD,
 FASTA or VCF saved as `.txt` is read as such, and a file that is none of these is refused. A SAM
-file is refused with the commands that convert it to an indexed BAM.
+file is refused with the commands that convert it to an indexed BAM. A FASTA compressed with gzip
+or bgzip is read as the plain file is, with the same calls, rows and warnings; one named `.gz` or
+with another extension is told by its decompressed content.
 
 A consumer-array export may be tab- or comma-separated, with the mtDNA chromosome named `MT`, `M`,
 `chrM`, `chrMT` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included,
@@ -593,6 +609,8 @@ quality of 20), so this list may miss one of those.
 | 4 bases | Longest repeat unit an insertion is placed in (shifted to its 3'-most copy) | none |
 | 3 mismatches | Within an indel region, two sequences of one length that differ at no more positions are compared base to base, not aligned | none |
 | 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
+| Over 25% of the positions shown, once 200 or more are shown | Reads whose called bases differ from rCRS this much are refused as aligned to another sequence of rCRS's length, such as a reference rotated to start elsewhere | none |
+| 10 to 16,568 bases | A BAM contig this many bases longer than rCRS is read as CircularMapper's elongated rCRS; one only a few bases longer is another sequence, such as hg19's 16,571-bp chrM, and is refused | none |
 
 **Reading a FASTA record**
 
@@ -615,6 +633,7 @@ quality of 20), so this list may miss one of those.
 |---|---|
 | 1.01 | A record's allele fractions summing to more are not used |
 | 0.5% | A `--tree` file must fit rCRS or RSRS as its root: it is refused when more than 0.5% of its substitutions restate the state already present from both |
+| 10 substitutions, 20% | Without `--root`, a `--tree` file's root is inferred only when at least 10 of its substitutions fit one root only and at most 20% as many fit only the other; else the tree is refused |
 | 300 levels, 100,000 nodes | The deepest and largest mitoLeaf JSON tree read |
 
 **Reading a consumer-array export**
@@ -670,8 +689,17 @@ eveHap reads every input against rCRS, the Revised Cambridge Reference Sequence 
 NC_012920.1): positions and bases are rCRS's, whichever tree you use. Most BAM, VCF and FASTA
 files are aligned to rCRS, and it is bundled as `rCRS.fasta`. RSRS, the Reconstructed Sapiens
 Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
-`--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting.
-`evehap download` fetches both sequences from phylotree.org.
+`--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting. RSRS is
+bundled too, as `RSRS.fasta` (Behar et al. 2012, from genepi/phylotree-rsrs-17), for your own
+use; `evehap version` prints its path. eveHap does not read it: samples are read against rCRS.
+`evehap download` fetches neither: both are bundled.
+
+The genome is circular: position 1 follows 16569. A BAM or CRAM may be aligned to rCRS (a
+16,569-bp contig), and a BAM also to CircularMapper's elongated rCRS (16,569 + N bp: rCRS with its
+first N bases appended, N from 10 to 16,568), as it is before CircularMapper's RealignSAMFile step; a
+CRAM on the elongated rCRS is not supported yet. Bases aligned past 16569 are read as positions 1
+onwards, each once. A contig of any other length is
+refused, as is one whose `M5` is not that of rCRS (or of the elongated rCRS).
 
 `--reference` (on `classify` and `info`) is deprecated and will be removed in 2.0: it changes
 nothing, and a run that gives it prints a warning (under `-q` too). Until then it takes a FASTA
@@ -958,7 +986,7 @@ A blank line follows each row. Some lines appear only on some rows:
   `best_haplogroups`.
 - `Back-off stopped at: <root> (not confirmed)`, or `(confirmed, but the sample is too far
   from it)` with `ROOT_TOO_DISTANT`: only when the JSON has `backed_off_to`.
-- `Coverage: unknown (variant-only VCF)` for a VCF.
+- `Coverage: not measured for VCF input` for a VCF.
 - `Damage filter: <n> terminal read bases ignored`: only when `--damage-filter` ran.
 - `Warnings:`: only when the row has a warning.
 - A failed row has `Input:`, `Sample:` (when known), `Tree:`, `Status: error` and `Error:`,
@@ -986,6 +1014,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `BACKED_OFF` | The best-scoring haplogroup's own defining sites were not observed (or were tied with other branches); the call is the deepest ancestor the data supports. |
 | `HSD_NO_RANGE` | The HSD line gives no range: only its listed polymorphisms are read as observed. |
 | `POOLED_SAMPLES` | The BAM/CRAM read groups name several samples: their reads were classified together as one, named after the file. |
+| `SAMPLE_NAME_IS_FILE_NAME` | The BAM/CRAM read groups' sample name (SM) is a file name: it ends, in any case, in .fastq or .fq (alone or with .gz, .bz2 or .zst), .bam, .sam or .cram. `sample_id` is that name, as the file gives it; to report the sample, set SM in the read groups (samtools addreplacerg) and classify again, or rename `sample_id` in the output. |
 | `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped (stderr says how many). |
 | `ARRAY_HALF_CALLS` | Array genotypes with one base and one missing allele (A-, AN, G and 0) were read as the one base (stderr says how many). |
 | `ARRAY_COORDINATES_SHIFTED` | The array export's mtDNA positions fit another sequence than rCRS (the Yoruba sequence of hg18 and hg19 chrM, in older exports) and were moved to rCRS (stderr names the table and the share of bases that match rCRS under each). |
@@ -1008,10 +1037,10 @@ given by its path, so a pipeline runs offline with the bundled trees.
 ### Using downloaded resources
 
 ```bash
-# Download the pinned mitoLeaf tree and rCRS to a directory
-evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
+# Download the pinned mitoLeaf tree to a directory
+evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 
-# Classify with the downloaded files
+# Classify with the downloaded tree (and the bundled rCRS)
 evehap classify sample.bam \
     --tree-type mitoleaf \
     --tree ./evehap_data/mitoleaf_tree.json
@@ -1089,7 +1118,7 @@ eveHap/
 │   ├── adapters/       # One reader per input format (BAM/CRAM, VCF, FASTA, HSD, microarray)
 │   ├── core/           # Scoring, back-off, damage estimate, tree loading
 │   ├── output/         # Result rows, reports
-│   └── data/           # Bundled trees, weights, rCRS reference, and NOTICE
+│   └── data/           # Bundled trees, weights, rCRS and RSRS references, and NOTICE
 ├── tests/              # Test suite
 ├── pipelines/          # Nextflow and Snakemake workflows
 ├── validation/         # Validation scripts

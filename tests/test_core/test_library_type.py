@@ -79,9 +79,12 @@ class TestSingleStrandedFilter:
 
     def test_forward_read(self) -> None:
         f = DamageFilter(library=SINGLE_STRANDED, end_positions=3)
-        assert f.should_filter("T", 0, 50) and f.should_filter("T", 49, 50)
-        assert f.should_filter("T", 47, 50) and not f.should_filter("T", 46, 50)
-        assert not f.should_filter("A", 0, 50) and not f.should_filter("A", 49, 50)
+        assert f.should_filter("T", 0, 50)
+        assert f.should_filter("T", 49, 50)
+        assert f.should_filter("T", 47, 50)
+        assert not f.should_filter("T", 46, 50)
+        assert not f.should_filter("A", 0, 50)
+        assert not f.should_filter("A", 49, 50)
 
     def test_reverse_read(self) -> None:
         f = DamageFilter(library=SINGLE_STRANDED, end_positions=3)
@@ -110,7 +113,8 @@ def _one_read_bam(path: Path, is_reverse: bool, damaged_left: bool) -> str:
     ref = rcrs_sequence()
     # rCRS has G at both ends of the read (124 and 163, 1-based)
     start, length = 123, 40
-    assert ref[start] == "G" and ref[start + length - 1] == "G"
+    assert ref[start] == "G"
+    assert ref[start + length - 1] == "G"
     seq = list(ref[start : start + length])
     seq[0 if damaged_left else length - 1] = "A"
     header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chrM", "LN": len(ref)}]}
@@ -145,7 +149,8 @@ def test_damage_filter_help_covers_both_library_types() -> None:
     text = " ".join(result.output.split())
     start = text.index("--damage-filter BAM/CRAM")
     help_text = text[start : text.index("--library-type [", start)]
-    assert "single-stranded" in help_text and "either end" in help_text
+    assert "single-stranded" in help_text
+    assert "either end" in help_text
     assert "double-stranded" in help_text
 
 
@@ -206,10 +211,13 @@ class TestClassify:
 
     def test_library_type_needs_the_damage_filter(self, ss_bams: dict) -> None:
         code, out, _ = self._run(ss_bams["mixed"], "--library-type", "single-stranded")
-        assert code == 2 and "--library-type" in out and "--damage-filter" in out
+        assert code == 2
+        assert "--library-type" in out
+        assert "--damage-filter" in out
 
     def test_library_type_needs_reads(self, tmp_path: Path) -> None:
         vcf = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", all_haplotypes("rcrs")["H2a2a1"])
         extra = ("--damage-filter", "--library-type", "single-stranded")
         code, out, _ = self._run(str(vcf), *extra)
-        assert code == 2 and "BAM" in out
+        assert code == 2
+        assert "BAM" in out

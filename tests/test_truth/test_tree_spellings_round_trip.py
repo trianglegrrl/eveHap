@@ -115,7 +115,8 @@ def test_a_sequence_the_tree_spells_two_ways_stays_as_read(
     tree_type: str, node: str, call: str
 ) -> None:
     called, misread = _round_trip(tree_type, node)
-    assert called == call and misread != []
+    assert called == call
+    assert misread != []
 
 
 @pytest.mark.parametrize(

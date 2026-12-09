@@ -45,8 +45,10 @@ def test_a_bam_with_a_damaged_header_prints_no_traceback(
         check=False,
     )
     assert run.returncode == 1, run.stderr
-    assert "Traceback" not in run.stderr and "Exception ignored" not in run.stderr
-    assert "OSError" not in run.stderr and "Closing failed" not in run.stderr
+    assert "Traceback" not in run.stderr
+    assert "Exception ignored" not in run.stderr
+    assert "OSError" not in run.stderr
+    assert "Closing failed" not in run.stderr
     assert "header is damaged or truncated" in run.stderr + run.stdout
 
 

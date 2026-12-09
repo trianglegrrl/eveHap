@@ -15,6 +15,7 @@ import pytest
 from evehap import __version__
 from evehap.cli import TREE_TYPES
 from tests.external_data import EVEHAP_ROOT
+from tests.subtrees import write_subtree
 from tests.validation_source import IN_GIT_CHECKOUT, PLACEHOLDER_COMMIT, commit_outside_git
 from validation import run_validation
 from validation.run_validation import main
@@ -132,7 +133,8 @@ def test_the_results_record_what_was_run(hsd: Path, expected: Path, tmp_path: Pa
     assert run["arguments"] == [*args, "-o", str(output), "--tree-type", "rsrs"]
     [command] = run["commands"]
     assert command[1:3] == ["classify", str(hsd)]
-    assert "--tree-type" in command and "rsrs" in command
+    assert "--tree-type" in command
+    assert "rsrs" in command
 
 
 def test_inputs_are_shared_among_workers(tmp_path: Path, expected: Path) -> None:
@@ -195,7 +197,8 @@ def test_a_row_that_failed_is_no_call(tmp_path: Path, expected: Path) -> None:
         output,
     )
     [sample] = [s for s in results["samples"] if s["sample_id"] == "Africa01"]
-    assert (sample["status"], sample["outcome"]) == ("error", "no_call")
+    assert sample["status"] == "error"
+    assert sample["outcome"] == "no_call"
     assert sample["error"]
 
 
@@ -220,7 +223,8 @@ def test_a_call_above_the_expected_node_on_the_rcrs_spine_is_an_ancestor(
     output = tmp_path / "results.json"
     args = [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
     [sample] = _run(args, output)["samples"]
-    assert (sample["haplogroup"], sample["outcome"]) == ("R0", "ancestor")
+    assert sample["haplogroup"] == "R0"
+    assert sample["outcome"] == "ancestor"
 
 
 def test_a_sample_in_two_rows_is_refused(hsd: Path, expected: Path, tmp_path: Path) -> None:
@@ -304,4 +308,22 @@ def test_joined_forms_of_the_harness_options_are_refused(
     args = [str(hsd), "--expected", str(expected), "--expected-source", "t"]
     with pytest.raises(SystemExit) as raised:
         main([*args, "-o", str(tmp_path / "r.json"), "--", option])
+    assert raised.value.code == 2
+
+
+def test_a_tree_given_with_its_root_is_loaded_and_classified_from_it(
+    hsd: Path, expected: Path, tmp_path: Path
+) -> None:
+    """A subtree too thin to infer its root from needs --root, in the harness as in classify."""
+    tree = write_subtree("rcrs", "P", tmp_path / "sub.xml")
+    output = tmp_path / "results.json"
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t", "-o", str(output)]
+    results = _run([*args, "--tree", str(tree), "--root", "rcrs"], output)
+    assert results["provenance"]["commands"][0][-2:] == ["--root", "rcrs"]
+
+
+def test_root_after_the_double_dash_is_refused(hsd: Path, expected: Path, tmp_path: Path) -> None:
+    args = [str(hsd), "--expected", str(expected), "--expected-source", "t"]
+    with pytest.raises(SystemExit) as raised:
+        main([*args, "-o", str(tmp_path / "r.json"), "--", "--root", "rcrs"])
     assert raised.value.code == 2

@@ -63,7 +63,8 @@ def test_a_shared_first_letter_is_not_a_match() -> None:
 
 def test_the_wilson_interval_of_81_in_263() -> None:
     low, high = wilson_interval(81, 263)
-    assert (round(low, 4), round(high, 4)) == (0.2553, 0.3662)
+    assert round(low, 4) == 0.2553
+    assert round(high, 4) == 0.3662
 
 
 def test_the_wilson_interval_stays_inside_zero_and_one() -> None:
@@ -74,7 +75,8 @@ def test_the_wilson_interval_stays_inside_zero_and_one() -> None:
 
 def test_the_wilson_interval_of_no_samples_is_undefined() -> None:
     low, high = wilson_interval(0, 0)
-    assert math.isnan(low) and math.isnan(high)
+    assert math.isnan(low)
+    assert math.isnan(high)
 
 
 def test_the_summary_counts_each_outcome_over_the_scored_samples() -> None:
@@ -95,7 +97,9 @@ def test_the_summary_of_no_scored_samples_has_no_rates() -> None:
     summary = summarise([Outcome.EXPECTED_NOT_IN_TREE])
     assert summary["n"] == 0
     exact = summary["outcomes"]["exact"]
-    assert (exact["count"], exact["rate"], exact["wilson_95"]) == (0, None, None)
+    assert exact["count"] == 0
+    assert exact["rate"] is None
+    assert exact["wilson_95"] is None
     assert exact["share_of_expected"] == 0.0  # of the one expected sample
 
 
@@ -166,4 +170,6 @@ def test_a_blank_expected_haplogroup_is_counted_apart() -> None:
     assert score_call(_tree(), "", "H") is Outcome.EXPECTED_BLANK
     assert score_call(_tree(), "  ", None) is Outcome.EXPECTED_BLANK
     summary = summarise([Outcome.EXPECTED_BLANK, Outcome.EXACT])
-    assert (summary["n"], summary["expected_blank"], summary["expected_not_in_tree"]) == (1, 1, 0)
+    assert summary["n"] == 1
+    assert summary["expected_blank"] == 1
+    assert summary["expected_not_in_tree"] == 0

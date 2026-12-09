@@ -97,7 +97,8 @@ def test_min_depth_counts_reads_showing_the_deletion(tmp_path: Path):
     path = _write(tmp_path / "d.bam", _spanning(_hap(DELETED), 8200, 2))
     assert _deleted(BAMAdapter(min_depth=2).extract_profile(path)) == list(DELETED)
     shallow = BAMAdapter(min_depth=3).extract_profile(path)
-    assert _deleted(shallow) == [] and not set(DELETED) & shallow.covered_positions
+    assert _deleted(shallow) == []
+    assert not set(DELETED) & shallow.covered_positions
 
 
 def test_inserted_bases_are_read_at_the_anchor_the_tree_writes(tmp_path: Path):
@@ -181,7 +182,8 @@ def test_clips_and_skips_are_not_insertions_or_deletions(tmp_path: Path):
         (0, [(4, 30), (0, 50)], ref[-30:] + ref[:50]),
     ]
     profile = BAMAdapter().extract_profile(_manual(tmp_path / "c.bam", reads))
-    assert _deleted(profile) == [] and profile.insertions == {}
+    assert _deleted(profile) == []
+    assert profile.insertions == {}
     assert 8350 not in profile.covered_positions  # skipped, not deleted
     assert {8250, 16569, 1} <= profile.covered_positions
 
@@ -279,7 +281,8 @@ def test_a_tie_between_two_sequences_reads_the_same_whichever_comes_first(tmp_pa
     one = BAMAdapter().extract_profile(_write(tmp_path / "a.bam", first))
     other = BAMAdapter().extract_profile(_write(tmp_path / "b.bam", second))
     assert _region_summary(one, 3280, 3300) == _region_summary(other, 3280, 3300)
-    assert one.get_allele(3292) == "T" and one.inserted_bases(3291) == ""
+    assert one.get_allele(3292) == "T"
+    assert one.inserted_bases(3291) == ""
     assert one.unknown_insertions & set(range(3280, 3301)) == {3293}
 
 

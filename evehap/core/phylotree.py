@@ -25,6 +25,7 @@ from evehap.core.polys import (
 )
 from evehap.core.roots import (
     RootSequenceError,
+    check_stated_root,
     rcrs_sequence,
     resolve_polarity,
     verify_polarity,
@@ -281,8 +282,10 @@ class Phylotree:
         Raises:
             FileNotFoundError: If tree file doesn't exist
             TreeError: If tree file cannot be parsed
-            RootSequenceError: If the tree fits neither root, or H2a2a1 does not
-                replay to rCRS from its root
+            RootSequenceError: If the tree fits neither root, its root cannot be
+                inferred (RootNotInferredError), it points to the other known root than
+                the one given (RootContradictedError), or H2a2a1 does not replay to rCRS
+                from its root
         """
         tree_file = Path(tree_path)
         if not tree_file.exists():
@@ -327,6 +330,8 @@ class Phylotree:
                 phylotree._parse_haplogroup_element(child_element, phylotree.root, weights)
 
         phylotree.require_polys(XML_NO_POLYS)
+        if root_sequence is not None:
+            check_stated_root(phylotree, root_sequence)
         phylotree.polarity = resolve_polarity(phylotree, root_sequence)
         verify_polarity(phylotree)
         phylotree.unresolved_back_mutations = unresolved_back_mutations(phylotree)

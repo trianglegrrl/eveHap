@@ -46,7 +46,8 @@ def test_json_keeps_the_name_as_it_is() -> None:
 
 def test_other_fields_are_not_quoted() -> None:
     fields = _tsv_fields(HaplogroupResult(sample_id="s-1", haplogroup="L3'4'6"))
-    assert (fields["sample_id"], fields["haplogroup"]) == ("s-1", "L3'4'6")
+    assert fields["sample_id"] == "s-1"
+    assert fields["haplogroup"] == "L3'4'6"
 
 
 def test_info_on_a_vcf_does_not_call_its_records_coverage(tmp_path: Path) -> None:
@@ -54,11 +55,12 @@ def test_info_on_a_vcf_does_not_call_its_records_coverage(tmp_path: Path) -> Non
     lines = CliRunner().invoke(main, ["info", str(path)]).stdout.splitlines()
     assert not any(line.startswith("Positions covered") for line in lines)
     assert any(line.startswith("Positions with a record: ") for line in lines)
-    assert "Coverage: unknown (variant-only VCF)" in lines
+    assert "Coverage: not measured for VCF input" in lines
 
 
 def test_a_no_call_from_reads_reports_its_depth() -> None:
     result = CliRunner().invoke(main, ["classify", str(NA_BAM), "-q", "--output-format", "json"])
     (row,) = json.loads(result.stdout)
     assert row["haplogroup"] == "NA"
-    assert row["mean_depth"] is not None and row["mean_depth"] > 0
+    assert row["mean_depth"] is not None
+    assert row["mean_depth"] > 0

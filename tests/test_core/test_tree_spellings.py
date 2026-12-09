@@ -76,7 +76,8 @@ def test_another_spelling_of_t2f_is_read_as_the_tree_writes_it() -> None:
     assert _shown(read, 8270, 8289) == {8270: "T", **kept, **_deleted(8281, 8289)}
     assert read.get_allele(73) == "G"
     # The sample given is unchanged
-    assert sample.get_allele(8270) == DELETED and sample.get_allele(8281) is None
+    assert sample.get_allele(8270) == DELETED
+    assert sample.get_allele(8281) is None
 
 
 def test_another_spelling_of_an_insertion_is_read_as_the_tree_writes_it() -> None:
@@ -84,7 +85,8 @@ def test_another_spelling_of_an_insertion_is_read_as_the_tree_writes_it() -> Non
     read = read_in_tree_notation(sample, _clusters(), REF)
     assert read.get_allele(58) == "C"
     assert read.insertions == {60: "T"}
-    assert sample.insertions == {57: "C"} and sample.get_allele(58) is None
+    assert sample.insertions == {57: "C"}
+    assert sample.get_allele(58) is None
 
 
 def test_a_sample_already_in_the_tree_notation_is_returned_as_given() -> None:
@@ -234,3 +236,12 @@ def _with_t2f_deletion_moved() -> Haplotype:
     dels = tuple(range(8270, 8279))
     assert set(t2f.deletions) == set(range(8281, 8290))
     return Haplotype("T2f", subs, dels, t2f.insertions, ())
+
+
+def test_a_tree_deletion_across_the_origin_is_one_event_for_its_cluster() -> None:
+    """``16568d 16569d 1d 2d`` is one deletion, whose 3'-most placement is 16569 + 1-3
+    (TASKS.md H4): its cluster reaches CLUSTER_REACH past 3, to 6. As two runs it
+    stopped at 2."""
+    deleted = {(p, DELETED) for p in (16568, 16569, 1, 2)}
+    clusters = tree_clusters([{*deleted, (3 + CLUSTER_REACH, "T")}], REF)
+    assert any(c.first <= 3 + CLUSTER_REACH <= c.last for c in clusters)

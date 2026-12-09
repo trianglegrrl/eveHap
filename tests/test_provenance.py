@@ -65,7 +65,8 @@ def test_the_options_that_change_calls_are_recorded() -> None:
         str(BAM), "--damage-filter", "--library-type", "single-stranded", "--min-depth", "2"
     )
     options = row["provenance"]["options"].split(";")
-    assert "damage_filter=on" in options and "library_type=single-stranded" in options
+    assert "damage_filter=on" in options
+    assert "library_type=single-stranded" in options
     assert "min_depth=2" in options
 
 

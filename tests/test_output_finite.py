@@ -44,7 +44,8 @@ def test_tsv_and_text_keep_every_row_when_a_depth_is_not_finite(depth: float) ->
     rows = format_output([_row(depth), _row(12.0)], "tsv").splitlines()
     assert [row.split("\t")[6] for row in rows[1:]] == ["", "12.00"]
     text = format_output([_row(depth), _row(12.0)], "text")
-    assert "nan" not in text.lower() and "inf" not in text.lower()
+    assert "nan" not in text.lower()
+    assert "inf" not in text.lower()
 
 
 @pytest.mark.parametrize("score", NOT_FINITE)

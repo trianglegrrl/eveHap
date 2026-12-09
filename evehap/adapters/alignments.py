@@ -23,7 +23,7 @@ from typing import Any, Dict, Iterator, List, Optional
 import pysam
 
 from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
-from evehap.adapters.contigs import mtdna_candidates, refuse_rsrs
+from evehap.adapters.contigs import elongation, mtdna_candidates, refuse_rsrs
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
@@ -226,20 +226,41 @@ def rcrs_md5() -> str:
     return hashlib.md5(rcrs_sequence().encode()).hexdigest()
 
 
+@lru_cache(maxsize=None)
+def elongated_md5(extra: int) -> str:
+    """md5 of rCRS with its first ``extra`` bases appended, as an ``@SQ M5`` holds it."""
+    sequence = rcrs_sequence()
+    return hashlib.md5((sequence + sequence[:extra]).encode()).hexdigest()
+
+
 def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
     """Refuse an mtDNA contig that is not rCRS by its ``@SQ`` length or M5 checksum.
 
     Reads aligned to another mtDNA reference, such as hg19's chrM (the Yoruba sequence
     NC_001807, 16571 bp), are shifted against rCRS and would be read as thousands of
-    false variants (TASKS.md A18). A contig of rCRS's length without M5 is accepted.
+    false variants (TASKS.md A18). A contig of rCRS's length without M5 is accepted, and
+    so is CircularMapper's elongated rCRS (``elongation``; TASKS.md H10), whose M5, if
+    given, must be that of rCRS with its first N bases appended.
 
     Raises:
-        ValueError: If the contig's length is not 16569, or its M5 is not rCRS's; the
-            message begins with the file's path (TASKS.md B17)
+        ValueError: If the contig's length is neither 16569 nor 16569 + N, or its M5 is
+            not rCRS's (or the elongated rCRS's); the message begins with the file's path
+            (TASKS.md B17)
     """
     path = os.fsdecode(bam.filename)
     length = bam.get_reference_length(contig)
-    if length != MTDNA_LENGTH:
+    extra = elongation(length)
+    if extra > 0:
+        md5 = _header_md5(bam, contig)
+        if md5 and md5 != elongated_md5(extra):
+            raise InputError(
+                f"{path}: the mtDNA contig {contig!r} is {length} bp, rCRS and {extra} bases "
+                f"more, but its M5 {md5} is not that of rCRS with its first {extra} bases "
+                f"appended ({elongated_md5(extra)}), as CircularMapper's elongated reference "
+                "is. Realign to rCRS: chrM of hg38, or MT of GRCh37."
+            )
+        return
+    if extra < 0:
         raise InputError(
             f"{path}: the mtDNA contig {contig!r} is {length} bp, not {MTDNA_LENGTH} (rCRS, "
             "NC_012920). Reads aligned to another mtDNA reference, such as hg19 chrM "

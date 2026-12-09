@@ -109,7 +109,8 @@ def test_info_prints_the_mean_depth_as_classify_does(tmp_path: Path) -> None:
     hap = all_haplotypes("rcrs")["H2a2a1"]
     bam = write_damaged_bam(tmp_path / "d.bam", hap, depth=3.0, seed=5, single_stranded=False)
     depth = BAMAdapter().extract_profile(str(bam)).mean_depth()
-    assert depth is not None and 3.19 < depth < 3.195  # one decimal would print 3.2
+    assert depth is not None
+    assert 3.19 < depth < 3.195  # one decimal would print 3.2
     output = CliRunner().invoke(main, ["info", str(bam)]).output
     assert f"Mean depth: {format_depth(depth)}x" in output.splitlines()
     assert "Mean depth: 3.19x" in output.splitlines()

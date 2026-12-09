@@ -69,7 +69,8 @@ def test_flagged_reads_do_not_outvote_a_primary_read(
     """One primary G and nine flagged A reads: called A at depth 10 before; now G at 1."""
     reads = [(MIDDLE, "G", 0)] + [(MIDDLE, "A", flag)] * 9
     obs = _profile(_bam(tmp_path / "s.bam", reads), damage_filter).get_observation(SITE)
-    assert obs is not None and obs.major_allele == "G"
+    assert obs is not None
+    assert obs.major_allele == "G"
     assert obs.depth == 1
 
 

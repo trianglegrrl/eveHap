@@ -38,6 +38,9 @@ LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
 # The bundled rCRS, used when no reference path is given
 BUNDLED_REFERENCE = Path(__file__).parent / "data" / "reference" / "rCRS.fasta"
 
+# The bundled RSRS FASTA: a file for users; samples are always read against rCRS
+BUNDLED_RSRS = Path(__file__).parent / "data" / "reference" / "RSRS.fasta"
+
 
 #: Formats with one sample per file: --sample-id, which picks one sample of a VCF, HSD or
 #: FASTA, has nothing to pick in them (TASKS.md B3)

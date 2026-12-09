@@ -26,7 +26,9 @@ REAL_23ANDME_FILES = [
 ]
 
 # Skip if test data not available
-pytestmark = pytest.mark.skipif(not readable(ONEKG_VCF), reason="1KG VCF test data not available")
+pytestmark = pytest.mark.skipif(
+    not readable(ONEKG_VCF), reason=f"private data, not in the repository: {ONEKG_VCF}"
+)
 
 
 class TestMicroarrayRoundTrip:
@@ -230,7 +232,7 @@ class TestReal23andMeFiles:
     @pytest.mark.integration
     @pytest.mark.skipif(
         not all(readable(f) for f in REAL_23ANDME_FILES),
-        reason="Real 23andMe test files not available",
+        reason=f"private data, not in the repository: {REAL_23ANDME_DIR}",
     )
     def test_real_23andme_files_classify(self, classifier_rcrs):
         """Test that real 23andMe files can be classified."""
@@ -258,7 +260,7 @@ class TestReal23andMeFiles:
     @pytest.mark.integration
     @pytest.mark.skipif(
         not all(readable(f) for f in REAL_23ANDME_FILES),
-        reason="Real 23andMe test files not available",
+        reason=f"private data, not in the repository: {REAL_23ANDME_DIR}",
     )
     @pytest.mark.skipif(HAPLOGREP3_CMD is None, reason="haplogrep3 not on PATH")
     def test_real_23andme_matches_haplogrep3(self, classifier_rcrs):

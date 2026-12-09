@@ -34,6 +34,7 @@ from evehap.core.root_damage import DAMAGE_SHARE
 from evehap.errors import InputError
 from evehap.formats import GZIPPED_FASTA_SUFFIXES, detect_format
 from evehap.inputs import get_adapter
+from evehap.output.result import UNKNOWN_COVERAGE_TEXT
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import haplotype_records, write_vcf
 
@@ -189,11 +190,16 @@ def test_an_extension_said_to_be_refused_is_refused(
     assert first_sample_error(make(extension, tmp_path)) is not None
 
 
-def test_fasta_names_every_gzipped_suffix_it_does_not_list() -> None:
-    """Each FASTA suffix gzipped is either listed as read or named as refused."""
+def test_fasta_lists_every_gzipped_suffix_as_read() -> None:
+    """A gzipped or bgzipped FASTA is read (TASKS.md H8): each such suffix is listed,
+    so ``test_a_listed_extension_is_read`` reads a file under it."""
     cells = format_rows()["FASTA"]
-    named = set(listed(cells[1])) | set(refused(cells[2]))
-    assert sorted(set(GZIPPED_FASTA_SUFFIXES) - named) == []
+    assert sorted(set(GZIPPED_FASTA_SUFFIXES) - set(listed(cells[1]))) == []
+
+
+def test_fasta_refuses_no_gzipped_suffix() -> None:
+    cells = format_rows()["FASTA"]
+    assert sorted(set(GZIPPED_FASTA_SUFFIXES) & set(refused(cells[2]))) == []
 
 
 # ---------------------------------------------------------------- depth and coverage of a VCF
@@ -253,6 +259,13 @@ def test_an_all_sites_vcf_has_no_measured_coverage(tmp_path: Path) -> None:
 def test_the_docs_do_not_limit_unknown_coverage_to_variant_only_vcf(doc: str) -> None:
     text = re.sub(r"`[^`]*`", "", (CLASSIFY.parent.parent / doc).read_text(encoding="utf-8"))
     assert [s for s in sentences_naming(text, "coverage") if "variant-only" in s] == []
+
+
+@pytest.mark.parametrize(
+    "doc", [CLASSIFY, SKILL_DIR / "commands" / "info.md", ROOT / "README.md"], ids=lambda p: p.name
+)
+def test_the_docs_quote_the_unknown_coverage_label_as_printed(doc: Path) -> None:
+    assert UNKNOWN_COVERAGE_TEXT in doc.read_text(encoding="utf-8")
 
 
 GVCF = (

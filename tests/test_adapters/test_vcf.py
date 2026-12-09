@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from evehap.adapters.vcf import VCFAdapter
-from evehap.core.profile import AlleleProfile
+from tests.truth.haplotype import haplotype
+from tests.truth.writers import VcfRecord, index_vcf, variant_alleles, write_vcf
 
 
 class TestVCFAdapter:
@@ -54,84 +55,59 @@ class TestVCFAdapter:
         assert adapter.mt_contig == "chrM"
 
 
+#: The samples of the two-sample VCF, each a node of the rCRS tree with substitutions only
+SAMPLES = {"HG00096": "J1c2", "HG00097": "H1"}
+
+
+def _substitutions(name: str) -> set[tuple[int, str, str]]:
+    return set(variant_alleles(haplotype("rcrs", SAMPLES[name])))
+
+
+@pytest.fixture(scope="module")
+def two_sample_vcf(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A bgzipped, indexed VCF of two samples, each genotyped 1 at its own variants."""
+    sites = sorted(set().union(*(_substitutions(name) for name in SAMPLES)))
+    records = [
+        VcfRecord(pos, ref, alt, tuple("1" if site in _substitutions(n) else "0" for n in SAMPLES))
+        for site in sites
+        for pos, ref, alt in (site,)
+    ]
+    path = tmp_path_factory.mktemp("vcf") / "two.vcf.gz"
+    return index_vcf(write_vcf(path, tuple(SAMPLES), records))
+
+
+@pytest.fixture
+def reference_fasta(evehap_data_dir: Path) -> Path:
+    """The rCRS reference FASTA in the checkout."""
+    return evehap_data_dir / "reference" / "rCRS.fasta"
+
+
 class TestVCFAdapterExtractProfile:
-    """Tests for VCFAdapter.extract_profile()."""
+    """Tests for VCFAdapter.extract_profile(), on a two-sample VCF built from the tree."""
 
-    @pytest.fixture
-    def onekg_vcf(self, mtdna_poc_data_dir: Path) -> Path:
-        """Return 1000 Genomes mtDNA VCF."""
-        vcf_path = mtdna_poc_data_dir / "raw" / "1kg_chrMT.vcf.gz"
-        if not vcf_path.exists():
-            pytest.skip("1000 Genomes VCF not available")
-        return vcf_path
-
-    @pytest.fixture
-    def reference_fasta(self, evehap_data_dir: Path) -> Path:
-        """Return reference FASTA."""
-        ref_path = evehap_data_dir / "reference" / "rCRS.fasta"
-        if not ref_path.exists():
-            pytest.skip("Reference FASTA not available")
-        return ref_path
-
-    def test_extract_profile_basic(self, onekg_vcf: Path, reference_fasta: Path) -> None:
-        """Test basic profile extraction from VCF."""
-        adapter = VCFAdapter(
-            reference_path=str(reference_fasta),
-            sample_id="HG00096",
-        )
-
-        profile = adapter.extract_profile(str(onekg_vcf))
-
-        assert isinstance(profile, AlleleProfile)
+    def test_extract_profile_basic(self, two_sample_vcf: Path, reference_fasta: Path) -> None:
+        adapter = VCFAdapter(reference_path=str(reference_fasta), sample_id="HG00096")
+        profile = adapter.extract_profile(str(two_sample_vcf))
         assert profile.sample_id == "HG00096"
         assert profile.source_format == "VCF"
-        # VCF should have coverage at most mtDNA positions (from reference)
-        assert len(profile.covered_positions) > 0
 
-    def test_extract_profile_first_sample(self, onekg_vcf: Path, reference_fasta: Path) -> None:
-        """Test extracting first sample when no sample_id specified."""
-        adapter = VCFAdapter(
-            reference_path=str(reference_fasta),
-            sample_id=None,  # Use first sample
-        )
-
-        profile = adapter.extract_profile(str(onekg_vcf))
-
-        assert isinstance(profile, AlleleProfile)
-        # Sample ID should be the first sample in the VCF
-        assert profile.sample_id == "HG00096"
-
-    def test_extract_profile_variants(self, onekg_vcf: Path, reference_fasta: Path) -> None:
-        """Test that extracted profile can report variants."""
-        adapter = VCFAdapter(
-            reference_path=str(reference_fasta),
-            sample_id="HG00096",
-        )
-
-        profile = adapter.extract_profile(str(onekg_vcf))
-
-        variants = profile.get_variants()
-        assert isinstance(variants, list)
-        # Most samples have at least some variants
-
-    def test_extract_profile_different_samples(
-        self, onekg_vcf: Path, reference_fasta: Path
+    def test_extract_profile_first_sample(
+        self, two_sample_vcf: Path, reference_fasta: Path
     ) -> None:
-        """Test that different samples produce different profiles."""
-        adapter1 = VCFAdapter(
-            reference_path=str(reference_fasta),
-            sample_id="HG00096",
-        )
-        adapter2 = VCFAdapter(
-            reference_path=str(reference_fasta),
-            sample_id="HG00097",
-        )
+        """With no sample_id the first sample in the VCF is read."""
+        adapter = VCFAdapter(reference_path=str(reference_fasta), sample_id=None)
+        profile = adapter.extract_profile(str(two_sample_vcf))
+        assert profile.sample_id == "HG00096"
+        assert set(profile.get_variants()) == _substitutions("HG00096")
 
-        profile1 = adapter1.extract_profile(str(onekg_vcf))
-        profile2 = adapter2.extract_profile(str(onekg_vcf))
-
-        # At least samples should have different IDs
-        assert profile1.sample_id != profile2.sample_id
+    @pytest.mark.parametrize("name", list(SAMPLES))
+    def test_extract_profile_variants(
+        self, two_sample_vcf: Path, reference_fasta: Path, name: str
+    ) -> None:
+        """Each sample's variants are its own genotyped substitutions, not the other's."""
+        adapter = VCFAdapter(reference_path=str(reference_fasta), sample_id=name)
+        profile = adapter.extract_profile(str(two_sample_vcf))
+        assert set(profile.get_variants()) == _substitutions(name)
 
     def test_extract_profile_file_not_found(self, reference_fasta: Path) -> None:
         """Test FileNotFoundError for missing file."""
@@ -140,56 +116,25 @@ class TestVCFAdapterExtractProfile:
         with pytest.raises(FileNotFoundError):
             adapter.extract_profile("/nonexistent/file.vcf")
 
-    def test_extract_profile_sample_not_found(self, onekg_vcf: Path, reference_fasta: Path) -> None:
+    def test_extract_profile_sample_not_found(
+        self, two_sample_vcf: Path, reference_fasta: Path
+    ) -> None:
         """Test ValueError for non-existent sample."""
-        adapter = VCFAdapter(
-            reference_path=str(reference_fasta),
-            sample_id="NONEXISTENT_SAMPLE",
-        )
-
+        adapter = VCFAdapter(reference_path=str(reference_fasta), sample_id="NONEXISTENT_SAMPLE")
         with pytest.raises(ValueError, match="Sample .* not found"):
-            adapter.extract_profile(str(onekg_vcf))
+            adapter.extract_profile(str(two_sample_vcf))
 
-    def test_extract_profile_coverage(self, onekg_vcf: Path, reference_fasta: Path) -> None:
-        """Test that VCF profile has full mtDNA coverage from reference."""
-        adapter = VCFAdapter(
-            reference_path=str(reference_fasta),
-            sample_id="HG00096",
-        )
-
-        profile = adapter.extract_profile(str(onekg_vcf))
-
-        # VCF + reference should give near-complete coverage
-        coverage = profile.coverage_fraction()
-        assert coverage > 0.95, f"Expected >95% coverage, got {coverage:.1%}"
+    def test_extract_profile_coverage(self, two_sample_vcf: Path, reference_fasta: Path) -> None:
+        """A VCF says nothing of its other sites: they are not covered positions."""
+        adapter = VCFAdapter(reference_path=str(reference_fasta), sample_id="HG00096")
+        profile = adapter.extract_profile(str(two_sample_vcf))
+        assert profile.covered_positions == {pos for pos, _, _ in _substitutions("HG00096")}
 
 
 class TestVCFAdapterMultiSample:
     """Tests for multi-sample VCF operations."""
 
-    @pytest.fixture
-    def onekg_vcf(self, mtdna_poc_data_dir: Path) -> Path:
-        """Return 1000 Genomes mtDNA VCF."""
-        vcf_path = mtdna_poc_data_dir / "raw" / "1kg_chrMT.vcf.gz"
-        if not vcf_path.exists():
-            pytest.skip("1000 Genomes VCF not available")
-        return vcf_path
-
-    @pytest.fixture
-    def reference_fasta(self, evehap_data_dir: Path) -> Path:
-        """Return reference FASTA."""
-        ref_path = evehap_data_dir / "reference" / "rCRS.fasta"
-        if not ref_path.exists():
-            pytest.skip("Reference FASTA not available")
-        return ref_path
-
-    def test_list_samples(self, onekg_vcf: Path, reference_fasta: Path) -> None:
-        """Test listing available samples in VCF."""
+    def test_list_samples(self, two_sample_vcf: Path, reference_fasta: Path) -> None:
+        """The samples are listed in the VCF's order."""
         adapter = VCFAdapter(reference_path=str(reference_fasta))
-
-        samples = adapter.list_samples(str(onekg_vcf))
-
-        assert isinstance(samples, list)
-        assert len(samples) > 0
-        assert "HG00096" in samples
-        assert "HG00097" in samples
+        assert adapter.list_samples(str(two_sample_vcf)) == list(SAMPLES)

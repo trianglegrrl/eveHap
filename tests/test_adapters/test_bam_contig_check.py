@@ -74,7 +74,8 @@ def test_classify_names_the_problem(tmp_path: Path) -> None:
     bam = _bam(tmp_path / "hg19.bam", HG19_CHRM_LENGTH)
     result = CliRunner().invoke(main, ["classify", bam, "--tree-type", "rcrs", "-q"])
     assert result.exit_code == 1
-    assert "NC_001807" in result.output and "rCRS" in result.output
+    assert "NC_001807" in result.output
+    assert "rCRS" in result.output
 
 
 def test_damage_estimate_refuses_hg19(tmp_path: Path) -> None:

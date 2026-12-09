@@ -51,14 +51,18 @@ EXPECTED_LABEL_COUNTS = {
 )
 def test_parse_poly(text, kind, position, derived, back):
     mutation = parse_poly(f" {text} ")
-    assert (mutation.kind, mutation.position, mutation.derived) == (kind, position, derived)
+    assert mutation.kind == kind
+    assert mutation.position == position
+    assert mutation.derived == derived
     assert mutation.is_backmutation is back
     assert str(mutation) == text
 
 
 def test_range_deletion_keeps_its_end():
     mutation = parse_poly("8281-8289d")
-    assert (mutation.position, mutation.end, mutation.derived) == (8281, 8289, "-")
+    assert mutation.position == 8281
+    assert mutation.end == 8289
+    assert mutation.derived == "-"
 
 
 def test_insertion_keeps_its_index():

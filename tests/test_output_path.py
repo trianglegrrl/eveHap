@@ -40,7 +40,8 @@ def test_a_bad_output_path_is_refused_before_any_work(
     assert isinstance(result.exception, SystemExit)
     assert "Traceback" not in result.output
     error_lines = [line for line in result.output.splitlines() if line.startswith("Error")]
-    assert len(error_lines) == 1 and str(output) in error_lines[0]
+    assert len(error_lines) == 1
+    assert str(output) in error_lines[0]
 
 
 def test_a_good_output_path_is_written(tmp_path: Path) -> None:
@@ -78,7 +79,8 @@ def test_an_unwritable_output_path_is_refused_before_any_work(
         output.parent.chmod(0o700)
     assert result.exit_code == USAGE_ERROR, result.output
     error_lines = [line for line in result.output.splitlines() if line.startswith("Error")]
-    assert len(error_lines) == 1 and str(output) in error_lines[0]
+    assert len(error_lines) == 1
+    assert str(output) in error_lines[0]
     assert "not writable" in error_lines[0]
 
 
@@ -90,7 +92,8 @@ def test_a_write_that_fails_later_is_a_click_error_naming_the_path(tmp_path: Pat
         write_output(str(output), "text")
     message = err.value.format_message()
     assert str(output) in message
-    assert message.startswith("Could not write") and "Could not open" not in message
+    assert message.startswith("Could not write")
+    assert "Could not open" not in message
 
 
 @pytest.mark.skipif(AS_ROOT, reason="root writes whatever the permissions say")
@@ -114,7 +117,8 @@ def test_a_dangling_symlink_is_checked_where_it_points(
             directory.chmod(0o700)
     assert result.exit_code == USAGE_ERROR, result.output
     error_lines = [line for line in result.output.splitlines() if line.startswith("Error")]
-    assert len(error_lines) == 1 and str(output) in error_lines[0]
+    assert len(error_lines) == 1
+    assert str(output) in error_lines[0]
 
 
 def test_a_symlink_to_a_writable_place_is_written(tmp_path: Path) -> None:
@@ -135,7 +139,8 @@ def test_a_symlink_loop_is_a_usage_error(tmp_path: Path, monkeypatch: pytest.Mon
     assert result.exit_code == USAGE_ERROR, result.output
     assert isinstance(result.exception, SystemExit)
     error_lines = [line for line in result.output.splitlines() if line.startswith("Error")]
-    assert len(error_lines) == 1 and str(tmp_path / "a") in error_lines[0]
+    assert len(error_lines) == 1
+    assert str(tmp_path / "a") in error_lines[0]
 
 
 def test_a_symlink_loop_resolved_as_python_3_13_does_is_a_usage_error(
@@ -162,7 +167,8 @@ def test_a_file_written_with_o_ends_with_exactly_one_newline(
     result = CliRunner().invoke(main, [*args, "-o", str(output)])
     assert result.exit_code == 0, result.output
     text = output.read_text()
-    assert text.endswith("\n") and not text.endswith("\n\n")
+    assert text.endswith("\n")
+    assert not text.endswith("\n\n")
 
 
 @pytest.mark.parametrize("output_format", ["tsv", "json", "text"])
@@ -223,7 +229,8 @@ def test_a_symlink_is_kept_and_its_target_replaced(tmp_path: Path) -> None:
     link = tmp_path / "link.tsv"
     link.symlink_to(target)
     write_output(str(link), "new")
-    assert link.is_symlink() and target.read_text() == "new\n"
+    assert link.is_symlink()
+    assert target.read_text() == "new\n"
 
 
 def test_replacing_a_file_is_said(tmp_path: Path) -> None:

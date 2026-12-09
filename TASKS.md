@@ -734,7 +734,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## B. Crashes, silent failures and input handling
 
-- [ ] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
+- [x] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
   `bam.py:21-39, 427-451`, also `reference.py:19-24`, `classifier.py:44-51`: the fallback reads repo-root
   `data/`, absent from the wheel and the bioconda package, then silently uses an empty reference. Same
   files: wheel `J1c2 -> L3 0.9403 high`, checkout `J1c2`; 84 of 300 calls differ, all "high" (PD). Any
@@ -751,6 +751,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   fallback, removed on wrong18.
   _Progress (a-wrong18, 2026-12-07):_ the `weights.py` fallback is gone and a missing weights file raises (A17).
   Left: K3.
+  _Progress (b-tests, 2026-12-09):_ done with K3 (7182e5f): CI's `installed` job and release.yml test the installed,
+  read-only wheel from outside the checkout, a BAM and a FASTA called J1c2 on the installed reference's sha256.
 - [x] **B2** A read-only install cannot run _(SR, PD; reviewer-verified)_  
   `pyproject.toml:61-66`: `rCRS.fasta.fai` is not packaged; pysam writes it into site-packages on first
   use, and fails with "Permission denied" in a container or shared environment. Fix: read the 16.5 kb
@@ -1048,6 +1050,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   mutation; an XML haplogroup without a name), `test_tree_refusals.py`. `classify` and `info` say a tree's warnings as one
   `Warning: <file>: <text>` stderr line each (`_tree_warnings`; `info` still drops `UnweightedTreeWarning`, which
   `Phylotree.load` still issues as before). Done.
+- [ ] **B20** A small gzipped FASTA can expand to millions of tiny records _(review of H8; measured)_  
+  The B5 bound limits the bases of one record, not the number of records. A 76 KB `.fa.gz` of 10.5 million
+  one-base records ran for minutes (the file is read three times: the fragment note, the ids, the records),
+  in bounded memory. A plain FASTA of that many records costs the same, but a gzipped one is far smaller.
+  Follow-up: a per-file record cap, refused with a message that names the file and the cap.
 
 ## C. Validation
 
@@ -1151,7 +1158,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   file has a record with its sha256. NOTICE ships in the wheel and the sdist (built and listed).
   _Decided (2026-12-07):_ still before 1.0.0, because L3's relicense to MIT needs the notices first, although E moves to 1.x
   otherwise (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E2** `evehap download` has no pinning, no checksums and exits 0 on failure _(SR, PD, AI; reviewer-verified)_  
+- [x] **E2** `evehap download` has no pinning, no checksums and exits 0 on failure _(SR, PD, AI; reviewer-verified)_  
   `cli.py:52-85, 492-505, 676-727`: an HTML error page is saved as `rCRS.fasta` and kept; a missing
   Content-Length aborts; a trickling server holds it open; mitoLeaf is an unversioned "latest";
   `--check-updates` says "Up to date" offline. Fix: immutable URLs with sha256 and size, `.part` then
@@ -1160,6 +1167,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   temporary file, a deadline covers the whole request, and the size and encoding are checked as it streams (b2e31c2
   and the B10 commits). Left: immutable URLs with a sha256 and size (nothing is pinned; mitoLeaf is still the
   latest), and `--check-updates` offline was not rechecked.
+  _Progress (b-download, 2026-12-09):_ done. Every resource comes from an immutable URL with the
+  sha256 and size of the file there recorded (`DOWNLOAD_RESOURCES`): `rsrs` and `rcrs` from Internet
+  Archive `id_` captures of phylotree.org (the bytes the archive has held since 2015 and 2012), the
+  three mitoLeaf files from mitoLeaf commit 25b6076. A body that differs is refused, nothing is kept,
+  exit 1, and the message names the resource, both sha256s and sizes, and what to do
+  (`tests/test_download_pins.py`). `--check-updates` says whether each file in `--outdir` is the pinned
+  one and compares the pin with the file the source serves today (`upstream`: phylotree.org,
+  forensicgenomics.github.io): `the same file` or `a different file`, which changes nothing downloaded.
+  Upstream unreachable, an HTTP error or a body that is not the resource: `could not check`, exit 1;
+  it never says "Up to date" (`tests/test_download_check_updates.py`).
+  _Decided (owner, 2026-12-09):_ RSRS ships in the package like rCRS, so `download` fetches no
+  reference: `rsrs` and `rcrs` are gone, `--category reference` and `--resource rcrs|rsrs` are
+  usage errors naming the bundled files, and `--check-updates` checks the mitoLeaf files only. The
+  download metadata removal (82ec400) stays.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E3** Strip and normalise node names at load _(PD, PG; reviewer-verified)_  
   214 RSRS names end in a space (`'L3b1a+152C! '`); some carry typographic quotes (`M4’’67`).
@@ -1181,13 +1202,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
+- [x] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at
   0.54%; L0 and L3e1 load silently as RSRS. Fix: `--root rcrs|rsrs|FASTA`, and a minimum-count rule before
   a root is inferred.
   _Progress:_ a tree with no node equal to the RSRS now warns `ROOT_ASSUMED` on every result the back-off
   decides, a placed call or `NO_SUPPORTED_NODE` (ac015b1; wording 89be1e1);
   the `--root` override is still open.
+  _Progress (b-roots):_ `--root rcrs|rsrs` on `classify` and `info` states the root (35daee4). Without it, a root
+  is inferred only when at least 10 substitutions fit one root only and at most 20% as many fit only the other;
+  otherwise the tree is refused with exit 3 and the message names `--root` (b34a9ef). Over every haplogroup's
+  subtree of both bundled trees, none is inferred with the wrong root. Of the reviewer's subtrees, the rCRS
+  tree's U, U5 and L3e1 and the RSRS tree's L0 load with their own root; the rest are refused. `--root FASTA`
+  is left out: PhyloTree XML trees are written against rCRS or RSRS, and the Python API already takes any
+  root sequence (`root_sequence`).
+  _Progress (b-roots, review fixes):_ a stated root the tree's substitutions contradict is refused, and a wrong
+  `--root` is reported as not fitting it (012c265); a substitution below a deletion at its position is no vote
+  (2c38c7b); the singular in the refusal (fe58a90); `--root` in the validation runner and rescore (ceb5044).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## F. Performance
@@ -1358,10 +1389,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   full, `info` `.1f`. Before/after on 316 CLI runs: only coverage/depth digits changed; no haplogroup,
   label, warning, stderr or exit code.
 
-- [ ] **G14** Text output and `info` call every VCF's coverage "unknown (variant-only VCF)" _(m1-skill, 2026-12-09)_  
+- [x] **G14** Text output and `info` call every VCF's coverage "unknown (variant-only VCF)" _(m1-skill, 2026-12-09)_  
   `UNKNOWN_COVERAGE_TEXT` in `output/result.py` labels every VCF so, an all-sites VCF and a gVCF included;
   eveHap never measures a VCF's coverage (`vcf.py` sets `coverage_is_measured = False`). Say "unknown (not
   measured for VCF)", or measure it for all-sites VCF and gVCF with H1. A misleading label: 1.1.0 gate.
+  _Progress (b-download, 2026-12-09):_ done. The label is `not measured for VCF input`
+  (`UNKNOWN_COVERAGE_TEXT`); README, the skill's `info.md` and `classify.md` quote it, and
+  `tests/test_skill_facts.py` fails if one of them stops quoting it. Measuring it is H1.
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
@@ -1371,10 +1405,32 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
+- [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-bam):_ every place the origin matters, each with a test. Wrong before, right now:
+  a deletion written on both sides of the origin is one run (f7d90da): `16568d 16569d 1d 2d` (HSD, tree)
+  and VCF `16566 GATG>G` + `1 GA>A` stayed put, while `16566-16569d` went to `16569d 1d 2d 3d`; a BAM read
+  aligned past 16569 (CircularMapper's output) has its bases there counted at 1 onwards (48624b7;
+  they were dropped); a BAM aligned to a reference rotated off the origin (GATK's chrM shifted by 8000) with no M5
+  was read as rCRS and called H2a2a1h, exit 0: refused when over 25% of 200+ called positions differ
+  from rCRS (16fd9e6, eb93954; heavy damage at 0.1x with 1% errors reaches 3.2%); an insertion at
+  the origin wraps like a deletion, `16569.1G` and `16568.1G` are `1.1G` (a9e15c3). Honest and pinned:
+  bases clipped across the origin say nothing, positions no read shows are unobserved and out of the
+  coverage, a contig extended past 16569 is refused (its length), and a 16569d/1d deletion cannot be
+  seen by reads clipped at the origin (they read rCRS at both; no bundled tree has it). Already right
+  and pinned: a FASTA fragment 16024-16569 + 1-576 with variants, a deletion and an insertion at the
+  origin (ecd4ab6); VCF records at 16569 then 1 (unsorted) read fine.
+  _Progress (b-bam, review fixes):_ an indel in the part of a read aligned past 16569 raised IndexError
+  (deletion_footprint/insertion_footprint indexed rCRS past its end) on both BAM paths, so one indel
+  stopped a CircularMapper BAM: it is now placed at its position from 1, the reads' stretches past the
+  end count from 0, and those reads are read for the indel regions near 1 (cd33da8; deletion of 21-22,
+  T after 20). A deletion of 16569 and 1 in one read cannot lie in a region and leaves both positions
+  unobserved (pinned). The adaptive coverage estimate counts the past-end bases (6e31fbe); the damage
+  estimate and library fit skip them (shares over every read's ends; commented). The read filters drop
+  past-end bases on both paths (c359e73). `tree_spellings` joins runs across the origin (5031ed8).
+  Left: see H9.
 - [x] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
@@ -1434,13 +1490,68 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Both workflows classify each sample twice to get both.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
-- [ ] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
+- [x] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
   A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, and one found by
   content) is read as the plain file is: the same calls, rows and warnings. eveHap refuses it today with how to
   decompress it (`formats.py`). Test it with every FASTA case the plain tests cover that matters (one and many
   records, rotated, reverse-complemented, fragments, masked), and the README, `--help` and the skill say so.
+  _Progress (b-gzip):_ done (4c44eec, 07ca1de). `adapters/fasta.py` `_records` opens a file whose first
+  bytes are the gzip magic with `gzip.open` in text mode (BGZF blocks are gzip members), so detection by name
+  or content, sample ids, the `input` column, fragments' note and every refusal take the plain path. The B5
+  bound holds on the decompressed text, read a piece at a time: a 20 Mb record compressed to under 1 MB is
+  refused with a peak under 16 MB. Truncated or damaged gzip data is one failed row, exit 1, naming
+  `gzip -t`. `test_fasta_gzip.py`: plain, gzip and BGZF copies of one and many records, rotated,
+  reverse-complemented, fragments, N-masked, unrelated and oversized records give the same JSON rows and
+  stderr but for the path; TSV likewise. The skill's format table is on another branch (see the report).
+  _Review fixes (b-gzip):_ the skill's classify.md lists the five gzipped suffixes as read (89692b7,
+  `test_skill_facts.py` reads a file under each). The reading code moved to `adapters/fasta_reading.py`
+  (f885df5; `fasta.py` 743 lines). A spoiled file's row says the gzip data "ends early", "is damaged" or "has
+  bytes after the compressed data"; the format sniff keeps what decompressed before a cut, so a truncated
+  `reads.gz` gets that row, not "Cannot detect format" (93a22e3). A FASTA starting with a UTF-8 BOM is read,
+  plain or gzipped (0df0ed2). The heavy comparisons are recorded as slow (durations.json).
+- [ ] **H9** Indels at the origin the inputs still lose _(b-bam review, 2026-12-09)_  
+  A VCF record `1 G TG` (T inserted before position 1, which is after 16569) is dropped without a
+  warning: `inserted_after` has no anchor before 1, so the insertion should be read at 16569 (and placed
+  by `right_align_insertion`). An insertion window at anchor 1 (`bam_insertion_evidence.window_starts`,
+  `left_align_anchor`) does not reach back across the origin to 16569, so a read must span the window
+  on the 1 side only. BAM indel regions do not wrap: a deletion at the origin's edge (a `D` right after
+  16569, which is 1d; 16569d; 16567-16569d) comes out unobserved, not called; an insertion between 16569
+  and 1 is unknown (its region stops at 16569); and anchor 16569 is an unknown insertion in every BAM
+  whose reads run past the end, since after wrapping no read segment spans it. The `tree_spellings`
+  footprint of a deletion across the origin starts at the run's first position: its 5' piece is not
+  left-aligned.
+  _Progress (b-bam):_ one read (or a few, below `_is_supported`) deleting 16569 and 1 among many no
+  longer leaves both unobserved, and an insertion between 16569 and 1 is unknown instead of absent
+  (0b458c9, 32d5bc0).
 ## I. Structure
 
+- [ ] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  
+  CircularMapper maps to an elongated reference (rCRS plus its first N bases, N commonly 500) and can realign
+  reads back to rCRS, leaving reads aligned past 16569 (read at 1 onwards since H4). Also needed: (a) a BAM/CRAM
+  aligned to the elongated reference without the realign step, whose mtDNA contig is 16,569 + N long, is read
+  with positions 16,570..16,569+N as 1..N, not refused by length; (b) the elongated FASTA given as
+  `--reference` (alone or inside a multi-sequence FASTA) is recognised as the rCRS, and eveHap uses the
+  16,569-bp rCRS part.
+  _Progress (b-bam):_ (a) done (f1bd516; fixtures 800f95d). A contig of 16,569 + N bp with 10 <= N < 16,569
+  is accepted (`alignments.elongation`); its `M5`, if given, must be that of rCRS + rCRS[:N]; with no `M5`
+  the 25% check applies to the 16,569 positions as before. N below 10 stays refused (hg19's chrM is
+  16,571 bp). Positions past 16569 are read as 1 onwards by the H4 machinery (pileup and per-read counts,
+  indel regions, coverage estimate), the reads fetched over the whole contig. Fixtures made by the real
+  CircularMapper 1.93.5 (bwa 0.7.19, samtools 1.25) from ERR1341839's 30 reads and 10 synthetic reads
+  across the origin (`tests/fixtures/circularmapper/`, `make.sh`): the elongated BAM (17,069 bp) and its
+  RealignSAMFile output give one profile and one depth at every position, and call as ERR1341839.chrM.bam
+  does; the damage estimate and library fit equal those of the same reads on a 16,569-bp contig.
+  RealignSAMFile writes a read across the origin as two primary records (`<name>A` at 16521 `49M11S`,
+  `<name>B` at 1 `49S11M`), each with the whole sequence; the header is 16,569 bp and no read runs past
+  16569; each base is aligned once, so each is counted once. (b), the elongated `--reference`, is not
+  done here. A CRAM on the elongated reference is not tested.
+  _Review fixes (b-bam):_ reads wholly in the repeated 1..N, which bwa writes at mapping quality 0 with
+  their copy in `XA` (or `XT:A:R`, `X0:i:2`), are read as RealignSAMFile reads them, so 1-500 is observed
+  (f5a92b3; fixtures rebuilt with 16 more synthetic reads in and across 1-500). RealignSAMFile leaves a
+  read ending on base N at mapping quality 0 (the read at 441-500), so its output is one read shallower
+  there. Only a BAM is documented as read on the elongated rCRS (79a8695). The floor is pinned at
+  N = 9 refused, 10 read (19b833f). The damage estimate and library fit read bases past 16569 at their
+  position from 1 (bf6f775). An elongated contig of any name is found by its length (2fe9d9c).
 - [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
@@ -1545,10 +1656,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   back-off are the damage pattern; if so, keep read-end C>T/G>A out of mixed sites for ds libraries,
   tested on the simulation's damage axis and a larger ds set. Two other-lineage calls at good depth
   (H6a1a->T2; I2051, JK2067 K1a4a1b->H1+152) look like contamination or AADR labels.
-- [ ] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
+- [x] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
   For 27 of 100 AADR BAMs the read groups' `SM` is not the individual (e.g.
   `AL_JK_2067_S0_L005_R1_001.fastq` for JK2067). eveHap reports what the file says; consider a warning
   when `SM` looks like a file name.
+  _Progress (b-bam):_ done (738ef77): `SAMPLE_NAME_IS_FILE_NAME` when the one sample the read groups
+  name ends (any case) in .fastq or .fq (alone or with .gz, .bz2 or .zst; .bz2 and .zst in 8f35032),
+  .bam, .sam or .cram; `sample_id` stays the SM. A file-name fallback (no SM, or pooled) is not warned. `--sample-id` is refused for BAM, so the
+  warning says to set SM (samtools addreplacerg) or rename `sample_id` in the output.
 
 ## K. Tests
 
@@ -1557,15 +1672,31 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   skips every record all pass. Coverage 62% (`vcf.py` 20%, `cli.py` 30%). Fix: golden fixtures built from
   the tree, asserted through the CLI for every format and both trees; every A and B task lands with its
   failing test first.
-- [ ] **K2** Tests that cannot fail, placeholders and machine paths _(AI, PD, PR; reviewer-verified)_  
+- [x] **K2** Tests that cannot fail, placeholders and machine paths _(AI, PD, PR; reviewer-verified)_  
   `test_cli.py` bodies of `pass`; `>= 0` and `isinstance` assertions; 20 skips and all 30 integration tests
   need `/home/a/...`; `test_bam.py:223` looks in a directory that does not exist; `conftest.py:90` names a
   `.txt` that is a `.yaml`.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **K3** Test the built wheel, not the checkout _(SR, PD, PG, AI)_  
+  _Progress (b-tests, 2026-12-09):_ done. The `pass` bodies and the tree-type tests on an empty `.bam` are gone or
+  call a node on each tree (bf1ebd7). The extraction tests in `test_bam.py` (marked integration, on a private HGDP BAM;
+  `:223` looked in a missing `tests/test_adapters/fixtures`) run on the fixture BAM and check what each option does
+  (4f182ee). The 15 `test_fasta`/`test_vcf`/`test_damage` tests that skipped without private data run on files written
+  from the tree (e430706). conftest's `phylotree_path` (`.txt` for a `.yaml`), `sample_bam_path` (a missing
+  `data/test/sample.bam`), four unused private-data fixtures and three the integration tests shadow are gone; the 30 integration tests stay skipped, the
+  reason naming the private path (c05f5a0). `isinstance`, `len > 0`, `>= 0` and `is not None` assertions with a known
+  value assert it; four tests named for a coverage-based confidence adjustment the classifier does not make became one
+  test of the reported coverage (2d3f613). No bug found. The fast tier's skips are now snakemake absent (5), an empty
+  regression set, and two that need a source checkout or an installed copy of it.
+- [x] **K3** Test the built wheel, not the checkout _(SR, PD, PG, AI)_  
   A CI job that installs the wheel in a clean, read-only environment and runs the truth test from outside
   the repo. Would have caught B1 and B2.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-tests, 2026-12-09):_ done (7182e5f). ci.yml's `installed` job (the build waits on it) and release.yml's
+  build step install the wheel in a new venv, make the package read-only and run `tests/installed/test_installed.py`
+  copied outside the checkout (`python -I`, pytest rooted there, no config): imports from site-packages, the .fai
+  shipped, `evehap version`, rCRS a high H2a2a1 on both trees, a J1c2 FASTA and a synthetic J1c2 BAM high J1c2 on
+  the installed reference's sha256, the fixture BAM read, `install-skill` into a temporary HOME. 11 tests, 8 s; with
+  the .fai removed from the install 6 fail. `pytest.ini` leaves `tests/installed` out; `test_workflows.py` requires both.
 - [ ] **K4** One pytest configuration _(PD, AI, SR)_  
   `pytest.ini` overrides `[tool.pytest.ini_options]` and they disagree.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
@@ -1785,6 +1916,7 @@ task that is a defect, and every bug the M2 fact-check finds:
   FASTA without a word (noted under M6);
 - `evehap download`: E2's remainder (pinning and checksums);
 - gzipped FASTA: H8 (the owner's requirement);
+- CircularMapper: H10 (the owner's requirement);
 - FASTA cost: F3 and F1 (B5's remainder), each proved to change no call on the 70,400-sample simulation and
   the real FASTA validation sets;
 - tests: K2 (tests that cannot fail) and K3 (test the built wheel, which closes B1);
@@ -1886,6 +2018,11 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Decided by the owner (2026-12-09):_ `--reference` is deprecated in 1.1.0 and removed in 2.0. `classify`
   and `info` still take it and refuse a FASTA without the rCRS (exit 2), and warn on stderr when it is
   given, under -q too (3b7c1eb).
+  _Note (b-gzip, H8):_ the FASTA adapter reads its reference through the same reader as a sample, so a
+  gzipped `--reference` is decompressed there too. `classify` first loads `--reference` with
+  `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a
+  bgzipped one, writing `.fai` and `.gzi` beside it; a bgzipped reference now classifies a FASTA (it gave H2a2a1
+  for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
 - [ ] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
 - [ ] **M8** Withdrawn-data guard _(popmix O6)_  
@@ -1895,8 +2032,10 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   A `CLAUDE.md` (and `AGENTS.md`) with the working rules this review settled on: failing test first, done means
   reachable from the CLI and run on real data, one expectation per assertion, ask an independent oracle, no
   private data on the VM or in the repo, human approval for every outward step.
-- [ ] **M10** Weak assertions _(popmix)_  
+- [x] **M10** Weak assertions _(popmix)_  
   Find and split `assert a or b` and similar assertions that pass when either half does (with K2).
+  _Progress (b-tests, 2026-12-09):_ done. 11 `assert a or b` became one expectation each (26631ae; four more went with the K2 rewrites); 63 tuple-packed
+  `assert (a, b) == (x, y)` (1ad6d0e, 262a050) and 161 `assert a and b` (e954ee1) were split by an AST rewrite.
 
 ## Not covered by any reviewer
 

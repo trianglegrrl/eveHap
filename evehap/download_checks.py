@@ -14,21 +14,6 @@ class DownloadFailed(Exception):
     format (an HTML error page served with 200)."""
 
 
-def _text(content: bytes) -> str:
-    """``content`` as text, past a UTF-8 BOM (a FASTA with one was refused)."""
-    return content.decode("utf-8-sig", errors="replace")
-
-
-def _is_fasta(content: bytes) -> bool:
-    """A '>' header line first, then at least one line of sequence."""
-    lines = _text(content).splitlines()
-    return (
-        bool(lines)
-        and lines[0].startswith(">")
-        and any(line.strip() and not line.startswith(">") for line in lines[1:])
-    )
-
-
 def _json(content: bytes) -> Any:
     """``content`` parsed as JSON (``json.loads`` reads a UTF-8 BOM too); None if it is
     not JSON, which no resource is either."""
@@ -80,7 +65,6 @@ def _is_csv(content: bytes) -> bool:
 #: What a resource's body must be, by its file's suffix: the check and the description
 #: the refusal gives. No resource is gzipped, so no gzip magic is checked.
 FORMAT_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
-    ".fasta": (_is_fasta, "a FASTA file (a '>' line, then sequence)"),
     ".json": (_is_json, "a JSON file"),
     ".csv": (_is_csv, "a CSV file (a header line with commas)"),
 }
