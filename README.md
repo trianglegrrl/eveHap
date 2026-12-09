@@ -240,8 +240,6 @@ Show the version, the package directory, the bundled trees and reference with th
 source of each bundled data file (the full notices are in `evehap/data/NOTICE`), the
 downloadable resources, and example commands.
 
-
-
 ```
 $ evehap version
 eveHap v<version>
@@ -307,12 +305,13 @@ print(f"Score: {result.confidence:.3f}")  # not a probability
 print(f"Quality: {result.quality}")
 ```
 
-For the RSRS tree use `tree-rsrs.xml` and `weights-rsrs.txt`. A tree loaded without its weights,
-or a classifier without `reference`, gives results that differ from `evehap classify`. An XML tree
-loaded without a weights file is unweighted and says so with an `UnweightedTreeWarning`
-(`evehap classify --tree` uses the weights of the `--tree-type`); a mitoLeaf JSON tree has no
-weights. The other adapters
-(`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`, `MicroarrayAdapter`) are in `evehap.adapters`.
+For the RSRS tree use `tree-rsrs.xml` and `weights-rsrs.txt`. A bundled tree loaded without a
+weights file gets its own. Any other XML tree is unweighted unless you pass its weights file, and
+says so with an `UnweightedTreeWarning` (`evehap classify --tree` uses the weights of the
+`--tree-type`); a mitoLeaf JSON tree has no weights. Scoring with another tree's weights file, or
+a classifier without `reference`, gives results that differ from `evehap classify`. The other
+adapters (`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`, `MicroarrayAdapter`) are in
+`evehap.adapters`.
 
 ## Supported Input Formats
 
@@ -332,8 +331,10 @@ A consumer-array export may be tab- or comma-separated, with the mtDNA chromosom
 `chrM`, `chrMT` or `26` (AncestryDNA's number for mtDNA). Every probe is used, `i*` ids included,
 except indel probes (genotype `I` or `D`). Its positions are placed on rCRS by the coordinate
 table most of its bases fit: rCRS, the Yoruba sequence (hg18 and hg19 chrM) that older 23andMe
-exports use, or the old 23andMe build-36 shift. stderr reports the rows read, used and skipped
-(by reason), and the share of bases that match rCRS under each table.
+exports use, or the old 23andMe build-36 shift. When rows are skipped or half-called, stderr
+reports the rows read, used and skipped (by reason). When the positions fit another table, match
+rCRS poorly, or are too few to tell, it reports the share of bases that match rCRS under each
+table.
 
 In an HSD file, a line starting with `#` is a comment and is skipped, so a sample whose id
 starts with `#` is not read.
@@ -342,7 +343,11 @@ starts with `#` is not read.
 
 ### Scoring and back-off
 
-Each haplogroup is scored by the Kulczynski measure, as in Haplogrep 3: the mean of two weighted shares, the share of the haplogroup's expected mutations the sample shows and the share of the sample's mutations the haplogroup expects. Each mutation is weighted by the tree's weights file (rare mutations weigh more).
+Each haplogroup is scored by the Kulczynski measure, as in Haplogrep 3: the mean of two weighted
+shares, the share of the haplogroup's expected mutations the sample shows and the share of the
+sample's mutations the haplogroup expects. Each mutation is weighted by the tree's weights file
+(rare mutations weigh more). A mitoLeaf tree has no weights file, so there every mutation weighs
+the same.
 
 The best-scoring haplogroup is not always the call. These rules decide what is reported:
 
@@ -363,9 +368,10 @@ The best-scoring haplogroup is not always the call. These rules decide what is r
   many descendants carry them back in the root's state. A back-off that reaches an unconfirmed
   root gives `NA` with `NO_SUPPORTED_NODE`, and the JSON names the root in `backed_off_to`.
 - A confirmed root that differs from the sample at more than 33 sites per whole genome shown is
-  `NA` with `ROOT_TOO_DISTANT`: the sample is an outgroup-like sequence. 33 is more than the
-  longest branch of either tree changes. The limit scales with the share of the genome shown, to
-  the nearest whole site: 33 for a full sequence, 17 for one with half its positions called.
+  `NA` with `ROOT_TOO_DISTANT`: the sample is an outgroup-like sequence. 33 is the most that any
+  branch of either tree changes (31 on the rCRS tree, 33 on the RSRS tree). The limit scales
+  with the share of the genome shown, to the nearest whole site: 33 for a full sequence, 17 for
+  one with half its positions called.
 - A BAM or CRAM sample refused as too distant also carries `DAMAGE_SUSPECTED` when the run did not
   use `--damage-filter` and at least 80% of its differences from the root are C>T or G>A, the
   changes ancient-DNA damage makes. Unfiltered damage can push a true root sample over the limit;
@@ -1030,7 +1036,8 @@ pytest tests/ -n auto --dist loadfile -m "not integration and not simulation and
 ```
 
 A `-m` on the command line replaces the one in `pytest.ini`, so `-m "not slow"` alone also runs
-the simulation tier (`-m simulation`: 70,400 samples, about an hour on 12 workers).
+the simulation tier (`-m simulation`: 70,400 samples, about an hour on 12 workers) and the
+integration-marked tests outside `tests/test_integration/`.
 
 ## Project structure
 
