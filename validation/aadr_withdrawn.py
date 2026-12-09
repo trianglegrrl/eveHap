@@ -4,8 +4,9 @@ AADR v66.p1 withdrew the 161 present-day genomes of Jacobs et al. 2019 (publicat
 ``JacobsCell2019`` in the v62.0 annotation) and the 27 populations made only of them; v62.0
 and v66.0 still hold them. Their data must not be used. ``aadr_withdrawn_v66p1.json`` stores
 the SHA-256 of each withdrawn Genetic ID and population label, with and without its data-type
-suffix (``.DG``), never the names. It was made by ``generate`` (popmix's
-``tests/data_ethics/generate_removed.py``, popmix e42abce) and copied here unchanged.
+suffix (``.DG``), never the names. The list was made by popmix's
+``tests/data_ethics/generate_removed.py`` (popmix e42abce) and copied here unchanged;
+``generate`` below is ported from that script and has not been run on the real annotations here.
 
 Regenerate, where the two annotations are (the GCP VM):
 
@@ -29,6 +30,8 @@ from pathlib import Path
 
 LIST_PATH = Path(__file__).resolve().parent / "aadr_withdrawn_v66p1.json"
 WITHDRAWN_PUBLICATION = "JacobsCell2019"
+#: Individuals v66.p1 withdrew, as the committed list records
+EXPECTED_INDIVIDUALS = 161
 #: A sample or population name: letters, digits, ``_ . - ( )``; ``:`` joins some pairs
 TOKEN = re.compile(r"[A-Za-z0-9_.()\-]+")
 #: A patched AADR release from v66 on: ``v66.p1_1240K.aadr.PUB.anno``
@@ -129,8 +132,12 @@ def _column(header: list[str], prefix: str) -> int:
     return next(i for i, h in enumerate(header) if h.startswith(prefix))
 
 
-def withdrawn_names(old: Path, patched: Path) -> tuple[int, int, set[str]]:
-    """(individuals, whole populations, names) in ``old`` and withdrawn by ``patched``."""
+def withdrawn_names(
+    old: Path, patched: Path, expected: int = EXPECTED_INDIVIDUALS
+) -> tuple[int, int, set[str]]:
+    """(individuals, whole populations, names) in ``old`` and withdrawn by ``patched``.
+
+    Raises ValueError unless exactly ``expected`` individuals were withdrawn."""
     header, rows = _table(old)
     publication = _column(header, "Publication abbreviation")
     group = _column(header, "Group ID")
@@ -139,6 +146,8 @@ def withdrawn_names(old: Path, patched: Path) -> tuple[int, int, set[str]]:
     removed = [r for r in jacobs if r[0] not in kept]
     if len(removed) != len(jacobs):
         raise ValueError(f"{len(jacobs) - len(removed)} {WITHDRAWN_PUBLICATION} rows kept")
+    if len(removed) != expected:
+        raise ValueError(f"{len(removed)} {WITHDRAWN_PUBLICATION} individuals, not {expected}")
     sizes = Counter(r[group] for r in rows)
     gone = {r[group] for r in removed}
     whole = sorted(p for p in gone if sum(r[group] == p for r in removed) == sizes[p])

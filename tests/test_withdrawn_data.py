@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import importlib.util
+import json
 import re
 import shutil
 import subprocess
@@ -172,3 +173,38 @@ def test_selection_outside_a_checkout_says_it_needs_the_repository(tmp_path: Pat
     assert ran.returncode == 2
     assert "needs the eveHap repository" in ran.stderr
     assert "Traceback" not in ran.stderr
+
+
+def write_table(path: Path, header: list[str], rows: list[list[str]]) -> Path:
+    path.write_text("\n".join("\t".join(r) for r in [header, *rows]) + "\n", encoding="utf-8")
+    return path
+
+
+def synthetic_releases(tmp_path: Path) -> tuple[Path, Path]:
+    """An old release with three Jacobs genomes (two make up PopJ), and the patched one."""
+    header = ["Genetic ID", "Group ID", "Publication abbreviation"]
+    kept = [["K1.AG", "PopM", "OtherNature2020"]]
+    jacobs = [
+        ["J1.DG", "PopJ", "JacobsCell2019"],
+        ["J2.DG", "PopJ", "JacobsCell2019"],
+        ["J3.DG", "PopM", "JacobsCell2019"],
+    ]
+    old = write_table(tmp_path / "old.anno", header, [*kept, *jacobs])
+    return old, write_table(tmp_path / "patched.anno", header, kept)
+
+
+def test_withdrawn_names_of_a_synthetic_release(tmp_path: Path) -> None:
+    old, patched = synthetic_releases(tmp_path)
+    names = {"J1.DG", "J1", "J2.DG", "J2", "J3.DG", "J3", "PopJ"}
+    assert aadr_withdrawn.withdrawn_names(old, patched, expected=3) == (3, 1, names)
+
+
+def test_withdrawn_names_refuses_an_unexpected_count(tmp_path: Path) -> None:
+    old, patched = synthetic_releases(tmp_path)
+    with pytest.raises(ValueError, match="161"):
+        aadr_withdrawn.withdrawn_names(old, patched)
+
+
+def test_the_expected_count_is_the_committed_lists() -> None:
+    document = json.loads(aadr_withdrawn.LIST_PATH.read_text(encoding="utf-8"))
+    assert document["individuals"] == aadr_withdrawn.EXPECTED_INDIVIDUALS
