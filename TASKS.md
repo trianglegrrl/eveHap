@@ -811,6 +811,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   10,000,000 bases; an mtDNA genome has 16,569 ... not read", the other records read
   (`test_fasta_record_size.py`). A nuclear chromosome or genome FASTA no longer fills memory before it is
   refused. Left: the alignment itself is uncapped (F1, 1.x).
+  _Progress (b-fasta, 2026-12-09):_ the alignment is capped: `fasta_alignment.MAX_ALIGNED_CELLS` (300,000,000, about
+  850 MB) for any one piece (F1 cuts it in pieces between anchors), checked before any piece is aligned. A record over
+  it fails with the piece's size and the cap; the half-masked genome with 10 kb of N on each side (605 million cells,
+  2 GB) is refused in under a second with parasail. The longest record that cannot be cut, a genome masked base by base,
+  needs at most 276 million. The 3-genome record of the note above is cut and takes 0.14 s and 72 MB.
+  _Review fix (b-fasta):_ the cap refused a record 1.1-work read: a genome masked base by base with 1 kb of N at each
+  end (18,569 bp, 307,669,761 cells). `_profile` now strips the end Ns of any record whose whole alignment would be over
+  the cap (it did past `MAX_UNANCHORED_LENGTH` only), so padded masked genomes are read; a masked genome given twice
+  (549 million cells) is refused. The message says whether the record had no cut or which piece was too large.
   _Review fixes (errs19, 2026-12-07):_ (3423940) a FASTA is read in pieces of at most 64 KiB (`READ_CHUNK`),
   so a record on one unwrapped line is never held whole: a single 20 Mb line peaks under 16 MB (it took 40 MB)
   and is refused; a header longer than a piece is one header.
@@ -1055,6 +1064,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   one-base records ran for minutes (the file is read three times: the fragment note, the ids, the records),
   in bounded memory. A plain FASTA of that many records costs the same, but a gzipped one is far smaller.
   Follow-up: a per-file record cap, refused with a message that names the file and the cap.
+  _Progress (b-fasta, 2026-12-09):_ `fasta_reading.MAX_FILE_RECORDS` (1,000,000, ten times GenBank's complete human
+  genomes): `_records` raises at the record past it, "<file>: more than 1,000,000 records; eveHap reads at most
+  1,000,000 from one FASTA file. Split it into files of fewer records", one failed row. The 10.5-million-record
+  .fa.gz (73 KB) fails in 1.7 s on the Mac (`test_fasta_record_count.py`).
 
 ## C. Validation
 
@@ -1225,6 +1238,25 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 - [ ] **F1** FASTA alignment path: 5.7 s and 773 MB for a 1-bp length difference _(PD; reviewer-verified)_  
   Any sequence not exactly 16,569 bp takes it. Use a banded aligner (`edlib`/`parasail`).
+  _Progress (b-fasta, 2026-12-09):_ the strand judge (`_judged_reverse`) scores with parasail's striped Smith-Waterman
+  (`sw_striped_sat`, the same +1/-1/-4/-1 scoring, N 0): equal to Biopython's score on 400 random records and
+  half-masked genomes, 0.16 s instead of 5.4 s per strand on the VM. A dependency on x86-64 (pip wheels exist
+  only there; bioconda's `parasail-python` everywhere); elsewhere Biopython still scores.
+  _Progress (b-fasta, 2026-12-09):_ the global alignment is cut (`fasta_alignment.py`) in the middle of anchors (unique
+  20-mers of the linear reference) on the longest rising chain, at least `SPLIT_SPACING` (1,000) record bases apart and
+  only where the next anchor is on the same diagonal; each piece is aligned by Biopython with the same scoring (a
+  fragment's first piece frees the reference's left end, its last the right). rCRS one base short: 0.13 s and 70 MB
+  on the Mac (was 1.73 s and 786 MB). Pieces equal the whole alignment's profile for L3e2b1a, L0d1a and fragments
+  (`test_fasta_alignment_cost.py`). A record without anchors is one piece, as before.
+  _Review fix (b-fasta, 2026-12-09):_ a cut at any anchor did not keep the optimal alignment: beside a tandem duplication
+  the chain took an anchor in the copy, the pieces scored lower and calls changed (38 of 2,500 windows with two events
+  within 25 bases of a cut; rCRS + 35 bases at 6990 read 6991:CTTTT, not the whole's insertion). A cut now lies in the
+  middle of `CUT_RUN` (121) chain anchors in a row on its diagonal, and an anchor's 20-mer must occur once in the record
+  too. Seeded windows (300 in the fast tier, 3,000 marked slow) and the reviewer's 8 genomes: the pieces score as the
+  whole. Genomes keep 14-15 of 15 cuts; rCRS one base short 0.11 s, 73 MB.
+  _Review fix (b-fasta):_ two FASTA insertions stored at one anchor overwrote each other (`add_insertion` replaces);
+  `fasta._add_insertions` now joins them in record order (309.1C + 309.1C is 309.1CC). FASTA only: VCF, HSD and BAM
+  still replace.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.
@@ -1236,6 +1268,35 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   that judge the strand (`fasta_placement._judged_reverse`) and 10.2 s the global alignment; scoring is 3.7 s. It is
   also most of CI's time (K8). Any change here must leave every call the same: the 70,400-sample simulation and the
   real FASTA validation sets.
+  _Progress (b-fasta, 2026-12-09):_ an N or another ambiguity code (`AMBIGUITY_CODES`, `fasta.py`) is missing, not a
+  difference, in `_count_naive_differences`: a 16,569-bp record with N, R or Y runs is read position by position
+  with the calls the aligned path gave (`test_fasta_alignment_cost.py`). A base that differs still counts.
+  _Review fix (b-fasta):_ an indel pair that keeps the length (16193.1C, a C deleted at 16260) in a record with 300 Ns
+  passed the count and was read position by position: 52 false substitutions. `_needs_alignment` now also aligns
+  when any anchor of the chain (`fasta_alignment.anchor_chain`) lies off its own position. Unmasked records with
+  such a pair under 100 differences were read so before F3 too; they are now aligned.
+  _Review fixes (b-fasta, low):_ the cap's message says when a record has no cut at all; the parasail import also
+  catches OSError (its library failing to load); a test sets `parasail = None` and compares with parasail's score; the
+  padded-genome test asserts nothing is aligned; README notes musl Linux has no parasail wheel. Not done: caching
+  the anchor index on the unrotated rCRS (a rotated reference misses the cache, 3.6 ms a record).
+  _Fix (b-fasta):_ "once in the record" left a genome written twice with no anchor at all, so it was refused at the
+  cap (1.1-work read it). An anchor's 20-mer now must not recur within `DUPLICATE_REACH` (2,000) record bases; a copy a
+  genome away does not count. Two and three copies of H2a2a1 are cut and read in under a second. B5's three copies of
+  rCRS with a base changed every 50 have no run of 140 equal bases (`CUT_RUN`) and are refused at the cap; 1.1-work read
+  them in 13 s and 1.7 GB on the VM.
+  _Re-review fix (b-fasta):_ a 20-mer recurring over `DUPLICATE_REACH` away reopened the duplication failure for
+  2.1-5 kb tandem duplications (6 of 300 of the reviewer's 12-kb windows, seed 1). A recurrence is now allowed only a
+  whole number of genomes away (1 or 2, within `COMPLETE_GENOME_SLACK`; `GENOME_COPIES`): genomes written twice or
+  three times are still cut, any duplication's copy stops the anchor. The 6 windows align as the whole
+  (`test_a_large_tandem_duplication_aligns_in_pieces_as_whole`), as do the 3,000 slow windows.
+  _Note (b-fasta, L2):_ end Ns are stripped before aligning only past 18,106 bp (length x 16,569 over
+  `MAX_ALIGNED_CELLS`) or 49,707; a genome padded with 500 N at each end is still aligned with its Ns, as in 1.1-work.
+  _Proof (b-fasta, 2026-12-09, VM):_ d96faa4 against 1.1-work (99ac279), row by row: the full simulation, 70,400 calls
+  (800 FASTA), 0 differ; the real FASTA sets, 1kg-phase3 (2,534) and HGDP consensus (828) under rcrs and rsrs, 6,724
+  rows on every field but provenance, 0 differ. Timings on the VM (base -> 347626c, parasail): rCRS one base short 5.08 s,
+  588 MB -> 0.29 s, 73 MB; 16,569 bp with N runs 4.22 s -> 0.14 s; a half-masked genome 16.41 s -> 0.26 s; half-masked
+  and one base short (no cut) 15.50 s -> 3.72 s, 601 MB. The real FASTA sets took 11 minutes on 10 processes, against
+  about 2 hours.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## G. Honest reporting

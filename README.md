@@ -617,7 +617,7 @@ quality of 20), so this list may miss one of those.
 | Value | Meaning |
 |---|---|
 | match 2, mismatch -1, gap -10, extension -0.5 | Alignment scores against rCRS, for FASTA records and for reads across an indel region |
-| 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer is read position by position, without aligning it |
+| 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer (an N or another ambiguity code is not a difference), and whose exact 20-base matches to rCRS all lie at their own positions (no insertion and deletion shift the bases between them), is read position by position, without aligning it |
 | 16,519 bases or more | A record this long (rCRS's 16,569 less 50) is a complete genome, aligned end to end, however long. A shorter one is a fragment: the positions beyond its ends are not observed |
 | 40 bases, 8 matching | A fragment's positions are not read from each end up to its first 40 aligned bases in a row without a gap, the first 8 of them matching rCRS (`FRAGMENT_ENDS_ONLY` when nothing is left) |
 | under 50% of the genome | When every record of a file is this short, stderr says they look like fragments of one sample; each is still classified alone |
@@ -626,6 +626,8 @@ quality of 20), so this list may miss one of those.
 | 50 bases, 0.5 per base | With fewer anchors, a record of 50 or more A, C, G and T bases must score 0.5 per base in its best local alignment on one strand, or it is refused as not human mtDNA; a shorter one is read as given |
 | 2,000 bases; 2 and 3 genomes | A record with fewer anchors is refused without that check when it has more than 2,000 bases in stretches long enough to hold an anchor, more than 2 genomes (33,138) of bases other than N, or is longer than 3 genomes (49,707) without its end Ns |
 | 10,000,000 bases | Longest record read; a longer one fails |
+| 1,000,000 records | Most records read from one FASTA file; a file with more fails, naming the file and the cap |
+| 300,000,000 cells | Largest table aligned at once. A record is aligned in pieces cut inside runs of exact 20-base matches to rCRS; a record with a piece larger (its length times the reference bases across from it), such as a genome masked base by base given twice, fails. A genome masked base by base needs at most 276 million; the Ns at the ends of a record too long to align whole are not aligned |
 
 **Reading a VCF or a tree**
 
@@ -1140,6 +1142,10 @@ eveHap/
 - click 8.2 or later
 - pysam 0.21 or later
 - biopython 1.80 or later
+- parasail 1.3.4 or later, on x86-64. pip has no wheel for other machines, nor for musl Linux
+  such as Alpine, where pip builds it from source and needs a C compiler and autotools; bioconda
+  has it for every machine. It judges a FASTA record's strand faster; without it Biopython gives
+  the same result
 
 ## License
 

@@ -53,6 +53,10 @@ def test_dependencies_and_python_are_pyproject_s() -> None:
         name = re.match(r"[A-Za-z0-9_.-]+", requirement)
         assert name is not None
         assert run[name.group(0)] == requirement[len(name.group(0)) :]
+    # pip's parasail is bioconda's parasail-python; bioconda has it for every machine
+    parasail = re.search(r'^\s+"parasail(>=[\d.]+);', project, re.M)
+    assert parasail is not None
+    assert run["parasail-python"] == parasail.group(1)
     requires_python = re.search(r'^requires-python\s*=\s*"([^"]+)"', project, re.M)
     assert requires_python is not None
     assert run["python"] == requires_python.group(1)

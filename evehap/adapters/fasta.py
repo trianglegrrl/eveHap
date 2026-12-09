@@ -21,6 +21,15 @@ from typing import (
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import placements_across_codes, right_align_deleted
+from evehap.adapters.fasta_alignment import (
+    FREE_ENDS,
+    FREE_LEFT_END,
+    FREE_RIGHT_END,
+    MAX_ALIGNED_CELLS,
+    NO_FREE_ENDS,
+    align,
+    anchor_chain,
+)
 from evehap.adapters.fasta_junction import junction
 from evehap.adapters.fasta_placement import (
     COMPLETE_GENOME_SLACK,
@@ -61,6 +70,13 @@ IUPAC_CODES: Dict[str, str] = {
     "N": "",  # any/unknown - treat as missing
     "-": "",  # gap - treat as missing
     ".": "",  # gap - treat as missing
+}
+
+# Codes for more than one base, or none: missing, not a difference, when deciding
+# whether a record of the reference's length needs aligning (TASKS.md F3)
+AMBIGUITY_CODES = frozenset(code for code, bases in IUPAC_CODES.items() if len(bases) != 1) - {
+    "-",
+    ".",
 }
 
 # Characters an aligned FASTA uses for a gap
@@ -128,7 +144,7 @@ class FASTAAdapter(InputAdapter):
         self.force_alignment = force_alignment
         self.sample_id = sample_id
         self._ref_sequence: Optional[str] = None
-        self._aligners: Dict[bool, Any] = {}
+        self._aligners: Dict[str, Any] = {}
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a FASTA."""
@@ -139,17 +155,19 @@ class FASTAAdapter(InputAdapter):
         """Return format name."""
         return "FASTA"
 
-    def _get_aligner(self, fragment: bool = False) -> Any:
+    def _get_aligner(self, ends: str = NO_FREE_ENDS) -> Any:
         """Get or create the pairwise aligner.
 
         Uses settings optimized for mtDNA comparison:
-        - Global alignment (end-to-end); for a ``fragment``, reference bases before or
+        - Global alignment (end-to-end); for a fragment, reference bases before or
           after the sample are free (semi-global), so that it lies where it matches
-          (TASKS.md B4). Not for a complete genome: an N-masked one scores better as
-          one long insertion than as its N mismatches once the reference ends are free
+          (TASKS.md B4): ``ends`` says which (``fasta_alignment``; a fragment aligned in
+          pieces frees the left end in its first piece, the right in its last). Not for a
+          complete genome: an N-masked one scores better as one long insertion than as
+          its N mismatches once the reference ends are free
         - Strong gap penalties (indels are rare in mtDNA)
         """
-        if fragment not in self._aligners:
+        if ends not in self._aligners:
             from Bio.Align import PairwiseAligner
 
             aligner = PairwiseAligner()
@@ -160,10 +178,9 @@ class FASTAAdapter(InputAdapter):
             aligner.mismatch_score = -1
             aligner.open_gap_score = -10
             aligner.extend_gap_score = -0.5
-            if fragment:
-                _free_reference_ends(aligner)
-            self._aligners = {**self._aligners, fragment: aligner}
-        return self._aligners[fragment]
+            _free_reference_ends(aligner, ends)
+            self._aligners = {**self._aligners, ends: aligner}
+        return self._aligners[ends]
 
     def _get_reference(self) -> str:
         """Get reference sequence, loading if needed."""
@@ -174,10 +191,15 @@ class FASTAAdapter(InputAdapter):
     def _count_naive_differences(self, ref: str, sample: str) -> int:
         """Count differences using naive position-by-position comparison.
 
-        Used to determine if alignment is needed.
+        Used to determine if alignment is needed. An N or another ambiguity code is
+        missing, not a difference: a masked record is not aligned for its Ns (TASKS.md F3).
         """
         max_len = min(len(ref), len(sample))
-        return sum(1 for i in range(max_len) if ref[i].upper() != sample[i].upper())
+        return sum(
+            1
+            for i in range(max_len)
+            if ref[i].upper() != sample[i].upper() and sample[i].upper() not in AMBIGUITY_CODES
+        )
 
     def _needs_alignment(self, ref_sequence: str, sample_sequence: str) -> bool:
         """Determine if alignment is needed.
@@ -198,10 +220,15 @@ class FASTAAdapter(InputAdapter):
 
         # For exact-length sequences, check naive difference count
         naive_diffs = self._count_naive_differences(ref_sequence, sample_sequence)
-        return naive_diffs > self.NAIVE_DIFF_THRESHOLD
+        if naive_diffs > self.NAIVE_DIFF_THRESHOLD:
+            return True
+        # An insertion and a deletion that keep the length shift the bases between them,
+        # which Ns may hide from the count: every anchor must lie on its own position
+        return any(i != r for i, r in anchor_chain(ref_sequence, sample_sequence))
 
     def _align_sequences(self, ref: str, sample: str, fragment: bool = False) -> Tuple[str, str]:
-        """Align sample to reference using global pairwise alignment.
+        """Align sample to reference globally, in pieces between exact matches
+        (``fasta_alignment``; TASKS.md F1).
 
         Args:
             ref: Reference sequence
@@ -211,56 +238,7 @@ class FASTAAdapter(InputAdapter):
         Returns:
             Tuple of (aligned_ref, aligned_sample) with gaps inserted
         """
-        aligner = self._get_aligner(fragment)
-
-        # The first optimal alignment. Not len(alignments): that counts every optimal
-        # alignment, and raised OverflowError past 2**63 for a reverse complement (B4)
-        best = next(iter(aligner.align(ref.upper(), sample.upper())), None)
-        if best is None:
-            raise ValueError("Failed to align sequences")
-
-        # Extract aligned sequences
-        # The alignment object can be indexed to get the aligned sequences
-        aligned_ref = ""
-        aligned_sample = ""
-
-        # Walk through alignment blocks
-        ref_pos = 0
-        sample_pos = 0
-
-        for (ref_start, ref_end), (sample_start, sample_end) in zip(
-            best.aligned[0], best.aligned[1], strict=True
-        ):
-            # Add gaps for any unaligned prefix in reference
-            while ref_pos < ref_start:
-                aligned_ref += ref[ref_pos]
-                aligned_sample += "-"
-                ref_pos += 1
-
-            # Add gaps for any unaligned prefix in sample
-            while sample_pos < sample_start:
-                aligned_ref += "-"
-                aligned_sample += sample[sample_pos]
-                sample_pos += 1
-
-            # Add aligned block
-            aligned_ref += ref[ref_start:ref_end]
-            aligned_sample += sample[sample_start:sample_end]
-            ref_pos = ref_end
-            sample_pos = sample_end
-
-        # Add any trailing unaligned portions
-        while ref_pos < len(ref):
-            aligned_ref += ref[ref_pos]
-            aligned_sample += "-"
-            ref_pos += 1
-
-        while sample_pos < len(sample):
-            aligned_ref += "-"
-            aligned_sample += sample[sample_pos]
-            sample_pos += 1
-
-        return aligned_ref, aligned_sample
+        return align(self._get_aligner, ref, sample, fragment)
 
     def _extract_variants_from_alignment(
         self,
@@ -475,7 +453,10 @@ class FASTAAdapter(InputAdapter):
         the profile's warnings say so (TASKS.md B4).
         """
         ref_sequence = self._get_reference()
-        if len(sample_sequence) > MAX_UNANCHORED_LENGTH:  # end Ns show nothing: not aligned
+        # The Ns at the ends of a record too long to judge or to align whole show
+        # nothing: they are not aligned (TASKS.md B5)
+        too_long = len(sample_sequence) > MAX_UNANCHORED_LENGTH
+        if too_long or len(sample_sequence) * len(ref_sequence) > MAX_ALIGNED_CELLS:
             sample_sequence = sample_sequence.strip("Nn")
         placement = place(sample_sequence, ref_sequence)
         sequence, rotation = placement.sequence, placement.rotation
@@ -607,13 +588,15 @@ def _has_bases(sequence: str) -> bool:
     return any(base in "ACGT" for base in sequence.upper())
 
 
-def _free_reference_ends(aligner: Any) -> None:
-    """Make reference bases before and after the sample free (Biopython 1.85 renamed
-    ``query_end_gap_score`` to ``end_deletion_score``)."""
-    try:
-        aligner.end_deletion_score = 0
-    except AttributeError:  # Biopython before the rename
-        aligner.query_end_gap_score = 0
+def _free_reference_ends(aligner: Any, ends: str) -> None:
+    """Make the reference bases before and/or after the sample free, as ``ends`` says
+    (Biopython 1.85 renamed ``query_left_gap_score`` to ``left_deletion_score``)."""
+    sides = {FREE_ENDS: ("left", "right"), FREE_LEFT_END: ("left",), FREE_RIGHT_END: ("right",)}
+    for side in sides.get(ends, ()):
+        try:
+            setattr(aligner, f"{side}_deletion_score", 0)
+        except AttributeError:  # Biopython before the rename
+            setattr(aligner, f"query_{side}_gap_score", 0)
 
 
 def _aligned_span(aligned_ref: str, aligned_sample: str) -> Tuple[int, int]:
@@ -678,7 +661,10 @@ def _add_insertions(
     stored just before an end margin, or at an ``unknown`` anchor, is present but its
     bases are unknown: its anchor is marked unobserved. One holding N or an ambiguity
     code is inserted bases, but not which: the insertion is unknown wherever they may be
-    stored (AlleleProfile.add_unknown_insertion), not N matching nothing."""
+    stored (AlleleProfile.add_unknown_insertion), not N matching nothing. Insertions
+    stored at the same anchor are joined in record order (two Cs inserted apart in a C
+    tract are its CC); add_insertion would keep only the last."""
+    joined: Set[int] = set()
     for anchor, bases in inserted.items():
         stored = _stored_anchor(anchor, bases)
         if stored in margins:
@@ -686,7 +672,12 @@ def _add_insertions(
         if anchor in unknown or stored % length + 1 in margins:
             profile.mark_unobserved(stored)
         elif set(bases) <= INSERTED_BASES - {"N"}:
-            profile.add_insertion(anchor, bases)
+            if stored in joined and stored in profile.insertions:
+                _, placed = right_align_insertion(anchor, bases, rcrs_sequence())
+                profile.add_insertion(stored, profile.insertions[stored] + placed)
+            else:
+                profile.add_insertion(anchor, bases)
+            joined.add(stored)
         else:
             profile.add_unknown_insertion(anchor, bases)
 

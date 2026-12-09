@@ -30,6 +30,11 @@ from Bio.Align import PairwiseAligner
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.errors import InputError
 
+try:  # no wheel for some machines (Apple silicon, ARM Linux, musl): Biopython scores there
+    import parasail
+except (ImportError, OSError):  # pragma: no cover - not installed, or its library failed to load
+    parasail = None
+
 #: Bases in an anchor. Every 16-base stretch of rCRS already occurs once in it (at 12
 #: bases, 58 do not); 20 leaves room, and a 20-base stretch of random DNA matches one by
 #: chance with probability 16,569 / 4**20 = 1.5e-8, so a random genome has none
@@ -242,10 +247,33 @@ def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:
 
 def _local_score(sequence: str, reference: str) -> float:
     """The best local alignment score of ``sequence`` (gaps removed) anywhere on the
-    circular ``reference``."""
+    circular ``reference``: by parasail's striped Smith-Waterman where it is installed
+    (0.2 s for a genome masked base by base; TASKS.md F1), else by Biopython's aligner
+    (1.5-5 s), with the same scoring and so the same score."""
     record = sequence.upper().replace("-", "").replace(".", "")
     circular = reference.upper() + reference[: len(record)].upper()
+    if parasail is None:
+        return _biopython_local_score(record, circular)
+    return _parasail_local_score(record, circular)
+
+
+def _biopython_local_score(record: str, circular: str) -> float:
+    """The best local alignment score of ``record`` on ``circular``, by Biopython."""
     return float(_local_aligner().score(circular, record))
+
+
+def _parasail_local_score(record: str, circular: str) -> float:
+    """The best local alignment score of ``record`` on ``circular`` by parasail, scored as
+    ``_local_aligner`` scores: +1 the same character, -1 another, 0 a pair with an N; a
+    gap -4, and -1 each further base. ``sat`` redoes it in 32 bits if 16 overflow."""
+    alphabet = "".join(sorted(set(record) | set(circular)))
+    matrix = parasail.matrix_create(alphabet, 1, -1)
+    if "N" in alphabet:
+        wildcard = alphabet.index("N")
+        for other in range(len(alphabet)):
+            matrix[wildcard, other] = 0
+            matrix[other, wildcard] = 0
+    return float(parasail.sw_striped_sat(record, circular, 4, 1, matrix).score)
 
 
 @lru_cache(maxsize=1)

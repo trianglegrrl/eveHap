@@ -54,6 +54,26 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- FASTA: a record that is not exactly rCRS's length is aligned in pieces, each with the same
+  scoring. A cut lies in the middle of 121 exact 20-base matches in a row on one diagonal, each
+  occurring once in rCRS and recurring in the record only a whole genome away (a genome written
+  twice is still cut; a duplication's copy is not). A genome one base short takes 0.11 s and
+  73 MB, not 1.7-5.7 s and 780 MB. A record without such a run (masked base by base) is still
+  aligned whole.
+- New dependency on x86-64: parasail 1.3.4 or later (bioconda's `parasail-python`, on every machine).
+  A FASTA record with too few exact 20-base matches to place it (a genome masked base by base) has
+  its strand judged by parasail's Smith-Waterman, with the same score as before, in 0.2 s, not 3-11 s.
+  pip has no parasail wheel for Apple silicon or ARM Linux; there Biopython's aligner still judges it.
+- FASTA: an N or another ambiguity code no longer counts as a difference when deciding whether a
+  record of rCRS's length needs aligning, so an N-masked 16,569-bp record is read position by
+  position, as an unmasked one is, instead of being aligned (2-5 s a record). A record of that
+  length is aligned when its exact 20-base matches to rCRS do not all lie at their own positions:
+  an insertion and a deletion that keep the length (16193.1C and 16260d) shifted the bases
+  between them, read as dozens of substitutions.
+- FASTA (the two entries above and below): on the 70,400-sample truth simulation and the real
+  FASTA validation sets (1000 Genomes phase 3 and HGDP, 3,362 records under both trees, 6,724
+  rows), no call or other output field changed from 1.1-work. That is on these sets, not a proof:
+  the cut rule is checked, not proved, to keep the whole alignment.
 - Provenance: a row records `reference_sequence` (the name of the rCRS sequence found in the
   reference) and `reference_md5` (the rCRS every input is read against, always the bundled rCRS's).
 - `classify --reference` and `info --reference` take a FASTA that holds the rCRS: alone under any
@@ -133,6 +153,17 @@ All notable changes to eveHap are written here. The format follows
 - A tree deletion at the origin is compared over every place it may be written: `16568d 16569d 1d 2d`
   from 16566 (it may be written 16566-16569d), `1d` and `16569d` on both sides of the origin. Neither
   bundled tree has an indel within 40 bases of the origin, so no call changes.
+- FASTA: two insertions stored at the same anchor (their 3'-most placement) are joined in record
+  order: two Cs inserted apart in the C tract 303-309 are 309.1CC. The second replaced the first
+  (309.1C), losing its bases.
+- FASTA: a file with more than 1,000,000 records fails with a message naming the file and the cap, after
+  reading them once (about 2 s). A 76 KB `.fa.gz` of 10.5 million one-base records ran for minutes.
+- FASTA: the alignment is capped. A record whose alignment needs a table over 300,000,000 cells in one
+  piece (no run of exact 20-base matches to rCRS to cut it at), such as a genome masked base by base
+  given twice, fails with the reason before it is aligned; it took 1.5 GB. A genome masked base by
+  base needs at most 276 million. The Ns at the ends of a record too long to align whole (over
+  18,106 bases) are not aligned, as they were not past 49,707: a masked genome padded with N is
+  read.
 - `--reference` changed calls without a word: FASTA samples were aligned to its first sequence and a
   VCF's unlisted positions read from it, whatever it was. A reference with every 50th base changed
   gave a FASTA sample 331 extra mutations, a shortened one cut its coverage, and CircularMapper's

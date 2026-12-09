@@ -66,6 +66,8 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta.MARGIN_SEED": (8, "| 40 bases, {} matching |"),
     "adapters.fasta.FRAGMENT_FRACTION": (0.5, "| under {:.0%} of the genome |"),
     "adapters.fasta_reading.MAX_RECORD_BASES": (10_000_000, "| {:,} bases |"),
+    "adapters.fasta_reading.MAX_FILE_RECORDS": (1_000_000, "| {:,} records |"),
+    "adapters.fasta_alignment.MAX_ALIGNED_CELLS": (300_000_000, "| {:,} cells |"),
     "adapters.fasta.FASTAAdapter.NAIVE_DIFF_THRESHOLD": (100, "| {} differences |"),
     "adapters.fasta_placement.COMPLETE_GENOME_SLACK": (
         50,
@@ -173,6 +175,11 @@ NOT_THRESHOLDS = {
     "exit_codes.EXIT_BROKEN_PIPE": "an exit code",
     "output.output_path.PERMISSION_BITS": "file modes",
     "output.output_path.NEW_FILE_MODE": "file modes",
+    # Where a FASTA alignment is cut into pieces: speed and memory. Not proved never to
+    # change a result: the pieces score as the whole on the tested sets (F1)
+    "adapters.fasta_alignment.SPLIT_SPACING": "alignment pieces",
+    "adapters.fasta_alignment.CUT_RUN": "alignment pieces",
+    "adapters.fasta_alignment.GENOME_COPIES": "alignment pieces",
     # How much is read at a time: speed and memory, never a result
     "adapters.fasta_reading.READ_CHUNK": "chunk size",
     "adapters.vcf.SAMPLES_PER_PASS": "chunk size",
