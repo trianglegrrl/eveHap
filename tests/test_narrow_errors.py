@@ -4,14 +4,11 @@ call into its message, and lets a bug (here a RuntimeError) through instead of h
 from __future__ import annotations
 
 import os
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
-from evehap import downloads
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.cli import main
@@ -35,22 +32,6 @@ def test_a_reference_pysam_cannot_read_exits_3(tmp_path: Path, content: bytes) -
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 3
     assert f"Error loading reference {reference}" in result.stderr
-
-
-def test_remote_metadata_is_empty_when_the_network_fails(monkeypatch) -> None:
-    monkeypatch.setattr(downloads, "_open_url", _raise(urllib.error.URLError("offline")))
-    assert downloads._get_remote_metadata("https://example.invalid/x") == {}
-
-
-def test_remote_metadata_of_a_url_urllib_refuses_is_empty() -> None:
-    # urllib raises ValueError ("unknown url type") for a URL without a scheme
-    assert downloads._get_remote_metadata("not a url") == {}
-
-
-def test_remote_metadata_lets_a_bug_through(monkeypatch) -> None:
-    monkeypatch.setattr(downloads, "_open_url", _raise(RuntimeError("a bug")))
-    with pytest.raises(RuntimeError, match="a bug"):
-        downloads._get_remote_metadata("https://example.invalid/x")
 
 
 def test_microarray_detection_of_an_unreadable_path_is_none(tmp_path: Path) -> None:

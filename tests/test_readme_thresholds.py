@@ -174,8 +174,6 @@ NOT_THRESHOLDS = {
     # evehap download: network safeguards (E2), not results
     "downloads.BYTES_PER_MB": "download",
     "downloads.DOWNLOAD_TIMEOUT": "download",
-    "downloads.METADATA_TIMEOUT": "download",
-    "downloads.METADATA_DEADLINE": "download",
     "downloads.READ_CHUNK_BYTES": "download",
     "downloads.DOWNLOAD_DEADLINE": "download",
     "downloads.STALE_PART_SECONDS": "download",

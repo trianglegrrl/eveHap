@@ -189,12 +189,9 @@ def test_a_failed_download_keeps_the_file_already_there(serve, tmp_path: Path) -
     assert (tmp_path / "mitoleaf_representatives.csv").read_bytes() == CSV
 
 
-def test_a_size_header_that_is_not_ascii_digits_does_not_abort(
-    serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_size_header_that_is_not_ascii_digits_does_not_abort(serve, tmp_path: Path) -> None:
     """``"²".isdigit()`` is True but ``int("²")`` raises."""
-    serve({"mitoleaf_representatives.csv": (200, CSV, None)})
-    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {"content_length": "²"})
+    serve({"mitoleaf_representatives.csv": (200, CSV, "²")})
     result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
     assert (tmp_path / "mitoleaf_representatives.csv").read_bytes() == CSV

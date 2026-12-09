@@ -39,11 +39,6 @@ BYTES_PER_MB = 1024 * 1024
 #: Seconds to wait for the server before a download fails
 DOWNLOAD_TIMEOUT = 60
 
-#: Seconds to wait for a reply to the HEAD request that reads a resource's size, and the
-#: most that request may take in all when it is not part of a download
-METADATA_TIMEOUT = 10
-METADATA_DEADLINE = 60
-
 #: Bytes read from the server at a time: the body goes to disk a piece at a time, so a
 #: download never holds more than this in memory before the format check
 READ_CHUNK_BYTES = 64 * 1024
@@ -170,38 +165,11 @@ def _open_url(request: Any, deadline: Deadline, timeout: float = DOWNLOAD_TIMEOU
     return opener(deadline, request.full_url).open(request, timeout=timeout)
 
 
-def _get_remote_metadata(url: str, deadline: Optional[Deadline] = None) -> dict:
-    """Get remote file metadata (Last-Modified, Content-Length, ETag), within
-    ``deadline`` (a download's), or METADATA_DEADLINE when there is none."""
-    import urllib.request
-
-    if deadline is None:
-        with Deadline(METADATA_DEADLINE) as own:
-            return _get_remote_metadata(url, own)
-    try:
-        req = urllib.request.Request(url, method="HEAD")
-        with _open_url(req, deadline, METADATA_TIMEOUT) as response:
-            return {
-                "last_modified": response.headers.get("Last-Modified"),
-                "content_length": response.headers.get("Content-Length"),
-                "etag": response.headers.get("ETag"),
-            }
-    except DOWNLOAD_ERRORS:  # no metadata: the download itself reports the failure
-        return {}
-
-
 def _content_length(value: Any) -> Optional[int]:
     """A Content-Length header as a whole number; None if there is none or it is not
     ASCII digits (``"\u00b2".isdigit()`` is True, but ``int`` refuses it)."""
     text = "" if value is None else str(value).strip()
     return int(text) if text.isascii() and text.isdigit() else None
-
-
-def _size_mb(metadata: dict) -> Optional[float]:
-    """The size in MB from a HEAD reply's Content-Length; None if the server sent none
-    or not a whole number (a download goes on without a size line)."""
-    length = _content_length(metadata.get("content_length"))
-    return None if length is None else length / BYTES_PER_MB
 
 
 class BodySize(NamedTuple):
@@ -706,23 +674,21 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
 
 
 def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> int:
-    """Download ``info``'s URL to ``dest`` within ``deadline``: the bytes saved. An error once the deadline has passed is DownloadFailed saying so:
-    it cut the connection."""
+    """Download ``info``'s URL to ``dest`` within ``deadline`` with one GET: the bytes
+    saved. Its Content-Length, when over 1 MB, is printed as the size. An error once the
+    deadline has passed is DownloadFailed saying so: it cut the connection."""
     import urllib.request
 
     try:
-        remote_meta = _get_remote_metadata(info["url"], deadline)
-        size_mb = _size_mb(remote_meta)
-        if size_mb is not None and size_mb > 1:
-            click.echo(f"   Size: {size_mb:.1f} MB")
         request = urllib.request.Request(info["url"], headers={"Accept-Encoding": IDENTITY})
         with _open_url(request, deadline) as response:
             _check_encoding(response.headers)
             declared = _content_length(response.headers.get("Content-Length"))
             limits = BodySize(declared, info["max_bytes"], dest.name)
             _check_declared(limits)
-            saved = _save_body(dest, response, limits, deadline, _pin_of(info))
-            return saved
+            if declared is not None and declared > BYTES_PER_MB:
+                click.echo(f"   Size: {declared / BYTES_PER_MB:.1f} MB")
+            return _save_body(dest, response, limits, deadline, _pin_of(info))
     except DOWNLOAD_ERRORS:
         _check_deadline(deadline)
         raise

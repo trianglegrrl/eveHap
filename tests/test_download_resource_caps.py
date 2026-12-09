@@ -62,7 +62,6 @@ def test_a_body_past_its_limit_stops_streaming_and_names_the_limit(
 ) -> None:
     endless = _Endless()
     _limit_to_one_mib(monkeypatch)
-    monkeypatch.setattr(downloads, "_get_remote_metadata", lambda *a: {})
     monkeypatch.setattr(downloads, "_open_url", lambda *a, **k: endless)
     result = _download(tmp_path, "mitoleaf-representatives")
     assert result.exit_code == 1, result.output

@@ -40,6 +40,8 @@ All notable changes to eveHap are written here. The format follows
   exits 130.
 - `evehap download` no longer writes a hidden `.<file>.meta` beside each file. Nothing reads it:
   `--check-updates` compares sha256s.
+- `evehap download` sends one GET per file and no HEAD request first; the size it prints comes
+  from the GET's Content-Length.
 - Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
   `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
   Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.
