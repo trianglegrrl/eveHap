@@ -227,6 +227,18 @@ def test_one_read_deleting_across_the_origin_is_an_error_among_many(tmp_path: Pa
     assert {LAST, 1} <= profile.covered_positions
 
 
+@pytest.mark.parametrize("base", ["T", "G"])
+def test_an_insertion_between_16569_and_1_is_not_read_as_none(tmp_path: Path, base: str) -> None:
+    """Reads aligned past the end with a base inserted after 16569: no indel region
+    reaches past the end, so the insertion cannot be read there; it is unknown, not
+    absent."""
+    bases = R[START:] + base + R[:60]
+    reads = [(START, [(0, 50), (1, 1), (0, 60)], bases)] * READS
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "e.bam", reads))
+    anchor, _ = right_align_insertion(LAST, base, R)
+    assert profile.inserted_bases(anchor) is None
+
+
 def test_a_deletion_right_after_16569_is_not_read_as_rcrs(tmp_path: Path) -> None:
     """A ``D`` at the contig's end (position 1 deleted): its region cannot wrap, so 1 is
     left unobserved rather than read from the reads' other bases."""

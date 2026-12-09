@@ -254,6 +254,19 @@ def _straddled(carriers: Counter, segments: Counter, length: int) -> Set[int]:
     return unread
 
 
+def _capped_insertions(
+    kept: Iterable[Event], regions: Dict[Event, Region], length: int
+) -> Set[int]:
+    """The anchors of insertions whose region reaches the contig's end, with 16569: the
+    region cannot run past it, so an insertion between 16569 and 1 is not in the reads'
+    view of it and would be read as none. It is unknown instead."""
+    anchors: Set[int] = set()
+    for event in kept:
+        if event[0] == "+" and regions[event][1] == length:
+            anchors.update((event[1], length))
+    return anchors
+
+
 def _repeated(bases: str, unit: str) -> int:
     """How many of ``bases`` continue ``unit`` repeated (the indel may move across them)."""
     count = 0
@@ -471,6 +484,7 @@ def indel_regions(
     )
     unread, unknown = _unread(kept, supported, dropped)
     unread |= _straddled(straddled, segments, length)
+    unknown |= _capped_insertions(kept, regions, length)
     return counted, segments, unread, unknown, kept
 
 
@@ -698,12 +712,12 @@ def count_indel_regions(
     for position in unread:
         result.counts[position] = [0] * len(ALLELES)
         result.end_distances[position] = [NO_READ] * len(ALLELES)
-    for anchor in unknown:
-        result.insertions[anchor] = Counter()
-        result.filtered_anchors.add(anchor)
     reads = _region_reads(bam, contig, length, regions, filters)
     for region, keys in zip(regions, reads, strict=True):
         _count_region(result, region, keys, filters, events)
+    for anchor in unknown:  # after the regions: their votes do not show it
+        result.insertions[anchor] = Counter()
+        result.filtered_anchors.add(anchor)
     return result
 
 
