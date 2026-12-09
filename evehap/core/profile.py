@@ -6,7 +6,8 @@ from any input source (BAM, VCF, FASTA, etc.).
 
 import copy
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from types import MappingProxyType
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
 from evehap.core.indels import insertion_anchors, right_align_insertion
 from evehap.core.roots import rcrs_sequence
@@ -30,17 +31,19 @@ DAMAGE_MASKED_BASES = "damage_masked_bases"
 READS_FORMAT = "BAM"
 
 
-@dataclass
+@dataclass(frozen=True)
 class AlleleObservation:
     """Allele observation at a single mtDNA position.
 
     Represents the observed allele(s) at a position in the mtDNA genome,
-    along with associated quality metrics.
+    along with associated quality metrics. An observation cannot change once made
+    (its alleles are a read-only copy of those given), so profiles can share it;
+    ``dataclasses.replace`` makes a changed one.
 
     Attributes:
         position: 1-based position in mtDNA (1-16569)
         ref_allele: rCRS reference allele at this position
-        alleles: Dictionary mapping allele to frequency (e.g., {'G': 0.98, 'A': 0.02})
+        alleles: Read-only mapping of allele to frequency (e.g., {'G': 0.98, 'A': 0.02})
         depth: Read depth at position (None for FASTA/microarray); a VCF's FORMAT DP
             declared Type=Float is a float
         quality: Mean base quality (None if unavailable)
@@ -53,7 +56,7 @@ class AlleleObservation:
 
     position: int
     ref_allele: str
-    alleles: Dict[str, float]
+    alleles: Mapping[str, float]
     depth: Optional[float] = None
     quality: Optional[float] = None
     source: str = "unknown"
@@ -67,6 +70,7 @@ class AlleleObservation:
             raise ValueError("At least one allele must be provided")
         if not self.ref_allele:
             raise ValueError("Reference allele must be provided")
+        object.__setattr__(self, "alleles", MappingProxyType(dict(self.alleles)))
 
     @property
     def major_allele(self) -> str:
@@ -188,6 +192,7 @@ class AlleleProfile:
         Every attribute is copied, so a profile derived from another (filtered, translated)
         keeps its no-calls, insertions, coverage flags and warnings (TASKS.md B14), and
         containers are copied so that changing the new profile leaves this one as it was.
+        The observations in them are shared: they cannot be changed (AlleleObservation).
 
         Raises:
             TypeError: If a change names an attribute the profile does not have

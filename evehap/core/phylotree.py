@@ -76,37 +76,6 @@ class PhyloNode:
             mutations.extend(node.defining_mutations)
         return mutations
 
-    def distance_to(self, other: "PhyloNode") -> int:
-        """Phylogenetic distance (number of branches) to another node."""
-        # Find common ancestor
-        self_path = {n.haplogroup for n in self.get_path_from_root()}
-        other_path = other.get_path_from_root()
-
-        # Find where paths diverge
-        common = None
-        for node in other_path:
-            if node.haplogroup in self_path:
-                common = node
-                break
-
-        if common is None:
-            raise ValueError(f"No common ancestor between {self.haplogroup} and {other.haplogroup}")
-
-        # Count edges from self to common + common to other
-        self_dist = 0
-        current: Optional[PhyloNode] = self
-        while current and current.haplogroup != common.haplogroup:
-            self_dist += 1
-            current = current.parent
-
-        other_dist = 0
-        current = other
-        while current and current.haplogroup != common.haplogroup:
-            other_dist += 1
-            current = current.parent
-
-        return self_dist + other_dist
-
 
 class UnweightedTreeWarning(UserWarning):
     """An XML tree that is not a bundled one was loaded without a weights file, so every

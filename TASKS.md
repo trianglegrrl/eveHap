@@ -1440,6 +1440,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Also unreachable after A7/A19/A20: `BAMAdapter(filter_read_ends, read_end_length, adaptive_quality)`,
   `DamageStats` on `HaplogroupResult.damage_stats` (never set), `DamageFilter.min_damage_rate`, and
   `Phylotree.hotspots` / `is_hotspot` (positions; `hotspot_polys` replaces them).
+  _Progress (b-core):_ `PhyloNode.distance_to` (wrong through any non-root ancestor, no caller) is
+  deleted (22df886, I11).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.
@@ -1452,15 +1454,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
+- [x] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
   `profile.source_format == VCF_FORMAT` picks `NO_CALLED_RECORDS` over `NO_DATA`; the property that
   matters is `not profile.coverage_is_measured`.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I7** `copy_with` shares `AlleleObservation` objects between the copy and the original _(a-damage2; by reading)_  
+  _Progress (b-core):_ the rule is `coverage_is_measured` and `VCF_FORMAT` is gone (1efa231). No adapter
+  reached a wrong warning (only the VCF adapter leaves coverage unmeasured, and it names its format
+  "VCF"); a profile built in Python did: `source_format="vcf"` with unmeasured coverage got NO_DATA, and
+  "VCF" with measured coverage got NO_CALLED_RECORDS (`tests/test_core/test_no_data_warning.py`, 3 of 6
+  failed before). No call changed.
+- [x] **I7** `copy_with` shares `AlleleObservation` objects between the copy and the original _(a-damage2; by reading)_  
   `profile.py` `copy_with` copies each container shallowly; the observations (mutable dataclasses with
   an `alleles` dict) are the same objects in both profiles, while the docstring says changing the copy
   leaves the original as it was. Nothing mutates them today. Fix: freeze `AlleleObservation`, or say so.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-core):_ `AlleleObservation` is a frozen dataclass and its `alleles` a read-only copy
+  (`MappingProxyType`) of those given (d85667e); the adapters already used `dataclasses.replace`. Four
+  tests in `test_profile.py` failed before (changing the copy's allele or field, the original's alleles
+  after, the caller's dict after). Building 16,569 observations costs about 6 ms more. No call changed.
 - [x] **I8** `cli.py` is over 800 lines _(a-adapter)_  
   914 lines after the damage report moved to `output/damage_report.py`; `classify` and the download
   helpers could move out the same way.
@@ -1495,12 +1506,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   runs byte-identical, and every field of 24,000 review-c/review-g samples x 2 trees unchanged.
   Left: `inputs.warn_on_library_mismatch` still appends LIBRARY_MISMATCH to the result it is given; the
   pruning function is 85 lines, moved as it was.
-- [ ] **I11** `PhyloNode.distance_to` counts every distance through the root _(a-valid14; checked)_  
+- [x] **I11** `PhyloNode.distance_to` counts every distance through the root _(a-valid14; checked)_  
   `evehap/core/phylotree.py:125-154` walks the other node's path from the root and stops at the first
   node it shares with this one, which is always the root: siblings b and c under a, under the root, are
   4 apart instead of 2. The tests (`tests/test_core/test_phylotree.py:115-136`) use only the root's
   children, where the answer is right. Nothing in `evehap/` calls it and the validation scorer does not
   use it. Fix the walk (the deepest shared node) or delete it with I2.
+  _Progress (b-core):_ deleted with its three tests and SPEC.md entry (22df886); grep finds no caller in
+  `evehap/`, `validation/` or the test helpers. Noted under I2. No call changed.
 - [ ] **I12** Code the CLI never reaches _(a-docs26; checked by review-docs26)_  
   Pruned scoring (`core/pruning.py`: `EXCELLENT_SCORE`, `MIN_SCORED_BEFORE_STOP`, `min_score=0.15`) runs
   only with `use_pruning=True`, and `classifier.py:188` passes False. `ADAPTIVE_THRESHOLDS` and

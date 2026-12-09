@@ -5,6 +5,20 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
+  `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
+  Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.
+- Python API: a profile with unmeasured coverage and no informative sites gets `NO_CALLED_RECORDS`, and
+  one with measured coverage gets `NO_DATA`, whatever its `source_format`. The command line is unchanged:
+  only the VCF adapter leaves coverage unmeasured.
+
+### Removed
+
+- Python API: `PhyloNode.distance_to`. It counted every distance through the tree's root, so it was
+  wrong for any two nodes below another, and nothing called it.
+
 ## [1.0.0] - 2026-12-09
 
 ### Results change
