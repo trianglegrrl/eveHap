@@ -32,6 +32,8 @@ from click.testing import CliRunner, Result
 
 import evehap
 from evehap import skill_install
+from evehap.adapters.bam import DEFAULT_MIN_DEPTH
+from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.cli import main
 from evehap.output.result import QC_WARNINGS, TSV_COLUMNS
 from tests.truth.haplotype import haplotype
@@ -130,10 +132,17 @@ def check_row(label: str, param: click.Parameter, cells: list[str]) -> list[str]
     return errors + check_default(label, param, cells[2])
 
 
+#: Options Click leaves at None and the reader fills in: their rows give the reader's value
+EFFECTIVE_DEFAULTS = {
+    "min_depth": DEFAULT_MIN_DEPTH,
+    "min_major_fraction": MIN_MAJOR_ALLELE_FRACTION,
+}
+
+
 def check_default(label: str, param: click.Parameter, cell: str) -> list[str]:
     if param.required:
         return [] if "required" in cell else [f"{label}: the default cell should say 'required'"]
-    default = param.default
+    default = EFFECTIVE_DEFAULTS.get(param.name, param.default)
     flag = isinstance(param, click.Option) and param.is_flag
     if default is UNSET:
         default = False if flag else None
@@ -563,3 +572,13 @@ def test_install_skill_refuses_a_dest_under_a_file_plainly(tmp_path: Path) -> No
     assert "is not a directory" in result.stderr
     assert "Errno" not in result.stderr and "'" not in result.stderr
     assert blocker.read_text(encoding="utf-8") == "x"
+
+
+@pytest.mark.parametrize(
+    "name, wrong", [("min_depth", "2 (BAM/CRAM only)"), ("min_major_fraction", "0.8")]
+)
+def test_an_option_whose_default_is_set_later_is_checked_against_it(name: str, wrong: str) -> None:
+    """--min-depth and --min-major-fraction default to None in Click and are filled in
+    by the reader; their rows must give the reader's default."""
+    param = next(p for p in ALL["classify"].params if p.name == name)
+    assert check_default(f"classify: {name}", param, wrong) != []
