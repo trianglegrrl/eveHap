@@ -1060,10 +1060,12 @@ If you use eveHap in your research, please cite both eveHap and the foundational
 > https://doi.org/10.1093/nar/gkad284
 
 **eveHap** (this implementation):
-> Hardie A. eveHap: Universal mtDNA Haplogroup Classifier.
-> https://github.com/trianglegrrl/eveHap
+> Hardie A. eveHap: Universal mtDNA Haplogroup Classifier. Zenodo.
+> https://doi.org/10.5281/zenodo.25009977
 
-GitHub's "Cite this repository" button gives the same from `CITATION.cff`.
+That DOI covers every version and resolves to the newest; to cite 1.0.0 alone, use
+https://doi.org/10.5281/zenodo.25009978. GitHub's "Cite this repository" button gives the same from
+`CITATION.cff`.
 
 ## Acknowledgments
 

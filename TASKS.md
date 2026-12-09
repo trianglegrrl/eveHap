@@ -1089,7 +1089,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Totals 45,948 exact / 172 wrong (11 high) / 2,715 NA versus head4's 45,949 / 171: one descendant (rCRS E1a1 ->
   E1a1a, whose branch is the back mutation 14766T!) the probe counted exact is wrong under the stricter scorer.
   `pytest -m simulation` reruns it against the committed table.
-- [ ] **C5** Archive the validation record on Zenodo with a DOI _(SR, AI)_  
+- [x] **C5** Archive the validation record on Zenodo with a DOI _(SR, AI)_  
   The cited `10.5281/zenodo.18305868` is not registered. Reserve the DOI in the draft that will be
   published.
   _Decided (2026-12-07):_ archiving on Zenodo waits for the owner's go-ahead, with the push, the tag, the release and the
@@ -1097,6 +1097,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Decided (2026-12-09):_ the owner turned on Zenodo's GitHub link for trianglegrrl/eveHap, so publishing the
   v1.0.0 GitHub release archives it. CITATION.cff has an abstract and keywords for the record and the README
   no longer cites the 404 DOI (42bcabc). After the release: add the all-versions DOI to CITATION.cff and README.
+  _Progress (lead, 2026-12-09):_ done. Publishing the v1.0.0 GitHub release archived it: all versions
+  10.5281/zenodo.25009977, 1.0.0 10.5281/zenodo.25009978 (both resolve; title, author, MIT, keywords and abstract read from
+  CITATION.cff). CITATION.cff's `doi` and the README's Citation section carry the all-versions DOI.
 - [x] **C6** `.github/workflows/validation.yml` cannot validate _(SR, AI; reviewer-verified)_  
   Download step commented out, last step an unconditional `echo`, Haplogrep3 fetched without a checksum,
   workflow inputs interpolated into `run:`. Make it real or delete it.
@@ -1647,7 +1650,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   could not (865c58d); Python 3.11 the minimum, 3.10 being past end of life (ccb235c); release.yml's tests in
   parallel too (d7d423c); 90-minute test jobs, runs having taken 17 to 52 minutes (5802d98). Green on 5802d98:
   lint, pipelines, Ubuntu 3.11-3.14, macOS 3.12 and build.
-- [ ] **L7** Tag-driven release by PyPI trusted publishing _(SR)_  
+- [x] **L7** Tag-driven release by PyPI trusted publishing _(SR)_  
   Copy yallHap's `release.yml`: refuse a tag that disagrees with the version. The owner adds the publisher
   on pypi.org.
   _Progress (a-py310):_ `release.yml` forward-ported from hotfix-0.1.2 (413a32a). Its smoke test
@@ -1678,6 +1681,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   4. Tag `v1.0.0` on a commit that is on `main` (the workflow refuses any other), push the tag; approve the `pypi` deployment.
   _Progress (lead, 2026-12-09):_ step 2 done: the dry run on `main` (a22ad30) passed in 14 minutes, the wheel's
   read-only smoke test included; the publish job was skipped, as on any run by hand.
+  _Progress (lead, 2026-12-09):_ done. `v1.0.0` tagged on b007543 (the merge of PR #2); the release run passed every check,
+  the three tag checks included, and published after the owner approved the `pypi` deployment. PyPI has the wheel and
+  sdist (sha256 2afef7c4... and 7c9b2136..., the same as the run's artifact); a clean install from PyPI calls rCRS H2a2a1
+  "high". The GitHub release v1.0.0 carries both files and the CHANGELOG's 1.0.0 section.
   5. After PyPI has it: fill `packaging/bioconda/meta.yaml` (`version`, sdist `sha256`) and submit it (owner's go-ahead); once bioconda builds, pass its biocontainer as `--container`.
 - [x] **L8** CHANGELOG _(handoff)_
   _Note (a-py310):_ there is no CHANGELOG yet. Its first entry must say 1.0.0 requires Python 3.10 or
