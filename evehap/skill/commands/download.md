@@ -35,7 +35,7 @@ Internet Archive's copies of phylotree.org's, the mitoLeaf files from one mitoLe
 and the file must have the sha256 and size eveHap records for it. A file that does not is
 refused, nothing is kept, and the message names the resource and both sha256s.
 
-Writes each file into `--outdir`, with its metadata beside it, and prints a line per
+Writes each file into `--outdir`, and nothing beside it, and prints a line per
 resource (`✓` already there, `↓` downloading, `✗` failed) and how to use the files with
 `classify`. A file already present is kept unless `--force`; one that is not the pinned
 file is fetched again. An interrupted download leaves the old file, if any.

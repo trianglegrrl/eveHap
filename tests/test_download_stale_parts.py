@@ -1,6 +1,6 @@
 """Which temporary files ``evehap download`` removes as left by a killed download:
-only names it creates itself (``.<file>.<uuid hex>.part``, the metadata's
-``.<file>.meta.<uuid hex>.part``, and the single ``.<file>.part`` of older versions),
+only names it creates itself (``.<file>.<uuid hex>.part``) or older versions created (the
+metadata's ``.<file>.meta.<uuid hex>.part``, the single ``.<file>.part``),
 and only regular files. A user's ``.F.counterpart`` or ``.F.my-notes-part`` in the
 output directory was deleted. A local HTTP server only (127.0.0.1)."""
 
@@ -52,7 +52,7 @@ def test_only_stale_files_named_as_evehap_names_them_are_removed(
     result = _download(tmp_path, "rcrs")
     assert result.exit_code == 0, result.output
     left = sorted(p.name for p in tmp_path.iterdir())
-    assert left == sorted(LOOK_ALIKES + [".rCRS.fasta.meta", "rCRS.fasta"])
+    assert left == sorted(LOOK_ALIKES + ["rCRS.fasta"])
 
 
 def test_a_symlink_or_directory_with_our_name_is_left(serve, tmp_path: Path) -> None:  # noqa: F811

@@ -28,7 +28,6 @@ from evehap.core.weights import BUNDLED_TREE_WEIGHTS
 from evehap.debug import DEBUG_OPTION, DebugGroup, echo_traceback
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     DOWNLOAD_RESOURCES,
-    check_for_updates,
     download,
     get_resource_path,
     pinned_mismatch,

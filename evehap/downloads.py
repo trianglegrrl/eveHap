@@ -16,17 +16,12 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, BinaryIO, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, BinaryIO, Dict, List, NamedTuple, Optional
 
 import click
 
 from evehap.download_checks import DownloadFailed, check_body
 from evehap.download_http import Deadline, opener
-from evehap.download_metadata import (
-    InterruptedAfterSaving,
-    load_metadata,
-    record_metadata,
-)
 from evehap.exit_codes import EXIT_INTERRUPTED
 from evehap.output.result import as_typed_line
 
@@ -43,9 +38,8 @@ BYTES_PER_MB = 1024 * 1024
 #: Seconds to wait for the server before a download fails
 DOWNLOAD_TIMEOUT = 60
 
-#: Seconds to wait for a reply to the HEAD request that reads a resource's metadata,
-#: and the most that request may take in all when it is not part of a download
-#: (``--check-updates``)
+#: Seconds to wait for a reply to the HEAD request that reads a resource's size, and the
+#: most that request may take in all when it is not part of a download
 METADATA_TIMEOUT = 10
 METADATA_DEADLINE = 60
 
@@ -192,27 +186,6 @@ def get_resource_path(resource_name: str, download_dir: Optional[Path] = None) -
     base_dir = download_dir or DATA_DIR
 
     return base_dir / str(info["filename"])
-
-
-def check_for_updates(download_dir: Optional[Path] = None, quiet: bool = True) -> List[str]:
-    """Check if any installed resources have updates available.
-
-    Args:
-        download_dir: Directory where resources are stored
-        quiet: Suppress output
-
-    Returns:
-        List of resource names with updates available
-    """
-    updates = []
-    for name, info in DOWNLOAD_RESOURCES.items():
-        dest = get_resource_path(name, download_dir)
-        if dest.exists():
-            if _check_update_available(dest, info["url"]):
-                updates.append(name)
-                if not quiet:
-                    click.echo(f"Update available: {name}", err=True)
-    return updates
 
 
 def _open_url(request: Any, deadline: Deadline, timeout: float = DOWNLOAD_TIMEOUT) -> Any:
@@ -378,7 +351,7 @@ def _check_pinned(content: bytes, pin: Optional[Pin]) -> None:
 
 def _is_our_part(name: str, dest: Path) -> bool:
     """Whether ``name`` is one eveHap gives a temporary file of ``dest``: the body's
-    ``.<dest>.<uuid hex>.part``, the metadata's ``.<dest>.meta.<uuid hex>.part``, or
+    ``.<dest>.<uuid hex>.part``, or the metadata's ``.<dest>.meta.<uuid hex>.part`` and
     the single ``.<dest>.part`` of older versions (a glob also matched a
     user's ``.<dest>.counterpart``)."""
     own = rf"\.{re.escape(dest.name)}(?:\.(?:meta\.)?{UUID_HEX_PATTERN})?\.part"
@@ -422,36 +395,6 @@ def _check_declared(size: BodySize) -> None:
         raise DownloadFailed(
             f"the server announced {size.declared} bytes, more than {size.limit_text()}"
         )
-
-
-def _check_update_available(dest: Path, url: str) -> bool:
-    """Check if remote file is newer than local."""
-    return _update_available(load_metadata(dest), url)
-
-
-def _update_available(local_meta: Dict[str, Any], url: str) -> bool:
-    """Whether the file at ``url`` differs from the one ``local_meta`` describes (saved
-    metadata, read once); True if there is none."""
-    if not local_meta:
-        return True  # No metadata = needs download
-
-    remote_meta = _get_remote_metadata(url)
-    if not remote_meta:
-        return False  # Can't check = assume up to date
-
-    # Compare by ETag first
-    if local_meta.get("etag") and remote_meta.get("etag"):
-        return bool(local_meta["etag"] != remote_meta["etag"])
-
-    # Compare by Last-Modified
-    if local_meta.get("last_modified") and remote_meta.get("last_modified"):
-        return bool(local_meta["last_modified"] != remote_meta["last_modified"])
-
-    # Compare by Content-Length as fallback
-    if local_meta.get("content_length") and remote_meta.get("content_length"):
-        return bool(local_meta["content_length"] != remote_meta["content_length"])
-
-    return False
 
 
 @click.command()
@@ -544,20 +487,12 @@ def _download_all(
 ) -> List[str]:
     """Download each resource; one that fails does not stop the others. The names of
     those that failed. Ctrl-C exits EXIT_INTERRUPTED (click's "Aborted!" exited
-    1); the resource being fetched keeps the file it had (unless only its metadata was
-    still being saved: InterruptedAfterSaving), and no ``.part`` is left."""
+    1); the resource being fetched keeps the file it had, and no ``.part`` is left."""
     failed = []
     for name, info in resources.items():
         try:
             if not _download_one(name, info, download_dir / info["filename"], force):
                 failed.append(name)
-        except InterruptedAfterSaving:
-            click.echo(
-                f"\nInterrupted after downloading {name}: its new file is in place, but not "
-                "its metadata, so --check-updates will report it as needing an update",
-                err=True,
-            )
-            sys.exit(EXIT_INTERRUPTED)
         except KeyboardInterrupt:
             click.echo(
                 f"\nInterrupted while downloading {name}; its file, if it had one, was kept",
@@ -719,7 +654,7 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
     click.echo(f"   {as_typed_line(info['url'])}")
     try:
         with Deadline(DOWNLOAD_DEADLINE) as deadline:
-            size, remote_meta = _fetch(info, dest, deadline)
+            size = _fetch(info, dest, deadline)
     except urllib.error.HTTPError as e:
         # "HTTP Error 404: Not Found": the reason is the server's; it was reached
         click.echo(f"  ✗ Failed: {as_typed_line(str(e))}", err=True)
@@ -752,13 +687,11 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
         click.echo(f"  ✗ Error: {as_typed_line(_error_text(e, dest))}", err=True)
         return False
     click.echo(f"  ✓ Downloaded ({size / 1024:.1f} KB)")
-    record_metadata(name, dest, remote_meta)  # for update checking
     return True
 
 
-def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> Tuple[int, dict]:
-    """Download ``info``'s URL to ``dest`` within ``deadline``: the bytes saved and the
-    remote metadata. An error once the deadline has passed is DownloadFailed saying so:
+def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> int:
+    """Download ``info``'s URL to ``dest`` within ``deadline``: the bytes saved. An error once the deadline has passed is DownloadFailed saying so:
     it cut the connection."""
     import urllib.request
 
@@ -774,7 +707,7 @@ def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> Tuple[int, d
             limits = BodySize(declared, info["max_bytes"], dest.name)
             _check_declared(limits)
             saved = _save_body(dest, response, limits, deadline, _pin_of(info))
-            return saved, remote_meta
+            return saved
     except DOWNLOAD_ERRORS:
         _check_deadline(deadline)
         raise

@@ -198,3 +198,11 @@ def test_the_suggested_command_quotes_a_path_with_a_space(serve, tmp_path: Path)
     assert result.exit_code == 0, result.output
     tree = shlex.quote(str(outdir / "mitoleaf_tree.json"))
     assert f"--tree-type mitoleaf --tree {tree}" in result.output
+
+
+def test_a_download_leaves_only_the_file(serve, tmp_path: Path) -> None:
+    """Nothing reads a metadata file beside it: --check-updates compares sha256s."""
+    serve({"rCRS.fasta": (200, FASTA, None)})
+    result = _download(tmp_path, "rcrs")
+    assert result.exit_code == 0, result.output
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]

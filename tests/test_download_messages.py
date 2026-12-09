@@ -1,12 +1,10 @@
 """What ``evehap download`` says and leaves when it fails: a refused tree names
 its fault as ``--tree`` would; a JSON body nested too deeply is refused, not a traceback;
-two downloads of one file at once do not share a temporary file; Ctrl-C while metadata
-is saved says the new file is in place;
+two downloads of one file at once do not share a temporary file;
 errors are plain words, not Python's. A local HTTP server only (127.0.0.1)."""
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import socket
@@ -14,10 +12,8 @@ import time
 from pathlib import Path
 
 import pytest
-from click.testing import CliRunner
 
-from evehap import download_metadata, downloads
-from evehap.cli import main
+from evehap import downloads
 from evehap.download_http import Deadline
 from tests.test_download_bodies import serve  # noqa: F401  (a fixture)
 from tests.test_download_failures import FASTA, _download, _unpinned
@@ -95,45 +91,6 @@ def test_the_temporary_file_is_removed_when_the_check_fails(tmp_path: Path) -> N
     assert list(tmp_path.iterdir()) == []
 
 
-def test_ctrl_c_while_saving_the_metadata_says_the_file_was_replaced(
-    serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # noqa: F811
-) -> None:
-    """It said the old file was kept, though the new one was in place."""
-    (tmp_path / "rCRS.fasta").write_bytes(OTHER_FASTA)
-    (tmp_path / ".rCRS.fasta.meta").write_text('{"etag": "old"}')
-    serve({"rCRS.fasta": (200, FASTA, None)})
-
-    def interrupted(dest: Path, metadata: dict) -> None:
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(download_metadata, "save_metadata", interrupted)
-    args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--force"]
-    result = CliRunner().invoke(main, args)
-    assert result.exit_code == 130, result.output
-    assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA
-    assert "was kept" not in result.stderr
-    assert "Interrupted after downloading rcrs: its new file is in place" in result.stderr
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]
-
-
-def test_metadata_is_saved_whole_or_not_at_all(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A write that fails partway leaves the old metadata whole, no temporary file."""
-    dest = tmp_path / "rCRS.fasta"
-    (tmp_path / ".rCRS.fasta.meta").write_text('{"etag": "old"}')
-
-    def half_then_full(data: object, handle: io.TextIOBase, **kwargs: object) -> None:
-        handle.write('{"etag": "ne')
-        raise OSError(28, "No space left on device")
-
-    monkeypatch.setattr(download_metadata.json, "dump", half_then_full)
-    with pytest.raises(OSError):
-        download_metadata.save_metadata(dest, {"etag": "new"})
-    assert (tmp_path / ".rCRS.fasta.meta").read_text() == '{"etag": "old"}'
-    assert sorted(p.name for p in tmp_path.iterdir()) == [".rCRS.fasta.meta"]
-
-
 def _closed_port() -> int:
     """A local port nothing listens on."""
     with socket.socket() as probe:
@@ -191,7 +148,7 @@ def test_a_temporary_file_left_by_a_killed_download_is_removed(
     result = _download(tmp_path, "rcrs")
     assert result.exit_code == 0, result.output
     names = sorted(p.name for p in tmp_path.iterdir())
-    assert names == [running.name, ".rCRS.fasta.meta", "rCRS.fasta"]
+    assert names == [running.name, "rCRS.fasta"]
 
 
 def test_a_tree_nested_too_deeply_is_said_as_tree_says_it(

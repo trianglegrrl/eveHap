@@ -1,8 +1,7 @@
 """What ``evehap download`` accepts and how it ends: a size header too large
 for any resource is a failure, not a traceback; a FASTA with a UTF-8 BOM is accepted;
 a JSON body must be the resource's shape (the tree a mitoLeaf node, the motifs an
-object of text); a file in place is reported as downloaded even when its metadata
-cannot be saved; Ctrl-C exits 130, keeping the file there and leaving no ``.part``."""
+object of text); Ctrl-C exits 130, keeping the file there and leaving no ``.part``."""
 
 from __future__ import annotations
 
@@ -16,7 +15,7 @@ from typing import BinaryIO
 import pytest
 from click.testing import CliRunner
 
-from evehap import download_metadata, downloads
+from evehap import downloads
 from evehap.cli import main
 from tests.test_download_failures import FASTA, JSON, Reply, _download, _handler, _unpinned
 
@@ -105,26 +104,6 @@ def test_a_json_body_of_the_resource_s_shape_is_saved(
     result = _download(tmp_path, resource)
     assert result.exit_code == 0, result.output
     assert (tmp_path / filename).read_bytes() == body
-
-
-def _fail_metadata(dest: Path, metadata: dict) -> None:
-    raise PermissionError(13, "Permission denied")
-
-
-def test_a_file_in_place_whose_metadata_cannot_be_saved_is_downloaded(
-    serve, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    stale = tmp_path / ".rCRS.fasta.meta"
-    stale.write_text('{"etag": "old"}')
-    serve({"rCRS.fasta": (200, FASTA, None)})
-    monkeypatch.setattr(download_metadata, "save_metadata", _fail_metadata)
-    result = _download(tmp_path, "rcrs")
-    assert result.exit_code == 0, result.output
-    assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA
-    assert "Failed" not in result.output
-    assert "Downloaded" in result.output
-    assert "Permission denied" in result.stderr and "--check-updates" in result.stderr
-    assert not stale.exists()  # it described the file replaced
 
 
 def _interrupt(*args: object, **kwargs: object) -> None:

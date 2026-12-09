@@ -25,6 +25,8 @@ All notable changes to eveHap are written here. The format follows
   whether phylotree.org or mitoLeaf now serve a newer version than the pinned one (it downloads
   nothing). When they cannot be reached it says it could not check and exits 1; it said "Up to
   date" offline.
+- `evehap download` no longer writes a hidden `.<file>.meta` beside each file. Nothing reads it:
+  `--check-updates` compares sha256s.
 - Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
   `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
   Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.
@@ -34,6 +36,9 @@ All notable changes to eveHap are written here. The format follows
 
 ### Removed
 
+- Python: `evehap.downloads.check_for_updates` (also importable from `evehap.cli`). It compared
+  saved ETags, which nothing records now that every resource is pinned; use
+  `evehap download --check-updates`.
 - Python API: `PhyloNode.distance_to`. It counted every distance through the tree's root, so it was
   wrong for any two nodes below another, and nothing called it.
 
