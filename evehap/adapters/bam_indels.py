@@ -929,6 +929,7 @@ def _drop_errors(result: IndelCounts, region: Region, anchors: Iterable[int]) ->
         site = result.counts[position]
         if site[DELETION] and not _is_supported(site[DELETION], sum(site)):
             site[DELETION] = 0
+            result.reverse_counts[position][DELETION] = 0
             result.end_distances[position][DELETION] = NO_READ
     for anchor in anchors:
         votes = result.insertions[anchor]

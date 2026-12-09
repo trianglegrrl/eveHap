@@ -18,6 +18,7 @@ import pysam
 import pytest
 
 from evehap.adapters.bam import BAMAdapter, _without_damaged_minority
+from evehap.adapters.bam_indels import ReadFilters, count_indel_regions
 from evehap.core.damage import DamageFilter
 from evehap.core.library import DOUBLE_STRANDED, SINGLE_STRANDED
 from evehap.core.profile import DAMAGE_MASKED_BASES, AlleleProfile
@@ -203,3 +204,27 @@ def test_a_site_below_min_depth_after_the_drop_is_uncovered(tmp_path: Path) -> N
     filtered = adapter.extract_profile(path, damage_filter=DamageFilter())
     assert C_SITE not in filtered.observations
     assert C_SITE not in filtered.unobserved_positions
+
+
+def test_a_regions_reverse_counts_never_exceed_its_counts(tmp_path: Path) -> None:
+    """249d in 12 reads; one reverse read deletes 248-249. The deletion it alone shows (at
+    248 as the region is written) is unsupported and taken out of the region's counts
+    (``_drop_errors``), and out of its reverse-read counts too."""
+    majority = _window(_columns(_hap(deletions=[249]), False), 242, 100)
+    longer = _window(_columns(_hap(deletions=[248, 249]), False), 242, 100)
+    reads = [(majority, bool(k % 2)) for k in range(12)] + [(longer, True)]
+    path = tmp_path / "e.bam"
+    with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
+        for k, (window, reverse) in enumerate(reads):
+            _write_read(out, k, _trim(window), reverse)
+    pysam.index(str(path))
+    filters = ReadFilters(
+        is_vote=lambda read: True, min_base_quality=20, damage_filter=DamageFilter()
+    )
+    with pysam.AlignmentFile(str(path)) as bam:
+        counts = count_indel_regions(bam, "chrM", 16569, filters)
+    assert counts.regions == [(247, 250)]
+    assert counts.counts[247] == [12, 0, 0, 0, 0]  # rCRS 248
+    for position, site in counts.counts.items():
+        reverse = counts.reverse_counts[position]
+        assert all(r <= c for r, c in zip(reverse, site, strict=True)), (position, reverse)
