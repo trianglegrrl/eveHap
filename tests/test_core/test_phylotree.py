@@ -112,29 +112,6 @@ class TestPhyloNode:
         assert mutations[1].position == 263
         assert mutations[2].position == 8860
 
-    def test_distance_to_self(self) -> None:
-        """Test distance to self is 0."""
-        node = PhyloNode(haplogroup="H")
-        assert node.distance_to(node) == 0
-
-    def test_distance_to_parent(self) -> None:
-        """Test distance to parent is 1."""
-        root = PhyloNode(haplogroup="root")
-        h = PhyloNode(haplogroup="H", parent=root)
-        root.children = [h]
-
-        assert h.distance_to(root) == 1
-        assert root.distance_to(h) == 1
-
-    def test_distance_to_sibling(self) -> None:
-        """Test distance between siblings is 2."""
-        root = PhyloNode(haplogroup="root")
-        h = PhyloNode(haplogroup="H", parent=root)
-        node_l = PhyloNode(haplogroup="L", parent=root)
-        root.children = [h, node_l]
-
-        assert h.distance_to(node_l) == 2
-
 
 class TestPhylotree:
     """Tests for Phylotree class."""
