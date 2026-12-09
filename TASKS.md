@@ -1866,11 +1866,17 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Progress (b-options, 2026-12-09):_ `--reference` was used: FASTA samples are aligned to its first
   sequence, a VCF's unlisted positions are read from it (`Classifier(reference=)`), and a CRAM is decoded
   with it. Every 50th base changed gave a T2b FASTA 331 extra mutations; a 16,000-bp copy cut its
-  coverage to 0.9656. `classify` and `info` now exit 2 unless the first sequence is the rCRS (any name,
-  either case; only the first 16,569 bases are read), naming the file, the length or first differing
-  position, and saying to leave `--reference` out or give `--reference rcrs` (6354971). The README
-  (Reference sequences), help and skill say it changes no call and only names the file a CRAM is decoded
-  with. A CRAM needs no `--reference` (B15). `info --reference` with a tree file is still ignored.
+  coverage to 0.9656. A first-sequence rule (6354971) was replaced after review (16dd99a): a FASTA is
+  accepted when it holds the rCRS alone, among other sequences (the one under an mtDNA name, else the
+  only copy; found by the .fai, no chromosome read) or elongated as CircularMapper writes it (rCRS +
+  rCRS[:N], 0 < N < 16,569; H10); else exit 2, saying what was looked for. The classifier gets the
+  16,569 bp rCRS and FASTA/VCF input the bundled rCRS, so `--reference` changes no call; a CRAM is
+  decoded with the file as given. Plain gzip exits 3 and says to use bgzip. `info --reference` takes
+  `rcrs` and is refused with a tree file. The CRAM mismatch error no longer sends users to the FASTA a
+  file was written with (82e568b). Found: a CRAM written against a whole-genome FASTA whose chrM reads
+  share a multi-reference slice with chr1's (pysam, `multi_seq_per_slice=1`) decodes both with that
+  FASTA and, without `--reference`, with the bundled rCRS alone (tested). Not done: a CircularMapper
+  BAM/CRAM's 17,069-bp contig is still refused by `check_rcrs_contig` (H10's remainder).
 - [ ] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
 - [ ] **M8** Withdrawn-data guard _(popmix O6)_  
