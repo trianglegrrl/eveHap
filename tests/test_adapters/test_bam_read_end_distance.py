@@ -58,14 +58,16 @@ def test_the_distance_is_the_nearest_read_end_among_reads_showing_the_called_bas
     path = _write(tmp_path / "s.bam", reads)
     adapter = BAMAdapter(min_major_fraction=0.6)
     obs = adapter.extract_profile(str(path), damage_filter=DamageFilter()).get_observation(SITE)
-    assert obs is not None and obs.major_allele == other
+    assert obs is not None
+    assert obs.major_allele == other
     assert obs.read_end_distance == 8
 
 
 def test_without_the_read_loop_no_distance_is_recorded(tmp_path):
     path = _write(tmp_path / "s.bam", [(SITE - 1 - 12, "A")])
     obs = BAMAdapter().extract_profile(str(path)).get_observation(SITE)
-    assert obs is not None and obs.read_end_distance is None
+    assert obs is not None
+    assert obs.read_end_distance is None
 
 
 def test_soft_clipped_bases_count_towards_the_distance(tmp_path):
@@ -93,7 +95,8 @@ def test_soft_clipped_bases_count_towards_the_distance(tmp_path):
     pysam.index(str(path))
     profile = BAMAdapter().extract_profile(str(path), damage_filter=DamageFilter())
     obs = profile.get_observation(SITE)
-    assert obs is not None and obs.major_allele == "A"
+    assert obs is not None
+    assert obs.major_allele == "A"
     assert obs.read_end_distance == 12
 
 
@@ -103,5 +106,7 @@ def test_err1341839_4104a_is_in_its_read_interior():
     43 from its right (86 bases; a second read, at Q13, is dropped)."""
     profile = BAMAdapter().extract_profile(str(FIXTURE), damage_filter=DamageFilter())
     obs = profile.get_observation(4104)
-    assert obs is not None and (obs.major_allele, obs.depth) == ("A", 1)
+    assert obs is not None
+    assert obs.major_allele == "A"
+    assert obs.depth == 1
     assert obs.read_end_distance == 42

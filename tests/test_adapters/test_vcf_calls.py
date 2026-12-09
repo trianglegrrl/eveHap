@@ -41,7 +41,8 @@ def test_minor_alt_allele_is_a_reference_call(tmp_path):
 def test_majority_alt_allele_is_called_with_its_fraction(tmp_path):
     profile = _one(tmp_path, "0/1:30,970")
     obs = profile.get_observation(POS)
-    assert obs is not None and obs.major_allele == ALT
+    assert obs is not None
+    assert obs.major_allele == ALT
     assert obs.alleles[ALT] == pytest.approx(0.97)
 
 
@@ -132,7 +133,8 @@ def test_format_af_of_a_known_caller_is_used_when_ad_is_absent(tmp_path, af, cal
     profile = VCFAdapter(str(REFERENCE)).extract_profile(str(path))
     assert profile.get_allele(POS) == called
     assert (POS in profile.heteroplasmic_sites) is heteroplasmic
-    assert POS not in profile.unobserved_positions or heteroplasmic
+    # A mixed site is not a call, so it is unobserved; a called or absent site is not
+    assert (POS in profile.unobserved_positions) is heteroplasmic
 
 
 @pytest.mark.parametrize("af", ["0.97", "0.03", "0.4"])
@@ -222,14 +224,16 @@ def test_mnp_with_depths_calls_each_differing_base(tmp_path):
     # rCRS 73-74 is AT
     record = VcfRecord(POS, "AT", "GC", ("1:10,990",), format="GT:AD")
     profile = _profile(tmp_path, [record])
-    assert (profile.get_allele(73), profile.get_allele(74)) == ("G", "C")
+    assert profile.get_allele(73) == "G"
+    assert profile.get_allele(74) == "C"
 
 
 def test_deletion_with_depths_is_called(tmp_path):
     # rCRS 72-74 is TAT: delete 73-74
     record = VcfRecord(72, "TAT", "T", ("1:5,995",), format="GT:AD")
     profile = _profile(tmp_path, [record])
-    assert (profile.get_allele(73), profile.get_allele(74)) == ("-", "-")
+    assert profile.get_allele(73) == "-"
+    assert profile.get_allele(74) == "-"
 
 
 def test_insertion_with_depths_is_called(tmp_path):
@@ -326,7 +330,8 @@ def test_reference_call_at_an_alt_that_also_inserts_does_not_refuse_the_shorter_
         VcfRecord(16183, "ACCCCCT", "CCCCCCC", ("1",)),
     ]
     profile = _profile(tmp_path, records)
-    assert profile.get_allele(16183) == "C" and profile.get_allele(16189) == "C"
+    assert profile.get_allele(16183) == "C"
+    assert profile.get_allele(16189) == "C"
     assert profile.metadata["vcf_conflicting_positions"] == 0
 
 

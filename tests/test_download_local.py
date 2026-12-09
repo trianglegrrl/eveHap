@@ -91,7 +91,7 @@ def test_a_size_header_missing_or_not_a_number_still_downloads(
 ) -> None:
     serve(_handler(_head_with(head_length), BODY, str(len(BODY))))
     result = _download(tmp_path)
-    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert result.exception is None
     assert result.exit_code == 0
     assert (tmp_path / "rCRS.fasta").read_bytes() == BODY
     assert "Size:" not in result.output

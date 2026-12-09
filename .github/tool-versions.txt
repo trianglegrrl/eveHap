@@ -8,5 +8,6 @@ black==26.10.1
 mypy==2.4.1
 build==1.6.1
 twine==7.0.0
+pytest==9.2.0
 snakemake==9.27.2
 snakemake-executor-plugin-slurm==2.8.0

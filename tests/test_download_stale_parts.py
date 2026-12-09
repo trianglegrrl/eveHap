@@ -67,5 +67,6 @@ def test_a_symlink_or_directory_with_our_name_is_left(serve, tmp_path: Path) -> 
     serve({"rCRS.fasta": (200, FASTA, None)})
     result = _download(tmp_path, "rcrs")
     assert result.exit_code == 0, result.output
-    assert link.is_symlink() and folder.is_dir()
+    assert link.is_symlink()
+    assert folder.is_dir()
     assert target.read_bytes() == b"keep me"

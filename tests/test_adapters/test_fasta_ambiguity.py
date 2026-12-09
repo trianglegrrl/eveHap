@@ -49,7 +49,8 @@ def test_an_ambiguity_code_is_a_mixed_site_not_a_call(code: str, aligned: bool) 
     assert profile.called_allele(SITE, REF) is None
     site = profile.heteroplasmic_sites[SITE]
     assert set(site.alleles) == set(IUPAC_CODES[code])
-    assert SITE - 1 in profile.observations and SITE + 1 in profile.observations
+    assert SITE - 1 in profile.observations
+    assert SITE + 1 in profile.observations
 
 
 def _classify(tmp_path: Path, edits: dict[int, str]) -> dict:
@@ -67,7 +68,8 @@ def test_codes_holding_a_sibling_s_bases_do_not_call_the_sibling(tmp_path: Path)
     row = _classify(tmp_path, {482: "Y", 3394: "Y"})
     assert row["haplogroup"] == "J1c2"
     assert row["extra_mutations"] == []
-    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"]
+    assert "HETEROPLASMY" not in row["warnings"]
 
 
 @pytest.mark.parametrize("code", ["R", "K", "S"])
@@ -170,7 +172,8 @@ def test_a_code_beside_a_deletion_in_a_repeat_is_reported(tmp_path: Path) -> Non
     base, the R was 8501A, a reference call, and not reported; always crossing read 8502d
     with 8502G missing."""
     sequence = haplotype("rcrs", "M2a2").sequence()
-    assert REF[8500:8502] == "AA" and sequence[8501] == "G"
+    assert REF[8500:8502] == "AA"
+    assert sequence[8501] == "G"
     edited = sequence[:8500] + "R" + sequence[8502:]
     assert _deleted_and_mixed(_profile(edited))[1] == [8501]
     fasta = write_fasta(tmp_path / "s.fasta", [("s", edited)])
@@ -180,4 +183,5 @@ def test_a_code_beside_a_deletion_in_a_repeat_is_reported(tmp_path: Path) -> Non
     assert row["haplogroup"] == "M2a2"
     assert "8502G" not in row["missing_mutations"]
     assert "8502d" not in row["extra_mutations"]
-    assert "AMBIGUOUS_BASE" in row["warnings"] and "HETEROPLASMY" not in row["warnings"]
+    assert "AMBIGUOUS_BASE" in row["warnings"]
+    assert "HETEROPLASMY" not in row["warnings"]

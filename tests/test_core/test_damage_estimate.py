@@ -63,7 +63,8 @@ def test_true_variants_are_background_not_damage(bams: dict) -> None:
     """The interior rate (true C>T differences from rCRS) is subtracted."""
     stats = DamageFilter().estimate_damage(bams["clean_far"])
     assert stats.ct_interior.changed > 100  # true C>T differences seen in every read
-    assert stats.ct_5prime_rate < 0.01 and stats.ga_3prime_rate < 0.01
+    assert stats.ct_5prime_rate < 0.01
+    assert stats.ga_3prime_rate < 0.01
     assert stats.verdict == VERDICT_NO_DAMAGE
 
 
@@ -131,13 +132,15 @@ class TestShouldFilter:
 
     def test_t_at_left_end(self) -> None:
         f = DamageFilter(end_positions=3)
-        assert f.should_filter("T", 0, 50) and f.should_filter("T", 2, 50)
+        assert f.should_filter("T", 0, 50)
+        assert f.should_filter("T", 2, 50)
         assert not f.should_filter("T", 3, 50)
         assert not f.should_filter("T", 49, 50)
 
     def test_a_at_right_end(self) -> None:
         f = DamageFilter(end_positions=3)
-        assert f.should_filter("A", 49, 50) and f.should_filter("A", 47, 50)
+        assert f.should_filter("A", 49, 50)
+        assert f.should_filter("A", 47, 50)
         assert not f.should_filter("A", 46, 50)
         assert not f.should_filter("A", 0, 50)
 

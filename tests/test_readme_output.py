@@ -42,7 +42,8 @@ def test_every_column_after_error_is_in_the_field_table() -> None:
 
 def test_the_json_example_is_a_list_of_rows_with_every_key() -> None:
     rows = json.loads(_first_block(_section("JSON"), "json"))
-    assert isinstance(rows, list) and len(rows) == 1
+    assert isinstance(rows, list)
+    assert len(rows) == 1
     assert list(rows[0]) == list(HaplogroupResult().to_dict())
     assert list(rows[0]["provenance"]) == list(PROVENANCE_COLUMNS)
 

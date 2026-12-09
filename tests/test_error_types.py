@@ -29,7 +29,8 @@ def _bug(*args: object, **kwargs: object) -> None:
 def test_input_errors_are_value_errors_eveHap_raised() -> None:
     error = no_mtdna_contig("s.bam", ["chr1"])
     assert isinstance(error, InputError)
-    assert isinstance(error, EveHapError) and isinstance(error, ValueError)
+    assert isinstance(error, EveHapError)
+    assert isinstance(error, ValueError)
     with pytest.raises(InputError, match="samtools") as refused:
         get_adapter("sam")
     assert str(refused.value) == SAM_REFUSAL

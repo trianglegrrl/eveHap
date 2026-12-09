@@ -123,7 +123,8 @@ def test_a_file_in_place_whose_metadata_cannot_be_saved_is_downloaded(
     assert (tmp_path / "rCRS.fasta").read_bytes() == FASTA
     assert "Failed" not in result.output
     assert "Downloaded" in result.output
-    assert "Permission denied" in result.stderr and "--check-updates" in result.stderr
+    assert "Permission denied" in result.stderr
+    assert "--check-updates" in result.stderr
     assert not stale.exists()  # it described the file replaced
 
 
@@ -145,7 +146,8 @@ def test_ctrl_c_exits_130_keeping_the_file_and_leaving_no_part(
     args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--force"]
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 130, result.output
-    assert "Interrupted" in result.stderr and "rcrs" in result.stderr
+    assert "Interrupted" in result.stderr
+    assert "rcrs" in result.stderr
     assert (tmp_path / "rCRS.fasta").read_bytes() == old
     assert sorted(p.name for p in tmp_path.iterdir()) == ["rCRS.fasta"]
 

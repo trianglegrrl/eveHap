@@ -107,7 +107,7 @@ def test_metadata_that_cannot_be_read_is_treated_as_missing(
     (tmp_path / ".rCRS.fasta.meta").write_text(meta)
     args = ["download", "--outdir", str(tmp_path), "--resource", "rcrs", "--check-updates"]
     result = CliRunner().invoke(main, args)
-    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert result.exception is None
     assert result.exit_code == 0, result.output
     assert "↑ rcrs: Update available" in result.stdout
     assert f"rcrs: its saved metadata cannot be read ({reason}); taken as missing" in (
@@ -170,7 +170,8 @@ def test_a_server_that_cannot_be_reached_is_said_in_plain_words(
     result = _download(tmp_path, "rcrs")
     assert result.exit_code == 1, result.output
     assert "✗ Failed: cannot reach the server: Connection refused" in result.stderr
-    assert "<urlopen error" not in result.stderr and "[Errno" not in result.stderr
+    assert "<urlopen error" not in result.stderr
+    assert "[Errno" not in result.stderr
 
 
 def test_a_directory_that_cannot_be_written_is_said_in_plain_words(
@@ -188,7 +189,8 @@ def test_a_directory_that_cannot_be_written_is_said_in_plain_words(
     assert f"✗ Error: {outdir / 'rCRS.fasta'} cannot be written: Permission denied" in (
         result.stderr
     )
-    assert "[Errno" not in result.stderr and ".part" not in result.stderr
+    assert "[Errno" not in result.stderr
+    assert ".part" not in result.stderr
 
 
 def test_a_temporary_file_left_by_a_killed_download_is_removed(

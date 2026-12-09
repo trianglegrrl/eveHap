@@ -251,7 +251,7 @@ def test_info_on_an_xml_that_is_not_a_tree_says_so_in_one_line(tmp_path: Path, c
     tree.write_text(NOT_TREES[case], encoding="utf-8")
     result = CliRunner().invoke(main, ["info", str(tree)])
     assert result.exit_code == 1, result.output
-    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert isinstance(result.exception, SystemExit)  # an exit, not a raised error
     lines = result.stderr.strip().splitlines()
     assert len(lines) == 1, result.stderr
     assert lines[0].startswith(f"Error reading file: {tmp_path}/bad\\u202e{case}.xml: ")
@@ -279,7 +279,7 @@ def test_the_same_xml_is_refused_by_classify_tree_and_damage(
     assert len(classify.stderr.strip().splitlines()) == 1, classify.stderr
     damage = CliRunner().invoke(main, ["damage", str(tree)])
     assert damage.exit_code == 1, damage.output
-    assert damage.exception is None or isinstance(damage.exception, SystemExit)
+    assert isinstance(damage.exception, SystemExit)  # an exit, not a raised error
 
 
 def _flat_tree(nodes: int) -> bytes:

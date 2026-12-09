@@ -44,8 +44,11 @@ def test_a_record_over_the_bound_is_refused_without_its_bases(
     path = _write(tmp_path / "s.fasta", [("big", "ACGT" * 1_000), ("small", "ACGT" * 10)])
     big, small = list(_records(path))
     assert big.sequence == ""
-    assert big.error is not None and "1,000" in big.error and "bases" in big.error
-    assert (small.sequence, small.error) == ("ACGT" * 10, None)
+    assert big.error is not None
+    assert "1,000" in big.error
+    assert "bases" in big.error
+    assert small.sequence == "ACGT" * 10
+    assert small.error is None
 
 
 def test_classify_reports_the_long_record_and_reads_the_others(
@@ -57,7 +60,8 @@ def test_classify_reports_the_long_record_and_reads_the_others(
     assert result.exit_code == 1
     rows = [line.split("\t") for line in result.stdout.splitlines()[1:]]
     assert [row[1] for row in rows] == ["chr1", "rcrs"]
-    assert "20,000" in result.stderr and "H2a2a1" in result.stdout
+    assert "20,000" in result.stderr
+    assert "H2a2a1" in result.stdout
 
 
 # Review of B5: a record on one unwrapped line was still read whole (``for raw in
@@ -83,8 +87,12 @@ def test_a_single_20_mb_line_is_refused_without_reading_it_whole(tmp_path: Path)
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
-    assert big.sequence == "" and big.error is not None and "10,000,000" in big.error
-    assert (small.id, small.sequence, small.error) == ("rcrs", rcrs_sequence(), None)
+    assert big.sequence == ""
+    assert big.error is not None
+    assert "10,000,000" in big.error
+    assert small.id == "rcrs"
+    assert small.sequence == rcrs_sequence()
+    assert small.error is None
     assert peak < PEAK_BYTES, f"peak {peak:,} bytes"
 
 

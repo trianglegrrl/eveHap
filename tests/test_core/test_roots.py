@@ -25,24 +25,24 @@ def test_rsrs_root_differs_from_rcrs_at_the_known_positions():
     assert len(root) == len(rcrs)
     differences = {i + 1: b for i, (a, b) in enumerate(zip(rcrs, root, strict=True)) if a != b}
     assert len(differences) == RSRS_RCRS_DIFFERENCES
-    assert (differences[73], differences[263], differences[825], differences[16311]) == (
-        "G",
-        "G",
-        "A",
-        "C",
-    )
+    assert differences[73] == "G"
+    assert differences[263] == "G"
+    assert differences[825] == "A"
+    assert differences[16311] == "C"
 
 
 def test_rsrs_tree_replays_to_rcrs_at_h2a2a1():
     """The derived root is consistent with the RSRS tree: its rCRS node expects nothing."""
     tree = Phylotree.load(str(RSRS_TREE))
-    assert tree.polarity is not None and tree.polarity.root == rsrs_root_sequence()
+    assert tree.polarity is not None
+    assert tree.polarity.root == rsrs_root_sequence()
     assert tree.expected_mutations(tree.nodes["H2a2a1"]) == ()
 
 
 def test_rcrs_tree_is_rooted_at_rcrs():
     tree = Phylotree.load(str(RCRS_TREE))
-    assert tree.polarity is not None and tree.polarity.root_differences == ()
+    assert tree.polarity is not None
+    assert tree.polarity.root_differences == ()
     assert tree.expected_mutations(tree.nodes["H2a2a1"]) == ()
 
 
@@ -72,7 +72,8 @@ def test_tree_without_h2a2a1_gets_its_root_from_evidence_and_a_warning(tmp_path)
     """73G, 146C, ... restate RSRS's states: redundant from RSRS, so the root is rCRS."""
     with pytest.warns(UserWarning, match="cannot be verified"):
         tree = Phylotree.load(_custom_tree(tmp_path, "Custom"))
-    assert tree.polarity is not None and tree.polarity.root == rcrs_sequence()
+    assert tree.polarity is not None
+    assert tree.polarity.root == rcrs_sequence()
 
 
 def test_wrong_h2a2a1_fails_whatever_the_top_name(tmp_path):
@@ -121,7 +122,8 @@ def test_renamed_top_node_keeps_the_root(tmp_path, tree_file, top):
     renamed.write_text(source.replace(f'name="{top}"', 'name="Top"', 1))
     tree = Phylotree.load(str(renamed))
     expected_root = rsrs_root_sequence() if top == "mtMRCA" else rcrs_sequence()
-    assert tree.polarity is not None and tree.polarity.root == expected_root
+    assert tree.polarity is not None
+    assert tree.polarity.root == expected_root
 
 
 def test_tree_that_fits_neither_root_fails_the_load(tmp_path):

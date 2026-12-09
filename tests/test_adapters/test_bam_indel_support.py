@@ -206,7 +206,8 @@ def rcrs_base(position: int) -> str:
     ],
 )
 def test_no_region_is_wider_than_the_caps(regions: list, read: list, too_wide: list) -> None:
-    assert (MAX_REGION_WIDTH, JOINED_REGION_WIDTH) == (30, 60)
+    assert MAX_REGION_WIDTH == 30
+    assert JOINED_REGION_WIDTH == 60
     assert _merged(regions) == (read, too_wide)
 
 

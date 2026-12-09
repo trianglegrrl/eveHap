@@ -91,7 +91,8 @@ def test_own_branch_evidence_is_the_node_branch_alone(tree_type):
         KulczynskiScorer(tree).expected_states,
         lambda pos, key: (shown[pos] == key) if pos in shown else None,
     )
-    assert (evidence.support, evidence.conflict) == (1, 0)
+    assert evidence.support == 1
+    assert evidence.conflict == 0
 
 
 @pytest.mark.parametrize(

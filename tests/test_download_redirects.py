@@ -105,7 +105,8 @@ def test_an_https_url_is_not_redirected_to_http() -> None:
 
 def test_an_https_url_is_redirected_to_https() -> None:
     followed = _redirect("https://example.org/a", "https://example.org/b")
-    assert followed is not None and followed.full_url == "https://example.org/b"
+    assert followed is not None
+    assert followed.full_url == "https://example.org/b"
 
 
 def test_a_redirect_to_another_host_is_refused(redirect_to, tmp_path: Path) -> None:
@@ -127,7 +128,8 @@ def test_an_https_url_is_not_redirected_to_another_host(location: str) -> None:
 
 def test_a_redirect_to_the_same_host_in_another_case_is_followed() -> None:
     followed = _redirect("https://example.org/a", "https://EXAMPLE.org:443/b")
-    assert followed is not None and followed.full_url == "https://EXAMPLE.org:443/b"
+    assert followed is not None
+    assert followed.full_url == "https://EXAMPLE.org:443/b"
 
 
 @pytest.mark.parametrize(

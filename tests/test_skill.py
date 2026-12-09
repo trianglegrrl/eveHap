@@ -598,7 +598,8 @@ def test_install_skill_refuses_a_dest_under_a_file_plainly(tmp_path: Path) -> No
     result = install(tmp_path, "--dest", str(blocker / "evehap"))
     assert result.exit_code == 1
     assert "is not a directory" in result.stderr
-    assert "Errno" not in result.stderr and "'" not in result.stderr
+    assert "Errno" not in result.stderr
+    assert "'" not in result.stderr
     assert blocker.read_text(encoding="utf-8") == "x"
 
 

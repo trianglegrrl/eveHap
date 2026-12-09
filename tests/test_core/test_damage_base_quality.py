@@ -58,7 +58,8 @@ def test_the_estimate_skips_bases_below_the_adapter_s_quality(tmp_path):
     bam = _write(tmp_path / "lowq.bam")
     stats = DamageFilter().estimate_damage(bam)
     first, last = stats.ct_by_position[0], stats.ga_by_position[0]
-    assert (first.changed, last.changed) == (0, 0)
+    assert first.changed == 0
+    assert last.changed == 0
     assert first.total == last.total == CLEAN_READS
 
 
