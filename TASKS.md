@@ -1375,10 +1375,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
+- [x] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-options, 2026-12-09):_ `--top-n N` lists N alternatives in a JSON row, the best-scoring
+  nodes other than the call (`Classifier(top_n=...)`, c61db3a); the default is 4, the old fixed list, so
+  output without it is unchanged. TSV and text list no alternatives, so `--top-n` with them exits 2 and
+  says to add `--output-format json`. `min_depth` was already `--min-depth`. `rsid_only` no longer
+  existed. `fill_reference` (and the HSD adapter's reference path, read only for it) is deleted (90bb517):
+  it read every position as observed whatever the range. `min_base_quality`, `min_mapping_quality`,
+  `filter_read_ends` and `read_end_length` stay as deliberate Python knobs, documented in
+  `python-api.md` with every other adapter keyword; a test fails when one is missing (5c5ce78).
 - [x] **H6** Single-stranded library option for damage _(PG)_  
   _Progress (a-damage2):_ done (1827c87): `--library-type double-stranded|single-stranded` on `damage`
   and on `classify` (with `--damage-filter` only, else exit 2; BAM/CRAM only). Single-stranded: C>T
@@ -1518,11 +1526,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   use it. Fix the walk (the deepest shared node) or delete it with I2.
   _Progress (b-core):_ deleted with its three tests and SPEC.md entry (22df886); grep finds no caller in
   `evehap/`, `validation/` or the test helpers. Noted under I2. No call changed.
-- [ ] **I12** Code the CLI never reaches _(a-docs26; checked by review-docs26)_  
+- [x] **I12** Code the CLI never reaches _(a-docs26; checked by review-docs26)_  
   Pruned scoring (`core/pruning.py`: `EXCELLENT_SCORE`, `MIN_SCORED_BEFORE_STOP`, `min_score=0.15`) runs
   only with `use_pruning=True`, and `classifier.py:188` passes False. `ADAPTIVE_THRESHOLDS` and
   `ESTIMATE_QUALITY` in `adapters/bam.py` run only with `BAMAdapter(adaptive_quality=True)`, which nothing
   sets. `tests/test_readme_thresholds.py` exempts them. Delete them, or wire and document them.
+  _Progress (b-options, 2026-12-09):_ both deleted, with their exemptions: `core/pruning.py`,
+  `score_with_pruning` and `score_all(use_pruning=)` (ea4bb6f); `BAMAdapter(adaptive_quality=)`,
+  `ADAPTIVE_THRESHOLDS`, `ESTIMATE_QUALITY` (f710a06). No caller existed outside their own tests.
 - [ ] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
   `adapters/fasta.py` `_get_aligner` writes 2/-1/-10/-0.5 inline, not the constants in
   `region_alleles.py`; the README's Thresholds gives one set for both. Use the constants.
@@ -1852,6 +1863,14 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Note (m2-readme, 2026-12-09):_ `--reference` accepts a FASTA that is not rCRS without complaint (classifying
   `rCRS.fasta` with an altered reference still gave H2a2a1), while the README says input is always read against
   rCRS. Find what `--reference` is used for, and refuse a reference that is not rCRS or say what it changes.
+  _Progress (b-options, 2026-12-09):_ `--reference` was used: FASTA samples are aligned to its first
+  sequence, a VCF's unlisted positions are read from it (`Classifier(reference=)`), and a CRAM is decoded
+  with it. Every 50th base changed gave a T2b FASTA 331 extra mutations; a 16,000-bp copy cut its
+  coverage to 0.9656. `classify` and `info` now exit 2 unless the first sequence is the rCRS (any name,
+  either case; only the first 16,569 bases are read), naming the file, the length or first differing
+  position, and saying to leave `--reference` out or give `--reference rcrs` (6354971). The README
+  (Reference sequences), help and skill say it changes no call and only names the file a CRAM is decoded
+  with. A CRAM needs no `--reference` (B15). `info --reference` with a tree file is still ignored.
 - [ ] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
 - [ ] **M8** Withdrawn-data guard _(popmix O6)_  
