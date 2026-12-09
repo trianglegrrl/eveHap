@@ -2130,7 +2130,8 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   rsrs 70 of 129 (the set is weighted towards disagreements). Each of the 78 disagreements is listed
   in `explained.tsv` with its eveHap call and a DEVIATIONS.md entry (rcrs: D1 18, D7 1; rsrs: D5 43,
   D1 10, D6 6); a new or changed disagreement fails, and so does a listed one that now agrees. The
-  six D6 rows are attributed from Haplogrep 3's extended report, not shown by a rerun as D5's are.
+  six D6 rows (five not backed off; HG01515 backs off from another best-scoring node) are
+  attributed from Haplogrep 3's extended report, not shown by a rerun as D5's are.
   The two classifying tests take about 30 s each and are marked `slow`; record them in
   `tests/durations.json` at the next refresh on a GitHub-sized runner. Every eveHap call on the
   2,534 records, both trees, is unchanged from C3's b9cabb9 at 59bfd1f (VM run).

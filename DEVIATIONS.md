@@ -159,9 +159,12 @@ score. In Haplogrep 3, a node state equal to the RSRS weighs nothing instead.
 **Why.** One reference for every input format and both trees (the adapters, the back-off and the
 evidence counts all work in rCRS coordinates and states).
 
-**Effect.** It moves near ties. Golden set: 6 rsrs rows in which eveHap calls an ancestor of
-Haplogrep 3's call without backing off. For 4 of them, Haplogrep 3 scores eveHap's call within
-0.003 of its own, and calls it on the rcrs tree. This attribution comes from Haplogrep 3's
+**Effect.** It moves near ties. Golden set: 6 rsrs rows, in all of which eveHap calls an
+ancestor of Haplogrep 3's call. In 5, eveHap does not back off: its best-scoring node is the
+call. For 4 of those, Haplogrep 3 scores eveHap's call within 0.003 of its own, and calls it on
+the rcrs tree. In the sixth (HG01515), eveHap's best-scoring node is another one
+(`H2+152C! 16311T!`, 0.766 against 0.759 for Haplogrep 3's `H1+16189!`), and the call backs off
+from there to `H` (D1). This attribution comes from Haplogrep 3's
 extended report. No rerun was made to confirm it, as there was for D5.
 
 **Pinned by.**
