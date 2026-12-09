@@ -1,0 +1,180 @@
+"""Facts the agent skill (TASKS.md M1) states about inputs are what the code does.
+
+classify.md's "Input formats" table lists the extensions each format is read from: a
+file of that format under each listed extension must be read. An extension the table's
+notes call refused must be refused.
+"""
+
+from __future__ import annotations
+
+import gzip
+import re
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+
+import pysam
+import pytest
+
+from evehap.errors import InputError
+from evehap.formats import GZIPPED_FASTA_SUFFIXES, detect_format
+from evehap.inputs import get_adapter
+from tests.truth.haplotype import haplotype
+from tests.truth.writers import haplotype_records, write_vcf
+
+ROOT = Path(__file__).resolve().parent.parent
+CLASSIFY = ROOT / "evehap" / "skill" / "commands" / "classify.md"
+FIXTURES = ROOT / "tests" / "fixtures"
+RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
+BAM = FIXTURES / "ERR1341839.chrM.bam"
+
+
+def format_rows() -> dict[str, list[str]]:
+    """Format name -> the cells of its row in classify.md's "Input formats" table."""
+    text = CLASSIFY.read_text(encoding="utf-8")
+    table = text.split("## Input formats\n", 1)[1].split("\n## ", 1)[0]
+    rows = {}
+    for line in table.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.startswith("|") and cells[0] not in ("Format",) and not cells[0].startswith("-"):
+            rows[cells[0]] = cells
+    return rows
+
+
+def listed(cell: str) -> list[str]:
+    return re.findall(r"`(\.[^`]+)`", cell)
+
+
+def refused(notes: str) -> list[str]:
+    """Extensions named in a sentence of ``notes`` that says they are refused."""
+    sentences = [s for s in re.split(r"(?<=\.)\s", notes) if "refused" in s]
+    return [ext for s in sentences for ext in listed(s)]
+
+
+# ---------------------------------------------------------------- a file per extension
+
+
+def _bam(path: Path) -> None:
+    shutil.copy(BAM, path)
+    pysam.index(str(path))
+
+
+def _cram(path: Path) -> None:
+    with pysam.AlignmentFile(str(BAM)) as bam:
+        with pysam.AlignmentFile(
+            str(path), "wc", template=bam, reference_filename=str(RCRS)
+        ) as out:
+            for read in bam:
+                out.write(read)
+    pysam.index(str(path))
+
+
+def _vcf_gz(path: Path) -> None:
+    written = write_vcf(
+        path.parent / "made.vcf.gz", ["S1"], haplotype_records(haplotype("rcrs", "H1"))
+    )
+    shutil.copy(written, path)
+
+
+def _vcf(path: Path) -> None:
+    _vcf_gz(path.parent / "made-for-text.vcf.gz")
+    with gzip.open(path.parent / "made-for-text.vcf.gz", "rt") as text:
+        path.write_text(text.read())
+
+
+def _bcf(path: Path) -> None:
+    _vcf_gz(path.parent / "made-for-bcf.vcf.gz")
+    with pysam.VariantFile(str(path.parent / "made-for-bcf.vcf.gz")) as vcf:
+        with pysam.VariantFile(str(path), "wb", header=vcf.header) as out:
+            for record in vcf:
+                out.write(record)
+
+
+def _fasta(path: Path) -> None:
+    shutil.copy(RCRS, path)
+
+
+def _gzipped_fasta(path: Path) -> None:
+    path.write_bytes(gzip.compress(RCRS.read_bytes()))
+
+
+def _hsd(path: Path) -> None:
+    shutil.copy(FIXTURES / "synthetic_samples.hsd", path)
+
+
+def _array(path: Path) -> None:
+    text = (FIXTURES / "arrays" / "yoruba_23andme.txt").read_text()
+    path.write_text(text.replace("\t", ",") if path.suffix == ".csv" else text)
+
+
+MAKERS: dict[str, Callable[[Path], None]] = {
+    ".bam": _bam,
+    ".cram": _cram,
+    ".vcf": _vcf,
+    ".vcf.gz": _vcf_gz,
+    ".vcf.bgz": _vcf_gz,
+    ".bcf": _bcf,
+    ".hsd": _hsd,
+    ".txt": _array,
+    ".csv": _array,
+}
+
+
+def make(extension: str, directory: Path) -> Path:
+    path = directory / f"sample{extension}"
+    if extension in MAKERS:
+        MAKERS[extension](path)
+    elif extension.endswith(".gz"):
+        _gzipped_fasta(path)
+    else:
+        _fasta(path)
+    return path
+
+
+def first_sample_error(path: Path) -> str | None:
+    """Why the first sample of ``path`` cannot be read, or None when it is read."""
+    fmt = detect_format(str(path))
+    if fmt not in ("bam", "vcf", "fasta", "hsd", "microarray"):
+        return f"detected as {fmt}"
+    try:
+        sample = next(iter(get_adapter(fmt).extract_profiles(str(path))))
+    except (InputError, ValueError, OSError) as e:
+        return str(e)
+    return sample.error
+
+
+EXPECTED_FORMAT = {
+    "BAM, CRAM": "bam",
+    "VCF": "vcf",
+    "FASTA": "fasta",
+    "HSD": "hsd",
+    "Microarray": "microarray",
+}
+
+READ = [(name, ext) for name, cells in format_rows().items() for ext in listed(cells[1])]
+REFUSED = [(name, ext) for name, cells in format_rows().items() for ext in refused(cells[2])]
+
+
+def test_the_table_has_a_row_for_each_format() -> None:
+    assert sorted(format_rows()) == sorted(EXPECTED_FORMAT)
+
+
+@pytest.mark.parametrize("name, extension", READ, ids=[e for _, e in READ])
+def test_a_listed_extension_is_read(name: str, extension: str, tmp_path: Path) -> None:
+    path = make(extension, tmp_path)
+    assert detect_format(str(path)) == EXPECTED_FORMAT[name]
+    assert first_sample_error(path) is None
+
+
+@pytest.mark.parametrize("name, extension", REFUSED, ids=[e for _, e in REFUSED])
+def test_an_extension_said_to_be_refused_is_refused(
+    name: str, extension: str, tmp_path: Path
+) -> None:
+    assert first_sample_error(make(extension, tmp_path)) is not None
+
+
+def test_fasta_names_every_gzipped_suffix_it_does_not_list() -> None:
+    """Each FASTA suffix gzipped is either listed as read or named as refused."""
+    cells = format_rows()["FASTA"]
+    named = set(listed(cells[1])) | set(refused(cells[2]))
+    assert sorted(set(GZIPPED_FASTA_SUFFIXES) - named) == []

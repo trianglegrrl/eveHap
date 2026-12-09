@@ -39,7 +39,7 @@ any other name. `--format` overrides it.
 |--------|------------|-------|
 | BAM, CRAM | `.bam`, `.cram` | Reads aligned to an rCRS-coordinate mtDNA contig (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`, `rCRS`). One sample per file; read groups naming several samples are pooled (`POOLED_SAMPLES`). The only format with read depth, so the only one `--damage-filter`, `--library-type`, `--min-depth` and `--min-major-fraction` accept. |
 | VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | rCRS coordinates. Every sample, or one with `--sample-id`. Records whose FILTER is not PASS are skipped unless `--include-filtered`. A variant-only VCF does not say which positions were covered, so its coverage is unknown. |
-| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa` (also gzipped) | One consensus sequence per record, each a sample; aligned to rCRS. Fragments are read only where they cover. |
+| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa` | One consensus sequence per record, each a sample; aligned to rCRS. Fragments are read only where they cover. Gzipped (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`) is refused: decompress it first. |
 | HSD | `.hsd` | Haplogrep's format: id, range, haplogroup, then polymorphisms, tab-separated. A line starting with `#` is a comment. |
 | Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA and similar raw data. Only the mtDNA rows are read; an array has few mtDNA probes, so calls are shallow. |
 
