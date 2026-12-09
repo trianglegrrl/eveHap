@@ -30,6 +30,21 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `--include-filtered` | flag | off | VCF: also read records whose FILTER is not PASS. |
 | `--quiet`, `-q` | flag | off | No progress lines on stderr (which tree and reference are used). Warnings and errors still print. |
 
+## Input formats
+
+`classify` tells the format from the extension, or from the content for `.txt`, `.csv` and
+any other name. `--format` overrides it.
+
+| Format | Extensions | Notes |
+|--------|------------|-------|
+| BAM, CRAM | `.bam`, `.cram` | Reads aligned to an rCRS-coordinate mtDNA contig (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`, `rCRS`). One sample per file; read groups naming several samples are pooled (`POOLED_SAMPLES`). The only format with read depth, so the only one `--damage-filter`, `--library-type`, `--min-depth` and `--min-major-fraction` accept. |
+| VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | rCRS coordinates. Every sample, or one with `--sample-id`. Records whose FILTER is not PASS are skipped unless `--include-filtered`. A variant-only VCF does not say which positions were covered, so its coverage is unknown. |
+| FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa` (also gzipped) | One consensus sequence per record, each a sample; aligned to rCRS. Fragments are read only where they cover. |
+| HSD | `.hsd` | Haplogrep's format: id, range, haplogroup, then polymorphisms, tab-separated. A line starting with `#` is a comment. |
+| Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA and similar raw data. Only the mtDNA rows are read; an array has few mtDNA probes, so calls are shallow. |
+
+A SAM file is refused with how to convert it to an indexed BAM.
+
 ## Inputs and outputs
 
 Reads the inputs, the tree and its weights, and the reference. Writes the rows to stdout
@@ -94,23 +109,29 @@ evehap classify *.bam --output-format json -o results.json
 
 ## Reading the result
 
-- `status` `error`: the row's `error` says what could not be read; the rest is empty.
-- `haplogroup` `NA`: no call. The warnings say why: `TOO_FEW_SITES` (fewer than 20
-  informative tree positions observed), `NO_SUPPORTED_NODE`, `NO_DATA`, `NO_MATCH`,
-  `NO_CALLED_RECORDS`, `ROOT_TOO_DISTANT`.
-- `score` ranks calls; it is not a probability. It is the weighted Kulczynski similarity of
-  sample and call (for a backed-off call, the share of its own branch's observed sites
-  seen as expected), scaled by 0.7 below 50% coverage, 0.5 below 25%, 0.3 below 10%.
+- `status`: `ok` when the sample was classified, an `NA` call included; `error` when the
+  input or sample could not be read, with the reason in `error` and the rest empty.
+- `haplogroup`: the call. `NA` means no call; the warnings say why: `TOO_FEW_SITES` (fewer
+  than 20 informative tree positions observed), `NO_SUPPORTED_NODE`, `NO_DATA`,
+  `NO_MATCH`, `NO_CALLED_RECORDS`, `ROOT_TOO_DISTANT`.
+- `score`: in [0, 1]; it ranks calls and is not a probability. It is the weighted
+  Kulczynski similarity of sample and call (for a backed-off call, the share of its own
+  branch's observed sites seen as expected), scaled by 0.7 below 50% coverage, 0.5 below
+  25%, 0.3 below 10%.
 - `quality`: `high` at a printed score of 0.9 or more, `medium` at 0.7 or more, `low`
-  below. Backed-off, partly shown root and hotspot-only calls are capped at 0.899.
-- `call_status` `resolved_to_ancestor` (warning `BACKED_OFF`): the best-scoring
-  haplogroup's own sites were not observed, or several tied; the call is the deepest
-  ancestor the data supports. JSON `best_haplogroups` lists the tied best;
-  `backed_off_from` where the back-off started.
+  below. A call backed off to an ancestor, a partly shown root, or a call resting only on
+  hotspot sites is capped at 0.899, so at most `medium`.
+- `call_status`: `called` (the best-scoring haplogroup), `resolved_to_ancestor` (warning
+  `BACKED_OFF`: the best-scoring haplogroup's own sites were not observed, or several
+  tied; the call is the deepest ancestor the data supports; JSON `best_haplogroups` lists
+  the tied best and `backed_off_from` where the back-off started) or `no_call`.
+- `coverage`: the share of the 16,569 rCRS positions the input gives a base for (empty for
+  a variant-only VCF); below 0.5 brings `LOW_COVERAGE`. `depth`: mean read depth
+  (BAM/CRAM only); below 10 brings `LOW_DEPTH`.
 - `path_observed / path_sites`: the share of the call's defining sites the input shows.
   `path_conflicting` or `branch_conflicting` above 0 means observed sites disagree with
   the call.
-- `coverage` below 0.5 brings `LOW_COVERAGE`; `depth` below 10 brings `LOW_DEPTH`.
+- `warnings`: every code is in the table below.
 
 ### Warning codes
 

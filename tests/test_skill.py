@@ -10,7 +10,7 @@ renamed or removed without its documentation fails here:
   flag spellings, with its type and its default;
 - every ``evehap`` line in a shell block names a real command and real flags;
 - every shell block is marked ``# runs`` or ``# not run: <reason>``, and each ``# runs``
-  block's commands exit 0, run in a directory holding the bundled data SKILL.md names;
+  block's commands exit 0, run in a directory holding the bundled data example-data.md names;
 - SKILL.md states eveHap's version and the package data ships every skill file.
 
 ``evehap install-skill`` is tested at the end.
@@ -202,8 +202,10 @@ def check_command_line(text: str) -> str | None:
 
 
 def skill_files() -> list[Path]:
-    """SKILL.md and the command files (those present: a missing one fails other tests)."""
-    return [p for p in (SKILL / "SKILL.md", *sorted(COMMANDS.glob("*.md"))) if p.is_file()]
+    """SKILL.md, the other top-level files and the command files."""
+    return [SKILL / "SKILL.md"] * (SKILL / "SKILL.md").is_file() + sorted(
+        p for p in SKILL.rglob("*.md") if p.name != "SKILL.md"
+    )
 
 
 def runnable_blocks() -> list[tuple[str, int, str]]:
@@ -331,7 +333,7 @@ def test_every_output_column_is_named(column: str) -> None:
 
 
 def example_data(directory: Path) -> None:
-    """The files SKILL.md's "Example data" names, in ``directory``."""
+    """The files example-data.md names, in ``directory``."""
     for name in ("rCRS.fasta", "rCRS.fasta.fai"):
         shutil.copy(REFERENCE / name, directory / name)
     for name in ("ERR1341839.chrM.bam", "ERR1341839.chrM.bam.bai"):
