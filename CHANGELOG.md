@@ -12,6 +12,9 @@ All notable changes to eveHap are written here. The format follows
   to read the output, examples, caveats and the Python API. `evehap install-skill [--dest DIR]
   [--force]` copies it to `~/.claude/skills/evehap`. Tests fail when a command, option, warning
   code or public name is missing from it, and its examples run in the suite.
+- RSRS is bundled as `evehap/data/reference/RSRS.fasta`, byte-identical to genepi/phylotree-rsrs-17
+  at commit 1b6e677 (MIT; Behar et al. 2012), and `evehap version` prints its path. It is a file
+  for your own use: eveHap reads every sample against rCRS.
 - `--root rcrs|rsrs` on `classify` and `info` states the root a PhyloTree XML `--tree` file is
   written against, in place of inferring it. It is recorded in the row's provenance options. A
   stated root is refused when the tree's substitutions clearly point to the other one. The
@@ -22,6 +25,24 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- `evehap download` fetches every resource from a fixed URL and refuses a file whose sha256 or
+  size is not the one eveHap records for it, keeping nothing and exiting 1; the message names the
+  resource and both sha256s. The mitoLeaf motifs and representatives come from mitoLeaf commit
+  25b6076, as the tree already did. A file already in `--outdir` that is not the pinned one is
+  downloaded again; if that fails, the closing `Failed:` line says the file kept is not the
+  pinned one.
+- The reference sequences are bundled, not downloaded: `rCRS.fasta` and `RSRS.fasta` ship in
+  `evehap/data/reference/`. `evehap download --category reference`, `--resource rcrs` and
+  `--resource rsrs` are usage errors (exit 2) that name the bundled files.
+- `evehap download --check-updates` says whether each file in `--outdir` is the pinned one, and
+  whether mitoLeaf now serves a different file than the pinned one (it downloads nothing).
+  When mitoLeaf cannot be reached, answers with an HTTP error or sends a body that is not the
+  file, it says it could not check and why, and exits 1; it said "Up to date" offline. Ctrl-C
+  exits 130.
+- `evehap download` no longer writes a hidden `.<file>.meta` beside each file. Nothing reads it:
+  `--check-updates` compares sha256s.
+- `evehap download` sends one GET per file and no HEAD request first; the size it prints comes
+  from the GET's Content-Length.
 - Python API: `AlleleObservation` cannot be changed once made. Its fields cannot be assigned and its
   `alleles` are a read-only copy of those given; use `dataclasses.replace` for a changed observation.
   Profiles derived with `AlleleProfile.copy_with` share observations, so neither can change the other's.
@@ -31,11 +52,19 @@ All notable changes to eveHap are written here. The format follows
 
 ### Removed
 
+- `evehap download`'s `rsrs` and `rcrs` resources, which fetched the reference sequences from
+  phylotree.org: both are bundled.
+- Python: `evehap.downloads.check_for_updates` (also importable from `evehap.cli`). It compared
+  saved ETags, which nothing records now that every resource is pinned; use
+  `evehap download --check-updates`.
 - Python API: `PhyloNode.distance_to`. It counted every distance through the tree's root, so it was
   wrong for any two nodes below another, and nothing called it.
 
 ### Fixed
 
+- `evehap/data/NOTICE` names where the bundled `rCRS.fasta` comes from: it is byte-identical to
+  phylotree.org's `resources/rCRS.fasta`, as the Internet Archive has held it since 2012. NOTICE
+  said its source was not established.
 - A `--tree` file's root is inferred only on enough evidence: at least 10 substitutions that fit one
   root only, and at most 20% as many that fit only the other. Otherwise the tree is refused with
   exit 3 and a message that names `--root`. Exported subtrees with too few such substitutions
@@ -58,6 +87,9 @@ All notable changes to eveHap are written here. The format follows
   read and `--format`. A file given as `--format microarray` that is not one says what was
   expected. A missing bundled file says to reinstall evehap. A download the server answers
   with an HTTP error gives the code and no longer says to check the network connection.
+- Text output and `evehap info` say a VCF's coverage is `not measured for VCF input`. They said
+  `unknown (variant-only VCF)` for every VCF, though eveHap measures no VCF's coverage, an
+  all-sites VCF's and a gVCF's included.
 
 ## [1.0.0] - 2026-12-09
 

@@ -4,11 +4,11 @@ Where the roots come from:
 
 - rCRS is read from the bundled ``rCRS.fasta``.
 - RSRS (the Reconstructed Sapiens Reference Sequence) is rCRS with the substitutions in
-  ``RSRS_ROOT_DIFFERENCES``. RSRS.fasta is not bundled (its source, phylotree.org,
-  states no licence). The differences are the bundled rCRS tree's path from rCRS to
-  ``mt-MRCA``, substitutions only; a test checks that they still are. Compared once
-  with the published RSRS FASTA, the result differs only at 523-524, which that FASTA
-  writes as ``N``, and at the hotspot 16519, which neither tree carries.
+  ``RSRS_ROOT_DIFFERENCES``. The differences are the bundled rCRS tree's path from rCRS
+  to ``mt-MRCA``, substitutions only; a test checks that they still are. The bundled
+  ``RSRS.fasta`` (the published RSRS) is not read here: the root differs from it only at
+  523-524, which that FASTA writes as ``N``, and at the hotspot 16519, which neither tree
+  carries (``tests/test_core/test_rsrs_bundled.py``).
 
 How a tree's root is chosen (unless the caller gives one): by evidence, not by the top
 node's name. Replaying every path from a candidate root, count the forward

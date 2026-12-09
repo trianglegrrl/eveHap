@@ -6,6 +6,7 @@ not UTF-8 prints it, not a traceback. JSON escapes for itself and is not changed
 
 from __future__ import annotations
 
+import hashlib
 import http.server
 import os
 import threading
@@ -18,6 +19,7 @@ from click.testing import CliRunner, Result
 from evehap import cli, downloads
 from evehap.cli import format_output, main
 from evehap.output.result import HaplogroupResult
+from tests.test_download_failures import POLL, _unpinned
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import VcfRecord, variant_alleles, write_vcf
 
@@ -178,20 +180,40 @@ def test_download_writes_out_an_unknown_resource_and_the_outdir(tmp_path: Path) 
     assert f"d{WRITTEN_OUT}" in printed
 
 
-def test_download_writes_out_the_outdir_of_files_in_place(tmp_path: Path) -> None:
+def test_download_writes_out_the_outdir_of_files_in_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     outdir = tmp_path / f"d{OSC}"
     outdir.mkdir()
-    (outdir / "rCRS.fasta").write_text(">rCRS\nACGT\n")
-    result = _run("download", "--outdir", str(outdir), "--resource", "rcrs")
+    body = b"haplogroup,accession\nH,X1\n"
+    (outdir / "mitoleaf_representatives.csv").write_bytes(body)
+    resource = downloads.DOWNLOAD_RESOURCES[
+        "mitoleaf-representatives"
+    ]  # pinned to this file, so kept, not fetched
+    monkeypatch.setitem(resource, "sha256", hashlib.sha256(body).hexdigest())
+    monkeypatch.setitem(resource, "size", len(body))
+    result = _run("download", "--outdir", str(outdir), "--resource", "mitoleaf-representatives")
     assert result.exit_code == 0, result.output
     printed = _clean(result)
-    assert f"Already exists at {outdir.parent}/d{WRITTEN_OUT}/rCRS.fasta" in printed
+    assert (
+        f"Already exists at {outdir.parent}/d{WRITTEN_OUT}/mitoleaf_representatives.csv" in printed
+    )
     assert f"Downloaded to: {outdir.parent}/d{WRITTEN_OUT}" in printed
 
 
-def test_download_writes_out_the_outdir_when_checking_for_updates(tmp_path: Path) -> None:
+def test_download_writes_out_the_outdir_when_checking_for_updates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(downloads, "_upstream_sha256", lambda info: info["sha256"])  # offline
     outdir = tmp_path / f"d{OSC}"
-    result = _run("download", "--outdir", str(outdir), "--resource", "rcrs", "--check-updates")
+    result = _run(
+        "download",
+        "--outdir",
+        str(outdir),
+        "--resource",
+        "mitoleaf-representatives",
+        "--check-updates",
+    )
     assert result.exit_code == 0, result.output
     assert f"Checking for updates in {outdir.parent}/d{WRITTEN_OUT}" in _clean(result)
 
@@ -220,12 +242,18 @@ def test_download_writes_out_the_server_s_reason(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server = http.server.HTTPServer(("127.0.0.1", 0), _reason_handler(f"Gone{OSC}"))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(POLL,), daemon=True).start()
     try:
-        info = downloads.DOWNLOAD_RESOURCES["rcrs"]
-        url = f"http://127.0.0.1:{server.server_port}/rCRS.fasta"
-        monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**info, "url": url}})
-        result = _run("download", "--outdir", str(tmp_path), "--resource", "rcrs")
+        info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
+        url = f"http://127.0.0.1:{server.server_port}/mitoleaf_representatives.csv"
+        monkeypatch.setattr(
+            downloads,
+            "DOWNLOAD_RESOURCES",
+            {"mitoleaf-representatives": {**_unpinned(info), "url": url}},
+        )
+        result = _run(
+            "download", "--outdir", str(tmp_path), "--resource", "mitoleaf-representatives"
+        )
     finally:
         server.shutdown()
         server.server_close()

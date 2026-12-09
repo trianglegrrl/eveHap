@@ -12,7 +12,7 @@ call the data support.
 - Inputs: BAM, CRAM, VCF, FASTA, HSD, and consumer genotyping exports (23andMe, AncestryDNA).
 - Scoring: Kulczynski, as in Haplogrep 3. When the data are incomplete, the call backs off to the
   deepest ancestor the data support, or is `NA`.
-- Offline: the `rcrs` and `rsrs` trees and the rCRS reference are bundled. Nothing is downloaded
+- Offline: the `rcrs` and `rsrs` trees and the rCRS and RSRS sequences are bundled. Nothing is downloaded
   unless you run `evehap download`, and a downloaded file is always given by its path.
 - The mitoLeaf tree is an optional download (`evehap download`).
 - Ancient DNA: `evehap damage` measures deamination, and `--damage-filter` ignores likely damaged
@@ -147,7 +147,7 @@ evehap --debug classify sample.bam
 
 ### download
 
-Download reference sequences and trees.
+Download the mitoLeaf tree and its tables. The reference sequences are bundled, not downloaded.
 
 ```bash
 evehap download [OPTIONS]
@@ -155,37 +155,45 @@ evehap download [OPTIONS]
 Options:
   -o, --outdir PATH               Directory to save the files in; created if missing  [required]
   --category [all|reference|phylotree]
-                                  Download only the resources of this category  [default: all]
+                                  Download only the resources of this category; reference is
+                                  refused: the reference sequences are bundled  [default: all]
   --resource TEXT                 Download only this resource (repeat for more; --list names them)
   --force                         Download again a file that is already there
-  --check-updates                 Say which files in --outdir are missing or have a newer version;
-                                  download nothing
+  --check-updates                 Say which files in --outdir are missing or not the pinned ones,
+                                  and whether upstream serves a different file; download nothing.
+                                  Exits 1 if upstream cannot be checked
   --list                          List the resources, marking those already in --outdir
   --help                          Show this message and exit.
 ```
 
-`download` checks each file before it saves it. A reply that is cut short, empty, or not in the
-file's format (an HTML error page, say) is refused and leaves no file. A failed resource does not
-stop the others; `download` then names the ones that failed and exits 1.
+The rCRS and RSRS reference sequences are bundled (`evehap version` prints where), so `download`
+fetches neither: `--category reference`, `--resource rcrs` and `--resource rsrs` are usage errors
+(exit 2) that name the bundled files.
+
+`download` checks each file before it saves it. Every resource comes from a fixed URL, and the
+file must have the sha256 and size eveHap records for it. A reply that is cut short, empty, not in
+the file's format (an HTML error page, say), or not the recorded file is refused and leaves no file;
+the refusal names the resource and both sha256s. A failed resource does not stop the others;
+`download` then names the ones that failed and exits 1. A file already in `--outdir` that is not
+the recorded one is downloaded again.
+
+`--check-updates` says whether each file in `--outdir` is the pinned one, and compares the pin with
+what mitoLeaf serves today (forensicgenomics.github.io/mitoLeaf): `the same file`,
+or `a different file (sha256 ...)`, which eveHap does not download until a release pins it. When
+mitoLeaf cannot be reached, answers with an HTTP error or sends a body that is not the file, it says
+it could not check, and why, and exits 1.
 
 **Resources**
 
 | Resource | Source | Description |
 |----------|--------|-------------|
-| **Reference sequences** | | |
-| `rsrs` | [phylotree.org](https://www.phylotree.org/resources/RSRS.fasta) | Reconstructed Sapiens Reference Sequence |
-| `rcrs` | [phylotree.org](https://www.phylotree.org/resources/rCRS.fasta) | Revised Cambridge Reference Sequence |
-| **mitoLeaf phylotree data** | | |
 | `mitoleaf-tree` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/tree.json), at commit 25b6076 | Complete phylotree in JSON format (~15MB) |
-| `mitoleaf-motifs` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/hgmotifs.json) | Haplogroup defining mutations |
-| `mitoleaf-representatives` | [forensicgenomics.github.io](https://forensicgenomics.github.io/mitoLeaf/data/mito_representatives.csv) | Representative sequences per haplogroup |
+| `mitoleaf-motifs` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/hgmotifs.json), at commit 25b6076 | Haplogroup defining mutations |
+| `mitoleaf-representatives` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/mito_representatives.csv), at commit 25b6076 | Representative sequences per haplogroup |
 
 ```bash
 # Download all resources
 evehap download --outdir ./evehap_data/
-
-# Download only reference sequences
-evehap download --outdir ./evehap_data/ --category reference
 
 # Download only phylotree data
 evehap download --outdir ./evehap_data/ --category phylotree
@@ -193,7 +201,7 @@ evehap download --outdir ./evehap_data/ --category phylotree
 # Download the mitoLeaf tree only
 evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 
-# Check for updates to installed resources
+# Check the files are the pinned ones, and whether upstream serves different ones
 evehap download --outdir ./evehap_data/ --check-updates
 
 # Download everything again, replacing the files
@@ -246,7 +254,7 @@ measured.
 
 ### version
 
-Show the version, the package directory, the bundled trees and reference with their sizes, the
+Show the version, the package directory, the bundled trees and references with their sizes, the
 source of each bundled data file (the full notices are in `evehap/data/NOTICE`), the
 downloadable resources, and example commands.
 
@@ -263,6 +271,7 @@ Bundled resources (offline-ready):
 
   References:
     ✓ --reference rcrs  (rCRS.fasta, 16.7 KB)
+    ✓ RSRS.fasta  (/path/to/evehap/data/reference/RSRS.fasta, 16.7 KB)
 
   Sources (full notices: evehap/data/NOTICE):
     Source: phylotree/tree-rcrs.xml  https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97.../src/tree.xml  (commit 75fde97; MIT)
@@ -674,8 +683,10 @@ eveHap reads every input against rCRS, the Revised Cambridge Reference Sequence 
 NC_012920.1): positions and bases are rCRS's, whichever tree you use. Most BAM, VCF and FASTA
 files are aligned to rCRS, and it is bundled as `rCRS.fasta`. RSRS, the Reconstructed Sapiens
 Reference Sequence, is the ancestral sequence the `rsrs` tree is rooted at. With
-`--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting.
-`evehap download` fetches both sequences from phylotree.org.
+`--tree-type rsrs` you give the same rCRS-aligned files; nothing needs converting. RSRS is
+bundled too, as `RSRS.fasta` (Behar et al. 2012, from genepi/phylotree-rsrs-17), for your own
+use; `evehap version` prints its path. eveHap does not read it: samples are read against rCRS.
+`evehap download` fetches neither: both are bundled.
 
 ## Phylogenetic trees
 
@@ -939,7 +950,7 @@ A blank line follows each row. Some lines appear only on some rows:
   `best_haplogroups`.
 - `Back-off stopped at: <root> (not confirmed)`, or `(confirmed, but the sample is too far
   from it)` with `ROOT_TOO_DISTANT`: only when the JSON has `backed_off_to`.
-- `Coverage: unknown (variant-only VCF)` for a VCF.
+- `Coverage: not measured for VCF input` for a VCF.
 - `Damage filter: <n> terminal read bases ignored`: only when `--damage-filter` ran.
 - `Warnings:`: only when the row has a warning.
 - A failed row has `Input:`, `Sample:` (when known), `Tree:`, `Status: error` and `Error:`,
@@ -989,14 +1000,13 @@ given by its path, so a pipeline runs offline with the bundled trees.
 ### Using downloaded resources
 
 ```bash
-# Download the pinned mitoLeaf tree and rCRS to a directory
-evehap download --outdir ./evehap_data/ --resource mitoleaf-tree --resource rcrs
+# Download the pinned mitoLeaf tree to a directory
+evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
 
-# Classify with the downloaded files
+# Classify with the downloaded tree (and the bundled rCRS)
 evehap classify sample.bam \
     --tree-type mitoleaf \
-    --tree ./evehap_data/mitoleaf_tree.json \
-    --reference ./evehap_data/rCRS.fasta
+    --tree ./evehap_data/mitoleaf_tree.json
 ```
 
 `evehap download --resource mitoleaf-tree` fetches the mitoLeaf tree at the commit eveHap is
@@ -1018,7 +1028,6 @@ nextflow run pipelines/nextflow/main.nf \
     --input 'samples/*.bam' \
     --tree_type mitoleaf \
     --tree ./evehap_data/mitoleaf_tree.json \
-    --reference ./evehap_data/rCRS.fasta \
     --outdir results/
 
 # SLURM cluster, RSRS tree
@@ -1039,8 +1048,7 @@ snakemake --cores 4 --config input_dir=../../samples
 # Using downloaded resources (the mitoLeaf tree)
 snakemake --cores 4 --config input_dir=../../samples \
     tree_type=mitoleaf \
-    tree=../../evehap_data/mitoleaf_tree.json \
-    reference=../../evehap_data/rCRS.fasta
+    tree=../../evehap_data/mitoleaf_tree.json
 
 # SLURM cluster, RSRS tree
 snakemake --profile profiles/slurm --config tree_type=rsrs
@@ -1073,7 +1081,7 @@ eveHap/
 │   ├── adapters/       # One reader per input format (BAM/CRAM, VCF, FASTA, HSD, microarray)
 │   ├── core/           # Scoring, back-off, damage estimate, tree loading
 │   ├── output/         # Result rows, reports
-│   └── data/           # Bundled trees, weights, rCRS reference, and NOTICE
+│   └── data/           # Bundled trees, weights, rCRS and RSRS references, and NOTICE
 ├── tests/              # Test suite
 ├── pipelines/          # Nextflow and Snakemake workflows
 ├── validation/         # Validation scripts

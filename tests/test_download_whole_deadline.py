@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from evehap import downloads
-from tests.test_download_failures import _download
+from tests.test_download_failures import POLL, _download, _unpinned
 
 #: Seconds between header lines, and how many: 40 s in all
 HEADER_GAP = 0.2
@@ -66,11 +66,15 @@ def slow_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[object]:
     def start(slow_head: bool) -> None:
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _handler(slow_head))
         server.daemon_threads = True
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(POLL,), daemon=True).start()
         servers.append(server)
-        info = downloads.DOWNLOAD_RESOURCES["rcrs"]
-        url = f"http://127.0.0.1:{server.server_port}/rCRS.fasta"
-        monkeypatch.setattr(downloads, "DOWNLOAD_RESOURCES", {"rcrs": {**info, "url": url}})
+        info = downloads.DOWNLOAD_RESOURCES["mitoleaf-representatives"]
+        url = f"http://127.0.0.1:{server.server_port}/mitoleaf_representatives.csv"
+        monkeypatch.setattr(
+            downloads,
+            "DOWNLOAD_RESOURCES",
+            {"mitoleaf-representatives": {**_unpinned(info), "url": url}},
+        )
         monkeypatch.setattr(downloads, "DOWNLOAD_DEADLINE", DEADLINE)
 
     yield start
@@ -85,7 +89,7 @@ def test_headers_trickled_past_the_deadline_stop_the_download(
 ) -> None:
     slow_server(slow_head)
     started = time.monotonic()
-    result = _download(tmp_path, "rcrs")
+    result = _download(tmp_path, "mitoleaf-representatives")
     assert time.monotonic() - started < STOPPED_WITHIN
     assert result.exit_code == 1, result.output
     assert f"took longer than {DEADLINE:g} seconds" in result.stderr

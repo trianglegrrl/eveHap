@@ -1158,7 +1158,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   file has a record with its sha256. NOTICE ships in the wheel and the sdist (built and listed).
   _Decided (2026-12-07):_ still before 1.0.0, because L3's relicense to MIT needs the notices first, although E moves to 1.x
   otherwise (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E2** `evehap download` has no pinning, no checksums and exits 0 on failure _(SR, PD, AI; reviewer-verified)_  
+- [x] **E2** `evehap download` has no pinning, no checksums and exits 0 on failure _(SR, PD, AI; reviewer-verified)_  
   `cli.py:52-85, 492-505, 676-727`: an HTML error page is saved as `rCRS.fasta` and kept; a missing
   Content-Length aborts; a trickling server holds it open; mitoLeaf is an unversioned "latest";
   `--check-updates` says "Up to date" offline. Fix: immutable URLs with sha256 and size, `.part` then
@@ -1167,6 +1167,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   temporary file, a deadline covers the whole request, and the size and encoding are checked as it streams (b2e31c2
   and the B10 commits). Left: immutable URLs with a sha256 and size (nothing is pinned; mitoLeaf is still the
   latest), and `--check-updates` offline was not rechecked.
+  _Progress (b-download, 2026-12-09):_ done. Every resource comes from an immutable URL with the
+  sha256 and size of the file there recorded (`DOWNLOAD_RESOURCES`): `rsrs` and `rcrs` from Internet
+  Archive `id_` captures of phylotree.org (the bytes the archive has held since 2015 and 2012), the
+  three mitoLeaf files from mitoLeaf commit 25b6076. A body that differs is refused, nothing is kept,
+  exit 1, and the message names the resource, both sha256s and sizes, and what to do
+  (`tests/test_download_pins.py`). `--check-updates` says whether each file in `--outdir` is the pinned
+  one and compares the pin with the file the source serves today (`upstream`: phylotree.org,
+  forensicgenomics.github.io): `the same file` or `a different file`, which changes nothing downloaded.
+  Upstream unreachable, an HTTP error or a body that is not the resource: `could not check`, exit 1;
+  it never says "Up to date" (`tests/test_download_check_updates.py`).
+  _Decided (owner, 2026-12-09):_ RSRS ships in the package like rCRS, so `download` fetches no
+  reference: `rsrs` and `rcrs` are gone, `--category reference` and `--resource rcrs|rsrs` are
+  usage errors naming the bundled files, and `--check-updates` checks the mitoLeaf files only. The
+  download metadata removal (82ec400) stays.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E3** Strip and normalise node names at load _(PD, PG; reviewer-verified)_  
   214 RSRS names end in a space (`'L3b1a+152C! '`); some carry typographic quotes (`M4’’67`).
@@ -1375,10 +1389,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   full, `info` `.1f`. Before/after on 316 CLI runs: only coverage/depth digits changed; no haplogroup,
   label, warning, stderr or exit code.
 
-- [ ] **G14** Text output and `info` call every VCF's coverage "unknown (variant-only VCF)" _(m1-skill, 2026-12-09)_  
+- [x] **G14** Text output and `info` call every VCF's coverage "unknown (variant-only VCF)" _(m1-skill, 2026-12-09)_  
   `UNKNOWN_COVERAGE_TEXT` in `output/result.py` labels every VCF so, an all-sites VCF and a gVCF included;
   eveHap never measures a VCF's coverage (`vcf.py` sets `coverage_is_measured = False`). Say "unknown (not
   measured for VCF)", or measure it for all-sites VCF and gVCF with H1. A misleading label: 1.1.0 gate.
+  _Progress (b-download, 2026-12-09):_ done. The label is `not measured for VCF input`
+  (`UNKNOWN_COVERAGE_TEXT`); README, the skill's `info.md` and `classify.md` quote it, and
+  `tests/test_skill_facts.py` fails if one of them stops quoting it. Measuring it is H1.
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_

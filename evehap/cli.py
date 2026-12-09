@@ -33,7 +33,6 @@ from evehap.core.weights import BUNDLED_TREE_WEIGHTS
 from evehap.debug import DEBUG_OPTION, DebugGroup, echo_traceback
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     DOWNLOAD_RESOURCES,
-    check_for_updates,
     download,
     get_resource_path,
     pinned_mismatch,
@@ -43,6 +42,7 @@ from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENC
 from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
+    BUNDLED_RSRS,
     FILE_ERRORS,
     LIBRARY_MISMATCH,
     SINGLE_SAMPLE_FORMATS,
@@ -980,6 +980,12 @@ def version() -> None:
         click.echo(f"    ✓ --reference rcrs  ({BUNDLED_REFERENCE.name}, {size_kb:.1f} KB)")
     else:
         click.echo("    ✗ --reference rcrs  (not found)")
+    if BUNDLED_RSRS.exists():
+        size_kb = BUNDLED_RSRS.stat().st_size / 1024
+        shown = as_typed_line(str(BUNDLED_RSRS))
+        click.echo(f"    ✓ {BUNDLED_RSRS.name}  ({shown}, {size_kb:.1f} KB)")
+    else:
+        click.echo(f"    ✗ {BUNDLED_RSRS.name}  (not found)")
 
     click.echo("\n  Sources (full notices: evehap/data/NOTICE):")
     for source in bundled_sources():
@@ -999,7 +1005,7 @@ def version() -> None:
     click.echo("  evehap download --outdir ./evehap_data/")
     click.echo(
         "  evehap classify sample.bam --tree-type mitoleaf "
-        "--tree ./evehap_data/mitoleaf_tree.json --reference ./evehap_data/rCRS.fasta"
+        "--tree ./evehap_data/mitoleaf_tree.json"
     )
 
 
