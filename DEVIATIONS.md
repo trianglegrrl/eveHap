@@ -1,0 +1,312 @@
+# Where eveHap differs from Haplogrep 3
+
+eveHap uses Haplogrep 3's trees, weights, hotspot list and Kulczynski score. Its call can still
+differ from Haplogrep 3's on the same input. This file lists every place where it does so by
+design. Each entry says what differs, why, and which tests pin it.
+
+Agreement with Haplogrep 3 is concordance, not accuracy: where the two differ, either may be
+wrong.
+
+A disagreement found in validation is explained here or is a bug, recorded in `TASKS.md`. The
+golden tests (`tests/test_golden_haplogrep3.py`, TASKS.md M4) classify 129 public 1000 Genomes
+sequences on both trees. Every disagreement with Haplogrep 3 in that set is listed in
+`tests/fixtures/golden/explained.tsv`, with the entry below that explains it. The test fails on
+any disagreement not in that list. `tests/test_deviations.py` checks that every test cited here
+exists. A test is cited as its file, then `::` and its name: together they are its pytest node
+id.
+
+The figures for the 1000 Genomes phase 3 FASTA (2,534 people) are from
+`validation/results/1kg-phase3`. On the rcrs tree, 2,357 calls agree exactly with Haplogrep 3; on
+the rsrs tree, 2,323.
+
+## What is not a deviation
+
+These are the same in both tools:
+
+- The trees and weights (byte-identical files; see the validation README).
+- The Kulczynski score.
+- Haplogrep's 13 hotspot polys (`315.1C`, `16519C` and others), which both tools leave out of
+  every sample. eveHap adds the warning `HOTSPOT_VARIANT`.
+
+## Calls
+
+### D1. Back-off to the deepest supported ancestor
+
+**What differs.** Haplogrep 3 reports the best-scoring haplogroup. eveHap reports it only if the
+sample shows a defining site of its own branch and no contradicted one. One contradicted site is
+tolerated when at least three of the branch's sites support it. Otherwise eveHap walks up the tree
+to the first ancestor whose branch is supported. When several nodes tie for the best score, the
+walk starts at their common ancestor; Haplogrep 3 reports one of the tied nodes. The row carries
+`BACKED_OFF`, and the JSON names the node in `backed_off_from`.
+
+**Why.** A best-scoring node whose own sites were not seen is a guess. It was wrong 21-30% of the
+time on simulated data with 50-60% coverage (TASKS.md A1).
+
+**Effect.** All 175 rcrs disagreements in which eveHap is less specific are back-offs from
+Haplogrep 3's own call. On rsrs, 131 of the 211 disagreements are. Golden set: 18 rcrs rows and 10
+rsrs rows.
+
+**Pinned by.**
+
+- `tests/test_truth/test_back_off.py`
+  - `::test_a_backed_off_call_says_so`
+- `tests/test_core/test_backoff.py`
+  - `::test_a_branch_with_nothing_observed_is_not_supported`
+  - `::test_one_conflict_is_tolerated_on_a_well_supported_branch`
+  - `::test_placement_names_every_node_tied_for_the_best_score`
+
+### D2. `NA` instead of a forced call
+
+**What differs.** Haplogrep 3 always reports a haplogroup. eveHap reports `NA` in three cases:
+
+- `TOO_FEW_SITES`: fewer than 20 informative tree positions were observed.
+- `NO_SUPPORTED_NODE`: the back-off (D1) reached the root and the root is not confirmed (D3).
+- `ROOT_TOO_DISTANT`: the sample differs from a confirmed root at more sites than any branch of
+  either tree changes (33 per whole genome).
+
+**Why.** With too little data, or a sequence that is not on the tree, a forced call looks more
+certain than it is (TASKS.md A1, A26).
+
+**Effect.** No 1000 Genomes FASTA call is `NA`.
+
+**Pinned by.**
+
+- `tests/test_core/test_classifier.py`
+  - `::TestClassifier::test_classify_low_coverage`
+- `tests/test_truth/test_root_not_confirmed.py`
+  - `::test_json`
+- `tests/test_truth/test_no_observations.py`
+  - `::test_input_with_no_observation_gives_the_na_row`
+- `tests/test_core/test_backoff_root.py`
+  - `::test_a_sequence_further_from_the_root_than_any_branch_is_not_the_root`
+
+### D3. The root is reported only when it is seen
+
+**What differs.** eveHap reports the root (`mt-MRCA` on rcrs, `mtMRCA` on rsrs) only when each
+branch just below it (L0 and L1'2'3'4'5'6) has two sites observed in the root's state and none in
+its own. Only sites that the branch's descendants keep count. A root shown at only some of those
+sites is at most "medium", with `ROOT_PARTLY_SHOWN`. Haplogrep 3 reports the root whenever it
+scores best.
+
+**Why.** A sample with too little evidence for any branch scores best at the root. Reporting the
+root for such a sample would claim an ancestral sequence that was never seen (TASKS.md A26).
+
+**Effect.** None on the 1000 Genomes FASTA.
+
+**Pinned by.**
+
+- `tests/test_core/test_backoff_root.py`
+  - `::test_a_sample_showing_only_the_root_states_is_not_the_root`
+  - `::test_the_root_with_both_child_branches_ancestral_is_the_root`
+  - `::test_a_root_shown_at_only_some_kept_sites_is_not_high`
+
+### D4. No call below a contradicted ancestor
+
+**What differs.** eveHap refuses a node that sits below an ancestor branch with no strong support
+and a conflict at a state that the tree changes on fewer than 10 branches. The call backs off above
+that ancestor. Haplogrep 3 scores the node on the whole path and can report it.
+
+**Why.** rCRS with 73G was called H3+73, although the sample contradicts H3's 6776C. One site that
+is rare on the tree outweighs a recurrent one (TASKS.md A30). On the simulation, wrong calls fell
+from 201 to 156, at a cost of 122 exact calls, none of them on complete data.
+
+**Pinned by.**
+
+- `tests/test_core/test_backoff_contradicted_ancestor.py`
+  - `::test_rcrs_with_73g_is_not_below_h3`
+  - `::test_a_node_below_a_contradicted_ancestor_backs_off_above_it`
+
+### D5. Back mutations are replayed to the state they leave
+
+**What differs.** eveHap replays each node's path from the root, position by position: the latest
+change wins. A back mutation (`X!`) written with the current letter undoes the change that set it
+(`182T` then `182T!`). One written with another letter sets that letter (`182T` then `182C!`, the
+RSRS tree's usual form). A later change at a position replaces an earlier one. Haplogrep 3 keeps
+the polys as written. On the RSRS tree, `182C!` does not remove `182T` from its expected list.
+
+**Why.** The tree's sequence at a node is what the sample is compared with. A poly that a later
+branch reverses is not expected of the sample.
+
+**Effect.** On the rsrs tree, Haplogrep 3's extended report lists `182T` as not found for 2,263 of
+its 2,534 calls, and `15301A` for 1,245. Neither state is on the path once `182C!` and `15301G!`
+are replayed. A node written with a back mutation that removes such a state then outscores its
+parent: Haplogrep 3 calls `H3am` (`182T!!`) for H3 samples. We tested the cause by running Haplogrep
+3.3.2 again on a copy of the rsrs tree with these back mutations rewritten in its same-letter
+form, plus `X!!` and back mutations with nothing to reverse rewritten as forward changes
+(`182T`). 68 of the 211 rsrs disagreements then agreed with eveHap, and 6 agreements became
+disagreements. Golden set: 43 rsrs rows, each one of the 68 (`explained.tsv` notes it).
+
+**Pinned by.**
+
+- `tests/test_core/test_polys.py`
+  - `::test_back_mutation_with_the_current_letter_undoes_it`
+  - `::test_back_mutation_with_another_letter_sets_it`
+  - `::test_back_mutation_restores_the_earlier_state`
+  - `::test_later_forward_mutation_overrides_earlier`
+
+### D6. The RSRS tree is scored on differences from rCRS
+
+**What differs.** eveHap reads every sample against rCRS. For the RSRS tree, it writes each node's
+replayed sequence (D5) as its differences from rCRS, and scores those. Haplogrep 3 scores on
+differences from the RSRS. A node state equal to rCRS weighs nothing on either side of eveHap's
+score. In Haplogrep 3, a node state equal to the RSRS weighs nothing instead.
+
+**Why.** One reference for every input format and both trees (the adapters, the back-off and the
+evidence counts all work in rCRS coordinates and states).
+
+**Effect.** It moves near ties. Golden set: 6 rsrs rows in which eveHap calls an ancestor of
+Haplogrep 3's call without backing off. For 4 of them, Haplogrep 3 scores eveHap's call within
+0.003 of its own, and calls it on the rcrs tree. This attribution comes from Haplogrep 3's
+extended report. No rerun was made to confirm it, as there was for D5.
+
+**Pinned by.**
+
+- `tests/test_core/test_polys.py`
+  - `::test_states_equal_to_the_reference_are_not_expected`
+  - `::test_untouched_root_differences_are_expected`
+  - `::test_reverting_to_a_root_state_that_differs_from_the_reference_is_expected`
+
+### D7. Tree polys with no definite state are not expected
+
+**What differs.** An insertion of unspecified length (`5899.XC`), an IUPAC code (`16172Y`) and a
+bare position (`8289`) in the tree are parsed, counted and never scored. Haplogrep 3 counts them
+as expected and not found. That lowers the score of every node below them.
+
+**Why.** No sample can show them as written, so they can only count against a node.
+
+**Effect.** Golden set: 1 rcrs row (NA19011). Haplogrep 3 calls `M7a+16324` because it counts
+`M7a1`'s `5899.XC` as not found (0.9283 against 0.9296). eveHap calls `M7a1`.
+
+**Pinned by.**
+
+- `tests/test_core/test_polys.py`
+  - `::test_unscored_polys_are_not_expected`
+- `tests/test_truth/test_unevaluated_depth.py`
+  - `::test_vcf_parent_of_unscored_child_is_called_itself`
+
+### D8. Indels are compared at one placement
+
+**What differs.** eveHap moves every deletion and insertion, in the tree and in the sample, to its
+3'-most placement against rCRS before scoring (a deletion only across positions the sample shows
+as reference). It aligns FASTA records with its own aligner. Haplogrep 3 aligns FASTA with its
+own method and applies its alignment rules (`rules.csv`).
+
+**Why.** One event written at two placements, such as the 9-bp deletion at 8271-8280 or 8281-8289,
+otherwise counts as two different polys (TASKS.md A13).
+
+**Effect.** No golden-set disagreement is attributed to it.
+
+**Pinned by.**
+
+- `tests/test_core/test_indels.py`
+  - `::test_nine_base_deletion_written_at_the_first_copy_moves_to_8281`
+- `tests/test_truth/test_indel_placement.py`
+  - `::test_fasta_aligner_spelling_is_read_as_the_tree_event`
+
+## Reporting
+
+### D9. Quality labels: back-offs and hotspot-only support are never "high"
+
+**What differs.** Haplogrep 3 reports a numeric quality. eveHap reports a score and a label
+("high", "medium", "low"). Two kinds of call are at most "medium":
+
+- A backed-off call (D1).
+- A call whose own branch is supported only at hotspot states (states the tree changes on 20 or
+  more branches, such as 16311C, 16189C, or H1's 3010A on the rcrs tree).
+
+A backed-off call's score is its own branch's share of supporting sites, at most the best node's
+score. This changes no call, only how certain it reads.
+
+**Why.** One wrong base at a hotspot moves a call to a twig that scores near 1. On the simulation,
+the cap took "high" wrong calls from 20 to 10 (TASKS.md A17, G9).
+
+**Pinned by.**
+
+- `tests/test_core/test_reported_hotspot_support.py`
+  - `::test_a_call_resting_on_a_hotspot_state_is_not_high`
+- `tests/test_truth/test_back_off.py`
+  - `::test_a_backed_off_call_is_no_more_certain_than_the_best_scoring_node`
+
+## Input
+
+### D10. VCF: records whose FILTER is not PASS are skipped
+
+**What differs.** eveHap skips a VCF record whose FILTER is not `PASS` (or `.`), and treats its
+position as unobserved, unless `--include-filtered` is given. Haplogrep 3 read the 1000 Genomes VCF,
+in which every record has FILTER `fa`, and called it.
+
+**Why.** A filtered call is one its caller did not trust.
+
+**Pinned by.**
+
+- `tests/test_adapters/test_vcf_calls.py`
+  - `::test_filtered_record_is_skipped_counted_and_unobserved`
+  - `::test_include_filtered_reads_filtered_records`
+
+### D11. VCF: a GT 0 record is a reference call (A23, A33)
+
+**What differs.** eveHap reads a record with GT 0 as the sample having the reference at that
+position, not as absent data. A GT 0 record and a GT 1 record for the same ALT conflict: the
+position is unobserved. Since A33, a GT 0 record conflicts only with a record that calls exactly
+its ALT. In the 1000 Genomes VCF, overlapping records each change 16189, so a GT 0 record at one
+of them no longer refuses the base that another calls.
+
+**Why.** A GT 0 and a GT 1 record at one position used to give the ALT (A23). Read base by base,
+the GT 0 rule then left 16189 unobserved for 189 people, whose VCF and FASTA calls differed. After
+A33, they differ for 7, and those 7 differences are in the data.
+
+**Pinned by.**
+
+- `tests/test_adapters/test_vcf_calls.py`
+  - `::test_reference_and_alt_records_at_one_position_conflict`
+  - `::test_reference_call_at_an_overlapping_mnp_does_not_refuse_one_of_its_bases`
+
+### D12. Reads: mixed sites and thin evidence
+
+Haplogrep 3 does not read BAM or CRAM, so these rules have no Haplogrep counterpart on the same
+input. They are listed because they change the call from what the consensus sequence would give.
+
+**What differs.**
+
+- A site where the commonest base has less than 90% of the reads (`--min-major-fraction`) is
+  reported as a mixed site (`HETEROPLASMY`) and not scored.
+- A haplogroup whose parent's own sites were all unobserved needs two observed sites of its own.
+
+**Why.** At low depth, one wrong base on one read would otherwise place the sample.
+
+**Pinned by.**
+
+- `tests/test_adapters/test_bam_consensus.py`
+  - `::test_mixed_site_below_the_fraction_is_reported_not_scored`
+- `tests/test_core/test_backoff_unobserved_parent.py`
+  - `::test_one_state_below_an_unobserved_parent_branch_does_not_place_a_bam_sample`
+
+### D13. Ancient DNA damage filtering
+
+**What differs.** With `--damage-filter` (BAM/CRAM only), eveHap:
+
+- Ignores a base within 3 of a read end that may be damage: a T at the 5' end or an A at the 3'
+  end in a double-stranded library, a T at either end in a single-stranded one.
+- Does not let a C>T or G>A change seen on fewer than two reads, within 20 bases of a read end,
+  support a branch alone.
+- Since 1.1.0, at any distance from the read end, drops a site's minority bases that are a
+  damage-type change from its majority base: C>T or G>A in the read's orientation for a
+  double-stranded library, C>T only for a single-stranded one. They no longer pull the site under
+  90% (D12).
+
+Without the flag nothing is filtered. Haplogrep 3 has no damage filter.
+
+**Why.** Deamination makes C>T and G>A changes near read ends. Without the filter, they place
+ancient samples on wrong twigs, or leave damaged C and G sites unscored in libraries without UDG
+treatment (TASKS.md A7, A25, I14).
+
+**Pinned by.**
+
+- `tests/test_truth/test_damage_filter_flag.py`
+  - `::test_filter_removes_damage_from_a_damaged_bam`
+- `tests/test_core/test_backoff_damage.py`
+  - `::test_one_read_with_the_c_to_t_near_a_read_end_does_not_place_the_sample`
+- `tests/test_adapters/test_bam_damage_minority.py`
+  - `::test_double_stranded_drops_a_damage_type_minority_on_either_strand`
+  - `::test_single_stranded_drops_only_c_to_t_in_the_reads_orientation`
+  - `::test_without_the_filter_a_damage_type_minority_stays_a_mixed_site`

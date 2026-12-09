@@ -5,6 +5,12 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `DEVIATIONS.md`: every place where eveHap's call can differ from Haplogrep 3's by design (13
+  entries), each with what differs, why, and the tests that pin it. A test checks that every cited
+  test exists.
+
 ## [1.1.0] - 2026-12-09
 
 ### Results change

@@ -2107,11 +2107,18 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   without the file. README.md's copies of `classify --help` and `download --help` need refreshing.
   _Progress (lead, 2026-12-09):_ both lanes reviewed and merged into 1.1-work (7f6ffda, 91e9ff2). The README's copies
   of `classify`, `download` and `damage --help` are now the program's own output, held by a test (79f7b04).
-- [ ] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
+- [x] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
   Each place eveHap's call can differ from Haplogrep 3's by design (back-off to the supported ancestor, `NA`,
   hotspot-only support never `high`, root shown only when seen, damage filtering, the A33 VCF rule) gets an
   entry: what differs, why, and the test that pins it. A disagreement in validation is explained there or is a
   bug (popmix's loop: failing test, least code, ask the oracle, fix or record).
+  _Done (b-golden, 2026-12-09):_ `DEVIATIONS.md`, D1-D13, linked from the README;
+  `tests/test_deviations.py` checks the numbering, the three parts of each entry and that each of
+  the 37 cited tests exists. Found on the C3 data and added: back mutations replayed to states (D5;
+  Haplogrep 3 keeps `182T` expected under `182C!` on rsrs, so 68 of the 211 rsrs disagreements agree
+  once the tree is rewritten in its same-letter form, shown by a Haplogrep 3.3.2 rerun on the VM),
+  rsrs scored on differences from rCRS (D6), tree polys with no definite state unscored (D7), indel
+  placement (D8), FILTER (D10).
 - [ ] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
   A small bundled set of real sequences (1000 Genomes FASTA, public) with Haplogrep 3's calls and an
   agreement floor per tree, run in CI, so the C3 result cannot regress unseen between validation runs.
