@@ -1755,6 +1755,13 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   every error message checked against the code; each wrong one fixed (a doc that describes a bug is a failing
   test first), then the prose revised with the writing-clearly-and-concisely skill. SPEC.md stays historical;
   released CHANGELOG entries stay as published.
+  _Progress (m2-readme):_ README.md fact-checked: 92 groups of claims against the code, tests, results files
+  and runs on the fixtures; 13 wrong or imprecise, corrected (32e16e5), among them the Testing section's
+  `-m "not slow"`, which replaces pytest.ini's `-m` and runs the simulation tier, and the mitoLeaf link, which
+  was not the pinned commit. The TSV example and the fast-test command are now pinned by tests. One code bug:
+  classify's stderr counted the loader's top node as a haplogroup (6381 for 6,380), fixed with a test
+  (1c53c86). Clarity revision a7ef421. pipelines/README.md, validation READMEs, `--help` and error messages
+  are other lanes.
 - [ ] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
   Each place eveHap's call can differ from Haplogrep 3's by design (back-off to the supported ancestor, `NA`,
   hotspot-only support never `high`, root shown only when seen, damage filtering, the A33 VCF rule) gets an
