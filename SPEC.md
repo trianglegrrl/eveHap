@@ -209,6 +209,9 @@ class PhyloNode:
     def get_all_expected_mutations(self) -> List[Mutation]:
         """Return all mutations expected for this haplogroup (cumulative from root)."""
 
+    def distance_to(self, other: 'PhyloNode') -> int:
+        """Phylogenetic distance (number of branches) to another node."""
+
 
 class Phylotree:
     """Complete phylotree structure."""

@@ -369,4 +369,9 @@ class TestAlleleObservationImmutable:
     def test_replace_gives_a_new_observation(self) -> None:
         obs = AlleleObservation(73, "A", {"G": 1.0})
         changed = dataclasses.replace(obs, alleles={"A": 1.0})
-        assert (obs.alleles, changed.alleles) == ({"G": 1.0}, {"A": 1.0})
+        assert changed.alleles == {"A": 1.0}
+
+    def test_replace_leaves_the_original_observation(self) -> None:
+        obs = AlleleObservation(73, "A", {"G": 1.0})
+        dataclasses.replace(obs, alleles={"A": 1.0})
+        assert obs.alleles == {"G": 1.0}
