@@ -1510,7 +1510,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   bytes after the compressed data"; the format sniff keeps what decompressed before a cut, so a truncated
   `reads.gz` gets that row, not "Cannot detect format" (93a22e3). A FASTA starting with a UTF-8 BOM is read,
   plain or gzipped (0df0ed2). The heavy comparisons are recorded as slow (durations.json).
-- [ ] **H9** Indels at the origin the inputs still lose _(b-bam review, 2026-12-09)_  
+- [x] **H9** Indels at the origin the inputs still lose _(b-bam review, 2026-12-09)_  
   A VCF record `1 G TG` (T inserted before position 1, which is after 16569) is dropped without a
   warning: `inserted_after` has no anchor before 1, so the insertion should be read at 16569 (and placed
   by `right_align_insertion`). An insertion window at anchor 1 (`bam_insertion_evidence.window_starts`,
