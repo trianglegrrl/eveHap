@@ -95,7 +95,7 @@ for each tree, with both sets of warnings.
   for 7 of 2,534 people on rcrs and 9 on rsrs (`vcf-vs-fasta.tsv`); Haplogrep 3's differ for 5.
   Before the VCF fix it was 189. Of the 7 on rcrs, 6 VCF calls are less specific, e.g. `T2` for
   `T2b` (3 people) and `T1` for `T1a6`, and 1 is more specific (`M39b1` for `M39'70`). On rsrs,
-  6 are less specific (among them `G2a1+16189T!` for `G2a1c2`) and 3 more specific.
+  6 are less specific and 3 more specific; `G2a1+16189T!` for `G2a1c2` is one of the 6.
 - **The VCF on the rsrs tree is not a valid comparison.** Given this rCRS-based VCF with the RSRS
   tree, Haplogrep 3 returns `mtMRCA` for 836 of 2,534 samples. It agrees with its own FASTA call
   for only 1,454 of 2,534. eveHap's VCF and FASTA calls on rsrs agree for 2,525. eveHap's scored
