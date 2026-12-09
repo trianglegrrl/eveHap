@@ -24,12 +24,14 @@ replaces its `-m`, so always pass the full expression.
 
 ```bash
 # Fast tier: what CI runs on every Python version. Run it before every commit
-PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n 2 --dist loadfile -m "not integration and not simulation and not slow"
+PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n 2 --dist loadfile \
+  -m "not integration and not simulation and not slow"
 
 # Slow tests too: the whole suite but integration and simulation (CI's sharded job)
 PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n auto --dist loadfile
 
-# Simulation tier: 80,000 simulated samples against the committed table (about 50 minutes on 20 workers)
+# Simulation tier: 80,000 simulated samples against the committed table
+# (about 50 minutes on 20 workers)
 PYTHONPATH=. python -m pytest tests -m simulation
 
 # Integration tier: real data kept in a data/ directory beside the repository; skips without it
@@ -100,7 +102,7 @@ PYTHONPATH=. python -m tests.truth.simulation --workers 20 --commit $(git rev-pa
   with another tool is concordance, not accuracy.
 
 Compare **row by row**, base commit against branch, on every field but provenance: state the
-number of rows compared and the number that differ (for example "70,400 calls, 0 differ"). A
+number of rows compared and the number that differ (for example "80,000 calls, 0 differ"). A
 summary table that looks the same is not proof. No call changes unless the task intends them.
 
 ## Data rules
