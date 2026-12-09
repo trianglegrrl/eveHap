@@ -35,7 +35,7 @@ from evehap import skill_install
 from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.cli import main
-from evehap.output.result import QC_WARNINGS, TSV_COLUMNS
+from evehap.output.result import QC_WARNINGS, TSV_COLUMNS, HaplogroupResult
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import haplotype_records, write_vcf
 
@@ -123,6 +123,9 @@ def check_row(label: str, param: click.Parameter, cells: list[str]) -> list[str]
         missing = [c for c in param.type.choices if f"`{c}`" not in row]
         if missing:
             errors.append(f"{label}: choices {missing} not in its row")
+        stale = [c for c in re.findall(r"`([^`]+)`", cells[1]) if c not in param.type.choices]
+        if stale:
+            errors.append(f"{label}: {stale} in its type cell are not choices")
     elif (word := type_word(param)) is not None and word not in kind:
         errors.append(f"{label}: type cell {cells[1]!r} should say {word!r}")
     elif type_word(param) is None and not ("text" in kind or "path" in kind):
@@ -328,15 +331,40 @@ def test_every_command_has_an_example_that_runs(stem: str) -> None:
     assert any(body.startswith("# runs") for _, body in shell_blocks(doc(stem)))
 
 
+def warning_rows() -> dict[str, str]:
+    """Code -> meaning, from classify.md's warning table."""
+    table = doc("classify").split("### Warning codes", 1)[1].split("\n## ", 1)[0]
+    return dict(re.findall(r"^\| `(\w+)` \| (.*) \|$", table, re.M))
+
+
+def test_the_warning_table_has_exactly_the_codes() -> None:
+    assert sorted(warning_rows()) == sorted(QC_WARNINGS)
+
+
 @pytest.mark.parametrize("code", sorted(QC_WARNINGS))
-def test_every_warning_code_is_explained(code: str) -> None:
-    table = doc("classify").split("### Warning codes", 1)[-1]
-    assert f"| `{code}` |" in table
+def test_a_warning_means_what_the_code_says(code: str) -> None:
+    assert warning_rows().get(code, "").rstrip(".") == QC_WARNINGS[code].rstrip(".")
 
 
-@pytest.mark.parametrize("column", TSV_COLUMNS)
-def test_every_output_column_is_named(column: str) -> None:
-    assert f"`{column}`" in doc("classify").split("## Inputs and outputs", 1)[-1]
+def paragraph(start: str) -> str:
+    """The paragraph of classify.md that starts with ``start``."""
+    text = doc("classify")
+    return text[text.index(start) :].split("\n\n", 1)[0]
+
+
+def names_in(text: str) -> list[str]:
+    return [n for n in re.findall(r"`([^`]+)`", text) if re.fullmatch(r"[a-z_0-9]+", n)]
+
+
+def test_the_tsv_columns_are_listed_in_order() -> None:
+    assert names_in(paragraph("TSV columns, in order:")) == list(TSV_COLUMNS)
+
+
+def test_the_json_fields_are_real() -> None:
+    keys = set(HaplogroupResult().to_dict())
+    named = set(names_in(paragraph("JSON has the same fields")))
+    assert sorted(named - keys - set(TSV_COLUMNS)) == []  # "x for the TSV's y"
+    assert sorted(keys - named - set(TSV_COLUMNS)) == []
 
 
 # ---------------------------------------------------------------- the examples run
