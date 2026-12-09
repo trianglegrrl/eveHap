@@ -734,7 +734,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
 ## B. Crashes, silent failures and input handling
 
-- [ ] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
+- [x] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
   `bam.py:21-39, 427-451`, also `reference.py:19-24`, `classifier.py:44-51`: the fallback reads repo-root
   `data/`, absent from the wheel and the bioconda package, then silently uses an empty reference. Same
   files: wheel `J1c2 -> L3 0.9403 high`, checkout `J1c2`; 84 of 300 calls differ, all "high" (PD). Any
@@ -751,6 +751,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   fallback, removed on wrong18.
   _Progress (a-wrong18, 2026-12-07):_ the `weights.py` fallback is gone and a missing weights file raises (A17).
   Left: K3.
+  _Progress (b-tests, 2026-12-09):_ done with K3 (7182e5f): CI's `installed` job and release.yml test the installed,
+  read-only wheel from outside the checkout, a BAM and a FASTA called J1c2 on the installed reference's sha256.
 - [x] **B2** A read-only install cannot run _(SR, PD; reviewer-verified)_  
   `pyproject.toml:61-66`: `rCRS.fasta.fai` is not packaged; pysam writes it into site-packages on first
   use, and fails with "Permission denied" in a container or shared environment. Fix: read the 16.5 kb
@@ -1546,15 +1548,31 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   skips every record all pass. Coverage 62% (`vcf.py` 20%, `cli.py` 30%). Fix: golden fixtures built from
   the tree, asserted through the CLI for every format and both trees; every A and B task lands with its
   failing test first.
-- [ ] **K2** Tests that cannot fail, placeholders and machine paths _(AI, PD, PR; reviewer-verified)_  
+- [x] **K2** Tests that cannot fail, placeholders and machine paths _(AI, PD, PR; reviewer-verified)_  
   `test_cli.py` bodies of `pass`; `>= 0` and `isinstance` assertions; 20 skips and all 30 integration tests
   need `/home/a/...`; `test_bam.py:223` looks in a directory that does not exist; `conftest.py:90` names a
   `.txt` that is a `.yaml`.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **K3** Test the built wheel, not the checkout _(SR, PD, PG, AI)_  
+  _Progress (b-tests, 2026-12-09):_ done. The `pass` bodies and the tree-type tests on an empty `.bam` are gone or
+  call a node on each tree (bf1ebd7). The extraction tests in `test_bam.py` (marked integration, on a private HGDP BAM;
+  `:223` looked in a missing `tests/test_adapters/fixtures`) run on the fixture BAM and check what each option does
+  (4f182ee). The 15 `test_fasta`/`test_vcf`/`test_damage` tests that skipped without private data run on files written
+  from the tree (e430706). conftest's `phylotree_path` (`.txt` for a `.yaml`), `sample_bam_path` (a missing
+  `data/test/sample.bam`) and four unused private-data fixtures are gone; the 30 integration tests stay skipped, the
+  reason naming the private path (c05f5a0). `isinstance`, `len > 0`, `>= 0` and `is not None` assertions with a known
+  value assert it; four tests named for a coverage-based confidence adjustment the classifier does not make became one
+  test of the reported coverage (2d3f613). No bug found. The fast tier's skips are now snakemake absent (5), an empty
+  regression set, and two that need a source checkout or an installed copy of it.
+- [x] **K3** Test the built wheel, not the checkout _(SR, PD, PG, AI)_  
   A CI job that installs the wheel in a clean, read-only environment and runs the truth test from outside
   the repo. Would have caught B1 and B2.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-tests, 2026-12-09):_ done (7182e5f). ci.yml's `installed` job (the build waits on it) and release.yml's
+  build step install the wheel in a new venv, make the package read-only and run `tests/installed/test_installed.py`
+  copied outside the checkout (`python -I`, pytest rooted there, no config): imports from site-packages, the .fai
+  shipped, `evehap version`, rCRS a high H2a2a1 on both trees, a J1c2 FASTA and a synthetic J1c2 BAM high J1c2 on
+  the installed reference's sha256, the fixture BAM read, `install-skill` into a temporary HOME. 11 tests, 8 s; with
+  the .fai removed from the install 6 fail. `pytest.ini` leaves `tests/installed` out; `test_workflows.py` requires both.
 - [ ] **K4** One pytest configuration _(PD, AI, SR)_  
   `pytest.ini` overrides `[tool.pytest.ini_options]` and they disagree.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
@@ -1861,8 +1879,10 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   A `CLAUDE.md` (and `AGENTS.md`) with the working rules this review settled on: failing test first, done means
   reachable from the CLI and run on real data, one expectation per assertion, ask an independent oracle, no
   private data on the VM or in the repo, human approval for every outward step.
-- [ ] **M10** Weak assertions _(popmix)_  
+- [x] **M10** Weak assertions _(popmix)_  
   Find and split `assert a or b` and similar assertions that pass when either half does (with K2).
+  _Progress (b-tests, 2026-12-09):_ done. 11 `assert a or b` became one expectation each (26631ae; four more went with the K2 rewrites); 63 tuple-packed
+  `assert (a, b) == (x, y)` (1ad6d0e, 262a050) and 161 `assert a and b` (e954ee1) were split by an AST rewrite.
 
 ## Not covered by any reviewer
 
