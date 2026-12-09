@@ -189,11 +189,16 @@ def test_an_extension_said_to_be_refused_is_refused(
     assert first_sample_error(make(extension, tmp_path)) is not None
 
 
-def test_fasta_names_every_gzipped_suffix_it_does_not_list() -> None:
-    """Each FASTA suffix gzipped is either listed as read or named as refused."""
+def test_fasta_lists_every_gzipped_suffix_as_read() -> None:
+    """A gzipped or bgzipped FASTA is read (TASKS.md H8): each such suffix is listed,
+    so ``test_a_listed_extension_is_read`` reads a file under it."""
     cells = format_rows()["FASTA"]
-    named = set(listed(cells[1])) | set(refused(cells[2]))
-    assert sorted(set(GZIPPED_FASTA_SUFFIXES) - named) == []
+    assert sorted(set(GZIPPED_FASTA_SUFFIXES) - set(listed(cells[1]))) == []
+
+
+def test_fasta_refuses_no_gzipped_suffix() -> None:
+    cells = format_rows()["FASTA"]
+    assert sorted(set(GZIPPED_FASTA_SUFFIXES) & set(refused(cells[2]))) == []
 
 
 # ---------------------------------------------------------------- depth and coverage of a VCF
