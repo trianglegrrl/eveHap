@@ -35,5 +35,6 @@ Against eveHap's rsrs calls (`../fasta.rsrs.json`, unchanged at 59bfd1f):
 68 of the 211 disagreements agree with the rewritten tree, and 6 agreements become
 disagreements. `182T` is listed as not found for 2,263 calls on the bundled tree and 3 on the
 rewritten one; `15301A` for 1,245 and 4. Haplogrep 3 no longer calls `H3am` (it did for 9).
-`tests/test_golden_haplogrep3.py` checks these counts from the committed files, and checks that
-each golden-set row explained by D5 agrees with the rewritten tree.
+`tests/test_same_letter_rerun.py` checks these counts from the committed files (the not-found
+counts against `not-found.rsrs.tsv`), and checks that each golden-set row explained by D5 agrees
+with the rewritten tree.

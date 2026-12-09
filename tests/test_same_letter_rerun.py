@@ -65,3 +65,25 @@ def test_every_golden_row_put_down_to_d5_agrees_on_the_rewritten_tree() -> None:
     d5 = [row for row in rows if row["explained_by"] == "D5"]
     assert d5 and all(row["tree"] == "rsrs" for row in d5)
     assert [r["sample_id"] for r in d5 if _same_letter()[r["sample_id"]] != r["evehap"]] == []
+
+
+def _not_found() -> dict[str, tuple[int, int]]:
+    """Poly -> (calls listing it not found on the bundled tree, on the rewritten one)."""
+    with (RERUN / "not-found.rsrs.tsv").open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.reader(handle, delimiter="\t"))[1:]
+    return {poly: (int(stock), int(same)) for poly, stock, same in rows}
+
+
+def test_the_readme_not_found_counts_are_the_table_s() -> None:
+    """README: 182T 2,263 -> 3 and 15301A 1,245 -> 4."""
+    readme = (RERUN / "README.md").read_text(encoding="utf-8")
+    assert "`182T` is listed as not found for 2,263 calls" in readme
+    assert "and 3 on the\nrewritten one; `15301A` for 1,245 and 4" in readme
+    not_found = _not_found()
+    assert not_found["182T"] == (2263, 3)
+    assert not_found["15301A"] == (1245, 4)
+
+
+def test_the_readme_names_this_test_file() -> None:
+    readme = (RERUN / "README.md").read_text(encoding="utf-8")
+    assert f"`tests/{Path(__file__).name}`" in readme
