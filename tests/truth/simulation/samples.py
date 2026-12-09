@@ -121,27 +121,32 @@ def _children(tree_type: str) -> dict[str, tuple[str, ...]]:
 def sister(tree_type: str, node: str, seed: int = SEED) -> str:
     """The guard cells' minor haplotype (``grid.MINOR_FRACTIONS``): a resolved node sharing
     the parent of ``node``, or of its nearest ancestor that has one, whose substitutions
-    differ from ``node``'s; drawn with the seed."""
+    differ from ``node``'s; for the root (RSRS's mtMRCA), which has no sister, one of its
+    children. Drawn with the seed."""
     tree, haps = load_tree(tree_type), all_haplotypes(tree_type)
     own = haps[node].substitutions
     rng = random.Random(f"{seed}|{tree_type}|sister|{node}")
-    current: str | None = node
-    while current is not None:
-        parent = tree.nodes[current].parent
-        if parent is None:
-            break
-        found = [
+
+    def usable(names: tuple[str, ...], other_than: str) -> list[str]:
+        return [
             name
-            for name in _children(tree_type).get(parent, ())
-            if name != current
+            for name in names
+            if name != other_than
             and name in haps
             and haps[name].is_resolved
             and haps[name].substitutions != own
         ]
+
+    current = node
+    while (parent := tree.nodes[current].parent) is not None:
+        found = usable(_children(tree_type).get(parent, ()), current)
         if found:
             return rng.choice(found)
         current = parent
-    raise ValueError(f"{node} has no sister node on the {tree_type} tree")
+    found = usable(_children(tree_type).get(node, ()), node)
+    if not found:
+        raise ValueError(f"{node} has no sister or child node on the {tree_type} tree")
+    return rng.choice(found)
 
 
 def base_at(hap: Haplotype, pos: int) -> str:

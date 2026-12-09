@@ -123,14 +123,16 @@ def test_a_deep_cell_counts_in_its_own_row_not_the_depth_or_kind_rows():
 
 @pytest.mark.parametrize("tree_type", TREE_TYPES)
 def test_the_guard_cells_minor_haplotype_is_a_sister_nodes(tree_type):
-    """A node sharing the parent of the node or of its nearest ancestor that has one, with
-    a different haplotype."""
+    """For every sampled node, a node sharing the parent of the node or of its nearest
+    ancestor that has one, with a different haplotype; for the root, which has no sister,
+    one of its children."""
     tree, haps = load_tree(tree_type), all_haplotypes(tree_type)
-    for node in sample_nodes(tree_type)[::40]:
+    for node in sample_nodes(tree_type):
         other = sister(tree_type, node)
         assert other != node and haps[other].is_resolved
         assert haps[other].substitutions != haps[node].substitutions
-        assert tree.nodes[other].parent in tree.ancestors_or_self(node)
+        parent = tree.nodes[other].parent
+        assert parent in tree.ancestors_or_self(node) or parent == node
 
 
 def test_the_guard_cell_reads_15_percent_from_the_sister(tmp_path):
