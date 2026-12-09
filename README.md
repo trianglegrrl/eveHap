@@ -431,8 +431,8 @@ The best-scoring haplogroup is not always the call. These rules decide what is r
 These figures come from simulated inputs, not real samples. For each tree, 400 nodes were chosen
 across the tree, and each sample was built from a node's haplotype. A cell (one condition, depth
 and read length) holds 800 samples, 400 per tree. The full table is
-`tests/truth/simulation/results/table.txt`; `python -m tests.truth.simulation --workers 12`
-reruns it (about an hour on 12 workers). Each call is one of:
+`tests/truth/simulation/results/table.txt`; `python -m tests.truth.simulation --workers 20`
+reruns it (about 50 minutes on 20 workers). Each call is one of:
 
 - **Exact**: the node itself.
 - **Less specific**: an ancestor of the node. Right, but not as deep as the truth.
@@ -446,8 +446,8 @@ reruns it (about an hour on 12 workers). Each call is one of:
 | 0.1x | 8.2% | 71.6% | 0.46% | 19.7% |
 | 0.5x | 44.1% | 55.2% | 0.49% | 0.2% |
 | 1x | 68.5% | 31.2% | 0.26% | 0.1% |
-| 2x | 88.6% | 11.1% | 0.17% | 0.1% |
-| 5x | 98.8% | 1.1% | 0.04% | 0.0% |
+| 2x | 88.7% | 11.1% | 0.17% | 0.1% |
+| 5x | 98.9% | 1.1% | 0.04% | 0.0% |
 
 **BAM input by condition** (all five depths, 0.1x to 5x; 8,000 samples per row)
 
@@ -457,12 +457,34 @@ reruns it (about an hour on 12 workers). Each call is one of:
 | 0.5% sequencing error | 62.7% | 33.3% | 0.26% | 3.7% |
 | 2% sequencing error | 60.4% | 34.7% | 0.89% | 4.1% |
 | Damage 10% at the first base, no filter | 63.3% | 32.8% | 0.31% | 3.6% |
-| The same, with `--damage-filter` | 59.9% | 35.0% | 0.00% | 5.1% |
+| The same, with `--damage-filter` | 60.0% | 34.9% | 0.00% | 5.1% |
 | Damage 30% at the first base, no filter | 62.3% | 33.8% | 0.51% | 3.4% |
-| The same, with `--damage-filter` | 59.5% | 35.4% | 0.03% | 5.0% |
+| The same, with `--damage-filter` | 59.6% | 35.3% | 0.03% | 5.0% |
 
 Damage falls by a factor of 0.7 for each base inward. If you suspect damage, use
 `--damage-filter`: it gives up some exact calls for far fewer wrong ones.
+
+**BAM input at 10x and 20x** (50-base reads; 1,600 samples per row, 800 at 10x and 800 at 20x,
+except the mixtures, 800 at 20x)
+
+| Reads | Exact | Less specific | Wrong | NA |
+|---|---|---|---|---|
+| No errors, no damage, at 10x and 20x | 100.0% | 0.0% | 0.00% | 0.0% |
+| Damage 30% at the first base, at 10x and 20x, no filter | 99.1% | 0.9% | 0.00% | 0.0% |
+| The same, with `--damage-filter` | 99.9% | 0.1% | 0.00% | 0.0% |
+| Long-tail damage, at 10x and 20x, no filter | 97.4% | 2.6% | 0.00% | 0.0% |
+| The same, with `--damage-filter` | 100.0% | 0.0% | 0.00% | 0.0% |
+| 15% of the reads from a sister haplogroup, at 20x, no filter | 50.9% | 48.9% | 0.00% | 0.2% |
+| The same, with `--damage-filter` | 81.8% | 18.2% | 0.00% | 0.0% |
+
+Long-tail damage is that of libraries without UDG treatment: 30% at the first base, falling by a
+factor of 0.78 for each base inward, and never under 1% inside the read. At these depths three
+damaged reads in twenty can put a C or G site under 90%, and without the filter the site is left
+unscored and the call backs off. The filter leaves such minority bases out (Ancient DNA damage
+filtering). Its read-end mask alone, as before 1.1.0, left 19 of the 1,600 long-tail samples less
+specific (1.2%), and 380 of the 800 mixtures. The mixtures are a guard: a true minor haplotype whose C/T or G/A differences the
+filter reads as damage. The call stays on the major haplotype, none is wrong, and more are exact,
+because the minority no longer leaves those sites unscored.
 
 **Other inputs** (800 samples per cell; the whole genome unless said)
 
@@ -482,8 +504,8 @@ What the tables show:
 
 - At 1x, about two calls in three are exact (68.5%) and about one in 400 is wrong (29 of
   11,200). Most of the rest are an ancestor of the right haplogroup, marked `BACKED_OFF`. At 2x,
-  88.6% are exact and 0.17% wrong. 3x was not simulated; expect a figure between the 2x and 5x
-  rows (88.6% and 98.8% exact).
+  88.7% are exact and 0.17% wrong. 3x was not simulated; expect a figure between the 2x and 5x
+  rows (88.7% and 98.9% exact).
 - At 0.1x most calls are an ancestor or `NA`. Do not use a 0.1x call for anything finer than a
   major clade.
 - With half the positions shown, 71.6% of calls are exact and none is wrong; with a tenth, 20.9%
@@ -1150,7 +1172,7 @@ pytest tests/ -n auto --dist loadfile -m "not integration and not simulation and
 ```
 
 A `-m` on the command line replaces the one in `pytest.ini`, so `-m "not slow"` alone also runs
-the simulation tier (`-m simulation`: 70,400 samples, about an hour on 12 workers) and the
+the simulation tier (`-m simulation`: 80,000 samples, about 50 minutes on 20 workers) and the
 integration-marked tests outside `tests/test_integration/`.
 
 ## Project structure

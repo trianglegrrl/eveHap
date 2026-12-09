@@ -2,7 +2,7 @@
 format, over a grid of degradations, classified through ``evehap classify`` and scored with
 ``tests.truth.outcome``.
 
-- ``grid``: the 88 cells; ``samples``: the seeded node sample and perturbations;
+- ``grid``: the 100 cells; ``samples``: the seeded node sample and perturbations;
   ``inputs``: one sample's file; ``run``: batches through the CLI; ``tally``: counts and the
   committed results (``results/table.txt``, ``results/calls.tsv.gz``).
 - Fast tier: ``tests/test_truth/test_simulation_fast.py``, in the normal test run.

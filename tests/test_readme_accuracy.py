@@ -33,6 +33,13 @@ SIMULATION_ROWS = [
     ("The same, with `--damage-filter`", ["d dmg10df"]),
     ("Damage 30% at the first base, no filter", ["d dmg30"]),
     ("The same, with `--damage-filter`", ["d dmg30df"]),
+    ("No errors, no damage, at 10x and 20x", ["deep clean"]),
+    ("Damage 30% at the first base, at 10x and 20x, no filter", ["deep dmg30"]),
+    ("The same, with `--damage-filter`", ["deep dmg30df"]),
+    ("Long-tail damage, at 10x and 20x, no filter", ["deep dmgtail"]),
+    ("The same, with `--damage-filter`", ["deep dmgtaildf"]),
+    ("15% of the reads from a sister haplogroup, at 20x, no filter", ["deep mix15"]),
+    ("The same, with `--damage-filter`", ["deep mix15df"]),
     (
         "FASTA, VCF, HSD, or BAM at 30x, complete and exact",
         ["a fasta", "a vcf", "a hsd", "a bam30"],
