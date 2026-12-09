@@ -1,6 +1,6 @@
 # CircularMapper fixtures
 
-Two small BAMs made by CircularMapper (Peltzer et al. 2016, Genome Biology 17:60), used by
+Two small BAMs made by CircularMapper, and the first as a CRAM, (Peltzer et al. 2016, Genome Biology 17:60), used by
 `tests/test_adapters/test_bam_circularmapper.py` (TASKS.md H10). CircularMapper is GPL; it is run
 as a tool here, and only its output is kept.
 
@@ -10,7 +10,9 @@ as a tool here, and only its output is kept.
 | `elongated.bam.bai` | Its index | 128 B | `57c740ea46879b074b102d6c1e3c4765071217f2ea05f74bdd58430b08c27974` |
 | `realigned.bam` | `elongated.bam` after RealignSAMFile: contig `rCRS`, 16,569 bp | 3,679 B | `515fb030abd1ef15b002208084f479422fcf91b7f855845df57e62b3c3652ea8` |
 | `realigned.bam.bai` | Its index | 128 B | `fecd93595654d0d51ef2cc3e8eb7f5bb859748a26eb84489c97fdbd60e654e7d` |
-| `make.sh` | Rebuilds the four files above, byte for byte | | |
+| `elongated.cram` | `elongated.bam` as a CRAM written against CircularMapper's `rCRS_500.fasta`, its header carrying the elongated rCRS's M5 and no `UR` path | 2,639 B | `c055f590a1902d6bec4efd26eb6ae95b9dbbb2637cbfa45a2767b1c592237d2a` |
+| `elongated.cram.crai` | Its index | 46 B | `da5066bd13bb9b78d89a95e67474c03d2784711eeb388c9b078be80b5c0ee529` |
+| `make.sh` | Rebuilds the six files above, byte for byte | | |
 | `origin_reads.py` | Writes the 26 synthetic reads near the origin | | |
 
 ## Reads

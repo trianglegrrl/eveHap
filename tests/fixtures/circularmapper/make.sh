@@ -21,6 +21,16 @@ samtools index elongated.bam
 realignsamfile -e 500 -i elongated.bam -r rCRS.fasta     # writes elongated_realigned.bam
 samtools sort -o realigned.bam elongated_realigned.bam
 samtools index realigned.bam
-for f in elongated.bam elongated.bam.bai realigned.bam realigned.bam.bai; do
+# The CRAM, written against rCRS_500.fasta found by its M5 (REF_PATH), so that the header holds
+# the M5 and no UR path to this temporary directory
+mkdir refs
+grep -v '>' rCRS_500.fasta | tr -d '\n' | tr 'a-z' 'A-Z' > refs/sequence
+md5=$(python3 -c 'import hashlib,sys; print(hashlib.md5(open(sys.argv[1],"rb").read()).hexdigest())' refs/sequence)
+mv refs/sequence "refs/$md5"
+samtools view --no-PG -H elongated.bam | sed "s/\(SN:rCRS\tLN:17069\)/\1\tM5:$md5/" > header.sam
+samtools reheader --no-PG header.sam elongated.bam > with_m5.bam
+REF_PATH="$work/refs/%s" REF_CACHE="$work/refs/%s" samtools view --no-PG -C -o elongated.cram with_m5.bam
+samtools index elongated.cram
+for f in elongated.bam elongated.bam.bai realigned.bam realigned.bam.bai elongated.cram elongated.cram.crai; do
     cp "$f" "$here/$f"
 done

@@ -19,6 +19,7 @@ import pysam
 import pytest
 from click.testing import CliRunner
 
+from evehap.adapters.alignments import elongated_md5
 from evehap.adapters.bam import BAMAdapter
 from evehap.cli import main
 from evehap.core.damage import DamageFilter
@@ -28,6 +29,8 @@ from tests.truth.haplotype import rcrs_sequence
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 ELONGATED = FIXTURES / "circularmapper" / "elongated.bam"
 REALIGNED = FIXTURES / "circularmapper" / "realigned.bam"
+#: ``elongated.bam`` as a CRAM written against CircularMapper's rCRS_500.fasta
+ELONGATED_CRAM = FIXTURES / "circularmapper" / "elongated.cram"
 ORIGINAL = FIXTURES / "ERR1341839.chrM.bam"
 R = rcrs_sequence()
 LAST = len(R)
@@ -57,6 +60,23 @@ def test_the_elongated_fixture_contig_is_rcrs_and_its_first_500_bases() -> None:
 def test_the_elongated_fixture_is_read(tmp_path: Path) -> None:
     """Refused before as not 16,569 bp long."""
     assert BAMAdapter().extract_profile(str(ELONGATED)).covered_positions
+
+
+def test_the_elongated_cram_header_names_the_elongated_rcrs() -> None:
+    with pysam.AlignmentFile(str(ELONGATED_CRAM), "rc") as cram:
+        (sq,) = cram.header.to_dict()["SQ"]
+    assert sq == {"SN": "rCRS", "LN": LAST + ELONGATION, "M5": elongated_md5(ELONGATION)}
+
+
+def test_the_elongated_cram_is_decoded_with_the_bundled_rcrs() -> None:
+    """Decoded with the bundled rCRS (16,569 bp) under the contig's name, its header M5
+    (rCRS + its first 500 bases) did not match, and the CRAM was refused."""
+    cram = BAMAdapter().extract_profile(str(ELONGATED_CRAM))
+    assert _alleles(cram) == _alleles(BAMAdapter().extract_profile(str(ELONGATED)))
+
+
+def test_the_elongated_cram_calls_as_the_bam_does() -> None:
+    assert _haplogroup(ELONGATED_CRAM) == _haplogroup(ELONGATED)
 
 
 def test_the_elongated_and_realigned_fixtures_give_one_profile() -> None:

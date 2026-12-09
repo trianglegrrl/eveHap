@@ -293,8 +293,9 @@ def open_alignments(
     first known name that passes ``check_rcrs_contig`` (``find_rcrs_contig``). It is
     decoded with ``reference`` if given, which must hold that contig by name (with
     ``reference``, a CRAM whose known contigs all fail the check is decoded on the first
-    one); otherwise with the bundled rCRS under the contig's name, and a CRAM without an
-    rCRS contig is refused. htslib's own reference lookup is off while it is open.
+    one); otherwise with the bundled rCRS under the contig's name (with its first N bases
+    appended for CircularMapper's elongated contig of 16,569 + N bp), and a CRAM without
+    an rCRS contig is refused. htslib's own reference lookup is off while it is open.
 
     Decoding with a sequence other than the file's fails in htslib with "truncated file"
     (TASKS.md B15), so the header's M5 is compared with the decoding sequence first, and
@@ -328,13 +329,14 @@ def open_alignments(
             if cram_contig is None:
                 raise InputError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
             header_md5 = _header_md5(probe, cram_contig)
+            extra = max(elongation(probe.get_reference_length(cram_contig)), 0)
     if cram_contig is None:
         with _bam_read_errors(path):
             with pysam.AlignmentFile(path, "rb", reference_filename=reference) as bam:
                 yield bam
         return
     with tempfile.TemporaryDirectory(prefix="evehap-ref-") as tmp:
-        fasta = reference or _bundled_rcrs_as(cram_contig, tmp)
+        fasta = reference or _bundled_rcrs_as(cram_contig, tmp, extra)
         label = reference or "the bundled rCRS"
         fasta_md5 = _require_contig(fasta, cram_contig, path)
         if header_md5 and header_md5 != fasta_md5:
@@ -491,11 +493,14 @@ def _decoding_errors(path: str, label: str, header_checked: bool, contig: str) -
         ) from e
 
 
-def _bundled_rcrs_as(contig: str, directory: str) -> str:
-    """The bundled rCRS written as a FASTA (and .fai) whose sequence is named ``contig``."""
+def _bundled_rcrs_as(contig: str, directory: str, extra: int = 0) -> str:
+    """The bundled rCRS written as a FASTA (and .fai) whose sequence is named ``contig``;
+    with ``extra``, followed by its own first ``extra`` bases, as CircularMapper's
+    elongated rCRS is (``contigs.elongation``; its M5 is ``elongated_md5(extra)``)."""
     fasta = os.path.join(directory, "rCRS.fa")
+    sequence = rcrs_sequence()
     with open(fasta, "w") as handle:
-        handle.write(f">{contig}\n{rcrs_sequence()}\n")
+        handle.write(f">{contig}\n{sequence}{sequence[:extra]}\n")
     pysam.faidx(fasta)
     return fasta
 
