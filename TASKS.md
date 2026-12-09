@@ -1195,6 +1195,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   tree's U, U5 and L3e1 and the RSRS tree's L0 load with their own root; the rest are refused. `--root FASTA`
   is left out: PhyloTree XML trees are written against rCRS or RSRS, and the Python API already takes any
   root sequence (`root_sequence`).
+  _Progress (b-roots, review fixes):_ a stated root the tree's substitutions contradict is refused, and a wrong
+  `--root` is reported as not fitting it (012c265); a substitution below a deletion at its position is no vote
+  (2c38c7b); the singular in the refusal (fe58a90); `--root` in the validation runner and rescore (ceb5044).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 
 ## F. Performance
