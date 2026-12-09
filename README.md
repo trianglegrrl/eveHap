@@ -699,8 +699,10 @@ The genome is circular: position 1 follows 16569. A BAM or CRAM may be aligned t
 appended, N from 10 to 16,568), as it is before CircularMapper's RealignSAMFile step; a CRAM on the
 elongated rCRS is decoded with the bundled rCRS and its first N bases. Bases aligned past 16569 are read as positions 1
 onwards, each once. An insertion or deletion that may be written on either side of the origin
-(16569 and 1 are both G, so `1d` is `16569d`) is read from the reads aligned past 16569 only; reads
-clipped at either end of the contig cannot tell it, and it is left unknown. A read wholly in the
+(16569 and 1 are both G, so `1d` is `16569d`) is read from the reads aligned past 16569 only. Reads
+clipped at either end of the contig cannot tell it: an insertion there (after 16569 or 1 to 4) is
+left unknown, while a deletion there is read as rCRS (the clipped reads show a G at both 16569 and
+1). A read wholly in the
 repeated first N bases has two equal hits, and the aligner
 gives it mapping quality 0; it is read when bwa's tags (`XA`, or `XT:A:R` with `X0:i:2`) show that its
 only other hit is its own copy. Only bwa's tags are understood: aligned by minimap2 or another aligner

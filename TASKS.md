@@ -1535,11 +1535,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`deletion_span`, `insertion_span`; 8ea61fc): 1d, 16569d, 16567-16569d and 16569+1 in one `D` are
   called at their 3'-most placement, an insertion between 16569 and 1 is called; `straddling_deletions`
   and `_capped_insertions` are gone. Neither bundled tree has an indel within 40 bases of the origin:
-  both trees' clusters are unchanged, and no simulation or truth call changed. Left, by design: such a
-  region is read from reads aligned past the end only, so in a linear BAM it is unobserved or unknown;
-  a region across the origin and one just after 1 are not joined (`_merged` sorts by first position),
-  so in their overlap the positions are read from the cross-origin region and an anchor's insertion
-  votes come from both (no tree site is there).
+  both trees' clusters are unchanged, and no simulation or truth call changed.
+  _Review fixes (b-origin):_ a region after 1 within JOINED_REGION_GAP of the region across the origin
+  is moved past 16569 beside it (`_folded`) and `_merged` joins them (ea9b379): read apart, reads past
+  the end voted in both, so 1.1GA was called below `--min-depth` and 60 reads clipped at 1 outvoted 6
+  past the end. Anchors 1-4 and 16569 in a region not across the origin are unknown (5af18a8):
+  `_query_span` takes the contig's start for a read end, so reads clipped at 1 read them as none there,
+  unlike outside a region. So every 16,569-bp BAM covering the origin with no read past 16569
+  (RealignSAMFile's output included) has anchors 1-4 unknown; no tree has a site there.
+  `_sample_window` and the substitution check in `_windows` wrap (cb37592). Elongated-contig tests
+  (01e95ae). Left, recorded: in a linear BAM an indel at the origin is unknown (insertions) or read as
+  rCRS (deletions: clipped reads show G at 16569 and 1); a BAM with reads past the end and an indel
+  region stopping at 1 (none across the origin) keeps anchors 1-4 unknown though its past-end reads
+  could tell them (the region's votes do not say which reads voted); `_event_regions` widens a region
+  over the read's own repeat (`_repeated(before, ...)`) and clamps it at 1 rather than wrapping, since
+  a read whose widening wraps would put the same indel's region in another frame from its other reads
+  (`_agreed` compares edges); `_widened` likewise stops at the contig's ends.
+
 ## I. Structure
 
 - [ ] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  

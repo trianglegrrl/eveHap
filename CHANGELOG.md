@@ -11,11 +11,15 @@ All notable changes to eveHap are written here. The format follows
   refused: it was aligned to another sequence of rCRS's length, such as a chrM rotated to start
   elsewhere, and was classified as if aligned to rCRS. Its row is now an error.
 - An insertion at the origin is written at 1: `16569.1G` is reported as `1.1G`.
-- BAM/CRAM whose reads run past 16569 (CircularMapper's): a deletion at the origin's edge (`1d`, `16569d`,
+- BAM/CRAM whose reads run past 16569 (CircularMapper's elongated output, before RealignSAMFile): a deletion at the origin's edge (`1d`, `16569d`,
   `16567-16569d`, or 16569 and 1 in one `D`) is called, at its 3'-most placement; its positions were
   left unobserved. An insertion between 16569 and 1 is called; it was unknown. An indel whose
   placements run across the origin is read from the reads aligned past the end only: reads clipped
   there cannot tell it.
+- BAM/CRAM on a 16,569-bp contig that covers the origin with no read past 16569, RealignSAMFile's
+  output included: the insertions after 1, 2, 3 and 4 (which may be written across the origin, a G
+  after 1 after 16568) are unknown, in an indel region too; they were read as none. Neither bundled
+  tree has an insertion there, so no call changes.
 - VCF: a record inserting bases before position 1 (`1 G TG`) is read as an insertion after 16569
   (`16569.1T`); it was dropped without a warning.
 
@@ -121,7 +125,7 @@ All notable changes to eveHap are written here. The format follows
 ### Fixed
 
 - BAM/CRAM: the insertion after 16569 was unknown in every file whose reads run past the end
-  (CircularMapper's), since no read was taken to span it once its bases past 16569 were counted at 1
+  (CircularMapper's elongated output, before RealignSAMFile), since no read was taken to span it once its bases past 16569 were counted at 1
   onwards; such reads now show it. An insertion after 1 (a G there may be written after 16568) is
   unknown in reads clipped at the origin, which cannot tell it, instead of read as none. Neither
   bundled tree has an insertion near the origin, so no call changes.
