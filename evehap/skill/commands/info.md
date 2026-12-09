@@ -47,8 +47,9 @@ Unscored polys: 9
 Back mutations with nothing to revert: 0
 ```
 
-Exit code 1, with `Error reading file: ...` on stderr, when the file cannot be read or is
-not a tree; 2 on a usage error, among them a `--reference` without the rCRS or one given with a
+Exit code 1, with `Error reading file: ...` on stderr, when the path is a directory or the
+file is not an input or tree file eveHap can read; 2 when it does not exist or cannot be
+read, and on a usage error, among them a `--reference` without the rCRS or one given with a
 tree file; 3 when `--reference` cannot be found or read.
 
 ## Examples

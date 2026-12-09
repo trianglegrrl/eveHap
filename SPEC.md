@@ -682,10 +682,10 @@ evehap classify sample.bam \
 | `--method` | str | auto | Classification method (auto, kulczynski, traversal) |
 | `--top-n` | int | 5 | Number of alternative haplogroups to report |
 | `--reference` | path | built-in | Reference FASTA (rCRS) |
+| `--sample` | str | None | Sample ID to extract (for multi-sample files) |
 
 _Note (1.1.0):_ this specification is historical. `--top-n` defaults to 4 and is for JSON output
 only (exit 2 with TSV or text); `--reference` must hold the rCRS (README, Reference sequences).
-| `--sample` | str | None | Sample ID to extract (for multi-sample files) |
 
 ### 8.3 Batch Processing
 

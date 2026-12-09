@@ -7,6 +7,7 @@ bases. Only sequences that could be the rCRS are read, found by their lengths in
 FASTA's index, so a whole-genome FASTA's chromosomes are never read.
 """
 
+import os
 from typing import Dict, List, Optional
 
 import pysam
@@ -65,13 +66,33 @@ def rcrs_name(path: str) -> str:
         return chosen[0]
     if len(equal) == 1:
         return equal[0]
+    stale = _stale_index_hint(path)
     if equal:
+        reasons = "".join(
+            f"; {_reason(name, lengths[name], sequences.get(name))}" for name in named
+        )
         raise ReferenceRefused(
             f"{path} holds {len(equal)} sequences that are the rCRS ({', '.join(equal)}) and "
-            f"none is named as the mtDNA ({', '.join(MTDNA_CONTIGS)}), so which one a CRAM "
-            "is decoded with cannot be told: keep one, or name it chrM"
+            f"none under an mtDNA name ({', '.join(MTDNA_CONTIGS)}){reasons}, so which one is "
+            f"meant cannot be told: keep one, or name it chrM{stale}"
         )
-    raise ReferenceRefused(f"{path} holds no rCRS: {_why_not(lengths, named, sequences)}")
+    raise ReferenceRefused(f"{path} holds no rCRS: {_why_not(lengths, named, sequences)}{stale}")
+
+
+def _stale_index_hint(path: str) -> str:
+    """A note that the FASTA's index is older than the FASTA, which then reads it wrong;
+    empty when it is not (or either cannot be seen)."""
+    index = f"{path}.fai"
+    try:
+        older = os.path.getmtime(index) < os.path.getmtime(path)
+    except OSError:
+        return ""
+    if not older:
+        return ""
+    return (
+        f". Note: its index {index} is older than the FASTA and may be stale: delete it "
+        "(and any .gzi) to have it rebuilt"
+    )
 
 
 def _why_not(lengths: Dict[str, int], named: List[str], sequences: Dict[str, str]) -> str:

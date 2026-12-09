@@ -4,6 +4,7 @@ Provides a simple CLI for haplogroup classification from various input formats.
 """
 
 import json
+import os
 import sys
 import warnings
 from contextlib import contextmanager
@@ -134,7 +135,19 @@ REFERENCE_HELP = (
 
 #: A gzip file's first bytes: a reference compressed with gzip, not bgzip, cannot be indexed
 GZIP_MAGIC = b"\x1f\x8b"
-#: What to do with such a reference
+#: The gzip header byte of flags, and the flag for an extra field (RFC 1952)
+GZIP_FLAGS = 3
+GZIP_FEXTRA = 0x04
+#: Where bgzip's extra subfield id sits, and what it is (SAM specification, BGZF)
+BGZF_SUBFIELD = slice(12, 14)
+BGZF_ID = b"BC"
+BGZF_HEADER_BYTES = 14
+#: What to do with an unindexed reference whose directory cannot be written
+NO_INDEX = (
+    "its directory cannot be written, so its index (.fai) cannot be made: run samtools "
+    "faidx on it where the directory is writable, or copy it to a writable directory"
+)
+#: What to do with a gzip, not bgzip, reference
 NOT_BGZIP = (
     "a gzip-compressed FASTA must be compressed with bgzip to be indexed: compress it with "
     "bgzip, or decompress it"
@@ -625,20 +638,36 @@ def _check_reference(reference_path: str) -> str:
         ) from e
     except REFERENCE_ERRORS as e:
         echo_traceback(e)
-        hint = f"; {NOT_BGZIP}" if _is_gzip(reference_path) else ""
+        hint = _unreadable_hint(reference_path)
         click.echo(
             f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}{hint}", err=True
         )
         sys.exit(EXIT_REFERENCE_DATA)
 
 
-def _is_gzip(path: str) -> bool:
-    """Whether the file at ``path`` starts as a gzip file does (bgzip's too)."""
+def _unreadable_hint(path: str) -> str:
+    """What to do about a reference pysam cannot read: compress it with bgzip, or index it
+    where an index can be written; empty when neither applies."""
+    if _is_plain_gzip(path):
+        return f"; {NOT_BGZIP}"
+    directory = os.path.dirname(os.path.abspath(path))
+    if not os.path.exists(f"{path}.fai") and not os.access(directory, os.W_OK):
+        return f"; {NO_INDEX}"
+    return ""
+
+
+def _is_plain_gzip(path: str) -> bool:
+    """Whether the file at ``path`` is gzip-compressed but not with bgzip, whose header
+    carries a ``BC`` extra field (SAM specification, BGZF)."""
     try:
         with open(path, "rb") as handle:
-            return handle.read(len(GZIP_MAGIC)) == GZIP_MAGIC
+            header = handle.read(BGZF_HEADER_BYTES)
     except OSError:
         return False
+    if header[: len(GZIP_MAGIC)] != GZIP_MAGIC:
+        return False
+    has_extra = len(header) > GZIP_FLAGS and header[GZIP_FLAGS] & GZIP_FEXTRA
+    return not (has_extra and header[BGZF_SUBFIELD] == BGZF_ID)
 
 
 def _load_classifier(
@@ -769,9 +798,9 @@ def info(input_file: str, reference: Optional[str]) -> None:
 
     For an input: its format, size, sample count, and the first sample's coverage,
     depth and variants. For a tree (.xml or .json): its haplogroups, root and polys.
-    Exits 2 if the file does not exist or cannot be opened, or --reference holds no
-    rCRS or is given with a tree file; 1 if it is not an input or tree file eveHap can
-    read; 3 if --reference cannot be found or read.
+    Exits 2 if the file does not exist or cannot be read, or --reference holds no rCRS
+    or is given with a tree file; 1 if it is a directory or not an input or tree file
+    eveHap can read; 3 if --reference cannot be found or read.
     """
     path = Path(input_file)
     unreadable = not_a_file(input_file)

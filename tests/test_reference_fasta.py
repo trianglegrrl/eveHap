@@ -7,8 +7,10 @@ first N bases). Anything else is refused, saying what was looked for.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
+import pysam
 import pytest
 
 from evehap.reference_fasta import ReferenceRefused, is_rcrs, rcrs_name
@@ -85,3 +87,36 @@ def test_no_sequence_of_another_length_is_read(tmp_path: Path) -> None:
         f"chr1\t3000\t1000000\t3000\t3001\nchrM\t{length}\t6\t{length}\t{length + 1}\n"
     )
     assert rcrs_name(str(reference)) == "chrM"
+
+
+def test_two_unnamed_copies_beside_a_bad_chrm_say_why_chrm_failed(tmp_path: Path) -> None:
+    message = _refusal(
+        tmp_path, ("chrM", altered()), ("seqA", rcrs_sequence()), ("seqB", rcrs_sequence())
+    )
+    assert "chrM differs from the rCRS at position 1" in message
+
+
+@pytest.fixture
+def stale(tmp_path: Path) -> Path:
+    """A FASTA rewritten (the rCRS, 60 bases a line) after it was indexed as one line of an
+    altered sequence: the old index reads the new file wrong."""
+    path = write_fasta(tmp_path / "r.fa", ("chrM", altered()))
+    pysam.faidx(str(path))
+    sequence = rcrs_sequence()
+    lines = "\n".join(sequence[i : i + 60] for i in range(0, len(sequence), 60))
+    path.write_text(f">chrM\n{lines}\n")
+    index = Path(f"{path}.fai")
+    os.utime(index, (path.stat().st_mtime - 60, path.stat().st_mtime - 60))
+    return path
+
+
+def test_a_stale_index_is_named_as_the_likely_cause(stale: Path) -> None:
+    with pytest.raises(ReferenceRefused) as refused:
+        rcrs_name(str(stale))
+    assert f"its index {stale}.fai is older than the FASTA and may be stale" in str(refused.value)
+
+
+def test_a_stale_index_is_to_be_deleted(stale: Path) -> None:
+    with pytest.raises(ReferenceRefused) as refused:
+        rcrs_name(str(stale))
+    assert "delete it (and any .gzi) to have it rebuilt" in str(refused.value)

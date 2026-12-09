@@ -277,3 +277,36 @@ def test_the_genome_cram_is_read_with_its_whole_genome_reference(
 ) -> None:
     cram, reference = genome_cram
     assert _row(cram, reference) == _row(cram, "rcrs")
+
+
+def test_a_bgzipped_reference_is_not_taken_for_plain_gzip(tmp_path: Path) -> None:
+    plain = write_fasta(tmp_path / "rcrs.fa", ("chrM", rcrs_sequence()))
+    bgzipped = tmp_path / "rcrs.fa.gz"
+    pysam.tabix_compress(str(plain), str(bgzipped))
+    assert not cli._is_plain_gzip(str(bgzipped))
+
+
+def test_a_plain_gzip_reference_is_taken_for_one(gzipped: Path) -> None:
+    assert cli._is_plain_gzip(str(gzipped))
+
+
+@pytest.fixture
+def read_only_reference(tmp_path: Path) -> Iterator[Path]:
+    """An unindexed FASTA in a directory that cannot be written: no index can be built."""
+    directory = tmp_path / "read-only"
+    directory.mkdir()
+    reference = write_fasta(directory / "rcrs.fa", ("chrM", rcrs_sequence()))
+    directory.chmod(0o555)
+    yield reference
+    directory.chmod(0o755)
+
+
+def test_an_unindexable_reference_exits_3(hsd: Path, read_only_reference: Path) -> None:
+    assert _classify(hsd, read_only_reference).exit_code == 3
+
+
+def test_an_unindexable_reference_is_told_where_to_index(
+    hsd: Path, read_only_reference: Path
+) -> None:
+    expected = "its directory cannot be written, so its index (.fai) cannot be made"
+    assert expected in _classify(hsd, read_only_reference).stderr
