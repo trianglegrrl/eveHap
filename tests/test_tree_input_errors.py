@@ -204,7 +204,8 @@ def test_a_major_fraction_out_of_range_exits_2(value: str, hsd: Path) -> None:
 
 
 def test_top_n_1_is_accepted(hsd: Path) -> None:
-    result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--top-n", "1"])
+    args = ["classify", str(hsd), "-q", "--output-format", "json", "--top-n", "1"]
+    result = CliRunner().invoke(main, args)
     assert result.exit_code == 0, result.output
 
 

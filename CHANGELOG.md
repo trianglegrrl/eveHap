@@ -14,12 +14,13 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
-- A BAM aligned to CircularMapper's elongated rCRS (a contig of 16,569 + N bp, rCRS with its first N
+- A BAM or CRAM aligned to CircularMapper's elongated rCRS (a contig of 16,569 + N bp, rCRS with its first N
   bases appended, N from 10 to 16,568) is read without its RealignSAMFile step: positions past 16569
   are 1 onwards, each base counted once. A read wholly in the repeated first N bases, which the
   aligner gives mapping quality 0 for its two equal hits, is read when its one other hit is its own
   copy (bwa's `XA`, or `XT:A:R` with `X0:i:2`), as RealignSAMFile reads it. An `M5`, if given, must be
-  the elongated rCRS's. Such a contig was refused by its length.
+  the elongated rCRS's. Such a contig was refused by its length. A CRAM on it is decoded with the
+  bundled rCRS and its first N bases, written under the contig's name.
 - BAM/CRAM: `SAMPLE_NAME_IS_FILE_NAME` warns when the read groups' sample name (`SM`) is a file name
   (it ends, in any case, in .fastq or .fq, alone or with .gz, .bz2 or .zst, or in .bam, .sam or .cram). `sample_id` stays the
   name the file gives.
@@ -41,6 +42,18 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- Provenance: a row records `reference_sequence` (the name of the rCRS sequence found in the
+  reference) and `reference_md5` (the rCRS every input is read against, always the bundled rCRS's).
+- `classify --reference` and `info --reference` take a FASTA that holds the rCRS: alone under any
+  name, among other sequences (a whole-genome FASTA's `chrM` or `MT`, found by the index without
+  reading the chromosomes), or elongated as CircularMapper writes it (the rCRS and its first N
+  bases). Any other FASTA now exits 2, for CRAM input too, and says what was looked for; before, any
+  FASTA was taken. Nothing is then read from it: a CRAM is decoded with the bundled rCRS under its
+  own contig name, as without `--reference`. A gzip (not bgzip) FASTA exits 3 and says to use bgzip. `info --reference` takes
+  `rcrs` as `classify` does, a missing file exits 3 (was 2), and it is refused with a tree file.
+- `classify --top-n N` lists N alternatives in each JSON row (`alternative_haplogroups`), the
+  best-scoring nodes other than the call; without it, 4, as before. It had no effect. TSV and text
+  output list no alternatives, so `--top-n` with them now exits 2. Python API: `Classifier(top_n=...)`.
 - `evehap download` fetches every resource from a fixed URL and refuses a file whose sha256 or
   size is not the one eveHap records for it, keeping nothing and exiting 1; the message names the
   resource and both sha256s. The mitoLeaf motifs and representatives come from mitoLeaf commit
@@ -70,8 +83,18 @@ All notable changes to eveHap are written here. The format follows
   one with measured coverage gets `NO_DATA`, whatever its `source_format`. The command line is unchanged:
   only the VCF adapter leaves coverage unmeasured.
 
+### Deprecated
+
+- `classify --reference` and `info --reference`, to be removed in 2.0. They change nothing: every
+  input is read, and every CRAM decoded, with the bundled rCRS. A run that gives one prints a
+  warning on stderr, under `-q` too; a FASTA given must still hold the rCRS. The pipelines pass it
+  only when it is set.
+
 ### Removed
 
+- Provenance: the `reference_sha256` column (TSV) and key (JSON). `reference_md5` and
+  `reference_sequence` replace it. The reference file is no longer hashed: a whole-genome FASTA
+  cost a full read per run, and nothing but the rCRS check reads it.
 - `evehap download`'s `rsrs` and `rcrs` resources, which fetched the reference sequences from
   phylotree.org: both are bundled.
 - Python: `evehap.downloads.check_for_updates` (also importable from `evehap.cli`). It compared
@@ -79,9 +102,23 @@ All notable changes to eveHap are written here. The format follows
   `evehap download --check-updates`.
 - Python API: `PhyloNode.distance_to`. It counted every distance through the tree's root, so it was
   wrong for any two nodes below another, and nothing called it.
+- Python API: pruned scoring (`KulczynskiScorer.score_with_pruning`, `score_all(use_pruning=...)` and
+  `evehap.core.pruning`). Classification always scored every node, so it never ran; `score_all` scores
+  every node.
+- Python API: `BAMAdapter(adaptive_quality=...)`, which lowered the base and mapping quality to Q10 or
+  Q15 on sparse data. It was off by default and no command set it.
+- Python API: `HSDAdapter(reference_path=..., fill_reference=...)`. `fill_reference` read every position
+  as observed whatever the line's range, and nothing set it; nothing else read the reference. An HSD line
+  lists its differences from rCRS within its range. Call `HSDAdapter()` or `HSDAdapter(sample_id=...)`.
 
 ### Fixed
 
+- `--reference` changed calls without a word: FASTA samples were aligned to its first sequence and a
+  VCF's unlisted positions read from it, whatever it was. A reference with every 50th base changed
+  gave a FASTA sample 331 extra mutations, a shortened one cut its coverage, and CircularMapper's
+  elongated reference (rCRS plus its first 500 bases) cut it too, and a BAM took its reference bases
+  from the `--reference` sequence of its contig's name. Every input is now read, and a CRAM decoded,
+  with the bundled rCRS (see Changed).
 - `evehap/data/NOTICE` names where the bundled `rCRS.fasta` comes from: it is byte-identical to
   phylotree.org's `resources/rCRS.fasta`, as the Internet Archive has held it since 2012. NOTICE
   said its source was not established.

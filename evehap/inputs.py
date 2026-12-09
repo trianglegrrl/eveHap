@@ -67,16 +67,16 @@ def refuse_sample_id(
 
 def get_adapter(
     format_name: str,
-    reference_path: Optional[str] = None,
     sample_id: Optional[str] = None,
     include_filtered: bool = False,
     bam_options: Optional[Dict[str, Any]] = None,
 ):
-    """Get the appropriate adapter for a format.
+    """Get the appropriate adapter for a format. Every input is read against the bundled
+    rCRS, and a CRAM is decoded with it under the CRAM's own contig name: ``--reference``
+    is only checked to hold the rCRS (``evehap.reference_fasta``), never read from.
 
     Args:
         format_name: Format name
-        reference_path: Path to reference FASTA
         sample_id: The one sample to read from a multi-sample file (VCF, HSD, FASTA);
             None reads every sample
         include_filtered: VCF only: read records whose FILTER is not PASS
@@ -86,18 +86,18 @@ def get_adapter(
     Returns:
         InputAdapter instance
     """
-    ref_path = reference_path or str(BUNDLED_REFERENCE)
-
     if format_name == "bam":
-        return BAMAdapter(reference_path=ref_path, **(bam_options or {}))
+        return BAMAdapter(**(bam_options or {}))
     elif format_name == "vcf":
         return VCFAdapter(
-            reference_path=ref_path, sample_id=sample_id, include_filtered=include_filtered
+            reference_path=str(BUNDLED_REFERENCE),
+            sample_id=sample_id,
+            include_filtered=include_filtered,
         )
     elif format_name == "fasta":
-        return FASTAAdapter(reference_path=ref_path, sample_id=sample_id)
+        return FASTAAdapter(reference_path=str(BUNDLED_REFERENCE), sample_id=sample_id)
     elif format_name == "hsd":
-        return HSDAdapter(reference_path=ref_path, sample_id=sample_id)
+        return HSDAdapter(sample_id=sample_id)
     elif format_name == "microarray":
         return MicroarrayAdapter()
     elif format_name == SAM:

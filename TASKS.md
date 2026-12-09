@@ -1297,7 +1297,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Input path, eveHap version, tree name, version and sha256, reference, parameters: in JSON and as TSV
   comment lines.
   _Progress (report20, 2026-12-07):_ done (1ff93eb): every row, failed ones too, has `evehap_version`,
-  `tree_sha256`, `weights_sha256`, `reference` (`rcrs` or the path), `reference_sha256` and `options`
+  `tree_sha256`, `weights_sha256`, `reference` (`rcrs` or the path), a hash of the reference file (in 1.1.0
+  `reference_sequence` and `reference_md5`) and `options`
   (format, method, damage filter, library type, min depth, min major fraction, include filtered). TSV
   has them as the last columns rather than comment lines: the pipelines' merge keeps only the first
   file's header, and per-row columns survive merging. JSON has a `provenance` object per row (the
@@ -1431,10 +1432,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   estimate and library fit skip them (shares over every read's ends; commented). The read filters drop
   past-end bases on both paths (c359e73). `tree_spellings` joins runs across the origin (5031ed8).
   Left: see H9.
-- [ ] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
+- [x] **H5** Wire in or delete `--top-n` and the unreachable adapter options _(AI, PD, PR; reviewer-verified)_  
   `--top-n` is ignored (always 4 alternatives); `min_depth`, `min_base_quality`, `filter_read_ends`,
   `rsid_only`, `fill_reference` are unreachable from the CLI.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-options, 2026-12-09):_ `--top-n N` lists N alternatives in a JSON row, the best-scoring
+  nodes other than the call (`Classifier(top_n=...)`, c61db3a); the default is 4, the old fixed list, so
+  output without it is unchanged. TSV and text list no alternatives, so `--top-n` with them exits 2 and
+  says to add `--output-format json`. `min_depth` was already `--min-depth`. `rsid_only` no longer
+  existed. `fill_reference` (and the HSD adapter's reference path, read only for it) is deleted (90bb517):
+  it read every position as observed whatever the range. `min_base_quality`, `min_mapping_quality`,
+  `filter_read_ends` and `read_end_length` stay as deliberate Python knobs, documented in
+  `python-api.md` with every other adapter keyword; a test fails when one is missing (5c5ce78).
 - [x] **H6** Single-stranded library option for damage _(PG)_  
   _Progress (a-damage2):_ done (1827c87): `--library-type double-stranded|single-stranded` on `damage`
   and on `classify` (with `--damage-filter` only, else exit 2; BAM/CRAM only). Single-stranded: C>T
@@ -1629,11 +1638,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   use it. Fix the walk (the deepest shared node) or delete it with I2.
   _Progress (b-core):_ deleted with its three tests and SPEC.md entry (22df886); grep finds no caller in
   `evehap/`, `validation/` or the test helpers. Noted under I2. No call changed.
-- [ ] **I12** Code the CLI never reaches _(a-docs26; checked by review-docs26)_  
+- [x] **I12** Code the CLI never reaches _(a-docs26; checked by review-docs26)_  
   Pruned scoring (`core/pruning.py`: `EXCELLENT_SCORE`, `MIN_SCORED_BEFORE_STOP`, `min_score=0.15`) runs
   only with `use_pruning=True`, and `classifier.py:188` passes False. `ADAPTIVE_THRESHOLDS` and
   `ESTIMATE_QUALITY` in `adapters/bam.py` run only with `BAMAdapter(adaptive_quality=True)`, which nothing
   sets. `tests/test_readme_thresholds.py` exempts them. Delete them, or wire and document them.
+  _Progress (b-options, 2026-12-09):_ both deleted, with their exemptions: `core/pruning.py`,
+  `score_with_pruning` and `score_all(use_pruning=)` (ea4bb6f); `BAMAdapter(adaptive_quality=)`,
+  `ADAPTIVE_THRESHOLDS`, `ESTIMATE_QUALITY` (f710a06). No caller existed outside their own tests.
 - [ ] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
   `adapters/fasta.py` `_get_aligner` writes 2/-1/-10/-0.5 inline, not the constants in
   `region_alleles.py`; the README's Thresholds gives one set for both. Use the constants.
@@ -1984,6 +1996,29 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Note (m2-readme, 2026-12-09):_ `--reference` accepts a FASTA that is not rCRS without complaint (classifying
   `rCRS.fasta` with an altered reference still gave H2a2a1), while the README says input is always read against
   rCRS. Find what `--reference` is used for, and refuse a reference that is not rCRS or say what it changes.
+  _Progress (b-options, 2026-12-09):_ `--reference` was used: FASTA samples are aligned to its first
+  sequence, a VCF's unlisted positions are read from it (`Classifier(reference=)`), and a CRAM is decoded
+  with it. Every 50th base changed gave a T2b FASTA 331 extra mutations; a 16,000-bp copy cut its
+  coverage to 0.9656. A first-sequence rule (6354971) was replaced after review (16dd99a): a FASTA is
+  accepted when it holds the rCRS alone, among other sequences (the one under an mtDNA name, else the
+  only copy; found by the .fai, no chromosome read) or elongated as CircularMapper writes it (rCRS +
+  rCRS[:N], 0 < N < 16,569; H10); else exit 2, saying what was looked for. The classifier gets the
+  16,569 bp rCRS and FASTA/VCF input the bundled rCRS, so `--reference` changes no call; a CRAM is
+  decoded with the file as given. Plain gzip exits 3 and says to use bgzip. `info --reference` takes
+  `rcrs` and is refused with a tree file. The CRAM mismatch error no longer sends users to the FASTA a
+  file was written with (82e568b). Found: a CRAM written against a whole-genome FASTA whose chrM reads
+  share a multi-reference slice with chr1's (pysam, `multi_seq_per_slice=1`) decodes both with that
+  FASTA and, without `--reference`, with the bundled rCRS alone (tested). Not done: a CircularMapper
+  BAM/CRAM's 17,069-bp contig is still refused by `check_rcrs_contig` (H10's remainder).
+  _Progress (b-options, re-review, 2026-12-09):_ nothing is read from `--reference` once it is shown to
+  hold the rCRS: a BAM had taken its reference bases from the file's sequence of its contig's name (an
+  altered chrM beside an unnamed rCRS gave a T2b BAM an extra mutation every 50 bases), and a CRAM was
+  decoded with the file (an elongated chrM failed the header M5; an rCRS named MT could not decode a CRAM
+  on chrM). Every input is now read, and every CRAM decoded, with the bundled rCRS (8e118c2). Provenance
+  records `reference_sequence` and `reference_md5` in place of hashing the whole file (00ffe52).
+  _Decided by the owner (2026-12-09):_ `--reference` is deprecated in 1.1.0 and removed in 2.0. `classify`
+  and `info` still take it and refuse a FASTA without the rCRS (exit 2), and warn on stderr when it is
+  given, under -q too (3b7c1eb).
   _Note (b-gzip, H8):_ the FASTA adapter reads its reference through the same reader as a sample, so a
   gzipped `--reference` is decompressed there too. `classify` first loads `--reference` with
   `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a

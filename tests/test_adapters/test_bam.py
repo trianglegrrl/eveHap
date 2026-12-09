@@ -150,23 +150,15 @@ class TestBAMAdapterExtractProfile:
         assert _profile(min_depth=100).covered_positions == set()
 
     def test_all_features_combined(self) -> None:
-        """Damage filter, min_depth, adaptive quality and read-end filtering together."""
+        """Damage filter, min_depth and read-end filtering together."""
         from evehap.core.damage import DamageFilter
 
-        adapter = BAMAdapter(
-            min_depth=2, adaptive_quality=True, filter_read_ends=True, read_end_length=3
-        )
+        adapter = BAMAdapter(min_depth=2, filter_read_ends=True, read_end_length=3)
         profile = adapter.extract_profile(
             str(FIXTURE_BAM), damage_filter=DamageFilter(end_positions=3)
         )
         assert profile.covered_positions
         assert min(obs.depth or 0 for obs in profile.observations.values()) >= 2
-
-    def test_adaptive_quality_lowers_the_thresholds_on_low_coverage(self) -> None:
-        """At this depth adaptive quality keeps every base the fixed thresholds keep, and more."""
-        fixed = _profile(adaptive_quality=False, min_base_quality=20, min_mapping_quality=20)
-        adaptive = _profile(adaptive_quality=True)
-        assert fixed.covered_positions < adaptive.covered_positions
 
     def test_extract_profile_read_end_filtering(self) -> None:
         unfiltered = _profile(filter_read_ends=False)

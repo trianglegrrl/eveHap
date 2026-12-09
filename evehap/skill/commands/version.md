@@ -30,7 +30,7 @@ Bundled resources (offline-ready):
     ✓ --tree-type rcrs  (tree-rcrs.xml, 2369.2 KB)
 
   References:
-    ✓ --reference rcrs  (rCRS.fasta, 16.7 KB)
+    ✓ rCRS.fasta  (the rCRS every input is read against, 16.7 KB)
     ✓ RSRS.fasta  (.../evehap/data/reference/RSRS.fasta, 16.7 KB)
 
   Sources (full notices: evehap/data/NOTICE):

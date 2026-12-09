@@ -31,6 +31,8 @@ HERE = Path(__file__).resolve().parent
 PACKAGE = Path(evehap.__file__).resolve().parent
 DATA = PACKAGE / "data"
 RCRS = DATA / "reference" / "rCRS.fasta"
+#: md5 of the rCRS (upper case, as a SAM @SQ M5): what every input is read against
+RCRS_MD5 = "c68f52674c9fb33aef52dcf399755519"
 #: The fixture BAM the job copies beside this file (an AADR sample, MT contig)
 FIXTURE_BAM = HERE / "ERR1341839.chrM.bam"
 #: J1c2's substitutions from rCRS on the bundled rCRS tree (tests/truth replays the tree;
@@ -139,7 +141,7 @@ def test_a_fasta_is_called_on_the_installed_reference(tmp_path: Path) -> None:
     row = _classify(fasta, "rcrs", tmp_path)
     assert row["haplogroup"] == "J1c2"
     assert row["quality"] == "high"
-    assert row["reference_sha256"] == _sha256(RCRS)
+    assert row["reference_md5"] == RCRS_MD5
 
 
 def test_a_bam_is_called_on_the_installed_reference(tmp_path: Path) -> None:
@@ -149,7 +151,8 @@ def test_a_bam_is_called_on_the_installed_reference(tmp_path: Path) -> None:
     assert row["haplogroup"] == "J1c2"
     assert row["quality"] == "high"
     assert row["reference"] == "rcrs"
-    assert row["reference_sha256"] == _sha256(RCRS)
+    assert row["reference_sequence"] == "rCRS"
+    assert row["reference_md5"] == RCRS_MD5
     assert row["tree_sha256"] == _sha256(DATA / "phylotree" / "tree-rcrs.xml")
 
 

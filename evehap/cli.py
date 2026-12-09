@@ -4,6 +4,7 @@ Provides a simple CLI for haplogroup classification from various input formats.
 """
 
 import json
+import os
 import sys
 import warnings
 from contextlib import contextmanager
@@ -23,6 +24,7 @@ from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.library_fit import measure_libraries
 from evehap.core.phylotree import Phylotree, UnweightedTreeWarning
 from evehap.core.profile import AlleleProfile
+from evehap.core.reported import DEFAULT_TOP_N
 from evehap.core.roots import (
     RootNotInferredError,
     RootSequenceError,
@@ -70,6 +72,7 @@ from evehap.output.result import (
     format_depth,
     one_line,
 )
+from evehap.reference_fasta import ReferenceRefused, rcrs_name
 from evehap.skill_install import install_skill
 
 # Default data paths (relative to package)
@@ -131,6 +134,39 @@ TOO_DEEP = "the tree is nested too deeply to read"
 
 #: Said after a bundled file that is missing
 INCOMPLETE_INSTALLATION = "The installation is incomplete: reinstall evehap."
+
+#: --reference's help, on classify and info
+REFERENCE_HELP = (
+    "Deprecated, to be removed in 2.0: it changes nothing, as every input is read, and a "
+    "CRAM decoded, with the bundled rCRS. A FASTA given must hold the rCRS (alone, among "
+    "other sequences as chrM or MT, or elongated as CircularMapper writes it), else exit 2. "
+    "rcrs names the bundled rCRS"
+)
+#: Printed when --reference is given, under -q too: it is a warning, not progress
+REFERENCE_DEPRECATED = (
+    "Warning: --reference is deprecated and will be removed in 2.0: every input is read "
+    "against the bundled rCRS (CRAM too), so it changes nothing; leave it out"
+)
+
+#: A gzip file's first bytes: a reference compressed with gzip, not bgzip, cannot be indexed
+GZIP_MAGIC = b"\x1f\x8b"
+#: The gzip header byte of flags, and the flag for an extra field (RFC 1952)
+GZIP_FLAGS = 3
+GZIP_FEXTRA = 0x04
+#: Where bgzip's extra subfield id sits, and what it is (SAM specification, BGZF)
+BGZF_SUBFIELD = slice(12, 14)
+BGZF_ID = b"BC"
+BGZF_HEADER_BYTES = 14
+#: What to do with an unindexed reference whose directory cannot be written
+NO_INDEX = (
+    "its directory cannot be written, so its index (.fai) cannot be made: run samtools "
+    "faidx on it where the directory is writable, or copy it to a writable directory"
+)
+#: What to do with a gzip, not bgzip, reference
+NOT_BGZIP = (
+    "a gzip-compressed FASTA must be compressed with bgzip to be indexed: compress it with "
+    "bgzip, or decompress it"
+)
 
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
 #: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)
@@ -264,7 +300,7 @@ def main(debug: bool) -> None:
 @click.option(
     "--reference",
     required=False,
-    help="Reference FASTA in rCRS coordinates; rcrs names the bundled rCRS  [default: rcrs]",
+    help=f"{REFERENCE_HELP}  [default: rcrs]",
 )
 @click.option(
     "--root",
@@ -314,9 +350,9 @@ def main(debug: bool) -> None:
 @click.option(
     "--top-n",
     type=click.IntRange(min=1),
-    default=5,
-    show_default=True,
-    help="Has no effect yet: the list of alternatives is fixed",
+    default=None,
+    help="JSON output only: how many alternative haplogroups a row lists, the "
+    f"best-scoring nodes other than the call  [default: {DEFAULT_TOP_N}]",
 )
 @click.option(
     "--sample-id",
@@ -348,16 +384,22 @@ def classify(
     min_depth: Optional[int],
     min_major_fraction: Optional[float],
     method: str,
-    top_n: int,
+    top_n: Optional[int],
     sample_id: Optional[str],
     include_filtered: bool,
     quiet: bool,
 ) -> None:
     """Classify every input (help text: CLASSIFY_HELP)."""
+    _warn_if_reference(reference)
     bam_options, dmg_filter = _read_options(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
+    if top_n is not None and output_format != "json":
+        raise click.UsageError(
+            f"--top-n sets how many alternatives a JSON row lists; {output_format} output "
+            "lists none. Add --output-format json, or leave --top-n out"
+        )
     tree_type = _tree_type_for(tree, tree_type)
     _check_root(root, tree, tree_type)
     options = (
@@ -371,16 +413,19 @@ def classify(
         *((("root", root),) if root else ()),
     )
     try:
-        # Hashed before anything is read, so the rows name the files as they were loaded
-        # and a Ctrl-C here loses no finished row (TASKS.md G5)
-        provenance = _provenance(tree, tree_type, reference, options)
-        classifier, reference_path = _load_classifier(
-            tree, tree_type, reference, method, quiet, root
+        # The reference is checked first, the quickest refusal; then the tree and weights
+        # are hashed before anything is read, so the rows name the files as they were
+        # loaded and a Ctrl-C here loses no finished row (TASKS.md G5)
+        reference_path = _reference_path(reference, tree_type)
+        sequence = _check_reference(reference_path)
+        provenance = _provenance(tree, tree_type, reference, sequence, options)
+        classifier = _load_classifier(
+            tree, tree_type, reference_path, method, quiet, top_n or DEFAULT_TOP_N, root
         )
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
         _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
-    adapter_args = (reference_path, sample_id, include_filtered, bam_options)
+    adapter_args = (sample_id, include_filtered, bam_options)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
     named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
     _write_results(run._replace(results=named), len(input_files), output, output_format, quiet)
@@ -390,16 +435,17 @@ def _provenance(
     tree: Optional[str],
     tree_type: str,
     reference: Optional[str],
+    sequence: str,
     options: Tuple[Tuple[str, object], ...],
 ) -> Provenance:
-    """The run's provenance (TASKS.md G5): the files ``_load_classifier`` reads, hashed,
-    and ``options``; exit 3, as for a file that cannot be loaded, if one cannot be read."""
+    """The run's provenance (TASKS.md G5): the tree and weights ``_load_classifier``
+    reads, hashed, the reference as given and its rCRS ``sequence``, and ``options``;
+    exit 3, as for a file that cannot be loaded, if one cannot be read."""
     weights_path = _weights_path(tree_type)
     shown = reference_name(reference, BUNDLED_REFERENCE)
     tree_path = _tree_path(tree, tree_type)
-    reference_path = _reference_path(reference, tree_type)
     try:
-        return run_provenance(tree_path, weights_path, shown, reference_path, options)
+        return run_provenance(tree_path, weights_path, shown, sequence, options)
     except OSError as e:
         echo_traceback(e)
         click.echo(f"Error reading {as_typed_line(str(e))}", err=True)
@@ -640,43 +686,81 @@ def _unscored_text(phylotree: Phylotree) -> str:
     return f", {unscored:,} polys unscored" if unscored else ""
 
 
-def _load_reference_sequence(reference_path: str) -> str:
-    """The first sequence of the reference FASTA; exit 3 if it cannot be read."""
-    import pysam
+def _warn_if_reference(reference: Optional[str]) -> None:
+    """Say on stderr, under -q too, that --reference is deprecated, if it was given."""
+    if reference is not None:
+        click.echo(REFERENCE_DEPRECATED, err=True)
 
+
+def _check_reference(reference_path: str) -> str:
+    """The name of the reference FASTA's rCRS sequence (``reference_fasta.rcrs_name``,
+    TASKS.md M6); exit 2 if it holds none, 3 if it cannot be read."""
     try:
-        with pysam.FastaFile(reference_path) as fasta:
-            return str(fasta.fetch(fasta.references[0]))
+        return rcrs_name(reference_path)
+    except ReferenceRefused as e:
+        raise click.UsageError(
+            f"--reference {as_typed_line(str(e))}. eveHap reads every input in rCRS "
+            "coordinates: leave --reference out, or give --reference rcrs, to use the "
+            "bundled rCRS (a CRAM is then decoded with it under its own contig name)"
+        ) from e
     except REFERENCE_ERRORS as e:
         echo_traceback(e)
-        click.echo(f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}", err=True)
+        hint = _unreadable_hint(reference_path)
+        click.echo(
+            f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}{hint}", err=True
+        )
         sys.exit(EXIT_REFERENCE_DATA)
+
+
+def _unreadable_hint(path: str) -> str:
+    """What to do about a reference pysam cannot read: compress it with bgzip, or index it
+    where an index can be written; empty when neither applies."""
+    if _is_plain_gzip(path):
+        return f"; {NOT_BGZIP}"
+    directory = os.path.dirname(os.path.abspath(path))
+    if not os.path.exists(f"{path}.fai") and not os.access(directory, os.W_OK):
+        return f"; {NO_INDEX}"
+    return ""
+
+
+def _is_plain_gzip(path: str) -> bool:
+    """Whether the file at ``path`` is gzip-compressed but not with bgzip, whose header
+    carries a ``BC`` extra field (SAM specification, BGZF)."""
+    try:
+        with open(path, "rb") as handle:
+            header = handle.read(BGZF_HEADER_BYTES)
+    except OSError:
+        return False
+    if header[: len(GZIP_MAGIC)] != GZIP_MAGIC:
+        return False
+    has_extra = len(header) > GZIP_FLAGS and header[GZIP_FLAGS] & GZIP_FEXTRA
+    return not (has_extra and header[BGZF_SUBFIELD] == BGZF_ID)
 
 
 def _load_classifier(
     tree: Optional[str],
     tree_type: str,
-    reference: Optional[str],
+    reference_path: str,
     method: str,
     quiet: bool,
+    top_n: int = DEFAULT_TOP_N,
     root: Optional[str] = None,
-) -> Tuple[Classifier, str]:
-    """The classifier for the tree (read from the --root ``root`` if given) and reference
-    chosen, and the reference's path."""
+) -> Classifier:
+    """The classifier for the tree chosen (read from the --root ``root`` if given),
+    listing ``top_n`` alternatives. It is given the bundled rCRS; ``reference_path``,
+    already checked to hold it, is only named."""
     tree_path = _tree_path(tree, tree_type)
-    reference_path = _reference_path(reference, tree_type)
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
     weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet, root)
-    reference_sequence = _load_reference_sequence(reference_path)
-    classifier = Classifier(
+    return Classifier(
         phylotree,
         method=method,
-        reference=reference_sequence,
+        reference=rcrs_sequence(),
         weights_path=weights_path,
+        top_n=top_n,
     )
-    return classifier, reference_path
 
 
 def _write_results(
@@ -777,11 +861,7 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
 
 @main.command()
 @click.argument("input_file", type=click.Path(exists=True))
-@click.option(
-    "--reference",
-    type=click.Path(exists=True),
-    help="Reference FASTA in rCRS coordinates  [default: the bundled rCRS]",
-)
+@click.option("--reference", help=f"{REFERENCE_HELP}  [default: rcrs]")
 @click.option(
     "--root",
     type=click.Choice(sorted(ROOT_CHOICES)),
@@ -794,9 +874,11 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
 
     For an input: its format, size, sample count, and the first sample's coverage,
     depth and variants. For a tree (.xml or .json): its haplogroups, root and polys.
-    Exits 2 if the file does not exist or cannot be opened, 1 if it is not an input
-    or tree file eveHap can read.
+    Exits 2 if the file does not exist or cannot be read, or --reference holds no rCRS
+    or is given with a tree file; 1 if it is a directory or not an input or tree file
+    eveHap can read; 3 if --reference cannot be found or read.
     """
+    _warn_if_reference(reference)
     path = Path(input_file)
     unreadable = not_a_file(input_file)
     if unreadable is not None:
@@ -805,6 +887,8 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
     if root is not None and path.suffix.lower() != ".xml":
         raise click.UsageError("--root states the root of a PhyloTree XML tree (a .xml file)")
     if path.suffix.lower() in TREE_SUFFIXES:
+        if reference:
+            raise click.UsageError("--reference is for an input file; a tree is read without one")
         try:
             # info scores nothing: weights do not matter
             with _tree_warnings(input_file, ignore=(UnweightedTreeWarning,)):
@@ -819,13 +903,15 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
         _tree_info(path, tree)
         return
     fmt = detect_format(input_file)
+    reference_path = _reference_path(reference, DEFAULT_TREE_TYPE)
+    _check_reference(reference_path)
 
     click.echo(f"File: {as_typed_line(path.name)}")
     click.echo(f"Format: {fmt}")
     click.echo(f"Size: {path.stat().st_size:,} bytes")
 
     try:
-        adapter = get_adapter(fmt, reference)
+        adapter = get_adapter(fmt)
         samples = _sample_count(adapter, fmt, input_file)
         profile = _first_profile(adapter, input_file)
 
@@ -977,9 +1063,12 @@ def version() -> None:
     click.echo("\n  References:")
     if BUNDLED_REFERENCE.exists():
         size_kb = BUNDLED_REFERENCE.stat().st_size / 1024
-        click.echo(f"    ✓ --reference rcrs  ({BUNDLED_REFERENCE.name}, {size_kb:.1f} KB)")
+        click.echo(
+            f"    ✓ {BUNDLED_REFERENCE.name}  (the rCRS every input is read against, "
+            f"{size_kb:.1f} KB)"
+        )
     else:
-        click.echo("    ✗ --reference rcrs  (not found)")
+        click.echo(f"    ✗ {BUNDLED_REFERENCE.name}  (not found)")
     if BUNDLED_RSRS.exists():
         size_kb = BUNDLED_RSRS.stat().st_size / 1024
         shown = as_typed_line(str(BUNDLED_RSRS))

@@ -10,7 +10,6 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import split_insertion_key
 from evehap.core.profile import AlleleProfile
-from evehap.core.pruning import score_with_pruning
 from evehap.core.roots import rcrs_sequence
 from evehap.core.weights import load_mutation_weights
 
@@ -385,27 +384,16 @@ class KulczynskiScorer:
         evidence, evaluated = self._reference_evidence(profile)
         return (None if evidence == 0 else evidence), evaluated
 
-    def score_all(
-        self, profile: AlleleProfile, top_n: int = 10, use_pruning: bool = True
-    ) -> List[Tuple[str, float]]:
-        """Score haplogroups and return top N.
-
-        Uses weighted Kulczynski scoring like Haplogrep3. Supports two modes:
-
-        1. Exhaustive (use_pruning=False): Scores all haplogroups
-        2. Pruning (use_pruning=True): Uses tree-guided pruning for faster scoring
+    def score_all(self, profile: AlleleProfile, top_n: int = 10) -> List[Tuple[str, float]]:
+        """Score every haplogroup, as Haplogrep3 does, and return the top N.
 
         Args:
             profile: Sample profile
             top_n: Number of top results to return
-            use_pruning: If True, uses tree-pruning optimization
 
         Returns:
             List of (haplogroup, score) tuples sorted by score descending
         """
-        if use_pruning:
-            return self.score_with_pruning(profile, top_n=top_n)
-
         # Pre-compute sample info ONCE (major optimization)
         sample_info = self.precompute_sample_info(profile)
 
@@ -421,16 +409,6 @@ class KulczynskiScorer:
 
         keyed.sort()
         return [(hg, -neg_score) for neg_score, _, _, hg in keyed[:top_n]]
-
-    def score_with_pruning(
-        self,
-        profile: AlleleProfile,
-        min_score: float = 0.15,
-        top_n: int = 10,
-    ) -> List[Tuple[str, float]]:
-        """Score using tree-guided pruning instead of exhaustive search
-        (``evehap.core.pruning.score_with_pruning``)."""
-        return score_with_pruning(self, profile, min_score=min_score, top_n=top_n)
 
 
 def _path_length(node: PhyloNode) -> int:

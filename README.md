@@ -95,8 +95,11 @@ Options:
                                   Output format  [default: tsv]
   --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
                                   mitoLeaf JSON
-  --reference TEXT                Reference FASTA in rCRS coordinates; rcrs names the bundled rCRS
-                                  [default: rcrs]
+  --reference TEXT                Deprecated, to be removed in 2.0: it changes nothing, as every
+                                  input is read, and a CRAM decoded, with the bundled rCRS. A FASTA
+                                  given must hold the rCRS (alone, among other sequences as chrM or
+                                  MT, or elongated as CircularMapper writes it), else exit 2. rcrs
+                                  names the bundled rCRS  [default: rcrs]
   --root [rcrs|rsrs]              With an XML --tree: the root its polys are written against
                                   (default: inferred from the tree; a tree that does not show it is
                                   refused)
@@ -119,8 +122,8 @@ Options:
                                   not called is not scored: it is HETEROPLASMY when 10 or more reads
                                   deep with 3 or more minor-allele reads, else counted in
                                   unresolved_mixed_sites  [default: 0.9]  [0.5<x<=1.0]
-  --top-n INTEGER RANGE           Has no effect yet: the list of alternatives is fixed  [default: 5;
-                                  x>=1]
+  --top-n INTEGER RANGE           JSON output only: how many alternative haplogroups a row lists,
+                                  the best-scoring nodes other than the call  [default: 4]  [x>=1]
   --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA;
                                   refused for BAM/CRAM and microarray input  [default: every sample,
                                   in file order]
@@ -130,8 +133,9 @@ Options:
   --help                          Show this message and exit.
 ```
 
-`--top-n` does not change the output yet: whatever its value, a row lists the same
-alternatives.
+`--top-n` sets how many alternatives a JSON row lists (`alternative_haplogroups`): the
+best-scoring nodes other than the call, best first. TSV and text output list none, so `--top-n`
+with them exits 2.
 
 `--tree-type` chooses the tree: `rcrs` (the default) and `rsrs` are bundled, and `mitoleaf`
 reads the downloaded mitoLeaf tree given with `--tree`. A `.json` `--tree` is read as mitoLeaf when
@@ -270,7 +274,7 @@ Bundled resources (offline-ready):
     ✓ --tree-type rcrs  (tree-rcrs.xml, 2369.2 KB)
 
   References:
-    ✓ --reference rcrs  (rCRS.fasta, 16.7 KB)
+    ✓ rCRS.fasta  (the rCRS every input is read against, 16.7 KB)
     ✓ RSRS.fasta  (/path/to/evehap/data/reference/RSRS.fasta, 16.7 KB)
 
   Sources (full notices: evehap/data/NOTICE):
@@ -606,7 +610,7 @@ quality of 20), so this list may miss one of those.
 | 3 mismatches | Within an indel region, two sequences of one length that differ at no more positions are compared base to base, not aligned | none |
 | 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
 | Over 25% of the positions shown, once 200 or more are shown | Reads whose called bases differ from rCRS this much are refused as aligned to another sequence of rCRS's length, such as a reference rotated to start elsewhere | none |
-| 10 to 16,568 bases | A BAM contig this many bases longer than rCRS is read as CircularMapper's elongated rCRS; one only a few bases longer is another sequence, such as hg19's 16,571-bp chrM, and is refused | none |
+| 10 to 16,568 bases | A BAM or CRAM contig this many bases longer than rCRS is read as CircularMapper's elongated rCRS; one only a few bases longer is another sequence, such as hg19's 16,571-bp chrM, and is refused | none |
 
 **Reading a FASTA record**
 
@@ -691,14 +695,35 @@ use; `evehap version` prints its path. eveHap does not read it: samples are read
 `evehap download` fetches neither: both are bundled.
 
 The genome is circular: position 1 follows 16569. A BAM or CRAM may be aligned to rCRS (a
-16,569-bp contig), and a BAM also to CircularMapper's elongated rCRS (16,569 + N bp: rCRS with its
-first N bases appended, N from 10 to 16,568), as it is before CircularMapper's RealignSAMFile step; a
-CRAM on the elongated rCRS is not supported yet. Bases aligned past 16569 are read as positions 1
+16,569-bp contig) or to CircularMapper's elongated rCRS (16,569 + N bp: rCRS with its first N bases
+appended, N from 10 to 16,568), as it is before CircularMapper's RealignSAMFile step; a CRAM on the
+elongated rCRS is decoded with the bundled rCRS and its first N bases. Bases aligned past 16569 are read as positions 1
 onwards, each once. A read wholly in the repeated first N bases has two equal hits, and the aligner
 gives it mapping quality 0; it is read when bwa's tags (`XA`, or `XT:A:R` with `X0:i:2`) show that its
 only other hit is its own copy. Only bwa's tags are understood: aligned by minimap2 or another aligner
 to the elongated rCRS, positions 1 to N stay unread. A contig of any other length is
 refused, as is one whose `M5` is not that of rCRS (or of the elongated rCRS).
+
+`--reference` (on `classify` and `info`) is deprecated and will be removed in 2.0: it changes
+nothing, and a run that gives it prints a warning (under `-q` too). Until then it takes a FASTA
+that holds the rCRS, in either case:
+
+- alone, under any name;
+- among other sequences, as a whole-genome FASTA holds it (GRCh38's `chrM`, b37's `MT`). Of
+  several sequences, the one under an mtDNA name (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`,
+  `rCRS`) is taken, else the only one that is the rCRS; two copies under other names are
+  refused as ambiguous. Only sequences of an rCRS length are read, never a chromosome;
+- elongated as CircularMapper writes it: the rCRS followed by its own first N bases (N from 1
+  to 16,568, commonly 500).
+
+Any other FASTA exits 2, saying what was looked for. A FASTA that cannot be read exits 3; one
+compressed with gzip must be compressed with bgzip instead. Nothing is read from the file once it
+is shown to hold the rCRS: every input is read against the bundled rCRS, and a CRAM is decoded
+with the bundled rCRS under the CRAM's own contig name, so `--reference` changes no call. That
+decodes a CRAM written against a whole-genome FASTA too, even when its mtDNA reads share a slice
+with another contig's. In the provenance, `reference` names the file as given, `reference_sequence`
+the rCRS sequence found in it, and `reference_md5` the rCRS every input was read against (always
+the bundled rCRS's, `c68f52674c9fb33aef52dcf399755519`); the file itself is not hashed.
 
 ## Phylogenetic trees
 
@@ -758,8 +783,8 @@ haplogroup.
 ### TSV (default)
 
 ```
-input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sha256	options
-ERR1341839.chrM.bam	ERR1341839	L3'4'6	0.178	low	0.07731	1.20	kulczynski	rcrs	LOW_COVERAGE;LOW_DEPTH;BACKED_OFF	ok		0	8	1281	false		resolved_to_ancestor	27	2	2	0	2	1	1	0	3	1.0.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
+input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sequence	reference_md5	options
+ERR1341839.chrM.bam	ERR1341839	L3'4'6	0.178	low	0.07731	1.20	kulczynski	rcrs	LOW_COVERAGE;LOW_DEPTH;BACKED_OFF	ok		0	8	1281	false		resolved_to_ancestor	27	2	2	0	2	1	1	0	3	1.0.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	rCRS	c68f52674c9fb33aef52dcf399755519	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
 ```
 
 This row is `ERR1341839.chrM.bam` from the test fixtures, as are the JSON and text examples.
@@ -851,7 +876,8 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `tree_sha256` | sha256 of the tree file read (the bundled trees' are in `evehap/data/NOTICE`). |
 | `weights_sha256` | sha256 of the mutation weights file read; empty when the tree is scored without one. |
 | `reference` | `rcrs` for the bundled rCRS, else the `--reference` path as given. |
-| `reference_sha256` | sha256 of the reference FASTA read. |
+| `reference_sequence` | The name of the rCRS sequence in the reference FASTA (`rCRS` in the bundled one; `chrM` in GRCh38). |
+| `reference_md5` | md5 of the rCRS every input was read against, upper case as a SAM `@SQ M5`: always the bundled rCRS's, `c68f52674c9fb33aef52dcf399755519`. The reference file is not hashed. |
 | `options` | The options that can change a call, with the values used (defaults filled in): `format`, `method`, `damage_filter`, `library_type`, `min_depth`, `min_major_fraction`, `include_filtered`, as `name=value` pairs separated by `;`. |
 
 ### JSON
@@ -912,7 +938,8 @@ its mutation lists are cut to three entries and its alternatives to two):
       "tree_sha256": "07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be",
       "weights_sha256": "5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23",
       "reference": "rcrs",
-      "reference_sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5",
+      "reference_sequence": "rCRS",
+      "reference_md5": "c68f52674c9fb33aef52dcf399755519",
       "options": "format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off"
     }
   }
@@ -934,11 +961,11 @@ is empty in TSV is `null`. So is every field of a failed row except `input`, `sa
 | `found_mutations` | Of `expected_mutations`, those the sample shows. |
 | `missing_mutations` | Of `expected_mutations`, those the sample shows otherwise. Neither found nor missing: not observed. |
 | `extra_mutations` | The sample's differences from rCRS that the call does not expect (private variants). |
-| `alternative_haplogroups` | Up to four other haplogroups among the five best-scoring, as `[name, score]`; the score is the Kulczynski similarity, unrounded and not scaled for coverage. |
+| `alternative_haplogroups` | The best-scoring haplogroups other than the call, best first: 4, or `--top-n`; fewer when fewer nodes score above 0. Each is `[name, score]`; the score is the Kulczynski similarity, unrounded and not scaled for coverage. |
 | `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
 | `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |
 | `backed_off_to` | When the back-off reached the root and the row is `NA` (`NO_SUPPORTED_NODE` or `ROOT_TOO_DISTANT`): the root. Else `null`. |
-| `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sha256`, `options`. |
+| `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`. |
 
 ### Text
 

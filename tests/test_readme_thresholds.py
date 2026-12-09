@@ -136,6 +136,7 @@ NOT_THRESHOLDS = {
     "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
     # How numbers are printed (README: Output Formats)
     "output.result.CONFIDENCE_DECIMALS": "printing",
+    "core.reported.DEFAULT_TOP_N": "how many alternatives JSON output lists (--top-n)",
     "output.result.COVERAGE_DECIMALS": "printing",
     "output.result.DEPTH_DECIMALS": "printing",
     "output.result.DEPTH_DIGITS": "printing",
@@ -147,6 +148,10 @@ NOT_THRESHOLDS = {
     "core.roots.DIFFERENCES_SHOWN": "printing",
     "notice.SHORT_COMMIT": "printing",
     # Facts, file formats and codes, not choices
+    "reference_fasta.LONGEST_RCRS": "CircularMapper's elongation is shorter than the genome",
+    "cli.GZIP_FLAGS": "gzip file format (RFC 1952)",
+    "cli.GZIP_FEXTRA": "gzip file format (RFC 1952)",
+    "cli.BGZF_HEADER_BYTES": "BGZF file format (SAM specification)",
     "core.profile.MTDNA_LENGTH": "the length of rCRS",
     "adapters.vcf_text.VCF_FIXED_COLUMNS": "the VCF format",
     "adapters.vcf_text.VCF_REQUIRED_COLUMNS": "the VCF format",
@@ -183,11 +188,6 @@ NOT_THRESHOLDS = {
     "downloads.MAX_TREE_JSON_BYTES": "download",
     "downloads.MAX_MOTIFS_JSON_BYTES": "download",
     "downloads.MAX_CSV_BYTES": "download",
-    # Not reachable from the command line
-    "core.pruning.EXCELLENT_SCORE": "pruned scoring, which classify does not use",
-    "core.pruning.MIN_SCORED_BEFORE_STOP": "pruned scoring, which classify does not use",
-    "adapters.bam.ESTIMATE_QUALITY": "adaptive quality, off and not an option",
-    "adapters.bam.ADAPTIVE_THRESHOLDS": "adaptive quality, off and not an option",
 }
 
 

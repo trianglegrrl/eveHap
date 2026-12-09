@@ -20,13 +20,13 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `--output-format` | choice: `tsv`, `json`, `text` | `tsv` | `tsv`: a header and one row per sample. `json`: a list of objects, with the mutation lists and alternatives. `text`: a block per sample for reading. |
 | `--tree` | text (path) | the bundled tree of `--tree-type` | A tree file to use instead: PhyloTree XML (scored with the `--tree-type`'s weights) or mitoLeaf JSON (unweighted). Missing: exit 3. |
 | `--root` | choice: `rcrs`, `rsrs` | inferred from the tree | With a PhyloTree XML `--tree`: the root its polys are written against. Without it the root is inferred, and a tree that does not show it (fewer than 10 substitutions that fit only one root, or more than 20% as many for the other) is refused with exit 3: pass `--root`. A stated root the tree's substitutions clearly contradict is refused too. Usage error (exit 2) without `--tree` or with a mitoLeaf tree. Recorded in the row's provenance options as `root=...`. |
-| `--reference` | text (path) | the bundled rCRS | Reference FASTA the inputs are read against; `rcrs` names the bundled one. Missing: exit 3. |
+| `--reference` | text (path) | the bundled rCRS | Deprecated, to be removed in 2.0; leave it out (a run that gives it warns, under `-q` too). A FASTA holding the rCRS: alone, among other sequences (a whole-genome FASTA's `chrM` or `MT`) or elongated as CircularMapper writes it (rCRS plus its first N bases); `rcrs` names the bundled one. No rCRS, or two unnamed copies: exit 2. Missing or unreadable (plain gzip: use bgzip): exit 3. Changes no call: every input is read, and a CRAM decoded, with the bundled rCRS. Usually left out. |
 | `--damage-filter` | flag | off | BAM/CRAM only: ignore read bases within 3 of a read end that may be ancient DNA deamination, in the read's own orientation: a T at the 5' end and an A at the 3' end (double-stranded), or a T at either end (`--library-type single-stranded`). Soft-clipped bases count as part of the read. Refused for other formats. |
 | `--library-type` | choice: `double-stranded`, `single-stranded` | `double-stranded` when `--damage-filter` is given | What `--damage-filter` drops. Needs `--damage-filter`. `evehap damage` tells which one fits. |
 | `--method` | text | `auto` | Scoring method: `kulczynski`, or `auto`, which is the same. `traversal` was removed in 1.0.0 and is refused. |
 | `--min-depth` | integer, at least 1 | 1 (BAM/CRAM only) | Reads needed to call a position. Refused for formats without reads. |
 | `--min-major-fraction` | number, above 0.5 up to 1.0 | 0.9 (BAM/CRAM only) | Share of reads the commonest base needs for a call. Below 1.0, one read disagreeing with all others is also tolerated from 4 reads up. A site not called is not scored; it is `HETEROPLASMY` when at least 10 reads deep with 3 minor-allele reads, else counted in `unresolved_mixed_sites`. Refused for formats without reads. |
-| `--top-n` | integer, at least 1 | 5 | Has no effect: the list of alternatives is fixed. |
+| `--top-n` | integer, at least 1 | 4 | JSON output only: how many alternatives a row lists (`alternative_haplogroups`), the best-scoring nodes other than the call, best first. Refused, exit 2, with TSV or text output. |
 | `--sample-id` | text | every sample | Classify only this sample of a multi-sample VCF, HSD or FASTA. Refused for BAM/CRAM and microarray input. |
 | `--include-filtered` | flag | off | VCF: also read records whose FILTER is not PASS. |
 | `--quiet`, `-q` | flag | off | No progress lines on stderr (which tree and reference are used). Warnings and errors still print. |
@@ -38,7 +38,7 @@ any other name. `--format` overrides it.
 
 | Format | Extensions | Notes |
 |--------|------------|-------|
-| BAM, CRAM | `.bam`, `.cram` | Reads aligned to an rCRS-coordinate mtDNA contig (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`, `rCRS`). One sample per file; read groups naming several samples are pooled (`POOLED_SAMPLES`). A read-group sample name that is a file name is kept and warned about (`SAMPLE_NAME_IS_FILE_NAME`). The genome is read as circular: bases aligned past 16569 (a read across the origin) are read at 1 onwards. A contig of 16,569 bp is read, and in a BAM (not yet a CRAM) CircularMapper's elongated rCRS too (16,569 + N bp, N from 10 to 16,568, before its RealignSAMFile step); positions past 16569 on it are 1 onwards. Reads wholly in its repeated first N bases (mapping quality 0) are read only from bwa's `XA`/`XT`/`X0` tags: aligned by minimap2, 1 to N stay unread. A contig of another length is refused, as is an `M5` that is not rCRS's (or the elongated rCRS's), and a rotated chrM (another origin) without an `M5` when over 25% of the 200 or more called positions differ from rCRS. Bases and reads below Q20 (base and mapping quality) are not counted. The only format with reads, so the only one `--damage-filter`, `--library-type`, `--min-depth` and `--min-major-fraction` accept. |
+| BAM, CRAM | `.bam`, `.cram` | Reads aligned to an rCRS-coordinate mtDNA contig (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`, `rCRS`). One sample per file; read groups naming several samples are pooled (`POOLED_SAMPLES`). A read-group sample name that is a file name is kept and warned about (`SAMPLE_NAME_IS_FILE_NAME`). The genome is read as circular: bases aligned past 16569 (a read across the origin) are read at 1 onwards. A contig of 16,569 bp is read, and CircularMapper's elongated rCRS too (16,569 + N bp, N from 10 to 16,568, before its RealignSAMFile step); positions past 16569 on it are 1 onwards. Reads wholly in its repeated first N bases (mapping quality 0) are read only from bwa's `XA`/`XT`/`X0` tags: aligned by minimap2, 1 to N stay unread. A contig of another length is refused, as is an `M5` that is not rCRS's (or the elongated rCRS's), and a rotated chrM (another origin) without an `M5` when over 25% of the 200 or more called positions differ from rCRS. Bases and reads below Q20 (base and mapping quality) are not counted. The only format with reads, so the only one `--damage-filter`, `--library-type`, `--min-depth` and `--min-major-fraction` accept. |
 | VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | rCRS coordinates. Every sample, or one with `--sample-id`. Records whose FILTER is not PASS are skipped unless `--include-filtered`. Its coverage is unknown (empty), even for an all-sites VCF; positions without a record are read as the reference. |
 | FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa`, `.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz` | One consensus sequence per record, each a sample; aligned to rCRS. Fragments are read only where they cover. A FASTA compressed with gzip or bgzip is read as the plain file, with the same calls and rows; under any other name (`.gz`, none) it is told by its decompressed content. A truncated or damaged one gets a failed row naming `gzip -t`. |
 | HSD | `.hsd` | Haplogrep's format: id, range, haplogroup, then polymorphisms, tab-separated. A line starting with `#` is a comment. |
@@ -57,7 +57,7 @@ TSV columns, in order: `input`, `sample_id`, `haplogroup`, `score`, `quality`, `
 `damage_masked_bases`, `call_status`, `path_sites`, `path_observed`, `path_supporting`,
 `path_conflicting`, `branch_sites`, `branch_observed`, `branch_supporting`,
 `branch_conflicting`, `tied_nodes`, then the provenance: `evehap_version`, `tree_sha256`,
-`weights_sha256`, `reference`, `reference_sha256`, `options`.
+`weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`.
 
 JSON has the same fields (`coverage_fraction` for `coverage`, `mean_depth` for `depth`,
 `confidence` as a second name for `score`, provenance as an object under `provenance`),
@@ -178,7 +178,7 @@ evehap classify *.bam --output-format json -o results.json
   `DAMAGE_SUSPECTED`.
 - The read-only options (`--damage-filter`, `--library-type`, `--min-depth`,
   `--min-major-fraction`) are refused, exit 2, when any input is not BAM/CRAM.
-- `--top-n` changes nothing.
+- `--top-n` needs `--output-format json`; TSV and text output list no alternatives.
 - In an HSD file a sample id must not start with `#`: the line is a comment.
 - A VCF's coverage is always empty, an all-sites VCF's included (the text output says
   `not measured for VCF input`); positions without a record are read as the reference.

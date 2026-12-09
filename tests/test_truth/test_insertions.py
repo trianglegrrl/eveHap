@@ -36,11 +36,8 @@ def test_hsd_insertion_tokens_reach_the_child(tmp_path):
     haps = all_haplotypes("rcrs")
     path = write_hsd(tmp_path / "s.hsd", [("s", haps["C4a'b'c"])])
     from evehap.adapters.hsd import HSDAdapter
-    from evehap.cli import TREE_TYPES
 
-    profile = HSDAdapter(reference_path=str(TREE_TYPES["rcrs"]["reference"])).extract_profile(
-        str(path)
-    )
+    profile = HSDAdapter().extract_profile(str(path))
     assert profile.insertions == {2232: "A"}
     assert profile.has_insertion(2232, 1, "A") is True
     assert profile.get_allele(2232) != "+A"

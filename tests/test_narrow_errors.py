@@ -42,8 +42,9 @@ def test_microarray_detection_of_an_unreadable_path_is_none(tmp_path: Path) -> N
 
 FIXTURE_BAM = Path(__file__).parent / "fixtures" / "ERR1341819.chrM.bam"
 #: A FASTA index that says its sequence is longer than the file holds (stale): pysam
-#: opens it and raises ValueError on fetch
-STALE_INDEX = "{name}\t100\t{offset}\t4\t5\n"
+#: opens it and raises ValueError on fetch. It claims rCRS's length, so that --reference
+#: reads it as the rCRS it might be
+STALE_INDEX = "{name}\t16569\t{offset}\t4\t5\n"
 
 
 def _stale_reference(tmp_path: Path, name: str = "MT") -> Path:
@@ -80,12 +81,9 @@ def _unindexed_bam(tmp_path: Path) -> Path:
     return bam
 
 
-@pytest.mark.parametrize("adaptive", [False, True], ids=["fixed", "adaptive"])
-def test_coverage_of_a_bam_without_an_index_is_reported_as_such(
-    tmp_path: Path, adaptive: bool
-) -> None:
-    # pysam raises ValueError (no index); the adaptive estimate passes it on to the count
-    adapter = BAMAdapter(adaptive_quality=adaptive)
+def test_coverage_of_a_bam_without_an_index_is_reported_as_such(tmp_path: Path) -> None:
+    # pysam raises ValueError (no index)
+    adapter = BAMAdapter()
     with pytest.raises(ValueError, match="^Failed to count coverage for MT: fetch called"):
         adapter.extract_profile(str(_unindexed_bam(tmp_path)))
 
