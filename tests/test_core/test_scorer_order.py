@@ -33,8 +33,9 @@ def _weights(tree_type: str) -> str:
 
 
 class _ReadMidway(KulczynskiScorer):
-    """A scorer that reads its sorted informative states the moment the informative set is
-    published, as a second thread could between two statements of ``_informative_states``."""
+    """A scorer that reads its sorted informative states the moment the informative states
+    are published, as a second thread could right after that statement. It is the
+    deterministic guard; the threaded test in test_invariance.py is a smoke test."""
 
     def __setattr__(self, name: str, value: Any) -> None:
         super().__setattr__(name, value)
@@ -45,7 +46,7 @@ class _ReadMidway(KulczynskiScorer):
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_the_informative_states_are_whole_when_published(tree_type: str) -> None:
     """Once ``_informative`` is set, a reader gets every sorted state, not ``()``: a thread
-    that saw the set before the tuple scored the root's reference evidence as 0."""
+    that saw the set before the sorted tuple scored the root's reference evidence as 0."""
     scorer = _ReadMidway(_tree(tree_type), rcrs_sequence(), _weights(tree_type))
     final = scorer._ordered_informative()
     assert final
