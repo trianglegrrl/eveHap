@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
 from collections.abc import Iterable
@@ -33,6 +34,8 @@ TOKEN = re.compile(r"[A-Za-z0-9_.()\-]+")
 #: A patched AADR release from v66 on: ``v66.p1_1240K.aadr.PUB.anno``
 PATCHED_RELEASE = re.compile(r"^v(\d+)\.p\d+_")
 FIRST_RELEASE_WITHOUT = 66
+#: The key under which ``withdrawn_in_repository`` reports names in tracked paths
+PATH_LISTING = "(tracked paths)"
 DATA_TYPE_SUFFIXES = ("DG", "SDG", "AG", "HO")
 
 
@@ -55,13 +58,49 @@ def is_withdrawn(name: str, hashes: frozenset[str]) -> bool:
     return _digest(name) in hashes
 
 
+def _candidates(token: str) -> set[str]:
+    """``token``, each of its dot-prefixes (``ID.DG.bam`` -> ``ID``, ``ID.DG``), and each
+    underscore-prefix of those (``ID_mt.fa`` -> ``ID``): a file name built on an ID."""
+    parts = token.split(".")
+    dotted = {".".join(parts[:i]) for i in range(1, len(parts) + 1)}
+    underscored = set()
+    for name in dotted:
+        pieces = name.split("_")
+        underscored |= {"_".join(pieces[:i]) for i in range(1, len(pieces))}
+    return (dotted | underscored) - {""}
+
+
 def withdrawn_names_in(text: str, hashes: frozenset[str]) -> set[str]:
-    """Every token of ``text`` (also without a trailing full stop) whose hash is listed."""
-    found = set()
-    for token in set(TOKEN.findall(text)):
-        for candidate in {token, token.rstrip(".")}:
-            if is_withdrawn(candidate, hashes):
-                found.add(candidate)
+    """Every name in ``text`` whose hash is listed: whole tokens and their prefixes."""
+    return {
+        candidate
+        for token in set(TOKEN.findall(text))
+        for candidate in _candidates(token)
+        if is_withdrawn(candidate, hashes)
+    }
+
+
+def _read_text(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        return None
+
+
+def withdrawn_in_repository(root: Path, hashes: frozenset[str]) -> dict[str, list[str]]:
+    """Tracked file -> withdrawn names in it; ``PATH_LISTING`` -> those in the paths."""
+    listing = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout
+    names = [n for n in listing.split("\0") if n]
+    found = {}
+    if hits := withdrawn_names_in("\n".join(names), hashes):
+        found[PATH_LISTING] = sorted(hits)
+    for name in names:
+        path = root / name
+        text = _read_text(path) if path.is_file() else None
+        if text and (hits := withdrawn_names_in(text, hashes)):
+            found[name] = sorted(hits)
     return found
 
 

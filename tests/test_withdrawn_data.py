@@ -22,9 +22,11 @@ import pytest
 
 from validation import aadr_withdrawn
 from validation.aadr_withdrawn import (
+    PATH_LISTING,
     WithdrawnReleaseError,
     check_release,
     withdrawn_hashes,
+    withdrawn_in_repository,
     withdrawn_names_in,
 )
 
@@ -74,14 +76,27 @@ def test_an_unlisted_name_is_not_found() -> None:
     assert withdrawn_names_in("I32297 LesCloseaux13 H10d", FAKE_HASHES) == set()
 
 
-def test_no_tracked_file_names_a_withdrawn_individual() -> None:
-    hashes = withdrawn_hashes()
-    found = {}
-    for path in tracked_files():
-        text = text_of(path)
-        if text and (hits := withdrawn_names_in(text, hashes)):
-            found[str(path.relative_to(ROOT))] = sorted(hits)
-    assert found == {}
+def test_a_listed_name_with_a_file_suffix_is_found() -> None:
+    assert withdrawn_names_in(f"reads/{FAKE}.bam", FAKE_HASHES) == {FAKE}
+
+
+def test_a_listed_name_before_an_underscore_suffix_is_found() -> None:
+    hashes = frozenset({hashlib.sha256(b"Kx99").hexdigest()})
+    assert withdrawn_names_in("reads/Kx99_mt.fa", hashes) == {"Kx99"}
+
+
+def test_a_listed_name_in_a_tracked_path_is_found(tmp_path: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git not available")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / f"{FAKE}.bam").write_text("nothing to see\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    assert withdrawn_in_repository(tmp_path, FAKE_HASHES) == {PATH_LISTING: [FAKE]}
+
+
+def test_no_tracked_file_or_path_names_a_withdrawn_individual() -> None:
+    tracked_files()  # skips outside a git checkout
+    assert withdrawn_in_repository(ROOT, withdrawn_hashes()) == {}
 
 
 def test_the_aadr_validation_read_v66p1() -> None:
