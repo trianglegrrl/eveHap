@@ -1706,6 +1706,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   or a deeper ancestor. AADR (cf626c1): ds and other exact 36 (plain) / 38 (old filter) -> 41 of 70 by the
   diagnosis's scorer, as the prototype; the set differs by I11040 gained and I12980 lost, both from the
   read-end mask. README Real data: rcrs 38 -> 41 of 71, rsrs 36 -> 39 of 69; ss unchanged.
+  _Decided (owner, 2026-12-09):_ no cap on the dropped minority in 1.1.0; a cap (e.g. drop only a minority
+  under 30%) was considered and deferred until users ask for one. The README documents the limit.
 - [x] **I15** A BAM's sample name can be a FASTQ file name _(a-valid14, from C3)_  
   For 27 of 100 AADR BAMs the read groups' `SM` is not the individual (e.g.
   `AL_JK_2067_S0_L005_R1_001.fastq` for JK2067). eveHap reports what the file says; consider a warning

@@ -838,8 +838,10 @@ three damaged reads in twenty and fall under 90%. The majority base is never lef
 C to T variant that most reads carry keeps its support. A tie leaves out nothing.
 
 Without `--damage-filter` nothing changes: in modern data a 10-20% C/T minor allele can be real
-heteroplasmy. With the filter on, such a minor allele is read as damage and the site as its
-majority base.
+heteroplasmy. With the filter on, any C/T or G/A minor allele short of a tie is read as damage and
+the site as its majority base, whatever its share: 11 reads of C and 9 of T call C at a depth of
+11. Such heteroplasmy, a mixture of two people, or contamination then no longer shows as a mixed
+site or as `HETEROPLASMY`. Use the filter only on damaged libraries (`evehap damage`).
 
 ## Output Formats
 
