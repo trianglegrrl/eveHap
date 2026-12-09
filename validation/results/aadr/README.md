@@ -106,7 +106,7 @@ Files:
 - **The damage filter changes little here.** One more exact call each for ds.half and ds.minus;
   no change for ss or other.
 - **Other-lineage calls are 4 of 97 on rcrs and 4 of 93 on rsrs.** They are the same four
-  individuals on both trees, among them `T2` against `H6a1a` (I2051) and `H1+152!` against
-  `K1a4a1b` (JK2067). They are worth a look.
+  individuals on both trees, among them `T2` against `H6a1a` (I2051) and `H1+152` (rsrs
+  `H1+152!`) against `K1a4a1b` (JK2067). They are worth a look.
 - **AADR names missing from the trees:** 7 of 100 on rsrs, 3 on rcrs. Examples are `A2cb`,
   `M42a1b2`, and `NA`, which AADR writes for one individual.

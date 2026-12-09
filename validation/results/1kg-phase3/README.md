@@ -52,10 +52,11 @@ read the same copy with the gaps removed, upper case and LF line ends (sha256
   workers. The VCF was split by sample (`bcftools view -S`) and the FASTA by record, one share
   per worker.
 
-`run.sh` holds the commands of the first run: the downloads, Haplogrep 3 and eveHap at
-`a4a6dff`. `../rerun.sh` holds the eveHap re-run these results come from. `../../fetch.sh` downloads files and writes the manifest. The
-results JSON files record the full arguments and each `evehap classify` command. In them, `~`
-stands for the VM user's home directory.
+`run.sh` holds the commands of the first run: preparing the downloaded files, Haplogrep 3 and
+eveHap at `a4a6dff`. `../rerun.sh` holds the eveHap re-run these results come from.
+`../../fetch.sh` downloads files and writes the manifest. The results JSON files record the
+full arguments and each `evehap classify` command. In them, `~` stands for the VM user's home
+directory.
 
 ## Results
 

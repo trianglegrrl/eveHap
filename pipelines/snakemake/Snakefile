@@ -41,7 +41,7 @@ Options:
   tree: /path/to/tree.xml    # A custom PhyloTree XML file (rcrs weights unless tree_type: rsrs)
   tree_type: mitoleaf        # The mitoLeaf tree, given with tree:
 
-To download the mitoLeaf tree (6400+ haplogroups):
+To download the mitoLeaf tree (6,409 nodes):
   evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
   then tree_type: mitoleaf and tree: ./evehap_data/mitoleaf_tree.json
 ════════════════════════════════════════════════════════════════════

@@ -76,7 +76,7 @@ if (!(params.tree_type in ['rcrs', 'rsrs', 'mitoleaf'])) {
                                   unless --tree_type rsrs)
       --tree_type mitoleaf        The mitoLeaf tree, given with --tree
 
-    To download the mitoLeaf tree (6400+ haplogroups):
+    To download the mitoLeaf tree (6,409 nodes):
       evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
       nextflow run main.nf --tree_type mitoleaf --tree ./evehap_data/mitoleaf_tree.json ...
     ════════════════════════════════════════════════════════════════════

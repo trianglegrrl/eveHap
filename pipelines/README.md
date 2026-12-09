@@ -139,6 +139,12 @@ results/
 └── reports/                  # Execution report, timeline and trace (Nextflow)
 ```
 
+Snakemake estimates damage only when asked, with the `all_damage` target:
+
+```bash
+snakemake all_damage --cores 4 --config input_dir=../../samples
+```
+
 ## Clusters and containers
 
 ### SLURM
@@ -156,12 +162,6 @@ snakemake --profile profiles/slurm
 Both profiles name a placeholder account: set yours in `nextflow.config`
 (`clusterOptions = '--account=your_account'`) or `profiles/slurm/config.yaml`
 (`slurm_account`).
-
-Snakemake estimates damage only when asked, with the `all_damage` target:
-
-```bash
-snakemake all_damage --cores 4 --config input_dir=../../samples
-```
 
 ### PBS/Torque
 
