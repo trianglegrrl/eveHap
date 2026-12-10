@@ -1972,7 +1972,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `test_read_end_filter_drops_an_insertion_near_a_read_end`, and the default assert in `test_init_defaults`.
   The two fixture BAMs on both trees, with and without `--damage-filter`: 8 rows, 0 differ against a2b55d3.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I3** Typed mutations _(PD, PG)_  
+- [x] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
   _Progress (b-typedmut, 2026-12-10):_ `evehap.core.polys` has `Substitution(position, base)`,
@@ -2008,6 +2008,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `Mutation.state`, an index-less insertion's key and the reversed `Deletion` / empty
   `Insertion` (L2, L3, L5). The 120 runs again against 5a560a5: 776 rows, 0 differ (43 rows
   carry 91 extra deletions), exit codes and stderr the same.
+  _Done (b-typedmut, 2026-12-10):_ on popmix-fast against 5a560a5, at ec8e13a and again at
+  0a01634: 80,000 simulated calls, 0 differ; 7,602 1000 Genomes FASTA rows under rcrs, rsrs
+  and rcrs17, 0 differ. `Mutation` keeps `kind`, `insertion_index` and `end`; refusing `.0`
+  insertions would be a separate results-changing task.
 - [ ] **I4** File and function size; immutability _(AI)_  
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.
