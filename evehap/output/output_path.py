@@ -91,7 +91,10 @@ def same_file(first: str, second: str) -> bool:
     system itself: the first is created, the second looked for, and the first removed.
     Both directories exist, as ``check_output_path`` saw to."""
     if os.path.exists(first) and os.path.exists(second):
-        return os.path.samefile(first, second)
+        try:
+            return os.path.samefile(first, second)
+        except OSError:  # removed or replaced since it was seen: compared by name below
+            pass
     one, other = _write_target(first), _write_target(second)
     if one == other:
         return True
@@ -103,7 +106,10 @@ def same_file(first: str, second: str) -> bool:
 
 
 def _same_directory(one: Path, other: Path) -> bool:
-    return one.is_dir() and other.is_dir() and os.path.samefile(one, other)
+    try:
+        return one.is_dir() and other.is_dir() and os.path.samefile(one, other)
+    except OSError:  # removed since it was seen
+        return False
 
 
 def _aliased(one: Path, other: Path) -> bool:
@@ -123,6 +129,8 @@ def _aliased(one: Path, other: Path) -> bool:
         ) from e
     try:
         return other.exists() and os.path.samefile(one, other)
+    except OSError:  # other removed since it was seen
+        return False
     finally:
         os.close(descriptor)
         one.unlink(missing_ok=True)

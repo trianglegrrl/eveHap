@@ -443,3 +443,30 @@ def test_with_two_files_the_main_output_is_written_first(
         str(tmp_path / "b.json"),
     )
     assert written == ["a.tsv", "b.json"]
+
+
+def _samefile_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file removed between the existence check and the comparison."""
+
+    def vanished(*args: Any) -> bool:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(output_path.os.path, "samefile", vanished)
+
+
+def test_a_file_gone_before_it_is_compared_is_compared_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = tmp_path / "out.tsv"
+    out.write_text("")
+    _samefile_raises(monkeypatch)
+    assert output_path.same_file(str(out), str(out)) is True
+
+
+def test_a_file_gone_before_it_is_compared_is_not_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "a.tsv").write_text("")
+    (tmp_path / "b.json").write_text("")
+    _samefile_raises(monkeypatch)
+    assert output_path.same_file(str(tmp_path / "a.tsv"), str(tmp_path / "b.json")) is False
