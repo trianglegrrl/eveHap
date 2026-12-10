@@ -29,6 +29,12 @@ if TYPE_CHECKING:
 # Substitution: optional ref base, position, alt base (e.g., "73G" or "A73G")
 SUBST_PATTERN = re.compile(r"^([ACGT])?(\d+)([ACGT])$", re.IGNORECASE)
 
+#: How an HSD file names its samples, said of one that names none (TASKS.md M7)
+NO_SAMPLES = (
+    "each sample is a line of its id, a tab and its range, then its haplogroup and polys, "
+    "tab-separated; a line starting with # is a comment"
+)
+
 #: The adapter's format name, and the source of the observations it makes
 HSD_FORMAT = "HSD"
 
@@ -138,7 +144,10 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
     for segment in (part for part in segments if part):
         match = RANGE_PATTERN.match(segment)
         if match is None:
-            raise InputError(f"Cannot read HSD range {text!r}: segment {segment!r}")
+            raise InputError(
+                f"Cannot read HSD range {text!r}: segment {segment!r} is not a position or "
+                f"START-END; write positions and ranges joined by ';', as 16024-16569;1-576"
+            )
         start = int(match.group(1))
         end = int(match.group(2)) if match.group(2) else start
         if not (1 <= start <= MTDNA_LENGTH and 1 <= end <= MTDNA_LENGTH):
@@ -180,7 +189,10 @@ def deleted_positions(poly_str: str) -> range:
     start = int(match.group(1))
     end = int(match.group(2)) if match.group(2) else start
     if end < start:
-        raise InputError(f"Deletion range ends before it starts: {poly_str}")
+        raise InputError(
+            f"Deletion range ends before it starts: {poly_str}; write the first position "
+            "first, as 8281-8289d"
+        )
     return range(start, end + 1)
 
 
@@ -423,7 +435,9 @@ class HSDAdapter(InputAdapter):
         if not Path(file_path).exists():
             raise FileNotFoundError(f"HSD file not found: {file_path}")
         ids = [sample_id for sample_id, _ in self._hsd_entries(file_path)]
-        selected = {s.file_index: s for s in select_samples(file_path, ids, self.sample_id)}
+        selected = {
+            s.file_index: s for s in select_samples(file_path, ids, self.sample_id, NO_SAMPLES)
+        }
         for index, (sample_id, sample_data) in enumerate(self._hsd_entries(file_path)):
             chosen = selected.get(index)
             if chosen is not None:

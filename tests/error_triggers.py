@@ -527,4 +527,16 @@ FASTA_TRIGGERS = [
     ),
 ]
 
-TRIGGERS = OPTION_TRIGGERS + TREE_TRIGGERS + VCF_TRIGGERS + BAM_TRIGGERS + FASTA_TRIGGERS
+HSD_TRIGGERS = [
+    Trigger("hsd-bad-range", _hsd_bad_range, 1, "sample.hsd", "'s1'", "16024-16569"),
+    Trigger("hsd-range-outside", _hsd_range_outside, 1, "sample.hsd", "'s1'", "1-16569"),
+    Trigger("hsd-lost-dash", _hsd_lost_dash, 1, "sample.hsd", "'s1'", "16024-16569"),
+    Trigger("hsd-no-range-column", _hsd_no_range_column, 1, "sample.hsd", "'s1'", "tab"),
+    Trigger("hsd-no-samples", _hsd_no_samples, 1, "sample.hsd", None, "tab"),
+    Trigger("hsd-duplicate-id", _hsd_duplicate_id, 1, "sample.hsd", "'s1'", "unique"),
+    Trigger("hsd-bad-deletion", _hsd_bad_deletion, 1, "sample.hsd", "'s1'", "8281-8289d"),
+]
+
+TRIGGERS = (
+    OPTION_TRIGGERS + TREE_TRIGGERS + VCF_TRIGGERS + BAM_TRIGGERS + FASTA_TRIGGERS + HSD_TRIGGERS
+)
