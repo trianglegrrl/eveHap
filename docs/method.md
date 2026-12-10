@@ -258,12 +258,12 @@ minor alleles on no lineage.
 
 How it is decided (`evehap/core/minor_haplotype.py`):
 
-1. Only input that measures allele shares is checked: BAM/CRAM, and a VCF sample with `AD`
-   or a known caller's `AF` on at least one of its records. FASTA, HSD, arrays and a VCF
-   sample of genotypes alone say only which alleles are present: `minor_verdict` is
-   `not_measured` for them, with mixed sites or none. It is `not_measured` too for a VCF
-   sample whose mixed sites are all bare genotypes, even when its other records give
-   shares.
+1. Only input that measures allele shares is checked: BAM/CRAM, and a VCF sample with usable
+   `AD` (depths summing above zero) or a known caller's `AF`, on a record it reads (not
+   FILTERed, within range and `--callable-bed`). FASTA, HSD, arrays and a VCF sample without
+   such a record say only which alleles are present: `minor_verdict` is `not_measured` for them,
+   with mixed sites or none. It is `not_measured` too for a VCF sample whose mixed sites are all
+   bare genotypes, even when its other records give shares.
 2. The minor haplotype is the sample with each mixed site's minor allele in place of its
    major one. Elsewhere a site stands for the minor haplotype only where a second allele could
    have shown and none did: in reads, at 10 or more reads with no read of another base. A site
