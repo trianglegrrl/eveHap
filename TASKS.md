@@ -2470,9 +2470,9 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Done (b-errors, 2026-12-10):_ 225 error sites in 133 functions inventoried: every `raise` of an
   exception (`ValueError`, `FileNotFoundError` and re-raises of a name included), every call of
   `exit`, `fail` or `abort` (`sys.exit`, `ctx.fail`) and the builtins `exit` and `quit` in `evehap/`.
-  83 errors are triggered from the command line (`tests/error_triggers/`, one module per area);
+  85 errors are triggered from the command line (`tests/error_triggers/`, one module per area);
   `tests/test_error_guidance.py` checks that each names the file, the record, what was expected and
-  the fix, with its exit code, and every trigger has a fix. Of the 83 messages, 59 changed against
+  the fix, with its exit code, and every trigger has a fix. Of the 85 messages, 61 changed against
   1.2-work (a31e3a1); no exit code changed and none was found wrong; no call moves (message text, and an HSD
   note on stderr). `tests/test_error_sites.py` counts the sites by function and fails when a count
   changes; each function with a site has a trigger that reaches it (60 functions, 119 sites, checked
