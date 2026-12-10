@@ -1567,7 +1567,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   changed meanwhile is refused (8e46b94); callable positions must be integers (f4d777e).
 - [ ] **H2** A likelihood-based clade posterior, calibrated on the simulation _(PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
+- [x] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
   _Progress (b-hetsum, 2026-12-09):_ built (`evehap/core/minor_haplotype.py`; README "Mixed sites and a
@@ -1613,6 +1613,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (sister 29, other 1), distant 761 (contaminant 511, its own-side ancestor 247, other 3), distant
   with the filter 93 (contaminant 28, own side 65); d_clean, d_dmg30, d_dmgtail, with and without
   `-df`, at 10x and 20x: 0 of 800 each. docs/method.md and CHANGELOG carry these numbers.
+  _Done (b-hetsum, 2026-12-10):_ every row lists its mixed sites and, for read and VCF allele-fraction
+  input with 3+ measured minor alleles, classifies them as one haplotype (`minor_*`, five TSV columns
+  after the provenance); the call is never changed (decision above: neither the call nor an ancestor of
+  it counts, 3 and 75%). Works from the CLI on real data: 1,528 BAMs (AADR, 1000 Genomes NYGC, HGDP),
+  0 existing fields moved, 2 flagged `second_haplotype`. Docs moved with D7 to docs/method.md "Mixed
+  sites and a second haplotype", docs/outputs.md and docs/thresholds.md.
 - [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
