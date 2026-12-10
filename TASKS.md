@@ -1509,6 +1509,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`--include-filtered`, sha256 ab1a8264...) 2,534 rows per tree, rcrs and rsrs, 0 differ on any
   field but provenance; simulation VCF cells (a_vcf, b1_*, b2_mix, b3_*; 400 nodes, both trees)
   5,600 rows, 0 differ in call, quality or outcome (e14ec78 against the branch).
+  _Review fixes (b-vcfcov, 2026-12-09):_ a reference call with no evidence (GQ or least depth 0)
+  on any gVCF record observes nothing (122d6e1: a merged gVCF gives a zero-depth sample `0/0`
+  at another's variant); NO_CALLED_RECORDS with a BED counts only called records meeting it, and
+  its text says a BED does not stand in for a gVCF (dc4485a; the owner to confirm `NA` here);
+  the BED is read on mtDNA lines only, split on any whitespace, a header line and empty
+  intervals skipped, an interval across the origin refused with how to split it (498e77f); a
+  one-sample block with no FORMAT depth is judged by INFO `MIN_DP`/`MinDP`, as bcftools writes
+  it (612ba58); a malformed END refuses only a gVCF (e308e80); records are noted only once a
+  block is seen (461e890: 1000 Genomes VCF read in 97.2 s, 98.5 s before H1, 114 s with the
+  first version); the BED is read once per run (3a76823); D15 wording.
 - [ ] **H2** A likelihood-based clade posterior, calibrated on the simulation _(PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
