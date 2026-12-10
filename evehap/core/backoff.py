@@ -40,7 +40,7 @@ from types import MappingProxyType
 from typing import Callable, Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
 
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import DELETED, split_insertion_key
+from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import DAMAGE_FILTERED, AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 
@@ -366,7 +366,7 @@ def common_ancestor(names: Sequence[str], parents: Mapping[str, Optional[str]]) 
 
 def _by_position(states: Set[State]) -> Dict[int, str]:
     """Substitution and deletion states by position (insertions have their own slots)."""
-    return {pos: key for pos, key in states if split_insertion_key(key) is None}
+    return {pos: key for pos, key in states if not _is_insertion(pos, key)}
 
 
 def branch_states(own: Set[State], parent: Set[State]) -> Tuple[FrozenSet[State], FrozenSet[State]]:
@@ -377,7 +377,7 @@ def branch_states(own: Set[State], parent: Set[State]) -> Tuple[FrozenSet[State]
     dropped = frozenset(
         (pos, key)
         for pos, key in parent - own
-        if split_insertion_key(key) is not None or pos not in own_positions
+        if _is_insertion(pos, key) or pos not in own_positions
     )
     return added, dropped
 
@@ -422,7 +422,7 @@ def branch_outcomes(
     outcomes = [(carries(p, k), p, _base_at(parent, p), k) for p, k in sorted(added)]
     for p, k in sorted(dropped):
         carried = carries(p, k)
-        lost = split_insertion_key(k) is not None
+        lost = _is_insertion(p, k)
         after = LOST_INSERTION + k if lost else _base_at(own, p)
         outcomes.append((None if carried is None else not carried, p, k, after))
 
@@ -474,7 +474,7 @@ def keeps_change(states: Set[State], change: State) -> bool:
     pos, key = change
     if key.startswith(LOST_INSERTION):
         return (pos, key[len(LOST_INSERTION) :]) not in states
-    if split_insertion_key(key) is not None:
+    if _is_insertion(pos, key):
         return change in states
     return _base_at(states, pos) == key
 
@@ -517,14 +517,19 @@ def _below(name: str, parents: Mapping[str, Optional[str]]) -> List[str]:
 
 def _poly(pos: int, key: str) -> str:
     """A state written as a poly (``16519C``, ``523d``, ``315.1C``)."""
-    return f"{pos}{'d' if key == DELETED else key}"
+    return state_of(pos, key).poly
+
+
+def _is_insertion(pos: int, key: str) -> bool:
+    """Whether a state key names an insertion (its slots are not the position's base)."""
+    return isinstance(state_of(pos, key), Insertion)
 
 
 def _keeps(states: Set[State], state: State, dropped: bool, base: str) -> bool:
     """Whether a node with ``states`` keeps a branch's state: carries an added state (for a
     substitution, has ``base`` at its position), or still lacks a dropped insertion."""
     pos, key = state
-    if split_insertion_key(key) is not None:
+    if _is_insertion(pos, key):
         return (state in states) != dropped
     return _base_at(states, pos) == base
 

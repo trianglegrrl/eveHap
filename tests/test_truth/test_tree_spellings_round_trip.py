@@ -33,7 +33,7 @@ from evehap.adapters.fasta import FASTAAdapter
 from evehap.cli import TREE_TYPES
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
-from evehap.core.polys import split_insertion_key
+from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import AlleleProfile
 from tests.truth.haplotype import all_haplotypes
 
@@ -81,14 +81,14 @@ def _misread(classifier: Classifier, node: str, profile: AlleleProfile) -> list[
     expected = scorer.expected_states(classifier.phylotree.get_haplogroup(node))
     inserted: dict[int, str] = {}
     for pos, key in sorted(expected):
-        insertion = split_insertion_key(key)
-        if insertion is not None:
-            index, bases = insertion
+        insertion = state_of(pos, key)
+        if isinstance(insertion, Insertion):
+            index, bases = insertion.index, insertion.bases
             so_far = inserted.get(pos, "")
             inserted[pos] = so_far[: index - 1] + bases + so_far[index - 1 + len(bases) :]
     wrong = []
     for pos, key in sorted(scorer._informative_states()):
-        if split_insertion_key(key) is not None:
+        if isinstance(state_of(pos, key), Insertion):
             shown = profile.inserted_bases(pos)
             if shown is not None and shown != inserted.get(pos, ""):
                 wrong.append(f"{pos}.{shown}")

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, FrozenSet, Iterable, Optional, Set, Tuple
 
 from evehap.core.mixed_sites import MIN_HETEROPLASMY_DEPTH, is_heteroplasmy
-from evehap.core.polys import split_insertion_key
+from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import READS_FORMAT, VCF_FORMAT, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.output.result import SECOND_HAPLOTYPE
@@ -203,7 +203,7 @@ def minor_support(
     states: Dict[int, Set[str]] = {}
     for pos, key in expected:
         # An insertion after a position says nothing of the base at it
-        if split_insertion_key(key) is None:
+        if not isinstance(state_of(pos, key), Insertion):
             states.setdefault(pos, set()).add(key)
     rcrs = rcrs_sequence()
     carried = conflicting = 0

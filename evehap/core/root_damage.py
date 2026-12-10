@@ -10,7 +10,7 @@ most differences are the changes damage makes, C>T and G>A against the root's ba
 
 from typing import Callable, Dict, List, Optional, Tuple
 
-from evehap.core.polys import split_insertion_key
+from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import DAMAGE_FILTERED, READS_FORMAT, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -50,7 +50,7 @@ def root_changes(
     a root state the sample is seen not to carry, and a non-rCRS base where the root
     expects rCRS's."""
     rcrs = rcrs_sequence()
-    expects: Dict[int, str] = {p: k for p, k in states if split_insertion_key(k) is None}
+    expects: Dict[int, str] = {p: k for p, k in states if not isinstance(state_of(p, k), Insertion)}
     changes = []
     for pos, key in sorted(expects.items()):
         allele = profile.get_allele(pos)

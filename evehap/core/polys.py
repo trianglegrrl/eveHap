@@ -18,7 +18,7 @@ Any other text raises ``UnrecognisedPolyError``.
 import re
 from dataclasses import dataclass, replace
 from functools import cached_property
-from typing import TYPE_CHECKING, Match, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Match, Optional, Union
 
 from evehap.errors import TreeError
 
@@ -304,11 +304,3 @@ def state_of(position: int, key: str) -> State:
         if match is not None:
             return Insertion(position, int(match.group(1)), match.group(2))
     return Substitution(position, key)
-
-
-def split_insertion_key(state_key: str) -> Optional[Tuple[int, str]]:
-    """(index, bases) of an insertion's ``state_key`` (``.1A``), None for any other key."""
-    match = _INSERTION_KEY.fullmatch(state_key)
-    if match is None:
-        return None
-    return int(match.group(1)), match.group(2)

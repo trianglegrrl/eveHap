@@ -29,7 +29,7 @@ from evehap.core.indels import (
     insertion_footprint,
     right_align_insertion,
 )
-from evehap.core.polys import DELETED, split_insertion_key
+from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import AlleleObservation, AlleleProfile
 
 # Bases from an indel's footprint within which another tree state joins its cluster.
@@ -113,9 +113,9 @@ def _indels(states: FrozenSet[State], length: int) -> FrozenSet[Tuple[str, int, 
     runs = deletion_runs((position for position, key in states if key == DELETED), length)
     inserted: Dict[int, Dict[int, str]] = {}
     for position, key in states:
-        insertion = split_insertion_key(key)
-        if insertion is not None:
-            inserted.setdefault(position, {})[insertion[0]] = insertion[1]
+        insertion = state_of(position, key)
+        if isinstance(insertion, Insertion):
+            inserted.setdefault(position, {})[insertion.index] = insertion.bases
     insertions = (
         ("ins", anchor, anchor, "".join(by_index[i] for i in sorted(by_index)))
         for anchor, by_index in inserted.items()
@@ -195,13 +195,13 @@ def _combination(states: List[State]) -> Optional[Combination]:
     alleles: Dict[int, str] = {}
     inserted: Dict[int, Dict[int, str]] = {}
     for position, key in states:
-        insertion = split_insertion_key(key)
-        if insertion is None:
+        insertion = state_of(position, key)
+        if not isinstance(insertion, Insertion):
             if position in alleles:
                 return None
             alleles[position] = key
             continue
-        index, bases = insertion
+        index, bases = insertion.index, insertion.bases
         slots = inserted.setdefault(position, {})
         for offset, base in enumerate(bases):
             if slots.get(index + offset, base) != base:
