@@ -363,3 +363,25 @@ def test_a_readme_row_gives_the_figures_of_docs_accuracy(name: str) -> None:
     assert _readme_rows()[name] == shares
     if n is not None:
         assert f"{n:,} " in name
+
+
+def _readme_compared_with() -> dict[str, str]:
+    """The README trust table's "Compared with" cell for each row."""
+    start = README.index("## How much to trust it\n")
+    section = README[start : README.index("\n## ", start + 1)]
+    cells = [
+        [c.strip() for c in line.strip().strip("|").split("|")] for line in section.splitlines()
+    ]
+    return {row[0]: row[1] for row in cells if len(row) == 5 and row[-1].endswith("%")}
+
+
+@pytest.mark.parametrize("name", README_ROWS)
+def test_a_readme_row_names_what_docs_accuracy_compared_with(name: str) -> None:
+    """A simulated row is compared with the truth; a real-data row with the start of its
+    docs/accuracy.md row's "Compared with" cell (Haplogrep 3, AADR's listed haplogroup)."""
+    source = README_ROWS[name]
+    if source.endswith(".json"):
+        (row,) = [r for r in _real_data_rows() if r[-1].strip("`") == source]
+        assert row[3].startswith(_readme_compared_with()[name])
+    else:
+        assert _readme_compared_with()[name] == "the truth"
