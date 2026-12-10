@@ -105,7 +105,7 @@ def test_scorer_leaves_unobservable_insertions_out(insertion_tree):
     """BAM-like input: the insertion is in neither the numerator nor the denominator."""
     scorer = KulczynskiScorer(insertion_tree, reference="A" * 16569)
     profile = _sample(observes_insertions=False, with_insertion=False)
-    expected = scorer._get_expected_positions(insertion_tree.nodes["C"])
+    expected = scorer._scored_states(insertion_tree.nodes["C"])
     assert scorer._expected_weights(profile, expected) == scorer._expected_weights(
-        profile, scorer._get_expected_positions(insertion_tree.nodes["P"])
+        profile, scorer._scored_states(insertion_tree.nodes["P"])
     )

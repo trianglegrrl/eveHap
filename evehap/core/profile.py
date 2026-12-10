@@ -7,6 +7,7 @@ from any input source (BAM, VCF, FASTA, etc.).
 import copy
 import math
 from dataclasses import dataclass
+from functools import cached_property
 from types import MappingProxyType
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
@@ -77,11 +78,13 @@ class AlleleObservation:
             raise ValueError("Reference allele must be provided")
         object.__setattr__(self, "alleles", MappingProxyType(dict(self.alleles)))
 
-    @property
+    @cached_property
     def major_allele(self) -> str:
         """Return the most frequent allele.
 
-        In case of a tie, returns the alphabetically first allele.
+        In case of a tie, returns the alphabetically first allele. Found once: the alleles
+        cannot change, and scoring asks for it hundreds of times a sample (TASKS.md F2).
+        ``dataclasses.replace`` makes a new observation, which finds its own.
         """
         if not self.alleles:
             raise ValueError("No alleles present")
