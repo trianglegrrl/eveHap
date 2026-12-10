@@ -112,7 +112,7 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 | `--method` | `--method` | `method` | `auto` or `kulczynski` (the same) | `auto` |
 | `--damage-filter` | `--damage_filter` (or `-profile ancient`) | `damage_filter` | Ignore likely ancient-DNA damage at read ends. BAM and CRAM only: with any other input, classify refuses the option | false |
 | `--sample-id` | `--sample_id` | not available | Classify only this sample of a multi-sample VCF, HSD or FASTA | every sample |
-| `--output-format json` | `--json` | `json` | Also write `{sample}.haplogroup.json`: a second run of evehap per sample | false |
+| `--json-output` | `--json` | `json` | Also write `{sample}.haplogroup.json`, from the same run as the TSV | false |
 
 ### Trees
 

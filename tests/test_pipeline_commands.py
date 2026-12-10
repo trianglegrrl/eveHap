@@ -189,7 +189,7 @@ def test_the_pipelines_pass_the_options_they_build() -> None:
         assert f"def {name} = {definition}" in process, name
         assert f"${{{name}}}" in command, name
     snakefile = SNAKEFILE.read_text()
-    rule = snakefile[snakefile.index("rule classify:") : snakefile.index("rule classify_json:")]
+    rule = snakefile[snakefile.index("rule classify:") : snakefile.index("rule damage:")]
     assert "opts = get_evehap_opts()" in rule
     assert "evehap classify {params.opts}" in rule
 

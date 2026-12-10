@@ -1572,9 +1572,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   "neither library model found a reference C or G at a read end", untrue for reads starting on a
   reference G (no model counts a G at the left end; review-l's leftG.bam). It now says "no library model
   counted a read-end base", true for any number of models; tested on both shapes and both models.
-- [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
+- [x] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-output, 2026-12-09):_ `classify --json-output FILE` also writes the rows as JSON from the same
+  run, beside the `--output-format` output (file or stdout); `--top-n` is accepted with it; the `-o` file or an
+  input is refused (exit 2). Each file is byte for byte what a run of its format alone writes: both trees, BAM,
+  VCF, FASTA, HSD, microarray and a mixed run (`tests/test_json_output.py`). Both pipelines run evehap once per
+  sample (`--json-output` when `json` is set); the Snakemake JSON matches a separate JSON run. Rejected: a
+  list in `--output-format tsv,json` (then `-o` must become a stem or a list, and one `--output-format` value
+  no longer names one file), and a repeatable `-o` with the format taken from the extension (a second way to
+  choose the format, and a guess for `/dev/stdout` or `.txt`). `--json` itself reads as a flag, and
+  `--json a.bam b.bam` would have taken `a.bam` as the file to write.
 
 - [x] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
   A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, and one found by

@@ -10,7 +10,7 @@ import warnings
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Tuple, Union
+from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple, Union
 
 import click
 
@@ -293,6 +293,13 @@ def main(debug: bool) -> None:
     help="Output format",
 )
 @click.option(
+    "--json-output",
+    type=click.Path(dir_okay=False),
+    callback=check_output_path,
+    help="Also write the rows as JSON to this file, from the same run, beside the "
+    "--output-format output; its directory must exist",
+)
+@click.option(
     "--tree",
     required=False,
     help="Tree file to use in place of the bundled one: PhyloTree XML, or mitoLeaf JSON",
@@ -379,6 +386,7 @@ def classify(
     input_format: str,
     output: Optional[str],
     output_format: str,
+    json_output: Optional[str],
     tree: Optional[str],
     reference: Optional[str],
     root: Optional[str],
@@ -398,13 +406,15 @@ def classify(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
-    if top_n is not None and output_format != "json":
+    _check_json_output(json_output, output, input_files)
+    if top_n is not None and output_format != "json" and json_output is None:
         raise click.UsageError(
             f"--top-n sets how many alternatives a JSON row lists; {output_format} output "
-            "lists none. Add --output-format json, or leave --top-n out"
+            "lists none. Add --output-format json or --json-output FILE, or leave --top-n out"
         )
     tree_type = _tree_type_for(tree, tree_type)
     _check_root(root, tree, tree_type)
+    outputs = Outputs(output, output_format, json_output)
     options = (
         ("format", input_format),
         ("method", "kulczynski"),  # auto is the same
@@ -427,11 +437,35 @@ def classify(
         )
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
-        _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
+        _write_results(run, len(input_files), outputs, quiet)  # exits 130
     adapter_args = (sample_id, include_filtered, bam_options)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
     named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
-    _write_results(run._replace(results=named), len(input_files), output, output_format, quiet)
+    _write_results(run._replace(results=named), len(input_files), outputs, quiet)
+
+
+def _check_json_output(
+    json_output: Optional[str], output: Optional[str], input_files: tuple
+) -> None:
+    """Refuse a --json-output file that is the -o file or one of the inputs, wherever
+    symlinks lead (TASKS.md H7): the second write would replace the first, or an input.
+
+    Raises:
+        click.UsageError: If it is either
+    """
+    if json_output is None:
+        return
+    target = Path(json_output).resolve()
+    if output is not None and Path(output).resolve() == target:
+        raise click.UsageError(
+            f"--json-output and --output are the same file, {as_typed_line(json_output)}: "
+            "give each its own"
+        )
+    if any(Path(name).resolve() == target for name in input_files):
+        raise click.UsageError(
+            f"--json-output {as_typed_line(json_output)} is an input; writing it would "
+            "replace the input. Give another file"
+        )
 
 
 def _provenance(
@@ -766,22 +800,28 @@ def _load_classifier(
     )
 
 
-def _write_results(
-    run: Run, inputs: int, output: Optional[str], output_format: str, quiet: bool
-) -> None:
-    """Write the rows to ``output`` or stdout, those finished before Ctrl-C included;
-    then exit 130 if interrupted, 1 if any row failed. A run that finishes has a row
-    for every input at least (a file that cannot be read has one)."""
+class Outputs(NamedTuple):
+    """Where ``classify`` writes its rows: ``output`` (stdout when None) in
+    ``output_format``, and also ``json_output`` as JSON when given (TASKS.md H7)."""
+
+    output: Optional[str]
+    output_format: str
+    json_output: Optional[str]
+
+
+def _write_results(run: Run, inputs: int, outputs: Outputs, quiet: bool) -> None:
+    """Write the rows to the output or stdout, and to the --json-output file, those
+    finished before Ctrl-C included; then exit 130 if interrupted, 1 if any row failed. A
+    run that finishes has a row for every input at least (a file that cannot be read has
+    one)."""
     results = run.results
-    output_text = format_output(results, output_format)
-    if output:
-        replaced = write_output(output, output_text)
-        if replaced and not quiet:
-            click.echo(f"Replaced the existing file {as_typed_line(output)}", err=True)
-        if not quiet:
-            click.echo(f"Results written to: {as_typed_line(output)}", err=True)
+    output_text = format_output(results, outputs.output_format)
+    if outputs.output:
+        _write_file(outputs.output, output_text, quiet)
     else:  # one final newline, as write_output ends a file (text had two)
         click.echo(output_text.rstrip("\n"))
+    if outputs.json_output:
+        _write_file(outputs.json_output, format_output(results, "json"), quiet)
     if run.interrupted_at is not None:
         click.echo(
             f"Interrupted while reading {as_typed_line(run.interrupted_at)}: "
@@ -794,6 +834,15 @@ def _write_results(
     if failed:
         click.echo(f"{failed} of {len(results)} rows could not be classified", err=True)
         sys.exit(EXIT_INPUT_FAILED)
+
+
+def _write_file(path: str, text: str, quiet: bool) -> None:
+    """Write ``text`` to ``path`` and, unless ``quiet``, say so on stderr."""
+    replaced = write_output(path, text)
+    if replaced and not quiet:
+        click.echo(f"Replaced the existing file {as_typed_line(path)}", err=True)
+    if not quiet:
+        click.echo(f"Results written to: {as_typed_line(path)}", err=True)
 
 
 def _require_reads(option: str, input_files: tuple, input_format: str) -> None:

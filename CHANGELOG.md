@@ -7,6 +7,11 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- `classify --json-output FILE` writes the rows as JSON too, from the same run (TASKS.md H7):
+  `-o results.tsv --json-output results.json` gives, byte for byte, the files a TSV run and a JSON
+  run give, classifying each sample once. The main output keeps its `--output-format` and may be
+  stdout; `--top-n` is accepted with it. A `--json-output` that is the `-o` file or an input is
+  refused (exit 2). Interrupted, both files get the rows finished. No call changes.
 - A withdrawn-data guard (TASKS.md M8). AADR v66.p1 withdrew the 161 present-day genomes of
   Jacobs et al. 2019 that v62.0 and v66.0 held. `validation/aadr_withdrawn_v66p1.json` lists them
   as SHA-256 hashes only; `tests/test_withdrawn_data.py` fails if any tracked file or path names
@@ -29,6 +34,9 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- The Nextflow and Snakemake pipelines classify each sample once: with `--json` / `json: true`
+  the TSV run also writes the JSON result (`--json-output`), where a second run of evehap wrote it.
+  Snakemake's `classify_json` rule is gone; `classify` makes both files.
 - VCF: a genotype of two base alleles with no allele depths or allele fractions eveHap can read
   (a bare `0/1`, `1/2`, or an AF from an unknown caller) is reported as a mixed site: counted in
   `mixed_sites`, with the `HETEROPLASMY` warning, as an ambiguity code in FASTA or HSD is counted
