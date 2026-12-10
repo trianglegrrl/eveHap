@@ -47,10 +47,10 @@ def block_end(record: Any, block_seen: bool, end_declared: bool) -> Optional[int
     """The END of a reference block, or None if the record is not one.
 
     htslib folds a declared END (``end_declared``: the header declares INFO END) into
-    the record's length. Until a block is seen only that is read, so a plain VCF's
-    records are not turned into text, and a first block of one position is read as an
-    ordinary record of the same span; an undeclared END, or any END once a block is
-    seen, is read from the INFO text. An END that is not a position in POS..16569 makes the record no
+    the record's length, and hides one equal to POS, so the INFO text is read: always
+    for a record whose ALTs are ``<NON_REF>`` or ``<*>`` (rare outside a gVCF), and for
+    a record with no ALT (every reference site of an all-sites VCF) only once a block
+    has been seen or when END is not declared. An END that is not a position in POS..16569 makes the record no
     block while no block has been seen (``block_seen``), so a plain VCF is read as before
     whatever its INFO holds; in a gVCF it is refused.
 
@@ -59,9 +59,12 @@ def block_end(record: Any, block_seen: bool, end_declared: bool) -> Optional[int
     """
     if not is_block_shaped(record):
         return None
-    # A declared END htslib folded in needs no text; before any block, neither does one
-    # it did not fold in (equal to POS, or one it refuses, such as END before POS)
-    written = _written_end(record, end_declared and not block_seen)
+    # A record with a symbolic ALT is a block whenever it has an END: its text is read,
+    # as htslib hides a declared END equal to POS. A record with no ALT, as an all-sites
+    # VCF writes every reference site, is read without its text until a block is seen:
+    # one of one position then reads as an ordinary record of the same span
+    folded_only = end_declared and not block_seen and not record.alts
+    written = _written_end(record, folded_only)
     if written is None:
         return None
     end = _position(written)

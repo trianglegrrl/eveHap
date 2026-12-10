@@ -374,3 +374,37 @@ def test_a_record_before_the_first_block_of_a_second_sample_is_noted(tmp_path: P
     lines = [Line(73, "A", "G", ("1/1", "./.")), block(100, 8000, ("0/0:30:60:25",) * 2)]
     profile = _profile(_gvcf(tmp_path, lines, samples=("S1", "S2")), "S1")
     assert _seen(profile, 73) == "G"
+
+
+# ---------------------------------------------------------------- one-position blocks
+
+
+def _one_position_blocks(tmp_path: Path) -> AlleleProfile:
+    """A gVCF of one-position blocks only (END=POS, declared), 100-300, the last with no
+    reads."""
+    lines = [block(p, p) for p in range(100, 300)] + [block(300, 300, ("0/0:0:0:0",))]
+    return _profile(_gvcf(tmp_path, lines))
+
+
+def test_a_gvcf_of_one_position_blocks_is_a_gvcf(tmp_path: Path) -> None:
+    assert _one_position_blocks(tmp_path).reported_coverage() == pytest.approx(200 / MTDNA_LENGTH)
+
+
+def test_a_one_position_block_with_no_reads_is_unobserved(tmp_path: Path) -> None:
+    assert _seen(_one_position_blocks(tmp_path), 300) is None
+
+
+def _mixed_block_reported(tmp_path: Path, first: bool) -> bool:
+    """Whether a one-position heteroplasmic block at 50 is reported, read before or after
+    a longer block."""
+    mixed = block(50, 50, ("0/1:20,10",), "GT:AD")
+    longer = block(51, 8000) if first else block(1, 49)
+    directory = tmp_path / str(first)
+    directory.mkdir()
+    return 50 in _profile(_gvcf(directory, [mixed, longer])).heteroplasmic_sites
+
+
+def test_a_one_position_block_reads_the_same_before_or_after_a_longer_one(
+    tmp_path: Path,
+) -> None:
+    assert _mixed_block_reported(tmp_path, True) == _mixed_block_reported(tmp_path, False)
