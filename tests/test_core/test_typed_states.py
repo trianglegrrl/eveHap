@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from evehap.core.expected import make_polarity, replay_path
 from evehap.core.mitoleaf_polys import parse_mitoleaf_poly
 from evehap.core.phylotree import Phylotree
 from evehap.core.polys import (
@@ -23,6 +24,7 @@ from evehap.core.polys import (
 )
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.reported import _described_mutations
+from evehap.core.roots import rcrs_sequence
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "evehap" / "data" / "phylotree"
 
@@ -132,3 +134,16 @@ def test_a_reported_extra_deletion_is_labelled_a_deletion():
     profile.add_observation(AlleleObservation(position=523, ref_allele="A", alleles={"-": 1.0}))
     extra = _described_mutations(tree, tree.nodes["H2a2a1"], profile, lambda p, k: None).extra
     assert [m.kind for m in extra] == [DELETION]
+
+
+def test_an_index_0_insertion_keeps_its_written_key():
+    """Before I3 the key of ``302.0C`` was ``.0C`` (5a560a5); I3 changes no key."""
+    assert parse_poly("302.0C").state_key == ".0C"
+
+
+def test_an_index_0_insertion_is_replayed_in_slot_1_and_right_aligned():
+    """Before I3 the replay put ``.0`` in slot 1, so ``302.0C`` moved along rCRS's C run
+    (303-309) to ``309.1C`` (5a560a5). Refusing ``.0`` would change results: not here."""
+    rcrs = rcrs_sequence()
+    replayed = replay_path([parse_poly("302.0C")], make_polarity(rcrs, rcrs))
+    assert [m.canonical for m in replayed] == ["309.1C"]

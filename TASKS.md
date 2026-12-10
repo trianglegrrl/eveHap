@@ -1999,6 +1999,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   triggers, 0 differ. Golden FASTA, whole CLI on rcrs: 22.39 s base, 22.64 s branch (3 runs
   each); scoring with the tree loaded, s/sample base -> branch: rcrs 0.051 -> 0.049, rsrs 0.042
   -> 0.040, rcrs17 0.043 -> 0.041. Waits for the VM truth simulation.
+  _Note (b-typedmut review, 2026-12-10):_ an insertion written with index 0 (`302.0C`; no
+  bundled or mitoLeaf tree writes one) keeps its key `.0C` but is replayed in slot 1, so it is
+  right-aligned (`309.1C`), as before I3. Refusing `.0` at load, as an unknown notation, is a
+  possible separate task; it would change results for custom trees that write it.
 - [ ] **I4** File and function size; immutability _(AI)_  
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.

@@ -75,7 +75,9 @@ def make_polarity(root: str, reference: str) -> Polarity:
 
 
 def _apply_insertion(insertions: InsertionSlots, mutation: Mutation, state: Insertion) -> None:
-    slot = (state.position, state.index)
+    # An index of 0 (``302.0C``, written by no bundled tree) takes slot 1, as before I3;
+    # its key stays ``.0C``
+    slot = (state.position, state.index or 1)
     if not mutation.is_backmutation:
         insertions[slot] = mutation
     elif slot in insertions and insertions[slot].derived == mutation.derived:
