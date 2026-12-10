@@ -7,7 +7,7 @@ positions: 16519A, 16193T, 309d, 16182T and 16183G are tree polys at the same po
 """
 
 import re
-from typing import FrozenSet, Iterable, Tuple
+from collections.abc import Iterable
 
 from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
@@ -17,7 +17,7 @@ from evehap.core.roots import rcrs_sequence
 # Haplogrep 3's list for PhyloTree 17 (the ``hotspots:`` entry of its tree files, bundled
 # as evehap/data/phylotree/tree-rcrs.yaml and tree-rsrs.yaml, TASKS.md E5; a test checks
 # that this list is theirs; Weissensteiner et al. 2016, Nucleic Acids Res 44:W58)
-HAPLOGREP_HOTSPOTS: Tuple[str, ...] = (
+HAPLOGREP_HOTSPOTS: tuple[str, ...] = (
     "315.1C",
     "309.1C",
     "309.1CC",
@@ -41,7 +41,7 @@ _HOTSPOT = re.compile(r"^(\d+)(?:([ACGT])|(d)|\.1([ACGT]+))$")
 _SITE, _INSERTION = "site", "insertion"
 
 
-def _parse(poly: str) -> Tuple[int, str, str]:
+def _parse(poly: str) -> tuple[int, str, str]:
     """(position, kind, bases) of a hotspot poly; an insertion is at its 3'-most anchor.
 
     Raises:
@@ -58,7 +58,7 @@ def _parse(poly: str) -> Tuple[int, str, str]:
     return int(position), _SITE, DELETED if deleted else base
 
 
-def hotspot_positions(hotspots: Iterable[str]) -> FrozenSet[int]:
+def hotspot_positions(hotspots: Iterable[str]) -> frozenset[int]:
     """Positions of the hotspot polys that change a site (a base or a deletion), not
     insertions: where a mixed site's minor allele says nothing of a lineage (TASKS.md H3).
 
@@ -68,7 +68,7 @@ def hotspot_positions(hotspots: Iterable[str]) -> FrozenSet[int]:
     return frozenset(pos for pos, kind, _ in map(_parse, hotspots) if kind == _SITE)
 
 
-def _shown(profile: AlleleProfile, hotspot: Tuple[int, str, str]) -> bool:
+def _shown(profile: AlleleProfile, hotspot: tuple[int, str, str]) -> bool:
     """Whether the profile shows the parsed hotspot poly."""
     position, kind, bases = hotspot
     if kind == _INSERTION:
@@ -78,7 +78,7 @@ def _shown(profile: AlleleProfile, hotspot: Tuple[int, str, str]) -> bool:
 
 def exclude_hotspots(
     profile: AlleleProfile, hotspots: Iterable[str]
-) -> Tuple[AlleleProfile, Tuple[str, ...]]:
+) -> tuple[AlleleProfile, tuple[str, ...]]:
     """A copy of ``profile`` without the hotspot polys it shows, and those polys.
 
     A substitution or deletion makes its position unobserved (neither reference nor

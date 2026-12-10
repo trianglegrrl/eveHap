@@ -5,19 +5,14 @@ Extracts mtDNA allele profiles from aligned read files using pysam.
 
 import os
 import shlex
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
-    Dict,
-    Iterable,
-    List,
     NamedTuple,
     Optional,
-    Sequence,
-    Set,
-    Tuple,
 )
 
 import pysam
@@ -213,13 +208,13 @@ class Thresholds(NamedTuple):
     elongation: int = 0
 
 
-def _read_group_samples(header: Dict[str, Any]) -> Set[str]:
+def _read_group_samples(header: dict[str, Any]) -> set[str]:
     """The sample names of the header's read groups, placeholders left out."""
     names = {str(group.get("SM", "")).strip() for group in header.get("RG", [])}
     return {name for name in names if name.lower() not in PLACEHOLDER_SAMPLE_NAMES}
 
 
-def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
+def _sample_id(path: Path, header: dict[str, Any] | None = None) -> str:
     """The sample ID: the ``SM`` of the header's read groups when they name exactly one
     sample (TASKS.md B11), a placeholder (PLACEHOLDER_SAMPLE_NAMES) not counted;
     otherwise (none, or several pooled in one file: POOLED_SAMPLES) the file name
@@ -267,7 +262,7 @@ def _read_failure(
 
 def _count_coverage(
     bam: pysam.AlignmentFile, contig: str, length: int, thresholds: Thresholds
-) -> List[Tuple[int, ...]]:
+) -> list[tuple[int, ...]]:
     """For each position the reads per base (A, C, G, T), by pysam's count_coverage.
 
     Raises:
@@ -293,7 +288,7 @@ def _add_past_end(
     contig: str,
     length: int,
     thresholds: Thresholds,
-    counts: List[List[int]],
+    counts: list[list[int]],
 ) -> None:
     """Add to ``counts`` the bases of reads aligned past the contig's end, at positions 1
     onwards: the genome is circular, and a tool that maps to an extended reference and
@@ -326,8 +321,8 @@ def _add_past_end(
 
 def _count_read(
     read: pysam.AlignedSegment,
-    counts: List[List[int]],
-    distances: List[List[int]],
+    counts: list[list[int]],
+    distances: list[list[int]],
     min_base_quality: int,
     damage_filter: Optional["DamageFilter"],
 ) -> int:
@@ -355,7 +350,7 @@ def _count_read(
 
 def _without_damaged_minority(
     site: Sequence[int], on_reverse: Sequence[int], damage_filter: "DamageFilter"
-) -> Tuple[Tuple[int, ...], int]:
+) -> tuple[tuple[int, ...], int]:
     """A site's reads per allele with the minority bases that are a damage-type change
     from its majority left out (``DamageFilter.is_damage_change``, TASKS.md I14), and how
     many were. ``on_reverse`` counts the site's bases on reverse reads. The majority is the
@@ -417,7 +412,7 @@ class BAMAdapter(InputAdapter):
 
     def __init__(
         self,
-        reference_path: Optional[str] = None,
+        reference_path: str | None = None,
         min_base_quality: int = MIN_BASE_QUALITY,
         min_mapping_quality: int = 20,
         min_depth: int = DEFAULT_MIN_DEPTH,
@@ -508,8 +503,8 @@ class BAMAdapter(InputAdapter):
             extra = max(elongation(bam.get_reference_length(mt_contig)), 0)
             thresholds = Thresholds(self.min_base_quality, self.min_mapping_quality, extra)
             counts: Sequence[Sequence[int]]
-            distances: Optional[Sequence[Sequence[int]]]
-            on_reverse: Optional[Sequence[Sequence[int]]] = None
+            distances: Sequence[Sequence[int]] | None
+            on_reverse: Sequence[Sequence[int]] | None = None
             masked = 0
             if damage_filter is not None:
                 counted = self._count_reads(bam, mt_contig, mt_length, thresholds, damage_filter)
@@ -536,14 +531,14 @@ class BAMAdapter(InputAdapter):
         length: int,
         thresholds: Thresholds,
         damage_filter: Optional["DamageFilter"],
-    ) -> Tuple[List[List[int]], List[List[int]], List[List[int]], int]:
+    ) -> tuple[list[list[int]], list[list[int]], list[list[int]], int]:
         """Read by read, for each position the reads per base (A, C, G, T), those of
         them on reverse reads (``_without_damaged_minority``), the fewest bases to a read
         end per base (core/backoff.py: damage-like support), and the bases the damage
         filter masked (TASKS.md A7), with the damage filter applied."""
-        forward: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
-        reverse: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
-        distances: List[List[int]] = [[_NO_READ] * 4 for _ in range(length)]
+        forward: list[list[int]] = [[0, 0, 0, 0] for _ in range(length)]
+        reverse: list[list[int]] = [[0, 0, 0, 0] for _ in range(length)]
+        distances: list[list[int]] = [[_NO_READ] * 4 for _ in range(length)]
         masked = 0
         for read in bam.fetch(contig):  # an elongated contig's past 16569 too
             if (
@@ -587,9 +582,9 @@ class BAMAdapter(InputAdapter):
         self,
         profile: AlleleProfile,
         counts: Iterable[Sequence[int]],
-        end_distances: Optional[Sequence[Sequence[int]]],
+        end_distances: Sequence[Sequence[int]] | None,
         indels: IndelCounts,
-        on_reverse: Optional[Sequence[Sequence[int]]] = None,
+        on_reverse: Sequence[Sequence[int]] | None = None,
         damage_filter: Optional["DamageFilter"] = None,
     ) -> int:
         """Call each position from its (A, C, G, T) read counts (TASKS.md A19), and the
@@ -608,7 +603,7 @@ class BAMAdapter(InputAdapter):
         change from the site's majority are left out first (``_without_damaged_minority``),
         in a region's counts as in a single base's.
         """
-        observed: Dict[int, AlleleObservation] = {}
+        observed: dict[int, AlleleObservation] = {}
         dropped = 0
         removed_mixed = 0
         for pos_0based, bases in enumerate(counts):
@@ -650,7 +645,7 @@ class BAMAdapter(InputAdapter):
     def _add_called(
         self,
         profile: AlleleProfile,
-        observed: Dict[int, AlleleObservation],
+        observed: dict[int, AlleleObservation],
         indels: IndelCounts,
     ) -> None:
         """Add the called sites, deletion runs at their 3'-most placement, and the
@@ -698,7 +693,7 @@ class BAMAdapter(InputAdapter):
             source=self.format_name,
         )
 
-    def _cram_reference(self) -> Optional[str]:
+    def _cram_reference(self) -> str | None:
         """The FASTA to decode a CRAM with: ``reference_path`` unless it is the bundled
         rCRS, whose sequence name (``rCRS``) no CRAM contig has (TASKS.md B15)."""
         if not self.reference_path:
@@ -707,7 +702,7 @@ class BAMAdapter(InputAdapter):
             return None
         return self.reference_path
 
-    def _find_mtdna_contig(self, bam: pysam.AlignmentFile, preferred: str) -> Optional[str]:
+    def _find_mtdna_contig(self, bam: pysam.AlignmentFile, preferred: str) -> str | None:
         """Find the mtDNA contig name in the BAM file: the first known name that is rCRS
         (``find_rcrs_contig``, TASKS.md B16).
 

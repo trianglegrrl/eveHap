@@ -16,7 +16,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, BinaryIO, Dict, List, NamedTuple, Optional, Union
+from typing import Any, BinaryIO, NamedTuple
 
 import click
 
@@ -80,7 +80,7 @@ REFERENCE_NAMES = ("rcrs", "rsrs")
 BUNDLED_REFERENCES = (BUNDLED_REFERENCE, BUNDLED_RSRS)
 
 
-def get_resource_path(resource_name: str, download_dir: Optional[Path] = None) -> Path:
+def get_resource_path(resource_name: str, download_dir: Path | None = None) -> Path:
     """Get the path for a downloadable resource.
 
     Args:
@@ -105,7 +105,7 @@ def _open_url(request: Any, deadline: Deadline, timeout: float = DOWNLOAD_TIMEOU
     return opener(deadline, request.full_url).open(request, timeout=timeout)
 
 
-def _content_length(value: Any) -> Optional[int]:
+def _content_length(value: Any) -> int | None:
     """A Content-Length header as a whole number; None if there is none or it is not
     ASCII digits (``"\u00b2".isdigit()`` is True, but ``int`` refuses it)."""
     text = "" if value is None else str(value).strip()
@@ -116,7 +116,7 @@ class BodySize(NamedTuple):
     """What a body may be: the length the server announced (None: none), and the most
     bytes the resource saved as ``filename`` can be (its "max_bytes")."""
 
-    declared: Optional[int]
+    declared: int | None
     most: int
     filename: str
 
@@ -129,10 +129,10 @@ class Pin(NamedTuple):
     """The file a resource is pinned to: its sha256 and size (None: not recorded)."""
 
     sha256: str
-    size: Optional[int]
+    size: int | None
 
 
-def _pin_of(info: Dict[str, Any]) -> Optional[Pin]:
+def _pin_of(info: dict[str, Any]) -> Pin | None:
     """The pin of resource ``info``; None if it records no sha256."""
     return None if info.get("sha256") is None else Pin(info["sha256"], info.get("size"))
 
@@ -181,7 +181,7 @@ def _stream_body(response: Any, handle: BinaryIO, size: BodySize, deadline: Dead
 
 
 def _save_body(
-    dest: Path, response: Any, size: BodySize, deadline: Deadline, pin: Optional[Pin] = None
+    dest: Path, response: Any, size: BodySize, deadline: Deadline, pin: Pin | None = None
 ) -> int:
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
     (``check_body``, and against ``pin`` if given), then move it into place; the bytes
@@ -203,7 +203,7 @@ def _save_body(
     return saved
 
 
-def _check_pinned(content: bytes, pin: Optional[Pin]) -> None:
+def _check_pinned(content: bytes, pin: Pin | None) -> None:
     """Raise NotPinnedFile if ``content``'s sha256 or size is not ``pin``'s (when given)."""
     if pin is None:
         return
@@ -348,8 +348,8 @@ def download(
 
 
 def _download_all(
-    resources: Dict[str, Dict[str, Any]], download_dir: Path, force: bool
-) -> List[str]:
+    resources: dict[str, dict[str, Any]], download_dir: Path, force: bool
+) -> list[str]:
     """Download each resource; one that fails does not stop the others. The names of
     those that failed. Ctrl-C exits EXIT_INTERRUPTED (click's "Aborted!" exited
     1); the resource being fetched keeps the file it had, and no ``.part`` is left."""
@@ -368,7 +368,7 @@ def _download_all(
     return failed
 
 
-def _failed_text(name: str, info: Dict[str, Any], dest: Path) -> str:
+def _failed_text(name: str, info: dict[str, Any], dest: Path) -> str:
     """``name`` as the closing "Failed:" line gives it, saying when the file kept in its
     place is not the pinned one (a download to replace it failed)."""
     if dest.exists() and pinned_mismatch(dest, info.get("sha256")) is not None:
@@ -407,7 +407,7 @@ def _refuse_references(resource: tuple, category: str) -> None:
         )
 
 
-def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, Dict[str, Any]]:
+def _chosen_resources(resource: tuple, category: str, outdir: str) -> dict[str, dict[str, Any]]:
     """The resources named with --resource, else those of --category; exit 1 naming any
     unknown name."""
     if not resource:
@@ -429,7 +429,7 @@ def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, 
     return chosen
 
 
-def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, outdir: str) -> None:
+def _check_updates(resources: dict[str, dict[str, Any]], download_dir: Path, outdir: str) -> None:
     """``--check-updates``: say whether each resource in ``download_dir`` is the pinned file,
     and whether upstream serves a different file than the pinned one, then the command that
     fetches the files missing or not pinned; download nothing. Exit 1 naming the resources
@@ -463,7 +463,7 @@ def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, out
         sys.exit(1)
 
 
-def _unchecked_text(unchecked: Dict[str, Exception]) -> str:
+def _unchecked_text(unchecked: dict[str, Exception]) -> str:
     """Which resources' upstream could not be checked, and what to do: check the network
     only when every failure was not reaching a server (not an HTTP error or a refused
     body)."""
@@ -481,7 +481,7 @@ def _unchecked_text(unchecked: Dict[str, Exception]) -> str:
     return f"Could not check upstream for: {names}; see the reasons above."
 
 
-def _check_local(name: str, info: Dict[str, Any], dest: Path) -> bool:
+def _check_local(name: str, info: dict[str, Any], dest: Path) -> bool:
     """Say whether ``dest`` is resource ``name``'s pinned file; True if it is missing or
     not the pinned file, so must be downloaded."""
     if not dest.exists():
@@ -495,7 +495,7 @@ def _check_local(name: str, info: Dict[str, Any], dest: Path) -> bool:
     return False
 
 
-def _check_upstream(info: Dict[str, Any]) -> Union[bool, Exception]:
+def _check_upstream(info: dict[str, Any]) -> bool | Exception:
     """Say whether upstream serves another file than the pinned one; whether it does,
     or why it could not be checked."""
     try:
@@ -512,7 +512,7 @@ def _check_upstream(info: Dict[str, Any]) -> Union[bool, Exception]:
     return True
 
 
-def _upstream_sha256(info: Dict[str, Any]) -> str:
+def _upstream_sha256(info: dict[str, Any]) -> str:
     """The sha256 of the file resource ``info``'s upstream serves now, read whole within
     DOWNLOAD_DEADLINE and its limits (``max_bytes``, the format check)."""
     import urllib.request
@@ -548,7 +548,7 @@ def _failure_text(error: Exception) -> str:
     return _reason(error) if isinstance(error, OSError) else str(error) or type(error).__name__
 
 
-def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> bool:
+def _download_one(name: str, info: dict[str, Any], dest: Path, force: bool) -> bool:
     """Download one resource to ``dest`` (kept if it exists, unless ``force``), saying
     how it went; False if it failed, and then ``dest`` is as it was."""
     import urllib.error
@@ -601,7 +601,7 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
     return True
 
 
-def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> int:
+def _fetch(info: dict[str, Any], dest: Path, deadline: Deadline) -> int:
     """Download ``info``'s URL to ``dest`` within ``deadline`` with one GET: the bytes
     saved. Its Content-Length, when over 1 MB, is printed as the size. An error once the
     deadline has passed is DownloadFailed saying so: it cut the connection."""

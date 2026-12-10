@@ -15,7 +15,7 @@ untrusted bases (a genome without its first base, whose last base G aligns to
 position 1 as well as to 16569, does not; a genome rotated by 9 with 13 junk bases does).
 """
 
-from typing import FrozenSet, List, NamedTuple, Tuple
+from typing import NamedTuple
 
 from evehap.adapters.fasta_placement import ANCHOR_LENGTH
 
@@ -25,7 +25,7 @@ class Junction(NamedTuple):
     inserted where its end meets its start that are not known to be the genome's."""
 
     crosses: bool
-    insertions: FrozenSet[int]
+    insertions: frozenset[int]
 
 
 class Column(NamedTuple):
@@ -61,7 +61,7 @@ def _reference(aligned_ref: str, rotation: int) -> str:
     return rotated[turn:] + rotated[:turn]
 
 
-def _crosses(aligned: List[Column], reference: str, head: str, tail: str) -> bool:
+def _crosses(aligned: list[Column], reference: str, head: str, tail: str) -> bool:
     """Whether the aligned bases, in record order, run across the origin: their position
     falls back by more than half the genome, and neither side of the fall can be read
     on the other side as well: by the reference just across the fall, or by the
@@ -82,11 +82,11 @@ def _crosses(aligned: List[Column], reference: str, head: str, tail: str) -> boo
     return not (after_fits or before_fits or tail.startswith(before))
 
 
-def _columns(aligned_ref: str, aligned_sample: str, rotation: int, start: int) -> List[Column]:
+def _columns(aligned_ref: str, aligned_sample: str, rotation: int, start: int) -> list[Column]:
     """Each record base's column, in the order of the record as given."""
     length = len(aligned_ref) - aligned_ref.count("-")
     bases = len(aligned_sample) - aligned_sample.count("-")
-    columns: List[Column] = []
+    columns: list[Column] = []
     ref_pos = sample_pos = 0
     for ref_base, sample_base in zip(aligned_ref.upper(), aligned_sample.upper(), strict=True):
         ref_pos += ref_base != "-"
@@ -100,7 +100,7 @@ def _columns(aligned_ref: str, aligned_sample: str, rotation: int, start: int) -
     return sorted(columns)
 
 
-def _trusted_span(columns: List[Column]) -> Tuple[int, int]:
+def _trusted_span(columns: list[Column]) -> tuple[int, int]:
     """The record indices from the start of its first run of ANCHOR_LENGTH consecutive
     aligned matching bases to the end of its last; every index if it has none."""
     ends = []

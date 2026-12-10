@@ -9,7 +9,6 @@ format, a consumer array export is ``microarray``, and anything else is ``unknow
 
 import gzip
 from pathlib import Path
-from typing import Optional, Tuple
 
 from evehap.adapters.fasta_reading import GZIP_ERRORS
 from evehap.adapters.hsd import parse_polymorphism, parse_range
@@ -17,7 +16,7 @@ from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.errors import InputError
 
 #: Formats ``--format`` accepts, ``auto`` included
-FORMAT_CHOICES: Tuple[str, ...] = ("auto", "bam", "vcf", "fasta", "hsd", "microarray")
+FORMAT_CHOICES: tuple[str, ...] = ("auto", "bam", "vcf", "fasta", "hsd", "microarray")
 #: What ``detect_format`` returns for a file it cannot tell
 UNKNOWN = "unknown"
 #: A SAM file: named so that it is refused with how to convert it (it cannot be indexed)
@@ -65,7 +64,7 @@ def detect_format(file_path: str) -> str:
     return _by_content(file_path, head)
 
 
-def _by_extension(name: str) -> Optional[str]:
+def _by_extension(name: str) -> str | None:
     """The format a specific extension names; None for ``.txt``, ``.csv`` and others."""
     if name.endswith(BAM_SUFFIXES):
         return "bam"
@@ -120,7 +119,7 @@ def _gunzipped_start(file_path: str) -> bytes:
     return head
 
 
-def _text_format(text: str) -> Optional[str]:
+def _text_format(text: str) -> str | None:
     """``vcf``, ``fasta`` or ``sam`` from a file's first lines; None if none."""
     lines = [line for line in text.splitlines() if line.strip()]
     if not lines:

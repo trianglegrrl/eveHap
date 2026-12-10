@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Optional
 
 from evehap.core.backmutations import unresolved_back_mutations
 from evehap.core.expected import Polarity, replay_path, replay_sequence
@@ -58,19 +58,19 @@ class PhyloNode:
 
     haplogroup: str
     parent: Optional["PhyloNode"] = None
-    children: List["PhyloNode"] = field(default_factory=list)
-    defining_mutations: List[Mutation] = field(default_factory=list)
+    children: list["PhyloNode"] = field(default_factory=list)
+    defining_mutations: list[Mutation] = field(default_factory=list)
 
-    def get_path_from_root(self) -> List["PhyloNode"]:
+    def get_path_from_root(self) -> list["PhyloNode"]:
         """Return path from root to this node."""
         path = []
-        node: Optional[PhyloNode] = self
+        node: PhyloNode | None = self
         while node is not None:
             path.append(node)
             node = node.parent
         return list(reversed(path))
 
-    def get_all_expected_mutations(self) -> List[Mutation]:
+    def get_all_expected_mutations(self) -> list[Mutation]:
         """Return all mutations expected for this haplogroup (cumulative from root)."""
         mutations = []
         for node in self.get_path_from_root():
@@ -89,7 +89,7 @@ def _lost_insertion(lost: Mutation, node: PhyloNode) -> Mutation:
     counted so, ``Phylotree.unscored_poly_count``) if the path has none, or the nearest
     event at the slot is already a loss: a slot is not lost twice."""
     slot = (lost.position, lost.insertion_index)
-    current: Optional[PhyloNode] = node
+    current: PhyloNode | None = node
     while current is not None:
         for mutation in reversed(current.defining_mutations):
             if mutation.kind != INSERTION or (mutation.position, mutation.insertion_index) != slot:
@@ -109,8 +109,8 @@ XML_NO_POLYS = "a PhyloTree XML haplogroup lists them as <details><poly>...</pol
 def _placed(parent: PhyloNode) -> str:
     """Where a node whose parent is ``parent`` is, for a message: the names on the path
     to it (``under 'L0' > 'L0a'``), or at the top of the tree."""
-    names: List[str] = []
-    node: Optional[PhyloNode] = parent
+    names: list[str] = []
+    node: PhyloNode | None = parent
     while node is not None and node.parent is not None:  # the synthetic root is left out
         names = [node.haplogroup, *names]
         node = node.parent
@@ -128,27 +128,27 @@ class Phylotree:
 
     def __init__(self) -> None:
         """Initialize an empty Phylotree."""
-        self.root: Optional[PhyloNode] = None
-        self.nodes: Dict[str, PhyloNode] = {}
-        self.mutations: Dict[int, List[Mutation]] = {}
+        self.root: PhyloNode | None = None
+        self.nodes: dict[str, PhyloNode] = {}
+        self.mutations: dict[int, list[Mutation]] = {}
         # Polys left out of every sample before classifying (core/hotspots.py, TASKS.md
         # A20): Haplogrep's list for PhyloTree XML and mitoLeaf JSON trees alike (A9);
         # none for a tree built in code
-        self.hotspot_polys: Tuple[str, ...] = ()
+        self.hotspot_polys: tuple[str, ...] = ()
         # Root and reference sequences the replayed states are read against
-        self.polarity: Optional[Polarity] = None
+        self.polarity: Polarity | None = None
         # (haplogroup, poly) back mutations with nothing to revert (core/backmutations.py)
-        self.unresolved_back_mutations: Tuple[Tuple[str, str], ...] = ()
+        self.unresolved_back_mutations: tuple[tuple[str, str], ...] = ()
         # The weights file the tree is scored with; None: every mutation weighs the same
         # (core/weights.py, TASKS.md A17)
-        self.weights_path: Optional[str] = None
+        self.weights_path: str | None = None
 
     @classmethod
     def load(
         cls,
         tree_path: str,
-        weights_path: Optional[str] = None,
-        root_sequence: Optional[str] = None,
+        weights_path: str | None = None,
+        root_sequence: str | None = None,
     ) -> "Phylotree":
         """Load phylotree from file (auto-detects format).
 
@@ -262,8 +262,8 @@ class Phylotree:
     def load_xml(
         cls,
         tree_path: str,
-        weights_path: Optional[str] = None,
-        root_sequence: Optional[str] = None,
+        weights_path: str | None = None,
+        root_sequence: str | None = None,
     ) -> "Phylotree":
         """Load phylotree from Haplogrep3 XML format.
 
@@ -392,7 +392,7 @@ class Phylotree:
         node.defining_mutations.append(mutation)
         self.mutations.setdefault(mutation.position, []).append(mutation)
 
-    def expected_mutations(self, node: PhyloNode) -> Tuple[Mutation, ...]:
+    def expected_mutations(self, node: PhyloNode) -> tuple[Mutation, ...]:
         """The mutations a sample of this haplogroup is expected to carry.
 
         For the XML trees this replays the node's path (see ``evehap.core.expected``),
@@ -407,7 +407,7 @@ class Phylotree:
         path = node.get_all_expected_mutations()
         return replay_path(path, self.polarity)
 
-    def sequence_mutations(self, node: PhyloNode) -> Tuple[Mutation, ...]:
+    def sequence_mutations(self, node: PhyloNode) -> tuple[Mutation, ...]:
         """The node's expected states, with each insertion placed where it spells the
         node's sequence (``evehap.core.expected.replay_sequence``); differs from
         ``expected_mutations`` only where an insertion's key passes the node's own state."""
@@ -425,7 +425,7 @@ class Phylotree:
         """Number of defining mutations of each kind (``Mutation.label``) in the tree."""
         return Counter(m.label for n in self.nodes.values() for m in n.defining_mutations)
 
-    def get_haplogroup(self, name: str) -> Optional[PhyloNode]:
+    def get_haplogroup(self, name: str) -> PhyloNode | None:
         """Get node by haplogroup name.
 
         Args:
@@ -436,11 +436,11 @@ class Phylotree:
         """
         return self.nodes.get(lookup_key(name))
 
-    def get_root(self) -> Optional[PhyloNode]:
+    def get_root(self) -> PhyloNode | None:
         """Get the root node of the phylotree (None if the tree is empty)."""
         return self.root
 
-    def get_defining_positions(self) -> Set[int]:
+    def get_defining_positions(self) -> set[int]:
         """Get all positions that define haplogroups.
 
         Returns:
@@ -448,7 +448,7 @@ class Phylotree:
         """
         return set(self.mutations.keys())
 
-    def get_mutations_at(self, position: int) -> List[Mutation]:
+    def get_mutations_at(self, position: int) -> list[Mutation]:
         """Get all mutations at a position.
 
         Args:

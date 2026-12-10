@@ -2,9 +2,10 @@
 
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import ROUND_FLOOR, Decimal, localcontext
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 from evehap.core.unprintable import is_unprintable
 from evehap.output.provenance import PROVENANCE_COLUMNS, Provenance
@@ -300,40 +301,40 @@ class HaplogroupResult:
     confidence: float = 0.0
     quality: str = "low"
 
-    expected_mutations: List["Mutation"] = field(default_factory=list)
-    found_mutations: List["Mutation"] = field(default_factory=list)
-    missing_mutations: List["Mutation"] = field(default_factory=list)
-    extra_mutations: List["Mutation"] = field(default_factory=list)
+    expected_mutations: list["Mutation"] = field(default_factory=list)
+    found_mutations: list["Mutation"] = field(default_factory=list)
+    missing_mutations: list["Mutation"] = field(default_factory=list)
+    extra_mutations: list["Mutation"] = field(default_factory=list)
 
     method: str = ""
-    alternative_haplogroups: List[Tuple[str, float]] = field(default_factory=list)
+    alternative_haplogroups: list[tuple[str, float]] = field(default_factory=list)
 
-    coverage_fraction: Optional[float] = 0.0
-    mean_depth: Optional[float] = None
-    warnings: List[str] = field(default_factory=list)
+    coverage_fraction: float | None = 0.0
+    mean_depth: float | None = None
+    warnings: list[str] = field(default_factory=list)
 
     damage_filtered: bool = False
-    damage_masked_bases: Optional[int] = None
-    backed_off_from: Optional[str] = None
-    best_haplogroups: List[str] = field(default_factory=list)
-    backed_off_to: Optional[str] = None
+    damage_masked_bases: int | None = None
+    backed_off_from: str | None = None
+    best_haplogroups: list[str] = field(default_factory=list)
+    backed_off_to: str | None = None
     status: str = STATUS_OK
-    error: Optional[str] = None
-    input: Optional[str] = None
-    tree: Optional[str] = None
-    mixed_sites: Optional[int] = None
-    unresolved_mixed_sites: Optional[int] = None
-    low_depth_positions: Optional[int] = None
+    error: str | None = None
+    input: str | None = None
+    tree: str | None = None
+    mixed_sites: int | None = None
+    unresolved_mixed_sites: int | None = None
+    low_depth_positions: int | None = None
     call_status: str = ""
-    evidence: Optional[CallEvidence] = None
-    tied_nodes: Optional[int] = None
-    provenance: Optional[Provenance] = None
-    mixed_site_list: Optional[Tuple["MixedSite", ...]] = None
-    minor_haplogroup: Optional[str] = None
-    minor_support: Optional[int] = None
-    minor_conflict: Optional[int] = None
-    minor_verdict: Optional[str] = None
-    damage_removed_mixed_sites: Optional[int] = None
+    evidence: CallEvidence | None = None
+    tied_nodes: int | None = None
+    provenance: Provenance | None = None
+    mixed_site_list: tuple["MixedSite", ...] | None = None
+    minor_haplogroup: str | None = None
+    minor_support: int | None = None
+    minor_conflict: int | None = None
+    minor_verdict: str | None = None
+    damage_removed_mixed_sites: int | None = None
 
     @classmethod
     def failed(cls, sample_id: str, error: str) -> "HaplogroupResult":
@@ -348,7 +349,7 @@ class HaplogroupResult:
 
     @classmethod
     def no_call(
-        cls, sample_id: str, warning: str, coverage_fraction: Optional[float] = 0.0
+        cls, sample_id: str, warning: str, coverage_fraction: float | None = 0.0
     ) -> "HaplogroupResult":
         """A result with no haplogroup: ``NA``, confidence 0, quality low.
 
@@ -368,7 +369,7 @@ class HaplogroupResult:
             call_status=CALL_NO_CALL,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for JSON serialization.
 
         Returns:
@@ -390,10 +391,10 @@ class HaplogroupResult:
             }
         return self._ok_dict()
 
-    def _provenance_dict(self) -> Optional[Dict[str, Optional[str]]]:
+    def _provenance_dict(self) -> dict[str, str | None] | None:
         return None if self.provenance is None else self.provenance.to_dict()
 
-    def _ok_dict(self) -> Dict[str, Any]:
+    def _ok_dict(self) -> dict[str, Any]:
         """The dictionary of a classified row."""
         return {
             "input": self.input,
@@ -430,12 +431,12 @@ class HaplogroupResult:
             "provenance": self._provenance_dict(),
         }
 
-    def _mixed_site_dicts(self) -> Optional[List[Dict[str, Any]]]:
+    def _mixed_site_dicts(self) -> list[dict[str, Any]] | None:
         if self.mixed_site_list is None:
             return None
         return [site.to_dict() for site in self.mixed_site_list]
 
-    def _minor_values(self) -> Dict[str, Any]:
+    def _minor_values(self) -> dict[str, Any]:
         """MINOR_FIELDS and their values (TASKS.md H3)."""
         return {
             "minor_haplogroup": self.minor_haplogroup,
@@ -445,9 +446,9 @@ class HaplogroupResult:
             "damage_removed_mixed_sites": self.damage_removed_mixed_sites,
         }
 
-    def _evidence_values(self) -> Dict[str, Optional[int]]:
+    def _evidence_values(self) -> dict[str, int | None]:
         """EVIDENCE_FIELDS and their values (None where there is no evidence)."""
-        values: Dict[str, Optional[int]] = dict.fromkeys(EVIDENCE_FIELDS)
+        values: dict[str, int | None] = dict.fromkeys(EVIDENCE_FIELDS)
         if self.evidence is not None:
             values.update(vars(self.evidence))
         values["tied_nodes"] = self.tied_nodes
@@ -467,7 +468,7 @@ class HaplogroupResult:
             for column, field in zip(TSV_COLUMNS, self._tsv_fields(), strict=True)
         )
 
-    def _tsv_fields(self) -> List[str]:
+    def _tsv_fields(self) -> list[str]:
         """The TSV fields as they are, before ``one_line``."""
         if self.status == STATUS_ERROR:
             fields = dict.fromkeys(TSV_COLUMNS, "")
@@ -508,7 +509,7 @@ class HaplogroupResult:
             *("" if value is None else str(value) for value in self._minor_values().values()),
         ]
 
-    def _provenance_fields(self) -> Dict[str, str]:
+    def _provenance_fields(self) -> dict[str, str]:
         """PROVENANCE_COLUMNS and their TSV values: empty without a provenance."""
         values = self._provenance_dict() or {}
         return {name: values.get(name) or "" for name in PROVENANCE_COLUMNS}
@@ -597,7 +598,7 @@ def printable(text: str) -> str:
     return _NOT_PRINTABLE_ASCII.sub(_written_out, text)
 
 
-def as_typed_line(text: Optional[str]) -> str:
+def as_typed_line(text: str | None) -> str:
     """``text`` (a path as typed) for a TSV field or a text line: each tab or line break
     becomes a space, a byte that is not UTF-8 is written out (``printable``), and
     nothing else changes (``one_line`` also collapses runs of spaces, which a path may
@@ -631,7 +632,7 @@ def not_a_formula(field: str) -> str:
     return field
 
 
-def one_line(text: Optional[str]) -> str:
+def one_line(text: str | None) -> str:
     """``text`` for a TSV field or a text line: tabs and line breaks become spaces, and
     a byte that is not UTF-8 is written out (``printable``)."""
     return printable(" ".join((text or "").split()))
@@ -643,7 +644,7 @@ def format_coverage(coverage_fraction: float) -> str:
     return f"{coverage_fraction:.{COVERAGE_DECIMALS}f}"
 
 
-def coverage_text(coverage_fraction: Optional[float]) -> str:
+def coverage_text(coverage_fraction: float | None) -> str:
     """Coverage for text output: ``format_coverage``, or unknown when it was not measured."""
     if coverage_fraction is None:
         return UNKNOWN_COVERAGE_TEXT
@@ -662,12 +663,12 @@ def format_depth(mean_depth: float) -> str:
         return str(Decimal(repr(mean_depth)).quantize(step, rounding=ROUND_FLOOR))
 
 
-def _count(value: Optional[int]) -> str:
+def _count(value: int | None) -> str:
     """A count for TSV: empty when there is none."""
     return "" if value is None else str(value)
 
 
-def _number(value: Optional[float], formatter: Callable[[float], str]) -> Optional[float]:
+def _number(value: float | None, formatter: Callable[[float], str]) -> float | None:
     """``value`` for JSON, as ``formatter`` prints it, still a number; None stays None,
     and a value the formatter prints as nothing (one that is not finite) is None."""
     shown = None if value is None else formatter(value)
@@ -692,7 +693,7 @@ STOPPED_AT_REASONS = {"ROOT_TOO_DISTANT": "confirmed, but the sample is too far 
 STOPPED_AT_UNCONFIRMED = "not confirmed"
 
 
-def backoff_text_lines(result: HaplogroupResult) -> List[str]:
+def backoff_text_lines(result: HaplogroupResult) -> list[str]:
     """Text output's lines on the back-off: where it started, the best-scoring
     haplogroups, and where it stopped at the root and why (the root was not confirmed, or
     was confirmed and refused: STOPPED_AT_REASONS); only those the row has."""
@@ -710,7 +711,7 @@ def backoff_text_lines(result: HaplogroupResult) -> List[str]:
     return lines
 
 
-def second_haplotype_text(result: HaplogroupResult) -> Optional[str]:
+def second_haplotype_text(result: HaplogroupResult) -> str | None:
     """Text output's line on the minor alleles, when they form a second haplotype
     (TASKS.md H3)."""
     if result.minor_verdict != SECOND_HAPLOTYPE:
@@ -723,7 +724,7 @@ def second_haplotype_text(result: HaplogroupResult) -> Optional[str]:
     )
 
 
-def damage_text(result: HaplogroupResult) -> Optional[str]:
+def damage_text(result: HaplogroupResult) -> str | None:
     """Text output's line on the read-level damage filter, when it ran (TASKS.md G12)."""
     if not result.damage_filtered:
         return None

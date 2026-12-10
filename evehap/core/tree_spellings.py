@@ -19,9 +19,9 @@ is read as its call, whatever minor alleles below the heteroplasmy threshold it 
 """
 
 from bisect import bisect_left, bisect_right
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Set, Tuple
 
 from evehap.core.indels import (
     deletion_runs,
@@ -45,7 +45,7 @@ PLACEHOLDER = "N"
 #: Bases a sample may show at a placeholder
 PLACEHOLDER_BASES = frozenset("ACGT")
 
-StateKey = Tuple[int, str]
+StateKey = tuple[int, str]
 
 
 @dataclass(frozen=True)
@@ -53,8 +53,8 @@ class Combination:
     """What a node carries in a cluster: non-reference alleles (a base, or ``-`` for a
     deleted position) and inserted bases by anchor, each sorted by position."""
 
-    alleles: Tuple[Tuple[int, str], ...]
-    insertions: Tuple[Tuple[int, str], ...]
+    alleles: tuple[tuple[int, str], ...]
+    insertions: tuple[tuple[int, str], ...]
 
 
 @dataclass(frozen=True)
@@ -66,15 +66,15 @@ class Cluster:
     first: int
     last: int
     spellings: Mapping[str, Combination]
-    combinations: FrozenSet[Combination] = frozenset()
+    combinations: frozenset[Combination] = frozenset()
 
 
 def tree_clusters(
     node_states: Iterable[Iterable[StateKey]],
     reference: str,
     reach: int = CLUSTER_REACH,
-    sequence_states: Optional[Iterable[Iterable[StateKey]]] = None,
-) -> Tuple[Cluster, ...]:
+    sequence_states: Iterable[Iterable[StateKey]] | None = None,
+) -> tuple[Cluster, ...]:
     """The clusters of the tree's events and the combinations its nodes carry in each.
 
     Args:
@@ -105,13 +105,13 @@ def tree_clusters(
     )
 
 
-def _indels(states: FrozenSet[StateKey], length: int) -> FrozenSet[Tuple[str, int, int, str]]:
+def _indels(states: frozenset[StateKey], length: int) -> frozenset[tuple[str, int, int, str]]:
     """A node's insertions and deletions: ("del", first, last, "") for each run of
     deleted positions (one across the origin ends past ``length``, ``deletion_runs``),
     ("ins", anchor, anchor, bases) for the bases inserted after an anchor, in index
     order."""
     runs = deletion_runs((position for position, key in states if key == DELETED), length)
-    inserted: Dict[int, Dict[int, str]] = {}
+    inserted: dict[int, dict[int, str]] = {}
     for position, key in states:
         insertion = state_of(position, key)
         if isinstance(insertion, Insertion):
@@ -123,7 +123,7 @@ def _indels(states: FrozenSet[StateKey], length: int) -> FrozenSet[Tuple[str, in
     return frozenset([*(("del", first, last, "") for first, last in runs), *insertions])
 
 
-def _footprint(event: Tuple[str, int, int, str], reference: str) -> Tuple[Tuple[int, int], ...]:
+def _footprint(event: tuple[str, int, int, str], reference: str) -> tuple[tuple[int, int], ...]:
     """The reference positions an indel may be written at: from the first position of
     its 5'-most placement to the last of its 3'-most (an insertion: its anchor and the
     position after it). A deletion that may be written across the origin has two pieces:
@@ -139,11 +139,11 @@ def _footprint(event: Tuple[str, int, int, str], reference: str) -> Tuple[Tuple[
 
 
 def _cluster_windows(
-    positions: List[int], footprints: List[Tuple[int, int]], reach: int
-) -> List[Tuple[int, int]]:
+    positions: list[int], footprints: list[tuple[int, int]], reach: int
+) -> list[tuple[int, int]]:
     """(first, last) of each cluster: an indel's footprint and the tree positions within
     ``reach`` of it, chained through overlapping clusters."""
-    spans: List[Tuple[int, int]] = []
+    spans: list[tuple[int, int]] = []
     for low, high in footprints:
         near = positions[
             bisect_left(positions, low - reach) : bisect_right(positions, high + reach)
@@ -157,15 +157,15 @@ def _cluster_windows(
 
 
 def _combinations(
-    nodes: List[Tuple[FrozenSet[StateKey], FrozenSet[StateKey]]], windows: List[Tuple[int, int]]
-) -> Dict[Tuple[int, int], Set[Tuple[Combination, Combination]]]:
+    nodes: list[tuple[frozenset[StateKey], frozenset[StateKey]]], windows: list[tuple[int, int]]
+) -> dict[tuple[int, int], set[tuple[Combination, Combination]]]:
     """The distinct (keyed, spelled) combination pairs the nodes carry in each window (one
     with nothing included: the reference), from each node's keys and the states that
     spell its sequence. A node whose states there cannot be read as one sequence (two
     alleles at a position, insertion indices with a gap) adds none."""
     window_of = {p: w for w in windows for p in range(w[0], w[1] + 1)}
     empty = Combination((), ())
-    found: Dict[Tuple[int, int], Set[Tuple[Combination, Combination]]] = {
+    found: dict[tuple[int, int], set[tuple[Combination, Combination]]] = {
         w: {(empty, empty)} for w in windows
     }
     for keys, spelled in nodes:
@@ -180,20 +180,20 @@ def _combinations(
 
 
 def _by_window(
-    states: FrozenSet[StateKey], window_of: Mapping[int, Tuple[int, int]]
-) -> Dict[Tuple[int, int], List[StateKey]]:
+    states: frozenset[StateKey], window_of: Mapping[int, tuple[int, int]]
+) -> dict[tuple[int, int], list[StateKey]]:
     """``states`` grouped by the window each falls in; states outside every window left out."""
-    local: Dict[Tuple[int, int], List[StateKey]] = {}
+    local: dict[tuple[int, int], list[StateKey]] = {}
     for position, key in states:
         if position in window_of:
             local.setdefault(window_of[position], []).append((position, key))
     return local
 
 
-def _combination(states: List[StateKey]) -> Optional[Combination]:
+def _combination(states: list[StateKey]) -> Combination | None:
     """The states as one Combination, or None if they cannot be one sequence."""
-    alleles: Dict[int, str] = {}
-    inserted: Dict[int, Dict[int, str]] = {}
+    alleles: dict[int, str] = {}
+    inserted: dict[int, dict[int, str]] = {}
     for position, key in states:
         insertion = state_of(position, key)
         if not isinstance(insertion, Insertion):
@@ -216,11 +216,11 @@ def _combination(states: List[StateKey]) -> Optional[Combination]:
 
 
 def _spellings(
-    first: int, last: int, combinations: Set[Tuple[Combination, Combination]], reference: str
+    first: int, last: int, combinations: set[tuple[Combination, Combination]], reference: str
 ) -> Mapping[str, Combination]:
     """Each keyed combination by the local sequence its spelled twin gives, without the
     ambiguous ones (a sequence two keyed combinations give)."""
-    by_sequence: Dict[str, Set[Combination]] = {}
+    by_sequence: dict[str, set[Combination]] = {}
     for keyed, spelled in combinations:
         sequence = _local_sequence(
             first, last, dict(spelled.alleles), dict(spelled.insertions), reference
@@ -322,12 +322,12 @@ def read_placeholder_base(profile: AlleleProfile, reference: str) -> AlleleProfi
 
 def _shown_combination(
     profile: AlleleProfile, cluster: Cluster, reference: str
-) -> Optional[Tuple[str, Combination]]:
+) -> tuple[str, Combination] | None:
     """The sample's local sequence in the cluster and what it reads there as a
     Combination; None if any position there is not called (``_allele``) or any
     insertion there is not known."""
-    alleles: Dict[int, str] = {}
-    insertions: Dict[int, str] = {}
+    alleles: dict[int, str] = {}
+    insertions: dict[int, str] = {}
     for position in range(cluster.first, cluster.last + 1):
         allele = _allele(profile, position, reference)
         inserted = profile.inserted_bases(position)
@@ -341,7 +341,7 @@ def _shown_combination(
     return sequence, Combination(tuple(sorted(alleles.items())), tuple(sorted(insertions.items())))
 
 
-def _allele(profile: AlleleProfile, position: int, reference: str) -> Optional[str]:
+def _allele(profile: AlleleProfile, position: int, reference: str) -> str | None:
     """The allele the scorer reads at ``position`` (``AlleleProfile.called_allele``);
     None where it reads none, or the observation is heteroplasmic (an ambiguity code in
     FASTA input): such a site is not one sequence."""
@@ -352,8 +352,8 @@ def _allele(profile: AlleleProfile, position: int, reference: str) -> Optional[s
 
 
 def _apply(
-    observations: Dict[int, AlleleObservation],
-    insertions: Dict[int, str],
+    observations: dict[int, AlleleObservation],
+    insertions: dict[int, str],
     profile: AlleleProfile,
     cluster: Cluster,
     combination: Combination,

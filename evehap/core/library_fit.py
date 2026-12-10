@@ -26,7 +26,6 @@ signals (a mixture). The result is advice: nothing here changes ``--library-type
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
 
 import pysam
 
@@ -65,7 +64,7 @@ FIT_FLOOR = ANCIENT_EXCESS
 MIN_FIT_BASES = 10
 
 # Per strand (is_reverse), the substitution only each library type makes
-_LIBRARY_ONLY: Dict[str, Dict[bool, EndSubstitution]] = {
+_LIBRARY_ONLY: dict[str, dict[bool, EndSubstitution]] = {
     DOUBLE_STRANDED: {
         False: EndSubstitution(False, "G", "A"),
         True: EndSubstitution(True, "C", "T"),
@@ -89,7 +88,7 @@ class Signal:
         """Terminal rate less interior rate."""
         return self.terminal.rate - self.interior.rate
 
-    def excess_interval(self) -> Tuple[float, float]:
+    def excess_interval(self) -> tuple[float, float]:
         """95% interval of the terminal rate, less the interior rate."""
         low, high = self.terminal.interval()
         return low - self.interior.rate, high - self.interior.rate
@@ -109,7 +108,7 @@ class Signal:
 class LibraryFit:
     """The double-stranded-only and single-stranded-only signals, and which fits."""
 
-    signals: Tuple[Tuple[str, Signal], ...]
+    signals: tuple[tuple[str, Signal], ...]
 
     def signal(self, library: str) -> Signal:
         return dict(self.signals)[library]
@@ -129,7 +128,7 @@ class _FitCounts:
 
     def __init__(self) -> None:
         # Per library: [changed, total] at the first base, then in the interior
-        self.rows: Dict[str, List[List[int]]] = {
+        self.rows: dict[str, list[list[int]]] = {
             library: [[0, 0], [0, 0]] for library in LIBRARY_TYPES
         }
 
@@ -169,7 +168,7 @@ class _FitCounts:
 
 def measure_libraries(
     bam_path: str, *, library: str = DOUBLE_STRANDED, max_reads: int = DEFAULT_MAX_READS
-) -> Tuple[Dict[str, DamageStats], LibraryFit]:
+) -> tuple[dict[str, DamageStats], LibraryFit]:
     """Damage under both library models and which one fits, from one pass over the reads.
 
     Args:

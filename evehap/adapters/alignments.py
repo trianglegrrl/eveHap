@@ -17,9 +17,10 @@ import sys
 import tempfile
 import threading
 import traceback
+from collections.abc import Iterator
 from contextlib import contextmanager
-from functools import lru_cache
-from typing import Any, Dict, Iterator, List, Optional
+from functools import cache
+from typing import Any
 
 import pysam
 
@@ -71,8 +72,8 @@ class _LookupOverride:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._users = 0
-        self._saved: Dict[str, Optional[str]] = {}
-        self._directory: Optional[str] = None
+        self._saved: dict[str, str | None] = {}
+        self._directory: str | None = None
 
     def acquire(self) -> None:
         with self._lock:
@@ -104,7 +105,7 @@ _LOOKUP_OVERRIDE = _LookupOverride()
 TRUNCATED = "truncated"
 
 
-def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
+def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: str | None = None) -> str | None:
     """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name,
     else the only contig of rCRS's length (``mtdna_candidates``).
 
@@ -120,14 +121,14 @@ def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None)
     return candidates[0] if candidates else None
 
 
-def _contig_lengths(bam: pysam.AlignmentFile) -> Dict[str, Optional[int]]:
+def _contig_lengths(bam: pysam.AlignmentFile) -> dict[str, int | None]:
     """Each contig of the header and its length."""
     return dict(zip(bam.references, bam.lengths, strict=True))
 
 
 def find_rcrs_contig(
-    bam: pysam.AlignmentFile, preferred: Optional[str] = None, refuse: bool = True
-) -> Optional[str]:
+    bam: pysam.AlignmentFile, preferred: str | None = None, refuse: bool = True
+) -> str | None:
     """The mtDNA contig of an open BAM that is rCRS: among ``preferred`` and the known
     names in the header, in that order (or the only contig of rCRS's length, if none is
     there: ``mtdna_candidates``), the first that passes ``check_rcrs_contig``.
@@ -194,7 +195,7 @@ def _refuse_if_read(
         )
 
 
-def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
+def _refusal(bam: pysam.AlignmentFile, contig: str) -> ValueError | None:
     """Why ``check_rcrs_contig`` refuses ``contig``; None if it is rCRS."""
     try:
         check_rcrs_contig(bam, contig)
@@ -203,7 +204,7 @@ def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
     return None
 
 
-def _has_reads(bam: pysam.AlignmentFile, contig: str) -> Optional[bool]:
+def _has_reads(bam: pysam.AlignmentFile, contig: str) -> bool | None:
     """Whether any read is aligned to ``contig``: the index is asked for its first
     record. A CRAM is read with htslib's reference lookup off: if the index has a slice
     on the contig, decoding it without the contig's reference fails (OSError), which
@@ -221,14 +222,14 @@ def _has_reads(bam: pysam.AlignmentFile, contig: str) -> Optional[bool]:
         return True
 
 
-@lru_cache(maxsize=None)
+@cache
 def rcrs_md5() -> str:
     """md5 of the bundled rCRS, upper case without line breaks: what a SAM ``@SQ M5`` tag
     holds for rCRS (c68f52674c9fb33aef52dcf399755519)."""
     return hashlib.md5(rcrs_sequence().encode()).hexdigest()
 
 
-@lru_cache(maxsize=None)
+@cache
 def elongated_md5(extra: int) -> str:
     """md5 of rCRS with its first ``extra`` bases appended, as an ``@SQ M5`` holds it."""
     sequence = rcrs_sequence()
@@ -280,14 +281,14 @@ def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
 
 def _header_md5(bam: pysam.AlignmentFile, contig: str) -> str:
     """The ``@SQ M5`` of ``contig``, lower case; empty if the header has none."""
-    entries: List[Dict[str, Any]] = bam.header.to_dict().get("SQ", [])
+    entries: list[dict[str, Any]] = bam.header.to_dict().get("SQ", [])
     sq = next((entry for entry in entries if entry.get("SN") == contig), {})
     return str(sq.get("M5", "")).lower()
 
 
 @contextmanager
 def open_alignments(
-    path: str, reference: Optional[str] = None, preferred: Optional[str] = None
+    path: str, reference: str | None = None, preferred: str | None = None
 ) -> Iterator[pysam.AlignmentFile]:
     """Open a BAM or CRAM for reading.
 

@@ -15,8 +15,8 @@ the sample is. Nothing here changes the sample's own
 call: the summary is computed after it, from a copy.
 """
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Callable, Dict, FrozenSet, Iterable, Optional, Set, Tuple
 
 from evehap.core.mixed_sites import MIN_HETEROPLASMY_DEPTH, is_heteroplasmy
 from evehap.core.polys import Insertion, state_of
@@ -75,12 +75,12 @@ class MixedSite:
     """
 
     position: int
-    alleles: Tuple[str, ...]
-    fractions: Optional[Tuple[float, ...]]
-    depth: Optional[float]
+    alleles: tuple[str, ...]
+    fractions: tuple[float, ...] | None
+    depth: float | None
 
     @property
-    def minor(self) -> Optional[str]:
+    def minor(self) -> str | None:
         """The measured minor allele: the second commonest, when it is less common than
         the first; None for a tie or an unmeasured site."""
         if self.fractions is None or len(self.fractions) < 2:
@@ -90,7 +90,7 @@ class MixedSite:
         return self.alleles[1]
 
     @property
-    def minor_base(self) -> Optional[str]:
+    def minor_base(self) -> str | None:
         """``minor`` when it is a base and every allele of the site is one character (a base
         or a read deletion), the only kind read into the minor haplotype. A VCF indel keeps
         its padded alleles (``A`` and ``AC``), so its REF is never taken for a base."""
@@ -99,7 +99,7 @@ class MixedSite:
             return None
         return minor
 
-    def to_dict(self) -> Dict[str, object]:
+    def to_dict(self) -> dict[str, object]:
         """The site for JSON: major and minor only when measured and not tied. An allele is
         a base, ``-`` (reads that delete it) or, for a VCF indel, the record's allele."""
         minor = self.minor
@@ -124,9 +124,9 @@ class MinorSummary:
         verdict: SECOND_HAPLOTYPE, NOT_SHOWN, TOO_FEW_SITES or NOT_MEASURED
     """
 
-    haplogroup: Optional[str]
-    support: Optional[int]
-    conflict: Optional[int]
+    haplogroup: str | None
+    support: int | None
+    conflict: int | None
     verdict: str
 
 
@@ -149,7 +149,7 @@ def _site(profile: AlleleProfile, obs: AlleleObservation) -> MixedSite:
     )
 
 
-def mixed_site_list(profile: AlleleProfile) -> Tuple[MixedSite, ...]:
+def mixed_site_list(profile: AlleleProfile) -> tuple[MixedSite, ...]:
     """The sites ``mixed_site_counts(profile).mixed`` counts, by position."""
     left_out = profile.heteroplasmic_sites.values()
     called = (obs for obs in profile.observations.values() if obs.is_heteroplasmic)
@@ -196,11 +196,11 @@ def minor_profile(profile: AlleleProfile, sites: Iterable[MixedSite]) -> AlleleP
 
 
 def minor_support(
-    sites: Iterable[MixedSite], expected: Iterable[Tuple[int, str]]
-) -> Tuple[int, int]:
+    sites: Iterable[MixedSite], expected: Iterable[tuple[int, str]]
+) -> tuple[int, int]:
     """(carried, not carried): of the sites' minor bases, those a haplogroup with these
     expected states (changes from rCRS) carries, and those it does not."""
-    states: Dict[int, Set[str]] = {}
+    states: dict[int, set[str]] = {}
     for pos, key in expected:
         # An insertion after a position says nothing of the base at it
         if not isinstance(state_of(pos, key), Insertion):
@@ -246,14 +246,14 @@ class MinorTree:
     """
 
     classify: Callable[[AlleleProfile], str]
-    expected_of: Callable[[str], Optional[FrozenSet[Tuple[int, str]]]]
+    expected_of: Callable[[str], frozenset[tuple[int, str]] | None]
     call_or_ancestor: Callable[[str, str], bool]
     no_call: str
-    hotspots: FrozenSet[int] = frozenset()
+    hotspots: frozenset[int] = frozenset()
 
 
 def summarize(
-    profile: AlleleProfile, called: str, sites: Tuple[MixedSite, ...], tree: MinorTree
+    profile: AlleleProfile, called: str, sites: tuple[MixedSite, ...], tree: MinorTree
 ) -> MinorSummary:
     """The minor summary of ``profile``, whose own call is ``called``."""
     if profile.source_format not in _MEASURING_FORMATS:

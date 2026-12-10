@@ -6,7 +6,7 @@ else. They share this one resolver: a known name, or else the only contig of rCR
 length.
 """
 
-from typing import Iterable, List, Mapping, Optional
+from collections.abc import Iterable, Mapping
 
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.errors import InputError
@@ -28,8 +28,8 @@ CONTIGS_SHOWN = 10
 
 
 def mtdna_candidates(
-    lengths: Mapping[str, Optional[int]], preferred: Optional[str] = None, by_length: bool = True
-) -> List[str]:
+    lengths: Mapping[str, int | None], preferred: str | None = None, by_length: bool = True
+) -> list[str]:
     """The header's contigs that may be the mtDNA, in the order to try them.
 
     ``preferred`` first, then the known names (MTDNA_CONTIGS) in the header, then any
@@ -100,7 +100,7 @@ def _is_rsrs(name: str) -> bool:
     return name.lower() == RSRS_NAME
 
 
-def no_mtdna_contig(path: str, contigs: List[str]) -> InputError:
+def no_mtdna_contig(path: str, contigs: list[str]) -> InputError:
     """The error for a header with no mtDNA contig, naming the file and its contigs."""
     shown = contigs[:CONTIGS_SHOWN]
     more = ", ..." if len(contigs) > CONTIGS_SHOWN else ""

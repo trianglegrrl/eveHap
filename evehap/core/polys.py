@@ -18,7 +18,8 @@ Any other text raises ``UnrecognisedPolyError``.
 import re
 from dataclasses import dataclass, replace
 from functools import cached_property
-from typing import TYPE_CHECKING, Match, Optional, Union
+from re import Match
+from typing import TYPE_CHECKING
 
 from evehap.errors import TreeError
 
@@ -147,7 +148,7 @@ class Insertion:
 
 
 #: A resulting state: what a node expects, or a sample shows, at a position or slot
-State = Union[Substitution, Deletion, Insertion]
+State = Substitution | Deletion | Insertion
 
 
 @dataclass(frozen=True)
@@ -172,8 +173,8 @@ class Mutation:
     derived: str
     is_backmutation: bool = False
     kind: str = SUBSTITUTION
-    insertion_index: Optional[int] = None
-    end: Optional[int] = None
+    insertion_index: int | None = None
+    end: int | None = None
     notation: str = ""
 
     @property
@@ -187,7 +188,7 @@ class Mutation:
         return f"back_{self.kind}" if self.is_backmutation else self.kind
 
     @cached_property
-    def state(self) -> Optional[State]:
+    def state(self) -> State | None:
         """The state the mutation writes, typed; None for an unscored notation.
 
         For a back mutation this is its letter as written: what state it leaves on a
@@ -213,7 +214,7 @@ class Mutation:
         state = self.state
         return self.derived if state is None else state.key
 
-    def matches(self, profile: "AlleleProfile") -> Optional[bool]:
+    def matches(self, profile: "AlleleProfile") -> bool | None:
         """Check if profile has this mutation.
 
         Args:

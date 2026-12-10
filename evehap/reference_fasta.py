@@ -8,7 +8,6 @@ FASTA's index, so a whole-genome FASTA's chromosomes are never read.
 """
 
 import os
-from typing import Dict, List, Optional
 
 import pysam
 
@@ -54,7 +53,7 @@ def rcrs_name(path: str) -> str:
         OSError, ValueError, IndexError: If pysam cannot open or index the FASTA
     """
     with htslib_silenced(), pysam.FastaFile(path) as fasta:
-        lengths: Dict[str, int] = dict(zip(fasta.references, fasta.lengths, strict=True))
+        lengths: dict[str, int] = dict(zip(fasta.references, fasta.lengths, strict=True))
         if not lengths:
             raise IndexError("the FASTA holds no sequence")
         possible = [n for n, length in lengths.items() if MTDNA_LENGTH <= length <= LONGEST_RCRS]
@@ -95,14 +94,14 @@ def _stale_index_hint(path: str) -> str:
     )
 
 
-def _why_not(lengths: Dict[str, int], named: List[str], sequences: Dict[str, str]) -> str:
+def _why_not(lengths: dict[str, int], named: list[str], sequences: dict[str, str]) -> str:
     """Why the sequences under an mtDNA name (else the first one) are not the rCRS."""
     shown = named or list(lengths)[:1]
     reasons = [_reason(name, lengths[name], sequences.get(name)) for name in shown]
     return f"looked for {EXPECTED}; " + "; ".join(reasons)
 
 
-def _reason(name: str, length: int, sequence: Optional[str]) -> str:
+def _reason(name: str, length: int, sequence: str | None) -> str:
     """Why the sequence ``name`` is not the rCRS."""
     if sequence is None:
         return f"{name} is {length:,} bp"

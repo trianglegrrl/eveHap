@@ -5,9 +5,10 @@ progress lines on stderr. Moved out of ``evehap.cli``, which re-exports ``detect
 and ``get_adapter``.
 """
 
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Sequence
+from typing import Any, NamedTuple
 
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.base import SampleProfile
@@ -46,9 +47,7 @@ BUNDLED_RSRS = RSRS_FASTA
 SINGLE_SAMPLE_FORMATS = ("bam", "microarray")
 
 
-def refuse_sample_id(
-    sample_id: Optional[str], input_files: Sequence[str], input_format: str
-) -> None:
+def refuse_sample_id(sample_id: str | None, input_files: Sequence[str], input_format: str) -> None:
     """Refuse --sample-id (when given) if any input has one sample per file: it was
     ignored for them. An input whose format is unknown gets its failed row instead.
 
@@ -66,8 +65,8 @@ def refuse_sample_id(
 
 
 def check_callable_bed(
-    callable_bed: Optional[str], input_files: Sequence[str], input_format: str
-) -> Optional[FrozenSet[int]]:
+    callable_bed: str | None, input_files: Sequence[str], input_format: str
+) -> frozenset[int] | None:
     """The positions of --callable-bed (None when not given), read once for the run;
     refused if it cannot be read as one, or any input is not a VCF, which alone it
     applies to (TASKS.md H1).
@@ -93,10 +92,10 @@ def check_callable_bed(
 
 def get_adapter(
     format_name: str,
-    sample_id: Optional[str] = None,
+    sample_id: str | None = None,
     include_filtered: bool = False,
-    bam_options: Optional[Dict[str, Any]] = None,
-    callable_positions: Optional[FrozenSet[int]] = None,
+    bam_options: dict[str, Any] | None = None,
+    callable_positions: frozenset[int] | None = None,
 ):
     """Get the appropriate adapter for a format. Every input is read against the bundled
     rCRS, and a CRAM is decoded with it under the CRAM's own contig name: ``--reference``
@@ -162,9 +161,9 @@ FILE_ERRORS = (OSError, InputError)
 class Run(NamedTuple):
     """The rows of a ``classify`` run, and where it was interrupted (TASKS.md B6)."""
 
-    results: List[HaplogroupResult]
+    results: list[HaplogroupResult]
     #: The input being read when Ctrl-C came (None if the run finished)
-    interrupted_at: Optional[str]
+    interrupted_at: str | None
     #: Inputs not finished: the one interrupted and those not reached
     not_finished: int
 
@@ -174,12 +173,12 @@ def classify_inputs(
     input_format: str,
     adapter_args: tuple,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> Run:
     """Classify every input in order. Ctrl-C stops the run but keeps every row finished
     before it, the samples already classified of the input being read included."""
-    results: List[HaplogroupResult] = []
+    results: list[HaplogroupResult] = []
     for done, path in enumerate(input_files):
         try:
             for result in file_results(
@@ -196,9 +195,9 @@ def classify_file(
     input_format: str,
     adapter_args: tuple,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
-) -> List[HaplogroupResult]:
+) -> list[HaplogroupResult]:
     """Every row of one input file (``file_results``)."""
     return list(file_results(input_file, input_format, adapter_args, classifier, dmg_filter, quiet))
 
@@ -208,7 +207,7 @@ def file_results(
     input_format: str,
     adapter_args: tuple,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> Iterator[HaplogroupResult]:
     """Classify every sample of one input file, in file order (TASKS.md B3), one row at
@@ -228,7 +227,7 @@ def _file_rows(
     input_format: str,
     adapter_args: tuple,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> Iterator[HaplogroupResult]:
     """The rows of ``file_results``, before their ``input`` is set."""
@@ -256,7 +255,7 @@ def _file_rows(
         yield _failed("", message)
 
 
-def not_a_file(input_file: str) -> Optional[str]:
+def not_a_file(input_file: str) -> str | None:
     """Why ``input_file`` is not read: a directory, or not a regular file (a named pipe
     or a device would block a reader waiting for data); None for a file. eveHap does not
     read standard input."""
@@ -303,7 +302,7 @@ def _classify_sample(
     input_file: str,
     sample: SampleProfile,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> HaplogroupResult:
     """Classify one sample of ``input_file``, or its failed row if it could not be read
@@ -324,7 +323,7 @@ def _classified(
     input_file: str,
     profile: AlleleProfile,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> HaplogroupResult:
     """The classified row of one sample's profile, with its progress lines."""

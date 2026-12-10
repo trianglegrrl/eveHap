@@ -23,7 +23,7 @@ MIN_CHECKED_BASES bases of A, C, G and T is read as given.
 import re
 from collections import Counter
 from functools import lru_cache
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, NamedTuple
 
 from Bio.Align import PairwiseAligner
 
@@ -119,8 +119,8 @@ class Placement(NamedTuple):
 
     sequence: str
     rotation: int
-    warnings: Tuple[str, ...]
-    cut: Optional[int] = None
+    warnings: tuple[str, ...]
+    cut: int | None = None
 
 
 def reverse_complement(sequence: str) -> str:
@@ -129,17 +129,17 @@ def reverse_complement(sequence: str) -> str:
 
 
 @lru_cache(maxsize=4)
-def _anchor_index(reference: str) -> Dict[str, int]:
+def _anchor_index(reference: str) -> dict[str, int]:
     """Each ANCHOR_LENGTH-base stretch occurring once on the circular ``reference``, and
     its 0-based start."""
     circular = reference.upper() + reference[: ANCHOR_LENGTH - 1].upper()
-    starts: Dict[str, List[int]] = {}
+    starts: dict[str, list[int]] = {}
     for start in range(len(reference)):
         starts.setdefault(circular[start : start + ANCHOR_LENGTH], []).append(start)
     return {kmer: found[0] for kmer, found in starts.items() if len(found) == 1}
 
 
-def _anchors(sequence: str, reference: str) -> List[Tuple[int, int]]:
+def _anchors(sequence: str, reference: str) -> list[tuple[int, int]]:
     """For each anchor of ``sequence`` in record order, its index in the record and in
     the reference."""
     index = _anchor_index(reference)
@@ -178,7 +178,7 @@ def place(sequence: str, reference: str) -> Placement:
 
 
 def _cut_genome(
-    read: str, anchors: List[Tuple[int, int]], reference_length: int, warnings: Tuple[str, ...]
+    read: str, anchors: list[tuple[int, int]], reference_length: int, warnings: tuple[str, ...]
 ) -> Placement:
     """A complete genome whose first agreeing anchor puts its start at the origin and
     whose last leaves no more bases after it than the reference has, as given; any other
@@ -301,7 +301,7 @@ def _local_aligner() -> Any:
     return aligner
 
 
-def _rotation(anchors: List[Tuple[int, int]], reference_length: int) -> int:
+def _rotation(anchors: list[tuple[int, int]], reference_length: int) -> int:
     """Where to start the reference so that the record does not cross its end: the
     record's start, from its first anchor agreeing with most of the others, if those
     anchors run across the origin; else 0."""
@@ -312,7 +312,7 @@ def _rotation(anchors: List[Tuple[int, int]], reference_length: int) -> int:
     return (ref - index) % reference_length
 
 
-def _agreeing(anchors: List[Tuple[int, int]], reference_length: int) -> List[Tuple[int, int]]:
+def _agreeing(anchors: list[tuple[int, int]], reference_length: int) -> list[tuple[int, int]]:
     """The anchors, in record order, whose start (where they put the record's first
     base) is within INDEL_SLACK of the most common one."""
     starts = [(ref - i) % reference_length for i, ref in anchors]
@@ -324,7 +324,7 @@ def _agreeing(anchors: List[Tuple[int, int]], reference_length: int) -> List[Tup
     ]
 
 
-def _crosses_origin(positions: List[int], reference_length: int) -> bool:
+def _crosses_origin(positions: list[int], reference_length: int) -> bool:
     """Whether anchors at these reference indices, in record order, run across the
     origin: one spans it, or one lies far before the one ahead of it in the record. Two
     agreeing anchors fall back by at most twice INDEL_SLACK (a short duplication) unless

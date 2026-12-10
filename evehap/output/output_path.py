@@ -10,7 +10,6 @@ click error naming the path. A missing directory is never created.
 import os
 import tempfile
 from pathlib import Path
-from typing import Optional
 
 import click
 
@@ -31,9 +30,7 @@ DASH_HINTS = {
 TEMPORARY_SUFFIX = ".tmp"
 
 
-def check_output_path(
-    ctx: click.Context, param: click.Parameter, value: Optional[str]
-) -> Optional[str]:
+def check_output_path(ctx: click.Context, param: click.Parameter, value: str | None) -> str | None:
     """Refuse an output path in a directory that does not exist or is not writable, or
     an existing file that is not writable (``click.Path(dir_okay=False)`` refuses one that
     is a directory), all checked where the path leads after symlinks, and ``-``, which

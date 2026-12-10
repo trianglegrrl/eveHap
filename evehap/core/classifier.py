@@ -9,7 +9,6 @@ error-free data.
 import warnings
 from dataclasses import replace
 from functools import partial
-from typing import Dict, FrozenSet, List, Optional, Tuple
 
 from evehap.core.backoff import (
     ROOT_TOO_DISTANT,
@@ -86,8 +85,8 @@ class Classifier:
         self,
         phylotree: Phylotree,
         method: str = "auto",
-        reference: Optional[str] = None,
-        weights_path: Optional[str] = None,
+        reference: str | None = None,
+        weights_path: str | None = None,
         top_n: int = DEFAULT_TOP_N,
     ) -> None:
         """Initialize classifier.
@@ -117,12 +116,12 @@ class Classifier:
 
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
         # The tree rooted at its common ancestor, with the root's kept sites; on first use
-        self._rooting: Optional[Rooting] = None
+        self._rooting: Rooting | None = None
         # Where the tree's indels cluster, and its spellings there; on first use
-        self._clusters: Optional[Tuple[Cluster, ...]] = None
+        self._clusters: tuple[Cluster, ...] | None = None
         # Each node's states at bases and deletions, for placing a deletion beside an
         # ambiguity code; on first use
-        self._node_alleles: Optional[Dict[str, NodeAlleles]] = None
+        self._node_alleles: dict[str, NodeAlleles] | None = None
 
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
@@ -177,12 +176,12 @@ class Classifier:
             return False
         return minor in {above.haplogroup for above in node.get_path_from_root()}
 
-    def _expected_of(self, haplogroup: str) -> Optional[FrozenSet[Tuple[int, str]]]:
+    def _expected_of(self, haplogroup: str) -> frozenset[tuple[int, str]] | None:
         """The expected states of ``haplogroup``; None when the tree has no such node."""
         node = self.phylotree.get_haplogroup(haplogroup)
         return None if node is None else frozenset(self._scorer.expected_states(node))
 
-    def _call(self, profile: AlleleProfile) -> Tuple[HaplogroupResult, AlleleProfile]:
+    def _call(self, profile: AlleleProfile) -> tuple[HaplogroupResult, AlleleProfile]:
         """The sample's call, without the minor summary, and the profile as scored."""
         if profile.deletion_placements:
             profile = self._place_deletions(profile)
@@ -264,7 +263,7 @@ class Classifier:
         return result
 
     def _place(
-        self, profile: AlleleProfile, scores: List[Tuple[str, float]], rooting: Rooting
+        self, profile: AlleleProfile, scores: list[tuple[str, float]], rooting: Rooting
     ) -> HaplogroupResult:
         """Back off from the scores to a supported node and build its result (TASKS.md A1)."""
         expected = self._scorer.expected_states
@@ -357,9 +356,9 @@ def _no_data_warning(profile: AlleleProfile) -> str:
     return "NO_DATA" if profile.coverage_is_measured else "NO_CALLED_RECORDS"
 
 
-def _descendants(node: PhyloNode) -> List[PhyloNode]:
+def _descendants(node: PhyloNode) -> list[PhyloNode]:
     """Every node below ``node``."""
-    found: List[PhyloNode] = []
+    found: list[PhyloNode] = []
     stack = list(node.children)
     while stack:
         child = stack.pop()

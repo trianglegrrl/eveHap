@@ -13,10 +13,10 @@ notation is nearly always already in that place, so its weights and the mutation
 reported to the user keep the names users know. Normalised VCFs (5' end) move instead.
 """
 
-from typing import Iterable, List, Optional, Tuple
+from collections.abc import Iterable
 
 
-def right_align_insertion(anchor: int, bases: str, reference: str) -> Tuple[int, str]:
+def right_align_insertion(anchor: int, bases: str, reference: str) -> tuple[int, str]:
     """Move bases inserted after ``anchor`` to the 3'-most equivalent anchor.
 
     Inserting ``bases`` after ``anchor`` gives the same sequence as inserting them,
@@ -42,7 +42,7 @@ def right_align_insertion(anchor: int, bases: str, reference: str) -> Tuple[int,
     return wrap_position(anchor, length), bases
 
 
-def insertion_anchors(anchor: int, bases: str, reference: str) -> Tuple[int, ...]:
+def insertion_anchors(anchor: int, bases: str, reference: str) -> tuple[int, ...]:
     """Every anchor bases inserted after ``anchor`` may be stored at, a base other than
     A, C, G or T (N, an ambiguity code) standing for any base.
 
@@ -77,7 +77,7 @@ def wrap_position(position: int, length: int) -> int:
     return (position - 1) % length + 1
 
 
-def right_align_deletion(first: int, last: int, reference: str) -> Tuple[int, int]:
+def right_align_deletion(first: int, last: int, reference: str) -> tuple[int, int]:
     """Move the deletion of reference positions ``first..last`` to its 3'-most placement.
 
     Deleting ``first..last`` gives the same sequence as deleting ``first+1..last+1``
@@ -101,14 +101,14 @@ def right_align_deletion(first: int, last: int, reference: str) -> Tuple[int, in
     return first, last
 
 
-def left_align_deletion(first: int, last: int, reference: str) -> Tuple[int, int]:
+def left_align_deletion(first: int, last: int, reference: str) -> tuple[int, int]:
     """The deletion of ``first..last`` at its 5'-most placement (not across position 1)."""
     while first > 1 and reference[first - 2] == reference[last - 1]:
         first, last = first - 1, last - 1
     return first, last
 
 
-def deletion_span(first: int, last: int, reference: str) -> Tuple[int, int]:
+def deletion_span(first: int, last: int, reference: str) -> tuple[int, int]:
     """The positions the deletion of ``first..last`` (``last`` past ``len(reference)`` for
     a run across the origin, ``deletion_runs``) may be written at on the circular genome:
     the first of its 5'-most placement to the last of its 3'-most, as (low, high) with
@@ -133,7 +133,7 @@ def left_align_anchor(anchor: int, bases: str, reference: str) -> int:
     return anchor
 
 
-def deletion_footprint(first: int, last: int, reference: str) -> Tuple[int, int]:
+def deletion_footprint(first: int, last: int, reference: str) -> tuple[int, int]:
     """The reference positions the deletion of ``first..last`` may be written at: the
     first of its 5'-most placement to the last of its 3'-most (not past the end)."""
     left_first, _ = left_align_deletion(first, last, reference)
@@ -141,7 +141,7 @@ def deletion_footprint(first: int, last: int, reference: str) -> Tuple[int, int]
     return left_first, min(right_last, len(reference))
 
 
-def insertion_footprint(anchor: int, bases: str, reference: str) -> Tuple[int, int]:
+def insertion_footprint(anchor: int, bases: str, reference: str) -> tuple[int, int]:
     """The reference positions bases inserted after ``anchor`` may be written between:
     the anchor of their 5'-most placement to the position after their 3'-most anchor."""
     left_anchor = left_align_anchor(anchor, bases, reference)
@@ -151,7 +151,7 @@ def insertion_footprint(anchor: int, bases: str, reference: str) -> Tuple[int, i
     return max(left_anchor, 1), min(right_anchor + 1, len(reference))
 
 
-def insertion_span(anchor: int, bases: str, reference: str) -> Tuple[int, int]:
+def insertion_span(anchor: int, bases: str, reference: str) -> tuple[int, int]:
     """The positions bases inserted after ``anchor`` may be written between on the
     circular genome: the anchor of their 5'-most placement to the position after their
     3'-most anchor, as (low, high) with ``low`` in 1..len(reference) and ``high`` past
@@ -168,8 +168,8 @@ def insertion_span(anchor: int, bases: str, reference: str) -> Tuple[int, int]:
 
 
 def deletion_runs(
-    positions: Iterable[int], length: Optional[int] = None
-) -> Tuple[Tuple[int, int], ...]:
+    positions: Iterable[int], length: int | None = None
+) -> tuple[tuple[int, int], ...]:
     """Group deleted positions into (first, last) runs of consecutive positions.
 
     With the genome's ``length``, a run ending at ``length`` and one starting at 1 are
@@ -177,7 +177,7 @@ def deletion_runs(
     ``(first, length + k)`` with ``k`` its last position after the origin;
     ``wrap_position`` maps the positions past ``length`` back.
     """
-    runs: List[Tuple[int, int]] = []
+    runs: list[tuple[int, int]] = []
     for position in sorted(set(positions)):
         if runs and runs[-1][1] == position - 1:
             runs[-1] = (runs[-1][0], position)
@@ -188,7 +188,7 @@ def deletion_runs(
     return tuple(runs)
 
 
-def trim_alleles(pos: int, ref: str, alt: str) -> Tuple[int, str, str]:
+def trim_alleles(pos: int, ref: str, alt: str) -> tuple[int, str, str]:
     """Drop the bases REF and ALT share at the start (the VCF padding base), then at the end.
 
     ``(8270, "CACCCCCTCT", "C")`` becomes ``(8271, "ACCCCCTCT", "")``; a pure insertion
@@ -202,7 +202,7 @@ def trim_alleles(pos: int, ref: str, alt: str) -> Tuple[int, str, str]:
     return pos, ref, alt
 
 
-def inserted_after(pos: int, ref: str, alt: str, length: int) -> Optional[Tuple[int, str]]:
+def inserted_after(pos: int, ref: str, alt: str, length: int) -> tuple[int, str] | None:
     """(anchor, bases) inserted by trimmed alleles that lengthen REF, else None.
 
     The extra ALT bases are read as inserted after the last REF base (after

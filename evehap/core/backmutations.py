@@ -7,13 +7,13 @@ such a mark as setting its letter (``evehap.core.expected``); the list is kept o
 tree as metadata and shown by ``evehap info``, not raised as a warning on every load.
 """
 
-from typing import TYPE_CHECKING, FrozenSet, List, Tuple
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from evehap.core.phylotree import PhyloNode, Phylotree
 
 
-def unresolved_back_mutations(tree: "Phylotree") -> Tuple[Tuple[str, str], ...]:
+def unresolved_back_mutations(tree: "Phylotree") -> tuple[tuple[str, str], ...]:
     """(haplogroup, notation) for each back mutation with no earlier event at its position.
 
     Args:
@@ -22,9 +22,9 @@ def unresolved_back_mutations(tree: "Phylotree") -> Tuple[Tuple[str, str], ...]:
     Returns:
         One entry per such poly, in depth-first order
     """
-    found: List[Tuple[str, str]] = []
+    found: list[tuple[str, str]] = []
     top = tree.root.children if tree.root else []
-    stack: List[Tuple[PhyloNode, FrozenSet[int]]] = [(node, frozenset()) for node in top]
+    stack: list[tuple[PhyloNode, frozenset[int]]] = [(node, frozenset()) for node in top]
     while stack:
         node, touched = stack.pop()
         for mutation in node.defining_mutations:

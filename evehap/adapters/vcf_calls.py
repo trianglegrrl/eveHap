@@ -14,8 +14,9 @@ A record gives one of four answers for the sample:
 
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Optional, Sequence, Tuple
+from typing import Any
 
 from evehap.adapters.vcf_callers import UNKNOWN_CALLER, caller_fractions
 from evehap.core.indels import inserted_after, right_align_insertion, trim_alleles
@@ -57,7 +58,7 @@ class SiteCall:
     kind: str
     allele_index: int = 0
     fraction: float = 1.0
-    fractions: Tuple[float, ...] = ()
+    fractions: tuple[float, ...] = ()
     measured: bool = False
 
 
@@ -72,7 +73,7 @@ def record_passes(record: Any) -> bool:
     return not filters or filters <= PASSING_FILTERS
 
 
-def _complete(values: Optional[Sequence[Optional[Any]]], length: int) -> Optional[list]:
+def _complete(values: Sequence[Any | None] | None, length: int) -> list | None:
     """The values if there are ``length`` of them and none is missing, else None."""
     if values is None:
         return None
@@ -80,13 +81,13 @@ def _complete(values: Optional[Sequence[Optional[Any]]], length: int) -> Optiona
     return present if len(present) == len(values) == length else None
 
 
-def whole_number(value: Any) -> Optional[int]:
+def whole_number(value: Any) -> int | None:
     """``value`` if it is an int, else None: a FORMAT field the header does not declare
     is read by htslib as text (TASKS.md B12), and its digits are not a count."""
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def numeric_depth(value: Any) -> Optional[float]:
+def numeric_depth(value: Any) -> float | None:
     """A FORMAT DP as a depth: an int (Type=Integer) or a float (Type=Float, which some
     callers write) of zero or more is used as it is; anything else (text, a list, a
     negative, infinite or NaN number, missing) is None (inf crashed the output
@@ -101,7 +102,7 @@ def numeric_depth(value: Any) -> Optional[float]:
     return value
 
 
-def _depth_fractions(ad: Any, n_alleles: int) -> Optional[tuple]:
+def _depth_fractions(ad: Any, n_alleles: int) -> tuple | None:
     depths = _complete(ad, n_alleles)
     # An undeclared AD is one string, whose characters are not depths
     if depths is None or any(whole_number(depth) is None for depth in depths):
@@ -114,10 +115,10 @@ def _depth_fractions(ad: Any, n_alleles: int) -> Optional[tuple]:
 
 def allele_fractions(
     sample: Any,
-    gt: Tuple[Optional[int], ...],
+    gt: tuple[int | None, ...],
     n_alleles: int,
     caller: str = UNKNOWN_CALLER,
-) -> Optional[Tuple[float, ...]]:
+) -> tuple[float, ...] | None:
     """Fraction of each allele, REF first; None if the record does not give them.
 
     FORMAT AD (read depths) is used first. Without it, the caller's own fraction field
@@ -130,14 +131,14 @@ def allele_fractions(
     return fractions
 
 
-def _call_from_fractions(fractions: Tuple[float, ...]) -> SiteCall:
+def _call_from_fractions(fractions: tuple[float, ...]) -> SiteCall:
     major = max(range(len(fractions)), key=lambda i: fractions[i])
     if fractions[major] < MIN_MAJOR_ALLELE_FRACTION:
         return SiteCall(HETEROPLASMIC, fractions=fractions)
     return SiteCall(CALLED, allele_index=major, fraction=fractions[major], fractions=fractions)
 
 
-def _call_from_genotype(gt: Tuple[Optional[int], ...], n_alleles: int) -> SiteCall:
+def _call_from_genotype(gt: tuple[int | None, ...], n_alleles: int) -> SiteCall:
     indices = {i for i in gt if i is not None}
     if len(indices) != len(set(gt)) or max(indices) >= n_alleles:
         # ./1: one allele unknown
@@ -151,7 +152,7 @@ def _call_from_genotype(gt: Tuple[Optional[int], ...], n_alleles: int) -> SiteCa
     return SiteCall(CALLED, allele_index=index)
 
 
-def interpret_sample(record: Any, sample: Any, caller: str = UNKNOWN_CALLER) -> Optional[SiteCall]:
+def interpret_sample(record: Any, sample: Any, caller: str = UNKNOWN_CALLER) -> SiteCall | None:
     """What the record says about this sample, read as ``caller`` writes it.
 
     Returns None when the genotype is missing (``.`` or ``./.``).
@@ -166,7 +167,7 @@ def interpret_sample(record: Any, sample: Any, caller: str = UNKNOWN_CALLER) -> 
     return replace(_observable(call, alleles), measured=bool(fractions))
 
 
-def _observable(call: SiteCall, alleles: Tuple[str, ...]) -> SiteCall:
+def _observable(call: SiteCall, alleles: tuple[str, ...]) -> SiteCall:
     """``call``, or UNOBSERVED where it names an allele that is not a base."""
     if call.kind == CALLED and not (
         call.allele_index < len(alleles) and is_base_allele(alleles[call.allele_index])
@@ -184,10 +185,10 @@ def allele_observations(
     ref: str,
     allele: str,
     freq: float,
-    depth: Optional[float],
-    quality: Optional[float],
+    depth: float | None,
+    quality: float | None,
     source: str,
-) -> Tuple[AlleleObservation, ...]:
+) -> tuple[AlleleObservation, ...]:
     """Observations implied by calling ``allele`` at a record with this REF.
 
     The bases REF and ALT share (VCF padding) are dropped first. Bases replaced one for
@@ -217,7 +218,7 @@ def allele_observations(
     return replaced + deleted
 
 
-def inserted_bases(pos: int, ref: str, allele: str) -> Optional[Tuple[int, str]]:
+def inserted_bases(pos: int, ref: str, allele: str) -> tuple[int, str] | None:
     """(anchor, bases) if calling ``allele`` at a record with this REF inserts bases.
 
     After dropping VCF padding (``trim_alleles``), the ALT bases beyond REF's length are
@@ -230,7 +231,7 @@ def inserted_bases(pos: int, ref: str, allele: str) -> Optional[Tuple[int, str]]
     return right_align_insertion(*trimmed, reference)
 
 
-def site_depth(sample: Any, n_alleles: int) -> Optional[float]:
+def site_depth(sample: Any, n_alleles: int) -> float | None:
     """A mixed site's depth for the report (TASKS.md H3): its allele depths summed when
     ``AD`` gives one whole number per allele, else ``DP`` (``numeric_depth``)."""
     depths = _complete(sample.get("AD"), n_alleles)
@@ -239,7 +240,7 @@ def site_depth(sample: Any, n_alleles: int) -> Optional[float]:
     return numeric_depth(sample.get("DP"))
 
 
-def one_base_alleles(pos: int, alleles: Sequence[str]) -> Optional[Tuple[str, ...]]:
+def one_base_alleles(pos: int, alleles: Sequence[str]) -> tuple[str, ...] | None:
     """``alleles`` (REF first) as the one base each has at ``pos``, when every ALT trimmed
     against REF (``trim_alleles``: the padding and shared bases dropped) is one base at
     ``pos`` itself: ``AC`` and ``GC`` are ``A`` and ``G``. None for an indel (``A`` and
@@ -259,7 +260,7 @@ def heteroplasmic_observation(
     alleles: Sequence[str],
     fractions: Sequence[float],
     source: str,
-    depth: Optional[float] = None,
+    depth: float | None = None,
 ) -> AlleleObservation:
     """An observation that records a heteroplasmic site's alleles for reporting only. Each
     allele is its one base at ``pos`` where every allele is one there (``one_base_alleles``),
