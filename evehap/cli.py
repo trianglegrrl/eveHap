@@ -563,7 +563,7 @@ def _info_tree(input_file: str, path: Path, reference: str | None, root: str | N
     """``info`` on a tree file: load it and print its metadata."""
     if reference:
         raise click.UsageError(
-            "--reference is for an input file; a tree is read without one; leave " "--reference out"
+            "--reference is for an input file; a tree is read without one; leave --reference out"
         )
     try:
         # info scores nothing: weights do not matter

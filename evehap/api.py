@@ -95,7 +95,7 @@ def _checked_path(path: Union[str, "os.PathLike[str]"]) -> str:
     there or it cannot be read.
 
     Raises:
-        FileNotFoundError: If there is no file at ``input_file``
+        FileNotFoundError: If there is no file at ``path``
         PermissionError: If it cannot be read
     """
     input_file = os.fspath(path)

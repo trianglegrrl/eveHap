@@ -38,9 +38,6 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
-from typing import (
-    TYPE_CHECKING,
-)
 
 import pysam
 
@@ -82,9 +79,6 @@ from evehap.core.indels import (
     right_align_insertion,
 )
 from evehap.core.roots import rcrs_sequence
-
-if TYPE_CHECKING:
-    pass
 
 #: Alleles counted per position: the four bases and a deletion
 ALLELES = "ACGT-"
