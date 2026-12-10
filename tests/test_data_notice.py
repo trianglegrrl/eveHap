@@ -6,8 +6,11 @@ with its source, commit, sha256, licence and citation, and ``evehap version`` pr
 sources.
 """
 
+import fnmatch
 import hashlib
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -50,6 +53,7 @@ def test_notice_carries_the_upstream_mit_notice() -> None:
     for commit in (
         "75fde97f82642daf1c7e619a643eaa94dd6b98ca",
         "1b6e6778b836ec2dacceb03c8322f24e8dcca6d9",
+        "4fc8e791790bc9a19ee3f68f7c1444a17822d23f",
     ):
         assert commit in text
 
@@ -72,6 +76,26 @@ def test_notice_is_listed_as_package_data() -> None:
     )
     assert table is not None
     assert '"data/NOTICE"' in table.group(1)
+
+
+def _package_data_patterns() -> list[str]:
+    table = re.search(
+        r"^\[tool\.setuptools\.package-data\]\n(.*?)^\]",
+        PYPROJECT.read_text(encoding="utf-8"),
+        re.S | re.M,
+    )
+    assert table is not None
+    return re.findall(r'^\s*"([^"]+)"', table.group(1), re.M)
+
+
+def test_every_bundled_file_is_package_data() -> None:
+    """A file in evehap/data that no package-data pattern matches is left out of the wheel
+    (TASKS.md E4, E5)."""
+    patterns = _package_data_patterns()
+    package = DATA.parent
+    for path in _data_files():
+        name = path.relative_to(package).as_posix()
+        assert any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns), name
 
 
 def _notice_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
@@ -136,3 +160,32 @@ def test_version_lists_the_bundled_rsrs_with_its_path() -> None:
     output = CliRunner().invoke(main, ["version"]).output
     references = output.split("\n  References:\n", 1)[1].split("\n\n", 1)[0]
     assert f"✓ RSRS.fasta  ({DATA / 'reference' / 'RSRS.fasta'}, 16.7 KB)" in references
+
+
+@pytest.mark.skipif(
+    shutil.which("git") is None or not (DATA.parents[1] / ".git").exists(),
+    reason="needs a git checkout",
+)
+def test_the_package_holds_the_only_copy_of_the_data() -> None:
+    """The root data/ directory duplicated evehap/data (TASKS.md E4): one copy now, in the
+    package; test-only files are under tests/fixtures."""
+    root = DATA.parents[1]
+    tracked = subprocess.run(
+        ["git", "ls-files", "data"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout
+    assert tracked == ""
+
+
+#: Haplogrep 3's current alignment rules: genepi/phylotree-rcrs-17 src/rules.csv at
+#: 4fc8e79, the same at phylotree-fu-rcrs 1.3 (5c74097); read with curl on 2026-12-10
+RULES_SHA256 = "0a4834cdbc780b810e406b570a88597868d60e854bd38146930455518f35d43b"
+
+
+def test_the_bundled_rules_are_haplogreps_current_ones() -> None:
+    path = DATA / "phylotree" / "rules.csv"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == RULES_SHA256
+
+
+def test_the_rules_record_names_the_rcrs17_commit() -> None:
+    record = {source.file: source for source in bundled_sources()}["phylotree/rules.csv"]
+    assert record.commit == "4fc8e791790bc9a19ee3f68f7c1444a17822d23f"

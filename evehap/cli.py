@@ -96,6 +96,14 @@ TREE_TYPES: Dict[str, Dict[str, Union[Path, str]]] = {
         "reference": _BUNDLED_RCRS,
         "description": "PhyloTree Build 17, rooted at RSRS",
     },
+    # Build 17 itself on rCRS, Haplogrep 3's phylotree-rcrs (TASKS.md E6; bundled by the
+    # owner's decision of 2026-12-10)
+    "rcrs17": {
+        "tree": DATA_DIR / "phylotree" / "tree-rcrs17.xml",
+        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rcrs17.xml"],
+        "reference": _BUNDLED_RCRS,
+        "description": "PhyloTree Build 17, rooted at rCRS",
+    },
 }
 
 # Legacy aliases for backwards compatibility (cast to Path for type safety)
@@ -183,6 +191,7 @@ CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
       - rcrs (default): PhyloTree 17 Forensic Update, rooted at rCRS, as in
         Haplogrep 3
       - rsrs: PhyloTree Build 17, rooted at RSRS
+      - rcrs17: PhyloTree Build 17, rooted at rCRS
       - mitoleaf: a mitoLeaf JSON tree given with --tree (evehap download
         fetches it), scored without weights. A .json --tree is read as
         mitoleaf when --tree-type is not given
@@ -268,9 +277,10 @@ def main(debug: bool) -> None:
     "--tree-type",
     default=DEFAULT_TREE_TYPE,
     show_default=True,
-    type=click.Choice(["rcrs", "rsrs", MITOLEAF_TREE_TYPE]),
-    help="Tree: rcrs (rCRS-rooted, as in Haplogrep 3), rsrs (RSRS-rooted) or mitoleaf "
-    "(a downloaded tree, given with --tree)",
+    type=click.Choice(["rcrs", "rsrs", "rcrs17", MITOLEAF_TREE_TYPE]),
+    help="Tree: rcrs (rCRS-rooted Forensic Update, as in Haplogrep 3), rsrs (RSRS-rooted), "
+    "rcrs17 (PhyloTree Build 17, rCRS-rooted) or mitoleaf (a downloaded tree, given with "
+    "--tree)",
 )
 @click.option(
     "--format",
@@ -436,6 +446,9 @@ def classify(
         ("min_depth", bam_options.get("min_depth", DEFAULT_MIN_DEPTH)),
         ("min_major_fraction", bam_options.get("min_major_fraction", MIN_MAJOR_ALLELE_FRACTION)),
         ("include_filtered", include_filtered),
+        # With --tree the row's tree is a path; the type it was read as, whose weights
+        # scored it, is recorded here (TASKS.md E6)
+        *((("tree_type", tree_type),) if tree else ()),
         *((("root", root),) if root else ()),
         *((("callable_bed", callable_bed),) if callable_bed else ()),
     )
@@ -716,6 +729,28 @@ def _tree_hint(error: BaseException, root: Optional[str], default: str) -> str:
     return default
 
 
+def _warn_if_build17_under_another_type(tree_path: str, tree_type: str) -> None:
+    """Warn when a --tree file is the bundled Build 17 rCRS tree, byte for byte, read as
+    another --tree-type: it is then scored with that type's weights (TASKS.md E6). The
+    exit code does not change."""
+    bundled = Path(TREE_TYPES["rcrs17"]["tree"])
+    if tree_type == "rcrs17" or not bundled.is_file():
+        return
+    path = Path(tree_path)
+    try:
+        if path.stat().st_size != bundled.stat().st_size:
+            return
+        if path.read_bytes() != bundled.read_bytes():
+            return
+    except OSError:  # an unreadable tree is reported when it is loaded
+        return
+    click.echo(
+        f"Warning: {as_typed_line(tree_path)}: this is the PhyloTree Build 17 rCRS tree; give "
+        "--tree-type rcrs17 to score it with its own weights",
+        err=True,
+    )
+
+
 def _warn_if_not_pinned(tree_path: str) -> None:
     """Warn when a file named as ``evehap download`` names the mitoLeaf tree is not the
     tree it pins (an older eveHap downloaded whatever the site served)."""
@@ -801,6 +836,8 @@ def _load_classifier(
     listing ``top_n`` alternatives. It is given the bundled rCRS; ``reference_path``,
     already checked to hold it, is only named."""
     tree_path = _tree_path(tree, tree_type)
+    if tree:
+        _warn_if_build17_under_another_type(tree_path, tree_type)
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
     weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
@@ -1128,6 +1165,7 @@ def version() -> None:
     for alias, path in [
         ("rsrs", BUNDLED_TREE_RSRS),
         ("rcrs", BUNDLED_TREE_RCRS),
+        ("rcrs17", Path(TREE_TYPES["rcrs17"]["tree"])),
     ]:
         if path.exists():
             size_kb = path.stat().st_size / 1024

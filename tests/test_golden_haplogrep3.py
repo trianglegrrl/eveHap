@@ -30,7 +30,11 @@ from tests.truth.cli import classify
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "tests" / "fixtures" / "golden"
 FASTA = GOLDEN / "1kg_phase3_chrMT_golden.fasta.gz"
-TREES = ("rcrs", "rsrs")
+TREES = ("rcrs", "rsrs", "rcrs17")
+#: The trees whose Haplogrep 3 calls are a subset of the committed C3 results; rcrs17's were
+#: made for this set alone, by Haplogrep 3.3.2 on phylotree-rcrs@17.3 (TASKS.md E6), and are
+#: checked against the sha256 MANIFEST.tsv records
+C3_TREES = ("rcrs", "rsrs")
 #: The public file the records come from, as the C3 validation README records it
 SOURCE_URL = (
     "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/MT/"
@@ -42,7 +46,7 @@ RECORDS = 129
 #: for the tree. This bound, the count when the set was built, stops that list from growing
 #: unseen: a new explained disagreement needs it lowered too. The set is weighted towards
 #: disagreements (see the README), so these are not the C3 rates.
-EXACT_FLOOR = {"rcrs": 110, "rsrs": 70}
+EXACT_FLOOR = {"rcrs": 110, "rsrs": 70, "rcrs17": 116}
 DEVIATION_ID = re.compile(r"^### (D\d+)\. ", re.MULTILINE)
 
 
@@ -100,12 +104,18 @@ def test_every_record_has_a_haplogrep3_call_on_each_tree(tree: str) -> None:
     assert sorted(_haplogrep(tree)) == sorted(_record_ids())
 
 
-@pytest.mark.parametrize("tree", TREES)
+@pytest.mark.parametrize("tree", C3_TREES)
 def test_the_haplogrep3_calls_are_the_committed_c3_ones(tree: str) -> None:
     results = ROOT / "validation" / "results" / "1kg-phase3" / f"haplogrep3.fasta.{tree}.txt"
     committed = set(results.read_text(encoding="utf-8").splitlines())
     golden = (GOLDEN / f"haplogrep3.{tree}.txt").read_text(encoding="utf-8").splitlines()
     assert set(golden) <= committed
+
+
+def test_the_rcrs17_calls_are_the_ones_the_manifest_records() -> None:
+    path = GOLDEN / "haplogrep3.rcrs17.txt"
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert _manifest()["haplogrep3.rcrs17.txt_sha256"] == digest
 
 
 def test_every_explanation_names_a_deviation_or_a_task() -> None:

@@ -305,8 +305,8 @@ def main():
     sample_count = -1 if args.all_samples else args.sample_count
 
     # Load resources
-    tree_path = EVEHAP_ROOT / "data" / "phylotree" / "tree-rsrs.xml"
-    ref_path = str(EVEHAP_ROOT / "data" / "reference" / "rCRS.fasta")
+    tree_path = EVEHAP_ROOT / "evehap" / "data" / "phylotree" / "tree-rsrs.xml"
+    ref_path = str(EVEHAP_ROOT / "evehap" / "data" / "reference" / "rCRS.fasta")
 
     if not tree_path.exists():
         print(f"ERROR: Phylotree not found: {tree_path}")

@@ -135,6 +135,7 @@ In the provenance:
 |---|---|---|---|
 | `rcrs` (default) | PhyloTree 17 Forensic Update (Dür et al. 2021), bundled | rCRS | 6,380 |
 | `rsrs` | PhyloTree Build 17, RSRS version (van Oven and Kayser 2009; Behar et al. 2012), bundled | RSRS | 5,435 |
+| `rcrs17` | PhyloTree Build 17, rCRS version (van Oven and Kayser 2009), bundled | rCRS | 5,435 |
 | `mitoleaf`, with `--tree mitoleaf_tree.json` | The mitoLeaf JSON tree, downloaded with `evehap download` | | 6,409 |
 
 The `rcrs` tree is genepi/phylotree-fu-rcrs at commit 75fde97: the Forensic Update, not PhyloTree
@@ -142,8 +143,29 @@ Build 17 itself. The bundled trees and weights are the files Haplogrep 3 uses, t
 from the Institute of Genetic Epidemiology's repositories. `evehap/data/NOTICE` gives each file's
 source URL, commit, checksum and licence.
 
+The `rcrs17` tree is genepi/phylotree-rcrs-17, Haplogrep 3's `phylotree-rcrs`, pinned to its
+release 17.3 (commit 4fc8e79; the tree and weights are unchanged since 17.0). It is bundled
+with its weights, like `rcrs` and `rsrs`, and is MIT as they are. Haplogrep 3.3.2's installed
+`phylotree-rcrs@17.3` is the same tree and weights, byte for byte.
+
 The mitoLeaf tree is pinned to mitoLeaf commit 25b6076 (2026-08-19), and `evehap download` checks
 it by sha256. eveHap scores it without weights.
+
+**Which tree is current.** No tree is the one current standard, and names differ between trees:
+
+- PhyloTree Build 17 (18 February 2016, phylotree.org) is the last PhyloTree build. Most
+  published haplogroups, and AADR's, use its names. `rsrs` and `rcrs17` are Build 17, rooted at
+  the RSRS and at the rCRS.
+- The Forensic Update (`rcrs`, the default; Dür et al. 2021, last updated 2021-11-29) refines
+  Build 17 for forensic use: 6,380 haplogroups, with new clusters (the `*` names below) and
+  some branches renamed. It is Haplogrep 3's default.
+- Newer trees exist: mitoLeaf (`mitoleaf`) and Mitotree (genebygene/mitotree, which Haplogrep 3
+  can read and eveHap cannot).
+
+The same sample can get a different name on each tree. On the 129 golden 1000 Genomes records,
+`rcrs` and `rcrs17` give the same name for 114: NA11893 is `V23` on `rcrs` and `V+@72` on
+`rcrs17`, HG01515 `H*4` and `H`. Compare calls made on one tree only; the `tree` field of every
+row records which.
 
 **Names in the output.** Most names are published haplogroups, such as `H1` and `U5b1b1a`. The
 trees also carry a few kinds of name that are not:
@@ -173,6 +195,9 @@ A call can be one of these names: each is a node of the tree like any other.
 - Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3. Nucleic Acids Res
   2023;51(W1):W263-W268. doi:10.1093/nar/gkad284.
 - The mitoLeaf tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
+- The `rcrs17` tree: van Oven and Kayser 2009 (above), as published by genepi/phylotree-rcrs-17
+  (<https://github.com/genepi/phylotree-rcrs-17>, MIT, Copyright (c) 2022 Institute of Genetic
+  Epidemiology).
 
 ## Ancient DNA damage filtering
 

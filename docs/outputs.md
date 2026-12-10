@@ -14,8 +14,8 @@ short.
 `input` is the file as given on the command line. A file that eveHap cannot read at all has one
 row, with an empty `sample_id`, status `error` and the reason in `error`.
 
-`tree` names the tree the row was classified with. That is `rcrs` or `rsrs` for a bundled tree
-(`--tree-type`), or the path of a `--tree` file as given on the command line. Every row has it,
+`tree` names the tree the row was classified with. That is `rcrs`, `rsrs` or `rcrs17` for a bundled
+tree (`--tree-type`), or the path of a `--tree` file as given on the command line. Every row has it,
 failed rows included. `method` names the scoring method, not the tree.
 
 ### Printing
@@ -110,7 +110,7 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `coverage` | Share of the 16,569 rCRS positions the input gives a base or deletion for, to five decimals; empty for a VCF (see below). JSON: `coverage_fraction`. |
 | `depth` | Mean read depth over the observed positions, to two decimals, rounded down; empty for input without read depth. JSON: `mean_depth`. |
 | `method` | The scoring method: `kulczynski`, or `none` on an `NA` row. |
-| `tree` | The tree used: `rcrs`, `rsrs`, or the `--tree` path as given. |
+| `tree` | The tree used: `rcrs`, `rsrs`, `rcrs17`, or the `--tree` path as given. |
 | `warnings` | The row's warning codes, separated by `;` (see [Warning codes](#warning-codes)). |
 | `status` | `ok` when the sample was classified (an `NA` call included), `error` when it could not be. |
 | `error` | Why the row failed; empty on an `ok` row. |
@@ -142,8 +142,10 @@ Details:
 - `path_observed`: a damage-like base on few reads against a state counts as not shown, as the
   back-off counts it.
 - `options`: the defaults are filled in. The pairs are `format`, `method`, `damage_filter`,
-  `library_type`, `min_depth`, `min_major_fraction` and `include_filtered`. `root` and
-  `callable_bed`, with the paths as given, follow when `--root` or `--callable-bed` is given.
+  `library_type`, `min_depth`, `min_major_fraction` and `include_filtered`. `tree_type`, the
+  type a `--tree` file was read as and whose weights scored it, follows when `--tree` is given;
+  `root` and `callable_bed`, with the paths as given, follow when `--root` or `--callable-bed` is
+  given.
 
 ## JSON
 

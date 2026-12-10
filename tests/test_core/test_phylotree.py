@@ -171,14 +171,11 @@ class TestPhylotreeLoad:
     @pytest.fixture
     def evehap_data_dir(self) -> Path:
         """Return eveHap data directory."""
-        return Path(__file__).parent.parent.parent / "data"
+        return Path(__file__).parent.parent.parent / "evehap" / "data"
 
     def test_load_tree_xml(self, evehap_data_dir: Path) -> None:
         """Test loading phylotree from tree.xml."""
-        tree_path = evehap_data_dir / "phylotree" / "tree.xml"
-
-        if not tree_path.exists():
-            pytest.skip("tree.xml not available")
+        tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
 
         tree = Phylotree.load(str(tree_path))
 
@@ -189,11 +186,8 @@ class TestPhylotreeLoad:
 
     def test_load_with_weights(self, evehap_data_dir: Path) -> None:
         """Test loading phylotree with weights file."""
-        tree_path = evehap_data_dir / "phylotree" / "tree.xml"
-        weights_path = evehap_data_dir / "phylotree" / "weights.txt"
-
-        if not tree_path.exists() or not weights_path.exists():
-            pytest.skip("tree.xml or weights.txt not available")
+        tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
+        weights_path = evehap_data_dir / "phylotree" / "weights-rcrs.txt"
 
         tree = Phylotree.load(str(tree_path), str(weights_path))
 

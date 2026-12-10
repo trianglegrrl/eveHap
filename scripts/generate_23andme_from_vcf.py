@@ -150,7 +150,7 @@ def main():
     parser.add_argument("--output", "-o", help="Output file path")
     parser.add_argument("--all", action="store_true", help="Convert all samples")
     parser.add_argument("--outdir", "-d", help="Output directory (with --all)")
-    parser.add_argument("--rsid-lookup", default="data/dbsnp/mtdna_rsids.tsv",
+    parser.add_argument("--rsid-lookup", default="tests/fixtures/dbsnp/mtdna_rsids.tsv",
                         help="Path to RSID lookup table")
     parser.add_argument("--list-samples", action="store_true",
                         help="List samples in VCF and exit")

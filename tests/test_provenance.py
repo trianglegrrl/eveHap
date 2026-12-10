@@ -188,3 +188,34 @@ def test_the_weights_hashed_are_the_weights_loaded(
     (row,) = _json_rows(str(hsd))
     assert loaded == [None]
     assert row["provenance"]["weights_sha256"] is None
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs", "rcrs17"])
+def test_a_tree_file_s_tree_type_is_recorded(tmp_path: Path, tree_type: str) -> None:
+    """With --tree, the row's tree is a path and the type it was read as (and whose weights
+    scored it) is in the options (TASKS.md E6)."""
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    tree = DATA / "phylotree" / "tree-rcrs.xml"
+    (row,) = _json_rows(str(hsd), "--tree", str(tree), "--tree-type", tree_type)
+    assert f"tree_type={tree_type}" in row["provenance"]["options"].split(";")
+
+
+def test_a_tree_file_without_tree_type_records_the_default(tmp_path: Path) -> None:
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    (row,) = _json_rows(str(hsd), "--tree", str(DATA / "phylotree" / "tree-rcrs.xml"))
+    assert "tree_type=rcrs" in row["provenance"]["options"].split(";")
+
+
+def test_a_bundled_tree_records_no_tree_type_option(tmp_path: Path) -> None:
+    """The row's tree field already names the bundled type."""
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    (row,) = _json_rows(str(hsd), "--tree-type", "rsrs")
+    assert not any(o.startswith("tree_type=") for o in row["provenance"]["options"].split(";"))
+
+
+def test_a_json_tree_without_tree_type_records_mitoleaf(tmp_path: Path) -> None:
+    """A .json --tree is read as mitoLeaf when --tree-type is not given."""
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    tree = Path(__file__).parent / "fixtures" / "mitoleaf" / "tree-fragment.json"
+    (row,) = _json_rows(str(hsd), "--tree", str(tree))
+    assert "tree_type=mitoleaf" in row["provenance"]["options"].split(";")

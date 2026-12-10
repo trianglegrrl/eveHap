@@ -100,7 +100,9 @@ class TestDamageFilterWithRealData:
     def test_extract_profile_shows_damage_pattern(self):
         """Verify the fixture BAM has the expected damage pattern."""
         bam_path = str(FIXTURES_DIR / "ERR1341839.chrM.bam")
-        ref_path = str(Path(__file__).parent.parent / "data" / "reference" / "rCRS.fasta")
+        ref_path = str(
+            Path(__file__).parent.parent / "evehap" / "data" / "reference" / "rCRS.fasta"
+        )
 
         adapter = BAMAdapter(reference_path=ref_path)
         profile = adapter.extract_profile(bam_path)

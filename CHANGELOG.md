@@ -7,6 +7,27 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- `--tree-type rcrs17`: PhyloTree Build 17 rooted at rCRS, the tree whose names AADR and most of
+  the literature use (TASKS.md E6). It is Haplogrep 3's `phylotree-rcrs` (genepi/phylotree-rcrs-17
+  at release 17.3, MIT, 5,435 haplogroups), bundled with its weights like `rcrs` and `rsrs`, so it
+  works offline. The Nextflow and Snakemake pipelines accept it. On the 129 golden 1000 Genomes
+  records it agrees with Haplogrep 3.3.2 on the same tree for 116; the 13 others are listed with
+  their `DEVIATIONS.md` entries. `docs/method.md` now says which tree is current and that names
+  differ between trees. Calls on `rcrs` and `rsrs` do not change: the golden set gives the same
+  rows on both trees as before. A `--tree` file that is the Build 17 rCRS tree, given without
+  `--tree-type rcrs17`, is warned of on stderr, since it is then scored with another tree's
+  weights; the exit code does not change.
+- `tests/fixtures/README.md` records where each test fixture came from (TASKS.md E7): the two
+  BAMs are the mtDNA reads of ENA runs ERR1341819 (GoyetQ56-16) and ERR1341839 (Vestonice15),
+  study PRJEB13123 (Fu et al. 2016), with sample accessions, submitted files, terms and sha256.
+  A test checks every fixture is listed with its sha256. The BAMs are unchanged.
+- Haplogrep 3's tree files and alignment rules ship in the package (TASKS.md E5):
+  `evehap/data/phylotree/tree-rcrs.yaml` and `tree-rsrs.yaml` (whose `hotspots` lists are the 13
+  polys eveHap leaves out; a test checks the lists are the same), byte-identical to
+  genepi/phylotree-fu-rcrs at 75fde97 and genepi/phylotree-rsrs-17 at 1b6e677, and Haplogrep 3's
+  current `rules.csv` (genepi/phylotree-rcrs-17 at 4fc8e79, as at fu-rcrs 1.3), all
+  MIT, with source, commit and sha256 in `evehap/data/NOTICE` and `evehap version`. eveHap does
+  not read `rules.csv`: it still moves each indel to its 3'-most placement (A13). No call changes.
 - `classify --json-output FILE` writes the rows as JSON too, from the same run (TASKS.md H7):
   `-o results.tsv --json-output results.json` gives, byte for byte, the files a TSV run and a JSON
   run give, classifying each sample once. The main output keeps its `--output-format` and may be
@@ -51,6 +72,16 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- With `--tree`, the provenance `options` field (TSV, JSON) records `tree_type=...`, the tree
+  type the file was read as and whose weights scored it (TASKS.md E6): the `tree` field holds only
+  the path. Only that field changes; no call does. Rows from a bundled tree are unchanged.
+- One copy of the data, in the package (TASKS.md E4). The repository's root `data/` (6.9 MB)
+  is gone: its trees, weights and `rCRS.fasta` were copies of `evehap/data/` (`tree.xml` and
+  `weights.txt` were the rcrs files under a second name), `rCRS_MT.fasta` and `rCRS_chrM.fasta`
+  were the rCRS under other contig names that nothing read, and `RSRS.fasta.fai` indexed a file
+  that was not there. The tests read `evehap/data/`, and the microarray test's rsID table moved to
+  `tests/fixtures/dbsnp/`. The wheel and sdist never held root `data/`; they are unchanged by
+  this. No call changes.
 - A short README, about 1,150 words where it was 13,560 (TASKS.md D7). It says what eveHap does,
   how to install it, shows two real runs on the test fixtures and one table of how far to trust
   the calls, and names yallHap and popmix as the suite's other tools. The reference moved to

@@ -3,7 +3,7 @@
 Example Nextflow and Snakemake pipelines that run `evehap classify` on many samples.
 
 eveHap never downloads anything while it classifies. The bundled trees (`rcrs`, the default,
-and `rsrs`) and the bundled rCRS need no network; any other file is given by path. Both
+`rsrs` and `rcrs17`) and the bundled rCRS need no network; any other file is given by path. Both
 pipelines have a SLURM profile. Nextflow also has PBS/Torque, Docker and Singularity profiles.
 
 ## Quick start
@@ -101,7 +101,7 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 
 | `evehap classify` | Nextflow | Snakemake | Description | Default |
 |-------------------|----------|-----------|-------------|---------|
-| `--tree-type` | `--tree_type` | `tree_type` | `rcrs` or `rsrs` (bundled), or `mitoleaf` (a downloaded mitoLeaf tree, given with `--tree`) | `rcrs` |
+| `--tree-type` | `--tree_type` | `tree_type` | `rcrs`, `rsrs` or `rcrs17` (bundled), or `mitoleaf` (a downloaded mitoLeaf tree, given with `--tree`) | `rcrs` |
 | `--tree` | `--tree` | `tree` | Path to a tree file: a PhyloTree XML file, or the mitoLeaf JSON tree with `mitoleaf` | the bundled tree |
 | `--reference` | `--reference` | `reference` | Deprecated, to be removed in 2.0: it changes nothing, as inputs are read, and CRAMs decoded, with the bundled rCRS, and each run that gives it warns. The pipelines pass it only when set. A FASTA given must still hold the rCRS (alone, in a whole-genome FASTA as `chrM` or `MT`, or elongated as CircularMapper writes it), else exit 2 | not passed |
 
@@ -120,6 +120,7 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 |------|-------------|------|-------|
 | `rcrs` | 6,380 | Bundled | rCRS-rooted, offline-ready, the default |
 | `rsrs` | 5,435 | Bundled | RSRS-rooted, offline-ready |
+| `rcrs17` | 5,435 | Bundled | PhyloTree Build 17, rCRS-rooted, offline-ready |
 | `mitoleaf_tree.json` | 6,409 nodes | Downloaded | `--tree-type mitoleaf`; pinned by `evehap download`; scored without weights |
 
 ## Output files
@@ -208,7 +209,7 @@ tail -f /scratch/results/reports/trace.txt
 ### Choosing a tree
 
 Without options, `evehap classify` uses the bundled rCRS tree and reference. `--tree-type rsrs`
-selects the bundled RSRS tree, and `--tree-type mitoleaf` a downloaded mitoLeaf tree.
+selects the bundled RSRS tree, `--tree-type rcrs17` the bundled PhyloTree Build 17 rCRS tree, and `--tree-type mitoleaf` a downloaded mitoLeaf tree.
 `--tree` takes a path to another tree file. `--reference` is deprecated (see below).
 
 ```bash
@@ -223,7 +224,7 @@ evehap classify sample.bam --tree-type mitoleaf --tree ./data/mitoleaf_tree.json
 
 `--tree` takes a path, not a name.
 Check that the path exists, or leave the option out to use the bundled file; `--tree-type
-rcrs` or `rsrs` chooses a bundled tree.
+rcrs`, `rsrs` or `rcrs17` chooses a bundled tree.
 
 ```bash
 # List the bundled files

@@ -202,6 +202,14 @@ Made by the owner on 2026-12-09, after 1.1.0 was tagged:
   `AD` or `AF` is counted in `mixed_sites`, warned `HETEROPLASMY` (the 2026-12-07 split), and not
   scored, as an ambiguity code in FASTA or HSD is.
 
+Made by the owner on 2026-12-10, after the review of b-data (E4-E7):
+
+- **PhyloTree Build 17 rCRS is bundled (E6):** `--tree-type rcrs17` ships in the package like
+  `rcrs` and `rsrs` and works offline with no `--tree`; `evehap download` does not fetch it, as
+  it no longer fetches RSRS. The Nextflow and Snakemake pipelines offer it too.
+- **The test BAMs stay (E7):** public INSDC data from ancient individuals, now documented, is
+  enough.
+
 Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and input handling B;
 (3) reference data E; (4) validation C; (5) honest reporting G; (6) structure I and performance F;
 (7) docs D, packaging L, workflows; (8) features H.
@@ -1239,20 +1247,77 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ done (e89f859); `Phylotree.get_haplogroup` now applies the same normalisation to its
   argument (e47183b). Output mutation lists use one notation (`73G`, `8281d`, `2232.1A`, no `!`). Left:
   the mitoLeaf JSON loader (A9).
-- [ ] **E4** One copy of the data, inside the package _(SR, AI; reviewer-verified)_  
+- [x] **E4** One copy of the data, inside the package _(SR, AI; reviewer-verified)_  
   `data/` (6.9 MB) duplicates `evehap/data/`; `tree.xml` equals `tree-rcrs.xml`; three copies of rCRS under
   different contig names; an orphan `RSRS.fasta.fai`. Remove root `data/`; move test-only files to `tests/`.
+  _Done (b-data, 2026-12-10):_ root `data/` removed (15 files). Byte-identical copies of
+  `evehap/data/` dropped: `tree-rcrs.xml`, `tree-rsrs.xml`, `weights-rcrs.txt`, `weights-rsrs.txt`,
+  `rCRS.fasta`, `rCRS.fasta.fai`, and `tree.xml`/`weights.txt` (= the rcrs files). Dropped as unread:
+  `rCRS_MT.fasta(.fai)`, `rCRS_chrM.fasta(.fai)`, the orphan `RSRS.fasta.fai`, and
+  `phylotree-fu-rcrs.yaml` (a non-upstream copy, replaced by E5's bundled `tree-rcrs.yaml`). Moved:
+  `dbsnp/mtdna_rsids.tsv` to `tests/fixtures/dbsnp/` (read by `test_integration/test_microarray.py`
+  and `scripts/generate_23andme_from_vcf.py`; `scripts/generate_rsid_lookup.py` writes the same
+  bytes, checked). Readers repointed: `tests/conftest.py` (`evehap_data_dir`), `test_classifier.py`,
+  `test_phylotree.py`, `test_hgdp.py` (these skipped when the file was missing, so they now read
+  `tree-rcrs.xml`/`weights-rcrs.txt` in the package and run), `test_damage_filter.py`,
+  `run_integration_tests.py`, the two scripts, `.gitignore`, `MANIFEST.in`, `AGENTS.md`.
+  `test_the_package_holds_the_only_copy_of_the_data` fails if git tracks anything under `data/`;
+  `tests/installed` checks every NOTICE file is installed with its sha256. Wheel and sdist built
+  from a2b55d3 and from this branch: listings differ only by E5's three files (root `data/` was
+  never packaged); the installed tests pass on the built wheel from outside the checkout (12 passed).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E5** Bundle Haplogrep's `rules.csv` and hotspot list _(PG)_  
+- [x] **E5** Bundle Haplogrep's `rules.csv` and hotspot list _(PG)_  
   Needed by A13 and A20; both ship with the MIT upstream trees.
+  _Done (b-data, 2026-12-10):_ A20 had already put the 13 hotspot polys in code
+  (`core/hotspots.py`), checked against root `data/phylotree/phylotree-fu-rcrs.yaml`, a copy that is
+  not byte-identical to either upstream file; A13 chose the 3' shift over `rules.csv`, which was in
+  neither `data/` nor the package. Now bundled, byte-identical and recorded in NOTICE (source,
+  commit, sha256, MIT): `phylotree/tree-rcrs.yaml` (phylotree-fu-rcrs 75fde97, sha256 fea56048...),
+  `phylotree/tree-rsrs.yaml` (phylotree-rsrs-17 1b6e677, 80b36660...) and `phylotree/rules.csv`
+  (1df29352..., the same bytes in both repositories, so one copy). `test_hotspots.py` reads each
+  bundled YAML with PyYAML and requires its list to equal `HAPLOGREP_HOTSPOTS`;
+  `test_every_bundled_file_is_package_data` requires every file in `evehap/data` to match a
+  package-data pattern (`*.yaml`, `*.csv` added). `rules.csv` is not read by the code: the 3' shift
+  stays. No call changes (no code path changed).
+  _Review fix (b-data, 2026-12-10):_ the `rules.csv` of the trees' first commits (sha256 1df29352...) was a
+  draft that upstream replaced in 2023; the bundled one is now Haplogrep 3's current file
+  (0a4834cd...), pinned to phylotree-rcrs-17 4fc8e79 (the bundled rcrs17 tree's) and the same
+  at phylotree-fu-rcrs 1.3 (5c74097), checked with curl. NOTICE says so. Still not read by the code.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
+- [x] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
   Build 17 names are what AADR and the literature use. FU 1.2 dates from 2021; Mitotree and mitoLeaf are
   newer.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E7** Test-fixture provenance _(SR)_  
+  _Done (b-data, 2026-12-10):_ `--tree-type rcrs17`, bundled by the owner's decision of 2026-12-10
+  (Decisions). Source genepi/phylotree-rcrs-17 (MIT, the LICENSE byte-identical to the other bundled
+  trees') at release 17.3, commit 4fc8e79: `phylotree/tree-rcrs17.xml` (sha256 5490d375..., 1,949,319
+  bytes), `weights-rcrs17.txt` (d0962699..., 130,364 bytes), both unchanged since 17.0, and
+  `tree-rcrs17.yaml`; NOTICE records each. Haplogrep 3.3.2's installed `phylotree-rcrs@17.3` has the
+  same tree and weights sha256 (checked by the lead on the VM). A first, download-only version
+  (37a7128) was replaced; no download resource is left for it, as for RSRS. The pipelines accept
+  `rcrs17` (`test_each_pipeline_accepts_every_tree_type_classify_does`). Docs: `docs/method.md`
+  (table, source, "Which tree is current", names differ between trees), `docs/cli.md`,
+  `docs/outputs.md`, `pipelines/README.md`, the skill. Proof on real data: the 129 golden 1000 Genomes
+  records against Haplogrep 3.3.2's `phylotree-rcrs@17.3` calls (`tests/fixtures/golden/haplogrep3.rcrs17.txt`,
+  run by the lead on the VM): 116 agree, 13 differ and each is explained in `explained.tsv` (11 back-offs
+  to an ancestor, D1; HG00543 and NA19011 as on `rcrs`, D1/D5 and D7); `test_golden_haplogrep3.py` now
+  checks rcrs17 too. Existing types: the golden set on `rcrs` and `rsrs`, base a2b55d3 against this
+  branch, 129 + 129 rows, 0 differ on every field but provenance.
+- [x] **E7** Test-fixture provenance _(SR)_  
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
+  _Done (b-data, 2026-12-10):_ documented, BAMs kept. ENA portal API (2026-12-10): both runs are
+  study PRJEB13123 (ERP014659, "bam files of The genetic history of Ice Age Europe", MPI-EVA, public
+  2016-05-01; Fu et al. 2016, Nature 534:200, doi:10.1038/nature17993), targeted capture on HiSeq
+  2500. ERR1341819: sample SAMEA3913304, GoyetQ56-16, submitted `GoyetQ56-16.bam` (md5 661ed9fc...);
+  6 MT reads. ERR1341839: sample SAMEA3913324, Vestonice15, submitted `Vestonice15.bam` (md5
+  531395dd...); 30 MT reads. Terms: INSDC, no restriction on use; no licence attached. How the slice
+  was made was not recorded (added in the first commit); the header and reads are consistent with
+  every MT read of the submitted BAM, not checked by download (whole genomes stay off the laptop).
+  `tests/fixtures/README.md` records them and the other top-level fixtures with sha256;
+  `tests/test_fixture_provenance.py` checks it. README's third-party section points at it.
+  _Decided (owner, 2026-12-10):_ the BAMs stay; public INSDC data from ancient individuals, now
+  documented, is enough.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at

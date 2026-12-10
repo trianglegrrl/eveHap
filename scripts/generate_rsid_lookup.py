@@ -5,7 +5,7 @@ Downloads mtDNA variant RSIDs from NCBI dbSNP and creates a position-to-RSID
 lookup table for generating 23andMe-format files.
 
 Usage:
-    python generate_rsid_lookup.py --output data/dbsnp/mtdna_rsids.tsv
+    python generate_rsid_lookup.py --output tests/fixtures/dbsnp/mtdna_rsids.tsv
 """
 
 import argparse

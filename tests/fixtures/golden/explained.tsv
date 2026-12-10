@@ -77,3 +77,16 @@ rsrs	NA20797	V	V2	descendant	D5	Haplogrep 3 calls it too on the tree with same-l
 rsrs	NA20801	HV1b2	HV1b	ancestor	D1	backed off from HV1b2
 rsrs	NA20822	U5a1a2	U5a1a2b	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	NA20858	W4	W+194T	ancestor	D1	backed off from W4
+rcrs17	HG00543	R30	B5a	other	D1	backed off from B5a2, whose 16266T follows B5a's 16266A on its path (D5); as on rcrs
+rcrs17	HG01323	L3e1e2	L3e1e	ancestor	D1	backed off from L3e1e2
+rcrs17	HG01846	M7b1a1a3	M7b1a1a	ancestor	D1	backed off from M7b1a1a3
+rcrs17	HG02397	D4b2b	D4b2	ancestor	D1	backed off from D4b2b
+rcrs17	HG02941	L2a1a2a1a	L2a1a	ancestor	D1	backed off from L2a1a2a1a
+rcrs17	HG03354	L2c2b1a	L2c2b1	ancestor	D1	backed off from L2c2b1a
+rcrs17	HG03640	M45	M4'67	ancestor	D1	backed off from M45
+rcrs17	HG04029	R7b2	R7b	ancestor	D1	backed off from R7b2
+rcrs17	NA18881	L3f1b1a	L3'4	ancestor	D1	backed off from L3f1b1a
+rcrs17	NA19011	M7a+16324	M7a1	descendant	D7	Haplogrep 3 counts M7a1's 5899.XC as not found; as on rcrs
+rcrs17	NA19383	L4b1	L3'4	ancestor	D1	backed off from L4b1
+rcrs17	NA20801	HV1b2	HV1b	ancestor	D1	backed off from HV1b2
+rcrs17	NA20858	W4	W+194	ancestor	D1	backed off from W4

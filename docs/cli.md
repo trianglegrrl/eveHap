@@ -43,8 +43,9 @@ Classify the samples in one or more input files.
 evehap classify [OPTIONS] INPUT_FILES...
 
 Options:
-  --tree-type [rcrs|rsrs|mitoleaf]
-                                  Tree: rcrs (rCRS-rooted, as in Haplogrep 3), rsrs (RSRS-rooted) or
+  --tree-type [rcrs|rsrs|rcrs17|mitoleaf]
+                                  Tree: rcrs (rCRS-rooted Forensic Update, as in Haplogrep 3), rsrs
+                                  (RSRS-rooted), rcrs17 (PhyloTree Build 17, rCRS-rooted) or
                                   mitoleaf (a downloaded tree, given with --tree)  [default: rcrs]
   --format [auto|bam|vcf|fasta|hsd|microarray]
                                   Input format. auto goes by the extension, and reads a .txt, .csv
@@ -117,9 +118,11 @@ the best-scoring nodes other than the call, best first. Scores within 1e-9 of ea
 tied, and eveHap orders tied nodes by evidence, then path length, then name. TSV and text output
 list no alternatives, so `--top-n` exits 2 without `--output-format json` or `--json-output`.
 
-`--tree-type` chooses the tree. `rcrs`, the default, and `rsrs` are bundled; `mitoleaf` reads
-the downloaded mitoLeaf tree given with `--tree`. Without `--tree-type`, eveHap reads a `.json`
-`--tree` as mitoLeaf. [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and
+`--tree-type` chooses the tree. `rcrs`, the default, `rsrs` and `rcrs17` (PhyloTree Build 17
+on rCRS) are bundled; `mitoleaf` reads the downloaded mitoLeaf tree given with `--tree`. Without
+`--tree-type`, eveHap reads a `.json` `--tree` as mitoLeaf. A `--tree` file that is the bundled Build 17 rCRS
+tree, read as another `--tree-type`, is scored with that type's weights; eveHap warns and names
+`--tree-type rcrs17`, and the exit code does not change. [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and
 the names it produces.
 
 eveHap prints each error as one line on stderr that names the file. For a bug report, give
@@ -261,6 +264,7 @@ Bundled resources (offline-ready):
   Phylotrees:
     ✓ --tree-type rsrs  (tree-rsrs.xml, 1837.7 KB)
     ✓ --tree-type rcrs  (tree-rcrs.xml, 2369.2 KB)
+    ✓ --tree-type rcrs17  (tree-rcrs17.xml, 1903.6 KB)
 
   References:
     ✓ rCRS.fasta  (the rCRS every input is read against, 16.7 KB)
