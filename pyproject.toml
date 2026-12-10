@@ -121,7 +121,8 @@ warn_unused_configs = true
 ignore_missing_imports = true
 
 # pysam is a dependency and ships its own types: without it, mypy would read it as Any and
-# hide errors (TASKS.md K6), so a missing pysam fails instead
+# hide errors (TASKS.md K6), so a missing pysam fails instead. pysam is not pinned for lint: a
+# change to its stubs fails lint loudly, and is fixed then
 [[tool.mypy.overrides]]
 module = ["pysam", "pysam.*"]
 ignore_missing_imports = false
