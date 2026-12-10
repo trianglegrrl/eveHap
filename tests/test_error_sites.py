@@ -1,7 +1,8 @@
 """A guard on errors that do not say what to do (TASKS.md M7).
 
 An error site is a ``raise`` of an exception (a re-raise of a name too, but not a bare
-``raise``), a ``sys.exit`` or a ``ctx.fail``/``ctx.exit``. SITES counts them by function
+``raise``), a call of ``exit``, ``fail`` or ``abort`` on anything (``sys.exit``,
+``ctx.fail``), or the builtin ``exit`` or ``quit``. SITES counts them by function
 (module:function). A function with an error site is covered when a trigger in
 ``tests/error_triggers/`` raises there (its ``sites``, checked by running it), and is
 otherwise in EXEMPT with the reason it has no trigger.
@@ -173,6 +174,7 @@ INVARIANT = "an invariant: reaching it is a bug, and the CLI reports it as one"
 BUNDLED = "bundled data: fails only on a broken installation, and says to reinstall"
 DOWNLOAD = "a download: needs a server (tests/test_download_*.py)"
 NO_TRIGGER = "reached by the CLI; no trigger yet: "
+VANISHED_TREE = NO_TRIGGER + "the --tree file removed after the CLI found it (a race)"
 CRAM = NO_TRIGGER + "a CRAM and its reference"
 SECOND_READ = NO_TRIGGER + "a read failure after _count_coverage read the reads (bam-no-index)"
 CUSTOM_TREE = (
@@ -220,8 +222,8 @@ EXEMPT = {
     "core/library.py:check_library": API_ONLY,
     "core/mitoleaf_polys.py:parse_mitoleaf_poly": CUSTOM_TREE,
     "core/names.py:normalise_name": CUSTOM_TREE,
-    "core/phylotree.py:Phylotree.load": API_ONLY,
-    "core/phylotree.py:Phylotree.load_mitoleaf": API_ONLY,
+    "core/phylotree.py:Phylotree.load": VANISHED_TREE,
+    "core/phylotree.py:Phylotree.load_mitoleaf": VANISHED_TREE,
     "core/phylotree.py:Phylotree._parse_haplogroup_element": CUSTOM_TREE,
     "core/phylotree.py:Phylotree._add_defining_mutation": CUSTOM_TREE,
     "core/polys.py:_build": CUSTOM_TREE,
@@ -258,8 +260,10 @@ EXEMPT = {
 }
 
 
-#: Calls that exit with an error
-EXITS = {("sys", "exit"), ("ctx", "fail"), ("ctx", "exit")}
+#: Methods that exit with an error, on any receiver (sys.exit, ctx.fail, ctx.abort)
+EXIT_METHODS = {"exit", "fail", "abort"}
+#: Builtins that exit
+EXIT_BUILTINS = {"exit", "quit"}
 
 
 def _site_lines() -> dict[str, list[tuple[int, int]]]:
@@ -284,13 +288,14 @@ def _walk(node: ast.AST, scope: list[str]) -> Iterator[tuple[list[str], ast.AST]
 
 
 def _is_site(node: ast.AST) -> bool:
-    """Whether ``node`` raises an exception, or calls sys.exit, ctx.fail or ctx.exit."""
+    """Whether ``node`` raises an exception, or calls exit, fail or abort on anything
+    (sys.exit, ctx.fail), or the builtin exit or quit."""
     if isinstance(node, ast.Raise):
         return node.exc is not None
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-        owner = node.func.value
-        if isinstance(owner, ast.Name):
-            return (owner.id, node.func.attr) in EXITS
+        return node.func.attr in EXIT_METHODS
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        return node.func.id in EXIT_BUILTINS
     return False
 
 
@@ -383,3 +388,21 @@ def test_the_guard_sees_a_sys_exit() -> None:
 
 def test_the_guard_sees_a_ctx_fail() -> None:
     assert _is_site(ast.parse("ctx.fail('x')").body[0].value)  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "click.get_current_context().fail('x')",
+        "context.exit(1)",
+        "ctx.abort()",
+        "exit(1)",
+        "quit()",
+    ],
+)
+def test_the_guard_sees_any_exit_call(call: str) -> None:
+    assert _is_site(ast.parse(call).body[0].value)  # type: ignore[attr-defined]
+
+
+def test_the_guard_does_not_count_another_call() -> None:
+    assert not _is_site(ast.parse("ctx.echo('x')").body[0].value)  # type: ignore[attr-defined]
