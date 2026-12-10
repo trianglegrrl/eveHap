@@ -2058,7 +2058,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   helpers under 50 (a6ba003). 92 invocations compared (PYTHONHASHSEED=0, see G13): 91 byte-identical; the
   92nd, `-o` into a missing directory, is the same uncaught FileNotFoundError with other frames. cli.py
   682 lines.
-- [ ] **I9** The py310 upgrades in `evehap/` _(a-py310)_  
+- [x] **I9** The py310 upgrades in `evehap/` _(a-py310)_  
   With ruff's target at py310 (9026eab), `ruff check evehap/` finds 523: UP006 286, UP045 135, UP035 88,
   B905 10, UP033 3, UP007 1 (441 auto-fixable). They are ignored for `evehap/**` in `pyproject.toml`
   until one mechanical pass, when `backoff.py`, `alignments.py` and `library_fit.py` are not under review;
@@ -2069,6 +2069,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Biopython's two block lists; the two read ends; VCF alleles and their fractions, built at
   `len(alleles)`), False for 2 (the spine's consecutive pairs; REF and an allele of another length).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-py310, 2026-12-10):_ with the ignore off, `ruff check evehap/` found 1,472: UP006 851,
+  UP045 414, UP035 198, UP007 5, UP033 4; now 0, and the `evehap/**` ignore is gone. ruff's safe
+  fixes, then F401 for the 206 typing names left unused; by hand, `typing.AbstractSet` as
+  `collections.abc.Set` and the runtime alias `polys.State` as `X | Y`. Nothing in `evehap/` reads
+  annotations at runtime. 62 files: ASTs with annotations, typing imports and the cache decorators
+  stripped are equal to 01688c2's. CLI on the golden FASTA, `synthetic_samples.hsd`, both ERR BAMs,
+  both array fixtures and a 3-sample VCF (rcrs, JSON, `--top-n 5`): 140 calls, 0 differ.
 - [x] **I10** The remaining no-call results are built by mutation _(a-root-fix2; by reading)_  
   `classifier._no_call` extends the warnings of a fresh result, and `Classifier.classify` sets
   `damage_filtered` and `damage_masked_bases` on every result after it is built. The back-off's NA row is
