@@ -81,33 +81,36 @@ def _write_target(value: str) -> Path:
 
 def same_file(first: str, second: str) -> bool:
     """Whether writing ``first`` would write ``second``: one file reached by a symlink, a
-    hard link, or a name in another case where the file system folds case (macOS by
-    default). Files that exist are compared by device and inode; a name not yet created is
-    compared by its resolved directory and its name, case-folded only where that
-    directory's file system folds case (tested, not assumed). Both directories exist, as
-    ``check_output_path`` saw to."""
+    hard link, or another spelling the file system reads as the same name (another case
+    where case folds, another Unicode normal form on APFS). Files that exist are compared
+    by device and inode. Two names not yet created in one directory are asked of the file
+    system itself: the first is created, the second looked for, and the first removed.
+    Both directories exist, as ``check_output_path`` saw to."""
     if os.path.exists(first) and os.path.exists(second):
         return os.path.samefile(first, second)
     one, other = _write_target(first), _write_target(second)
     if one == other:
         return True
-    if not (one.parent.is_dir() and other.parent.is_dir()):
+    if not _same_directory(one.parent, other.parent):
         return False
-    if not os.path.samefile(one.parent, other.parent):
+    if one.exists() or other.exists():  # one exists and the other's name does not reach it
         return False
-    return one.name.casefold() == other.name.casefold() and _folds_case(one.parent)
+    return _aliased(one, other)
 
 
-def _folds_case(directory: Path) -> bool:
-    """Whether ``directory``'s file system finds a file under its name in another case: a
-    temporary file is made there and looked for under the name with its case swapped."""
-    descriptor, probe = tempfile.mkstemp(dir=directory, prefix=".evehap-case-probe-")
-    os.close(descriptor)
+def _same_directory(one: Path, other: Path) -> bool:
+    return one.is_dir() and other.is_dir() and os.path.samefile(one, other)
+
+
+def _aliased(one: Path, other: Path) -> bool:
+    """Whether the file system reads the new name ``other`` as the new name ``one``: ``one``
+    is created, ``other`` looked for, and ``one`` removed."""
+    descriptor = os.open(one, os.O_CREAT | os.O_EXCL | os.O_WRONLY, NEW_FILE_MODE)
     try:
-        swapped = Path(probe).with_name(Path(probe).name.swapcase())
-        return swapped.exists()
+        return other.exists() and os.path.samefile(one, other)
     finally:
-        Path(probe).unlink(missing_ok=True)
+        os.close(descriptor)
+        one.unlink(missing_ok=True)
 
 
 def write_output(path: str, text: str) -> bool:

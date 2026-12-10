@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -252,12 +253,37 @@ def test_an_interrupted_run_writes_the_finished_rows_to_both(
     assert (result.exit_code, tsv_ids, json_ids) == (EXIT_INTERRUPTED, ["s0", "s1"], ["s0", "s1"])
 
 
-@pytest.mark.parametrize("folds", [True, False])
-def test_new_names_in_two_cases_are_one_file_only_where_case_folds(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folds: bool
-) -> None:
-    monkeypatch.setattr(output_path, "_folds_case", lambda directory: folds)
-    assert output_path.same_file(str(tmp_path / "Out.tsv"), str(tmp_path / "out.tsv")) is folds
+#: One name in the two Unicode normal forms: NFC writes é as one code point, NFD as e and an
+#: accent. APFS reads them as one file; ext4 as two
+NFC_NAME, NFD_NAME = unicodedata.normalize("NFC", "café.tsv"), unicodedata.normalize(
+    "NFD", "café.tsv"
+)
+
+
+def _aliases_normal_forms(directory: Path) -> bool:
+    """Whether the file system of ``directory`` finds the NFC name under the NFD one."""
+    probe = directory / NFC_NAME
+    probe.write_text("")
+    try:
+        return (directory / NFD_NAME).exists()
+    finally:
+        probe.unlink()
+
+
+def test_two_new_outputs_named_in_two_normal_forms_are_refused(tmp_path: Path) -> None:
+    if not _aliases_normal_forms(tmp_path):
+        pytest.skip("this file system tells the Unicode normal forms apart")
+    args = ["-o", str(tmp_path / NFC_NAME), "--json-output", str(tmp_path / NFD_NAME)]
+    assert _invoke(*map(str, _hsd(tmp_path)), *args).exit_code == 2
+
+
+def test_comparing_two_new_names_leaves_no_file_behind(tmp_path: Path) -> None:
+    output_path.same_file(str(tmp_path / "a.tsv"), str(tmp_path / "b.json"))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_two_new_names_differing_in_more_than_case_are_two_files(tmp_path: Path) -> None:
+    assert not output_path.same_file(str(tmp_path / "a.tsv"), str(tmp_path / "b.json"))
 
 
 def test_an_o_file_that_is_an_input_is_refused_and_the_input_kept(tmp_path: Path) -> None:
