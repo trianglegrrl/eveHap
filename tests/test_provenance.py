@@ -219,3 +219,10 @@ def test_a_json_tree_without_tree_type_records_mitoleaf(tmp_path: Path) -> None:
     tree = Path(__file__).parent / "fixtures" / "mitoleaf" / "tree-fragment.json"
     (row,) = _json_rows(str(hsd), "--tree", str(tree))
     assert "tree_type=mitoleaf" in row["provenance"]["options"].split(";")
+
+
+def test_the_bundled_reference_through_a_link_is_named_rcrs(tmp_path: Path) -> None:
+    """A path that resolves to the bundled reference is the bundled reference."""
+    link = tmp_path / "rCRS.fasta"
+    link.symlink_to(run.BUNDLED_REFERENCE)
+    assert provenance.reference_name(str(link), run.BUNDLED_REFERENCE) == "rcrs"

@@ -51,6 +51,8 @@ from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 from evehap.output.result import AMBIGUOUS_BASE
+from evehap.reference_fasta import ReferenceRefused, rcrs_name
+from evehap.resources import RCRS_FASTA
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -145,7 +147,8 @@ class FASTAAdapter(InputAdapter):
         """Initialize FASTA adapter.
 
         Args:
-            reference_path: A FASTA that must exist; samples are aligned to the bundled
+            reference_path: A FASTA that must hold the rCRS (``reference_fasta.rcrs_name``;
+                InputError on reading if it does not); samples are aligned to the bundled
                 rCRS, as every input is read against it (TASKS.md I1)
             sequence_index: Which sequence ``extract_profile`` reads from a multi-FASTA
                 (default: 0)
@@ -157,6 +160,7 @@ class FASTAAdapter(InputAdapter):
         self.force_alignment = force_alignment
         self.sample_id = sample_id
         self._aligners: Dict[str, Any] = {}
+        self._reference_checked = False
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a FASTA."""
@@ -457,6 +461,12 @@ class FASTAAdapter(InputAdapter):
             raise FileNotFoundError(f"FASTA file not found: {file_path}")
         if not Path(self.reference_path).exists():
             raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
+        if not self._reference_checked and Path(self.reference_path).resolve() != RCRS_FASTA:
+            try:
+                rcrs_name(self.reference_path)
+            except ReferenceRefused as e:
+                raise InputError(f"reference {self.reference_path}: {e}") from e
+            self._reference_checked = True
 
     def _profile(self, sample_id: str, sample_sequence: str) -> AlleleProfile:
         """The profile of one sample sequence, aligned to the reference if needed.

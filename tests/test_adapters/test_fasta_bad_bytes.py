@@ -17,7 +17,9 @@ from click.testing import CliRunner, Result
 from evehap.adapters.fasta import FASTAAdapter
 from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED
+from evehap.resources import RCRS_FASTA
 from tests.truth.haplotype import haplotype
 
 GENOME = haplotype("rcrs", "J1c2").sequence().encode()
@@ -59,12 +61,21 @@ def test_records_after_a_bad_one_are_still_read(tmp_path: Path) -> None:
     assert "0xc3" in rows[0]["error"]
 
 
-def test_a_reference_with_a_bad_byte_is_not_read(tmp_path: Path) -> None:
-    """Samples are aligned to the bundled rCRS whatever ``reference_path`` names
-    (TASKS.md I1), so its bytes no longer matter."""
+def test_a_reference_that_is_not_the_rcrs_is_refused(tmp_path: Path) -> None:
+    """Samples are aligned to the bundled rCRS (TASKS.md I1), so a ``reference_path``
+    holding another sequence is refused rather than silently not used."""
     path = _write(tmp_path / "ref.fasta", [(b"ref", GENOME[:50] + b"\xff")])
-    adapter = FASTAAdapter(str(path))
-    assert adapter._get_reference() == rcrs_sequence()
+    sample = _write(tmp_path / "s.fasta", [(b"s1", GENOME)])
+    with pytest.raises(InputError, match="ref.fasta"):
+        FASTAAdapter(str(path)).extract_profile(str(sample))
+
+
+def test_a_reference_holding_the_rcrs_is_read_as_the_bundled_one(tmp_path: Path) -> None:
+    path = _write(tmp_path / "ref.fasta", [(b"chrM", rcrs_sequence().encode())])
+    sample = _write(tmp_path / "s.fasta", [(b"s1", GENOME)])
+    profile = FASTAAdapter(str(path)).extract_profile(str(sample))
+    bundled = FASTAAdapter(str(RCRS_FASTA)).extract_profile(str(sample))
+    assert profile.observations == bundled.observations
 
 
 @pytest.mark.parametrize("byte", [b"\x80", b"\xff"], ids=["lowest", "highest"])

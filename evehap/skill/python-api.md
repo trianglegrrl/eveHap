@@ -90,8 +90,9 @@ reached only from Python:
   not an integer or is outside 1-16569 raises `InputError`. A gVCF's reference blocks are
   read without either.
 - `FASTAAdapter(reference_path, sequence_index=0, force_alignment=False, sample_id=None)`.
-  `reference_path` must exist; sequences are aligned to the bundled rCRS, as every input
-  is read against it. `sequence_index` is the sequence `extract_profile` reads.
+  `reference_path` must exist and hold the rCRS (reading raises `InputError` if it
+  does not); sequences are aligned to the bundled rCRS, as every input is read against
+  it. `sequence_index` is the sequence `extract_profile` reads.
   `force_alignment` aligns a 16,569-base sequence too, which is otherwise compared base by
   base when it differs from rCRS at few positions. `sample_id` is `--sample-id`: the one
   sequence `extract_profiles` reads.

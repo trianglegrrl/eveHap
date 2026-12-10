@@ -49,7 +49,7 @@ SITES = {
     "adapters/bam.py:BAMAdapter.extract_profile": 2,
     "adapters/bam.py:BAMAdapter._count_indels": 1,
     "adapters/contigs.py:refuse_rsrs": 1,
-    "adapters/fasta.py:FASTAAdapter._check_paths": 2,
+    "adapters/fasta.py:FASTAAdapter._check_paths": 3,
     "adapters/fasta.py:FASTAAdapter._load_sample_sequence": 1,
     "adapters/fasta.py:FASTAAdapter._fasta_records": 1,
     "adapters/fasta.py:FASTAAdapter.list_sequences": 1,
