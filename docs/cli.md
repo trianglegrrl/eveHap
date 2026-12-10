@@ -1,5 +1,9 @@
 # Command line
 
+Every command and option, with examples. `evehap <command> --help` prints the same options. The
+agent skill gives the short form, one page per command, in
+[evehap/skill/commands/](../evehap/skill/commands/).
+
 ## Examples
 
 ```bash
@@ -100,24 +104,26 @@ Options:
   --help                          Show this message and exit.
 ```
 
-`--json-output FILE` also writes the rows as JSON, from the same run: `-o results.tsv
---json-output results.json` gives the two files that a TSV run and a JSON run give, byte for byte,
-classifying each sample once. The main output keeps its `--output-format` and may be stdout.
-Neither `-o` nor `--json-output` may name an input, nor the two one file (exit 2); `-` is refused
-too, as it would be a file named `-` (leave `-o` out for standard output).
+`--json-output FILE` also writes the rows as JSON, from the same run. `-o results.tsv
+--json-output results.json` gives, byte for byte, the two files that a TSV run and a JSON run
+give, and classifies each sample once. The main output keeps its `--output-format` and may be
+standard output.
 
-`--top-n` sets how many alternatives a JSON row lists (`alternative_haplogroups`): the
-best-scoring nodes other than the call, best first; scores within 1e-9 of each other count as
-tied and are ordered by evidence, path length, then name. TSV and text output list none, so
-`--top-n` without `--output-format json` or `--json-output` exits 2.
+eveHap exits 2 when `-o` or `--json-output` names an input, or when both name one file. It also
+refuses `-`, which would be a file named `-`. For standard output, leave `-o` out.
 
-`--tree-type` chooses the tree: `rcrs` (the default) and `rsrs` are bundled, and `mitoleaf`
-reads the downloaded mitoLeaf tree given with `--tree`. A `.json` `--tree` is read as mitoLeaf when
-`--tree-type` is not given. [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and the
-names it produces.
+`--top-n` sets how many alternatives a JSON row lists in `alternative_haplogroups`. These are
+the best-scoring nodes other than the call, best first. Scores within 1e-9 of each other count as
+tied, and eveHap orders tied nodes by evidence, then path length, then name. TSV and text output
+list no alternatives, so `--top-n` exits 2 without `--output-format json` or `--json-output`.
 
-An error is one line on stderr that names the file. `--debug`, given before the command, also
-prints each error's traceback, for a bug report:
+`--tree-type` chooses the tree. `rcrs`, the default, and `rsrs` are bundled; `mitoleaf` reads
+the downloaded mitoLeaf tree given with `--tree`. Without `--tree-type`, eveHap reads a `.json`
+`--tree` as mitoLeaf. [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and
+the names it produces.
+
+eveHap prints each error as one line on stderr that names the file. For a bug report, give
+`--debug` before the command, and eveHap prints each error's traceback too:
 
 ```bash
 evehap --debug classify sample.bam
@@ -144,22 +150,29 @@ Options:
   --help                          Show this message and exit.
 ```
 
-The rCRS and RSRS reference sequences are bundled (`evehap version` prints where), so `download`
-fetches neither: `--category reference`, `--resource rcrs` and `--resource rsrs` are usage errors
-(exit 2) that name the bundled files.
+The rCRS and RSRS reference sequences are bundled, and `evehap version` prints where. `download`
+fetches neither. `--category reference`, `--resource rcrs` and `--resource rsrs` are usage
+errors: they exit 2 and name the bundled files.
 
 `download` checks each file before it saves it. Every resource comes from a fixed URL, and the
-file must have the sha256 and size eveHap records for it. A reply that is cut short, empty, not in
-the file's format (an HTML error page, say), or not the recorded file is refused and leaves no file;
-the refusal names the resource and both sha256s. A failed resource does not stop the others;
-`download` then names the ones that failed and exits 1. A file already in `--outdir` that is not
-the recorded one is downloaded again.
+file must have the sha256 and size eveHap records for it. `download` refuses a reply that is:
 
-`--check-updates` says whether each file in `--outdir` is the pinned one, and compares the pin with
-what mitoLeaf serves today (forensicgenomics.github.io/mitoLeaf): `the same file`,
-or `a different file (sha256 ...)`, which eveHap does not download until a release pins it. When
-mitoLeaf cannot be reached, answers with an HTTP error or sends a body that is not the file, it says
-it could not check, and why, and exits 1.
+- cut short or empty;
+- not in the file's format, such as an HTML error page;
+- not the recorded file.
+
+A refused reply leaves no file, and the refusal names the resource and both sha256s. A failed
+resource does not stop the others; at the end, `download` names the ones that failed and exits 1.
+It downloads again a file in `--outdir` that is not the recorded one.
+
+`--check-updates` says whether each file in `--outdir` is the pinned one. It also compares the
+pin with what mitoLeaf serves today (forensicgenomics.github.io/mitoLeaf), and answers `the same
+file` or `a different file (sha256 ...)`. eveHap does not download a different file until a
+release pins it. `--check-updates` says it could not check, says why, and exits 1 when mitoLeaf:
+
+- cannot be reached;
+- answers with an HTTP error;
+- sends a body that is not the file.
 
 **Resources**
 
@@ -192,8 +205,8 @@ evehap download --outdir ./evehap_data/ --list
 ## info
 
 Show an input file's format, sample count, coverage, depth and differences from rCRS. Given a
-tree file, it shows the tree's haplogroup and poly counts and its root; `--root rcrs` or
-`--root rsrs` states the root of a PhyloTree XML tree whose root cannot be inferred.
+tree file, `info` shows the tree's haplogroup and poly counts and its root. When eveHap cannot
+infer the root of a PhyloTree XML tree, state it with `--root rcrs` or `--root rsrs`.
 
 ```bash
 evehap info sample.bam
@@ -216,25 +229,27 @@ Options:
   --help                          Show this message and exit.
 ```
 
-`damage` counts C to T changes at the 5' end of reads and, at the 3' end, G to A changes
-(double-stranded library) or C to T changes (single-stranded library). It subtracts the rate
-inside reads, the background of true variants and errors. For each of the first five positions
-from each end it prints the rate, a 95% interval and the counts, then a verdict:
+`damage` counts C to T changes at the 5' end of reads. At the 3' end it counts G to A changes
+for a double-stranded library, or C to T changes for a single-stranded one. It subtracts the rate
+inside reads, which is the background of true variants and errors. For each of the first five
+positions from each end, it prints the rate, a 95% interval and the counts. Then it gives a
+verdict:
 
 - `damage patterns suggest ANCIENT DNA`: the excess at either end is above 3% with 95% confidence.
-- `no terminal damage detected`: it is below 3% at every end with at least 50 bases measured. A UDG-treated ancient library shows none either.
+- `no terminal damage detected`: the excess is below 3% at every end, with at least 50 bases
+  measured. A UDG-treated ancient library shows no terminal damage either.
 - `too few reads, or rates too uncertain, to decide`: otherwise.
 
 It also says which library type the damage fits, from the changes only one type makes, or
-"cannot tell"; this never changes `--library-type`. `--output-format json` gives both library
-models and the `classify` options `damage` suggests. `damage` exits 1 if nothing could be
-measured.
+"cannot tell". This never changes `--library-type`. `--output-format json` gives both library
+models and the `classify` options that `damage` suggests. `damage` exits 1 if it could measure
+nothing.
 
 ## version
 
 Show the version, the package directory, the bundled trees and references with their sizes, the
-source of each bundled data file (the full notices are in `evehap/data/NOTICE`), the
-downloadable resources, and example commands.
+source of each bundled data file, the downloadable resources, and example commands. The full
+notices are in `evehap/data/NOTICE`.
 
 ```
 $ evehap version
