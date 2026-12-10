@@ -30,3 +30,20 @@ def test_scripts_and_validation_name_no_home_directory() -> None:
         if name.startswith(("scripts/", "validation/")) and name.endswith((".py", ".yaml")):
             text = (ROOT / name).read_text(encoding="utf-8")
             assert not any(prefix in text for prefix in HOME_PREFIXES), name
+
+
+def test_pytest_ini_is_the_only_pytest_configuration() -> None:
+    """pytest reads the first configuration it finds and ignores the rest, so a second
+    one would silently disagree with pytest.ini, which CI and AGENTS.md describe (TASKS.md
+    K4)."""
+    others = {
+        "pyproject.toml": "[tool.pytest.ini_options]",
+        "setup.cfg": "[tool:pytest]",
+        "tox.ini": "[pytest]",
+    }
+    found = [
+        name
+        for name, section in others.items()
+        if (ROOT / name).exists() and section in (ROOT / name).read_text(encoding="utf-8")
+    ]
+    assert found == []

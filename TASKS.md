@@ -1932,9 +1932,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   shipped, `evehap version`, rCRS a high H2a2a1 on both trees, a J1c2 FASTA and a synthetic J1c2 BAM high J1c2 on
   the installed reference's sha256, the fixture BAM read, `install-skill` into a temporary HOME. 11 tests, 8 s; with
   the .fai removed from the install 6 fail. `pytest.ini` leaves `tests/installed` out; `test_workflows.py` requires both.
-- [ ] **K4** One pytest configuration _(PD, AI, SR)_  
+- [x] **K4** One pytest configuration _(PD, AI, SR)_  
   `pytest.ini` overrides `[tool.pytest.ini_options]` and they disagree.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-tidy, 2026-12-10):_ pyproject's table was already removed under L11 (a9c5bbc); `pytest.ini` is the
+  one configuration (pytest reports `configfile: pytest.ini` and no "ignoring" line).
+  `tests/test_repository_hygiene.py` now fails if `pyproject.toml`, `setup.cfg` or `tox.ini` carries a pytest
+  section (checked by adding the table back: it failed naming pyproject.toml). Against a2b55d3, `pytest --co`
+  by default (4,557 -> 4,570 of 4,564 -> 4,577, 7 deselected) and with CI's
+  `-m "not integration and not simulation and not slow"` (3,411 -> 3,424, 1,153 deselected) differ only by
+  the 13 tests I13 and K4 add; `pytest --markers` is the same. No command changes.
 - [ ] **K5** Equivalence tests _(PD)_  
   Same sample across formats, CLI against API, TSV against JSON, single against multi-sample, and the
   exit-code table.
