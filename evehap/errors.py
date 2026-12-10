@@ -20,3 +20,9 @@ class InputError(EveHapError, ValueError):
 
 class TreeError(InputError):
     """A tree file cannot be used: the message says what is wrong with it (TASKS.md B10)."""
+
+
+class ReferenceDataError(EveHapError):
+    """The tree, its weights or the reference cannot be loaded: what ``evehap classify``
+    exits 3 for. ``evehap.classify`` raises it with the message the command prints
+    (TASKS.md I1)."""

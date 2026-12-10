@@ -2,41 +2,53 @@
 
 The agent skill's [python-api.md](../evehap/skill/python-api.md) is the short form of this page.
 
-The command line loads the tree, its weights and the reference, then classifies each input. This
-code does the same for one BAM file with the bundled rCRS tree:
+`evehap.classify` classifies every sample of one input file and returns the rows
+`evehap classify FILE -q` writes, as `HaplogroupResult`s: the same calls, scores, warnings,
+`tree` and `provenance`. The command and the function share the steps that check the
+options, load the tree and read the input, so their rows cannot differ. This code
+classifies one BAM file with the bundled rCRS tree:
 
 ```python
-from pathlib import Path
-
-import pysam
-
 import evehap
-from evehap import Classifier, Phylotree
-from evehap.adapters.bam import BAMAdapter
 
-data = Path(evehap.__file__).parent / "data"
-tree_file = data / "phylotree" / "tree-rcrs.xml"
-weights_file = data / "phylotree" / "weights-rcrs.txt"
-reference_file = data / "reference" / "rCRS.fasta"
-
-# Load the tree with its own weights, as the command line does
-phylotree = Phylotree.load(str(tree_file), str(weights_file))
-with pysam.FastaFile(str(reference_file)) as fasta:
-    reference = fasta.fetch(fasta.references[0])
-
-# Read the BAM file into a profile of the bases seen at each position
-profile = BAMAdapter(reference_path=str(reference_file)).extract_profile("sample.bam")
-
-# Classify
-classifier = Classifier(phylotree, reference=reference, weights_path=str(weights_file))
-result = classifier.classify(profile)
-
-print(f"Haplogroup: {result.haplogroup}")
-print(f"Score: {result.confidence:.3f}")  # not a probability
-print(f"Quality: {result.quality}")
+for result in evehap.classify("sample.bam"):
+    print(f"Haplogroup: {result.haplogroup}")
+    print(f"Score: {result.confidence:.3f}")  # not a probability
+    print(f"Quality: {result.quality}")
 ```
 
-For the RSRS tree, use `tree-rsrs.xml` and `weights-rsrs.txt`.
+## `evehap.classify`
+
+```
+evehap.classify(path, *, tree_type=None, input_format="auto", tree=None, root=None,
+                damage_filter=False, library_type=None, method="auto", min_depth=None,
+                min_major_fraction=None, top_n=None, sample_id=None,
+                include_filtered=False, callable_bed=None) -> list[HaplogroupResult]
+```
+
+Each keyword is the `evehap classify` option of its name (`input_format` is `--format`),
+with the same default; [cli.md](cli.md) says what each does. `tree_type=None` is
+`--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. For example,
+`evehap.classify("ancient.bam", tree_type="rsrs", damage_filter=True)` is
+`evehap classify ancient.bam --tree-type rsrs --damage-filter -q`.
+
+- One row per sample, in file order. A sample or file that cannot be read gets a row with
+  `status` `error` and the reason in `error`, as on the command line.
+- Warnings and errors are printed on stderr, as under `-q`; there are no progress lines.
+- It raises `FileNotFoundError` when there is no file at `path`; `ValueError` for a keyword
+  the command line refuses (it exits 2 there), such as `sample_id` with a BAM file; and
+  `evehap.errors.ReferenceDataError`, with the command's message, when the tree, its
+  weights or the reference cannot be loaded (it exits 3 there).
+- `--reference` (deprecated) and the output options have no keyword: the rows are
+  returned, and `evehap.cli.format_output(rows, "tsv")` or `"json"` gives the text the
+  command writes.
+
+## Below `evehap.classify`
+
+The command line loads the tree, its weights and the reference, then reads each input with
+an adapter (`evehap.adapters`) into an `AlleleProfile` and classifies it with a
+`Classifier`. Build these yourself to classify your own profiles; the skill's
+[python-api.md](../evehap/skill/python-api.md) lists every class and keyword.
 
 Weights:
 
@@ -46,7 +58,4 @@ Weights:
 - A mitoLeaf JSON tree has no weights.
 
 Scoring with another tree's weights file, or with a classifier that has no `reference`, gives
-results that differ from `evehap classify`.
-
-The other adapters, `VCFAdapter`, `FASTAAdapter`, `HSDAdapter` and `MicroarrayAdapter`, are in
-`evehap.adapters`.
+results that differ from `evehap classify`. `evehap.classify` takes care of both.

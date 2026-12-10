@@ -1,13 +1,15 @@
 # eveHap Python API
 
-`import evehap` exposes the names below (`evehap.__all__`). The command line is built on
-them: a tree (`Phylotree`), a sample's observations (`AlleleProfile`, made by an input
+`import evehap` exposes the names below (`evehap.__all__`). `evehap.classify(path)` is the
+entry point: the rows `evehap classify PATH -q` writes. The command line is built on the
+rest: a tree (`Phylotree`), a sample's observations (`AlleleProfile`, made by an input
 adapter), and a `Classifier` that turns a profile into a `HaplogroupResult`.
 
 ## Public names
 
 | Name | What it is |
 |------|------------|
+| `classify` | `classify(path, *, tree_type=None, ...)`: every sample of one input file classified as `evehap classify` does; a list of `HaplogroupResult`. |
 | `Phylotree` | A haplogroup tree, loaded from PhyloTree XML or mitoLeaf JSON, with its mutation weights. |
 | `PhyloNode` | One haplogroup of a tree: its name, parent, children and defining mutations. |
 | `Mutation` | One mutation on a tree branch, or one variant reported for a sample. |
@@ -17,11 +19,48 @@ adapter), and a `Classifier` that turns a profile into a `HaplogroupResult`.
 | `HaplogroupResult` | The call for one sample: one row of `evehap classify`. |
 | `__version__` | The package version, a string such as `"1.1.0"`. |
 
+## `classify`
+
+`evehap.classify(path, *, tree_type=None, input_format="auto", tree=None, root=None,
+damage_filter=False, library_type=None, method="auto", min_depth=None,
+min_major_fraction=None, top_n=None, sample_id=None, include_filtered=False,
+callable_bed=None)` returns the rows `evehap classify PATH -q` writes for one input file,
+as `HaplogroupResult`s, `tree` and `provenance` included: the command and the function
+share the steps that check the options, load the tree and read the input. Each keyword is
+the option of its name (`input_format` is `--format`), with its default; `tree_type=None`
+is `--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. A sample or file
+that cannot be read gets a row with `status` `error`. Warnings and errors go to stderr, as
+under `-q`. It raises `FileNotFoundError` for no file at `path`, `ValueError` for a
+keyword the command line refuses (exit 2 there), and `evehap.errors.ReferenceDataError`
+with the command's message when the tree, its weights or the reference cannot be loaded
+(exit 3 there). `evehap.cli.format_output(rows, "tsv")` (or `"json"`, `"text"`) gives the
+text the command writes.
+
+```python
+# runs
+import contextlib
+import io
+
+import evehap
+from evehap.cli import format_output, main
+
+rows = evehap.classify("ERR1341839.chrM.bam", tree_type="rsrs")
+print(rows[0].haplogroup, rows[0].quality, rows[0].warnings)
+
+# The same file through the command line: the same text
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    args = ["classify", "ERR1341839.chrM.bam", "--tree-type", "rsrs", "-q"]
+    main(args, standalone_mode=False)
+assert format_output(rows, "tsv") + "\n" == out.getvalue()
+```
+
 ## The same call as the command line
 
-`evehap classify` loads the tree with its own weights file and passes the reference
-sequence to the classifier; leaving either out gives different results. For the RSRS tree
-use `tree-rsrs.xml` and `weights-rsrs.txt`.
+`evehap.classify` does what follows. To build it yourself: `evehap classify` loads the
+tree with its own weights file and passes the reference sequence to the classifier;
+leaving either out gives different results. For the RSRS tree use `tree-rsrs.xml` and
+`weights-rsrs.txt`.
 
 The input adapters are in `evehap.adapters`: `BAMAdapter`, `VCFAdapter`, `FASTAAdapter`,
 `HSDAdapter`, `MicroarrayAdapter`. `extract_profile(path)` returns the `AlleleProfile` of
@@ -51,8 +90,8 @@ reached only from Python:
   not an integer or is outside 1-16569 raises `InputError`. A gVCF's reference blocks are
   read without either.
 - `FASTAAdapter(reference_path, sequence_index=0, force_alignment=False, sample_id=None)`.
-  Sequences are aligned to the first sequence of `reference_path`, as given: the command
-  line passes the bundled rCRS. `sequence_index` is the sequence `extract_profile` reads.
+  `reference_path` must exist; sequences are aligned to the bundled rCRS, as every input
+  is read against it. `sequence_index` is the sequence `extract_profile` reads.
   `force_alignment` aligns a 16,569-base sequence too, which is otherwise compared base by
   base when it differs from rCRS at few positions. `sample_id` is `--sample-id`: the one
   sequence `extract_profiles` reads.
@@ -77,12 +116,11 @@ import io
 import json
 from pathlib import Path
 
-import pysam
-
 import evehap
 from evehap import Classifier, Phylotree
 from evehap.adapters.bam import BAMAdapter
 from evehap.cli import main
+from evehap.core.roots import rcrs_sequence
 
 data = Path(evehap.__file__).parent / "data"
 tree_file = data / "phylotree" / "tree-rcrs.xml"
@@ -90,8 +128,7 @@ weights_file = data / "phylotree" / "weights-rcrs.txt"
 reference_file = data / "reference" / "rCRS.fasta"
 
 phylotree = Phylotree.load(str(tree_file), str(weights_file))
-with pysam.FastaFile(str(reference_file)) as fasta:
-    reference = fasta.fetch(fasta.references[0])
+reference = rcrs_sequence()  # the bundled rCRS, which every input is read against
 
 profile = BAMAdapter(reference_path=str(reference_file)).extract_profile("ERR1341839.chrM.bam")
 classifier = Classifier(phylotree, reference=reference, weights_path=str(weights_file))

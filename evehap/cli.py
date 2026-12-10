@@ -10,7 +10,18 @@ import warnings
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
+from typing import (
+    Any,
+    Dict,
+    FrozenSet,
+    Iterable,
+    Iterator,
+    List,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 import click
 
@@ -419,51 +430,150 @@ def classify(
 ) -> None:
     """Classify every input (help text: CLASSIFY_HELP)."""
     _warn_if_reference(reference)
-    bam_options, dmg_filter = _read_options(
-        input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
+    source = click.get_current_context().get_parameter_source("tree_type")
+    options = ClassifyOptions(
+        tree_type=None if source == click.core.ParameterSource.DEFAULT else tree_type,
+        input_format=input_format,
+        tree=tree,
+        reference=reference,
+        root=root,
+        damage_filter=damage_filter,
+        library_type=library_type,
+        min_depth=min_depth,
+        min_major_fraction=min_major_fraction,
+        method=method,
+        top_n=top_n,
+        sample_id=sample_id,
+        include_filtered=include_filtered,
+        callable_bed=callable_bed,
     )
-    refuse_sample_id(sample_id, input_files, input_format)
+    checked = check_options(input_files, options)
     _check_outputs_distinct(output, json_output, input_files)
-    callable_positions = check_callable_bed(callable_bed, input_files, input_format)
     if top_n is not None and output_format != "json" and json_output is None:
         raise click.UsageError(
             f"--top-n sets how many alternatives a JSON row lists; {output_format} output "
             "lists none. Add --output-format json or --json-output FILE, or leave --top-n out"
         )
-    tree_type = _tree_type_for(tree, tree_type)
-    _check_root(root, tree, tree_type)
     outputs = Outputs(output, output_format, json_output)
-    options = (
-        ("format", input_format),
+    try:
+        prepared = load_run(options, checked, quiet)
+    except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
+        run = Run([], "the tree", len(input_files))
+        _write_results(run, len(input_files), outputs, quiet)  # exits 130
+    run = classify_inputs(
+        input_files,
+        input_format,
+        prepared.adapter_args,
+        prepared.classifier,
+        prepared.dmg_filter,
+        quiet,
+    )
+    named = prepared.named(run.results)
+    _write_results(run._replace(results=named), len(input_files), outputs, quiet)
+
+
+class ClassifyOptions(NamedTuple):
+    """The options of ``evehap classify`` that decide its rows, with its defaults: the
+    command and ``evehap.classify`` read their options into one, and share the steps
+    below, so that their rows cannot differ (TASKS.md I1). ``tree_type`` None is
+    --tree-type not given: rcrs, or mitoleaf for a .json --tree."""
+
+    tree_type: Optional[str] = None
+    input_format: str = "auto"
+    tree: Optional[str] = None
+    reference: Optional[str] = None
+    root: Optional[str] = None
+    damage_filter: bool = False
+    library_type: Optional[str] = None
+    min_depth: Optional[int] = None
+    min_major_fraction: Optional[float] = None
+    method: str = "auto"
+    top_n: Optional[int] = None
+    sample_id: Optional[str] = None
+    include_filtered: bool = False
+    callable_bed: Optional[str] = None
+
+
+class CheckedOptions(NamedTuple):
+    """What ``check_options`` makes of the options: the tree type the tree is read as,
+    the BAMAdapter keywords given, the read-level damage filter, and the --callable-bed
+    positions."""
+
+    tree_type: str
+    bam_options: Dict[str, Any]
+    dmg_filter: Optional[DamageFilter]
+    callable_positions: Optional[FrozenSet[int]]
+
+
+class PreparedRun(NamedTuple):
+    """A run ready to read its inputs (``load_run``): the classifier, the damage filter,
+    the adapter's arguments (``get_adapter``), the rows' ``tree`` and provenance."""
+
+    classifier: Classifier
+    dmg_filter: Optional[DamageFilter]
+    adapter_args: tuple
+    tree: str
+    provenance: Provenance
+
+    def named(self, rows: Iterable[HaplogroupResult]) -> List[HaplogroupResult]:
+        """``rows`` with the run's tree and provenance."""
+        return [replace(row, tree=self.tree, provenance=self.provenance) for row in rows]
+
+
+def check_options(input_files: Sequence[str], options: ClassifyOptions) -> CheckedOptions:
+    """Refuse what the options cannot do for ``input_files`` (click.UsageError, exit 2),
+    before any tree is loaded; what they come to."""
+    bam_options, dmg_filter = _read_options(
+        input_files,
+        options.input_format,
+        options.damage_filter,
+        options.library_type,
+        options.min_depth,
+        options.min_major_fraction,
+    )
+    refuse_sample_id(options.sample_id, input_files, options.input_format)
+    callable_positions = check_callable_bed(options.callable_bed, input_files, options.input_format)
+    tree_type = _tree_type_for(options.tree, options.tree_type)
+    _check_root(options.root, options.tree, tree_type)
+    return CheckedOptions(tree_type, bam_options, dmg_filter, callable_positions)
+
+
+def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> PreparedRun:
+    """Check the reference, hash the tree and weights, and load the classifier; exit 3 if
+    one cannot be read. Unless ``quiet``, say which tree and reference are used."""
+    tree, tree_type, root = options.tree, checked.tree_type, options.root
+    bam_options, dmg_filter = checked.bam_options, checked.dmg_filter
+    recorded = (
+        ("format", options.input_format),
         ("method", "kulczynski"),  # auto is the same
-        ("damage_filter", damage_filter),
+        ("damage_filter", options.damage_filter),
         ("library_type", dmg_filter.library if dmg_filter is not None else None),
         ("min_depth", bam_options.get("min_depth", DEFAULT_MIN_DEPTH)),
         ("min_major_fraction", bam_options.get("min_major_fraction", MIN_MAJOR_ALLELE_FRACTION)),
-        ("include_filtered", include_filtered),
+        ("include_filtered", options.include_filtered),
         # With --tree the row's tree is a path; the type it was read as, whose weights
         # scored it, is recorded here (TASKS.md E6)
         *((("tree_type", tree_type),) if tree else ()),
         *((("root", root),) if root else ()),
-        *((("callable_bed", callable_bed),) if callable_bed else ()),
+        *((("callable_bed", options.callable_bed),) if options.callable_bed else ()),
     )
-    try:
-        # The reference is checked first, the quickest refusal; then the tree and weights
-        # are hashed before anything is read, so the rows name the files as they were
-        # loaded and a Ctrl-C here loses no finished row (TASKS.md G5)
-        reference_path = _reference_path(reference, tree_type)
-        sequence = _check_reference(reference_path)
-        provenance = _provenance(tree, tree_type, reference, sequence, options)
-        classifier = _load_classifier(
-            tree, tree_type, reference_path, method, quiet, top_n or DEFAULT_TOP_N, root
-        )
-    except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
-        run = Run([], "the tree", len(input_files))
-        _write_results(run, len(input_files), outputs, quiet)  # exits 130
-    adapter_args = (sample_id, include_filtered, bam_options, callable_positions)
-    run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
-    named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
-    _write_results(run._replace(results=named), len(input_files), outputs, quiet)
+    # The reference is checked first, the quickest refusal; then the tree and weights
+    # are hashed before anything is read, so the rows name the files as they were
+    # loaded and a Ctrl-C here loses no finished row (TASKS.md G5)
+    reference_path = _reference_path(options.reference, tree_type)
+    sequence = _check_reference(reference_path)
+    provenance = _provenance(tree, tree_type, options.reference, sequence, recorded)
+    top_n = options.top_n or DEFAULT_TOP_N
+    classifier = _load_classifier(
+        tree, tree_type, reference_path, options.method, quiet, top_n, root
+    )
+    adapter_args = (
+        options.sample_id,
+        options.include_filtered,
+        bam_options,
+        checked.callable_positions,
+    )
+    return PreparedRun(classifier, dmg_filter, adapter_args, tree or tree_type, provenance)
 
 
 def _check_outputs_distinct(
@@ -515,7 +625,7 @@ def _provenance(
 
 
 def _read_options(
-    input_files: tuple,
+    input_files: Sequence[str],
     input_format: str,
     damage_filter: bool,
     library_type: Optional[str],
@@ -619,20 +729,21 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
     return reference_path
 
 
-def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
+def _tree_type_for(tree: Optional[str], tree_type: Optional[str]) -> str:
     """The tree type a --tree file is read as: ``mitoleaf`` for a JSON file when
-    --tree-type was not given, else --tree-type.
+    --tree-type was not given (``tree_type`` None), else --tree-type (rcrs when not
+    given).
 
     Raises:
         click.UsageError: For --tree-type mitoleaf with a file that is not .json, or
             --tree-type rcrs or rsrs with a .json file
     """
     if not tree:
-        return tree_type
+        return tree_type or DEFAULT_TREE_TYPE
     is_json = tree.lower().endswith(".json")
-    source = click.get_current_context().get_parameter_source("tree_type")
-    if is_json and source == click.core.ParameterSource.DEFAULT:
+    if is_json and tree_type is None:
         return MITOLEAF_TREE_TYPE
+    tree_type = tree_type or DEFAULT_TREE_TYPE
     if tree_type == MITOLEAF_TREE_TYPE and not is_json:
         raise click.UsageError(
             "--tree-type mitoleaf reads a mitoLeaf JSON tree (a .json file); "
@@ -929,7 +1040,7 @@ def _write_file(path: str, text: str, quiet: bool) -> None:
         click.echo(f"Results written to: {as_typed_line(path)}", err=True)
 
 
-def _require_reads(option: str, input_files: tuple, input_format: str) -> None:
+def _require_reads(option: str, input_files: Sequence[str], input_format: str) -> None:
     """Refuse an option that only reads can honour for any input without them.
 
     --damage-filter drops deaminated bases at read ends (TASKS.md A7); --min-depth and

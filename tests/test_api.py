@@ -1,0 +1,97 @@
+"""``evehap.classify``: the one public entry point gives the rows ``evehap classify`` writes
+(TASKS.md I1).
+
+The command and the function share the steps that check the options, load the tree and
+read the input, so a row of one is a row of the other. These tests hold them to it on
+fixtures of three formats and two trees, and hold the function's keywords to the
+command's options and defaults.
+"""
+
+from __future__ import annotations
+
+import inspect
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+import evehap
+from evehap.cli import classify as classify_command
+from evehap.cli import format_output, main
+from evehap.errors import ReferenceDataError
+
+FIXTURES = Path(__file__).parent / "fixtures"
+#: (input, tree type): a BAM, a multi-sample HSD and a 23andMe export
+INPUTS = [
+    ("ERR1341839.chrM.bam", "rcrs"),
+    ("synthetic_samples.hsd", "rsrs"),
+    ("arrays/yoruba_23andme.txt", "rcrs17"),
+]
+#: The keyword whose default differs from the option's: None is "not given", which is
+#: the option's default (rcrs), or mitoleaf for a .json tree, as the command reads it
+NOT_GIVEN = {"tree_type": "rcrs"}
+
+
+def _cli_output(args: list[str]) -> str:
+    result = CliRunner().invoke(main, ["classify", *args, "-q"])
+    assert result.exit_code == 0, result.output
+    return result.stdout
+
+
+def _option_defaults() -> dict[str, object]:
+    """Each option's value when it is not given, as click reads the command line."""
+    args = [str(FIXTURES / "ERR1341839.chrM.bam")]
+    return classify_command.make_context("classify", args, resilient_parsing=True).params
+
+
+def test_classify_is_public() -> None:
+    assert "classify" in evehap.__all__
+
+
+@pytest.mark.parametrize(("name", "tree_type"), INPUTS)
+@pytest.mark.parametrize("fmt", ["json", "tsv"])
+def test_the_function_writes_the_rows_the_command_writes(
+    name: str, tree_type: str, fmt: str
+) -> None:
+    path = str(FIXTURES / name)
+    rows = evehap.classify(path, tree_type=tree_type)
+    expected = _cli_output([path, "--tree-type", tree_type, "--output-format", fmt])
+    assert format_output(rows, fmt) + "\n" == expected
+
+
+def test_the_damage_filter_gives_the_command_s_rows() -> None:
+    path = str(FIXTURES / "ERR1341819.chrM.bam")
+    rows = evehap.classify(path, damage_filter=True, min_depth=2)
+    expected = _cli_output([path, "--damage-filter", "--min-depth", "2", "--output-format", "json"])
+    assert format_output(rows, "json") + "\n" == expected
+
+
+KEYWORDS = [
+    p for p in inspect.signature(evehap.classify).parameters.values() if p.kind == p.KEYWORD_ONLY
+]
+
+
+@pytest.mark.parametrize("keyword", KEYWORDS, ids=lambda p: p.name)
+def test_every_keyword_is_an_option_with_its_default(keyword: inspect.Parameter) -> None:
+    default = NOT_GIVEN.get(keyword.name, keyword.default)
+    assert _option_defaults()[keyword.name] == default
+
+
+def test_a_missing_input_raises_file_not_found(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="absent.bam"):
+        evehap.classify(tmp_path / "absent.bam")
+
+
+def test_an_unknown_tree_type_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="tree_type"):
+        evehap.classify(FIXTURES / "ERR1341839.chrM.bam", tree_type="build18")
+
+
+def test_an_option_the_command_refuses_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="--sample-id"):
+        evehap.classify(FIXTURES / "ERR1341839.chrM.bam", sample_id="x")
+
+
+def test_a_tree_that_cannot_be_found_raises_reference_data_error(tmp_path: Path) -> None:
+    with pytest.raises(ReferenceDataError, match="Tree file not found"):
+        evehap.classify(FIXTURES / "ERR1341839.chrM.bam", tree=str(tmp_path / "absent.xml"))
