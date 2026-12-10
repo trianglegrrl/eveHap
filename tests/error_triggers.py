@@ -1113,8 +1113,7 @@ ARRAY_TRIGGERS = [
         "genome.txt",
         None,
         "no mtDNA rows",
-        None,
-        "names the chromosomes looked for, but no next step",
+        "check the export includes the MT rows (some exports leave them out)",
     ),
     Trigger(
         "array-not-export",
@@ -1123,7 +1122,7 @@ ARRAY_TRIGGERS = [
         "genome.txt",
         None,
         "not a 23andMe or AncestryDNA export",
-        "--format",
+        "give the file's own format with --format, or leave --format out",
     ),
 ]
 

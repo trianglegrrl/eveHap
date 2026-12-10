@@ -92,8 +92,9 @@ def test_a_file_given_as_microarray_that_is_not_one_says_what_was_expected(
     result = _run(str(path), "--format", "microarray")
     expected = (
         f"  Error: {path}: not a 23andMe or AncestryDNA export: no header names either, "
-        "and the first row is not rsid, chromosome, position and genotype; download the raw "
-        "data again, or give the file's own --format"
+        "and the first row is not rsid, chromosome, position and genotype; give the file's "
+        "own format with --format, or leave --format out; if it is an export, download the "
+        "raw data again"
     )
     assert expected in result.stderr.splitlines()
 
