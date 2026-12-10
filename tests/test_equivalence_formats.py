@@ -19,7 +19,7 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
-from tests.truth.bam_writer import write_bam
+from tests.truth.bam_writer import _starts, _trim, alignment_columns, write_bam
 from tests.truth.haplotype import all_haplotypes, haplotype
 from tests.truth.sample_files import (
     MIXED_ALT_READS,
@@ -36,8 +36,11 @@ SEED = 20261210
 TREES = ("rcrs", "rsrs")
 #: Tree nodes drawn per tree
 COUNT = 6
-#: Reads over each position of a BAM: above the 10 under which a position is low depth
-BAM_DEPTH = 20
+#: Reads over each position of a BAM: above the 10 under which a position is low depth,
+#: but at the two ends of the linear rCRS, where the tiled reads thin out (``_tiled``)
+BAM_DEPTH, READ_LENGTH = 20, 100
+#: Reads under which a position is low depth (docs/outputs.md, ``low_depth_positions``)
+LOW_DEPTH = 10
 #: A heteroplasmy at 16189 (T/C); a BAM carries none (a mixture is ``write_mixed_bam``'s)
 HET = Sample("het", haplotype("rcrs", "H1"), mixed=((16189, "Y"),))
 
@@ -57,7 +60,7 @@ ALLOWED: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "low_depth_positions": (
             "docs/outputs.md",
-            "empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`)",
+            "| `low_depth_positions` | Observed positions read by fewer than 10 reads;",
         ),
         "minor_verdict": (
             "docs/method.md",
@@ -81,7 +84,7 @@ ALLOWED: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "low_depth_positions": (
             "docs/outputs.md",
-            "empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`)",
+            "| `low_depth_positions` | Observed positions read by fewer than 10 reads;",
         ),
         "minor_verdict": (
             "docs/method.md",
@@ -128,7 +131,9 @@ def _rows(tree_type: str, directory: Path) -> dict[str, dict[str, dict]]:
         "vcf_ad": write_samples_vcf_with_depths(directory / "s_ad.vcf", with_het),
         "vcf": write_samples_vcf(directory / "s.vcf", with_het),
     }
-    bams = [write_bam(directory / f"{s.sample_id}.bam", s.hap, BAM_DEPTH) for s in samples]
+    bams = [
+        write_bam(directory / f"{s.sample_id}.bam", s.hap, BAM_DEPTH, READ_LENGTH) for s in samples
+    ]
     rows = _run([*paths.values(), *bams], tree_type)
     by_format = {fmt: [r for r in rows if r["input"] == str(path)] for fmt, path in paths.items()}
     by_format["bam"] = [r for r in rows if r["input"] in {str(b) for b in bams}]
@@ -293,3 +298,38 @@ def _words(text: str) -> str:
 )
 def test_each_allowed_difference_is_in_its_doc(doc: str, words: str) -> None:
     assert _words(words) in _words((ROOT / doc).read_text(encoding="utf-8"))
+
+
+def _tiled(sample: Sample) -> dict[int, int]:
+    """The reads over each observed position of ``sample``'s BAM, counted from how
+    ``write_bam`` tiles them (a read every READ_LENGTH // BAM_DEPTH columns), not by eveHap:
+    rCRS position 3107 is an ``N``, so not observed."""
+    columns = alignment_columns(sample.hap)
+    reads: dict[int, int] = {}
+    for start in _starts(len(columns), READ_LENGTH, BAM_DEPTH):
+        for position, base in _trim(columns[start : start + READ_LENGTH]):
+            if position is not None and base != "N":
+                reads[position] = reads.get(position, 0) + 1
+    return reads
+
+
+def _low_depth(sample: Sample) -> int:
+    return sum(1 for reads in _tiled(sample).values() if reads < LOW_DEPTH)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_low_depth_positions_are_counted_as_the_reads_were_written(rows, tree_type: str) -> None:
+    """FASTA has no read depth, so no count; every VCF record has READ_DEPTH reads, so
+    none is low; a BAM's are the positions at its two ends that fewer than LOW_DEPTH tiled
+    reads cover."""
+    by_format, samples = rows(tree_type), _samples(tree_type)
+    got = {
+        fmt: [by_format[fmt][s.sample_id]["low_depth_positions"] for s in samples]
+        for fmt in ("fasta", "vcf_ad", "bam")
+    }
+    assert got == {
+        "fasta": [None] * COUNT,
+        "vcf_ad": [0] * COUNT,
+        "bam": [_low_depth(s) for s in samples],
+    }
