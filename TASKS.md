@@ -193,7 +193,7 @@ Made by the owner on 2026-12-09, after 1.1.0 was tagged:
 
 - **1.2.0 is gated on every open task but H2 (the likelihood posterior):** trust (M3, M4, M5),
   features (H1, H3, H7), cleanup (E4-E7, F2, I1-I5, I9, I13, K4-K6), agents and errors (M7, M8,
-  M9), and G15 (found in M5's review).
+  M9), and G15 (found in M5's review). D7 (a short README) was added on 2026-12-10.
 - **M4's golden set bundles a small subset of the public 1000 Genomes mt FASTA** (about 100-200
   records, with source URL and checksum) in the repository, so CI runs it offline. This is an exception
   to the rule that no person's genotypes are committed, for open, consented 1000 Genomes data only.
@@ -1172,6 +1172,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   From the C4 tables: what to expect at depth 1-3 and below 90% breadth.
   _Progress (docs21, 2026-12-07):_ 12ce2a2, 9045248: simulation accuracy and every call-changing threshold documented; the real-data section waits for C3.
   _Progress (docs26, 2026-12-08):_ 1c5897b: "Real data" gives every C3 result file as one row (n, share, Wilson interval), as agreement not accuracy, with the rsrs VCF comparison left out and why, the 7 of 2534 VCF/FASTA differences, the AADR double- vs single-stranded gap, and rerun.sh; simulation figures checked against table.txt (1x wrong 0.26%, 2% error 0.89% corrected) with 1-3x and below-90% guidance; Thresholds lists every numeric constant or names it in tests/test_readme_thresholds.py as not a threshold. tests/test_readme_accuracy.py checks each figure against its file. array24's constants are not in yet.
+
+- [ ] **D7** A short README, with the reference in `docs/` _(owner, 2026-12-10)_  
+  The README is 13,560 words; popmix's is about 1,400, Haplogrep 3's 231, bwa's 1,356. Model it on popmix's
+  README: what eveHap does, install, a quick look with real output, how much to trust it (one table,
+  linked to the full figures and DEVIATIONS.md), the agent skill, citation, licence. Say that eveHap,
+  yallHap and popmix are one suite of pipeline- and CLI-first tools, with links. Move the rest to
+  `docs/` (options, inputs, outputs, accuracy, thresholds, method, Python API) and point each README
+  test at the file its section moved to. Then a readability pass, one file per commit
+  (writing-clearly-and-concisely). PyPI shows the README, so its links are full GitHub URLs.
+  _Decided (owner, 2026-12-10):_ part of the 1.2.0 gate. yallHap and popmix get the same treatment in
+  their own repositories.
 
 ## E. Reference data
 - [x] **E1** Ship the upstream notices and record provenance _(SR; reviewer-verified)_  
