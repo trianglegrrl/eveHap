@@ -15,7 +15,6 @@ MAX_FUNCTION_LINES = 50
 
 # module: reason
 LONG_FILES: dict[str, str] = {
-    "core/backoff.py": "I4: to split",
 }
 
 # module:function: reason
