@@ -40,9 +40,10 @@ conda install -c bioconda evehap   # once the 1.1.0 package is built there
 ```
 
 eveHap needs Python 3.11 or later. On x86-64, pip also installs parasail, which judges a FASTA
-record's strand faster. On musl Linux such as Alpine, pip builds parasail from source, and needs
-a C compiler and autotools. pip has no parasail wheel for other machines, so eveHap runs without
-it there, and Biopython gives the same result. Bioconda has parasail for every machine.
+record's strand faster. parasail 1.3.4 has wheels for x86-64 Linux with glibc, Intel macOS and
+Windows. On musl Linux such as Alpine, it has none, so pip builds it from source and needs a C
+compiler and autotools. On other machines pip does not install it, and Biopython gives the same
+result. Bioconda has parasail for every machine.
 
 ## A quick look
 
