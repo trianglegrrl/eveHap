@@ -1,5 +1,7 @@
 # Python API
 
+The agent skill's [python-api.md](../evehap/skill/python-api.md) is the short form of this page.
+
 The command line loads the tree, its weights and the reference, then classifies each input. This
 code does the same for one BAM file with the bundled rCRS tree:
 
@@ -34,10 +36,17 @@ print(f"Score: {result.confidence:.3f}")  # not a probability
 print(f"Quality: {result.quality}")
 ```
 
-For the RSRS tree use `tree-rsrs.xml` and `weights-rsrs.txt`. A bundled tree loaded without a
-weights file gets its own. Any other XML tree is unweighted unless you pass its weights file, and
-says so with an `UnweightedTreeWarning` (`evehap classify --tree` uses the weights of the
-`--tree-type`); a mitoLeaf JSON tree has no weights. Scoring with another tree's weights file, or
-a classifier without `reference`, gives results that differ from `evehap classify`. The other
-adapters (`VCFAdapter`, `FASTAAdapter`, `HSDAdapter`, `MicroarrayAdapter`) are in
+For the RSRS tree, use `tree-rsrs.xml` and `weights-rsrs.txt`.
+
+Weights:
+
+- A bundled tree loaded without a weights file gets its own.
+- Any other XML tree is unweighted unless you pass its weights file, and says so with an
+  `UnweightedTreeWarning`. `evehap classify --tree` uses the weights of the `--tree-type`.
+- A mitoLeaf JSON tree has no weights.
+
+Scoring with another tree's weights file, or with a classifier that has no `reference`, gives
+results that differ from `evehap classify`.
+
+The other adapters, `VCFAdapter`, `FASTAAdapter`, `HSDAdapter` and `MicroarrayAdapter`, are in
 `evehap.adapters`.
