@@ -1,5 +1,5 @@
-"""The README's Python example runs and gives the call ``evehap classify`` gives
-(TASKS.md D3)."""
+"""The Python example (docs/python-api.md, the README's until TASKS.md D7) runs and gives
+the call ``evehap classify`` gives (TASKS.md D3)."""
 
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ PYTHON_BLOCK = re.compile(r"```python\n(.*?)```", re.S)
 
 
 def _example() -> str:
-    blocks = PYTHON_BLOCK.findall((ROOT / "README.md").read_text())
-    assert len(blocks) == 1, "the README has one Python example"
+    blocks = PYTHON_BLOCK.findall((ROOT / "docs" / "python-api.md").read_text())
+    assert len(blocks) == 1, "docs/python-api.md has one Python example"
     return blocks[0]
 
 
@@ -37,7 +37,7 @@ def test_the_readme_python_example_matches_the_cli(
     bam = FIXTURES / name
     code = _example()
     assert '"sample.bam"' in code
-    exec(compile(code.replace('"sample.bam"', repr(str(bam))), "README.md", "exec"), {})
+    exec(compile(code.replace('"sample.bam"', repr(str(bam))), "python-api.md", "exec"), {})
     haplogroup, score, quality = _cli_call(bam)
     expected = f"Haplogroup: {haplogroup}\nScore: {score}\nQuality: {quality}\n"
     assert capsys.readouterr().out == expected

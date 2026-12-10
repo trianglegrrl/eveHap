@@ -73,7 +73,6 @@ class Mutation:
         ancestral: Ancestral allele, ``N`` when unknown
         derived: State reached: a base, ``-`` for a deletion, the inserted bases
             for an insertion
-        weight: Phylogenetic weight (rarer mutations = higher weight)
         is_backmutation: True if written with a trailing ``!``
         kind: One of SUBSTITUTION, DELETION, INSERTION or an unscored kind
         insertion_index: Index of the first inserted base (insertions only)
@@ -84,7 +83,6 @@ class Mutation:
     position: int
     ancestral: str
     derived: str
-    weight: float = 1.0
     is_backmutation: bool = False
     kind: str = SUBSTITUTION
     insertion_index: Optional[int] = None

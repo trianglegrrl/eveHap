@@ -140,24 +140,6 @@ def test_low_quality_inserted_bases_leave_the_insertion_unknown(tmp_path: Path):
     assert profile.inserted_bases(309) is None
 
 
-def _anchor_without_repeat() -> int:
-    """An anchor where an inserted A stays put: neither neighbour is an A."""
-    ref = rcrs_sequence()
-    return next(a for a in range(3000, 4000) if ref[a - 1] != "A" and ref[a] != "A")
-
-
-def test_read_end_filter_drops_an_insertion_near_a_read_end(tmp_path: Path):
-    anchor = _anchor_without_repeat()
-    hap = _hap(insertions=[(anchor, "A")])
-    # Each read ends eight bases after the anchor (anchored five bases past the region
-    # anchor - 1 .. anchor + 2): the inserted A is 8 bases from its end
-    path = _write(tmp_path / "i.bam", [(hap, anchor - 91, 101)] * 6)
-    assert BAMAdapter().extract_profile(path).insertions == {anchor: "A"}
-    filtered = BAMAdapter(filter_read_ends=True, read_end_length=9).extract_profile(path)
-    assert filtered.insertions == {}
-    assert filtered.inserted_bases(anchor) is None
-
-
 def _manual(path: Path, reads: Sequence[tuple[int, list[tuple[int, int]], str]]) -> str:
     """Reads given as (0-based start, CIGAR tuples, bases)."""
     with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:

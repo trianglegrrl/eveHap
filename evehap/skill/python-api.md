@@ -33,19 +33,23 @@ Each adapter's keywords, with their defaults; those the command line does not se
 reached only from Python:
 
 - `BAMAdapter(reference_path=None, min_base_quality=20, min_mapping_quality=20,
-  min_depth=1, filter_read_ends=False, read_end_length=3, min_major_fraction=0.9)`.
+  min_depth=1, min_major_fraction=0.9)`.
   `reference_path` is the FASTA a CRAM is decoded with, which must hold the CRAM's contig
   by name (by default, and on the command line, the bundled rCRS under the CRAM's contig
   name). Reference bases are always the bundled rCRS's. Bases and reads below `min_base_quality` and `min_mapping_quality` are not counted
   (the command line keeps Q20). `min_depth` and `min_major_fraction` are `--min-depth` and
-  `--min-major-fraction`. `filter_read_ends` drops every base within `read_end_length` of
-  either read end, whatever the base, and the indels there; `--damage-filter` drops only the
-  bases damage could have changed, and a site's minority bases that are a damage-type
-  change from its majority.
-- `VCFAdapter(reference_path, sample_id=None, mt_contig="MT", include_filtered=False)`.
+  `--min-major-fraction`. `--damage-filter` drops the bases damage could have changed, and a
+  site's minority bases that are a damage-type change from its majority.
+- `VCFAdapter(reference_path, sample_id=None, mt_contig="MT", include_filtered=False,
+  callable_bed=None, callable_positions=None)`.
   `reference_path` must exist. `mt_contig` is the contig tried first; the other mtDNA
   names (`chrM`, `chrMT`, ...) follow. `sample_id` and `include_filtered` are `--sample-id`
-  and `--include-filtered`.
+  and `--include-filtered`. `callable_bed` is `--callable-bed`, a BED path; a bad BED raises
+  `InputError` here. `callable_positions`, a frozenset of 1-based positions (as
+  `evehap.adapters.vcf_coverage.read_callable_bed` returns), is used in place of the path,
+  so one BED is read once for many files; giving both, an empty set, or a position that is
+  not an integer or is outside 1-16569 raises `InputError`. A gVCF's reference blocks are
+  read without either.
 - `FASTAAdapter(reference_path, sequence_index=0, force_alignment=False, sample_id=None)`.
   Sequences are aligned to the first sequence of `reference_path`, as given: the command
   line passes the bundled rCRS. `sequence_index` is the sequence `extract_profile` reads.
@@ -112,7 +116,7 @@ assert result.warnings == row["warnings"]
 Load with `Phylotree.load(tree_path, weights_path=None, root_sequence=None)`; a tree
 without weights warns `UnweightedTreeWarning` (a mitoLeaf JSON tree is unweighted by
 design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutations`
-(position to mutations), `hotspots`, `polarity`, `unresolved_back_mutations`.
+(position to mutations), `polarity`, `unresolved_back_mutations`.
 
 - `load(tree_path, weights_path=None, root_sequence=None)`: classmethod; reads XML or
   JSON by extension.
@@ -127,7 +131,6 @@ design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutation
 - `sequence_mutations(node)`: the same, with insertions placed as a sequence spells them.
 - `get_defining_positions()`: every position some haplogroup is defined at.
 - `get_mutations_at(position)`: the tree's mutations at a position.
-- `is_hotspot(position)`: whether the position is a known hotspot.
 - `poly_counts()`: a `Counter` of defining mutations by kind (`Mutation.label`).
 - `unscored_poly_count()`: defining mutations never scored (ambiguity codes and the like).
 
@@ -141,7 +144,6 @@ A dataclass.
 - `defining_mutations`: the `Mutation`s on its own branch.
 - `get_path_from_root()`: the nodes from the root down to this one.
 - `get_all_expected_mutations()`: the mutations expected for it, cumulative from the root.
-- `distance_to(other)`: branches between it and another node.
 
 ### `Mutation`
 
@@ -149,7 +151,6 @@ A dataclass.
 
 - `position`: rCRS position.
 - `ancestral`, `derived`: the states before and after.
-- `weight`: the scoring weight (1.0 without a weights file).
 - `is_backmutation`: True for a back mutation (`!` in PhyloTree).
 - `kind`: `substitution`, `insertion`, `deletion` or an unscored kind.
 - `insertion_index`: for an insertion, which inserted base (`.1`, `.2`, ...).
@@ -201,8 +202,9 @@ reference, as for a VCF), `observations` (position to `AlleleObservation`),
 - `is_derived(position, derived_allele)`: whether the position carries that allele; None
   if not observed.
 - `coverage_fraction()`: share of the 16,569 positions covered.
+- `covered_count()`: how many positions `coverage_fraction()` counts.
 - `reported_coverage()`: `coverage_fraction()`, or None when coverage is not measured
-  (every VCF).
+  (a plain VCF without `callable_bed`).
 - `has_data()`: whether any position is observed or assumed to be the reference.
 - `mean_depth()`: mean read depth over covered positions, None without depth.
 - `get_variants()`: `(position, ref, alt)` for each difference from the reference.
@@ -236,8 +238,8 @@ output (see [classify](commands/classify.md)), under these names:
 - `coverage_fraction`: share of positions covered, None if not measured.
 - `mean_depth`: mean read depth, None without depth.
 - `warnings`: the warning codes.
-- `damage_filtered`, `damage_masked_bases`, `damage_stats`: whether the damage filter ran,
-  the bases it ignored, and damage statistics when measured.
+- `damage_filtered`, `damage_masked_bases`: whether the damage filter ran and the bases it
+  ignored.
 - `backed_off_from`, `best_haplogroups`, `backed_off_to`: where a back-off started, the
   haplogroups tied for the best score, and the root when the back-off reached it (`NA`).
 - `status`, `error`: `ok` or `error`, and why.

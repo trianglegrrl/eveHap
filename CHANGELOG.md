@@ -18,8 +18,13 @@ All notable changes to eveHap are written here. The format follows
   every existing one; the text format adds a `Second haplotype:` line. In the truth simulation
   `second_haplotype` (a minor haplogroup that is neither the call nor an ancestor of it and
   carries most minor alleles) marks 343 of 800 samples with 15% of reads from a sister
-  haplogroup, 770 of 800 with 15% from a distant lineage, and none of 8,000 unmixed ones (README, "Mixed sites
+  haplogroup, 770 of 800 with 15% from a distant lineage, and none of 8,000 unmixed ones (docs/method.md, "Mixed sites
   and a second haplotype"). It is computed after the call, from a copy of the sample.
+- `classify --json-output FILE` writes the rows as JSON too, from the same run (TASKS.md H7):
+  `-o results.tsv --json-output results.json` gives, byte for byte, the files a TSV run and a JSON
+  run give, classifying each sample once. The main output keeps its `--output-format` and may be
+  stdout; `--top-n` is accepted with it. A `--json-output` that is the `-o` file or an input is
+  refused (exit 2). Interrupted, both files get the rows finished. No call changes.
 - A withdrawn-data guard (TASKS.md M8). AADR v66.p1 withdrew the 161 present-day genomes of
   Jacobs et al. 2019 that v62.0 and v66.0 held. `validation/aadr_withdrawn_v66p1.json` lists them
   as SHA-256 hashes only; `tests/test_withdrawn_data.py` fails if any tracked file or path names
@@ -39,9 +44,39 @@ All notable changes to eveHap are written here. The format follows
   `tests/fixtures/golden/`, are classified on both trees and compared with Haplogrep 3.3.2's calls.
   Exact agreement must stay at or above 110 (rcrs) and 70 (rsrs) of 129, and every disagreement
   must be one listed, with its `DEVIATIONS.md` entry. The set is weighted towards disagreements.
+- VCF coverage from gVCF reference blocks and a callable-regions BED (TASKS.md H1). A gVCF's
+  reference blocks (ALT `<NON_REF>`, `<*>` or none, with INFO `END`, and a reference genotype)
+  and its records are the positions it observes; any other position is unobserved, not the
+  reference, and the coverage is measured (TSV, JSON, text and `evehap info`). A block whose
+  `GQ` or least depth (FORMAT `MIN_DP`, else `DP`; INFO `MIN_DP` for a one-sample bcftools
+  gVCF) is 0 observes nothing, and so does such a reference call on any record of a gVCF; a
+  filtered block is skipped unless `--include-filtered`. `classify --callable-bed FILE` does the
+  same for any VCF: only the BED's mtDNA positions are observed, and calls outside them are not
+  scored; a sample with no called record in the BED is `NA` with `NO_CALLED_RECORDS`. A plain
+  VCF without a BED is read as before. `DEVIATIONS.md` D15.
+
+### Results change
+
+- A gVCF's call can change: positions outside its blocks and records were read as the
+  reference, and its coverage was not measured (so never scaled the score or warned
+  `LOW_COVERAGE`). A plain VCF's calls do not change: the 1000 Genomes phase 3 VCF (2,534
+  people, both trees) and the truth simulation's VCF cells give the same rows as before.
 
 ### Changed
 
+- A short README, about 1,150 words where it was 13,560 (TASKS.md D7). It says what eveHap does,
+  how to install it, shows two real runs on the test fixtures and one table of how far to trust
+  the calls, and names yallHap and popmix as the suite's other tools. The reference moved to
+  `docs/`: `cli.md` (every command and option), `inputs.md`, `outputs.md` (every field and
+  warning code), `method.md` (scoring and back-off, reference sequences, trees, damage
+  filtering), `accuracy.md`, `thresholds.md` and `python-api.md`, each with a readability pass
+  that keeps every fact. One was wrong: parasail installs only on x86-64, and pip builds it from
+  source only on musl Linux, where 1.3.4 has no wheel; other machines run without it. A test
+  checks every link and anchor. The pipeline section was a copy of `pipelines/README.md`, and testing and
+  layout are in `AGENTS.md`. The package's Documentation link points at `docs/`. No call changes.
+- The Nextflow and Snakemake pipelines classify each sample once: with `--json` / `json: true`
+  the TSV run also writes the JSON result (`--json-output`), where a second run of evehap wrote it.
+  Snakemake's `classify_json` rule is gone; `classify` makes both files.
 - VCF: a genotype of two base alleles with no allele depths or allele fractions eveHap can read
   (a bare `0/1`, `1/2`, or an AF from an unknown caller) is reported as a mixed site: counted in
   `mixed_sites`, with the `HETEROPLASMY` warning, as an ambiguity code in FASTA or HSD is counted
@@ -49,8 +84,37 @@ All notable changes to eveHap are written here. The format follows
   and the same positions are unobserved, so no call, score or quality changes. A genotype with a
   missing allele (`./1`) or a non-base allele stays unobserved and unreported (TASKS.md M5).
 
+### Removed
+
+- Dead and stubbed Python API (TASKS.md I2), none of it reached by the command line:
+  `evehap.adapters.FASTQAdapter` (it raised `NotImplementedError`) and its module
+  `evehap.adapters.fastq`; `evehap.output.QCReport` and its module `evehap.output.report`;
+  `Mutation.weight` (set from the weights file but never read: scoring reads the file itself);
+  `HaplogroupResult.damage_stats` (never set); `DamageFilter(min_damage_rate=)` (not used);
+  `Phylotree.hotspots` and `Phylotree.is_hotspot` (never filled; `hotspot_polys` is the list
+  used); `BAMAdapter(filter_read_ends=, read_end_length=)`, which dropped every base and indel
+  near a read end (`--damage-filter` drops only those damage could have changed). Code passing
+  any of these must drop it. No call changes.
+
 ### Fixed
 
+- `classify -o` naming one of the inputs replaced it with the results. It is refused now, exit 2,
+  as `--json-output` is: by its own name, a symlink, a hard link, or another spelling the file
+  system reads as the same file (another case where case folds, another Unicode normal form on
+  macOS). Two new output files the file system would make one are refused alike.
+- `classify -o -` wrote a file named `-`; it is refused now, exit 2, as is `--json-output -`, each
+  with how to reach standard output. `-o /dev/stdout` piped, or a file that can be
+  written but not read, was refused as "not readable"; it is written now.
+- Nodes whose scores differ by less than 1e-9, the tolerance the back-off treats as a tie, are
+  ordered by evaluated evidence, path length, then name, not by a last-digit float difference.
+  That order chose the best-scoring node, `backed_off_from` and the order of `best_haplogroups`,
+  and it orders JSON `alternative_haplogroups`; each node keeps its own score (TASKS.md G15). No
+  call moved: the truth simulation (80,000 calls) and the 1000 Genomes phase 3 FASTA (2,534
+  samples, both trees: 5,068 rows) were compared with the base on every field but provenance.
+  The simulation has 0 rows that differ; in the FASTA, 15 rows differ, all in the order of
+  `alternative_haplogroups` among near-tied nodes (and so, in 5 of them, which of nodes tied at
+  the fourth place is listed). No call, score, quality, `backed_off_from` or `best_haplogroups`
+  changed.
 - JSON `alternative_haplogroups` scores no longer differ in the last digit with the order the
   input lists a sample's sites: an HSD line's polymorphisms in another order, or the same sample
   as FASTA, VCF and HSD, gave scores such as 0.9698981850376273 and ...274. The sample's weight

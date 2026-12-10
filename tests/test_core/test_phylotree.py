@@ -6,6 +6,7 @@ import pytest
 
 from evehap.core.phylotree import Mutation, PhyloNode, Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.weights import load_mutation_weights
 
 
 class TestMutation:
@@ -17,19 +18,16 @@ class TestMutation:
             position=73,
             ancestral="A",
             derived="G",
-            weight=1.5,
             is_backmutation=False,
         )
         assert mut.position == 73
         assert mut.ancestral == "A"
         assert mut.derived == "G"
-        assert mut.weight == 1.5
         assert mut.is_backmutation is False
 
     def test_default_values(self) -> None:
         """Test default values."""
         mut = Mutation(position=73, ancestral="A", derived="G")
-        assert mut.weight == 1.0
         assert mut.is_backmutation is False
 
     def test_repr(self) -> None:
@@ -122,7 +120,6 @@ class TestPhylotree:
         assert tree.root is None
         assert len(tree.nodes) == 0
         assert len(tree.mutations) == 0
-        assert len(tree.hotspots) == 0
 
     def test_get_haplogroup_exists(self) -> None:
         """Test getting an existing haplogroup."""
@@ -167,23 +164,6 @@ class TestPhylotree:
         mutations = tree.get_mutations_at(73)
         assert mutations == []
 
-    def test_is_hotspot_true(self) -> None:
-        """Test is_hotspot returns True for hotspot."""
-        tree = Phylotree()
-        tree.hotspots = {310, 315, 16519}
-
-        assert tree.is_hotspot(310) is True
-        assert tree.is_hotspot(315) is True
-        assert tree.is_hotspot(16519) is True
-
-    def test_is_hotspot_false(self) -> None:
-        """Test is_hotspot returns False for non-hotspot."""
-        tree = Phylotree()
-        tree.hotspots = {310, 315, 16519}
-
-        assert tree.is_hotspot(73) is False
-        assert tree.is_hotspot(263) is False
-
 
 class TestPhylotreeLoad:
     """Tests for Phylotree.load() functionality."""
@@ -217,7 +197,8 @@ class TestPhylotreeLoad:
 
         tree = Phylotree.load(str(tree_path), str(weights_path))
 
-        # Each mutation weighs what weights.txt says, not the unweighted 1.0
-        weights = {str(mut): mut.weight for muts in tree.mutations.values() for mut in muts}
+        # The tree is scored with weights.txt: each mutation weighs what it says
+        assert tree.weights_path == str(weights_path)
+        weights = load_mutation_weights(tree.weights_path)
         assert weights["16311C"] == 1.7
         assert weights["16189C"] == 2.5

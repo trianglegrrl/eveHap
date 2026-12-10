@@ -1,7 +1,4 @@
-"""Result data structures for eveHap.
-
-Stub module - to be implemented.
-"""
+"""Result data structures for eveHap."""
 
 import math
 import re
@@ -13,7 +10,6 @@ from evehap.core.unprintable import is_unprintable
 from evehap.output.provenance import PROVENANCE_COLUMNS, Provenance
 
 if TYPE_CHECKING:
-    from evehap.core.damage import DamageStats
     from evehap.core.minor_haplotype import MixedSite
     from evehap.core.phylotree import Mutation
 
@@ -47,8 +43,10 @@ QC_WARNINGS = {
     ),
     "NO_DATA": "No mtDNA position observed - no haplogroup called",
     "NO_CALLED_RECORDS": (
-        "The VCF has no called mtDNA record - no haplogroup called. A sample identical to "
-        "rCRS produces the same file; supply an all-sites VCF or gVCF to call it"
+        "The VCF has no called mtDNA record (with --callable-bed, none in the BED) - no "
+        "haplogroup called. A sample identical to rCRS produces the same file; supply an "
+        "all-sites VCF or gVCF to call it (a callable-regions BED does not: it says where "
+        "calls can be trusted, not that the sample was sequenced)"
     ),
     "NO_MATCH": "No haplogroup in the tree matched the observed positions - no haplogroup called",
     "OUT_OF_RANGE_RECORDS": "VCF records outside rCRS positions 1-16569 were skipped",
@@ -255,7 +253,6 @@ class HaplogroupResult:
         warnings: QC warnings
         damage_filtered: True if the read-level damage filter ran (BAM input)
         damage_masked_bases: Read bases the damage filter ignored; None if it did not run
-        damage_stats: Damage statistics if available
         backed_off_from: When the call backed off (warning BACKED_OFF), where the back-off
             started: the common ancestor of the haplogroups tied for the best score (the
             best-scoring haplogroup itself if there is no tie) when the call is above it,
@@ -317,7 +314,6 @@ class HaplogroupResult:
 
     damage_filtered: bool = False
     damage_masked_bases: Optional[int] = None
-    damage_stats: Optional["DamageStats"] = None
     backed_off_from: Optional[str] = None
     best_haplogroups: List[str] = field(default_factory=list)
     backed_off_to: Optional[str] = None

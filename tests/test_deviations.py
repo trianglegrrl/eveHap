@@ -90,7 +90,9 @@ def test_a_missing_test_is_caught() -> None:
 
 
 def test_the_readme_links_it() -> None:
-    assert "(DEVIATIONS.md)" in (ROOT / "README.md").read_text(encoding="utf-8")
+    """PyPI renders the README, so the link is the full GitHub URL."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "(https://github.com/trianglegrrl/eveHap/blob/main/DEVIATIONS.md)" in readme
 
 
 def test_lines_are_at_most_100_characters() -> None:

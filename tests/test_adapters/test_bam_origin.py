@@ -15,6 +15,7 @@ import pysam
 import pytest
 
 from evehap.adapters.bam import BAMAdapter
+from evehap.core.damage import DamageFilter
 from evehap.core.indels import right_align_deletion, right_align_insertion
 from tests.test_adapters.test_bam_indels import _manual
 from tests.truth.bam_writer import _header
@@ -36,11 +37,13 @@ def _past_end_reads() -> list[tuple[int, list[tuple[int, int]], str]]:
     return [(START, [(0, len(bases))], bases)] * READS
 
 
-@pytest.mark.parametrize("options", [{}, {"filter_read_ends": True}], ids=["pileup", "per read"])
+@pytest.mark.parametrize(
+    "options", [{}, {"damage_filter": DamageFilter()}], ids=["pileup", "per read"]
+)
 def test_a_read_running_past_16569_shows_positions_from_1(tmp_path: Path, options: dict) -> None:
     """Its bases past the contig's end were dropped, so 10C was not seen."""
     path = _manual(tmp_path / "past.bam", _past_end_reads())
-    profile = BAMAdapter(**options).extract_profile(path)
+    profile = BAMAdapter().extract_profile(path, **options)
     assert profile.get_allele(VARIANT) == "C"
 
 
@@ -108,7 +111,8 @@ def test_reads_aligned_to_a_rotated_reference_are_refused(tmp_path: Path, shift:
 
 # --- indels in the part of a read aligned past 16569 ---
 
-PATHS = [{}, {"filter_read_ends": True}]
+#: The pileup, and the per-read count (``_count_reads``) that ``--damage-filter`` reads with
+PATHS = [{}, {"damage_filter": DamageFilter()}]
 PATH_IDS = ["pileup", "per read"]
 
 
@@ -123,7 +127,7 @@ def test_a_deletion_past_16569_is_read_at_its_position_from_1(
     """Positions 21-22 deleted in reads running past the end: it raised IndexError."""
     bases = R[START:] + R[:20] + R[22:60]
     reads = [(START, [(0, 70), (2, 2), (0, 38)], bases)] * READS
-    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "d.bam", reads))
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "d.bam", reads), **options)
     first, last = right_align_deletion(21, 22, R)
     assert _deleted(profile) == list(range(first, last + 1))
 
@@ -135,7 +139,7 @@ def test_an_insertion_past_16569_is_read_at_its_anchor_from_1(
     """T inserted after 20 in reads running past the end: it raised IndexError."""
     bases = R[START:] + R[:20] + "T" + R[20:60]
     reads = [(START, [(0, 70), (1, 1), (0, 40)], bases)] * READS
-    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "i.bam", reads))
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "i.bam", reads), **options)
     anchor, inserted = right_align_insertion(20, "T", R)
     assert profile.insertions == {anchor: inserted}
 
@@ -146,7 +150,7 @@ def test_a_deletion_across_the_origin_in_one_read_is_called(tmp_path: Path, opti
     were left unobserved, no indel region lying across the contig's end (TASKS.md H9)."""
     bases = R[START : LAST - 1] + R[1:60]
     reads = [(START, [(0, 49), (2, 2), (0, 59)], bases)] * READS
-    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "x.bam", reads))
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "x.bam", reads), **options)
     assert _deleted(profile) == [1, LAST]
 
 
@@ -156,7 +160,7 @@ def test_a_deletion_across_the_origin_in_one_read_leaves_the_rest_read(
 ) -> None:
     bases = R[START : LAST - 1] + R[1:60]
     reads = [(START, [(0, 49), (2, 2), (0, 59)], bases)] * READS
-    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "x.bam", reads))
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "x.bam", reads), **options)
     assert set(range(10, 50)) <= profile.covered_positions
 
 
@@ -182,7 +186,7 @@ def _filtered_reads(path: Path, reason: str) -> str:
 @pytest.mark.parametrize("reason", ["mapping quality", "base quality", "duplicate"])
 @pytest.mark.parametrize("options", PATHS, ids=PATH_IDS)
 def test_the_read_filters_drop_bases_past_16569(tmp_path: Path, options: dict, reason: str) -> None:
-    profile = BAMAdapter(**options).extract_profile(_filtered_reads(tmp_path / "f.bam", reason))
+    profile = BAMAdapter().extract_profile(_filtered_reads(tmp_path / "f.bam", reason), **options)
     assert VARIANT not in profile.covered_positions
 
 
@@ -209,7 +213,7 @@ def test_an_insertion_between_16569_and_1_is_called(
     reached past the end, so the insertion was unknown (TASKS.md H9)."""
     bases = R[START:] + base + R[:60]
     reads = [(START, [(0, 50), (1, 1), (0, 60)], bases)] * READS
-    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "e.bam", reads))
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "e.bam", reads), **options)
     assert profile.insertions == dict([right_align_insertion(LAST, base, R)])
 
 
@@ -231,7 +235,7 @@ def test_a_deletion_at_the_origin_s_edge_is_called(
     spanned it and the deleted positions came out unobserved (TASKS.md H9)."""
     bases, cigar, deleted = EDGE_DELETIONS[written]
     reads = [(START, cigar, bases)] * READS
-    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "e.bam", reads))
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "e.bam", reads), **options)
     first, last = right_align_deletion(*deleted, R)
     assert _deleted(profile) == sorted((p - 1) % LAST + 1 for p in range(first, last + 1))
 
@@ -273,12 +277,11 @@ def test_reads_starting_at_1_cannot_tell_an_insertion_there_in_an_indel_region(
 ) -> None:
     """With 3 deleted, anchors 1-4 lie in its region, where the contig's start counted as
     a read end: reads clipped at 1 read them as no insertion, while outside a region
-    they are unknown. The deletion is still read (but by the read-end filter, two bases
-    from the reads' start)."""
+    they are unknown. The deletion is still read."""
     reads = [(0, [(0, 2), (2, 1), (0, 57)], R[:2] + R[3:60])] * 20
-    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "d3.bam", reads))
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "d3.bam", reads), **options)
     assert [profile.inserted_bases(a) for a in (1, 2, 3, 4)] == [None] * 4
-    assert _deleted(profile) == ([] if options else [3])
+    assert _deleted(profile) == [3]
 
 
 # --- a region across the origin and one just after 1 (review of H9) ---
@@ -397,6 +400,6 @@ def test_an_insertion_reads_from_1_show_away_from_the_origin_is_called(
     it. Making every anchor 1-4 in such a region unknown lost it."""
     molecule = R[:4] + "T" + R[4:80]
     reads = [(0, [(0, 4), (1, 1), (0, 76)], molecule)] * 30
-    profile = BAMAdapter(**options).extract_profile(_manual(tmp_path / "t.bam", reads))
+    profile = BAMAdapter().extract_profile(_manual(tmp_path / "t.bam", reads), **options)
     assert profile.insertions == {4: "T"}
     assert [profile.inserted_bases(a) for a in (1, 2, 3)] == [None] * 3

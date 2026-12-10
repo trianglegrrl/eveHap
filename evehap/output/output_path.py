@@ -20,6 +20,13 @@ from evehap.output.result import as_typed_line
 PERMISSION_BITS = 0o7777
 #: What a new file gets before the umask, as ``open(path, "w")`` gives it
 NEW_FILE_MODE = 0o666
+#: What many tools read as standard output; here it would be a file named "-"
+STDOUT_DASH = "-"
+#: How to reach standard output instead, by option given "-"
+DASH_HINTS = {
+    "--output": "to write the rows to standard output, leave -o out",
+    "--json-output": "for JSON on standard output, use --output-format json without -o",
+}
 #: Ends the name of the temporary file written beside the target
 TEMPORARY_SUFFIX = ".tmp"
 
@@ -29,10 +36,16 @@ def check_output_path(
 ) -> Optional[str]:
     """Refuse an output path in a directory that does not exist or is not writable, or
     an existing file that is not writable (``click.Path(dir_okay=False)`` refuses one that
-    is a directory), all checked where the path leads after symlinks. Runs before the
-    command does any work."""
+    is a directory), all checked where the path leads after symlinks, and ``-``, which
+    would be a file of that name, not stdout. Runs before the command does any work.
+    Whether the file can be read is not asked (``click.Path(readable=False)``), so
+    ``/dev/stdout`` and a write-only file are written."""
     if value is None:
         return None
+    if value == STDOUT_DASH:
+        option = f"--{param.name.replace('_', '-')}" if param.name else "the option"
+        hint = DASH_HINTS.get(option, DASH_HINTS["--output"])
+        raise click.BadParameter(f"{option} - would be a file named -; {hint}")
     path = _write_target(value)
     parent = path.parent
     if not parent.is_dir():
@@ -68,6 +81,59 @@ def _write_target(value: str) -> Path:
     if path.is_symlink():
         raise click.BadParameter(loop)
     return path
+
+
+def same_file(first: str, second: str) -> bool:
+    """Whether writing ``first`` would write ``second``: one file reached by a symlink, a
+    hard link, or another spelling the file system reads as the same name (another case
+    where case folds, another Unicode normal form on APFS). Files that exist are compared
+    by device and inode. Two names not yet created in one directory are asked of the file
+    system itself: the first is created, the second looked for, and the first removed.
+    Both directories exist, as ``check_output_path`` saw to."""
+    if os.path.exists(first) and os.path.exists(second):
+        try:
+            return os.path.samefile(first, second)
+        except OSError:  # removed or replaced since it was seen: compared by name below
+            pass
+    one, other = _write_target(first), _write_target(second)
+    if one == other:
+        return True
+    if not _same_directory(one.parent, other.parent):
+        return False
+    if one.exists() or other.exists():  # one exists and the other's name does not reach it
+        return False
+    return _aliased(one, other)
+
+
+def _same_directory(one: Path, other: Path) -> bool:
+    try:
+        return one.is_dir() and other.is_dir() and os.path.samefile(one, other)
+    except OSError:  # removed since it was seen
+        return False
+
+
+def _aliased(one: Path, other: Path) -> bool:
+    """Whether the file system reads the new name ``other`` as the new name ``one``: ``one``
+    is created, ``other`` looked for, and ``one`` removed.
+
+    Raises:
+        click.BadParameter: If ``one`` cannot be created (the message names the directory)
+    """
+    try:
+        descriptor = os.open(one, os.O_CREAT | os.O_EXCL | os.O_WRONLY, NEW_FILE_MODE)
+    except OSError as e:
+        reason = e.strerror or str(e) or type(e).__name__
+        raise click.BadParameter(
+            f"cannot tell whether {as_typed_line(one.name)} and {as_typed_line(other.name)} "
+            f"are one file in {as_typed_line(str(one.parent))}: {reason}"
+        ) from e
+    try:
+        return other.exists() and os.path.samefile(one, other)
+    except OSError:  # other removed since it was seen
+        return False
+    finally:
+        os.close(descriptor)
+        one.unlink(missing_ok=True)
 
 
 def write_output(path: str, text: str) -> bool:

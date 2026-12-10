@@ -84,7 +84,11 @@ def test_the_summary_says_which_column_is_missing(tmp_path: Path) -> None:
     assert "illegal field" not in run.stderr
 
 
-README_FILES = (ROOT / "README.md", ROOT / "pipelines" / "README.md")
+README_FILES = (
+    ROOT / "README.md",
+    *sorted((ROOT / "docs").glob("*.md")),
+    ROOT / "pipelines" / "README.md",
+)
 CONFIG = ROOT / "pipelines" / "snakemake" / "config.yaml"
 MITOLEAF_FIXTURE = Path(__file__).parent / "fixtures" / "mitoleaf" / "tree-fragment.json"
 BUNDLED_RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
@@ -189,7 +193,7 @@ def test_the_pipelines_pass_the_options_they_build() -> None:
         assert f"def {name} = {definition}" in process, name
         assert f"${{{name}}}" in command, name
     snakefile = SNAKEFILE.read_text()
-    rule = snakefile[snakefile.index("rule classify:") : snakefile.index("rule classify_json:")]
+    rule = snakefile[snakefile.index("rule classify:") : snakefile.index("rule damage:")]
     assert "opts = get_evehap_opts()" in rule
     assert "evehap classify {params.opts}" in rule
 

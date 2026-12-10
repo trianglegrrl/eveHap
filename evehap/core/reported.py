@@ -28,6 +28,7 @@ from evehap.core.backoff import (
     Placement,
     State,
     Weak,
+    best_score,
     branch_evidence,
     branch_of,
     branch_outcomes,
@@ -46,12 +47,14 @@ from evehap.output.result import (
 
 #: Score thresholds of the quality label. The score is not a probability and these are not
 #: calibrated (a calibrated posterior is TASKS.md H2): they are fixed, documented cut-offs
-#: on the printed score, so that quality never says more or less than the score (G1)
+#: on the printed score, so that quality never says more or less than the score (G1).
+#: Chosen with the first classifier (9eb8e99), not tuned
 HIGH_QUALITY_SCORE = 0.9
 MEDIUM_QUALITY_SCORE = 0.7
 QUALITY_ORDER = ("low", "medium", "high")
 
-#: (lowest coverage fraction, confidence factor), highest first (unchanged; see G1)
+#: (lowest coverage fraction, confidence factor), highest first. Chosen with the BAM
+#: filters (795a6b0), not tuned; kept as they were by G1. See TASKS.md G1, I5
 COVERAGE_FACTORS = ((0.50, 1.0), (0.25, 0.7), (0.10, 0.5), (0.0, 0.3))
 
 #: Highest quality of a backed-off call. Chosen on simulated sets (25 sets x 400
@@ -232,7 +235,7 @@ def placed_result(
     called = node.haplogroup
     # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
     backed_off = called not in placement.tied
-    score = backed_off_score(own, scores[0][1]) if backed_off else node_score
+    score = backed_off_score(own, best_score(scores)) if backed_off else node_score
     partly_shown = _partly_shown_root(placement)
     capped = backed_off or partly_shown or hotspots_only
     confidence, label = _confidence_and_label(score, profile, capped)
@@ -341,7 +344,7 @@ def _described_mutations(
         missing=[m for m, matched in matches if matched is False],
         # Variants at unexpected positions, or with another allele than expected
         extra=[
-            Mutation(position=pos, ancestral=ref, derived=alt, weight=1.0)
+            Mutation(position=pos, ancestral=ref, derived=alt)
             for pos, ref, alt in profile.get_variants()
             if expected_positions.get(pos) != alt
         ],

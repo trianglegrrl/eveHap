@@ -7,6 +7,7 @@
 
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
+from evehap.core.backoff import tie_groups
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import split_insertion_key
 from evehap.core.profile import AlleleProfile
@@ -32,8 +33,10 @@ class KulczynskiScorer:
     typically have common mutations with low weights.
     """
 
-    # Default weight for mutations not in the weights file
-    DEFAULT_WEIGHT = 5.0  # Middle of the 1-10 range
+    # Weight of a mutation the weights file does not list: inside the 1-10 range of
+    # Haplogrep's weights files (weights-rcrs.txt, weights-rsrs.txt). Chosen with the first
+    # classifier (9eb8e99), not tuned. See TASKS.md I5
+    DEFAULT_WEIGHT = 5.0
 
     def __init__(
         self,
@@ -403,18 +406,25 @@ class KulczynskiScorer:
         # Pre-compute sample info ONCE (major optimization)
         sample_info = self.precompute_sample_info(profile)
 
-        # (-score, -evaluated states, path length, name): equal scores go to the node
-        # with more evaluated evidence, then to the ancestor (TASKS.md A22)
-        keyed: List[Tuple[float, int, int, str]] = []
+        # (score, evaluated states, path length, name) for every node that scores
+        scored: List[Tuple[float, int, int, str]] = []
         for hg_name, node in self.phylotree.nodes.items():
             if hg_name == "root":
                 continue
             score, evaluated = self.score_with_evidence(profile, node, sample_info=sample_info)
             if score > 0:
-                keyed.append((-score, -evaluated, _path_length(node), hg_name))
+                scored.append((score, evaluated, _path_length(node), hg_name))
 
-        keyed.sort()
-        return [(hg, -neg_score) for neg_score, _, _, hg in keyed[:top_n]]
+        # Scores tied within the back-off's tolerance (one tie group) go to the node with
+        # more evaluated evidence, then to the ancestor, then by name, not to float noise
+        # (TASKS.md A22, G15); each keeps its own score
+        scored.sort(key=lambda entry: -entry[0])
+        groups = tie_groups([entry[0] for entry in scored])
+        ranked = sorted(
+            zip(groups, scored, strict=True),
+            key=lambda item: (item[0], -item[1][1], item[1][2], item[1][3]),
+        )
+        return [(hg, score) for _, (score, _, _, hg) in ranked[:top_n]]
 
 
 def _path_length(node: PhyloNode) -> int:

@@ -1,6 +1,6 @@
-"""The README's Thresholds section lists every threshold eveHap keeps as a constant, with
-its value (TASKS.md D6). Each numeric module-level or class constant is either a
-threshold, with the text the README gives it, or named below as not one, with the
+"""docs/thresholds.md (the README's Thresholds section until TASKS.md D7) lists every
+threshold eveHap keeps as a constant, with its value (TASKS.md D6). Each numeric
+module-level or class constant is either a threshold, with the text the page gives it, or named below as not one, with the
 reason; a new constant fails until it is put in one or the other. Values written inline
 and function defaults are not seen."""
 
@@ -16,16 +16,15 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).parents[1]
-README = (ROOT / "README.md").read_text()
-SECTION = README[README.index("## Thresholds\n") : README.index("\n## Reference sequences")]
+SECTION = (ROOT / "docs" / "thresholds.md").read_text()
 
-#: Numbers the README writes in words
+#: Numbers the page writes in words
 WORDS = {1: "one", 2: "two", 3: "three"}
 SUPERSCRIPTS = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 #: Threshold constant -> (its value, the text the Thresholds section gives it). The text
 #: is a format string filled with the value (or a function of it), so that changing the
-#: value here without changing the README fails; a text without a field states the value
+#: value here without changing docs/thresholds.md fails; a text without a field states the value
 #: in words, or only refers to it
 THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.alignments.MIN_BASE_QUALITY": (20, "| Q{} |"),
@@ -81,6 +80,10 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta_placement.INDEL_SLACK": (50, "within {} bases"),
     "adapters.fasta_placement.MIN_CHECKED_BASES": (50, "| {} bases, 0.5 per base |"),
     "adapters.fasta_placement.MIN_LOCAL_SCORE": (0.5, "| 50 bases, {} per base |"),
+    "adapters.fasta_placement.LOCAL_MATCH_SCORE": (1, "| local match {}, mismatch"),
+    "adapters.fasta_placement.LOCAL_MISMATCH_SCORE": (-1, "local match 1, mismatch {}, gap"),
+    "adapters.fasta_placement.LOCAL_OPEN_GAP_SCORE": (-4, "mismatch -1, gap {}, extension"),
+    "adapters.fasta_placement.LOCAL_EXTEND_GAP_SCORE": (-1, "gap -4, extension {} |"),
     "adapters.fasta_placement.MAX_JUDGED_BASES": (2000, "| {:,} bases; 2 and 3 genomes |"),
     "adapters.fasta_placement.MAX_JUDGED_LENGTH": (33_138, "2 genomes ({:,})"),
     "adapters.fasta_placement.MAX_UNANCHORED_LENGTH": (49_707, "3 genomes ({:,})"),
@@ -139,7 +142,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
 NOT_THRESHOLDS = {
     "adapters.microarray.NAMES_SHOWN": "printing",
     "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
-    # How numbers are printed (README: Output Formats)
+    # How numbers are printed (docs/outputs.md)
     "output.result.CONFIDENCE_DECIMALS": "printing",
     "core.reported.DEFAULT_TOP_N": "how many alternatives JSON output lists (--top-n)",
     "output.result.COVERAGE_DECIMALS": "printing",
@@ -250,7 +253,7 @@ def _numeric_constants() -> list[str]:
 
 def test_every_numeric_constant_is_a_threshold_or_named_as_not_one() -> None:
     unsorted = set(_numeric_constants()) - set(THRESHOLDS) - set(NOT_THRESHOLDS)
-    assert not unsorted, f"say in the README's Thresholds or NOT_THRESHOLDS: {sorted(unsorted)}"
+    assert not unsorted, f"say in docs/thresholds.md or NOT_THRESHOLDS: {sorted(unsorted)}"
 
 
 def test_no_listed_constant_is_gone() -> None:
@@ -262,4 +265,4 @@ def test_the_thresholds_section_gives_the_value_the_program_uses(name: str) -> N
     value, template = THRESHOLDS[name]
     assert _value(name) == value
     text = template(value) if callable(template) else template.format(value)
-    assert text in SECTION, f"{name} = {value}: no {text!r} in the README's Thresholds"
+    assert text in SECTION, f"{name} = {value}: no {text!r} in docs/thresholds.md"

@@ -1,0 +1,294 @@
+# Method
+
+How eveHap scores haplogroups and decides the call, the reference sequences it reads against, the
+trees it uses, how it filters ancient DNA damage, and how it reads mixed sites as a second
+haplotype. [DEVIATIONS.md](../DEVIATIONS.md) lists
+every place where a call can differ from Haplogrep 3's by design.
+
+## Scoring and back-off
+
+eveHap scores each haplogroup by the Kulczynski measure, as Haplogrep 3 does. The score is the
+mean of two weighted shares:
+
+- the share of the haplogroup's expected mutations that the sample shows;
+- the share of the sample's mutations that the haplogroup expects.
+
+The tree's weights file weights each mutation, and rare mutations weigh more. A mitoLeaf tree has
+no weights file, so there every mutation weighs the same.
+
+The best-scoring haplogroup is not always the call. These rules decide what eveHap reports:
+
+- **Own sites.** eveHap reports a haplogroup only when it observed a defining site of the
+  haplogroup's own branch. The call backs off to the deepest ancestor the data support when the
+  best-scoring haplogroup's own sites were not observed, or when several branches tie. The row
+  then carries the warning `BACKED_OFF`, and the JSON names the haplogroup the back-off started
+  from in `backed_off_from`.
+- **Two sites at low depth.** In BAM or CRAM input, a haplogroup whose parent's own sites were all
+  unobserved needs two observed sites of its own. Otherwise, at low depth, one wrong base on one
+  read would be enough.
+- **Conflicting ancestors.** eveHap reports no haplogroup below an ancestor whose own observed
+  sites are all against it, when one of those sites changes on fewer than 10 branches of the
+  tree. The call backs off above that ancestor.
+- **Too little data.** With fewer than 20 informative tree positions observed, the row is `NA`
+  with `TOO_FEW_SITES`. With no supported ancestor, it is `NA` with `NO_SUPPORTED_NODE`.
+- **Hotspots.** A call whose own branch is supported only at hotspots is at most "medium". A
+  hotspot is a site the tree changes on 20 or more branches, such as 16311C, 16189C, or H1's
+  3010A on the rCRS tree. One wrong base at such a site moves the call to a twig that scores
+  near 1.
+
+`--method traversal` was removed in 1.0.0: it returned wrong haplogroups on error-free data.
+
+### The root
+
+The root is mt-MRCA on the rCRS tree and mtMRCA on the RSRS tree. eveHap reports it only when each
+branch just below it, L0 and L1'2'3'4'5'6, has two sites observed in the root's state and none in
+its own. Only the sites that the branch's descendants keep count. 182, 146, 11914, 263 and 12720
+do not count, because many descendants carry them back in the root's state.
+
+- A back-off that reaches an unconfirmed root gives `NA` with `NO_SUPPORTED_NODE`, and the JSON
+  names the root in `backed_off_to`.
+- A root shown at only some of those kept sites is at most "medium", with the warning
+  `ROOT_PARTLY_SHOWN`.
+- A confirmed root that differs from the sample at more than 33 sites per whole genome shown is
+  `NA` with `ROOT_TOO_DISTANT`: the sample is an outgroup-like sequence.
+
+33 is the most that any branch of either tree changes (31 on the rCRS tree, 33 on the RSRS tree).
+The limit scales with the share of the genome shown, to the nearest whole site: 33 for a full
+sequence, 17 for one with half its positions called.
+
+Unfiltered damage can push a true root sample over that limit. So a BAM or CRAM sample refused as
+too distant also carries `DAMAGE_SUSPECTED` when both hold:
+
+- the run did not use `--damage-filter`;
+- at least 80% of its differences from the root are C>T or G>A, the changes ancient-DNA damage
+  makes.
+
+Rerun such a sample with `--damage-filter`.
+
+## Reference sequences
+
+eveHap reads every input against rCRS, the Revised Cambridge Reference Sequence (GenBank
+NC_012920.1). Positions and bases are rCRS's, whichever tree you use. Most BAM, VCF and FASTA
+files are aligned to rCRS, and eveHap bundles it as `rCRS.fasta`.
+
+RSRS, the Reconstructed Sapiens Reference Sequence, is the ancestral sequence at the root of the
+`rsrs` tree. With `--tree-type rsrs` you give the same rCRS-aligned files; nothing needs
+converting. RSRS is bundled too, as `RSRS.fasta`, for your own use; `evehap version` prints its
+path. It comes from genepi/phylotree-rsrs-17 (Behar et al. 2012). eveHap does not read it, as it
+reads samples against rCRS. `evehap download` fetches neither sequence, as both are bundled.
+
+### Circular genome and CircularMapper
+
+The genome is circular: position 1 follows 16569. A BAM or CRAM may be aligned to either:
+
+- rCRS, a 16,569-bp contig;
+- CircularMapper's elongated rCRS, as it is before CircularMapper's RealignSAMFile step. That is
+  rCRS with its first N bases appended, 16,569 + N bp, with N from 10 to 16,568.
+
+eveHap decodes a CRAM on the elongated rCRS with the bundled rCRS and its first N bases. It reads
+bases aligned past 16569 as positions 1 onwards, each once. It refuses a contig of any other
+length, and one whose `M5` is not that of rCRS or of the elongated rCRS.
+
+Details:
+
+- 16569 and 1 are both G, so `1d` is `16569d`. eveHap reads an insertion or deletion that may be
+  written on either side of the origin from the reads aligned past 16569 only. Reads clipped at
+  either end of the contig cannot tell it. So an insertion there, after 16569 or 1 to 4, is left
+  unknown. A deletion there is read as rCRS, as the clipped reads show a G at both 16569 and 1.
+- A read wholly in the repeated first N bases has two equal hits, and the aligner gives it mapping
+  quality 0. eveHap reads it when bwa's tags show that its only other hit is its own copy: `XA`,
+  or `XT:A:R` with `X0:i:2`. eveHap understands only bwa's tags. With minimap2 or another aligner
+  on the elongated rCRS, positions 1 to N stay unread.
+
+### `--reference`
+
+`--reference`, on `classify` and `info`, is deprecated and will be removed in 2.0. It changes
+nothing, and a run that gives it prints a warning, under `-q` too. Until then it takes a FASTA
+that holds the rCRS, in upper or lower case, in one of these ways:
+
+- alone, under any name;
+- among other sequences, as a whole-genome FASTA holds it: GRCh38's `chrM`, b37's `MT`;
+- elongated as CircularMapper writes it: the rCRS followed by its own first N bases, with N from 1
+  to 16,568, commonly 500.
+
+Of several sequences, eveHap takes the one under an mtDNA name: `chrM`, `MT`, `chrMT`, `M`,
+`NC_012920.1` or `rCRS`. Else it takes the only one that is the rCRS, and refuses two copies under
+other names as ambiguous. It reads only sequences of an rCRS length, never a chromosome.
+
+Any other FASTA exits 2, saying what eveHap looked for. A FASTA that cannot be read exits 3. A
+FASTA compressed with gzip must be compressed with bgzip instead.
+
+Once eveHap has shown that the file holds the rCRS, it reads nothing more from it. It reads every
+input against the bundled rCRS. It decodes a CRAM with the bundled rCRS under the CRAM's own
+contig name, so `--reference` changes no call. That decodes a CRAM written against a whole-genome
+FASTA too, even when its mtDNA reads share a slice with another contig's.
+
+In the provenance:
+
+- `reference` names the file as given;
+- `reference_sequence` names the rCRS sequence found in it;
+- `reference_md5` is the md5 of the rCRS every input was read against, always the bundled rCRS's,
+  `c68f52674c9fb33aef52dcf399755519`. eveHap does not hash the file itself.
+
+## Phylogenetic trees
+
+| `--tree-type` | Tree | Rooted at | Haplogroups |
+|---|---|---|---|
+| `rcrs` (default) | PhyloTree 17 Forensic Update (Dür et al. 2021), bundled | rCRS | 6,380 |
+| `rsrs` | PhyloTree Build 17, RSRS version (van Oven and Kayser 2009; Behar et al. 2012), bundled | RSRS | 5,435 |
+| `mitoleaf`, with `--tree mitoleaf_tree.json` | The mitoLeaf JSON tree, downloaded with `evehap download` | | 6,409 |
+
+The `rcrs` tree is genepi/phylotree-fu-rcrs at commit 75fde97: the Forensic Update, not PhyloTree
+Build 17 itself. The bundled trees and weights are the files Haplogrep 3 uses, taken unchanged
+from the Institute of Genetic Epidemiology's repositories. `evehap/data/NOTICE` gives each file's
+source URL, commit, checksum and licence.
+
+The mitoLeaf tree is pinned to mitoLeaf commit 25b6076 (2026-08-19), and `evehap download` checks
+it by sha256. eveHap scores it without weights.
+
+**Names in the output.** Most names are published haplogroups, such as `H1` and `U5b1b1a`. The
+trees also carry a few kinds of name that are not:
+
+- `*`, as in `H1*1` or `H2a*`: a cluster that the Forensic Update defines from individual
+  sequences, not a lineage with a published name. The `rcrs` tree has 945 such names, the `rsrs`
+  tree none.
+- `+`, as in `H2+152+16311` or `H1+16189`: a branch named for its parent plus the sites after the
+  `+`, which are the branch's defining differences. There are 271 such names in `rcrs` and 253 in
+  `rsrs`.
+- `+@`, as in `V+@16298`: the same kind of branch, named by one site. The `rcrs` tree has 34, most
+  of them defined only by a back mutation.
+- `!`: a back mutation, a site that changes back to an earlier state, as `198C!` in
+  `L1c1a+198C!`. It appears in site lists, and in 154 names in the `rsrs` tree.
+
+A call can be one of these names: each is a node of the tree like any other.
+
+**Citing the trees**
+
+- van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA
+  variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921.
+- Dür A, Huber N, Parson W. Fine-tuning phylogenetic alignment and haplogrouping of mtDNA
+  sequences. Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747 (the `rcrs` tree).
+- Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial
+  DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002 (the
+  `rsrs` tree).
+- Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3. Nucleic Acids Res
+  2023;51(W1):W263-W268. doi:10.1093/nar/gkad284.
+- The mitoLeaf tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
+
+## Ancient DNA damage filtering
+
+Ancient DNA is deaminated. In a double-stranded library, C reads as T near the 5' end of a read,
+and G reads as A near the 3' end. A single-stranded library shows C to T at both ends.
+`evehap damage` measures this damage, and `--damage-filter` acts on it. The filter is for BAM and
+CRAM input only.
+
+### Read ends
+
+`--damage-filter` ignores a base within 3 bases of a read end when it shows the damage base:
+
+- double-stranded library: T at the 5' end, A at the 3' end;
+- `--library-type single-stranded`: T at either end.
+
+Soft-clipped bases count as part of the read when eveHap measures the distance. With the filter
+on, a change that looks like damage does not count as support for a haplogroup when it rests on
+fewer than two reads and lies within 20 bases of a read end.
+
+### Minority bases
+
+At any distance from the read end, the filter also leaves out a site's minority bases that are a
+damage-type change from its majority base. In the read's own orientation, that is C to T or G to
+A for a double-stranded library, and C to T only for a single-stranded one. In BAM orientation:
+
+- double-stranded: a T read over a C majority, or an A over a G majority, on either strand;
+- single-stranded: a T on a forward read over a C, or an A on a reverse read over a G.
+
+Those bases count neither towards the share the commonest base needs (`--min-major-fraction`) nor
+towards `HETEROPLASMY`. eveHap adds them to `damage_masked_bases`. They do not count towards
+`--min-depth` either, so eveHap does not call a site they leave with too few reads.
+
+This rule exists because libraries without UDG treatment carry damage 10 to 30 bases into the
+read, and about 1% beyond. At 10x or more, a C or G site can then show three damaged reads in
+twenty and fall under 90%. The filter never leaves out the majority base, so a true C to T variant
+that most reads carry keeps its support. A tie leaves out nothing.
+
+### What the filter costs
+
+Without `--damage-filter` nothing changes: in modern data a 10-20% C/T minor allele can be real
+heteroplasmy. With the filter on, eveHap reads a damage-type minority as damage, and the site as
+its majority base, whatever the minority's share short of a tie. For example, 11 reads of C and 9
+of T call C at a depth of 11 (double-stranded). Real heteroplasmy, a mixture of two people, or
+contamination then no longer shows as a mixed site or as `HETEROPLASMY`.
+
+The other way round, a C minority under a T majority or a G under an A stays a mixed site. Use
+the filter only on damaged libraries, as `evehap damage` shows them.
+
+## Mixed sites and a second haplotype
+
+Every row lists its mixed sites (JSON `mixed_site_list`: position, alleles, and for reads and
+VCF allele fractions, the major and minor allele, their shares and the depth) and says whether
+the minor alleles form a haplogroup of their own. A mixture of two people (contamination, or
+two samples in one library) shows as many mixed sites whose minor alleles all fall on one
+lineage; heteroplasmy usually shows as one or two sites, and damage or sequencing errors as
+minor alleles on no lineage.
+
+How it is decided (`evehap/core/minor_haplotype.py`):
+
+1. Only input that measures allele shares is checked: BAM/CRAM, and VCF with `AD` or a known
+   caller's `AF`. FASTA, HSD, arrays and a bare VCF genotype say only which alleles are
+   present: `minor_verdict` is `not_measured` for them, and for a VCF whose mixed sites are
+   all bare genotypes.
+2. The minor haplotype is the sample with each mixed site's minor allele in place of its
+   major one. Elsewhere a site stands for the minor haplotype only where a second allele could
+   have shown and none did: in reads, at 10 or more reads with no read of another base. A site
+   with stray reads, or a shallower one, is left unobserved, and so is whether the sample's
+   insertions are in it.
+3. With 3 or more mixed sites whose minor allele is a base, away from the positions of the
+   hotspot polys eveHap leaves out of scoring (16182, 16183, 16519, 523, 524 and 3107 on the
+   bundled trees: still listed, never used), the minor haplotype is classified with the same
+   tree and rules (`minor_haplogroup`). `minor_support` counts the minor alleles
+   that haplogroup carries (its state at the position, or rCRS's where it has none),
+   `minor_conflict` those it does not.
+4. `minor_verdict` is `second_haplotype` when the minor haplogroup is neither the sample's
+   call nor an ancestor of it and carries at least 3, and at least 75%, of the minor alleles;
+   else `not_shown`. A minor call at or above the sample's call is no evidence of a second
+   person: heteroplasmy that reverts the sample's own sites gives one. A minor call below it
+   counts: when two sister lineages are mixed, the mixed sites are left out of scoring, the
+   sample's call backs off to their parent, and the sister lies below it. With fewer than 3
+   such sites it is `too_few_sites`.
+
+The summary is computed after the call, from a copy of the sample, and never changes the
+call, its score or its quality. It is always on: building the list costs nothing measurable,
+and the second classification runs only for a sample with 3 or more measured mixed sites.
+
+`second_haplotype` says the minor alleles are consistent with a second haplotype, not that
+the sample is contaminated: heteroplasmy that follows a lineage, or a mixture of mother and
+child, looks the same. A mixture of two close relatives' lineages (sister haplogroups) differs
+at a few sites only, and is often `too_few_sites`. The sample's own call can be the worse for
+the mixture: the mixed sites are left out of scoring, so it often backs off to an ancestor.
+
+With `--damage-filter`, a T minority under a C, or an A under a G, is read as damage and
+dropped ([Minority bases](#minority-bases)). Most differences
+between lineages are such transitions, so a contaminant then loses most of its minor alleles
+and is seldom found. `damage_removed_mixed_sites` counts the sites the filter stopped being
+mixed; when it is large, run without the filter to see the minor alleles.
+
+Measured on the truth simulation's deep cells (50-base reads at 20x, both trees, 400 nodes
+each): `mix15` mixes 15% of reads from a sister node into the sample.
+
+| Cells | Samples | `second_haplotype` | Minor haplogroup when it is |
+|---|---|---|---|
+| `mix15` (15% sister) | 800 | 343 (43%) | the sister 343 |
+| `mix15df` (the same, `--damage-filter`) | 800 | 28 (4%) | the sister 27, other 1 |
+| 15% from a distant lineage | 800 | 770 (96%) | the contaminant 511, an ancestor of it on its own side 256, other 3 |
+| The same, `--damage-filter` | 800 | 92 (12%) | |
+| Unmixed: `clean`, `dmg30`, `dmgtail` at 10x and 20x, with and without `--damage-filter` | 8,000 | 0 | |
+
+Of the 457 `mix15` samples not flagged, 363 had fewer than 3 measured mixed sites: a sister
+differs at few sites, and at 20x a 15% allele reaches the 3 reads a mixed site needs only about
+60% of the time. In 42 the minor call was an ancestor of the sample's call (their common
+ancestor, most often), and 52 carried too few of the minor alleles. Of the 343 flagged, 140
+were sisters below a call that backed off to their parent. Damaged samples without the filter show 4 to 278 mixed sites each, but their
+minor alleles read as the sample's own haplogroup, carrying none of them. The distant-lineage
+cells are not in the committed grid; they draw, for each node, a resolved node sharing at most
+three ancestors with it. `python -m tests.truth.simulation.minor_summary --workers 16` writes
+this table.

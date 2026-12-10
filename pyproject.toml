@@ -36,7 +36,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
+    "pytest>=9.2",  # tests/test_repository_hygiene.py reads its config loader table
     "pytest-cov>=4.0",
     "pytest-xdist>=3.0",
     "pytest-split>=0.11",
@@ -51,7 +51,7 @@ evehap = "evehap.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/trianglegrrl/eveHap"
-Documentation = "https://github.com/trianglegrrl/eveHap#readme"
+Documentation = "https://github.com/trianglegrrl/eveHap/tree/main/docs"
 Repository = "https://github.com/trianglegrrl/eveHap"
 
 [tool.setuptools.dynamic]

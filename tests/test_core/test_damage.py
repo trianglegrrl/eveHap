@@ -56,7 +56,6 @@ class TestDamageFilter:
         assert df.filter_ct_5prime is True
         assert df.filter_ga_3prime is True
         assert df.end_positions == 3
-        assert df.min_damage_rate == 0.1
 
     def test_init_custom(self) -> None:
         """Test custom initialization."""
@@ -64,12 +63,10 @@ class TestDamageFilter:
             filter_ct_5prime=False,
             filter_ga_3prime=True,
             end_positions=5,
-            min_damage_rate=0.05,
         )
         assert df.filter_ct_5prime is False
         assert df.filter_ga_3prime is True
         assert df.end_positions == 5
-        assert df.min_damage_rate == 0.05
 
     def test_should_filter_ct_5prime(self) -> None:
         """T within end_positions of the alignment's left end (read 5', C>T)."""

@@ -39,7 +39,6 @@ class TestBAMAdapter:
         assert adapter.min_base_quality == 20
         assert adapter.min_mapping_quality == 20
         assert adapter.min_depth == 1
-        assert adapter.filter_read_ends is False
 
     def test_init_custom(self) -> None:
         """Test custom initialization."""
@@ -150,22 +149,12 @@ class TestBAMAdapterExtractProfile:
         assert _profile(min_depth=100).covered_positions == set()
 
     def test_all_features_combined(self) -> None:
-        """Damage filter, min_depth and read-end filtering together."""
+        """Damage filter and min_depth together."""
         from evehap.core.damage import DamageFilter
 
-        adapter = BAMAdapter(min_depth=2, filter_read_ends=True, read_end_length=3)
+        adapter = BAMAdapter(min_depth=2)
         profile = adapter.extract_profile(
             str(FIXTURE_BAM), damage_filter=DamageFilter(end_positions=3)
         )
         assert profile.covered_positions
         assert min(obs.depth or 0 for obs in profile.observations.values()) >= 2
-
-    def test_extract_profile_read_end_filtering(self) -> None:
-        unfiltered = _profile(filter_read_ends=False)
-        filtered = _profile(filter_read_ends=True, read_end_length=3)
-        _assert_fewer_reads(filtered, unfiltered)
-
-    def test_read_end_filtering_different_lengths(self) -> None:
-        one = _profile(filter_read_ends=True, read_end_length=1)
-        five = _profile(filter_read_ends=True, read_end_length=5)
-        _assert_fewer_reads(five, one)

@@ -34,7 +34,10 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 
-#: Alignment scores, as for FASTA input (``FASTAAdapter._get_aligner``)
+#: Alignment scores against rCRS, for FASTA records (``FASTAAdapter._get_aligner``) and
+#: for reads across an indel region. Chosen with the FASTA aligner (0ddd658), not tuned:
+#: gaps cost far more than mismatches, as indels are rarer than substitutions in mtDNA
+#: (TASKS.md I13)
 MATCH_SCORE = 2
 MISMATCH_SCORE = -1
 OPEN_GAP_SCORE = -10

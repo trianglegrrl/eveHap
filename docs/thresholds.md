@@ -1,0 +1,130 @@
+# Thresholds
+
+These tables list every threshold eveHap keeps as a module-level or class constant. Some change
+a call, a quality label or a warning; others decide how eveHap reads an input or a tree. Most are
+not options. The values come from simulations and measurements on the bundled trees, not from
+real samples. The tables leave out how numbers are printed, exit codes, and `evehap download`'s
+timeouts and size limits.
+
+`tests/test_readme_thresholds.py` checks each value against the program. It fails on a new
+constant until the constant is listed here, or named there as not a threshold. It does not see
+values written inline in the code or given as a function's default, such as the BAM reader's
+mapping quality of 20. So this list may miss one of those.
+
+**Reading reads (BAM/CRAM)**
+
+| Value | Meaning | Option |
+|---|---|---|
+| 1 read | Reads needed to call a BAM/CRAM position | `--min-depth` |
+| 0.9 | Share of reads the commonest base needs in a BAM/CRAM. Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
+| 10% | A minor allele at this share or more is heteroplasmic (`HETEROPLASMY`) | none |
+| 10 reads and 3 reads | A read site counts as heteroplasmic (`HETEROPLASMY`, `mixed_sites`) only when at least 10 reads deep with at least 3 reads of the minor allele; a shallower mixed site is left out as `unresolved_mixed_sites` | none |
+| fewer than 10 reads | A position read by fewer is counted in `low_depth_positions` | none |
+| Q20 | Lowest base quality and mapping quality counted in a BAM, by `evehap classify` and `evehap damage` alike | none |
+| 15% and 2 reads | Read share a minor allele needs to be read as an insertion or deletion in a BAM, and the reads that must carry it (1 read when depth is 2 or less) | none |
+| 5 bases | Aligned bases a read needs past an indel region on each side to count there | none |
+| 10 positions | Indel regions this close or closer are read as one while the joined region is no wider than 30 bases | none |
+| 30 and 60 bases | Widest indel region read: 30 bases, or 60 where regions overlap or lie fewer than 5 positions apart | none |
+| 6 indels | Most indels a region's sequence is spelled with | none |
+| 4 bases | Longest repeat unit an insertion is placed in (shifted to its 3'-most copy) | none |
+| 3 mismatches | Within an indel region, two sequences of one length that differ at no more positions are compared base to base, not aligned | none |
+| 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
+| Over 25% of the positions shown, once 200 or more are shown | Reads whose called bases differ from rCRS this much are refused as aligned to another sequence of rCRS's length | none |
+| 10 to 16,568 bases | A BAM or CRAM contig this many bases longer than rCRS is read as CircularMapper's elongated rCRS | none |
+
+Details:
+
+- 0.9: below it, the site is not called and not scored. Such a site is heteroplasmic or
+  unresolved, as the next rows decide.
+- 10 positions: regions joined wider than 30 bases are read apart, unless they overlap or lie
+  fewer than 5 positions apart. Then the 60-base limit applies.
+- 30 and 60 bases: a read too short to span a region says nothing there.
+- Over 25%: such a sequence is, for example, a reference rotated to start elsewhere.
+- 10 to 16,568 bases: a contig only a few bases longer than rCRS is another sequence, such as
+  hg19's 16,571-bp chrM, and is refused.
+
+**Reading a FASTA record**
+
+| Value | Meaning |
+|---|---|
+| match 2, mismatch -1, gap -10, extension -0.5 | Alignment scores against rCRS, for FASTA records and for reads across an indel region |
+| 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer, and whose exact 20-base matches to rCRS all lie at their own positions, is read position by position, without aligning it |
+| 16,519 bases or more | A record this long (rCRS's 16,569 less 50) is a complete genome, aligned end to end, however long. A shorter one is a fragment: the positions beyond its ends are not observed |
+| 40 bases, 8 matching | A fragment's positions are not read from each end up to its first 40 aligned bases in a row without a gap, the first 8 of them matching rCRS (`FRAGMENT_ENDS_ONLY` when nothing is left) |
+| under 50% of the genome | When every record of a file is this short, stderr says they look like fragments of one sample; each is still classified alone |
+| 3 bases from an indel | Tree states this close to one of the tree's indels are read with it, so a sequence is read in the tree's notation |
+| 20 bases, 10 anchors | A record is turned (`REVERSE_COMPLEMENTED`) or read around the origin (`ROTATED`) when 10 or more 20-base stretches match rCRS exactly; anchors agree when within 50 bases of the most common start |
+| 50 bases, 0.5 per base | With fewer anchors, a record of 50 or more A, C, G and T bases must score 0.5 per base in its best local alignment on one strand, or it is refused as not human mtDNA; a shorter one is read as given |
+| local match 1, mismatch -1, gap -4, extension -1 | The scores of that local alignment; a pair with an N scores 0 |
+| 2,000 bases; 2 and 3 genomes | A record with fewer anchors is refused without that check when it has more than 2,000 bases in stretches long enough to hold an anchor, more than 2 genomes (33,138) of bases other than N, or is longer than 3 genomes (49,707) without its end Ns |
+| 10,000,000 bases | Longest record read; a longer one fails |
+| 1,000,000 records | Most records read from one FASTA file; a file with more fails, naming the file and the cap |
+| 300,000,000 cells | Largest table aligned at once; a record with a larger piece fails |
+
+Details:
+
+- 100 differences: an N or another ambiguity code is not a difference. The matches lying at their
+  own positions means that no insertion and deletion shift the bases between them.
+- 300,000,000 cells: eveHap aligns a record in pieces cut inside runs of exact 20-base matches to
+  rCRS. A piece's table is its length times the reference bases across from it. A genome masked
+  base by base given twice has a larger piece, and fails. A genome masked base by base needs at
+  most 276 million. eveHap does not align the Ns at the ends of a record too long to align
+  whole.
+
+**Reading a VCF or a tree**
+
+| Value | Meaning |
+|---|---|
+| 1.01 | A record's allele fractions summing to more are not used |
+| 0.5% | A `--tree` file must fit rCRS or RSRS as its root: it is refused when more than 0.5% of its substitutions restate the state already present from both |
+| 10 substitutions, 20% | Without `--root`, a `--tree` file's root is inferred only when at least 10 of its substitutions fit one root only and at most 20% as many fit only the other; else the tree is refused |
+| 300 levels, 100,000 nodes | The deepest and largest mitoLeaf JSON tree read |
+
+**Reading a consumer-array export**
+
+| Value | Meaning | Option |
+|---|---|---|
+| 20 bases | Single-base calls an export needs before its coordinate table is chosen by fit; with fewer it is read as rCRS, and `ARRAY_COORDINATES_UNKNOWN` is warned if a call lies at 310 or above | none |
+| 10 points | How much larger a share of bases another table (Yoruba, or the old shift) must match than rCRS to be chosen | none |
+| 80% | Below this share of bases matching rCRS under the chosen table, `ARRAY_REFERENCE_MISMATCH` is warned | none |
+| 310 | First position the old 23andMe build-36 shift moves (one of the three tables tried) | none |
+
+**Making a call**
+
+| Value | Meaning |
+|---|---|
+| 20 sites | Fewest informative tree positions that must be seen; fewer gives `NA` (`TOO_FEW_SITES`) |
+| weight 5 | The weight of a mutation the weights file does not list, in the middle of the 1 to 10 range. A tree with no weights file (a mitoLeaf tree, or an XML tree loaded without one in Python) gives every mutation this weight: unweighted |
+| 10⁻⁹ | Scores closer than this are tied |
+| 1 site | An own-branch site must be observed for a haplogroup to be reported; otherwise the call backs off to an ancestor |
+| 1 conflict, 3 supports | One site against a branch is tolerated if at least three sites support it |
+| 2 sites | In BAM/CRAM, a haplogroup whose parent's branch has no observed site needs two of its own |
+| fewer than 10 branches | A conflict counts against an ancestor only at a site the tree changes on fewer than 10 branches |
+| 2 reads | With `--damage-filter`, a C to T or G to A change within 20 bases of a read end needs at least two reads to count as support |
+| 2 sites, 95% | To report the root, each branch just below it needs two sites seen in the root's state, among those that at least 95% of its descendants keep |
+| 33 differences | The most a sample may differ from the root over the whole genome; scaled by the share of the genome shown. More gives `NA` (`ROOT_TOO_DISTANT`) |
+| 80% | If at least 80% of those differences are C to T or G to A, a BAM/CRAM sample refused as too distant also carries `DAMAGE_SUSPECTED` |
+
+**Reporting**
+
+| Value | Meaning |
+|---|---|
+| score 0.9 and 0.7 | Quality `high` at 0.9 or more, `medium` at 0.7 or more, otherwise `low` (applies to the printed value) |
+| 0.899 | Highest score of a call that backed off to an ancestor, a root partly shown, or a call supported only at hotspots: one printed step (0.001) below 0.9, so its quality is at most `medium` |
+| 20 branches | A call whose own branch is supported only at sites the tree changes on 20 or more branches (16311C, 16189C) is at most `medium` |
+| coverage 50%, 25%, 10% | The score is multiplied by 1.0 at 50% or more, 0.7 at 25% or more, 0.5 at 10% or more, 0.3 below |
+| coverage below 50% | `LOW_COVERAGE`, on a row with a call |
+| depth below 10x | `LOW_DEPTH`, on a row with a call |
+| 3 minor alleles | Measured mixed sites (BAM/CRAM, or VCF with allele fractions) with a base as the minor allele needed before the minor alleles are classified as one haplotype; fewer gives `minor_verdict` `too_few_sites` |
+| 3 and 75% of the minor alleles | The minor haplogroup must carry at least this many, and this share, of the minor alleles (and differ from the call) for `minor_verdict` `second_haplotype` |
+
+**`evehap damage`**
+
+| Value | Meaning |
+|---|---|
+| 3% | Excess over the interior rate that makes the verdict "ancient" (its 95% interval, z = 1.96, must be above 3%); "no damage" needs the interval below it |
+| 50 bases | Terminal bases needed for the interval to be narrow enough to decide |
+| 10 bases from both ends | Where the interior rate is measured |
+| 5 positions | Positions from each read end reported one by one |
+| 10,000 reads | Reads sampled per file |
+| 3% and 10 bases | The library fit names a library when its own signal is above 3% and the other's at or below, each from at least 10 bases |
