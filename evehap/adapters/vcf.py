@@ -358,6 +358,10 @@ class VCFAdapter(InputAdapter):
         filtered = 0
         out_of_range = 0
         gvcf = False
+        end_declared = "END" in vcf.header.info
+        # Records read before the first block: what they observe is noted only once the
+        # file is known to be a gVCF, so a plain VCF pays nothing for it
+        before_block: List[pysam.VariantRecord] = []
         samples = len(vcf.header.samples)
         rcrs = rcrs_sequence()
         mismatches = 0
@@ -380,8 +384,11 @@ class VCFAdapter(InputAdapter):
                     expected,
                 )
                 continue
-            end = block_end(record, gvcf)
-            gvcf = gvcf or end is not None
+            end = block_end(record, gvcf, end_declared)
+            if end is not None and not gvcf:
+                gvcf = True
+                self._note_earlier(before_block, caller, states)
+                before_block = []
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
                 filtered += 1
@@ -391,17 +398,44 @@ class VCFAdapter(InputAdapter):
                 continue
             for state in states:
                 if state.error is None:
-                    self._read_state(record, caller, state, end)
+                    self._read_state(record, caller, state, end, gvcf)
+            if not gvcf:
+                before_block.append(record)
         if first_mismatch is not None:
             raise _ref_refusal(os.fsdecode(vcf.filename), first_mismatch, mismatches)
         return FileReading(filtered, out_of_range, gvcf)
 
+    def _note_earlier(
+        self,
+        records: Sequence[pysam.VariantRecord],
+        caller: str,
+        states: Sequence[_SampleState],
+    ) -> None:
+        """Note what ``records``, read before the first block, observe for each sample."""
+        for record in records:
+            for state in states:
+                if state.error is not None:
+                    continue
+                try:
+                    sample = record.samples[state.index]
+                    call = interpret_sample(record, sample, caller)
+                    if call is not None:
+                        note_observed(state.observed, record, sample, call, None)
+                except Exception as e:  # per sample: the others go on (TASKS.md B3)
+                    state.error = describe_error(e)
+
     def _read_state(
-        self, record: pysam.VariantRecord, caller: str, state: _SampleState, end: Optional[int]
+        self,
+        record: pysam.VariantRecord,
+        caller: str,
+        state: _SampleState,
+        end: Optional[int],
+        gvcf: bool,
     ) -> None:
         """Apply one record's call for the sample (``end``: a reference block's END, else
-        None); a record the sample's call cannot be read from sets its error
-        (``describe_error``: a bug is named as one)."""
+        None), and note what it observes once the file is known to be a gVCF (``gvcf``); a
+        record the sample's call cannot be read from sets its error (``describe_error``:
+        a bug is named as one)."""
         try:
             sample = record.samples[state.index]
             depth = sample.get("DP")
@@ -417,7 +451,8 @@ class VCFAdapter(InputAdapter):
             )
             if call is not None:
                 state.called += 1
-                note_observed(state.observed, record, sample, call, end)
+                if gvcf:
+                    note_observed(state.observed, record, sample, call, end)
                 if meets(record, self.callable_positions):
                     state.called_in_bed += 1
         except Exception as e:  # per sample: the others go on (TASKS.md B3)

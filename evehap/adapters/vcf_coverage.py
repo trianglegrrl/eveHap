@@ -43,11 +43,14 @@ def is_block_shaped(record: Any) -> bool:
     return all(alt in REF_BLOCK_ALLELES for alt in record.alts or ())
 
 
-def block_end(record: Any, block_seen: bool) -> Optional[int]:
+def block_end(record: Any, block_seen: bool, end_declared: bool) -> Optional[int]:
     """The END of a reference block, or None if the record is not one.
 
-    htslib folds a declared END into the record's length; an undeclared one is read
-    from the INFO text. An END that is not a position in POS..16569 makes the record no
+    htslib folds a declared END (``end_declared``: the header declares INFO END) into
+    the record's length. Until a block is seen only that is read, so a plain VCF's
+    records are not turned into text, and a first block of one position is read as an
+    ordinary record of the same span; an undeclared END, or any END once a block is
+    seen, is read from the INFO text. An END that is not a position in POS..16569 makes the record no
     block while no block has been seen (``block_seen``), so a plain VCF is read as before
     whatever its INFO holds; in a gVCF it is refused.
 
@@ -56,7 +59,9 @@ def block_end(record: Any, block_seen: bool) -> Optional[int]:
     """
     if not is_block_shaped(record):
         return None
-    written = _written_end(record)
+    # A declared END htslib folded in needs no text; before any block, neither does one
+    # it did not fold in (equal to POS, or one it refuses, such as END before POS)
+    written = _written_end(record, end_declared and not block_seen)
     if written is None:
         return None
     end = _position(written)
@@ -78,10 +83,13 @@ def _position(text: str) -> Optional[int]:
         return None
 
 
-def _written_end(record: Any) -> Optional[str]:
-    """The record's INFO END as written, or None if it has none."""
+def _written_end(record: Any, folded_only: bool) -> Optional[str]:
+    """The record's INFO END as written, or None if it has none; with ``folded_only``,
+    only an END htslib folded into the record's length is read, not the text."""
     if record.rlen != len(record.ref or ""):
         return str(record.stop)
+    if folded_only:
+        return None
     columns = str(record).split("\t")
     match = _END_FIELD.search(columns[7]) if len(columns) > 7 else None
     return None if match is None else match.group(1)

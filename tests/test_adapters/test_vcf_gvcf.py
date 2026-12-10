@@ -351,3 +351,26 @@ def test_an_info_min_dp_is_not_read_for_one_of_several_samples(tmp_path: Path) -
     """INFO is the site's, not a sample's: in a multi-sample file it is not read."""
     path = _gvcf(tmp_path, [_info_block(0, ("0", "0"))], samples=("S1", "S2"))
     assert _seen(_profile(path, "S1"), 8500) == RCRS[8499]
+
+
+# ---------------------------------------------------------------- records before the first block
+
+
+def test_a_record_before_the_first_block_observes_its_positions(tmp_path: Path) -> None:
+    """Records read before the file is known to be a gVCF are noted once it is."""
+    profile = _profile(_gvcf(tmp_path, [VARIANT, block(100, 8000)]))
+    assert profile.reported_coverage() == pytest.approx(7902 / MTDNA_LENGTH)
+
+
+def test_a_reference_call_with_no_reads_before_the_first_block_is_unobserved(
+    tmp_path: Path,
+) -> None:
+    record = Line(73, "A", "G,<NON_REF>", ("0/0:0:0",), format="GT:DP:GQ")
+    profile = _profile(_gvcf(tmp_path, [record, block(100, 8000)]))
+    assert _seen(profile, 73) is None
+
+
+def test_a_record_before_the_first_block_of_a_second_sample_is_noted(tmp_path: Path) -> None:
+    lines = [Line(73, "A", "G", ("1/1", "./.")), block(100, 8000, ("0/0:30:60:25",) * 2)]
+    profile = _profile(_gvcf(tmp_path, lines, samples=("S1", "S2")), "S1")
+    assert _seen(profile, 73) == "G"
