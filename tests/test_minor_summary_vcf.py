@@ -14,7 +14,8 @@ import pytest
 from click.testing import CliRunner
 
 from evehap import AlleleObservation, AlleleProfile
-from evehap.cli import _load_classifier, _reference_path, main
+from evehap.cli import main
+from evehap.run import _load_classifier, _reference_path
 
 HEADER = (
     "##fileformat=VCFv4.2\n##contig=<ID=chrM,length=16569>\n"
