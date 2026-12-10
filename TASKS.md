@@ -2184,7 +2184,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [x] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
-  `mypy evehap/core` also reports 7 errors at `adapters/bam.py:135` through imports (still open).
+  `mypy evehap/core` also reports 7 errors at `adapters/bam.py:135` through imports (resolved in
+  K6: gone with pysam installed, and the pysam override now fails loudly without it).
   _Note (a-py310):_ at ruff target py310 `ruff check tests/` reports 98: 85 are the py310 upgrades (UP006
   34, UP035 27, UP033 11, B905 7, UP045 6), then F841 7, E741 2, C401 2, B007 2. `black --check tests/`:
   2 files (`test_cram.py`, `test_cram_reference.py`); `ruff format --check tests/`: 10, as ruff format and
@@ -2203,7 +2204,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   errors appear only without pysam (4 at lines 155-156 now), so `[[tool.mypy.overrides]]` makes a
   missing pysam an error instead of Any. CI and release run the same three commands, and mypy
   reads its paths from `[tool.mypy] files` in `pyproject.toml`. `tests/` is not type-checked:
-  126 errors in 65 files, over the 20 allowed (open). `tests/test_workflows.py` fails if a tracked
+  126 errors in 65 files, opened as K9. `tests/test_workflows.py` fails if a tracked
   `.py` file is outside the linted paths, outside mypy's (bar `tests/`), if the two workflows'
   commands differ or AGENTS.md does not give them. No script changes what it does: each `--help`
   is the same, `generate_23andme_from_vcf.py` writes the same files from a small VCF,
@@ -2235,6 +2236,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   had it); ci.yml caches pip, release.yml does not. The determinism test is unchanged: its 6.7 minutes fit a shard.
   First run (4bf2a01): 12.5 minutes, from about 50; fast tier 2-6 minutes a version, 8 shards 5-12 minutes, 3,453
   passed. The 12-minute shard holds the determinism test (F1/F3 would shorten it).
+- [ ] **K9** Type-check tests/: 126 mypy errors in 65 files _(lead, found in K6, 2026-12-10)_  
+  K6 left `tests/` out of `[tool.mypy] files`: `mypy tests/` with the package's settings reports
+  126 errors in 65 of 300 files. By code: no-any-return 30, arg-type 28, attr-defined 13,
+  operator 10, union-attr 8, return-value 7, misc 6, call-arg 6, var-annotated 5, index 5,
+  assignment 3, type-var 2, func-returns-value 2, call-overload 1. Most in
+  `test_vcf_coverage_calls.py` (9), `truth/bam_writer.py`, `test_core/test_classifier.py`,
+  `test_adapters/test_bam_indel_alleles.py` and `test_adapters/test_bam_circularmapper.py` (6
+  each). Fix them, add `tests` to `files`, and drop the `tests/` exception in
+  `tests/test_workflows.py`.
+  _Not in the 1.2.0 gate:_ a new task; the owner decides when it ships.
 
 ## L. Packaging and release
 
