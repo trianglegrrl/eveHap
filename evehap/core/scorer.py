@@ -69,6 +69,8 @@ class KulczynskiScorer:
         # The same states with their insertions read and weights looked up, built once per
         # node: they depend only on the tree and the weights, which the scorer keeps (F2)
         self._scored: Dict[str, Tuple[ScoredState, ...]] = {}
+        # Each node's path length, for ordering ties (G15); built once, on first use
+        self._path_lengths: Optional[Dict[str, int]] = None
         # The informative states as a set and sorted, published together in one
         # assignment, so a thread never sees one without the other
         self._informative: Optional[Tuple[Set[Tuple[int, str]], Tuple[Tuple[int, str], ...]]] = None
@@ -433,6 +435,7 @@ class KulczynskiScorer:
         """
         # Pre-compute sample info ONCE (major optimization)
         sample_info = self.precompute_sample_info(profile)
+        path_lengths = self._node_path_lengths()
 
         # (score, evaluated states, path length, name) for every node that scores
         scored: List[Tuple[float, int, int, str]] = []
@@ -441,7 +444,7 @@ class KulczynskiScorer:
                 continue
             score, evaluated = self.score_with_evidence(profile, node, sample_info=sample_info)
             if score > 0:
-                scored.append((score, evaluated, _path_length(node), hg_name))
+                scored.append((score, evaluated, path_lengths[hg_name], hg_name))
 
         # Scores tied within the back-off's tolerance (one tie group) go to the node with
         # more evaluated evidence, then to the ancestor, then by name, not to float noise
@@ -453,6 +456,15 @@ class KulczynskiScorer:
             key=lambda item: (item[0], -item[1][1], item[1][2], item[1][3]),
         )
         return [(hg, score) for _, (score, _, _, hg) in ranked[:top_n]]
+
+    def _node_path_lengths(self) -> Dict[str, int]:
+        """Each node's ``_path_length``, by name: it depends only on the tree. Published
+        whole in one assignment, so a thread sees every length or builds them itself."""
+        if self._path_lengths is None:
+            self._path_lengths = {
+                name: _path_length(node) for name, node in self.phylotree.nodes.items()
+            }
+        return self._path_lengths
 
 
 def _path_length(node: PhyloNode) -> int:

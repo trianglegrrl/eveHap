@@ -158,3 +158,19 @@ def test_a_node_s_insertion_keys_are_read_once_per_scorer(
     monkeypatch.setattr(scorer_module, "split_insertion_key", counting_split)
     scorer.score(profile, node, sample_info)
     assert reads == []
+
+
+def test_the_path_lengths_are_walked_once_per_scorer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ties are ordered by path length (G15); a node's depends only on the tree."""
+    scorer, profile, _, _ = _f1b_scored_once()
+    scorer.score_all(profile)
+    walks: list[str] = []
+    path_length = scorer_module._path_length
+
+    def counting_path_length(node: PhyloNode) -> int:
+        walks.append(node.haplogroup)
+        return path_length(node)
+
+    monkeypatch.setattr(scorer_module, "_path_length", counting_path_length)
+    scorer.score_all(profile)
+    assert walks == []
