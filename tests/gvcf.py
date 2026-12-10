@@ -25,6 +25,7 @@ HEADER = (
     '##ALT=<ID=NON_REF,Description="Any other allele">',
     '##FILTER=<ID=LowQual,Description="Low quality">',
     '##INFO=<ID=END,Number=1,Type=Integer,Description="End of the block">',
+    '##INFO=<ID=MIN_DP,Number=1,Type=Integer,Description="Least depth in the block">',
     '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
     '##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">',
     '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">',

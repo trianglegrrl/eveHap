@@ -31,6 +31,9 @@ REF_BLOCK_ALLELES = frozenset({"<NON_REF>", "<*>"})
 #: INFO END as written, for a header that does not declare it (htslib then ignores it)
 _END_FIELD = re.compile(r"(?:^|;)END=([^;]*)")
 
+#: INFO fields holding a block's least depth, for a sample with no depth in FORMAT
+INFO_DEPTHS = ("MIN_DP", "MinDP")
+
 #: BED lines that hold no interval
 _BED_HEADERS = ("#", "track", "browser")
 
@@ -79,14 +82,30 @@ def _written_end(record: Any) -> Optional[int]:
         ) from e
 
 
-def block_has_evidence(sample: Any) -> bool:
+def block_has_evidence(sample: Any, record: Any) -> bool:
     """False if the sample's block shows no evidence for the reference: a least depth
-    (MIN_DP, else DP) of 0, or a GQ of 0. Any other GQ or depth counts, as eveHap applies
-    no GQ or depth threshold to any VCF record."""
+    (FORMAT MIN_DP, else DP) of 0, or a GQ of 0. Any other GQ or depth counts, as eveHap
+    applies no GQ or depth threshold to any VCF record. With neither depth in FORMAT, a
+    file of one sample is judged by INFO MIN_DP (or MinDP), as ``bcftools call --gvcf``
+    writes it; INFO is the site's, so it is not read for one of several samples."""
     depth = sample.get("MIN_DP")
     if depth is None:
         depth = sample.get("DP")
+    if depth is None and len(record.samples) == 1:
+        depth = _info_depth(record)
     return all(whole_number(value) != 0 for value in (depth, sample.get("GQ")))
+
+
+def _info_depth(record: Any) -> Any:
+    """The record's INFO MIN_DP, else MinDP, else None."""
+    for key in INFO_DEPTHS:
+        try:
+            value = record.info.get(key)
+        except (KeyError, ValueError):  # not declared
+            value = None
+        if value is not None:
+            return value
+    return None
 
 
 def read_callable_bed(path: str) -> FrozenSet[int]:
@@ -165,7 +184,7 @@ def note_observed(
     at another sample's variant, giving it a ``0/0`` with no reads on that record. A
     block observes nothing unless the call is the reference."""
     reference = call.kind == CALLED and call.allele_index == 0
-    if reference and not block_has_evidence(sample):
+    if reference and not block_has_evidence(sample, record):
         return
     if end is None:
         last = record.pos + len(record.ref) - 1

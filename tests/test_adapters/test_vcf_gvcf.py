@@ -293,3 +293,27 @@ def test_a_reference_call_with_reads_on_a_gvcf_record_is_the_reference(tmp_path:
 
 def test_the_other_sample_still_calls_the_variant(tmp_path: Path) -> None:
     assert _seen(_profile(_merged_gvcf(tmp_path), "A"), 16519) == "C"
+
+
+# ---------------------------------------------------------------- bcftools: MIN_DP in INFO
+
+
+def _info_block(min_dp: int, samples: tuple[str, ...] = ("0",)) -> Line:
+    """A block as ``bcftools call --gvcf`` writes it: ALT ``.``, MIN_DP in INFO, FORMAT GT."""
+    return Line(1, "G", ".", samples, f"END=9000;MIN_DP={min_dp}")
+
+
+def test_an_info_min_dp_of_0_observes_nothing(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [_info_block(0)]))
+    assert _seen(profile, 8500) is None
+
+
+def test_an_info_min_dp_above_0_observes_the_reference(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [_info_block(5)]))
+    assert _seen(profile, 8500) == RCRS[8499]
+
+
+def test_an_info_min_dp_is_not_read_for_one_of_several_samples(tmp_path: Path) -> None:
+    """INFO is the site's, not a sample's: in a multi-sample file it is not read."""
+    path = _gvcf(tmp_path, [_info_block(0, ("0", "0"))], samples=("S1", "S2"))
+    assert _seen(_profile(path, "S1"), 8500) == RCRS[8499]

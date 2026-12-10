@@ -391,8 +391,9 @@ starts with `#` is not read.
 - **gVCF.** A reference block is a record whose ALTs are only `<NON_REF>` (GATK) or `<*>`
   (DeepVariant, bcftools), or that has no ALT (Strelka2), with INFO `END`. It observes POS to
   END as the reference for a sample whose genotype there is a reference call (`0/0`, `0`)
-  with evidence: a block whose least depth (`MIN_DP`, else `DP`) or `GQ` is 0 observes
-  nothing. Any other `GQ` or depth counts: eveHap applies no `GQ` or depth threshold to any VCF
+  with evidence: a block whose least depth (FORMAT `MIN_DP`, else `DP`) or `GQ` is 0 observes
+  nothing. With neither depth in FORMAT, a one-sample file's INFO `MIN_DP` (or `MinDP`) is
+  read, as `bcftools call --gvcf` writes it. Any other `GQ` or depth counts: eveHap applies no `GQ` or depth threshold to any VCF
   record. A record the sample has a genotype at observes its REF's positions, a reference
   call there only with the same evidence (a gVCF merged from several samples gives a sample
   with no reads a `0/0` on another sample's variant record); a no-call, a mixed site or two
