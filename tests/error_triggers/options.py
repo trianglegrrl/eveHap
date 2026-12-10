@@ -203,7 +203,7 @@ OPTION_TRIGGERS = [
         None,
         "lists none",
         "--output-format json",
-        sites=("cli.py:classify",),
+        sites=("cli.py:_checked_options",),
     ),
     Trigger(
         "output-is-input",
@@ -433,7 +433,7 @@ OPTION_TRIGGERS = [
         None,
         "a tree is read without one",
         "leave --reference out",
-        sites=("cli.py:info",),
+        sites=("cli.py:_info_tree",),
     ),
     Trigger(
         "info-bad-input",
@@ -443,7 +443,11 @@ OPTION_TRIGGERS = [
         "'s1'",
         "a range that lost its '-'",
         "16024-16569",
-        sites=("adapters/hsd.py:_refuse_lost_dash", "cli.py:_first_profile", "cli.py:info"),
+        sites=(
+            "adapters/hsd.py:_refuse_lost_dash",
+            "cli.py:_first_profile",
+            "cli.py:_info_input",
+        ),
     ),
     Trigger(
         "damage-directory",

@@ -4,12 +4,8 @@ Extracts mtDNA allele profiles from VCF variant call files.
 Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 """
 
-import errno
 import os
-import shlex
-from collections import Counter
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import (
@@ -24,7 +20,6 @@ import pysam
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.contigs import MTDNA_CONTIGS, is_mtdna_name, mtdna_candidates, refuse_rsrs
 from evehap.adapters.deletions import right_align_deleted
-from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.adapters.samples import SelectedSample, describe_error, select_samples
 from evehap.adapters.vcf_callers import caller_from_header
 from evehap.adapters.vcf_calls import (
@@ -50,6 +45,27 @@ from evehap.adapters.vcf_coverage import (
     observed_positions,
     observes,
 )
+from evehap.adapters.vcf_records import (
+    OUT_OF_RANGE_WARNING,  # noqa: F401 - re-exported, as before the move (TASKS.md I4)
+    PLAIN_BASES,  # noqa: F401 - re-exported, as before the move (TASKS.md I4)
+    AltKey,  # noqa: F401 - re-exported, as before the move (TASKS.md I4)
+    RecordCounts,
+    _add_counts,
+    _Alts,
+    _check_contig_length,
+    _depth_as_written,
+    _every_record,
+    _in_genome,
+    _keep_called,
+    _merge,
+    _open_vcf,
+    _ref,
+    _ref_mismatch,
+    _ref_refusal,
+    _ref_span,
+    _undeclared_notes,
+    _UnreadableRecord,
+)
 from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py imports it here)
     GZIP_MAGIC,
     VCF_FIXED_COLUMNS,
@@ -58,8 +74,7 @@ from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py impor
     undeclared_formats,
 )
 from evehap.core.minor_haplotype import MEASURES_ALLELE_SHARES, MIXED_WITHOUT_FRACTIONS
-from evehap.core.polys import UNKNOWN_BASE
-from evehap.core.profile import MTDNA_LENGTH, VCF_FORMAT, AlleleObservation, AlleleProfile
+from evehap.core.profile import VCF_FORMAT, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 
@@ -78,18 +93,6 @@ NO_SAMPLES = (
 # File names read as VCF
 VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
 
-#: Bases a REF is compared with rCRS on; N and ambiguity codes are not compared
-PLAIN_BASES = frozenset("ACGT")
-
-#: The kinds of entry in an ALT's key (``_alt_key``): a base replaced or deleted, bases
-#: inserted
-_BASE = "base"
-_INSERTED = "inserted"
-AltKey = frozenset[tuple[str, int, str]]
-
-# Warning raised on the result when records outside rCRS 1-16569 were skipped
-OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
-
 
 # Samples read in one pass over the records (TASKS.md B3): a multi-sample VCF is read
 # this many profiles at a time, so memory does not grow with the number of samples
@@ -103,15 +106,6 @@ class FileReading(NamedTuple):
     out_of_range: int
     #: True if any record is a reference block (``vcf_coverage``, TASKS.md H1)
     gvcf: bool
-
-
-class RecordCounts(NamedTuple):
-    """How many of the sample's mtDNA records were skipped or called."""
-
-    filtered: int
-    called: int
-    out_of_range: int
-    conflicting: int
 
 
 @dataclass
@@ -366,39 +360,19 @@ class VCFAdapter(InputAdapter):
             range, and whether any record is a reference block (a gVCF)
 
         Raises:
-            _UnreadableRecord: For a record with another number of samples than the header
-            InputError: If any record's REF is not rCRS's bases (``_ref_refusal``), or a
+            _UnreadableRecord, InputError: As ``_rcrs_records``; InputError also if a
                 reference block's END is not in POS..16569
         """
         filtered = 0
         out_of_range = 0
         gvcf = False
         end_declared = "END" in vcf.header.info
-        # Which records (their order among the mtDNA records) were read before the first
-        # block: what they observe is noted only once the file is known to be a gVCF, by
-        # reading them again, so a plain VCF pays nothing for it and holds no record
+        # The records (order, POS) read before the first block: what they observe is noted
+        # only once the file is known to be a gVCF, by reading them again (_note_earlier)
         before_block: list[tuple[int, int]] = []
-        samples = len(vcf.header.samples)
-        rcrs = rcrs_sequence()
-        mismatches = 0
-        first_mismatch: tuple[str, int, str, str] | None = None
-        for order, record in enumerate(self._mtdna_records(vcf, mt_contig)):
-            if len(record.samples) != samples:
-                # htslib reads a record of 8 columns (no FORMAT, no sample) with no
-                # sample at all; reading one from it raised IndexError
-                raise _UnreadableRecord(record.chrom)
-            if not _in_genome(record):
+        for order, record in self._rcrs_records(vcf, mt_contig):
+            if record is None:
                 out_of_range += 1
-                continue
-            expected = _ref_mismatch(record, rcrs)
-            if expected is not None:  # counted through the file, then refused
-                mismatches += 1
-                first_mismatch = first_mismatch or (
-                    record.chrom,
-                    record.pos,
-                    _ref(record).upper(),
-                    expected,
-                )
                 continue
             end = block_end(record, gvcf, end_declared)
             if end is not None and not gvcf:
@@ -417,9 +391,44 @@ class VCFAdapter(InputAdapter):
                     self._read_state(record, caller, state, end, gvcf)
             if not gvcf:
                 before_block.append((order, record.pos))
+        return FileReading(filtered, out_of_range, gvcf)
+
+    def _rcrs_records(
+        self, vcf: pysam.VariantFile, mt_contig: str | None
+    ) -> Iterator[tuple[int, pysam.VariantRecord | None]]:
+        """``vcf``'s mtDNA records whose REF is rCRS's bases, each with its order among the
+        mtDNA records; None in place of a record reaching outside rCRS 1-16569. A record
+        whose REF is not is counted, and once every record is read the file is refused.
+
+        Raises:
+            _UnreadableRecord: For a record with another number of samples than the header
+            InputError: If any record's REF is not rCRS's bases (``_ref_refusal``)
+        """
+        samples = len(vcf.header.samples)
+        rcrs = rcrs_sequence()
+        mismatches = 0
+        first_mismatch: tuple[str, int, str, str] | None = None
+        for order, record in enumerate(self._mtdna_records(vcf, mt_contig)):
+            if len(record.samples) != samples:
+                # htslib reads a record of 8 columns (no FORMAT, no sample) with no
+                # sample at all; reading one from it raised IndexError
+                raise _UnreadableRecord(record.chrom)
+            if not _in_genome(record):
+                yield order, None
+                continue
+            expected = _ref_mismatch(record, rcrs)
+            if expected is None:
+                yield order, record
+                continue
+            mismatches += 1  # counted through the file, then refused
+            first_mismatch = first_mismatch or (
+                record.chrom,
+                record.pos,
+                _ref(record).upper(),
+                expected,
+            )
         if first_mismatch is not None:
             raise _ref_refusal(os.fsdecode(vcf.filename), first_mismatch, mismatches)
-        return FileReading(filtered, out_of_range, gvcf)
 
     def _note_earlier(
         self,
@@ -516,25 +525,7 @@ class VCFAdapter(InputAdapter):
         """
         profile = state.profile
         profile.metadata["vcf_caller"] = caller
-        called_at: dict[int, AlleleObservation] = {}
-        unmerged = set()
-        for position, observations in state.variant_positions.items():
-            merged = _merge(observations)
-            if merged is None:
-                unmerged.add(position)
-            else:
-                called_at[position] = merged
-        refused, insertions = state.alts.disputed()
-        for position in refused:
-            called_at.pop(position, None)
-        for position in unmerged | refused:
-            profile.mark_unobserved(position)
-        # A disputed insertion is not known: inserted bases, or none, may be the truth
-        anchors = set()
-        for anchor, bases in insertions:
-            profile.add_unknown_insertion(anchor, bases)
-            anchors.add(anchor)
-        conflicting = len(unmerged | refused | anchors)
+        called_at, conflicting = _settled_calls(state)
         observed = observed_positions(
             state.observed if reading.gvcf else None, self.callable_positions
         )
@@ -550,12 +541,7 @@ class VCFAdapter(InputAdapter):
         for obs in placed.values():
             profile.add_observation(obs)
         counts = RecordCounts(reading.filtered, state.called, reading.out_of_range, conflicting)
-        profile.metadata["vcf_filtered_records"] = counts.filtered
-        profile.metadata["vcf_called_records"] = counts.called
-        profile.metadata["vcf_out_of_range_records"] = counts.out_of_range
-        profile.metadata["vcf_conflicting_positions"] = counts.conflicting
-        if counts.out_of_range:
-            profile.input_warnings.append(OUT_OF_RANGE_WARNING)
+        _add_counts(profile, counts)
         # With no called mtDNA record there is nothing to assume reference from:
         # the profile observes nothing and the classifier reports a no-call.
         profile.assumes_full_coverage = counts.called > 0
@@ -598,30 +584,15 @@ class VCFAdapter(InputAdapter):
         ref = _ref(record)
         alleles = (ref,) + tuple(record.alts or ())
         if call.kind in (HETEROPLASMIC, MIXED_GENOTYPE):
-            depth = site_depth(sample, len(alleles))
-            site = heteroplasmic_observation(
-                record.pos, alleles, call.fractions, self.format_name, depth
-            )
-            profile.add_heteroplasmic_site(site, _ref_span(record))
-            if call.kind == MIXED_GENOTYPE:
-                bare = profile.metadata.get(MIXED_WITHOUT_FRACTIONS, frozenset())
-                profile.metadata[MIXED_WITHOUT_FRACTIONS] = bare | {record.pos}
+            self._add_mixed_site(record, sample, call, alleles, profile)
         elif call.kind == UNOBSERVED:
             for position in _ref_span(record):
                 profile.mark_unobserved(position)
         elif call.allele_index > 0:
-            observations = allele_observations(
-                record.pos,
-                ref,
-                alleles[call.allele_index],
-                call.fraction,
-                numeric_depth(sample.get("DP")),
-                record.qual,
-                self.format_name,
-            )
-            _keep_called(profile, observations, variant_positions)
-            alts.note(True, record.pos, ref, alleles[call.allele_index])
-            insertion = inserted_bases(record.pos, ref, alleles[call.allele_index])
+            alt = alleles[call.allele_index]
+            self._add_alt_call(record, sample, call, alt, profile, variant_positions)
+            alts.note(True, record.pos, ref, alt)
+            insertion = inserted_bases(record.pos, ref, alt)
             if insertion is not None and set(insertion[1].upper()) <= set("ACGT"):
                 profile.add_insertion(*insertion)
             elif insertion is not None:
@@ -637,6 +608,46 @@ class VCFAdapter(InputAdapter):
             for alt in record.alts or ():
                 alts.note(False, record.pos, ref, alt)
         return call
+
+    def _add_mixed_site(
+        self,
+        record: pysam.VariantRecord,
+        sample: Any,
+        call: SiteCall,
+        alleles: tuple[str, ...],
+        profile: AlleleProfile,
+    ) -> None:
+        """Add a heteroplasmic or mixed call's site to the profile; a mixed genotype
+        without allele fractions is also named in its metadata."""
+        depth = site_depth(sample, len(alleles))
+        site = heteroplasmic_observation(
+            record.pos, alleles, call.fractions, self.format_name, depth
+        )
+        profile.add_heteroplasmic_site(site, _ref_span(record))
+        if call.kind == MIXED_GENOTYPE:
+            bare = profile.metadata.get(MIXED_WITHOUT_FRACTIONS, frozenset())
+            profile.metadata[MIXED_WITHOUT_FRACTIONS] = bare | {record.pos}
+
+    def _add_alt_call(
+        self,
+        record: pysam.VariantRecord,
+        sample: Any,
+        call: SiteCall,
+        alt: str,
+        profile: AlleleProfile,
+        variant_positions: dict[int, list[AlleleObservation]],
+    ) -> None:
+        """Keep the observations of a call of ``alt`` (``_keep_called``)."""
+        observations = allele_observations(
+            record.pos,
+            _ref(record),
+            alt,
+            call.fraction,
+            numeric_depth(sample.get("DP")),
+            record.qual,
+            self.format_name,
+        )
+        _keep_called(profile, observations, variant_positions)
 
     def _mtdna_names(self) -> tuple[str, ...]:
         """Contig names accepted as mtDNA: the requested one first, then the common ones."""
@@ -708,11 +719,20 @@ class VCFAdapter(InputAdapter):
                 yield record
             elif record.chrom not in other_contigs:
                 other_contigs.append(record.chrom)
-
-        declared = list(vcf.header.contigs.keys())
         if not found_mtdna and contig is None:
-            refuse_rsrs(os.fsdecode(vcf.filename), other_contigs)
-        if not found_mtdna and contig is None and (other_contigs or declared):
+            self._refuse_no_mtdna(vcf, other_contigs)
+
+    def _refuse_no_mtdna(self, vcf: pysam.VariantFile, other_contigs: list[str]) -> None:
+        """Refuse a VCF whose header declares no mtDNA contig and none of whose records is
+        on one (``other_contigs``: the contigs its records are on), unless it has no
+        contig at all.
+
+        Raises:
+            InputError: If so, naming the contigs; for an RSRS contig, ``refuse_rsrs``'s
+        """
+        declared = list(vcf.header.contigs.keys())
+        refuse_rsrs(os.fsdecode(vcf.filename), other_contigs)
+        if other_contigs or declared:
             raise InputError(
                 f"{os.fsdecode(vcf.filename)}: no mtDNA contig: no record is on an mtDNA "
                 "contig and the header declares none by name. "
@@ -723,78 +743,31 @@ class VCFAdapter(InputAdapter):
             )
 
 
-class _UnreadableRecord(Exception):
-    """A record that htslib could not parse, pysam's ValueError: met through the index
-    among ``contig``'s records, or reading the whole file (``contig`` None). Without an
-    index pysam raises OSError for some faults, ValueError for others (a record with no
-    sample column)."""
-
-    def __init__(self, contig: str | None) -> None:
-        super().__init__(contig)
-        self.contig = contig
-
-
-def _every_record(vcf: pysam.VariantFile) -> Iterator[pysam.VariantRecord]:
-    """Every record of ``vcf`` in file order.
-
-    Raises:
-        _UnreadableRecord: For a record pysam refuses with ValueError
-    """
-    records = iter(vcf)
-    while True:
-        try:
-            record = next(records)
-        except StopIteration:
-            return
-        except ValueError as e:  # pysam's "Error(s) reading record: ..."
-            raise _UnreadableRecord(None) from e
-        yield record
-
-
-@contextmanager
-def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
-    """Open a VCF, htslib silenced while it is open (TASKS.md B12).
-
-    htslib logs to stderr whatever -q says: "Could not retrieve index file" for a
-    bgzipped VCF or a BCF without one (none is needed: ``_mtdna_records`` reads the whole
-    file), and a line for each record it cannot parse. A file that cannot be opened, or a
-    record that cannot be read in the block, raises ValueError naming the file in plain
-    words instead of pysam's message.
-    """
-    try:
-        with htslib_silenced():  # a failure still raises in Python
-            try:
-                vcf = pysam.VariantFile(file_path)
-            except (OSError, ValueError) as e:
-                raise InputError(_unopenable(file_path, e)) from e
-            with vcf:
-                yield vcf
-    except _UnreadableRecord as e:
-        raise _record_error(file_path, e.contig) from e
-    except OSError as e:
-        if e.errno is not None:  # the file system's, not pysam's parse error
-            raise
-        raise _record_error(file_path, None) from e
-
-
-def _record_error(file_path: str, contig: str | None) -> InputError:
-    """The error for a record htslib could not read, naming it when ``record_fault``
-    finds it among ``contig``'s records (every record's for None)."""
-    fault = record_fault(file_path, contig) or "it is malformed, or the file is truncated"
-    return InputError(
-        f"{file_path}: a VCF record cannot be read: {fault}; check the file with bcftools "
-        f"view {shlex.quote(file_path)} > /dev/null"
-    )
-
-
-def _undeclared_notes(file_path: str, names: Sequence[str]) -> tuple[str, ...]:
-    """A warning for each FORMAT field in ``names`` that the header does not declare
-    (htslib's own warning is silenced, TASKS.md B12)."""
-    return tuple(
-        f"{file_path}: FORMAT field {name!r} is not declared in the header; htslib reads "
-        "it as text, so a number in it (such as a depth) is not used"
-        for name in names
-    )
+def _settled_calls(state: _SampleState) -> tuple[dict[int, AlleleObservation], int]:
+    """The sample's calls merged by position, and how many positions conflict. A position
+    whose records name different alleles, or an ALT one record refuses and another calls
+    (``_Alts.disputed``), is marked unobserved in the sample's profile; a disputed ALT's
+    inserted bases are added there as an unknown insertion."""
+    profile = state.profile
+    called_at: dict[int, AlleleObservation] = {}
+    unmerged = set()
+    for position, observations in state.variant_positions.items():
+        merged = _merge(observations)
+        if merged is None:
+            unmerged.add(position)
+        else:
+            called_at[position] = merged
+    refused, insertions = state.alts.disputed()
+    for position in refused:
+        called_at.pop(position, None)
+    for position in unmerged | refused:
+        profile.mark_unobserved(position)
+    # A disputed insertion is not known: inserted bases, or none, may be the truth
+    anchors = set()
+    for anchor, bases in insertions:
+        profile.add_unknown_insertion(anchor, bases)
+        anchors.add(anchor)
+    return called_at, len(unmerged | refused | anchors)
 
 
 def _depth_notes(
@@ -812,191 +785,3 @@ def _depth_notes(
         f"more; the header declares DP Type={field.type}, Number={field.number}); it is not "
         "used",
     )
-
-
-def _depth_as_written(record: pysam.VariantRecord, index: int, depth: Any) -> str:
-    """The sample's FORMAT DP ``depth`` as the record writes it, text in quotes: ``30,40``,
-    not Python's ``30.0,40.0``. From htslib's text of the record, which is the
-    file's except that a Float too large for 32 bits is ``inf``; ``_as_written`` if that
-    has no DP for the sample."""
-    columns = str(record).rstrip("\n").split("\t")
-    keys = columns[8].split(":") if len(columns) > 8 else []
-    values = columns[9 + index].split(":") if len(columns) > 9 + index else []
-    written = values[keys.index("DP")] if "DP" in keys[: len(values)] else _as_written(depth)
-    return f"'{written}'" if isinstance(depth, str) else written
-
-
-def _as_written(value: Any) -> str:
-    """A FORMAT value as the VCF writes it: several values comma-separated (``.`` for a
-    missing one); never a Python tuple."""
-    if isinstance(value, tuple):
-        return ",".join("." if item is None else str(item) for item in value)
-    return str(value)
-
-
-def _unopenable(file_path: str, error: Exception) -> str:
-    """Why pysam could not open ``file_path``, in plain words: pysam quotes the path as
-    a byte string and says nothing of a sample named twice, which htslib refuses."""
-    if isinstance(error, OSError) and error.errno not in (None, errno.ENOEXEC):
-        return f"{file_path}: cannot be opened: {error.strerror}"
-    duplicated = _duplicated_samples(file_path)
-    if duplicated:
-        return (
-            f"{file_path}: the VCF header names sample {duplicated[0]!r} more than once; "
-            "rename the copies so that each sample column has its own name (bcftools "
-            "reheader -s)"
-        )
-    return (
-        f"{file_path}: not a VCF or BCF file, or its header is malformed or truncated; "
-        f"check it with bcftools view -h {shlex.quote(file_path)} > /dev/null"
-    )
-
-
-def _duplicated_samples(file_path: str) -> list[str]:
-    """The sample names given more than once on a text or gzipped VCF's #CHROM line, in
-    order; none if that line cannot be read."""
-    line = ""
-    try:
-        for line in text_lines(file_path):
-            if not line.startswith("##"):
-                break
-    except (OSError, EOFError):
-        return []
-    if not line.startswith("#CHROM"):
-        return []
-    names = line.rstrip("\n").split("\t")[VCF_FIXED_COLUMNS:]
-    return [name for name, n in Counter(names).items() if n > 1]
-
-
-def _check_contig_length(name: str, length: int | None) -> None:
-    """Refuse an mtDNA contig whose declared length is not rCRS's.
-
-    Positions on another mtDNA reference (hg19's chrM is the Yoruba sequence
-    NC_001807, 16571 bp) are shifted against rCRS and would be read as wrong alleles.
-    """
-    if length is not None and length != MTDNA_LENGTH:
-        raise InputError(
-            f"The VCF declares mtDNA contig {name!r} with length {length}, not "
-            f"{MTDNA_LENGTH} (rCRS, NC_012920). Coordinates on another mtDNA reference, "
-            "such as hg19 chrM (Yoruba, NC_001807, 16571 bp), are shifted against rCRS. "
-            "Call the variants against rCRS or lift them over first."
-        )
-
-
-def _ref_mismatch(record: pysam.VariantRecord, rcrs: str) -> str | None:
-    """rCRS's bases under the record's REF if the REF differs from them (the VCF was
-    called against another sequence: the RSRS differs at about 52 positions, and every
-    position it does not list would be read as rCRS's base); None if it agrees. N and
-    ambiguity codes on either side are not compared (rCRS has N at 3107)."""
-    ref = _ref(record).upper()
-    expected = rcrs[record.pos - 1 : record.pos - 1 + len(ref)]
-    for given, base in zip(ref, expected, strict=True):
-        if given != base and given in PLAIN_BASES and base in PLAIN_BASES:
-            return expected
-    return None
-
-
-def _ref_refusal(path: str, first: tuple[str, int, str, str], count: int) -> InputError:
-    """The refusal of a VCF with ``count`` records whose REF is not rCRS's, ``first``
-    (contig, position, REF, rCRS's bases) the first of them."""
-    chrom, pos, ref, expected = first
-    others = f" ({count} records differ)" if count > 1 else ""
-    return InputError(
-        f"{path}: the REF of the record at {chrom}:{pos} is {ref}, but rCRS has {expected} "
-        f"there{others}: the VCF was not called against rCRS (NC_012920). Call the variants "
-        "against rCRS (chrM of hg38, MT of GRCh37), or lift the calls over from hg19/Yoruba "
-        "chrM to rCRS."
-    )
-
-
-def _in_genome(record: pysam.VariantRecord) -> bool:
-    """True if the record's REF lies within rCRS 1-16569."""
-    return record.pos >= 1 and record.pos + len(_ref(record)) - 1 <= MTDNA_LENGTH
-
-
-def _keep_called(
-    profile: AlleleProfile,
-    observations: Sequence[AlleleObservation],
-    variant_positions: dict[int, list[AlleleObservation]],
-) -> None:
-    """Add each of ``observations`` to ``variant_positions`` by position; one calling N
-    marks its position unobserved instead (an ALT of N was scored as a base
-    against the tree, where a no-call is not)."""
-    for obs in observations:
-        if obs.major_allele == UNKNOWN_BASE:
-            profile.mark_unobserved(obs.position)
-        else:
-            variant_positions.setdefault(obs.position, []).append(obs)
-
-
-@dataclass
-class _Alts:
-    """The ALTs of a sample's GT 0 records (``refused``) and of its records calling an
-    ALT (``called``), by ``_alt_key``, with the positions each was written at."""
-
-    refused: set[AltKey] = field(default_factory=set)
-    called: set[AltKey] = field(default_factory=set)
-    positions: dict[AltKey, set[int]] = field(default_factory=dict)
-
-    def note(self, called: bool, pos: int, ref: str, alt: str) -> None:
-        """Add ``alt`` of a record with this REF, called or refused."""
-        key = _alt_key(pos, ref, alt)
-        if not key:
-            return
-        (self.called if called else self.refused).add(key)
-        written = allele_observations(pos, ref, alt, 1.0, None, None, "")
-        self.positions.setdefault(key, set()).update(obs.position for obs in written)
-
-    def disputed(self) -> tuple[set[int], list[tuple[int, str]]]:
-        """The positions, as written, and the insertions (anchor, bases) of every ALT
-        one record refuses and another calls."""
-        both = self.refused & self.called
-        positions = {p for key in both for p in self.positions[key]}
-        insertions = [(a, b) for key in both for kind, a, b in key if kind == _INSERTED]
-        return positions, insertions
-
-
-def _alt_key(pos: int, ref: str, alt: str) -> AltKey:
-    """What calling ``alt`` at a record with this REF says, the same however it is
-    padded or wherever in a repeat it is written: (``_BASE``, position, allele) for each
-    base it replaces or deletes, deletions at their 3'-most placement
-    (``right_align_deleted``), and (``_INSERTED``, anchor, bases) for the bases it
-    inserts (``inserted_bases``)."""
-    written = allele_observations(pos, ref, alt, 1.0, None, None, "")
-    placed = right_align_deleted({obs.position: obs for obs in written}, rcrs_sequence(), True)
-    key = {(_BASE, obs.position, obs.major_allele) for obs in placed.values()}
-    insertion = inserted_bases(pos, ref, alt)
-    if insertion is not None:
-        key.add((_INSERTED, insertion[0], insertion[1].upper()))
-    return frozenset(key)
-
-
-def _ref_span(record: pysam.VariantRecord) -> range:
-    """Positions covered by the record's REF allele."""
-    return range(record.pos, record.pos + len(_ref(record)))
-
-
-def _ref(record: pysam.VariantRecord) -> str:
-    """The record's REF allele.
-
-    Raises:
-        ValueError: If the record has none (htslib parses a VCF line without REF)
-    """
-    if record.ref is None:
-        raise InputError(f"VCF record at {record.chrom}:{record.pos} has no REF allele")
-    return record.ref
-
-
-def _merge(observations: list[AlleleObservation]) -> AlleleObservation | None:
-    """One observation from the records called at a position, or None if they disagree.
-
-    Records naming the same allele (duplicates) are one call with the highest fraction.
-    Records naming different alleles (73 A>G and 73 A>T, or an SNP inside a called
-    deletion) cannot both hold, so the position is not called; it is not heteroplasmy.
-    (A GT 0 record for the called allele is checked by the caller.)
-    """
-    called = {allele for obs in observations for allele in obs.alleles}
-    if len(called) != 1:
-        return None
-    best = max(observations, key=lambda obs: max(obs.alleles.values()))
-    return best

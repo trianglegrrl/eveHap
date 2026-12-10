@@ -2012,10 +2012,40 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   0a01634: 80,000 simulated calls, 0 differ; 7,602 1000 Genomes FASTA rows under rcrs, rsrs
   and rcrs17, 0 differ. `Mutation` keeps `kind`, `insertion_index` and `end`; refusing `.0`
   insertions would be a separate results-changing task.
-- [ ] **I4** File and function size; immutability _(AI)_  
+- [x] **I4** File and function size; immutability _(AI)_  
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-size, 2026-12-10):_ `tests/test_code_size.py` guards it: no module in `evehap/`
+  over 800 lines (`cli.py` 831 -> 738, `adapters/bam_indels.py` 1025 -> 516, `adapters/vcf.py`
+  1002 -> 785, `core/backoff.py` 867 -> 665; the largest is now `vcf.py`), no function over 50
+  lines (21 were, the longest `info` 81; none is excepted, so `LONG_FILES` and
+  `LONG_FUNCTIONS` are empty), and every dataclass frozen but two: `region_alleles._Reading`, a
+  cursor local to one `read_allele` call, and `vcf._SampleState`, an accumulator over one pass of
+  the records local to `VCFAdapter._read_profiles`. `HaplogroupResult`, `PhyloNode`,
+  `IndelCounts` and `_Alts` are frozen. New modules `cli_text.py`, `cli_version.py`,
+  `adapters/bam_indel_regions.py`, `adapters/vcf_records.py` and `core/branch_evidence.py`; the
+  old modules re-export every moved name. `_save_metadata` no longer exists. Still mutating
+  arguments: the profile builders the adapters fill in place (`AlleleProfile`, the BAM counters,
+  `_SampleState`) and the tree loaders adding children to their parent node; left as builders.
+  Base 946f88b and branch compared on the golden FASTA, `synthetic_samples.hsd`, ERR1341819 and
+  ERR1341839 with and without `--damage-filter`, the CircularMapper BAMs and CRAM, both arrays, a
+  VCF with indels and AD, and the mitoLeaf fixture tree, each under rcrs, rsrs and rcrs17: 60
+  classify runs, 592 rows and 2,871 alternatives, 0 differ; 111 other outputs (`info`,
+  `version`, every `--help`, `damage`, the 85 error triggers), 0 differ byte for byte.
+  Scoring time per sample of the golden FASTA's 129 (as F2: the best of 3 passes, base and branch
+  interleaved 4 times), base -> branch: rcrs 0.0478 -> 0.0470 s, rsrs 0.0407 -> 0.0403 s,
+  rcrs17 0.0403 -> 0.0397 s, within the runs' noise.
+  _Review fixes (b-size, 2026-12-10):_ `PhyloNode` and `HaplogroupResult` keep `__hash__ = None`,
+  unhashable as they were before they were frozen (tested); `evehap.adapters.vcf` re-exports
+  `AltKey` and `PLAIN_BASES` again; the skill's Python API page calls both classes frozen, and the
+  CHANGELOG names `defining_mutations` as filled in place and warns that patching a moved
+  constant at its old path no longer reaches its readers; an empty `TYPE_CHECKING` block, a
+  split literal and a docstring's parameter name are fixed. Against 946f88b again: 592 rows and
+  2,871 alternatives, 0 differ; 111 other outputs, 0 differ. Not ticked: the 80,000-sample comparison is the owner's.
+  _Done (b-size, 2026-12-10):_ on popmix-fast against 946f88b at f588cd7: 80,000 simulated
+  calls, 0 differ; 7,602 1000 Genomes FASTA rows under rcrs, rsrs and rcrs17, 0 differ. The
+  review fixes after it are docs, the restored `__hash__ = None`, two re-exports and dead code.
 - [x] **I5** Name or cite every constant _(AI, PR)_  
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.

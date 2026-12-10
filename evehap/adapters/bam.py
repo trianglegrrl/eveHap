@@ -485,15 +485,7 @@ class BAMAdapter(InputAdapter):
         if not bam_path.exists():
             raise FileNotFoundError(f"BAM file not found: {file_path}")
         with open_alignments(file_path, self._cram_reference(), region) as bam:
-            header = bam.header.to_dict()
-            profile = AlleleProfile(
-                sample_id=_sample_id(bam_path, header), source_format=self.format_name
-            )
-            samples = _read_group_samples(header)
-            if len(samples) > 1:
-                profile.input_warnings.append(POOLED_SAMPLES)
-            if len(samples) == 1 and profile.sample_id.lower().endswith(FILE_NAME_SUFFIXES):
-                profile.input_warnings.append(SAMPLE_NAME_IS_FILE_NAME)
+            profile = self._new_profile(bam_path, bam.header.to_dict())
             mt_contig = self._find_mtdna_contig(bam, region)
             if mt_contig is None:
                 raise no_mtdna_contig(file_path, list(bam.references))
@@ -502,15 +494,8 @@ class BAMAdapter(InputAdapter):
             mt_length = MTDNA_LENGTH
             extra = max(elongation(bam.get_reference_length(mt_contig)), 0)
             thresholds = Thresholds(self.min_base_quality, self.min_mapping_quality, extra)
-            counts: Sequence[Sequence[int]]
-            distances: Sequence[Sequence[int]] | None
-            on_reverse: Sequence[Sequence[int]] | None = None
-            masked = 0
-            if damage_filter is not None:
-                counted = self._count_reads(bam, mt_contig, mt_length, thresholds, damage_filter)
-                counts, on_reverse, distances, masked = counted
-            else:
-                counts, distances = _count_coverage(bam, mt_contig, mt_length, thresholds), None
+            counted = self._counted(bam, mt_contig, mt_length, thresholds, damage_filter)
+            counts, on_reverse, distances, masked = counted
             consensus = _consensus(counts)
             indels = self._count_indels(
                 bam, mt_contig, mt_length, thresholds, damage_filter, consensus
@@ -519,10 +504,43 @@ class BAMAdapter(InputAdapter):
             if damage_filter is not None:
                 profile.metadata[DAMAGE_FILTERED] = True
                 profile.metadata[DAMAGE_MASKED_BASES] = masked
-            by_length = mt_contig if elongation(bam.get_reference_length(mt_contig)) > 0 else ""
-            by_length = "" if is_mtdna_name(by_length) else by_length
+            by_length = mt_contig if extra > 0 and not is_mtdna_name(mt_contig) else ""
         _refuse_if_not_rcrs(file_path, profile, by_length)
         return profile
+
+    def _new_profile(self, bam_path: Path, header: dict[str, Any]) -> AlleleProfile:
+        """An empty profile named from the header's read groups (else the file), with a
+        warning if they name several samples, or one whose name is the file's."""
+        profile = AlleleProfile(
+            sample_id=_sample_id(bam_path, header), source_format=self.format_name
+        )
+        samples = _read_group_samples(header)
+        if len(samples) > 1:
+            profile.input_warnings.append(POOLED_SAMPLES)
+        if len(samples) == 1 and profile.sample_id.lower().endswith(FILE_NAME_SUFFIXES):
+            profile.input_warnings.append(SAMPLE_NAME_IS_FILE_NAME)
+        return profile
+
+    def _counted(
+        self,
+        bam: pysam.AlignmentFile,
+        contig: str,
+        length: int,
+        thresholds: Thresholds,
+        damage_filter: Optional["DamageFilter"],
+    ) -> tuple[
+        Sequence[Sequence[int]],
+        Sequence[Sequence[int]] | None,
+        Sequence[Sequence[int]] | None,
+        int,
+    ]:
+        """For each position the reads per base, those on reverse reads and the fewest
+        bases to a read end per base (both None without ``damage_filter``), and the bases
+        the damage filter masked: read by read with ``damage_filter`` (``_count_reads``),
+        else by the pileup (``_count_coverage``)."""
+        if damage_filter is not None:
+            return self._count_reads(bam, contig, length, thresholds, damage_filter)
+        return _count_coverage(bam, contig, length, thresholds), None, None, 0
 
     def _count_reads(
         self,
@@ -607,14 +625,10 @@ class BAMAdapter(InputAdapter):
         dropped = 0
         removed_mixed = 0
         for pos_0based, bases in enumerate(counts):
-            site: Sequence[int] = indels.counts.get(pos_0based, (*bases, 0))
-            if damage_filter is not None and on_reverse is not None:
-                reverse = indels.reverse_counts.get(pos_0based, on_reverse[pos_0based])
-                unfiltered = site
-                site, left_out = _without_damaged_minority(site, reverse, damage_filter)
-                dropped += left_out
-                if left_out and self._is_mixed(pos_0based, unfiltered):
-                    removed_mixed += not self._is_mixed(pos_0based, site)
+            filtered = self._filtered_site(pos_0based, bases, indels, on_reverse, damage_filter)
+            site, left_out, removed = filtered
+            dropped += left_out
+            removed_mixed += removed
             distances = None
             if end_distances is not None:
                 distances = indels.end_distances.get(pos_0based, end_distances[pos_0based])
@@ -632,6 +646,25 @@ class BAMAdapter(InputAdapter):
         if damage_filter is not None:
             profile.metadata[DAMAGE_REMOVED_MIXED_SITES] = removed_mixed
         return dropped
+
+    def _filtered_site(
+        self,
+        pos_0based: int,
+        bases: Sequence[int],
+        indels: IndelCounts,
+        on_reverse: Sequence[Sequence[int]] | None,
+        damage_filter: Optional["DamageFilter"],
+    ) -> tuple[Sequence[int], int, bool]:
+        """A position's reads per allele (its indel region's where reads carry an indel),
+        with ``damage_filter``'s minority bases left out (``_without_damaged_minority``);
+        how many were left out, and whether leaving them out took a mixed site away."""
+        site: Sequence[int] = indels.counts.get(pos_0based, (*bases, 0))
+        if damage_filter is None or on_reverse is None:
+            return site, 0, False
+        reverse = indels.reverse_counts.get(pos_0based, on_reverse[pos_0based])
+        filtered, left_out = _without_damaged_minority(site, reverse, damage_filter)
+        removed = bool(left_out) and self._is_mixed(pos_0based, site)
+        return filtered, left_out, removed and not self._is_mixed(pos_0based, filtered)
 
     def _is_mixed(self, pos_0based: int, site: Sequence[int]) -> bool:
         """Whether a site with these reads per allele is a mixed site, as

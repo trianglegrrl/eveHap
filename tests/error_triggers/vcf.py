@@ -73,7 +73,7 @@ VCF_TRIGGERS = [
         None,
         "not a VCF or BCF file",
         "bcftools view",
-        sites=("adapters/vcf.py:_open_vcf", "cli.py:_write_results"),
+        sites=("adapters/vcf_records.py:_open_vcf", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-no-mtdna",
@@ -83,7 +83,7 @@ VCF_TRIGGERS = [
         None,
         "no mtDNA contig",
         "Call the variants against rCRS",
-        sites=("adapters/vcf.py:VCFAdapter._mtdna_records", "cli.py:_write_results"),
+        sites=("adapters/vcf.py:VCFAdapter._refuse_no_mtdna", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-contig-length",
@@ -93,7 +93,7 @@ VCF_TRIGGERS = [
         None,
         "not 16569",
         "lift them over",
-        sites=("adapters/vcf.py:_check_contig_length", "cli.py:_write_results"),
+        sites=("adapters/vcf_records.py:_check_contig_length", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-bad-record",
@@ -103,7 +103,7 @@ VCF_TRIGGERS = [
         "line 6",
         "is not a whole number",
         "bcftools view $TMP/sample.vcf > /dev/null",
-        sites=("adapters/vcf.py:_open_vcf", "cli.py:_write_results"),
+        sites=("adapters/vcf_records.py:_open_vcf", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-sample-not-found",
@@ -133,7 +133,7 @@ VCF_TRIGGERS = [
         "'S1'",
         "more than once",
         "bcftools reheader",
-        sites=("adapters/vcf.py:_open_vcf", "cli.py:_write_results"),
+        sites=("adapters/vcf_records.py:_open_vcf", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-bad-end",
@@ -153,7 +153,7 @@ VCF_TRIGGERS = [
         "chrM:100",
         "but rCRS has G there",
         "Call the variants against rCRS",
-        sites=("adapters/vcf.py:VCFAdapter._read_records", "cli.py:_write_results"),
+        sites=("adapters/vcf.py:VCFAdapter._rcrs_records", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-rsrs-contig",

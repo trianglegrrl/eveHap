@@ -553,14 +553,8 @@ def _download_one(name: str, info: dict[str, Any], dest: Path, force: bool) -> b
     how it went; False if it failed, and then ``dest`` is as it was."""
     import urllib.error
 
-    if dest.exists() and not force:
-        stale = pinned_mismatch(dest, info.get("sha256"))
-        if stale is None:
-            click.echo(f"✓ {name}: Already exists at {as_typed_line(str(dest))}")
-            return True
-        # A file an older eveHap downloaded unpinned: fetched again, replaced only once
-        # the new one has passed its checks
-        click.echo(f"↻ {name}: {as_typed_line(str(dest))} is not the pinned file ({stale})")
+    if dest.exists() and not force and _kept(name, info, dest):
+        return True
     click.echo(f"↓ Downloading {name}...")
     click.echo(f"   {as_typed_line(info['url'])}")
     try:
@@ -599,6 +593,19 @@ def _download_one(name: str, info: dict[str, Any], dest: Path, force: bool) -> b
         return False
     click.echo(f"  ✓ Downloaded ({size / 1024:.1f} KB)")
     return True
+
+
+def _kept(name: str, info: dict[str, Any], dest: Path) -> bool:
+    """Whether the file at ``dest`` is the pinned one and is kept, saying so; else say it
+    is fetched again."""
+    stale = pinned_mismatch(dest, info.get("sha256"))
+    if stale is None:
+        click.echo(f"✓ {name}: Already exists at {as_typed_line(str(dest))}")
+        return True
+    # A file an older eveHap downloaded unpinned: fetched again, replaced only once
+    # the new one has passed its checks
+    click.echo(f"↻ {name}: {as_typed_line(str(dest))} is not the pinned file ({stale})")
+    return False
 
 
 def _fetch(info: dict[str, Any], dest: Path, deadline: Deadline) -> int:

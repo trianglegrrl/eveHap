@@ -528,19 +528,8 @@ class HSDAdapter(InputAdapter):
                     at_anchor[state.index] = state.bases
             else:
                 deleted.extend(span)
-        # Each run of deleted positions at its 3'-most placement in rCRS, where the tree's
-        # deletions are compared (evehap.core.indels)
-        for pos in deleted:
-            variants[pos] = AlleleObservation(
-                position=pos,
-                ref_allele=rcrs[pos - 1],
-                alleles={DELETED: 1.0},
-                source=self.format_name,
-            )
-        outside: frozenset[int] = frozenset()
-        if observed_range is not None:
-            outside = frozenset(range(1, MTDNA_LENGTH + 1)) - observed_range
-        return right_align_deleted(variants, rcrs, True, outside), inserted, skipped
+        placed = _with_deletions(variants, deleted, observed_range, self.format_name)
+        return placed, inserted, skipped
 
     def _observations(
         self, variants: dict[int, AlleleObservation], observed_range: frozenset[int] | None
@@ -599,31 +588,61 @@ class HSDAdapter(InputAdapter):
                 if len(parts) < 1:
                     continue
 
-                sample_id = parts[0].strip()
+                yield parts[0].strip(), _line_data(parts)
 
-                # Parse range (column 2)
-                range_str = parts[1].strip() if len(parts) > 1 else ""
 
-                # Haplogroup (column 3), may be empty or missing; polymorphisms after it
-                first_poly = 2 if _is_polymorphism_column(parts[2:3]) else 3
-                haplogroup = parts[2].strip() if first_poly == 3 and len(parts) > 2 else ""
+def _line_data(parts: list[str]) -> dict:
+    """A sample line's data, from its tab-separated columns: how many, the range (column
+    2), the haplogroup (column 3, may be empty or missing) and the polymorphisms."""
+    # Parse range (column 2)
+    range_str = parts[1].strip() if len(parts) > 1 else ""
 
-                # Polymorphisms are space- or tab-separated
-                polymorphisms = []
-                for i in range(first_poly, len(parts)):
-                    poly_str = parts[i].strip()
-                    if poly_str:
-                        # Split by spaces to get individual polymorphisms
-                        for poly in poly_str.split():
-                            if poly:
-                                polymorphisms.append(poly)
+    # Haplogroup (column 3), may be empty or missing; polymorphisms after it
+    first_poly = 2 if _is_polymorphism_column(parts[2:3]) else 3
+    haplogroup = parts[2].strip() if first_poly == 3 and len(parts) > 2 else ""
 
-                yield sample_id, {
-                    "columns": len(parts),
-                    "range": range_str,
-                    "haplogroup": haplogroup,
-                    "polymorphisms": polymorphisms,
-                }
+    # Polymorphisms are space- or tab-separated
+    polymorphisms = []
+    for i in range(first_poly, len(parts)):
+        poly_str = parts[i].strip()
+        if poly_str:
+            # Split by spaces to get individual polymorphisms
+            for poly in poly_str.split():
+                if poly:
+                    polymorphisms.append(poly)
+
+    return {
+        "columns": len(parts),
+        "range": range_str,
+        "haplogroup": haplogroup,
+        "polymorphisms": polymorphisms,
+    }
+
+
+def _with_deletions(
+    variants: dict[int, AlleleObservation],
+    deleted: list[int],
+    observed_range: frozenset[int] | None,
+    source: str,
+) -> dict[int, AlleleObservation]:
+    """``variants`` with a deletion at each ``deleted`` position, each run of them moved
+    to its 3'-most placement in rCRS, where the tree's deletions are compared
+    (evehap.core.indels): only across positions in ``observed_range``, or across any
+    unlisted position with no range (``HSDAdapter._read_polymorphisms``)."""
+    rcrs = rcrs_sequence()
+    deletions = {
+        pos: AlleleObservation(
+            position=pos,
+            ref_allele=rcrs[pos - 1],
+            alleles={DELETED: 1.0},
+            source=source,
+        )
+        for pos in deleted
+    }
+    outside: frozenset[int] = frozenset()
+    if observed_range is not None:
+        outside = frozenset(range(1, MTDNA_LENGTH + 1)) - observed_range
+    return right_align_deleted({**variants, **deletions}, rcrs, True, outside)
 
 
 def _by_stored_anchor(inserted: dict[int, dict[int, str]]) -> dict[int, str]:

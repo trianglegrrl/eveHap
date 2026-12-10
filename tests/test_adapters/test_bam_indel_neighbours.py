@@ -22,7 +22,8 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.adapters.bam import BAMAdapter
-from evehap.adapters.bam_indels import _agreed, _applied, _spelled
+from evehap.adapters.bam_indel_regions import _agreed
+from evehap.adapters.bam_indels import _applied, _spelled
 from evehap.cli import main
 from evehap.core.indels import right_align_deletion
 from tests.test_adapters.test_bam_indel_width import B_DELETION, PLACEMENTS, _write

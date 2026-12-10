@@ -45,7 +45,7 @@ __all__ = [
 ]
 
 
-@dataclass
+@dataclass(frozen=True)
 class PhyloNode:
     """A node in the phylotree (represents a haplogroup).
 
@@ -55,6 +55,9 @@ class PhyloNode:
         children: List of child nodes
         defining_mutations: Mutations that define this branch
     """
+
+    # Unhashable, as it was before it was frozen (TASKS.md I4)
+    __hash__ = None  # type: ignore[assignment]
 
     haplogroup: str
     parent: Optional["PhyloNode"] = None
@@ -104,6 +107,24 @@ def _lost_insertion(lost: Mutation, node: PhyloNode) -> Mutation:
 #: What a tree without a poly is told, by format: where each keeps them
 MITOLEAF_NO_POLYS = 'a mitoLeaf JSON node lists them as space-separated text in "HG"'
 XML_NO_POLYS = "a PhyloTree XML haplogroup lists them as <details><poly>...</poly></details>"
+
+
+def _xml_root(tree_path: str) -> ET.Element:
+    """The <phylotree> element of a PhyloTree XML file.
+
+    Raises:
+        TreeError: If the file is not XML, or its root element is not <phylotree>
+    """
+    try:
+        xml_tree = ET.parse(tree_path)
+        root_element = xml_tree.getroot()
+    except ET.ParseError as e:
+        raise TreeError(f"Failed to parse tree XML: {e}") from e
+
+    # The root element should be <phylotree>
+    if root_element.tag != "phylotree":
+        raise TreeError(f"Expected <phylotree> root element, got <{root_element.tag}>")
+    return root_element
 
 
 def _placed(parent: PhyloNode) -> str:
@@ -290,42 +311,8 @@ class Phylotree:
             raise FileNotFoundError(f"Tree file not found: {tree_path}")
 
         phylotree = cls()
-
-        # Load weights if provided, or a bundled tree's own; a missing file raises
-        if weights_path is None:
-            weights_path = bundled_weights_path(tree_path)
-        if weights_path is None:
-            warnings.warn(
-                UnweightedTreeWarning(
-                    f"{tree_path} is not a bundled tree and was loaded with no weights: "
-                    "every mutation weighs the same; pass weights_path to weight it"
-                ),
-                stacklevel=3,
-            )
-        if weights_path is not None:
-            load_mutation_weights(weights_path)  # raises if it is missing
-            phylotree.weights_path = weights_path
-
-        # Parse XML tree
-        try:
-            xml_tree = ET.parse(tree_path)
-            root_element = xml_tree.getroot()
-        except ET.ParseError as e:
-            raise TreeError(f"Failed to parse tree XML: {e}") from e
-
-        # The root element should be <phylotree>
-        if root_element.tag != "phylotree":
-            raise TreeError(f"Expected <phylotree> root element, got <{root_element.tag}>")
-
-        # Create a synthetic root node
-        phylotree.root = PhyloNode(haplogroup="root")
-        phylotree.nodes["root"] = phylotree.root
-
-        # Parse all haplogroups recursively, from the top-level <haplogroup> elements
-        for child_element in root_element:
-            if child_element.tag == "haplogroup":
-                phylotree._parse_haplogroup_element(child_element, phylotree.root)
-
+        phylotree._use_weights(tree_path, weights_path)
+        phylotree._parse_haplogroups(_xml_root(tree_path))
         phylotree.require_polys(XML_NO_POLYS)
         if root_sequence is not None:
             check_stated_root(phylotree, root_sequence)
@@ -334,6 +321,36 @@ class Phylotree:
         phylotree.unresolved_back_mutations = unresolved_back_mutations(phylotree)
         phylotree.hotspot_polys = HAPLOGREP_HOTSPOTS
         return phylotree
+
+    def _use_weights(self, tree_path: str, weights_path: str | None) -> None:
+        """Weight the tree with ``weights_path`` if given, or a bundled tree's own; warn
+        that any other tree is unweighted (UnweightedTreeWarning).
+
+        Raises:
+            FileNotFoundError: If the weights file is missing
+        """
+        if weights_path is None:
+            weights_path = bundled_weights_path(tree_path)
+        if weights_path is None:
+            warnings.warn(
+                UnweightedTreeWarning(
+                    f"{tree_path} is not a bundled tree and was loaded with no weights: "
+                    "every mutation weighs the same; pass weights_path to weight it"
+                ),
+                stacklevel=4,  # the caller of load (load -> load_xml -> here)
+            )
+        if weights_path is not None:
+            load_mutation_weights(weights_path)  # raises if it is missing
+            self.weights_path = weights_path
+
+    def _parse_haplogroups(self, root_element: ET.Element) -> None:
+        """Add a synthetic root, and below it every haplogroup of the XML tree, recursively
+        from the top-level <haplogroup> elements."""
+        self.root = PhyloNode(haplogroup="root")
+        self.nodes["root"] = self.root
+        for child_element in root_element:
+            if child_element.tag == "haplogroup":
+                self._parse_haplogroup_element(child_element, self.root)
 
     def _parse_haplogroup_element(
         self,

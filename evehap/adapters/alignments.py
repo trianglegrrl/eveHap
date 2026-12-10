@@ -324,20 +324,45 @@ def open_alignments(
             a ``reference`` without the contig or not the header's, or a file that cannot
             be decoded
     """
-    with _probe(path) as probe:  # header only: no record is decoded
-        if not probe.is_cram:
-            cram_contig = None
-        else:
-            cram_contig = find_rcrs_contig(probe, preferred, refuse=reference is None)
-            if cram_contig is None:
-                raise InputError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
-            header_md5 = _header_md5(probe, cram_contig)
-            extra = max(elongation(probe.get_reference_length(cram_contig)), 0)
-    if cram_contig is None:
+    cram = _cram_layout(path, reference, preferred)
+    if cram is None:
         with _bam_read_errors(path):
             with pysam.AlignmentFile(path, "rb", reference_filename=reference) as bam:
                 yield bam
         return
+    yield from _opened_cram(path, reference, *cram)
+
+
+def _cram_layout(
+    path: str, reference: str | None, preferred: str | None
+) -> tuple[str, str, int] | None:
+    """For a CRAM, its mtDNA contig (``find_rcrs_contig``), the header's M5 of it and the
+    bases its contig is elongated by; None for a BAM. Only the header is read.
+
+    Raises:
+        InputError: For a CRAM with no mtDNA contig
+    """
+    with _probe(path) as probe:  # header only: no record is decoded
+        if not probe.is_cram:
+            return None
+        cram_contig = find_rcrs_contig(probe, preferred, refuse=reference is None)
+        if cram_contig is None:
+            raise InputError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
+        header_md5 = _header_md5(probe, cram_contig)
+        extra = max(elongation(probe.get_reference_length(cram_contig)), 0)
+    return cram_contig, header_md5, extra
+
+
+def _opened_cram(
+    path: str, reference: str | None, cram_contig: str, header_md5: str, extra: int
+) -> Iterator[pysam.AlignmentFile]:
+    """The CRAM opened as ``open_alignments`` says: decoded with ``reference`` or the
+    bundled rCRS under ``cram_contig``, refused if that is not the header's M5.
+
+    Raises:
+        ValueError: For a decoding sequence that is not the header's (``_mismatch``), or
+            as ``_require_contig`` and ``_decoding_errors``
+    """
     with tempfile.TemporaryDirectory(prefix="evehap-ref-") as tmp:
         fasta = reference or _bundled_rcrs_as(cram_contig, tmp, extra)
         label = reference or "the bundled rCRS"

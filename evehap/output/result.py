@@ -230,7 +230,7 @@ UNKNOWN_COVERAGE_TEXT = "not measured for VCF input"
 UNKNOWN_COVERAGE_TSV = ""
 
 
-@dataclass
+@dataclass(frozen=True)
 class HaplogroupResult:
     """Complete result of haplogroup classification.
 
@@ -295,6 +295,9 @@ class HaplogroupResult:
         damage_removed_mixed_sites: With ``--damage-filter``, sites that would have been
             mixed sites but for the damage-type minority bases it left out; None otherwise
     """
+
+    # Unhashable, as it was before it was frozen (TASKS.md I4)
+    __hash__ = None  # type: ignore[assignment]
 
     sample_id: str = ""
     haplogroup: str = ""

@@ -81,9 +81,9 @@ class TestPhyloNode:
         l3 = PhyloNode(haplogroup="L3", parent=node_l)
         n = PhyloNode(haplogroup="N", parent=l3)
 
-        root.children = [node_l]
-        node_l.children = [l3]
-        l3.children = [n]
+        root.children.append(node_l)
+        node_l.children.append(l3)
+        l3.children.append(n)
 
         path = n.get_path_from_root()
         assert len(path) == 4
@@ -100,9 +100,9 @@ class TestPhyloNode:
         h2 = PhyloNode(haplogroup="H2", parent=h, defining_mutations=[mut2])
         h2a = PhyloNode(haplogroup="H2a", parent=h2, defining_mutations=[mut3])
 
-        root.children = [h]
-        h.children = [h2]
-        h2.children = [h2a]
+        root.children.append(h)
+        h.children.append(h2)
+        h2.children.append(h2a)
 
         mutations = h2a.get_all_expected_mutations()
         assert len(mutations) == 3
