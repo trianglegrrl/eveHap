@@ -8,7 +8,8 @@ An error site is a ``raise`` of an exception (a re-raise of a name too, but not 
 otherwise in EXEMPT with the reason it has no trigger.
 
 The tests fail when a function's number of sites changes, when a function with a site
-has neither a trigger nor a reason, and when a trigger does not raise where it says. A
+has neither a trigger nor a reason, and when a trigger does not raise where it says
+(a frame is credited only where the exception starts, or at a ``raise <name>`` re-raise). A
 function is covered by one trigger even if it has other sites: the counts make a new
 site in it seen, not tested. Errors a reader returns as a row's text, rather than
 raises, are not sites; their triggers are in ``tests/error_triggers/`` all the same.
@@ -20,7 +21,7 @@ import ast
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from types import CodeType, FrameType
+from types import CodeType, FrameType, TracebackType
 from typing import Any
 
 import pytest
@@ -303,15 +304,40 @@ def _site_of(code: CodeType) -> str:
     return f"{module}:{code.co_qualname.replace('.<locals>', '')}"
 
 
+def _reraise_lines() -> dict[str, set[int]]:
+    """The lines of each bare ``raise <name>`` re-raise, by function: an exception raised
+    deeper and thrown again from there."""
+    lines: dict[str, set[int]] = {}
+    for path in sorted(PACKAGE.rglob("*.py")):
+        module = path.relative_to(PACKAGE).as_posix()
+        for scope, node in _walk(ast.parse(path.read_text()), []):
+            if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Name):
+                key = f"{module}:{'.'.join(scope) or '<module>'}"
+                lines.setdefault(key, set()).add(node.lineno)
+    return lines
+
+
+def _deeper_in_package(traceback: TracebackType | None, package: str) -> bool:
+    """Whether the exception came up from a package frame below this one."""
+    deeper = traceback.tb_next if traceback is not None else None
+    while deeper is not None:
+        if deeper.tb_frame.f_code.co_filename.startswith(package):
+            return True
+        deeper = deeper.tb_next
+    return False
+
+
 def _raised_sites(trigger: Trigger, tmp_path: Path) -> set[str]:
     """The functions where running ``trigger`` raises, re-raises or exits at an error
-    site: each function of the package an exception passes through, at a site's line."""
+    site. A package frame is credited at a site's line only if the exception did not come
+    up from a deeper package frame (``raise X(helper())`` whose helper raises is the
+    helper's), or if the site there is a bare ``raise <name>`` re-raise."""
     package = str(PACKAGE.resolve())
-    seen: set[tuple[CodeType, int]] = set()
+    seen: set[tuple[CodeType, int, bool]] = set()
 
     def local(frame: FrameType, event: str, arg: Any) -> Any:
         if event == "exception":
-            seen.add((frame.f_code, frame.f_lineno))
+            seen.add((frame.f_code, frame.f_lineno, _deeper_in_package(arg[2], package)))
         return local
 
     def tracer(frame: FrameType, event: str, arg: Any) -> Any:
@@ -327,11 +353,12 @@ def _raised_sites(trigger: Trigger, tmp_path: Path) -> set[str]:
         CliRunner().invoke(main, args)
     finally:
         sys.settrace(previous)
-    lines = _site_lines()
+    lines, reraises = _site_lines(), _reraise_lines()
     return {
         _site_of(code)
-        for code, line in seen
+        for code, line, deeper in seen
         if any(start <= line <= end for start, end in lines.get(_site_of(code), []))
+        and (not deeper or line in reraises.get(_site_of(code), set()))
     }
 
 
@@ -404,3 +431,23 @@ def test_the_guard_sees_any_exit_call(call: str) -> None:
 
 def test_the_guard_does_not_count_another_call() -> None:
     assert not _is_site(ast.parse("ctx.echo('x')").body[0].value)  # type: ignore[attr-defined]
+
+
+def _helper_that_raises() -> str:
+    raise ValueError("deeper")
+
+
+def test_an_exception_from_a_deeper_frame_is_seen_as_such() -> None:
+    try:
+        raise ValueError(_helper_that_raises())
+    except ValueError as error:
+        traceback = error.__traceback__
+    assert _deeper_in_package(traceback, __file__)
+
+
+def test_an_exception_raised_here_is_not_seen_as_deeper() -> None:
+    try:
+        raise ValueError("here")
+    except ValueError as error:
+        traceback = error.__traceback__
+    assert not _deeper_in_package(traceback, __file__)
