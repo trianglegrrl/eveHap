@@ -51,6 +51,14 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- Errors say what to do (TASKS.md M7, after popmix). Each names the file, the line, record or
+  sample where one applies, and the option or command that fixes it: `leave --sample-id out`,
+  `samtools index reads.bam`, `bcftools view -h FILE`, `leave --tree out to use the bundled
+  tree`. A BAM without an index said "Failed to count coverage for MT: fetch called on bamfile
+  without index"; `info` now names the file and sample of a sample it cannot read. 36 messages
+  changed; no exit code and no call changed. `tests/error_triggers.py` triggers 65 errors from
+  the command line, and `tests/test_error_sites.py` fails when an error is added without one.
+
 - A short README, about 1,150 words where it was 13,560 (TASKS.md D7). It says what eveHap does,
   how to install it, shows two real runs on the test fixtures and one table of how far to trust
   the calls, and names yallHap and popmix as the suite's other tools. The reference moved to

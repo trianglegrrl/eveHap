@@ -2293,8 +2293,19 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a
   bgzipped one, writing `.fai` and `.gzi` beside it; a bgzipped reference now classifies a FASTA (it gave H2a2a1
   for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
-- [ ] **M7** Errors that say what to do _(popmix)_  
+- [x] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
+  _Done (b-errors, 2026-12-10):_ 151 error sites inventoried (every raise of a user-facing error and every
+  `sys.exit` in `evehap/`); 65 of them reached from the command line, each with a trigger in
+  `tests/error_triggers.py`, which `tests/test_error_guidance.py` runs to check the file, record, fix and
+  exit code. 36 messages changed, one commit per area (options and output paths, trees, VCF, BAM/CRAM,
+  FASTA, HSD, microarray); no exit code changed and none was found wrong; no call moves (message text
+  only). `tests/test_error_sites.py` counts the sites by module and fails on a new one. Rows already named
+  their file at one place (`inputs._file_rows`); `info` did not, and now names the file and sample. Left as
+  they are: click's own messages (a path that does not exist), the FASTA "does not look like human mtDNA"
+  and "too costly to align" refusals and an array export with no mtDNA rows (no option fixes them), and
+  Python-API-only errors. Checked on `tests/fixtures/` (ERR1341839.chrM.bam, an unindexed copy, and
+  synthetic_samples.hsd).
 - [x] **M8** Withdrawn-data guard _(popmix O6)_  
   The AADR validation uses v66.p1; a test fails if any individual withdrawn in a `.p1` release appears in the
   repository.
