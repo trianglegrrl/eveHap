@@ -176,7 +176,8 @@ design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutation
 
 ### `PhyloNode`
 
-A dataclass.
+A frozen dataclass; build a changed copy with `dataclasses.replace`. Its list fields are
+still filled in place.
 
 - `haplogroup`: its name.
 - `parent`: the parent node, None at the root.
@@ -270,8 +271,9 @@ sequence (a string) and the weights path, as the command line does. `top_n` is h
 
 ### `HaplogroupResult`
 
-A dataclass; one row of `evehap classify`. The fields are those of the TSV and JSON
-output (see [classify](commands/classify.md)), under these names:
+A frozen dataclass; build a changed copy with `dataclasses.replace`. Its list fields are
+still filled in place. One row of `evehap classify`. The fields are those of the TSV and
+JSON output (see [classify](commands/classify.md)), under these names:
 
 - `sample_id`, `input`, `tree`: which sample, file and tree.
 - `haplogroup`: the call, `NA` for none.

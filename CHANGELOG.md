@@ -191,13 +191,15 @@ All notable changes to eveHap are written here. The format follows
   (it was `.NoneA`), the slot `matches` and the path replay already read it in; every
   parser sets the index. No call, score or output changes.
 
-- Python users (TASKS.md I4): `HaplogroupResult` and `PhyloNode` are frozen dataclasses, so
-  assigning a field raises `dataclasses.FrozenInstanceError`; build a changed copy with
-  `dataclasses.replace`. A `PhyloNode`'s `children` list is still filled in place as a tree
-  loads. Code moved out of the four modules over 800 lines (`cli.py`, `adapters/bam_indels.py`,
+- Python users (TASKS.md I4): `HaplogroupResult` and `PhyloNode` are frozen dataclasses.
+  Assigning a field now raises `dataclasses.FrozenInstanceError`; build a changed copy with
+  `dataclasses.replace`. A `PhyloNode`'s `children` and `defining_mutations` lists are still
+  filled in place as a tree loads. Code moved out of the four modules over 800 lines (`cli.py`, `adapters/bam_indels.py`,
   `adapters/vcf.py`, `core/backoff.py`) into `cli_text.py`, `cli_version.py`,
   `adapters/bam_indel_regions.py`, `adapters/vcf_records.py` and `core/branch_evidence.py`;
-  the old modules re-export what they exported. No call, score or output changes.
+  the old modules re-export what they exported. Patching a moved constant at its old path
+  (for example `bam_indels.MIN_INDEL_SHARE`) no longer reaches the code that reads it; patch
+  it in its new module. No call, score or output changes.
 
 ### Removed
 
