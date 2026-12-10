@@ -17,6 +17,7 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -35,14 +36,16 @@ TRIGGER_OF = {0: "hsd-unreadable-poly", 1: "hsd-bad-range", 2: "top-n-tsv", 3: "
 SLOW_ROWS = frozenset({0, 141})
 
 
-def _help_table() -> dict[int, str]:
-    """The "Exit codes" block of ``classify --help``: each code and its first line."""
-    text = CliRunner().invoke(main, ["classify", "--help"], terminal_width=200).stdout
-    block = text.split("Exit codes:", 1)[1]
-    return {int(code): what for code, what in re.findall(r"^ +(\d+) {2,}(\S.*)$", block, re.M)}
-
-
-DOCUMENTED = frozenset(_help_table())
+@cache
+def _documented() -> frozenset[int]:
+    """The codes of the "Exit codes" block of ``classify --help``, read when a test first
+    asks, not when the module is collected."""
+    result = CliRunner().invoke(
+        main, ["classify", "--help"], terminal_width=200, catch_exceptions=False
+    )
+    assert result.exit_code == 0, result.output
+    block = result.stdout.split("Exit codes:", 1)[1]
+    return frozenset(int(code) for code in re.findall(r"^ +(\d+) {2,}\S", block, re.M))
 
 
 def _trigger(name: str) -> Trigger:
@@ -67,18 +70,24 @@ def _raise(error: BaseException) -> Callable[..., Any]:
 def _interrupted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Result:
     """Ctrl-C while the tree loads."""
     monkeypatch.setattr("evehap.run._load_phylotree", _raise(KeyboardInterrupt()))
-    return CliRunner().invoke(main, ["classify", "-q", str(_na_hsd(tmp_path))])
+    return CliRunner().invoke(
+        main, ["classify", "-q", str(_na_hsd(tmp_path))], catch_exceptions=False
+    )
 
 
 def _pipe_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Result:
     """The reader of standard output stops (``| head``) as the rows are written."""
     monkeypatch.setattr("evehap.cli.format_output", _raise(BrokenPipeError(32, "Broken pipe")))
-    return CliRunner().invoke(main, ["classify", "-q", str(_na_hsd(tmp_path))])
+    return CliRunner().invoke(
+        main, ["classify", "-q", str(_na_hsd(tmp_path))], catch_exceptions=False
+    )
 
 
 def _from_trigger(code: int) -> Callable[[Path, pytest.MonkeyPatch], Result]:
     def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Result:
-        return CliRunner().invoke(main, _trigger(TRIGGER_OF[code]).build(tmp_path))
+        return CliRunner().invoke(
+            main, _trigger(TRIGGER_OF[code]).build(tmp_path), catch_exceptions=False
+        )
 
     return run
 
@@ -92,9 +101,10 @@ RUNS: dict[int, Callable[[Path, pytest.MonkeyPatch], Result]] = {
 
 
 def _rows() -> list:
+    """RUNS' codes, which test_every_row_has_a_way_to_cause_it holds to the table."""
     return [
         pytest.param(code, marks=[pytest.mark.slow] if code in SLOW_ROWS else [])
-        for code in sorted(DOCUMENTED)
+        for code in sorted(RUNS)
     ]
 
 
@@ -103,11 +113,11 @@ def test_the_table_has_the_codes_of_the_skill() -> None:
     text = " ".join(SKILL_CLASSIFY.read_text(encoding="utf-8").split())
     listed = text.split("Exit codes:", 1)[1].split("## ", 1)[0]
     found = {int(code) for code in re.findall(r"(?:^ *|; )(\d+) ", listed)}
-    assert found == DOCUMENTED
+    assert found == _documented()
 
 
 def test_every_row_has_a_way_to_cause_it() -> None:
-    assert set(RUNS) == DOCUMENTED
+    assert set(RUNS) == _documented()
 
 
 @pytest.mark.parametrize("code", _rows())
@@ -121,12 +131,12 @@ def test_each_m7_trigger_named_for_a_row_declares_its_code() -> None:
 
 
 def test_every_code_a_trigger_declares_is_in_the_table() -> None:
-    assert {t.exit_code for t in TRIGGERS} - DOCUMENTED == set()
+    assert {t.exit_code for t in TRIGGERS} - _documented() == set()
 
 
 def test_the_exit_code_constants_are_the_table() -> None:
     constants = {value for name, value in vars(exit_codes).items() if name.startswith("EXIT_")}
-    assert constants == DOCUMENTED
+    assert constants == _documented()
 
 
 #: Names whose call ends the process: ``sys.exit``, ``ctx.exit``, ``os._exit`` and the
@@ -181,7 +191,7 @@ def _codes_used() -> dict[str, int | str]:
 
 
 def test_the_package_exits_only_with_codes_in_the_table() -> None:
-    outside = {where: code for where, code in _codes_used().items() if code not in DOCUMENTED}
+    outside = {where: code for where, code in _codes_used().items() if code not in _documented()}
     assert outside == {}
 
 

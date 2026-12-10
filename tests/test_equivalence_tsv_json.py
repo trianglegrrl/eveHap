@@ -29,6 +29,7 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
+from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_OK
 from tests.truth.bam_writer import write_mixed_bam
 from tests.truth.haplotype import haplotype
 from tests.truth.sample_files import Sample, write_samples_fasta, write_samples_vcf_with_depths
@@ -83,11 +84,14 @@ def _as_tsv(column: str, value: Any) -> str:
     return str(value)
 
 
-def _both(directory: Path, inputs: Sequence[Path], *extra: str) -> tuple[list[dict], list[dict]]:
-    """The TSV rows (by column) and the JSON rows of one run."""
+def _both(
+    directory: Path, inputs: Sequence[Path], *extra: str, exit_code: int = EXIT_OK
+) -> tuple[list[dict], list[dict]]:
+    """The TSV rows (by column) and the JSON rows of one run, which ends with ``exit_code``."""
     tsv, js = directory / "rows.tsv", directory / "rows.json"
     args = ["classify", *map(str, inputs), "-q", "-o", str(tsv), "--json-output", str(js)]
-    CliRunner().invoke(main, [*args, *extra], catch_exceptions=False)
+    result = CliRunner().invoke(main, [*args, *extra], catch_exceptions=False)
+    assert result.exit_code == exit_code, result.output
     with open(tsv, newline="") as handle:
         tsv_rows = list(csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE))
     return tsv_rows, json.loads(js.read_text())
@@ -167,7 +171,8 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> tuple[list[dict], list[dic
     VCF, a mixture of two people's reads and a file that cannot be read."""
     directory = tmp_path_factory.mktemp("made")
     inputs = [*_mixed_inputs(directory), _mixture(directory), _unreadable(directory)]
-    return _both(directory, inputs)
+    # An input that fails makes the run's code 1 (``classify --help``, Exit codes)
+    return _both(directory, inputs, exit_code=EXIT_INPUT_FAILED)
 
 
 @pytest.mark.slow
