@@ -2012,7 +2012,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   0a01634: 80,000 simulated calls, 0 differ; 7,602 1000 Genomes FASTA rows under rcrs, rsrs
   and rcrs17, 0 differ. `Mutation` keeps `kind`, `insertion_index` and `end`; refusing `.0`
   insertions would be a separate results-changing task.
-- [ ] **I4** File and function size; immutability _(AI)_  
+- [x] **I4** File and function size; immutability _(AI)_  
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
@@ -2043,6 +2043,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   constant at its old path no longer reaches its readers; an empty `TYPE_CHECKING` block, a
   split literal and a docstring's parameter name are fixed. Against 946f88b again: 592 rows and
   2,871 alternatives, 0 differ; 111 other outputs, 0 differ. Not ticked: the 80,000-sample comparison is the owner's.
+  _Done (b-size, 2026-12-10):_ on popmix-fast against 946f88b at f588cd7: 80,000 simulated
+  calls, 0 differ; 7,602 1000 Genomes FASTA rows under rcrs, rsrs and rcrs17, 0 differ. The
+  review fixes after it are docs, the restored `__hash__ = None`, two re-exports and dead code.
 - [x] **I5** Name or cite every constant _(AI, PR)_  
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
