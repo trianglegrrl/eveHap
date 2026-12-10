@@ -92,7 +92,7 @@ All notable changes to eveHap are written here. The format follows
 
 - Scoring is about three times faster (TASKS.md F2). An observation finds its major allele once,
   not each time it is asked (36.5 million times for the 129 golden 1000 Genomes records), and the
-  scorer reads each node's insertions, weights and path length once per tree, not once per
+  scorer reads each node's insertions, weights and path length once per scorer, not once per
   sample. On the golden records, with the tree loaded, classifying takes 0.062 s a sample on
   `rcrs` (was 0.162), 0.044 on `rsrs` (0.155) and 0.042 on `rcrs17` (0.131); the whole CLI run
   of the golden FASTA takes 24 s on `rcrs` (was 37), reading the sequences now most of it. No

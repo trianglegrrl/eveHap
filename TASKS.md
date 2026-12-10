@@ -1366,7 +1366,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
   _Progress (b-scorefast, 2026-12-10):_ profiled at c8eab22 (cProfile, the 129 golden records on
-  rcrs): the path walks were already once per tree (`_get_expected_positions`, 12,894 walks in
+  rcrs): the path walks were already once per scorer (`_get_expected_positions`, 12,894 walks in
   all); per sample the time was `AlleleObservation.major_allele` (36.5 million calls, each with
   a sort), the weight lookup (36.4 million) and the insertion-key regex (31.4
   million) in `_expected_weights`. Now the major allele is a `cached_property` (the alleles are a
@@ -1377,7 +1377,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   one assignment. With the tree loaded, s/sample base -> branch: rcrs 0.162 -> 0.062, rsrs
   0.155 -> 0.044, rcrs17 0.131 -> 0.042. Against c8eab22, 9 fixture and 11 simulated inputs x
   3 trees, 537 rows in TSV and JSON, 0 differ on every field but provenance
-  (`tests/test_scoring_cache.py` holds 25 of them). Waits for the 80,000-sample VM proof.
+  (`tests/test_scoring_cache.py` holds 10 of them). Waits for the 80,000-sample VM proof.
 - [x] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
   A 16,569-bp FASTA with N runs takes the alignment path (2-5 s each, F1) instead of the direct
   comparison. Treat `N` (and other ambiguity codes, B4) as missing before deciding to align.
