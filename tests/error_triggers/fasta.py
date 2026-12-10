@@ -32,6 +32,13 @@ def _fasta_too_costly(tmp: Path) -> list[str]:
     return _classify(_write(tmp / "sample.fasta", f">s1\n{masked}\n"))
 
 
+def _fasta_not_mtdna_long(tmp: Path) -> list[str]:
+    """40,000 random bases: longer than any mtDNA record, with no stretch of the reference."""
+    rng = random.Random(7)
+    record = "".join(rng.choice("ACGT") for _ in range(40_000))
+    return _classify(_write(tmp / "sample.fasta", f">s1\n{record}\n"))
+
+
 def _fasta_too_long(tmp: Path) -> list[str]:
     return _classify(_write(tmp / "sample.fasta", ">s1\n" + "ACGT" * 2_500_001 + "\n"))
 
@@ -76,6 +83,16 @@ FASTA_TRIGGERS = [
         "does not look like human mtDNA",
         "check that the record is human mtDNA, or give the other sequences as a separate file",
         sites=("adapters/fasta_placement.py:_judged_reverse", "cli.py:_write_results"),
+    ),
+    Trigger(
+        "fasta-not-mtdna-long",
+        _fasta_not_mtdna_long,
+        1,
+        "sample.fasta",
+        "'s1'",
+        "it is longer than any mtDNA record",
+        "check that the record is human mtDNA",
+        sites=("adapters/fasta_placement.py:_check_unanchored_length",),
     ),
     Trigger(
         "fasta-too-costly",

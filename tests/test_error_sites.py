@@ -197,7 +197,6 @@ EXEMPT = {
     "adapters/fasta.py:FASTAAdapter._fasta_records": API_ONLY,
     "adapters/fasta.py:FASTAAdapter.list_sequences": API_ONLY,
     "adapters/fasta_alignment.py:_align_piece": INVARIANT,
-    "adapters/fasta_placement.py:_check_unanchored_length": NO_TRIGGER + "a record over 33 kb",
     "adapters/fastq.py:FASTQAdapter.extract_profile": API_ONLY,
     "adapters/hsd.py:insertion_index": INVARIANT,
     "adapters/hsd.py:HSDAdapter.list_samples": API_ONLY,
