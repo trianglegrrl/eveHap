@@ -67,7 +67,8 @@ sites' minor alleles, read as one haplotype in place of the major ones, are clas
 call is a haplogroup other than the sample's and carries at least 3, and at least 75%, of the
 minor alleles (a second person's DNA, or heteroplasmy that follows a lineage); `not_shown`
 otherwise; `too_few_sites` under 3; `not_measured` for FASTA, HSD, arrays and a VCF without
-allele fractions. It never changes the call. With `--damage-filter`, C>T and G>A minor
+allele fractions; `error` if the summary itself failed (a bug, said on stderr). It never
+changes the call. With `--damage-filter`, C>T and G>A minor
 alleles are dropped as damage: `damage_removed_mixed_sites` counts the sites that lost their
 mixed status that way, so a contaminant can go unseen.
 

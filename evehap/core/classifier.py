@@ -6,6 +6,7 @@ Tree traversal was removed in 1.0.0 (TASKS.md A5): it returned wrong haplogroups
 error-free data.
 """
 
+import warnings
 from dataclasses import replace
 from functools import partial
 from typing import Dict, FrozenSet, List, Optional, Tuple
@@ -22,7 +23,13 @@ from evehap.core.backoff import (
 )
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots
-from evehap.core.minor_haplotype import DAMAGE_REMOVED_MIXED_SITES, mixed_site_list, summarize
+from evehap.core.minor_haplotype import (
+    DAMAGE_REMOVED_MIXED_SITES,
+    SUMMARY_FAILED,
+    MinorSummaryWarning,
+    mixed_site_list,
+    summarize,
+)
 from evehap.core.mixed_sites import low_depth_positions, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.profile import (
@@ -126,6 +133,22 @@ class Classifier:
             HaplogroupResult with classification details
         """
         result, profile = self._call(profile)
+        try:
+            return self._with_minor_summary(result, profile)
+        except Exception as error:  # boundary: the summary never costs the call (H3)
+            warnings.warn(
+                MinorSummaryWarning(
+                    f"{profile.sample_id}: the minor-allele summary failed ({error!r}); the "
+                    "call stands, minor_verdict is 'error'. This is a bug in eveHap"
+                ),
+                stacklevel=2,
+            )
+            return replace(result, minor_verdict=SUMMARY_FAILED)
+
+    def _with_minor_summary(
+        self, result: HaplogroupResult, profile: AlleleProfile
+    ) -> HaplogroupResult:
+        """``result`` with the minor-allele summary of ``profile`` (TASKS.md H3)."""
         sites = mixed_site_list(profile)
         minor = summarize(
             profile,

@@ -1020,7 +1020,7 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `minor_haplogroup` | The call of the mixed sites' minor alleles read as one haplotype (see [Mixed sites and a second haplotype](#mixed-sites-and-a-second-haplotype)); empty when it was not classified. |
 | `minor_support` | Of the minor alleles, those `minor_haplogroup` carries; empty when not classified. |
 | `minor_conflict` | Of the minor alleles, those it does not carry; empty when not classified. |
-| `minor_verdict` | `second_haplotype`, `not_shown`, `too_few_sites` or `not_measured` (see below); empty on a failed row. |
+| `minor_verdict` | `second_haplotype`, `not_shown`, `too_few_sites` or `not_measured` (see below), or `error` when the summary itself failed (a bug; stderr says so, and the call and every other field stand); empty on a failed row. |
 | `damage_removed_mixed_sites` | With `--damage-filter`: sites that would have been mixed sites but for the C>T or G>A minority bases the filter left out as damage; empty without the filter. |
 
 ### JSON

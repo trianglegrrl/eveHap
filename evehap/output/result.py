@@ -289,7 +289,7 @@ class HaplogroupResult:
             classified
         minor_conflict: Measured minor bases it does not carry; None when not classified
         minor_verdict: ``second_haplotype``, ``not_shown``, ``too_few_sites`` or
-            ``not_measured``; None on a failed row
+            ``not_measured``, or ``error`` when the summary failed; None on a failed row
         damage_removed_mixed_sites: With ``--damage-filter``, sites that would have been
             mixed sites but for the damage-type minority bases it left out; None otherwise
     """

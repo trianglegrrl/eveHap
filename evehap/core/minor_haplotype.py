@@ -46,6 +46,12 @@ SECOND_HAPLOTYPE = "second_haplotype"
 NOT_SHOWN = "not_shown"
 TOO_FEW_SITES = "too_few_sites"
 NOT_MEASURED = "not_measured"
+#: The summary itself failed (a bug): the row keeps its call, the minor fields are empty
+SUMMARY_FAILED = "error"
+
+
+class MinorSummaryWarning(UserWarning):
+    """The minor-allele summary of a sample failed; its row keeps its call."""
 
 
 @dataclass(frozen=True)

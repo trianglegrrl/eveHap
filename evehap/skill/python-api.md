@@ -249,7 +249,7 @@ output (see [classify](commands/classify.md)), under these names:
 - `minor_haplogroup`, `minor_support`, `minor_conflict`, `minor_verdict`: the minor alleles
   read as one haplotype, its call, the minor alleles it carries and does not, and whether
   they form a second haplotype (`second_haplotype`, `not_shown`, `too_few_sites`,
-  `not_measured`).
+  `not_measured`; `error` when the summary itself failed, the call standing).
 - `damage_removed_mixed_sites`: with the damage filter, the sites it stopped being mixed.
 - `evidence`: the `path_*` and `branch_*` counts of the call, None for a no-call.
 - `tied_nodes`: how many haplogroups tied for the best score.
