@@ -316,13 +316,25 @@ def test_a_dash_is_refused_and_no_file_named_dash_written(
     assert (result.exit_code, (tmp_path / "-").exists()) == (2, False)
 
 
-@pytest.mark.parametrize("option", ["-o", "--json-output"])
+@pytest.mark.parametrize(
+    "option, hint",
+    [
+        (
+            "-o",
+            "--output - would be a file named -; to write the rows to standard output, leave -o out",
+        ),
+        (
+            "--json-output",
+            "--json-output - would be a file named -; for JSON on standard output, use --output-format json without -o",
+        ),
+    ],
+)
 def test_a_dash_says_how_to_write_standard_output(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, option: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, option: str, hint: str
 ) -> None:
     monkeypatch.chdir(tmp_path)  # a "-" written by mistake lands here
     result = _invoke(*map(str, _hsd(tmp_path)), option, "-")
-    assert "leave -o out" in result.stderr
+    assert hint in " ".join(result.stderr.split())
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")

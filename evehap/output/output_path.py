@@ -22,6 +22,11 @@ PERMISSION_BITS = 0o7777
 NEW_FILE_MODE = 0o666
 #: What many tools read as standard output; here it would be a file named "-"
 STDOUT_DASH = "-"
+#: How to reach standard output instead, by option given "-"
+DASH_HINTS = {
+    "--output": "to write the rows to standard output, leave -o out",
+    "--json-output": "for JSON on standard output, use --output-format json without -o",
+}
 #: Ends the name of the temporary file written beside the target
 TEMPORARY_SUFFIX = ".tmp"
 
@@ -38,10 +43,9 @@ def check_output_path(
     if value is None:
         return None
     if value == STDOUT_DASH:
-        raise click.BadParameter(
-            "- would be written as a file named -; to write the rows to standard output, "
-            "leave -o out (with --output-format json for JSON)"
-        )
+        option = f"--{param.name.replace('_', '-')}" if param.name else "the option"
+        hint = DASH_HINTS.get(option, DASH_HINTS["--output"])
+        raise click.BadParameter(f"{option} - would be a file named -; {hint}")
     path = _write_target(value)
     parent = path.parent
     if not parent.is_dir():
