@@ -67,6 +67,14 @@ def _damage_no_reads(tmp: Path) -> list[str]:
     return ["damage", _bam_of(tmp, "chrM", 16569, [])]
 
 
+def _bam_garbled_short_csi(tmp: Path) -> list[str]:
+    """A garbled index named reads.csi: each index suffix is looked for in place of .bam."""
+    copy = tmp / "reads.bam"
+    shutil.copy(BAM, copy)
+    (tmp / "reads.csi").write_bytes(b"not an index")
+    return _classify(str(copy))
+
+
 def _bam_garbled_short_index(tmp: Path) -> list[str]:
     """A garbled index named reads.bai, as some tools write it, not reads.bam.bai."""
     copy = tmp / "reads.bam"
@@ -135,6 +143,16 @@ BAM_TRIGGERS = [
         "0 reads analysed",
         "check the file has mapped mtDNA reads",
         sites=("core/damage.py:require_measured",),
+    ),
+    Trigger(
+        "bam-garbled-short-csi",
+        _bam_garbled_short_csi,
+        1,
+        "reads.bam",
+        None,
+        "its index cannot be read",
+        "make the index again with samtools index",
+        sites=("adapters/bam.py:_count_coverage",),
     ),
     Trigger(
         "bam-garbled-short-index",
