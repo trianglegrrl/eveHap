@@ -2132,7 +2132,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   by default (4,557 -> 4,570 of 4,564 -> 4,577, 7 deselected) and with CI's
   `-m "not integration and not simulation and not slow"` (3,411 -> 3,424, 1,153 deselected) differ only by
   the 13 tests I13 and K4 add; `pytest --markers` is the same. No command changes.
-- [ ] **K5** Equivalence tests _(PD)_  
+- [x] **K5** Equivalence tests _(PD)_  
   Same sample across formats, CLI against API, TSV against JSON, single against multi-sample, and the
   exit-code table.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
@@ -2149,6 +2149,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `not_measured` (xfail strict, for the owner); the same breaks M5's slow
   `test_one_sample_in_every_format_gets_one_row` at c8eab22. Left: CLI against API waits for I1;
   add `evehap.classify` to `ENTRY_POINTS` in `tests/test_equivalence_api.py` (one line), then tick.
+  _Done (b-equiv, 2026-12-10):_ merged 1.2-work at ea60209 (I1, b-vcfmeasure). `evehap.classify` is in
+  `ENTRY_POINTS` and equals `classify --output-format json` on every field, `input`, `tree` and
+  `provenance` included (BAM, HSD, FASTA, VCF; both trees); the lower-level `Classifier` path stays exempt
+  from those three. The bare-VCF finding was fixed on b-vcfmeasure (H3), so its xfail is gone. 104 tests
+  in the five modules, 18 in the fast tier (under a second together), 86 slow (about 2.7 minutes). Fast
+  tier 4,324 passed, 16 skipped; the five modules with `tests/test_api.py`, `tests/test_invariance.py`
+  and `tests/test_minor_summary_vcf.py` under `-m ""`, 206 passed. Tests only: no CHANGELOG line.
 - [ ] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
