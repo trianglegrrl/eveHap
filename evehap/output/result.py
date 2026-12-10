@@ -14,6 +14,7 @@ from evehap.output.provenance import PROVENANCE_COLUMNS, Provenance
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageStats
+    from evehap.core.minor_haplotype import MixedSite
     from evehap.core.phylotree import Mutation
 
 
@@ -210,6 +211,16 @@ EVIDENCE_FIELDS = (
 )
 
 
+#: The minor summary's fields (TASKS.md H3), in TSV order, last in a row
+MINOR_FIELDS = (
+    "minor_haplogroup",
+    "minor_support",
+    "minor_conflict",
+    "minor_verdict",
+    "damage_removed_mixed_sites",
+)
+
+
 # Text and TSV shown for a coverage that was not measured: every VCF's (vcf.py never
 # measures it), an all-sites VCF's and a gVCF's included
 UNKNOWN_COVERAGE_TEXT = "not measured for VCF input"
@@ -270,6 +281,17 @@ class HaplogroupResult:
         evidence: The called node's CallEvidence; None for a no-call
         tied_nodes: Nodes tied for the best score; None when no node was scored
         provenance: What the run was made with (TASKS.md G5); set on failed rows too
+        mixed_site_list: The sites ``mixed_sites`` counts, with their alleles
+            (``evehap.core.minor_haplotype``, TASKS.md H3); None on a failed row
+        minor_haplogroup: The call of the minor alleles read as one haplotype; None when
+            not classified (too few measured mixed sites, or input that measures none)
+        minor_support: Measured minor bases ``minor_haplogroup`` carries; None when not
+            classified
+        minor_conflict: Measured minor bases it does not carry; None when not classified
+        minor_verdict: ``second_haplotype``, ``not_shown``, ``too_few_sites`` or
+            ``not_measured``; None on a failed row
+        damage_removed_mixed_sites: With ``--damage-filter``, sites that would have been
+            mixed sites but for the damage-type minority bases it left out; None otherwise
     """
 
     sample_id: str = ""
@@ -306,6 +328,12 @@ class HaplogroupResult:
     evidence: Optional[CallEvidence] = None
     tied_nodes: Optional[int] = None
     provenance: Optional[Provenance] = None
+    mixed_site_list: Optional[Tuple["MixedSite", ...]] = None
+    minor_haplogroup: Optional[str] = None
+    minor_support: Optional[int] = None
+    minor_conflict: Optional[int] = None
+    minor_verdict: Optional[str] = None
+    damage_removed_mixed_sites: Optional[int] = None
 
     @classmethod
     def failed(cls, sample_id: str, error: str) -> "HaplogroupResult":
@@ -397,7 +425,24 @@ class HaplogroupResult:
             "low_depth_positions": self.low_depth_positions,
             "call_status": self.call_status or None,
             **self._evidence_values(),
+            "mixed_site_list": self._mixed_site_dicts(),
+            **self._minor_values(),
             "provenance": self._provenance_dict(),
+        }
+
+    def _mixed_site_dicts(self) -> Optional[List[Dict[str, Any]]]:
+        if self.mixed_site_list is None:
+            return None
+        return [site.to_dict() for site in self.mixed_site_list]
+
+    def _minor_values(self) -> Dict[str, Any]:
+        """MINOR_FIELDS and their values (TASKS.md H3)."""
+        return {
+            "minor_haplogroup": self.minor_haplogroup,
+            "minor_support": self.minor_support,
+            "minor_conflict": self.minor_conflict,
+            "minor_verdict": self.minor_verdict,
+            "damage_removed_mixed_sites": self.damage_removed_mixed_sites,
         }
 
     def _evidence_values(self) -> Dict[str, Optional[int]]:
@@ -460,6 +505,7 @@ class HaplogroupResult:
             self.call_status,
             *(_count(value) for value in self._evidence_values().values()),
             *self._provenance_fields().values(),
+            *("" if value is None else str(value) for value in self._minor_values().values()),
         ]
 
     def _provenance_fields(self) -> Dict[str, str]:
@@ -479,7 +525,8 @@ class HaplogroupResult:
 
 # TSV columns, in order; ``status`` and ``error`` were added last (TASKS.md B6), ``input``
 # first (B3, B6), ``tree`` after ``method`` (D1), ``score`` was ``confidence`` (G1); the columns after ``error`` were added
-# after it (G2, G4, G5, G12), so that a reader counting columns keeps working
+# after it (G2, G4, G5, G12), and the minor summary's after the provenance (H3), so that a
+# reader counting columns keeps working
 TSV_COLUMNS = (
     "input",
     "sample_id",
@@ -501,6 +548,7 @@ TSV_COLUMNS = (
     "call_status",
     *EVIDENCE_FIELDS,
     *PROVENANCE_COLUMNS,
+    *MINOR_FIELDS,
 )
 
 
@@ -660,6 +708,19 @@ def backoff_text_lines(result: HaplogroupResult) -> List[str]:
         )
         lines.append(f"  Back-off stopped at: {as_typed_line(result.backed_off_to)} ({reason})")
     return lines
+
+
+def second_haplotype_text(result: HaplogroupResult) -> Optional[str]:
+    """Text output's line on the minor alleles, when they form a second haplotype
+    (TASKS.md H3)."""
+    if result.minor_verdict != "second_haplotype":
+        return None
+    carried = result.minor_support or 0
+    total = carried + (result.minor_conflict or 0)
+    return (
+        f"  Second haplotype: {as_typed_line(result.minor_haplogroup)} "
+        f"(carries {carried} of {total} minor alleles)"
+    )
 
 
 def damage_text(result: HaplogroupResult) -> Optional[str]:

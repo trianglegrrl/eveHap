@@ -51,6 +51,7 @@ from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py impor
     text_lines,
     undeclared_formats,
 )
+from evehap.core.minor_haplotype import MIXED_WITHOUT_FRACTIONS
 from evehap.core.polys import UNKNOWN_BASE
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -456,6 +457,9 @@ class VCFAdapter(InputAdapter):
         if call.kind in (HETEROPLASMIC, MIXED_GENOTYPE):
             site = heteroplasmic_observation(record.pos, alleles, call.fractions, self.format_name)
             profile.add_heteroplasmic_site(site, _ref_span(record))
+            if call.kind == MIXED_GENOTYPE:
+                bare = profile.metadata.get(MIXED_WITHOUT_FRACTIONS, frozenset())
+                profile.metadata[MIXED_WITHOUT_FRACTIONS] = bare | {record.pos}
         elif call.kind == UNOBSERVED:
             for position in _ref_span(record):
                 profile.mark_unobserved(position)

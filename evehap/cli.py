@@ -71,6 +71,7 @@ from evehap.output.result import (
     format_confidence,
     format_depth,
     one_line,
+    second_haplotype_text,
 )
 from evehap.reference_fasta import ReferenceRefused, rcrs_name
 from evehap.skill_install import install_skill
@@ -856,6 +857,9 @@ def format_output(results: List[HaplogroupResult], fmt: str) -> str:
             damage_line = damage_text(r)
             if damage_line:
                 lines.append(damage_line)
+            second_line = second_haplotype_text(r)
+            if second_line:
+                lines.append(second_line)
             if r.warnings:
                 lines.append(f"  Warnings: {', '.join(r.warnings)}")
             lines.append("")

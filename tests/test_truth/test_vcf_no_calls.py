@@ -13,7 +13,7 @@ from tests.truth.writers import VcfRecord, haplotype_records, index_vcf, write_v
 TRUTH = "J1c2"
 
 #: Columns of a TSV row, pinned here so a dropped or added column is noticed
-TSV_COLUMN_COUNT = 34
+TSV_COLUMN_COUNT = 39
 
 
 def _truth_records(genotype: str = "1") -> list:

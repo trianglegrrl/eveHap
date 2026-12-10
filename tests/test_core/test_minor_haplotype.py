@@ -1,0 +1,162 @@
+"""The mixed-site list and the minor haplotype built from it (TASKS.md H3).
+
+Expected values are worked by hand from the reads given: a site of 14 G and 6 A reads has
+major G (0.7) and minor A (0.3); the minor haplotype carries A there.
+"""
+
+from __future__ import annotations
+
+from evehap.core.minor_haplotype import (
+    MIN_MINOR_SITES,
+    MIXED_WITHOUT_FRACTIONS,
+    NOT_MEASURED,
+    NOT_SHOWN,
+    SECOND_HAPLOTYPE,
+    TOO_FEW_SITES,
+    MixedSite,
+    minor_profile,
+    minor_support,
+    mixed_site_list,
+    summarize,
+    verdict,
+)
+from evehap.core.mixed_sites import MIN_HETEROPLASMY_DEPTH
+from evehap.core.profile import READS_FORMAT, AlleleObservation, AlleleProfile
+from evehap.core.roots import rcrs_sequence
+
+RCRS = rcrs_sequence()
+#: Positions used below; rCRS has A at 73, 263 and 2706, C at 7028, G at 11719
+MIXED, THIN, STRAY, SHALLOW, CLEAN = 73, 2706, 263, 7028, 11719
+
+
+def _obs(pos: int, reads: dict) -> AlleleObservation:
+    depth = sum(reads.values())
+    alleles = {b: n / depth for b, n in reads.items()}
+    return AlleleObservation(pos, RCRS[pos - 1], alleles, depth=depth, source="bam")
+
+
+def _reads_profile() -> AlleleProfile:
+    """A mixed site (14 G, 6 A), a thin mixture (18 G, 2 A, not called), a called site
+    with one stray read, a shallow called site and a clean deep one."""
+    profile = AlleleProfile("s", READS_FORMAT)
+    profile.add_heteroplasmic_site(_obs(MIXED, {"G": 14, "A": 6}), [MIXED])
+    profile.add_heteroplasmic_site(_obs(THIN, {"G": 8, "A": 2}), [THIN])
+    profile.add_observation(_obs(STRAY, {"G": 19, "A": 1}))
+    profile.add_observation(_obs(SHALLOW, {"T": MIN_HETEROPLASMY_DEPTH - 1}))
+    profile.add_observation(_obs(CLEAN, {"G": 20}))
+    return profile
+
+
+def test_a_deep_mixture_is_listed_with_its_major_allele_first() -> None:
+    (site,) = mixed_site_list(_reads_profile())
+    assert site.alleles == ("G", "A")
+
+
+def test_a_listed_mixture_has_its_fractions() -> None:
+    (site,) = mixed_site_list(_reads_profile())
+    assert site.fractions == (0.7, 0.3)
+
+
+def test_a_listed_mixture_has_its_depth() -> None:
+    (site,) = mixed_site_list(_reads_profile())
+    assert site.depth == 20
+
+
+def test_a_thin_mixture_is_not_listed() -> None:
+    positions = [site.position for site in mixed_site_list(_reads_profile())]
+    assert THIN not in positions
+
+
+def test_an_ambiguity_code_lists_its_alleles_without_fractions() -> None:
+    profile = AlleleProfile("s", "FASTA")
+    profile.add_heteroplasmic_site(
+        AlleleObservation(MIXED, "G", {"A": 0.5, "G": 0.5}, source="fasta"), [MIXED]
+    )
+    (site,) = mixed_site_list(profile)
+    assert site.fractions is None
+
+
+def test_a_bare_vcf_genotype_lists_its_alleles_without_fractions() -> None:
+    profile = AlleleProfile("s", "VCF")
+    profile.add_heteroplasmic_site(
+        AlleleObservation(MIXED, "G", {"G": 0.5, "A": 0.5}, source="vcf"), [MIXED]
+    )
+    profile.metadata[MIXED_WITHOUT_FRACTIONS] = frozenset({MIXED})
+    (site,) = mixed_site_list(profile)
+    assert site.minor is None
+
+
+def test_a_tie_has_no_minor_allele() -> None:
+    assert MixedSite(MIXED, ("A", "G"), (0.5, 0.5), 20).minor is None
+
+
+def test_the_minor_haplotype_carries_the_minor_allele() -> None:
+    profile = _reads_profile()
+    minor = minor_profile(profile, mixed_site_list(profile))
+    assert minor.called_allele(MIXED, None) == "A"
+
+
+def test_a_site_with_a_stray_read_says_nothing_of_the_minor_haplotype() -> None:
+    profile = _reads_profile()
+    minor = minor_profile(profile, mixed_site_list(profile))
+    assert minor.called_allele(STRAY, None) is None
+
+
+def test_a_shallow_site_says_nothing_of_the_minor_haplotype() -> None:
+    profile = _reads_profile()
+    minor = minor_profile(profile, mixed_site_list(profile))
+    assert minor.called_allele(SHALLOW, None) is None
+
+
+def test_a_deep_site_with_one_allele_stands_for_the_minor_haplotype() -> None:
+    profile = _reads_profile()
+    minor = minor_profile(profile, mixed_site_list(profile))
+    assert minor.called_allele(CLEAN, None) == "G"
+
+
+def test_building_the_minor_haplotype_leaves_the_sample_as_it_was() -> None:
+    profile = _reads_profile()
+    minor_profile(profile, mixed_site_list(profile))
+    assert profile.called_allele(MIXED, None) is None
+
+
+def test_minor_bases_are_counted_against_a_haplogroups_states() -> None:
+    sites = [
+        MixedSite(73, ("G", "A"), (0.8, 0.2), 20),  # minor A: rCRS, the haplogroup has no 73G
+        MixedSite(263, ("A", "G"), (0.8, 0.2), 20),  # minor G: the haplogroup's 263G
+        MixedSite(7028, ("C", "T"), (0.8, 0.2), 20),  # minor T: the haplogroup has 7028C
+    ]
+    assert minor_support(sites, {(263, "G")}) == (2, 1)
+
+
+def test_the_verdict_needs_a_call_other_than_the_samples() -> None:
+    assert verdict("H1", "H1", 10, 0, "NA") == NOT_SHOWN
+
+
+def test_the_verdict_names_a_second_haplotype_the_minor_bases_support() -> None:
+    assert verdict("H1", "L2a1", 10, 1, "NA") == SECOND_HAPLOTYPE
+
+
+def test_the_verdict_refuses_minor_bases_mostly_against_the_haplogroup() -> None:
+    assert verdict("H1", "L2a1", 3, 9, "NA") == NOT_SHOWN
+
+
+def test_the_verdict_refuses_no_call() -> None:
+    assert verdict("H1", "NA", 10, 0, "NA") == NOT_SHOWN
+
+
+def _never(_: AlleleProfile) -> str:
+    raise AssertionError("classified")
+
+
+def test_input_without_fractions_is_not_classified() -> None:
+    profile = AlleleProfile("s", "HSD")
+    summary = summarize(profile, "H1", (), _never, lambda _: None, "NA")
+    assert summary.verdict == NOT_MEASURED
+
+
+def test_too_few_mixed_sites_are_not_classified() -> None:
+    sites = tuple(MixedSite(pos, ("G", "A"), (0.8, 0.2), 20) for pos in range(1, MIN_MINOR_SITES))
+    profile = AlleleProfile("s", READS_FORMAT)
+    summary = summarize(profile, "H1", sites, _never, lambda _: None, "NA")
+    assert summary.verdict == TOO_FEW_SITES

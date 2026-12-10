@@ -8,7 +8,7 @@ error-free data.
 
 from dataclasses import replace
 from functools import partial
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, FrozenSet, List, Optional, Tuple
 
 from evehap.core.backoff import (
     ROOT_TOO_DISTANT,
@@ -22,6 +22,7 @@ from evehap.core.backoff import (
 )
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
 from evehap.core.hotspots import exclude_hotspots
+from evehap.core.minor_haplotype import DAMAGE_REMOVED_MIXED_SITES, mixed_site_list, summarize
 from evehap.core.mixed_sites import low_depth_positions, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.profile import (
@@ -43,7 +44,7 @@ from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
 from evehap.core.tree_spellings import Cluster, read_in_tree_notation, tree_clusters
 from evehap.core.weights import load_mutation_weights
-from evehap.output.result import HaplogroupResult
+from evehap.output.result import NO_CALL, HaplogroupResult
 
 # Importers of these from here keep working
 __all__ = ["Classifier", "KulczynskiScorer", "check_method", "load_mutation_weights"]
@@ -124,6 +125,33 @@ class Classifier:
         Returns:
             HaplogroupResult with classification details
         """
+        result, profile = self._call(profile)
+        sites = mixed_site_list(profile)
+        minor = summarize(
+            profile,
+            result.haplogroup,
+            sites,
+            lambda minor_haplotype: self._call(minor_haplotype)[0].haplogroup,
+            self._expected_of,
+            NO_CALL,
+        )
+        return replace(
+            result,
+            mixed_site_list=sites,
+            minor_haplogroup=minor.haplogroup,
+            minor_support=minor.support,
+            minor_conflict=minor.conflict,
+            minor_verdict=minor.verdict,
+            damage_removed_mixed_sites=profile.metadata.get(DAMAGE_REMOVED_MIXED_SITES),
+        )
+
+    def _expected_of(self, haplogroup: str) -> Optional[FrozenSet[Tuple[int, str]]]:
+        """The expected states of ``haplogroup``; None when the tree has no such node."""
+        node = self.phylotree.get_haplogroup(haplogroup)
+        return None if node is None else frozenset(self._scorer.expected_states(node))
+
+    def _call(self, profile: AlleleProfile) -> Tuple[HaplogroupResult, AlleleProfile]:
+        """The sample's call, without the minor summary, and the profile as scored."""
         if profile.deletion_placements:
             profile = self._place_deletions(profile)
         profile = self.read_in_tree_notation(profile)
@@ -136,7 +164,7 @@ class Classifier:
             result = self._classify_kulczynski(profile)
         mixed = mixed_site_counts(profile)
         # Damage is filtered on reads, by the BAM adapter (TASKS.md A7, A15)
-        return replace(
+        result = replace(
             result,
             damage_filtered=bool(profile.metadata.get(DAMAGE_FILTERED, False)),
             damage_masked_bases=profile.metadata.get(DAMAGE_MASKED_BASES),
@@ -146,6 +174,7 @@ class Classifier:
             # An NA from reads has a depth too (TASKS.md G7)
             mean_depth=profile.mean_depth(),
         )
+        return result, profile
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:
         """``profile`` with a sequence the tree writes another way read in the tree's
@@ -167,7 +196,7 @@ class Classifier:
         (L0d2b1b*'s placed B5a1d*1's deletion on its 16261T); not changed itself."""
         reference = rcrs_sequence()
         unplaced = place_deletions(profile, [], reference)
-        called = self.phylotree.get_haplogroup(self.classify(unplaced).haplogroup)
+        called = self.phylotree.get_haplogroup(self._call(unplaced)[0].haplogroup)
         if called is None:
             return unplaced
         if self._node_alleles is None:

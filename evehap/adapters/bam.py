@@ -43,6 +43,8 @@ from evehap.adapters.consensus import major_base
 from evehap.adapters.contigs import is_mtdna_name, no_mtdna_contig
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
+from evehap.core.minor_haplotype import DAMAGE_REMOVED_MIXED_SITES
+from evehap.core.mixed_sites import is_heteroplasmy
 from evehap.core.profile import (
     DAMAGE_FILTERED,
     DAMAGE_MASKED_BASES,
@@ -615,12 +617,16 @@ class BAMAdapter(InputAdapter):
         """
         observed: Dict[int, AlleleObservation] = {}
         dropped = 0
+        removed_mixed = 0
         for pos_0based, bases in enumerate(counts):
             site: Sequence[int] = indels.counts.get(pos_0based, (*bases, 0))
             if damage_filter is not None and on_reverse is not None:
                 reverse = indels.reverse_counts.get(pos_0based, on_reverse[pos_0based])
+                unfiltered = site
                 site, left_out = _without_damaged_minority(site, reverse, damage_filter)
                 dropped += left_out
+                if left_out and self._is_mixed(pos_0based, unfiltered):
+                    removed_mixed += not self._is_mixed(pos_0based, site)
             distances = None
             if end_distances is not None:
                 distances = indels.end_distances.get(pos_0based, end_distances[pos_0based])
@@ -635,7 +641,18 @@ class BAMAdapter(InputAdapter):
                 end_distance = distances[called] if distances is not None else None
                 observed[obs.position] = replace(obs, read_end_distance=end_distance)
         self._add_called(profile, observed, indels)
+        if damage_filter is not None:
+            profile.metadata[DAMAGE_REMOVED_MIXED_SITES] = removed_mixed
         return dropped
+
+    def _is_mixed(self, pos_0based: int, site: Sequence[int]) -> bool:
+        """Whether a site with these reads per allele is a mixed site, as
+        ``evehap.core.mixed_sites`` counts one (TASKS.md H3)."""
+        if sum(site) < max(self.min_depth, 1):
+            return False
+        obs = self._observation(pos_0based, site)
+        called = major_base(site, self.min_major_fraction) is not None
+        return is_heteroplasmy(obs) and (not called or obs.is_heteroplasmic)
 
     def _add_called(
         self,
