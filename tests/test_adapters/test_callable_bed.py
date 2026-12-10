@@ -260,3 +260,9 @@ def test_a_call_in_the_bed_that_observes_nothing_does_not_open_it(
 def test_a_reference_call_with_reads_in_the_bed_opens_it(tmp_path: Path) -> None:
     records = [VcfRecord(100, RCRS[99], "A", ("0:30",), format="GT:DP")]
     assert _profile(tmp_path, _bed(tmp_path, (0, 8000)), records).has_data()
+
+
+@pytest.mark.parametrize("position", [True, 1.0, "1"], ids=["bool", "float", "text"])
+def test_an_adapter_given_a_position_that_is_not_an_integer_is_refused(position) -> None:
+    with pytest.raises(InputError, match="integers"):
+        VCFAdapter(str(REFERENCE), callable_positions=frozenset({2, position}))
