@@ -139,8 +139,9 @@ Options:
 ```
 
 `--top-n` sets how many alternatives a JSON row lists (`alternative_haplogroups`): the
-best-scoring nodes other than the call, best first. TSV and text output list none, so `--top-n`
-with them exits 2.
+best-scoring nodes other than the call, best first; scores within 1e-9 of each other count as
+tied and are ordered by evidence, path length, then name. TSV and text output list none, so
+`--top-n` with them exits 2.
 
 `--tree-type` chooses the tree: `rcrs` (the default) and `rsrs` are bundled, and `mitoleaf`
 reads the downloaded mitoLeaf tree given with `--tree`. A `.json` `--tree` is read as mitoLeaf when
@@ -1035,7 +1036,7 @@ is empty in TSV is `null`. So is every field of a failed row except `input`, `sa
 | `found_mutations` | Of `expected_mutations`, those the sample shows. |
 | `missing_mutations` | Of `expected_mutations`, those the sample shows otherwise. Neither found nor missing: not observed. |
 | `extra_mutations` | The sample's differences from rCRS that the call does not expect (private variants). |
-| `alternative_haplogroups` | The best-scoring haplogroups other than the call, best first: 4, or `--top-n`; fewer when fewer nodes score above 0. Each is `[name, score]`; the score is the Kulczynski similarity, unrounded and not scaled for coverage. |
+| `alternative_haplogroups` | The best-scoring haplogroups other than the call, best first (scores within 1e-9 count as tied and are ordered by evidence, path length, then name): 4, or `--top-n`; fewer when fewer nodes score above 0. Each is `[name, score]`; the score is the Kulczynski similarity, unrounded and not scaled for coverage. |
 | `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
 | `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |
 | `backed_off_to` | When the back-off reached the root and the row is `NA` (`NO_SUPPORTED_NODE` or `ROOT_TOO_DISTANT`): the root. Else `null`. |
