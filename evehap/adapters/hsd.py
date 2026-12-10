@@ -673,7 +673,7 @@ def _with_skipped_note(file_path: str, sample: SampleProfile) -> SampleProfile:
     if more > 0:
         shown += f" and {more} more"
     note = (
-        f"{file_path}: sample '{sample.sample_id}': skipped HSD polymorphisms that cannot be "
+        f"{file_path}: sample {sample.sample_id!r}: skipped HSD polymorphisms that cannot be "
         f"read or lie outside 1-{MTDNA_LENGTH}: {shown}; write each as 16519C, 315.1C or "
         "8281-8289d"
     )

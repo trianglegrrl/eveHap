@@ -31,3 +31,10 @@ def test_the_row_still_carries_the_warning(tmp_path: Path) -> None:
 
 def test_a_line_with_nothing_skipped_has_no_note(tmp_path: Path) -> None:
     assert _sample(tmp_path, "73G").notes == ()
+
+
+def test_the_note_quotes_an_id_with_a_quote_in_it(tmp_path: Path) -> None:
+    path = tmp_path / "sample.hsd"
+    path.write_text("it's\t1-16569\tH\t73XY\n")
+    sample = next(HSDAdapter().extract_profiles(str(path)))
+    assert 'sample "it\'s": skipped' in sample.notes[0]
