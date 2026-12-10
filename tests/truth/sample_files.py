@@ -133,3 +133,36 @@ def write_samples_vcf(path: Path, samples: Sequence[Sample]) -> Path:
         for pos, ref, alt in sorted(alleles)
     ]
     return write_vcf(path, tuple(sample.sample_id for sample in samples), records)
+
+
+#: Reads per sample at every record of ``write_samples_vcf_with_depths``, and of them the
+#: reads of a mixed site's ALT allele: a third, under the 90% a base needs to be called
+READ_DEPTH, MIXED_ALT_READS = 30, 10
+
+
+def _with_depths(genotype: str) -> str:
+    """``genotype`` with the allele depths and read depth a caller writes for it."""
+    ref_reads = {"1": 0, "0/1": READ_DEPTH - MIXED_ALT_READS, "0": READ_DEPTH}[genotype]
+    return f"{genotype}:{ref_reads},{READ_DEPTH - ref_reads}:{READ_DEPTH}"
+
+
+def write_samples_vcf_with_depths(path: Path, samples: Sequence[Sample]) -> Path:
+    """``write_samples_vcf``'s records with FORMAT ``GT:AD:DP``: READ_DEPTH reads at every
+    record, all of one allele but at a mixed site (MIXED_ALT_READS of the ALT). No sample
+    may hide a position: a ``.`` genotype has no depths."""
+    for sample in samples:
+        if sample.hidden:
+            raise ValueError(f"{sample.sample_id}: hidden positions have no allele depths")
+    plain = write_samples_vcf(path, samples)
+    lines = plain.read_text().splitlines(keepends=True)
+    out = []
+    for line in lines:
+        if line.startswith("#"):
+            out.append(line)
+            continue
+        fields = line.rstrip("\n").split("\t")
+        fields[8] = "GT:AD:DP"
+        fields[9:] = [_with_depths(genotype) for genotype in fields[9:]]
+        out.append("\t".join(fields) + "\n")
+    path.write_text("".join(out))
+    return path

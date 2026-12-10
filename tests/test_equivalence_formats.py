@@ -1,0 +1,298 @@
+"""One sample as FASTA, as a VCF with allele depths and as a BAM gets one row (TASKS.md K5).
+
+M5 (``tests/test_invariance.py``) compares FASTA, HSD and a VCF of bare genotypes. This adds
+the two inputs that carry read depth: a VCF with ``AD`` and ``DP``, and a BAM of error-free
+reads. Each is compared with the FASTA of the same samples, field by field. A field may
+differ only where the documentation says the format changes it; ``ALLOWED`` cites the words
+for each, and ``test_each_allowed_difference_is_in_its_doc`` checks that they are there.
+What the allowed fields hold is then checked on its own, so that "allowed" is not "anything".
+"""
+
+from __future__ import annotations
+
+import json
+import random
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from evehap.cli import main
+from tests.truth.bam_writer import write_bam
+from tests.truth.haplotype import all_haplotypes, haplotype
+from tests.truth.sample_files import (
+    MIXED_ALT_READS,
+    READ_DEPTH,
+    Sample,
+    write_samples_fasta,
+    write_samples_vcf,
+    write_samples_vcf_with_depths,
+)
+from tests.truth.writers import variant_alleles
+
+ROOT = Path(__file__).resolve().parent.parent
+SEED = 20261210
+TREES = ("rcrs", "rsrs")
+#: Tree nodes drawn per tree
+COUNT = 6
+#: Reads over each position of a BAM: above the 10 under which a position is low depth
+BAM_DEPTH = 20
+#: A heteroplasmy at 16189 (T/C); a BAM carries none (a mixture is ``write_mixed_bam``'s)
+HET = Sample("het", haplotype("rcrs", "H1"), mixed=((16189, "Y"),))
+
+#: Each field a format may report otherwise than FASTA, with the doc and the words that say
+#: so. ``mixed_site_list`` is compared on its positions and alleles; the rest of each entry
+#: is in its citation.
+ALLOWED: dict[str, dict[str, tuple[str, str]]] = {
+    "vcf_ad": {
+        "coverage_fraction": (
+            "docs/outputs.md",
+            "A plain VCF lists variants and never says which positions were sequenced, so its "
+            "coverage is empty (JSON `null`).",
+        ),
+        "mean_depth": (
+            "docs/outputs.md",
+            "empty for input without read depth. JSON: `mean_depth`.",
+        ),
+        "low_depth_positions": (
+            "docs/outputs.md",
+            "empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`)",
+        ),
+        "minor_verdict": (
+            "docs/method.md",
+            "Only input that measures allele shares is checked: BAM/CRAM, and VCF with `AD`",
+        ),
+        "warnings": (
+            "DEVIATIONS.md",
+            "A genotype of two or more base alleles with neither (`0/1`, `1/2`) is a mixed site too",
+        ),
+        "mixed_site_list": (
+            "docs/outputs.md",
+            "`major`, `minor` and `fractions` are `null` where the input only says which alleles "
+            "are present: FASTA, HSD, arrays",
+        ),
+    },
+    "bam": {
+        "mean_depth": (
+            "docs/outputs.md",
+            "empty for input without read depth. JSON: `mean_depth`.",
+        ),
+        "low_depth_positions": (
+            "docs/outputs.md",
+            "empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`)",
+        ),
+        "minor_verdict": (
+            "docs/method.md",
+            "Only input that measures allele shares is checked: BAM/CRAM, and VCF with `AD`",
+        ),
+    },
+}
+#: The warning a mixed site raises, by format (owner, 2026-12-07; docs/outputs.md, Warning
+#: codes): an IUPAC code is AMBIGUOUS_BASE, a genotype of two alleles HETEROPLASMY
+AS_IN_A_VCF = {"AMBIGUOUS_BASE": "HETEROPLASMY"}
+FORMATS = tuple(ALLOWED)
+
+
+def _differs_from_rcrs(hap) -> bool:
+    """A sample identical to rCRS has no VCF record, so is NA there (NO_CALLED_RECORDS)."""
+    return bool(variant_alleles(hap))
+
+
+def _samples(tree_type: str) -> list[Sample]:
+    haps = all_haplotypes(tree_type)
+    names = sorted(
+        name for name, hap in haps.items() if hap.is_resolved and _differs_from_rcrs(hap)
+    )
+    nodes = random.Random(f"{SEED}-{tree_type}").sample(names, COUNT)
+    return [Sample(f"s{i}", haps[node]) for i, node in enumerate(nodes)]
+
+
+def _run(paths: Sequence[Path], tree_type: str) -> list[dict]:
+    args = ["classify", *map(str, paths), "--tree-type", tree_type, "-q"]
+    result = CliRunner().invoke(main, [*args, "--output-format", "json"], catch_exceptions=False)
+    assert result.exit_code == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def _rows(tree_type: str, directory: Path) -> dict[str, dict[str, dict]]:
+    """Every format's rows by sample id, from one run: the samples and HET as FASTA, as a
+    VCF with depths and as a bare VCF; the samples as one BAM each."""
+    samples = _samples(tree_type)
+    with_het = [*samples, HET]
+    paths = {
+        "fasta": write_samples_fasta(directory / "s.fasta", with_het),
+        "vcf_ad": write_samples_vcf_with_depths(directory / "s_ad.vcf", with_het),
+        "vcf": write_samples_vcf(directory / "s.vcf", with_het),
+    }
+    bams = [write_bam(directory / f"{s.sample_id}.bam", s.hap, BAM_DEPTH) for s in samples]
+    rows = _run([*paths.values(), *bams], tree_type)
+    by_format = {fmt: [r for r in rows if r["input"] == str(path)] for fmt, path in paths.items()}
+    by_format["bam"] = [r for r in rows if r["input"] in {str(b) for b in bams}]
+    return {fmt: {r["sample_id"]: r for r in found} for fmt, found in by_format.items()}
+
+
+@pytest.fixture(scope="module")
+def rows(tmp_path_factory: pytest.TempPathFactory):
+    """Each tree's rows, made once for the module."""
+    made: dict[str, dict[str, dict[str, dict]]] = {}
+
+    def of(tree_type: str) -> dict[str, dict[str, dict]]:
+        if tree_type not in made:
+            made[tree_type] = _rows(tree_type, tmp_path_factory.mktemp(tree_type))
+        return made[tree_type]
+
+    return of
+
+
+class _Allowed:
+    def __repr__(self) -> str:
+        return "<may differ>"
+
+
+ALLOWED_TO_DIFFER = _Allowed()
+
+
+def _comparable(row: dict, fmt: str) -> dict:
+    """``row`` without ``input``, its fields that ``fmt`` may change blanked, its warnings
+    named as a VCF names them and its mixed sites reduced to position and alleles."""
+    out = {**row, "input": None, **dict.fromkeys(ALLOWED.get(fmt, ()), ALLOWED_TO_DIFFER)}
+    out["warnings"] = [AS_IN_A_VCF.get(w, w) for w in row["warnings"]]
+    out["mixed_site_list"] = [
+        (site["position"], sorted(site["alleles"])) for site in row["mixed_site_list"]
+    ]
+    return out
+
+
+def _differences(fasta: dict[str, dict], other: dict[str, dict], fmt: str) -> list[str]:
+    """One line per sample and field where ``other`` differs from the FASTA rows."""
+    lines = []
+    for sample_id, row in sorted(other.items()):
+        expected = _comparable(fasta[sample_id], fmt)
+        got = _comparable(row, fmt)
+        lines += [
+            f"{sample_id}.{field}: {expected.get(field)!r} != {got.get(field)!r}"
+            for field in sorted(expected.keys() | got.keys())
+            if expected.get(field) != got.get(field)
+        ]
+    return lines
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("tree_type", TREES)
+def test_one_sample_gets_the_fasta_row(rows, tree_type: str, fmt: str) -> None:
+    by_format = rows(tree_type)
+    assert _differences(by_format["fasta"], by_format[fmt], fmt) == []
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_every_sample_is_called_in_every_format(rows, tree_type: str) -> None:
+    """So the comparison above is of rows that exist: COUNT samples in BAM, and HET too in
+    FASTA and VCF."""
+    counts = {fmt: len(by_sample) for fmt, by_sample in rows(tree_type).items()}
+    assert counts == {"fasta": COUNT + 1, "vcf_ad": COUNT + 1, "vcf": COUNT + 1, "bam": COUNT}
+
+
+def _field(by_format: dict, field: str) -> dict[str, set]:
+    """Each format's values of ``field``, the HET sample left out."""
+    return {
+        fmt: {repr(row[field]) for sample_id, row in by_sample.items() if sample_id != "het"}
+        for fmt, by_sample in by_format.items()
+    }
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_only_a_vcf_leaves_coverage_unmeasured(rows, tree_type: str) -> None:
+    values = _field(rows(tree_type), "coverage_fraction")
+    assert {fmt: "None" in found for fmt, found in values.items()} == {
+        "fasta": False,
+        "vcf_ad": True,
+        "vcf": True,
+        "bam": False,
+    }
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_only_inputs_with_read_depth_give_a_mean_depth(rows, tree_type: str) -> None:
+    values = _field(rows(tree_type), "mean_depth")
+    assert {fmt: "None" in found for fmt, found in values.items()} == {
+        "fasta": True,
+        "vcf_ad": False,
+        "vcf": True,
+        "bam": False,
+    }
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_the_vcf_depth_is_the_depth_written(rows, tree_type: str) -> None:
+    """Every record of the VCF has READ_DEPTH reads, so the mean depth is READ_DEPTH."""
+    assert _field(rows(tree_type), "mean_depth")["vcf_ad"] == {repr(float(READ_DEPTH))}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_the_minor_summary_is_measured_where_allele_shares_are(rows, tree_type: str) -> None:
+    """Without mixed sites a measured sample has too few for the summary."""
+    values = _field(rows(tree_type), "minor_verdict")
+    measured = {fmt: values[fmt] for fmt in ("fasta", "vcf_ad", "bam")}
+    assert measured == {
+        "fasta": {"'not_measured'"},
+        "vcf_ad": {"'too_few_sites'"},
+        "bam": {"'too_few_sites'"},
+    }
+
+
+@pytest.mark.slow
+@pytest.mark.xfail(
+    strict=True,
+    reason="K5 finding: a VCF of bare genotypes with no mixed site says too_few_sites; "
+    "evehap/skill/commands/classify.md says not_measured for 'a VCF without allele fractions' "
+    "(and tests/test_invariance.py::test_one_sample_in_every_format_gets_one_row fails on it)",
+)
+@pytest.mark.parametrize("tree_type", TREES)
+def test_a_vcf_without_allele_fractions_is_not_measured(rows, tree_type: str) -> None:
+    assert _field(rows(tree_type), "minor_verdict")["vcf"] == {"'not_measured'"}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_a_mixed_site_with_allele_depths_has_its_shares(rows, tree_type: str) -> None:
+    """20 reads of 16189T and 10 of C: shares worked by hand, to four decimals."""
+    (site,) = rows(tree_type)["vcf_ad"]["het"]["mixed_site_list"]
+    ref_share = round((READ_DEPTH - MIXED_ALT_READS) / READ_DEPTH, 4)
+    alt_share = round(MIXED_ALT_READS / READ_DEPTH, 4)
+    assert (site["major"], site["minor"], site["fractions"], site["depth"]) == (
+        "T",
+        "C",
+        [ref_share, alt_share],
+        READ_DEPTH,
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_a_mixed_site_in_a_fasta_has_no_shares(rows, tree_type: str) -> None:
+    (site,) = rows(tree_type)["fasta"]["het"]["mixed_site_list"]
+    assert (site["major"], site["minor"], site["fractions"], site["depth"]) == (
+        None,
+        None,
+        None,
+        None,
+    )
+
+
+def _words(text: str) -> str:
+    return " ".join(text.split())
+
+
+@pytest.mark.parametrize(
+    ("doc", "words"),
+    sorted({cited for fields in ALLOWED.values() for cited in fields.values()}),
+)
+def test_each_allowed_difference_is_in_its_doc(doc: str, words: str) -> None:
+    assert _words(words) in _words((ROOT / doc).read_text(encoding="utf-8"))
