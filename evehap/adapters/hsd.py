@@ -17,7 +17,7 @@ from evehap.adapters.deletions import placements_across_codes, right_align_delet
 from evehap.adapters.fasta import IUPAC_CODES
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.indels import right_align_insertion
-from evehap.core.polys import DELETED
+from evehap.core.polys import DELETED, Deletion, Insertion, State, Substitution
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
@@ -79,42 +79,36 @@ SKIPPED_POLYS_KEY = "hsd_skipped_polys"
 SKIPPED_SHOWN = 5
 
 
-def parse_polymorphism(poly_str: str) -> Tuple[int, Optional[str], Optional[str], str]:
+def parse_polymorphism(poly_str: str) -> Tuple[Optional[str], State]:
     """Parse a polymorphism notation string.
 
     Args:
-        poly_str: Polymorphism string (e.g., "73G", "315.1C", "523d")
+        poly_str: Polymorphism string (e.g., "73G", "A73G", "315.1C", "523d", "8281-8289d")
 
     Returns:
-        Tuple of (position, ref_allele, alt_allele, type)
-        where type is "substitution", "insertion", or "deletion"
+        (the reference base written before the position, or None; the typed state). A
+        deletion range is returned as written, even one that ends before it starts
+        (``deleted_positions`` refuses it).
 
     Raises:
         ValueError: If polymorphism cannot be parsed
     """
     poly_str = poly_str.strip()
 
-    # Try substitution pattern
     match = SUBST_PATTERN.match(poly_str)
     if match:
         ref = match.group(1).upper() if match.group(1) else None
-        pos = int(match.group(2))
-        alt = match.group(3).upper()
-        return pos, ref, alt, "substitution"
+        return ref, Substitution(int(match.group(2)), match.group(3).upper())
 
-    # Try insertion pattern
     match = INSERT_PATTERN.match(poly_str)
     if match:
-        pos = int(match.group(1))
-        # index = int(match.group(2))  # e.g., 1 in "315.1"
-        alt = match.group(3).upper()
-        return pos, None, alt, "insertion"
+        anchor, index = int(match.group(1)), int(match.group(2))
+        return None, Insertion(anchor, index, match.group(3).upper())
 
-    # Try deletion pattern
     match = DELETE_PATTERN.match(poly_str)
     if match:
-        start_pos = int(match.group(1))
-        return start_pos, None, None, "deletion"
+        start = int(match.group(1))
+        return None, Deletion(start, int(match.group(2)) if match.group(2) else start)
 
     raise InputError(f"Cannot parse polymorphism: {poly_str}")
 
@@ -185,35 +179,18 @@ def _refuse_lost_dash(text: str, part: str) -> None:
     )
 
 
-def deleted_positions(poly_str: str) -> range:
-    """Positions a deletion notation deletes: ``523d`` -> 523, ``8281-8289d`` -> 8281-8289.
+def deleted_positions(deletion: Deletion, poly_str: str) -> range:
+    """Positions a deletion deletes: ``523d`` -> 523, ``8281-8289d`` -> 8281-8289.
 
     Raises:
-        ValueError: If the string is not a deletion, or its range ends before it starts
+        ValueError: If its range ends before it starts (``poly_str`` as written)
     """
-    match = DELETE_PATTERN.match(poly_str.strip())
-    if match is None:
-        raise InputError(f"Not a deletion: {poly_str}")
-    start = int(match.group(1))
-    end = int(match.group(2)) if match.group(2) else start
-    if end < start:
+    if deletion.end < deletion.position:
         raise InputError(
             f"Deletion range ends before it starts: {poly_str}; write the first position "
             "first, as 8281-8289d"
         )
-    return range(start, end + 1)
-
-
-def insertion_index(poly_str: str) -> int:
-    """Index of the first inserted base in an insertion notation (``309.2C`` -> 2).
-
-    Raises:
-        ValueError: If the string is not an insertion
-    """
-    match = INSERT_PATTERN.match(poly_str.strip())
-    if match is None:
-        raise InputError(f"Not an insertion: {poly_str}")
-    return int(match.group(2))
+    return range(deletion.position, deletion.end + 1)
 
 
 def _unclear_calls(polymorphisms: List[str]) -> Tuple[List[str], Dict[int, str]]:
@@ -525,27 +502,30 @@ class HSDAdapter(InputAdapter):
         skipped: List[str] = []
         for poly in polymorphisms:
             try:
-                pos, ref, alt, ptype = parse_polymorphism(poly)
+                ref, state = parse_polymorphism(poly)
             except InputError:
                 skipped.append(poly)
                 continue
-            span = deleted_positions(poly) if ptype == "deletion" else range(pos, pos + 1)
+            pos = state.position
+            if isinstance(state, Deletion):
+                span = deleted_positions(state, poly)
+            else:
+                span = range(pos, pos + 1)
             if not (1 <= span[0] and span[-1] <= MTDNA_LENGTH):
                 skipped.append(poly)
-            elif ptype == "substitution" and alt:
+            elif isinstance(state, Substitution):
                 variants[pos] = AlleleObservation(
                     position=pos,
                     ref_allele=ref or rcrs[pos - 1],
-                    alleles={alt: 1.0},
+                    alleles={state.base: 1.0},
                     source=self.format_name,
                 )
-            elif ptype == "insertion" and alt:
+            elif isinstance(state, Insertion):
                 # an N or code at an index is kept over a base there, in either order
                 at_anchor = inserted.setdefault(pos, {})
-                index = insertion_index(poly)
-                if set(at_anchor.get(index, "")) <= set("ACGT"):
-                    at_anchor[index] = alt
-            elif ptype == "deletion":
+                if set(at_anchor.get(state.index, "")) <= set("ACGT"):
+                    at_anchor[state.index] = state.bases
+            else:
                 deleted.extend(span)
         # Each run of deleted positions at its 3'-most placement in rCRS, where the tree's
         # deletions are compared (evehap.core.indels)
