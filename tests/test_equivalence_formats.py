@@ -117,7 +117,8 @@ NORMALISED: dict[str, dict[str, Normalised]] = {
     "vcf_ad": {
         "warnings": Normalised(
             "DEVIATIONS.md",
-            "A genotype of two or more base alleles with neither (`0/1`, `1/2`) is a mixed site too",
+            "A genotype of two or more base alleles with neither (`0/1`, `1/2`) is a mixed "
+            "site too",
             fasta=_as_in_a_vcf,
         ),
         "mixed_site_list": Normalised(

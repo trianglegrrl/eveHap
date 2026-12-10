@@ -2173,6 +2173,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   in the five modules, 18 in the fast tier (under a second together), 86 slow (about 2.7 minutes). Fast
   tier 4,324 passed, 16 skipped; the five modules with `tests/test_api.py`, `tests/test_invariance.py`
   and `tests/test_minor_summary_vcf.py` under `-m ""`, 206 passed. Tests only: no CHANGELOG line.
+  _Review (b-equiv, 2026-12-10):_ merged 1.2-work at 5a560a5 (F2), then M1-M4, L1-L6 and L8 one
+  commit each. Every baseline runs before any loud sample and is checked by hand (J1c2, no mixed
+  site, its format's minor verdict); a module global leaking the last summary passed all 28 old
+  tests and fails 14 new ones. The exit scan sees `raise SystemExit`, click's `Exit` and
+  `os._exit` (17 exits); low depth and the BAM's mean depth are checked by value, from
+  `write_bam`'s tiling (89 positions, 19.88). 153 tests in the five modules and
+  `tests/test_truth/test_samples_vcf_with_depths.py`, 23 fast, 130 slow; under `-m ""` 153 passed
+  in 126 s (was 161 s for the five). Fast tier 4,338 passed, 16 skipped.
 - [ ] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
