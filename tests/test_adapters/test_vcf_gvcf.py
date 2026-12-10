@@ -263,3 +263,33 @@ def test_a_non_ref_alt_without_end_does_not_make_a_gvcf(tmp_path: Path) -> None:
     """A called record with ``<NON_REF>`` among its ALTs is not a block."""
     path = _gvcf(tmp_path, [Line(73, "A", "G,<NON_REF>", ("1/1",))])
     assert _profile(path).reported_coverage() is None
+
+
+# ---------------------------------------------------------------- reference calls on records
+
+
+def _merged_gvcf(tmp_path: Path) -> Path:
+    """Two samples merged as CombineGVCFs or ``bcftools merge --gvcf`` writes them: A calls
+    16519T>C, so B's zero-depth block is split there and B gets a 0/0 with no reads on the
+    variant record."""
+    variant = Line(16519, "T", "C,<NON_REF>", ("1/1:30:60", "0/0:0:0"), format="GT:DP:GQ")
+    lines = [
+        block(1, 16518, ("0/0:30:60:25", "0/0:30:60:25")),
+        variant,
+        block(16520, MTDNA_LENGTH, ("0/0:30:60:25", "0/0:0:0:0")),
+    ]
+    return _gvcf(tmp_path, lines, samples=("A", "B"))
+
+
+def test_a_reference_call_with_no_reads_on_a_gvcf_record_is_unobserved(tmp_path: Path) -> None:
+    assert _seen(_profile(_merged_gvcf(tmp_path), "B"), 16519) is None
+
+
+def test_a_reference_call_with_reads_on_a_gvcf_record_is_the_reference(tmp_path: Path) -> None:
+    variant = Line(16519, "T", "C,<NON_REF>", ("0/0:30:60",), format="GT:DP:GQ")
+    profile = _profile(_gvcf(tmp_path, [block(1, 16518), variant]))
+    assert _seen(profile, 16519) == "T"
+
+
+def test_the_other_sample_still_calls_the_variant(tmp_path: Path) -> None:
+    assert _seen(_profile(_merged_gvcf(tmp_path), "A"), 16519) == "C"

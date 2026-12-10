@@ -152,11 +152,17 @@ def note_observed(
     observed: bytearray, record: Any, sample: Any, call: SiteCall, end: Optional[int]
 ) -> None:
     """Flag the positions the record observes for the sample (``call`` its reading): its
-    REF's, or for a reference block (``end`` given) POS..END if the call is the
-    reference and the block shows evidence for it (``block_has_evidence``)."""
+    REF's, or for a reference block (``end`` given) POS..END. A reference call observes
+    them only with evidence for it (``block_has_evidence``): a gVCF merged from several
+    samples (CombineGVCFs, ``bcftools merge --gvcf``) splits a sample's zero-depth block
+    at another sample's variant, giving it a ``0/0`` with no reads on that record. A
+    block observes nothing unless the call is the reference."""
+    reference = call.kind == CALLED and call.allele_index == 0
+    if reference and not block_has_evidence(sample):
+        return
     if end is None:
         last = record.pos + len(record.ref) - 1
-    elif call.kind == CALLED and call.allele_index == 0 and block_has_evidence(sample):
+    elif reference:
         last = end
     else:
         return

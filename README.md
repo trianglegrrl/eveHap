@@ -393,8 +393,10 @@ starts with `#` is not read.
   END as the reference for a sample whose genotype there is a reference call (`0/0`, `0`)
   with evidence: a block whose least depth (`MIN_DP`, else `DP`) or `GQ` is 0 observes
   nothing. Any other `GQ` or depth counts: eveHap applies no `GQ` or depth threshold to any VCF
-  record. A record the sample has a genotype at observes its REF's positions; a no-call, a
-  mixed site or two disagreeing records there stay unobserved, as in any VCF. A block whose
+  record. A record the sample has a genotype at observes its REF's positions, a reference
+  call there only with the same evidence (a gVCF merged from several samples gives a sample
+  with no reads a `0/0` on another sample's variant record); a no-call, a mixed site or two
+  disagreeing records there stay unobserved, as in any VCF. A block whose
   FILTER is not `PASS` is skipped unless `--include-filtered`. A file is a gVCF when any of its
   mtDNA records is a reference block; its header does not decide, so a VCF joint-called from
   gVCFs, which keeps their header lines, is read as a plain VCF. In a multi-sample gVCF each
