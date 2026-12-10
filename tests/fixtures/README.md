@@ -21,6 +21,7 @@ The other directories record their own files:
 | `ERR1341839.chrM.bam` | ENA run ERR1341839, its mtDNA reads | 4,250 | `3f5b7821a693cceadd25610826363239f436354d80841088155a33a7ddfd4fc7` |
 | `ERR1341839.chrM.bam.bai` | its index | 760 | `efc0e28ca0f26e560c4eb1a4f67c23e71ebf2047d0f6b95ae4ff693cc3160716` |
 | `synthetic_samples.hsd` | four synthetic HSD lines, written by hand | 351 | `1672e600c083a762dcab6f45a39010cfb667dc7d2767dde2eec30c2cd52337d2` |
+| `minor_summary_golden.json` | two rows eveHap e14ec78 wrote before the H3 summary (ERR1341839 and a simulated U5a1 BAM with 15% L2a1 reads, seed 1), `input` and `provenance` removed; `tests/test_minor_summary_golden.py` | 3,369 | `e5baa7b1232253f2e02fc42fe4966d1eafbbb7ff07973cb829bff7f2f67dcc69` |
 | `dbsnp/mtdna_rsids.tsv` | rsIDs for mtDNA positions, for the microarray test and `scripts/generate_23andme_from_vcf.py` | 3,244 | `adbc3e92602f779b189d40ffe24c07f007837f40f3d933d568b318c4a5421050` |
 
 ## The two BAMs
