@@ -62,7 +62,8 @@ def refuse_sample_id(
         if fmt in SINGLE_SAMPLE_FORMATS:
             raise click.UsageError(
                 f"--sample-id picks one sample of a multi-sample VCF, HSD or FASTA; "
-                f"{as_typed_line(input_file)} is {fmt}, which has one sample per file"
+                f"{as_typed_line(input_file)} is {fmt}, which has one sample per file; "
+                "leave --sample-id out"
             )
 
 
@@ -84,7 +85,7 @@ def check_callable_bed(
         if fmt != "vcf":
             raise click.UsageError(
                 "--callable-bed states which positions a VCF's calls cover; "
-                f"{as_typed_line(input_file)} is {fmt}"
+                f"{as_typed_line(input_file)} is {fmt}; leave --callable-bed out for it"
             )
     try:
         return read_callable_bed(callable_bed)
@@ -263,9 +264,12 @@ def not_a_file(input_file: str) -> Optional[str]:
     read standard input."""
     path = Path(input_file)
     if path.is_dir():
-        return "is a directory, not an input file"
+        return "is a directory, not an input file; give the files in it"
     if not path.is_file():
-        return "not a regular file (a pipe, socket or device)"
+        return (
+            "not a regular file (a pipe, socket or device); save the data to a file and "
+            "give that"
+        )
     return None
 
 

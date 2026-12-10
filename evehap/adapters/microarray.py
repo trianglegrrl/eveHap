@@ -183,7 +183,9 @@ class MicroarrayAdapter(InputAdapter):
             if not detected:
                 raise InputError(
                     f"{file_path}: not a 23andMe or AncestryDNA export: no header names "
-                    "either, and the first row is not rsid, chromosome, position and genotype"
+                    "either, and the first row is not rsid, chromosome, position and genotype; "
+                    "give the file's own format with --format, or leave --format out; if it is "
+                    "an export, download the raw data again"
                 )
         if detected not in ("23andme", "ancestry"):
             raise InputError(f"Unknown format: {detected}")
@@ -379,7 +381,8 @@ def _no_mtdna(file_path: str, chromosomes: Set[str]) -> str:
     listed = ", ".join(shown[:NAMES_SHOWN]) + (", ..." if len(shown) > NAMES_SHOWN else "")
     return (
         f"{file_path}: no mtDNA rows (chromosome MT, M, chrM, chrMT or 26); "
-        f"chromosomes seen: {listed or 'none'}"
+        f"chromosomes seen: {listed or 'none'}; check the export includes the MT rows "
+        "(some exports leave them out)"
     )
 
 

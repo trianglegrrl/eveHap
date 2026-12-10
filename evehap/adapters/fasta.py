@@ -55,6 +55,12 @@ from evehap.output.result import AMBIGUOUS_BASE
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
 
+#: How a FASTA names its samples, said of one that names none (TASKS.md M7)
+NO_SAMPLES = (
+    "each sample is a record that starts with a '>' line naming it; add a '>' line naming "
+    "the sample before each sequence"
+)
+
 # IUPAC ambiguity codes for nucleotides
 # Maps each ambiguity code to the bases it represents
 IUPAC_CODES: Dict[str, str] = {
@@ -431,7 +437,9 @@ class FASTAAdapter(InputAdapter):
         """
         self._check_paths(file_path)
         ids = [record.id for record in _records(file_path)]
-        selected = {s.file_index: s for s in select_samples(file_path, ids, self.sample_id)}
+        selected = {
+            s.file_index: s for s in select_samples(file_path, ids, self.sample_id, NO_SAMPLES)
+        }
         for index, record in enumerate(_records(file_path)):
             chosen = selected.get(index)
             if chosen is not None:

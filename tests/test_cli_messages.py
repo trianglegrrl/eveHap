@@ -92,7 +92,9 @@ def test_a_file_given_as_microarray_that_is_not_one_says_what_was_expected(
     result = _run(str(path), "--format", "microarray")
     expected = (
         f"  Error: {path}: not a 23andMe or AncestryDNA export: no header names either, "
-        "and the first row is not rsid, chromosome, position and genotype"
+        "and the first row is not rsid, chromosome, position and genotype; give the file's "
+        "own format with --format, or leave --format out; if it is an export, download the "
+        "raw data again"
     )
     assert expected in result.stderr.splitlines()
 
@@ -108,7 +110,7 @@ def test_a_missing_bundled_file_says_to_reinstall(
         monkeypatch.setattr(cli, "BUNDLED_REFERENCE", tmp_path / "gone")
     result = _run(str(_hsd(tmp_path)))
     assert result.exit_code == 3
-    assert "The installation is incomplete: reinstall evehap." in result.stderr.splitlines()
+    assert result.stderr.rstrip().endswith("; the installation is incomplete: reinstall evehap")
 
 
 def test_the_output_file_is_named_on_stderr(tmp_path: Path) -> None:
@@ -133,3 +135,10 @@ def test_the_damage_count_has_thousands_separators(capsys: pytest.CaptureFixture
     _echo_result(result)
     lines = capsys.readouterr().err.splitlines()
     assert "  Damage filter: 12,345 damage-type read bases ignored" in lines
+
+
+def test_damage_says_it_could_not_estimate_damage_once(tmp_path: Path) -> None:
+    from tests.error_triggers.bam import _damage_no_reads
+
+    result = CliRunner().invoke(main, _damage_no_reads(tmp_path))
+    assert result.stderr.lower().count("could not estimate damage") == 1

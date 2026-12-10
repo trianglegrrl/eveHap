@@ -141,6 +141,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
 #: Numeric constants that are not thresholds, and why
 NOT_THRESHOLDS = {
     "adapters.microarray.NAMES_SHOWN": "printing",
+    "adapters.hsd.SKIPPED_SHOWN": "printing",
     "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
     # How numbers are printed (docs/outputs.md)
     "output.result.CONFIDENCE_DECIMALS": "printing",

@@ -53,6 +53,7 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     classify_file,
     classify_inputs,
     detect_format,
+    file_error_reason,
     get_adapter,
     not_a_file,
     refuse_sample_id,
@@ -142,8 +143,23 @@ TREE_INFO_ERRORS = (InputError, UnicodeDecodeError, OSError, RecursionError)
 #: What ``info`` says of a tree nested deeper than Python's recursion goes
 TOO_DEEP = "the tree is nested too deeply to read"
 
+#: What to do about a --tree file that cannot be used
+TREE_FIX = "give another --tree, or leave --tree out to use the bundled tree"
+#: What to do about a --tree path that does not exist
+TREE_NOT_FOUND_FIX = (
+    "give the path of a PhyloTree XML or mitoLeaf JSON tree, or leave --tree out to use "
+    "the bundled tree"
+)
+#: What to do about a file ``info`` cannot read as a tree
+INFO_TREE_FIX = "check the file, or give another tree"
+#: What to do about a mitoLeaf --tree file that cannot be read
+MITOLEAF_TREE_FIX = (
+    "evehap download fetches the pinned mitoLeaf tree; or leave --tree out to use the "
+    "bundled tree"
+)
+
 #: Said after a bundled file that is missing
-INCOMPLETE_INSTALLATION = "The installation is incomplete: reinstall evehap."
+INCOMPLETE_INSTALLATION = "the installation is incomplete: reinstall evehap"
 
 #: --reference's help, on classify and info
 REFERENCE_HELP = (
@@ -157,6 +173,11 @@ REFERENCE_DEPRECATED = (
     "Warning: --reference is deprecated and will be removed in 2.0: every input is read "
     "against the bundled rCRS (CRAM too), so it changes nothing; leave it out"
 )
+
+#: How damage's errors begin
+COULD_NOT_ESTIMATE = "could not estimate damage"
+#: What to do about a --reference that cannot be found or read
+REFERENCE_FIX = "leave --reference out, as every input is read against the bundled rCRS"
 
 #: A gzip file's first bytes: a reference compressed with gzip, not bgzip, cannot be indexed
 GZIP_MAGIC = b"\x1f\x8b"
@@ -512,8 +533,11 @@ def _provenance(
     try:
         return run_provenance(tree_path, weights_path, shown, sequence, options)
     except OSError as e:
-        echo_traceback(e)
-        click.echo(f"Error reading {as_typed_line(str(e))}", err=True)
+        unread = str(e.filename) if e.filename is not None else str(tree_path)
+        given = tree is not None and unread == str(tree_path)
+        fix = TREE_FIX if given else INCOMPLETE_INSTALLATION
+        reason = file_error_reason(e)
+        click.echo(f"Error reading {as_typed_line(unread)}: {reason}; {fix}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
 
 
@@ -563,14 +587,18 @@ def _tree_path(tree: Optional[str], tree_type: str) -> str:
             return tree
         # --tree takes a path; a bundled tree's name is chosen with --tree-type
         hint = f" (did you mean --tree-type {tree}?)" if tree in TREE_TYPES else ""
-        click.echo(f"Error: Tree file not found: {as_typed_line(tree)}{hint}", err=True)
+        click.echo(
+            f"Error: Tree file not found: {as_typed_line(tree)}{hint}; {TREE_NOT_FOUND_FIX}",
+            err=True,
+        )
         sys.exit(EXIT_REFERENCE_DATA)
     tree_path = str(TREE_TYPES[tree_type]["tree"])
     if not Path(tree_path).exists():
         click.echo(
-            f"Error: Bundled {tree_type} tree not found at {as_typed_line(tree_path)}", err=True
+            f"Error: Bundled {tree_type} tree not found at {as_typed_line(tree_path)}; "
+            f"{INCOMPLETE_INSTALLATION}",
+            err=True,
         )
-        click.echo(INCOMPLETE_INSTALLATION, err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return tree_path
 
@@ -585,9 +613,13 @@ def _check_root(root: Optional[str], tree: Optional[str], tree_type: str) -> Non
     if root is None:
         return
     if not tree:
-        raise click.UsageError("--root states the root of a --tree file; give --tree")
+        raise click.UsageError(
+            "--root states the root of a --tree file; give --tree, or leave --root out"
+        )
     if tree_type == MITOLEAF_TREE_TYPE:
-        raise click.UsageError("--root applies to a PhyloTree XML --tree; mitoLeaf is rCRS")
+        raise click.UsageError(
+            "--root applies to a PhyloTree XML --tree; mitoLeaf is rCRS; leave --root out"
+        )
 
 
 def _reference_path(reference: Optional[str], tree_type: str) -> str:
@@ -598,14 +630,18 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
             return str(BUNDLED_REFERENCE)
         if Path(reference).exists():
             return reference
-        click.echo(f"Error: Reference file not found: {as_typed_line(reference)}", err=True)
+        click.echo(
+            f"Error: Reference file not found: {as_typed_line(reference)}; {REFERENCE_FIX}",
+            err=True,
+        )
         sys.exit(EXIT_REFERENCE_DATA)
     reference_path = str(TREE_TYPES.get(tree_type, TREE_TYPES[DEFAULT_TREE_TYPE])["reference"])
     if not Path(reference_path).exists():
         click.echo(
-            f"Error: Bundled reference not found at {as_typed_line(reference_path)}", err=True
+            f"Error: Bundled reference not found at {as_typed_line(reference_path)}; "
+            f"{INCOMPLETE_INSTALLATION}",
+            err=True,
         )
-        click.echo(INCOMPLETE_INSTALLATION, err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return reference_path
 
@@ -627,7 +663,8 @@ def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
     if tree_type == MITOLEAF_TREE_TYPE and not is_json:
         raise click.UsageError(
             "--tree-type mitoleaf reads a mitoLeaf JSON tree (a .json file); "
-            f"{as_typed_line(tree)} is not one"
+            f"{as_typed_line(tree)} is not one; give --tree-type rcrs or rsrs for a "
+            "PhyloTree XML tree"
         )
     if tree_type != MITOLEAF_TREE_TYPE and is_json:
         raise click.UsageError(
@@ -648,7 +685,9 @@ def _weights_path(tree_type: str) -> Optional[str]:
     if not Path(weights_path).is_file():
         shown = as_typed_line(weights_path)
         click.echo(
-            f"Error: Weights file not found: {shown} (the {tree_type} tree's weights)", err=True
+            f"Error: Weights file not found: {shown} (the {tree_type} tree's weights); "
+            f"{INCOMPLETE_INSTALLATION}",
+            err=True,
         )
         sys.exit(EXIT_REFERENCE_DATA)
     return weights_path
@@ -693,7 +732,10 @@ def _load_phylotree(
         with _tree_warnings(tree_path):
             phylotree = Phylotree.load(tree_path, weights_path, root_sequence)
         if len(phylotree.nodes) <= 1:
-            click.echo(f"Error: the tree {as_typed_line(tree_path)} has no haplogroups", err=True)
+            click.echo(
+                f"Error: the tree {as_typed_line(tree_path)} has no haplogroups; {TREE_FIX}",
+                err=True,
+            )
             sys.exit(EXIT_REFERENCE_DATA)
         _warn_if_not_pinned(tree_path)
         if not quiet:
@@ -710,13 +752,23 @@ def _load_phylotree(
         # wrong as ValueError, a JSON tree's shape is checked first (core/mitoleaf_json.py);
         # anything else is a bug, reported as an unexpected error (evehap.debug)
         echo_traceback(e)
-        default = "" if tree_path.lower().endswith(".json") else TREE_FORMATS_HINT
-        hint = _tree_hint(e, root, default)
+        hint = _tree_hint(e, root, _tree_fix(tree_path))
         hint = f"; {hint}" if hint else ""
         reason = as_typed_line(f"{tree_path}: {e}")
         click.echo(f"Error loading phylotree {reason}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
+
+
+def _tree_fix(tree_path: str) -> str:
+    """What to do about a tree file that cannot be read: reinstall for a bundled tree,
+    fetch the mitoLeaf tree for a JSON one, else give a tree of a format eveHap reads."""
+    resolved = Path(tree_path).resolve()
+    if any(resolved == Path(t["tree"]).resolve() for t in TREE_TYPES.values()):
+        return INCOMPLETE_INSTALLATION
+    if tree_path.lower().endswith(".json"):
+        return MITOLEAF_TREE_FIX
+    return f"{TREE_FORMATS_HINT}; {TREE_FIX}"
 
 
 def _tree_hint(error: BaseException, root: Optional[str], default: str) -> str:
@@ -792,7 +844,7 @@ def _check_reference(reference_path: str) -> str:
         ) from e
     except REFERENCE_ERRORS as e:
         echo_traceback(e)
-        hint = _unreadable_hint(reference_path)
+        hint = _unreadable_hint(reference_path) or f"; {REFERENCE_FIX}"
         click.echo(
             f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}{hint}", err=True
         )
@@ -919,7 +971,7 @@ def _require_reads(option: str, input_files: tuple, input_format: str) -> None:
         if fmt != "bam":
             raise click.UsageError(
                 f"{option} needs reads: it works on BAM/CRAM input only, and "
-                f"{as_typed_line(input_file)} is {fmt}"
+                f"{as_typed_line(input_file)} is {fmt}; leave {option} out for it"
             )
 
 
@@ -999,10 +1051,16 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
         click.echo(f"Error reading file: {as_typed_line(input_file)}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
     if root is not None and path.suffix.lower() != ".xml":
-        raise click.UsageError("--root states the root of a PhyloTree XML tree (a .xml file)")
+        raise click.UsageError(
+            "--root states the root of a PhyloTree XML tree (a .xml file); leave --root out "
+            "for any other file"
+        )
     if path.suffix.lower() in TREE_SUFFIXES:
         if reference:
-            raise click.UsageError("--reference is for an input file; a tree is read without one")
+            raise click.UsageError(
+                "--reference is for an input file; a tree is read without one; leave "
+                "--reference out"
+            )
         try:
             # info scores nothing: weights do not matter
             with _tree_warnings(input_file, ignore=(UnweightedTreeWarning,)):
@@ -1011,7 +1069,7 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
             echo_traceback(e)
             detail = TOO_DEEP if isinstance(e, RecursionError) else e
             reason = as_typed_line(f"{input_file}: {detail}")
-            hint = _tree_hint(e, root, TREE_FORMATS_HINT)
+            hint = _tree_hint(e, root, f"{TREE_FORMATS_HINT}; {INFO_TREE_FIX}")
             click.echo(f"Error reading file: {reason}; {hint}", err=True)
             sys.exit(EXIT_INPUT_FAILED)
         _tree_info(path, tree)
@@ -1069,7 +1127,7 @@ def _first_profile(adapter: InputAdapter, input_file: str) -> AlleleProfile:
     for note in first.notes:
         click.echo(f"  Warning: {as_typed_line(note)}", err=True)
     if first.profile is None:
-        raise InputError(first.error)
+        raise InputError(f"{input_file}: sample '{first.sample_id}': {first.error}")
     return first.profile
 
 
@@ -1133,7 +1191,7 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
     unreadable = not_a_file(bam_file)
     if unreadable is not None:
         shown = as_typed_line(bam_file)
-        click.echo(f"Error: could not estimate damage: {shown}: {unreadable}", err=True)
+        click.echo(f"Error: {COULD_NOT_ESTIMATE}: {shown}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
     if output_format == "text":
         click.echo(f"Analyzing: {as_typed_line(bam_file)}")
@@ -1142,7 +1200,10 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
         stats, fit = measure_libraries(bam_file, library=library_type)
     except (OSError, InputError) as e:
         echo_traceback(e)
-        click.echo(f"Error: could not estimate damage: {as_typed_line(str(e))}", err=True)
+        message = as_typed_line(str(e))
+        if not message.lower().startswith(COULD_NOT_ESTIMATE):  # the message says it already
+            message = f"{COULD_NOT_ESTIMATE}: {message}"
+        click.echo(f"Error: {message}", err=True)
         sys.exit(1)
     if output_format == "json":
         report = damage_report.json_report(bam_file, stats, fit, library_type)

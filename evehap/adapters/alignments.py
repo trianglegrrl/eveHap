@@ -11,6 +11,7 @@ own contig name in a temporary directory.
 
 import hashlib
 import os
+import shlex
 import shutil
 import sys
 import tempfile
@@ -348,6 +349,10 @@ def open_alignments(
                 yield cram
 
 
+#: What to do about an alignment file that is cut short or damaged (TASKS.md M7)
+REMAKE_FILE = "copy or make the file again"
+
+
 @contextmanager
 def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
     """Open ``path``'s header with htslib silenced (its log goes to stderr whatever -q
@@ -365,9 +370,13 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
         if isinstance(e, OSError) and e.errno is not None:
             raise
         if TRUNCATED in str(e):
-            raise InputError(f"{path}: the file is truncated: it has no end-of-file marker") from e
+            raise InputError(
+                f"{path}: the file is truncated: it has no end-of-file marker; {REMAKE_FILE}"
+            ) from e
         raise InputError(
-            f"{path}: not a BAM or CRAM alignment file, or its header is damaged or truncated"
+            f"{path}: not a BAM or CRAM alignment file, or its header is damaged or "
+            f"truncated; check it with samtools quickcheck {shlex.quote(path)}, and give a BAM "
+            "or CRAM file"
         ) from e
     with handle:
         yield handle
@@ -424,7 +433,9 @@ def _bam_read_errors(path: str) -> Iterator[None]:
                 raise
             reads = _readable_reads(path)
             raise InputError(
-                f"{path}: the file is damaged or cut short after {reads:,} reads"
+                f"{path}: the file is damaged or cut short after {reads:,} reads, or its "
+                "index does not match it; make the index again with samtools index "
+                f"{shlex.quote(path)}, or {REMAKE_FILE}"
             ) from e
 
 

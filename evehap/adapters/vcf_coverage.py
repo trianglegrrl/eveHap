@@ -75,7 +75,8 @@ def block_end(record: Any, block_seen: bool, end_declared: bool) -> Optional[int
         return None
     raise InputError(
         f"VCF reference block at {record.chrom}:{record.pos} has END={written}: a block "
-        f"must end at or after its POS and at most at {MTDNA_LENGTH}, rCRS's last position"
+        f"must end at or after its POS and at most at {MTDNA_LENGTH}, rCRS's last position; "
+        "correct the END, or make the gVCF again"
     )
 
 
@@ -157,7 +158,8 @@ def read_callable_bed(path: str) -> FrozenSet[int]:
     if not positions:
         raise InputError(
             f"{path}: the callable-regions BED has no interval on the mtDNA (a contig named "
-            "chrM, MT, NC_012920 or another rCRS name) that holds a position"
+            "chrM, MT, NC_012920 or another rCRS name) that holds a position; name the mtDNA "
+            "intervals' contig chrM or MT, or leave --callable-bed out"
         )
     return frozenset(positions)
 
@@ -196,11 +198,13 @@ def _interval(path: str, number: int, fields: list) -> tuple:
         start, end = int(fields[1]), int(fields[2])
     except (IndexError, ValueError) as e:
         raise InputError(
-            f"{path}: line {number} is not a BED interval (contig, start and end)"
+            f"{path}: line {number} is not a BED interval (contig, start and end); correct "
+            "the line, or leave --callable-bed out"
         ) from e
     if start < 0:
         raise InputError(
-            f"{path}: line {number}: the interval starts at {start}, a negative position"
+            f"{path}: line {number}: the interval starts at {start}, a negative position; "
+            "a BED start counts from 0"
         )
     if start > end:
         raise InputError(
@@ -211,7 +215,8 @@ def _interval(path: str, number: int, fields: list) -> tuple:
     if end > MTDNA_LENGTH:
         raise InputError(
             f"{path}: line {number}: the interval ends at {end}, past rCRS's {MTDNA_LENGTH} "
-            "positions: the BED is not in rCRS coordinates (hg19's chrM has 16,571)"
+            "positions: the BED is not in rCRS coordinates (hg19's chrM has 16,571); give a "
+            "BED in rCRS coordinates, or leave --callable-bed out"
         )
     return start, end
 

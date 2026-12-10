@@ -291,6 +291,9 @@ The `warnings` field lists the codes below. TSV separates them by `;`, the text 
 `Warnings:` line by `, `, and JSON gives a list. A row can carry several. Each meaning is the
 program's own message, word for word, so some are long.
 
+For `HSD_SKIPPED_POLYS`, a warning on stderr names the skipped polymorphisms of each sample (the
+first five, then how many more) and how to write one.
+
 | Code | Meaning |
 |------|---------|
 | `LOW_COVERAGE` | Coverage below 50% - the score is scaled down. |

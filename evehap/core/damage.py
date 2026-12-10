@@ -333,6 +333,10 @@ def measured_bases(stats: DamageStats) -> int:
     return stats.ct_by_position[0].total + stats.ga_by_position[0].total
 
 
+#: What to do when no read-end base could be counted (TASKS.md M7)
+NO_READS_FIX = "check the file has mapped mtDNA reads, or give one that has"
+
+
 def require_measured(stats: DamageStats, bam_path: str, others: Sequence[DamageStats] = ()) -> None:
     """Refuse an estimate whose library model counted no read-end base.
 
@@ -367,8 +371,8 @@ def _nothing_measured(stats: DamageStats, bam_path: str, others: Sequence[Damage
     if others:
         # Not "no reference C or G at a read end": a G at a read's left end is one no
         # model counts
-        return f"{head}; no library model counted a read-end base"
-    return f"{head}, none with a reference C or G at a read end that model counts"
+        return f"{head}; no library model counted a read-end base; {NO_READS_FIX}"
+    return f"{head}, none with a reference C or G at a read end that model counts; {NO_READS_FIX}"
 
 
 def _sample_reads(bam: pysam.AlignmentFile, contig: str, max_reads: int) -> Iterator:

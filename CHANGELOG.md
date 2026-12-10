@@ -90,6 +90,19 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- Errors say what to do (TASKS.md M7, after popmix). Each names the file, the line, record or
+  sample where one applies, what was expected, and what to do: `leave --sample-id out`,
+  `samtools index reads.bam`, `bcftools view FILE > /dev/null`, `leave --tree out to use the
+  bundled tree`, `give a VCF of the calls instead, or a shorter sequence`. A BAM without an
+  index said "Failed to count coverage for MT: fetch called on bamfile without index"; a BAM
+  whose index cannot be read now says so, not that it has none. `info` now names the file and
+  sample of a sample it cannot read. An HSD line's skipped polymorphisms (HSD_SKIPPED_POLYS) are
+  named in a warning on stderr, the first five and how many more; the row is unchanged. Of 85
+  errors triggered from the command line (`tests/error_triggers/`), 61 messages changed; no
+  exit code and no call changed. `tests/test_error_sites.py` counts the 225 error sites in 133
+  functions and fails when a function's count changes, or when a function with a site has
+  neither a trigger that reaches it nor a stated reason (Python API only, a bug, a download,
+  bundled data, or no trigger yet).
 - With `--tree`, the provenance `options` field (TSV, JSON) records `tree_type=...`, the tree
   type the file was read as and whose weights scored it (TASKS.md E6): the `tree` field holds only
   the path. Only that field changes; no call does. Rows from a bundled tree are unchanged.

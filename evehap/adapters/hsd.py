@@ -7,6 +7,7 @@ HSD files contain tab-delimited polymorphism data with notation like:
   - 523d or 523DEL (deletion at position 523)
 """
 
+import dataclasses
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Iterator, List, Optional, Set, Tuple
@@ -28,6 +29,12 @@ if TYPE_CHECKING:
 # Regular expressions for polymorphism parsing
 # Substitution: optional ref base, position, alt base (e.g., "73G" or "A73G")
 SUBST_PATTERN = re.compile(r"^([ACGT])?(\d+)([ACGT])$", re.IGNORECASE)
+
+#: How an HSD file names its samples, said of one that names none (TASKS.md M7)
+NO_SAMPLES = (
+    "each sample is a line of its id, a tab and its range, then its haplogroup and polys, "
+    "tab-separated; a line starting with # is a comment; add a line for each sample"
+)
 
 #: The adapter's format name, and the source of the observations it makes
 HSD_FORMAT = "HSD"
@@ -66,6 +73,10 @@ MIN_HSD_COLUMNS = 2
 # QC warning codes this adapter raises (keys of evehap.output.result.QC_WARNINGS)
 NO_RANGE_WARNING = "HSD_NO_RANGE"
 SKIPPED_WARNING = "HSD_SKIPPED_POLYS"
+#: Profile metadata key: the polymorphisms skipped with SKIPPED_WARNING, as written
+SKIPPED_POLYS_KEY = "hsd_skipped_polys"
+#: How many skipped polymorphisms a note names before "and N more"
+SKIPPED_SHOWN = 5
 
 
 def parse_polymorphism(poly_str: str) -> Tuple[int, Optional[str], Optional[str], str]:
@@ -138,11 +149,17 @@ def parse_range(text: str) -> Optional[FrozenSet[int]]:
     for segment in (part for part in segments if part):
         match = RANGE_PATTERN.match(segment)
         if match is None:
-            raise InputError(f"Cannot read HSD range {text!r}: segment {segment!r}")
+            raise InputError(
+                f"Cannot read HSD range {text!r}: segment {segment!r} is not a position or "
+                f"START-END; write positions and ranges joined by ';', as 16024-16569;1-576"
+            )
         start = int(match.group(1))
         end = int(match.group(2)) if match.group(2) else start
         if not (1 <= start <= MTDNA_LENGTH and 1 <= end <= MTDNA_LENGTH):
-            raise InputError(f"HSD range {text!r} is outside 1-{MTDNA_LENGTH}")
+            raise InputError(
+                f"HSD range {text!r} is outside 1-{MTDNA_LENGTH}; give positions within "
+                f"1-{MTDNA_LENGTH}"
+            )
         if start <= end:
             positions.update(range(start, end + 1))
         else:
@@ -180,7 +197,10 @@ def deleted_positions(poly_str: str) -> range:
     start = int(match.group(1))
     end = int(match.group(2)) if match.group(2) else start
     if end < start:
-        raise InputError(f"Deletion range ends before it starts: {poly_str}")
+        raise InputError(
+            f"Deletion range ends before it starts: {poly_str}; write the first position "
+            "first, as 8281-8289d"
+        )
     return range(start, end + 1)
 
 
@@ -423,11 +443,14 @@ class HSDAdapter(InputAdapter):
         if not Path(file_path).exists():
             raise FileNotFoundError(f"HSD file not found: {file_path}")
         ids = [sample_id for sample_id, _ in self._hsd_entries(file_path)]
-        selected = {s.file_index: s for s in select_samples(file_path, ids, self.sample_id)}
+        selected = {
+            s.file_index: s for s in select_samples(file_path, ids, self.sample_id, NO_SAMPLES)
+        }
         for index, (sample_id, sample_data) in enumerate(self._hsd_entries(file_path)):
             chosen = selected.get(index)
             if chosen is not None:
-                yield self._sample_profile(sample_id, sample_data, chosen.error)
+                sample = self._sample_profile(sample_id, sample_data, chosen.error)
+                yield _with_skipped_note(file_path, sample)
 
     def _sample_profile(
         self, sample_id: str, sample_data: Dict, error: Optional[str]
@@ -445,7 +468,8 @@ class HSDAdapter(InputAdapter):
         """
         if sample_data.get("columns", MIN_HSD_COLUMNS) < MIN_HSD_COLUMNS:
             raise InputError(
-                "the line has no tab-separated range column after the id: not an HSD line"
+                "the line has no tab-separated range column after the id: not an HSD line; "
+                "separate the id and the range with a tab"
             )
         observed_range = parse_range(sample_data["range"])
 
@@ -479,13 +503,14 @@ class HSDAdapter(InputAdapter):
         _keep_placements(profile, unclear)
         if skipped:
             profile.input_warnings.append(SKIPPED_WARNING)
+            profile.metadata[SKIPPED_POLYS_KEY] = tuple(skipped)
         return profile
 
     def _read_polymorphisms(
         self, polymorphisms: List[str], observed_range: Optional[FrozenSet[int]]
-    ) -> Tuple[Dict[int, AlleleObservation], Dict[int, Dict[int, str]], int]:
+    ) -> Tuple[Dict[int, AlleleObservation], Dict[int, Dict[int, str]], List[str]]:
         """Substitution and deletion observations by position, inserted bases by anchor and
-        index, and the number of polymorphisms skipped (unreadable or outside 1-16569).
+        index, and the polymorphisms skipped (unreadable or outside 1-16569), as written.
 
         A deletion is moved towards its 3'-most placement across unlisted positions inside
         ``observed_range``, the only ones known to be reference, never outside it. With no
@@ -497,16 +522,16 @@ class HSDAdapter(InputAdapter):
         variants: Dict[int, AlleleObservation] = {}
         inserted: Dict[int, Dict[int, str]] = {}
         deleted: List[int] = []
-        skipped = 0
+        skipped: List[str] = []
         for poly in polymorphisms:
             try:
                 pos, ref, alt, ptype = parse_polymorphism(poly)
             except InputError:
-                skipped += 1
+                skipped.append(poly)
                 continue
             span = deleted_positions(poly) if ptype == "deletion" else range(pos, pos + 1)
             if not (1 <= span[0] and span[-1] <= MTDNA_LENGTH):
-                skipped += 1
+                skipped.append(poly)
             elif ptype == "substitution" and alt:
                 variants[pos] = AlleleObservation(
                     position=pos,
@@ -633,3 +658,23 @@ def _by_stored_anchor(inserted: Dict[int, Dict[int, str]]) -> Dict[int, str]:
         moved, rotated = right_align_insertion(anchor, bases, rcrs)
         stored[moved] = stored.get(moved, "") + rotated
     return stored
+
+
+def _with_skipped_note(file_path: str, sample: SampleProfile) -> SampleProfile:
+    """``sample`` with a note naming the polymorphisms its line skipped, if any: the row's
+    HSD_SKIPPED_POLYS says some were, the note says which (TASKS.md M7)."""
+    if sample.profile is None:
+        return sample
+    skipped = sample.profile.metadata.get(SKIPPED_POLYS_KEY, ())
+    if not skipped:
+        return sample
+    shown = ", ".join(repr(poly) for poly in skipped[:SKIPPED_SHOWN])
+    more = len(skipped) - SKIPPED_SHOWN
+    if more > 0:
+        shown += f" and {more} more"
+    note = (
+        f"{file_path}: sample {sample.sample_id!r}: skipped HSD polymorphisms that cannot be "
+        f"read or lie outside 1-{MTDNA_LENGTH}: {shown}; write each as 16519C, 315.1C or "
+        "8281-8289d"
+    )
+    return dataclasses.replace(sample, notes=sample.notes + (note,))
