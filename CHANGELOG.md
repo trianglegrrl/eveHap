@@ -202,6 +202,11 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- Python API only: a result's `extra_mutations` built a position the sample shows deleted as
+  a `Mutation` of kind `substitution` with no `end`; it is now kind `deletion` with `end` its
+  position (TASKS.md I3). The output was and is `523d`. Extras never include insertions:
+  `AlleleProfile.get_variants`, which they are built from, gives substitutions and deletions
+  only. No call, score or output changes.
 - `classify -o` naming one of the inputs replaced it with the results. It is refused now, exit 2,
   as `--json-output` is: by its own name, a symlink, a hard link, or another spelling the file
   system reads as the same file (another case where case folds, another Unicode normal form on

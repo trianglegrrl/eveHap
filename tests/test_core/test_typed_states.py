@@ -15,6 +15,7 @@ from evehap.core.mitoleaf_polys import parse_mitoleaf_poly
 from evehap.core.phylotree import Phylotree
 from evehap.core.polys import (
     DELETION,
+    SUBSTITUTION,
     Deletion,
     Insertion,
     Mutation,
@@ -123,17 +124,28 @@ def test_every_scored_poly_in_a_bundled_tree_reads_back_from_its_key(tree_type):
     assert differ == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="I3 finding: reported extras are built with the default kind, so a deleted "
-    "position is labelled a substitution (output spells it 523d all the same)",
-)
 def test_a_reported_extra_deletion_is_labelled_a_deletion():
     tree = Phylotree.load(str(DATA_DIR / "tree-rcrs.xml"))
     profile = AlleleProfile(sample_id="s", source_format="HSD")
     profile.add_observation(AlleleObservation(position=523, ref_allele="A", alleles={"-": 1.0}))
     extra = _described_mutations(tree, tree.nodes["H2a2a1"], profile, lambda p, k: None).extra
     assert [m.kind for m in extra] == [DELETION]
+
+
+def test_a_reported_extra_deletion_ends_at_its_position():
+    tree = Phylotree.load(str(DATA_DIR / "tree-rcrs.xml"))
+    profile = AlleleProfile(sample_id="s", source_format="HSD")
+    profile.add_observation(AlleleObservation(position=523, ref_allele="A", alleles={"-": 1.0}))
+    extra = _described_mutations(tree, tree.nodes["H2a2a1"], profile, lambda p, k: None).extra
+    assert [m.end for m in extra] == [523]
+
+
+def test_a_reported_extra_substitution_stays_a_substitution():
+    tree = Phylotree.load(str(DATA_DIR / "tree-rcrs.xml"))
+    profile = AlleleProfile(sample_id="s", source_format="HSD")
+    profile.add_observation(AlleleObservation(position=73, ref_allele="A", alleles={"G": 1.0}))
+    extra = _described_mutations(tree, tree.nodes["H2a2a1"], profile, lambda p, k: None).extra
+    assert [(m.kind, m.end) for m in extra] == [(SUBSTITUTION, None)]
 
 
 def test_an_index_0_insertion_keeps_its_written_key():

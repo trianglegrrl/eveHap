@@ -35,7 +35,7 @@ from evehap.core.backoff import (
 )
 from evehap.core.mixed_sites import LOW_DEPTH, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import DELETED, Deletion, Insertion, Mutation
+from evehap.core.polys import DELETED, DELETION, Deletion, Insertion, Mutation
 from evehap.core.profile import AlleleProfile
 from evehap.output.result import (
     CALL_ANCESTOR,
@@ -346,11 +346,19 @@ def _described_mutations(
         missing=[m for m, matched in matches if matched is False],
         # Variants at unexpected positions, or with another allele than expected
         extra=[
-            Mutation(position=pos, ancestral=ref, derived=alt)
+            _variant(pos, ref, alt)
             for pos, ref, alt in profile.get_variants()
             if expected_positions.get(pos) != alt
         ],
     )
+
+
+def _variant(pos: int, ref: str, alt: str) -> Mutation:
+    """A sample's variant as a mutation: a deleted position is a deletion of that position,
+    any other allele a substitution (``get_variants`` gives no insertions)."""
+    if alt == DELETED:
+        return Mutation(position=pos, ancestral=ref, derived=alt, kind=DELETION, end=pos)
+    return Mutation(position=pos, ancestral=ref, derived=alt)
 
 
 def _carried(mutation: Mutation, carries: Carries) -> Optional[bool]:
