@@ -116,3 +116,13 @@ def test_another_tree_is_not_warned_of() -> None:
     tree = BUNDLED_PHYLOTREE_DIR / "tree-rcrs.xml"
     result = _classify_stderr("--tree", str(tree))
     assert NOT_RCRS17 not in result.stderr
+
+
+def test_a_same_size_tree_one_byte_different_is_not_warned_of(tmp_path: Path) -> None:
+    data = bytearray((BUNDLED_PHYLOTREE_DIR / "tree-rcrs17.xml").read_bytes())
+    # The last byte is the file's final newline; a space keeps it valid XML and the same size
+    data[-1:] = b" "
+    path = tmp_path / "almost.xml"
+    path.write_bytes(bytes(data))
+    result = _classify_stderr("--tree", str(path))
+    assert NOT_RCRS17 not in result.stderr

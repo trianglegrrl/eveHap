@@ -737,9 +737,12 @@ def _warn_if_build17_under_another_type(tree_path: str, tree_type: str) -> None:
     if tree_type == "rcrs17" or not bundled.is_file():
         return
     path = Path(tree_path)
-    if path.stat().st_size != bundled.stat().st_size:
-        return
-    if path.read_bytes() != bundled.read_bytes():
+    try:
+        if path.stat().st_size != bundled.stat().st_size:
+            return
+        if path.read_bytes() != bundled.read_bytes():
+            return
+    except OSError:  # an unreadable tree is reported when it is loaded
         return
     click.echo(
         f"Warning: {as_typed_line(tree_path)}: this is the PhyloTree Build 17 rCRS tree; give "

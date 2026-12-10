@@ -9,6 +9,7 @@ sources.
 import fnmatch
 import hashlib
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -161,19 +162,21 @@ def test_version_lists_the_bundled_rsrs_with_its_path() -> None:
     assert f"✓ RSRS.fasta  ({DATA / 'reference' / 'RSRS.fasta'}, 16.7 KB)" in references
 
 
+@pytest.mark.skipif(
+    shutil.which("git") is None or not (DATA.parents[1] / ".git").exists(),
+    reason="needs a git checkout",
+)
 def test_the_package_holds_the_only_copy_of_the_data() -> None:
     """The root data/ directory duplicated evehap/data (TASKS.md E4): one copy now, in the
     package; test-only files are under tests/fixtures."""
     root = DATA.parents[1]
-    if not (root / ".git").exists():
-        pytest.skip("not a git checkout")
     tracked = subprocess.run(
         ["git", "ls-files", "data"], cwd=root, capture_output=True, text=True, check=True
     ).stdout
     assert tracked == ""
 
 
-#: Haplogrep 3's current alignment rules (121 lines): genepi/phylotree-rcrs-17 src/rules.csv at
+#: Haplogrep 3's current alignment rules: genepi/phylotree-rcrs-17 src/rules.csv at
 #: 4fc8e79, the same at phylotree-fu-rcrs 1.3 (5c74097); read with curl on 2026-12-10
 RULES_SHA256 = "0a4834cdbc780b810e406b570a88597868d60e854bd38146930455518f35d43b"
 

@@ -7,12 +7,17 @@ other directories have their own README. The files are those git tracks.
 
 import hashlib
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).parent / "fixtures"
+#: Outside a git checkout (an sdist, a git archive) there is no list of tracked files
+HAS_GIT = shutil.which("git") is not None and (ROOT / ".git").exists()
+needs_git = pytest.mark.skipif(not HAS_GIT, reason="needs a git checkout")
 README = FIXTURES / "README.md"
 #: Directories whose own README records their files
 DOCUMENTED_DIRECTORIES = ("circularmapper", "golden", "mitoleaf")
@@ -31,7 +36,9 @@ def _recorded() -> dict[str, str]:
 
 
 def _tracked() -> list[str]:
-    """The fixture files git tracks, relative to tests/fixtures."""
+    """The fixture files git tracks, relative to tests/fixtures; none outside a checkout."""
+    if not HAS_GIT:
+        return []
     listed = subprocess.run(
         ["git", "ls-files", "-z", "--", "."],
         cwd=FIXTURES,
@@ -52,11 +59,13 @@ def _files() -> list[Path]:
     return [FIXTURES / name for name in tabled if FIXTURES / name != README]
 
 
+@needs_git
 def test_every_fixture_file_is_recorded() -> None:
     names = {p.relative_to(FIXTURES).as_posix() for p in _files()}
     assert names == set(_recorded())
 
 
+@needs_git
 @pytest.mark.parametrize("path", _files(), ids=lambda p: p.name)
 def test_each_recorded_sha256_matches(path: Path) -> None:
     name = path.relative_to(FIXTURES).as_posix()
@@ -79,12 +88,14 @@ def test_the_other_directories_have_their_own_readme(directory: str) -> None:
     assert f"`{directory}/`" in README.read_text()
 
 
+@needs_git
 def test_every_tracked_directory_is_documented() -> None:
     directories = {name.split("/", 1)[0] for name in _tracked() if "/" in name}
     known = set(DOCUMENTED_DIRECTORIES + SELF_DESCRIBED_DIRECTORIES + TABLED_DIRECTORIES)
     assert directories <= known, f"undocumented fixture directories: {directories - known}"
 
 
+@needs_git
 @pytest.mark.parametrize(
     "name",
     [n for n in _tracked() if n.split("/", 1)[0] in SELF_DESCRIBED_DIRECTORIES],

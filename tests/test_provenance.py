@@ -211,3 +211,11 @@ def test_a_bundled_tree_records_no_tree_type_option(tmp_path: Path) -> None:
     hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
     (row,) = _json_rows(str(hsd), "--tree-type", "rsrs")
     assert not any(o.startswith("tree_type=") for o in row["provenance"]["options"].split(";"))
+
+
+def test_a_json_tree_without_tree_type_records_mitoleaf(tmp_path: Path) -> None:
+    """A .json --tree is read as mitoLeaf when --tree-type is not given."""
+    hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
+    tree = Path(__file__).parent / "fixtures" / "mitoleaf" / "tree-fragment.json"
+    (row,) = _json_rows(str(hsd), "--tree", str(tree))
+    assert "tree_type=mitoleaf" in row["provenance"]["options"].split(";")

@@ -73,8 +73,8 @@ if (!(params.tree_type in ['rcrs', 'rsrs', 'rcrs17', 'mitoleaf'])) {
       --tree_type rcrs            Bundled rCRS tree (the default)
       --tree_type rsrs            Bundled RSRS tree
       --tree_type rcrs17          Bundled PhyloTree Build 17 rCRS tree
-      --tree /path/to/tree.xml    A custom PhyloTree XML file (with the rcrs weights
-                                  unless --tree_type rsrs)
+      --tree /path/to/tree.xml    A custom PhyloTree XML file (scored with the weights
+                                  of --tree_type, rcrs by default)
       --tree_type mitoleaf        The mitoLeaf tree, given with --tree
 
     To download the mitoLeaf tree (6,409 nodes):

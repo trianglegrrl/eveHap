@@ -25,7 +25,7 @@ All notable changes to eveHap are written here. The format follows
   `evehap/data/phylotree/tree-rcrs.yaml` and `tree-rsrs.yaml` (whose `hotspots` lists are the 13
   polys eveHap leaves out; a test checks the lists are the same), byte-identical to
   genepi/phylotree-fu-rcrs at 75fde97 and genepi/phylotree-rsrs-17 at 1b6e677, and Haplogrep 3's
-  current `rules.csv` (121 lines, genepi/phylotree-rcrs-17 at 4fc8e79, as at fu-rcrs 1.3), all
+  current `rules.csv` (genepi/phylotree-rcrs-17 at 4fc8e79, as at fu-rcrs 1.3), all
   MIT, with source, commit and sha256 in `evehap/data/NOTICE` and `evehap version`. eveHap does
   not read `rules.csv`: it still moves each indel to its 3'-most placement (A13). No call changes.
 - `classify --json-output FILE` writes the rows as JSON too, from the same run (TASKS.md H7):
