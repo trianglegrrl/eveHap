@@ -14,6 +14,10 @@ from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.core.weights import load_mutation_weights
 
+#: A node's expected state as scored: position, state key, the (index, bases) of the
+#: insertion the key names (None for any other key), and the state's weight
+ScoredState = Tuple[int, str, Optional[Tuple[int, str]], float]
+
 
 class KulczynskiScorer:
     """Calculate Kulczynski similarity scores using weighted mutations.
@@ -62,6 +66,9 @@ class KulczynskiScorer:
         self._cache: Dict[str, Set[Tuple[int, str]]] = {}
         # The same states in a defined order, for float sums (TASKS.md G13)
         self._ordered: Dict[str, Tuple[Tuple[int, str], ...]] = {}
+        # The same states with their insertions read and weights looked up, built once per
+        # node: they depend only on the tree and the weights, which the scorer keeps (F2)
+        self._scored: Dict[str, Tuple[ScoredState, ...]] = {}
         # The informative states as a set and sorted, published together in one
         # assignment, so a thread never sees one without the other
         self._informative: Optional[Tuple[Set[Tuple[int, str]], Tuple[Tuple[int, str], ...]]] = None
@@ -122,6 +129,19 @@ class KulczynskiScorer:
         if name not in self._ordered:
             self._ordered[name] = tuple(sorted(self._get_expected_positions(node)))
         return self._ordered[name]
+
+    def _scored_states(self, node: PhyloNode) -> Tuple[ScoredState, ...]:
+        """``_ordered_expected(node)``, in that order, each with its insertion and weight.
+        Published in one assignment, so a thread sees the whole tuple or none."""
+        name = node.haplogroup
+        states = self._scored.get(name)
+        if states is None:
+            states = tuple(
+                (pos, key, split_insertion_key(key), self._get_mutation_weight(pos, key))
+                for pos, key in self._ordered_expected(node)
+            )
+            self._scored[name] = states
+        return states
 
     def _informative_states(self) -> Set[Tuple[int, str]]:
         """(position, state) pairs that some haplogroup expects.
@@ -199,7 +219,17 @@ class KulczynskiScorer:
         An insertion key (``.1A``) is checked against the profile's insertions, and
         is None for input that cannot show insertions (TASKS.md A10).
         """
-        insertion = split_insertion_key(key)
+        return self._carries_state(profile, pos, key, split_insertion_key(key), uses_reference)
+
+    def _carries_state(
+        self,
+        profile: AlleleProfile,
+        pos: int,
+        key: str,
+        insertion: Optional[Tuple[int, str]],
+        uses_reference: bool,
+    ) -> Optional[bool]:
+        """``_carries`` with the key's insertion (``split_insertion_key(key)``) read."""
         if insertion is not None:
             index, bases = insertion
             return profile.has_insertion(pos, index, bases)
@@ -277,7 +307,7 @@ class KulczynskiScorer:
         return profile.called_allele(pos, rcrs if uses_reference else None) == rcrs[pos - 1]
 
     def _expected_weights(
-        self, profile: AlleleProfile, expected: Sequence[Tuple[int, str]]
+        self, profile: AlleleProfile, expected: Sequence[ScoredState]
     ) -> Tuple[float, float, int]:
         """Weights of the expected mutations the profile covers, and of those it carries.
 
@@ -294,12 +324,11 @@ class KulczynskiScorer:
         weight_expected = 0.0  # Sum of weights for expected mutations in covered range
         weight_found = 0.0  # Sum of weights for found mutations
         evaluated = 0
-        for pos, key in expected:
-            carried = self._carries(profile, pos, key, uses_reference)
+        for pos, key, insertion, mutation_weight in expected:
+            carried = self._carries_state(profile, pos, key, insertion, uses_reference)
             if carried is None:
                 continue
             evaluated += 1
-            mutation_weight = self._get_mutation_weight(pos, key)
             weight_expected += mutation_weight
             if carried:
                 weight_found += mutation_weight
@@ -339,7 +368,7 @@ class KulczynskiScorer:
             (score between 0.0 (no match) and 1.0 (perfect match), number of the node's
             expected states the profile evaluated)
         """
-        expected = self._ordered_expected(haplogroup)
+        expected = self._scored_states(haplogroup)
 
         # Use pre-computed sample info if provided (major optimization)
         if sample_info is not None:
@@ -365,19 +394,18 @@ class KulczynskiScorer:
         return max(0.0, min(1.0, score)), evaluated
 
     def _found_sample_weight(
-        self, expected: Tuple[Tuple[int, str], ...], sample_variants: Set[Tuple[int, str]]
+        self, expected: Tuple[ScoredState, ...], sample_variants: Set[Tuple[int, str]]
     ) -> float:
         """Weight of the sample's variants the node expects: the part of the sample weight
         (what fraction of the sample's variants are explained) it explains."""
         weight_found_sample = 0.0
-        for pos, derived in expected:
+        for pos, derived, _, mutation_weight in expected:
             if (pos, derived) in sample_variants:
-                mutation_weight = self._get_mutation_weight(pos, derived)
                 weight_found_sample += mutation_weight
         return weight_found_sample
 
     def _haplogroup_weight(
-        self, profile: AlleleProfile, expected: Tuple[Tuple[int, str], ...]
+        self, profile: AlleleProfile, expected: Tuple[ScoredState, ...]
     ) -> Tuple[Optional[float], int]:
         """The share of the node's expected weight the profile carries, and the expected
         states evaluated. None, which scores 0, if none of that weight was evaluated, or,
