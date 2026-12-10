@@ -247,7 +247,7 @@ output (see [classify](commands/classify.md)), under these names:
   shallow sites.
 - `call_status`: `called`, `resolved_to_ancestor` or `no_call`.
 - `mixed_site_list`: the mixed sites (`MixedSite`: `position`, `alleles`, `fractions`,
-  `depth`), None on a failed row.
+  `depth`, and the property `minor`), None on a failed row.
 - `minor_haplogroup`, `minor_support`, `minor_conflict`, `minor_verdict`: the minor alleles
   read as one haplotype, its call, the minor alleles it carries and does not, and whether
   they form a second haplotype (`second_haplotype`, `not_shown`, `too_few_sites`,

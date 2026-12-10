@@ -1601,11 +1601,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   added run time, a real-data run (AADR, 1kg-nygc, HGDP BAMs on the VM), and the deep-cell table rerun on
   the final code (`python -m tests.truth.simulation.minor_summary`; the hotspot rule may move it).
   _Proof (b-hetsum, 2026-12-10, VM):_ base e14ec78, branch 400a0ae; the merge of 1.2-work (b15cc7a)
-  changes no call. Truth simulation, 80,000 samples: 0 rows differ on any of the 37 existing fields;
+  changes no call (fixtures against 4f0884e, 552 rows, 0 differ). Truth simulation, 80,000 samples: 0 rows differ on any of the 37 existing fields;
   the new fields are `damage_removed_mixed_sites`, `minor_conflict`, `minor_haplogroup`,
   `minor_support`, `minor_verdict`, `mixed_site_list`. CLI seconds summed over batches: base 41,792,
-  branch 42,898 (about 2.6% more). Real BAMs, 1,528 samples (AADR 100, AADR `--damage-filter` 100,
-  1000 Genomes NYGC 500, HGDP 828), every JSON field but provenance: 0 differ on an existing field,
+  branch 42,898 (about 2.6% more). Real BAMs, 1,528 samples from 1,428 BAMs (AADR 100, the same AADR
+  100 with `--damage-filter`, 1000 Genomes NYGC 500, HGDP 828), every JSON field but provenance: 0 differ on an existing field,
   all 148 runs exit 0; seconds summed base 66,752, branch 66,091. `minor_verdict` on them
   (second_haplotype / not_shown / too_few_sites): 1000 Genomes 1/33/466, AADR 0/42/58, AADR
   damage-filtered 0/7/93, HGDP 1/84/743. Deep-cell table on the final code
@@ -1616,8 +1616,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Done (b-hetsum, 2026-12-10):_ every row lists its mixed sites and, for read and VCF allele-fraction
   input with 3+ measured minor alleles, classifies them as one haplotype (`minor_*`, five TSV columns
   after the provenance); the call is never changed (decision above: neither the call nor an ancestor of
-  it counts, 3 and 75%). Works from the CLI on real data: 1,528 BAMs (AADR, 1000 Genomes NYGC, HGDP),
-  0 existing fields moved, 2 flagged `second_haplotype`. Docs moved with D7 to docs/method.md "Mixed
+  it counts, 3 and 75%). Works from the CLI on real data: 1,528 samples from 1,428 BAMs (AADR, with
+  and without `--damage-filter`, 1000 Genomes NYGC, HGDP), 0 existing fields moved, 2 flagged `second_haplotype`. Docs moved with D7 to docs/method.md "Mixed
   sites and a second haplotype", docs/outputs.md and docs/thresholds.md.
 - [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across

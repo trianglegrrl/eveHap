@@ -272,8 +272,8 @@ between lineages are such transitions, so a contaminant then loses most of its m
 and is seldom found. `damage_removed_mixed_sites` counts the sites the filter stopped being
 mixed; when it is large, run without the filter to see the minor alleles.
 
-Measured on the truth simulation's deep cells (50-base reads at 20x, both trees, 400 nodes
-each): `mix15` mixes 15% of reads from a sister node into the sample.
+Measured on the truth simulation's deep cells (50-base reads at 10x or 20x; the mixtures at
+20x; both trees, 400 nodes each): `mix15` mixes 15% of reads from a sister node into the sample.
 
 | Cells | Samples | `second_haplotype` | Minor haplogroup when it is |
 |---|---|---|---|
@@ -283,12 +283,11 @@ each): `mix15` mixes 15% of reads from a sister node into the sample.
 | The same, `--damage-filter` | 800 | 93 (12%) | the contaminant 28, an ancestor of it on its own side 65 |
 | Unmixed: `clean`, `dmg30`, `dmgtail` at 10x and 20x, with and without `--damage-filter` | 8,000 | 0 | |
 
-Most `mix15` samples not flagged have fewer than 3 measured mixed sites: a sister differs at
-few sites, and at 20x a 15% allele reaches the 3 reads a mixed site needs only about 60% of the
-time. In the others the minor call is an ancestor of the sample's call (their common ancestor,
-most often), or carries too few of the minor alleles. Many of those flagged are sisters below a
-call that backed off to their parent. Damaged samples without the filter show 4 to 278 mixed
-sites each, but their minor alleles read as the sample's own haplogroup, carrying none of them. The distant-lineage
-cells are not in the committed grid; they draw, for each node, a resolved node sharing at most
-three ancestors with it. `python -m tests.truth.simulation.minor_summary --workers 16` writes
-this table.
+Most `mix15` samples not flagged have fewer than 3 measured mixed sites: a sister differs at few
+sites, and at 20x a 15% allele reaches the 3 reads a mixed site needs only about 60% of the time. In
+the others the minor call is an ancestor of the sample's call (their common ancestor, most often),
+or carries too few of the minor alleles. Many of those flagged lie below a call that backed off to
+the sisters' parent. Damaged samples without the filter show 4 to 278 mixed sites each, but their
+minor alleles read as the sample's own haplogroup, carrying none of them. The distant-lineage cells
+are not in the committed grid; they draw, for each node, a resolved node sharing at most three
+ancestors with it. `python -m tests.truth.simulation.minor_summary --workers 16` writes this table.
