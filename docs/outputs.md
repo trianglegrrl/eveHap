@@ -31,7 +31,7 @@ as text. That is a field that:
 - starts with `+` or `-`, is not a plain number, and holds `(`, `!`, `|`, `=` or `@`, such as
   `+cmd|'/C calc'!A0`.
 
-`-1`, `-x` and `+ctrl` are written as they are. JSON and text keep every field as it is.
+`-1`, `-x` and `+ctrl` are written as they are. JSON and text output add no `'`.
 
 Every format prints the same numbers:
 

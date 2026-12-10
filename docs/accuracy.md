@@ -168,8 +168,10 @@ What the runs show:
   sequence for 95.4% of people, and a less specific one for 1 of 500 (rcrs). 22 calls from reads
   are more specific. The curated FASTA has no insertions and writes deletions as gaps, so it may
   lack mutations the reads show. Against Haplogrep 3, the BAM calls disagree as the FASTA calls
-  do. 280 of 500 rows warn `HETEROPLASMY`: at chrM depths in the thousands, eveHap reports, and
-  does not score, sites where one base has less than 90% of the reads.
+  do.
+- 30x reads, heteroplasmy (NYGC): 280 of 500 rows warn `HETEROPLASMY`. At chrM depths in the
+  thousands, eveHap reports, and does not score, sites where one base has less than 90% of the
+  reads.
 - HGDP reads (n=828): 91.9% agree with Haplogrep 3 on rcrs, and 0.2% are another lineage.
   eveHap is more specific where it reads indels that the bcftools calls drop (`R0a+60.1T` for
   `R0a`). 458 of 828 rows warn `HETEROPLASMY`.
@@ -209,7 +211,7 @@ What the filter cannot fix, from `docs/validation/i14-aadr-ds-diagnosis.md`:
 
 - X05, AADR T2a1b1a1, is called T2a1b1. No read covers 9117, the only site of the branch above
   T2a1b1a1. A haplogroup whose parent's own sites are all unobserved needs two observed sites of
-  its own (see [Scoring and back-off](method.md#scoring-and-back-off)). T2a1b1a1 has one, 12741T,
+  its own, as [Scoring and back-off](method.md#scoring-and-back-off) says. T2a1b1a1 has one, 12741T,
   read in 10 of 10 reads. That is a coverage gap, not damage.
 - I11542, J2b1a2a, is called J2b1a: no read covers any site below the call.
 - I2051 (H6a1a, called T2), JK2067 (K1a4a1b, called H1+152) and Falkenstein (U5a2c, called U5b2):

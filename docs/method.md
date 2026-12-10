@@ -35,6 +35,8 @@ The best-scoring haplogroup is not always the call. These rules decide what eveH
   3010A on the rCRS tree. One wrong base at such a site moves the call to a twig that scores
   near 1.
 
+`--method traversal` was removed in 1.0.0: it returned wrong haplogroups on error-free data.
+
 ### The root
 
 The root is mt-MRCA on the rCRS tree and mtMRCA on the RSRS tree. eveHap reports it only when each
@@ -61,8 +63,6 @@ too distant also carries `DAMAGE_SUSPECTED` when both hold:
   makes.
 
 Rerun such a sample with `--damage-filter`.
-
-`--method traversal` was removed in 1.0.0: it returned wrong haplogroups on error-free data.
 
 ## Reference sequences
 
@@ -103,7 +103,7 @@ Details:
 
 `--reference`, on `classify` and `info`, is deprecated and will be removed in 2.0. It changes
 nothing, and a run that gives it prints a warning, under `-q` too. Until then it takes a FASTA
-that holds the rCRS in one of these ways:
+that holds the rCRS, in upper or lower case, in one of these ways:
 
 - alone, under any name;
 - among other sequences, as a whole-genome FASTA holds it: GRCh38's `chrM`, b37's `MT`;

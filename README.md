@@ -129,8 +129,8 @@ clades only. On ancient DNA, AADR's haplogroups are published or automatic calls
 
 ## Agent skill
 
-eveHap ships a skill for Claude Code and other agents
-([evehap/skill/](https://github.com/trianglegrrl/eveHap/tree/main/evehap/skill)): which command
+eveHap ships a skill for Claude Code and other agents, in
+[evehap/skill/](https://github.com/trianglegrrl/eveHap/tree/main/evehap/skill): which command
 answers which question, every option with its default, how to read the output and its warning
 codes, examples and caveats, and the Python API. Its examples run in the test suite, and a test
 fails when a command or option is missing from it.
@@ -153,8 +153,9 @@ lint, the layout of the repository and the rules for changes.
 
 ## Citation
 
-If you use eveHap, please cite both eveHap and Haplogrep 3, and the trees you used (see
-[Phylogenetic trees](https://github.com/trianglegrrl/eveHap/blob/main/docs/method.md#phylogenetic-trees)).
+If you use eveHap, please cite both eveHap and Haplogrep 3, and the trees you used.
+[Phylogenetic trees](https://github.com/trianglegrrl/eveHap/blob/main/docs/method.md#phylogenetic-trees)
+lists their citations.
 
 **Haplogrep 3** (the classification method and the trees' data):
 > Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive

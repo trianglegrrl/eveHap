@@ -109,5 +109,6 @@ Each outward step needs the owner's go-ahead.
 
 `evehap/` is the package (`evehap/cli.py`, `evehap/adapters/`, `evehap/core/`,
 `evehap/output/`, `evehap/data/`, and the agent skill `evehap/skill/`). `tests/fixtures/` holds
-small public inputs, `validation/` the real-data harness, `pipelines/` Nextflow and Snakemake.
+small public inputs, `validation/` the real-data harness, `pipelines/` Nextflow and Snakemake,
+`packaging/` the Bioconda recipe.
 `TASKS.md` holds the tasks and the owner's decisions; `SPEC.md` is historical.

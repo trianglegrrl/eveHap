@@ -34,8 +34,8 @@ mapping quality of 20. So this list may miss one of those.
 
 Details:
 
-- 0.9: below it, the site is not called and not scored. It is heteroplasmic or unresolved, by the
-  rows that follow.
+- 0.9: below it, the site is not called and not scored. Such a site is heteroplasmic or
+  unresolved, as the next rows decide.
 - 10 positions: regions joined wider than 30 bases are read apart, unless they overlap or lie
   fewer than 5 positions apart. Then the 60-base limit applies.
 - 30 and 60 bases: a read too short to span a region says nothing there.
