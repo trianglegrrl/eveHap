@@ -1173,7 +1173,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (docs21, 2026-12-07):_ 12ce2a2, 9045248: simulation accuracy and every call-changing threshold documented; the real-data section waits for C3.
   _Progress (docs26, 2026-12-08):_ 1c5897b: "Real data" gives every C3 result file as one row (n, share, Wilson interval), as agreement not accuracy, with the rsrs VCF comparison left out and why, the 7 of 2534 VCF/FASTA differences, the AADR double- vs single-stranded gap, and rerun.sh; simulation figures checked against table.txt (1x wrong 0.26%, 2% error 0.89% corrected) with 1-3x and below-90% guidance; Thresholds lists every numeric constant or names it in tests/test_readme_thresholds.py as not a threshold. tests/test_readme_accuracy.py checks each figure against its file. array24's constants are not in yet.
 
-- [ ] **D7** A short README, with the reference in `docs/` _(owner, 2026-12-10)_  
+- [x] **D7** A short README, with the reference in `docs/` _(owner, 2026-12-10)_  
   The README is 13,560 words; popmix's is about 1,400, Haplogrep 3's 231, bwa's 1,356. Model it on popmix's
   README: what eveHap does, install, a quick look with real output, how much to trust it (one table,
   linked to the full figures and DEVIATIONS.md), the agent skill, citation, licence. Say that eveHap,
@@ -1183,6 +1183,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (writing-clearly-and-concisely). PyPI shows the README, so its links are full GitHub URLs.
   _Decided (owner, 2026-12-10):_ part of the 1.2.0 gate. yallHap and popmix get the same treatment in
   their own repositories.
+  _Done (b-docs, 2026-12-10):_ the README is 1,151 words (was 13,560): what it does, install, a quick
+  look, how much to trust it (one table), the agent skill, building, citation, licence, and the suite
+  with yallHap and popmix. The quick look's two runs are real (the 1000 Genomes golden FASTA's
+  HG00140, H4a1a4b; `ERR1341839.chrM.bam`, backed off to L3'4'6), and a test runs them. The reference
+  moved verbatim first (commit 1), then had a readability pass, one file per commit: `docs/cli.md`
+  1,780 words, `inputs.md` 966, `outputs.md` 3,149, `method.md` 2,139, `accuracy.md` 2,832,
+  `thresholds.md` 2,002, `python-api.md` 239, and the index `docs/README.md` 139. Each README test
+  now reads the page its section moved to; new tests check the README's accuracy table against
+  `docs/accuracy.md` and its quick look against the program. Test files keep their names, as
+  renaming would drop their recorded durations (`tests/durations.json`). Pipeline integration (a copy
+  of `pipelines/README.md`), testing, project structure and the dependency versions were cut.
 
 ## E. Reference data
 - [x] **E1** Ship the upstream notices and record provenance _(SR; reviewer-verified)_  
