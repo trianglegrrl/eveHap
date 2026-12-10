@@ -30,10 +30,10 @@ DAMAGE_SHARE = 0.8
 _SHOWN = frozenset("ACGT-")
 
 Carries = Callable[[int, str], Optional[bool]]
-State = Tuple[int, str]
+StateKey = Tuple[int, str]
 
 
-def damage_suspected(profile: AlleleProfile, carries: Carries, states: List[State]) -> bool:
+def damage_suspected(profile: AlleleProfile, carries: Carries, states: List[StateKey]) -> bool:
     """Whether a read sample not run with ``--damage-filter`` differs from the root's
     ``states`` mostly by damage changes (at least DAMAGE_SHARE of its differences)."""
     if profile.source_format != READS_FORMAT or profile.metadata.get(DAMAGE_FILTERED):
@@ -44,7 +44,7 @@ def damage_suspected(profile: AlleleProfile, carries: Carries, states: List[Stat
 
 
 def root_changes(
-    profile: AlleleProfile, carries: Carries, states: List[State]
+    profile: AlleleProfile, carries: Carries, states: List[StateKey]
 ) -> List[Tuple[str, str]]:
     """(root base, sample base) for each difference ``backoff.differences_from`` counts:
     a root state the sample is seen not to carry, and a non-rCRS base where the root

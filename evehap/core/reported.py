@@ -26,7 +26,7 @@ from evehap.core.backoff import (
     Carries,
     ExpectedStates,
     Placement,
-    State,
+    StateKey,
     Weak,
     best_score,
     branch_evidence,
@@ -150,7 +150,7 @@ def supported_only_at_hotspots(
     name: str,
     expected: ExpectedStates,
     observed: Tuple[Carries, Optional[Weak]],
-    recurrence: Mapping[State, int],
+    recurrence: Mapping[StateKey, int],
 ) -> bool:
     """Whether some state of ``name``'s own branch is observed as expected, and every such
     state is one the tree changes on at least HOTSPOT_BRANCHES branches (``recurrence``,

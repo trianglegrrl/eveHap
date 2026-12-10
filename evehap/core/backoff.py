@@ -44,14 +44,14 @@ from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import DAMAGE_FILTERED, AlleleProfile
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 
-State = Tuple[int, str]
+StateKey = Tuple[int, str]
 #: Whether the sample carries a (position, state key): True, False, or None if unobserved
 Carries = Callable[[int, str], Optional[bool]]
 #: Sites at which the sample, as observed, differs from a node's expected states
-Differences = Callable[[Set[State]], int]
+Differences = Callable[[Set[StateKey]], int]
 #: Whether the sample is too far from a node's expected states to be at that node
-TooDistant = Callable[[Set[State]], bool]
-ExpectedStates = Callable[[PhyloNode], Set[State]]
+TooDistant = Callable[[Set[StateKey]], bool]
+ExpectedStates = Callable[[PhyloNode], Set[StateKey]]
 #: Whether what the sample shows at a position, read as a change from the given base, is too
 #: weak an observation to count for or against a branch on its own
 Weak = Callable[[int, str], bool]
@@ -284,7 +284,7 @@ def tie_groups(scores: Sequence[float]) -> List[int]:
     return groups
 
 
-def _rsrs_states() -> FrozenSet[State]:
+def _rsrs_states() -> FrozenSet[StateKey]:
     """The RSRS root's substitutions against rCRS."""
     rcrs, rsrs = rcrs_sequence(), rsrs_root_sequence()
     return frozenset(
@@ -364,12 +364,14 @@ def common_ancestor(names: Sequence[str], parents: Mapping[str, Optional[str]]) 
     return shared[-1]
 
 
-def _by_position(states: Set[State]) -> Dict[int, str]:
+def _by_position(states: Set[StateKey]) -> Dict[int, str]:
     """Substitution and deletion states by position (insertions have their own slots)."""
     return {pos: key for pos, key in states if not _is_insertion(pos, key)}
 
 
-def branch_states(own: Set[State], parent: Set[State]) -> Tuple[FrozenSet[State], FrozenSet[State]]:
+def branch_states(
+    own: Set[StateKey], parent: Set[StateKey]
+) -> Tuple[FrozenSet[StateKey], FrozenSet[StateKey]]:
     """(states a node adds to its parent's, parent states it drops without replacing at
     that position)."""
     added = frozenset(own - parent)
@@ -382,14 +384,14 @@ def branch_states(own: Set[State], parent: Set[State]) -> Tuple[FrozenSet[State]
     return added, dropped
 
 
-def _base_at(states: Set[State], pos: int) -> str:
+def _base_at(states: Set[StateKey], pos: int) -> str:
     """The base ``states`` give at ``pos``: their substitution there, else rCRS's base."""
     key = _by_position(states).get(pos)
     return key if key is not None else rcrs_sequence()[pos - 1]
 
 
 def branch_evidence(
-    own: Set[State], parent: Set[State], carries: Carries, weak: Optional[Weak] = None
+    own: Set[StateKey], parent: Set[StateKey], carries: Carries, weak: Optional[Weak] = None
 ) -> BranchEvidence:
     """How the sample's observations bear on the branch from ``parent`` to ``own``.
 
@@ -410,8 +412,8 @@ def branch_evidence(
 
 
 def branch_outcomes(
-    own: Set[State], parent: Set[State], carries: Carries, weak: Optional[Weak]
-) -> List[Tuple[Optional[bool], bool, State]]:
+    own: Set[StateKey], parent: Set[StateKey], carries: Carries, weak: Optional[Weak]
+) -> List[Tuple[Optional[bool], bool, StateKey]]:
     """Each state the branch from ``parent`` to ``own`` changes: (whether the sample is on
     the branch there, True, False or None if unobserved; whether that observation is weak;
     the change, as (position, the node's state there), or for a dropped insertion
@@ -436,10 +438,10 @@ def branch_outcomes(
 
 def branch_recurrence(
     tree: Phylotree, parents: Mapping[str, Optional[str]], expected: ExpectedStates
-) -> Mapping[State, int]:
+) -> Mapping[StateKey, int]:
     """How many branches of the tree change to each state: (position, the node's state
     there) for every state a branch adds or drops, as ``branch_outcomes`` names the change."""
-    counts: Dict[State, int] = {}
+    counts: Dict[StateKey, int] = {}
     for name in parents:
         own, before = branch_of(tree, parents, expected, name)
         for _, _, change in branch_outcomes(own, before, lambda pos, key: None, None):
@@ -448,11 +450,11 @@ def branch_recurrence(
 
 
 def stable_conflicts(
-    own: Set[State],
-    parent: Set[State],
+    own: Set[StateKey],
+    parent: Set[StateKey],
     observed: Tuple[Carries, Optional[Weak]],
-    recurrence: Mapping[State, int],
-) -> FrozenSet[State]:
+    recurrence: Mapping[StateKey, int],
+) -> FrozenSet[StateKey]:
     """The changes of the branch from ``parent`` to ``own`` observed against (not weakly)
     at states the tree changes on fewer than STABLE_CONFLICT_BRANCHES branches, when no
     state of the branch is observed as expected other than weakly; none otherwise."""
@@ -467,7 +469,7 @@ def stable_conflicts(
     )
 
 
-def keeps_change(states: Set[State], change: State) -> bool:
+def keeps_change(states: Set[StateKey], change: StateKey) -> bool:
     """Whether a node with ``states`` still has a branch's ``change`` (as
     ``branch_outcomes`` names it): no later branch on its path changed the position
     again."""
@@ -525,7 +527,7 @@ def _is_insertion(pos: int, key: str) -> bool:
     return isinstance(state_of(pos, key), Insertion)
 
 
-def _keeps(states: Set[State], state: State, dropped: bool, base: str) -> bool:
+def _keeps(states: Set[StateKey], state: StateKey, dropped: bool, base: str) -> bool:
     """Whether a node with ``states`` keeps a branch's state: carries an added state (for a
     substitution, has ``base`` at its position), or still lacks a dropped insertion."""
     pos, key = state
@@ -539,7 +541,7 @@ def branch_keeping(
     parents: Mapping[str, Optional[str]],
     name: str,
     expected: ExpectedStates,
-) -> Mapping[State, Optional[Tuple[int, int]]]:
+) -> Mapping[StateKey, Optional[Tuple[int, int]]]:
     """For each state of the branch from ``name``'s parent to ``name`` (as
     ``branch_states`` gives them): (nodes below ``name`` that keep it, nodes below
     ``name``), or None for a state at a hotspot poly (in the branch's or the parent's
@@ -549,7 +551,7 @@ def branch_keeping(
     added, dropped = branch_states(own, before)
     hotspots = frozenset(tree.hotspot_polys)
     below = [expected(tree.nodes[n]) for n in _below(name, parents)]
-    counts: Dict[State, Optional[Tuple[int, int]]] = {}
+    counts: Dict[StateKey, Optional[Tuple[int, int]]] = {}
     for state in sorted(added | dropped):
         pos, key = state
         base = _base_at(own, pos)
@@ -566,7 +568,7 @@ def kept_branch_states(
     parents: Mapping[str, Optional[str]],
     name: str,
     expected: ExpectedStates,
-) -> FrozenSet[State]:
+) -> FrozenSet[StateKey]:
     """The states of the branch from ``name``'s parent to ``name`` that at least
     MIN_KEPT_SHARE of the nodes below ``name`` keep (``branch_keeping``); never a state
     at a hotspot poly. A node with nothing below it keeps all."""
@@ -582,7 +584,7 @@ def kept_root_child_states(
     parents: Mapping[str, Optional[str]],
     root: str,
     expected: ExpectedStates,
-) -> Mapping[str, FrozenSet[State]]:
+) -> Mapping[str, FrozenSet[StateKey]]:
     """``kept_branch_states`` of each branch just below ``root``."""
     return MappingProxyType(
         {
@@ -608,9 +610,9 @@ class Rooting:
     """
 
     parents: Mapping[str, Optional[str]]
-    kept: Mapping[str, FrozenSet[State]]
+    kept: Mapping[str, FrozenSet[StateKey]]
     root_assumed: bool
-    recurrence: Mapping[State, int]
+    recurrence: Mapping[StateKey, int]
 
 
 def root_tree(tree: Phylotree, expected: ExpectedStates) -> Rooting:
@@ -625,7 +627,7 @@ def root_tree(tree: Phylotree, expected: ExpectedStates) -> Rooting:
     )
 
 
-def _only_at(carries: Carries, states: FrozenSet[State]) -> Carries:
+def _only_at(carries: Carries, states: FrozenSet[StateKey]) -> Carries:
     """``carries``, with every state not in ``states`` read as unobserved."""
     return lambda pos, key: carries(pos, key) if (pos, key) in states else None
 
@@ -637,7 +639,7 @@ def root_support(
     expected: ExpectedStates,
     carries: Carries,
     weak: Optional[Weak] = None,
-    kept: Optional[Mapping[str, FrozenSet[State]]] = None,
+    kept: Optional[Mapping[str, FrozenSet[StateKey]]] = None,
 ) -> Optional[Tuple[int, int]]:
     """(kept sites observed in the root's state, kept sites), over the branches just below
     the root, if the sample is shown to be at the root, not merely not shown below it:
@@ -671,7 +673,7 @@ def root_is_confirmed(
     expected: ExpectedStates,
     carries: Carries,
     weak: Optional[Weak] = None,
-    kept: Optional[Mapping[str, FrozenSet[State]]] = None,
+    kept: Optional[Mapping[str, FrozenSet[StateKey]]] = None,
 ) -> bool:
     """Whether ``root_support`` confirms the root."""
     return root_support(tree, parents, root, expected, carries, weak, kept) is not None
@@ -683,7 +685,7 @@ def differences_from(profile: AlleleProfile, carries: Carries) -> Differences:
     other than rCRS's and the node expects rCRS's."""
     rcrs = rcrs_sequence()
 
-    def differences(states: Set[State]) -> int:
+    def differences(states: Set[StateKey]) -> int:
         expects = _by_position(states)
         missing = sum(1 for pos, key in expects.items() if carries(pos, key) is False)
         extra = sum(
@@ -718,7 +720,7 @@ def _at_root(
     parents: Mapping[str, Optional[str]],
     placement: Placement,
     checks: Tuple[ExpectedStates, Carries, Optional[Weak], Optional[TooDistant]],
-    kept: Optional[Mapping[str, FrozenSet[State]]],
+    kept: Optional[Mapping[str, FrozenSet[StateKey]]],
 ) -> Placement:
     """``placement``, whose node is the root, kept only if the root is confirmed and the
     sample is not too far from it (``too_distant_from``); else no node, stopped at the
@@ -736,7 +738,7 @@ def _at_root(
 
 def branch_of(
     tree: Phylotree, parents: Mapping[str, Optional[str]], expected: ExpectedStates, name: str
-) -> Tuple[Set[State], Set[State]]:
+) -> Tuple[Set[StateKey], Set[StateKey]]:
     """(``name``'s expected states, its parent's). The root's branch is its difference
     from the reference (rCRS)."""
     parent = parents[name]
@@ -772,8 +774,8 @@ def _below_unobserved_branch(
 def _below_contradicted_branch(
     parents: Mapping[str, Optional[str]],
     name: str,
-    states: Set[State],
-    conflicts_of: Callable[[str], FrozenSet[State]],
+    states: Set[StateKey],
+    conflicts_of: Callable[[str], FrozenSet[StateKey]],
 ) -> bool:
     """Whether the sample is off the branch of an ancestor of ``name`` (whose expected
     states are ``states``): the ancestor's ``stable_conflicts`` include a change ``name``
@@ -796,10 +798,10 @@ def place(
     expected: ExpectedStates,
     carries: Carries,
     weak: Optional[Weak] = None,
-    kept: Optional[Mapping[str, FrozenSet[State]]] = None,
+    kept: Optional[Mapping[str, FrozenSet[StateKey]]] = None,
     too_distant: Optional[TooDistant] = None,
     reads: bool = False,
-    recurrence: Optional[Mapping[State, int]] = None,
+    recurrence: Optional[Mapping[StateKey, int]] = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
@@ -831,9 +833,9 @@ def place(
     start = common_ancestor(tied, parents)
     if recurrence is None:
         recurrence = branch_recurrence(tree, parents, expected)
-    conflicts: Dict[str, FrozenSet[State]] = {}
+    conflicts: Dict[str, FrozenSet[StateKey]] = {}
 
-    def conflicts_of(name: str) -> FrozenSet[State]:
+    def conflicts_of(name: str) -> FrozenSet[StateKey]:
         if name not in conflicts:
             own, before = branch_of(tree, parents, expected, name)
             conflicts[name] = stable_conflicts(own, before, (carries, weak), recurrence)
