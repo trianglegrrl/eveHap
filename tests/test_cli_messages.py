@@ -103,11 +103,11 @@ def test_a_file_given_as_microarray_that_is_not_one_says_what_was_expected(
 def test_a_missing_bundled_file_says_to_reinstall(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bundled: str
 ) -> None:
-    from evehap import cli
+    from evehap import cli, run
 
     monkeypatch.setitem(cli.TREE_TYPES["rcrs"], bundled, tmp_path / "gone")
     if bundled == "reference":
-        monkeypatch.setattr(cli, "BUNDLED_REFERENCE", tmp_path / "gone")
+        monkeypatch.setattr(run, "BUNDLED_REFERENCE", tmp_path / "gone")
     result = _run(str(_hsd(tmp_path)))
     assert result.exit_code == 3
     assert result.stderr.rstrip().endswith("; the installation is incomplete: reinstall evehap")

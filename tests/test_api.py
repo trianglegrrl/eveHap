@@ -9,6 +9,7 @@ command's options and defaults.
 
 from __future__ import annotations
 
+import ast
 import inspect
 import sys
 import threading
@@ -144,3 +145,21 @@ def test_a_reference_data_error_is_one_line(tmp_path: Path) -> None:
     with pytest.raises(ReferenceDataError) as raised:
         evehap.classify(BAM, tree=_build17_copy(tmp_path), root="rsrs")
     assert "\n" not in str(raised.value)
+
+
+def _imported(module: str) -> set[str]:
+    """The modules ``evehap/<module>.py`` imports by name."""
+    tree = ast.parse((Path(evehap.__file__).parent / f"{module}.py").read_text())
+    names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    froms = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
+    names |= {n.module or "" for n in froms}
+    return names | {f"{n.module}.{a.name}" for n in froms for a in n.names}
+
+
+@pytest.mark.parametrize("module", ["api", "run"])
+def test_the_shared_steps_and_the_api_import_no_click(module: str) -> None:
+    assert {m for m in _imported(module) if m.split(".")[0] == "click"} == set()
+
+
+def test_the_api_does_not_import_the_command_line() -> None:
+    assert "evehap.cli" not in _imported("api")

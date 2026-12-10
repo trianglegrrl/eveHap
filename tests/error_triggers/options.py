@@ -233,7 +233,7 @@ OPTION_TRIGGERS = [
         None,
         "sets what --damage-filter drops",
         "give both",
-        sites=("cli.py:_read_options",),
+        sites=("run.py:_read_options",),
     ),
     Trigger(
         "damage-filter-on-hsd",
@@ -243,7 +243,7 @@ OPTION_TRIGGERS = [
         None,
         "BAM/CRAM input only",
         "leave --damage-filter out",
-        sites=("cli.py:_require_reads",),
+        sites=("run.py:_require_reads",),
     ),
     Trigger(
         "min-depth-on-hsd",
@@ -253,7 +253,7 @@ OPTION_TRIGGERS = [
         None,
         "BAM/CRAM input only",
         "leave --min-depth out",
-        sites=("cli.py:_require_reads",),
+        sites=("run.py:_require_reads",),
     ),
     Trigger(
         "sample-id-on-bam",
@@ -333,7 +333,7 @@ OPTION_TRIGGERS = [
         None,
         "the root of a --tree file",
         "leave --root out",
-        sites=("cli.py:_check_root",),
+        sites=("run.py:_check_root",),
     ),
     Trigger(
         "root-with-mitoleaf",
@@ -343,7 +343,7 @@ OPTION_TRIGGERS = [
         None,
         "mitoLeaf is rCRS",
         "leave --root out",
-        sites=("cli.py:_check_root",),
+        sites=("run.py:_check_root",),
     ),
     Trigger(
         "reference-not-found",
@@ -353,7 +353,7 @@ OPTION_TRIGGERS = [
         None,
         "not found",
         "leave --reference out",
-        sites=("cli.py:_reference_path",),
+        sites=("run.py:_reference_path",),
     ),
     Trigger(
         "reference-not-rcrs",
@@ -363,7 +363,7 @@ OPTION_TRIGGERS = [
         None,
         "holds no rCRS",
         "--reference rcrs",
-        sites=("reference_fasta.py:rcrs_name", "cli.py:_check_reference"),
+        sites=("reference_fasta.py:rcrs_name", "run.py:_check_reference"),
     ),
     Trigger(
         "reference-unreadable",
@@ -373,7 +373,7 @@ OPTION_TRIGGERS = [
         None,
         "error when opening file",
         "leave --reference out",
-        sites=("cli.py:_check_reference",),
+        sites=("run.py:_check_reference",),
     ),
     Trigger(
         "directory-input",

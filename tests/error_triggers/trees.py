@@ -72,7 +72,7 @@ TREE_TRIGGERS = [
         None,
         "cannot be read: Permission denied",
         "give another --tree, or leave --tree out",
-        sites=("cli.py:_provenance",),
+        sites=("run.py:_provenance",),
     ),
     Trigger(
         "mitoleaf-without-tree",
@@ -82,7 +82,7 @@ TREE_TRIGGERS = [
         None,
         "needs --tree PATH",
         "evehap download",
-        sites=("cli.py:_tree_path",),
+        sites=("run.py:_tree_path",),
     ),
     Trigger(
         "tree-not-found",
@@ -92,7 +92,7 @@ TREE_TRIGGERS = [
         None,
         "Tree file not found",
         "leave --tree out",
-        sites=("cli.py:_tree_path", "cli.py:_exit_reference_data"),
+        sites=("run.py:_tree_path", "cli.py:_exit_reference_data"),
     ),
     Trigger(
         "mitoleaf-with-xml",
@@ -102,7 +102,7 @@ TREE_TRIGGERS = [
         None,
         "reads a mitoLeaf JSON tree",
         "--tree-type rcrs",
-        sites=("cli.py:_tree_type_for",),
+        sites=("run.py:_tree_type_for",),
     ),
     Trigger(
         "rcrs-with-json",
@@ -112,7 +112,7 @@ TREE_TRIGGERS = [
         None,
         "reads a PhyloTree XML tree",
         "--tree-type mitoleaf",
-        sites=("cli.py:_tree_type_for",),
+        sites=("run.py:_tree_type_for",),
     ),
     Trigger(
         "tree-without-haplogroups",
@@ -122,7 +122,7 @@ TREE_TRIGGERS = [
         None,
         "no haplogroup defines a mutation",
         "leave --tree out",
-        sites=("core/phylotree.py:Phylotree.require_polys", "cli.py:_load_phylotree"),
+        sites=("core/phylotree.py:Phylotree.require_polys", "run.py:_load_phylotree"),
     ),
     Trigger(
         "tree-not-xml",
@@ -132,7 +132,7 @@ TREE_TRIGGERS = [
         None,
         "Failed to parse tree XML",
         "leave --tree out",
-        sites=("core/phylotree.py:Phylotree.load_xml", "cli.py:_load_phylotree"),
+        sites=("core/phylotree.py:Phylotree.load_xml", "run.py:_load_phylotree"),
     ),
     Trigger(
         "tree-bad-json",
@@ -142,7 +142,7 @@ TREE_TRIGGERS = [
         None,
         "not an object",
         "evehap download",
-        sites=("core/mitoleaf_json.py:tree_from_bytes", "cli.py:_load_phylotree"),
+        sites=("core/mitoleaf_json.py:tree_from_bytes", "run.py:_load_phylotree"),
     ),
     Trigger(
         "info-bad-tree",
@@ -162,6 +162,6 @@ TREE_TRIGGERS = [
         None,
         "cannot tell whether the tree is rooted at rCRS or RSRS",
         "pass --root rcrs or --root rsrs",
-        sites=("core/roots.py:choose_root", "cli.py:_load_phylotree"),
+        sites=("core/roots.py:choose_root", "run.py:_load_phylotree"),
     ),
 ]

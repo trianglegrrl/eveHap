@@ -38,7 +38,8 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.adapters.hsd import HSDAdapter
-from evehap.cli import _load_classifier, _reference_path, main
+from evehap.cli import main
+from evehap.run import _load_classifier, _reference_path
 from tests.truth.haplotype import Haplotype, all_haplotypes, haplotype
 from tests.truth.sample_files import (
     Sample,

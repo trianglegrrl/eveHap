@@ -24,7 +24,7 @@ from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import CANNOT_TELL, fit_library
 from evehap.core.profile import AlleleProfile
 from evehap.debug import echo_traceback
-from evehap.errors import InputError
+from evehap.errors import InputError, OptionError
 from evehap.formats import SAM, UNKNOWN, detect_format
 from evehap.output.result import (
     HaplogroupResult,
@@ -54,12 +54,12 @@ def refuse_sample_id(
     ignored for them. An input whose format is unknown gets its failed row instead.
 
     Raises:
-        click.UsageError: Naming the first such input and its format
+        OptionError: Naming the first such input and its format
     """
     for input_file in input_files if sample_id is not None else ():
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt in SINGLE_SAMPLE_FORMATS:
-            raise click.UsageError(
+            raise OptionError(
                 f"--sample-id picks one sample of a multi-sample VCF, HSD or FASTA; "
                 f"{as_typed_line(input_file)} is {fmt}, which has one sample per file; "
                 "leave --sample-id out"
@@ -74,22 +74,22 @@ def check_callable_bed(
     applies to (TASKS.md H1).
 
     Raises:
-        click.BadParameter: If the BED cannot be read or holds no mtDNA interval
-        click.UsageError: Naming the first input that is not a VCF and its format
+        OptionError: If the BED cannot be read or holds no mtDNA interval (naming
+            --callable-bed), or naming the first input that is not a VCF and its format
     """
     if callable_bed is None:
         return None
     for input_file in input_files:
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt != "vcf":
-            raise click.UsageError(
+            raise OptionError(
                 "--callable-bed states which positions a VCF's calls cover; "
                 f"{as_typed_line(input_file)} is {fmt}; leave --callable-bed out for it"
             )
     try:
         return read_callable_bed(callable_bed)
     except (OSError, InputError) as e:
-        raise click.BadParameter(as_typed_line(str(e)), param_hint="--callable-bed") from e
+        raise OptionError(as_typed_line(str(e)), param_hint="--callable-bed") from e
 
 
 def get_adapter(

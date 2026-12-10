@@ -26,7 +26,7 @@ def _boom(*args: object, **kwargs: object) -> None:
 
 
 def test_an_unexpected_error_is_one_line_without_debug(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("evehap.cli._load_classifier", _boom)
+    monkeypatch.setattr("evehap.run._load_classifier", _boom)
     result = CliRunner().invoke(main, ["classify", RCRS_FASTA, "-q"])
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
@@ -36,7 +36,7 @@ def test_an_unexpected_error_is_one_line_without_debug(monkeypatch: pytest.Monke
 
 
 def test_an_unexpected_error_is_raised_with_debug(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("evehap.cli._load_classifier", _boom)
+    monkeypatch.setattr("evehap.run._load_classifier", _boom)
     result = CliRunner().invoke(main, ["--debug", "classify", RCRS_FASTA, "-q"])
     assert result.exit_code == 1
     assert isinstance(result.exception, RuntimeError)

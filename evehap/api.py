@@ -1,24 +1,22 @@
 """``evehap.classify``: the rows ``evehap classify`` writes for one input, from Python
 (TASKS.md I1).
 
-The function and the command read their options into one ``evehap.cli.ClassifyOptions``
+The function and the command read their options into one ``evehap.run.ClassifyOptions``
 and share its steps (``check_options``, ``load_run``, ``evehap.inputs.file_results``), so
 their rows cannot differ. The function prints what the command prints under ``-q``:
 warnings and errors on stderr, no progress lines.
 """
 
-import contextlib
 import os
 from pathlib import Path
-from typing import Iterator, List, Optional, Union
-
-import click
+from typing import List, Optional, Union
 
 from evehap.core.classifier import check_method
 from evehap.core.library import LIBRARY_TYPES
 from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import file_results
 from evehap.output.result import HaplogroupResult
+from evehap.run import ClassifyOptions, check_options, load_run
 
 #: The tree types ``tree_type`` takes, as ``--tree-type``
 TREE_TYPE_CHOICES = ("rcrs", "rsrs", "rcrs17", "mitoleaf")
@@ -57,14 +55,12 @@ def classify(
         evehap.errors.ReferenceDataError: If the tree, its weights or the reference
             cannot be loaded (exit 3 there), with the command's message
     """
-    from evehap import cli  # here: evehap.cli imports evehap
-
     _refuse_bad_keywords(tree_type, input_format, root, library_type, method, min_depth)
     _refuse_bad_numbers(min_major_fraction, top_n)
     input_file = os.fspath(path)
     if not Path(input_file).exists():
         raise FileNotFoundError(f"{input_file}: no such file")
-    options = cli.ClassifyOptions(
+    options = ClassifyOptions(
         tree_type=tree_type,
         input_format=input_format,
         tree=tree,
@@ -79,9 +75,8 @@ def classify(
         include_filtered=include_filtered,
         callable_bed=callable_bed,
     )
-    with _as_api_errors():
-        checked = cli.check_options((input_file,), options)
-        prepared = cli.load_run(options, checked, quiet=True)
+    checked = check_options((input_file,), options)
+    prepared = load_run(options, checked, quiet=True)
     rows = file_results(
         input_file,
         input_format,
@@ -134,12 +129,3 @@ def _refuse_bad_numbers(min_major_fraction: Optional[float], top_n: Optional[int
         )
     if top_n is not None and top_n < 1:
         raise ValueError(f"top_n={top_n!r}: it must be 1 or more")
-
-
-@contextlib.contextmanager
-def _as_api_errors() -> Iterator[None]:
-    """Raise a usage error (exit 2 on the command line) as ValueError."""
-    try:
-        yield
-    except click.UsageError as e:
-        raise ValueError(e.format_message()) from e
