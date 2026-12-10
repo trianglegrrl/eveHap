@@ -47,8 +47,9 @@ All notable changes to eveHap are written here. The format follows
 ### Fixed
 
 - `classify -o` naming one of the inputs replaced it with the results. It is refused now, exit 2,
-  as `--json-output` is: by its own name, a symlink, a hard link, or a name in another case where
-  the file system folds case (macOS by default).
+  as `--json-output` is: by its own name, a symlink, a hard link, or another spelling the file
+  system reads as the same file (another case where case folds, another Unicode normal form on
+  macOS). Two new output files the file system would make one are refused alike.
 - `classify -o -` wrote a file named `-`; it is refused now, exit 2, with how to write to standard
   output (leave `-o` out), as is `--json-output -`. `-o /dev/stdout` piped, or a file that can be
   written but not read, was refused as "not readable"; it is written now.
