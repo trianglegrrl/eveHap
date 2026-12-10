@@ -29,7 +29,7 @@ from evehap.core.indels import (
     insertion_footprint,
     right_align_insertion,
 )
-from evehap.core.polys import DELETED, split_insertion_key
+from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import AlleleObservation, AlleleProfile
 
 # Bases from an indel's footprint within which another tree state joins its cluster.
@@ -45,7 +45,7 @@ PLACEHOLDER = "N"
 #: Bases a sample may show at a placeholder
 PLACEHOLDER_BASES = frozenset("ACGT")
 
-State = Tuple[int, str]
+StateKey = Tuple[int, str]
 
 
 @dataclass(frozen=True)
@@ -70,10 +70,10 @@ class Cluster:
 
 
 def tree_clusters(
-    node_states: Iterable[Iterable[State]],
+    node_states: Iterable[Iterable[StateKey]],
     reference: str,
     reach: int = CLUSTER_REACH,
-    sequence_states: Optional[Iterable[Iterable[State]]] = None,
+    sequence_states: Optional[Iterable[Iterable[StateKey]]] = None,
 ) -> Tuple[Cluster, ...]:
     """The clusters of the tree's events and the combinations its nodes carry in each.
 
@@ -105,7 +105,7 @@ def tree_clusters(
     )
 
 
-def _indels(states: FrozenSet[State], length: int) -> FrozenSet[Tuple[str, int, int, str]]:
+def _indels(states: FrozenSet[StateKey], length: int) -> FrozenSet[Tuple[str, int, int, str]]:
     """A node's insertions and deletions: ("del", first, last, "") for each run of
     deleted positions (one across the origin ends past ``length``, ``deletion_runs``),
     ("ins", anchor, anchor, bases) for the bases inserted after an anchor, in index
@@ -113,9 +113,9 @@ def _indels(states: FrozenSet[State], length: int) -> FrozenSet[Tuple[str, int, 
     runs = deletion_runs((position for position, key in states if key == DELETED), length)
     inserted: Dict[int, Dict[int, str]] = {}
     for position, key in states:
-        insertion = split_insertion_key(key)
-        if insertion is not None:
-            inserted.setdefault(position, {})[insertion[0]] = insertion[1]
+        insertion = state_of(position, key)
+        if isinstance(insertion, Insertion):
+            inserted.setdefault(position, {})[insertion.index] = insertion.bases
     insertions = (
         ("ins", anchor, anchor, "".join(by_index[i] for i in sorted(by_index)))
         for anchor, by_index in inserted.items()
@@ -157,7 +157,7 @@ def _cluster_windows(
 
 
 def _combinations(
-    nodes: List[Tuple[FrozenSet[State], FrozenSet[State]]], windows: List[Tuple[int, int]]
+    nodes: List[Tuple[FrozenSet[StateKey], FrozenSet[StateKey]]], windows: List[Tuple[int, int]]
 ) -> Dict[Tuple[int, int], Set[Tuple[Combination, Combination]]]:
     """The distinct (keyed, spelled) combination pairs the nodes carry in each window (one
     with nothing included: the reference), from each node's keys and the states that
@@ -180,28 +180,28 @@ def _combinations(
 
 
 def _by_window(
-    states: FrozenSet[State], window_of: Mapping[int, Tuple[int, int]]
-) -> Dict[Tuple[int, int], List[State]]:
+    states: FrozenSet[StateKey], window_of: Mapping[int, Tuple[int, int]]
+) -> Dict[Tuple[int, int], List[StateKey]]:
     """``states`` grouped by the window each falls in; states outside every window left out."""
-    local: Dict[Tuple[int, int], List[State]] = {}
+    local: Dict[Tuple[int, int], List[StateKey]] = {}
     for position, key in states:
         if position in window_of:
             local.setdefault(window_of[position], []).append((position, key))
     return local
 
 
-def _combination(states: List[State]) -> Optional[Combination]:
+def _combination(states: List[StateKey]) -> Optional[Combination]:
     """The states as one Combination, or None if they cannot be one sequence."""
     alleles: Dict[int, str] = {}
     inserted: Dict[int, Dict[int, str]] = {}
     for position, key in states:
-        insertion = split_insertion_key(key)
-        if insertion is None:
+        insertion = state_of(position, key)
+        if not isinstance(insertion, Insertion):
             if position in alleles:
                 return None
             alleles[position] = key
             continue
-        index, bases = insertion
+        index, bases = insertion.index, insertion.bases
         slots = inserted.setdefault(position, {})
         for offset, base in enumerate(bases):
             if slots.get(index + offset, base) != base:

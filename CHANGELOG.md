@@ -176,6 +176,21 @@ All notable changes to eveHap are written here. The format follows
   and the same positions are unobserved, so no call, score or quality changes. A genotype with a
   missing allele (`./1`) or a non-base allele stays unobserved and unreported (TASKS.md M5).
 
+- Typed mutation states (TASKS.md I3). `evehap.core.polys` has `Substitution(position, base)`,
+  `Deletion(position, end)` and `Insertion(position, index, bases)`, frozen dataclasses for
+  the state a mutation reaches; each has `key` (`G`, `-`, `.1A`, what eveHap scores by) and
+  `poly` (`73G`, `8281-8289d`, `2232.1A`, as output spells it). `state_of(position, key)` reads
+  a key back. `Mutation.state` is a property: the state it writes, typed (for a back
+  mutation, the letter written; None for a notation that states none, such as `16172Y`);
+  `state_key` and `canonical` are written from it, unchanged. For
+  Python users: `evehap.core.polys.split_insertion_key` is gone (use `state_of`, an
+  `Insertion` for an insertion key); `evehap.adapters.hsd.parse_polymorphism` returns (the
+  reference base written or None, the typed state) in place of `(position, ref, alt, kind)`,
+  and `insertion_index` is gone; `deleted_positions` takes the parsed `Deletion` and the text.
+  A `Mutation` of kind `insertion` built by hand with no `insertion_index` now keys as `.1A`
+  (it was `.NoneA`), the slot `matches` and the path replay already read it in; every
+  parser sets the index. No call, score or output changes.
+
 ### Removed
 
 - Dead and stubbed Python API (TASKS.md I2), none of it reached by the command line:
@@ -190,6 +205,11 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- Python API only: a result's `extra_mutations` built a position the sample shows deleted as
+  a `Mutation` of kind `substitution` with no `end`; it is now kind `deletion` with `end` its
+  position (TASKS.md I3). The output was and is `523d`. Extras never include insertions:
+  `AlleleProfile.get_variants`, which they are built from, gives substitutions and deletions
+  only. No call, score or output changes.
 - `classify -o` naming one of the inputs replaced it with the results. It is refused now, exit 2,
   as `--json-output` is: by its own name, a symlink, a hard link, or another spelling the file
   system reads as the same file (another case where case folds, another Unicode normal form on

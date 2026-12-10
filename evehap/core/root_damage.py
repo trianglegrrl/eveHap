@@ -10,7 +10,7 @@ most differences are the changes damage makes, C>T and G>A against the root's ba
 
 from typing import Callable, Dict, List, Optional, Tuple
 
-from evehap.core.polys import split_insertion_key
+from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import DAMAGE_FILTERED, READS_FORMAT, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -30,10 +30,10 @@ DAMAGE_SHARE = 0.8
 _SHOWN = frozenset("ACGT-")
 
 Carries = Callable[[int, str], Optional[bool]]
-State = Tuple[int, str]
+StateKey = Tuple[int, str]
 
 
-def damage_suspected(profile: AlleleProfile, carries: Carries, states: List[State]) -> bool:
+def damage_suspected(profile: AlleleProfile, carries: Carries, states: List[StateKey]) -> bool:
     """Whether a read sample not run with ``--damage-filter`` differs from the root's
     ``states`` mostly by damage changes (at least DAMAGE_SHARE of its differences)."""
     if profile.source_format != READS_FORMAT or profile.metadata.get(DAMAGE_FILTERED):
@@ -44,13 +44,13 @@ def damage_suspected(profile: AlleleProfile, carries: Carries, states: List[Stat
 
 
 def root_changes(
-    profile: AlleleProfile, carries: Carries, states: List[State]
+    profile: AlleleProfile, carries: Carries, states: List[StateKey]
 ) -> List[Tuple[str, str]]:
     """(root base, sample base) for each difference ``backoff.differences_from`` counts:
     a root state the sample is seen not to carry, and a non-rCRS base where the root
     expects rCRS's."""
     rcrs = rcrs_sequence()
-    expects: Dict[int, str] = {p: k for p, k in states if split_insertion_key(k) is None}
+    expects: Dict[int, str] = {p: k for p, k in states if not isinstance(state_of(p, k), Insertion)}
     changes = []
     for pos, key in sorted(expects.items()):
         allele = profile.get_allele(pos)

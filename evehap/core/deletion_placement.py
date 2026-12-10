@@ -17,7 +17,7 @@ is picked by a fixed direction.
 
 from typing import FrozenSet, Iterable, List, Mapping, Optional, Set, Tuple
 
-from evehap.core.polys import split_insertion_key
+from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import AlleleObservation, AlleleProfile, DeletionReading
 
 #: A node's state key at each position it carries a base or deletion at
@@ -26,7 +26,11 @@ NodeAlleles = Mapping[int, str]
 
 def node_alleles(states: Iterable[Tuple[int, str]]) -> NodeAlleles:
     """A node's expected (position, state key) pairs without its insertions."""
-    return {position: key for position, key in states if split_insertion_key(key) is None}
+    return {
+        position: key
+        for position, key in states
+        if not isinstance(state_of(position, key), Insertion)
+    }
 
 
 def place_deletions(

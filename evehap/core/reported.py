@@ -26,7 +26,7 @@ from evehap.core.backoff import (
     Carries,
     ExpectedStates,
     Placement,
-    State,
+    StateKey,
     Weak,
     best_score,
     branch_evidence,
@@ -35,7 +35,7 @@ from evehap.core.backoff import (
 )
 from evehap.core.mixed_sites import LOW_DEPTH, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
+from evehap.core.polys import DELETED, DELETION, Deletion, Insertion, Mutation
 from evehap.core.profile import AlleleProfile
 from evehap.output.result import (
     CALL_ANCESTOR,
@@ -150,7 +150,7 @@ def supported_only_at_hotspots(
     name: str,
     expected: ExpectedStates,
     observed: Tuple[Carries, Optional[Weak]],
-    recurrence: Mapping[State, int],
+    recurrence: Mapping[StateKey, int],
 ) -> bool:
     """Whether some state of ``name``'s own branch is observed as expected, and every such
     state is one the tree changes on at least HOTSPOT_BRANCHES branches (``recurrence``,
@@ -336,7 +336,9 @@ def _described_mutations(
     ``Mutation.matches`` read as not shown)."""
     expected = list(tree.expected_mutations(node))
     # An insertion is not an allele at its anchor, so it is left out here
-    expected_positions = {m.position: m.derived for m in expected if m.kind != INSERTION}
+    expected_positions = {
+        m.position: m.derived for m in expected if not isinstance(m.state, Insertion)
+    }
     matches = [(mutation, _carried(mutation, carries)) for mutation in expected]
     return _Described(
         expected=expected,
@@ -344,25 +346,34 @@ def _described_mutations(
         missing=[m for m, matched in matches if matched is False],
         # Variants at unexpected positions, or with another allele than expected
         extra=[
-            Mutation(position=pos, ancestral=ref, derived=alt)
+            _variant(pos, ref, alt)
             for pos, ref, alt in profile.get_variants()
             if expected_positions.get(pos) != alt
         ],
     )
 
 
+def _variant(pos: int, ref: str, alt: str) -> Mutation:
+    """A sample's variant as a mutation: a deleted position is a deletion of that position,
+    any other allele a substitution (``get_variants`` gives no insertions)."""
+    if alt == DELETED:
+        return Mutation(position=pos, ancestral=ref, derived=alt, kind=DELETION, end=pos)
+    return Mutation(position=pos, ancestral=ref, derived=alt)
+
+
 def _carried(mutation: Mutation, carries: Carries) -> Optional[bool]:
     """Whether the sample carries ``mutation``, as ``Mutation.matches`` asks it (a
     deletion of a range: every position deleted; None if it cannot tell) but read
     through ``carries``."""
-    if not mutation.is_scored:
+    state = mutation.state
+    if state is None:
         return None
-    if mutation.kind == DELETION and mutation.end is not None and mutation.end > mutation.position:
-        found = [carries(p, DELETED) for p in range(mutation.position, mutation.end + 1)]
+    if isinstance(state, Deletion) and state.end > state.position:
+        found = [carries(p, DELETED) for p in range(state.position, state.end + 1)]
         if False in found:
             return False
         return None if None in found else True
-    return carries(mutation.position, mutation.state_key)
+    return carries(state.position, state.key)
 
 
 def _warnings(profile: AlleleProfile) -> List[str]:

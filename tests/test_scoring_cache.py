@@ -26,7 +26,7 @@ import evehap.core.profile as profile_module
 import evehap.core.scorer as scorer_module
 from evehap.cli import TREE_TYPES
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import split_insertion_key
+from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
@@ -135,13 +135,20 @@ def test_a_node_s_insertion_keys_are_read_once_per_scorer(
     scorer, profile, node, sample_info = _f1b_scored_once()
     reads: list[str] = []
 
-    def counting_split(state_key: str) -> object:
-        reads.append(state_key)
-        return split_insertion_key(state_key)
+    def counting_state_of(position: int, key: str) -> object:
+        reads.append(key)
+        return state_of(position, key)
 
-    monkeypatch.setattr(scorer_module, "split_insertion_key", counting_split)
+    monkeypatch.setattr(scorer_module, "state_of", counting_state_of)
     scorer.score(profile, node, sample_info)
     assert reads == []
+
+
+def test_a_node_s_scored_insertion_is_its_typed_insertion() -> None:
+    """C4a'b'c is defined by 2232.1A (PhyloTree 17 Forensic Update, tree-rcrs.xml)."""
+    scorer, _, _, _ = _f1b_scored_once()
+    states = scorer._scored_states(scorer.phylotree.nodes["C4a'b'c"])
+    assert Insertion(2232, 1, "A") in [insertion for _, _, insertion, _ in states]
 
 
 def test_the_path_lengths_are_walked_once_per_scorer(monkeypatch: pytest.MonkeyPatch) -> None:
