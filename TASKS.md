@@ -1855,9 +1855,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (b-options, 2026-12-09):_ both deleted, with their exemptions: `core/pruning.py`,
   `score_with_pruning` and `score_all(use_pruning=)` (ea4bb6f); `BAMAdapter(adaptive_quality=)`,
   `ADAPTIVE_THRESHOLDS`, `ESTIMATE_QUALITY` (f710a06). No caller existed outside their own tests.
-- [ ] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
+- [x] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
   `adapters/fasta.py` `_get_aligner` writes 2/-1/-10/-0.5 inline, not the constants in
   `region_alleles.py`; the README's Thresholds gives one set for both. Use the constants.
+  _Done (b-tidy, 2026-12-10):_ `_get_aligner` sets its scores from `region_alleles`' four constants. The
+  local alignment that judges a record with few anchors (`fasta_placement`) wrote its 1/-1/-4/-1 twice,
+  for Biopython and for parasail; they are `LOCAL_MATCH_SCORE`, `LOCAL_MISMATCH_SCORE`,
+  `LOCAL_OPEN_GAP_SCORE`, `LOCAL_EXTEND_GAP_SCORE`, listed in `docs/thresholds.md`. `fasta_alignment.py`
+  has no scores of its own. `tests/test_adapters/test_alignment_scores.py` (8 tests, all failed before:
+  each aligner kept its literal). Values unchanged; the FASTA, indel-region and threshold tests with slow
+  ones included pass unchanged (641 passed, 3 skipped: parasail is not installed on the laptop). CLI on
+  the 129 golden 1000 Genomes FASTA records (`tests/fixtures/golden/`), rCRS tree: 129 calls, 0 differ on
+  any field against a2b55d3. No call changed.
 - [x] **I14** AADR double-stranded libraries: diagnose the back-offs _(lead, from C3)_  
   On rcrs, exact among rows with no LOW_DEPTH/LOW_COVERAGE: ss 19/21, ds.half 7/10, ds.minus 4/10. Most of
   the ds gap is depth and UDG treatment (README, Real data), but about 6 ds misses with enough reads back
