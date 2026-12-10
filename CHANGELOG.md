@@ -71,6 +71,16 @@ All notable changes to eveHap are written here. The format follows
   and the same positions are unobserved, so no call, score or quality changes. A genotype with a
   missing allele (`./1`) or a non-base allele stays unobserved and unreported (TASKS.md M5).
 
+### Removed
+
+- Dead and stubbed Python API (TASKS.md I2), none of it reached by the command line:
+  `evehap.adapters.FASTQAdapter` (it raised `NotImplementedError`) and its module
+  `evehap.adapters.fastq`; `evehap.output.QCReport` and its module `evehap.output.report`;
+  `Mutation.weight` (set from the weights file but never read: scoring reads the file itself);
+  `HaplogroupResult.damage_stats` (never set); `DamageFilter(min_damage_rate=)` (not used);
+  `Phylotree.hotspots` and `Phylotree.is_hotspot` (never filled; `hotspot_polys` is the list
+  used). Code passing any of these must drop it. No call changes.
+
 ### Fixed
 
 - `classify -o` naming one of the inputs replaced it with the results. It is refused now, exit 2,

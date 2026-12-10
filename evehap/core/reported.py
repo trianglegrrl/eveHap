@@ -342,7 +342,7 @@ def _described_mutations(
         missing=[m for m, matched in matches if matched is False],
         # Variants at unexpected positions, or with another allele than expected
         extra=[
-            Mutation(position=pos, ancestral=ref, derived=alt, weight=1.0)
+            Mutation(position=pos, ancestral=ref, derived=alt)
             for pos, ref, alt in profile.get_variants()
             if expected_positions.get(pos) != alt
         ],

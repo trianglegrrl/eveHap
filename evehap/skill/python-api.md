@@ -118,7 +118,7 @@ assert result.warnings == row["warnings"]
 Load with `Phylotree.load(tree_path, weights_path=None, root_sequence=None)`; a tree
 without weights warns `UnweightedTreeWarning` (a mitoLeaf JSON tree is unweighted by
 design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutations`
-(position to mutations), `hotspots`, `polarity`, `unresolved_back_mutations`.
+(position to mutations), `polarity`, `unresolved_back_mutations`.
 
 - `load(tree_path, weights_path=None, root_sequence=None)`: classmethod; reads XML or
   JSON by extension.
@@ -133,7 +133,6 @@ design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutation
 - `sequence_mutations(node)`: the same, with insertions placed as a sequence spells them.
 - `get_defining_positions()`: every position some haplogroup is defined at.
 - `get_mutations_at(position)`: the tree's mutations at a position.
-- `is_hotspot(position)`: whether the position is a known hotspot.
 - `poly_counts()`: a `Counter` of defining mutations by kind (`Mutation.label`).
 - `unscored_poly_count()`: defining mutations never scored (ambiguity codes and the like).
 
@@ -147,7 +146,6 @@ A dataclass.
 - `defining_mutations`: the `Mutation`s on its own branch.
 - `get_path_from_root()`: the nodes from the root down to this one.
 - `get_all_expected_mutations()`: the mutations expected for it, cumulative from the root.
-- `distance_to(other)`: branches between it and another node.
 
 ### `Mutation`
 
@@ -155,7 +153,6 @@ A dataclass.
 
 - `position`: rCRS position.
 - `ancestral`, `derived`: the states before and after.
-- `weight`: the scoring weight (1.0 without a weights file).
 - `is_backmutation`: True for a back mutation (`!` in PhyloTree).
 - `kind`: `substitution`, `insertion`, `deletion` or an unscored kind.
 - `insertion_index`: for an insertion, which inserted base (`.1`, `.2`, ...).
@@ -243,8 +240,8 @@ output (see [classify](commands/classify.md)), under these names:
 - `coverage_fraction`: share of positions covered, None if not measured.
 - `mean_depth`: mean read depth, None without depth.
 - `warnings`: the warning codes.
-- `damage_filtered`, `damage_masked_bases`, `damage_stats`: whether the damage filter ran,
-  the bases it ignored, and damage statistics when measured.
+- `damage_filtered`, `damage_masked_bases`: whether the damage filter ran and the bases it
+  ignored.
 - `backed_off_from`, `best_haplogroups`, `backed_off_to`: where a back-off started, the
   haplogroups tied for the best score, and the root when the back-off reached it (`NA`).
 - `status`, `error`: `ok` or `error`, and why.

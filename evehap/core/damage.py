@@ -200,7 +200,6 @@ class DamageFilter:
         filter_ct_5prime: bool = True,
         filter_ga_3prime: bool = True,
         end_positions: int = DEFAULT_END_POSITIONS,
-        min_damage_rate: float = 0.1,
         library: str = DOUBLE_STRANDED,
     ) -> None:
         """Initialize damage filter.
@@ -209,7 +208,6 @@ class DamageFilter:
             filter_ct_5prime: Filter C>T at read 5' ends (the alignment's left end)
             filter_ga_3prime: Filter G>A at read 3' ends (the alignment's right end)
             end_positions: Number of positions from read ends to filter
-            min_damage_rate: Not used; kept for compatibility
             library: ``double-stranded`` or ``single-stranded`` (evehap.core.library)
 
         Raises:
@@ -218,7 +216,6 @@ class DamageFilter:
         self.filter_ct_5prime = filter_ct_5prime
         self.filter_ga_3prime = filter_ga_3prime
         self.end_positions = end_positions
-        self.min_damage_rate = min_damage_rate
         self.library = check_library(library)
 
     def should_filter(
