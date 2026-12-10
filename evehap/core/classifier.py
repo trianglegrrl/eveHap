@@ -15,6 +15,7 @@ from evehap.core.backoff import (
     Carries,
     Placement,
     Rooting,
+    Weak,
     damage_like_on_few_reads,
     place,
     root_tree,
@@ -266,27 +267,38 @@ class Classifier:
         self, profile: AlleleProfile, scores: list[tuple[str, float]], rooting: Rooting
     ) -> HaplogroupResult:
         """Back off from the scores to a supported node and build its result (TASKS.md A1)."""
-        expected = self._scorer.expected_states
         carries = partial(self._scorer.carries, profile)
         weak = damage_like_on_few_reads(profile)
-        too_distant = too_distant_from(profile, carries)
         placement = place(
             self.phylotree,
             rooting.parents,
             scores,
-            expected,
+            self._scorer.expected_states,
             carries,
             weak,
             rooting.kept,
-            too_distant,
+            too_distant_from(profile, carries),
             reads=profile.source_format == READS_FORMAT,
             recurrence=rooting.recurrence,
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)
             return self._with_damage_hint(result, profile, placement, carries)
+        return self._placed(profile, scores, rooting, placement, placement.node, (carries, weak))
 
-        node = placement.node
+    def _placed(
+        self,
+        profile: AlleleProfile,
+        scores: list[tuple[str, float]],
+        rooting: Rooting,
+        placement: Placement,
+        node: PhyloNode,
+        observed: tuple[Carries, Weak | None],
+    ) -> HaplogroupResult:
+        """The result of a placement at ``node`` (``placement.node``): its score, and the
+        evidence of its own branch and of its path."""
+        carries, weak = observed
+        expected = self._scorer.expected_states
         score = dict(scores).get(node.haplogroup)
         if score is None:
             score = self._scorer.score(profile, node)

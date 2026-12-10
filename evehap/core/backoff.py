@@ -614,6 +614,28 @@ def place(
     start = common_ancestor(tied, parents)
     if recurrence is None:
         recurrence = branch_recurrence(tree, parents, expected)
+    current = _backed_off(tree, parents, expected, start, (carries, weak), reads, recurrence)
+    node = tree.nodes[current] if current is not None else None
+    placement = Placement(node=node, start=start, best=scores[0][0], tied=tied)
+    if current is not None and parents[current] is None:
+        checks = (expected, carries, weak, too_distant)
+        return _at_root(tree, parents, placement, checks, kept)
+    return placement
+
+
+def _backed_off(
+    tree: Phylotree,
+    parents: Mapping[str, str | None],
+    expected: ExpectedStates,
+    start: str,
+    observed: tuple[Carries, Weak | None],
+    reads: bool,
+    recurrence: Mapping[StateKey, int],
+) -> str | None:
+    """The first node from ``start`` towards the root whose branch the sample supports,
+    which for reads is not below an unobserved branch without enough support of its own,
+    and which is below no branch the sample is off (TASKS.md A30); None if none is."""
+    carries, weak = observed
     conflicts: dict[str, frozenset[StateKey]] = {}
 
     def conflicts_of(name: str) -> frozenset[StateKey]:
@@ -640,9 +662,4 @@ def place(
         ):
             break
         current = parents[current]
-    node = tree.nodes[current] if current is not None else None
-    placement = Placement(node=node, start=start, best=scores[0][0], tied=tied)
-    if current is not None and parents[current] is None:
-        checks = (expected, carries, weak, too_distant)
-        return _at_root(tree, parents, placement, checks, kept)
-    return placement
+    return current

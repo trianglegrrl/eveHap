@@ -17,15 +17,7 @@ MAX_FUNCTION_LINES = 50
 LONG_FILES: dict[str, str] = {}
 
 # module:function: reason
-LONG_FUNCTIONS: dict[str, str] = {
-    "adapters/bam_indel_regions.py:indel_regions": "I4: to split",
-    "core/backoff.py:place": "I4: to split",
-    "core/classifier.py:_place": "I4: to split",
-    "core/mitoleaf_polys.py:parse_mitoleaf_poly": "I4: to split",
-    "core/phylotree.py:load_xml": "I4: to split",
-    "core/reported.py:placed_result": "I4: to split",
-    "downloads.py:_download_one": "I4: to split",
-}
+LONG_FUNCTIONS: dict[str, str] = {}
 
 # module:class: reason
 MUTABLE_DATACLASSES: dict[str, str] = {

@@ -234,16 +234,47 @@ def placed_result(
     if node is None:
         raise ValueError("no node to report")
     called = node.haplogroup
+    graded = _graded(placement, called, profile, scores, node_score, own, hotspots_only)
+    described = _described_mutations(tree, node, profile, carries)
+    evidence = None if path is None else call_evidence(path, own)
+    return _placed_row(profile, placement, called, scores, graded, described, evidence, top_n)
+
+
+def _graded(
+    placement: Placement,
+    called: str,
+    profile: AlleleProfile,
+    scores: Sequence[tuple[str, float]],
+    node_score: float,
+    own: BranchEvidence,
+    hotspots_only: bool,
+) -> tuple[float, str, list[str], bool]:
+    """A placed call's confidence and quality label, its warnings of a root partly shown
+    or a back-off, and whether it backed off (``placed_result``)."""
     # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
     backed_off = called not in placement.tied
     score = backed_off_score(own, best_score(scores)) if backed_off else node_score
     partly_shown = _partly_shown_root(placement)
     capped = backed_off or partly_shown or hotspots_only
     confidence, label = _confidence_and_label(score, profile, capped)
-    described = _described_mutations(tree, node, profile, carries)
     flags = [ROOT_PARTLY_SHOWN] if partly_shown else []
     if backed_off:
         flags.append("BACKED_OFF")
+    return confidence, label, flags, backed_off
+
+
+def _placed_row(
+    profile: AlleleProfile,
+    placement: Placement,
+    called: str,
+    scores: Sequence[tuple[str, float]],
+    graded: tuple[float, str, list[str], bool],
+    described: "_Described",
+    evidence: CallEvidence | None,
+    top_n: int,
+) -> HaplogroupResult:
+    """The row of a placed call (``placed_result``)."""
+    confidence, label, flags, backed_off = graded
     return HaplogroupResult(
         sample_id=profile.sample_id,
         haplogroup=called,
@@ -261,7 +292,7 @@ def placed_result(
         backed_off_from=_backed_off_from(placement, called) if backed_off else None,
         best_haplogroups=list(placement.tied) if backed_off else [],
         call_status=CALL_ANCESTOR if backed_off else CALL_CALLED,
-        evidence=None if path is None else call_evidence(path, own),
+        evidence=evidence,
         tied_nodes=len(placement.tied),
     )
 
