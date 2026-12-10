@@ -9,13 +9,16 @@ last bit, so every field must come out the same.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
+import evehap.core.profile as profile_module
 from evehap.cli import main
+from evehap.core.profile import AlleleObservation
 from tests.truth.bam_writer import write_mixed_bam
 from tests.truth.haplotype import all_haplotypes
 
@@ -55,3 +58,37 @@ def test_a_mixed_bams_every_field_is_unchanged(tmp_path: Path) -> None:
     path = tmp_path / "mixed.bam"
     write_mixed_bam(path, haps["U5a1"], haps["L2a1"], 0.15, depth=20, read_length=50, seed=1)
     assert _row(path, "rcrs") == GOLDEN["rcrs/bam/mixed"]
+
+
+def test_an_observation_finds_its_major_allele_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scoring asks each observation for its major allele about 280 times a sample; the
+    alleles cannot change, so the answer is found once (the tie is broken by sorting)."""
+    obs = AlleleObservation(position=73, ref_allele="A", alleles={"G": 0.5, "A": 0.5})
+    sorts: list[object] = []
+
+    def counting_sorted(*args: object, **kwargs: object) -> list:
+        sorts.append(args)
+        return sorted(*args, **kwargs)  # type: ignore[call-overload]
+
+    monkeypatch.setattr(profile_module, "sorted", counting_sorted, raising=False)
+    for _ in range(3):
+        _ = obs.major_allele  # found, and cached
+    assert len(sorts) == 1
+
+
+def test_a_cached_major_allele_breaks_a_tie_alphabetically() -> None:
+    obs = AlleleObservation(position=73, ref_allele="A", alleles={"G": 0.5, "A": 0.5})
+    _ = obs.major_allele  # found, and cached
+    assert obs.major_allele == "A"
+
+
+def test_a_replaced_observation_finds_its_own_major_allele() -> None:
+    obs = AlleleObservation(position=73, ref_allele="A", alleles={"G": 0.9, "A": 0.1})
+    _ = obs.major_allele  # found, and cached
+    assert dataclasses.replace(obs, alleles={"T": 1.0}).major_allele == "T"
+
+
+def test_a_cached_major_allele_leaves_equality_to_the_fields() -> None:
+    obs = AlleleObservation(position=73, ref_allele="A", alleles={"G": 1.0})
+    _ = obs.major_allele  # found, and cached
+    assert obs == AlleleObservation(position=73, ref_allele="A", alleles={"G": 1.0})
