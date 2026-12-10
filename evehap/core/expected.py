@@ -31,7 +31,7 @@ from evehap.core.indels import (
     right_align_insertion,
     wrap_position,
 )
-from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
+from evehap.core.polys import DELETED, Deletion, Insertion, Mutation
 from evehap.errors import TreeError
 
 PositionStacks = Dict[int, List[Mutation]]
@@ -74,8 +74,8 @@ def make_polarity(root: str, reference: str) -> Polarity:
     return Polarity(root, reference, differences)
 
 
-def _apply_insertion(insertions: InsertionSlots, mutation: Mutation) -> None:
-    slot = (mutation.position, mutation.insertion_index or 1)
+def _apply_insertion(insertions: InsertionSlots, mutation: Mutation, state: Insertion) -> None:
+    slot = (state.position, state.index)
     if not mutation.is_backmutation:
         insertions[slot] = mutation
     elif slot in insertions and insertions[slot].derived == mutation.derived:
@@ -95,23 +95,25 @@ def _replay(path_mutations: Iterable[Mutation]) -> Tuple[PositionStacks, Inserti
     stacks: PositionStacks = {}
     insertions: InsertionSlots = {}
     for mutation in path_mutations:
-        if not mutation.is_scored:
+        state = mutation.state
+        if state is None:
             continue
-        if mutation.kind == INSERTION:
-            _apply_insertion(insertions, mutation)
+        if isinstance(state, Insertion):
+            _apply_insertion(insertions, mutation, state)
         else:
-            for state in _per_position(mutation):
-                _apply_state(stacks, state)
+            for single in _per_position(mutation):
+                _apply_state(stacks, single)
     return stacks, insertions
 
 
 def _per_position(mutation: Mutation) -> Tuple[Mutation, ...]:
     """A range deletion (``8281-8289d``) as one deleted state per position."""
-    if mutation.kind != DELETION or mutation.end is None or mutation.end == mutation.position:
+    state = mutation.state
+    if not isinstance(state, Deletion) or state.end == state.position:
         return (mutation,)
     return tuple(
-        replace(mutation, position=p, end=p, notation=f"{p}d")
-        for p in range(mutation.position, mutation.end + 1)
+        replace(mutation, position=p, end=p, notation=Deletion(p, p).poly)
+        for p in range(state.position, state.end + 1)
     )
 
 
@@ -203,13 +205,12 @@ def _right_aligned_deletions(states: Dict[int, Mutation], reference: str) -> Dic
             new = wrap_position(start + offset, length)
             moved[new] = states[position]
             if new != position:
-                notation = f"{new}d"
                 moved[new] = replace(
                     states[position],
                     position=new,
                     end=new,
                     ancestral=reference[new - 1],
-                    notation=notation,
+                    notation=Deletion(new, new).poly,
                 )
     return moved
 
@@ -238,7 +239,7 @@ def _right_aligned_insertions(insertions: InsertionSlots, reference: str) -> Lis
                 position=new_anchor,
                 derived=new_bases,
                 insertion_index=1,
-                notation=f"{new_anchor}.1{new_bases}",
+                notation=Insertion(new_anchor, 1, new_bases).poly,
             )
         )
     return result
