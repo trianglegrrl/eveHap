@@ -194,8 +194,6 @@ NOT_THRESHOLDS = {
     "downloads.MAX_TREE_JSON_BYTES": "download",
     "downloads.MAX_MOTIFS_JSON_BYTES": "download",
     "downloads.MAX_CSV_BYTES": "download",
-    "downloads.MAX_TREE_XML_BYTES": "download",
-    "downloads.MAX_WEIGHTS_BYTES": "download",
 }
 
 

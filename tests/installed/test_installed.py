@@ -126,7 +126,7 @@ def test_every_file_the_notice_lists_is_installed() -> None:
     installed = {
         p.relative_to(DATA).as_posix(): p
         for p in DATA.rglob("*")
-        if p.is_file() and p != NOTICE_FILE and "__pycache__" not in p.parts
+        if p.is_file() and p.resolve() != NOTICE_FILE.resolve() and "__pycache__" not in p.parts
     }
     sources = {source.file: source.sha256 for source in bundled_sources()}
     assert set(installed) == set(sources)
@@ -139,13 +139,13 @@ def test_version_lists_the_bundled_data(tmp_path: Path) -> None:
     assert run.returncode == 0, run.stderr
     assert f"eveHap v{evehap.__version__}" in run.stdout
     assert f"Package directory: {PACKAGE}" in run.stdout
-    for name in ("tree-rcrs.xml", "tree-rsrs.xml"):
+    for name in ("tree-rcrs.xml", "tree-rsrs.xml", "tree-rcrs17.xml"):
         assert f"({name}, " in run.stdout, name
     for name in ("rCRS.fasta", "RSRS.fasta"):
         assert f"    ✓ {name}  (" in run.stdout, name
 
 
-@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs", "rcrs17"])
 def test_the_bundled_rcrs_is_a_high_h2a2a1(tmp_path: Path, tree_type: str) -> None:
     row = _classify(RCRS, tree_type, tmp_path)
     assert row["sample_id"] == "rCRS"

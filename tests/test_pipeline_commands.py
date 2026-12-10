@@ -213,3 +213,12 @@ def test_a_documented_pipeline_run_builds_an_evehap_command_that_runs(run: str) 
     args = ["classify", *(_local(arg) for arg in build(params))]
     result = CliRunner().invoke(main, [*args, "--", str(GOOD_BAM)])
     assert result.exit_code == 0, (run, args, result.output)
+
+
+@pytest.mark.parametrize("run", ["nextflow", "snakemake"])
+def test_each_pipeline_accepts_every_tree_type_classify_does(run: str) -> None:
+    """A tree added to classify reaches the pipelines too (rcrs17, TASKS.md E6)."""
+    from evehap.cli import classify as classify_command
+
+    option = next(p for p in classify_command.params if p.name == "tree_type")
+    assert sorted(_accepted_tree_types(run)[0]) == sorted(option.type.choices)

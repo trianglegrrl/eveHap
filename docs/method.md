@@ -135,7 +135,7 @@ In the provenance:
 |---|---|---|---|
 | `rcrs` (default) | PhyloTree 17 Forensic Update (Dür et al. 2021), bundled | rCRS | 6,380 |
 | `rsrs` | PhyloTree Build 17, RSRS version (van Oven and Kayser 2009; Behar et al. 2012), bundled | RSRS | 5,435 |
-| `rcrs17`, with `--tree phylotree17_rcrs_tree.xml` | PhyloTree Build 17, rCRS version, downloaded with `evehap download` | rCRS | 5,435 |
+| `rcrs17` | PhyloTree Build 17, rCRS version (van Oven and Kayser 2009), bundled | rCRS | 5,435 |
 | `mitoleaf`, with `--tree mitoleaf_tree.json` | The mitoLeaf JSON tree, downloaded with `evehap download` | | 6,409 |
 
 The `rcrs` tree is genepi/phylotree-fu-rcrs at commit 75fde97: the Forensic Update, not PhyloTree
@@ -144,10 +144,9 @@ from the Institute of Genetic Epidemiology's repositories. `evehap/data/NOTICE` 
 source URL, commit, checksum and licence.
 
 The `rcrs17` tree is genepi/phylotree-rcrs-17, Haplogrep 3's `phylotree-rcrs`, pinned to its
-release 17.3 (commit 4fc8e79; the tree and weights are unchanged since 17.0). `evehap download`
-fetches the tree and its weights and checks both by sha256 (resources `phylotree17-rcrs-tree` and
-`phylotree17-rcrs-weights`), and `classify` reads the weights from beside the tree. It is MIT, as
-the bundled trees are, and not bundled.
+release 17.3 (commit 4fc8e79; the tree and weights are unchanged since 17.0). It is bundled
+with its weights, like `rcrs` and `rsrs`, and is MIT as they are. Haplogrep 3.3.2's installed
+`phylotree-rcrs@17.3` is the same tree and weights, byte for byte.
 
 The mitoLeaf tree is pinned to mitoLeaf commit 25b6076 (2026-08-19), and `evehap download` checks
 it by sha256. eveHap scores it without weights.

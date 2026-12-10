@@ -16,14 +16,11 @@ def _run(tmp_path, *args: str) -> Result:
     return CliRunner().invoke(main, ["download", "--outdir", str(tmp_path), *args])
 
 
-def test_only_the_mitoleaf_files_and_the_build_17_rcrs_tree_are_downloadable() -> None:
-    """No reference sequence (TASKS.md E2); the Build 17 rCRS tree is E6's."""
+def test_only_the_mitoleaf_files_are_downloadable() -> None:
     assert sorted(downloads.DOWNLOAD_RESOURCES) == [
         "mitoleaf-motifs",
         "mitoleaf-representatives",
         "mitoleaf-tree",
-        "phylotree17-rcrs-tree",
-        "phylotree17-rcrs-weights",
     ]
 
 

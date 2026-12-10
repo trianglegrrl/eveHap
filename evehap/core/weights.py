@@ -18,6 +18,7 @@ BUNDLED_PHYLOTREE_DIR = Path(__file__).resolve().parent.parent / "data" / "phylo
 BUNDLED_TREE_WEIGHTS = {
     "tree-rcrs.xml": "weights-rcrs.txt",
     "tree-rsrs.xml": "weights-rsrs.txt",
+    "tree-rcrs17.xml": "weights-rcrs17.txt",
 }
 
 

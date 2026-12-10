@@ -30,14 +30,15 @@ DAMAGE_FILTER = config.get("damage_filter", False)
 JSON = config.get("json", False)
 
 # Validate parameters
-if TREE_TYPE not in ("rcrs", "rsrs", "mitoleaf"):
+if TREE_TYPE not in ("rcrs", "rsrs", "rcrs17", "mitoleaf"):
     print(f"""
 ════════════════════════════════════════════════════════════════════
-ERROR: 'tree_type' must be rcrs, rsrs or mitoleaf, not {TREE_TYPE!r}
+ERROR: 'tree_type' must be rcrs, rsrs, rcrs17 or mitoleaf, not {TREE_TYPE!r}
 
 Options:
   tree_type: rcrs            # Bundled rCRS tree (the default)
   tree_type: rsrs            # Bundled RSRS tree
+  tree_type: rcrs17          # Bundled PhyloTree Build 17 rCRS tree
   tree: /path/to/tree.xml    # A custom PhyloTree XML file (rcrs weights unless tree_type: rsrs)
   tree_type: mitoleaf        # The mitoLeaf tree, given with tree:
 

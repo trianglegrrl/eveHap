@@ -52,6 +52,7 @@ def test_notice_carries_the_upstream_mit_notice() -> None:
     for commit in (
         "75fde97f82642daf1c7e619a643eaa94dd6b98ca",
         "1b6e6778b836ec2dacceb03c8322f24e8dcca6d9",
+        "4fc8e791790bc9a19ee3f68f7c1444a17822d23f",
     ):
         assert commit in text
 

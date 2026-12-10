@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import re
 import shlex
-import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -163,28 +162,16 @@ def test_the_examples_in_help_parse(command: str, tmp_path: Path) -> None:
 
 MITOLEAF_FIXTURE = FIXTURES / "mitoleaf" / "tree-fragment.json"
 BUNDLED_RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"
-BUNDLED_TREE_RCRS = ROOT / "evehap" / "data" / "phylotree" / "tree-rcrs.xml"
-BUNDLED_WEIGHTS_RCRS = ROOT / "evehap" / "data" / "phylotree" / "weights-rcrs.txt"
 
 
 def _run_downloaded(command: str, tmp: Path) -> None:
     """Run a classify ``command`` that names the downloaded mitoLeaf tree, with the
     mitoLeaf fixture for the tree and the bundled rCRS for the reference: it must exit 0.
     It names ``--tree-type mitoleaf`` too, as the pipelines must (a .json tree is read as
-    mitoleaf without --tree-type, but not with --tree-type rcrs). A command naming the
-    downloaded Build 17 rCRS tree (``--tree-type rcrs17``, TASKS.md E6) gets the bundled
-    rCRS tree in its place, with weights beside it as the download leaves them."""
-    assert "--tree-type mitoleaf" in command or "--tree-type rcrs17" in command, command
+    mitoleaf without --tree-type, but not with --tree-type rcrs)."""
+    assert "--tree-type mitoleaf" in command, command
     args = _substitute(shlex.split(command)[1:], tmp)
-    stand_in = tmp / "rcrs17"
-    stand_in.mkdir(exist_ok=True)
-    shutil.copy(BUNDLED_TREE_RCRS, stand_in / "phylotree17_rcrs_tree.xml")
-    shutil.copy(BUNDLED_WEIGHTS_RCRS, stand_in / "phylotree17_rcrs_weights.txt")
-    local = {
-        "mitoleaf_tree.json": str(MITOLEAF_FIXTURE),
-        "rCRS.fasta": str(BUNDLED_RCRS),
-        "phylotree17_rcrs_tree.xml": str(stand_in / "phylotree17_rcrs_tree.xml"),
-    }
+    local = {"mitoleaf_tree.json": str(MITOLEAF_FIXTURE), "rCRS.fasta": str(BUNDLED_RCRS)}
     args = [local.get(Path(arg).name, arg) for arg in args]
     assert args[0] == "classify", command
     result = CliRunner().invoke(main, args)

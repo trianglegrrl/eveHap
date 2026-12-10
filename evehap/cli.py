@@ -96,6 +96,14 @@ TREE_TYPES: Dict[str, Dict[str, Union[Path, str]]] = {
         "reference": _BUNDLED_RCRS,
         "description": "PhyloTree Build 17, rooted at RSRS",
     },
+    # Build 17 itself on rCRS, Haplogrep 3's phylotree-rcrs (TASKS.md E6; bundled by the
+    # owner's decision of 2026-12-10)
+    "rcrs17": {
+        "tree": DATA_DIR / "phylotree" / "tree-rcrs17.xml",
+        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rcrs17.xml"],
+        "reference": _BUNDLED_RCRS,
+        "description": "PhyloTree Build 17, rooted at rCRS",
+    },
 }
 
 # Legacy aliases for backwards compatibility (cast to Path for type safety)
@@ -112,17 +120,6 @@ DEFAULT_TREE_TYPE = "rcrs"
 #: the bundled weights belong to the bundled trees. A .json --tree without --tree-type is
 #: read as this type; with rcrs or rsrs it is refused, as is any other file with this type
 MITOLEAF_TREE_TYPE = "mitoleaf"
-
-#: The --tree-type of PhyloTree Build 17 rooted at rCRS (TASKS.md E6): not bundled, so it
-#: needs --tree, the tree ``evehap download`` fetches, and is scored with the weights file
-#: downloaded beside it (RCRS17_WEIGHTS)
-RCRS17_TREE_TYPE = "rcrs17"
-RCRS17_TREE = DOWNLOAD_RESOURCES["phylotree17-rcrs-tree"]
-RCRS17_WEIGHTS = DOWNLOAD_RESOURCES["phylotree17-rcrs-weights"]
-RCRS17_DOWNLOAD = (
-    "evehap download --outdir DIR --resource phylotree17-rcrs-tree "
-    "--resource phylotree17-rcrs-weights"
-)
 
 #: Tree file suffixes ``info`` reads as trees, and the format each names
 TREE_SUFFIXES = {".xml": "PhyloTree XML", ".json": "mitoLeaf JSON"}
@@ -194,8 +191,7 @@ CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
       - rcrs (default): PhyloTree 17 Forensic Update, rooted at rCRS, as in
         Haplogrep 3
       - rsrs: PhyloTree Build 17, rooted at RSRS
-      - rcrs17: PhyloTree Build 17, rooted at rCRS, given with --tree
-        (evehap download fetches it and its weights, read from beside it)
+      - rcrs17: PhyloTree Build 17, rooted at rCRS
       - mitoleaf: a mitoLeaf JSON tree given with --tree (evehap download
         fetches it), scored without weights. A .json --tree is read as
         mitoleaf when --tree-type is not given
@@ -281,9 +277,10 @@ def main(debug: bool) -> None:
     "--tree-type",
     default=DEFAULT_TREE_TYPE,
     show_default=True,
-    type=click.Choice(["rcrs", "rsrs", RCRS17_TREE_TYPE, MITOLEAF_TREE_TYPE]),
-    help="Tree: rcrs (rCRS-rooted, as in Haplogrep 3), rsrs (RSRS-rooted), rcrs17 "
-    "(PhyloTree Build 17 on rCRS) or mitoleaf (both downloaded, given with --tree)",
+    type=click.Choice(["rcrs", "rsrs", "rcrs17", MITOLEAF_TREE_TYPE]),
+    help="Tree: rcrs (rCRS-rooted Forensic Update, as in Haplogrep 3), rsrs (RSRS-rooted), "
+    "rcrs17 (PhyloTree Build 17, rCRS-rooted) or mitoleaf (a downloaded tree, given with "
+    "--tree)",
 )
 @click.option(
     "--format",
@@ -505,10 +502,9 @@ def _provenance(
     """The run's provenance (TASKS.md G5): the tree and weights ``_load_classifier``
     reads, hashed, the reference as given and its rCRS ``sequence``, and ``options``;
     exit 3, as for a file that cannot be loaded, if one cannot be read."""
-    # The tree first: --tree-type rcrs17 without --tree is a usage error before its weights
-    tree_path = _tree_path(tree, tree_type)
-    weights_path = _weights_path(tree_type, tree)
+    weights_path = _weights_path(tree_type)
     shown = reference_name(reference, BUNDLED_REFERENCE)
+    tree_path = _tree_path(tree, tree_type)
     try:
         return run_provenance(tree_path, weights_path, shown, sequence, options)
     except OSError as e:
@@ -551,17 +547,12 @@ def _tree_path(tree: Optional[str], tree_type: str) -> str:
     """The --tree override, or the bundled tree for --tree-type; exit 3 if it is missing.
 
     Raises:
-        click.UsageError: For --tree-type mitoleaf or rcrs17 without --tree
+        click.UsageError: For --tree-type mitoleaf without --tree
     """
     if tree_type == MITOLEAF_TREE_TYPE and not tree:
         raise click.UsageError(
             "--tree-type mitoleaf needs --tree PATH, the mitoLeaf tree file "
             "(evehap download fetches it)"
-        )
-    if tree_type == RCRS17_TREE_TYPE and not tree:
-        raise click.UsageError(
-            f"--tree-type rcrs17 needs --tree DIR/{RCRS17_TREE['filename']}, the PhyloTree "
-            f"Build 17 rCRS tree, which is not bundled: {RCRS17_DOWNLOAD} fetches it"
         )
     if tree:
         if Path(tree).exists():
@@ -642,25 +633,13 @@ def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
     return tree_type
 
 
-def _weights_path(tree_type: str, tree: Optional[str] = None) -> Optional[str]:
+def _weights_path(tree_type: str) -> Optional[str]:
     """The weights file a tree is scored with: the --tree-type's, for a bundled or a
-    custom XML tree; the one downloaded beside the --tree file for rcrs17; none for a
-    mitoLeaf tree (``MITOLEAF_TREE_TYPE``). It is what ``_load_classifier`` loads and
-    ``_provenance`` hashes. Exit 3, naming the file, if it is missing (a tree error's hint
-    about tree formats does not apply)."""
+    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``). It is what
+    ``_load_classifier`` loads and ``_provenance`` hashes. Exit 3, naming
+    the file, if it is missing (a tree error's hint about tree formats does not apply)."""
     if tree_type == MITOLEAF_TREE_TYPE:
         return None
-    if tree_type == RCRS17_TREE_TYPE:
-        weights_path = str(Path(tree or ".").parent / RCRS17_WEIGHTS["filename"])
-        if not Path(weights_path).is_file():
-            shown = as_typed_line(weights_path)
-            click.echo(
-                f"Error: Weights file not found: {shown} (the rcrs17 tree's weights, read from "
-                f"beside the tree): {RCRS17_DOWNLOAD} fetches it",
-                err=True,
-            )
-            sys.exit(EXIT_REFERENCE_DATA)
-        return weights_path
     weights_path = str(TREE_TYPES[tree_type]["weights"])
     if not Path(weights_path).is_file():
         shown = as_typed_line(weights_path)
@@ -676,11 +655,6 @@ def _tree_line(tree: Optional[str], tree_type: str) -> str:
     --tree file with the weights it is scored with (TASKS.md D1)."""
     if tree and tree_type == MITOLEAF_TREE_TYPE:
         return f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, unweighted)"
-    if tree and tree_type == RCRS17_TREE_TYPE:
-        return (
-            f"Tree: {as_typed_line(tree)} (PhyloTree Build 17 on rCRS, with the weights "
-            "beside it)"
-        )
     if tree:
         return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
     return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
@@ -752,27 +726,19 @@ def _tree_hint(error: BaseException, root: Optional[str], default: str) -> str:
     return default
 
 
-#: The downloaded trees ``_warn_if_not_pinned`` checks, and how a warning names each
-PINNED_TREES = (
-    ("mitoleaf-tree", "mitoLeaf tree"),
-    ("phylotree17-rcrs-tree", "PhyloTree Build 17 rCRS tree"),
-)
-
-
 def _warn_if_not_pinned(tree_path: str) -> None:
-    """Warn when a file named as ``evehap download`` names a downloaded tree is not the
-    tree it pins (an older eveHap downloaded whatever the mitoLeaf site served)."""
-    for name, what in PINNED_TREES:
-        resource = DOWNLOAD_RESOURCES[name]
-        if Path(tree_path).name != resource["filename"]:
-            continue
-        stale = pinned_mismatch(Path(tree_path), resource["sha256"])
-        if stale is not None:
-            click.echo(
-                f"Warning: {as_typed_line(tree_path)} is not the pinned {what} ({stale}); "
-                "evehap download fetches it",
-                err=True,
-            )
+    """Warn when a file named as ``evehap download`` names the mitoLeaf tree is not the
+    tree it pins (an older eveHap downloaded whatever the site served)."""
+    resource = DOWNLOAD_RESOURCES["mitoleaf-tree"]
+    if Path(tree_path).name != resource["filename"]:
+        return
+    stale = pinned_mismatch(Path(tree_path), resource["sha256"])
+    if stale is not None:
+        click.echo(
+            f"Warning: {as_typed_line(tree_path)} is not the pinned mitoLeaf tree ({stale}); "
+            "evehap download fetches it",
+            err=True,
+        )
 
 
 def _unscored_text(phylotree: Phylotree) -> str:
@@ -846,7 +812,7 @@ def _load_classifier(
     already checked to hold it, is only named."""
     tree_path = _tree_path(tree, tree_type)
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
-    weights_path = _weights_path(tree_type, tree)
+    weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet, root)
     return Classifier(
@@ -1172,6 +1138,7 @@ def version() -> None:
     for alias, path in [
         ("rsrs", BUNDLED_TREE_RSRS),
         ("rcrs", BUNDLED_TREE_RCRS),
+        ("rcrs17", Path(TREE_TYPES["rcrs17"]["tree"])),
     ]:
         if path.exists():
             size_kb = path.stat().st_size / 1024

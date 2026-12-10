@@ -82,24 +82,6 @@ MITOLEAF_AT_COMMIT = (
     f"https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/{MITOLEAF_COMMIT}/docs/data"
 )
 
-#: The genepi/phylotree-rcrs-17 commit the PhyloTree Build 17 rCRS tree and weights are
-#: downloaded from: its 17.3 release (2026-06-08). Both files are unchanged there since
-#: the repository's first commit (17.0, 2022-12-19) (TASKS.md E6)
-PHYLOTREE17_RCRS_COMMIT = "4fc8e791790bc9a19ee3f68f7c1444a17822d23f"
-PHYLOTREE17_RCRS_AT_COMMIT = (
-    f"https://raw.githubusercontent.com/genepi/phylotree-rcrs-17/{PHYLOTREE17_RCRS_COMMIT}/src"
-)
-#: The file names the mitoLeaf and Build 17 trees are saved as; classify reads them with
-#: --tree, and the summary after a download prints that command
-MITOLEAF_TREE_FILENAME = "mitoleaf_tree.json"
-PHYLOTREE17_RCRS_TREE_FILENAME = "phylotree17_rcrs_tree.xml"
-#: Where the repository serves them today, as its default branch has them
-PHYLOTREE17_RCRS_LIVE = "https://raw.githubusercontent.com/genepi/phylotree-rcrs-17/main/src"
-
-#: Largest body the Build 17 tree and weights may be: about twice the files (1.9 MB, 0.1 MB)
-MAX_TREE_XML_BYTES = 4 * BYTES_PER_MB
-MAX_WEIGHTS_BYTES = 1 * BYTES_PER_MB
-
 #: Where a pinned file that cannot be downloaded is reported
 ISSUES_URL = "https://github.com/trianglegrrl/eveHap/issues"
 
@@ -130,7 +112,7 @@ DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
         "upstream": f"{MITOLEAF_LIVE}/tree.json",
         "sha256": MITOLEAF_TREE_SHA256,
         "size": 16030855,
-        "filename": MITOLEAF_TREE_FILENAME,
+        "filename": "mitoleaf_tree.json",
         "category": "phylotree",
         "description": "Complete phylotree (JSON format, ~15MB)",
         "max_bytes": MAX_TREE_JSON_BYTES,
@@ -154,29 +136,6 @@ DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
         "category": "phylotree",
         "description": "Representative sequences per haplogroup",
         "max_bytes": MAX_CSV_BYTES,
-    },
-    # PhyloTree Build 17 rooted at rCRS, as Haplogrep 3's phylotree-rcrs tree (MIT,
-    # Institute of Genetic Epidemiology); --tree-type rcrs17 reads the tree with the weights
-    # downloaded beside it (TASKS.md E6)
-    "phylotree17-rcrs-tree": {
-        "url": f"{PHYLOTREE17_RCRS_AT_COMMIT}/tree.xml",
-        "upstream": f"{PHYLOTREE17_RCRS_LIVE}/tree.xml",
-        "sha256": "5490d3756503654001d07ed3a733bcfa8ee9ee225c50cd07c8c4260d239d85b1",
-        "size": 1949319,
-        "filename": PHYLOTREE17_RCRS_TREE_FILENAME,
-        "category": "phylotree",
-        "description": "PhyloTree Build 17, rooted at rCRS (XML, ~2MB; --tree-type rcrs17)",
-        "max_bytes": MAX_TREE_XML_BYTES,
-    },
-    "phylotree17-rcrs-weights": {
-        "url": f"{PHYLOTREE17_RCRS_AT_COMMIT}/weights.txt",
-        "upstream": f"{PHYLOTREE17_RCRS_LIVE}/weights.txt",
-        "sha256": "d0962699365c7fe6f0b41f7c1793513fa950597c971c859beeb7dc0e3f8ab92a",
-        "size": 130364,
-        "filename": "phylotree17_rcrs_weights.txt",
-        "category": "phylotree",
-        "description": "Weights of the Build 17 rCRS tree (read from beside the tree)",
-        "max_bytes": MAX_WEIGHTS_BYTES,
     },
 }
 
@@ -431,10 +390,10 @@ def download(
     check_updates: bool,
     list_resources: bool,
 ) -> None:
-    """Download the mitoLeaf tree and its tables, and PhyloTree Build 17 on rCRS.
+    """Download the mitoLeaf tree and its tables.
 
-    Each file comes from its GitHub repository (mitoLeaf, genepi/phylotree-rcrs-17) at
-    one commit and must have the sha256 and size eveHap records for it. The rCRS and RSRS reference sequences
+    Each file comes from the mitoLeaf GitHub repository at one commit and must have
+    the sha256 and size eveHap records for it. The rCRS and RSRS reference sequences
     are bundled, not downloaded (evehap version shows where). Exits 1 if any
     resource fails; the others are still downloaded.
 
@@ -447,7 +406,6 @@ def download(
     \b
     Then use with classify:
         evehap classify sample.bam --tree-type mitoleaf --tree ./evehap_data/mitoleaf_tree.json
-        evehap classify sample.bam --tree-type rcrs17 --tree ./data/phylotree17_rcrs_tree.xml
     """
     download_dir = Path(outdir)
 
@@ -766,15 +724,8 @@ def _print_summary(download_dir: Path) -> None:
     """Where the files are, and the classify command that uses them (paths quoted)."""
     click.echo(f"\nDownloaded to: {as_typed_line(str(download_dir.absolute()))}")
     click.echo("\nUse with classify:")
-    shown = False
-    for tree_type, filename in (
-        ("mitoleaf", MITOLEAF_TREE_FILENAME),
-        ("rcrs17", PHYLOTREE17_RCRS_TREE_FILENAME),
-    ):
-        path = download_dir / filename
-        if path.exists():
-            tree_file = as_typed_line(shlex.quote(str(path)))
-            click.echo(f"  evehap classify sample.bam --tree-type {tree_type} --tree {tree_file}")
-            shown = True
-    if not shown:
+    tree_file = as_typed_line(shlex.quote(str(download_dir / "mitoleaf_tree.json")))
+    if (download_dir / "mitoleaf_tree.json").exists():
+        click.echo(f"  evehap classify sample.bam --tree-type mitoleaf --tree {tree_file}")
+    else:
         click.echo("  evehap classify sample.bam  # bundled resources")

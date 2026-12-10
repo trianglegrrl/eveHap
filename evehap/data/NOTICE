@@ -2,14 +2,15 @@ eveHap bundles third-party data. This file lists each bundled file under
 evehap/data, where it came from, and the notice its licence requires.
 
 The trees and weights are the work of the Institute of Genetic Epidemiology,
-taken unchanged from the two repositories
+taken unchanged from the three repositories
 below. Both are released under the MIT licence, whose text and copyright
 notice follow. The notice applies to the files that name it in "Licence".
 
   https://github.com/genepi/phylotree-fu-rcrs   (commit 75fde97f82642daf1c7e619a643eaa94dd6b98ca)
   https://github.com/genepi/phylotree-rsrs-17   (commit 1b6e6778b836ec2dacceb03c8322f24e8dcca6d9)
+  https://github.com/genepi/phylotree-rcrs-17   (commit 4fc8e791790bc9a19ee3f68f7c1444a17822d23f)
 
-Both repositories carry this identical LICENSE (sha256
+All three repositories carry this identical LICENSE (sha256
 c35c3f85abd262564b4ddb72db42767c7b3b66e6a64495a6ad646ae24d8df405):
 
 -----------------------------------------------------------------------
@@ -90,6 +91,30 @@ SHA-256: 80b36660bd379c164996d6f5be5da96e8ec21f786b12772a02f5e542f2ba88da
 Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
 Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
 Note: Haplogrep 3's description of the rsrs tree. Its "hotspots" list is the same as the rcrs tree's. Byte-identical to the upstream file.
+
+File: phylotree/tree-rcrs17.xml
+Source: https://github.com/genepi/phylotree-rcrs-17/blob/4fc8e791790bc9a19ee3f68f7c1444a17822d23f/src/tree.xml
+Commit: 4fc8e791790bc9a19ee3f68f7c1444a17822d23f
+SHA-256: 5490d3756503654001d07ed3a733bcfa8ee9ee225c50cd07c8c4260d239d85b1
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: PhyloTree Build 17 (18 Feb 2016) rooted at rCRS, Haplogrep 3's phylotree-rcrs, at its release 17.3; the file is unchanged since the repository's first commit (17.0). Haplogrep 3.3.2's installed phylotree-rcrs@17.3 has the same sha256. Byte-identical to the upstream file.
+
+File: phylotree/weights-rcrs17.txt
+Source: https://github.com/genepi/phylotree-rcrs-17/blob/4fc8e791790bc9a19ee3f68f7c1444a17822d23f/src/weights.txt
+Commit: 4fc8e791790bc9a19ee3f68f7c1444a17822d23f
+SHA-256: d0962699365c7fe6f0b41f7c1793513fa950597c971c859beeb7dc0e3f8ab92a
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: Unchanged since the repository's first commit (17.0). Byte-identical to the upstream file.
+
+File: phylotree/tree-rcrs17.yaml
+Source: https://github.com/genepi/phylotree-rcrs-17/blob/4fc8e791790bc9a19ee3f68f7c1444a17822d23f/src/tree.yaml
+Commit: 4fc8e791790bc9a19ee3f68f7c1444a17822d23f
+SHA-256: 169273ff3e6a5a41e50d21704be54f29a2d5b2b1a60235dcd220f261af7e2e07
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: Haplogrep 3's description of the rcrs17 tree (version 17.3). Its "hotspots" list is the same as the other trees'. Byte-identical to the upstream file.
 
 File: phylotree/rules.csv
 Source: https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/rules.csv

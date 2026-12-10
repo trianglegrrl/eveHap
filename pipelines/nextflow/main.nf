@@ -17,7 +17,7 @@ nextflow.enable.dsl=2
 // Parameters - only input is required
 params.input = null                          // Input files (glob pattern)
 params.outdir = 'results'                    // Output directory
-params.tree_type = 'rcrs'                    // 'rcrs' (default) or 'rsrs' (bundled), or 'mitoleaf' (with --tree)
+params.tree_type = 'rcrs'                    // 'rcrs' (default), 'rsrs' or 'rcrs17' (bundled), or 'mitoleaf' (with --tree)
 params.tree = null                           // Optional: path to a custom tree file
 params.reference = null                      // Deprecated (removed in 2.0): changes nothing; passed only when set
 params.method = 'auto'                       // Classification method
@@ -64,14 +64,15 @@ if (!params.input) {
     """
 }
 
-if (!(params.tree_type in ['rcrs', 'rsrs', 'mitoleaf'])) {
+if (!(params.tree_type in ['rcrs', 'rsrs', 'rcrs17', 'mitoleaf'])) {
     error """
     ════════════════════════════════════════════════════════════════════
-    ERROR: --tree_type must be rcrs, rsrs or mitoleaf, not '${params.tree_type}'
+    ERROR: --tree_type must be rcrs, rsrs, rcrs17 or mitoleaf, not '${params.tree_type}'
 
     Options:
       --tree_type rcrs            Bundled rCRS tree (the default)
       --tree_type rsrs            Bundled RSRS tree
+      --tree_type rcrs17          Bundled PhyloTree Build 17 rCRS tree
       --tree /path/to/tree.xml    A custom PhyloTree XML file (with the rcrs weights
                                   unless --tree_type rsrs)
       --tree_type mitoleaf        The mitoLeaf tree, given with --tree

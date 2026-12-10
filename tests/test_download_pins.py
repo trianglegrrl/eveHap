@@ -32,16 +32,6 @@ PINNED = {
         "fecf024d2e41a57266d8c734dcbe0b5b1cc80032615cb333ae44073eff66307f",
         830331,
     ),
-    # genepi/phylotree-rcrs-17 at its 17.3 release (TASKS.md E6), read from a download on
-    # 2026-12-10
-    "phylotree17-rcrs-tree": (
-        "5490d3756503654001d07ed3a733bcfa8ee9ee225c50cd07c8c4260d239d85b1",
-        1949319,
-    ),
-    "phylotree17-rcrs-weights": (
-        "d0962699365c7fe6f0b41f7c1793513fa950597c971c859beeb7dc0e3f8ab92a",
-        130364,
-    ),
 }
 
 
@@ -156,12 +146,3 @@ def test_a_failed_refetch_says_the_file_kept_is_not_the_pinned_one(
         "Failed: mitoleaf-representatives (its file was kept, but is not the pinned one)"
         in result.stderr
     )
-
-
-def test_the_build_17_rcrs_files_come_from_one_release_commit() -> None:
-    commits = {
-        re.sub(r".*/phylotree-rcrs-17/([0-9a-f]{40})/.*", r"\1", info["url"])
-        for name, info in downloads.DOWNLOAD_RESOURCES.items()
-        if name.startswith("phylotree17-rcrs-")
-    }
-    assert commits == {downloads.PHYLOTREE17_RCRS_COMMIT}

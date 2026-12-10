@@ -1,8 +1,7 @@
 # evehap download
 
-Download the mitoLeaf tree and its motif and representative tables, and the PhyloTree Build
-17 rCRS tree and its weights, into a directory. The bundled trees and the rCRS and RSRS reference
-sequences need no download.
+Download the mitoLeaf tree and its motif and representative tables into a directory. The
+bundled trees and the rCRS and RSRS reference sequences need no download.
 
 ## Synopsis
 
@@ -16,7 +15,7 @@ evehap download --outdir DIR [--category CATEGORY] [--resource NAME ...] [--forc
 |--------|------|---------|---------|
 | `--outdir`, `-o` | path | required | Directory to save to; created when downloading. Also where `--list` and `--check-updates` look. |
 | `--category` | choice: `all`, `reference`, `phylotree` | `all` | Which resources to fetch when `--resource` is not given. `reference` is a usage error (exit 2) naming the bundled reference files. |
-| `--resource` | text, repeatable | every resource of `--category` | A resource by name: `mitoleaf-tree`, `mitoleaf-motifs`, `mitoleaf-representatives`, `phylotree17-rcrs-tree`, `phylotree17-rcrs-weights`. `rcrs` and `rsrs` are usage errors (exit 2) naming the bundled files; any other unknown name exits 1. |
+| `--resource` | text, repeatable | every resource of `--category` | A resource by name: `mitoleaf-tree`, `mitoleaf-motifs`, `mitoleaf-representatives`. `rcrs` and `rsrs` are usage errors (exit 2) naming the bundled files; any other unknown name exits 1. |
 | `--force` | flag | off | Download again even when the file is there. |
 | `--check-updates` | flag | off | Say whether each chosen resource in `--outdir` is the pinned file, and whether upstream serves a different file; print the command that fetches those missing or not pinned; download nothing. Exits 1 if upstream cannot be checked. |
 | `--list` | flag | off | List every resource and whether it is in `--outdir`; download nothing. |
@@ -28,10 +27,8 @@ evehap download --outdir DIR [--category CATEGORY] [--resource NAME ...] [--forc
 | `mitoleaf-tree` | phylotree | `mitoleaf_tree.json` (about 15 MB) |
 | `mitoleaf-motifs` | phylotree | `mitoleaf_motifs.json` |
 | `mitoleaf-representatives` | phylotree | `mitoleaf_representatives.csv` |
-| `phylotree17-rcrs-tree` | phylotree | `phylotree17_rcrs_tree.xml` (about 2 MB) |
-| `phylotree17-rcrs-weights` | phylotree | `phylotree17_rcrs_weights.txt` |
 
-Every resource is pinned: it comes from one commit (mitoLeaf 25b6076, genepi/phylotree-rcrs-17 4fc8e79), and the file must have the sha256 and size eveHap records for it. A file that does not is
+Every resource is pinned: it comes from one mitoLeaf commit, and the file must have the sha256 and size eveHap records for it. A file that does not is
 refused, nothing is kept, and the message names the resource and both sha256s.
 
 Writes each file into `--outdir`, and nothing beside it, and prints a line per
@@ -74,8 +71,6 @@ resource; it never calls a resource current that it could not check.
 - Needs the network, except `--list`. `--check-updates` offline exits 1.
 - `classify` reads the mitoLeaf tree only with `--tree`, and with `--tree-type mitoleaf` or a
   `.json` file name.
-- `classify --tree-type rcrs17 --tree DIR/phylotree17_rcrs_tree.xml` reads the Build 17 rCRS
-  tree with `DIR/phylotree17_rcrs_weights.txt`: download both into one directory.
 - The mitoLeaf files are under the Mozilla Public License 2.0; the bundled trees and
   rCRS are what `classify` uses without them.
 - The reference sequences are not downloaded: `rCRS.fasta` and `RSRS.fasta` are bundled,

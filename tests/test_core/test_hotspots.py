@@ -1,7 +1,7 @@
 """Haplogrep's recurrent hotspot polys are left out of classification (TASKS.md A20).
 
 The list is the ``hotspots:`` entry of Haplogrep 3's tree files, bundled unchanged as
-evehap/data/phylotree/tree-rcrs.yaml and tree-rsrs.yaml (TASKS.md E5). The exact polys are excluded, not the positions:
+evehap/data/phylotree/tree-*.yaml (TASKS.md E5, E6). The exact polys are excluded, not the positions:
 16519A, 16193T, 309d, 16182T and 16183G are tree polys at the same positions and stay.
 """
 
@@ -34,8 +34,12 @@ def _profile(observed: dict, insertions: dict | None = None) -> AlleleProfile:
     return profile
 
 
-def test_both_bundled_trees_have_haplogreps_tree_file() -> None:
-    assert [path.name for path in TREE_YAMLS] == ["tree-rcrs.yaml", "tree-rsrs.yaml"]
+def test_every_bundled_tree_has_haplogreps_tree_file() -> None:
+    assert [path.name for path in TREE_YAMLS] == [
+        "tree-rcrs.yaml",
+        "tree-rcrs17.yaml",
+        "tree-rsrs.yaml",
+    ]
 
 
 @pytest.mark.parametrize("tree_yaml", TREE_YAMLS, ids=lambda path: path.name)
