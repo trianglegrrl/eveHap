@@ -240,3 +240,23 @@ def test_an_adapter_given_no_positions_is_refused() -> None:
 def test_an_adapter_given_a_position_outside_rcrs_is_refused(position: int) -> None:
     with pytest.raises(InputError, match="1-16569"):
         VCFAdapter(str(REFERENCE), callable_positions=frozenset({1, position}))
+
+
+@pytest.mark.parametrize(
+    ("fmt", "value"), [("GT", "./1"), ("GT:DP", "0:0")], ids=["half-call", "no-reads-reference"]
+)
+def test_a_call_in_the_bed_that_observes_nothing_does_not_open_it(
+    tmp_path: Path, fmt: str, value: str
+) -> None:
+    """Only a call that observes its position (an ALT, or the reference with evidence) shows
+    the sample was sequenced in the BED."""
+    records = [
+        VcfRecord(16519, "T", "C", ("1",)),
+        VcfRecord(100, RCRS[99], "A", (value,), format=fmt),
+    ]
+    assert not _profile(tmp_path, _bed(tmp_path, (0, 8000)), records).has_data()
+
+
+def test_a_reference_call_with_reads_in_the_bed_opens_it(tmp_path: Path) -> None:
+    records = [VcfRecord(100, RCRS[99], "A", ("0:30",), format="GT:DP")]
+    assert _profile(tmp_path, _bed(tmp_path, (0, 8000)), records).has_data()

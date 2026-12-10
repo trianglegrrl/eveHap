@@ -414,8 +414,9 @@ starts with `#` is not read.
   one reaching past 16569 (hg19's chrM has 16,571 bases) or across the origin (give it as two,
   split at the origin), is refused, exit 2. Calls, mixed sites
   and insertions outside the BED are not scored or reported. The BED applies to every sample
-  of every VCF in the run. A sample with no called record whose REF meets the BED is still
-  `NA` with `NO_CALLED_RECORDS`: the BED says where calls can be trusted, not that the sample
+  of every VCF in the run. A sample with no call in the BED that observes its position (an
+  ALT, or the reference with evidence; not a half call such as `./1`, a mixed site or a
+  `0/0` with no reads) is still `NA` with `NO_CALLED_RECORDS`: the BED says where calls can be trusted, not that the sample
   was sequenced. With a gVCF, a position must be in a block or record and in the BED.
 
 Deletions are moved to their 3'-most placement only across observed positions, so a deletion

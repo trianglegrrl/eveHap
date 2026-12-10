@@ -50,6 +50,7 @@ from evehap.adapters.vcf_coverage import (
     callable_regions,
     mask_unobserved,
     meets,
+    observes,
     new_observed,
     note_observed,
     observed_positions,
@@ -132,7 +133,8 @@ class _SampleState:
     odd_depth: Optional[str] = None
     #: The positions the sample's records and reference blocks observe (``note_observed``)
     observed: bytearray = field(default_factory=new_observed)
-    #: Called records whose REF meets the callable-regions BED
+    #: Called records whose REF meets the callable-regions BED and whose call observes
+    #: something (``observes``)
     called_in_bed: int = 0
 
 
@@ -475,7 +477,7 @@ class VCFAdapter(InputAdapter):
                 state.called += 1
                 if gvcf:
                     note_observed(state.observed, record, sample, call, end)
-                if meets(record, self.callable_positions):
+                if meets(record, self.callable_positions) and observes(call, sample, record):
                     state.called_in_bed += 1
         except Exception as e:  # per sample: the others go on (TASKS.md B3)
             state.error = describe_error(e)

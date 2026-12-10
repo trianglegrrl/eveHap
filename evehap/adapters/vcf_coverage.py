@@ -238,6 +238,15 @@ def meets(record: Any, callable_positions: Optional[FrozenSet[int]]) -> bool:
     return any(p in callable_positions for p in range(record.pos, record.pos + len(record.ref)))
 
 
+def observes(call: SiteCall, sample: Any, record: Any) -> bool:
+    """True if the call shows the sample's allele at the record: an ALT called, or the
+    reference with evidence for it (``block_has_evidence``). A half call (``./1``), a
+    mixed site or a reference call with no reads does not."""
+    if call.kind != CALLED:
+        return False
+    return call.allele_index > 0 or block_has_evidence(sample, record)
+
+
 def observed_positions(
     observed: Optional[bytearray], callable_positions: Optional[FrozenSet[int]]
 ) -> Optional[FrozenSet[int]]:
