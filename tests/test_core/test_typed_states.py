@@ -13,6 +13,7 @@ import pytest
 from evehap.core.mitoleaf_polys import parse_mitoleaf_poly
 from evehap.core.phylotree import Phylotree
 from evehap.core.polys import (
+    DELETION,
     Deletion,
     Insertion,
     Mutation,
@@ -20,6 +21,8 @@ from evehap.core.polys import (
     parse_poly,
     state_of,
 )
+from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.reported import _described_mutations
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "evehap" / "data" / "phylotree"
 
@@ -116,3 +119,16 @@ def test_every_scored_poly_in_a_bundled_tree_reads_back_from_its_key(tree_type):
         m.notation for m in _scored_polys(tree_type) if state_of(m.position, m.state_key) != m.state
     ]
     assert differ == []
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="I3 finding: reported extras are built with the default kind, so a deleted "
+    "position is labelled a substitution (output spells it 523d all the same)",
+)
+def test_a_reported_extra_deletion_is_labelled_a_deletion():
+    tree = Phylotree.load(str(DATA_DIR / "tree-rcrs.xml"))
+    profile = AlleleProfile(sample_id="s", source_format="HSD")
+    profile.add_observation(AlleleObservation(position=523, ref_allele="A", alleles={"-": 1.0}))
+    extra = _described_mutations(tree, tree.nodes["H2a2a1"], profile, lambda p, k: None).extra
+    assert [m.kind for m in extra] == [DELETION]
