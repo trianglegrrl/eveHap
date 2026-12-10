@@ -2467,17 +2467,17 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
 - [x] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
-  _Done (b-errors, 2026-12-10):_ 226 error sites in 134 functions inventoried: every `raise` of an
+  _Done (b-errors, 2026-12-10):_ 225 error sites in 133 functions inventoried: every `raise` of an
   exception (`ValueError`, `FileNotFoundError` and re-raises of a name included), every call of
   `exit`, `fail` or `abort` (`sys.exit`, `ctx.fail`) and the builtins `exit` and `quit` in `evehap/`.
   83 errors are triggered from the command line (`tests/error_triggers/`, one module per area);
   `tests/test_error_guidance.py` checks that each names the file, the record, what was expected and
   the fix, with its exit code, and every trigger has a fix. Of the 83 messages, 59 changed against
-  1.2-work; no exit code changed and none was found wrong; no call moves (message text, and an HSD
+  1.2-work (a31e3a1); no exit code changed and none was found wrong; no call moves (message text, and an HSD
   note on stderr). `tests/test_error_sites.py` counts the sites by function and fails when a count
   changes; each function with a site has a trigger that reaches it (60 functions, 119 sites, checked
   under a trace; sites are module:function, their lines found afresh each run, so moved code does not
-  break the guard) or a reason in `EXEMPT` (74): Python API only (18), an invariant reported as a bug
+  break the guard) or a reason in `EXEMPT` (73): Python API only (17), an invariant reported as a bug
   (14), a download (12), bundled data (5), the Ctrl-C/bug boundary and an internal signal (2), and 23
   reached by the CLI with no trigger yet (CRAM decoding, custom trees, a --tree removed after it was
   found, and others), each saying what a trigger would need. Owner decisions (2026-12-10): the FASTA
@@ -2485,8 +2485,9 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   on a bad tree each give a next step; an HSD line's skipped polymorphisms are named in a warning on
   stderr (the first five, then how many more; shown under `-q` too), the row keeping
   HSD_SKIPPED_POLYS; click's own messages (a path that does not exist) and Python-API-only errors are
-  left. Checked on `tests/fixtures/` (ERR1341839.chrM.bam, an unindexed copy, synthetic_samples.hsd):
-  8 calls, 0 differ from 1.2-work.
+  left. Checked on every input in `tests/fixtures/` against 1.2-work (a31e3a1), TSV and JSON, every
+  field but provenance: the four BAMs, the CRAM, synthetic_samples.hsd, the two array exports, and
+  the 129-record golden FASTA under rcrs, rsrs and rcrs17: 796 rows (398 per format), 0 differ.
 - [x] **M8** Withdrawn-data guard _(popmix O6)_  
   The AADR validation uses v66.p1; a test fails if any individual withdrawn in a `.p1` release appears in the
   repository.
