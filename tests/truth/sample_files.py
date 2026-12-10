@@ -140,27 +140,37 @@ def write_samples_vcf(path: Path, samples: Sequence[Sample]) -> Path:
 READ_DEPTH, MIXED_ALT_READS = 30, 10
 
 
+#: The REF reads of each genotype ``write_samples_vcf`` writes, but ``.`` (no depths)
+REF_READS = {"1": 0, "0/1": READ_DEPTH - MIXED_ALT_READS, "0": READ_DEPTH}
+
+
 def _with_depths(genotype: str) -> str:
     """``genotype`` with the allele depths and read depth a caller writes for it."""
-    ref_reads = {"1": 0, "0/1": READ_DEPTH - MIXED_ALT_READS, "0": READ_DEPTH}[genotype]
+    if genotype not in REF_READS:
+        raise ValueError(f"no allele depths for genotype {genotype!r}")
+    ref_reads = REF_READS[genotype]
     return f"{genotype}:{ref_reads},{READ_DEPTH - ref_reads}:{READ_DEPTH}"
 
 
 def write_samples_vcf_with_depths(path: Path, samples: Sequence[Sample]) -> Path:
     """``write_samples_vcf``'s records with FORMAT ``GT:AD:DP``: READ_DEPTH reads at every
     record, all of one allele but at a mixed site (MIXED_ALT_READS of the ALT). No sample
-    may hide a position: a ``.`` genotype has no depths."""
+    may hide a position: a ``.`` genotype has no depths. No position may have two records:
+    a sample's reads of one ALT would be READ_DEPTH reads of REF at the other's."""
     for sample in samples:
         if sample.hidden:
             raise ValueError(f"{sample.sample_id}: hidden positions have no allele depths")
     plain = write_samples_vcf(path, samples)
     lines = plain.read_text().splitlines(keepends=True)
-    out = []
+    out, positions = [], set()
     for line in lines:
         if line.startswith("#"):
             out.append(line)
             continue
         fields = line.rstrip("\n").split("\t")
+        if fields[1] in positions:
+            raise ValueError(f"two records at {fields[1]} would give contradictory depths")
+        positions.add(fields[1])
         fields[8] = "GT:AD:DP"
         fields[9:] = [_with_depths(genotype) for genotype in fields[9:]]
         out.append("\t".join(fields) + "\n")
