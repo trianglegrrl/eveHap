@@ -864,8 +864,7 @@ VCF_TRIGGERS = [
         "sample.vcf",
         "chrM:100",
         "a block must end at or after its POS",
-        None,
-        "names the record and the rule it breaks; no option or command fixes a gVCF block",
+        "correct the END, or make the gVCF again",
     ),
     Trigger(
         "vcf-ref-not-rcrs",

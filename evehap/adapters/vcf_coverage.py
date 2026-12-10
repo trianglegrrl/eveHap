@@ -75,7 +75,8 @@ def block_end(record: Any, block_seen: bool, end_declared: bool) -> Optional[int
         return None
     raise InputError(
         f"VCF reference block at {record.chrom}:{record.pos} has END={written}: a block "
-        f"must end at or after its POS and at most at {MTDNA_LENGTH}, rCRS's last position"
+        f"must end at or after its POS and at most at {MTDNA_LENGTH}, rCRS's last position; "
+        "correct the END, or make the gVCF again"
     )
 
 
