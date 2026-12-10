@@ -260,6 +260,10 @@ def _vcf_bad_end(tmp: Path) -> list[str]:
     return _classify(_vcf(tmp, body=body, head=head))
 
 
+def _vcf_ref_not_rcrs(tmp: Path) -> list[str]:
+    return _classify(_vcf(tmp, body="chrM\t100\t.\tA\tG\t.\tPASS\t.\tGT\t1\n"))
+
+
 def _vcf_rsrs_contig(tmp: Path) -> list[str]:
     text = VCF_HEADER.replace("chrM", "RSRS") + VCF_COLUMNS + "\tS1\n"
     text += "RSRS\t73\t.\tA\tG\t.\tPASS\t.\tGT\t1\n"
@@ -777,7 +781,7 @@ VCF_TRIGGERS = [
         "sample.vcf",
         "line 6",
         "is not a whole number",
-        "bcftools view",
+        "bcftools view $TMP/sample.vcf > /dev/null",
     ),
     Trigger(
         "vcf-sample-not-found",
@@ -786,7 +790,7 @@ VCF_TRIGGERS = [
         "sample.vcf",
         "'NOPE'",
         "not found in",
-        "--sample-id",
+        "; give one of them to --sample-id",
     ),
     Trigger(
         "vcf-no-samples",
@@ -795,8 +799,7 @@ VCF_TRIGGERS = [
         "sample.vcf",
         None,
         "in a column after FORMAT",
-        None,
-        "says how a VCF names a sample, but not what to give instead",
+        "not a sites-only VCF",
     ),
     Trigger(
         "vcf-duplicate-sample",
@@ -816,6 +819,15 @@ VCF_TRIGGERS = [
         "a block must end at or after its POS",
         None,
         "names the record and the rule it breaks; no option or command fixes a gVCF block",
+    ),
+    Trigger(
+        "vcf-ref-not-rcrs",
+        _vcf_ref_not_rcrs,
+        1,
+        "sample.vcf",
+        "chrM:100",
+        "but rCRS has G there",
+        "Call the variants against rCRS",
     ),
     Trigger(
         "vcf-rsrs-contig",
@@ -915,7 +927,7 @@ FASTA_TRIGGERS = [
         "sample.fasta",
         "'NOPE'",
         "not found in",
-        "--sample-id",
+        "; give one of them to --sample-id",
     ),
 ]
 

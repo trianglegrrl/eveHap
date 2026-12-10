@@ -78,7 +78,7 @@ def select_samples(
         more = ", ..." if len(sample_ids) > SAMPLES_SHOWN_IN_ERRORS else ""
         raise InputError(
             f"Sample {wanted!r} not found in {file_path}; its {len(sample_ids)} "
-            f"sample(s) are {shown}{more}: give one of them to --sample-id, or leave "
+            f"sample(s) are {shown}{more}; give one of them to --sample-id, or leave "
             "--sample-id out to classify every sample"
         )
     counts = Counter(sample_ids)

@@ -79,7 +79,10 @@ MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 CONTIGS_SHOWN_IN_ERRORS = 10
 
 #: How a VCF names its samples, said of one that names none (TASKS.md M7)
-NO_SAMPLES = "a VCF names each sample in a column after FORMAT on its #CHROM line"
+NO_SAMPLES = (
+    "a VCF names each sample in a column after FORMAT on its #CHROM line; give a VCF with "
+    "the samples' genotypes, not a sites-only VCF"
+)
 
 # File names read as VCF
 VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
@@ -775,7 +778,7 @@ def _record_error(file_path: str, contig: Optional[str]) -> InputError:
     fault = record_fault(file_path, contig) or "it is malformed, or the file is truncated"
     return InputError(
         f"{file_path}: a VCF record cannot be read: {fault}; check the file with bcftools "
-        f"view {shlex.quote(file_path)}"
+        f"view {shlex.quote(file_path)} > /dev/null"
     )
 
 
@@ -840,7 +843,7 @@ def _unopenable(file_path: str, error: Exception) -> str:
         )
     return (
         f"{file_path}: not a VCF or BCF file, or its header is malformed or truncated; "
-        f"check it with bcftools view -h {shlex.quote(file_path)}"
+        f"check it with bcftools view -h {shlex.quote(file_path)} > /dev/null"
     )
 
 

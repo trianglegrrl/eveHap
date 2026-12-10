@@ -113,7 +113,7 @@ def test_a_record_with_no_sample_column_is_named_alike_with_or_without_an_index(
     assert error == (
         f"{path}: a VCF record cannot be read: "
         "line 6 (chrM:263): 0 sample columns where the header declares 5; "
-        f"check the file with bcftools view {path}"
+        f"check the file with bcftools view {path} > /dev/null"
     )
     assert "[E::" not in htslib
 
@@ -134,7 +134,7 @@ def test_a_record_with_no_format_and_no_sample_column_is_named(
     assert {row["error"] for row in rows} == {
         f"{path}: a VCF record cannot be read: "
         "line 6 (chrM:263): 0 sample columns where the header declares 5; "
-        f"check the file with bcftools view {path}"
+        f"check the file with bcftools view {path} > /dev/null"
     }
     assert "[E::" not in htslib
 

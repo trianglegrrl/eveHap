@@ -22,6 +22,11 @@ def _run(trigger: Trigger, tmp_path: Path) -> Result:
     return CliRunner().invoke(main, trigger.build(tmp_path))
 
 
+def _in(words: str, tmp_path: Path) -> str:
+    """``words`` with ``$TMP`` standing for the trigger's directory."""
+    return words.replace("$TMP", str(tmp_path))
+
+
 @pytest.mark.parametrize("trigger", TRIGGERS, ids=IDS)
 def test_the_exit_code_is_unchanged(trigger: Trigger, tmp_path: Path) -> None:
     assert _run(trigger, tmp_path).exit_code == trigger.exit_code
@@ -29,17 +34,17 @@ def test_the_exit_code_is_unchanged(trigger: Trigger, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("trigger", [t for t in TRIGGERS if t.file], ids=lambda t: t.name)
 def test_the_error_names_the_file(trigger: Trigger, tmp_path: Path) -> None:
-    assert trigger.file in _run(trigger, tmp_path).stderr
+    assert _in(str(trigger.file), tmp_path) in _run(trigger, tmp_path).stderr
 
 
 @pytest.mark.parametrize("trigger", [t for t in TRIGGERS if t.record], ids=lambda t: t.name)
 def test_the_error_names_the_record(trigger: Trigger, tmp_path: Path) -> None:
-    assert trigger.record in _run(trigger, tmp_path).stderr
+    assert _in(str(trigger.record), tmp_path) in _run(trigger, tmp_path).stderr
 
 
 @pytest.mark.parametrize("trigger", TRIGGERS, ids=IDS)
 def test_the_error_says_what_was_expected(trigger: Trigger, tmp_path: Path) -> None:
-    assert trigger.expected in _run(trigger, tmp_path).stderr
+    assert _in(trigger.expected, tmp_path) in _run(trigger, tmp_path).stderr
 
 
 WITH_FIX = [t for t in TRIGGERS if t.fix is not None]
@@ -48,7 +53,7 @@ WITHOUT_FIX = [t for t in TRIGGERS if t.fix is None]
 
 @pytest.mark.parametrize("trigger", WITH_FIX, ids=lambda t: t.name)
 def test_the_error_names_the_fix(trigger: Trigger, tmp_path: Path) -> None:
-    assert trigger.fix in _run(trigger, tmp_path).stderr
+    assert _in(str(trigger.fix), tmp_path) in _run(trigger, tmp_path).stderr
 
 
 @pytest.mark.parametrize("trigger", WITHOUT_FIX, ids=lambda t: t.name)
