@@ -179,3 +179,27 @@ def test_a_filtered_record_with_allele_depths_measures_nothing(tmp_path: Path) -
 def test_a_filtered_record_read_with_include_filtered_measures(tmp_path: Path) -> None:
     row = _rows(tmp_path, FILTERED_DEPTHS, "--include-filtered")[0]
     assert row["minor_verdict"] == "too_few_sites"
+
+
+#: One record with allele depths, at 73; genotypes alone at the others
+DEPTHS_AT_73_ONLY = HEADER + (
+    "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT:AD\t1:0,30\n"
+    "chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT\t1\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT\t1\n"
+)
+
+
+def test_allele_depths_outside_the_callable_bed_measure_nothing(tmp_path: Path) -> None:
+    """The call does not read a record outside --callable-bed, so neither does the minor
+    summary (owner, 2026-12-10, L4): the BED (0-based, half-open) is 101-16569."""
+    bed = tmp_path / "callable.bed"
+    bed.write_text("chrM\t100\t16569\n")
+    row = _rows(tmp_path, DEPTHS_AT_73_ONLY, "--callable-bed", str(bed))[0]
+    assert row["minor_verdict"] == "not_measured"
+
+
+def test_allele_depths_inside_the_callable_bed_measure(tmp_path: Path) -> None:
+    bed = tmp_path / "callable.bed"
+    bed.write_text("chrM\t0\t16569\n")
+    row = _rows(tmp_path, DEPTHS_AT_73_ONLY, "--callable-bed", str(bed))[0]
+    assert row["minor_verdict"] == "too_few_sites"

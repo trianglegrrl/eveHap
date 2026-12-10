@@ -508,6 +508,8 @@ class VCFAdapter(InputAdapter):
             )
             if call is not None:
                 state.called += 1
+                if call.measured and self._reads_call_at(record):
+                    state.profile.metadata[MEASURES_ALLELE_SHARES] = True
                 if gvcf:
                     note_observed(state.observed, record, sample, call, end)
                 if meets(record, self.callable_positions) and observes(call, sample, record):
@@ -575,6 +577,12 @@ class VCFAdapter(InputAdapter):
             # A gVCF or BED that observes nothing of the sample
             profile.assumes_full_coverage = False
 
+    def _reads_call_at(self, record: pysam.VariantRecord) -> bool:
+        """Whether the call reads ``record``: always without ``--callable-bed``, else
+        only within it (``meets``), so that allele shares outside the BED measure nothing
+        (owner, 2026-12-10, L4)."""
+        return self.callable_positions is None or meets(record, self.callable_positions)
+
     def _read_sample(
         self,
         record: pysam.VariantRecord,
@@ -598,8 +606,6 @@ class VCFAdapter(InputAdapter):
                 profile.mark_unobserved(position)
             return None
 
-        if call.measured:
-            profile.metadata[MEASURES_ALLELE_SHARES] = True
         ref = _ref(record)
         alleles = (ref,) + tuple(record.alts or ())
         if call.kind in (HETEROPLASMIC, MIXED_GENOTYPE):
