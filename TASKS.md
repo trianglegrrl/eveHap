@@ -2295,17 +2295,24 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
 - [x] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
-  _Done (b-errors, 2026-12-10):_ 151 error sites inventoried (every raise of a user-facing error and every
-  `sys.exit` in `evehap/`); 65 of them reached from the command line, each with a trigger in
-  `tests/error_triggers.py`, which `tests/test_error_guidance.py` runs to check the file, record, fix and
-  exit code. 36 messages changed, one commit per area (options and output paths, trees, VCF, BAM/CRAM,
-  FASTA, HSD, microarray); no exit code changed and none was found wrong; no call moves (message text
-  only). `tests/test_error_sites.py` counts the sites by module and fails on a new one. Rows already named
-  their file at one place (`inputs._file_rows`); `info` did not, and now names the file and sample. Left as
-  they are: click's own messages (a path that does not exist), the FASTA "does not look like human mtDNA"
-  and "too costly to align" refusals and an array export with no mtDNA rows (no option fixes them), and
-  Python-API-only errors. Checked on `tests/fixtures/` (ERR1341839.chrM.bam, an unindexed copy, and
-  synthetic_samples.hsd).
+  _Done (b-errors, 2026-12-10):_ 226 error sites in 134 functions inventoried: every `raise` of an
+  exception (`ValueError`, `FileNotFoundError` and re-raises of a name included), `sys.exit`,
+  `ctx.fail` and `ctx.exit` in `evehap/`. 75 errors are triggered from the command line
+  (`tests/error_triggers.py`); `tests/test_error_guidance.py` checks that each names the file, the
+  record, what was expected and the fix, with its exit code, and every trigger now has a fix. Of the
+  75 messages, 54 changed, one commit per area (options and output paths, trees, VCF, BAM/CRAM, FASTA,
+  HSD, microarray); no exit code changed and none was found wrong; no call moves (message text, and
+  an HSD note on stderr). `tests/test_error_sites.py` counts the sites by function and fails when a
+  count changes; each function with a site has a trigger that reaches it (53 functions, 107 sites,
+  checked under a trace) or a reason in `EXEMPT` (81): Python API only (20), an invariant reported as
+  a bug (14), a download (12), bundled data (5), the Ctrl-C/bug boundary and an internal signal (2),
+  and 28 reached by the CLI with no trigger yet (CRAM decoding, custom trees, output writes and
+  others), each saying what a trigger would need. Owner decisions (2026-12-10): the FASTA "not human
+  mtDNA" and "too costly to align" refusals, an array export with no mtDNA rows and `info` on a bad
+  tree each give a next step; an HSD line's skipped polymorphisms are named in a warning on stderr
+  (the first five, then how many more), the row keeping HSD_SKIPPED_POLYS; click's own messages (a
+  path that does not exist) and Python-API-only errors are left. Checked on `tests/fixtures/`
+  (ERR1341839.chrM.bam, an unindexed copy, synthetic_samples.hsd): 8 calls, 0 differ from 1.2-work.
 - [x] **M8** Withdrawn-data guard _(popmix O6)_  
   The AADR validation uses v66.p1; a test fails if any individual withdrawn in a `.p1` release appears in the
   repository.

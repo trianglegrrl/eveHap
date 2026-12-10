@@ -52,12 +52,18 @@ All notable changes to eveHap are written here. The format follows
 ### Changed
 
 - Errors say what to do (TASKS.md M7, after popmix). Each names the file, the line, record or
-  sample where one applies, and the option or command that fixes it: `leave --sample-id out`,
-  `samtools index reads.bam`, `bcftools view -h FILE`, `leave --tree out to use the bundled
-  tree`. A BAM without an index said "Failed to count coverage for MT: fetch called on bamfile
-  without index"; `info` now names the file and sample of a sample it cannot read. 36 messages
-  changed; no exit code and no call changed. `tests/error_triggers.py` triggers 65 errors from
-  the command line, and `tests/test_error_sites.py` fails when an error is added without one.
+  sample where one applies, what was expected, and what to do: `leave --sample-id out`,
+  `samtools index reads.bam`, `bcftools view FILE > /dev/null`, `leave --tree out to use the
+  bundled tree`, `give a VCF of the calls instead, or a shorter sequence`. A BAM without an
+  index said "Failed to count coverage for MT: fetch called on bamfile without index"; a BAM
+  whose index cannot be read now says so, not that it has none. `info` now names the file and
+  sample of a sample it cannot read. An HSD line's skipped polymorphisms (HSD_SKIPPED_POLYS) are
+  named in a warning on stderr, the first five and how many more; the row is unchanged. Of 75
+  errors triggered from the command line (`tests/error_triggers.py`), 54 messages changed; no
+  exit code and no call changed. `tests/test_error_sites.py` counts the 226 error sites in 134
+  functions and fails when a function's count changes, or when a function with a site has
+  neither a trigger that reaches it nor a stated reason (Python API only, a bug, a download,
+  bundled data, or no trigger yet).
 
 - A short README, about 1,150 words where it was 13,560 (TASKS.md D7). It says what eveHap does,
   how to install it, shows two real runs on the test fixtures and one table of how far to trust

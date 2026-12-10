@@ -123,11 +123,11 @@ the downloaded mitoLeaf tree given with `--tree`. Without `--tree-type`, eveHap 
 the names it produces.
 
 eveHap prints each error as one line on stderr. The line names the file, and the line, record
-or sample where one applies. It says what eveHap expected and gives the option or command that
-fixes it:
+or sample where one applies. It says what eveHap expected and what to do: where an option or
+command fixes it, it names that:
 
 ```text
-  Error: reads.bam: the file has no index, so the reads on 'MT' cannot be fetched: index it with samtools index reads.bam and run again
+  Error: reads.bam: the file has no index, so the reads on 'MT' cannot be fetched; index it with samtools index reads.bam and run again
 ```
 
 For a bug report, give `--debug` before the command, and eveHap prints each error's traceback
