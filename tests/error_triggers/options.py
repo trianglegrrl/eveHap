@@ -151,6 +151,12 @@ def _output_loop(tmp: Path) -> list[str]:
     return _classify(_hsd(tmp), "--output", str(loop))
 
 
+def _json_output_loop(tmp: Path) -> list[str]:
+    loop = tmp / "loop.json"
+    loop.symlink_to(loop)
+    return _classify(_hsd(tmp), "--json-output", str(loop))
+
+
 def _skill_not_skill(tmp: Path) -> list[str]:
     folder = tmp / "skill-dir"
     folder.mkdir()
@@ -176,7 +182,17 @@ OPTION_TRIGGERS = [
         "loop",
         None,
         "a loop of symbolic links",
-        "give another --output, or remove the link",
+        "give another file, or remove the link",
+        sites=("output/output_path.py:_write_target",),
+    ),
+    Trigger(
+        "json-output-loop",
+        _json_output_loop,
+        2,
+        "loop.json",
+        "'--json-output'",
+        "a loop of symbolic links",
+        "give another file, or remove the link",
         sites=("output/output_path.py:_write_target",),
     ),
     Trigger(

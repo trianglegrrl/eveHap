@@ -79,7 +79,7 @@ def _write_target(value: str) -> Path:
     """
     loop = (
         f"cannot write {as_typed_line(value)}: it leads to a loop of symbolic links; give "
-        "another --output, or remove the link"
+        "another file, or remove the link"
     )
     try:
         path = Path(value).resolve()
