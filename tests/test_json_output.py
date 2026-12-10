@@ -255,3 +255,23 @@ def test_new_names_in_two_cases_are_one_file_only_where_case_folds(
 ) -> None:
     monkeypatch.setattr(output_path, "_folds_case", lambda directory: folds)
     assert output_path.same_file(str(tmp_path / "Out.tsv"), str(tmp_path / "out.tsv")) is folds
+
+
+def test_an_o_file_that_is_an_input_is_refused_and_the_input_kept(tmp_path: Path) -> None:
+    (hsd,) = _hsd(tmp_path)
+    before = hsd.read_bytes()
+    result = _invoke(str(hsd), "-o", str(hsd))
+    assert (result.exit_code, hsd.read_bytes()) == (2, before)
+
+
+def test_an_o_file_that_is_an_input_is_said_to_be_one(tmp_path: Path) -> None:
+    (hsd,) = _hsd(tmp_path)
+    result = _invoke(str(hsd), "-o", str(hsd))
+    assert f"--output {hsd} is an input" in result.stderr
+
+
+def test_an_o_file_that_is_an_input_in_another_case_is_refused(folding_tmp: Path) -> None:
+    hsd = write_hsd(folding_tmp / "in.hsd", [("h1", haplotype("rcrs", "L3"))])
+    before = hsd.read_bytes()
+    result = _invoke(str(hsd), "-o", str(folding_tmp / "IN.HSD"))
+    assert (result.exit_code, hsd.read_bytes()) == (2, before)

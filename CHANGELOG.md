@@ -46,6 +46,9 @@ All notable changes to eveHap are written here. The format follows
 
 ### Fixed
 
+- `classify -o` naming one of the inputs replaced it with the results. It is refused now, exit 2,
+  as `--json-output` is: by its own name, a symlink, a hard link, or a name in another case where
+  the file system folds case (macOS by default).
 - JSON `alternative_haplogroups` scores no longer differ in the last digit with the order the
   input lists a sample's sites: an HSD line's polymorphisms in another order, or the same sample
   as FASTA, VCF and HSD, gave scores such as 0.9698981850376273 and ...274. The sample's weight

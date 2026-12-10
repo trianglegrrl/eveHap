@@ -406,7 +406,7 @@ def classify(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
-    _check_json_output(json_output, output, input_files)
+    _check_outputs_distinct(output, json_output, input_files)
     if top_n is not None and output_format != "json" and json_output is None:
         raise click.UsageError(
             f"--top-n sets how many alternatives a JSON row lists; {output_format} output "
@@ -444,27 +444,27 @@ def classify(
     _write_results(run._replace(results=named), len(input_files), outputs, quiet)
 
 
-def _check_json_output(
-    json_output: Optional[str], output: Optional[str], input_files: tuple
+def _check_outputs_distinct(
+    output: Optional[str], json_output: Optional[str], input_files: tuple
 ) -> None:
-    """Refuse a --json-output file that is the -o file or one of the inputs, by a symlink,
-    a hard link or a name in another case too (TASKS.md H7): the second write would replace
-    the first, or an input.
+    """Refuse an --output or --json-output file that is one of the inputs, or the two
+    outputs as one file, by a symlink, a hard link or a name in another case too (TASKS.md
+    H7): writing it would replace the input, or the first output.
 
     Raises:
-        click.UsageError: If it is either
+        click.UsageError: If one is
     """
-    if json_output is None:
-        return
-    if output is not None and same_file(output, json_output):
+    named = (("--output", output), ("--json-output", json_output))
+    for option, path in named:
+        if path is not None and any(same_file(name, path) for name in input_files):
+            raise click.UsageError(
+                f"{option} {as_typed_line(path)} is an input; writing it would replace the "
+                "input. Give another file"
+            )
+    if output is not None and json_output is not None and same_file(output, json_output):
         raise click.UsageError(
             f"--json-output and --output are the same file, {as_typed_line(json_output)}: "
             "give each its own"
-        )
-    if any(same_file(name, json_output) for name in input_files):
-        raise click.UsageError(
-            f"--json-output {as_typed_line(json_output)} is an input; writing it would "
-            "replace the input. Give another file"
         )
 
 
