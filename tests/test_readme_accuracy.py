@@ -377,11 +377,11 @@ def _readme_compared_with() -> dict[str, str]:
 
 @pytest.mark.parametrize("name", README_ROWS)
 def test_a_readme_row_names_what_docs_accuracy_compared_with(name: str) -> None:
-    """A simulated row is compared with the truth; a real-data row with the start of its
-    docs/accuracy.md row's "Compared with" cell (Haplogrep 3, AADR's listed haplogroup)."""
+    """A simulated row is compared with the truth; a real-data row with its docs/accuracy.md
+    row's "Compared with" cell up to the first comma (Haplogrep 3, AADR's listed haplogroup)."""
     source = README_ROWS[name]
     if source.endswith(".json"):
         (row,) = [r for r in _real_data_rows() if r[-1].strip("`") == source]
-        assert row[3].startswith(_readme_compared_with()[name])
+        assert row[3].split(",")[0] == _readme_compared_with()[name]
     else:
         assert _readme_compared_with()[name] == "the truth"

@@ -59,7 +59,7 @@ def problem(page: Path, url: str) -> str | None:
     if url.startswith(GITHUB):
         match = GITHUB_PATH.match(url[len(GITHUB) :])
         if not match:
-            return "not a blob/main or tree/main URL"
+            return None  # releases, issues, a badge: not a file of the repository
         kind, path, anchor = match.groups()
         target = ROOT / path
         if target.exists() and (kind == "blob") != target.is_file():
@@ -73,12 +73,12 @@ def problem(page: Path, url: str) -> str | None:
         target = (page.parent / path) if path else page
     if not target.exists():
         return "no such file"
-    if anchor and anchor not in anchors(target):
+    if anchor and (target.is_dir() or anchor not in anchors(target)):
         return f"no heading #{anchor} in {target.name}"
     return None
 
 
-@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.name)
+@pytest.mark.parametrize("page", PAGES, ids=lambda p: str(p.relative_to(ROOT)))
 def test_every_link_resolves(page: Path) -> None:
     broken = {url: why for url in links(page) if (why := problem(page, url))}
     assert broken == {}
