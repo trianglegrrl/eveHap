@@ -28,6 +28,7 @@ from evehap.core.backoff import (
     Placement,
     State,
     Weak,
+    best_score,
     branch_evidence,
     branch_of,
     branch_outcomes,
@@ -232,7 +233,7 @@ def placed_result(
     called = node.haplogroup
     # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
     backed_off = called not in placement.tied
-    score = backed_off_score(own, scores[0][1]) if backed_off else node_score
+    score = backed_off_score(own, best_score(scores)) if backed_off else node_score
     partly_shown = _partly_shown_root(placement)
     capped = backed_off or partly_shown or hotspots_only
     confidence, label = _confidence_and_label(score, profile, capped)

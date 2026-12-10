@@ -250,9 +250,37 @@ class Placement:
     root_sites: Optional[Tuple[int, int]] = None
 
 
+def best_score(scores: Sequence[Tuple[str, float]]) -> float:
+    """The highest score. Not always the first: ``score_all`` orders scores within
+    TIE_TOLERANCE of the highest by evidence, so the first may be up to that much lower."""
+    return max(score for _, score in scores)
+
+
 def _tied_names(scores: Sequence[Tuple[str, float]]) -> Tuple[str, ...]:
-    best = scores[0][1]
+    """The nodes within TIE_TOLERANCE of the highest score, in the order given."""
+    best = best_score(scores)
     return tuple(name for name, score in scores if best - score <= TIE_TOLERANCE)
+
+
+def tie_groups(scores: Sequence[float]) -> List[int]:
+    """For scores sorted highest first, the number of each one's tie group (TASKS.md G15).
+
+    A group is every score within TIE_TOLERANCE of the group's highest, measured as
+    ``_tied_names`` measures the tied best, so the first group is exactly what the back-off
+    takes as tied; the first score further down starts the next group. Rounding to a grid
+    would split two scores 1e-12 apart on either side of a grid line, and chaining each
+    score to its neighbour would tie a run of small steps that together exceed the
+    tolerance.
+    """
+    groups: List[int] = []
+    group = -1
+    top = math.inf
+    for score in scores:
+        if top - score > TIE_TOLERANCE:
+            top = score
+            group += 1
+        groups.append(group)
+    return groups
 
 
 def _rsrs_states() -> FrozenSet[State]:
