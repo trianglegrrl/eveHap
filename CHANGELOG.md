@@ -180,8 +180,9 @@ All notable changes to eveHap are written here. The format follows
   `Deletion(position, end)` and `Insertion(position, index, bases)`, frozen dataclasses for
   the state a mutation reaches; each has `key` (`G`, `-`, `.1A`, what eveHap scores by) and
   `poly` (`73G`, `8281-8289d`, `2232.1A`, as output spells it). `state_of(position, key)` reads
-  a key back. `Mutation.state` is a mutation's typed state (None for a notation that states
-  none, such as `16172Y`); `state_key` and `canonical` are written from it, unchanged. For
+  a key back. `Mutation.state` is a property: the state it writes, typed (for a back
+  mutation, the letter written; None for a notation that states none, such as `16172Y`);
+  `state_key` and `canonical` are written from it, unchanged. For
   Python users: `evehap.core.polys.split_insertion_key` is gone (use `state_of`, an
   `Insertion` for an insertion key); `evehap.adapters.hsd.parse_polymorphism` returns (the
   reference base written or None, the typed state) in place of `(position, ref, alt, kind)`,

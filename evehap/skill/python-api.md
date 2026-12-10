@@ -198,8 +198,9 @@ A dataclass.
 - `notation`: the mutation as the tree wrote it.
 - `is_scored`: property; False for notations that state no definite change.
 - `label`: property; the kind, prefixed `back_` for a back mutation.
-- `state`: the state it reaches, typed: a `Substitution`, `Deletion` or `Insertion`
-  (`evehap.core.polys`), None for a notation that states none.
+- `state`: property; the state it writes, typed (for a back mutation, the letter written): a
+  `Substitution`, `Deletion` or `Insertion` (`evehap.core.polys`), None for a notation that
+  states none.
 - `state_key`: property; what a sample must carry, such as `G`, `-` or `.1A`.
 - `canonical`: property; one notation for output: `73G`, `8281d`, `315.1C`.
 - `matches(profile)`: whether an `AlleleProfile` carries it; None if not observed.
