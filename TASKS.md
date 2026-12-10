@@ -1512,7 +1512,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   own-side ancestor 256, other 4), with the filter 92. With the minor call required off the call's path
   (coordinator's review): mix15 203 (all the sister; 140 sister calls below a call backed off to their
   parent and 42 ancestors of the call no longer count), mix15df 22, distant 765, distant with the filter
-  92, unmixed 0 of 8,000. Allowing descendants of the call (ancestors only excluded) would give mix15
+  92, unmixed 0 of 8,000 (the relaxed run's rows re-scored offline).
+  Review fixes (b-hetsum): a VCF indel's padded allele is never a minor base; a VCF of bare genotypes is
+  `not_measured`; a failed summary keeps the call (`minor_verdict` `error`, MinorSummaryWarning); hotspot
+  positions are listed but not used; insertion keys and the sample's insertions stay out of the minor
+  haplotype; VCF mixed sites have a depth; a tie lists no major or minor; golden rows from e14ec78 pin the
+  existing fields. The b71dfbd VM runs are superseded: the proof reruns on the final code. Allowing descendants of the call (ancestors only excluded) would give mix15
   343 (all the sister), distant 770, unmixed 0. Still open: the base/branch row-by-row proof on
   every existing field (started on popmix-fast, `~/evehap/b-hetsum/out-base` and `out-branch`, with
   `h3eval.py full`; gcloud reauthentication failed mid-run), the added run time, and a real-data run
