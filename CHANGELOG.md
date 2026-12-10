@@ -187,7 +187,9 @@ All notable changes to eveHap are written here. The format follows
   `Insertion` for an insertion key); `evehap.adapters.hsd.parse_polymorphism` returns (the
   reference base written or None, the typed state) in place of `(position, ref, alt, kind)`,
   and `insertion_index` is gone; `deleted_positions` takes the parsed `Deletion` and the text.
-  No call, score or output changes.
+  A `Mutation` of kind `insertion` built by hand with no `insertion_index` now keys as `.1A`
+  (it was `.NoneA`), the slot `matches` and the path replay already read it in; every
+  parser sets the index. No call, score or output changes.
 
 ### Removed
 
