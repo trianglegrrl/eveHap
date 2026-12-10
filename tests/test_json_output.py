@@ -385,3 +385,28 @@ def test_the_na_row_is_an_na_call(tmp_path: Path) -> None:
     )
     (row,) = json.loads(_written(tmp_path / "b.json", result))
     assert row["haplogroup"] == "NA"
+
+
+def _refuse_os_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refused(*args: Any, **kwargs: Any) -> int:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(output_path.os, "open", refused)
+
+
+def test_a_probe_that_cannot_be_made_is_a_usage_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (hsd,) = _hsd(tmp_path)
+    _refuse_os_open(monkeypatch)
+    result = _invoke(str(hsd), "-o", str(tmp_path / "a.tsv"), "--json-output", str(tmp_path / "b"))
+    assert result.exit_code == 2
+
+
+def test_a_probe_that_cannot_be_made_names_the_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (hsd,) = _hsd(tmp_path)
+    _refuse_os_open(monkeypatch)
+    result = _invoke(str(hsd), "-o", str(tmp_path / "a.tsv"), "--json-output", str(tmp_path / "b"))
+    assert str(tmp_path) in result.stderr

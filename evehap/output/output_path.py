@@ -104,8 +104,19 @@ def _same_directory(one: Path, other: Path) -> bool:
 
 def _aliased(one: Path, other: Path) -> bool:
     """Whether the file system reads the new name ``other`` as the new name ``one``: ``one``
-    is created, ``other`` looked for, and ``one`` removed."""
-    descriptor = os.open(one, os.O_CREAT | os.O_EXCL | os.O_WRONLY, NEW_FILE_MODE)
+    is created, ``other`` looked for, and ``one`` removed.
+
+    Raises:
+        click.BadParameter: If ``one`` cannot be created (the message names the directory)
+    """
+    try:
+        descriptor = os.open(one, os.O_CREAT | os.O_EXCL | os.O_WRONLY, NEW_FILE_MODE)
+    except OSError as e:
+        reason = e.strerror or str(e) or type(e).__name__
+        raise click.BadParameter(
+            f"cannot tell whether {as_typed_line(one.name)} and {as_typed_line(other.name)} "
+            f"are one file in {as_typed_line(str(one.parent))}: {reason}"
+        ) from e
     try:
         return other.exists() and os.path.samefile(one, other)
     finally:
