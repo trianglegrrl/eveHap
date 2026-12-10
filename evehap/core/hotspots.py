@@ -14,9 +14,9 @@ from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
-# Haplogrep 3's list for PhyloTree 17 (the ``hotspots:`` entry of its tree file, shipped
-# in this repository as data/phylotree/phylotree-fu-rcrs.yaml; Weissensteiner et al. 2016,
-# Nucleic Acids Res 44:W58)
+# Haplogrep 3's list for PhyloTree 17 (the ``hotspots:`` entry of its tree files, bundled
+# as evehap/data/phylotree/tree-rcrs.yaml and tree-rsrs.yaml, TASKS.md E5; a test checks
+# that this list is theirs; Weissensteiner et al. 2016, Nucleic Acids Res 44:W58)
 HAPLOGREP_HOTSPOTS: Tuple[str, ...] = (
     "315.1C",
     "309.1C",

@@ -7,6 +7,12 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- Haplogrep 3's tree files and alignment rules ship in the package (TASKS.md E5):
+  `evehap/data/phylotree/tree-rcrs.yaml` and `tree-rsrs.yaml` (whose `hotspots` lists are the 13
+  polys eveHap leaves out; a test checks the two lists are the same) and `rules.csv`, all
+  byte-identical to genepi/phylotree-fu-rcrs at 75fde97 and genepi/phylotree-rsrs-17 at 1b6e677,
+  MIT, with source, commit and sha256 in `evehap/data/NOTICE` and `evehap version`. eveHap does
+  not read `rules.csv`: it still moves each indel to its 3'-most placement (A13). No call changes.
 - `classify --json-output FILE` writes the rows as JSON too, from the same run (TASKS.md H7):
   `-o results.tsv --json-output results.json` gives, byte for byte, the files a TSV run and a JSON
   run give, classifying each sample once. The main output keeps its `--output-format` and may be

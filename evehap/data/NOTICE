@@ -75,6 +75,30 @@ Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
 Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
 Note: Byte-identical to the upstream file.
 
+File: phylotree/tree-rcrs.yaml
+Source: https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/tree.yaml
+Commit: 75fde97f82642daf1c7e619a643eaa94dd6b98ca
+SHA-256: fea56048b68f77baa1d99a29f8dac385c215503d00ff2ee84243f3e64e5c7d04
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Dür A, Huber N, Parson W. Fine-Tuning Phylogenetic Alignment and Haplogrouping of mtDNA Sequences. Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: Haplogrep 3's description of the rcrs tree. Its "hotspots" list is the one eveHap leaves out of classification (evehap/core/hotspots.py; a test checks they are equal). Byte-identical to the upstream file.
+
+File: phylotree/tree-rsrs.yaml
+Source: https://github.com/genepi/phylotree-rsrs-17/blob/1b6e6778b836ec2dacceb03c8322f24e8dcca6d9/src/tree.yaml
+Commit: 1b6e6778b836ec2dacceb03c8322f24e8dcca6d9
+SHA-256: 80b36660bd379c164996d6f5be5da96e8ec21f786b12772a02f5e542f2ba88da
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: Haplogrep 3's description of the rsrs tree. Its "hotspots" list is the same as the rcrs tree's. Byte-identical to the upstream file.
+
+File: phylotree/rules.csv
+Source: https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/rules.csv
+Commit: 75fde97f82642daf1c7e619a643eaa94dd6b98ca
+SHA-256: 1df2935214d45ef28b6cc3e739690b4d8841bbeeed577636ae4eb310ca18cdb8
+Licence: MIT (Copyright (c) 2022 Institute of Genetic Epidemiology)
+Citation: van Oven M, Kayser M. Updated comprehensive phylogenetic tree of global human mitochondrial DNA variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921; Dür A, Huber N, Parson W. Fine-Tuning Phylogenetic Alignment and Haplogrouping of mtDNA Sequences. Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747; Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3 - an interactive haplogroup classification and analysis platform. Nucleic Acids Res 2023;51(W1):W263-W268. doi:10.1093/nar/gkad284
+Note: Haplogrep 3's alignment rules: how an indel or substitution written in one placement is rewritten in PhyloTree's. Byte-identical to the upstream file and to https://github.com/genepi/phylotree-rsrs-17/blob/1b6e6778b836ec2dacceb03c8322f24e8dcca6d9/src/rules.csv, so one copy serves both trees. Bundled for reference: eveHap does not read it; it moves each indel to its 3'-most placement against rCRS instead (evehap/core/indels.py, TASKS.md A13).
+
 File: reference/RSRS.fasta
 Source: https://github.com/genepi/phylotree-rsrs-17/blob/1b6e6778b836ec2dacceb03c8322f24e8dcca6d9/src/rsrs.fasta
 Commit: 1b6e6778b836ec2dacceb03c8322f24e8dcca6d9

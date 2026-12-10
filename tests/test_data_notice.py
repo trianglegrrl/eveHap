@@ -6,6 +6,7 @@ with its source, commit, sha256, licence and citation, and ``evehap version`` pr
 sources.
 """
 
+import fnmatch
 import hashlib
 import re
 from pathlib import Path
@@ -72,6 +73,26 @@ def test_notice_is_listed_as_package_data() -> None:
     )
     assert table is not None
     assert '"data/NOTICE"' in table.group(1)
+
+
+def _package_data_patterns() -> list[str]:
+    table = re.search(
+        r"^\[tool\.setuptools\.package-data\]\n(.*?)^\]",
+        PYPROJECT.read_text(encoding="utf-8"),
+        re.S | re.M,
+    )
+    assert table is not None
+    return re.findall(r'^\s*"([^"]+)"', table.group(1), re.M)
+
+
+def test_every_bundled_file_is_package_data() -> None:
+    """A file in evehap/data that no package-data pattern matches is left out of the wheel
+    (TASKS.md E4, E5)."""
+    patterns = _package_data_patterns()
+    package = DATA.parent
+    for path in _data_files():
+        name = path.relative_to(package).as_posix()
+        assert any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns), name
 
 
 def _notice_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:

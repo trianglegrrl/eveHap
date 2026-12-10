@@ -1243,8 +1243,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `data/` (6.9 MB) duplicates `evehap/data/`; `tree.xml` equals `tree-rcrs.xml`; three copies of rCRS under
   different contig names; an orphan `RSRS.fasta.fai`. Remove root `data/`; move test-only files to `tests/`.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E5** Bundle Haplogrep's `rules.csv` and hotspot list _(PG)_  
+- [x] **E5** Bundle Haplogrep's `rules.csv` and hotspot list _(PG)_  
   Needed by A13 and A20; both ship with the MIT upstream trees.
+  _Done (b-data, 2026-12-10):_ A20 had already put the 13 hotspot polys in code
+  (`core/hotspots.py`), checked against root `data/phylotree/phylotree-fu-rcrs.yaml`, a copy that is
+  not byte-identical to either upstream file; A13 chose the 3' shift over `rules.csv`, which was in
+  neither `data/` nor the package. Now bundled, byte-identical and recorded in NOTICE (source,
+  commit, sha256, MIT): `phylotree/tree-rcrs.yaml` (phylotree-fu-rcrs 75fde97, sha256 fea56048...),
+  `phylotree/tree-rsrs.yaml` (phylotree-rsrs-17 1b6e677, 80b36660...) and `phylotree/rules.csv`
+  (1df29352..., the same bytes in both repositories, so one copy). `test_hotspots.py` reads each
+  bundled YAML with PyYAML and requires its list to equal `HAPLOGREP_HOTSPOTS`;
+  `test_every_bundled_file_is_package_data` requires every file in `evehap/data` to match a
+  package-data pattern (`*.yaml`, `*.csv` added). `rules.csv` is not read by the code: the 3' shift
+  stays. No call changes (no code path changed).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
   Build 17 names are what AADR and the literature use. FU 1.2 dates from 2021; Mitotree and mitoLeaf are
