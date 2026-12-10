@@ -113,3 +113,69 @@ def test_a_known_callers_vcf_with_no_mixed_site_has_too_few_sites(tmp_path: Path
     args = ["classify", str(path), "-q", "--output-format", "json"]
     row = json.loads(CliRunner().invoke(main, args, catch_exceptions=False).stdout)[0]
     assert row["minor_verdict"] == "too_few_sites"
+
+
+def _rows(tmp_path: Path, text: str, *extra: str) -> list[dict]:
+    path = tmp_path / "s.vcf"
+    path.write_text(text)
+    args = ["classify", str(path), "-q", "--output-format", "json", *extra]
+    rows: list[dict] = json.loads(CliRunner().invoke(main, args, catch_exceptions=False).stdout)
+    return rows
+
+
+#: Two samples: the first with allele depths, the second with none on any record
+TWO_SAMPLES = HEADER.replace("\tS1\n", "\tS1\tS2\n") + (
+    "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT:AD\t1:0,30\t1:.\n"
+    "chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT:AD\t1:0,30\t1:.\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT:AD\t1:0,30\t1:.\n"
+)
+
+
+def test_whether_a_vcf_sample_measures_is_decided_per_sample(tmp_path: Path) -> None:
+    verdicts = [row["minor_verdict"] for row in _rows(tmp_path, TWO_SAMPLES)]
+    assert verdicts == ["too_few_sites", "not_measured"]
+
+
+#: FORMAT AF from a caller the header does not name: not read (vcf_callers)
+UNKNOWN_CALLER_AF = HEADER.replace(
+    "#CHROM", '##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele fraction">\n#CHROM'
+) + (
+    "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT:AF\t1:1.0\n"
+    "chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT:AF\t1:1.0\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT:AF\t1:1.0\n"
+)
+
+
+def test_an_unknown_callers_af_measures_nothing(tmp_path: Path) -> None:
+    assert _rows(tmp_path, UNKNOWN_CALLER_AF)[0]["minor_verdict"] == "not_measured"
+
+
+#: Allele depths that sum to zero give no shares
+ZERO_DEPTHS = HEADER + (
+    "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT:AD\t1:0,0\n"
+    "chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT:AD\t1:0,0\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT:AD\t1:0,0\n"
+)
+
+
+def test_allele_depths_of_zero_measure_nothing(tmp_path: Path) -> None:
+    assert _rows(tmp_path, ZERO_DEPTHS)[0]["minor_verdict"] == "not_measured"
+
+
+#: The one record with allele depths is FILTERed; the others are genotypes alone
+FILTERED_DEPTHS = HEADER.replace(
+    "#CHROM", '##FILTER=<ID=LowQual,Description="Low quality">\n#CHROM'
+) + (
+    "chrM\t73\t.\tA\tG\t.\tLowQual\t.\tGT:AD\t1:0,30\n"
+    "chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT\t1\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT\t1\n"
+)
+
+
+def test_a_filtered_record_with_allele_depths_measures_nothing(tmp_path: Path) -> None:
+    assert _rows(tmp_path, FILTERED_DEPTHS)[0]["minor_verdict"] == "not_measured"
+
+
+def test_a_filtered_record_read_with_include_filtered_measures(tmp_path: Path) -> None:
+    row = _rows(tmp_path, FILTERED_DEPTHS, "--include-filtered")[0]
+    assert row["minor_verdict"] == "too_few_sites"
