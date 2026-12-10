@@ -49,6 +49,7 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     LIBRARY_MISMATCH,
     SINGLE_SAMPLE_FORMATS,
     Run,
+    check_callable_bed,
     classify_file,
     classify_inputs,
     detect_format,
@@ -217,7 +218,8 @@ CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
     shown, or a call resting only on hotspot sites scores at most 0.899 and is never
     high. call_status and the path_ and branch_ counts say what the call rests on.
     coverage is the share of the 16,569 rCRS positions the input gives a base or
-    deletion for; it is empty for a VCF, which does not say.
+    deletion for. It is empty for a plain VCF, which does not say; a gVCF's
+    reference blocks, or --callable-bed, measure it.
 
     In an HSD file a line starting with # is a comment, so a sample id must not
     start with #.
@@ -375,6 +377,15 @@ def main(debug: bool) -> None:
     help="VCF: also read records whose FILTER is not PASS (skipped by default)",
 )
 @click.option(
+    "--callable-bed",
+    type=click.Path(exists=True, dir_okay=False),
+    default=None,
+    help="VCF only: a BED of the positions the calls cover (callable regions). Only "
+    "these positions are observed, as the reference where no record says otherwise; "
+    "calls outside them are not scored, and the coverage is measured. A gVCF's "
+    "reference blocks need no BED",
+)
+@click.option(
     "--quiet",
     "-q",
     is_flag=True,
@@ -398,6 +409,7 @@ def classify(
     top_n: Optional[int],
     sample_id: Optional[str],
     include_filtered: bool,
+    callable_bed: Optional[str],
     quiet: bool,
 ) -> None:
     """Classify every input (help text: CLASSIFY_HELP)."""
@@ -407,6 +419,7 @@ def classify(
     )
     refuse_sample_id(sample_id, input_files, input_format)
     _check_outputs_distinct(output, json_output, input_files)
+    callable_positions = check_callable_bed(callable_bed, input_files, input_format)
     if top_n is not None and output_format != "json" and json_output is None:
         raise click.UsageError(
             f"--top-n sets how many alternatives a JSON row lists; {output_format} output "
@@ -424,6 +437,7 @@ def classify(
         ("min_major_fraction", bam_options.get("min_major_fraction", MIN_MAJOR_ALLELE_FRACTION)),
         ("include_filtered", include_filtered),
         *((("root", root),) if root else ()),
+        *((("callable_bed", callable_bed),) if callable_bed else ()),
     )
     try:
         # The reference is checked first, the quickest refusal; then the tree and weights
@@ -438,7 +452,7 @@ def classify(
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
         _write_results(run, len(input_files), outputs, quiet)  # exits 130
-    adapter_args = (sample_id, include_filtered, bam_options)
+    adapter_args = (sample_id, include_filtered, bam_options, callable_positions)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
     named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
     _write_results(run._replace(results=named), len(input_files), outputs, quiet)
@@ -978,8 +992,10 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
         click.echo(f"Samples: {samples}{shown if samples > 1 else ''}")
         click.echo(f"Sample ID: {as_typed_line(profile.sample_id)}")
         # A variant-only VCF's records are not the positions it covers (TASKS.md G7)
-        covered = "Positions covered" if profile.coverage_is_measured else "Positions with a record"
-        click.echo(f"{covered}: {len(profile.covered_positions):,}")
+        if profile.coverage_is_measured:  # a gVCF's blocks count (TASKS.md H1)
+            click.echo(f"Positions covered: {profile.covered_count():,}")
+        else:
+            click.echo(f"Positions with a record: {len(profile.covered_positions):,}")
         click.echo(f"Coverage: {coverage_text(profile.reported_coverage())}")
 
         mean_depth = profile.mean_depth()

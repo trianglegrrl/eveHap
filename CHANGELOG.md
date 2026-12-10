@@ -31,6 +31,23 @@ All notable changes to eveHap are written here. The format follows
   `tests/fixtures/golden/`, are classified on both trees and compared with Haplogrep 3.3.2's calls.
   Exact agreement must stay at or above 110 (rcrs) and 70 (rsrs) of 129, and every disagreement
   must be one listed, with its `DEVIATIONS.md` entry. The set is weighted towards disagreements.
+- VCF coverage from gVCF reference blocks and a callable-regions BED (TASKS.md H1). A gVCF's
+  reference blocks (ALT `<NON_REF>`, `<*>` or none, with INFO `END`, and a reference genotype)
+  and its records are the positions it observes; any other position is unobserved, not the
+  reference, and the coverage is measured (TSV, JSON, text and `evehap info`). A block whose
+  `GQ` or least depth (FORMAT `MIN_DP`, else `DP`; INFO `MIN_DP` for a one-sample bcftools
+  gVCF) is 0 observes nothing, and so does such a reference call on any record of a gVCF; a
+  filtered block is skipped unless `--include-filtered`. `classify --callable-bed FILE` does the
+  same for any VCF: only the BED's mtDNA positions are observed, and calls outside them are not
+  scored; a sample with no called record in the BED is `NA` with `NO_CALLED_RECORDS`. A plain
+  VCF without a BED is read as before. `DEVIATIONS.md` D15.
+
+### Results change
+
+- A gVCF's call can change: positions outside its blocks and records were read as the
+  reference, and its coverage was not measured (so never scaled the score or warned
+  `LOW_COVERAGE`). A plain VCF's calls do not change: the 1000 Genomes phase 3 VCF (2,534
+  people, both trees) and the truth simulation's VCF cells give the same rows as before.
 
 ### Changed
 

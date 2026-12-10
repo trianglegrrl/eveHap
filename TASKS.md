@@ -1484,8 +1484,54 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   1.2.0 gate.
 ## H. Features
 
-- [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
+- [x] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-vcfcov, 2026-12-09):_ 371e0a5, docs 3c30e84 (`evehap/adapters/vcf_coverage.py`).
+  gVCF: a reference block (ALTs only `<NON_REF>` or `<*>`, or none, with INFO `END`) observes
+  POS..END for a sample whose GT there is a reference call with FORMAT `GQ` and least depth
+  (`MIN_DP`, else `DP`) not 0; low but nonzero GQ counts (no VCF record has a GQ or depth
+  threshold). Every record with a genotype observes its REF span; no-calls, mixed sites (the bare
+  0/1 rule, M5) and conflicts stay unobserved. Filtered blocks are skipped unless
+  `--include-filtered`. A file is a gVCF when any mtDNA record is a block (the header does not
+  decide: joint-called VCFs keep `##GVCFBlock` lines). Multi-sample: each sample's own GT. A
+  block END before POS or past 16569 is refused. `--callable-bed FILE` (classify, VCF only, exit 2
+  otherwise or for a BED with no mtDNA interval or one past 16569): only BED positions observed;
+  calls, mixed sites and insertions outside are dropped; a sample with no called record stays
+  `NO_CALLED_RECORDS`. Both measure coverage (TSV, JSON, text, `info` `Positions covered`); a
+  gVCF observing nothing is `NA` `NO_DATA`. Deletions move 3' only across observed positions,
+  so one at a block edge or at 16569 with 1-3 unobserved stays put (tests). DEVIATIONS D15.
+  Tests: `tests/test_adapters/test_vcf_gvcf.py`, `test_callable_bed.py`,
+  `tests/test_vcf_coverage_calls.py` (both trees). Real data: gVCFs made with bcftools
+  (`mpileup | call -m --ploidy 1 -g 1`, ALT `.` blocks) from the fixture BAMs: ERR1341839 was
+  `H2a2a1 0.499` from its gVCF (coverage unmeasured) and is now `L3'4'6 0.182 low`, coverage
+  0.08570, as its BAM (`L3'4'6 0.178`, 0.07731); ERR1341819 was `H2a2a1 1.000 high`, now `NA`
+  `NO_SUPPORTED_NODE` as its BAM. Plain VCFs unchanged: 1000 Genomes phase 3 chrMT VCF
+  (`--include-filtered`, sha256 ab1a8264...) 2,534 rows per tree, rcrs and rsrs, 0 differ on any
+  field but provenance; simulation VCF cells (a_vcf, b1_*, b2_mix, b3_*; 400 nodes, both trees)
+  5,600 rows, 0 differ in call, quality or outcome (e14ec78 against the branch).
+  _Review fixes (b-vcfcov, 2026-12-09):_ a reference call with no evidence (GQ or least depth 0)
+  on any gVCF record observes nothing (122d6e1: a merged gVCF gives a zero-depth sample `0/0`
+  at another's variant); NO_CALLED_RECORDS with a BED counts only called records meeting it, and
+  its text says a BED does not stand in for a gVCF (dc4485a; the owner to confirm `NA` here);
+  the BED is read on mtDNA lines only, split on any whitespace, a header line and empty
+  intervals skipped, an interval across the origin refused with how to split it (498e77f); a
+  one-sample block with no FORMAT depth is judged by INFO `MIN_DP`/`MinDP`, as bcftools writes
+  it (612ba58); a malformed END refuses only a gVCF (e308e80); records are noted only once a
+  block is seen (461e890: 1000 Genomes VCF read in 97.2 s, 98.5 s before H1, 114 s with the
+  first version); the BED is read once per run (3a76823); D15 wording.
+  _Re-review fixes (b-vcfcov, 2026-12-09):_ a gVCF of one-position blocks (END=POS, declared,
+  which htslib hides) is a gVCF again: a record with ALT `<NON_REF>`/`<*>` always has its END
+  read from the text, only no-ALT records skip it before the first block (83cc2df; this also
+  makes a one-position block read the same before or after a longer one); records before the
+  first block are read again from the file, not held (0a78b2f); a BED whose mtDNA intervals
+  are all empty is refused (2caa59b); `VCFAdapter` refuses a BED and positions together, none,
+  or positions outside 1-16569 (a4decfe); only a call that observes its position (an ALT, or
+  the reference with evidence) counts as a call in the BED (3f1ae72); a depth or GQ declared
+  Number=. is read as its one value (e914425).
+  _Third review (b-vcfcov, 2026-12-09):_ `VCFAdapter` refuses a directory or a non-regular file
+  (a pipe, socket or device) in the command line's words: re-reading a FIFO's records waited
+  for a writer forever (33cc514); records read again are checked by POS, and a file that
+  changed meanwhile is refused (8e46b94); callable positions must be integers (f4d777e).
 - [ ] **H2** A likelihood-based clade posterior, calibrated on the simulation _(PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  

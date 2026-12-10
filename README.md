@@ -139,6 +139,11 @@ Options:
                                   in file order]
   --include-filtered              VCF: also read records whose FILTER is not PASS (skipped by
                                   default)
+  --callable-bed FILE             VCF only: a BED of the positions the calls cover (callable
+                                  regions). Only these positions are observed, as the reference
+                                  where no record says otherwise; calls outside them are not scored,
+                                  and the coverage is measured. A gVCF's reference blocks need no
+                                  BED
   -q, --quiet                     Print no progress lines (errors and warnings are still printed)
   --help                          Show this message and exit.
 ```
@@ -391,6 +396,42 @@ table.
 
 In an HSD file, a line starting with `#` is a comment and is skipped, so a sample whose id
 starts with `#` is not read.
+
+### VCF coverage: gVCF and callable regions
+
+- **gVCF.** A reference block is a record whose ALTs are only `<NON_REF>` (GATK) or `<*>`
+  (DeepVariant, bcftools), or that has no ALT (Strelka2), with INFO `END`. It observes POS to END as
+  the reference for a sample whose genotype there is a reference call (`0/0`, `0`) with evidence: a
+  block whose least depth (FORMAT `MIN_DP`, else `DP`) or `GQ` is 0 observes nothing. With neither
+  depth in FORMAT, a one-sample file's INFO `MIN_DP` (or `MinDP`) is read, as `bcftools call --gvcf`
+  writes it. Any other `GQ` or depth counts: eveHap applies no `GQ` or depth threshold to any VCF
+  record. A record the sample has a genotype at observes its REF's positions, a reference call there
+  only with the same evidence (a gVCF merged from several samples gives a sample with no reads a
+  `0/0` on another sample's variant record); a no-call, a mixed site or two disagreeing records
+  there stay unobserved, as in any VCF. A block whose FILTER is not `PASS` is skipped unless
+  `--include-filtered`. A file is a gVCF when any of its mtDNA records is a reference block; its
+  header does not decide, so a VCF joint-called from gVCFs, which keeps their header lines, is read
+  as a plain VCF. In a multi-sample gVCF each sample's own genotype in a block decides. The coverage
+  is the share of positions observed, less the no-calls and mixed sites; a gVCF that observes
+  nothing of a sample gives `NA` with `NO_DATA`. Once a block has been read, a block whose END is
+  not a position from its POS to 16569 is refused; before that, such a record is no block, so a
+  plain VCF is never refused for its END.
+- **`--callable-bed FILE`**, for VCF input (refused, exit 2, with any other input). Its intervals
+  (0-based, end-exclusive, as BED is) on a contig named as the mtDNA (`chrM`, `MT`, `NC_012920.1`
+  and the other rCRS names) are the positions observed. Lines on other contigs are skipped unread,
+  so a genome-wide BED can be given, and so are a header line and empty intervals; fields may be
+  separated by tabs or spaces. A BED with no mtDNA interval, or with one reaching past 16569 (hg19's
+  chrM has 16,571 bases) or across the origin (give it as two, split at the origin), is refused,
+  exit 2. Calls, mixed sites and insertions outside the BED are not scored or reported. The BED
+  applies to every sample of every VCF in the run. A sample with no call in the BED that observes
+  its position (an ALT, or the reference with evidence; not a half call such as `./1`, a mixed site
+  or a `0/0` with no reads) is still `NA` with `NO_CALLED_RECORDS`: the BED says where calls can be
+  trusted, not that the sample was sequenced. With a gVCF, a position must be in a block or record
+  and in the BED.
+
+Deletions are moved to their 3'-most placement only across observed positions, so a deletion at the
+edge of what the blocks or the BED observe stays where it was written, and one at 16569 moves across
+the origin only when 1 onwards are observed.
 
 ## Classification Methods
 
@@ -898,10 +939,13 @@ input, as eveHap read it, gives a base or a deletion: for BAM/CRAM the
 positions with at least `--min-depth` reads and a called base (a mixed site left out is not
 counted); for FASTA the aligned bases that are not N or an ambiguity code; for HSD the
 range, plus any listed polymorphism outside it; for an array the probed positions with a
-call. A VCF lists variants and never says which positions were sequenced, so its coverage
-is empty (JSON `null`); its unlisted positions are still read as the reference when
-scoring. How much of the call itself was seen is `path_observed / path_sites` (for a VCF,
-counting the positions assumed to be the reference).
+call. A plain VCF lists variants and never says which positions were sequenced, so its
+coverage is empty (JSON `null`); its unlisted positions are still read as the reference when
+scoring. How much of the call itself was seen is `path_observed / path_sites` (for a plain
+VCF, counting the positions assumed to be the reference). Two inputs say which positions a VCF
+observes, and with either the coverage is measured and a position not observed is unobserved,
+not the reference: a gVCF's reference blocks, and a BED given with `--callable-bed` (see
+[VCF coverage: gVCF and callable regions](#vcf-coverage-gvcf-and-callable-regions)).
 
 `score` is in [0, 1] and is **not a probability**. For a call at a best-scoring haplogroup it
 is the weighted Kulczynski similarity between the sample and the haplogroup. For a call backed
@@ -963,7 +1007,7 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `reference` | `rcrs` for the bundled rCRS, else the `--reference` path as given. |
 | `reference_sequence` | The name of the rCRS sequence in the reference FASTA (`rCRS` in the bundled one; `chrM` in GRCh38). |
 | `reference_md5` | md5 of the rCRS every input was read against, upper case as a SAM `@SQ M5`: always the bundled rCRS's, `c68f52674c9fb33aef52dcf399755519`. The reference file is not hashed. |
-| `options` | The options that can change a call, with the values used (defaults filled in): `format`, `method`, `damage_filter`, `library_type`, `min_depth`, `min_major_fraction`, `include_filtered`, as `name=value` pairs separated by `;`. |
+| `options` | The options that can change a call, with the values used (defaults filled in): `format`, `method`, `damage_filter`, `library_type`, `min_depth`, `min_major_fraction`, `include_filtered`, as `name=value` pairs separated by `;`; `root` and `callable_bed` (the paths as given) follow when `--root` or `--callable-bed` is given. |
 
 ### JSON
 
@@ -1074,7 +1118,7 @@ A blank line follows each row. Some lines appear only on some rows:
   `best_haplogroups`.
 - `Back-off stopped at: <root> (not confirmed)`, or `(confirmed, but the sample is too far
   from it)` with `ROOT_TOO_DISTANT`: only when the JSON has `backed_off_to`.
-- `Coverage: not measured for VCF input` for a VCF.
+- `Coverage: not measured for VCF input` for a plain VCF without `--callable-bed`.
 - `Damage filter: <n> damage-type read bases ignored`: only when `--damage-filter` ran.
 - `Warnings:`: only when the row has a warning.
 - A failed row has `Input:`, `Sample:` (when known), `Tree:`, `Status: error` and `Error:`,
@@ -1093,7 +1137,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `AMBIGUOUS_BASE` | Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence were left out of classification. |
 | `HOTSPOT_VARIANT` | Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) were left out of classification. |
 | `NO_DATA` | No mtDNA position observed - no haplogroup called. |
-| `NO_CALLED_RECORDS` | The VCF has no called mtDNA record - no haplogroup called. A sample identical to rCRS produces the same file; supply an all-sites VCF or gVCF to call it. |
+| `NO_CALLED_RECORDS` | The VCF has no called mtDNA record (with --callable-bed, none in the BED) - no haplogroup called. A sample identical to rCRS produces the same file; supply an all-sites VCF or gVCF to call it (a callable-regions BED does not: it says where calls can be trusted, not that the sample was sequenced). |
 | `NO_MATCH` | No haplogroup in the tree matched the observed positions - no haplogroup called. |
 | `OUT_OF_RANGE_RECORDS` | VCF records outside rCRS positions 1-16569 were skipped. |
 | `REVERSE_COMPLEMENTED` | The FASTA record is the reverse complement of the genome; it was read turned. |

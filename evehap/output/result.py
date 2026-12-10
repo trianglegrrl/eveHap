@@ -46,8 +46,10 @@ QC_WARNINGS = {
     ),
     "NO_DATA": "No mtDNA position observed - no haplogroup called",
     "NO_CALLED_RECORDS": (
-        "The VCF has no called mtDNA record - no haplogroup called. A sample identical to "
-        "rCRS produces the same file; supply an all-sites VCF or gVCF to call it"
+        "The VCF has no called mtDNA record (with --callable-bed, none in the BED) - no "
+        "haplogroup called. A sample identical to rCRS produces the same file; supply an "
+        "all-sites VCF or gVCF to call it (a callable-regions BED does not: it says where "
+        "calls can be trusted, not that the sample was sequenced)"
     ),
     "NO_MATCH": "No haplogroup in the tree matched the observed positions - no haplogroup called",
     "OUT_OF_RANGE_RECORDS": "VCF records outside rCRS positions 1-16569 were skipped",

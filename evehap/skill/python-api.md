@@ -42,10 +42,16 @@ reached only from Python:
   either read end, whatever the base, and the indels there; `--damage-filter` drops only the
   bases damage could have changed, and a site's minority bases that are a damage-type
   change from its majority.
-- `VCFAdapter(reference_path, sample_id=None, mt_contig="MT", include_filtered=False)`.
+- `VCFAdapter(reference_path, sample_id=None, mt_contig="MT", include_filtered=False,
+  callable_bed=None, callable_positions=None)`.
   `reference_path` must exist. `mt_contig` is the contig tried first; the other mtDNA
   names (`chrM`, `chrMT`, ...) follow. `sample_id` and `include_filtered` are `--sample-id`
-  and `--include-filtered`.
+  and `--include-filtered`. `callable_bed` is `--callable-bed`, a BED path; a bad BED raises
+  `InputError` here. `callable_positions`, a frozenset of 1-based positions (as
+  `evehap.adapters.vcf_coverage.read_callable_bed` returns), is used in place of the path,
+  so one BED is read once for many files; giving both, an empty set, or a position that is
+  not an integer or is outside 1-16569 raises `InputError`. A gVCF's reference blocks are
+  read without either.
 - `FASTAAdapter(reference_path, sequence_index=0, force_alignment=False, sample_id=None)`.
   Sequences are aligned to the first sequence of `reference_path`, as given: the command
   line passes the bundled rCRS. `sequence_index` is the sequence `extract_profile` reads.
@@ -201,8 +207,9 @@ reference, as for a VCF), `observations` (position to `AlleleObservation`),
 - `is_derived(position, derived_allele)`: whether the position carries that allele; None
   if not observed.
 - `coverage_fraction()`: share of the 16,569 positions covered.
+- `covered_count()`: how many positions `coverage_fraction()` counts.
 - `reported_coverage()`: `coverage_fraction()`, or None when coverage is not measured
-  (every VCF).
+  (a plain VCF without `callable_bed`).
 - `has_data()`: whether any position is observed or assumed to be the reference.
 - `mean_depth()`: mean read depth over covered positions, None without depth.
 - `get_variants()`: `(position, ref, alt)` for each difference from the reference.

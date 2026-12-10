@@ -7,7 +7,7 @@ and ``get_adapter``.
 
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Sequence
+from typing import Any, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Sequence
 
 import click
 
@@ -18,6 +18,7 @@ from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.adapters.samples import describe_error
 from evehap.adapters.vcf import VCFAdapter
+from evehap.adapters.vcf_coverage import read_callable_bed
 from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import CANNOT_TELL, fit_library
@@ -65,11 +66,38 @@ def refuse_sample_id(
             )
 
 
+def check_callable_bed(
+    callable_bed: Optional[str], input_files: Sequence[str], input_format: str
+) -> Optional[FrozenSet[int]]:
+    """The positions of --callable-bed (None when not given), read once for the run;
+    refused if it cannot be read as one, or any input is not a VCF, which alone it
+    applies to (TASKS.md H1).
+
+    Raises:
+        click.BadParameter: If the BED cannot be read or holds no mtDNA interval
+        click.UsageError: Naming the first input that is not a VCF and its format
+    """
+    if callable_bed is None:
+        return None
+    for input_file in input_files:
+        fmt = input_format if input_format != "auto" else detect_format(input_file)
+        if fmt != "vcf":
+            raise click.UsageError(
+                "--callable-bed states which positions a VCF's calls cover; "
+                f"{as_typed_line(input_file)} is {fmt}"
+            )
+    try:
+        return read_callable_bed(callable_bed)
+    except (OSError, InputError) as e:
+        raise click.BadParameter(as_typed_line(str(e)), param_hint="--callable-bed") from e
+
+
 def get_adapter(
     format_name: str,
     sample_id: Optional[str] = None,
     include_filtered: bool = False,
     bam_options: Optional[Dict[str, Any]] = None,
+    callable_positions: Optional[FrozenSet[int]] = None,
 ):
     """Get the appropriate adapter for a format. Every input is read against the bundled
     rCRS, and a CRAM is decoded with it under the CRAM's own contig name: ``--reference``
@@ -82,6 +110,8 @@ def get_adapter(
         include_filtered: VCF only: read records whose FILTER is not PASS
         bam_options: BAM only: BAMAdapter keyword arguments (min_depth,
             min_major_fraction)
+        callable_positions: VCF only: the positions the calls cover (a callable-regions
+            BED, ``read_callable_bed``)
 
     Returns:
         InputAdapter instance
@@ -93,6 +123,7 @@ def get_adapter(
             reference_path=str(BUNDLED_REFERENCE),
             sample_id=sample_id,
             include_filtered=include_filtered,
+            callable_positions=callable_positions,
         )
     elif format_name == "fasta":
         return FASTAAdapter(reference_path=str(BUNDLED_REFERENCE), sample_id=sample_id)
