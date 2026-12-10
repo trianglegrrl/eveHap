@@ -24,16 +24,18 @@ import pysam
 import pytest
 
 from evehap.adapters.bam import BAMAdapter
-from evehap.adapters.bam_indels import (
-    JOINED_REGION_WIDTH,
-    MAX_REGION_WIDTH,
-    IndelCounts,
-    ReadFilters,
+from evehap.adapters.bam_indel_regions import (
     _is_spanned,
     _merged,
     _spanning,
     _support_depths,
     _widened,
+)
+from evehap.adapters.bam_indels import (
+    JOINED_REGION_WIDTH,
+    MAX_REGION_WIDTH,
+    IndelCounts,
+    ReadFilters,
     count_indel_regions,
     indel_regions,
 )
@@ -308,7 +310,7 @@ def test_the_core_of_a_region_several_indels_are_widened_to_is_all_of_theirs(
         cores.update((region, core(region)) for region in regions)
         return _merged(regions, spanned, core, spans)
 
-    monkeypatch.setattr("evehap.adapters.bam_indels._merged", merged)
+    monkeypatch.setattr("evehap.adapters.bam_indel_regions._merged", merged)
     with pysam.AlignmentFile(_manual(tmp_path / "s.bam", reads)) as bam:
         found = indel_regions(bam, "chrM", 16569, ReadFilters(lambda _: True, 0))
     assert found[4] == [("-", 993, "TA"), ("-", 992, "T")]
