@@ -16,8 +16,9 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `INPUT_FILES` | path, one or more | required | Input files; each must exist. Formats may be mixed. A file that cannot be read gets one row with status `error`; the others still run. |
 | `--tree-type` | choice: `rcrs`, `rsrs`, `mitoleaf` | `rcrs` | Which tree. `rcrs`: the bundled rCRS-rooted PhyloTree 17 Forensic Update (Haplogrep 3's default). `rsrs`: the bundled RSRS-rooted PhyloTree 17. `mitoleaf`: the mitoLeaf JSON tree, which is not bundled and needs `--tree` (fetch it with [download](download.md)); scored without weights. A `.json` `--tree` without `--tree-type` is read as `mitoleaf`. |
 | `--format` | choice: `auto`, `bam`, `vcf`, `fasta`, `hsd`, `microarray` | `auto` | Input format for every input. `auto` goes by extension, and reads a `.txt`, `.csv` or unknown file to tell. A FASTA may be compressed with gzip or bgzip. `bam` covers CRAM. |
-| `--output`, `-o` | path | stdout | Write the rows to this file. Its directory must exist and be writable; an existing file is replaced (stderr says so, unless `-q`). |
+| `--output`, `-o` | path | stdout | Write the rows to this file. Its directory must exist and be writable; an existing file is replaced (stderr says so, unless `-q`). An input, or `-` (leave `-o` out for stdout), is refused, exit 2. |
 | `--output-format` | choice: `tsv`, `json`, `text` | `tsv` | `tsv`: a header and one row per sample. `json`: a list of objects, with the mutation lists and alternatives. `text`: a block per sample for reading. |
+| `--json-output` | path | none | Also write the rows as JSON to this file, from the same run, beside the `--output-format` output (a file or stdout). Each file is byte for byte what a run of its format alone writes, and each sample is classified once. Its directory must exist; the `-o` file or an input is refused, exit 2. Interrupted, both get the rows finished. |
 | `--tree` | text (path) | the bundled tree of `--tree-type` | A tree file to use instead: PhyloTree XML (scored with the `--tree-type`'s weights) or mitoLeaf JSON (unweighted). Missing: exit 3. |
 | `--root` | choice: `rcrs`, `rsrs` | inferred from the tree | With a PhyloTree XML `--tree`: the root its polys are written against. Without it the root is inferred, and a tree that does not show it (fewer than 10 substitutions that fit only one root, or more than 20% as many for the other) is refused with exit 3: pass `--root`. A stated root the tree's substitutions clearly contradict is refused too. Usage error (exit 2) without `--tree` or with a mitoLeaf tree. Recorded in the row's provenance options as `root=...`. |
 | `--reference` | text (path) | the bundled rCRS | Deprecated, to be removed in 2.0; leave it out (a run that gives it warns, under `-q` too). A FASTA holding the rCRS: alone, among other sequences (a whole-genome FASTA's `chrM` or `MT`) or elongated as CircularMapper writes it (rCRS plus its first N bases); `rcrs` names the bundled one. No rCRS, or two unnamed copies: exit 2. Missing or unreadable (plain gzip: use bgzip): exit 3. Changes no call: every input is read, and a CRAM decoded, with the bundled rCRS. Usually left out. |
@@ -26,7 +27,7 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `--method` | text | `auto` | Scoring method: `kulczynski`, or `auto`, which is the same. `traversal` was removed in 1.0.0 and is refused. |
 | `--min-depth` | integer, at least 1 | 1 (BAM/CRAM only) | Reads needed to call a position. Refused for formats without reads. |
 | `--min-major-fraction` | number, above 0.5 up to 1.0 | 0.9 (BAM/CRAM only) | Share of reads the commonest base needs for a call. Below 1.0, one read disagreeing with all others is also tolerated from 4 reads up. A site not called is not scored; it is `HETEROPLASMY` when at least 10 reads deep with 3 minor-allele reads, else counted in `unresolved_mixed_sites`. Refused for formats without reads. |
-| `--top-n` | integer, at least 1 | 4 | JSON output only: how many alternatives a row lists (`alternative_haplogroups`), the best-scoring nodes other than the call, best first. Refused, exit 2, with TSV or text output. |
+| `--top-n` | integer, at least 1 | 4 | JSON output only: how many alternatives a row lists (`alternative_haplogroups`), the best-scoring nodes other than the call, best first. Needs `--output-format json` or `--json-output`; refused, exit 2, without either. |
 | `--sample-id` | text | every sample | Classify only this sample of a multi-sample VCF, HSD or FASTA. Refused for BAM/CRAM and microarray input. |
 | `--include-filtered` | flag | off | VCF: also read records whose FILTER is not PASS. |
 | `--quiet`, `-q` | flag | off | No progress lines on stderr (which tree and reference are used). Warnings and errors still print. |
@@ -49,7 +50,7 @@ A SAM file is refused with how to convert it to an indexed BAM.
 ## Inputs and outputs
 
 Reads the inputs, the tree and its weights, and the reference. Writes the rows to stdout
-or `--output`; progress, warnings and errors go to stderr, so stdout stays parseable.
+or `--output`, and also as JSON to `--json-output` when given; progress, warnings and errors go to stderr, so stdout stays parseable.
 
 TSV columns, in order: `input`, `sample_id`, `haplogroup`, `score`, `quality`, `coverage`,
 `depth`, `method`, `tree`, `warnings` (`;`-separated codes), `status`, `error`,
@@ -94,6 +95,11 @@ evehap classify ERR1341839.chrM.bam --tree-type rsrs --damage-filter -o ancient.
 ```bash
 # runs
 evehap classify samples.vcf.gz samples.hsd genome_23andme.txt -q -o calls.tsv
+```
+
+```bash
+# runs
+evehap classify samples.vcf.gz samples.hsd -q -o calls.tsv --json-output calls.json
 ```
 
 ```bash
@@ -178,7 +184,8 @@ evehap classify *.bam --output-format json -o results.json
   `DAMAGE_SUSPECTED`.
 - The read-only options (`--damage-filter`, `--library-type`, `--min-depth`,
   `--min-major-fraction`) are refused, exit 2, when any input is not BAM/CRAM.
-- `--top-n` needs `--output-format json`; TSV and text output list no alternatives.
+- `--top-n` needs `--output-format json` or `--json-output`; TSV and text output list no
+  alternatives.
 - In an HSD file a sample id must not start with `#`: the line is a comment.
 - A VCF's coverage is always empty, an all-sites VCF's included (the text output says
   `not measured for VCF input`); positions without a record are read as the reference.

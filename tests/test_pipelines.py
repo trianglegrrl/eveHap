@@ -48,16 +48,27 @@ def test_the_conda_environment_and_the_nextflow_config_pin_this_release() -> Non
     assert re.search(rf"^\s*evehap_version\s*=\s*'{re.escape(evehap.__version__)}'", config, re.M)
 
 
-@needs_pipelines
-def test_nextflow_classifies_once_unless_json_is_asked_for() -> None:
+def _nextflow_classify_process() -> str:
     script = (NEXTFLOW / "main.nf").read_text()
-    process = script[
-        script.index("process EVEHAP_CLASSIFY") : script.index("process EVEHAP_DAMAGE")
-    ]
-    assert "params.json ?" in process
-    # the TSV run is unconditional, the JSON run is inside the conditional
-    assert process.index("--output-format tsv") > process.index("def json_cmd")
-    assert process.count("--output-format json") == 1
+    return script[script.index("process EVEHAP_CLASSIFY") : script.index("process EVEHAP_DAMAGE")]
+
+
+@needs_pipelines
+def test_nextflow_classifies_each_sample_once() -> None:
+    assert _nextflow_classify_process().count("evehap classify") == 1
+
+
+@needs_pipelines
+def test_nextflow_asks_that_run_for_json_only_with_the_json_parameter() -> None:
+    process = _nextflow_classify_process()
+    assert 'def json_opt = params.json ? "--json-output ${json_out}" : ""' in process
+
+
+@needs_pipelines
+def test_nextflow_puts_the_json_option_in_its_one_classify_command() -> None:
+    process = _nextflow_classify_process()
+    command = process[process.index("evehap classify") : process.index("-- ${input_arg}")]
+    assert "${json_opt}" in command
 
 
 @needs_pipelines
@@ -76,17 +87,42 @@ def test_nextflow_docker_profiles_take_the_image_from_a_parameter() -> None:
     assert "conda.enabled = true" in config
 
 
+def _classify_jobs(dry_run_stdout: str) -> int:
+    """How many classify jobs a dry run plans: one ``rule classify:`` line each."""
+    return len(re.findall(r"^rule classify:$", dry_run_stdout, re.M))
+
+
 @needs_snakemake
-def test_snakemake_runs_once_per_sample_and_json_is_opt_in(tmp_path: Path) -> None:
+@pytest.mark.parametrize("json_flag", ["false", "true"])
+def test_snakemake_classifies_each_sample_once(tmp_path: Path, json_flag: str) -> None:
+    samples = _samples(tmp_path, "a.chrM.bam", "b.bam")
+    config = ["--config", f"input_dir={samples}", f"outdir={tmp_path / 'out'}", f"json={json_flag}"]
+    dry = _snakemake("--dry-run", "--cores", "1", *config)
+    assert (dry.returncode, _classify_jobs(dry.stdout)) == (0, 2), dry.stdout + dry.stderr
+
+
+@needs_snakemake
+def test_snakemake_json_is_the_rows_a_json_run_writes(tmp_path: Path) -> None:
+    samples = _samples(tmp_path, "a.chrM.bam")
+    out = tmp_path / "out"
+    run = _snakemake(
+        "--cores", "1", "--config", f"input_dir={samples}", f"outdir={out}", "json=true"
+    )
+    assert run.returncode == 0, run.stderr
+    alone = subprocess.run(
+        ["evehap", "classify", "-q", "--output-format", "json", "--", str(samples / "a.chrM.bam")],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert (out / "a.haplogroup.json").read_text() == alone.stdout
+
+
+@needs_snakemake
+def test_snakemake_writes_no_json_unless_asked(tmp_path: Path) -> None:
     samples = _samples(tmp_path, "a.chrM.bam", "b.bam")
     out = tmp_path / "out"
     config = ["--config", f"input_dir={samples}", f"outdir={out}"]
-    dry = _snakemake("--dry-run", "--cores", "1", *config)
-    assert dry.returncode == 0, dry.stderr
-    assert "classify_json" not in dry.stdout
-    dry_json = _snakemake("--dry-run", "--cores", "1", *config, "json=true")
-    assert dry_json.returncode == 0, dry_json.stderr
-    assert "classify_json" in dry_json.stdout
     run = _snakemake("--cores", "2", *config)
     assert run.returncode == 0, run.stderr
     rows = (out / "all_haplogroups.tsv").read_text().splitlines()

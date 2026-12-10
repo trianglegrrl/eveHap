@@ -61,6 +61,9 @@ evehap classify samples.vcf.gz --sample-id HG00096
 # Several files, written to one TSV file
 evehap classify *.bam -o results.tsv
 
+# The same, and the rows as JSON too, from one run
+evehap classify *.bam -o results.tsv --json-output results.json
+
 # Ancient DNA, ignoring likely damaged bases at read ends
 evehap classify ancient.bam --tree-type rsrs --damage-filter
 
@@ -94,6 +97,8 @@ Options:
   -o, --output FILE               Output file; its directory must exist  [default: standard output]
   --output-format [json|tsv|text]
                                   Output format  [default: tsv]
+  --json-output FILE              Also write the rows as JSON to this file, from the same run,
+                                  beside the --output-format output; its directory must exist
   --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
                                   mitoLeaf JSON
   --reference TEXT                Deprecated, to be removed in 2.0: it changes nothing, as every
@@ -138,9 +143,15 @@ Options:
   --help                          Show this message and exit.
 ```
 
+`--json-output FILE` also writes the rows as JSON, from the same run: `-o results.tsv
+--json-output results.json` gives the two files that a TSV run and a JSON run give, byte for byte,
+classifying each sample once. The main output keeps its `--output-format` and may be stdout.
+Neither `-o` nor `--json-output` may name an input, nor the two one file (exit 2); `-` is refused
+too, as it would be a file named `-` (leave `-o` out for standard output).
+
 `--top-n` sets how many alternatives a JSON row lists (`alternative_haplogroups`): the
 best-scoring nodes other than the call, best first. TSV and text output list none, so `--top-n`
-with them exits 2.
+without `--output-format json` or `--json-output` exits 2.
 
 `--tree-type` chooses the tree: `rcrs` (the default) and `rsrs` are bundled, and `mitoleaf`
 reads the downloaded mitoLeaf tree given with `--tree`. A `.json` `--tree` is read as mitoLeaf when

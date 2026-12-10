@@ -23,7 +23,7 @@ params.reference = null                      // Deprecated (removed in 2.0): cha
 params.method = 'auto'                       // Classification method
 params.damage_filter = false                 // Ancient DNA damage filtering; BAM and CRAM inputs only
 params.sample_id = null                      // One sample of a multi-sample VCF, HSD or FASTA
-params.json = false                          // Also write a JSON result per sample (a second run of evehap)
+params.json = false                          // Also write a JSON result per sample (from the same run)
 params.evehap_version = null                 // The evehap release the conda profile installs (nextflow.config)
 params.container = null                      // The evehap image, for -profile docker or singularity
 
@@ -149,20 +149,8 @@ process EVEHAP_CLASSIFY {
     def tsv_out = shellQuote("${sample_id}.haplogroup.tsv")
     def json_out = shellQuote("${sample_id}.haplogroup.json")
 
-    // The JSON result is a second run of evehap, so it is asked for (--json)
-    def json_cmd = params.json ? """
-    evehap classify \\
-        ${tree_type_opt} \\
-        ${tree_opt} \\
-        ${ref_opt} \\
-        ${method_opt} \\
-        ${damage_opt} \\
-        ${sample_opt} \\
-        --output-format json \\
-        -o ${json_out} \\
-        -q \\
-        -- ${input_arg}
-    """ : ""
+    // The JSON result comes from the same run (--json-output), only when asked for (--json)
+    def json_opt = params.json ? "--json-output ${json_out}" : ""
 
     """
     evehap classify \\
@@ -174,9 +162,9 @@ process EVEHAP_CLASSIFY {
         ${sample_opt} \\
         --output-format tsv \\
         -o ${tsv_out} \\
+        ${json_opt} \\
         -q \\
         -- ${input_arg}
-    ${json_cmd}
     """
 }
 

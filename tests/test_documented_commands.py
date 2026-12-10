@@ -54,6 +54,7 @@ def _substitute(args: list[str], tmp: Path) -> list[str]:
     named = {"sample.bam": str(BAMS[0]), "ancient.bam": str(BAMS[0]), "samples.vcf.gz": str(vcf)}
     named["population.vcf.gz"] = str(vcf)
     named["results.tsv"] = str(tmp / "results.tsv")
+    named["results.json"] = str(tmp / "results.json")
     out: list[str] = []
     for arg in args:
         out += [str(b) for b in BAMS] if arg == "*.bam" else [named.get(arg, arg)]
