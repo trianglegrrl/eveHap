@@ -70,6 +70,37 @@ def _write_target(value: str) -> Path:
     return path
 
 
+def same_file(first: str, second: str) -> bool:
+    """Whether writing ``first`` would write ``second``: one file reached by a symlink, a
+    hard link, or a name in another case where the file system folds case (macOS by
+    default). Files that exist are compared by device and inode; a name not yet created is
+    compared by its resolved directory and its name, case-folded only where that
+    directory's file system folds case (tested, not assumed). Both directories exist, as
+    ``check_output_path`` saw to."""
+    if os.path.exists(first) and os.path.exists(second):
+        return os.path.samefile(first, second)
+    one, other = _write_target(first), _write_target(second)
+    if one == other:
+        return True
+    if not (one.parent.is_dir() and other.parent.is_dir()):
+        return False
+    if not os.path.samefile(one.parent, other.parent):
+        return False
+    return one.name.casefold() == other.name.casefold() and _folds_case(one.parent)
+
+
+def _folds_case(directory: Path) -> bool:
+    """Whether ``directory``'s file system finds a file under its name in another case: a
+    temporary file is made there and looked for under the name with its case swapped."""
+    descriptor, probe = tempfile.mkstemp(dir=directory, prefix=".evehap-case-probe-")
+    os.close(descriptor)
+    try:
+        swapped = Path(probe).with_name(Path(probe).name.swapcase())
+        return swapped.exists()
+    finally:
+        Path(probe).unlink(missing_ok=True)
+
+
 def write_output(path: str, text: str) -> bool:
     """Write ``text`` to ``path``, ending with exactly one newline, as stdout does
     (a TSV or JSON file had none, so ``wc -l`` undercounted it).

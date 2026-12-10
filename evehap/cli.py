@@ -58,7 +58,7 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
 )
 from evehap.notice import bundled_sources
 from evehap.output import damage_report
-from evehap.output.output_path import check_output_path, write_output
+from evehap.output.output_path import check_output_path, same_file, write_output
 from evehap.output.provenance import Provenance, reference_name, run_provenance
 from evehap.output.result import (
     STATUS_ERROR,
@@ -447,21 +447,21 @@ def classify(
 def _check_json_output(
     json_output: Optional[str], output: Optional[str], input_files: tuple
 ) -> None:
-    """Refuse a --json-output file that is the -o file or one of the inputs, wherever
-    symlinks lead (TASKS.md H7): the second write would replace the first, or an input.
+    """Refuse a --json-output file that is the -o file or one of the inputs, by a symlink,
+    a hard link or a name in another case too (TASKS.md H7): the second write would replace
+    the first, or an input.
 
     Raises:
         click.UsageError: If it is either
     """
     if json_output is None:
         return
-    target = Path(json_output).resolve()
-    if output is not None and Path(output).resolve() == target:
+    if output is not None and same_file(output, json_output):
         raise click.UsageError(
             f"--json-output and --output are the same file, {as_typed_line(json_output)}: "
             "give each its own"
         )
-    if any(Path(name).resolve() == target for name in input_files):
+    if any(same_file(name, json_output) for name in input_files):
         raise click.UsageError(
             f"--json-output {as_typed_line(json_output)} is an input; writing it would "
             "replace the input. Give another file"

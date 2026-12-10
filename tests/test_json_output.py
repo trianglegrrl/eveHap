@@ -16,6 +16,7 @@ from click.testing import CliRunner, Result
 from evehap.cli import main
 from evehap.core.classifier import Classifier
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED
+from evehap.output import output_path
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_fasta, write_hsd, write_indexed_vcf
 
@@ -142,6 +143,58 @@ def test_a_json_file_that_is_an_input_is_refused_and_the_input_kept(tmp_path: Pa
     assert (result.exit_code, hsd.read_bytes()) == (2, before)
 
 
+def _folds_case(directory: Path) -> bool:
+    """Whether the file system of ``directory`` finds a file under its name in another case."""
+    probe = directory / "case-probe"
+    probe.write_text("")
+    try:
+        return (directory / "CASE-PROBE").exists()
+    finally:
+        probe.unlink()
+
+
+@pytest.fixture
+def folding_tmp(tmp_path: Path) -> Path:
+    if not _folds_case(tmp_path):
+        pytest.skip("this file system tells names apart by case")
+    return tmp_path
+
+
+def test_an_input_named_in_another_case_is_refused_and_kept(folding_tmp: Path) -> None:
+    hsd = write_hsd(folding_tmp / "in.hsd", [("h1", haplotype("rcrs", "L3"))])
+    before = hsd.read_bytes()
+    result = _invoke(str(hsd), "--json-output", str(folding_tmp / "IN.HSD"))
+    assert (result.exit_code, hsd.read_bytes()) == (2, before)
+
+
+def test_two_new_outputs_named_in_other_cases_are_refused(folding_tmp: Path) -> None:
+    args = ["-o", str(folding_tmp / "Out.tsv"), "--json-output", str(folding_tmp / "out.tsv")]
+    assert _invoke(*map(str, _hsd(folding_tmp)), *args).exit_code == 2
+
+
+def test_two_new_outputs_differing_in_case_are_written_where_case_counts(tmp_path: Path) -> None:
+    if _folds_case(tmp_path):
+        pytest.skip("this file system folds case")
+    args = ["-o", str(tmp_path / "Out.tsv"), "--json-output", str(tmp_path / "out.tsv")]
+    assert _invoke(*map(str, _hsd(tmp_path)), *args).exit_code == 0
+
+
+def test_a_hard_link_to_an_input_is_refused_and_the_input_kept(tmp_path: Path) -> None:
+    (hsd,) = _hsd(tmp_path)
+    before = hsd.read_bytes()
+    (tmp_path / "link.json").hardlink_to(hsd)
+    result = _invoke(str(hsd), "--json-output", str(tmp_path / "link.json"))
+    assert (result.exit_code, hsd.read_bytes()) == (2, before)
+
+
+def test_a_hard_link_to_the_o_file_is_refused(tmp_path: Path) -> None:
+    out = tmp_path / "out.tsv"
+    out.write_text("old\n")
+    (tmp_path / "link.json").hardlink_to(out)
+    args = ["-o", str(out), "--json-output", str(tmp_path / "link.json")]
+    assert _invoke(*map(str, _hsd(tmp_path)), *args).exit_code == 2
+
+
 def test_a_json_file_in_a_missing_directory_is_refused(tmp_path: Path) -> None:
     result = _invoke(*map(str, _hsd(tmp_path)), "--json-output", str(tmp_path / "no" / "b.json"))
     assert result.exit_code == 2
@@ -194,3 +247,11 @@ def test_an_interrupted_run_writes_the_finished_rows_to_both(
     json_ids = [r["sample_id"] for r in json.loads((tmp_path / "b.json").read_text())]
     tsv_ids = [line.split("\t")[1] for line in (tmp_path / "b.tsv").read_text().splitlines()[1:]]
     assert (result.exit_code, tsv_ids, json_ids) == (EXIT_INTERRUPTED, ["s0", "s1"], ["s0", "s1"])
+
+
+@pytest.mark.parametrize("folds", [True, False])
+def test_new_names_in_two_cases_are_one_file_only_where_case_folds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folds: bool
+) -> None:
+    monkeypatch.setattr(output_path, "_folds_case", lambda directory: folds)
+    assert output_path.same_file(str(tmp_path / "Out.tsv"), str(tmp_path / "out.tsv")) is folds
