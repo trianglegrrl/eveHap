@@ -8,6 +8,8 @@ positions observed, and a position in neither is unobserved, not the reference.
 
 from __future__ import annotations
 
+import os
+import threading
 from pathlib import Path
 
 import pysam
@@ -454,3 +456,28 @@ def test_a_depth_of_0_declared_number_dot_observes_nothing(
     tmp_path: Path, info: str, fmt: str, value: str
 ) -> None:
     assert _seen(_number_dot(tmp_path, info, fmt, value), 8500) is None
+
+
+# ---------------------------------------------------------------- pipes
+
+
+@pytest.mark.parametrize("method", ["extract_profile", "extract_profiles"])
+def test_a_pipe_is_refused_not_waited_on(tmp_path: Path, method: str) -> None:
+    """A gVCF is read again from its file when a block follows a record, which a pipe
+    cannot do: a pipe is refused at once (the read would wait for a writer forever)."""
+    fifo = tmp_path / "s.g.vcf"
+    os.mkfifo(fifo)
+    outcome: list = []
+
+    def read() -> None:
+        adapter = VCFAdapter(str(REFERENCE))
+        try:
+            result = getattr(adapter, method)(str(fifo))
+            outcome.append(list(result) if method == "extract_profiles" else result)
+        except InputError as e:
+            outcome.append(e)
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    reader.join(timeout=10)
+    assert any(isinstance(o, InputError) and "not a regular file" in str(o) for o in outcome)

@@ -291,9 +291,18 @@ class VCFAdapter(InputAdapter):
         return reads
 
     def _check_paths(self, file_path: str) -> None:
-        """Raise FileNotFoundError if the VCF or the reference does not exist."""
-        if not Path(file_path).exists():
+        """Raise FileNotFoundError if the VCF or the reference does not exist, and
+        InputError if the VCF is a directory or not a regular file (a pipe, socket or
+        device), as ``evehap.inputs.not_a_file`` says for the command line."""
+        path = Path(file_path)
+        if not path.exists():
             raise FileNotFoundError(f"VCF file not found: {file_path}")
+        if path.is_dir():
+            raise InputError(f"{file_path}: is a directory, not an input file")
+        if not path.is_file():
+            # A gVCF's records before its first block are read again from the file
+            # (``_note_earlier``), which a pipe cannot give: the read would wait forever
+            raise InputError(f"{file_path}: not a regular file (a pipe, socket or device)")
         if not Path(self.reference_path).exists():
             raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
 
