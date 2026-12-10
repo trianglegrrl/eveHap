@@ -1766,7 +1766,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I2** Delete dead and stubbed code _(AI, PD; reviewer-verified with `vulture`)_  
+- [x] **I2** Delete dead and stubbed code _(AI, PD; reviewer-verified with `vulture`)_  
   `core/reference.py` (179 lines, no callers), `score_with_pruning` (116), `output/report.py`,
   `FASTQAdapter` (raises `NotImplementedError`, exported), `RCRS_REFERENCE`, `Mutation.weight`,
   `QC_WARNINGS` codes never raised, "Stub module" docstrings.
