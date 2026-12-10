@@ -271,9 +271,8 @@ sequence (a string) and the weights path, as the command line does. `top_n` is h
 
 ### `HaplogroupResult`
 
-A frozen dataclass; build a changed copy with `dataclasses.replace`. Its list fields are
-still filled in place. One row of `evehap classify`. The fields are those of the TSV and
-JSON output (see [classify](commands/classify.md)), under these names:
+A frozen dataclass; build a changed copy with `dataclasses.replace`. One row of
+`evehap classify`. The fields are those of the TSV and JSON output (see [classify](commands/classify.md)), under these names:
 
 - `sample_id`, `input`, `tree`: which sample, file and tree.
 - `haplogroup`: the call, `NA` for none.
