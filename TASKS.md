@@ -1498,8 +1498,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   read site stands for it only at 10+ reads with no read of another base (else unobserved). With 3+ such
   sites it is classified by the same classifier (`minor_haplogroup`), and `minor_support`/`minor_conflict`
   count the minor bases that haplogroup carries or not; `minor_verdict` is `second_haplotype` when it
-  is off the call's path (not the call, an ancestor or a descendant; review, b-hetsum) and carries at
-  least 3 and 75% of them. With `--damage-filter`,
+  is neither the call nor an ancestor of it (review, b-hetsum) and carries at least 3 and 75% of them. With `--damage-filter`,
   `damage_removed_mixed_sites` counts sites the filter stopped being mixed. Five TSV columns appended after
   the provenance (39 columns). Always on: the second classification runs only with 3+ measured sites.
   Thresholds chosen on a relaxed run of the deep cells (11,200 samples, 24.1 min on 16 workers): no
@@ -1509,19 +1508,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   at recurrent tree sites (152, 16093) cannot make a verdict. At 3/3/75%: mix15 385 of 800 (sister exact
   347, common ancestor 38; 363 of the misses had under 3 measured sites), mix15df 64; 15% from a distant
   lineage (`tests/truth/simulation/minor_summary.py`, not in the grid) 771 of 800 (contaminant 511, its
-  own-side ancestor 256, other 4), with the filter 92. With the minor call required off the call's path
-  (coordinator's review): mix15 203 (all the sister; 140 sister calls below a call backed off to their
-  parent and 42 ancestors of the call no longer count), mix15df 22, distant 765, distant with the filter
-  92, unmixed 0 of 8,000 (the relaxed run's rows re-scored offline).
+  own-side ancestor 256, other 4), with the filter 92. With the minor call required to be neither the
+  call nor an ancestor of it (review; decided by the coordinator over excluding descendants too, which
+  gave mix15 203): mix15 343 (all the sister, 140 of them below a call backed off to the sisters'
+  parent; 42 ancestors of the call no longer count), mix15df 28, distant 770, distant with the filter 92,
+  unmixed 0 of 8,000 (the relaxed run's rows re-scored offline).
   Review fixes (b-hetsum): a VCF indel's padded allele is never a minor base; a VCF of bare genotypes is
   `not_measured`; a failed summary keeps the call (`minor_verdict` `error`, MinorSummaryWarning); hotspot
   positions are listed but not used; insertion keys and the sample's insertions stay out of the minor
   haplotype; VCF mixed sites have a depth; a tie lists no major or minor; golden rows from e14ec78 pin the
-  existing fields. The b71dfbd VM runs are superseded: the proof reruns on the final code. Allowing descendants of the call (ancestors only excluded) would give mix15
-  343 (all the sister), distant 770, unmixed 0. Still open: the base/branch row-by-row proof on
-  every existing field (started on popmix-fast, `~/evehap/b-hetsum/out-base` and `out-branch`, with
-  `h3eval.py full`; gcloud reauthentication failed mid-run), the added run time, and a real-data run
-  (AADR, 1kg-nygc, HGDP BAMs on the VM).
+  existing fields. The b71dfbd VM runs are superseded: the proof reruns on the final code.
+  Still open: the base/branch row-by-row proof on every existing field over the full simulation, the
+  added run time, a real-data run (AADR, 1kg-nygc, HGDP BAMs on the VM), and the deep-cell table rerun on
+  the final code (`python -m tests.truth.simulation.minor_summary`; the hotspot rule may move it).
 - [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.

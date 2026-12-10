@@ -155,13 +155,13 @@ _PATHS = {"H1": ("H1",), "H1a": ("H1", "H1a"), "L2a1": ("L2a1",)}
 
 
 def _tree(minor_call: str = "L2a1", classify: object = None) -> MinorTree:
-    def on_one_path(first: str, second: str) -> bool:
-        return first in _PATHS.get(second, ()) or second in _PATHS.get(first, ())
+    def call_or_ancestor(called: str, minor: str) -> bool:
+        return minor in _PATHS.get(called, ())
 
     return MinorTree(
         classify=classify or (lambda _: minor_call),  # type: ignore[arg-type]
         expected_of=lambda _: frozenset(),
-        on_one_path=on_one_path,
+        call_or_ancestor=call_or_ancestor,
         no_call="NA",
     )
 
@@ -181,9 +181,17 @@ def test_a_minor_call_off_the_path_is_a_second_haplotype() -> None:
     assert summary.verdict == SECOND_HAPLOTYPE
 
 
-def test_a_minor_call_below_the_samples_call_is_not_a_second_haplotype() -> None:
+def test_a_minor_call_below_the_samples_call_is_a_second_haplotype() -> None:
+    """A mixture of sisters: the sample's call backs off to their parent (H1, the mixed
+    sites left out of scoring) and the minor call is the sister below it (H1a)."""
     profile = AlleleProfile("s", READS_FORMAT)
     summary = summarize(profile, "H1", _four_minor_rcrs_bases(), _tree("H1a"))
+    assert summary.verdict == SECOND_HAPLOTYPE
+
+
+def test_the_samples_own_call_is_not_a_second_haplotype() -> None:
+    profile = AlleleProfile("s", READS_FORMAT)
+    summary = summarize(profile, "H1a", _four_minor_rcrs_bases(), _tree("H1a"))
     assert summary.verdict == NOT_SHOWN
 
 

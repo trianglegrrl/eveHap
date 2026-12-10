@@ -213,12 +213,13 @@ def minor_support(
     return carried, conflicting
 
 
-def verdict(off_path: bool, support: int, conflict: int) -> str:
-    """SECOND_HAPLOTYPE when the minor haplogroup is a call off the sample's call's own path
-    (``off_path``: neither it, an ancestor nor a descendant of it; a minor call on that path
-    is no evidence of a second person) and carries at least MIN_MINOR_SUPPORT of the minor
-    bases, and at least MIN_MINOR_SUPPORT_SHARE of them; else NOT_SHOWN."""
-    if not off_path or support < MIN_MINOR_SUPPORT:
+def verdict(apart_from_call: bool, support: int, conflict: int) -> str:
+    """SECOND_HAPLOTYPE when the minor haplogroup is neither the sample's call nor an
+    ancestor of it (``apart_from_call``; such a minor call is no evidence of a second person, but
+    one below the call is: sisters mixed make the call back off to their parent) and
+    carries at least MIN_MINOR_SUPPORT of the minor bases, and at least
+    MIN_MINOR_SUPPORT_SHARE of them; else NOT_SHOWN."""
+    if not apart_from_call or support < MIN_MINOR_SUPPORT:
         return NOT_SHOWN
     if support < MIN_MINOR_SUPPORT_SHARE * (support + conflict):
         return NOT_SHOWN
@@ -232,7 +233,8 @@ class MinorTree:
     Attributes:
         classify: The call of a profile
         expected_of: A haplogroup's expected states; None for one the tree does not hold
-        on_one_path: Whether two haplogroups are one, or one is an ancestor of the other
+        call_or_ancestor: Whether a haplogroup (second) is the call (first) or an ancestor
+            of it
         no_call: The name of no call
         hotspots: Positions of the tree's hotspot polys (``hotspots.hotspot_positions``):
             a minor base there is listed but not used, as recurrent as the poly itself
@@ -240,7 +242,7 @@ class MinorTree:
 
     classify: Callable[[AlleleProfile], str]
     expected_of: Callable[[str], Optional[FrozenSet[Tuple[int, str]]]]
-    on_one_path: Callable[[str, str], bool]
+    call_or_ancestor: Callable[[str, str], bool]
     no_call: str
     hotspots: FrozenSet[int] = frozenset()
 
@@ -261,5 +263,5 @@ def summarize(
         return MinorSummary(None, None, None, TOO_FEW_SITES)
     minor = tree.classify(minor_profile(profile, usable))
     support, conflict = minor_support(usable, tree.expected_of(minor) or ())
-    off_path = minor != tree.no_call and not tree.on_one_path(called, minor)
-    return MinorSummary(minor, support, conflict, verdict(off_path, support, conflict))
+    apart_from_call = minor != tree.no_call and not tree.call_or_ancestor(called, minor)
+    return MinorSummary(minor, support, conflict, verdict(apart_from_call, support, conflict))
