@@ -93,24 +93,23 @@ def read_callable_bed(path: str) -> FrozenSet[int]:
     """The rCRS positions (1-based) in a BED's intervals on the mtDNA contig.
 
     Intervals are 0-based and end-exclusive, on a contig named as the mtDNA (``chrM``,
-    ``MT``, ``NC_012920.1``...); intervals on other contigs are skipped, so a genome-wide
-    BED can be given. Comment, ``track`` and ``browser`` lines and blank lines are
-    skipped; a gzipped BED is read.
+    ``MT``, ``NC_012920.1``...), fields separated by tabs or spaces. A line on any other
+    contig is skipped unread, so a genome-wide BED can be given, and so is a header line
+    (``chrom start end``); comment, ``track``, ``browser`` and blank lines are skipped, and
+    an empty interval (start equal to end). A gzipped BED is read.
 
     Raises:
-        InputError: If a line is not an interval, an interval reaches past 16569, or no
-            interval is on the mtDNA
+        InputError: If an mtDNA line is not an interval, has a negative start, wraps the
+            origin or reaches past 16569, or no interval is on the mtDNA
         OSError: If the file cannot be read
     """
     positions: set = set()
     found = False
     for number, line in enumerate(text_lines(path), start=1):
-        fields = line.rstrip("\r\n").split("\t")
-        if not line.strip() or fields[0].startswith(_BED_HEADERS):
+        fields = line.split()
+        if not fields or fields[0].startswith(_BED_HEADERS) or not is_mtdna_name(fields[0]):
             continue
         start, end = _interval(path, number, fields)
-        if not is_mtdna_name(fields[0]):
-            continue
         found = True
         positions.update(range(start + 1, end + 1))
     if not found:
@@ -122,7 +121,7 @@ def read_callable_bed(path: str) -> FrozenSet[int]:
 
 
 def _interval(path: str, number: int, fields: list) -> tuple:
-    """(start, end) of a BED line, checked.
+    """(start, end) of an mtDNA BED line, checked.
 
     Raises:
         InputError: If the line has no start and end, or they are not an interval in rCRS
@@ -131,11 +130,19 @@ def _interval(path: str, number: int, fields: list) -> tuple:
         start, end = int(fields[1]), int(fields[2])
     except (IndexError, ValueError) as e:
         raise InputError(
-            f"{path}: line {number} is not a BED interval (contig, start and end, " "tab-separated)"
+            f"{path}: line {number} is not a BED interval (contig, start and end)"
         ) from e
-    if not 0 <= start < end:
-        raise InputError(f"{path}: line {number}: the interval {start}-{end} is empty or negative")
-    if is_mtdna_name(fields[0]) and end > MTDNA_LENGTH:
+    if start < 0:
+        raise InputError(
+            f"{path}: line {number}: the interval starts at {start}, a negative position"
+        )
+    if start > end:
+        raise InputError(
+            f"{path}: line {number}: the interval {start}-{end} ends before it starts; an "
+            f"interval across the origin must be given as two: split it at the origin "
+            f"({start}-{MTDNA_LENGTH} and 0-{end})"
+        )
+    if end > MTDNA_LENGTH:
         raise InputError(
             f"{path}: line {number}: the interval ends at {end}, past rCRS's {MTDNA_LENGTH} "
             "positions: the BED is not in rCRS coordinates (hg19's chrM has 16,571)"

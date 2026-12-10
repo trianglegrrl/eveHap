@@ -78,14 +78,42 @@ def test_an_interval_past_16569_is_refused(tmp_path: Path) -> None:
         read_callable_bed(str(_bed(tmp_path, (0, MTDNA_LENGTH + 2))))
 
 
-def test_an_empty_interval_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(InputError, match="empty or negative"):
-        read_callable_bed(str(_bed(tmp_path, (10, 10))))
+def test_an_empty_interval_is_skipped(tmp_path: Path) -> None:
+    path = write_bed(tmp_path / "b.bed", [("chrM", 10, 10), ("chrM", 0, 1)])
+    assert read_callable_bed(str(path)) == frozenset({1})
+
+
+def test_a_negative_start_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(InputError, match="negative"):
+        read_callable_bed(str(_bed(tmp_path, (-1, 10))))
+
+
+def test_an_interval_wrapping_the_origin_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(InputError, match="split it at the origin"):
+        read_callable_bed(str(_bed(tmp_path, (16500, 100))))
+
+
+def test_a_line_on_another_contig_is_not_checked(tmp_path: Path) -> None:
+    path = tmp_path / "b.bed"
+    path.write_text("chr1\tnot\ta number\nchrM\t0\t1\n")
+    assert read_callable_bed(str(path)) == frozenset({1})
+
+
+def test_a_header_line_is_skipped(tmp_path: Path) -> None:
+    path = tmp_path / "b.bed"
+    path.write_text("chrom\tstart\tend\nchrM\t0\t1\n")
+    assert read_callable_bed(str(path)) == frozenset({1})
+
+
+def test_fields_may_be_separated_by_spaces(tmp_path: Path) -> None:
+    path = tmp_path / "b.bed"
+    path.write_text("chrM  0 2\n")
+    assert read_callable_bed(str(path)) == frozenset({1, 2})
 
 
 def test_a_line_that_is_not_an_interval_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "b.bed"
-    path.write_text("chrM\tone\ttwo\n")
+    path.write_text("chrM\tone\ttwo\n")  # an mtDNA line
     with pytest.raises(InputError, match="line 1 is not a BED interval"):
         read_callable_bed(str(path))
 

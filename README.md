@@ -405,9 +405,11 @@ starts with `#` is not read.
   `NO_DATA`. A block ending before its POS or past 16569 is refused.
 - **`--callable-bed FILE`**, for VCF input (refused, exit 2, with any other input). Its
   intervals (0-based, end-exclusive, as BED is) on a contig named as the mtDNA (`chrM`, `MT`,
-  `NC_012920.1` and the other rCRS names) are the positions observed; intervals on other
-  contigs are skipped, so a genome-wide BED can be given. A BED with no mtDNA interval, or one
-  reaching past 16569 (hg19's chrM has 16,571 bases), is refused, exit 2. Calls, mixed sites
+  `NC_012920.1` and the other rCRS names) are the positions observed. Lines on other contigs
+  are skipped unread, so a genome-wide BED can be given, and so are a header line and empty
+  intervals; fields may be separated by tabs or spaces. A BED with no mtDNA interval, or with
+  one reaching past 16569 (hg19's chrM has 16,571 bases) or across the origin (give it as two,
+  split at the origin), is refused, exit 2. Calls, mixed sites
   and insertions outside the BED are not scored or reported. The BED applies to every sample
   of every VCF in the run. A sample with no called record whose REF meets the BED is still
   `NA` with `NO_CALLED_RECORDS`: the BED says where calls can be trusted, not that the sample
