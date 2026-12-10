@@ -410,3 +410,24 @@ def test_a_probe_that_cannot_be_made_names_the_directory(
     _refuse_os_open(monkeypatch)
     result = _invoke(str(hsd), "-o", str(tmp_path / "a.tsv"), "--json-output", str(tmp_path / "b"))
     assert str(tmp_path) in result.stderr
+
+
+def test_with_two_files_the_main_output_is_written_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    written: list[str] = []
+    write = cli.write_output
+
+    def recorded(path: str, text: str) -> bool:
+        written.append(Path(path).name)
+        return write(path, text)
+
+    monkeypatch.setattr(cli, "write_output", recorded)
+    _invoke(
+        *map(str, _hsd(tmp_path)),
+        "-o",
+        str(tmp_path / "a.tsv"),
+        "--json-output",
+        str(tmp_path / "b.json"),
+    )
+    assert written == ["a.tsv", "b.json"]

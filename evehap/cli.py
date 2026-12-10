@@ -816,13 +816,13 @@ def _write_results(run: Run, inputs: int, outputs: Outputs, quiet: bool) -> None
     one)."""
     results = run.results
     output_text = format_output(results, outputs.output_format)
-    # The JSON file first: a reader of stdout that stops early (| head) must not cost it
-    if outputs.json_output:
-        _write_file(outputs.json_output, format_output(results, "json"), quiet)
     if outputs.output:
         _write_file(outputs.output, output_text, quiet)
-    else:  # one final newline, as write_output ends a file (text had two)
-        click.echo(output_text.rstrip("\n"))
+        _write_json_file(outputs.json_output, results, quiet)
+    else:
+        # The JSON file before stdout: a reader that stops early (| head) must not cost it
+        _write_json_file(outputs.json_output, results, quiet)
+        click.echo(output_text.rstrip("\n"))  # one final newline, as a file has
     if run.interrupted_at is not None:
         click.echo(
             f"Interrupted while reading {as_typed_line(run.interrupted_at)}: "
@@ -835,6 +835,12 @@ def _write_results(run: Run, inputs: int, outputs: Outputs, quiet: bool) -> None
     if failed:
         click.echo(f"{failed} of {len(results)} rows could not be classified", err=True)
         sys.exit(EXIT_INPUT_FAILED)
+
+
+def _write_json_file(path: Optional[str], results: List[HaplogroupResult], quiet: bool) -> None:
+    """Write the rows as JSON to ``path`` (--json-output), if it is given."""
+    if path is not None:
+        _write_file(path, format_output(results, "json"), quiet)
 
 
 def _write_file(path: str, text: str, quiet: bool) -> None:
