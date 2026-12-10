@@ -403,7 +403,9 @@ starts with `#` is not read.
   gVCFs, which keeps their header lines, is read as a plain VCF. In a multi-sample gVCF each
   sample's own genotype in a block decides. The coverage is the share of positions observed,
   less the no-calls and mixed sites; a gVCF that observes nothing of a sample gives `NA` with
-  `NO_DATA`. A block ending before its POS or past 16569 is refused.
+  `NO_DATA`. Once a block has been read, a block whose END is not a position from its POS to
+  16569 is refused; before that, such a record is no block, so a plain VCF is never refused for
+  its END.
 - **`--callable-bed FILE`**, for VCF input (refused, exit 2, with any other input). Its
   intervals (0-based, end-exclusive, as BED is) on a contig named as the mtDNA (`chrM`, `MT`,
   `NC_012920.1` and the other rCRS names) are the positions observed. Lines on other contigs

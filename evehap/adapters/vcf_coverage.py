@@ -43,43 +43,48 @@ def is_block_shaped(record: Any) -> bool:
     return all(alt in REF_BLOCK_ALLELES for alt in record.alts or ())
 
 
-def block_end(record: Any) -> Optional[int]:
+def block_end(record: Any, block_seen: bool) -> Optional[int]:
     """The END of a reference block, or None if the record is not one.
 
     htslib folds a declared END into the record's length; an undeclared one is read
-    from the INFO text.
+    from the INFO text. An END that is not a position in POS..16569 makes the record no
+    block while no block has been seen (``block_seen``), so a plain VCF is read as before
+    whatever its INFO holds; in a gVCF it is refused.
 
     Raises:
-        InputError: If the block ends before its POS or past 16569
+        InputError: If a block of a gVCF ends before its POS or past 16569
     """
     if not is_block_shaped(record):
         return None
-    end = _written_end(record)
-    if end is None:
+    written = _written_end(record)
+    if written is None:
         return None
-    if not record.pos <= end <= MTDNA_LENGTH:
-        raise InputError(
-            f"VCF reference block at {record.chrom}:{record.pos} has END={end}: a block "
-            f"must end at or after its POS and at most at {MTDNA_LENGTH}, rCRS's last position"
-        )
-    return end
+    end = _position(written)
+    if end is not None and record.pos <= end <= MTDNA_LENGTH:
+        return end
+    if not block_seen:
+        return None
+    raise InputError(
+        f"VCF reference block at {record.chrom}:{record.pos} has END={written}: a block "
+        f"must end at or after its POS and at most at {MTDNA_LENGTH}, rCRS's last position"
+    )
 
 
-def _written_end(record: Any) -> Optional[int]:
-    """The record's INFO END, or None if it has none."""
+def _position(text: str) -> Optional[int]:
+    """``text`` as an integer, or None if it is not one."""
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+def _written_end(record: Any) -> Optional[str]:
+    """The record's INFO END as written, or None if it has none."""
     if record.rlen != len(record.ref or ""):
-        return int(record.stop)
+        return str(record.stop)
     columns = str(record).split("\t")
     match = _END_FIELD.search(columns[7]) if len(columns) > 7 else None
-    if match is None:
-        return None
-    try:
-        return int(match.group(1))
-    except ValueError as e:
-        raise InputError(
-            f"VCF reference block at {record.chrom}:{record.pos} has END={match.group(1)!r}, "
-            "not a position"
-        ) from e
+    return None if match is None else match.group(1)
 
 
 def block_has_evidence(sample: Any, record: Any) -> bool:

@@ -94,9 +94,11 @@ def test_a_block_with_no_alt_and_an_end_is_a_reference_block(tmp_path: Path) -> 
     assert profile.reported_coverage() == pytest.approx(100 / MTDNA_LENGTH)
 
 
-def test_a_block_of_one_position_is_a_gvcf_block(tmp_path: Path) -> None:
-    profile = _profile(_gvcf(tmp_path, [block(10, 10)]))
-    assert profile.reported_coverage() == pytest.approx(1 / MTDNA_LENGTH)
+def test_a_block_of_one_position_observes_it(tmp_path: Path) -> None:
+    """With END declared, htslib gives a one-position block the length of an ordinary
+    record; it observes the same position either way."""
+    profile = _profile(_gvcf(tmp_path, [block(1, 100), block(200, 200)]))
+    assert profile.reported_coverage() == pytest.approx(101 / MTDNA_LENGTH)
 
 
 # ---------------------------------------------------------------- blocks that observe nothing
@@ -236,12 +238,44 @@ def test_blocks_on_both_sides_of_the_origin_observe_both_ends(tmp_path: Path) ->
 
 def test_a_block_ending_past_16569_is_refused(tmp_path: Path) -> None:
     with pytest.raises(InputError, match="END"):
-        _profile(_gvcf(tmp_path, [block(16000, MTDNA_LENGTH + 2)]))
+        _profile(_gvcf(tmp_path, [block(1, 100), block(16000, MTDNA_LENGTH + 2)]))
 
 
 def test_a_block_ending_before_it_starts_is_refused(tmp_path: Path) -> None:
     with pytest.raises(InputError, match="END"):
-        _profile(_gvcf(tmp_path, [block(100, 50)]))
+        _profile(_gvcf(tmp_path, [block(1, 99), block(100, 50)]))
+
+
+def _plain_with(tmp_path: Path, info: str, declared: bool) -> AlleleProfile:
+    """A plain VCF (no block) with a record of no ALT whose INFO is ``info``."""
+    header = [
+        "##fileformat=VCFv4.2",
+        f"##contig=<ID=chrM,length={MTDNA_LENGTH}>",
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+    ]
+    if declared:
+        header.append('##INFO=<ID=END,Number=1,Type=Integer,Description="End">')
+    header.append("\t".join(["#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO"]))
+    header[-1] += "\tFORMAT\tS1"
+    body = [
+        f"chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT\t1",
+        f"chrM\t100\t.\t{RCRS[99]}\t.\t.\tPASS\t{info}\tGT\t0",
+    ]
+    path = tmp_path / "p.vcf"
+    path.write_text("\n".join(header + body) + "\n")
+    return _profile(path)
+
+
+@pytest.mark.parametrize(
+    ("info", "declared"),
+    [("END=abc", False), ("END=50", False), ("END=20000", False), ("END=20000", True)],
+    ids=["not-a-number", "before-pos", "past-16569", "past-16569-declared"],
+)
+def test_a_malformed_end_in_a_plain_vcf_is_not_a_block(
+    tmp_path: Path, info: str, declared: bool
+) -> None:
+    """No block seen yet: the record is read as before, not refused (TASKS.md H1 review)."""
+    assert _plain_with(tmp_path, info, declared).reported_coverage() is None
 
 
 # ---------------------------------------------------------------- a plain VCF is unchanged

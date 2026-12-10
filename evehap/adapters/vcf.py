@@ -380,7 +380,7 @@ class VCFAdapter(InputAdapter):
                     expected,
                 )
                 continue
-            end = block_end(record)
+            end = block_end(record, gvcf)
             gvcf = gvcf or end is not None
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
