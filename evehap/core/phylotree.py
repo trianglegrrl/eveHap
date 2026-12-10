@@ -45,7 +45,7 @@ __all__ = [
 ]
 
 
-@dataclass
+@dataclass(frozen=True)
 class PhyloNode:
     """A node in the phylotree (represents a haplogroup).
 

@@ -102,7 +102,7 @@ MAX_SPELLED_INDELS = 6
 ReadKey = tuple[str, tuple[bool, ...] | None, int, int, bool]
 
 
-@dataclass
+@dataclass(frozen=True)
 class IndelCounts:
     """Counts of the regions around indels, built by ``count_indel_regions``.
 
@@ -261,8 +261,12 @@ def count_indel_regions(
 ) -> IndelCounts:
     """Each indel region counted from the reads that span it (see the module docstring)."""
     regions, segments, unread, unknown, events, across = indel_regions(bam, contig, length, filters)
-    result = IndelCounts(regions=regions, segments=segments, across=across)
-    result.origin_anchors = _origin_anchors(regions, length)
+    result = IndelCounts(
+        regions=regions,
+        segments=segments,
+        across=across,
+        origin_anchors=_origin_anchors(regions, length),
+    )
     for position in unread:
         result.counts[position] = [0] * len(ALLELES)
         result.reverse_counts[position] = [0] * len(ALLELES)

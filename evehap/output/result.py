@@ -230,7 +230,7 @@ UNKNOWN_COVERAGE_TEXT = "not measured for VCF input"
 UNKNOWN_COVERAGE_TSV = ""
 
 
-@dataclass
+@dataclass(frozen=True)
 class HaplogroupResult:
     """Complete result of haplogroup classification.
 

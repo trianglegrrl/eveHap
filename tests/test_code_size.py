@@ -14,8 +14,7 @@ MAX_FILE_LINES = 800
 MAX_FUNCTION_LINES = 50
 
 # module: reason
-LONG_FILES: dict[str, str] = {
-}
+LONG_FILES: dict[str, str] = {}
 
 # module:function: reason
 LONG_FUNCTIONS: dict[str, str] = {
@@ -41,12 +40,15 @@ LONG_FUNCTIONS: dict[str, str] = {
 
 # module:class: reason
 MUTABLE_DATACLASSES: dict[str, str] = {
-    "adapters/bam_indels.py:IndelCounts": "I4: to freeze",
-    "adapters/region_alleles.py:_Reading": "I4: to freeze",
-    "adapters/vcf.py:_SampleState": "I4: to freeze",
-    "adapters/vcf_records.py:_Alts": "I4: to freeze",
-    "core/phylotree.py:PhyloNode": "I4: to freeze",
-    "output/result.py:HaplogroupResult": "I4: to freeze",
+    "adapters/region_alleles.py:_Reading": (
+        "a cursor: read_allele walks a region 5' to 3' and it keeps the last offset and "
+        "index read; local to one call, never returned"
+    ),
+    "adapters/vcf.py:_SampleState": (
+        "an accumulator over one pass of the records: each record updates up to "
+        "SAMPLES_PER_PASS samples' counts and first error in place; local to "
+        "VCFAdapter._read_profiles, never returned"
+    ),
 }
 
 
