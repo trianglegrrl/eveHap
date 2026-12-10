@@ -78,9 +78,13 @@ class MixedSite:
 
     @property
     def minor_base(self) -> Optional[str]:
-        """``minor`` when it is one base, the only kind read into the minor haplotype."""
+        """``minor`` when it is a base and every allele of the site is one character (a base
+        or a read deletion), the only kind read into the minor haplotype. A VCF indel keeps
+        its padded alleles (``A`` and ``AC``), so its REF is never taken for a base."""
         minor = self.minor
-        return minor if minor in _BASES else None
+        if minor not in _BASES or any(len(allele) != 1 for allele in self.alleles):
+            return None
+        return minor
 
     def to_dict(self) -> Dict[str, object]:
         """The site for JSON: major and minor only when measured."""

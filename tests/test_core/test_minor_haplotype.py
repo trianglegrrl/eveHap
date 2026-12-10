@@ -160,3 +160,7 @@ def test_too_few_mixed_sites_are_not_classified() -> None:
     profile = AlleleProfile("s", READS_FORMAT)
     summary = summarize(profile, "H1", sites, _never, lambda _: None, "NA")
     assert summary.verdict == TOO_FEW_SITES
+
+
+def test_an_indel_sites_padded_allele_is_not_a_minor_base() -> None:
+    assert MixedSite(302, ("AC", "A"), (0.6, 0.4), None).minor_base is None

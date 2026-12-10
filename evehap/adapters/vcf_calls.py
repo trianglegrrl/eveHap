@@ -223,10 +223,29 @@ def inserted_bases(pos: int, ref: str, allele: str) -> Optional[Tuple[int, str]]
     return right_align_insertion(*trimmed, reference)
 
 
+def one_base_alleles(pos: int, alleles: Sequence[str]) -> Optional[Tuple[str, ...]]:
+    """``alleles`` (REF first) as the one base each has at ``pos``, when every ALT trimmed
+    against REF (``trim_alleles``: the padding and shared bases dropped) is one base at
+    ``pos`` itself: ``AC`` and ``GC`` are ``A`` and ``G``. None for an indel (``A`` and
+    ``AC``) or a change elsewhere in the record (TASKS.md H3)."""
+    ref = alleles[0]
+    bases = [ref[:1].upper()]
+    for alt in alleles[1:]:
+        at, trimmed_ref, trimmed_alt = trim_alleles(pos, ref, alt)
+        if at != pos or len(trimmed_ref) != 1 or len(trimmed_alt) != 1:
+            return None
+        bases.append(trimmed_alt)
+    return tuple(bases)
+
+
 def heteroplasmic_observation(
     pos: int, alleles: Sequence[str], fractions: Sequence[float], source: str
 ) -> AlleleObservation:
-    """An observation that records a heteroplasmic site's alleles for reporting only."""
+    """An observation that records a heteroplasmic site's alleles for reporting only. Each
+    allele is its one base at ``pos`` where every allele is one there (``one_base_alleles``),
+    else as the record writes it, so an indel's padded REF (``A`` of ``A`` > ``AC``) is never
+    read as a base (TASKS.md H3)."""
+    alleles = one_base_alleles(pos, alleles) or alleles
     present = {allele.upper(): f for allele, f in zip(alleles, fractions, strict=True) if f > 0}
     return AlleleObservation(
         position=pos, ref_allele=alleles[0][0].upper(), alleles=present, source=source

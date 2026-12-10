@@ -1,0 +1,59 @@
+"""The minor-allele summary of VCF input (TASKS.md H3).
+
+A VCF record of an indel lists REF and ALT padded with the base before it (``A`` and
+``AC`` at 302): neither allele is a base at the record's position, so the site cannot
+put a base into the minor haplotype. A bare ``0/1`` measures nothing.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from click.testing import CliRunner
+
+from evehap.cli import main
+
+HEADER = (
+    "##fileformat=VCFv4.2\n##contig=<ID=chrM,length=16569>\n"
+    '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+    '##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">\n'
+    "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n"
+)
+#: Two indel heteroplasmies in the C-tracts with the insertion major (302 A>AC and 310 T>TC,
+#: 60%), so the padded REF (``A``, ``T``) is the minor allele, and one point heteroplasmy
+#: (3010 G>A, 40%): one measured minor base, not three
+INDELS_AND_ONE_BASE = (
+    "chrM\t302\t.\tA\tAC\t.\tPASS\t.\tGT:AD\t0/1:40,60\n"
+    "chrM\t310\t.\tT\tTC\t.\tPASS\t.\tGT:AD\t0/1:40,60\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT:AD\t0/1:60,40\n"
+)
+#: Three bare heterozygous genotypes: alleles present, shares unknown
+BARE = (
+    "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT\t0/1\n"
+    "chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT\t0/1\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT\t0/1\n"
+)
+
+
+def _row(tmp_path: Path, records: str) -> dict:
+    path = tmp_path / "s.vcf"
+    path.write_text(HEADER + records)
+    args = ["classify", str(path), "-q", "--output-format", "json"]
+    result = CliRunner().invoke(main, args, catch_exceptions=False)
+    return json.loads(result.stdout)[0]
+
+
+def test_indel_alleles_are_not_minor_bases(tmp_path: Path) -> None:
+    assert _row(tmp_path, INDELS_AND_ONE_BASE)["minor_verdict"] == "too_few_sites"
+
+
+def test_indel_sites_are_still_listed(tmp_path: Path) -> None:
+    sites = _row(tmp_path, INDELS_AND_ONE_BASE)["mixed_site_list"]
+    assert [site["position"] for site in sites] == [302, 310, 3010]
+
+
+def test_a_padded_snv_lists_its_bases_at_the_position(tmp_path: Path) -> None:
+    padded = "chrM\t3010\t.\tGA\tAA\t.\tPASS\t.\tGT:AD\t0/1:60,40\n"
+    (site,) = _row(tmp_path, padded)["mixed_site_list"]
+    assert site["alleles"] == ["G", "A"]
