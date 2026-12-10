@@ -17,7 +17,8 @@ Any other text raises ``UnrecognisedPolyError``.
 
 import re
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Match, Optional, Tuple
+from functools import cached_property
+from typing import TYPE_CHECKING, Match, Optional, Tuple, Union
 
 from evehap.errors import TreeError
 
@@ -63,6 +64,84 @@ class UnrecognisedPolyError(TreeError):
     """A poly string is not one of the notations the grammar knows."""
 
 
+@dataclass(frozen=True, slots=True)
+class Substitution:
+    """The base a position carries.
+
+    Attributes:
+        position: 1-based rCRS position
+        base: The base there
+    """
+
+    position: int
+    base: str
+
+    @property
+    def key(self) -> str:
+        """The state key (``G``): what the sample must show at the position."""
+        return self.base
+
+    @property
+    def poly(self) -> str:
+        """PhyloTree spelling: ``73G``."""
+        return f"{self.position}{self.base}"
+
+
+@dataclass(frozen=True, slots=True)
+class Deletion:
+    """Positions ``position`` to ``end`` deleted (``end == position`` for one).
+
+    Attributes:
+        position: First deleted 1-based rCRS position
+        end: Last deleted position
+    """
+
+    position: int
+    end: int
+
+    @property
+    def key(self) -> str:
+        """The state key of each deleted position: ``-``."""
+        return DELETED
+
+    @property
+    def poly(self) -> str:
+        """PhyloTree spelling: ``8281d``, or ``8281-8289d`` for a range."""
+        if self.end > self.position:
+            return f"{self.position}-{self.end}d"
+        return f"{self.position}d"
+
+
+@dataclass(frozen=True, slots=True)
+class Insertion:
+    """Bases inserted after an anchor position.
+
+    Attributes:
+        position: 1-based rCRS anchor the bases follow
+        index: Index of the first inserted base (``.1`` is the first after the anchor)
+        bases: The inserted bases
+    """
+
+    position: int
+    index: int
+    bases: str
+
+    @property
+    def key(self) -> str:
+        """The state key (``.1A``); it never equals a base, so it never matches the
+        anchor's allele."""
+        return f".{self.index}{self.bases}"
+
+    @property
+    def poly(self) -> str:
+        """PhyloTree spelling: ``2232.1A``."""
+        return f"{self.position}{self.key}"
+
+
+#: A resulting state: what a node expects, or a sample shows, at a position or slot
+State = Union[Substitution, Deletion, Insertion]
+
+
 @dataclass(frozen=True)
 class Mutation:
     """One mutation on a tree branch, or one variant reported for a sample.
@@ -99,17 +178,32 @@ class Mutation:
         """Kind, prefixed with ``back_`` for a back mutation (used for counts)."""
         return f"back_{self.kind}" if self.is_backmutation else self.kind
 
+    @cached_property
+    def state(self) -> Optional[State]:
+        """The state the mutation writes, typed; None for an unscored notation.
+
+        For a back mutation this is its letter as written: what state it leaves on a
+        node's path is decided by replaying the path (``evehap.core.expected``), whose
+        results carry the state reached.
+        """
+        if not self.is_scored:
+            return None
+        if self.kind == INSERTION:
+            index = self.insertion_index if self.insertion_index is not None else 1
+            return Insertion(self.position, index, self.derived)
+        if self.kind == DELETION or self.derived == DELETED:
+            return Deletion(self.position, self.end if self.end is not None else self.position)
+        return Substitution(self.position, self.derived)
+
     @property
     def state_key(self) -> str:
-        """What the sample must carry, keyed with the position: ``G``, ``-`` or ``.1A``.
+        """What the sample must carry, keyed with the position: ``G``, ``-`` or ``.1A``
+        (``State.key``; the written letter for an unscored notation).
 
-        An insertion's key never equals a base, so it never matches the anchor's
-        allele. ``f"{position}{state_key}"`` is also the mutation's key in the
-        weights file.
+        ``f"{position}{state_key}"`` is also the mutation's key in the weights file.
         """
-        if self.kind == INSERTION:
-            return f".{self.insertion_index}{self.derived}"
-        return self.derived
+        state = self.state
+        return self.derived if state is None else state.key
 
     def matches(self, profile: "AlleleProfile") -> Optional[bool]:
         """Check if profile has this mutation.
@@ -138,13 +232,9 @@ class Mutation:
         """The state in one notation for output: ``73G``, ``8281d``, ``8281-8289d``,
         ``2232.1A``. No back-mutation mark: what a sample carries, not how the tree
         reached it. Unscored notations are written as in the tree."""
-        if self.kind == DELETION or self.derived == DELETED:
-            span = f"{self.position}-{self.end}" if self.end and self.end > self.position else ""
-            return f"{span or self.position}d"
-        if self.kind == INSERTION:
-            return f"{self.position}{self.state_key}"
-        if self.kind == SUBSTITUTION:
-            return f"{self.position}{self.derived}"
+        state = self.state
+        if state is not None:
+            return state.poly
         return self.notation.rstrip("!") or f"{self.position}{self.derived}"
 
     def __repr__(self) -> str:
@@ -201,6 +291,19 @@ def parse_poly(text: str) -> Mutation:
     if match is None:
         raise UnrecognisedPolyError(f"unrecognised poly notation: {text!r}")
     return _build(match, stripped)
+
+
+def state_of(position: int, key: str) -> State:
+    """The typed state of a state key at a position: the one reader of the keys
+    ``State.key`` writes (``G``, ``-``, ``.1A``). A key that is neither ``-`` nor an
+    insertion's is a substitution's."""
+    if key == DELETED:
+        return Deletion(position, position)
+    if key[:1] == ".":
+        match = _INSERTION_KEY.fullmatch(key)
+        if match is not None:
+            return Insertion(position, int(match.group(1)), match.group(2))
+    return Substitution(position, key)
 
 
 def split_insertion_key(state_key: str) -> Optional[Tuple[int, str]]:
