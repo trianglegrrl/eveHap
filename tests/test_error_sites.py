@@ -212,7 +212,6 @@ EXEMPT = {
     "adapters/vcf.py:_every_record": "an internal signal, reported as vcf-bad-record",
     "adapters/vcf.py:_ref": NO_TRIGGER + "a record with no REF that htslib reads",
     "adapters/vcf_coverage.py:callable_regions": API_ONLY,
-    "cli.py:_provenance": NO_TRIGGER + "a tree or weights file found but not readable",
     "cli.py:_weights_path": BUNDLED,
     "core/backoff.py:_phylogenetic_root": INVARIANT,
     "core/backoff.py:common_ancestor": INVARIANT,

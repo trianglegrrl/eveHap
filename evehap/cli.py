@@ -53,6 +53,7 @@ from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     classify_file,
     classify_inputs,
     detect_format,
+    file_error_reason,
     get_adapter,
     not_a_file,
     refuse_sample_id,
@@ -516,8 +517,11 @@ def _provenance(
     try:
         return run_provenance(tree_path, weights_path, shown, sequence, options)
     except OSError as e:
-        echo_traceback(e)
-        click.echo(f"Error reading {as_typed_line(str(e))}", err=True)
+        unread = str(e.filename) if e.filename is not None else str(tree_path)
+        given = tree is not None and unread == str(tree_path)
+        fix = TREE_FIX if given else INCOMPLETE_INSTALLATION
+        reason = file_error_reason(e)
+        click.echo(f"Error reading {as_typed_line(unread)}: {reason}; {fix}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
 
 

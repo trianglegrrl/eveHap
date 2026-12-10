@@ -2,13 +2,26 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 from pathlib import Path
+
+import pytest
 
 from tests.error_triggers.base import RCRS_TREE, Trigger, _classify, _hsd, _write
 
 
 def _mitoleaf_without_tree(tmp: Path) -> list[str]:
     return _classify(_hsd(tmp), "--tree-type", "mitoleaf")
+
+
+def _tree_unreadable(tmp: Path) -> list[str]:
+    if os.geteuid() == 0:
+        pytest.skip("root reads a file whatever its mode")
+    tree = tmp / "locked-tree.xml"
+    shutil.copy(RCRS_TREE, tree)
+    tree.chmod(0)
+    return _classify(_hsd(tmp), "--tree", str(tree), "--root", "rcrs")
 
 
 def _tree_not_found(tmp: Path) -> list[str]:
@@ -50,6 +63,16 @@ def _info_bad_tree(tmp: Path) -> list[str]:
 
 
 TREE_TRIGGERS = [
+    Trigger(
+        "tree-unreadable",
+        _tree_unreadable,
+        3,
+        "locked-tree.xml",
+        None,
+        "cannot be read: Permission denied",
+        "give another --tree, or leave --tree out",
+        sites=("cli.py:_provenance",),
+    ),
     Trigger(
         "mitoleaf-without-tree",
         _mitoleaf_without_tree,
