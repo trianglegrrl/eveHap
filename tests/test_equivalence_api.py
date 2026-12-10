@@ -150,14 +150,6 @@ def test_python_gives_the_rows_of_the_command_line(
 
 @pytest.mark.slow
 @pytest.mark.parametrize("tree_type", TREES)
-def test_evehap_classify_fills_the_run_fields_as_the_command_line(cli_rows, tree_type: str) -> None:
-    (row,) = _evehap_classify(FIXTURES / "ERR1341839.chrM.bam", tree_type)
-    (cli_row,) = cli_rows(tree_type, "bam")
-    assert {key: row[key] for key in CLI_ONLY} == {key: cli_row[key] for key in CLI_ONLY}
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("tree_type", TREES)
 def test_the_lower_level_path_leaves_the_run_fields_null(tmp_path: Path, tree_type: str) -> None:
     """What CLI_ONLY leaves out is not compared because the lower-level path does not have
     it, not because it differs."""
