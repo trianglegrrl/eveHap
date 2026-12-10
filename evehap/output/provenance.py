@@ -110,7 +110,7 @@ def run_provenance(
 
 def reference_name(reference: Optional[str], bundled: Path) -> str:
     """``rcrs`` for the bundled reference (no --reference, or --reference rcrs or its
-    path), else the --reference path as given."""
-    if reference is None or reference == "rcrs" or Path(reference) == bundled:
+    path, however reached), else the --reference path as given."""
+    if reference is None or reference == "rcrs" or Path(reference).resolve() == bundled.resolve():
         return "rcrs"
     return reference

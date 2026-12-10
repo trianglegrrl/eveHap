@@ -57,16 +57,10 @@ from evehap.core.profile import (
 )
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
+from evehap.resources import RCRS_FASTA
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
-
-# Bundled rCRS reference, inside the installed package (evehap/data/).
-PACKAGE_DIR = Path(__file__).parent.parent
-DEFAULT_REFERENCE = PACKAGE_DIR / "data" / "reference" / "rCRS.fasta"
-
-# Cached rCRS sequence
-_RCRS_SEQUENCE: Optional[str] = None
 
 #: Reads needed to call a position unless --min-depth says otherwise
 DEFAULT_MIN_DEPTH = 1
@@ -189,29 +183,10 @@ def _masked_insertions(
     return masked
 
 
-def _load_rcrs_sequence() -> str:
-    """Load the bundled rCRS reference sequence (cached).
-
-    Raises:
-        FileNotFoundError: If the bundled reference is missing. Classifying
-            without a reference gives wrong calls, so there is no fallback.
-    """
-    global _RCRS_SEQUENCE
-    if _RCRS_SEQUENCE is None:
-        if not DEFAULT_REFERENCE.is_file():
-            raise FileNotFoundError(
-                f"Bundled rCRS reference not found at {DEFAULT_REFERENCE}. "
-                "The evehap installation is incomplete; reinstall evehap."
-            )
-        with open(DEFAULT_REFERENCE) as f:
-            _RCRS_SEQUENCE = "".join(line.strip() for line in f if not line.startswith(">"))
-    return _RCRS_SEQUENCE
-
-
 def _ref_allele(pos_0based: int) -> str:
     """The bundled rCRS's base at a 0-based position, whatever FASTA a CRAM was decoded
     with; ``N`` for anything but A, C, G, T (rCRS 3107)."""
-    source = _load_rcrs_sequence()
+    source = rcrs_sequence()
     base = source[pos_0based].upper() if pos_0based < len(source) else "N"
     return base if base in "ACGT" else "N"
 
@@ -219,7 +194,7 @@ def _ref_allele(pos_0based: int) -> str:
 def _consensus(counts: Sequence[Sequence[int]]) -> str:
     """The commonest base at each position of the pileup's (A, C, G, T) counts, rCRS's
     where no read shows one (the first of a tie)."""
-    reference = _load_rcrs_sequence().upper()
+    reference = rcrs_sequence()
     bases = []
     for position, site in enumerate(counts):
         best = max(range(len(BASE_INDEX)), key=lambda k: site[k])
@@ -728,7 +703,7 @@ class BAMAdapter(InputAdapter):
         rCRS, whose sequence name (``rCRS``) no CRAM contig has (TASKS.md B15)."""
         if not self.reference_path:
             return None
-        if Path(self.reference_path).resolve() == DEFAULT_REFERENCE.resolve():
+        if Path(self.reference_path).resolve() == RCRS_FASTA:
             return None
         return self.reference_path
 

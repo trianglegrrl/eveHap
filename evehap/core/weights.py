@@ -8,18 +8,14 @@ with, or with none, every mutation then weighing the same.
 from pathlib import Path
 from typing import Dict, Optional
 
+from evehap.resources import BUNDLED_TREE_WEIGHTS, PHYLOTREE_DIR
+
 #: Marks a back mutation in a weights file's mutation column
 BACK_MUTATION_MARK = "!"
 
-#: The package's tree and weights directory
-BUNDLED_PHYLOTREE_DIR = Path(__file__).resolve().parent.parent / "data" / "phylotree"
-
-#: Each bundled tree file's weights file, both in BUNDLED_PHYLOTREE_DIR
-BUNDLED_TREE_WEIGHTS = {
-    "tree-rcrs.xml": "weights-rcrs.txt",
-    "tree-rsrs.xml": "weights-rsrs.txt",
-    "tree-rcrs17.xml": "weights-rcrs17.txt",
-}
+#: The package's tree and weights directory, and each bundled tree file's weights file
+#: there (``evehap.resources``)
+BUNDLED_PHYLOTREE_DIR = PHYLOTREE_DIR
 
 
 def bundled_weights_path(tree_path: str) -> Optional[str]:

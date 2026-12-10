@@ -9,7 +9,7 @@ format, a consumer array export is ``microarray``, and anything else is ``unknow
 
 import gzip
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 from evehap.adapters.fasta_reading import GZIP_ERRORS
 from evehap.adapters.hsd import parse_polymorphism, parse_range
@@ -17,7 +17,7 @@ from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.errors import InputError
 
 #: Formats ``--format`` accepts, ``auto`` included
-FORMAT_CHOICES = ("auto", "bam", "vcf", "fasta", "hsd", "microarray")
+FORMAT_CHOICES: Tuple[str, ...] = ("auto", "bam", "vcf", "fasta", "hsd", "microarray")
 #: What ``detect_format`` returns for a file it cannot tell
 UNKNOWN = "unknown"
 #: A SAM file: named so that it is refused with how to convert it (it cannot be indexed)

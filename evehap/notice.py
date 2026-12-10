@@ -2,9 +2,9 @@
 
 import re
 from dataclasses import dataclass
-from pathlib import Path
 
-NOTICE_FILE = Path(__file__).parent / "data" / "NOTICE"
+from evehap.resources import NOTICE_FILE
+
 #: The keys of a record, in NOTICE's spelling; a record starts at "File" and ends at a blank line
 SHORT_COMMIT = 7
 FIELDS = ("File", "Source", "Commit", "SHA-256", "Licence", "Citation")
