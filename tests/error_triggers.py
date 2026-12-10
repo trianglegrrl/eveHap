@@ -490,4 +490,18 @@ TREE_TRIGGERS = [
     Trigger("info-bad-tree", _info_bad_tree, 1, "bad-tree.xml", None, "PhyloTree XML"),
 ]
 
-TRIGGERS = OPTION_TRIGGERS + TREE_TRIGGERS
+VCF_TRIGGERS = [
+    Trigger("vcf-not-vcf", _vcf_not_vcf, 1, "broken.vcf", None, "bcftools view"),
+    Trigger("vcf-no-mtdna", _vcf_no_mtdna, 1, "sample.vcf", None, "Call the variants against rCRS"),
+    Trigger("vcf-contig-length", _vcf_contig_length, 1, "sample.vcf", None, "lift"),
+    Trigger("vcf-bad-record", _vcf_bad_record, 1, "sample.vcf", "line 6", "bcftools view"),
+    Trigger(
+        "vcf-sample-not-found", _vcf_sample_not_found, 1, "sample.vcf", "'NOPE'", "--sample-id"
+    ),
+    Trigger("vcf-no-samples", _vcf_no_samples, 1, "sample.vcf", None, "after FORMAT"),
+    Trigger("vcf-duplicate-sample", _vcf_duplicate_sample, 1, "sample.vcf", "'S1'", "rename"),
+    Trigger("vcf-bad-end", _vcf_bad_end, 1, "sample.vcf", "chrM:100", "END"),
+    Trigger("vcf-rsrs-contig", _vcf_rsrs_contig, 1, "sample.vcf", None, "--tree-type rsrs"),
+]
+
+TRIGGERS = OPTION_TRIGGERS + TREE_TRIGGERS + VCF_TRIGGERS

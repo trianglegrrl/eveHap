@@ -62,23 +62,24 @@ class SelectedSample(NamedTuple):
 
 
 def select_samples(
-    file_path: str, sample_ids: Sequence[str], wanted: Optional[str]
+    file_path: str, sample_ids: Sequence[str], wanted: Optional[str], expected: str = ""
 ) -> List[SelectedSample]:
     """The samples to report from a file holding ``sample_ids``, in file order: all of
     them, or the one named ``wanted``. A duplicated id carries an error instead of being
-    classified.
+    classified. ``expected`` says how the format names a sample, for a file with none.
 
     Raises:
         ValueError: If the file has no samples, or none with the id ``wanted``
     """
     if not sample_ids:
-        raise InputError(f"No samples found in {file_path}")
+        raise InputError(f"No samples found in {file_path}" + (f": {expected}" if expected else ""))
     if wanted is not None and wanted not in sample_ids:
         shown = list(sample_ids[:SAMPLES_SHOWN_IN_ERRORS])
         more = ", ..." if len(sample_ids) > SAMPLES_SHOWN_IN_ERRORS else ""
         raise InputError(
             f"Sample {wanted!r} not found in {file_path}; its {len(sample_ids)} "
-            f"sample(s) are {shown}{more}"
+            f"sample(s) are {shown}{more}: give one of them to --sample-id, or leave "
+            "--sample-id out to classify every sample"
         )
     counts = Counter(sample_ids)
     return [

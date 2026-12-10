@@ -6,6 +6,7 @@ Uses pysam's VariantFile for efficient parsing of VCF/BCF files.
 
 import errno
 import os
+import shlex
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -76,6 +77,9 @@ MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
 # How many contig names to quote in an error message
 CONTIGS_SHOWN_IN_ERRORS = 10
+
+#: How a VCF names its samples, said of one that names none (TASKS.md M7)
+NO_SAMPLES = "a VCF names each sample in a column after FORMAT on its #CHROM line"
 
 # File names read as VCF
 VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
@@ -266,7 +270,9 @@ class VCFAdapter(InputAdapter):
                 or cannot be read
         """
         self._check_paths(file_path)
-        selected = select_samples(file_path, self.list_samples(file_path), self.sample_id)
+        selected = select_samples(
+            file_path, self.list_samples(file_path), self.sample_id, NO_SAMPLES
+        )
         for start in range(0, len(selected), SAMPLES_PER_PASS):
             yield from self._read_batch(file_path, selected[start : start + SAMPLES_PER_PASS])
 
@@ -704,7 +710,8 @@ class VCFAdapter(InputAdapter):
                 "contig and the header declares none by name. "
                 f"Declared contigs: {declared[:CONTIGS_SHOWN_IN_ERRORS]}; "
                 f"contigs with records: {other_contigs[:CONTIGS_SHOWN_IN_ERRORS]}; "
-                f"expected one of {list(self._mtdna_names())}"
+                f"expected one of {list(self._mtdna_names())}. Call the variants against "
+                "rCRS (chrM of hg38, MT of GRCh37)"
             )
 
 
@@ -766,7 +773,10 @@ def _record_error(file_path: str, contig: Optional[str]) -> InputError:
     """The error for a record htslib could not read, naming it when ``record_fault``
     finds it among ``contig``'s records (every record's for None)."""
     fault = record_fault(file_path, contig) or "it is malformed, or the file is truncated"
-    return InputError(f"{file_path}: a VCF record cannot be read: {fault}")
+    return InputError(
+        f"{file_path}: a VCF record cannot be read: {fault}; check the file with bcftools "
+        f"view {shlex.quote(file_path)}"
+    )
 
 
 def _undeclared_notes(file_path: str, names: Sequence[str]) -> Tuple[str, ...]:
@@ -823,8 +833,15 @@ def _unopenable(file_path: str, error: Exception) -> str:
         return f"{file_path}: cannot be opened: {error.strerror}"
     duplicated = _duplicated_samples(file_path)
     if duplicated:
-        return f"{file_path}: the VCF header names sample {duplicated[0]!r} more than once"
-    return f"{file_path}: not a VCF or BCF file, or its header is malformed or truncated"
+        return (
+            f"{file_path}: the VCF header names sample {duplicated[0]!r} more than once; "
+            "rename the copies so that each sample column has its own name (bcftools "
+            "reheader -s)"
+        )
+    return (
+        f"{file_path}: not a VCF or BCF file, or its header is malformed or truncated; "
+        f"check it with bcftools view -h {shlex.quote(file_path)}"
+    )
 
 
 def _duplicated_samples(file_path: str) -> List[str]:
