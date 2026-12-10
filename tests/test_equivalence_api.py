@@ -95,7 +95,10 @@ ENTRY_POINTS: dict[str, Callable[[Path, str], list[dict]]] = {
 WITHOUT_RUN_FIELDS = frozenset({"lower-level"})
 
 
-def _inputs(directory: Path) -> dict[str, Path]:
+@pytest.fixture(scope="module")
+def inputs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    """Each format's input, written once for the module."""
+    directory = tmp_path_factory.mktemp("inputs")
     return {
         "bam": FIXTURES / "ERR1341839.chrM.bam",
         "hsd": FIXTURES / "synthetic_samples.hsd",
@@ -112,6 +115,20 @@ def _cli(path: Path, tree_type: str) -> list[dict]:
     return rows
 
 
+@pytest.fixture(scope="module")
+def cli_rows(inputs: dict[str, Path]) -> Callable[[str, str], list[dict]]:
+    """The command line's rows of a format's input on a tree, each run once for the module,
+    as every entry point is compared with them."""
+    made: dict[tuple[str, str], list[dict]] = {}
+
+    def of(tree_type: str, fmt: str) -> list[dict]:
+        if (tree_type, fmt) not in made:
+            made[tree_type, fmt] = _cli(inputs[fmt], tree_type)
+        return made[tree_type, fmt]
+
+    return of
+
+
 def _comparable(rows: list[dict], entry: str) -> list[dict]:
     """``rows`` through JSON (tuples as lists), without CLI_ONLY if ``entry`` is exempt."""
     as_json: list[dict] = json.loads(json.dumps(rows))
@@ -125,21 +142,17 @@ def _comparable(rows: list[dict], entry: str) -> list[dict]:
 @pytest.mark.parametrize("fmt", ["bam", "hsd", "fasta", "vcf"])
 @pytest.mark.parametrize("tree_type", TREES)
 def test_python_gives_the_rows_of_the_command_line(
-    tmp_path: Path, tree_type: str, fmt: str, entry: str
+    inputs, cli_rows, tree_type: str, fmt: str, entry: str
 ) -> None:
-    path = _inputs(tmp_path)[fmt]
-    from_python = ENTRY_POINTS[entry](path, tree_type)
-    assert _comparable(from_python, entry) == _comparable(_cli(path, tree_type), entry)
+    from_python = ENTRY_POINTS[entry](inputs[fmt], tree_type)
+    assert _comparable(from_python, entry) == _comparable(cli_rows(tree_type, fmt), entry)
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("tree_type", TREES)
-def test_evehap_classify_fills_the_run_fields_as_the_command_line(
-    tmp_path: Path, tree_type: str
-) -> None:
-    path = FIXTURES / "ERR1341839.chrM.bam"
-    (row,) = _evehap_classify(path, tree_type)
-    (cli_row,) = _cli(path, tree_type)
+def test_evehap_classify_fills_the_run_fields_as_the_command_line(cli_rows, tree_type: str) -> None:
+    (row,) = _evehap_classify(FIXTURES / "ERR1341839.chrM.bam", tree_type)
+    (cli_row,) = cli_rows(tree_type, "bam")
     assert {key: row[key] for key in CLI_ONLY} == {key: cli_row[key] for key in CLI_ONLY}
 
 

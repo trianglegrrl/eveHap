@@ -161,18 +161,25 @@ def test_every_tsv_field_is_its_json_value_in_the_golden_set(tmp_path: Path) -> 
     assert _differences(tsv_rows, json_rows) == []
 
 
+@pytest.fixture(scope="module")
+def made(tmp_path_factory: pytest.TempPathFactory) -> tuple[list[dict], list[dict]]:
+    """One run's TSV and JSON rows of the inputs made here: mixed sites in a FASTA and a
+    VCF, a mixture of two people's reads and a file that cannot be read."""
+    directory = tmp_path_factory.mktemp("made")
+    inputs = [*_mixed_inputs(directory), _mixture(directory), _unreadable(directory)]
+    return _both(directory, inputs)
+
+
 @pytest.mark.slow
-def test_every_tsv_field_is_its_json_value_with_mixed_sites(tmp_path: Path) -> None:
-    inputs = [*_mixed_inputs(tmp_path), _mixture(tmp_path), _unreadable(tmp_path)]
-    tsv_rows, json_rows = _both(tmp_path, inputs)
+def test_every_tsv_field_is_its_json_value_with_mixed_sites(made) -> None:
+    tsv_rows, json_rows = made
     assert _differences(tsv_rows, json_rows) == []
 
 
 @pytest.mark.slow
-def test_the_made_inputs_have_what_they_are_for(tmp_path: Path) -> None:
+def test_the_made_inputs_have_what_they_are_for(made) -> None:
     """Mixed sites, a second haplotype and a failed row, so the test above compares them."""
-    inputs = [*_mixed_inputs(tmp_path), _mixture(tmp_path), _unreadable(tmp_path)]
-    _, json_rows = _both(tmp_path, inputs)
+    _, json_rows = made
     shown = [(bool(row["mixed_sites"]), row["minor_verdict"], row["status"]) for row in json_rows]
     assert shown == [
         (True, "not_measured", "ok"),
