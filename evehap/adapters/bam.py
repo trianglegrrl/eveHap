@@ -261,7 +261,8 @@ def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
     return stem
 
 
-#: The index files samtools index writes beside an alignment file
+#: The index files samtools index writes beside an alignment file (FILE.bam.bai); some
+#: tools write FILE.bai, which is looked for too
 INDEX_SUFFIXES = (".bai", ".csi", ".crai")
 
 
@@ -274,7 +275,8 @@ def _read_failure(
     path = os.fsdecode(bam.filename)
     quoted = shlex.quote(path)
     if not bam.has_index():
-        if any(Path(path + suffix).exists() for suffix in INDEX_SUFFIXES):
+        beside = [Path(path + suffix) for suffix in INDEX_SUFFIXES]
+        if any(index.exists() for index in beside + [Path(path).with_suffix(".bai")]):
             return InputError(
                 f"{path}: its index cannot be read, so the reads on {contig!r} cannot be "
                 f"fetched; make the index again with samtools index {quoted}"

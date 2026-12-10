@@ -77,7 +77,10 @@ def _write_target(value: str) -> Path:
             RuntimeError resolving one; 3.13 and later return a path that is still a
             symlink (a resolved path never is otherwise)
     """
-    loop = f"cannot write {as_typed_line(value)}: it leads to a loop of symbolic links"
+    loop = (
+        f"cannot write {as_typed_line(value)}: it leads to a loop of symbolic links; give "
+        "another --output, or remove the link"
+    )
     try:
         path = Path(value).resolve()
     except (RuntimeError, OSError) as e:

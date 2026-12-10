@@ -181,7 +181,6 @@ CUSTOM_TREE = (
 
 #: Functions with an error site and no trigger, and why
 EXEMPT = {
-    "adapters/alignments.py:find_rcrs_contig": NO_TRIGGER + "the only mtDNA contig refused",
     "adapters/alignments.py:_refuse_if_read": NO_TRIGGER + "reads beside an rCRS contig",
     "adapters/alignments.py:open_alignments": CRAM,
     "adapters/alignments.py:_decoding_errors": CRAM,
@@ -189,7 +188,6 @@ EXEMPT = {
     "adapters/bam.py:_load_rcrs_sequence": BUNDLED,
     "adapters/bam.py:_add_past_end": SECOND_READ,
     "adapters/bam.py:BAMAdapter._count_indels": SECOND_READ,
-    "adapters/bam.py:_refuse_if_not_rcrs": NO_TRIGGER + "reads aligned to another mtDNA",
     "adapters/bam.py:BAMAdapter.__init__": API_ONLY,
     "adapters/fasta.py:FASTAAdapter._check_paths": API_ONLY,
     "adapters/fasta.py:FASTAAdapter._load_reference": API_ONLY,
@@ -216,7 +214,6 @@ EXEMPT = {
     "core/backoff.py:common_ancestor": INVARIANT,
     "core/backoff.py:place": INVARIANT,
     "core/classifier.py:Classifier.__init__": API_ONLY,
-    "core/damage.py:require_measured": NO_TRIGGER + "a BAM whose reads give nothing to measure",
     "core/expected.py:make_polarity": INVARIANT,
     "core/expected.py:_against_reference": CUSTOM_TREE,
     "core/hotspots.py:_parse": BUNDLED,
@@ -256,10 +253,8 @@ EXEMPT = {
     "downloads.py:_download_all": DOWNLOAD,
     "downloads.py:_check_updates": DOWNLOAD,
     "notice.py:bundled_sources": BUNDLED,
-    "output/output_path.py:_write_target": NO_TRIGGER + "an output path in a symbolic-link loop",
     "output/output_path.py:_aliased": NO_TRIGGER + "an output whose directory cannot be listed",
     "output/output_path.py:write_output": NO_TRIGGER + "a write that fails (a full disk)",
-    "skill_install.py:_check_parent": NO_TRIGGER + "--dest under a file, or at /",
 }
 
 
@@ -306,14 +301,14 @@ def _site_of(code: CodeType) -> str:
 
 
 def _raised_sites(trigger: Trigger, tmp_path: Path) -> set[str]:
-    """The functions where running ``trigger`` raises or exits at an error site: the
-    first function of the package each exception passes through, at a site's line."""
+    """The functions where running ``trigger`` raises, re-raises or exits at an error
+    site: each function of the package an exception passes through, at a site's line."""
     package = str(PACKAGE.resolve())
-    first: dict[int, tuple[Any, CodeType, int]] = {}
+    seen: set[tuple[CodeType, int]] = set()
 
     def local(frame: FrameType, event: str, arg: Any) -> Any:
-        if event == "exception" and id(arg[1]) not in first:
-            first[id(arg[1])] = (arg[1], frame.f_code, frame.f_lineno)
+        if event == "exception":
+            seen.add((frame.f_code, frame.f_lineno))
         return local
 
     def tracer(frame: FrameType, event: str, arg: Any) -> Any:
@@ -332,7 +327,7 @@ def _raised_sites(trigger: Trigger, tmp_path: Path) -> set[str]:
     lines = _site_lines()
     return {
         _site_of(code)
-        for _, code, line in first.values()
+        for code, line in seen
         if any(start <= line <= end for start, end in lines.get(_site_of(code), []))
     }
 

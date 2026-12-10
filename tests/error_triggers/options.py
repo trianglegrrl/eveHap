@@ -139,6 +139,17 @@ def _skill_symlink(tmp: Path) -> list[str]:
     return ["install-skill", "--dest", str(link)]
 
 
+def _skill_under_file(tmp: Path) -> list[str]:
+    plain = _write(tmp / "plain-file", "not a directory\n")
+    return ["install-skill", "--dest", str(Path(plain) / "sub")]
+
+
+def _output_loop(tmp: Path) -> list[str]:
+    loop = tmp / "loop"
+    loop.symlink_to(loop)
+    return _classify(_hsd(tmp), "--output", str(loop))
+
+
 def _skill_not_skill(tmp: Path) -> list[str]:
     folder = tmp / "skill-dir"
     folder.mkdir()
@@ -147,6 +158,26 @@ def _skill_not_skill(tmp: Path) -> list[str]:
 
 
 OPTION_TRIGGERS = [
+    Trigger(
+        "skill-under-file",
+        _skill_under_file,
+        1,
+        "plain-file",
+        None,
+        "is not a directory",
+        "choose another --dest",
+        sites=("skill_install.py:_check_parent",),
+    ),
+    Trigger(
+        "output-loop",
+        _output_loop,
+        2,
+        "loop",
+        None,
+        "a loop of symbolic links",
+        "give another --output, or remove the link",
+        sites=("output/output_path.py:_write_target",),
+    ),
     Trigger(
         "top-n-tsv",
         _top_n_tsv,
