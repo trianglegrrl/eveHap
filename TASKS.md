@@ -1191,7 +1191,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   1,780 words, `inputs.md` 966, `outputs.md` 3,149, `method.md` 2,139, `accuracy.md` 2,832,
   `thresholds.md` 2,002, `python-api.md` 239, and the index `docs/README.md` 139. Each README test
   now reads the page its section moved to; new tests check the README's accuracy table against
-  `docs/accuracy.md` and its quick look against the program. Test files keep their names, as
+  `docs/accuracy.md` and its quick look against the program, and `tests/test_doc_links.py` checks
+  every link and anchor of the README and `docs/`. Test files keep their names, as
   renaming would drop their recorded durations (`tests/durations.json`). Pipeline integration (a copy
   of `pipelines/README.md`), testing, project structure and the dependency versions were cut.
 

@@ -57,7 +57,9 @@ All notable changes to eveHap are written here. The format follows
   `docs/`: `cli.md` (every command and option), `inputs.md`, `outputs.md` (every field and
   warning code), `method.md` (scoring and back-off, reference sequences, trees, damage
   filtering), `accuracy.md`, `thresholds.md` and `python-api.md`, each with a readability pass
-  that keeps every fact. The pipeline section was a copy of `pipelines/README.md`, and testing and
+  that keeps every fact. One was wrong: parasail installs only on x86-64, and pip builds it from
+  source only on musl Linux, where 1.3.4 has no wheel; other machines run without it. A test
+  checks every link and anchor. The pipeline section was a copy of `pipelines/README.md`, and testing and
   layout are in `AGENTS.md`. The package's Documentation link points at `docs/`. No call changes.
 - The Nextflow and Snakemake pipelines classify each sample once: with `--json` / `json: true`
   the TSV run also writes the JSON result (`--json-output`), where a second run of evehap wrote it.
