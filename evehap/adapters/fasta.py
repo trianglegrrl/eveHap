@@ -355,44 +355,11 @@ class FASTAAdapter(InputAdapter):
         # A gapped (pre-aligned) one may have had its insertion columns removed.
         profile.observes_insertions = not any(gap in sample_sequence for gap in ALIGNMENT_GAPS)
 
-        max_len = min(len(ref_sequence), len(sample_sequence))
         observed: dict[int, AlleleObservation] = {}
-
-        for pos_0based in range(max_len):
-            pos_1based = pos_0based + 1
-
-            ref_base = ref_sequence[pos_0based].upper()
-            sample_base = sample_sequence[pos_0based].upper()
-
-            # Skip a reference that is not a standard base, but for a base at rCRS's
-            # placeholder N (3107): core/tree_spellings.py
-            if ref_base not in "ACGT" and sample_base not in "ACGT":
-                continue
-
-            # Handle deletion marker
-            if sample_base == "-":
-                alleles = {"-": 1.0}
-            else:
-                # Resolve IUPAC code
-                resolved_bases = IUPAC_CODES.get(sample_base, "")
-
-                if not resolved_bases:
-                    continue
-
-                if len(resolved_bases) == 1:
-                    alleles = {resolved_bases: 1.0}
-                else:
-                    freq = 1.0 / len(resolved_bases)
-                    alleles = dict.fromkeys(resolved_bases, freq)
-
-            observed[pos_1based] = AlleleObservation(
-                position=pos_1based,
-                ref_allele=ref_base,
-                alleles=alleles,
-                depth=None,
-                quality=None,
-                source=self.format_name,
-            )
+        for pos_0based in range(min(len(ref_sequence), len(sample_sequence))):
+            obs = _naive_observation(ref_sequence, sample_sequence, pos_0based, self.format_name)
+            if obs is not None:
+                observed[obs.position] = obs
 
         _add_calls(profile, _placed_deletions(profile, observed))
         return profile
@@ -628,6 +595,34 @@ def _aligned_span(aligned_ref: str, aligned_sample: str) -> tuple[int, int]:
         if ref_base != "-" and sample_base != "-"
     ]
     return (both[0], both[-1]) if both else (0, -1)
+
+
+def _naive_observation(
+    ref_sequence: str, sample_sequence: str, pos_0based: int, source: str
+) -> AlleleObservation | None:
+    """The sample's base at ``pos_0based`` of a sequence read position by position (FASTA's
+    naive path); None where it says nothing."""
+    pos_1based = pos_0based + 1
+    ref_base = ref_sequence[pos_0based].upper()
+    sample_base = sample_sequence[pos_0based].upper()
+
+    # Skip a reference that is not a standard base, but for a base at rCRS's
+    # placeholder N (3107): core/tree_spellings.py
+    if ref_base not in "ACGT" and sample_base not in "ACGT":
+        return None
+
+    # A deletion marker, or a base or IUPAC code; none for N or an unknown code
+    alleles = _alleles(sample_base)
+    if alleles is None:
+        return None
+    return AlleleObservation(
+        position=pos_1based,
+        ref_allele=ref_base,
+        alleles=alleles,
+        depth=None,
+        quality=None,
+        source=source,
+    )
 
 
 def _alleles(sample_base: str) -> dict[str, float] | None:

@@ -19,9 +19,6 @@ LONG_FILES: dict[str, str] = {}
 # module:function: reason
 LONG_FUNCTIONS: dict[str, str] = {
     "adapters/bam_indel_regions.py:indel_regions": "I4: to split",
-    "adapters/fasta.py:_extract_variants_naive": "I4: to split",
-    "adapters/hsd.py:_read_polymorphisms": "I4: to split",
-    "adapters/hsd.py:_hsd_entries": "I4: to split",
     "core/backoff.py:place": "I4: to split",
     "core/classifier.py:_place": "I4: to split",
     "core/mitoleaf_polys.py:parse_mitoleaf_poly": "I4: to split",
