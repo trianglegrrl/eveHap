@@ -1807,10 +1807,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I5** Name or cite every constant _(AI, PR)_  
+- [x] **I5** Name or cite every constant _(AI, PR)_  
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-tidy, 2026-12-10):_ 0.33/0.67 and the depth bonus are gone (A17 68baff9, A22); the score is
+  the plain mean of the two Kulczynski shares. The rest were already named; each now gives its source:
+  `reported.HIGH_QUALITY_SCORE`/`MEDIUM_QUALITY_SCORE` 0.9/0.7 (chosen, 9eb8e99; G1, H2),
+  `reported.COVERAGE_FACTORS` 1.0/0.7/0.5/0.3 at 50/25/10% (chosen, 795a6b0; kept by G1),
+  `scorer.KulczynskiScorer.DEFAULT_WEIGHT` 5.0 (chosen, 9eb8e99; inside Haplogrep's 1-10 weights),
+  `damage.ANCIENT_EXCESS` 3% (chosen, 9eb8e99; applied to the excess since A14),
+  `profile.HETEROPLASMY_THRESHOLD` 10% (chosen, 9eb8e99); the alignment scores are I13's. None is tuned on
+  data. Comments only: no value changed, `docs/thresholds.md` already lists each, and the tests of
+  `reported`, `scorer`, `damage`, `profile` and the thresholds pass with slow ones included. No call changed.
 - [x] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
   `profile.source_format == VCF_FORMAT` picks `NO_CALLED_RECORDS` over `NO_DATA`; the property that
   matters is `not profile.coverage_is_measured`.

@@ -53,8 +53,9 @@ ESTIMATE_POSITIONS = 5
 # A base at least this far from both ends is interior: mapDamage profiles are flat there,
 # so its C>T / G>A rate is the background (true variants, sequencing error) to subtract
 INTERIOR_OFFSET = 10
-# Terminal excess over the interior rate that counts as ancient: the old 3% threshold,
-# now applied to the excess at the first base rather than to a raw 3-base average
+# Terminal excess over the interior rate that counts as ancient. Chosen with the first
+# damage estimate (9eb8e99), as a raw C>T or G>A rate; since A14 it is applied, with 95%
+# confidence, to the excess at the first base over the interior rate. See TASKS.md A14, I5
 ANCIENT_EXCESS = 0.03
 # Below this many reference C (or G) bases at the first (last) read position the 95%
 # interval is too wide to tell 0% from several percent (Wilson, 0 of 50: 0-7%)
