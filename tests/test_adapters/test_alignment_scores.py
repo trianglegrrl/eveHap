@@ -1,10 +1,14 @@
-"""Alignment scores are named once (TASKS.md I13): the FASTA aligner uses the constants the
-indel-region aligner uses, and the local alignment that judges a record with few anchors
-uses its own named set, by Biopython and by parasail alike."""
+"""Alignment scores are named once (TASKS.md I13). The FASTA aligner reads the constants the
+indel-region aligner uses; the local alignment that judges a record with few anchors reads
+the LOCAL_* constants, in Biopython's aligner and in the arguments given to parasail (a
+recording stub here, so this runs where parasail is not installed; the scores parasail
+computes are compared with Biopython's in test_fasta_alignment_cost.py)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -51,3 +55,47 @@ def test_the_local_aligner_reads_the_named_scores(
 ) -> None:
     monkeypatch.setattr(fasta_placement, LOCAL_SCORES[attribute], SENTINEL, raising=False)
     assert getattr(fasta_placement._local_aligner(), attribute) == SENTINEL
+
+
+class _RecordingParasail:
+    """Stands in for parasail: records what ``_parasail_local_score`` passes it."""
+
+    def __init__(self) -> None:
+        self.matrix_args: tuple[Any, ...] = ()
+        self.align_args: tuple[Any, ...] = ()
+
+    def matrix_create(self, alphabet: str, match: int, mismatch: int) -> dict[Any, int]:
+        self.matrix_args = (alphabet, match, mismatch)
+        return {}
+
+    def sw_striped_sat(
+        self, record: str, circular: str, opening: int, extension: int, matrix: object
+    ) -> SimpleNamespace:
+        self.align_args = (opening, extension)
+        return SimpleNamespace(score=0)
+
+
+@pytest.fixture
+def recorded(monkeypatch: pytest.MonkeyPatch) -> _RecordingParasail:
+    stub = _RecordingParasail()
+    monkeypatch.setattr(fasta_placement, "parasail", stub)
+    fasta_placement._parasail_local_score("ACGTN", "ACGTACGT")
+    return stub
+
+
+def test_parasail_gets_the_match_score(recorded: _RecordingParasail) -> None:
+    assert recorded.matrix_args[1] == 1
+
+
+def test_parasail_gets_the_mismatch_score(recorded: _RecordingParasail) -> None:
+    assert recorded.matrix_args[2] == -1
+
+
+def test_parasail_gets_the_gap_opening_as_a_positive_penalty(recorded: _RecordingParasail) -> None:
+    assert recorded.align_args[0] == 4
+
+
+def test_parasail_gets_the_gap_extension_as_a_positive_penalty(
+    recorded: _RecordingParasail,
+) -> None:
+    assert recorded.align_args[1] == 1
