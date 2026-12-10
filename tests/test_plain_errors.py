@@ -176,7 +176,10 @@ def test_a_damaged_bam_names_how_many_reads_were_read(tmp_path: Path) -> None:
         pass
     finally:
         pysam.set_verbosity(previous)
-    with pytest.raises(ValueError, match=f"damaged or cut short after {readable:,} reads$"):
+    with pytest.raises(
+        ValueError,
+        match=f"damaged or cut short after {readable:,} reads; check it with samtools quickcheck ",
+    ):
         with open_alignments(str(path)) as bam:
             for _ in bam.fetch(until_eof=True):
                 pass

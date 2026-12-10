@@ -11,6 +11,7 @@ own contig name in a temporary directory.
 
 import hashlib
 import os
+import shlex
 import shutil
 import sys
 import tempfile
@@ -348,6 +349,11 @@ def open_alignments(
                 yield cram
 
 
+def _check_alignments(path: str) -> str:
+    """What to do about an alignment file htslib cannot read (TASKS.md M7)."""
+    return f"check it with samtools quickcheck {shlex.quote(path)}, then copy or make it again"
+
+
 @contextmanager
 def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
     """Open ``path``'s header with htslib silenced (its log goes to stderr whatever -q
@@ -365,9 +371,13 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
         if isinstance(e, OSError) and e.errno is not None:
             raise
         if TRUNCATED in str(e):
-            raise InputError(f"{path}: the file is truncated: it has no end-of-file marker") from e
+            raise InputError(
+                f"{path}: the file is truncated: it has no end-of-file marker; "
+                f"{_check_alignments(path)}"
+            ) from e
         raise InputError(
-            f"{path}: not a BAM or CRAM alignment file, or its header is damaged or truncated"
+            f"{path}: not a BAM or CRAM alignment file, or its header is damaged or "
+            f"truncated; {_check_alignments(path)}"
         ) from e
     with handle:
         yield handle
@@ -424,7 +434,8 @@ def _bam_read_errors(path: str) -> Iterator[None]:
                 raise
             reads = _readable_reads(path)
             raise InputError(
-                f"{path}: the file is damaged or cut short after {reads:,} reads"
+                f"{path}: the file is damaged or cut short after {reads:,} reads; "
+                f"{_check_alignments(path)}"
             ) from e
 
 

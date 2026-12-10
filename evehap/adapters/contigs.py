@@ -108,5 +108,5 @@ def no_mtdna_contig(path: str, contigs: List[str]) -> InputError:
         f"{path}: no mtDNA contig: none of its contigs ({', '.join(shown)}{more}) is named "
         f"{', '.join(MTDNA_CONTIGS)}, and not exactly one is {MTDNA_LENGTH:,} bp long or "
         f"CircularMapper's elongated rCRS ({MTDNA_LENGTH + MIN_ELONGATION:,} to "
-        f"{2 * MTDNA_LENGTH - 1:,} bp)"
+        f"{2 * MTDNA_LENGTH - 1:,} bp); align the reads to rCRS (chrM of hg38, MT of GRCh37)"
     )

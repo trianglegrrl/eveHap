@@ -504,4 +504,12 @@ VCF_TRIGGERS = [
     Trigger("vcf-rsrs-contig", _vcf_rsrs_contig, 1, "sample.vcf", None, "--tree-type rsrs"),
 ]
 
-TRIGGERS = OPTION_TRIGGERS + TREE_TRIGGERS + VCF_TRIGGERS
+BAM_TRIGGERS = [
+    Trigger("bam-no-index", _bam_no_index, 1, "reads.bam", None, "samtools index"),
+    Trigger("bam-no-mtdna", _bam_no_mtdna, 1, "reads.bam", None, "align the reads to rCRS"),
+    Trigger("bam-not-bam", _bam_not_bam, 1, "reads.bam", None, "samtools quickcheck"),
+    Trigger("bam-truncated", _bam_truncated, 1, "reads.bam", None, "samtools quickcheck"),
+    Trigger("damage-not-bam", _damage_not_bam, 1, "reads.bam", None, "samtools quickcheck"),
+]
+
+TRIGGERS = OPTION_TRIGGERS + TREE_TRIGGERS + VCF_TRIGGERS + BAM_TRIGGERS

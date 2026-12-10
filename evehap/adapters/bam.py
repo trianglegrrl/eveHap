@@ -3,6 +3,8 @@
 Extracts mtDNA allele profiles from aligned read files using pysam.
 """
 
+import os
+import shlex
 from dataclasses import replace
 from pathlib import Path
 from typing import (
@@ -259,6 +261,24 @@ def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
     return stem
 
 
+def _read_failure(
+    bam: pysam.AlignmentFile, action: str, contig: str, error: Exception
+) -> InputError:
+    """Why the reads of ``contig`` could not be read for ``action``, and what to do: index
+    a file without an index, else check the file (TASKS.md M7)."""
+    path = os.fsdecode(bam.filename)
+    quoted = shlex.quote(path)
+    if not bam.has_index():
+        return InputError(
+            f"{path}: the file has no index, so the reads on {contig!r} cannot be fetched: "
+            f"index it with samtools index {quoted} and run again"
+        )
+    return InputError(
+        f"{path}: failed to {action} on {contig!r}: {error}; check the file with samtools "
+        f"quickcheck {quoted}"
+    )
+
+
 def _count_coverage(
     bam: pysam.AlignmentFile, contig: str, length: int, thresholds: Thresholds
 ) -> List[Tuple[int, ...]]:
@@ -276,7 +296,7 @@ def _count_coverage(
             read_callback=lambda read: _is_vote(read, thresholds.mapping, thresholds.elongation),
         )
     except PYSAM_READ_ERRORS as e:
-        raise InputError(f"Failed to count coverage for {contig}: {e}") from e
+        raise _read_failure(bam, "count coverage", contig, e) from e
     counts = [list(site) for site in zip(*coverage, strict=True)]
     _add_past_end(bam, contig, length, thresholds, counts)
     return [tuple(site) for site in counts]
@@ -315,7 +335,7 @@ def _add_past_end(
                     continue
                 counts[ref_pos % length][BASE_INDEX[base]] += 1
     except PYSAM_READ_ERRORS as e:
-        raise InputError(f"Failed to count coverage for {contig}: {e}") from e
+        raise _read_failure(bam, "count coverage", contig, e) from e
 
 
 def _count_read(
@@ -586,7 +606,7 @@ class BAMAdapter(InputAdapter):
         try:
             return count_indel_regions(bam, contig, length, filters)
         except PYSAM_READ_ERRORS as e:
-            raise InputError(f"Failed to read indels for {contig}: {e}") from e
+            raise _read_failure(bam, "read indels", contig, e) from e
 
     def _add_sites(
         self,

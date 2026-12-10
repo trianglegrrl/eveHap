@@ -84,7 +84,7 @@ def _unindexed_bam(tmp_path: Path) -> Path:
 def test_coverage_of_a_bam_without_an_index_is_reported_as_such(tmp_path: Path) -> None:
     # pysam raises ValueError (no index)
     adapter = BAMAdapter()
-    with pytest.raises(ValueError, match="^Failed to count coverage for MT: fetch called"):
+    with pytest.raises(ValueError, match="the file has no index, so the reads on 'MT' cannot"):
         adapter.extract_profile(str(_unindexed_bam(tmp_path)))
 
 
