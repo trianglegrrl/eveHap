@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import json
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 from click.testing import CliRunner
@@ -45,8 +47,7 @@ LOW_DEPTH = 10
 HET = Sample("het", haplotype("rcrs", "H1"), mixed=((16189, "Y"),))
 
 #: Each field a format may report otherwise than FASTA, with the doc and the words that say
-#: so. ``mixed_site_list`` is compared on its positions and alleles; the rest of each entry
-#: is in its citation.
+#: so: not compared (what it holds is checked by the tests below).
 ALLOWED: dict[str, dict[str, tuple[str, str]]] = {
     "vcf_ad": {
         "coverage_fraction": (
@@ -67,15 +68,6 @@ ALLOWED: dict[str, dict[str, tuple[str, str]]] = {
             "Only input that measures allele shares is checked: BAM/CRAM, and a VCF sample with "
             "usable `AD`",
         ),
-        "warnings": (
-            "DEVIATIONS.md",
-            "A genotype of two or more base alleles with neither (`0/1`, `1/2`) is a mixed site too",
-        ),
-        "mixed_site_list": (
-            "docs/outputs.md",
-            "`major`, `minor` and `fractions` are `null` where the input only says which alleles "
-            "are present: FASTA, HSD, arrays",
-        ),
     },
     "bam": {
         "mean_depth": (
@@ -93,10 +85,48 @@ ALLOWED: dict[str, dict[str, tuple[str, str]]] = {
         ),
     },
 }
+FORMATS = tuple(ALLOWED)
 #: The warning a mixed site raises, by format (owner, 2026-12-07; docs/outputs.md, Warning
 #: codes): an IUPAC code is AMBIGUOUS_BASE, a genotype of two alleles HETEROPLASMY
 AS_IN_A_VCF = {"AMBIGUOUS_BASE": "HETEROPLASMY"}
-FORMATS = tuple(ALLOWED)
+
+
+@dataclass(frozen=True)
+class Normalised:
+    """A field compared after normalising: ``fasta`` turns the FASTA row's value into what
+    the format writes, ``both`` keeps of either value only what both formats carry."""
+
+    doc: str
+    words: str
+    fasta: Callable[[Any], Any] = lambda value: value
+    both: Callable[[Any], Any] = lambda value: value
+
+
+def _as_in_a_vcf(warnings: list[str]) -> list[str]:
+    return [AS_IN_A_VCF.get(w, w) for w in warnings]
+
+
+def _positions_and_alleles(sites: list[dict]) -> list[tuple[int, list[str]]]:
+    return [(site["position"], sorted(site["alleles"])) for site in sites]
+
+
+#: Fields a format writes otherwise than FASTA but that are still compared, normalised;
+#: a format not listed is compared on them as they are
+NORMALISED: dict[str, dict[str, Normalised]] = {
+    "vcf_ad": {
+        "warnings": Normalised(
+            "DEVIATIONS.md",
+            "A genotype of two or more base alleles with neither (`0/1`, `1/2`) is a mixed site too",
+            fasta=_as_in_a_vcf,
+        ),
+        "mixed_site_list": Normalised(
+            "docs/outputs.md",
+            "`major`, `minor` and `fractions` are `null` where the input only says which alleles "
+            "are present: FASTA, HSD, arrays",
+            both=_positions_and_alleles,
+        ),
+    },
+}
 
 
 def _differs_from_rcrs(hap) -> bool:
@@ -161,14 +191,13 @@ class _Allowed:
 ALLOWED_TO_DIFFER = _Allowed()
 
 
-def _comparable(row: dict, fmt: str) -> dict:
-    """``row`` without ``input``, its fields that ``fmt`` may change blanked, its warnings
-    named as a VCF names them and its mixed sites reduced to position and alleles."""
+def _comparable(row: dict, fmt: str, is_fasta: bool) -> dict:
+    """``row`` without ``input``, its fields that ``fmt`` may change blanked, and those
+    NORMALISED for ``fmt`` normalised (``fasta`` too for the FASTA row)."""
     out = {**row, "input": None, **dict.fromkeys(ALLOWED.get(fmt, ()), ALLOWED_TO_DIFFER)}
-    out["warnings"] = [AS_IN_A_VCF.get(w, w) for w in row["warnings"]]
-    out["mixed_site_list"] = [
-        (site["position"], sorted(site["alleles"])) for site in row["mixed_site_list"]
-    ]
+    for field, normalised in NORMALISED.get(fmt, {}).items():
+        value = normalised.fasta(row[field]) if is_fasta else row[field]
+        out[field] = normalised.both(value)
     return out
 
 
@@ -176,8 +205,8 @@ def _differences(fasta: dict[str, dict], other: dict[str, dict], fmt: str) -> li
     """One line per sample and field where ``other`` differs from the FASTA rows."""
     lines = []
     for sample_id, row in sorted(other.items()):
-        expected = _comparable(fasta[sample_id], fmt)
-        got = _comparable(row, fmt)
+        expected = _comparable(fasta[sample_id], fmt, is_fasta=True)
+        got = _comparable(row, fmt, is_fasta=False)
         lines += [
             f"{sample_id}.{field}: {expected.get(field)!r} != {got.get(field)!r}"
             for field in sorted(expected.keys() | got.keys())
@@ -290,10 +319,11 @@ def _words(text: str) -> str:
     return " ".join(text.split())
 
 
-@pytest.mark.parametrize(
-    ("doc", "words"),
-    sorted({cited for fields in ALLOWED.values() for cited in fields.values()}),
-)
+CITED = {cited for fields in ALLOWED.values() for cited in fields.values()}
+CITED |= {(n.doc, n.words) for fields in NORMALISED.values() for n in fields.values()}
+
+
+@pytest.mark.parametrize(("doc", "words"), sorted(CITED))
 def test_each_allowed_difference_is_in_its_doc(doc: str, words: str) -> None:
     assert _words(words) in _words((ROOT / doc).read_text(encoding="utf-8"))
 
