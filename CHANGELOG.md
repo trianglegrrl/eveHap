@@ -51,6 +51,14 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- A short README, about 1,150 words where it was 13,560 (TASKS.md D7). It says what eveHap does,
+  how to install it, shows two real runs on the test fixtures and one table of how far to trust
+  the calls, and names yallHap and popmix as the suite's other tools. The reference moved to
+  `docs/`: `cli.md` (every command and option), `inputs.md`, `outputs.md` (every field and
+  warning code), `method.md` (scoring and back-off, reference sequences, trees, damage
+  filtering), `accuracy.md`, `thresholds.md` and `python-api.md`, each with a readability pass
+  that keeps every fact. The pipeline section was a copy of `pipelines/README.md`, and testing and
+  layout are in `AGENTS.md`. The package's Documentation link points at `docs/`. No call changes.
 - The Nextflow and Snakemake pipelines classify each sample once: with `--json` / `json: true`
   the TSV run also writes the JSON result (`--json-output`), where a second run of evehap wrote it.
   Snakemake's `classify_json` rule is gone; `classify` makes both files.
