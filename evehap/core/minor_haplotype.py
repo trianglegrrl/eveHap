@@ -224,6 +224,9 @@ def summarize(
     profile, ``expected_of`` gives a haplogroup's expected states (None for no call)."""
     if profile.source_format not in _MEASURING_FORMATS:
         return MinorSummary(None, None, None, NOT_MEASURED)
+    # Mixed sites none of which was measured (a VCF of bare 0/1 genotypes) say nothing
+    if sites and all(site.fractions is None for site in sites):
+        return MinorSummary(None, None, None, NOT_MEASURED)
     usable = [site for site in sites if site.minor_base is not None]
     if len(usable) < MIN_MINOR_SITES:
         return MinorSummary(None, None, None, TOO_FEW_SITES)

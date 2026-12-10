@@ -164,3 +164,10 @@ def test_too_few_mixed_sites_are_not_classified() -> None:
 
 def test_an_indel_sites_padded_allele_is_not_a_minor_base() -> None:
     assert MixedSite(302, ("AC", "A"), (0.6, 0.4), None).minor_base is None
+
+
+def test_mixed_sites_none_of_them_measured_are_not_measured() -> None:
+    sites = tuple(MixedSite(pos, ("A", "G"), None, None) for pos in (73, 263, 3010))
+    profile = AlleleProfile("s", "VCF")
+    summary = summarize(profile, "H1", sites, _never, lambda _: None, "NA")
+    assert summary.verdict == NOT_MEASURED

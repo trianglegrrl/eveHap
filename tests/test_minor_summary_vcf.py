@@ -57,3 +57,7 @@ def test_a_padded_snv_lists_its_bases_at_the_position(tmp_path: Path) -> None:
     padded = "chrM\t3010\t.\tGA\tAA\t.\tPASS\t.\tGT:AD\t0/1:60,40\n"
     (site,) = _row(tmp_path, padded)["mixed_site_list"]
     assert site["alleles"] == ["G", "A"]
+
+
+def test_a_vcf_with_only_bare_genotypes_is_not_measured(tmp_path: Path) -> None:
+    assert _row(tmp_path, BARE)["minor_verdict"] == "not_measured"
