@@ -112,8 +112,9 @@ All notable changes to eveHap are written here. The format follows
   `evehap.core.roots.rcrs_sequence` is the one reader of the bundled rCRS, where the BAM and
   FASTA readers had their own. From Python, `FASTAAdapter(reference_path)` now aligns samples to
   the bundled rCRS, as the BAM and VCF readers already read every input against it;
-  `reference_path` must still exist and must hold the rCRS (`InputError` otherwise, found as
-  `--reference` finds it), and the command line always passed the bundled rCRS. The
+  `reference_path` must still exist and must hold the rCRS, plain or compressed, read as a
+  sample FASTA is, with no index written beside it (`InputError` naming the file and the fix
+  otherwise, also when it cannot be read), and the command line always passed the bundled rCRS. The
   provenance names a `--reference` that is a link to the bundled rCRS `rcrs`, as it names the
   bundled file. The
   bundled paths are resolved, so `evehap version` names the package directory through any link.

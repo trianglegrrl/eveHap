@@ -8,7 +8,9 @@ note) before the first record was. Each record is now decoded on its own: record
 
 from __future__ import annotations
 
+import gzip
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -19,7 +21,7 @@ from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED
-from evehap.resources import RCRS_FASTA
+from evehap.resources import RCRS_FASTA, RSRS_FASTA
 from tests.truth.haplotype import haplotype
 
 GENOME = haplotype("rcrs", "J1c2").sequence().encode()
@@ -76,6 +78,62 @@ def test_a_reference_holding_the_rcrs_is_read_as_the_bundled_one(tmp_path: Path)
     profile = FASTAAdapter(str(path)).extract_profile(str(sample))
     bundled = FASTAAdapter(str(RCRS_FASTA)).extract_profile(str(sample))
     assert profile.observations == bundled.observations
+
+
+def _rcrs_reference(directory: Path, compress: bool = False) -> Path:
+    directory.mkdir()
+    body = b">chrM\n" + rcrs_sequence().encode() + b"\n"
+    if compress:
+        path = directory / "ref.fasta.gz"
+        path.write_bytes(gzip.compress(body))
+    else:
+        path = directory / "ref.fasta"
+        path.write_bytes(body)
+    return path
+
+
+def _profile_with(reference: Path, tmp_path: Path) -> object:
+    sample = _write(tmp_path / "s.fasta", [(b"s1", GENOME)])
+    return FASTAAdapter(str(reference)).extract_profile(str(sample))
+
+
+def test_a_reference_in_a_read_only_directory_is_read(tmp_path: Path) -> None:
+    """c8eab22 read it; an index cannot be written beside it, and none is needed."""
+    reference = _rcrs_reference(tmp_path / "ro")
+    reference.parent.chmod(0o555)
+    try:
+        profile = _profile_with(reference, tmp_path)
+    finally:
+        reference.parent.chmod(0o755)
+    assert profile.sample_id == "s1"
+
+
+def test_a_plain_gzip_reference_is_read(tmp_path: Path) -> None:
+    reference = _rcrs_reference(tmp_path / "gz", compress=True)
+    assert _profile_with(reference, tmp_path).sample_id == "s1"
+
+
+def test_checking_a_reference_leaves_no_index_beside_it(tmp_path: Path) -> None:
+    reference = _rcrs_reference(tmp_path / "ref")
+    _profile_with(reference, tmp_path)
+    assert sorted(p.name for p in reference.parent.iterdir()) == ["ref.fasta"]
+
+
+def test_the_rsrs_is_refused_as_a_reference(tmp_path: Path) -> None:
+    rsrs = tmp_path / "RSRS.fasta"
+    shutil.copy(RSRS_FASTA, rsrs)
+    with pytest.raises(InputError, match="RSRS.fasta"):
+        _profile_with(rsrs, tmp_path)
+
+
+def test_an_unreadable_reference_is_an_input_error_with_a_fix(tmp_path: Path) -> None:
+    reference = _rcrs_reference(tmp_path / "locked")
+    reference.chmod(0)
+    try:
+        with pytest.raises(InputError, match="ref.fasta: .*; give a FASTA"):
+            _profile_with(reference, tmp_path)
+    finally:
+        reference.chmod(0o644)
 
 
 @pytest.mark.parametrize("byte", [b"\x80", b"\xff"], ids=["lowest", "highest"])

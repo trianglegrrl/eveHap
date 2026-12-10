@@ -51,7 +51,7 @@ from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 from evehap.output.result import AMBIGUOUS_BASE
-from evehap.reference_fasta import ReferenceRefused, rcrs_name
+from evehap.reference_fasta import EXPECTED, is_rcrs
 from evehap.resources import RCRS_FASTA
 
 if TYPE_CHECKING:
@@ -119,6 +119,10 @@ FRAGMENT_END_MARGIN = 40
 MARGIN_SEED = 8
 #: Warning code: no base of a fragment lay beyond its end margins
 FRAGMENT_ENDS_ONLY = "FRAGMENT_ENDS_ONLY"
+
+
+#: What to do about a reference_path that cannot be used
+REFERENCE_FIX = "give a FASTA holding the rCRS, such as the bundled evehap.resources.RCRS_FASTA"
 
 
 class FASTAAdapter(InputAdapter):
@@ -462,11 +466,23 @@ class FASTAAdapter(InputAdapter):
         if not Path(self.reference_path).exists():
             raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
         if not self._reference_checked and Path(self.reference_path).resolve() != RCRS_FASTA:
-            try:
-                rcrs_name(self.reference_path)
-            except ReferenceRefused as e:
-                raise InputError(f"reference {self.reference_path}: {e}") from e
+            self._check_reference()
             self._reference_checked = True
+
+    def _check_reference(self) -> None:
+        """Refuse a reference that holds no rCRS (``reference_fasta.is_rcrs``), reading it as
+        a sample FASTA is read: plain or compressed, with no index, writing nothing.
+
+        Raises:
+            InputError: If it holds no rCRS or cannot be read, naming it and the fix
+        """
+        path = self.reference_path
+        try:
+            found = any(r.error is None and is_rcrs(r.sequence) for r in _records(path))
+        except (OSError, InputError) as e:
+            raise InputError(f"reference {path}: {e}; {REFERENCE_FIX}") from e
+        if not found:
+            raise InputError(f"reference {path}: holds no {EXPECTED}; {REFERENCE_FIX}")
 
     def _profile(self, sample_id: str, sample_sequence: str) -> AlleleProfile:
         """The profile of one sample sequence, aligned to the reference if needed.
