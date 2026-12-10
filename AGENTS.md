@@ -24,10 +24,11 @@ PYTHONPATH=. python -m pytest tests -m simulation
 PYTHONPATH=. python -m pytest -o addopts="" tests/test_integration
 PYTHONPATH=. python -m pytest tests -m integration
 
-# Lint, as CI; lines at most 100 characters
-ruff check evehap/ tests/ .github/scripts/
-black --check evehap/ tests/ .github/scripts/
-mypy evehap/ --ignore-missing-imports
+# Lint, as CI, from the repository root; lines at most 100 characters. mypy takes its paths
+# from pyproject.toml
+ruff check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
+black --check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
+mypy
 ```
 
 A `-m` on the command line replaces the one in `pytest.ini`, so pass the full expression.

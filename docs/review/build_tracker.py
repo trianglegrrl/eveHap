@@ -3,17 +3,21 @@
 Usage: build_tracker.py TASKS.md STATUS.json OUT.html
 STATUS.json maps task id -> "done" | "in-progress"; anything absent is open.
 """
+
 import html
 import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 tasks_path, status_path, out_path = (Path(p) for p in sys.argv[1:4])
 status = json.loads(status_path.read_text()) if status_path.exists() else {}
 
 TASK = re.compile(r"^- \[[ x]\] \*\*([A-Z]\d+)\*\* (.*?)(?: _\((.*)\)_)?\s*$")
-cats, cur, task = [], None, None
+cats: list[dict[str, Any]] = []
+cur: dict[str, Any] | None = None
+task: dict[str, Any] | None = None
 for line in tasks_path.read_text().splitlines():
     if line.startswith("## ") and re.match(r"## [A-Z]\. ", line):
         cur = {"key": line[3], "title": line[6:].replace(" (P0)", ""), "tasks": []}

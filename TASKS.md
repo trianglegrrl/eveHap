@@ -2181,10 +2181,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `write_bam`'s tiling (89 positions, 19.88). 153 tests in the five modules and
   `tests/test_truth/test_samples_vcf_with_depths.py`, 23 fast, 130 slow; under `-m ""` 153 passed
   in 126 s (was 161 s for the five). Fast tier 4,338 passed, 16 skipped.
-- [ ] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
+- [x] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
-  `mypy evehap/core` also reports 7 errors at `adapters/bam.py:135` through imports (still open).
+  `mypy evehap/core` also reports 7 errors at `adapters/bam.py:135` through imports (resolved in
+  K6: gone with pysam installed, and the pysam override now fails loudly without it).
   _Note (a-py310):_ at ruff target py310 `ruff check tests/` reports 98: 85 are the py310 upgrades (UP006
   34, UP035 27, UP033 11, B905 7, UP045 6), then F841 7, E741 2, C401 2, B007 2. `black --check tests/`:
   2 files (`test_cram.py`, `test_cram_reference.py`); `ruff format --check tests/`: 10, as ruff format and
@@ -2192,6 +2193,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (ticks15, 2026-12-07):_ `ruff` is clean on `tests/` and CI lints it (4b0ff61). Left: `scripts/` and `validation/` are not
   linted, the `mypy` errors through `adapters/bam.py:135`, and the choice of one formatter.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Decided (b-lint, 2026-12-10):_ black is the one formatter, as CI and AGENTS.md already had it.
+  `ruff format --check` would change 24 of the 387; nothing runs it (no pre-commit config,
+  Makefile or doc names it). Do not add it.
+  _Done (b-lint, 2026-12-10):_ 387 tracked `.py` files; before, ruff and black skipped `scripts/`
+  (4), `validation/` (7) and `docs/review/` (1), and mypy checked only `evehap/`. Before / after:
+  ruff `scripts/` 54 / 0, `validation/` 0 / 0, `docs/review/` 0 / 0; black `scripts/` 3 / 0,
+  `docs/review/` 1 / 0; mypy `scripts/` 11 / 0, `docs/review/` 15 / 0, `validation/` 0 / 0,
+  `evehap/` 0 / 0 with pysam installed (CI's lint job installs it, `-e .`). The `adapters/bam.py`
+  errors appear only without pysam (4 at lines 155-156 now), so `[[tool.mypy.overrides]]` makes a
+  missing pysam an error instead of Any. CI and release run the same three commands, and mypy
+  reads its paths from `[tool.mypy] files` in `pyproject.toml`. `tests/` is not type-checked:
+  126 errors in 65 files, opened as K9. `tests/test_workflows.py` fails if a tracked
+  `.py` file is outside the linted paths, outside mypy's (bar `tests/`), if the two workflows'
+  commands differ or AGENTS.md does not give them. No script changes what it does: each `--help`
+  is the same, `generate_23andme_from_vcf.py` writes the same files from a small VCF,
+  `build_tracker.py` the same page from TASKS.md, and `validation.run_validation` and
+  `validation.rescore` ran on the two fixture BAMs (validation/ itself is unchanged).
+  Fast tier 4,346 passed, 16 skipped. Tests and CI only: no CHANGELOG line.
 - [x] **K7** The left-aligned VCF writer can shift a deletion across the sample's own SNP _(lead; found in A1 work)_  
   `tests/truth/writers.left_aligned_deletion` moves a deletion left past a neighbouring substitution of the
   same sample, so the file is not the node: L0d2b1b (both trees), L1c1c*1 and L1c2b2*2 (rcrs) are called
@@ -2217,6 +2236,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   had it); ci.yml caches pip, release.yml does not. The determinism test is unchanged: its 6.7 minutes fit a shard.
   First run (4bf2a01): 12.5 minutes, from about 50; fast tier 2-6 minutes a version, 8 shards 5-12 minutes, 3,453
   passed. The 12-minute shard holds the determinism test (F1/F3 would shorten it).
+- [ ] **K9** Type-check tests/: 126 mypy errors in 65 files _(lead, found in K6, 2026-12-10)_  
+  K6 left `tests/` out of `[tool.mypy] files`: `mypy tests/` with the package's settings reports
+  126 errors in 65 of 300 files. By code: no-any-return 30, arg-type 28, attr-defined 13,
+  operator 10, union-attr 8, return-value 7, misc 6, call-arg 6, var-annotated 5, index 5,
+  assignment 3, type-var 2, func-returns-value 2, call-overload 1. Most in
+  `test_vcf_coverage_calls.py` (9), `truth/bam_writer.py`, `test_core/test_classifier.py`,
+  `test_adapters/test_bam_indel_alleles.py` and `test_adapters/test_bam_circularmapper.py` (6
+  each). Fix them, add `tests` to `files`, and drop the `tests/` exception in
+  `tests/test_workflows.py`.
+  _Not in the 1.2.0 gate:_ a new task; the owner decides when it ships.
 
 ## L. Packaging and release
 

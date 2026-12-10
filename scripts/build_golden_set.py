@@ -70,7 +70,10 @@ def _haplogrep_call(line: str) -> str:
 
 
 def _rows(tree: str) -> list[dict]:
-    return json.loads((RESULTS / f"fasta.{tree}.json").read_text(encoding="utf-8"))["samples"]
+    rows: list[dict] = json.loads((RESULTS / f"fasta.{tree}.json").read_text(encoding="utf-8"))[
+        "samples"
+    ]
+    return rows
 
 
 def _breadth() -> dict[str, str]:
@@ -115,7 +118,8 @@ def choose() -> dict[str, str]:
 
 def _records(source: Path) -> Iterator[tuple[str, str]]:
     """(id, sequence) of each record, as C3 read them: gaps removed, upper case."""
-    name, parts = None, []
+    name: str | None = None
+    parts: list[str] = []
     with gzip.open(source, "rt", encoding="ascii", newline="") as handle:
         for line in handle:
             line = line.rstrip("\r\n")

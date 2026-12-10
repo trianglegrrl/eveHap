@@ -98,7 +98,7 @@ ignore = [
 ]
 
 # Upgrades the py311 target asks for in the package (PEP 585/604 annotations, typing imports):
-# deferred to one mechanical pass, TASKS.md I9. tests/ is not linted in CI (K6)
+# deferred to one mechanical pass, TASKS.md I9
 [tool.ruff.lint.per-file-ignores]
 "evehap/**" = ["UP006", "UP007", "UP033", "UP035", "UP045"]
 
@@ -113,10 +113,19 @@ target-version = ["py311", "py312", "py313", "py314"]
 # MyPy type checking configuration
 [tool.mypy]
 python_version = "3.11"
+# Every tracked Python file but tests/ (126 errors there when K6 measured, TASKS.md K6);
+# tests/test_workflows.py checks the list, and CI runs plain `mypy`
+files = ["evehap", "scripts", "validation", "docs/review", ".github/scripts"]
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
-exclude = ["tests/", "validation/"]
+
+# pysam is a dependency and ships its own types: without it, mypy would read it as Any and
+# hide errors (TASKS.md K6), so a missing pysam fails instead. pysam is not pinned for lint: a
+# change to its stubs fails lint loudly, and is fixed then
+[[tool.mypy.overrides]]
+module = ["pysam", "pysam.*"]
+ignore_missing_imports = false
 
 # Coverage configuration
 [tool.coverage.run]
