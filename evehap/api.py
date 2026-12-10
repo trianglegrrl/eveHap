@@ -8,9 +8,7 @@ warnings and errors on stderr, no progress lines.
 """
 
 import contextlib
-import io
 import os
-import sys
 from pathlib import Path
 from typing import Iterator, List, Optional, Union
 
@@ -18,7 +16,6 @@ import click
 
 from evehap.core.classifier import check_method
 from evehap.core.library import LIBRARY_TYPES
-from evehap.errors import ReferenceDataError
 from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import file_results
 from evehap.output.result import HaplogroupResult
@@ -141,21 +138,8 @@ def _refuse_bad_numbers(min_major_fraction: Optional[float], top_n: Optional[int
 
 @contextlib.contextmanager
 def _as_api_errors() -> Iterator[None]:
-    """Raise what the command exits with as exceptions: a usage error (exit 2) as
-    ValueError, an exit (3: the tree, its weights or the reference) as
-    ReferenceDataError with the message printed for it. What is printed on stderr while
-    loading (a tree's warnings) is held until then, and printed if the run goes on."""
-    printed = io.StringIO()
-    exited = False
+    """Raise a usage error (exit 2 on the command line) as ValueError."""
     try:
-        with contextlib.redirect_stderr(printed):
-            yield
+        yield
     except click.UsageError as e:
         raise ValueError(e.format_message()) from e
-    except SystemExit as e:
-        exited = True
-        message = printed.getvalue().strip() or f"evehap classify would exit {e.code}"
-        raise ReferenceDataError(message) from None
-    finally:
-        if not exited:
-            sys.stderr.write(printed.getvalue())

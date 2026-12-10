@@ -10,17 +10,21 @@ command's options and defaults.
 from __future__ import annotations
 
 import inspect
+import sys
+import threading
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
 import evehap
+from evehap import resources
 from evehap.cli import classify as classify_command
 from evehap.cli import format_output, main
 from evehap.errors import ReferenceDataError
 
 FIXTURES = Path(__file__).parent / "fixtures"
+BAM = FIXTURES / "ERR1341839.chrM.bam"
 #: (input, tree type): a BAM, a multi-sample HSD and a 23andMe export
 INPUTS = [
     ("ERR1341839.chrM.bam", "rcrs"),
@@ -95,3 +99,48 @@ def test_an_option_the_command_refuses_raises_value_error() -> None:
 def test_a_tree_that_cannot_be_found_raises_reference_data_error(tmp_path: Path) -> None:
     with pytest.raises(ReferenceDataError, match="Tree file not found"):
         evehap.classify(FIXTURES / "ERR1341839.chrM.bam", tree=str(tmp_path / "absent.xml"))
+
+
+#: The --tree warning of a copy of the Build 17 rCRS tree read as another type
+BUILD17_WARNING = "this is the PhyloTree Build 17 rCRS tree"
+
+
+@pytest.mark.slow
+def test_concurrent_calls_leave_stderr_as_it_was() -> None:
+    """Three calls at once, three times: none leaves ``sys.stderr`` replaced."""
+    before = sys.stderr
+    path = str(FIXTURES / "arrays" / "yoruba_23andme.txt")
+    for _ in range(3):
+        threads = [threading.Thread(target=evehap.classify, args=(path,)) for _ in range(3)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    assert sys.stderr is before
+
+
+def _build17_copy(tmp_path: Path) -> str:
+    copy = tmp_path / "copy.xml"
+    copy.write_bytes((resources.PHYLOTREE_DIR / "tree-rcrs17.xml").read_bytes())
+    return str(copy)
+
+
+def test_a_tree_warning_is_printed_once(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    evehap.classify(FIXTURES / "arrays" / "yoruba_23andme.txt", tree=_build17_copy(tmp_path))
+    assert capsys.readouterr().err.count(BUILD17_WARNING) == 1
+
+
+def test_a_tree_warning_is_printed_when_loading_then_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The warning is printed as the tree is read, not held for the error's message: the
+    copy is read from the wrong root, which fails after it is recognised."""
+    with pytest.raises(ReferenceDataError):
+        evehap.classify(BAM, tree=_build17_copy(tmp_path), root="rsrs")
+    assert BUILD17_WARNING in capsys.readouterr().err
+
+
+def test_a_reference_data_error_is_one_line(tmp_path: Path) -> None:
+    with pytest.raises(ReferenceDataError) as raised:
+        evehap.classify(BAM, tree=_build17_copy(tmp_path), root="rsrs")
+    assert "\n" not in str(raised.value)

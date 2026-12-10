@@ -92,7 +92,7 @@ TREE_TRIGGERS = [
         None,
         "Tree file not found",
         "leave --tree out",
-        sites=("cli.py:_tree_path",),
+        sites=("cli.py:_tree_path", "cli.py:_exit_reference_data"),
     ),
     Trigger(
         "mitoleaf-with-xml",

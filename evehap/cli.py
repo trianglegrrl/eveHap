@@ -18,6 +18,7 @@ from typing import (
     Iterator,
     List,
     NamedTuple,
+    NoReturn,
     Optional,
     Sequence,
     Tuple,
@@ -49,7 +50,7 @@ from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     get_resource_path,
     pinned_mismatch,
 )
-from evehap.errors import InputError
+from evehap.errors import InputError, ReferenceDataError
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
 from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
@@ -460,6 +461,8 @@ def classify(
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
         _write_results(run, len(input_files), outputs, quiet)  # exits 130
+    except ReferenceDataError as e:
+        _exit_reference_data(e)
     run = classify_inputs(
         input_files,
         input_format,
@@ -470,6 +473,12 @@ def classify(
     )
     named = prepared.named(run.results)
     _write_results(run._replace(results=named), len(input_files), outputs, quiet)
+
+
+def _exit_reference_data(error: ReferenceDataError) -> NoReturn:
+    """Print why the tree, its weights or the reference cannot be used, and exit 3."""
+    click.echo(str(error), err=True)
+    sys.exit(EXIT_REFERENCE_DATA)
 
 
 class ClassifyOptions(NamedTuple):
@@ -620,8 +629,7 @@ def _provenance(
         given = tree is not None and unread == str(tree_path)
         fix = TREE_FIX if given else INCOMPLETE_INSTALLATION
         reason = file_error_reason(e)
-        click.echo(f"Error reading {as_typed_line(unread)}: {reason}; {fix}", err=True)
-        sys.exit(EXIT_REFERENCE_DATA)
+        raise ReferenceDataError(f"Error reading {as_typed_line(unread)}: {reason}; {fix}") from e
 
 
 def _read_options(
@@ -670,19 +678,15 @@ def _tree_path(tree: Optional[str], tree_type: str) -> str:
             return tree
         # --tree takes a path; a bundled tree's name is chosen with --tree-type
         hint = f" (did you mean --tree-type {tree}?)" if tree in TREE_TYPES else ""
-        click.echo(
-            f"Error: Tree file not found: {as_typed_line(tree)}{hint}; {TREE_NOT_FOUND_FIX}",
-            err=True,
+        raise ReferenceDataError(
+            f"Error: Tree file not found: {as_typed_line(tree)}{hint}; {TREE_NOT_FOUND_FIX}"
         )
-        sys.exit(EXIT_REFERENCE_DATA)
     tree_path = str(TREE_TYPES[tree_type]["tree"])
     if not Path(tree_path).exists():
-        click.echo(
+        raise ReferenceDataError(
             f"Error: Bundled {tree_type} tree not found at {as_typed_line(tree_path)}; "
-            f"{INCOMPLETE_INSTALLATION}",
-            err=True,
+            f"{INCOMPLETE_INSTALLATION}"
         )
-        sys.exit(EXIT_REFERENCE_DATA)
     return tree_path
 
 
@@ -713,19 +717,15 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
             return str(BUNDLED_REFERENCE)
         if Path(reference).exists():
             return reference
-        click.echo(
-            f"Error: Reference file not found: {as_typed_line(reference)}; {REFERENCE_FIX}",
-            err=True,
+        raise ReferenceDataError(
+            f"Error: Reference file not found: {as_typed_line(reference)}; {REFERENCE_FIX}"
         )
-        sys.exit(EXIT_REFERENCE_DATA)
     reference_path = str(TREE_TYPES.get(tree_type, TREE_TYPES[DEFAULT_TREE_TYPE])["reference"])
     if not Path(reference_path).exists():
-        click.echo(
+        raise ReferenceDataError(
             f"Error: Bundled reference not found at {as_typed_line(reference_path)}; "
-            f"{INCOMPLETE_INSTALLATION}",
-            err=True,
+            f"{INCOMPLETE_INSTALLATION}"
         )
-        sys.exit(EXIT_REFERENCE_DATA)
     return reference_path
 
 
@@ -768,12 +768,10 @@ def _weights_path(tree_type: str) -> Optional[str]:
     weights_path = str(TREE_TYPES[tree_type]["weights"])
     if not Path(weights_path).is_file():
         shown = as_typed_line(weights_path)
-        click.echo(
+        raise ReferenceDataError(
             f"Error: Weights file not found: {shown} (the {tree_type} tree's weights); "
-            f"{INCOMPLETE_INSTALLATION}",
-            err=True,
+            f"{INCOMPLETE_INSTALLATION}"
         )
-        sys.exit(EXIT_REFERENCE_DATA)
     return weights_path
 
 
@@ -816,11 +814,9 @@ def _load_phylotree(
         with _tree_warnings(tree_path):
             phylotree = Phylotree.load(tree_path, weights_path, root_sequence)
         if len(phylotree.nodes) <= 1:
-            click.echo(
-                f"Error: the tree {as_typed_line(tree_path)} has no haplogroups; {TREE_FIX}",
-                err=True,
+            raise ReferenceDataError(
+                f"Error: the tree {as_typed_line(tree_path)} has no haplogroups; {TREE_FIX}"
             )
-            sys.exit(EXIT_REFERENCE_DATA)
         _warn_if_not_pinned(tree_path)
         if not quiet:
             shown_tree = as_typed_line(Path(tree_path).name)
@@ -839,8 +835,7 @@ def _load_phylotree(
         hint = _tree_hint(e, root, _tree_fix(tree_path))
         hint = f"; {hint}" if hint else ""
         reason = as_typed_line(f"{tree_path}: {e}")
-        click.echo(f"Error loading phylotree {reason}{hint}", err=True)
-        sys.exit(EXIT_REFERENCE_DATA)
+        raise ReferenceDataError(f"Error loading phylotree {reason}{hint}") from e
     return phylotree
 
 
@@ -929,10 +924,9 @@ def _check_reference(reference_path: str) -> str:
     except REFERENCE_ERRORS as e:
         echo_traceback(e)
         hint = _unreadable_hint(reference_path) or f"; {REFERENCE_FIX}"
-        click.echo(
-            f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}{hint}", err=True
-        )
-        sys.exit(EXIT_REFERENCE_DATA)
+        raise ReferenceDataError(
+            f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}{hint}"
+        ) from e
 
 
 def _unreadable_hint(path: str) -> str:
@@ -1159,8 +1153,10 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
         _tree_info(path, tree)
         return
     fmt = detect_format(input_file)
-    reference_path = _reference_path(reference, DEFAULT_TREE_TYPE)
-    _check_reference(reference_path)
+    try:
+        _check_reference(_reference_path(reference, DEFAULT_TREE_TYPE))
+    except ReferenceDataError as e:
+        _exit_reference_data(e)
 
     click.echo(f"File: {as_typed_line(path.name)}")
     click.echo(f"Format: {fmt}")
