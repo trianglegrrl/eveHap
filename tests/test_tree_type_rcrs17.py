@@ -76,3 +76,43 @@ def test_the_existing_types_are_unchanged_by_it() -> None:
         row = json.loads(_classify("--tree-type", tree_type).stdout)[0]
         expected = _sha256(BUNDLED_PHYLOTREE_DIR / weights)
         assert row["provenance"]["weights_sha256"] == expected, tree_type
+
+
+#: What classify says when --tree is the Build 17 rCRS tree under another --tree-type
+NOT_RCRS17 = (
+    "this is the PhyloTree Build 17 rCRS tree; give --tree-type rcrs17 to score it with its own "
+    "weights"
+)
+
+
+@pytest.fixture
+def copy_of_rcrs17(tmp_path: Path) -> Path:
+    path = tmp_path / "build17.xml"
+    path.write_bytes((BUNDLED_PHYLOTREE_DIR / "tree-rcrs17.xml").read_bytes())
+    return path
+
+
+def _classify_stderr(*args: str) -> Result:
+    command = ["classify", str(RCRS_FASTA), "--output-format", "json", *args]
+    return CliRunner().invoke(main, command)
+
+
+def test_the_build_17_tree_under_another_type_is_warned_of(copy_of_rcrs17: Path) -> None:
+    result = _classify_stderr("--tree", str(copy_of_rcrs17))
+    assert NOT_RCRS17 in result.stderr
+
+
+def test_the_warning_leaves_the_exit_code_at_0(copy_of_rcrs17: Path) -> None:
+    result = _classify_stderr("--tree", str(copy_of_rcrs17))
+    assert result.exit_code == 0, result.output
+
+
+def test_the_build_17_tree_with_its_own_type_is_not_warned_of(copy_of_rcrs17: Path) -> None:
+    result = _classify_stderr("--tree-type", "rcrs17", "--tree", str(copy_of_rcrs17))
+    assert NOT_RCRS17 not in result.stderr
+
+
+def test_another_tree_is_not_warned_of() -> None:
+    tree = BUNDLED_PHYLOTREE_DIR / "tree-rcrs.xml"
+    result = _classify_stderr("--tree", str(tree))
+    assert NOT_RCRS17 not in result.stderr

@@ -726,6 +726,25 @@ def _tree_hint(error: BaseException, root: Optional[str], default: str) -> str:
     return default
 
 
+def _warn_if_build17_under_another_type(tree_path: str, tree_type: str) -> None:
+    """Warn when a --tree file is the bundled Build 17 rCRS tree, byte for byte, read as
+    another --tree-type: it is then scored with that type's weights (TASKS.md E6). The
+    exit code does not change."""
+    bundled = Path(TREE_TYPES["rcrs17"]["tree"])
+    if tree_type == "rcrs17" or not bundled.is_file():
+        return
+    path = Path(tree_path)
+    if path.stat().st_size != bundled.stat().st_size:
+        return
+    if path.read_bytes() != bundled.read_bytes():
+        return
+    click.echo(
+        f"Warning: {as_typed_line(tree_path)}: this is the PhyloTree Build 17 rCRS tree; give "
+        "--tree-type rcrs17 to score it with its own weights",
+        err=True,
+    )
+
+
 def _warn_if_not_pinned(tree_path: str) -> None:
     """Warn when a file named as ``evehap download`` names the mitoLeaf tree is not the
     tree it pins (an older eveHap downloaded whatever the site served)."""
@@ -811,6 +830,8 @@ def _load_classifier(
     listing ``top_n`` alternatives. It is given the bundled rCRS; ``reference_path``,
     already checked to hold it, is only named."""
     tree_path = _tree_path(tree, tree_type)
+    if tree:
+        _warn_if_build17_under_another_type(tree_path, tree_type)
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
     weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)

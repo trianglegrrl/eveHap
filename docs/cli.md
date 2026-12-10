@@ -120,7 +120,9 @@ list no alternatives, so `--top-n` exits 2 without `--output-format json` or `--
 
 `--tree-type` chooses the tree. `rcrs`, the default, `rsrs` and `rcrs17` (PhyloTree Build 17
 on rCRS) are bundled; `mitoleaf` reads the downloaded mitoLeaf tree given with `--tree`. Without
-`--tree-type`, eveHap reads a `.json` `--tree` as mitoLeaf. [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and
+`--tree-type`, eveHap reads a `.json` `--tree` as mitoLeaf. A `--tree` file that is the bundled Build 17 rCRS
+tree, read as another `--tree-type`, is scored with that type's weights; eveHap warns and names
+`--tree-type rcrs17`, and the exit code does not change. [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and
 the names it produces.
 
 eveHap prints each error as one line on stderr that names the file. For a bug report, give

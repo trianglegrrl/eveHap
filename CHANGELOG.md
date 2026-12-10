@@ -14,7 +14,9 @@ All notable changes to eveHap are written here. The format follows
   records it agrees with Haplogrep 3.3.2 on the same tree for 116; the 13 others are listed with
   their `DEVIATIONS.md` entries. `docs/method.md` now says which tree is current and that names
   differ between trees. Calls on `rcrs` and `rsrs` do not change: the golden set gives the same
-  rows on both trees as before.
+  rows on both trees as before. A `--tree` file that is the Build 17 rCRS tree, given without
+  `--tree-type rcrs17`, is warned of on stderr, since it is then scored with another tree's
+  weights; the exit code does not change.
 - `tests/fixtures/README.md` records where each test fixture came from (TASKS.md E7): the two
   BAMs are the mtDNA reads of ENA runs ERR1341819 (GoyetQ56-16) and ERR1341839 (Vestonice15),
   study PRJEB13123 (Fu et al. 2016), with sample accessions, submitted files, terms and sha256.
