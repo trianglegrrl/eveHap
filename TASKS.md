@@ -1878,10 +1878,31 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   library fit take repeat-twin reads (b-bam2). A CRAM on the elongated rCRS is decoded with the bundled rCRS and
   its first N bases (38c096e; fixture `elongated.cram`). (b): `--reference` (deprecated) accepts the elongated
   FASTA as rCRS, and every input is read against the bundled rCRS (b-options). Only bwa's tags let 1..N be read.
-- [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
+- [x] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-resolver, 2026-12-10):_ inventory at c8eab22: seven definitions of the package directory
+  (`cli.py:82-83`, `inputs.py:40,43`, `downloads.py:30`, `notice.py:7`, `core/roots.py:44`,
+  `core/weights.py:15`, `adapters/bam.py:65`); three readers of the bundled rCRS
+  (`core/roots.rcrs_sequence`, `adapters/bam._load_rcrs_sequence`, `FASTAAdapter._load_reference`
+  through the sample-FASTA reader) and pysam in the documented Python example; one weights loader
+  already (`core/weights.load_mutation_weights`, A17), its bundled paths named twice
+  (`BUNDLED_TREE_WEIGHTS`, cli's `TREE_TYPES`); one contig list already (`adapters/contigs`, B9)
+  with list copies in `alignments.py:34` and `vcf.py:78`. f63c789: `evehap/resources.py` names
+  every bundled file and `TREE_TYPES`; `rcrs_sequence` is the one rCRS reader (FASTAAdapter no
+  longer reads `reference_path`, as BAM and VCF already did not). 6c47f9c: the copies use the
+  contig tuple. 8289fe6: `evehap.classify(path, *, tree_type=None, ...)`, the CLI's options as
+  keywords with its defaults; the command and the function share `cli.check_options`,
+  `cli.load_run` and `inputs.file_results` (`tests/test_api.py`). Validation is left on the
+  installed `evehap classify`, which it runs as a user does on purpose (it builds no classifier;
+  it loads the tree only to score), and takes `TREE_TYPES` from the resolver; the README has no
+  Python example since D7, docs/python-api.md and the skill's python-api.md lead with the function.
+  Proof, c8eab22 against 8289fe6: every fixture input (4 BAMs, the CRAM, the HSD, 2 arrays, the
+  golden FASTA) under rcrs, rsrs and rcrs17, TSV and JSON, and the BAMs and CRAM with
+  `--damage-filter`: 12 runs, 870 rows, 0 differ, provenance included; exit codes and stderr the
+  same; the 85 error triggers give the same exit codes, stdout and stderr (3 name the copy's own
+  install path).
 - [x] **I2** Delete dead and stubbed code _(AI, PD; reviewer-verified with `vulture`)_  
   `core/reference.py` (179 lines, no callers), `score_with_pruning` (116), `output/report.py`,
   `FASTQAdapter` (raises `NotImplementedError`, exported), `RCRS_REFERENCE`, `Mutation.weight`,
