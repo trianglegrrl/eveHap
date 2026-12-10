@@ -14,7 +14,7 @@ import inspect
 import sys
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 from click.testing import CliRunner
@@ -27,11 +27,13 @@ from evehap.errors import ReferenceDataError
 
 FIXTURES = Path(__file__).parent / "fixtures"
 BAM = FIXTURES / "ERR1341839.chrM.bam"
-#: (input, tree type): a BAM, a multi-sample HSD and a 23andMe export
+#: (input, tree type): a BAM, a multi-sample HSD and a 23andMe export. Each takes over a
+#: second, so all but the array are marked slow by hand until tests/durations.json is
+#: refreshed (tests/slow_tests.py); the array keeps a comparison in the fast tier
 INPUTS = [
-    ("ERR1341839.chrM.bam", "rcrs"),
-    ("synthetic_samples.hsd", "rsrs"),
-    ("arrays/yoruba_23andme.txt", "rcrs17"),
+    pytest.param(("ERR1341839.chrM.bam", "rcrs"), marks=pytest.mark.slow, id="bam-rcrs"),
+    pytest.param(("synthetic_samples.hsd", "rsrs"), marks=pytest.mark.slow, id="hsd-rsrs"),
+    pytest.param(("arrays/yoruba_23andme.txt", "rcrs17"), id="array-rcrs17"),
 ]
 #: The keyword whose default differs from the option's: None is "not given", which is
 #: the option's default (rcrs), or mitoleaf for a .json tree, as the command reads it
@@ -54,17 +56,33 @@ def test_classify_is_public() -> None:
     assert "classify" in evehap.__all__
 
 
-@pytest.mark.parametrize(("name", "tree_type"), INPUTS)
-@pytest.mark.parametrize("fmt", ["json", "tsv"])
-def test_the_function_writes_the_rows_the_command_writes(
-    name: str, tree_type: str, fmt: str
-) -> None:
+class Both(NamedTuple):
+    """One input classified once by each: the function's rows, the command's TSV
+    (stdout) and JSON (--json-output) from the same run."""
+
+    rows: list
+    tsv: str
+    json: str
+
+
+@pytest.fixture(scope="module", params=INPUTS)
+def both(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Both:
+    name, tree_type = request.param
     path = str(FIXTURES / name)
-    rows = evehap.classify(path, tree_type=tree_type)
-    expected = _cli_output([path, "--tree-type", tree_type, "--output-format", fmt])
-    assert format_output(rows, fmt) + "\n" == expected
+    json_file = tmp_path_factory.mktemp("cli") / "rows.json"
+    tsv = _cli_output([path, "--tree-type", tree_type, "--json-output", str(json_file)])
+    return Both(evehap.classify(path, tree_type=tree_type), tsv, json_file.read_text())
 
 
+def test_the_function_gives_the_command_s_tsv(both: Both) -> None:
+    assert format_output(both.rows, "tsv") + "\n" == both.tsv
+
+
+def test_the_function_gives_the_command_s_json(both: Both) -> None:
+    assert format_output(both.rows, "json") + "\n" == both.json
+
+
+@pytest.mark.slow
 def test_the_damage_filter_gives_the_command_s_rows() -> None:
     path = str(FIXTURES / "ERR1341819.chrM.bam")
     rows = evehap.classify(path, damage_filter=True, min_depth=2)
