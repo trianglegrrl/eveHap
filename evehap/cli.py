@@ -12,6 +12,7 @@ from typing import (
     NamedTuple,
     NoReturn,
     Optional,
+    Union,
 )
 
 import click
@@ -37,7 +38,6 @@ from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
 )
 from evehap.errors import InputError, OptionError, ReferenceDataError
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
-from evehap.formats import FORMAT_CHOICES
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     BUNDLED_RSRS,
     FILE_ERRORS,
@@ -79,6 +79,8 @@ from evehap.run import (  # noqa: F401 - re-exported, as before the move (TASKS.
     DEFAULT_TREE_TYPE,
     INCOMPLETE_INSTALLATION,
     MITOLEAF_TREE_TYPE,
+    OPTION_CHOICES,
+    OPTION_RANGES,
     ROOT_CHOICES,
     TREE_FIX,
     TREE_FORMATS_HINT,
@@ -201,6 +203,14 @@ def _validate_method(ctx: click.Context, param: click.Parameter, value: str) -> 
     return value
 
 
+def _click_range(name: str) -> Union[click.IntRange, click.FloatRange]:
+    """The click type of a numeric option, from its range in ``OPTION_RANGES``."""
+    low, high, low_open, integer = OPTION_RANGES[name]
+    if integer:
+        return click.IntRange(int(low), None if high is None else int(high), min_open=low_open)
+    return click.FloatRange(low, high, min_open=low_open)
+
+
 @click.group(cls=DebugGroup)
 @click.version_option(version=__version__)
 @click.option(
@@ -223,7 +233,7 @@ def main(debug: bool) -> None:
     "--tree-type",
     default=DEFAULT_TREE_TYPE,
     show_default=True,
-    type=click.Choice(["rcrs", "rsrs", "rcrs17", MITOLEAF_TREE_TYPE]),
+    type=click.Choice(OPTION_CHOICES["tree_type"]),
     help="Tree: rcrs (rCRS-rooted Forensic Update, as in Haplogrep 3), rsrs (RSRS-rooted), "
     "rcrs17 (PhyloTree Build 17, rCRS-rooted) or mitoleaf (a downloaded tree, given with "
     "--tree)",
@@ -232,7 +242,7 @@ def main(debug: bool) -> None:
     "--format",
     "input_format",
     default="auto",
-    type=click.Choice(FORMAT_CHOICES),
+    type=click.Choice(OPTION_CHOICES["input_format"]),
     help="Input format. auto goes by the extension, and reads a .txt, .csv or unknown "
     "file to tell its format. A FASTA may be compressed with gzip or bgzip  [default: auto]",
 )
@@ -269,7 +279,7 @@ def main(debug: bool) -> None:
 )
 @click.option(
     "--root",
-    type=click.Choice(sorted(ROOT_CHOICES)),
+    type=click.Choice(sorted(OPTION_CHOICES["root"])),
     default=None,
     help="With an XML --tree: the root its polys are written against (default: inferred "
     "from the tree; a tree that does not show it is refused)",
@@ -287,7 +297,7 @@ def main(debug: bool) -> None:
 )
 @click.option(
     "--library-type",
-    type=click.Choice(LIBRARY_TYPES),
+    type=click.Choice(OPTION_CHOICES["library_type"]),
     default=None,
     help="With --damage-filter: the library it assumes, double-stranded or "
     "single-stranded  [default: double-stranded]",
@@ -301,13 +311,13 @@ def main(debug: bool) -> None:
 )
 @click.option(
     "--min-depth",
-    type=click.IntRange(min=1),
+    type=_click_range("min_depth"),
     default=None,
     help="BAM/CRAM only: reads needed to call a position  [default: 1]",
 )
 @click.option(
     "--min-major-fraction",
-    type=click.FloatRange(0.5, 1.0, min_open=True),
+    type=_click_range("min_major_fraction"),
     default=None,
     help="BAM/CRAM only: share of the reads the commonest base needs for a call. Below "
     "1.0, one read disagreeing with all the others is also tolerated from 4 reads up; "
@@ -317,7 +327,7 @@ def main(debug: bool) -> None:
 )
 @click.option(
     "--top-n",
-    type=click.IntRange(min=1),
+    type=_click_range("top_n"),
     default=None,
     help="JSON output only: how many alternative haplogroups a row lists, the "
     f"best-scoring nodes other than the call  [default: {DEFAULT_TOP_N}]",

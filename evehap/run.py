@@ -32,7 +32,7 @@ from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
-from evehap.core.library import DOUBLE_STRANDED
+from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.phylotree import Phylotree
 from evehap.core.reported import DEFAULT_TOP_N
 from evehap.core.roots import (
@@ -44,7 +44,7 @@ from evehap.core.roots import (
 from evehap.debug import echo_traceback
 from evehap.downloads import DOWNLOAD_RESOURCES, pinned_mismatch
 from evehap.errors import InputError, OptionError, ReferenceDataError
-from evehap.formats import detect_format
+from evehap.formats import FORMAT_CHOICES, detect_format
 from evehap.inputs import check_callable_bed, file_error_reason, refuse_sample_id
 from evehap.output.provenance import Provenance, reference_name, run_provenance
 from evehap.output.result import HaplogroupResult, as_typed_line
@@ -73,6 +73,37 @@ MITOLEAF_TREE_TYPE = "mitoleaf"
 
 #: --root: the root sequence a --tree XML file is read from, in place of inferring it
 ROOT_CHOICES = {"rcrs": rcrs_sequence, "rsrs": rsrs_root_sequence}
+
+#: --tree-type's choices: the bundled trees, then mitoLeaf
+TREE_TYPE_CHOICES = (*TREE_TYPES, MITOLEAF_TREE_TYPE)
+
+#: The choices of the options that take one, by keyword: the command's click.Choice and
+#: ``evehap.classify``'s check are both made from these (TASKS.md I1)
+OPTION_CHOICES: Dict[str, Tuple[str, ...]] = {
+    "tree_type": TREE_TYPE_CHOICES,
+    "input_format": FORMAT_CHOICES,
+    "root": tuple(ROOT_CHOICES),
+    "library_type": LIBRARY_TYPES,
+}
+
+
+class Range(NamedTuple):
+    """The numbers an option takes: from ``low`` (excluded if ``low_open``) up to
+    ``high`` (None: no limit), integers only if ``integer``."""
+
+    low: float
+    high: Optional[float]
+    low_open: bool
+    integer: bool
+
+
+#: The ranges of the numeric options, by keyword, for click's IntRange or FloatRange and
+#: ``evehap.classify``'s check alike
+OPTION_RANGES: Dict[str, Range] = {
+    "min_depth": Range(1, None, False, True),
+    "min_major_fraction": Range(0.5, 1.0, True, False),
+    "top_n": Range(1, None, False, True),
+}
 
 
 #: Added to the error of a tree whose root could not be inferred

@@ -14,12 +14,13 @@ import inspect
 import sys
 import threading
 from pathlib import Path
+from typing import Any
 
 import pytest
 from click.testing import CliRunner
 
 import evehap
-from evehap import resources
+from evehap import resources, run
 from evehap.cli import classify as classify_command
 from evehap.cli import format_output, main
 from evehap.errors import ReferenceDataError
@@ -163,3 +164,47 @@ def test_the_shared_steps_and_the_api_import_no_click(module: str) -> None:
 
 def test_the_api_does_not_import_the_command_line() -> None:
     assert "evehap.cli" not in _imported("api")
+
+
+def _click_option(name: str) -> Any:
+    return next(p for p in classify_command.params if p.name == name)
+
+
+@pytest.mark.parametrize("name", sorted(run.OPTION_CHOICES))
+def test_the_api_takes_the_choices_the_option_takes(name: str) -> None:
+    assert sorted(run.OPTION_CHOICES[name]) == sorted(_click_option(name).type.choices)
+
+
+@pytest.mark.parametrize("name", sorted(run.OPTION_RANGES))
+def test_the_api_takes_the_range_the_option_takes(name: str) -> None:
+    kind = _click_option(name).type
+    wanted = run.OPTION_RANGES[name]
+    assert (kind.min, kind.max, kind.min_open, type(kind).__name__) == (
+        wanted.low,
+        wanted.high,
+        wanted.low_open,
+        "IntRange" if wanted.integer else "FloatRange",
+    )
+
+
+@pytest.mark.parametrize(
+    "keywords",
+    [
+        {"min_depth": 1.5},
+        {"min_depth": True},
+        {"min_depth": 0},
+        {"top_n": "3"},
+        {"top_n": 0},
+        {"min_major_fraction": 0.5},
+        {"min_major_fraction": "0.9"},
+        {"tree_type": "build18"},
+        {"root": "yri"},
+        {"library_type": "triple-stranded"},
+        {"input_format": "sam"},
+    ],
+    ids=lambda k: "-".join(f"{n}={v!r}" for n, v in k.items()),
+)
+def test_a_keyword_the_option_would_refuse_raises_value_error(keywords: dict) -> None:
+    name = next(iter(keywords))
+    with pytest.raises(ValueError, match=name):
+        evehap.classify(BAM, **keywords)
