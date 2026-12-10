@@ -13,6 +13,7 @@ from evehap.core.minor_haplotype import (
     NOT_SHOWN,
     SECOND_HAPLOTYPE,
     TOO_FEW_SITES,
+    MinorTree,
     MixedSite,
     minor_profile,
     minor_support,
@@ -129,36 +130,81 @@ def test_minor_bases_are_counted_against_a_haplogroups_states() -> None:
     assert minor_support(sites, {(263, "G")}) == (2, 1)
 
 
-def test_the_verdict_needs_a_call_other_than_the_samples() -> None:
-    assert verdict("H1", "H1", 10, 0, "NA") == NOT_SHOWN
-
-
 def test_the_verdict_names_a_second_haplotype_the_minor_bases_support() -> None:
-    assert verdict("H1", "L2a1", 10, 1, "NA") == SECOND_HAPLOTYPE
+    assert verdict(True, 10, 1) == SECOND_HAPLOTYPE
+
+
+def test_the_verdict_needs_the_minor_call_off_the_calls_path() -> None:
+    assert verdict(False, 10, 0) == NOT_SHOWN
 
 
 def test_the_verdict_refuses_minor_bases_mostly_against_the_haplogroup() -> None:
-    assert verdict("H1", "L2a1", 3, 9, "NA") == NOT_SHOWN
-
-
-def test_the_verdict_refuses_no_call() -> None:
-    assert verdict("H1", "NA", 10, 0, "NA") == NOT_SHOWN
+    assert verdict(True, 3, 9) == NOT_SHOWN
 
 
 def _never(_: AlleleProfile) -> str:
     raise AssertionError("classified")
 
 
+#: A tree of H1 > H1a beside L2a1, for ``summarize``
+_PATHS = {"H1": ("H1",), "H1a": ("H1", "H1a"), "L2a1": ("L2a1",)}
+
+
+def _tree(minor_call: str = "L2a1", classify: object = None) -> MinorTree:
+    def on_one_path(first: str, second: str) -> bool:
+        return first in _PATHS.get(second, ()) or second in _PATHS.get(first, ())
+
+    return MinorTree(
+        classify=classify or (lambda _: minor_call),  # type: ignore[arg-type]
+        expected_of=lambda _: frozenset(),
+        on_one_path=on_one_path,
+        no_call="NA",
+    )
+
+
+def _four_minor_rcrs_bases() -> tuple:
+    """Four sites whose minor base is rCRS's, which any haplogroup that leaves them
+    unchanged (expected_of gives none) carries."""
+    return tuple(
+        MixedSite(pos, ("G" if RCRS[pos - 1] != "G" else "A", RCRS[pos - 1]), (0.8, 0.2), 20)
+        for pos in (1000, 2000, 4000, 5000)
+    )
+
+
+def test_a_minor_call_off_the_path_is_a_second_haplotype() -> None:
+    profile = AlleleProfile("s", READS_FORMAT)
+    summary = summarize(profile, "H1", _four_minor_rcrs_bases(), _tree("L2a1"))
+    assert summary.verdict == SECOND_HAPLOTYPE
+
+
+def test_a_minor_call_below_the_samples_call_is_not_a_second_haplotype() -> None:
+    profile = AlleleProfile("s", READS_FORMAT)
+    summary = summarize(profile, "H1", _four_minor_rcrs_bases(), _tree("H1a"))
+    assert summary.verdict == NOT_SHOWN
+
+
+def test_a_minor_call_above_the_samples_call_is_not_a_second_haplotype() -> None:
+    profile = AlleleProfile("s", READS_FORMAT)
+    summary = summarize(profile, "H1a", _four_minor_rcrs_bases(), _tree("H1"))
+    assert summary.verdict == NOT_SHOWN
+
+
+def test_no_minor_call_is_not_a_second_haplotype() -> None:
+    profile = AlleleProfile("s", READS_FORMAT)
+    summary = summarize(profile, "H1", _four_minor_rcrs_bases(), _tree("NA"))
+    assert summary.verdict == NOT_SHOWN
+
+
 def test_input_without_fractions_is_not_classified() -> None:
     profile = AlleleProfile("s", "HSD")
-    summary = summarize(profile, "H1", (), _never, lambda _: None, "NA")
+    summary = summarize(profile, "H1", (), _tree(classify=_never))
     assert summary.verdict == NOT_MEASURED
 
 
 def test_too_few_mixed_sites_are_not_classified() -> None:
     sites = tuple(MixedSite(pos, ("G", "A"), (0.8, 0.2), 20) for pos in range(1, MIN_MINOR_SITES))
     profile = AlleleProfile("s", READS_FORMAT)
-    summary = summarize(profile, "H1", sites, _never, lambda _: None, "NA")
+    summary = summarize(profile, "H1", sites, _tree(classify=_never))
     assert summary.verdict == TOO_FEW_SITES
 
 
@@ -169,5 +215,5 @@ def test_an_indel_sites_padded_allele_is_not_a_minor_base() -> None:
 def test_mixed_sites_none_of_them_measured_are_not_measured() -> None:
     sites = tuple(MixedSite(pos, ("A", "G"), None, None) for pos in (73, 263, 3010))
     profile = AlleleProfile("s", "VCF")
-    summary = summarize(profile, "H1", sites, _never, lambda _: None, "NA")
+    summary = summarize(profile, "H1", sites, _tree(classify=_never))
     assert summary.verdict == NOT_MEASURED

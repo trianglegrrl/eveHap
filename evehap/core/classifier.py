@@ -27,6 +27,7 @@ from evehap.core.minor_haplotype import (
     DAMAGE_REMOVED_MIXED_SITES,
     SUMMARY_FAILED,
     MinorSummaryWarning,
+    MinorTree,
     mixed_site_list,
     summarize,
 )
@@ -150,14 +151,13 @@ class Classifier:
     ) -> HaplogroupResult:
         """``result`` with the minor-allele summary of ``profile`` (TASKS.md H3)."""
         sites = mixed_site_list(profile)
-        minor = summarize(
-            profile,
-            result.haplogroup,
-            sites,
-            lambda minor_haplotype: self._call(minor_haplotype)[0].haplogroup,
-            self._expected_of,
-            NO_CALL,
+        tree = MinorTree(
+            classify=lambda minor_haplotype: self._call(minor_haplotype)[0].haplogroup,
+            expected_of=self._expected_of,
+            on_one_path=self._on_one_path,
+            no_call=NO_CALL,
         )
+        minor = summarize(profile, result.haplogroup, sites, tree)
         return replace(
             result,
             mixed_site_list=sites,
@@ -167,6 +167,16 @@ class Classifier:
             minor_verdict=minor.verdict,
             damage_removed_mixed_sites=profile.metadata.get(DAMAGE_REMOVED_MIXED_SITES),
         )
+
+    def _on_one_path(self, first: str, second: str) -> bool:
+        """Whether ``first`` and ``second`` are one haplogroup, or one is an ancestor of the
+        other; False when the tree holds either not."""
+        nodes = self.phylotree.get_haplogroup(first), self.phylotree.get_haplogroup(second)
+        if nodes[0] is None or nodes[1] is None:
+            return False
+        above_first = {node.haplogroup for node in nodes[0].get_path_from_root()}
+        above_second = {node.haplogroup for node in nodes[1].get_path_from_root()}
+        return second in above_first or first in above_second
 
     def _expected_of(self, haplogroup: str) -> Optional[FrozenSet[Tuple[int, str]]]:
         """The expected states of ``haplogroup``; None when the tree has no such node."""

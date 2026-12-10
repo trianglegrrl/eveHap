@@ -877,9 +877,11 @@ How it is decided (`evehap/core/minor_haplotype.py`):
    with the same tree and rules (`minor_haplogroup`). `minor_support` counts the minor alleles
    that haplogroup carries (its state at the position, or rCRS's where it has none),
    `minor_conflict` those it does not.
-4. `minor_verdict` is `second_haplotype` when the minor haplogroup is a call other than the
-   sample's and carries at least 3, and at least 75%, of the minor alleles; else `not_shown`.
-   With fewer than 3 such sites it is `too_few_sites`.
+4. `minor_verdict` is `second_haplotype` when the minor haplogroup is off the path of the
+   sample's call (neither the call, an ancestor nor a descendant of it) and carries at least
+   3, and at least 75%, of the minor alleles; else `not_shown`. A minor call on that path is
+   no evidence of a second person: heteroplasmy at the sample's own sites gives one. With
+   fewer than 3 such sites it is `too_few_sites`.
 
 The summary is computed after the call, from a copy of the sample, and never changes the
 call, its score or its quality. It is always on: building the list costs nothing measurable,
@@ -902,15 +904,17 @@ each): `mix15` mixes 15% of reads from a sister node into the sample.
 
 | Cells | Samples | `second_haplotype` | Minor haplogroup when it is |
 |---|---|---|---|
-| `mix15` (15% sister) | 800 | 385 (48%) | the sister 347, their common ancestor 38 |
-| `mix15df` (the same, `--damage-filter`) | 800 | 64 (8%) | |
-| 15% from a distant lineage | 800 | 771 (96%) | the contaminant 511, an ancestor of it on its own side 256, other 4 |
+| `mix15` (15% sister) | 800 | 203 (25%) | the sister 203 |
+| `mix15df` (the same, `--damage-filter`) | 800 | 22 (3%) | the sister 21, other 1 |
+| 15% from a distant lineage | 800 | 765 (96%) | the contaminant 509, an ancestor of it on its own side 253, other 3 |
 | The same, `--damage-filter` | 800 | 92 (12%) | |
 | Unmixed: `clean`, `dmg30`, `dmgtail` at 10x and 20x, with and without `--damage-filter` | 8,000 | 0 | |
 
-Of the 415 `mix15` samples not flagged, 363 had fewer than 3 measured mixed sites: a sister
+Of the 597 `mix15` samples not flagged, 363 had fewer than 3 measured mixed sites: a sister
 differs at few sites, and at 20x a 15% allele reaches the 3 reads a mixed site needs only about
-60% of the time. Damaged samples without the filter show 4 to 278 mixed sites each, but their
+60% of the time. 182 more had a minor call on the path of the sample's call: in 140 the minor
+call is the sister, below a call that backed off to the sister's parent (the mixed sites are
+left out of scoring), and in 42 an ancestor of the call. Damaged samples without the filter show 4 to 278 mixed sites each, but their
 minor alleles read as the sample's own haplogroup, carrying none of them. The distant-lineage
 cells are not in the committed grid; they draw, for each node, a resolved node sharing at most
 three ancestors with it. `python -m tests.truth.simulation.minor_summary --workers 16` writes

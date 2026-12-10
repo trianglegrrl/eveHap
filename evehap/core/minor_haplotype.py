@@ -205,29 +205,39 @@ def minor_support(
     return carried, conflicting
 
 
-def verdict(called: str, minor: str, support: int, conflict: int, no_call: str) -> str:
-    """SECOND_HAPLOTYPE when the minor haplogroup is a call other than the sample's and
-    carries at least MIN_MINOR_SUPPORT of the minor bases, and at least
-    MIN_MINOR_SUPPORT_SHARE of them; else NOT_SHOWN."""
-    if minor in (no_call, called):
-        return NOT_SHOWN
-    if support < MIN_MINOR_SUPPORT:
+def verdict(off_path: bool, support: int, conflict: int) -> str:
+    """SECOND_HAPLOTYPE when the minor haplogroup is a call off the sample's call's own path
+    (``off_path``: neither it, an ancestor nor a descendant of it; a minor call on that path
+    is no evidence of a second person) and carries at least MIN_MINOR_SUPPORT of the minor
+    bases, and at least MIN_MINOR_SUPPORT_SHARE of them; else NOT_SHOWN."""
+    if not off_path or support < MIN_MINOR_SUPPORT:
         return NOT_SHOWN
     if support < MIN_MINOR_SUPPORT_SHARE * (support + conflict):
         return NOT_SHOWN
     return SECOND_HAPLOTYPE
 
 
+@dataclass(frozen=True)
+class MinorTree:
+    """What the summary asks of the tree and classifier.
+
+    Attributes:
+        classify: The call of a profile
+        expected_of: A haplogroup's expected states; None for one the tree does not hold
+        on_one_path: Whether two haplogroups are one, or one is an ancestor of the other
+        no_call: The name of no call
+    """
+
+    classify: Callable[[AlleleProfile], str]
+    expected_of: Callable[[str], Optional[FrozenSet[Tuple[int, str]]]]
+    on_one_path: Callable[[str, str], bool]
+    no_call: str
+
+
 def summarize(
-    profile: AlleleProfile,
-    called: str,
-    sites: Tuple[MixedSite, ...],
-    classify: Callable[[AlleleProfile], str],
-    expected_of: Callable[[str], Optional[FrozenSet[Tuple[int, str]]]],
-    no_call: str,
+    profile: AlleleProfile, called: str, sites: Tuple[MixedSite, ...], tree: MinorTree
 ) -> MinorSummary:
-    """The minor summary of ``profile``, whose own call is ``called``: ``classify`` calls a
-    profile, ``expected_of`` gives a haplogroup's expected states (None for no call)."""
+    """The minor summary of ``profile``, whose own call is ``called``."""
     if profile.source_format not in _MEASURING_FORMATS:
         return MinorSummary(None, None, None, NOT_MEASURED)
     # Mixed sites none of which was measured (a VCF of bare 0/1 genotypes) say nothing
@@ -236,8 +246,7 @@ def summarize(
     usable = [site for site in sites if site.minor_base is not None]
     if len(usable) < MIN_MINOR_SITES:
         return MinorSummary(None, None, None, TOO_FEW_SITES)
-    minor = classify(minor_profile(profile, usable))
-    support, conflict = minor_support(usable, expected_of(minor) or ())
-    return MinorSummary(
-        minor, support, conflict, verdict(called, minor, support, conflict, no_call)
-    )
+    minor = tree.classify(minor_profile(profile, usable))
+    support, conflict = minor_support(usable, tree.expected_of(minor) or ())
+    off_path = minor != tree.no_call and not tree.on_one_path(called, minor)
+    return MinorSummary(minor, support, conflict, verdict(off_path, support, conflict))
