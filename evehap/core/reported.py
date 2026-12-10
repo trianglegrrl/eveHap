@@ -47,12 +47,14 @@ from evehap.output.result import (
 
 #: Score thresholds of the quality label. The score is not a probability and these are not
 #: calibrated (a calibrated posterior is TASKS.md H2): they are fixed, documented cut-offs
-#: on the printed score, so that quality never says more or less than the score (G1)
+#: on the printed score, so that quality never says more or less than the score (G1).
+#: Chosen with the first classifier (9eb8e99), not tuned
 HIGH_QUALITY_SCORE = 0.9
 MEDIUM_QUALITY_SCORE = 0.7
 QUALITY_ORDER = ("low", "medium", "high")
 
-#: (lowest coverage fraction, confidence factor), highest first (unchanged; see G1)
+#: (lowest coverage fraction, confidence factor), highest first. Chosen with the BAM
+#: filters (795a6b0), not tuned; kept as they were by G1. See TASKS.md G1, I5
 COVERAGE_FACTORS = ((0.50, 1.0), (0.25, 0.7), (0.10, 0.5), (0.0, 0.3))
 
 #: Highest quality of a backed-off call. Chosen on simulated sets (25 sets x 400
@@ -342,7 +344,7 @@ def _described_mutations(
         missing=[m for m, matched in matches if matched is False],
         # Variants at unexpected positions, or with another allele than expected
         extra=[
-            Mutation(position=pos, ancestral=ref, derived=alt, weight=1.0)
+            Mutation(position=pos, ancestral=ref, derived=alt)
             for pos, ref, alt in profile.get_variants()
             if expected_positions.get(pos) != alt
         ],

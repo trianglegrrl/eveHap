@@ -7,16 +7,16 @@ positions: 16519A, 16193T, 309d, 16182T and 16183G are tree polys at the same po
 """
 
 import re
-from typing import Iterable, Tuple
+from typing import FrozenSet, Iterable, Tuple
 
 from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
-# Haplogrep 3's list for PhyloTree 17 (the ``hotspots:`` entry of its tree file, shipped
-# in this repository as data/phylotree/phylotree-fu-rcrs.yaml; Weissensteiner et al. 2016,
-# Nucleic Acids Res 44:W58)
+# Haplogrep 3's list for PhyloTree 17 (the ``hotspots:`` entry of its tree files, bundled
+# as evehap/data/phylotree/tree-rcrs.yaml and tree-rsrs.yaml, TASKS.md E5; a test checks
+# that this list is theirs; Weissensteiner et al. 2016, Nucleic Acids Res 44:W58)
 HAPLOGREP_HOTSPOTS: Tuple[str, ...] = (
     "315.1C",
     "309.1C",
@@ -56,6 +56,16 @@ def _parse(poly: str) -> Tuple[int, str, str]:
         anchor, bases = right_align_insertion(int(position), inserted, rcrs_sequence())
         return anchor, _INSERTION, bases
     return int(position), _SITE, DELETED if deleted else base
+
+
+def hotspot_positions(hotspots: Iterable[str]) -> FrozenSet[int]:
+    """Positions of the hotspot polys that change a site (a base or a deletion), not
+    insertions: where a mixed site's minor allele says nothing of a lineage (TASKS.md H3).
+
+    Raises:
+        ValueError: If a hotspot poly cannot be read
+    """
+    return frozenset(pos for pos, kind, _ in map(_parse, hotspots) if kind == _SITE)
 
 
 def _shown(profile: AlleleProfile, hotspot: Tuple[int, str, str]) -> bool:

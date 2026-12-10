@@ -45,6 +45,8 @@ from evehap.adapters.consensus import major_base
 from evehap.adapters.contigs import is_mtdna_name, no_mtdna_contig
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
+from evehap.core.minor_haplotype import DAMAGE_REMOVED_MIXED_SITES
+from evehap.core.mixed_sites import is_heteroplasmy
 from evehap.core.profile import (
     DAMAGE_FILTERED,
     DAMAGE_MASKED_BASES,
@@ -169,10 +171,9 @@ def _masked_insertions(
     read: pysam.AlignedSegment,
     damage_filter: "DamageFilter",
     min_base_quality: int,
-    read_end_length: Optional[int],
 ) -> int:
     """How many of the read's inserted bases the damage filter masks, of those passing
-    the base quality and read-end filters (as aligned bases are counted, TASKS.md A7)."""
+    the base quality filter (as aligned bases are counted, TASKS.md A7)."""
     sequence = read.query_sequence or ""
     qualities = read.query_qualities
     masked, query = 0, 0
@@ -182,9 +183,6 @@ def _masked_insertions(
             if base not in "ACGT" or (
                 qualities is not None and qualities[index] < min_base_quality
             ):
-                continue
-            from_end = min(index, len(sequence) - 1 - index)
-            if read_end_length is not None and from_end < read_end_length:
                 continue
             masked += damage_filter.should_filter(base, index, len(sequence), read.is_reverse)
         query += size if op in _CIGAR_QUERY_OPS else 0
@@ -355,7 +353,6 @@ def _count_read(
     counts: List[List[int]],
     distances: List[List[int]],
     min_base_quality: int,
-    read_end_length: Optional[int],
     damage_filter: Optional["DamageFilter"],
 ) -> int:
     """Add the read's aligned bases passing the filters to ``counts`` and
@@ -370,8 +367,6 @@ def _count_read(
         if (qualities and qualities[query_pos] < min_base_quality) or base not in BASE_INDEX:
             continue
         from_end = min(query_pos, len(sequence) - 1 - query_pos)
-        if read_end_length is not None and from_end < read_end_length:
-            continue
         if damage_filter is not None and damage_filter.should_filter(
             base, query_pos, len(sequence), read.is_reverse
         ):
@@ -450,8 +445,6 @@ class BAMAdapter(InputAdapter):
         min_base_quality: int = MIN_BASE_QUALITY,
         min_mapping_quality: int = 20,
         min_depth: int = DEFAULT_MIN_DEPTH,
-        filter_read_ends: bool = False,
-        read_end_length: int = 3,
         min_major_fraction: float = MIN_MAJOR_ALLELE_FRACTION,
     ) -> None:
         """Initialize BAM adapter.
@@ -465,8 +458,6 @@ class BAMAdapter(InputAdapter):
             min_mapping_quality: Minimum mapping quality to include (default: 20)
             min_depth: Reads needed to call a position (default: 1); below it the
                 position is uncovered
-            filter_read_ends: Exclude bases within read_end_length of read start/end (default: False)
-            read_end_length: Number of bases to filter from read ends (default: 3)
             min_major_fraction: Share of the reads the commonest base needs for a call
                 (default 0.9, as for VCF input); below 1.0 one discordant read is
                 tolerated from 4 reads up whatever the share, at 1.0 every read must
@@ -484,8 +475,6 @@ class BAMAdapter(InputAdapter):
         self.min_base_quality = min_base_quality
         self.min_mapping_quality = min_mapping_quality
         self.min_depth = min_depth
-        self.filter_read_ends = filter_read_ends
-        self.read_end_length = read_end_length
         self.min_major_fraction = min_major_fraction
 
     def can_handle(self, file_path: str) -> bool:
@@ -546,7 +535,7 @@ class BAMAdapter(InputAdapter):
             distances: Optional[Sequence[Sequence[int]]]
             on_reverse: Optional[Sequence[Sequence[int]]] = None
             masked = 0
-            if damage_filter is not None or self.filter_read_ends:
+            if damage_filter is not None:
                 counted = self._count_reads(bam, mt_contig, mt_length, thresholds, damage_filter)
                 counts, on_reverse, distances, masked = counted
             else:
@@ -575,11 +564,10 @@ class BAMAdapter(InputAdapter):
         """Read by read, for each position the reads per base (A, C, G, T), those of
         them on reverse reads (``_without_damaged_minority``), the fewest bases to a read
         end per base (core/backoff.py: damage-like support), and the bases the damage
-        filter masked (TASKS.md A7), with the read-end and damage filters applied."""
+        filter masked (TASKS.md A7), with the damage filter applied."""
         forward: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
         reverse: List[List[int]] = [[0, 0, 0, 0] for _ in range(length)]
         distances: List[List[int]] = [[_NO_READ] * 4 for _ in range(length)]
-        read_end = self.read_end_length if self.filter_read_ends else None
         masked = 0
         for read in bam.fetch(contig):  # an elongated contig's past 16569 too
             if (
@@ -588,9 +576,9 @@ class BAMAdapter(InputAdapter):
             ):
                 continue
             strand = reverse if read.is_reverse else forward
-            masked += _count_read(read, strand, distances, thresholds.base, read_end, damage_filter)
+            masked += _count_read(read, strand, distances, thresholds.base, damage_filter)
             if damage_filter is not None:
-                masked += _masked_insertions(read, damage_filter, thresholds.base, read_end)
+                masked += _masked_insertions(read, damage_filter, thresholds.base)
         counts = [
             [f + r for f, r in zip(*site, strict=True)]
             for site in zip(forward, reverse, strict=True)
@@ -611,7 +599,6 @@ class BAMAdapter(InputAdapter):
         filters = ReadFilters(
             is_vote=lambda read: _is_vote(read, thresholds.mapping, thresholds.elongation),
             min_base_quality=thresholds.base,
-            read_end_length=self.read_end_length if self.filter_read_ends else None,
             damage_filter=damage_filter,
             consensus=consensus,
         )
@@ -647,12 +634,16 @@ class BAMAdapter(InputAdapter):
         """
         observed: Dict[int, AlleleObservation] = {}
         dropped = 0
+        removed_mixed = 0
         for pos_0based, bases in enumerate(counts):
             site: Sequence[int] = indels.counts.get(pos_0based, (*bases, 0))
             if damage_filter is not None and on_reverse is not None:
                 reverse = indels.reverse_counts.get(pos_0based, on_reverse[pos_0based])
+                unfiltered = site
                 site, left_out = _without_damaged_minority(site, reverse, damage_filter)
                 dropped += left_out
+                if left_out and self._is_mixed(pos_0based, unfiltered):
+                    removed_mixed += not self._is_mixed(pos_0based, site)
             distances = None
             if end_distances is not None:
                 distances = indels.end_distances.get(pos_0based, end_distances[pos_0based])
@@ -667,7 +658,18 @@ class BAMAdapter(InputAdapter):
                 end_distance = distances[called] if distances is not None else None
                 observed[obs.position] = replace(obs, read_end_distance=end_distance)
         self._add_called(profile, observed, indels)
+        if damage_filter is not None:
+            profile.metadata[DAMAGE_REMOVED_MIXED_SITES] = removed_mixed
         return dropped
+
+    def _is_mixed(self, pos_0based: int, site: Sequence[int]) -> bool:
+        """Whether a site with these reads per allele is a mixed site, as
+        ``evehap.core.mixed_sites`` counts one (TASKS.md H3)."""
+        if sum(site) < max(self.min_depth, 1):
+            return False
+        obs = self._observation(pos_0based, site)
+        called = major_base(site, self.min_major_fraction) is not None
+        return is_heteroplasmy(obs) and (not called or obs.is_heteroplasmic)
 
     def _add_called(
         self,

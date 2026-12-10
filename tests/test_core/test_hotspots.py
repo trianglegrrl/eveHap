@@ -1,7 +1,7 @@
 """Haplogrep's recurrent hotspot polys are left out of classification (TASKS.md A20).
 
-The list is the ``hotspots:`` entry of Haplogrep 3's tree file
-(data/phylotree/phylotree-fu-rcrs.yaml). The exact polys are excluded, not the positions:
+The list is the ``hotspots:`` entry of Haplogrep 3's tree files, bundled unchanged as
+evehap/data/phylotree/tree-*.yaml (TASKS.md E5, E6). The exact polys are excluded, not the positions:
 16519A, 16193T, 309d, 16182T and 16183G are tree polys at the same positions and stay.
 """
 
@@ -10,7 +10,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
+import evehap
 from evehap.core.hotspots import HAPLOGREP_HOTSPOTS, HOTSPOT_WARNING, exclude_hotspots
 from evehap.core.phylotree import Phylotree
 from evehap.core.polys import DELETED
@@ -18,7 +20,8 @@ from evehap.core.profile import AlleleObservation, AlleleProfile
 from tests.truth.cli import classify
 from tests.truth.haplotype import DATA_DIR
 
-YAML = Path(__file__).parent.parent.parent / "data" / "phylotree" / "phylotree-fu-rcrs.yaml"
+#: Haplogrep 3's tree files for the two bundled trees, as their repositories publish them
+TREE_YAMLS = sorted((Path(evehap.__file__).parent / "data" / "phylotree").glob("tree-*.yaml"))
 
 
 def _profile(observed: dict, insertions: dict | None = None) -> AlleleProfile:
@@ -31,9 +34,17 @@ def _profile(observed: dict, insertions: dict | None = None) -> AlleleProfile:
     return profile
 
 
-def test_list_is_haplogreps() -> None:
-    lines = YAML.read_text().split("hotspots:\n", 1)[1].split("genes:", 1)[0].splitlines()
-    listed = tuple(line.strip().strip("- ").strip('"') for line in lines if line.strip())
+def test_every_bundled_tree_has_haplogreps_tree_file() -> None:
+    assert [path.name for path in TREE_YAMLS] == [
+        "tree-rcrs.yaml",
+        "tree-rcrs17.yaml",
+        "tree-rsrs.yaml",
+    ]
+
+
+@pytest.mark.parametrize("tree_yaml", TREE_YAMLS, ids=lambda path: path.name)
+def test_list_is_haplogreps(tree_yaml: Path) -> None:
+    listed = tuple(yaml.safe_load(tree_yaml.read_text(encoding="utf-8"))["hotspots"])
     assert HAPLOGREP_HOTSPOTS == listed
 
 

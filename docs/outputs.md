@@ -3,8 +3,8 @@
 ## TSV (default)
 
 ```
-input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sequence	reference_md5	options
-ERR1341839.chrM.bam	ERR1341839	L3'4'6	0.178	low	0.07731	1.20	kulczynski	rcrs	LOW_COVERAGE;LOW_DEPTH;BACKED_OFF	ok		0	8	1281	false		resolved_to_ancestor	27	2	2	0	2	1	1	0	3	1.1.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	rCRS	c68f52674c9fb33aef52dcf399755519	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
+input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sequence	reference_md5	options	minor_haplogroup	minor_support	minor_conflict	minor_verdict	damage_removed_mixed_sites
+ERR1341839.chrM.bam	ERR1341839	L3'4'6	0.178	low	0.07731	1.20	kulczynski	rcrs	LOW_COVERAGE;LOW_DEPTH;BACKED_OFF	ok		0	8	1281	false		resolved_to_ancestor	27	2	2	0	2	1	1	0	3	1.1.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	rCRS	c68f52674c9fb33aef52dcf399755519	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off				too_few_sites	
 ```
 
 This row is `ERR1341839.chrM.bam` from the test fixtures, as are the JSON and text examples. The
@@ -14,8 +14,8 @@ short.
 `input` is the file as given on the command line. A file that eveHap cannot read at all has one
 row, with an empty `sample_id`, status `error` and the reason in `error`.
 
-`tree` names the tree the row was classified with. That is `rcrs` or `rsrs` for a bundled tree
-(`--tree-type`), or the path of a `--tree` file as given on the command line. Every row has it,
+`tree` names the tree the row was classified with. That is `rcrs`, `rsrs` or `rcrs17` for a bundled
+tree (`--tree-type`), or the path of a `--tree` file as given on the command line. Every row has it,
 failed rows included. `method` names the scoring method, not the tree.
 
 ### Printing
@@ -110,7 +110,7 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `coverage` | Share of the 16,569 rCRS positions the input gives a base or deletion for, to five decimals; empty for a VCF (see below). JSON: `coverage_fraction`. |
 | `depth` | Mean read depth over the observed positions, to two decimals, rounded down; empty for input without read depth. JSON: `mean_depth`. |
 | `method` | The scoring method: `kulczynski`, or `none` on an `NA` row. |
-| `tree` | The tree used: `rcrs`, `rsrs`, or the `--tree` path as given. |
+| `tree` | The tree used: `rcrs`, `rsrs`, `rcrs17`, or the `--tree` path as given. |
 | `warnings` | The row's warning codes, separated by `;` (see [Warning codes](#warning-codes)). |
 | `status` | `ok` when the sample was classified (an `NA` call included), `error` when it could not be. |
 | `error` | Why the row failed; empty on an `ok` row. |
@@ -133,6 +133,11 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `reference_sequence` | The name of the rCRS sequence in the reference FASTA (`rCRS` in the bundled one; `chrM` in GRCh38). |
 | `reference_md5` | md5 of the rCRS every input was read against, upper case as a SAM `@SQ M5`: always the bundled rCRS's, `c68f52674c9fb33aef52dcf399755519`. The reference file is not hashed. |
 | `options` | The options that can change a call, with the values used, as `name=value` pairs separated by `;`. |
+| `minor_haplogroup` | The call of the mixed sites' minor alleles read as one haplotype (see [Mixed sites and a second haplotype](method.md#mixed-sites-and-a-second-haplotype)); empty when it was not classified. |
+| `minor_support` | Of the minor alleles, those `minor_haplogroup` carries; empty when not classified. |
+| `minor_conflict` | Of the minor alleles, those it does not carry; empty when not classified. |
+| `minor_verdict` | `second_haplotype`, `not_shown`, `too_few_sites` or `not_measured` (see [method.md](method.md#mixed-sites-and-a-second-haplotype)), or `error` when the summary itself failed (a bug; stderr says so, and the call and every other field stand); empty on a failed row. |
+| `damage_removed_mixed_sites` | With `--damage-filter`: sites that would have been mixed sites but for the damage-type minority bases the filter left out (see [method.md, Minority bases](method.md#minority-bases)); empty without the filter. |
 
 Details:
 
@@ -142,8 +147,10 @@ Details:
 - `path_observed`: a damage-like base on few reads against a state counts as not shown, as the
   back-off counts it.
 - `options`: the defaults are filled in. The pairs are `format`, `method`, `damage_filter`,
-  `library_type`, `min_depth`, `min_major_fraction` and `include_filtered`. `root` and
-  `callable_bed`, with the paths as given, follow when `--root` or `--callable-bed` is given.
+  `library_type`, `min_depth`, `min_major_fraction` and `include_filtered`. `tree_type`, the
+  type a `--tree` file was read as and whose weights scored it, follows when `--tree` is given;
+  `root` and `callable_bed`, with the paths as given, follow when `--root` or `--callable-bed` is
+  given.
 
 ## JSON
 
@@ -198,6 +205,12 @@ its mutation lists cut to three entries and its alternatives to two:
     "branch_supporting": 1,
     "branch_conflicting": 0,
     "tied_nodes": 3,
+    "mixed_site_list": [],
+    "minor_haplogroup": null,
+    "minor_support": null,
+    "minor_conflict": null,
+    "minor_verdict": "too_few_sites",
+    "damage_removed_mixed_sites": null,
     "provenance": {
       "evehap_version": "1.1.0",
       "tree_sha256": "07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be",
@@ -235,6 +248,7 @@ decimals as in TSV.
 | `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
 | `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |
 | `backed_off_to` | When the back-off reached the root and the row is `NA` (`NO_SUPPORTED_NODE` or `ROOT_TOO_DISTANT`): the root. Else `null`. |
+| `mixed_site_list` | The sites `mixed_sites` counts, by position. Each is an object: `position`, `alleles` (commonest first where measured), `major` and `minor` (the commonest two; both `null` when they are tied), `fractions` (each allele's share, in the order of `alleles`, to four decimals) and `depth` (reads; for a VCF, the allele depths `AD` summed, or `DP`; `null` without either). `major`, `minor` and `fractions` are `null` where the input only says which alleles are present: FASTA, HSD, arrays, and a VCF genotype without `AD` or a known caller's `AF`. An allele is a base, `-` for reads that delete the position, or for a VCF indel the record's allele as written (`A` and `AC` at 302), which is never read into the minor haplotype. `null` on a failed row. |
 | `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`. |
 
 In `alternative_haplogroups`, the score is the Kulczynski similarity, unrounded and not scaled for
@@ -265,6 +279,8 @@ A blank line follows each row. Some lines appear only on some rows:
   `ROOT_TOO_DISTANT` the line ends `(confirmed, but the sample is too far from it)` instead.
 - `Coverage: not measured for VCF input` for a plain VCF without `--callable-bed`.
 - `Damage filter: <n> damage-type read bases ignored`: only when `--damage-filter` ran.
+- `Second haplotype: <haplogroup> (carries <n> of <m> minor alleles)`: only when
+  `minor_verdict` is `second_haplotype`.
 - `Warnings:`: only when the row has a warning.
 - A failed row has `Input:`, `Sample:` when known, `Tree:`, `Status: error` and `Error:`, and
   nothing else.

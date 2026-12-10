@@ -25,7 +25,6 @@ from evehap.core.reported import (
 )
 from evehap.core.roots import rcrs_sequence
 from evehap.inputs import _echo_result
-from evehap.output.report import QCReport
 from evehap.output.result import HaplogroupResult, format_confidence
 from tests.test_core.test_backoff import _tree_and_parents
 
@@ -141,33 +140,27 @@ def test_a_backed_off_confidence_prints_below_high_in_every_format(own_support):
     text = format_output([result], "text")
     (line,) = [ln for ln in text.splitlines() if "Score:" in ln]
     assert float(line.split()[-1].rstrip("%")) < 90.0
-    (report_line,) = [ln for ln in QCReport([result]).to_text().splitlines() if ln.startswith("s:")]
-    assert f"score: {format_confidence(result.confidence)}," in report_line
 
 
 def test_every_text_output_prints_a_confidence_alike():
-    """Text output, the progress line and QCReport print one format; QCReport printed the
-    capped 0.899 as 0.90, the "high" threshold."""
+    """Text output prints the capped 0.899 as 0.899, not 0.90, the "high" threshold."""
     assert format_confidence(BACKED_OFF_MAX_CONFIDENCE) == "0.899"
     result = HaplogroupResult(
         sample_id="s", haplogroup="H", confidence=BACKED_OFF_MAX_CONFIDENCE, quality="medium"
     )
-    assert "score: 0.899," in QCReport([result]).to_text()
     assert "Score: 0.899" in format_output([result], "text")
 
 
 def _printed_confidences(result: HaplogroupResult, capsys: pytest.CaptureFixture) -> dict:
-    """The confidence as every output prints it: TSV, JSON, text, QCReport, progress line."""
+    """The confidence as every output prints it: TSV, JSON, text, progress line."""
     (json_value,) = re.findall(r'"confidence": ([^,\n]+)', format_output([result], "json"))
     (text_value,) = re.findall(r"Score: (\S+)", format_output([result], "text"))
-    (report_value,) = re.findall(r"\(score: ([^,]+),", QCReport([result]).to_text())
     _echo_result(result)
     (progress_value,) = re.findall(r"\(score: ([^,]+),", capsys.readouterr().err)
     return {
         "tsv": result.to_tsv_row().split("\t")[3],
         "json": json_value,
         "text": text_value,
-        "report": report_value,
         "progress": progress_value,
     }
 

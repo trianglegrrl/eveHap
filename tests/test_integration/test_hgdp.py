@@ -77,13 +77,9 @@ class TestHGDPIntegration:
     @pytest.fixture
     def phylotree(self, evehap_data_dir: Path) -> Phylotree:
         """Load phylotree."""
-        tree_path = evehap_data_dir / "phylotree" / "tree.xml"
-        weights_path = evehap_data_dir / "phylotree" / "weights.txt"
-
-        if not tree_path.exists():
-            pytest.skip("Phylotree not available")
-
-        return Phylotree.load(str(tree_path), str(weights_path) if weights_path.exists() else None)
+        tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
+        weights_path = evehap_data_dir / "phylotree" / "weights-rcrs.txt"
+        return Phylotree.load(str(tree_path), str(weights_path))
 
     def test_hgdp_sample_count(self, hgdp_bam_dir: Path) -> None:
         """Test that we have HGDP BAM files."""
@@ -237,13 +233,9 @@ class TestHGDPBenchmark:
     @pytest.fixture
     def phylotree(self, evehap_data_dir: Path) -> Phylotree:
         """Load phylotree."""
-        tree_path = evehap_data_dir / "phylotree" / "tree.xml"
-        weights_path = evehap_data_dir / "phylotree" / "weights.txt"
-
-        if not tree_path.exists():
-            pytest.skip("Phylotree not available")
-
-        return Phylotree.load(str(tree_path), str(weights_path) if weights_path.exists() else None)
+        tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
+        weights_path = evehap_data_dir / "phylotree" / "weights-rcrs.txt"
+        return Phylotree.load(str(tree_path), str(weights_path))
 
     @pytest.mark.slow
     def test_full_hgdp_benchmark(

@@ -7,6 +7,45 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- `--tree-type rcrs17`: PhyloTree Build 17 rooted at rCRS, the tree whose names AADR and most of
+  the literature use (TASKS.md E6). It is Haplogrep 3's `phylotree-rcrs` (genepi/phylotree-rcrs-17
+  at release 17.3, MIT, 5,435 haplogroups), bundled with its weights like `rcrs` and `rsrs`, so it
+  works offline. The Nextflow and Snakemake pipelines accept it. On the 129 golden 1000 Genomes
+  records it agrees with Haplogrep 3.3.2 on the same tree for 116; the 13 others are listed with
+  their `DEVIATIONS.md` entries. `docs/method.md` now says which tree is current and that names
+  differ between trees. Calls on `rcrs` and `rsrs` do not change: the golden set gives the same
+  rows on both trees as before. A `--tree` file that is the Build 17 rCRS tree, given without
+  `--tree-type rcrs17`, is warned of on stderr, since it is then scored with another tree's
+  weights; the exit code does not change.
+- `tests/fixtures/README.md` records where each test fixture came from (TASKS.md E7): the two
+  BAMs are the mtDNA reads of ENA runs ERR1341819 (GoyetQ56-16) and ERR1341839 (Vestonice15),
+  study PRJEB13123 (Fu et al. 2016), with sample accessions, submitted files, terms and sha256.
+  A test checks every fixture is listed with its sha256. The BAMs are unchanged.
+- Haplogrep 3's tree files and alignment rules ship in the package (TASKS.md E5):
+  `evehap/data/phylotree/tree-rcrs.yaml` and `tree-rsrs.yaml` (whose `hotspots` lists are the 13
+  polys eveHap leaves out; a test checks the lists are the same), byte-identical to
+  genepi/phylotree-fu-rcrs at 75fde97 and genepi/phylotree-rsrs-17 at 1b6e677, and Haplogrep 3's
+  current `rules.csv` (genepi/phylotree-rcrs-17 at 4fc8e79, as at fu-rcrs 1.3), all
+  MIT, with source, commit and sha256 in `evehap/data/NOTICE` and `evehap version`. eveHap does
+  not read `rules.csv`: it still moves each indel to its 3'-most placement (A13). No call changes.
+- A heteroplasmy and contamination summary on every row (TASKS.md H3). JSON `mixed_site_list` lists
+  the sites `mixed_sites` counts, with their alleles and, for reads and VCF allele fractions, the
+  major and minor allele, their shares and the depth. Where three or more minor alleles are measured
+  (BAM/CRAM, VCF with `AD` or a known caller's `AF`), they are read as one haplotype and classified:
+  `minor_haplogroup`, `minor_support` and `minor_conflict` (the minor alleles it carries and does
+  not), and `minor_verdict` (`second_haplotype`, `not_shown`, `too_few_sites` or `not_measured`).
+  With `--damage-filter`, `damage_removed_mixed_sites` counts the sites the filter stopped being
+  mixed. The five fields are new TSV columns after every existing one; the text format adds a
+  `Second haplotype:` line. In the truth simulation `second_haplotype` (a minor haplogroup that is
+  neither the call nor an ancestor of it and carries at least 3, and 75%, of the minor alleles)
+  marks 348 of 800 samples with 15% of reads from a sister haplogroup, 761 of 800 with 15% from a
+  distant lineage, and none of 8,000 unmixed ones (docs/method.md, "Mixed sites and a second
+  haplotype"). It is computed after the call, from a copy of the sample, and moves no call: over the
+  80,000-sample truth simulation, 0 rows differ from e14ec78 on any of the 37 existing fields; over
+  1,528 samples from 1,428 real BAMs (AADR 100, the same 100 again with `--damage-filter`, 1000
+  Genomes NYGC 500, HGDP 828; 148 runs, all exit 0), 0 differ on any existing JSON field but
+  provenance. `second_haplotype` marks 1 of 500 1000 Genomes samples, 1 of 828 HGDP and none of the
+  AADR's. The simulation's run time rose by about 2.6%.
 - `classify --json-output FILE` writes the rows as JSON too, from the same run (TASKS.md H7):
   `-o results.tsv --json-output results.json` gives, byte for byte, the files a TSV run and a JSON
   run give, classifying each sample once. The main output keeps its `--output-format` and may be
@@ -64,7 +103,16 @@ All notable changes to eveHap are written here. The format follows
   functions and fails when a function's count changes, or when a function with a site has
   neither a trigger that reaches it nor a stated reason (Python API only, a bug, a download,
   bundled data, or no trigger yet).
-
+- With `--tree`, the provenance `options` field (TSV, JSON) records `tree_type=...`, the tree
+  type the file was read as and whose weights scored it (TASKS.md E6): the `tree` field holds only
+  the path. Only that field changes; no call does. Rows from a bundled tree are unchanged.
+- One copy of the data, in the package (TASKS.md E4). The repository's root `data/` (6.9 MB)
+  is gone: its trees, weights and `rCRS.fasta` were copies of `evehap/data/` (`tree.xml` and
+  `weights.txt` were the rcrs files under a second name), `rCRS_MT.fasta` and `rCRS_chrM.fasta`
+  were the rCRS under other contig names that nothing read, and `RSRS.fasta.fai` indexed a file
+  that was not there. The tests read `evehap/data/`, and the microarray test's rsID table moved to
+  `tests/fixtures/dbsnp/`. The wheel and sdist never held root `data/`; they are unchanged by
+  this. No call changes.
 - A short README, about 1,150 words where it was 13,560 (TASKS.md D7). It says what eveHap does,
   how to install it, shows two real runs on the test fixtures and one table of how far to trust
   the calls, and names yallHap and popmix as the suite's other tools. The reference moved to
@@ -84,6 +132,18 @@ All notable changes to eveHap are written here. The format follows
   (there with `AMBIGUOUS_BASE`). It was left unobserved and not reported. It is still not scored,
   and the same positions are unobserved, so no call, score or quality changes. A genotype with a
   missing allele (`./1`) or a non-base allele stays unobserved and unreported (TASKS.md M5).
+
+### Removed
+
+- Dead and stubbed Python API (TASKS.md I2), none of it reached by the command line:
+  `evehap.adapters.FASTQAdapter` (it raised `NotImplementedError`) and its module
+  `evehap.adapters.fastq`; `evehap.output.QCReport` and its module `evehap.output.report`;
+  `Mutation.weight` (set from the weights file but never read: scoring reads the file itself);
+  `HaplogroupResult.damage_stats` (never set); `DamageFilter(min_damage_rate=)` (not used);
+  `Phylotree.hotspots` and `Phylotree.is_hotspot` (never filled; `hotspot_polys` is the list
+  used); `BAMAdapter(filter_read_ends=, read_end_length=)`, which dropped every base and indel
+  near a read end (`--damage-filter` drops only those damage could have changed). Code passing
+  any of these must drop it. No call changes.
 
 ### Fixed
 

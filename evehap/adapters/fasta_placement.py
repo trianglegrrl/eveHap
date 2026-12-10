@@ -59,6 +59,13 @@ MIN_CHECKED_BASES = 50
 #: most 0.32 (100 seeds each), rCRS with 40% of its bases substituted 0.20. Half lies
 #: between them
 MIN_LOCAL_SCORE = 0.5
+#: The local alignment scores MIN_LOCAL_SCORE was measured with (chosen with it in B4,
+#: 0f00b19; see TASKS.md B4 and I13): a gap costs LOCAL_OPEN_GAP_SCORE for its first base
+#: and LOCAL_EXTEND_GAP_SCORE for each further one, by Biopython and by parasail alike
+LOCAL_MATCH_SCORE = 1
+LOCAL_MISMATCH_SCORE = -1
+LOCAL_OPEN_GAP_SCORE = -4
+LOCAL_EXTEND_GAP_SCORE = -1
 #: Bases in stretches of A, C, G and T long enough to hold an anchor (ANCHOR_LENGTH or
 #: more without another character) above which a record with fewer than MIN_ANCHORS
 #: anchors is refused without being judged: judging aligns it against the whole circular
@@ -270,13 +277,15 @@ def _parasail_local_score(record: str, circular: str) -> float:
     ``_local_aligner`` scores: +1 the same character, -1 another, 0 a pair with an N; a
     gap -4, and -1 each further base. ``sat`` redoes it in 32 bits if 16 overflow."""
     alphabet = "".join(sorted(set(record) | set(circular)))
-    matrix = parasail.matrix_create(alphabet, 1, -1)
+    matrix = parasail.matrix_create(alphabet, LOCAL_MATCH_SCORE, LOCAL_MISMATCH_SCORE)
     if "N" in alphabet:
         wildcard = alphabet.index("N")
         for other in range(len(alphabet)):
             matrix[wildcard, other] = 0
             matrix[other, wildcard] = 0
-    return float(parasail.sw_striped_sat(record, circular, 4, 1, matrix).score)
+    # parasail takes the gap penalties as positive numbers
+    opening, extension = -LOCAL_OPEN_GAP_SCORE, -LOCAL_EXTEND_GAP_SCORE
+    return float(parasail.sw_striped_sat(record, circular, opening, extension, matrix).score)
 
 
 @lru_cache(maxsize=1)
@@ -284,10 +293,10 @@ def _local_aligner() -> Any:
     """The aligner MIN_LOCAL_SCORE is measured with."""
     aligner = PairwiseAligner()
     aligner.mode = "local"
-    aligner.match_score = 1
-    aligner.mismatch_score = -1
-    aligner.open_gap_score = -4
-    aligner.extend_gap_score = -1
+    aligner.match_score = LOCAL_MATCH_SCORE
+    aligner.mismatch_score = LOCAL_MISMATCH_SCORE
+    aligner.open_gap_score = LOCAL_OPEN_GAP_SCORE
+    aligner.extend_gap_score = LOCAL_EXTEND_GAP_SCORE
     aligner.wildcard = "N"
     return aligner
 

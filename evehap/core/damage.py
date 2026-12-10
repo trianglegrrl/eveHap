@@ -53,8 +53,9 @@ ESTIMATE_POSITIONS = 5
 # A base at least this far from both ends is interior: mapDamage profiles are flat there,
 # so its C>T / G>A rate is the background (true variants, sequencing error) to subtract
 INTERIOR_OFFSET = 10
-# Terminal excess over the interior rate that counts as ancient: the old 3% threshold,
-# now applied to the excess at the first base rather than to a raw 3-base average
+# Terminal excess over the interior rate that counts as ancient. Chosen with the first
+# damage estimate (9eb8e99), as a raw C>T or G>A rate; since A14 it is applied, with 95%
+# confidence, to the excess at the first base over the interior rate. See TASKS.md A14, I5
 ANCIENT_EXCESS = 0.03
 # Below this many reference C (or G) bases at the first (last) read position the 95%
 # interval is too wide to tell 0% from several percent (Wilson, 0 of 50: 0-7%)
@@ -200,7 +201,6 @@ class DamageFilter:
         filter_ct_5prime: bool = True,
         filter_ga_3prime: bool = True,
         end_positions: int = DEFAULT_END_POSITIONS,
-        min_damage_rate: float = 0.1,
         library: str = DOUBLE_STRANDED,
     ) -> None:
         """Initialize damage filter.
@@ -209,7 +209,6 @@ class DamageFilter:
             filter_ct_5prime: Filter C>T at read 5' ends (the alignment's left end)
             filter_ga_3prime: Filter G>A at read 3' ends (the alignment's right end)
             end_positions: Number of positions from read ends to filter
-            min_damage_rate: Not used; kept for compatibility
             library: ``double-stranded`` or ``single-stranded`` (evehap.core.library)
 
         Raises:
@@ -218,7 +217,6 @@ class DamageFilter:
         self.filter_ct_5prime = filter_ct_5prime
         self.filter_ga_3prime = filter_ga_3prime
         self.end_positions = end_positions
-        self.min_damage_rate = min_damage_rate
         self.library = check_library(library)
 
     def should_filter(

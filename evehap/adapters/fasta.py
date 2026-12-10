@@ -39,6 +39,12 @@ from evehap.adapters.fasta_placement import (
     place,
 )
 from evehap.adapters.fasta_reading import _records
+from evehap.adapters.region_alleles import (
+    EXTEND_GAP_SCORE,
+    MATCH_SCORE,
+    MISMATCH_SCORE,
+    OPEN_GAP_SCORE,
+)
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.indels import right_align_insertion
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
@@ -180,10 +186,10 @@ class FASTAAdapter(InputAdapter):
             # Global alignment
             aligner.mode = "global"
             # Scoring: favor matches, penalize gaps heavily
-            aligner.match_score = 2
-            aligner.mismatch_score = -1
-            aligner.open_gap_score = -10
-            aligner.extend_gap_score = -0.5
+            aligner.match_score = MATCH_SCORE
+            aligner.mismatch_score = MISMATCH_SCORE
+            aligner.open_gap_score = OPEN_GAP_SCORE
+            aligner.extend_gap_score = EXTEND_GAP_SCORE
             _free_reference_ends(aligner, ends)
             self._aligners = {**self._aligners, ends: aligner}
         return self._aligners[ends]

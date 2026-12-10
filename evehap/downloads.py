@@ -400,8 +400,8 @@ def download(
     \b
     Examples:
         evehap download --outdir ./evehap_data/
-        evehap download --outdir ./data/ --resource mitoleaf-tree
-        evehap download --outdir ./data/ --check-updates
+        evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
+        evehap download --outdir ./evehap_data/ --check-updates
 
     \b
     Then use with classify:

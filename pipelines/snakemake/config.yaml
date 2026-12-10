@@ -10,6 +10,7 @@ outdir: "results"             # Output directory
 # Phylotree:
 #   rcrs     - the bundled rCRS-rooted tree (the default; offline-ready)
 #   rsrs     - the bundled RSRS-rooted tree (offline-ready)
+#   rcrs17   - the bundled PhyloTree Build 17 rCRS-rooted tree (offline-ready)
 #   mitoleaf - the downloaded mitoLeaf tree, given as tree: below
 tree_type: "rcrs"
 

@@ -29,8 +29,7 @@ inserted there, ``""`` for none, at their 3'-most placement as
 
 What filters apply: the read filters of the bases (flags and mapping quality); base
 quality for each base and for every inserted base (a deletion has no quality); with the
-read-end filter, a deletion or insertion within ``read_end_length`` bases of a read end;
-with the damage filter, an inserted base it would mask. A filtered base is not counted; a
+damage filter, an inserted base it would mask. A filtered base is not counted; a
 filtered insertion takes the read out of the vote at its anchor.
 """
 
@@ -151,7 +150,6 @@ class ReadFilters:
 
     is_vote: Callable[[pysam.AlignedSegment], bool]
     min_base_quality: int
-    read_end_length: Optional[int] = None
     damage_filter: Optional["DamageFilter"] = None
     #: The sample's base at each 0-based position by the pileup (its commonest; rCRS's
     #: where no read shows one); None: rCRS. A region is widened across its runs
@@ -164,7 +162,7 @@ class ReadFilters:
     @property
     def per_read(self) -> bool:
         """Whether a base's filtering depends on where it is in its read."""
-        return self.read_end_length is not None or self.damage_filter is not None
+        return self.damage_filter is not None
 
 
 @dataclass
@@ -710,9 +708,6 @@ def _counted(read: pysam.AlignedSegment, query: int, filters: ReadFilters) -> bo
         return False
     if qualities is not None and qualities[query] < filters.min_base_quality:
         return False
-    if filters.read_end_length is not None:
-        if _from_end(query, len(sequence)) < filters.read_end_length:
-            return False
     damage = filters.damage_filter
     return damage is None or not damage.should_filter(base, query, len(sequence), read.is_reverse)
 
@@ -952,8 +947,6 @@ def _count_bases(
         position = (low - 1 + offset) % len(rcrs_sequence())
         query = first + index
         if base == DELETED_BASE:
-            if _near_end(query, read_length, filters):
-                continue
             _add(result, position, DELETION, n, min(query, read_length - query), reverse)
         elif mask is None or mask[index]:
             _add(result, position, ALLELES.index(base), n, _from_end(query, read_length), reverse)
@@ -966,14 +959,6 @@ def _add(
     result.reverse_counts[position][allele] += n * reverse
     distances = result.end_distances[position]
     distances[allele] = min(distances[allele], from_end)
-
-
-def _near_end(query: int, read_length: int, filters: ReadFilters) -> bool:
-    """Whether the read-end filter drops the read's deletion before ``query`` (a
-    deletion after the first base is one base from that end)."""
-    if filters.read_end_length is None:
-        return False
-    return min(query, read_length - query) < filters.read_end_length
 
 
 def _insertions(allele: RegionAllele, key: ReadKey, low: int) -> Dict[int, Optional[str]]:

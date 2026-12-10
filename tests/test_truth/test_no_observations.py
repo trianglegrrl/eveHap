@@ -17,7 +17,7 @@ from tests.truth.writers import RCRS_LENGTH, VcfRecord, write_fasta, write_vcf
 UNINFORMATIVE_POSITION = 5
 
 #: Columns of a TSV row, pinned here so a dropped or added column is noticed
-TSV_COLUMN_COUNT = 34
+TSV_COLUMN_COUNT = 39
 
 
 def _all_n_fasta(tmp_path: Path) -> Path:

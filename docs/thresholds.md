@@ -55,6 +55,7 @@ Details:
 | 3 bases from an indel | Tree states this close to one of the tree's indels are read with it, so a sequence is read in the tree's notation |
 | 20 bases, 10 anchors | A record is turned (`REVERSE_COMPLEMENTED`) or read around the origin (`ROTATED`) when 10 or more 20-base stretches match rCRS exactly; anchors agree when within 50 bases of the most common start |
 | 50 bases, 0.5 per base | With fewer anchors, a record of 50 or more A, C, G and T bases must score 0.5 per base in its best local alignment on one strand, or it is refused as not human mtDNA; a shorter one is read as given |
+| local match 1, mismatch -1, gap -4, extension -1 | The scores of that local alignment; a pair with an N scores 0 |
 | 2,000 bases; 2 and 3 genomes | A record with fewer anchors is refused without that check when it has more than 2,000 bases in stretches long enough to hold an anchor, more than 2 genomes (33,138) of bases other than N, or is longer than 3 genomes (49,707) without its end Ns |
 | 10,000,000 bases | Longest record read; a longer one fails |
 | 1,000,000 records | Most records read from one FASTA file; a file with more fails, naming the file and the cap |
@@ -114,6 +115,8 @@ Details:
 | coverage 50%, 25%, 10% | The score is multiplied by 1.0 at 50% or more, 0.7 at 25% or more, 0.5 at 10% or more, 0.3 below |
 | coverage below 50% | `LOW_COVERAGE`, on a row with a call |
 | depth below 10x | `LOW_DEPTH`, on a row with a call |
+| 3 minor alleles | Measured mixed sites (BAM/CRAM, or VCF with allele fractions) with a base as the minor allele needed before the minor alleles are classified as one haplotype; fewer gives `minor_verdict` `too_few_sites` |
+| 3 and 75% of the minor alleles | The minor haplogroup must carry at least this many, and this share, of the minor alleles (and differ from the call) for `minor_verdict` `second_haplotype` |
 
 **`evehap damage`**
 
