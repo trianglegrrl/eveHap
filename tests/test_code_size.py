@@ -15,7 +15,6 @@ MAX_FUNCTION_LINES = 50
 
 # module: reason
 LONG_FILES: dict[str, str] = {
-    "adapters/vcf.py": "I4: to split",
     "core/backoff.py": "I4: to split",
 }
 
@@ -46,7 +45,7 @@ MUTABLE_DATACLASSES: dict[str, str] = {
     "adapters/bam_indels.py:IndelCounts": "I4: to freeze",
     "adapters/region_alleles.py:_Reading": "I4: to freeze",
     "adapters/vcf.py:_SampleState": "I4: to freeze",
-    "adapters/vcf.py:_Alts": "I4: to freeze",
+    "adapters/vcf_records.py:_Alts": "I4: to freeze",
     "core/phylotree.py:PhyloNode": "I4: to freeze",
     "output/result.py:HaplogroupResult": "I4: to freeze",
 }

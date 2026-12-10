@@ -1,6 +1,6 @@
 """What is wrong with a VCF, said in plain words where htslib would log it (TASKS.md B12).
 
-htslib is silenced while a VCF is open (``vcf._open_vcf``). pysam (0.24) has no way to
+htslib is silenced while a VCF is open (``vcf_records._open_vcf``). pysam (0.24) has no way to
 capture htslib's log: its only logging functions are ``pysam.set_verbosity`` and
 ``pysam.get_verbosity`` (``pysam/libchtslib.pyi``), and htslib's ``hts_log``
 (``htslib/hts_log.h``) writes to the process's stderr, which only a process-wide file
