@@ -91,6 +91,10 @@ class Substitution:
 class Deletion:
     """Positions ``position`` to ``end`` deleted (``end == position`` for one).
 
+    Not checked on construction: ``hsd.parse_polymorphism`` returns a range as written,
+    so ``end`` may be before ``position`` (``8289-8281d``); ``hsd.deleted_positions``
+    refuses it.
+
     Attributes:
         position: First deleted 1-based rCRS position
         end: Last deleted position
@@ -115,6 +119,10 @@ class Deletion:
 @dataclass(frozen=True, slots=True)
 class Insertion:
     """Bases inserted after an anchor position.
+
+    ``bases`` may be empty: a mitoLeaf lost insertion (``-5899.1``) is parsed as a back
+    insertion with no bases, a placeholder the tree loader fills from the path
+    (``phylotree._lost_insertion``) or makes unscored.
 
     Attributes:
         position: 1-based rCRS anchor the bases follow
