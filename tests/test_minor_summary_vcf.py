@@ -10,9 +10,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
-from evehap.cli import main
+from evehap import AlleleObservation, AlleleProfile
+from evehap.cli import _load_classifier, _reference_path, main
 
 HEADER = (
     "##fileformat=VCFv4.2\n##contig=<ID=chrM,length=16569>\n"
@@ -203,3 +205,25 @@ def test_allele_depths_inside_the_callable_bed_measure(tmp_path: Path) -> None:
     bed.write_text("chrM\t0\t16569\n")
     row = _rows(tmp_path, DEPTHS_AT_73_ONLY, "--callable-bed", str(bed))[0]
     assert row["minor_verdict"] == "too_few_sites"
+
+
+def _hand_built(measures: bool | None) -> AlleleProfile:
+    """A VCF profile built by hand (the skill's python-api.md), three ALT calls; its
+    ``metadata["measures_allele_shares"]`` set to ``measures`` unless None."""
+    profile = AlleleProfile("s", "VCF", assumes_full_coverage=True)
+    for position, ref, alt in ((73, "A", "G"), (263, "A", "G"), (3010, "G", "A")):
+        profile.add_observation(AlleleObservation(position, ref, {alt: 1.0}, source="VCF"))
+    if measures is not None:
+        profile.metadata["measures_allele_shares"] = measures
+    return profile
+
+
+@pytest.mark.parametrize(
+    ("measures", "verdict"),
+    [(None, "not_measured"), (False, "not_measured"), (True, "too_few_sites")],
+)
+def test_a_hand_built_vcf_profile_measures_only_when_its_metadata_says(
+    measures: bool | None, verdict: str
+) -> None:
+    classifier = _load_classifier(None, "rcrs", _reference_path(None, "rcrs"), "kulczynski", True)
+    assert classifier.classify(_hand_built(measures)).minor_verdict == verdict

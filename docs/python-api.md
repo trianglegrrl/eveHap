@@ -50,3 +50,8 @@ results that differ from `evehap classify`.
 
 The other adapters, `VCFAdapter`, `FASTAAdapter`, `HSDAdapter` and `MicroarrayAdapter`, are in
 `evehap.adapters`.
+
+A profile built by hand (`AlleleProfile`) with `source_format` `"VCF"` gets the minor-allele
+summary only when `profile.metadata["measures_allele_shares"]` is True. `VCFAdapter` sets it
+for a sample with allele shares (`AD`, or a known caller's `AF`) on a record it reads; without
+it, `minor_verdict` is `not_measured`, as for FASTA and HSD.

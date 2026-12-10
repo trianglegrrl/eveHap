@@ -66,7 +66,7 @@ from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py impor
 )
 from evehap.core.minor_haplotype import MEASURES_ALLELE_SHARES, MIXED_WITHOUT_FRACTIONS
 from evehap.core.polys import UNKNOWN_BASE
-from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
+from evehap.core.profile import MTDNA_LENGTH, VCF_FORMAT, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 
@@ -198,7 +198,7 @@ class VCFAdapter(InputAdapter):
     @property
     def format_name(self) -> str:
         """Return format name."""
-        return "VCF"
+        return VCF_FORMAT
 
     def list_samples(self, file_path: str) -> List[str]:
         """List all samples in the VCF file.

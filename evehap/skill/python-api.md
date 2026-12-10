@@ -185,7 +185,11 @@ A dataclass.
 profiles; build one by hand to classify your own observations. Attributes: `sample_id`,
 `source_format`, `assumes_full_coverage` (positions not listed are read as the
 reference, as for a VCF), `observations` (position to `AlleleObservation`),
-`covered_positions`, `unobserved_positions`, `heteroplasmic_sites`.
+`covered_positions`, `unobserved_positions`, `heteroplasmic_sites`, `metadata` (a dict of
+what the adapter noted). The minor-allele summary of a profile whose `source_format` is
+`"VCF"` runs only when `metadata["measures_allele_shares"]` is True, as `VCFAdapter` sets it
+for a sample with allele shares (`AD`, or a known caller's `AF`) on a record it reads; a
+hand-built VCF profile without it has `minor_verdict` `not_measured`.
 
 - `add_observation(obs)`: record an `AlleleObservation`.
 - `mark_unobserved(position)`: the input has a site here but no usable call.
