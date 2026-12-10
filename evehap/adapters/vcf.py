@@ -37,12 +37,21 @@ from evehap.adapters.vcf_calls import (
     HETEROPLASMIC,
     MIXED_GENOTYPE,
     UNOBSERVED,
+    SiteCall,
     allele_observations,
     heteroplasmic_observation,
     inserted_bases,
     interpret_sample,
     numeric_depth,
     record_passes,
+)
+from evehap.adapters.vcf_coverage import (
+    block_end,
+    mask_unobserved,
+    new_observed,
+    note_observed,
+    observed_positions,
+    read_callable_bed,
 )
 from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py imports it here)
     GZIP_MAGIC,
@@ -87,6 +96,15 @@ OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
 SAMPLES_PER_PASS = 64
 
 
+class FileReading(NamedTuple):
+    """What one pass over a VCF's mtDNA records found, for every sample."""
+
+    filtered: int
+    out_of_range: int
+    #: True if any record is a reference block (``vcf_coverage``, TASKS.md H1)
+    gvcf: bool
+
+
 class RecordCounts(NamedTuple):
     """How many of the sample's mtDNA records were skipped or called."""
 
@@ -111,6 +129,8 @@ class _SampleState:
     #: The first FORMAT DP of the sample that is not a depth, which is not used, as the
     #: warning names it (``_depth_as_written``)
     odd_depth: Optional[str] = None
+    #: The positions the sample's records and reference blocks observe (``note_observed``)
+    observed: bytearray = field(default_factory=new_observed)
 
 
 class VCFAdapter(InputAdapter):
@@ -122,7 +142,8 @@ class VCFAdapter(InputAdapter):
        (vcf_callers.py), else from GT
     3. Leaving heteroplasmic and ambiguous sites unobserved (see vcf_calls.py)
 
-    Positions not in VCF are assumed to match the reference.
+    Positions not in a plain VCF are assumed to match the reference. In a gVCF, or with
+    a callable-regions BED, only the positions observed are (``vcf_coverage``).
     """
 
     def __init__(
@@ -131,6 +152,7 @@ class VCFAdapter(InputAdapter):
         sample_id: Optional[str] = None,
         mt_contig: str = "MT",
         include_filtered: bool = False,
+        callable_bed: Optional[str] = None,
     ) -> None:
         """Initialize VCF adapter.
 
@@ -139,11 +161,17 @@ class VCFAdapter(InputAdapter):
             sample_id: Sample to extract (None = first sample)
             mt_contig: mtDNA contig name in VCF (default: MT)
             include_filtered: Read records whose FILTER is not PASS (default: skip them)
+            callable_bed: A BED of the positions the calls cover; only they are
+                observed (``vcf_coverage.read_callable_bed``)
+
+        Raises:
+            InputError: If the BED is not one, or has no interval on the mtDNA
         """
         self.reference_path = reference_path
         self.sample_id = sample_id
         self.mt_contig = mt_contig
         self.include_filtered = include_filtered
+        self.callable_positions = read_callable_bed(callable_bed) if callable_bed else None
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a VCF."""
@@ -267,9 +295,9 @@ class VCFAdapter(InputAdapter):
         pass over the mtDNA records.
 
         A variant-only VCF says nothing about positions without a record; they are
-        ASSUMED to be reference (assumes_full_coverage), not measured. That assumption
-        stays until gVCF blocks or a callable-regions BED are read (TASKS.md H1). Records
-        with a missing genotype are not assumed: they are marked unobserved.
+        ASSUMED to be reference (assumes_full_coverage), not measured. A gVCF's blocks
+        and a callable-regions BED say which are observed (``vcf_coverage``, TASKS.md
+        H1). Records with a missing genotype are not assumed: they are marked unobserved.
 
         Raises:
             ValueError: If the header declares the mtDNA contig with another length than
@@ -279,18 +307,16 @@ class VCFAdapter(InputAdapter):
         # Find mtDNA contig in VCF (raises if the header declares only other contigs)
         mt_contig = self._find_mtdna_contig(vcf)
         caller = caller_from_header(vcf.header)
-        filtered, out_of_range = self._read_records(vcf, mt_contig, caller, states)
+        reading = self._read_records(vcf, mt_contig, caller, states)
         for state in states:
             if state.error is None:
-                self._finish_state(state, caller, filtered, out_of_range)
+                self._finish_state(state, caller, reading)
         return states
 
-    def _finish_state(
-        self, state: _SampleState, caller: str, filtered: int, out_of_range: int
-    ) -> None:
+    def _finish_state(self, state: _SampleState, caller: str, reading: FileReading) -> None:
         """``_finish`` the sample; if it raises, set the sample's error, not the batch's."""
         try:
-            self._finish(state, caller, filtered, out_of_range)
+            self._finish(state, caller, reading)
         except Exception as e:  # per sample: the others go on (TASKS.md B3)
             state.error = describe_error(e)
 
@@ -310,7 +336,7 @@ class VCFAdapter(InputAdapter):
         mt_contig: Optional[str],
         caller: str,
         states: Sequence[_SampleState],
-    ) -> Tuple[int, int]:
+    ) -> FileReading:
         """Add each sample's calls on the mtDNA contig to its state.
 
         Only variant observations are kept; a position with no record is read as
@@ -318,15 +344,17 @@ class VCFAdapter(InputAdapter):
         outside rCRS 1-16569 are skipped: they say nothing about this genome.
 
         Returns:
-            Records skipped because their FILTER is not PASS, and records skipped as
-            out of range
+            Records skipped because their FILTER is not PASS, records skipped as out of
+            range, and whether any record is a reference block (a gVCF)
 
         Raises:
             _UnreadableRecord: For a record with another number of samples than the header
-            InputError: If any record's REF is not rCRS's bases (``_ref_refusal``)
+            InputError: If any record's REF is not rCRS's bases (``_ref_refusal``), or a
+                reference block's END is not in POS..16569
         """
         filtered = 0
         out_of_range = 0
+        gvcf = False
         samples = len(vcf.header.samples)
         rcrs = rcrs_sequence()
         mismatches = 0
@@ -349,6 +377,8 @@ class VCFAdapter(InputAdapter):
                     expected,
                 )
                 continue
+            end = block_end(record)
+            gvcf = gvcf or end is not None
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
                 filtered += 1
@@ -358,37 +388,43 @@ class VCFAdapter(InputAdapter):
                 continue
             for state in states:
                 if state.error is None:
-                    self._read_state(record, caller, state)
+                    self._read_state(record, caller, state, end)
         if first_mismatch is not None:
             raise _ref_refusal(os.fsdecode(vcf.filename), first_mismatch, mismatches)
-        return filtered, out_of_range
+        return FileReading(filtered, out_of_range, gvcf)
 
-    def _read_state(self, record: pysam.VariantRecord, caller: str, state: _SampleState) -> None:
-        """Apply one record's call for the sample; a record the sample's call cannot be
-        read from sets its error (``describe_error``: a bug is named as one)."""
+    def _read_state(
+        self, record: pysam.VariantRecord, caller: str, state: _SampleState, end: Optional[int]
+    ) -> None:
+        """Apply one record's call for the sample (``end``: a reference block's END, else
+        None); a record the sample's call cannot be read from sets its error
+        (``describe_error``: a bug is named as one)."""
         try:
             sample = record.samples[state.index]
             depth = sample.get("DP")
             if state.odd_depth is None and depth is not None and numeric_depth(depth) is None:
                 state.odd_depth = _depth_as_written(record, state.index, depth)
-            if self._read_sample(
+            call = self._read_sample(
                 record,
                 sample,
                 caller,
                 state.profile,
                 state.variant_positions,
                 state.alts,
-            ):
+            )
+            if call is not None:
                 state.called += 1
+                note_observed(state.observed, record, sample, call, end)
         except Exception as e:  # per sample: the others go on (TASKS.md B3)
             state.error = describe_error(e)
 
-    def _finish(self, state: _SampleState, caller: str, filtered: int, out_of_range: int) -> None:
+    def _finish(self, state: _SampleState, caller: str, reading: FileReading) -> None:
         """Add the sample's merged calls to its profile, with the record counts.
 
         A position where called records name different alleles is unobserved, and so
         are the positions of an ALT that one record refuses (GT 0) and another calls;
-        such an ALT's inserted bases are an unknown insertion.
+        such an ALT's inserted bases are an unknown insertion. In a gVCF or with a BED,
+        a position not observed is unobserved, and the coverage is measured.
         """
         profile = state.profile
         profile.metadata["vcf_caller"] = caller
@@ -411,13 +447,18 @@ class VCFAdapter(InputAdapter):
             profile.add_unknown_insertion(anchor, bases)
             anchors.add(anchor)
         conflicting = len(unmerged | refused | anchors)
+        observed = observed_positions(
+            state.observed if reading.gvcf else None, self.callable_positions, state.called
+        )
+        if observed is not None:
+            called_at = mask_unobserved(profile, called_at, observed)
         # Deletions at their 3'-most placement, where the tree's are compared
         placed = right_align_deleted(
             called_at, rcrs_sequence(), True, frozenset(profile.unobserved_positions)
         )
         for obs in placed.values():
             profile.add_observation(obs)
-        counts = RecordCounts(filtered, state.called, out_of_range, conflicting)
+        counts = RecordCounts(reading.filtered, state.called, reading.out_of_range, conflicting)
         profile.metadata["vcf_filtered_records"] = counts.filtered
         profile.metadata["vcf_called_records"] = counts.called
         profile.metadata["vcf_out_of_range_records"] = counts.out_of_range
@@ -427,6 +468,9 @@ class VCFAdapter(InputAdapter):
         # With no called mtDNA record there is nothing to assume reference from:
         # the profile observes nothing and the classifier reports a no-call.
         profile.assumes_full_coverage = counts.called > 0
+        if profile.coverage_is_measured and profile.coverage_fraction() == 0:
+            # A gVCF or BED that observes nothing of the sample
+            profile.assumes_full_coverage = False
 
     def _read_sample(
         self,
@@ -436,20 +480,20 @@ class VCFAdapter(InputAdapter):
         profile: AlleleProfile,
         variant_positions: Dict[int, List[AlleleObservation]],
         alts: "_Alts",
-    ) -> bool:
+    ) -> Optional[SiteCall]:
         """Apply one record's call for the sample to the profile and variant positions;
         ``alts`` are the ALTs refused and called so far: a reference call adds each of
         the record's ALTs to the refused, an ALT call its ALT to the called.
 
         Returns:
-            False if the sample's genotype is missing (``.`` or ``./.``), else True
+            None if the sample's genotype is missing (``.`` or ``./.``), else its call
         """
         call = interpret_sample(record, sample, caller)
         if call is None:
             # No-call: the position is unobserved, never read as reference
             for position in _ref_span(record):
                 profile.mark_unobserved(position)
-            return False
+            return None
 
         ref = _ref(record)
         alleles = (ref,) + tuple(record.alts or ())
@@ -486,7 +530,7 @@ class VCFAdapter(InputAdapter):
             # at one of 16189 T>C or 16183 ACCCCCT>CCCCCCC, and GT 0 at the other
             for alt in record.alts or ():
                 alts.note(False, record.pos, ref, alt)
-        return True
+        return call
 
     def _mtdna_names(self) -> Tuple[str, ...]:
         """Contig names accepted as mtDNA: the requested one first, then the common ones."""

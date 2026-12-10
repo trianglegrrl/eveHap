@@ -158,8 +158,8 @@ class AlleleProfile:
         self.observations: Dict[int, AlleleObservation] = {}
         self.covered_positions: Set[int] = set()
         # Positions the input has a record for but no usable call (no-call, ambiguous
-        # genotype, heteroplasmic site). Never read as reference, even when
-        # assumes_full_coverage is True.
+        # genotype, heteroplasmic site), or that a gVCF or callable-regions BED does not
+        # observe. Never read as reference, even when assumes_full_coverage is True.
         self.unobserved_positions: Set[int] = set()
         # Heteroplasmic sites left out of scoring, kept so they can be reported
         self.heteroplasmic_sites: Dict[int, AlleleObservation] = {}
@@ -372,24 +372,33 @@ class AlleleProfile:
     def coverage_fraction(self) -> float:
         """Fraction of mtDNA genome covered (0.0-1.0).
 
-        If assumes_full_coverage is True (variant-only VCF), every position without
-        a record is assumed covered, so this is 1.0 less the positions marked
-        unobserved. That is an assumption, not a measurement (TASKS.md G3, H1).
+        If assumes_full_coverage is True (a VCF), every position without a record is
+        assumed covered, so this is 1.0 less the positions marked unobserved. For a
+        plain VCF that is an assumption, not a measurement (TASKS.md G3); a gVCF or a
+        callable-regions BED marks every position it does not observe (H1).
 
         Returns:
             Fraction of the 16569 bp mtDNA genome that has coverage
         """
+        return self.covered_count() / MTDNA_LENGTH
+
+    def covered_count(self) -> int:
+        """How many positions coverage_fraction() counts as covered: the positions with
+        an observation, or, with assumes_full_coverage, every position not marked
+        unobserved (all of them assumed for a plain VCF; those a gVCF's blocks or a
+        callable-regions BED observe, TASKS.md H1)."""
         if self.assumes_full_coverage:
             unobserved = self.unobserved_positions - self.covered_positions
-            return (MTDNA_LENGTH - len(unobserved)) / MTDNA_LENGTH
-        return len(self.covered_positions) / MTDNA_LENGTH
+            return MTDNA_LENGTH - len(unobserved)
+        return len(self.covered_positions)
 
     def reported_coverage(self) -> Optional[float]:
         """Coverage to show the user: coverage_fraction(), or None if it is not measured.
 
-        A variant-only VCF never says which positions were sequenced, so its coverage
-        is unknown. Method selection and confidence still use coverage_fraction(),
-        where unlisted positions are assumed reference (TASKS.md H1).
+        A plain variant-only VCF never says which positions were sequenced, so its
+        coverage is unknown. Method selection and confidence still use
+        coverage_fraction(), where unlisted positions are assumed reference. A gVCF or
+        a callable-regions BED measures it (TASKS.md H1).
         """
         if not self.coverage_is_measured:
             return None

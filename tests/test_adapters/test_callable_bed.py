@@ -1,0 +1,163 @@
+"""A callable-regions BED states which positions a plain VCF's calls cover (TASKS.md H1):
+only they are observed, and the coverage is measured."""
+
+from __future__ import annotations
+
+import gzip
+from pathlib import Path
+
+import pytest
+
+from evehap.adapters.vcf import VCFAdapter
+from evehap.adapters.vcf_coverage import read_callable_bed
+from evehap.core.profile import MTDNA_LENGTH, AlleleProfile
+from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
+from tests.gvcf import block, write_bed, write_gvcf
+from tests.truth.writers import VcfRecord, write_vcf
+
+REFERENCE = Path(__file__).resolve().parents[2] / "evehap" / "data" / "reference" / "rCRS.fasta"
+RCRS = rcrs_sequence()
+#: 73A>G and 16519T>C, called
+RECORDS = [VcfRecord(73, "A", "G", ("1",)), VcfRecord(16519, "T", "C", ("1",))]
+
+
+def _profile(tmp_path: Path, bed: Path, records=RECORDS, samples=("S1",), sample=None):
+    vcf = write_vcf(tmp_path / "s.vcf", samples, records)
+    adapter = VCFAdapter(str(REFERENCE), sample_id=sample, callable_bed=str(bed))
+    return adapter.extract_profile(str(vcf))
+
+
+def _bed(tmp_path: Path, *intervals: tuple[int, int], contig: str = "chrM") -> Path:
+    return write_bed(tmp_path / "callable.bed", [(contig, s, e) for s, e in intervals])
+
+
+def _seen(profile: AlleleProfile, position: int) -> str | None:
+    return profile.called_allele(position, RCRS)
+
+
+# ---------------------------------------------------------------- reading the BED
+
+
+def test_a_bed_interval_is_0_based_and_end_exclusive(tmp_path: Path) -> None:
+    assert read_callable_bed(str(_bed(tmp_path, (0, 3)))) == frozenset({1, 2, 3})
+
+
+def test_intervals_on_other_contigs_are_skipped(tmp_path: Path) -> None:
+    path = write_bed(tmp_path / "b.bed", [("chr1", 0, 100), ("MT", 9, 10)])
+    assert read_callable_bed(str(path)) == frozenset({10})
+
+
+def test_comment_track_and_browser_lines_are_skipped(tmp_path: Path) -> None:
+    head = "# callable\ntrack name=callable\nbrowser position chrM:1-100\n\n"
+    path = write_bed(tmp_path / "b.bed", [("chrM", 0, 1)], head=head)
+    assert read_callable_bed(str(path)) == frozenset({1})
+
+
+def test_extra_columns_are_ignored(tmp_path: Path) -> None:
+    path = tmp_path / "b.bed"
+    path.write_text("chrM\t4\t6\tCALLABLE\t0\t+\n")
+    assert read_callable_bed(str(path)) == frozenset({5, 6})
+
+
+def test_a_gzipped_bed_is_read(tmp_path: Path) -> None:
+    path = tmp_path / "b.bed.gz"
+    path.write_bytes(gzip.compress(b"chrM\t0\t2\n"))
+    assert read_callable_bed(str(path)) == frozenset({1, 2})
+
+
+def test_a_bed_with_no_mtdna_interval_is_refused(tmp_path: Path) -> None:
+    path = write_bed(tmp_path / "b.bed", [("chr1", 0, 100)])
+    with pytest.raises(InputError, match="no interval on the mtDNA"):
+        read_callable_bed(str(path))
+
+
+def test_an_interval_past_16569_is_refused(tmp_path: Path) -> None:
+    """hg19's chrM is 16,571 bases: its BED is not in rCRS coordinates."""
+    with pytest.raises(InputError, match="past rCRS"):
+        read_callable_bed(str(_bed(tmp_path, (0, MTDNA_LENGTH + 2))))
+
+
+def test_an_empty_interval_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(InputError, match="empty or negative"):
+        read_callable_bed(str(_bed(tmp_path, (10, 10))))
+
+
+def test_a_line_that_is_not_an_interval_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "b.bed"
+    path.write_text("chrM\tone\ttwo\n")
+    with pytest.raises(InputError, match="line 1 is not a BED interval"):
+        read_callable_bed(str(path))
+
+
+# ---------------------------------------------------------------- a plain VCF with a BED
+
+
+def test_a_position_in_the_bed_without_a_record_is_the_reference(tmp_path: Path) -> None:
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)))
+    assert _seen(profile, 5000) == RCRS[4999]
+
+
+def test_a_position_outside_the_bed_is_unobserved(tmp_path: Path) -> None:
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)))
+    assert _seen(profile, 9000) is None
+
+
+def test_a_call_inside_the_bed_is_kept(tmp_path: Path) -> None:
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)))
+    assert _seen(profile, 73) == "G"
+
+
+def test_a_call_outside_the_bed_is_not_scored(tmp_path: Path) -> None:
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)))
+    assert _seen(profile, 16519) is None
+
+
+def test_a_bed_measures_the_coverage(tmp_path: Path) -> None:
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)))
+    assert profile.reported_coverage() == pytest.approx(8000 / MTDNA_LENGTH)
+
+
+def test_a_no_call_inside_the_bed_is_not_covered(tmp_path: Path) -> None:
+    records = [*RECORDS, VcfRecord(100, RCRS[99], "A", (".",))]
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)), records)
+    assert profile.reported_coverage() == pytest.approx(7999 / MTDNA_LENGTH)
+
+
+def test_a_mixed_site_outside_the_bed_is_not_reported(tmp_path: Path) -> None:
+    records = [*RECORDS, VcfRecord(9000, RCRS[8999], "A", ("0/1",))]
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)), records)
+    assert 9000 not in profile.heteroplasmic_sites
+
+
+def test_a_mixed_site_inside_the_bed_is_reported(tmp_path: Path) -> None:
+    records = [*RECORDS, VcfRecord(100, RCRS[99], "A", ("0/1",))]
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)), records)
+    assert 100 in profile.heteroplasmic_sites
+
+
+def test_an_insertion_outside_the_bed_is_unknown(tmp_path: Path) -> None:
+    records = [*RECORDS, VcfRecord(9000, RCRS[8999], RCRS[8999] + "A", ("1",))]
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)), records)
+    profile.observes_insertions = True
+    assert profile.inserted_bases(9000) is None
+
+
+def test_a_sample_with_no_called_record_is_still_no_called_records(tmp_path: Path) -> None:
+    """A BED says where calls can be trusted, not that this sample was sequenced."""
+    records = [VcfRecord(73, "A", "G", ("1", "."))]
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)), records, ("S1", "S2"), "S2")
+    assert not profile.has_data()
+
+
+def test_a_sample_with_no_called_record_keeps_coverage_unmeasured(tmp_path: Path) -> None:
+    records = [VcfRecord(73, "A", "G", ("1", "."))]
+    profile = _profile(tmp_path, _bed(tmp_path, (0, 8000)), records, ("S1", "S2"), "S2")
+    assert not profile.coverage_is_measured
+
+
+def test_a_gvcf_with_a_bed_observes_the_positions_in_both(tmp_path: Path) -> None:
+    gvcf = write_gvcf(tmp_path / "s.g.vcf", ("S1",), [block(1, 8000)])
+    adapter = VCFAdapter(str(REFERENCE), callable_bed=str(_bed(tmp_path, (4000, 9000))))
+    profile = adapter.extract_profile(str(gvcf))
+    assert profile.reported_coverage() == pytest.approx(4000 / MTDNA_LENGTH)

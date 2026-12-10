@@ -1,0 +1,204 @@
+"""Which positions a VCF observes: gVCF reference blocks and a callable-regions BED
+(TASKS.md H1).
+
+A plain VCF lists variants and never says which positions were sequenced: eveHap reads
+an unlisted position as the reference and does not measure the coverage. Two inputs say
+more, and with either the coverage is measured and every other position is unobserved:
+
+- A gVCF. A reference block is a record whose ALTs are only ``<NON_REF>`` (GATK) or
+  ``<*>`` (DeepVariant, bcftools), or that has no ALT (Strelka2), with INFO ``END``. A
+  block observes POS..END as the reference for a sample whose genotype there is a
+  reference call with evidence (``block_has_evidence``). Every record the sample has a
+  genotype at observes its REF's positions; a no-call, a mixed site or a conflict there
+  is still unobserved. A file is a gVCF when any of its mtDNA records is a block, so a
+  plain VCF, whatever its header, is read as before.
+- A callable-regions BED (``--callable-bed``): only its positions are observed. Calls
+  outside it are not scored. With a gVCF, a position must be in both.
+"""
+
+import re
+from typing import Any, Dict, FrozenSet, Optional
+
+from evehap.adapters.contigs import is_mtdna_name
+from evehap.adapters.vcf_calls import CALLED, SiteCall, whole_number
+from evehap.adapters.vcf_text import text_lines
+from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
+from evehap.errors import InputError
+
+#: ALT alleles that stand for "any allele but REF" in a reference block
+REF_BLOCK_ALLELES = frozenset({"<NON_REF>", "<*>"})
+
+#: INFO END as written, for a header that does not declare it (htslib then ignores it)
+_END_FIELD = re.compile(r"(?:^|;)END=([^;]*)")
+
+#: BED lines that hold no interval
+_BED_HEADERS = ("#", "track", "browser")
+
+
+def is_block_shaped(record: Any) -> bool:
+    """True if the record's ALTs are only reference-block alleles, or it has none."""
+    return all(alt in REF_BLOCK_ALLELES for alt in record.alts or ())
+
+
+def block_end(record: Any) -> Optional[int]:
+    """The END of a reference block, or None if the record is not one.
+
+    htslib folds a declared END into the record's length; an undeclared one is read
+    from the INFO text.
+
+    Raises:
+        InputError: If the block ends before its POS or past 16569
+    """
+    if not is_block_shaped(record):
+        return None
+    end = _written_end(record)
+    if end is None:
+        return None
+    if not record.pos <= end <= MTDNA_LENGTH:
+        raise InputError(
+            f"VCF reference block at {record.chrom}:{record.pos} has END={end}: a block "
+            f"must end at or after its POS and at most at {MTDNA_LENGTH}, rCRS's last position"
+        )
+    return end
+
+
+def _written_end(record: Any) -> Optional[int]:
+    """The record's INFO END, or None if it has none."""
+    if record.rlen != len(record.ref or ""):
+        return int(record.stop)
+    columns = str(record).split("\t")
+    match = _END_FIELD.search(columns[7]) if len(columns) > 7 else None
+    if match is None:
+        return None
+    try:
+        return int(match.group(1))
+    except ValueError as e:
+        raise InputError(
+            f"VCF reference block at {record.chrom}:{record.pos} has END={match.group(1)!r}, "
+            "not a position"
+        ) from e
+
+
+def block_has_evidence(sample: Any) -> bool:
+    """False if the sample's block shows no evidence for the reference: a least depth
+    (MIN_DP, else DP) of 0, or a GQ of 0. Any other GQ or depth counts, as eveHap applies
+    no GQ or depth threshold to any VCF record."""
+    depth = sample.get("MIN_DP")
+    if depth is None:
+        depth = sample.get("DP")
+    return all(whole_number(value) != 0 for value in (depth, sample.get("GQ")))
+
+
+def read_callable_bed(path: str) -> FrozenSet[int]:
+    """The rCRS positions (1-based) in a BED's intervals on the mtDNA contig.
+
+    Intervals are 0-based and end-exclusive, on a contig named as the mtDNA (``chrM``,
+    ``MT``, ``NC_012920.1``...); intervals on other contigs are skipped, so a genome-wide
+    BED can be given. Comment, ``track`` and ``browser`` lines and blank lines are
+    skipped; a gzipped BED is read.
+
+    Raises:
+        InputError: If a line is not an interval, an interval reaches past 16569, or no
+            interval is on the mtDNA
+        OSError: If the file cannot be read
+    """
+    positions: set = set()
+    found = False
+    for number, line in enumerate(text_lines(path), start=1):
+        fields = line.rstrip("\r\n").split("\t")
+        if not line.strip() or fields[0].startswith(_BED_HEADERS):
+            continue
+        start, end = _interval(path, number, fields)
+        if not is_mtdna_name(fields[0]):
+            continue
+        found = True
+        positions.update(range(start + 1, end + 1))
+    if not found:
+        raise InputError(
+            f"{path}: the callable-regions BED has no interval on the mtDNA (a contig named "
+            "chrM, MT, NC_012920 or another rCRS name)"
+        )
+    return frozenset(positions)
+
+
+def _interval(path: str, number: int, fields: list) -> tuple:
+    """(start, end) of a BED line, checked.
+
+    Raises:
+        InputError: If the line has no start and end, or they are not an interval in rCRS
+    """
+    try:
+        start, end = int(fields[1]), int(fields[2])
+    except (IndexError, ValueError) as e:
+        raise InputError(
+            f"{path}: line {number} is not a BED interval (contig, start and end, " "tab-separated)"
+        ) from e
+    if not 0 <= start < end:
+        raise InputError(f"{path}: line {number}: the interval {start}-{end} is empty or negative")
+    if is_mtdna_name(fields[0]) and end > MTDNA_LENGTH:
+        raise InputError(
+            f"{path}: line {number}: the interval ends at {end}, past rCRS's {MTDNA_LENGTH} "
+            "positions: the BED is not in rCRS coordinates (hg19's chrM has 16,571)"
+        )
+    return start, end
+
+
+def new_observed() -> bytearray:
+    """Positions 1-16569 a sample's records observe, as flags (index 0 unused)."""
+    return bytearray(MTDNA_LENGTH + 1)
+
+
+def note_observed(
+    observed: bytearray, record: Any, sample: Any, call: SiteCall, end: Optional[int]
+) -> None:
+    """Flag the positions the record observes for the sample (``call`` its reading): its
+    REF's, or for a reference block (``end`` given) POS..END if the call is the
+    reference and the block shows evidence for it (``block_has_evidence``)."""
+    if end is None:
+        last = record.pos + len(record.ref) - 1
+    elif call.kind == CALLED and call.allele_index == 0 and block_has_evidence(sample):
+        last = end
+    else:
+        return
+    observed[record.pos : last + 1] = b"\x01" * (last + 1 - record.pos)
+
+
+def observed_positions(
+    observed: Optional[bytearray], callable_positions: Optional[FrozenSet[int]], called: int
+) -> Optional[FrozenSet[int]]:
+    """The positions a sample is observed at, or None when the VCF does not say (a plain
+    VCF without a BED, read as before).
+
+    Args:
+        observed: The flags of ``note_observed`` for a gVCF, None for a plain VCF
+        callable_positions: The BED's positions, or None
+        called: The sample's called records; a plain VCF in which the sample has none
+            stays as it was (NO_CALLED_RECORDS): a BED says where calls can be trusted,
+            not that this sample was sequenced
+    """
+    if observed is None and (callable_positions is None or not called):
+        return None
+    seen = (
+        frozenset(i for i in range(1, MTDNA_LENGTH + 1) if observed[i])
+        if observed is not None
+        else frozenset(range(1, MTDNA_LENGTH + 1))
+    )
+    return seen if callable_positions is None else seen & callable_positions
+
+
+def mask_unobserved(
+    profile: AlleleProfile, called_at: Dict[int, AlleleObservation], observed: FrozenSet[int]
+) -> Dict[int, AlleleObservation]:
+    """Mark every position not in ``observed`` unobserved, drop the insertions anchored
+    and the mixed sites written there, and return the calls in ``observed``; the
+    profile's coverage is then measured."""
+    for position in range(1, MTDNA_LENGTH + 1):
+        if position not in observed:
+            profile.mark_unobserved(position)
+    for anchor in [a for a in profile.insertions if a not in observed]:
+        del profile.insertions[anchor]
+    profile.heteroplasmic_sites = {
+        p: obs for p, obs in profile.heteroplasmic_sites.items() if p in observed
+    }
+    profile.coverage_is_measured = True
+    return {p: obs for p, obs in called_at.items() if p in observed}

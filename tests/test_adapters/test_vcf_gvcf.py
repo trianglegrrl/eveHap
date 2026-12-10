@@ -1,0 +1,265 @@
+"""A gVCF's reference blocks are the positions it observes (TASKS.md H1).
+
+A plain VCF never says which positions were sequenced: unlisted positions are read as the
+reference and coverage is not measured. A gVCF does say: its reference blocks (ALT
+``<NON_REF>`` or ``<*>``, INFO ``END``, a reference genotype) and its records are the
+positions observed, and a position in neither is unobserved, not the reference.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from evehap.adapters.vcf import VCFAdapter
+from evehap.core.profile import MTDNA_LENGTH, AlleleProfile
+from evehap.core.roots import rcrs_sequence
+from evehap.errors import InputError
+from tests.gvcf import Line, block, blocks_except, ref_span, write_gvcf
+from tests.truth.writers import VcfRecord, left_aligned_deletion, write_vcf
+
+REFERENCE = Path(__file__).resolve().parents[2] / "evehap" / "data" / "reference" / "rCRS.fasta"
+RCRS = rcrs_sequence()
+#: 73A>G, a common variant, called 1/1
+VARIANT = Line(73, "A", "G", ("1/1",))
+
+
+def _profile(path: Path, sample: str | None = None, **kwargs) -> AlleleProfile:
+    return VCFAdapter(str(REFERENCE), sample_id=sample, **kwargs).extract_profile(str(path))
+
+
+def _gvcf(tmp_path: Path, lines, samples=("S1",)) -> Path:
+    return write_gvcf(tmp_path / "s.g.vcf", samples, lines)
+
+
+def _seen(profile: AlleleProfile, position: int) -> str | None:
+    return profile.called_allele(position, RCRS)
+
+
+# ---------------------------------------------------------------- blocks are observed
+
+
+def test_a_position_in_a_reference_block_is_the_reference(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, 8000)]))
+    assert _seen(profile, 5000) == RCRS[4999]
+
+
+def test_a_position_in_no_block_and_no_record_is_unobserved(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, 8000)]))
+    assert _seen(profile, 9000) is None
+
+
+def test_a_gvcf_measures_its_coverage(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, 8000)]))
+    assert profile.coverage_is_measured
+
+
+def test_a_gvcf_reports_the_share_of_positions_its_blocks_cover(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, 8000)]))
+    assert profile.reported_coverage() == pytest.approx(8000 / MTDNA_LENGTH)
+
+
+def test_a_gvcf_covering_every_position_reports_full_coverage(tmp_path: Path) -> None:
+    lines = [VARIANT, *blocks_except(ref_span(VARIANT))]
+    profile = _profile(_gvcf(tmp_path, lines))
+    assert profile.reported_coverage() == 1.0
+
+
+def test_a_gvcf_variant_is_called(tmp_path: Path) -> None:
+    lines = [VARIANT, *blocks_except(ref_span(VARIANT))]
+    profile = _profile(_gvcf(tmp_path, lines))
+    assert _seen(profile, 73) == "G"
+
+
+def test_a_record_outside_every_block_observes_its_own_positions(tmp_path: Path) -> None:
+    """The variant's REF span is observed by the record itself."""
+    profile = _profile(_gvcf(tmp_path, [block(1000, 2000), VARIANT]))
+    assert _seen(profile, 73) == "G"
+
+
+def test_a_record_counts_towards_the_coverage(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1000, 2000), VARIANT]))
+    assert profile.reported_coverage() == pytest.approx(1002 / MTDNA_LENGTH)
+
+
+def test_deepvariant_star_blocks_are_reference_blocks(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, 100, alt="<*>")]))
+    assert profile.reported_coverage() == pytest.approx(100 / MTDNA_LENGTH)
+
+
+def test_a_block_with_no_alt_and_an_end_is_a_reference_block(tmp_path: Path) -> None:
+    """Strelka2 writes its blocks with ALT ``.``."""
+    profile = _profile(_gvcf(tmp_path, [block(1, 100, alt=".")]))
+    assert profile.reported_coverage() == pytest.approx(100 / MTDNA_LENGTH)
+
+
+def test_a_block_of_one_position_is_a_gvcf_block(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(10, 10)]))
+    assert profile.reported_coverage() == pytest.approx(1 / MTDNA_LENGTH)
+
+
+# ---------------------------------------------------------------- blocks that observe nothing
+
+
+@pytest.mark.parametrize(
+    "values",
+    ["./.:0:0:0", "0/0:0:0:0", "0/0:30:0:25", "0/0:30:60:0", "1/1:30:60:25"],
+    ids=["no-call", "no-reads", "gq-0", "min-dp-0", "non-ref-called"],
+)
+def test_a_block_without_evidence_for_the_reference_observes_nothing(
+    tmp_path: Path, values: str
+) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, 8000), block(8001, 9000, (values,))]))
+    assert _seen(profile, 8500) is None
+
+
+def test_a_block_with_dp_0_and_no_min_dp_observes_nothing(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, 8000), block(8001, 9000, ("0/0:0",), "GT:DP")]))
+    assert _seen(profile, 8500) is None
+
+
+def test_a_block_with_a_low_gq_above_0_observes_the_reference(tmp_path: Path) -> None:
+    """eveHap applies no GQ or depth threshold to any VCF record; only none at all fails."""
+    profile = _profile(_gvcf(tmp_path, [block(1, 9000, ("0/0:3:1:2",))]))
+    assert _seen(profile, 8500) == RCRS[8499]
+
+
+def test_a_block_with_only_a_gt_observes_the_reference(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, 9000, ("0/0",), "GT")]))
+    assert _seen(profile, 8500) == RCRS[8499]
+
+
+def test_a_filtered_block_observes_nothing(tmp_path: Path) -> None:
+    lines = [block(1, 8000), block(8001, 9000, filter="LowQual")]
+    profile = _profile(_gvcf(tmp_path, lines))
+    assert _seen(profile, 8500) is None
+
+
+def test_a_filtered_block_is_read_with_include_filtered(tmp_path: Path) -> None:
+    lines = [block(1, 8000), block(8001, 9000, filter="LowQual")]
+    profile = _profile(_gvcf(tmp_path, lines), include_filtered=True)
+    assert _seen(profile, 8500) == RCRS[8499]
+
+
+def test_a_gvcf_with_no_called_block_observes_nothing(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, MTDNA_LENGTH, ("./.:0:0:0",))]))
+    assert not profile.has_data()
+
+
+def test_a_gvcf_with_no_called_block_reports_coverage_0(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, MTDNA_LENGTH, ("./.:0:0:0",))]))
+    assert profile.reported_coverage() == 0.0
+
+
+# ---------------------------------------------------------------- one sample at a time
+
+
+def test_a_multi_sample_gvcf_reads_each_samples_own_genotype(tmp_path: Path) -> None:
+    lines = [block(1, MTDNA_LENGTH, ("0/0:30:60:25", "./.:0:0:0"))]
+    path = _gvcf(tmp_path, lines, samples=("S1", "S2"))
+    assert _seen(_profile(path, "S1"), 8500) == RCRS[8499]
+
+
+def test_a_multi_sample_gvcf_leaves_a_no_call_sample_unobserved(tmp_path: Path) -> None:
+    lines = [block(1, MTDNA_LENGTH, ("0/0:30:60:25", "./.:0:0:0"))]
+    path = _gvcf(tmp_path, lines, samples=("S1", "S2"))
+    assert _seen(_profile(path, "S2"), 8500) is None
+
+
+# ---------------------------------------------------------------- mixed sites
+
+
+def test_a_bare_0_1_in_a_gvcf_is_a_mixed_site(tmp_path: Path) -> None:
+    mixed = Line(73, "A", "G,<NON_REF>", ("0/1",))
+    profile = _profile(_gvcf(tmp_path, [mixed, *blocks_except({73})]))
+    assert 73 in profile.heteroplasmic_sites
+
+
+def test_a_bare_0_1_in_a_gvcf_is_not_covered(tmp_path: Path) -> None:
+    mixed = Line(73, "A", "G,<NON_REF>", ("0/1",))
+    profile = _profile(_gvcf(tmp_path, [mixed, *blocks_except({73})]))
+    assert profile.reported_coverage() == pytest.approx((MTDNA_LENGTH - 1) / MTDNA_LENGTH)
+
+
+# ---------------------------------------------------------------- deletions and the origin
+
+
+def _deletion_lines(gap: set[int]) -> list[Line]:
+    """PhyloTree's 8281-8289d written left-aligned (8272-8280, anchored at 8271), and
+    blocks everywhere else but ``gap``."""
+    record = left_aligned_deletion(8281, 8289)
+    deletion = Line(record.pos, record.ref, record.alt, ("1/1",))
+    return [deletion, *blocks_except(ref_span(deletion) | gap)]
+
+
+def test_a_deletion_moves_3_prime_across_blocked_positions(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, _deletion_lines(set())))
+    assert _seen(profile, 8289) == "-"
+
+
+def test_a_deletion_stops_at_the_edge_of_what_the_blocks_observe(tmp_path: Path) -> None:
+    """8281-8289 are in no block: the sample's sequence there is unknown, so the deletion
+    is not moved into them."""
+    profile = _profile(_gvcf(tmp_path, _deletion_lines(set(range(8281, 8290)))))
+    assert _seen(profile, 8280) == "-"
+
+
+def test_the_deleted_positions_are_observed_without_a_block(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, _deletion_lines(set(range(8281, 8290)))))
+    assert _seen(profile, 8272) == "-"
+
+
+ORIGIN_DELETION = Line(16565, RCRS[16564:16569], RCRS[16564], ("1/1",))  # 16566-16569 deleted
+
+
+def test_a_deletion_at_the_end_moves_across_the_origin_into_blocks(tmp_path: Path) -> None:
+    """16566-16569d is 16569d 1d 2d 3d at its 3'-most placement (as for HSD, TASKS.md H4)."""
+    lines = [ORIGIN_DELETION, *blocks_except(ref_span(ORIGIN_DELETION))]
+    profile = _profile(_gvcf(tmp_path, lines))
+    assert _seen(profile, 3) == "-"
+
+
+def test_a_deletion_at_the_end_does_not_cross_the_origin_into_no_block(tmp_path: Path) -> None:
+    lines = [ORIGIN_DELETION, *blocks_except(ref_span(ORIGIN_DELETION) | {1, 2, 3})]
+    profile = _profile(_gvcf(tmp_path, lines))
+    assert _seen(profile, 16566) == "-"
+
+
+def test_blocks_on_both_sides_of_the_origin_observe_both_ends(tmp_path: Path) -> None:
+    profile = _profile(_gvcf(tmp_path, [block(1, 10), block(16560, MTDNA_LENGTH)]))
+    assert profile.reported_coverage() == pytest.approx(20 / MTDNA_LENGTH)
+
+
+# ---------------------------------------------------------------- malformed blocks
+
+
+def test_a_block_ending_past_16569_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(InputError, match="END"):
+        _profile(_gvcf(tmp_path, [block(16000, MTDNA_LENGTH + 2)]))
+
+
+def test_a_block_ending_before_it_starts_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(InputError, match="END"):
+        _profile(_gvcf(tmp_path, [block(100, 50)]))
+
+
+# ---------------------------------------------------------------- a plain VCF is unchanged
+
+
+def _plain(tmp_path: Path) -> AlleleProfile:
+    return _profile(write_vcf(tmp_path / "p.vcf", ["S1"], [VcfRecord(73, "A", "G", ("1",))]))
+
+
+def test_a_plain_vcf_still_reads_an_unlisted_position_as_the_reference(tmp_path: Path) -> None:
+    assert _seen(_plain(tmp_path), 9000) == RCRS[8999]
+
+
+def test_a_plain_vcf_still_does_not_measure_its_coverage(tmp_path: Path) -> None:
+    assert _plain(tmp_path).reported_coverage() is None
+
+
+def test_a_non_ref_alt_without_end_does_not_make_a_gvcf(tmp_path: Path) -> None:
+    """A called record with ``<NON_REF>`` among its ALTs is not a block."""
+    path = _gvcf(tmp_path, [Line(73, "A", "G,<NON_REF>", ("1/1",))])
+    assert _profile(path).reported_coverage() is None
