@@ -7,6 +7,18 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- A heteroplasmy and contamination summary on every row (TASKS.md H3). JSON `mixed_site_list`
+  lists the sites `mixed_sites` counts, with their alleles and, for reads and VCF allele
+  fractions, the major and minor allele, their shares and the depth. Where three or more minor
+  alleles are measured (BAM/CRAM, VCF with `AD` or a known caller's `AF`), they are read as one
+  haplotype and classified: `minor_haplogroup`, `minor_support` and `minor_conflict` (the minor
+  alleles it carries and does not), and `minor_verdict` (`second_haplotype`, `not_shown`,
+  `too_few_sites` or `not_measured`). With `--damage-filter`, `damage_removed_mixed_sites`
+  counts the sites the filter stopped being mixed. The five fields are new TSV columns after
+  every existing one; the text format adds a `Second haplotype:` line. In the truth simulation
+  `second_haplotype` marks 385 of 800 samples with 15% of reads from a sister haplogroup, 771
+  of 800 with 15% from a distant lineage, and none of 8,000 unmixed ones (README, "Mixed sites
+  and a second haplotype"). It is computed after the call, from a copy of the sample.
 - A withdrawn-data guard (TASKS.md M8). AADR v66.p1 withdrew the 161 present-day genomes of
   Jacobs et al. 2019 that v62.0 and v66.0 held. `validation/aadr_withdrawn_v66p1.json` lists them
   as SHA-256 hashes only; `tests/test_withdrawn_data.py` fails if any tracked file or path names

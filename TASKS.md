@@ -1491,6 +1491,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-hetsum, 2026-12-09):_ built (`evehap/core/minor_haplotype.py`; README "Mixed sites and a
+  second haplotype"). Design: every row lists its mixed sites (JSON `mixed_site_list`; fractions and depth
+  only for reads and VCF `AD`/`AF`, a bare `0/1`, FASTA, HSD and arrays carry presence only). The minor
+  haplotype is the sample with each measured mixed site's minor base in place of the major; elsewhere a
+  read site stands for it only at 10+ reads with no read of another base (else unobserved). With 3+ such
+  sites it is classified by the same classifier (`minor_haplogroup`), and `minor_support`/`minor_conflict`
+  count the minor bases that haplogroup carries or not; `minor_verdict` is `second_haplotype` when it
+  differs from the call and carries at least 3 and 75% of them. With `--damage-filter`,
+  `damage_removed_mixed_sites` counts sites the filter stopped being mixed. Five TSV columns appended after
+  the provenance (39 columns). Always on: the second classification runs only with 3+ measured sites.
+  Thresholds chosen on a relaxed run of the deep cells (11,200 samples, 24.1 min on 16 workers): no
+  setting from 2 sites / 2 supporting up flagged any of the 8,000 unmixed deep samples (clean, dmg30,
+  dmgtail, 10x/20x, with and without the filter; damaged ones show 4-278 mixed sites, whose minor
+  haplotype calls the sample's own haplogroup). 3 and 3 were kept over 2 so that two point heteroplasmies
+  at recurrent tree sites (152, 16093) cannot make a verdict. At 3/3/75%: mix15 385 of 800 (sister exact
+  347, common ancestor 38; 363 of the misses had under 3 measured sites), mix15df 64; 15% from a distant
+  lineage (`tests/truth/simulation/minor_summary.py`, not in the grid) 771 of 800 (contaminant 511, its
+  own-side ancestor 256, other 4), with the filter 92. Still open: the base/branch row-by-row proof on
+  every existing field (started on popmix-fast, `~/evehap/b-hetsum/out-base` and `out-branch`, with
+  `h3eval.py full`; gcloud reauthentication failed mid-run), the added run time, and a real-data run
+  (AADR, 1kg-nygc, HGDP BAMs on the VM).
 - [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
