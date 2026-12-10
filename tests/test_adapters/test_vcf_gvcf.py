@@ -258,7 +258,7 @@ def _plain_with(tmp_path: Path, info: str, declared: bool) -> AlleleProfile:
     header.append("\t".join(["#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO"]))
     header[-1] += "\tFORMAT\tS1"
     body = [
-        f"chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT\t1",
+        "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT\t1",
         f"chrM\t100\t.\t{RCRS[99]}\t.\t.\tPASS\t{info}\tGT\t0",
     ]
     path = tmp_path / "p.vcf"

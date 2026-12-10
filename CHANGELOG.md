@@ -30,10 +30,12 @@ All notable changes to eveHap are written here. The format follows
   reference blocks (ALT `<NON_REF>`, `<*>` or none, with INFO `END`, and a reference genotype)
   and its records are the positions it observes; any other position is unobserved, not the
   reference, and the coverage is measured (TSV, JSON, text and `evehap info`). A block whose
-  `GQ` or least depth (`MIN_DP`, else `DP`) is 0 observes nothing; a filtered block is skipped
-  unless `--include-filtered`. `classify --callable-bed FILE` does the same for any VCF: only the
-  BED's mtDNA positions are observed, and calls outside them are not scored. A plain VCF without
-  a BED is read as before. `DEVIATIONS.md` D15.
+  `GQ` or least depth (FORMAT `MIN_DP`, else `DP`; INFO `MIN_DP` for a one-sample bcftools
+  gVCF) is 0 observes nothing, and so does such a reference call on any record of a gVCF; a
+  filtered block is skipped unless `--include-filtered`. `classify --callable-bed FILE` does the
+  same for any VCF: only the BED's mtDNA positions are observed, and calls outside them are not
+  scored; a sample with no called record in the BED is `NA` with `NO_CALLED_RECORDS`. A plain
+  VCF without a BED is read as before. `DEVIATIONS.md` D15.
 
 ### Results change
 
