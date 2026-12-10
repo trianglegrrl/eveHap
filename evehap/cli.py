@@ -10,7 +10,7 @@ import warnings
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple, Union
+from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 import click
 
@@ -31,7 +31,6 @@ from evehap.core.roots import (
     rcrs_sequence,
     rsrs_root_sequence,
 )
-from evehap.core.weights import BUNDLED_TREE_WEIGHTS
 from evehap.debug import DEBUG_OPTION, DebugGroup, echo_traceback
 from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
     DOWNLOAD_RESOURCES,
@@ -42,7 +41,6 @@ from evehap.downloads import (  # noqa: F401 - re-exported, as before the move
 from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
 from evehap.formats import FORMAT_CHOICES
-from evehap.inputs import BUNDLED_REFERENCE as _BUNDLED_RCRS
 from evehap.inputs import (  # noqa: F401 - re-exported, as before the move
     BUNDLED_RSRS,
     FILE_ERRORS,
@@ -76,37 +74,12 @@ from evehap.output.result import (
     second_haplotype_text,
 )
 from evehap.reference_fasta import ReferenceRefused, rcrs_name
+from evehap.resources import (  # noqa: F401 - re-exported, as before the move (TASKS.md I1)
+    DATA_DIR,
+    PACKAGE_DIR,
+    TREE_TYPES,
+)
 from evehap.skill_install import install_skill
-
-# Default data paths (relative to package)
-PACKAGE_DIR = Path(__file__).parent
-DATA_DIR = PACKAGE_DIR / "data"
-
-# Tree type configurations
-# Each tree type specifies its tree file, weights file, and reference
-TREE_TYPES: Dict[str, Dict[str, Union[Path, str]]] = {
-    "rcrs": {
-        "tree": DATA_DIR / "phylotree" / "tree-rcrs.xml",
-        # Each bundled tree's weights file is named once, in evehap.core.weights
-        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rcrs.xml"],
-        "reference": _BUNDLED_RCRS,
-        "description": "PhyloTree 17 Forensic Update, rooted at rCRS",
-    },
-    "rsrs": {
-        "tree": DATA_DIR / "phylotree" / "tree-rsrs.xml",
-        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rsrs.xml"],
-        "reference": _BUNDLED_RCRS,
-        "description": "PhyloTree Build 17, rooted at RSRS",
-    },
-    # Build 17 itself on rCRS, Haplogrep 3's phylotree-rcrs (TASKS.md E6; bundled by the
-    # owner's decision of 2026-12-10)
-    "rcrs17": {
-        "tree": DATA_DIR / "phylotree" / "tree-rcrs17.xml",
-        "weights": DATA_DIR / "phylotree" / BUNDLED_TREE_WEIGHTS["tree-rcrs17.xml"],
-        "reference": _BUNDLED_RCRS,
-        "description": "PhyloTree Build 17, rooted at rCRS",
-    },
-}
 
 # Legacy aliases for backwards compatibility (cast to Path for type safety)
 BUNDLED_TREE_RSRS: Path = Path(TREE_TYPES["rsrs"]["tree"])

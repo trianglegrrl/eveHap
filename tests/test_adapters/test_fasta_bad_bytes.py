@@ -15,7 +15,8 @@ import pytest
 from click.testing import CliRunner, Result
 
 from evehap.adapters.fasta import FASTAAdapter
-from evehap.cli import BUNDLED_REFERENCE, main
+from evehap.cli import main
+from evehap.core.roots import rcrs_sequence
 from evehap.exit_codes import EXIT_INPUT_FAILED
 from tests.truth.haplotype import haplotype
 
@@ -58,12 +59,12 @@ def test_records_after_a_bad_one_are_still_read(tmp_path: Path) -> None:
     assert "0xc3" in rows[0]["error"]
 
 
-def test_a_bad_byte_in_a_reference_is_still_an_error(tmp_path: Path) -> None:
+def test_a_reference_with_a_bad_byte_is_not_read(tmp_path: Path) -> None:
+    """Samples are aligned to the bundled rCRS whatever ``reference_path`` names
+    (TASKS.md I1), so its bytes no longer matter."""
     path = _write(tmp_path / "ref.fasta", [(b"ref", GENOME[:50] + b"\xff")])
     adapter = FASTAAdapter(str(path))
-    with pytest.raises(ValueError, match="0xff"):
-        adapter._get_reference()
-    assert BUNDLED_REFERENCE.exists()
+    assert adapter._get_reference() == rcrs_sequence()
 
 
 @pytest.mark.parametrize("byte", [b"\x80", b"\xff"], ids=["lowest", "highest"])

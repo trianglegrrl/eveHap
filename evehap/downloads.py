@@ -25,9 +25,7 @@ from evehap.download_http import Deadline, opener
 from evehap.exit_codes import EXIT_INTERRUPTED
 from evehap.inputs import BUNDLED_REFERENCE, BUNDLED_RSRS
 from evehap.output.result import as_typed_line
-
-# Where get_resource_path looks by default: the package's data directory, as evehap.cli's
-DATA_DIR = Path(__file__).parent / "data"
+from evehap.resources import DATA_DIR  # where get_resource_path looks by default
 
 #: What a download raises: no network, an HTTP error or a file not written (OSError,
 #: URLError included), a broken response (HTTPException) or a bad URL or size header

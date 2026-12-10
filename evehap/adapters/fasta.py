@@ -145,7 +145,8 @@ class FASTAAdapter(InputAdapter):
         """Initialize FASTA adapter.
 
         Args:
-            reference_path: Path to rCRS reference FASTA
+            reference_path: A FASTA that must exist; samples are aligned to the bundled
+                rCRS, as every input is read against it (TASKS.md I1)
             sequence_index: Which sequence ``extract_profile`` reads from a multi-FASTA
                 (default: 0)
             force_alignment: If True, always use alignment even for exact-length sequences
@@ -155,7 +156,6 @@ class FASTAAdapter(InputAdapter):
         self.sequence_index = sequence_index
         self.force_alignment = force_alignment
         self.sample_id = sample_id
-        self._ref_sequence: Optional[str] = None
         self._aligners: Dict[str, Any] = {}
 
     def can_handle(self, file_path: str) -> bool:
@@ -195,10 +195,9 @@ class FASTAAdapter(InputAdapter):
         return self._aligners[ends]
 
     def _get_reference(self) -> str:
-        """Get reference sequence, loading if needed."""
-        if self._ref_sequence is None:
-            self._ref_sequence = self._load_reference()
-        return self._ref_sequence
+        """The sequence samples are aligned to: the bundled rCRS, whatever
+        ``reference_path`` names, as for every other input (TASKS.md I1)."""
+        return rcrs_sequence()
 
     def _count_naive_differences(self, ref: str, sample: str) -> int:
         """Count differences using naive position-by-position comparison.
@@ -520,19 +519,6 @@ class FASTAAdapter(InputAdapter):
             "fragments. Each record is classified as its own sample: join the fragments "
             "of one sample into one record to classify them together"
         ]
-
-    def _load_reference(self) -> str:
-        """Load reference sequence from FASTA.
-
-        Returns:
-            Reference sequence string
-        """
-        sequences = self._parse_fasta(self.reference_path)
-        if not sequences:
-            raise InputError(f"No sequences found in reference: {self.reference_path}")
-
-        # Return first sequence
-        return list(sequences.values())[0]
 
     def _load_sample_sequence(self, file_path: str) -> tuple:
         """Load sample sequence from FASTA.

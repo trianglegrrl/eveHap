@@ -32,15 +32,14 @@ from evehap.output.result import (
     damage_text,
     format_confidence,
 )
+from evehap.resources import RCRS_FASTA, RSRS_FASTA
 
 # Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
 LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
 
-# The bundled rCRS, used when no reference path is given
-BUNDLED_REFERENCE = Path(__file__).parent / "data" / "reference" / "rCRS.fasta"
-
-# The bundled RSRS FASTA: a file for users; samples are always read against rCRS
-BUNDLED_RSRS = Path(__file__).parent / "data" / "reference" / "RSRS.fasta"
+# The bundled rCRS, used when no reference path is given, and the bundled RSRS FASTA
+BUNDLED_REFERENCE = RCRS_FASTA
+BUNDLED_RSRS = RSRS_FASTA
 
 
 #: Formats with one sample per file: --sample-id, which picks one sample of a VCF, HSD or

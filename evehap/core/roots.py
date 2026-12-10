@@ -31,18 +31,15 @@ verified that way.
 import warnings
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Tuple
 
 from evehap.core.expected import Polarity, make_polarity
 from evehap.core.polys import DELETION, SUBSTITUTION
 from evehap.errors import TreeError
+from evehap.resources import DATA_DIR, RCRS_FASTA  # noqa: F401 - DATA_DIR re-exported
 
 if TYPE_CHECKING:
     from evehap.core.phylotree import PhyloNode, Phylotree
-
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-RCRS_FASTA = DATA_DIR / "reference" / "rCRS.fasta"
 
 # The haplogroup whose sequence is rCRS, in both trees
 RCRS_HAPLOGROUP = "H2a2a1"
@@ -153,11 +150,19 @@ class Redundancy:
 
 @lru_cache(maxsize=None)
 def rcrs_sequence() -> str:
-    """The bundled rCRS sequence, upper case.
+    """The bundled rCRS sequence, upper case: the one reader of the bundled rCRS, for every
+    input (TASKS.md I1).
 
     Raises:
+        FileNotFoundError: If the bundled FASTA is missing. Classifying without the
+            reference gives wrong calls, so there is no fallback
         ValueError: If the bundled FASTA holds no sequence
     """
+    if not RCRS_FASTA.is_file():
+        raise FileNotFoundError(
+            f"Bundled rCRS reference not found at {RCRS_FASTA}. "
+            "The evehap installation is incomplete; reinstall evehap."
+        )
     lines = RCRS_FASTA.read_text().splitlines()
     sequence = "".join(line.strip() for line in lines if not line.startswith(">")).upper()
     if not sequence:
