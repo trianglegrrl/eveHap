@@ -44,6 +44,9 @@ class Trigger:
     ``fix`` is the option, command or action that fixes it; None when the message gives
     none, and then ``no_fix`` says why (a gap the guard makes explicit).
     ``slow`` marks a trigger that takes seconds to fail, kept out of the fast tier.
+    ``sites`` are the functions (module:function) where it raises or exits;
+    ``tests/test_error_sites.py`` checks that it does, and that every function with an
+    error site has a trigger or a reason it has none.
     """
 
     name: str
@@ -55,6 +58,7 @@ class Trigger:
     fix: str | None
     no_fix: str | None = None
     slow: bool = False
+    sites: tuple[str, ...] = ()
 
 
 def _write(path: Path, text: str) -> str:
@@ -482,7 +486,16 @@ def _skill_not_skill(tmp: Path) -> list[str]:
 
 #: Options of classify and info, output paths, and inputs that are not files
 OPTION_TRIGGERS = [
-    Trigger("top-n-tsv", _top_n_tsv, 2, None, None, "lists none", "--output-format json"),
+    Trigger(
+        "top-n-tsv",
+        _top_n_tsv,
+        2,
+        None,
+        None,
+        "lists none",
+        "--output-format json",
+        sites=("cli.py:classify",),
+    ),
     Trigger(
         "output-is-input",
         _output_is_input,
@@ -491,9 +504,17 @@ OPTION_TRIGGERS = [
         None,
         "would replace the input",
         "Give another file",
+        sites=("cli.py:_check_outputs_distinct",),
     ),
     Trigger(
-        "outputs-same", _outputs_same, 2, "out.json", None, "the same file", "give each its own"
+        "outputs-same",
+        _outputs_same,
+        2,
+        "out.json",
+        None,
+        "the same file",
+        "give each its own",
+        sites=("cli.py:_check_outputs_distinct",),
     ),
     Trigger(
         "library-type-alone",
@@ -503,6 +524,7 @@ OPTION_TRIGGERS = [
         None,
         "sets what --damage-filter drops",
         "give both",
+        sites=("cli.py:_read_options",),
     ),
     Trigger(
         "damage-filter-on-hsd",
@@ -512,6 +534,7 @@ OPTION_TRIGGERS = [
         None,
         "BAM/CRAM input only",
         "leave --damage-filter out",
+        sites=("cli.py:_require_reads",),
     ),
     Trigger(
         "min-depth-on-hsd",
@@ -521,6 +544,7 @@ OPTION_TRIGGERS = [
         None,
         "BAM/CRAM input only",
         "leave --min-depth out",
+        sites=("cli.py:_require_reads",),
     ),
     Trigger(
         "sample-id-on-bam",
@@ -530,6 +554,7 @@ OPTION_TRIGGERS = [
         None,
         "one sample per file",
         "leave --sample-id out",
+        sites=("inputs.py:refuse_sample_id",),
     ),
     Trigger(
         "callable-bed-on-hsd",
@@ -539,6 +564,7 @@ OPTION_TRIGGERS = [
         None,
         "which positions a VCF's calls cover",
         "leave --callable-bed out",
+        sites=("inputs.py:check_callable_bed",),
     ),
     Trigger(
         "callable-bed-bad-line",
@@ -548,6 +574,7 @@ OPTION_TRIGGERS = [
         "line 2",
         "(contig, start and end)",
         "leave --callable-bed out",
+        sites=("adapters/vcf_coverage.py:_interval", "inputs.py:check_callable_bed"),
     ),
     Trigger(
         "callable-bed-no-mtdna",
@@ -557,6 +584,7 @@ OPTION_TRIGGERS = [
         None,
         "no interval on the mtDNA",
         "name the mtDNA intervals' contig chrM or MT",
+        sites=("adapters/vcf_coverage.py:read_callable_bed", "inputs.py:check_callable_bed"),
     ),
     Trigger(
         "method-traversal",
@@ -566,6 +594,7 @@ OPTION_TRIGGERS = [
         None,
         "was removed in 1.0.0",
         "kulczynski is the only method",
+        sites=("core/classifier.py:check_method", "cli.py:_validate_method"),
     ),
     Trigger(
         "output-dir-missing",
@@ -575,8 +604,18 @@ OPTION_TRIGGERS = [
         None,
         "is not an existing directory",
         "mkdir",
+        sites=("output/output_path.py:check_output_path",),
     ),
-    Trigger("output-dash", _output_dash, 2, None, None, "a file named -", "leave -o out"),
+    Trigger(
+        "output-dash",
+        _output_dash,
+        2,
+        None,
+        None,
+        "a file named -",
+        "leave -o out",
+        sites=("output/output_path.py:check_output_path",),
+    ),
     Trigger(
         "root-without-tree",
         _root_without_tree,
@@ -585,6 +624,7 @@ OPTION_TRIGGERS = [
         None,
         "the root of a --tree file",
         "leave --root out",
+        sites=("cli.py:_check_root",),
     ),
     Trigger(
         "root-with-mitoleaf",
@@ -594,6 +634,7 @@ OPTION_TRIGGERS = [
         None,
         "mitoLeaf is rCRS",
         "leave --root out",
+        sites=("cli.py:_check_root",),
     ),
     Trigger(
         "reference-not-found",
@@ -603,6 +644,7 @@ OPTION_TRIGGERS = [
         None,
         "not found",
         "leave --reference out",
+        sites=("cli.py:_reference_path",),
     ),
     Trigger(
         "reference-not-rcrs",
@@ -612,6 +654,7 @@ OPTION_TRIGGERS = [
         None,
         "holds no rCRS",
         "--reference rcrs",
+        sites=("reference_fasta.py:rcrs_name", "cli.py:_check_reference"),
     ),
     Trigger(
         "reference-unreadable",
@@ -621,6 +664,7 @@ OPTION_TRIGGERS = [
         None,
         "error when opening file",
         "leave --reference out",
+        sites=("cli.py:_check_reference",),
     ),
     Trigger(
         "directory-input",
@@ -630,6 +674,7 @@ OPTION_TRIGGERS = [
         None,
         "is a directory, not an input file",
         "give the files in it",
+        sites=("cli.py:_write_results",),
     ),
     Trigger(
         "unknown-format",
@@ -639,8 +684,18 @@ OPTION_TRIGGERS = [
         None,
         "cannot tell its format",
         "--format",
+        sites=("cli.py:_write_results",),
     ),
-    Trigger("sam-input", _sam_input, 1, "reads.sam", None, "cannot be indexed", "samtools index"),
+    Trigger(
+        "sam-input",
+        _sam_input,
+        1,
+        "reads.sam",
+        None,
+        "cannot be indexed",
+        "samtools index",
+        sites=("inputs.py:get_adapter", "cli.py:_write_results"),
+    ),
     Trigger(
         "info-directory",
         _info_directory,
@@ -649,6 +704,7 @@ OPTION_TRIGGERS = [
         None,
         "is a directory, not an input file",
         "give the files in it",
+        sites=("cli.py:info",),
     ),
     Trigger(
         "info-root-on-input",
@@ -658,6 +714,7 @@ OPTION_TRIGGERS = [
         None,
         "the root of a PhyloTree XML tree",
         "leave --root out",
+        sites=("cli.py:info",),
     ),
     Trigger(
         "info-reference-with-tree",
@@ -667,6 +724,7 @@ OPTION_TRIGGERS = [
         None,
         "a tree is read without one",
         "leave --reference out",
+        sites=("cli.py:info",),
     ),
     Trigger(
         "info-bad-input",
@@ -676,6 +734,7 @@ OPTION_TRIGGERS = [
         "'s1'",
         "a range that lost its '-'",
         "16024-16569",
+        sites=("adapters/hsd.py:_refuse_lost_dash", "cli.py:_first_profile", "cli.py:info"),
     ),
     Trigger(
         "damage-directory",
@@ -685,6 +744,7 @@ OPTION_TRIGGERS = [
         None,
         "is a directory, not an input file",
         "give the files in it",
+        sites=("cli.py:damage",),
     ),
     Trigger(
         "download-reference",
@@ -694,9 +754,28 @@ OPTION_TRIGGERS = [
         None,
         "bundled with eveHap",
         "drop --category",
+        sites=("downloads.py:_refuse_references",),
     ),
-    Trigger("download-unknown", _download_unknown, 1, None, None, "Unknown resources", "--list"),
-    Trigger("skill-symlink", _skill_symlink, 1, "skill-link", None, "is a symbolic link", "--dest"),
+    Trigger(
+        "download-unknown",
+        _download_unknown,
+        1,
+        None,
+        None,
+        "Unknown resources",
+        "--list",
+        sites=("downloads.py:_chosen_resources",),
+    ),
+    Trigger(
+        "skill-symlink",
+        _skill_symlink,
+        1,
+        "skill-link",
+        None,
+        "is a symbolic link",
+        "--dest",
+        sites=("skill_install.py:install_skill",),
+    ),
     Trigger(
         "skill-not-skill",
         _skill_not_skill,
@@ -705,6 +784,7 @@ OPTION_TRIGGERS = [
         None,
         "not an eveHap skill",
         "--dest",
+        sites=("skill_install.py:_check_target", "skill_install.py:install_skill"),
     ),
 ]
 
@@ -718,6 +798,7 @@ TREE_TRIGGERS = [
         None,
         "needs --tree PATH",
         "evehap download",
+        sites=("cli.py:_tree_path",),
     ),
     Trigger(
         "tree-not-found",
@@ -727,6 +808,7 @@ TREE_TRIGGERS = [
         None,
         "Tree file not found",
         "leave --tree out",
+        sites=("cli.py:_tree_path",),
     ),
     Trigger(
         "mitoleaf-with-xml",
@@ -736,6 +818,7 @@ TREE_TRIGGERS = [
         None,
         "reads a mitoLeaf JSON tree",
         "--tree-type rcrs",
+        sites=("cli.py:_tree_type_for",),
     ),
     Trigger(
         "rcrs-with-json",
@@ -745,6 +828,7 @@ TREE_TRIGGERS = [
         None,
         "reads a PhyloTree XML tree",
         "--tree-type mitoleaf",
+        sites=("cli.py:_tree_type_for",),
     ),
     Trigger(
         "tree-without-haplogroups",
@@ -754,6 +838,7 @@ TREE_TRIGGERS = [
         None,
         "no haplogroup defines a mutation",
         "leave --tree out",
+        sites=("core/phylotree.py:Phylotree.require_polys", "cli.py:_load_phylotree"),
     ),
     Trigger(
         "tree-not-xml",
@@ -763,6 +848,7 @@ TREE_TRIGGERS = [
         None,
         "Failed to parse tree XML",
         "leave --tree out",
+        sites=("core/phylotree.py:Phylotree.load_xml", "cli.py:_load_phylotree"),
     ),
     Trigger(
         "tree-bad-json",
@@ -772,6 +858,7 @@ TREE_TRIGGERS = [
         None,
         "not an object",
         "evehap download",
+        sites=("core/mitoleaf_json.py:tree_from_bytes", "cli.py:_load_phylotree"),
     ),
     Trigger(
         "info-bad-tree",
@@ -781,6 +868,7 @@ TREE_TRIGGERS = [
         None,
         "a tree must be a PhyloTree XML file",
         "give a PhyloTree XML or mitoLeaf JSON tree file",
+        sites=("core/phylotree.py:Phylotree.load_xml", "cli.py:info"),
     ),
     Trigger(
         "tree-root-unknown",
@@ -790,6 +878,7 @@ TREE_TRIGGERS = [
         None,
         "cannot tell whether the tree is rooted at rCRS or RSRS",
         "pass --root rcrs or --root rsrs",
+        sites=("core/roots.py:choose_root", "cli.py:_load_phylotree"),
     ),
 ]
 
@@ -802,6 +891,7 @@ VCF_TRIGGERS = [
         None,
         "not a VCF or BCF file",
         "bcftools view",
+        sites=("adapters/vcf.py:_open_vcf", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-no-mtdna",
@@ -811,6 +901,7 @@ VCF_TRIGGERS = [
         None,
         "no mtDNA contig",
         "Call the variants against rCRS",
+        sites=("adapters/vcf.py:VCFAdapter._mtdna_records", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-contig-length",
@@ -820,6 +911,7 @@ VCF_TRIGGERS = [
         None,
         "not 16569",
         "lift them over",
+        sites=("adapters/vcf.py:_check_contig_length", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-bad-record",
@@ -829,6 +921,7 @@ VCF_TRIGGERS = [
         "line 6",
         "is not a whole number",
         "bcftools view $TMP/sample.vcf > /dev/null",
+        sites=("adapters/vcf.py:_open_vcf", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-sample-not-found",
@@ -838,6 +931,7 @@ VCF_TRIGGERS = [
         "'NOPE'",
         "not found in",
         "; give one of them to --sample-id",
+        sites=("adapters/samples.py:select_samples", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-no-samples",
@@ -847,6 +941,7 @@ VCF_TRIGGERS = [
         None,
         "in a column after FORMAT",
         "not a sites-only VCF",
+        sites=("adapters/samples.py:select_samples", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-duplicate-sample",
@@ -856,6 +951,7 @@ VCF_TRIGGERS = [
         "'S1'",
         "more than once",
         "bcftools reheader",
+        sites=("adapters/vcf.py:_open_vcf", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-bad-end",
@@ -865,6 +961,7 @@ VCF_TRIGGERS = [
         "chrM:100",
         "a block must end at or after its POS",
         "correct the END, or make the gVCF again",
+        sites=("adapters/vcf_coverage.py:block_end", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-ref-not-rcrs",
@@ -874,6 +971,7 @@ VCF_TRIGGERS = [
         "chrM:100",
         "but rCRS has G there",
         "Call the variants against rCRS",
+        sites=("adapters/vcf.py:VCFAdapter._read_records", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-rsrs-contig",
@@ -883,11 +981,21 @@ VCF_TRIGGERS = [
         None,
         "is the RSRS, not rCRS",
         "align against rCRS",
+        sites=("adapters/contigs.py:refuse_rsrs", "cli.py:_write_results"),
     ),
 ]
 
 BAM_TRIGGERS = [
-    Trigger("bam-no-index", _bam_no_index, 1, "reads.bam", None, "has no index", "; index it with"),
+    Trigger(
+        "bam-no-index",
+        _bam_no_index,
+        1,
+        "reads.bam",
+        None,
+        "has no index",
+        "; index it with",
+        sites=("adapters/bam.py:_count_coverage", "cli.py:_write_results"),
+    ),
     Trigger(
         "bam-garbled-index",
         _bam_garbled_index,
@@ -896,6 +1004,7 @@ BAM_TRIGGERS = [
         None,
         "its index cannot be read",
         "make the index again with samtools index",
+        sites=("adapters/bam.py:_count_coverage", "cli.py:_write_results"),
     ),
     Trigger(
         "bam-stale-index",
@@ -905,6 +1014,11 @@ BAM_TRIGGERS = [
         None,
         "damaged or cut short after",
         "make the index again with samtools index",
+        sites=(
+            "adapters/bam.py:_count_coverage",
+            "adapters/alignments.py:_bam_read_errors",
+            "cli.py:_write_results",
+        ),
     ),
     Trigger(
         "bam-contig-length",
@@ -914,6 +1028,7 @@ BAM_TRIGGERS = [
         None,
         "is 16571 bp, not 16569",
         "Realign to rCRS",
+        sites=("adapters/alignments.py:check_rcrs_contig", "cli.py:_write_results"),
     ),
     Trigger(
         "damage-no-mtdna",
@@ -923,6 +1038,7 @@ BAM_TRIGGERS = [
         None,
         "no mtDNA contig",
         "align the reads to rCRS",
+        sites=("core/damage.py:count_reads", "cli.py:damage"),
     ),
     Trigger(
         "bam-no-mtdna",
@@ -932,6 +1048,7 @@ BAM_TRIGGERS = [
         None,
         "no mtDNA contig",
         "align the reads to rCRS",
+        sites=("adapters/bam.py:BAMAdapter.extract_profile", "cli.py:_write_results"),
     ),
     Trigger(
         "bam-not-bam",
@@ -941,6 +1058,7 @@ BAM_TRIGGERS = [
         None,
         "not a BAM or CRAM alignment file",
         "give a BAM or CRAM file",
+        sites=("adapters/alignments.py:_probe", "cli.py:_write_results"),
     ),
     Trigger(
         "bam-truncated",
@@ -950,6 +1068,7 @@ BAM_TRIGGERS = [
         None,
         "no end-of-file marker",
         "; copy or make the file again",
+        sites=("adapters/alignments.py:_probe", "cli.py:_write_results"),
     ),
     Trigger(
         "damage-not-bam",
@@ -959,6 +1078,7 @@ BAM_TRIGGERS = [
         None,
         "not a BAM or CRAM alignment file",
         "give a BAM or CRAM file",
+        sites=("adapters/alignments.py:_probe", "cli.py:damage"),
     ),
 ]
 
@@ -971,6 +1091,7 @@ FASTA_TRIGGERS = [
         None,
         "starts with a '>' line",
         "add a '>' line naming the sample before each sequence",
+        sites=("adapters/samples.py:select_samples", "cli.py:_write_results"),
     ),
     Trigger(
         "fasta-not-utf8",
@@ -980,6 +1101,7 @@ FASTA_TRIGGERS = [
         "line 3",
         "is not UTF-8 text",
         "save the file as plain ASCII or UTF-8 text",
+        sites=("cli.py:_write_results",),
     ),
     Trigger(
         "fasta-not-mtdna",
@@ -989,6 +1111,7 @@ FASTA_TRIGGERS = [
         "'s1'",
         "does not look like human mtDNA",
         "check that the record is human mtDNA, or give the other sequences as a separate file",
+        sites=("adapters/fasta_placement.py:_judged_reverse", "cli.py:_write_results"),
     ),
     Trigger(
         "fasta-too-costly",
@@ -999,6 +1122,7 @@ FASTA_TRIGGERS = [
         "too costly to align",
         "give a VCF of the calls instead, or a shorter sequence",
         slow=True,
+        sites=("adapters/fasta_alignment.py:_check_pieces", "cli.py:_write_results"),
     ),
     Trigger(
         "fasta-too-long",
@@ -1008,6 +1132,7 @@ FASTA_TRIGGERS = [
         "'s1'",
         "it is not an mtDNA sequence",
         "give the mtDNA sequence alone",
+        sites=("cli.py:_write_results",),
     ),
     Trigger(
         "fasta-bad-gzip",
@@ -1017,6 +1142,7 @@ FASTA_TRIGGERS = [
         None,
         "ends early",
         "gzip -t",
+        sites=("adapters/fasta_reading.py:_records", "cli.py:_write_results"),
     ),
     Trigger(
         "fasta-sample-not-found",
@@ -1026,6 +1152,7 @@ FASTA_TRIGGERS = [
         "'NOPE'",
         "not found in",
         "; give one of them to --sample-id",
+        sites=("adapters/samples.py:select_samples", "cli.py:_write_results"),
     ),
 ]
 
@@ -1038,6 +1165,7 @@ HSD_TRIGGERS = [
         "'s1'",
         "is not a position or START-END",
         "16024-16569;1-576",
+        sites=("adapters/hsd.py:parse_range", "cli.py:_write_results"),
     ),
     Trigger(
         "hsd-range-outside",
@@ -1047,6 +1175,7 @@ HSD_TRIGGERS = [
         "'s1'",
         "is outside 1-16569",
         "give positions within 1-16569",
+        sites=("adapters/hsd.py:parse_range", "cli.py:_write_results"),
     ),
     Trigger(
         "hsd-lost-dash",
@@ -1056,6 +1185,7 @@ HSD_TRIGGERS = [
         "'s1'",
         "a range that lost its '-'",
         "write 16024-16569",
+        sites=("adapters/hsd.py:_refuse_lost_dash", "cli.py:_write_results"),
     ),
     Trigger(
         "hsd-no-range-column",
@@ -1065,6 +1195,7 @@ HSD_TRIGGERS = [
         "'s1'",
         "no tab-separated range column",
         "separate the id and the range with a tab",
+        sites=("adapters/hsd.py:HSDAdapter._profile", "cli.py:_write_results"),
     ),
     Trigger(
         "hsd-no-samples",
@@ -1074,6 +1205,7 @@ HSD_TRIGGERS = [
         None,
         "each sample is a line",
         "add a line for each sample",
+        sites=("adapters/samples.py:select_samples", "cli.py:_write_results"),
     ),
     Trigger(
         "hsd-duplicate-id",
@@ -1083,6 +1215,7 @@ HSD_TRIGGERS = [
         "'s1'",
         "appears 2 times",
         "give each sample its own id",
+        sites=("cli.py:_write_results",),
     ),
     Trigger(
         "hsd-unreadable-poly",
@@ -1092,6 +1225,7 @@ HSD_TRIGGERS = [
         "'s1'",
         "skipped HSD polymorphisms that cannot be read or lie outside 1-16569: '73XY', '20000A'",
         "write each as 16519C, 315.1C or 8281-8289d",
+        sites=("adapters/hsd.py:parse_polymorphism",),
     ),
     Trigger(
         "hsd-bad-deletion",
@@ -1101,6 +1235,7 @@ HSD_TRIGGERS = [
         "'s1'",
         "ends before it starts",
         "8281-8289d",
+        sites=("adapters/hsd.py:deleted_positions", "cli.py:_write_results"),
     ),
 ]
 
@@ -1113,6 +1248,7 @@ ARRAY_TRIGGERS = [
         None,
         "no mtDNA rows",
         "check the export includes the MT rows (some exports leave them out)",
+        sites=("adapters/microarray.py:MicroarrayAdapter._read", "cli.py:_write_results"),
     ),
     Trigger(
         "array-not-export",
@@ -1122,6 +1258,7 @@ ARRAY_TRIGGERS = [
         None,
         "not a 23andMe or AncestryDNA export",
         "give the file's own format with --format, or leave --format out",
+        sites=("adapters/microarray.py:MicroarrayAdapter._read", "cli.py:_write_results"),
     ),
 ]
 

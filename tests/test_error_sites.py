@@ -1,98 +1,392 @@
-"""A guard against a new error that does not say what to do (TASKS.md M7).
+"""A guard on errors that do not say what to do (TASKS.md M7).
 
-Every place eveHap raises an error meant for the user, or exits with one, is counted
-here by module. A new one fails this test: give it a trigger in
-``tests/error_triggers.py`` (``tests/test_error_guidance.py`` then checks that it names
-the file, the record and the fix), and raise the count below. A count that falls is
-lowered the same way.
+An error site is a ``raise`` of an exception (a re-raise of a name too, but not a bare
+``raise``), a ``sys.exit`` or a ``ctx.fail``/``ctx.exit``. SITES counts them by function
+(module:function). A function with an error site is covered when a trigger in
+``tests/error_triggers.py`` raises there (its ``sites``, checked by running it), and is
+otherwise in EXEMPT with the reason it has no trigger.
+
+The tests fail when a function's number of sites changes, when a function with a site
+has neither a trigger nor a reason, and when a trigger does not raise where it says. A
+function is covered by one trigger even if it has other sites: the counts make a new
+site in it seen, not tested. Errors a reader returns as a row's text, rather than
+raises, are not sites; their triggers are in ``tests/error_triggers.py`` all the same.
 """
 
 from __future__ import annotations
 
 import ast
-from collections import Counter
+import sys
+from collections.abc import Iterator
 from pathlib import Path
+from types import CodeType, FrameType
+from typing import Any
+
+import pytest
+from click.testing import CliRunner
+
+from evehap.cli import main
+from tests.error_triggers import TRIGGERS, Trigger
 
 PACKAGE = Path(__file__).parent.parent / "evehap"
 
-#: The exceptions whose message reaches the user as an error line or a row's error
-USER_ERRORS = frozenset(
-    {
-        "InputError",
-        "TreeError",
-        "UsageError",
-        "BadParameter",
-        "ClickException",
-        "InstallRefused",
-        "ReferenceRefused",
-        "RootNotInferredError",
-        "RootSequenceError",
-        "DuplicateHaplogroupError",
-    }
-)
-
-#: Functions that build one of USER_ERRORS for a ``raise`` to throw
-ERROR_BUILDERS = frozenset(
-    {"no_mtdna_contig", "_mismatch", "_ref_refusal", "_record_error", "_read_failure"}
-)
-
-#: Error sites per module, as inventoried for M7 (2026-12-10)
+#: Error sites per function, as inventoried for M7 (2026-12-10)
 SITES = {
-    "adapters/alignments.py": 14,
-    "adapters/bam.py": 6,
-    "adapters/contigs.py": 1,
-    "adapters/fasta.py": 3,
-    "adapters/fasta_alignment.py": 1,
-    "adapters/fasta_placement.py": 4,
-    "adapters/fasta_reading.py": 2,
-    "adapters/hsd.py": 10,
-    "adapters/microarray.py": 3,
-    "adapters/samples.py": 2,
-    "adapters/vcf.py": 13,
-    "adapters/vcf_coverage.py": 10,
-    "cli.py": 32,
-    "core/damage.py": 2,
-    "core/expected.py": 1,
-    "core/mitoleaf_json.py": 5,
-    "core/names.py": 1,
-    "core/phylotree.py": 6,
-    "core/roots.py": 5,
-    "debug.py": 3,
-    "downloads.py": 6,
-    "inputs.py": 5,
-    "output/output_path.py": 8,
-    "reference_fasta.py": 2,
-    "skill_install.py": 9,
+    "adapters/alignments.py:find_rcrs_contig": 1,
+    "adapters/alignments.py:_refuse_if_read": 2,
+    "adapters/alignments.py:check_rcrs_contig": 3,
+    "adapters/alignments.py:open_alignments": 2,
+    "adapters/alignments.py:_probe": 2,
+    "adapters/alignments.py:_bam_read_errors": 1,
+    "adapters/alignments.py:_decoding_errors": 2,
+    "adapters/alignments.py:_require_contig": 2,
+    "adapters/bam.py:_load_rcrs_sequence": 1,
+    "adapters/bam.py:_count_coverage": 1,
+    "adapters/bam.py:_add_past_end": 1,
+    "adapters/bam.py:_refuse_if_not_rcrs": 2,
+    "adapters/bam.py:BAMAdapter.__init__": 2,
+    "adapters/bam.py:BAMAdapter.extract_profile": 2,
+    "adapters/bam.py:BAMAdapter._count_indels": 1,
+    "adapters/contigs.py:refuse_rsrs": 1,
+    "adapters/fasta.py:FASTAAdapter._check_paths": 2,
+    "adapters/fasta.py:FASTAAdapter._load_reference": 1,
+    "adapters/fasta.py:FASTAAdapter._load_sample_sequence": 1,
+    "adapters/fasta.py:FASTAAdapter._fasta_records": 1,
+    "adapters/fasta.py:FASTAAdapter.list_sequences": 1,
+    "adapters/fasta_alignment.py:_check_pieces": 1,
+    "adapters/fasta_alignment.py:_align_piece": 1,
+    "adapters/fasta_placement.py:_check_unanchored_length": 3,
+    "adapters/fasta_placement.py:_judged_reverse": 1,
+    "adapters/fasta_reading.py:_records": 2,
+    "adapters/fastq.py:FASTQAdapter.extract_profile": 1,
+    "adapters/hsd.py:parse_polymorphism": 1,
+    "adapters/hsd.py:parse_range": 2,
+    "adapters/hsd.py:_refuse_lost_dash": 1,
+    "adapters/hsd.py:deleted_positions": 2,
+    "adapters/hsd.py:insertion_index": 1,
+    "adapters/hsd.py:HSDAdapter.list_samples": 1,
+    "adapters/hsd.py:HSDAdapter.extract_profile": 3,
+    "adapters/hsd.py:HSDAdapter.extract_profiles": 1,
+    "adapters/hsd.py:HSDAdapter._profile": 1,
+    "adapters/microarray.py:MicroarrayAdapter._read": 4,
+    "adapters/region_alleles.py:_index": 1,
+    "adapters/region_alleles.py:_pair": 1,
+    "adapters/samples.py:select_samples": 2,
+    "adapters/vcf.py:VCFAdapter.list_samples": 1,
+    "adapters/vcf.py:VCFAdapter.extract_profile": 3,
+    "adapters/vcf.py:VCFAdapter._check_paths": 4,
+    "adapters/vcf.py:VCFAdapter._read_records": 2,
+    "adapters/vcf.py:VCFAdapter._note_earlier": 1,
+    "adapters/vcf.py:VCFAdapter._mtdna_records": 2,
+    "adapters/vcf.py:_every_record": 1,
+    "adapters/vcf.py:_open_vcf": 3,
+    "adapters/vcf.py:_check_contig_length": 1,
+    "adapters/vcf.py:_ref": 1,
+    "adapters/vcf_coverage.py:block_end": 1,
+    "adapters/vcf_coverage.py:read_callable_bed": 1,
+    "adapters/vcf_coverage.py:callable_regions": 4,
+    "adapters/vcf_coverage.py:_interval": 4,
+    "cli.py:_validate_method": 1,
+    "cli.py:classify": 1,
+    "cli.py:_check_outputs_distinct": 2,
+    "cli.py:_provenance": 1,
+    "cli.py:_read_options": 1,
+    "cli.py:_tree_path": 3,
+    "cli.py:_check_root": 2,
+    "cli.py:_reference_path": 2,
+    "cli.py:_tree_type_for": 2,
+    "cli.py:_weights_path": 1,
+    "cli.py:_load_phylotree": 2,
+    "cli.py:_check_reference": 2,
+    "cli.py:_write_results": 2,
+    "cli.py:_require_reads": 1,
+    "cli.py:info": 5,
+    "cli.py:_first_profile": 2,
+    "cli.py:damage": 2,
+    "core/backoff.py:_phylogenetic_root": 1,
+    "core/backoff.py:common_ancestor": 2,
+    "core/backoff.py:place": 1,
+    "core/classifier.py:Classifier.__init__": 1,
+    "core/classifier.py:check_method": 2,
+    "core/damage.py:count_reads": 2,
+    "core/damage.py:require_measured": 1,
+    "core/expected.py:make_polarity": 1,
+    "core/expected.py:_against_reference": 1,
+    "core/hotspots.py:_parse": 1,
+    "core/library.py:check_library": 1,
+    "core/mitoleaf_json.py:tree_from_bytes": 5,
+    "core/mitoleaf_polys.py:parse_mitoleaf_poly": 1,
+    "core/names.py:normalise_name": 1,
+    "core/phylotree.py:Phylotree.load": 1,
+    "core/phylotree.py:Phylotree.load_mitoleaf": 1,
+    "core/phylotree.py:Phylotree.require_polys": 1,
+    "core/phylotree.py:Phylotree.load_xml": 3,
+    "core/phylotree.py:Phylotree._parse_haplogroup_element": 3,
+    "core/phylotree.py:Phylotree._add_defining_mutation": 1,
+    "core/polys.py:_build": 2,
+    "core/polys.py:parse_poly": 1,
+    "core/profile.py:AlleleObservation.__post_init__": 3,
+    "core/profile.py:AlleleObservation.major_allele": 1,
+    "core/profile.py:AlleleProfile.copy_with": 1,
+    "core/profile.py:AlleleProfile.add_insertion": 2,
+    "core/profile.py:AlleleProfile.add_unknown_insertion": 2,
+    "core/reported.py:placed_result": 1,
+    "core/roots.py:rcrs_sequence": 1,
+    "core/roots.py:redundant_substitutions": 1,
+    "core/roots.py:root_votes": 1,
+    "core/roots.py:choose_root": 2,
+    "core/roots.py:check_stated_root": 1,
+    "core/roots.py:verify_polarity": 1,
+    "core/weights.py:load_mutation_weights": 1,
+    "debug.py:DebugGroup.invoke": 3,
+    "download_checks.py:check_body": 3,
+    "download_http.py:_bounded": 1,
+    "download_http.py:_SameOriginRedirectHandler.redirect_request": 2,
+    "downloads.py:get_resource_path": 1,
+    "downloads.py:_check_received": 2,
+    "downloads.py:_check_deadline": 1,
+    "downloads.py:_stream_body": 1,
+    "downloads.py:_check_pinned": 1,
+    "downloads.py:_check_encoding": 1,
+    "downloads.py:_check_declared": 1,
+    "downloads.py:download": 1,
+    "downloads.py:_download_all": 1,
+    "downloads.py:_refuse_references": 1,
+    "downloads.py:_chosen_resources": 1,
+    "downloads.py:_check_updates": 2,
+    "inputs.py:refuse_sample_id": 1,
+    "inputs.py:check_callable_bed": 2,
+    "inputs.py:get_adapter": 2,
+    "notice.py:bundled_sources": 3,
+    "output/output_path.py:check_output_path": 4,
+    "output/output_path.py:_write_target": 2,
+    "output/output_path.py:_aliased": 1,
+    "output/output_path.py:write_output": 1,
+    "reference_fasta.py:rcrs_name": 3,
+    "skill_install.py:install_skill": 3,
+    "skill_install.py:_check_parent": 2,
+    "skill_install.py:_check_target": 4,
+}
+
+API_ONLY = "Python API only: the CLI checks this first, or does not call it"
+INVARIANT = "an invariant: reaching it is a bug, and the CLI reports it as one"
+BUNDLED = "bundled data: fails only on a broken installation, and says to reinstall"
+DOWNLOAD = "a download: needs a server (tests/test_download_*.py)"
+NO_TRIGGER = "reached by the CLI; no trigger yet: "
+CRAM = NO_TRIGGER + "a CRAM and its reference"
+SECOND_READ = NO_TRIGGER + "a read failure after _count_coverage read the reads (bam-no-index)"
+CUSTOM_TREE = (
+    NO_TRIGGER + "a custom --tree written so (tests/test_tree_input_errors.py, tests/test_core/)"
+)
+
+#: Functions with an error site and no trigger, and why
+EXEMPT = {
+    "adapters/alignments.py:find_rcrs_contig": NO_TRIGGER + "the only mtDNA contig refused",
+    "adapters/alignments.py:_refuse_if_read": NO_TRIGGER + "reads beside an rCRS contig",
+    "adapters/alignments.py:open_alignments": CRAM,
+    "adapters/alignments.py:_decoding_errors": CRAM,
+    "adapters/alignments.py:_require_contig": CRAM,
+    "adapters/bam.py:_load_rcrs_sequence": BUNDLED,
+    "adapters/bam.py:_add_past_end": SECOND_READ,
+    "adapters/bam.py:BAMAdapter._count_indels": SECOND_READ,
+    "adapters/bam.py:_refuse_if_not_rcrs": NO_TRIGGER + "reads aligned to another mtDNA",
+    "adapters/bam.py:BAMAdapter.__init__": API_ONLY,
+    "adapters/fasta.py:FASTAAdapter._check_paths": API_ONLY,
+    "adapters/fasta.py:FASTAAdapter._load_reference": API_ONLY,
+    "adapters/fasta.py:FASTAAdapter._load_sample_sequence": API_ONLY,
+    "adapters/fasta.py:FASTAAdapter._fasta_records": API_ONLY,
+    "adapters/fasta.py:FASTAAdapter.list_sequences": API_ONLY,
+    "adapters/fasta_alignment.py:_align_piece": INVARIANT,
+    "adapters/fasta_placement.py:_check_unanchored_length": NO_TRIGGER + "a record over 33 kb",
+    "adapters/fastq.py:FASTQAdapter.extract_profile": API_ONLY,
+    "adapters/hsd.py:insertion_index": INVARIANT,
+    "adapters/hsd.py:HSDAdapter.list_samples": API_ONLY,
+    "adapters/hsd.py:HSDAdapter.extract_profile": API_ONLY,
+    "adapters/hsd.py:HSDAdapter.extract_profiles": API_ONLY,
+    "adapters/region_alleles.py:_index": INVARIANT,
+    "adapters/region_alleles.py:_pair": INVARIANT,
+    "adapters/vcf.py:VCFAdapter.list_samples": API_ONLY,
+    "adapters/vcf.py:VCFAdapter.extract_profile": API_ONLY,
+    "adapters/vcf.py:VCFAdapter._check_paths": API_ONLY,
+    "adapters/vcf.py:VCFAdapter._note_earlier": NO_TRIGGER + "the file changes while it is read",
+    "adapters/vcf.py:_every_record": "an internal signal, reported as vcf-bad-record",
+    "adapters/vcf.py:_ref": NO_TRIGGER + "a record with no REF that htslib reads",
+    "adapters/vcf_coverage.py:callable_regions": API_ONLY,
+    "cli.py:_provenance": NO_TRIGGER + "a tree or weights file found but not readable",
+    "cli.py:_weights_path": BUNDLED,
+    "core/backoff.py:_phylogenetic_root": INVARIANT,
+    "core/backoff.py:common_ancestor": INVARIANT,
+    "core/backoff.py:place": INVARIANT,
+    "core/classifier.py:Classifier.__init__": API_ONLY,
+    "core/damage.py:require_measured": NO_TRIGGER + "a BAM whose reads give nothing to measure",
+    "core/expected.py:make_polarity": INVARIANT,
+    "core/expected.py:_against_reference": CUSTOM_TREE,
+    "core/hotspots.py:_parse": BUNDLED,
+    "core/library.py:check_library": API_ONLY,
+    "core/mitoleaf_polys.py:parse_mitoleaf_poly": CUSTOM_TREE,
+    "core/names.py:normalise_name": CUSTOM_TREE,
+    "core/phylotree.py:Phylotree.load": API_ONLY,
+    "core/phylotree.py:Phylotree.load_mitoleaf": API_ONLY,
+    "core/phylotree.py:Phylotree._parse_haplogroup_element": CUSTOM_TREE,
+    "core/phylotree.py:Phylotree._add_defining_mutation": CUSTOM_TREE,
+    "core/polys.py:_build": CUSTOM_TREE,
+    "core/polys.py:parse_poly": CUSTOM_TREE,
+    "core/profile.py:AlleleObservation.__post_init__": INVARIANT,
+    "core/profile.py:AlleleObservation.major_allele": INVARIANT,
+    "core/profile.py:AlleleProfile.copy_with": INVARIANT,
+    "core/profile.py:AlleleProfile.add_insertion": INVARIANT,
+    "core/profile.py:AlleleProfile.add_unknown_insertion": INVARIANT,
+    "core/reported.py:placed_result": INVARIANT,
+    "core/roots.py:rcrs_sequence": BUNDLED,
+    "core/roots.py:redundant_substitutions": CUSTOM_TREE,
+    "core/roots.py:root_votes": CUSTOM_TREE,
+    "core/roots.py:check_stated_root": CUSTOM_TREE,
+    "core/roots.py:verify_polarity": CUSTOM_TREE,
+    "core/weights.py:load_mutation_weights": API_ONLY,
+    "debug.py:DebugGroup.invoke": "Ctrl-C and a closed pipe exit quietly; a bug says to report it",
+    "download_checks.py:check_body": DOWNLOAD,
+    "download_http.py:_bounded": DOWNLOAD,
+    "download_http.py:_SameOriginRedirectHandler.redirect_request": DOWNLOAD,
+    "downloads.py:get_resource_path": API_ONLY,
+    "downloads.py:_check_received": DOWNLOAD,
+    "downloads.py:_check_deadline": DOWNLOAD,
+    "downloads.py:_stream_body": DOWNLOAD,
+    "downloads.py:_check_pinned": DOWNLOAD,
+    "downloads.py:_check_encoding": DOWNLOAD,
+    "downloads.py:_check_declared": DOWNLOAD,
+    "downloads.py:download": DOWNLOAD,
+    "downloads.py:_download_all": DOWNLOAD,
+    "downloads.py:_check_updates": DOWNLOAD,
+    "notice.py:bundled_sources": BUNDLED,
+    "output/output_path.py:_write_target": NO_TRIGGER + "an output path in a symbolic-link loop",
+    "output/output_path.py:_aliased": NO_TRIGGER + "an output whose directory cannot be listed",
+    "output/output_path.py:write_output": NO_TRIGGER + "a write that fails (a full disk)",
+    "skill_install.py:_check_parent": NO_TRIGGER + "--dest under a file, or at /",
 }
 
 
+#: Calls that exit with an error
+EXITS = {("sys", "exit"), ("ctx", "fail"), ("ctx", "exit")}
+
+
+def _site_lines() -> dict[str, list[tuple[int, int]]]:
+    """The lines of each error site, by function (module:function)."""
+    lines: dict[str, list[tuple[int, int]]] = {}
+    for path in sorted(PACKAGE.rglob("*.py")):
+        module = path.relative_to(PACKAGE).as_posix()
+        for scope, node in _walk(ast.parse(path.read_text()), []):
+            if isinstance(node, (ast.Raise, ast.Call)) and _is_site(node):
+                key = f"{module}:{'.'.join(scope) or '<module>'}"
+                lines.setdefault(key, []).append((node.lineno, node.end_lineno or node.lineno))
+    return lines
+
+
+def _walk(node: ast.AST, scope: list[str]) -> Iterator[tuple[list[str], ast.AST]]:
+    """Every node under ``node``, with the names of the classes and functions it is in."""
+    for child in ast.iter_child_nodes(node):
+        yield scope, child
+        named = isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        inner = scope + [child.name] if named else scope  # type: ignore[attr-defined]
+        yield from _walk(child, inner)
+
+
 def _is_site(node: ast.AST) -> bool:
-    """Whether ``node`` raises a user error or calls ``sys.exit``."""
-    if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
-        func = node.exc.func
-        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
-        return name in USER_ERRORS or name in ERROR_BUILDERS
+    """Whether ``node`` raises an exception, or calls sys.exit, ctx.fail or ctx.exit."""
+    if isinstance(node, ast.Raise):
+        return node.exc is not None
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
         owner = node.func.value
-        return node.func.attr == "exit" and isinstance(owner, ast.Name) and owner.id == "sys"
+        if isinstance(owner, ast.Name):
+            return (owner.id, node.func.attr) in EXITS
     return False
 
 
-def _sites() -> Counter:
-    counts: Counter = Counter()
-    for path in sorted(PACKAGE.rglob("*.py")):
-        module = path.relative_to(PACKAGE).as_posix()
-        counts[module] += sum(1 for node in ast.walk(ast.parse(path.read_text())) if _is_site(node))
-    return +counts
+def _site_of(code: CodeType) -> str:
+    """The function (module:function) ``code`` is."""
+    module = Path(code.co_filename).relative_to(PACKAGE.resolve()).as_posix()
+    return f"{module}:{code.co_qualname.replace('.<locals>', '')}"
+
+
+def _raised_sites(trigger: Trigger, tmp_path: Path) -> set[str]:
+    """The functions where running ``trigger`` raises or exits at an error site: the
+    first function of the package each exception passes through, at a site's line."""
+    package = str(PACKAGE.resolve())
+    first: dict[int, tuple[Any, CodeType, int]] = {}
+
+    def local(frame: FrameType, event: str, arg: Any) -> Any:
+        if event == "exception" and id(arg[1]) not in first:
+            first[id(arg[1])] = (arg[1], frame.f_code, frame.f_lineno)
+        return local
+
+    def tracer(frame: FrameType, event: str, arg: Any) -> Any:
+        if not frame.f_code.co_filename.startswith(package):
+            return None
+        frame.f_trace_lines = False
+        return local
+
+    args = trigger.build(tmp_path)
+    previous = sys.gettrace()
+    sys.settrace(tracer)
+    try:
+        CliRunner().invoke(main, args)
+    finally:
+        sys.settrace(previous)
+    lines = _site_lines()
+    return {
+        _site_of(code)
+        for _, code, line in first.values()
+        if any(start <= line <= end for start, end in lines.get(_site_of(code), []))
+    }
+
+
+def _covered() -> set[str]:
+    return {site for trigger in TRIGGERS for site in trigger.sites}
 
 
 def test_every_error_site_is_inventoried() -> None:
-    assert _sites() == SITES
+    counts = {key: len(found) for key, found in _site_lines().items()}
+    assert counts == SITES
+
+
+def test_every_function_with_an_error_site_has_a_trigger_or_a_reason() -> None:
+    assert set(_site_lines()) - _covered() - set(EXEMPT) == set()
+
+
+def test_no_function_with_a_trigger_is_exempt() -> None:
+    assert _covered() & set(EXEMPT) == set()
+
+
+def test_every_exempt_function_has_an_error_site() -> None:
+    assert set(EXEMPT) - set(SITES) == set()
+
+
+def test_every_trigger_names_where_it_raises() -> None:
+    assert [t.name for t in TRIGGERS if not t.sites] == []
+
+
+@pytest.mark.parametrize(
+    "trigger",
+    [pytest.param(t, id=t.name, marks=[pytest.mark.slow] if t.slow else []) for t in TRIGGERS],
+)
+def test_the_trigger_raises_where_it_says(trigger: Trigger, tmp_path: Path) -> None:
+    assert set(trigger.sites) <= _raised_sites(trigger, tmp_path)
 
 
 def test_the_guard_sees_a_raise_of_an_input_error() -> None:
     assert _is_site(ast.parse("raise InputError('x')").body[0])
 
 
+def test_the_guard_sees_a_re_raise_of_a_name() -> None:
+    assert _is_site(ast.parse("raise first").body[0])
+
+
+def test_the_guard_does_not_count_a_bare_raise() -> None:
+    assert not _is_site(ast.parse("raise").body[0])
+
+
 def test_the_guard_sees_a_sys_exit() -> None:
     assert _is_site(ast.parse("sys.exit(1)").body[0].value)  # type: ignore[attr-defined]
+
+
+def test_the_guard_sees_a_ctx_fail() -> None:
+    assert _is_site(ast.parse("ctx.fail('x')").body[0].value)  # type: ignore[attr-defined]
