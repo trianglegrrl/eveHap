@@ -118,6 +118,22 @@ def test_the_reference_index_is_shipped() -> None:
     assert (DATA / "reference" / "rCRS.fasta.fai").is_file()
 
 
+def test_every_file_the_notice_lists_is_installed() -> None:
+    """The wheel carries every bundled file NOTICE records, unchanged, and no other
+    (TASKS.md E4, E5)."""
+    from evehap.notice import NOTICE_FILE, bundled_sources
+
+    installed = {
+        p.relative_to(DATA).as_posix(): p
+        for p in DATA.rglob("*")
+        if p.is_file() and p != NOTICE_FILE and "__pycache__" not in p.parts
+    }
+    sources = {source.file: source.sha256 for source in bundled_sources()}
+    assert set(installed) == set(sources)
+    for name, sha256 in sources.items():
+        assert _sha256(installed[name]) == sha256, name
+
+
 def test_version_lists_the_bundled_data(tmp_path: Path) -> None:
     run = _evehap("version", cwd=tmp_path)
     assert run.returncode == 0, run.stderr

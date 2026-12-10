@@ -77,8 +77,8 @@ class TestHGDPIntegration:
     @pytest.fixture
     def phylotree(self, evehap_data_dir: Path) -> Phylotree:
         """Load phylotree."""
-        tree_path = evehap_data_dir / "phylotree" / "tree.xml"
-        weights_path = evehap_data_dir / "phylotree" / "weights.txt"
+        tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
+        weights_path = evehap_data_dir / "phylotree" / "weights-rcrs.txt"
 
         if not tree_path.exists():
             pytest.skip("Phylotree not available")
@@ -237,8 +237,8 @@ class TestHGDPBenchmark:
     @pytest.fixture
     def phylotree(self, evehap_data_dir: Path) -> Phylotree:
         """Load phylotree."""
-        tree_path = evehap_data_dir / "phylotree" / "tree.xml"
-        weights_path = evehap_data_dir / "phylotree" / "weights.txt"
+        tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
+        weights_path = evehap_data_dir / "phylotree" / "weights-rcrs.txt"
 
         if not tree_path.exists():
             pytest.skip("Phylotree not available")

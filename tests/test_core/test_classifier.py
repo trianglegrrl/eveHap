@@ -186,7 +186,7 @@ class TestClassifier:
     @pytest.fixture
     def phylotree_path(self, evehap_data_dir: Path) -> Path:
         """Return path to phylotree."""
-        tree_path = evehap_data_dir / "phylotree" / "tree.xml"
+        tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
         if not tree_path.exists():
             pytest.skip("Phylotree not available")
         return tree_path
@@ -194,7 +194,7 @@ class TestClassifier:
     @pytest.fixture
     def loaded_phylotree(self, phylotree_path: Path) -> Phylotree:
         """Load the phylotree."""
-        weights_path = phylotree_path.parent / "weights.txt"
+        weights_path = phylotree_path.parent / "weights-rcrs.txt"
         return Phylotree.load(
             str(phylotree_path), str(weights_path) if weights_path.exists() else None
         )

@@ -16,7 +16,7 @@ from tests.external_data import EXTERNAL_DATA_DIR, HAPLOGREP3_CMD, ONEKG_VCF, re
 
 # Test configuration
 VCF_PATH = str(ONEKG_VCF)
-RSID_LOOKUP_PATH = Path(__file__).parent.parent.parent / "data" / "dbsnp" / "mtdna_rsids.tsv"
+RSID_LOOKUP_PATH = Path(__file__).parent.parent / "fixtures" / "dbsnp" / "mtdna_rsids.tsv"
 
 # Real 23andMe test files
 REAL_23ANDME_DIR = EXTERNAL_DATA_DIR / "23andme"

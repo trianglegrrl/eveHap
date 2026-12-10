@@ -9,6 +9,7 @@ sources.
 import fnmatch
 import hashlib
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -157,3 +158,15 @@ def test_version_lists_the_bundled_rsrs_with_its_path() -> None:
     output = CliRunner().invoke(main, ["version"]).output
     references = output.split("\n  References:\n", 1)[1].split("\n\n", 1)[0]
     assert f"✓ RSRS.fasta  ({DATA / 'reference' / 'RSRS.fasta'}, 16.7 KB)" in references
+
+
+def test_the_package_holds_the_only_copy_of_the_data() -> None:
+    """The root data/ directory duplicated evehap/data (TASKS.md E4): one copy now, in the
+    package; test-only files are under tests/fixtures."""
+    root = DATA.parents[1]
+    if not (root / ".git").exists():
+        pytest.skip("not a git checkout")
+    tracked = subprocess.run(
+        ["git", "ls-files", "data"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout
+    assert tracked == ""

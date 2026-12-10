@@ -80,8 +80,8 @@ def select_samples(items: list, count: int, seed: int = None) -> list:
 
 @pytest.fixture
 def evehap_data_dir() -> Path:
-    """Return the evehap data directory."""
-    return EVEHAP_ROOT / "data"
+    """Return the package's data directory, the one copy of the bundled data (TASKS.md E4)."""
+    return EVEHAP_ROOT / "evehap" / "data"
 
 
 @pytest.fixture

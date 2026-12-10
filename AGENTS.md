@@ -19,7 +19,7 @@ PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n 2 --dist loadfile 
 # Whole suite but integration and simulation, as CI's sharded job
 PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n auto --dist loadfile
 
-# Simulation (80,000 samples, about 50 minutes on 20 workers) and integration (needs data/)
+# Simulation (80,000 samples, about 50 minutes on 20 workers) and integration (needs ../data)
 PYTHONPATH=. python -m pytest tests -m simulation
 PYTHONPATH=. python -m pytest -o addopts="" tests/test_integration
 PYTHONPATH=. python -m pytest tests -m integration

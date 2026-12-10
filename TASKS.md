@@ -1239,9 +1239,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ done (e89f859); `Phylotree.get_haplogroup` now applies the same normalisation to its
   argument (e47183b). Output mutation lists use one notation (`73G`, `8281d`, `2232.1A`, no `!`). Left:
   the mitoLeaf JSON loader (A9).
-- [ ] **E4** One copy of the data, inside the package _(SR, AI; reviewer-verified)_  
+- [x] **E4** One copy of the data, inside the package _(SR, AI; reviewer-verified)_  
   `data/` (6.9 MB) duplicates `evehap/data/`; `tree.xml` equals `tree-rcrs.xml`; three copies of rCRS under
   different contig names; an orphan `RSRS.fasta.fai`. Remove root `data/`; move test-only files to `tests/`.
+  _Done (b-data, 2026-12-10):_ root `data/` removed (15 files). Byte-identical copies of
+  `evehap/data/` dropped: `tree-rcrs.xml`, `tree-rsrs.xml`, `weights-rcrs.txt`, `weights-rsrs.txt`,
+  `rCRS.fasta`, `rCRS.fasta.fai`, and `tree.xml`/`weights.txt` (= the rcrs files). Dropped as unread:
+  `rCRS_MT.fasta(.fai)`, `rCRS_chrM.fasta(.fai)`, the orphan `RSRS.fasta.fai`, and
+  `phylotree-fu-rcrs.yaml` (a non-upstream copy, replaced by E5's bundled `tree-rcrs.yaml`). Moved:
+  `dbsnp/mtdna_rsids.tsv` to `tests/fixtures/dbsnp/` (read by `test_integration/test_microarray.py`
+  and `scripts/generate_23andme_from_vcf.py`; `scripts/generate_rsid_lookup.py` writes the same
+  bytes, checked). Readers repointed: `tests/conftest.py` (`evehap_data_dir`), `test_classifier.py`,
+  `test_phylotree.py`, `test_hgdp.py` (these skipped when the file was missing, so they now read
+  `tree-rcrs.xml`/`weights-rcrs.txt` in the package and run), `test_damage_filter.py`,
+  `run_integration_tests.py`, the two scripts, `.gitignore`, `MANIFEST.in`, `AGENTS.md`.
+  `test_the_package_holds_the_only_copy_of_the_data` fails if git tracks anything under `data/`;
+  `tests/installed` checks every NOTICE file is installed with its sha256. Wheel and sdist built
+  from a2b55d3 and from this branch: listings differ only by E5's three files (root `data/` was
+  never packaged); the installed tests pass on the built wheel from outside the checkout (12 passed).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E5** Bundle Haplogrep's `rules.csv` and hotspot list _(PG)_  
   Needed by A13 and A20; both ship with the MIT upstream trees.

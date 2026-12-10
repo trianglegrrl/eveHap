@@ -57,6 +57,13 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- One copy of the data, in the package (TASKS.md E4). The repository's root `data/` (6.9 MB)
+  is gone: its trees, weights and `rCRS.fasta` were copies of `evehap/data/` (`tree.xml` and
+  `weights.txt` were the rcrs files under a second name), `rCRS_MT.fasta` and `rCRS_chrM.fasta`
+  were the rCRS under other contig names that nothing read, and `RSRS.fasta.fai` indexed a file
+  that was not there. The tests read `evehap/data/`, and the microarray test's rsID table moved to
+  `tests/fixtures/dbsnp/`. The wheel and sdist never held root `data/`; they are unchanged by
+  this. No call changes.
 - A short README, about 1,150 words where it was 13,560 (TASKS.md D7). It says what eveHap does,
   how to install it, shows two real runs on the test fixtures and one table of how far to trust
   the calls, and names yallHap and popmix as the suite's other tools. The reference moved to

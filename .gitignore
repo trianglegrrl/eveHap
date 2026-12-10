@@ -50,8 +50,6 @@ coverage.xml
 .ipynb_checkpoints/
 
 # Downloaded data (large files)
-data/phylotree/mitoleaf/
-data/reference/RSRS.fasta
 *.meta
 
 # Validation outputs
