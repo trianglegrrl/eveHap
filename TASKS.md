@@ -1362,9 +1362,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `fasta._add_insertions` now joins them in record order (309.1C + 309.1C is 309.1CC). FASTA only: VCF, HSD and BAM
   still replace.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
+- [x] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-scorefast, 2026-12-10):_ profiled at c8eab22 (cProfile, the 129 golden records on
+  rcrs): the path walks were already once per scorer (`_get_expected_positions`, 12,894 walks in
+  all); per sample the time was `AlleleObservation.major_allele` (36.5 million calls, each with
+  a sort), the weight lookup (36.4 million) and the insertion-key regex (31.4
+  million) in `_expected_weights`. Now the major allele is a `cached_property` (the alleles are a
+  read-only copy; `replace` makes a new observation), and the scorer builds each node's states
+  with insertion and weight once (`_scored_states`, sorted as before, G13/M5) and every node's
+  path length once (G15's tie key). The sums add the same floats in the same order. Caches live
+  on the observation or the scorer, so none outlives its tree or sample; each is published in
+  one assignment. With the tree loaded, s/sample base -> branch: rcrs 0.162 -> 0.062, rsrs
+  0.155 -> 0.044, rcrs17 0.131 -> 0.042. Against c8eab22, 9 fixture and 11 simulated inputs x
+  3 trees, 537 rows in TSV and JSON, 0 differ on every field but provenance
+  (`tests/test_scoring_cache.py` holds 10 of them).
+  _Done (b-scorefast, 2026-12-10):_ VM proof, c8eab22 against 7166c81: the truth simulation,
+  80,000 calls, 0 differ; the 1000 Genomes phase 3 FASTA under rcrs, rsrs and rcrs17, 7,602 rows,
+  0 differ on every field but provenance. The simulation took 51 min (was 63) on 20 workers. The
+  later commits (one cache dropped, the fixture cut to 10 rows) were checked on the 537 rows.
 - [x] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
   A 16,569-bp FASTA with N runs takes the alignment path (2-5 s each, F1) instead of the direct
   comparison. Treat `N` (and other ambiguity codes, B4) as missing before deciding to align.
