@@ -1608,6 +1608,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   it read every position as observed whatever the range. `min_base_quality`, `min_mapping_quality`,
   `filter_read_ends` and `read_end_length` stay as deliberate Python knobs, documented in
   `python-api.md` with every other adapter keyword; a test fails when one is missing (5c5ce78).
+  _Note (2026-12-10):_ `filter_read_ends` and `read_end_length` were later deleted under I2 (f4e4869):
+  the CLI never set them.
 - [x] **H6** Single-stranded library option for damage _(PG)_  
   _Progress (a-damage2):_ done (1827c87): `--library-type double-stranded|single-stranded` on `damage`
   and on `classify` (with `--damage-filter` only, else exit 2; BAM/CRAM only). Single-stranded: C>T

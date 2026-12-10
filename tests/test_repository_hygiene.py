@@ -12,7 +12,7 @@ from _pytest.config.findpaths import CONFIG_LOADERS_BY_NAME
 ROOT = Path(__file__).resolve().parent.parent
 #: Built in parts, so this file does not itself name a home directory
 HOME_PREFIXES = ("/" + "home/", "/" + "Users/")
-pytestmark = pytest.mark.skipif(not (ROOT / ".git").exists(), reason="needs a git checkout")
+needs_git = pytest.mark.skipif(not (ROOT / ".git").exists(), reason="needs a git checkout")
 
 
 def _tracked() -> list[str]:
@@ -22,10 +22,12 @@ def _tracked() -> list[str]:
     return out.splitlines()
 
 
+@needs_git
 def test_no_editor_workspace_file_is_tracked() -> None:
     assert [f for f in _tracked() if f.endswith(".code-workspace")] == []
 
 
+@needs_git
 def test_scripts_and_validation_name_no_home_directory() -> None:
     for name in _tracked():
         if name.startswith(("scripts/", "validation/")) and name.endswith((".py", ".yaml")):
