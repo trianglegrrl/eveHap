@@ -64,10 +64,9 @@ class KulczynskiScorer:
         self.phylotree = phylotree
         self.reference = reference
         self._cache: Dict[str, Set[Tuple[int, str]]] = {}
-        # The same states in a defined order, for float sums (TASKS.md G13)
-        self._ordered: Dict[str, Tuple[Tuple[int, str], ...]] = {}
-        # The same states with their insertions read and weights looked up, built once per
-        # node: they depend only on the tree and the weights, which the scorer keeps (F2)
+        # The same states sorted, for float sums (TASKS.md G13), with their insertions read
+        # and weights looked up, built once per node: they depend only on the tree and the
+        # weights, which the scorer keeps (F2)
         self._scored: Dict[str, Tuple[ScoredState, ...]] = {}
         # Each node's path length, for ordering ties (G15); built once, on first use
         self._path_lengths: Optional[Dict[str, int]] = None
@@ -123,24 +122,18 @@ class KulczynskiScorer:
             self._cache[cache_key] = {(m.position, m.state_key) for m in mutations}
         return self._cache[cache_key]
 
-    def _ordered_expected(self, node: PhyloNode) -> Tuple[Tuple[int, str], ...]:
-        """``_get_expected_positions(node)`` sorted. Every float sum over states goes in
-        this order: a set's order follows the per-process string hash seed, and a sum in
-        that order can differ in its last bit from run to run (TASKS.md G13)."""
-        name = node.haplogroup
-        if name not in self._ordered:
-            self._ordered[name] = tuple(sorted(self._get_expected_positions(node)))
-        return self._ordered[name]
-
     def _scored_states(self, node: PhyloNode) -> Tuple[ScoredState, ...]:
-        """``_ordered_expected(node)``, in that order, each with its insertion and weight.
-        Published in one assignment, so a thread sees the whole tuple or none."""
+        """``_get_expected_positions(node)`` sorted, each with its insertion and weight.
+        Every float sum over states goes in this order: a set's order follows the
+        per-process string hash seed, and a sum in that order can differ in its last bit
+        from run to run (TASKS.md G13). Published in one assignment, so a thread sees the
+        whole tuple or none."""
         name = node.haplogroup
         states = self._scored.get(name)
         if states is None:
             states = tuple(
                 (pos, key, split_insertion_key(key), self._get_mutation_weight(pos, key))
-                for pos, key in self._ordered_expected(node)
+                for pos, key in sorted(self._get_expected_positions(node))
             )
             self._scored[name] = states
         return states
@@ -155,7 +148,7 @@ class KulczynskiScorer:
         return self._informative_pair()[0]
 
     def _ordered_informative(self) -> Tuple[Tuple[int, str], ...]:
-        """``_informative_states()`` sorted, for sums (see ``_ordered_expected``)."""
+        """``_informative_states()`` sorted, for sums (see ``_scored_states``)."""
         return self._informative_pair()[1]
 
     def _informative_pair(
