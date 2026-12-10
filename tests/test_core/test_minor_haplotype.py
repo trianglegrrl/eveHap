@@ -11,6 +11,7 @@ from dataclasses import replace
 from evehap.core.hotspots import HAPLOGREP_HOTSPOTS, hotspot_positions
 from evehap.core.minor_haplotype import (
     MIN_MINOR_SITES,
+    MIN_MINOR_SUPPORT,
     MIXED_WITHOUT_FRACTIONS,
     NOT_MEASURED,
     NOT_SHOWN,
@@ -267,3 +268,27 @@ def test_a_tie_lists_no_minor_allele() -> None:
 
 def test_a_tie_lists_no_major_allele() -> None:
     assert MixedSite(MIXED, ("A", "G"), (0.5, 0.5), 20).to_dict()["major"] is None
+
+
+def test_exactly_the_fewest_sites_are_classified() -> None:
+    profile = AlleleProfile("s", READS_FORMAT)
+    sites = _four_minor_rcrs_bases()[:MIN_MINOR_SITES]
+    assert summarize(profile, "H1", sites, _tree("L2a1")).haplogroup == "L2a1"
+
+
+def test_exactly_the_fewest_supporting_bases_make_a_second_haplotype() -> None:
+    assert verdict(True, MIN_MINOR_SUPPORT, 0) == SECOND_HAPLOTYPE
+
+
+def test_one_supporting_base_fewer_does_not() -> None:
+    assert verdict(True, MIN_MINOR_SUPPORT - 1, 0) == NOT_SHOWN
+
+
+def test_exactly_the_share_makes_a_second_haplotype() -> None:
+    """3 of 4 is 75%."""
+    assert verdict(True, 3, 1) == SECOND_HAPLOTYPE
+
+
+def test_under_the_share_does_not() -> None:
+    """3 of 5 is 60%."""
+    assert verdict(True, 3, 2) == NOT_SHOWN
