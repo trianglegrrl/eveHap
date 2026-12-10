@@ -11,6 +11,7 @@ What the allowed fields hold is then checked on its own, so that "allowed" is no
 from __future__ import annotations
 
 import json
+import math
 import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -361,3 +362,14 @@ def test_low_depth_positions_are_counted_as_the_reads_were_written(rows, tree_ty
         "vcf_ad": [0] * COUNT,
         "bam": [_low_depth(s) for s in samples],
     }
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_the_bam_depth_is_the_mean_of_the_tiled_reads(rows, tree_type: str) -> None:
+    """Under BAM_DEPTH (20) only by the thin ends: the mean of ``_tiled`` over the observed
+    positions, "to two decimals, rounded down" (docs/outputs.md, ``depth``)."""
+    by_format, samples = rows(tree_type), _samples(tree_type)
+    got = [by_format["bam"][s.sample_id]["mean_depth"] for s in samples]
+    tiled = [_tiled(s) for s in samples]
+    assert got == [math.floor(100 * sum(t.values()) / len(t)) / 100 for t in tiled]
