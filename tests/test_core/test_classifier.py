@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from evehap.core.backoff import TIE_TOLERANCE
 from evehap.core.classifier import Classifier, KulczynskiScorer
 from evehap.core.phylotree import Mutation, PhyloNode, Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
@@ -147,9 +148,10 @@ class TestKulczynskiScorer:
         assert len(results) > 0
         assert isinstance(results, list)
         assert all(isinstance(r, tuple) and len(r) == 2 for r in results)
-        # Should be sorted by score descending
+        # Best first: no score is above the one before it by more than TIE_TOLERANCE, since
+        # scores tied within it are ordered by evidence, path length and name (TASKS.md G15)
         scores = [r[1] for r in results]
-        assert scores == sorted(scores, reverse=True)
+        assert all(b - a <= TIE_TOLERANCE for a, b in zip(scores, scores[1:], strict=False))
 
     @staticmethod
     def _profile(alleles: dict) -> AlleleProfile:

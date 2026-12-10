@@ -70,6 +70,16 @@ All notable changes to eveHap are written here. The format follows
 - `classify -o -` wrote a file named `-`; it is refused now, exit 2, as is `--json-output -`, each
   with how to reach standard output. `-o /dev/stdout` piped, or a file that can be
   written but not read, was refused as "not readable"; it is written now.
+- Nodes whose scores differ by less than 1e-9, the tolerance the back-off treats as a tie, are
+  ordered by evaluated evidence, path length, then name, not by a last-digit float difference.
+  That order chose the best-scoring node, `backed_off_from` and the order of `best_haplogroups`,
+  and it orders JSON `alternative_haplogroups`; each node keeps its own score (TASKS.md G15). No
+  call moved: the truth simulation (80,000 calls) and the 1000 Genomes phase 3 FASTA (2,534
+  samples, both trees: 5,068 rows) were compared with the base on every field but provenance.
+  The simulation has 0 rows that differ; in the FASTA, 15 rows differ, all in the order of
+  `alternative_haplogroups` among near-tied nodes (and so, in 5 of them, which of nodes tied at
+  the fourth place is listed). No call, score, quality, `backed_off_from` or `best_haplogroups`
+  changed.
 - JSON `alternative_haplogroups` scores no longer differ in the last digit with the order the
   input lists a sample's sites: an HSD line's polymorphisms in another order, or the same sample
   as FASTA, VCF and HSD, gave scores such as 0.9698981850376273 and ...274. The sample's weight
