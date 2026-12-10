@@ -115,7 +115,7 @@ def test_the_tail_profile_decays_to_a_one_percent_floor_inside_the_read():
 
 
 def test_a_deep_cell_counts_in_its_own_row_not_the_depth_or_kind_rows():
-    """So the 0.1x-5x rows and their kinds stay as the README gives them."""
+    """So the 0.1x-5x rows and their kinds stay as docs/accuracy.md gives them."""
     assert groups("d_dmgtaildf_20x_50") == ("ALL", "deep dmgtaildf", "BAM all")
     assert groups("d_clean_10x_50") == ("ALL", "deep clean", "BAM all")
     assert groups("d_mix15_20x_50") == ("ALL", "deep mix15", "BAM all")

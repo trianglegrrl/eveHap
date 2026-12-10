@@ -39,7 +39,8 @@ VERSION_HISTORY = (
     "SPEC.md",
     "AGENTS.md",
     "DEVIATIONS.md",
-    "docs/",
+    "docs/review/",
+    "docs/validation/",
     "validation/",
 )
 

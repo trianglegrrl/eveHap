@@ -102,7 +102,8 @@ Each outward step needs the owner's go-ahead.
 - `evehap/skill/commands/install-skill.md`
 - `evehap/skill/commands/version.md`
 - `evehap/skill/python-api.md`
-- `README.md` (the Bioconda line and the example output)
+- `README.md` (the Bioconda line)
+- `docs/outputs.md` (the example output)
 
 ## Layout
 

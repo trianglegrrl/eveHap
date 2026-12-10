@@ -84,7 +84,11 @@ def test_the_summary_says_which_column_is_missing(tmp_path: Path) -> None:
     assert "illegal field" not in run.stderr
 
 
-README_FILES = (ROOT / "README.md", ROOT / "pipelines" / "README.md")
+README_FILES = (
+    ROOT / "README.md",
+    *sorted((ROOT / "docs").glob("*.md")),
+    ROOT / "pipelines" / "README.md",
+)
 CONFIG = ROOT / "pipelines" / "snakemake" / "config.yaml"
 MITOLEAF_FIXTURE = Path(__file__).parent / "fixtures" / "mitoleaf" / "tree-fragment.json"
 BUNDLED_RCRS = ROOT / "evehap" / "data" / "reference" / "rCRS.fasta"

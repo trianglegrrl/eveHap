@@ -1,6 +1,7 @@
-"""The README's "Expected accuracy" figures are the committed results' (TASKS.md D6): the
-simulation tables are tests/truth/simulation/results/table.txt's, and each real-data row
-is its validation/results JSON file's summary."""
+"""The "Expected accuracy" figures (docs/accuracy.md, moved from the README in TASKS.md D7)
+are the committed results' (TASKS.md D6): the simulation tables are
+tests/truth/simulation/results/table.txt's, and each real-data row is its validation/results
+JSON file's summary. The README's short table gives figures from docs/accuracy.md."""
 
 from __future__ import annotations
 
@@ -12,9 +13,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parents[1]
-README = (ROOT / "README.md").read_text()
-SIMULATION = README[README.index("### Simulation\n") : README.index("### Real data\n")]
-REAL_DATA = README[README.index("### Real data\n") : README.index("\n## Thresholds")]
+ACCURACY = (ROOT / "docs" / "accuracy.md").read_text()
+SIMULATION = ACCURACY[ACCURACY.index("## Simulation\n") : ACCURACY.index("## Real data\n")]
+REAL_DATA = ACCURACY[ACCURACY.index("## Real data\n") :]
 TABLE = ROOT / "tests" / "truth" / "simulation" / "results" / "table.txt"
 RESULTS = ROOT / "validation" / "results"
 
@@ -313,3 +314,52 @@ def test_the_hgdp_readme_counts_heteroplasmy_as_the_results_file() -> None:
     mixed = sum("HETEROPLASMY" in row["warnings"] for row in samples)
     hgdp = " ".join((RESULTS / "hgdp" / "README.md").read_text().split())
     assert f"{mixed} of {len(samples)} rows warn `HETEROPLASMY`" in hgdp
+
+
+README = (ROOT / "README.md").read_text()
+#: The README's short table: each row's first cell, and the row of docs/accuracy.md it
+#: takes its figures from (a simulation row's name, or a real-data row's results file)
+README_ROWS = {
+    "Simulated BAM, 1x": "1x",
+    "Simulated BAM, 5x": "5x",
+    "Simulated, HVS-I only": "HVS-I only",
+    "1000 Genomes FASTA, 2,534 people": "1kg-phase3/fasta.rcrs.json",
+    "HGDP BAM, 828 people": "hgdp/bam.rcrs.vs-haplogrep3-vcf.json",
+    "AADR, 97 ancient people": "aadr/bam.rcrs.json",
+}
+
+
+def _readme_rows() -> dict[str, list[str]]:
+    """The README's "How much to trust it" table: first cell -> Same call, Ancestor of it,
+    Wrong or other lineage."""
+    start = README.index("## How much to trust it\n")
+    section = README[start : README.index("\n## ", start + 1)]
+    rows = {}
+    for line in section.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if line.startswith("| ") and cells[-1].endswith("%"):
+            rows[cells[0]] = cells[2:]
+    return rows
+
+
+def _accuracy_figures(source: str) -> tuple[list[str], int | None]:
+    """docs/accuracy.md's exact, ancestor and wrong-or-other-lineage shares for a row, and
+    its n for a real-data row."""
+    if source.endswith(".json"):
+        (row,) = [r for r in _real_data_rows() if r[-1].strip("`") == source]
+        cells = [CELL.match(row[i]) for i in (-6, -5, -3)]
+        return [f"{cell.group(2)}%" for cell in cells if cell], int(row[-7])
+    shown = dict(_simulation_rows())[source]
+    return [shown[0], shown[1], shown[2]], None
+
+
+def test_the_readme_table_has_the_rows_named_here() -> None:
+    assert list(_readme_rows()) == list(README_ROWS)
+
+
+@pytest.mark.parametrize("name", README_ROWS)
+def test_a_readme_row_gives_the_figures_of_docs_accuracy(name: str) -> None:
+    shares, n = _accuracy_figures(README_ROWS[name])
+    assert _readme_rows()[name] == shares
+    if n is not None:
+        assert f"{n:,} " in name

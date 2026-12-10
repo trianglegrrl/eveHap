@@ -254,8 +254,9 @@ def test_python_classifiers_cover_every_tested_version() -> None:
     assert re.search(r'^requires-python\s*=\s*">=3\.11"', table, re.M)
 
 
-def test_the_readme_example_output_states_no_version() -> None:
-    """The `evehap version` example said v0.1.2 after the release moved on."""
-    readme = _source_file("README.md").read_text(encoding="utf-8")
-    assert re.search(r"eveHap v\d", readme) is None
-    assert "eveHap v<version>" in readme
+def test_the_version_example_output_states_no_version() -> None:
+    """The `evehap version` example (docs/cli.md, the README's until TASKS.md D7) said
+    v0.1.2 after the release moved on."""
+    cli = _source_file("docs", "cli.md").read_text(encoding="utf-8")
+    assert re.search(r"eveHap v\d", cli) is None
+    assert "eveHap v<version>" in cli
