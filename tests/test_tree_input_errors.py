@@ -307,3 +307,11 @@ def test_a_tree_of_max_tree_nodes_loads_and_one_more_is_refused_before_parsing(
     monkeypatch.setattr(mitoleaf_json.json, "loads", unparsed)
     with pytest.raises(ValueError, match=f"more than {MAX_TREE_NODES:,} nodes"):
         load_tree_json(str(tree))
+
+
+def test_a_bundled_tree_named_another_way_is_still_bundled() -> None:
+    from evehap.cli import INCOMPLETE_INSTALLATION, TREE_TYPES, _tree_fix
+
+    bundled = Path(TREE_TYPES["rcrs"]["tree"])
+    other_spelling = str(bundled.parent / ".." / bundled.parent.name / bundled.name)
+    assert _tree_fix(other_spelling) == INCOMPLETE_INSTALLATION

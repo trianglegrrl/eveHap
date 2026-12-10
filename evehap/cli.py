@@ -763,7 +763,8 @@ def _load_phylotree(
 def _tree_fix(tree_path: str) -> str:
     """What to do about a tree file that cannot be read: reinstall for a bundled tree,
     fetch the mitoLeaf tree for a JSON one, else give a tree of a format eveHap reads."""
-    if any(Path(tree_path) == Path(t["tree"]) for t in TREE_TYPES.values()):
+    resolved = Path(tree_path).resolve()
+    if any(resolved == Path(t["tree"]).resolve() for t in TREE_TYPES.values()):
         return INCOMPLETE_INSTALLATION
     if tree_path.lower().endswith(".json"):
         return MITOLEAF_TREE_FIX
