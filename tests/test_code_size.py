@@ -18,8 +18,6 @@ LONG_FILES: dict[str, str] = {}
 
 # module:function: reason
 LONG_FUNCTIONS: dict[str, str] = {
-    "adapters/bam.py:extract_profile": "I4: to split",
-    "adapters/bam.py:_add_sites": "I4: to split",
     "adapters/bam_indel_regions.py:indel_regions": "I4: to split",
     "adapters/fasta.py:_extract_variants_naive": "I4: to split",
     "adapters/hsd.py:_read_polymorphisms": "I4: to split",
