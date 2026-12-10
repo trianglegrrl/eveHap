@@ -7,12 +7,15 @@ both, and each file must be byte for byte what a run of that format alone writes
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
+import click
 import pytest
 from click.testing import CliRunner, Result
 
+from evehap import cli
 from evehap.cli import main
 from evehap.core.classifier import Classifier
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED
@@ -275,3 +278,84 @@ def test_an_o_file_that_is_an_input_in_another_case_is_refused(folding_tmp: Path
     before = hsd.read_bytes()
     result = _invoke(str(hsd), "-o", str(folding_tmp / "IN.HSD"))
     assert (result.exit_code, hsd.read_bytes()) == (2, before)
+
+
+@pytest.mark.parametrize("option", ["-o", "--json-output"])
+def test_a_dash_is_refused_and_no_file_named_dash_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, option: str
+) -> None:
+    (hsd,) = _hsd(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    result = _invoke(str(hsd), option, "-")
+    assert (result.exit_code, (tmp_path / "-").exists()) == (2, False)
+
+
+@pytest.mark.parametrize("option", ["-o", "--json-output"])
+def test_a_dash_says_how_to_write_standard_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, option: str
+) -> None:
+    monkeypatch.chdir(tmp_path)  # a "-" written by mistake lands here
+    result = _invoke(*map(str, _hsd(tmp_path)), option, "-")
+    assert "leave -o out" in result.stderr
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+@pytest.mark.parametrize("option", ["-o", "--json-output"])
+def test_a_writable_file_that_cannot_be_read_is_written(tmp_path: Path, option: str) -> None:
+    out = tmp_path / "write-only"
+    out.write_text("")
+    out.chmod(0o200)
+    assert _invoke(*map(str, _hsd(tmp_path)), option, str(out)).exit_code == 0
+
+
+def test_the_json_file_is_written_before_stdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reader that stops early (| head) must not cost the JSON file."""
+    echo = click.echo
+
+    def closed_stdout(message: Any = None, *args: Any, err: bool = False, **kwargs: Any) -> None:
+        if not err:
+            raise BrokenPipeError
+        echo(message, *args, err=err, **kwargs)
+
+    monkeypatch.setattr(click, "echo", closed_stdout)
+    _invoke(*map(str, _hsd(tmp_path)), "--json-output", str(tmp_path / "b.json"))
+    assert [r["sample_id"] for r in json.loads((tmp_path / "b.json").read_text())] == ["h1", "h2"]
+
+
+def test_json_in_both_outputs_is_the_same_rows(tmp_path: Path) -> None:
+    args = ["--output-format", "json", "-o", str(tmp_path / "a.json")]
+    result = _invoke(*map(str, _hsd(tmp_path)), *args, "--json-output", str(tmp_path / "b.json"))
+    assert _written(tmp_path / "b.json", result) == _written(tmp_path / "a.json", result)
+
+
+def test_an_interrupt_before_the_tree_loads_writes_no_rows_to_both(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupted(*args: Any, **kwargs: Any) -> Any:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "_load_classifier", interrupted)
+    args = ["-o", str(tmp_path / "b.tsv"), "--json-output", str(tmp_path / "b.json")]
+    result = _invoke(*map(str, _hsd(tmp_path)), *args)
+    written = ((tmp_path / "b.tsv").read_text().count("\n"), (tmp_path / "b.json").read_text())
+    assert (result.exit_code, written) == (EXIT_INTERRUPTED, (1, "[]\n"))
+
+
+def test_an_na_row_is_what_two_runs_write(tmp_path: Path) -> None:
+    fasta = str(write_fasta(tmp_path / "n.fasta", [("blank", "N" * 16569)]))
+    tsv_alone = _written(tmp_path / "a.tsv", _invoke(fasta, "-o", str(tmp_path / "a.tsv")))
+    json_alone = _invoke(fasta, "--output-format", "json").stdout
+    both = _invoke(fasta, "-o", str(tmp_path / "b.tsv"), "--json-output", str(tmp_path / "b.json"))
+    written = (_written(tmp_path / "b.tsv", both), _written(tmp_path / "b.json", both))
+    assert written == (tsv_alone, json_alone)
+
+
+def test_the_na_row_is_an_na_call(tmp_path: Path) -> None:
+    fasta = str(write_fasta(tmp_path / "n.fasta", [("blank", "N" * 16569)]))
+    result = _invoke(
+        fasta, "-o", str(tmp_path / "b.tsv"), "--json-output", str(tmp_path / "b.json")
+    )
+    (row,) = json.loads(_written(tmp_path / "b.json", result))
+    assert row["haplogroup"] == "NA"

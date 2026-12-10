@@ -146,7 +146,8 @@ Options:
 `--json-output FILE` also writes the rows as JSON, from the same run: `-o results.tsv
 --json-output results.json` gives the two files that a TSV run and a JSON run give, byte for byte,
 classifying each sample once. The main output keeps its `--output-format` and may be stdout.
-`--json-output` may not name the `-o` file or an input (exit 2).
+Neither `-o` nor `--json-output` may name an input, nor the two one file (exit 2); `-` is refused
+too, as it would be a file named `-` (leave `-o` out for standard output).
 
 `--top-n` sets how many alternatives a JSON row lists (`alternative_haplogroups`): the
 best-scoring nodes other than the call, best first. TSV and text output list none, so `--top-n`

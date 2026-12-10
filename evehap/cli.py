@@ -281,7 +281,7 @@ def main(debug: bool) -> None:
 @click.option(
     "--output",
     "-o",
-    type=click.Path(dir_okay=False),
+    type=click.Path(dir_okay=False, readable=False),
     callback=check_output_path,
     help="Output file; its directory must exist  [default: standard output]",
 )
@@ -294,7 +294,7 @@ def main(debug: bool) -> None:
 )
 @click.option(
     "--json-output",
-    type=click.Path(dir_okay=False),
+    type=click.Path(dir_okay=False, readable=False),
     callback=check_output_path,
     help="Also write the rows as JSON to this file, from the same run, beside the "
     "--output-format output; its directory must exist",
@@ -816,12 +816,13 @@ def _write_results(run: Run, inputs: int, outputs: Outputs, quiet: bool) -> None
     one)."""
     results = run.results
     output_text = format_output(results, outputs.output_format)
+    # The JSON file first: a reader of stdout that stops early (| head) must not cost it
+    if outputs.json_output:
+        _write_file(outputs.json_output, format_output(results, "json"), quiet)
     if outputs.output:
         _write_file(outputs.output, output_text, quiet)
     else:  # one final newline, as write_output ends a file (text had two)
         click.echo(output_text.rstrip("\n"))
-    if outputs.json_output:
-        _write_file(outputs.json_output, format_output(results, "json"), quiet)
     if run.interrupted_at is not None:
         click.echo(
             f"Interrupted while reading {as_typed_line(run.interrupted_at)}: "

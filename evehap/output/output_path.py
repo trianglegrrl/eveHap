@@ -20,6 +20,8 @@ from evehap.output.result import as_typed_line
 PERMISSION_BITS = 0o7777
 #: What a new file gets before the umask, as ``open(path, "w")`` gives it
 NEW_FILE_MODE = 0o666
+#: What many tools read as standard output; here it would be a file named "-"
+STDOUT_DASH = "-"
 #: Ends the name of the temporary file written beside the target
 TEMPORARY_SUFFIX = ".tmp"
 
@@ -29,10 +31,17 @@ def check_output_path(
 ) -> Optional[str]:
     """Refuse an output path in a directory that does not exist or is not writable, or
     an existing file that is not writable (``click.Path(dir_okay=False)`` refuses one that
-    is a directory), all checked where the path leads after symlinks. Runs before the
-    command does any work."""
+    is a directory), all checked where the path leads after symlinks, and ``-``, which
+    would be a file of that name, not stdout. Runs before the command does any work.
+    Whether the file can be read is not asked (``click.Path(readable=False)``), so
+    ``/dev/stdout`` and a write-only file are written."""
     if value is None:
         return None
+    if value == STDOUT_DASH:
+        raise click.BadParameter(
+            "- would be written as a file named -; to write the rows to standard output, "
+            "leave -o out (with --output-format json for JSON)"
+        )
     path = _write_target(value)
     parent = path.parent
     if not parent.is_dir():
