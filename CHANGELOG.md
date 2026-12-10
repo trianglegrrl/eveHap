@@ -90,6 +90,15 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- Scoring is about three times faster (TASKS.md F2). An observation finds its major allele once,
+  not each time it is asked (36.5 million times for the 129 golden 1000 Genomes records), and the
+  scorer reads each node's insertions, weights and path length once per tree, not once per
+  sample. On the golden records, with the tree loaded, classifying takes 0.062 s a sample on
+  `rcrs` (was 0.162), 0.044 on `rsrs` (0.155) and 0.042 on `rcrs17` (0.131); the whole CLI run
+  of the golden FASTA takes 24 s on `rcrs` (was 37), reading the sequences now most of it. No
+  call or score changes: against 1.2-work (c8eab22), the 9 fixture inputs and 11 simulated ones
+  under `rcrs`, `rsrs` and `rcrs17`, 537 rows in TSV and in JSON, 0 differ on any field but
+  provenance, and JSON's alternative scores are equal to the last bit.
 - Errors say what to do (TASKS.md M7, after popmix). Each names the file, the line, record or
   sample where one applies, what was expected, and what to do: `leave --sample-id out`,
   `samtools index reads.bam`, `bcftools view FILE > /dev/null`, `leave --tree out to use the
