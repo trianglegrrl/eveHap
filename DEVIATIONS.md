@@ -52,7 +52,8 @@ calls equal C3's for all 2,534 records on both trees. The committed C3 files kee
 warnings: `BACKED_OFF` is on all 175 rcrs rows where eveHap is less specific, and on 137 of the
 165 rsrs ones. The other 28 are not back-offs: eveHap's best-scoring node is the call, and the
 scores differ for reasons such as D5 and D6.
-Golden set: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543) and 10 rsrs rows.
+Golden set: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543), 10 rsrs rows and
+12 rcrs17 rows (11 back-offs from Haplogrep 3's call, and HG00543).
 Two more rsrs rows back off but are put down to other entries: HG01323 backs off from Haplogrep
 3's call, which Haplogrep 3 itself drops on the same-letter tree (D5), and HG01515 backs off from
 another best-scoring node (D6).
@@ -199,8 +200,9 @@ as expected and not found. That lowers the score of every node below them.
 
 **Why.** No sample can show them as written, so they can only count against a node.
 
-**Effect.** Golden set: 1 rcrs row (NA19011). Haplogrep 3 calls `M7a+16324` because it counts
-`M7a1`'s `5899.XC` as not found (0.9283 against 0.9296). eveHap calls `M7a1`.
+**Effect.** Golden set: 1 rcrs row and 1 rcrs17 row (NA19011). Haplogrep 3 calls `M7a+16324`
+because it counts `M7a1`'s `5899.XC` as not found (on rcrs, 0.9283 against 0.9296). eveHap calls
+`M7a1`. Build 17's `M7a1` lists the same `5899.XC`.
 
 **Pinned by.**
 

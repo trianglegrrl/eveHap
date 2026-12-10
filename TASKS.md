@@ -202,6 +202,14 @@ Made by the owner on 2026-12-09, after 1.1.0 was tagged:
   `AD` or `AF` is counted in `mixed_sites`, warned `HETEROPLASMY` (the 2026-12-07 split), and not
   scored, as an ambiguity code in FASTA or HSD is.
 
+Made by the owner on 2026-12-10, after the review of b-data (E4-E7):
+
+- **PhyloTree Build 17 rCRS is bundled (E6):** `--tree-type rcrs17` ships in the package like
+  `rcrs` and `rsrs` and works offline with no `--tree`; `evehap download` does not fetch it, as
+  it no longer fetches RSRS. The Nextflow and Snakemake pipelines offer it too.
+- **The test BAMs stay (E7):** public INSDC data from ancient individuals, now documented, is
+  enough.
+
 Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and input handling B;
 (3) reference data E; (4) validation C; (5) honest reporting G; (6) structure I and performance F;
 (7) docs D, packaging L, workflows; (8) features H.
@@ -1275,24 +1283,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [x] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
   Build 17 names are what AADR and the literature use. FU 1.2 dates from 2021; Mitotree and mitoLeaf are
   newer.
-  _Done (b-data, 2026-12-10):_ `--tree-type rcrs17`, download-only. Source genepi/phylotree-rcrs-17 (MIT, the
-  LICENSE byte-identical to the bundled trees') at release 17.3, commit 4fc8e79; `src/tree.xml` (sha256
-  5490d375..., 1,949,319 bytes) and `src/weights.txt` (d0962699..., 130,364 bytes) are unchanged since 17.0.
-  Resources `phylotree17-rcrs-tree` and `phylotree17-rcrs-weights` in `DOWNLOAD_RESOURCES`; `classify` reads
-  the weights beside `--tree`; a tree of the download name that is not the pinned file warns. Bundling was not
-  decided: no decision covers a third tree's size (1.9 MB, 137 KB gzipped); RSRS was bundled for offline use
-  and mitoLeaf (MPL-2.0, 16 MB) is downloaded; download-only until the owner says (question below). Docs:
-  `docs/method.md` (table, source, "Which tree is current", names differ), `docs/cli.md`, the skill.
-  Proof: `evehap download` fetched both and `--check-updates` says pinned and the same upstream; the tree
-  loads (5,435 haplogroups, no warnings); rCRS is H2a2a1 (`test_integration/test_rcrs17_download.py`, needs
-  the network). The 129 golden records on rcrs17: all `ok`, 97 high, 32 medium; 114 have the same name as on
-  `rcrs` (e.g. NA11893 `V23` on rcrs, `V+@72` on rcrs17). Haplogrep 3's Build 17 calls are recorded nowhere in
-  the repository, and Haplogrep 3 was not run (no Java on the laptop): to do on the VM with
-  `phylotree-rcrs@17.3`. Existing types: the golden set on `rcrs` and `rsrs`, base a2b55d3 against this branch,
-  129 + 129 rows, 0 differ on every field but provenance; the golden test and fast tier pass. Not done:
-  the Nextflow and Snakemake pipelines still accept rcrs, rsrs and mitoleaf only.
-  _Owner question:_ bundle Build 17 rCRS in the package (as rcrs and rsrs) or keep it a download?
-  _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-data, 2026-12-10):_ `--tree-type rcrs17`, bundled by the owner's decision of 2026-12-10
+  (Decisions). Source genepi/phylotree-rcrs-17 (MIT, the LICENSE byte-identical to the other bundled
+  trees') at release 17.3, commit 4fc8e79: `phylotree/tree-rcrs17.xml` (sha256 5490d375..., 1,949,319
+  bytes), `weights-rcrs17.txt` (d0962699..., 130,364 bytes), both unchanged since 17.0, and
+  `tree-rcrs17.yaml`; NOTICE records each. Haplogrep 3.3.2's installed `phylotree-rcrs@17.3` has the
+  same tree and weights sha256 (checked by the lead on the VM). A first, download-only version
+  (37a7128) was replaced; no download resource is left for it, as for RSRS. The pipelines accept
+  `rcrs17` (`test_each_pipeline_accepts_every_tree_type_classify_does`). Docs: `docs/method.md`
+  (table, source, "Which tree is current", names differ between trees), `docs/cli.md`,
+  `docs/outputs.md`, `pipelines/README.md`, the skill. Proof on real data: the 129 golden 1000 Genomes
+  records against Haplogrep 3.3.2's `phylotree-rcrs@17.3` calls (`tests/fixtures/golden/haplogrep3.rcrs17.txt`,
+  run by the lead on the VM): 116 agree, 13 differ and each is explained in `explained.tsv` (11 back-offs
+  to an ancestor, D1; HG00543 and NA19011 as on `rcrs`, D1/D5 and D7); `test_golden_haplogrep3.py` now
+  checks rcrs17 too. Existing types: the golden set on `rcrs` and `rsrs`, base a2b55d3 against this
+  branch, 129 + 129 rows, 0 differ on every field but provenance.
 - [x] **E7** Test-fixture provenance _(SR)_  
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
@@ -1306,6 +1311,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   every MT read of the submitted BAM, not checked by download (whole genomes stay off the laptop).
   `tests/fixtures/README.md` records them and the other top-level fixtures with sha256;
   `tests/test_fixture_provenance.py` checks it. README's third-party section points at it.
+  _Decided (owner, 2026-12-10):_ the BAMs stay; public INSDC data from ancient individuals, now
+  documented, is enough.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at

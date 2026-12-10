@@ -13,6 +13,10 @@ that no person's genotypes are committed. It covers open, consented 1000 Genomes
   file's order.
 - `haplogrep3.rcrs.txt`, `haplogrep3.rsrs.txt`: Haplogrep 3's lines for them, copied unchanged
   from `validation/results/1kg-phase3/haplogrep3.fasta.{rcrs,rsrs}.txt`.
+- `haplogrep3.rcrs17.txt`: Haplogrep 3.3.2's calls for the same records on `phylotree-rcrs@17.3`,
+  the tree eveHap bundles as `rcrs17` (the same tree and weights sha256; TASKS.md E6). Run on the
+  VM on 2026-12-10 on the records prepared as `validation/results/1kg-phase3/run.sh` prepares
+  them (ungapped, upper case); its sha256 is in `MANIFEST.tsv`.
 - `selection.tsv`: why each record was chosen.
 - `explained.tsv`: every disagreement with Haplogrep 3, with the eveHap call and the entry of
   `DEVIATIONS.md` that explains it.
@@ -49,7 +53,8 @@ python scripts/build_golden_set.py chrMT_sequences_2534.20160505.fasta.gz
 
 Within each group, samples are taken in order of the sha256 of their id. The set is weighted
 towards disagreements. Its agreement rates (rcrs 110 of 129, rsrs 70 of 129) are therefore far
-below the C3 rates (93.0% and 91.7%).
+below the C3 rates (93.0% and 91.7%). The records were chosen before `rcrs17` was added (from
+the rcrs and rsrs calls only); on it, 116 of 129 agree.
 
 ## What the test requires
 
