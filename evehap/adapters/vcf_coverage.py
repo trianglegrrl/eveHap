@@ -48,11 +48,12 @@ def block_end(record: Any, block_seen: bool, end_declared: bool) -> Optional[int
 
     htslib folds a declared END (``end_declared``: the header declares INFO END) into
     the record's length, and hides one equal to POS, so the INFO text is read: always
-    for a record whose ALTs are ``<NON_REF>`` or ``<*>`` (rare outside a gVCF), and for
-    a record with no ALT (every reference site of an all-sites VCF) only once a block
-    has been seen or when END is not declared. An END that is not a position in POS..16569 makes the record no
-    block while no block has been seen (``block_seen``), so a plain VCF is read as before
-    whatever its INFO holds; in a gVCF it is refused.
+    for a record whose ALTs are ``<NON_REF>`` or ``<*>`` (written by gVCF callers, and
+    by ``bcftools mpileup`` before ``bcftools call``; rare in a plain called VCF), and
+    for a record with no ALT (every reference site of an all-sites VCF) only once a
+    block has been seen or when END is not declared. An END that is not a position in
+    POS..16569 makes the record no block while no block has been seen (``block_seen``),
+    so a plain VCF is read as before whatever its INFO holds; in a gVCF it is refused.
 
     Raises:
         InputError: If a block of a gVCF ends before its POS or past 16569

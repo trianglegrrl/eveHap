@@ -50,7 +50,8 @@ reached only from Python:
   `InputError` here. `callable_positions`, a frozenset of 1-based positions (as
   `evehap.adapters.vcf_coverage.read_callable_bed` returns), is used in place of the path,
   so one BED is read once for many files; giving both, an empty set, or a position that is
-  not an integer or is outside 1-16569 raises `InputError`. A gVCF's reference blocks are read without either.
+  not an integer or is outside 1-16569 raises `InputError`. A gVCF's reference blocks are
+  read without either.
 - `FASTAAdapter(reference_path, sequence_index=0, force_alignment=False, sample_id=None)`.
   Sequences are aligned to the first sequence of `reference_path`, as given: the command
   line passes the bundled rCRS. `sequence_index` is the sequence `extract_profile` reads.

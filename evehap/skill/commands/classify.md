@@ -184,4 +184,5 @@ evehap classify *.bam --output-format json -o results.json
 - A plain VCF's coverage is empty, an all-sites VCF's included (the text output says
   `not measured for VCF input`); positions without a record are read as the reference. A
   gVCF's reference blocks, or `--callable-bed`, measure it: positions outside them are
-  unobserved, not the reference. A sample with no called record in the BED is still `NA` (`NO_CALLED_RECORDS`).
+  unobserved, not the reference. A sample with no called record in the BED is still `NA`
+  (`NO_CALLED_RECORDS`).
