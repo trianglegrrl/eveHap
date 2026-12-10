@@ -50,8 +50,8 @@ All notable changes to eveHap are written here. The format follows
   as `--json-output` is: by its own name, a symlink, a hard link, or another spelling the file
   system reads as the same file (another case where case folds, another Unicode normal form on
   macOS). Two new output files the file system would make one are refused alike.
-- `classify -o -` wrote a file named `-`; it is refused now, exit 2, with how to write to standard
-  output (leave `-o` out), as is `--json-output -`. `-o /dev/stdout` piped, or a file that can be
+- `classify -o -` wrote a file named `-`; it is refused now, exit 2, as is `--json-output -`, each
+  with how to reach standard output. `-o /dev/stdout` piped, or a file that can be
   written but not read, was refused as "not readable"; it is written now.
 - JSON `alternative_haplogroups` scores no longer differ in the last digit with the order the
   input lists a sample's sites: an HSD line's polymorphisms in another order, or the same sample
