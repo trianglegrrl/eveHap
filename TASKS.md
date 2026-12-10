@@ -2035,7 +2035,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `version`, every `--help`, `damage`, the 85 error triggers), 0 differ byte for byte.
   Scoring time per sample of the golden FASTA's 129 (as F2: the best of 3 passes, base and branch
   interleaved 4 times), base -> branch: rcrs 0.0478 -> 0.0470 s, rsrs 0.0407 -> 0.0403 s,
-  rcrs17 0.0403 -> 0.0397 s, within the runs' noise. Not ticked: the 80,000-sample comparison is the owner's.
+  rcrs17 0.0403 -> 0.0397 s, within the runs' noise.
+  _Review fixes (b-size, 2026-12-10):_ `PhyloNode` and `HaplogroupResult` keep `__hash__ = None`,
+  unhashable as they were before they were frozen (tested); `evehap.adapters.vcf` re-exports
+  `AltKey` and `PLAIN_BASES` again; the skill's Python API page calls both classes frozen, and the
+  CHANGELOG names `defining_mutations` as filled in place and warns that patching a moved
+  constant at its old path no longer reaches its readers; an empty `TYPE_CHECKING` block, a
+  split literal and a docstring's parameter name are fixed. Against 946f88b again: 592 rows and
+  2,871 alternatives, 0 differ; 111 other outputs, 0 differ. Not ticked: the 80,000-sample comparison is the owner's.
 - [x] **I5** Name or cite every constant _(AI, PR)_  
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
