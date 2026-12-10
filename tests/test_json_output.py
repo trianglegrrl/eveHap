@@ -16,7 +16,7 @@ import click
 import pytest
 from click.testing import CliRunner, Result
 
-from evehap import cli
+from evehap import cli, run
 from evehap.cli import main
 from evehap.core.classifier import Classifier
 from evehap.exit_codes import EXIT_INPUT_FAILED, EXIT_INTERRUPTED
@@ -374,7 +374,7 @@ def test_an_interrupt_before_the_tree_loads_writes_no_rows_to_both(
     def interrupted(*args: Any, **kwargs: Any) -> Any:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(cli, "_load_classifier", interrupted)
+    monkeypatch.setattr(run, "_load_classifier", interrupted)
     args = ["-o", str(tmp_path / "b.tsv"), "--json-output", str(tmp_path / "b.json")]
     result = _invoke(*map(str, _hsd(tmp_path)), *args)
     written = ((tmp_path / "b.tsv").read_text().count("\n"), (tmp_path / "b.json").read_text())

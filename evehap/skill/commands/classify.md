@@ -68,11 +68,12 @@ sites' minor alleles, read as one haplotype in place of the major ones, are clas
 3 or more have a base as the minor allele. `minor_verdict` is `second_haplotype` when that
 call is neither the sample's call nor an ancestor of it and carries at least 3, and at least
 75%, of the minor alleles (a second person's DNA, or heteroplasmy that follows a lineage);
-`not_shown` otherwise; `too_few_sites` under 3; `not_measured` for FASTA, HSD, arrays and a VCF
-without allele fractions; `error` if the summary itself failed (a bug, said on stderr). It never
-changes the call. With `--damage-filter`, the damage-type minority bases (see docs/method.md,
-Minority bases) are dropped as damage: `damage_removed_mixed_sites` counts the sites that lost
-their mixed status that way, so a contaminant can go unseen.
+`not_shown` otherwise; `too_few_sites` under 3; `not_measured` for FASTA, HSD, arrays and a
+VCF sample without allele fractions (`AD`, or a known caller's `AF`), with mixed sites or
+none; `error` if the summary itself failed (a bug, said on stderr). It never changes the
+call. With `--damage-filter`, the damage-type minority bases (see docs/method.md, Minority
+bases) are dropped as damage: `damage_removed_mixed_sites` counts the sites that lost their
+mixed status that way, so a contaminant can go unseen.
 
 JSON has the same fields (`coverage_fraction` for `coverage`, `mean_depth` for `depth`,
 `confidence` as a second name for `score`, provenance as an object under `provenance`),

@@ -23,15 +23,16 @@ from typing import Any, Dict, Iterator, List, Optional
 
 import pysam
 
-from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
-from evehap.adapters.contigs import elongation, mtdna_candidates, refuse_rsrs
+from evehap.adapters.contigs import (
+    MTDNA_CONTIGS,  # noqa: F401 - re-exported for bam
+    elongation,
+    mtdna_candidates,
+    refuse_rsrs,
+)
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
-
-# mtDNA contig names to try (one list for every reader, TASKS.md B9)
-MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
 #: Lowest base quality a base is counted at: by the BAM adapter (its default), the damage
 #: estimate and the library fit alike (TASKS.md A27)

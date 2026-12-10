@@ -10,9 +10,10 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from evehap.cli import MITOLEAF_TREE_FIX, TREE_FIX, TREE_NOT_FOUND_FIX, main
+from evehap.cli import main
 from evehap.core import mitoleaf_json
 from evehap.core.mitoleaf_json import MAX_TREE_DEPTH, MAX_TREE_NODES, load_tree_json
+from evehap.run import MITOLEAF_TREE_FIX, TREE_FIX, TREE_NOT_FOUND_FIX
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
 
@@ -310,7 +311,7 @@ def test_a_tree_of_max_tree_nodes_loads_and_one_more_is_refused_before_parsing(
 
 
 def test_a_bundled_tree_named_another_way_is_still_bundled() -> None:
-    from evehap.cli import INCOMPLETE_INSTALLATION, TREE_TYPES, _tree_fix
+    from evehap.run import INCOMPLETE_INSTALLATION, TREE_TYPES, _tree_fix
 
     bundled = Path(TREE_TYPES["rcrs"]["tree"])
     other_spelling = str(bundled.parent / ".." / bundled.parent.name / bundled.name)

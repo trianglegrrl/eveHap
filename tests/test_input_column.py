@@ -69,7 +69,9 @@ def test_a_whole_file_failure_names_its_path_once(in_tmp: Path) -> None:
     (row,) = json.loads(_run("junk.vcf").stdout)
     assert row["sample_id"] is None
     assert row["input"] == "junk.vcf"
-    assert row["error"].count("junk.vcf") == 1
+    # The fix after "; " may name the file in a command to run (M7); the diagnosis names it once
+    diagnosis = row["error"].split("; ", 1)[0]
+    assert diagnosis.count("junk.vcf") == 1
 
 
 def test_a_tab_in_the_input_path_stays_in_one_field(tmp_path: Path) -> None:

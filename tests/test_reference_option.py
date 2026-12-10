@@ -24,7 +24,7 @@ import pysam
 import pytest
 from click.testing import CliRunner, Result
 
-from evehap import cli
+from evehap import run
 from evehap.cli import main
 from tests.reference_fastas import NOT_RCRS, RCRS_HOLDERS, altered, chromosome, write_fasta
 from tests.truth.bam_writer import write_damaged_bam
@@ -42,7 +42,7 @@ READ_STEP = 20
 def one_classifier() -> Iterator[None]:
     """Each run gets the classifier the first run made with the same arguments."""
     made: dict[tuple, object] = {}
-    real = cli.Classifier
+    real = run.Classifier
 
     def cached(phylotree, **kwargs):
         key = tuple(
@@ -53,7 +53,7 @@ def one_classifier() -> Iterator[None]:
         return made[key]
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(cli, "Classifier", cached)
+        patch.setattr(run, "Classifier", cached)
         yield
 
 
@@ -283,11 +283,11 @@ def test_a_bgzipped_reference_is_not_taken_for_plain_gzip(tmp_path: Path) -> Non
     plain = write_fasta(tmp_path / "rcrs.fa", ("chrM", rcrs_sequence()))
     bgzipped = tmp_path / "rcrs.fa.gz"
     pysam.tabix_compress(str(plain), str(bgzipped))
-    assert not cli._is_plain_gzip(str(bgzipped))
+    assert not run._is_plain_gzip(str(bgzipped))
 
 
 def test_a_plain_gzip_reference_is_taken_for_one(gzipped: Path) -> None:
-    assert cli._is_plain_gzip(str(gzipped))
+    assert run._is_plain_gzip(str(gzipped))
 
 
 @pytest.fixture

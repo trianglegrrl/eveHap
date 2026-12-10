@@ -7,6 +7,23 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- `evehap.classify(path, tree_type=..., ...)`, one public entry point for Python (TASKS.md I1).
+  It returns the rows `evehap classify PATH -q` writes for one input file, `tree` and
+  `provenance` included; its keywords are the command's options with their defaults. The
+  command and the function share the steps that check the options, load the tree and read the
+  input, so their rows cannot differ: `tests/test_api.py` compares their TSV and JSON text on a
+  BAM, an HSD and an array export. It raises `FileNotFoundError` or `PermissionError` for a
+  path the command refuses, `ValueError` where the command exits 2 (the new
+  `evehap.errors.OptionError`, also for a keyword of the wrong type or range, such as
+  `min_depth=1.5` or `top_n="3"`) and the new `evehap.errors.ReferenceDataError` where it exits
+  3. It leaves `sys.stderr` alone, so calls from several threads at once are safe; the steps
+  it shares with the command are in `evehap/run.py`, which neither exits nor uses click, and
+  both take their choices and ranges from one table there. `docs/python-api.md` and the skill's
+  `python-api.md` lead with it. Calls do not change: on every fixture input (4 BAMs, the CRAM,
+  the HSD, 2 arrays, the golden FASTA) under rcrs, rsrs and rcrs17, TSV and JSON, with and
+  without `--damage-filter` on the BAMs and the CRAM, 870 rows, 0 differ (provenance too); the
+  85 error triggers give the same exit codes and messages.
+
 - `--tree-type rcrs17`: PhyloTree Build 17 rooted at rCRS, the tree whose names AADR and most of
   the literature use (TASKS.md E6). It is Haplogrep 3's `phylotree-rcrs` (genepi/phylotree-rcrs-17
   at release 17.3, MIT, 5,435 haplogroups), bundled with its weights like `rcrs` and `rsrs`, so it
@@ -33,7 +50,9 @@ All notable changes to eveHap are written here. The format follows
   major and minor allele, their shares and the depth. Where three or more minor alleles are measured
   (BAM/CRAM, VCF with `AD` or a known caller's `AF`), they are read as one haplotype and classified:
   `minor_haplogroup`, `minor_support` and `minor_conflict` (the minor alleles it carries and does
-  not), and `minor_verdict` (`second_haplotype`, `not_shown`, `too_few_sites` or `not_measured`).
+  not), and `minor_verdict` (`second_haplotype`, `not_shown`, `too_few_sites` or `not_measured`;
+  `not_measured` for FASTA, HSD, arrays and a VCF sample without `AD` or a known caller's `AF`,
+  with mixed sites or none).
   With `--damage-filter`, `damage_removed_mixed_sites` counts the sites the filter stopped being
   mixed. The five fields are new TSV columns after every existing one; the text format adds a
   `Second haplotype:` line. In the truth simulation `second_haplotype` (a minor haplogroup that is
@@ -89,6 +108,22 @@ All notable changes to eveHap are written here. The format follows
   people, both trees) and the truth simulation's VCF cells give the same rows as before.
 
 ### Changed
+
+- One resolver for the bundled data (TASKS.md I1): `evehap/resources.py` names every bundled
+  file, where seven modules found the package directory for themselves, and
+  `evehap.core.roots.rcrs_sequence` is the one reader of the bundled rCRS, where the BAM and
+  FASTA readers had their own. From Python, `FASTAAdapter(reference_path)` now aligns samples to
+  the bundled rCRS, as the BAM and VCF readers already read every input against it;
+  `reference_path` must still exist and must hold the rCRS, plain or compressed, read as a
+  sample FASTA is, with no index written beside it (`InputError` naming the file and the fix
+  otherwise, also when it cannot be read), and the command line always passed the bundled rCRS. The
+  provenance names a `--reference` that is a link to the bundled rCRS `rcrs`, as it names the
+  bundled file. The
+  bundled paths are resolved, so `evehap version` names the package directory through any link.
+  When a run has two refused options, the one reported first can differ: the checks `evehap
+  classify` shares with `evehap.classify` (`--damage-filter` and the read options,
+  `--sample-id`, `--callable-bed`, `--tree-type` with `--tree`, `--root`) now all come before
+  its own (`--output` or `--json-output` naming an input, `--top-n` without JSON output).
 
 - Errors say what to do (TASKS.md M7, after popmix). Each names the file, the line, record or
   sample where one applies, what was expected, and what to do: `leave --sample-id out`,

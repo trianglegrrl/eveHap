@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from evehap import __version__, cli
+from evehap import __version__, cli, run
 from evehap.adapters.bam import DEFAULT_MIN_DEPTH, BAMAdapter
 from evehap.cli import main
 from evehap.exit_codes import EXIT_INTERRUPTED, EXIT_REFERENCE_DATA
@@ -176,14 +176,14 @@ def test_the_weights_hashed_are_the_weights_loaded(
     """One lookup serves the classifier and the provenance: without a weights file,
     neither has one."""
     loaded: list = []
-    real = cli.Classifier
+    real = run.Classifier
 
     def recording(*args, **kwargs):
         loaded.append(kwargs.get("weights_path"))
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(cli, "_weights_path", lambda tree_type: None)
-    monkeypatch.setattr(cli, "Classifier", recording)
+    monkeypatch.setattr(run, "_weights_path", lambda tree_type: None)
+    monkeypatch.setattr(run, "Classifier", recording)
     hsd = write_hsd(tmp_path / "a.hsd", [("s1", haplotype("rcrs", "H1"))])
     (row,) = _json_rows(str(hsd))
     assert loaded == [None]
@@ -219,3 +219,10 @@ def test_a_json_tree_without_tree_type_records_mitoleaf(tmp_path: Path) -> None:
     tree = Path(__file__).parent / "fixtures" / "mitoleaf" / "tree-fragment.json"
     (row,) = _json_rows(str(hsd), "--tree", str(tree))
     assert "tree_type=mitoleaf" in row["provenance"]["options"].split(";")
+
+
+def test_the_bundled_reference_through_a_link_is_named_rcrs(tmp_path: Path) -> None:
+    """A path that resolves to the bundled reference is the bundled reference."""
+    link = tmp_path / "rCRS.fasta"
+    link.symlink_to(run.BUNDLED_REFERENCE)
+    assert provenance.reference_name(str(link), run.BUNDLED_REFERENCE) == "rcrs"

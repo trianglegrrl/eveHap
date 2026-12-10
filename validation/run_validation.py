@@ -34,8 +34,9 @@ from typing import Any
 
 from evehap import __version__
 from evehap.adapters.bam import _sample_id as file_sample_id
-from evehap.cli import ROOT_CHOICES, TREE_TYPES
+from evehap.cli import ROOT_CHOICES
 from evehap.core.phylotree import Phylotree
+from evehap.resources import TREE_TYPES
 from validation.scoring import Outcome, score_call, scoring_root, summarise
 
 #: ``evehap classify`` options the harness sets itself

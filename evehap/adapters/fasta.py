@@ -51,6 +51,8 @@ from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 from evehap.output.result import AMBIGUOUS_BASE
+from evehap.reference_fasta import EXPECTED, is_rcrs
+from evehap.resources import RCRS_FASTA
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -119,6 +121,10 @@ MARGIN_SEED = 8
 FRAGMENT_ENDS_ONLY = "FRAGMENT_ENDS_ONLY"
 
 
+#: What to do about a reference_path that cannot be used
+REFERENCE_FIX = "give a FASTA holding the rCRS, such as the bundled evehap.resources.RCRS_FASTA"
+
+
 class FASTAAdapter(InputAdapter):
     """Adapter for FASTA consensus sequences.
 
@@ -145,7 +151,9 @@ class FASTAAdapter(InputAdapter):
         """Initialize FASTA adapter.
 
         Args:
-            reference_path: Path to rCRS reference FASTA
+            reference_path: A FASTA that must hold the rCRS (``reference_fasta.rcrs_name``;
+                InputError on reading if it does not); samples are aligned to the bundled
+                rCRS, as every input is read against it (TASKS.md I1)
             sequence_index: Which sequence ``extract_profile`` reads from a multi-FASTA
                 (default: 0)
             force_alignment: If True, always use alignment even for exact-length sequences
@@ -155,8 +163,8 @@ class FASTAAdapter(InputAdapter):
         self.sequence_index = sequence_index
         self.force_alignment = force_alignment
         self.sample_id = sample_id
-        self._ref_sequence: Optional[str] = None
         self._aligners: Dict[str, Any] = {}
+        self._reference_checked = False
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a FASTA."""
@@ -195,10 +203,9 @@ class FASTAAdapter(InputAdapter):
         return self._aligners[ends]
 
     def _get_reference(self) -> str:
-        """Get reference sequence, loading if needed."""
-        if self._ref_sequence is None:
-            self._ref_sequence = self._load_reference()
-        return self._ref_sequence
+        """The sequence samples are aligned to: the bundled rCRS, whatever
+        ``reference_path`` names, as for every other input (TASKS.md I1)."""
+        return rcrs_sequence()
 
     def _count_naive_differences(self, ref: str, sample: str) -> int:
         """Count differences using naive position-by-position comparison.
@@ -458,6 +465,24 @@ class FASTAAdapter(InputAdapter):
             raise FileNotFoundError(f"FASTA file not found: {file_path}")
         if not Path(self.reference_path).exists():
             raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
+        if not self._reference_checked and Path(self.reference_path).resolve() != RCRS_FASTA:
+            self._check_reference()
+            self._reference_checked = True
+
+    def _check_reference(self) -> None:
+        """Refuse a reference that holds no rCRS (``reference_fasta.is_rcrs``), reading it as
+        a sample FASTA is read: plain or compressed, with no index, writing nothing.
+
+        Raises:
+            InputError: If it holds no rCRS or cannot be read, naming it and the fix
+        """
+        path = self.reference_path
+        try:
+            found = any(r.error is None and is_rcrs(r.sequence) for r in _records(path))
+        except (OSError, InputError) as e:
+            raise InputError(f"reference {path}: {e}; {REFERENCE_FIX}") from e
+        if not found:
+            raise InputError(f"reference {path}: holds no {EXPECTED}; {REFERENCE_FIX}")
 
     def _profile(self, sample_id: str, sample_sequence: str) -> AlleleProfile:
         """The profile of one sample sequence, aligned to the reference if needed.
@@ -520,19 +545,6 @@ class FASTAAdapter(InputAdapter):
             "fragments. Each record is classified as its own sample: join the fragments "
             "of one sample into one record to classify them together"
         ]
-
-    def _load_reference(self) -> str:
-        """Load reference sequence from FASTA.
-
-        Returns:
-            Reference sequence string
-        """
-        sequences = self._parse_fasta(self.reference_path)
-        if not sequences:
-            raise InputError(f"No sequences found in reference: {self.reference_path}")
-
-        # Return first sequence
-        return list(sequences.values())[0]
 
     def _load_sample_sequence(self, file_path: str) -> tuple:
         """Load sample sequence from FASTA.
