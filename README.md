@@ -873,7 +873,9 @@ How it is decided (`evehap/core/minor_haplotype.py`):
    major one. Elsewhere a site stands for the minor haplotype only where a second allele could
    have shown and none did: in reads, at 10 or more reads with no read of another base. A site
    with stray reads, or a shallower one, is left unobserved.
-3. With 3 or more mixed sites whose minor allele is a base, the minor haplotype is classified
+3. With 3 or more mixed sites whose minor allele is a base, outside the hotspot sites eveHap
+   leaves out of scoring (16182, 16183, 16519, 523, 524 and 3107: still listed, never used),
+   the minor haplotype is classified
    with the same tree and rules (`minor_haplogroup`). `minor_support` counts the minor alleles
    that haplogroup carries (its state at the position, or rCRS's where it has none),
    `minor_conflict` those it does not.

@@ -6,6 +6,9 @@ major G (0.7) and minor A (0.3); the minor haplotype carries A there.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+from evehap.core.hotspots import HAPLOGREP_HOTSPOTS, hotspot_positions
 from evehap.core.minor_haplotype import (
     MIN_MINOR_SITES,
     MIXED_WITHOUT_FRACTIONS,
@@ -217,3 +220,18 @@ def test_mixed_sites_none_of_them_measured_are_not_measured() -> None:
     profile = AlleleProfile("s", "VCF")
     summary = summarize(profile, "H1", sites, _tree(classify=_never))
     assert summary.verdict == NOT_MEASURED
+
+
+def test_minor_bases_at_hotspot_positions_are_not_used() -> None:
+    """Three minor bases at Haplogrep's hotspot sites (16182, 16183, 16519) and one
+    elsewhere: one usable site, too few."""
+    sites = tuple(MixedSite(pos, ("T", "C"), (0.8, 0.2), 20) for pos in (16182, 16183, 16519)) + (
+        MixedSite(1000, ("C", "T"), (0.8, 0.2), 20),
+    )
+    profile = AlleleProfile("s", READS_FORMAT)
+    tree = replace(_tree(classify=_never), hotspots=hotspot_positions(HAPLOGREP_HOTSPOTS))
+    assert summarize(profile, "H1", sites, tree).verdict == TOO_FEW_SITES
+
+
+def test_hotspot_positions_are_the_hotspot_sites_not_insertions() -> None:
+    assert hotspot_positions(["16519C", "523d", "315.1C"]) == frozenset({16519, 523})

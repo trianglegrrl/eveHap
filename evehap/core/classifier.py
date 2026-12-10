@@ -22,7 +22,7 @@ from evehap.core.backoff import (
     too_distant_from,
 )
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
-from evehap.core.hotspots import exclude_hotspots
+from evehap.core.hotspots import exclude_hotspots, hotspot_positions
 from evehap.core.minor_haplotype import (
     DAMAGE_REMOVED_MIXED_SITES,
     SUMMARY_FAILED,
@@ -156,6 +156,7 @@ class Classifier:
             expected_of=self._expected_of,
             on_one_path=self._on_one_path,
             no_call=NO_CALL,
+            hotspots=hotspot_positions(self.phylotree.hotspot_polys),
         )
         minor = summarize(profile, result.haplogroup, sites, tree)
         return replace(

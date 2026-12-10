@@ -226,12 +226,15 @@ class MinorTree:
         expected_of: A haplogroup's expected states; None for one the tree does not hold
         on_one_path: Whether two haplogroups are one, or one is an ancestor of the other
         no_call: The name of no call
+        hotspots: Positions of the tree's hotspot polys (``hotspots.hotspot_positions``):
+            a minor base there is listed but not used, as recurrent as the poly itself
     """
 
     classify: Callable[[AlleleProfile], str]
     expected_of: Callable[[str], Optional[FrozenSet[Tuple[int, str]]]]
     on_one_path: Callable[[str, str], bool]
     no_call: str
+    hotspots: FrozenSet[int] = frozenset()
 
 
 def summarize(
@@ -243,7 +246,9 @@ def summarize(
     # Mixed sites none of which was measured (a VCF of bare 0/1 genotypes) say nothing
     if sites and all(site.fractions is None for site in sites):
         return MinorSummary(None, None, None, NOT_MEASURED)
-    usable = [site for site in sites if site.minor_base is not None]
+    usable = [
+        site for site in sites if site.minor_base is not None and site.position not in tree.hotspots
+    ]
     if len(usable) < MIN_MINOR_SITES:
         return MinorSummary(None, None, None, TOO_FEW_SITES)
     minor = tree.classify(minor_profile(profile, usable))
