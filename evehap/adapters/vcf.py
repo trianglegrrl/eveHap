@@ -43,6 +43,7 @@ from evehap.adapters.vcf_calls import (
     interpret_sample,
     numeric_depth,
     record_passes,
+    site_depth,
 )
 from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py imports it here)
     GZIP_MAGIC,
@@ -455,7 +456,10 @@ class VCFAdapter(InputAdapter):
         ref = _ref(record)
         alleles = (ref,) + tuple(record.alts or ())
         if call.kind in (HETEROPLASMIC, MIXED_GENOTYPE):
-            site = heteroplasmic_observation(record.pos, alleles, call.fractions, self.format_name)
+            depth = site_depth(sample, len(alleles))
+            site = heteroplasmic_observation(
+                record.pos, alleles, call.fractions, self.format_name, depth
+            )
             profile.add_heteroplasmic_site(site, _ref_span(record))
             if call.kind == MIXED_GENOTYPE:
                 bare = profile.metadata.get(MIXED_WITHOUT_FRACTIONS, frozenset())

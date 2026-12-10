@@ -1121,7 +1121,7 @@ is empty in TSV is `null`. So is every field of a failed row except `input`, `sa
 | `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
 | `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |
 | `backed_off_to` | When the back-off reached the root and the row is `NA` (`NO_SUPPORTED_NODE` or `ROOT_TOO_DISTANT`): the root. Else `null`. |
-| `mixed_site_list` | The sites `mixed_sites` counts, by position. Each is an object: `position`, `alleles` (commonest first where measured), `major` and `minor` (the commonest two), `fractions` (each allele's share, in the order of `alleles`, to four decimals) and `depth` (reads; `null` without read depth). `major`, `minor` and `fractions` are `null` where the input only says which alleles are present: FASTA, HSD, arrays, and a VCF genotype without `AD` or a known caller's `AF`. `null` on a failed row. |
+| `mixed_site_list` | The sites `mixed_sites` counts, by position. Each is an object: `position`, `alleles` (commonest first where measured), `major` and `minor` (the commonest two), `fractions` (each allele's share, in the order of `alleles`, to four decimals) and `depth` (reads; for a VCF, the allele depths `AD` summed, or `DP`; `null` without either). `major`, `minor` and `fractions` are `null` where the input only says which alleles are present: FASTA, HSD, arrays, and a VCF genotype without `AD` or a known caller's `AF`. `null` on a failed row. |
 | `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`. |
 
 ### Text

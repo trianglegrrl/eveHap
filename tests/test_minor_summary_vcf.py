@@ -61,3 +61,10 @@ def test_a_padded_snv_lists_its_bases_at_the_position(tmp_path: Path) -> None:
 
 def test_a_vcf_with_only_bare_genotypes_is_not_measured(tmp_path: Path) -> None:
     assert _row(tmp_path, BARE)["minor_verdict"] == "not_measured"
+
+
+def test_a_measured_vcf_site_has_its_allele_depths_summed_as_its_depth(tmp_path: Path) -> None:
+    (site,) = _row(tmp_path, "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT:AD\t0/1:60,40\n")[
+        "mixed_site_list"
+    ]
+    assert site["depth"] == 100

@@ -223,6 +223,15 @@ def inserted_bases(pos: int, ref: str, allele: str) -> Optional[Tuple[int, str]]
     return right_align_insertion(*trimmed, reference)
 
 
+def site_depth(sample: Any, n_alleles: int) -> Optional[float]:
+    """A mixed site's depth for the report (TASKS.md H3): its allele depths summed when
+    ``AD`` gives one whole number per allele, else ``DP`` (``numeric_depth``)."""
+    depths = _complete(sample.get("AD"), n_alleles)
+    if depths is not None and all(whole_number(depth) is not None for depth in depths):
+        return float(sum(depths))
+    return numeric_depth(sample.get("DP"))
+
+
 def one_base_alleles(pos: int, alleles: Sequence[str]) -> Optional[Tuple[str, ...]]:
     """``alleles`` (REF first) as the one base each has at ``pos``, when every ALT trimmed
     against REF (``trim_alleles``: the padding and shared bases dropped) is one base at
@@ -239,7 +248,11 @@ def one_base_alleles(pos: int, alleles: Sequence[str]) -> Optional[Tuple[str, ..
 
 
 def heteroplasmic_observation(
-    pos: int, alleles: Sequence[str], fractions: Sequence[float], source: str
+    pos: int,
+    alleles: Sequence[str],
+    fractions: Sequence[float],
+    source: str,
+    depth: Optional[float] = None,
 ) -> AlleleObservation:
     """An observation that records a heteroplasmic site's alleles for reporting only. Each
     allele is its one base at ``pos`` where every allele is one there (``one_base_alleles``),
@@ -248,5 +261,9 @@ def heteroplasmic_observation(
     alleles = one_base_alleles(pos, alleles) or alleles
     present = {allele.upper(): f for allele, f in zip(alleles, fractions, strict=True) if f > 0}
     return AlleleObservation(
-        position=pos, ref_allele=alleles[0][0].upper(), alleles=present, source=source
+        position=pos,
+        ref_allele=alleles[0][0].upper(),
+        alleles=present,
+        depth=depth,
+        source=source,
     )
