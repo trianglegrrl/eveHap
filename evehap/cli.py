@@ -140,6 +140,8 @@ TREE_NOT_FOUND_FIX = (
     "give the path of a PhyloTree XML or mitoLeaf JSON tree, or leave --tree out to use "
     "the bundled tree"
 )
+#: What to do about a file ``info`` cannot read as a tree
+INFO_TREE_FIX = "give a PhyloTree XML or mitoLeaf JSON tree file"
 #: What to do about a mitoLeaf --tree file that cannot be read
 MITOLEAF_TREE_FIX = (
     "evehap download fetches the pinned mitoLeaf tree; or leave --tree out to use the "
@@ -639,7 +641,7 @@ def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
     if tree_type == MITOLEAF_TREE_TYPE and not is_json:
         raise click.UsageError(
             "--tree-type mitoleaf reads a mitoLeaf JSON tree (a .json file); "
-            f"{as_typed_line(tree)} is not one: give --tree-type rcrs or rsrs for a "
+            f"{as_typed_line(tree)} is not one; give --tree-type rcrs or rsrs for a "
             "PhyloTree XML tree"
         )
     if tree_type != MITOLEAF_TREE_TYPE and is_json:
@@ -742,7 +744,7 @@ def _tree_fix(tree_path: str) -> str:
         return INCOMPLETE_INSTALLATION
     if tree_path.lower().endswith(".json"):
         return MITOLEAF_TREE_FIX
-    return f"{TREE_FORMATS_HINT}: {TREE_FIX}"
+    return f"{TREE_FORMATS_HINT}; {TREE_FIX}"
 
 
 def _tree_hint(error: BaseException, root: Optional[str], default: str) -> str:
@@ -1016,7 +1018,7 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
             echo_traceback(e)
             detail = TOO_DEEP if isinstance(e, RecursionError) else e
             reason = as_typed_line(f"{input_file}: {detail}")
-            hint = _tree_hint(e, root, TREE_FORMATS_HINT)
+            hint = _tree_hint(e, root, f"{TREE_FORMATS_HINT}; {INFO_TREE_FIX}")
             click.echo(f"Error reading file: {reason}; {hint}", err=True)
             sys.exit(EXIT_INPUT_FAILED)
         _tree_info(path, tree)

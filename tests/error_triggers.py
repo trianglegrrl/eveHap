@@ -159,6 +159,12 @@ def _reference_unreadable(tmp: Path) -> list[str]:
     return _classify(_hsd(tmp), "--reference", reference)
 
 
+def _tree_root_unknown(tmp: Path) -> list[str]:
+    text = '<phylotree><haplogroup name="A"><details><poly>73G</poly></details></haplogroup>'
+    tree = _write(tmp / "small-tree.xml", text + "</phylotree>")
+    return _classify(_hsd(tmp), "--tree", tree)
+
+
 def _sample_id_on_bam(tmp: Path) -> list[str]:
     return _classify(str(BAM), "--sample-id", "x")
 
@@ -723,8 +729,16 @@ TREE_TRIGGERS = [
         "bad-tree.xml",
         None,
         "a tree must be a PhyloTree XML file",
+        "give a PhyloTree XML or mitoLeaf JSON tree file",
+    ),
+    Trigger(
+        "tree-root-unknown",
+        _tree_root_unknown,
+        3,
+        "small-tree.xml",
         None,
-        "says what a tree must be, but no next step",
+        "cannot tell whether the tree is rooted at rCRS or RSRS",
+        "pass --root rcrs or --root rsrs",
     ),
 ]
 

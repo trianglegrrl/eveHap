@@ -162,7 +162,7 @@ def test_an_xml_tree_error_says_what_a_tree_must_be(tmp_path: Path, hsd: Path, t
     assert len(lines) == 1, result.stderr
     assert lines[0].startswith(f"Error loading phylotree {tree}: ")
     assert lines[0].endswith(
-        "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file: " f"{TREE_FIX}"
+        f"a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file; {TREE_FIX}"
     )
 
 
