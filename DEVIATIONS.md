@@ -413,3 +413,32 @@ contradicts a sample whose majority allele is the ALT (TASKS.md A4, G4).
   - `::test_an_ambiguity_token_is_a_mixed_site_not_a_call`
   - `::test_a_code_and_a_base_at_one_position_are_a_mixed_site`
   - `::test_an_n_token_is_unobserved`
+
+### D15. VCF: a position a gVCF or a callable-regions BED does not observe is unobserved
+
+**What differs.** In a gVCF, eveHap reads a position as observed only when a reference block
+(ALT `<NON_REF>`, `<*>` or none, with INFO `END`, and a reference genotype with a `GQ` and least
+depth above 0) or a record covers it; with `--callable-bed`, only the BED's positions are
+observed. Every other position is unobserved: not scored, and not read as the reference. A plain
+VCF without a BED is read as before, every unlisted position as the reference. Haplogrep 3 reads a
+VCF with the whole genome as the range (D14's source), so an unlisted position is the reference
+whatever the file says about it. How Haplogrep 3 reads a gVCF's blocks was not checked.
+
+**Why.** A gVCF says which positions were seen; a gap between its blocks, or a block with no
+reads, is a position not sequenced, and reading it as the reference could support a wrong call
+(TASKS.md A3, H1).
+
+**Effect.** None in the golden set (FASTA) or the 1000 Genomes VCF, which is not a gVCF.
+
+**Pinned by.**
+
+- `tests/test_adapters/test_vcf_gvcf.py`
+  - `::test_a_position_in_no_block_and_no_record_is_unobserved`
+  - `::test_a_block_without_evidence_for_the_reference_observes_nothing`
+  - `::test_a_plain_vcf_still_reads_an_unlisted_position_as_the_reference`
+- `tests/test_adapters/test_callable_bed.py`
+  - `::test_a_position_outside_the_bed_is_unobserved`
+  - `::test_a_call_outside_the_bed_is_not_scored`
+- `tests/test_vcf_coverage_calls.py`
+  - `::test_a_state_in_no_block_is_not_missing`
+  - `::test_a_state_outside_the_bed_is_not_missing`

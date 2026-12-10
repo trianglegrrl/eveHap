@@ -29,6 +29,7 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `--top-n` | integer, at least 1 | 4 | JSON output only: how many alternatives a row lists (`alternative_haplogroups`), the best-scoring nodes other than the call, best first. Refused, exit 2, with TSV or text output. |
 | `--sample-id` | text | every sample | Classify only this sample of a multi-sample VCF, HSD or FASTA. Refused for BAM/CRAM and microarray input. |
 | `--include-filtered` | flag | off | VCF: also read records whose FILTER is not PASS. |
+| `--callable-bed` | path | none | VCF only: a BED of the positions the calls cover. Only they are observed (the reference where no record says otherwise); calls outside them are not scored, and the coverage is measured. Refused, exit 2, with any other input, or a BED with no mtDNA interval. |
 | `--quiet`, `-q` | flag | off | No progress lines on stderr (which tree and reference are used). Warnings and errors still print. |
 
 ## Input formats
@@ -39,7 +40,7 @@ any other name. `--format` overrides it.
 | Format | Extensions | Notes |
 |--------|------------|-------|
 | BAM, CRAM | `.bam`, `.cram` | Reads aligned to an rCRS-coordinate mtDNA contig (`chrM`, `MT`, `chrMT`, `M`, `NC_012920.1`, `rCRS`). One sample per file; read groups naming several samples are pooled (`POOLED_SAMPLES`). A read-group sample name that is a file name is kept and warned about (`SAMPLE_NAME_IS_FILE_NAME`). The genome is read as circular: bases aligned past 16569 (a read across the origin) are read at 1 onwards, and an indel that may be written on either side of the origin (`1d` is `16569d`) is read from those reads only. A contig of 16,569 bp is read, and CircularMapper's elongated rCRS too (16,569 + N bp, N from 10 to 16,568, before its RealignSAMFile step); positions past 16569 on it are 1 onwards. Reads wholly in its repeated first N bases (mapping quality 0) are read only from bwa's `XA`/`XT`/`X0` tags: aligned by minimap2, 1 to N stay unread. A contig of another length is refused, as is an `M5` that is not rCRS's (or the elongated rCRS's), and a rotated chrM (another origin) without an `M5` when over 25% of the 200 or more called positions differ from rCRS. Bases and reads below Q20 (base and mapping quality) are not counted. The only format with reads, so the only one `--damage-filter`, `--library-type`, `--min-depth` and `--min-major-fraction` accept. |
-| VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | rCRS coordinates. Every sample, or one with `--sample-id`. Records whose FILTER is not PASS are skipped unless `--include-filtered`. Its coverage is unknown (empty), even for an all-sites VCF; positions without a record are read as the reference. |
+| VCF | `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf` | rCRS coordinates. Every sample, or one with `--sample-id`. Records whose FILTER is not PASS are skipped unless `--include-filtered`. A plain VCF's coverage is unknown (empty), even for an all-sites VCF; positions without a record are read as the reference. A gVCF (reference blocks: ALT `<NON_REF>`, `<*>` or none, with INFO `END`) observes its blocks and records only, and its coverage is measured; a block with `GQ` or least depth 0 observes nothing. `--callable-bed` does the same for a plain VCF. |
 | FASTA | `.fasta`, `.fa`, `.fna`, `.fas`, `.fsa`, `.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz` | One consensus sequence per record, each a sample; aligned to rCRS. Fragments are read only where they cover. A FASTA compressed with gzip or bgzip is read as the plain file, with the same calls and rows; under any other name (`.gz`, none) it is told by its decompressed content. A truncated or damaged one gets a failed row naming `gzip -t`. |
 | HSD | `.hsd` | Haplogrep's format: id, range, haplogroup, then polymorphisms, tab-separated. A line starting with `#` is a comment. |
 | Microarray | `.txt`, `.csv` | 23andMe, AncestryDNA and similar raw data. Only the mtDNA rows are read; an array has few mtDNA probes, so calls are shallow. |
@@ -180,5 +181,7 @@ evehap classify *.bam --output-format json -o results.json
   `--min-major-fraction`) are refused, exit 2, when any input is not BAM/CRAM.
 - `--top-n` needs `--output-format json`; TSV and text output list no alternatives.
 - In an HSD file a sample id must not start with `#`: the line is a comment.
-- A VCF's coverage is always empty, an all-sites VCF's included (the text output says
-  `not measured for VCF input`); positions without a record are read as the reference.
+- A plain VCF's coverage is empty, an all-sites VCF's included (the text output says
+  `not measured for VCF input`); positions without a record are read as the reference. A
+  gVCF's reference blocks, or `--callable-bed`, measure it: positions outside them are
+  unobserved, not the reference. A sample with no called record is still `NA` with a BED.
