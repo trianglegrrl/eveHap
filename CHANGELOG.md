@@ -176,6 +176,18 @@ All notable changes to eveHap are written here. The format follows
   and the same positions are unobserved, so no call, score or quality changes. A genotype with a
   missing allele (`./1`) or a non-base allele stays unobserved and unreported (TASKS.md M5).
 
+- Typed mutation states (TASKS.md I3). `evehap.core.polys` has `Substitution(position, base)`,
+  `Deletion(position, end)` and `Insertion(position, index, bases)`, frozen dataclasses for
+  the state a mutation reaches; each has `key` (`G`, `-`, `.1A`, what eveHap scores by) and
+  `poly` (`73G`, `8281-8289d`, `2232.1A`, as output spells it). `state_of(position, key)` reads
+  a key back. `Mutation.state` is a mutation's typed state (None for a notation that states
+  none, such as `16172Y`); `state_key` and `canonical` are written from it, unchanged. For
+  Python users: `evehap.core.polys.split_insertion_key` is gone (use `state_of`, an
+  `Insertion` for an insertion key); `evehap.adapters.hsd.parse_polymorphism` returns (the
+  reference base written or None, the typed state) in place of `(position, ref, alt, kind)`,
+  and `insertion_index` is gone; `deleted_positions` takes the parsed `Deletion` and the text.
+  No call, score or output changes.
+
 ### Removed
 
 - Dead and stubbed Python API (TASKS.md I2), none of it reached by the command line:

@@ -1975,6 +1975,30 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 - [ ] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-typedmut, 2026-12-10):_ `evehap.core.polys` has `Substitution(position, base)`,
+  `Deletion(position, end)` and `Insertion(position, index, bases)` (frozen, slotted): the state
+  a mutation reaches. `state_of(position, key)` is the one reader of the internal keys (`G`,
+  `-`, `.1A`); each state's `key` and `poly` write them back. `Mutation.state` is a mutation's
+  typed state, None for an unscored notation; for a back mutation it is the letter written,
+  and the path replay's results carry the state reached (A8). `state_key` and `canonical` are
+  written from it. Parsers, one per notation: `parse_poly` (PhyloTree XML),
+  `parse_mitoleaf_poly` (A9), `hsd.parse_polymorphism` (now `(ref, state)`; `insertion_index`
+  gone), `state_of`. Migrated: F2's scored and informative states hold the typed `Insertion`
+  (sorted by (position, key) as before, so every sum is unchanged); the replay (A10, A13
+  notations), found/missing, back-off, tree spellings, minor haplotypes, root damage and
+  deletion placement read keys through `state_of`; `split_insertion_key` is removed. Left:
+  `Mutation` keeps its `kind`/`insertion_index`/`end` fields (the typed state is derived from
+  them; replacing them changes the public constructor); the matching keys stay (position, key
+  string) pairs, named `State` in `backoff` and `tree_spellings`. Found: a reported extra
+  deletion has kind `substitution` (strict xfail in `tests/test_core/test_typed_states.py`;
+  output spells it `523d`). Proof against 5a560a5: every fixture input (two ERR BAMs, the
+  CircularMapper BAMs and CRAM, F2's simulated BAMs, VCFs, HSDs and FASTAs, the two arrays, the
+  129 golden records) under rcrs, rsrs, rcrs17 and the mitoLeaf fixture tree, reads with and
+  without `--damage-filter`, JSON `--top-n 5`: 120 runs, 776 rows, 3,686 alternatives, 0 differ
+  on any field but provenance (floats by bits), stderr and exit codes the same; the 85 error
+  triggers, 0 differ. Golden FASTA, whole CLI on rcrs: 22.39 s base, 22.64 s branch (3 runs
+  each); scoring with the tree loaded, s/sample base -> branch: rcrs 0.051 -> 0.049, rsrs 0.042
+  -> 0.040, rcrs17 0.043 -> 0.041. Waits for the VM truth simulation.
 - [ ] **I4** File and function size; immutability _(AI)_  
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.
