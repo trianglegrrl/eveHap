@@ -1684,6 +1684,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   it counts, 3 and 75%). Works from the CLI on real data: 1,528 samples from 1,428 BAMs (AADR, with
   and without `--damage-filter`, 1000 Genomes NYGC, HGDP), 0 existing fields moved, 2 flagged `second_haplotype`. Docs moved with D7 to docs/method.md "Mixed
   sites and a second haplotype", docs/outputs.md and docs/thresholds.md.
+  _Fix (b-vcfmeasure, 2026-12-10, found in K5):_ a VCF sample with no record giving allele shares (`AD`, or a known caller's `AF`, as `allele_fractions` reads them) is `not_measured` with no mixed site too, as the docs say (owner, 2026-12-10); over 344 rows (every fixture input on both trees, the reads with `--damage-filter`, and VCFs of GT, `AD` and mutserve `AF`), only `minor_verdict` moved, on the 16 GT-only VCF samples without a mixed site (`too_few_sites` -> `not_measured`).
 - [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.

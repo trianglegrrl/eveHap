@@ -14,7 +14,7 @@ A record gives one of four answers for the sample:
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Optional, Sequence, Tuple
 
 from evehap.adapters.vcf_callers import UNKNOWN_CALLER, caller_fractions
@@ -50,12 +50,15 @@ class SiteCall:
         fraction: Fraction of the called allele (1.0 when only GT was available)
         fractions: Fraction of every allele, REF first, when AD or AF was used; for
             MIXED_GENOTYPE, an equal share for each allele of the GT
+        measured: Whether ``allele_fractions`` gave the record's allele shares (AD, or a
+            known caller's fraction field), whatever the call
     """
 
     kind: str
     allele_index: int = 0
     fraction: float = 1.0
     fractions: Tuple[float, ...] = ()
+    measured: bool = False
 
 
 def is_base_allele(allele: str) -> bool:
@@ -160,7 +163,11 @@ def interpret_sample(record: Any, sample: Any, caller: str = UNKNOWN_CALLER) -> 
     alleles = (record.ref,) + tuple(record.alts or ())
     fractions = allele_fractions(sample, gt, len(alleles), caller)
     call = _call_from_fractions(fractions) if fractions else _call_from_genotype(gt, len(alleles))
+    return replace(_observable(call, alleles), measured=bool(fractions))
 
+
+def _observable(call: SiteCall, alleles: Tuple[str, ...]) -> SiteCall:
+    """``call``, or UNOBSERVED where it names an allele that is not a base."""
     if call.kind == CALLED and not (
         call.allele_index < len(alleles) and is_base_allele(alleles[call.allele_index])
     ):

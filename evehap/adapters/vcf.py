@@ -64,9 +64,9 @@ from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py impor
     text_lines,
     undeclared_formats,
 )
-from evehap.core.minor_haplotype import MIXED_WITHOUT_FRACTIONS
+from evehap.core.minor_haplotype import MEASURES_ALLELE_SHARES, MIXED_WITHOUT_FRACTIONS
 from evehap.core.polys import UNKNOWN_BASE
-from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
+from evehap.core.profile import MTDNA_LENGTH, VCF_FORMAT, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 
@@ -198,7 +198,7 @@ class VCFAdapter(InputAdapter):
     @property
     def format_name(self) -> str:
         """Return format name."""
-        return "VCF"
+        return VCF_FORMAT
 
     def list_samples(self, file_path: str) -> List[str]:
         """List all samples in the VCF file.
@@ -508,6 +508,8 @@ class VCFAdapter(InputAdapter):
             )
             if call is not None:
                 state.called += 1
+                if call.measured and self._reads_call_at(record):
+                    state.profile.metadata[MEASURES_ALLELE_SHARES] = True
                 if gvcf:
                     note_observed(state.observed, record, sample, call, end)
                 if meets(record, self.callable_positions) and observes(call, sample, record):
@@ -574,6 +576,12 @@ class VCFAdapter(InputAdapter):
         elif profile.coverage_is_measured and profile.coverage_fraction() == 0:
             # A gVCF or BED that observes nothing of the sample
             profile.assumes_full_coverage = False
+
+    def _reads_call_at(self, record: pysam.VariantRecord) -> bool:
+        """Whether the call reads ``record``: always without ``--callable-bed``, else
+        only within it (``meets``), so that allele shares outside the BED measure nothing
+        (owner, 2026-12-10, L4)."""
+        return self.callable_positions is None or meets(record, self.callable_positions)
 
     def _read_sample(
         self,
