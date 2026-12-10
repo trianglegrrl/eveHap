@@ -290,9 +290,10 @@ def _bam_truncated(tmp: Path) -> list[str]:
     return _classify(str(copy))
 
 
-def _bam_no_mtdna(tmp: Path) -> list[str]:
+def _one_read_bam(tmp: Path, contig: str, length: int) -> str:
+    """An indexed BAM of one read on ``contig`` of ``length`` bases."""
     path = tmp / "reads.bam"
-    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": "chr1", "LN": 1000}]}
+    header = {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": contig, "LN": length}]}
     with pysam.AlignmentFile(str(path), "wb", header=header) as bam:
         read = pysam.AlignedSegment(bam.header)
         read.query_name, read.query_sequence, read.flag = "r1", "ACGT", 0
@@ -300,7 +301,33 @@ def _bam_no_mtdna(tmp: Path) -> list[str]:
         read.cigarstring, read.query_qualities = "4M", pysam.qualitystring_to_array("IIII")
         bam.write(read)
     pysam.index(str(path))
-    return _classify(str(path))
+    return str(path)
+
+
+def _bam_no_mtdna(tmp: Path) -> list[str]:
+    return _classify(_one_read_bam(tmp, "chr1", 1000))
+
+
+def _bam_contig_length(tmp: Path) -> list[str]:
+    return _classify(_one_read_bam(tmp, "chrM", 16571))
+
+
+def _damage_no_mtdna(tmp: Path) -> list[str]:
+    return ["damage", _one_read_bam(tmp, "chr1", 1000)]
+
+
+def _bam_stale_index(tmp: Path) -> list[str]:
+    copy = tmp / "reads.bam"
+    shutil.copy(BAM, copy)
+    shutil.copy(FIXTURES / "ERR1341819.chrM.bam.bai", str(copy) + ".bai")
+    return _classify(str(copy))
+
+
+def _bam_garbled_index(tmp: Path) -> list[str]:
+    copy = tmp / "reads.bam"
+    shutil.copy(BAM, copy)
+    Path(str(copy) + ".bai").write_bytes(b"not an index")
+    return _classify(str(copy))
 
 
 def _damage_not_bam(tmp: Path) -> list[str]:
@@ -841,7 +868,43 @@ VCF_TRIGGERS = [
 ]
 
 BAM_TRIGGERS = [
-    Trigger("bam-no-index", _bam_no_index, 1, "reads.bam", None, "has no index", "samtools index"),
+    Trigger("bam-no-index", _bam_no_index, 1, "reads.bam", None, "has no index", "; index it with"),
+    Trigger(
+        "bam-garbled-index",
+        _bam_garbled_index,
+        1,
+        "reads.bam",
+        None,
+        "its index cannot be read",
+        "make the index again with samtools index",
+    ),
+    Trigger(
+        "bam-stale-index",
+        _bam_stale_index,
+        1,
+        "reads.bam",
+        None,
+        "damaged or cut short after",
+        "make the index again with samtools index",
+    ),
+    Trigger(
+        "bam-contig-length",
+        _bam_contig_length,
+        1,
+        "reads.bam",
+        None,
+        "is 16571 bp, not 16569",
+        "Realign to rCRS",
+    ),
+    Trigger(
+        "damage-no-mtdna",
+        _damage_no_mtdna,
+        1,
+        "reads.bam",
+        None,
+        "no mtDNA contig",
+        "align the reads to rCRS",
+    ),
     Trigger(
         "bam-no-mtdna",
         _bam_no_mtdna,
@@ -858,7 +921,7 @@ BAM_TRIGGERS = [
         "reads.bam",
         None,
         "not a BAM or CRAM alignment file",
-        "samtools quickcheck",
+        "give a BAM or CRAM file",
     ),
     Trigger(
         "bam-truncated",
@@ -867,7 +930,7 @@ BAM_TRIGGERS = [
         "reads.bam",
         None,
         "no end-of-file marker",
-        "samtools quickcheck",
+        "; copy or make the file again",
     ),
     Trigger(
         "damage-not-bam",
@@ -876,7 +939,7 @@ BAM_TRIGGERS = [
         "reads.bam",
         None,
         "not a BAM or CRAM alignment file",
-        "samtools quickcheck",
+        "give a BAM or CRAM file",
     ),
 ]
 

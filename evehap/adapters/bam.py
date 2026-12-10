@@ -261,16 +261,26 @@ def _sample_id(path: Path, header: Optional[Dict[str, Any]] = None) -> str:
     return stem
 
 
+#: The index files samtools index writes beside an alignment file
+INDEX_SUFFIXES = (".bai", ".csi", ".crai")
+
+
 def _read_failure(
     bam: pysam.AlignmentFile, action: str, contig: str, error: Exception
 ) -> InputError:
     """Why the reads of ``contig`` could not be read for ``action``, and what to do: index
-    a file without an index, else check the file (TASKS.md M7)."""
+    a file without an index (pysam ignores one it cannot read), else check the file
+    (TASKS.md M7)."""
     path = os.fsdecode(bam.filename)
     quoted = shlex.quote(path)
     if not bam.has_index():
+        if any(Path(path + suffix).exists() for suffix in INDEX_SUFFIXES):
+            return InputError(
+                f"{path}: its index cannot be read, so the reads on {contig!r} cannot be "
+                f"fetched; make the index again with samtools index {quoted}"
+            )
         return InputError(
-            f"{path}: the file has no index, so the reads on {contig!r} cannot be fetched: "
+            f"{path}: the file has no index, so the reads on {contig!r} cannot be fetched; "
             f"index it with samtools index {quoted} and run again"
         )
     return InputError(
