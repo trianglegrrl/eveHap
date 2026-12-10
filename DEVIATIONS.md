@@ -419,7 +419,8 @@ contradicts a sample whose majority allele is the ALT (TASKS.md A4, G4).
 **What differs.** In a gVCF, eveHap reads a position as observed only when a reference block
 (ALT `<NON_REF>`, `<*>` or none, with INFO `END`, and a reference genotype whose `GQ` and least
 depth, where given, are not 0) or a record covers it (a reference call on a record needs the same
-evidence); with `--callable-bed`, only the BED's positions are observed. Every other position is unobserved: not scored, and not read as the reference. A plain
+evidence); with `--callable-bed`, only the BED's positions are observed. Every other position is
+unobserved: not scored, and not read as the reference. A plain
 VCF without a BED is read as before, every unlisted position as the reference. Haplogrep 3 reads a
 VCF with the whole genome as the range (D14's source), so an unlisted position is the reference
 whatever the file says about it. How Haplogrep 3 reads a gVCF's blocks was not checked.
