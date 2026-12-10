@@ -41,9 +41,7 @@ except (ImportError, OSError):  # pragma: no cover - not installed, or its libra
 ANCHOR_LENGTH = 20
 
 #: What to do about a record that does not look like human mtDNA (TASKS.md M7)
-NOT_MTDNA_FIX = (
-    "check that the record is human mtDNA, or give the other sequences as a separate file"
-)
+NOT_MTDNA_FIX = "check that the record is human mtDNA, and leave it out if it is not"
 #: Anchors a strand needs before the record is turned or rotated by them alone: with
 #: chance anchors that rare, 10 is little more than an error-free 29-base stretch. A
 #: record with fewer is judged by its best local alignment instead

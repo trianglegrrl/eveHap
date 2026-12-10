@@ -157,8 +157,8 @@ def _undecoded(line: str) -> Optional[str]:
     for column, char in enumerate(line, start=1):
         if "\udc80" <= char <= "\udcff":
             return (
-                f"byte 0x{ord(char) - 0xDC00:02x} at column {column} is not UTF-8 text; save "
-                "the file as plain ASCII or UTF-8 text"
+                f"byte 0x{ord(char) - 0xDC00:02x} at column {column} is not UTF-8 text; check "
+                "the file is not damaged, or save it as plain ASCII or UTF-8 text"
             )
     return None
 

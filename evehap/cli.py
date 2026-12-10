@@ -142,7 +142,7 @@ TREE_NOT_FOUND_FIX = (
     "the bundled tree"
 )
 #: What to do about a file ``info`` cannot read as a tree
-INFO_TREE_FIX = "give a PhyloTree XML or mitoLeaf JSON tree file"
+INFO_TREE_FIX = "check the file, or give another tree"
 #: What to do about a mitoLeaf --tree file that cannot be read
 MITOLEAF_TREE_FIX = (
     "evehap download fetches the pinned mitoLeaf tree; or leave --tree out to use the "

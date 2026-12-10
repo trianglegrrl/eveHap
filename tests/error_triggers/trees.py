@@ -150,7 +150,7 @@ TREE_TRIGGERS = [
         "bad-tree.xml",
         None,
         "a tree must be a PhyloTree XML file",
-        "give a PhyloTree XML or mitoLeaf JSON tree file",
+        "JSON file; check the file, or give another tree",
         sites=("core/phylotree.py:Phylotree.load_xml", "cli.py:info"),
     ),
     Trigger(

@@ -71,7 +71,7 @@ FASTA_TRIGGERS = [
         "sample.fasta",
         "line 3",
         "is not UTF-8 text",
-        "save the file as plain ASCII or UTF-8 text",
+        "is not UTF-8 text; check the file is not damaged, or save it as plain ASCII or UTF-8 text",
         sites=("cli.py:_write_results",),
     ),
     Trigger(
@@ -81,7 +81,7 @@ FASTA_TRIGGERS = [
         "sample.fasta",
         "'s1'",
         "does not look like human mtDNA",
-        "check that the record is human mtDNA, or give the other sequences as a separate file",
+        "check that the record is human mtDNA, and leave it out if it is not",
         sites=("adapters/fasta_placement.py:_judged_reverse", "cli.py:_write_results"),
     ),
     Trigger(
