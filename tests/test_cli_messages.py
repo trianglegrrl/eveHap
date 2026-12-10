@@ -110,7 +110,7 @@ def test_a_missing_bundled_file_says_to_reinstall(
         monkeypatch.setattr(cli, "BUNDLED_REFERENCE", tmp_path / "gone")
     result = _run(str(_hsd(tmp_path)))
     assert result.exit_code == 3
-    assert "The installation is incomplete: reinstall evehap." in result.stderr.splitlines()
+    assert result.stderr.rstrip().endswith("; the installation is incomplete: reinstall evehap")
 
 
 def test_the_output_file_is_named_on_stderr(tmp_path: Path) -> None:

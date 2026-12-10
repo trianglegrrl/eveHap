@@ -159,7 +159,7 @@ MITOLEAF_TREE_FIX = (
 )
 
 #: Said after a bundled file that is missing
-INCOMPLETE_INSTALLATION = "The installation is incomplete: reinstall evehap."
+INCOMPLETE_INSTALLATION = "the installation is incomplete: reinstall evehap"
 
 #: --reference's help, on classify and info
 REFERENCE_HELP = (
@@ -593,9 +593,10 @@ def _tree_path(tree: Optional[str], tree_type: str) -> str:
     tree_path = str(TREE_TYPES[tree_type]["tree"])
     if not Path(tree_path).exists():
         click.echo(
-            f"Error: Bundled {tree_type} tree not found at {as_typed_line(tree_path)}", err=True
+            f"Error: Bundled {tree_type} tree not found at {as_typed_line(tree_path)}; "
+            f"{INCOMPLETE_INSTALLATION}",
+            err=True,
         )
-        click.echo(INCOMPLETE_INSTALLATION, err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return tree_path
 
@@ -635,9 +636,10 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
     reference_path = str(TREE_TYPES.get(tree_type, TREE_TYPES[DEFAULT_TREE_TYPE])["reference"])
     if not Path(reference_path).exists():
         click.echo(
-            f"Error: Bundled reference not found at {as_typed_line(reference_path)}", err=True
+            f"Error: Bundled reference not found at {as_typed_line(reference_path)}; "
+            f"{INCOMPLETE_INSTALLATION}",
+            err=True,
         )
-        click.echo(INCOMPLETE_INSTALLATION, err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return reference_path
 
@@ -681,9 +683,10 @@ def _weights_path(tree_type: str) -> Optional[str]:
     if not Path(weights_path).is_file():
         shown = as_typed_line(weights_path)
         click.echo(
-            f"Error: Weights file not found: {shown} (the {tree_type} tree's weights)", err=True
+            f"Error: Weights file not found: {shown} (the {tree_type} tree's weights); "
+            f"{INCOMPLETE_INSTALLATION}",
+            err=True,
         )
-        click.echo(INCOMPLETE_INSTALLATION, err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return weights_path
 

@@ -107,9 +107,39 @@ def test_the_cli_exits_3_when_the_tree_s_weights_file_is_missing(tmp_path, monke
         result = CliRunner().invoke(main, ["classify", str(hsd), "-q", *extra])
         assert result.exit_code == 3, result.output
         assert result.stderr.strip().splitlines() == [
-            f"Error: Weights file not found: {missing} (the rcrs tree's weights)",
-            INCOMPLETE_INSTALLATION,
+            f"Error: Weights file not found: {missing} (the rcrs tree's weights); "
+            f"{INCOMPLETE_INSTALLATION}"
         ]
+
+
+def test_a_missing_bundled_tree_is_one_line(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+
+    from evehap.cli import main
+
+    missing = tmp_path / "tree-gone.xml"
+    monkeypatch.setitem(TREE_TYPES["rcrs"], "tree", missing)
+    hsd = tmp_path / "s.hsd"
+    hsd.write_text("s1\t1-16569\t?\t73G\n")
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q"])
+    assert result.stderr.strip().splitlines() == [
+        f"Error: Bundled rcrs tree not found at {missing}; {INCOMPLETE_INSTALLATION}"
+    ]
+
+
+def test_a_missing_bundled_reference_is_one_line(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+
+    from evehap.cli import main
+
+    missing = tmp_path / "rcrs-gone.fasta"
+    monkeypatch.setitem(TREE_TYPES["rcrs"], "reference", missing)
+    hsd = tmp_path / "s.hsd"
+    hsd.write_text("s1\t1-16569\t?\t73G\n")
+    result = CliRunner().invoke(main, ["classify", str(hsd), "-q"])
+    assert result.stderr.strip().splitlines() == [
+        f"Error: Bundled reference not found at {missing}; {INCOMPLETE_INSTALLATION}"
+    ]
 
 
 def test_a_custom_xml_tree_loaded_without_weights_says_it_is_unweighted(tmp_path):
