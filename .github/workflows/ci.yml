@@ -29,10 +29,10 @@ jobs:
           pip install -c .github/tool-versions.txt -e . ruff black mypy
 
       - name: Run ruff
-        run: ruff check evehap/ tests/ .github/scripts/
+        run: ruff check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
 
       - name: Run black (check)
-        run: black --check evehap/ tests/ .github/scripts/
+        run: black --check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
 
       - name: Run mypy
         run: mypy evehap/ --ignore-missing-imports

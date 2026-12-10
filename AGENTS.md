@@ -25,8 +25,8 @@ PYTHONPATH=. python -m pytest -o addopts="" tests/test_integration
 PYTHONPATH=. python -m pytest tests -m integration
 
 # Lint, as CI; lines at most 100 characters
-ruff check evehap/ tests/ .github/scripts/
-black --check evehap/ tests/ .github/scripts/
+ruff check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
+black --check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
 mypy evehap/ --ignore-missing-imports
 ```
 
