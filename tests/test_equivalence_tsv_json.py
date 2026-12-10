@@ -102,6 +102,21 @@ def _from_json(tsv_rows: list[dict], json_rows: list[dict]) -> list[dict]:
     ]
 
 
+def _differences(tsv_rows: list[dict], json_rows: list[dict]) -> list[str]:
+    """``row.column: tsv != json`` for each field the TSV prints otherwise than its JSON
+    value; a line for each row that only one of them has."""
+    printed = _from_json(tsv_rows, json_rows)
+    lines = [
+        f"{i}.{column}: {tsv[column]!r} != {js[column]!r}"
+        for i, (tsv, js) in enumerate(zip(tsv_rows, printed, strict=False))
+        for column in tsv
+        if tsv[column] != js[column]
+    ]
+    lines += [f"{i}: only in TSV" for i in range(len(printed), len(tsv_rows))]
+    lines += [f"{i}: only in JSON" for i in range(len(tsv_rows), len(printed))]
+    return lines
+
+
 def _mixed_inputs(directory: Path) -> list[Path]:
     """A heteroplasmy as a FASTA IUPAC code and as a VCF genotype with allele depths."""
     samples = [Sample("het", haplotype("rcrs", "H1"), mixed=((16189, "Y"), (152, "Y")))]
@@ -127,7 +142,7 @@ def _unreadable(directory: Path) -> Path:
 @pytest.mark.parametrize("name", FIXTURE_INPUTS)
 def test_every_tsv_field_is_its_json_value(tmp_path: Path, name: str) -> None:
     tsv_rows, json_rows = _both(tmp_path, [FIXTURES / name])
-    assert tsv_rows == _from_json(tsv_rows, json_rows)
+    assert _differences(tsv_rows, json_rows) == []
 
 
 @pytest.mark.slow
@@ -136,21 +151,21 @@ def test_every_tsv_field_is_its_json_value_with_the_damage_filter(
     tmp_path: Path, name: str
 ) -> None:
     tsv_rows, json_rows = _both(tmp_path, [FIXTURES / name], *DAMAGE_OPTIONS)
-    assert tsv_rows == _from_json(tsv_rows, json_rows)
+    assert _differences(tsv_rows, json_rows) == []
 
 
 @pytest.mark.slow
 def test_every_tsv_field_is_its_json_value_in_the_golden_set(tmp_path: Path) -> None:
     """129 1000 Genomes sequences, each aligned: about 40 seconds."""
     tsv_rows, json_rows = _both(tmp_path, [FIXTURES / GOLDEN])
-    assert tsv_rows == _from_json(tsv_rows, json_rows)
+    assert _differences(tsv_rows, json_rows) == []
 
 
 @pytest.mark.slow
 def test_every_tsv_field_is_its_json_value_with_mixed_sites(tmp_path: Path) -> None:
     inputs = [*_mixed_inputs(tmp_path), _mixture(tmp_path), _unreadable(tmp_path)]
     tsv_rows, json_rows = _both(tmp_path, inputs)
-    assert tsv_rows == _from_json(tsv_rows, json_rows)
+    assert _differences(tsv_rows, json_rows) == []
 
 
 @pytest.mark.slow
@@ -192,3 +207,10 @@ def test_a_row_printed_from_json_is_the_tsv_row() -> None:
         "",
         "rcrs",
     ]
+
+
+def test_a_difference_names_its_row_and_column() -> None:
+    """Hand-made: row 1's depth printed 3.00 where its JSON says 2.5."""
+    tsv_rows = [{"sample_id": "a", "depth": "1.00"}, {"sample_id": "b", "depth": "3.00"}]
+    json_rows = [{"sample_id": "a", "mean_depth": 1.0}, {"sample_id": "b", "mean_depth": 2.5}]
+    assert _differences(tsv_rows, json_rows) == ["1.depth: '3.00' != '2.50'"]
