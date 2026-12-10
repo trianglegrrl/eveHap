@@ -139,18 +139,16 @@ def read_callable_bed(path: str) -> FrozenSet[int]:
         OSError: If the file cannot be read
     """
     positions: set = set()
-    found = False
     for number, line in enumerate(text_lines(path), start=1):
         fields = line.split()
         if not fields or fields[0].startswith(_BED_HEADERS) or not is_mtdna_name(fields[0]):
             continue
         start, end = _interval(path, number, fields)
-        found = True
         positions.update(range(start + 1, end + 1))
-    if not found:
+    if not positions:
         raise InputError(
             f"{path}: the callable-regions BED has no interval on the mtDNA (a contig named "
-            "chrM, MT, NC_012920 or another rCRS name)"
+            "chrM, MT, NC_012920 or another rCRS name) that holds a position"
         )
     return frozenset(positions)
 

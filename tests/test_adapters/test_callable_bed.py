@@ -214,3 +214,9 @@ def test_a_deletion_reaching_into_the_bed_meets_it(tmp_path: Path) -> None:
     record = VcfRecord(7999, RCRS[7998:8003], RCRS[7998], ("1",))  # 8000-8003 deleted
     profile = _profile(tmp_path, _bed(tmp_path, (7999, 8000)), [record])
     assert profile.has_data()
+
+
+def test_a_bed_whose_mtdna_intervals_are_all_empty_is_refused(tmp_path: Path) -> None:
+    path = write_bed(tmp_path / "b.bed", [("chrM", 10, 10), ("chr1", 0, 100)])
+    with pytest.raises(InputError, match="no interval on the mtDNA"):
+        read_callable_bed(str(path))
