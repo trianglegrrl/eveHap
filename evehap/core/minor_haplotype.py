@@ -10,7 +10,8 @@ The minor haplotype is the sample read with each measured mixed site's minor all
 place of its major one. Elsewhere a site stands for the minor haplotype only where a second
 allele could have shown and none did: for reads, a site called with no read against it and
 at least MIN_HETEROPLASMY_DEPTH reads; a site listing any other allele, or shallower, is
-left unobserved. It is classified as the sample is. Nothing here changes the sample's own
+left unobserved, and so is whether the sample's insertions are in it. It is classified as
+the sample is. Nothing here changes the sample's own
 call: the summary is computed after it, from a copy.
 """
 
@@ -182,6 +183,9 @@ def minor_profile(profile: AlleleProfile, sites: Iterable[MixedSite]) -> AlleleP
         covered_positions=(profile.covered_positions - dropped) | set(minors),
         unobserved_positions=(profile.unobserved_positions | dropped) - set(minors),
         heteroplasmic_sites={},
+        # The sample's insertions say nothing sure of a minority's: unknown there
+        insertions={},
+        unknown_insertions=profile.unknown_insertions | set(profile.insertions),
     )
 
 

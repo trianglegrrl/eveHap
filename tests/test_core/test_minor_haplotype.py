@@ -241,3 +241,21 @@ def test_an_insertion_after_a_site_says_nothing_of_its_base() -> None:
     """A haplogroup with 310.1C (an insertion after 310) keeps rCRS's T at 310."""
     site = MixedSite(310, ("C", "T"), (0.8, 0.2), 20)
     assert minor_support([site], {(310, ".1C")}) == (1, 0)
+
+
+def test_the_minor_haplotype_does_not_inherit_the_samples_insertions() -> None:
+    """The reads show 2232.1A for the sample; whether the minor haplotype has it is not
+    known (a 15% minority without it would still call it)."""
+    profile = _reads_profile()
+    profile.observes_insertions = True
+    profile.add_insertion(2232, "A")
+    minor = minor_profile(profile, mixed_site_list(profile))
+    assert minor.has_insertion(2232, 1, "A") is None
+
+
+def test_the_sample_keeps_its_insertions() -> None:
+    profile = _reads_profile()
+    profile.observes_insertions = True
+    profile.add_insertion(2232, "A")
+    minor_profile(profile, mixed_site_list(profile))
+    assert profile.has_insertion(2232, 1, "A") is True

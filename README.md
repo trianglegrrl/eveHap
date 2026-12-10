@@ -872,7 +872,8 @@ How it is decided (`evehap/core/minor_haplotype.py`):
 2. The minor haplotype is the sample with each mixed site's minor allele in place of its
    major one. Elsewhere a site stands for the minor haplotype only where a second allele could
    have shown and none did: in reads, at 10 or more reads with no read of another base. A site
-   with stray reads, or a shallower one, is left unobserved.
+   with stray reads, or a shallower one, is left unobserved, and so is whether the sample's
+   insertions are in it.
 3. With 3 or more mixed sites whose minor allele is a base, outside the hotspot sites eveHap
    leaves out of scoring (16182, 16183, 16519, 523, 524 and 3107: still listed, never used),
    the minor haplotype is classified
