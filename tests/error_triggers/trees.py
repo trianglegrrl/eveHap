@@ -82,7 +82,7 @@ TREE_TRIGGERS = [
         None,
         "needs --tree PATH",
         "evehap download",
-        sites=("run.py:_tree_path",),
+        sites=("run.py:_tree_path", "cli.py:_prepared_run"),
     ),
     Trigger(
         "tree-not-found",
@@ -152,7 +152,7 @@ TREE_TRIGGERS = [
         None,
         "a tree must be a PhyloTree XML file",
         "JSON file; check the file, or give another tree",
-        sites=("core/phylotree.py:Phylotree.load_xml", "cli.py:info"),
+        sites=("core/phylotree.py:Phylotree.load_xml", "cli.py:_info_tree"),
     ),
     Trigger(
         "tree-root-unknown",

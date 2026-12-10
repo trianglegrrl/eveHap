@@ -18,7 +18,6 @@ LONG_FILES: dict[str, str] = {
     "adapters/bam_indels.py": "I4: to split",
     "adapters/vcf.py": "I4: to split",
     "core/backoff.py": "I4: to split",
-    "cli.py": "I4: to split",
 }
 
 # module:function: reason
@@ -35,9 +34,6 @@ LONG_FUNCTIONS: dict[str, str] = {
     "adapters/vcf.py:_read_sample": "I4: to split",
     "adapters/vcf.py:_mtdna_records": "I4: to split",
     "api.py:classify": "I4: to split",
-    "cli.py:classify": "I4: to split",
-    "cli.py:info": "I4: to split",
-    "cli.py:version": "I4: to split",
     "core/backoff.py:place": "I4: to split",
     "core/classifier.py:_place": "I4: to split",
     "core/mitoleaf_polys.py:parse_mitoleaf_poly": "I4: to split",
