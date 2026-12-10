@@ -1,15 +1,16 @@
 """The command line and the Python API give one row (TASKS.md K5).
 
-``ENTRY_POINTS`` holds each public Python path that classifies a file: today the one
-docs/python-api.md shows (load the tree with its weights, read the file with an adapter,
-``Classifier.classify``). I1 adds ``evehap.classify(path, tree_type=...)``; it goes in
-ENTRY_POINTS as one more entry, and every test here runs it.
+``ENTRY_POINTS`` holds each public Python path that classifies a file, both in
+docs/python-api.md: ``evehap.classify(path, tree_type=...)`` (I1), and the lower-level path
+(load the tree with its weights, read the file with an adapter, ``Classifier.classify``).
 
 Each row from Python must equal the ``classify --output-format json`` row of the same sample,
-both through JSON, but for the fields the command line adds for its run, ``CLI_ONLY``:
-``input`` (the file as given on the command line), ``tree`` and ``provenance`` (what the run
-was made with; docs/outputs.md, "Counts and provenance"). A ``Classifier`` knows neither its
-file nor its run, so the documented path leaves them null.
+both through JSON. ``evehap.classify`` fills every field as the command line does, ``input``,
+``tree`` and ``provenance`` included. The lower-level path is exempt from those three,
+``CLI_ONLY`` (the file as given, and what the run was made with; docs/outputs.md, "Counts and
+provenance"): a ``Classifier`` knows neither its file nor its run, so it leaves them null.
+I1's ``tests/test_api.py`` compares the TSV and JSON text of the two; this compares rows on
+four formats and both trees.
 """
 
 from __future__ import annotations
@@ -74,14 +75,24 @@ def _profiles(path: Path) -> list:
     return [sample.profile for sample in adapter.extract_profiles(str(path))]
 
 
-def _documented(path: Path, tree_type: str) -> list[dict]:
-    """docs/python-api.md's path: an adapter's profiles, classified one by one."""
+def _lower_level(path: Path, tree_type: str) -> list[dict]:
+    """docs/python-api.md's lower-level path: an adapter's profiles, classified one by one."""
     classifier = _classifier(tree_type)
     return [classifier.classify(profile).to_dict() for profile in _profiles(path)]
 
 
-#: Every public Python path that classifies a file, by name; I1's evehap.classify goes here
-ENTRY_POINTS: dict[str, Callable[[Path, str], list[dict]]] = {"documented": _documented}
+def _evehap_classify(path: Path, tree_type: str) -> list[dict]:
+    """``evehap.classify`` (I1), given the path as the command line is."""
+    return [row.to_dict() for row in evehap.classify(str(path), tree_type=tree_type)]
+
+
+#: Every public Python path that classifies a file, by name
+ENTRY_POINTS: dict[str, Callable[[Path, str], list[dict]]] = {
+    "evehap.classify": _evehap_classify,
+    "lower-level": _lower_level,
+}
+#: The entry points exempt from CLI_ONLY
+WITHOUT_RUN_FIELDS = frozenset({"lower-level"})
 
 
 def _inputs(directory: Path) -> dict[str, Path]:
@@ -101,9 +112,11 @@ def _cli(path: Path, tree_type: str) -> list[dict]:
     return rows
 
 
-def _without_run(rows: list[dict]) -> list[dict]:
-    """``rows`` through JSON (tuples as lists), without CLI_ONLY."""
-    as_json = json.loads(json.dumps(rows))
+def _comparable(rows: list[dict], entry: str) -> list[dict]:
+    """``rows`` through JSON (tuples as lists), without CLI_ONLY if ``entry`` is exempt."""
+    as_json: list[dict] = json.loads(json.dumps(rows))
+    if entry not in WITHOUT_RUN_FIELDS:
+        return as_json
     return [{key: value for key, value in row.items() if key not in CLI_ONLY} for row in as_json]
 
 
@@ -116,13 +129,24 @@ def test_python_gives_the_rows_of_the_command_line(
 ) -> None:
     path = _inputs(tmp_path)[fmt]
     from_python = ENTRY_POINTS[entry](path, tree_type)
-    assert _without_run(from_python) == _without_run(_cli(path, tree_type))
+    assert _comparable(from_python, entry) == _comparable(_cli(path, tree_type), entry)
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("tree_type", TREES)
-def test_the_documented_path_leaves_the_run_fields_null(tmp_path: Path, tree_type: str) -> None:
-    """What CLI_ONLY leaves out is not compared because the documented path does not have
+def test_evehap_classify_fills_the_run_fields_as_the_command_line(
+    tmp_path: Path, tree_type: str
+) -> None:
+    path = FIXTURES / "ERR1341839.chrM.bam"
+    (row,) = _evehap_classify(path, tree_type)
+    (cli_row,) = _cli(path, tree_type)
+    assert {key: row[key] for key in CLI_ONLY} == {key: cli_row[key] for key in CLI_ONLY}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_the_lower_level_path_leaves_the_run_fields_null(tmp_path: Path, tree_type: str) -> None:
+    """What CLI_ONLY leaves out is not compared because the lower-level path does not have
     it, not because it differs."""
-    (row,) = _documented(FIXTURES / "ERR1341839.chrM.bam", tree_type)
+    (row,) = _lower_level(FIXTURES / "ERR1341839.chrM.bam", tree_type)
     assert {key: row[key] for key in CLI_ONLY} == dict.fromkeys(CLI_ONLY)

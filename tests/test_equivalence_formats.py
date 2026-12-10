@@ -249,12 +249,6 @@ def test_the_minor_summary_is_measured_where_allele_shares_are(rows, tree_type: 
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(
-    strict=True,
-    reason="K5 finding: a VCF of bare genotypes with no mixed site says too_few_sites; "
-    "evehap/skill/commands/classify.md says not_measured for 'a VCF without allele fractions' "
-    "(and tests/test_invariance.py::test_one_sample_in_every_format_gets_one_row fails on it)",
-)
 @pytest.mark.parametrize("tree_type", TREES)
 def test_a_vcf_without_allele_fractions_is_not_measured(rows, tree_type: str) -> None:
     assert _field(rows(tree_type), "minor_verdict")["vcf"] == {"'not_measured'"}
