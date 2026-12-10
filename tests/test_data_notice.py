@@ -171,3 +171,18 @@ def test_the_package_holds_the_only_copy_of_the_data() -> None:
         ["git", "ls-files", "data"], cwd=root, capture_output=True, text=True, check=True
     ).stdout
     assert tracked == ""
+
+
+#: Haplogrep 3's current alignment rules (121 lines): genepi/phylotree-rcrs-17 src/rules.csv at
+#: 4fc8e79, the same at phylotree-fu-rcrs 1.3 (5c74097); read with curl on 2026-12-10
+RULES_SHA256 = "0a4834cdbc780b810e406b570a88597868d60e854bd38146930455518f35d43b"
+
+
+def test_the_bundled_rules_are_haplogreps_current_ones() -> None:
+    path = DATA / "phylotree" / "rules.csv"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == RULES_SHA256
+
+
+def test_the_rules_record_names_the_rcrs17_commit() -> None:
+    record = {source.file: source for source in bundled_sources()}["phylotree/rules.csv"]
+    assert record.commit == "4fc8e791790bc9a19ee3f68f7c1444a17822d23f"

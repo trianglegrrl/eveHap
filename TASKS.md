@@ -1279,6 +1279,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `test_every_bundled_file_is_package_data` requires every file in `evehap/data` to match a
   package-data pattern (`*.yaml`, `*.csv` added). `rules.csv` is not read by the code: the 3' shift
   stays. No call changes (no code path changed).
+  _Review fix (b-data, 2026-12-10):_ the `rules.csv` of the trees' first commits (sha256 1df29352..., 85
+  lines) was a draft that upstream replaced in 2023; the bundled one is now Haplogrep 3's current file
+  (0a4834cd..., 121 lines), pinned to phylotree-rcrs-17 4fc8e79 (the bundled rcrs17 tree's) and the same
+  at phylotree-fu-rcrs 1.3 (5c74097), checked with curl. NOTICE says so. Still not read by the code.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
   Build 17 names are what AADR and the literature use. FU 1.2 dates from 2021; Mitotree and mitoLeaf are
