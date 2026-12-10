@@ -39,6 +39,11 @@ except (ImportError, OSError):  # pragma: no cover - not installed, or its libra
 #: bases, 58 do not); 20 leaves room, and a 20-base stretch of random DNA matches one by
 #: chance with probability 16,569 / 4**20 = 1.5e-8, so a random genome has none
 ANCHOR_LENGTH = 20
+
+#: What to do about a record that does not look like human mtDNA (TASKS.md M7)
+NOT_MTDNA_FIX = (
+    "check that the record is human mtDNA, or give the other sequences as a separate file"
+)
 #: Anchors a strand needs before the record is turned or rotated by them alone: with
 #: chance anchors that rare, 10 is little more than an error-free 29-base stretch. A
 #: record with fewer is judged by its best local alignment instead
@@ -202,14 +207,14 @@ def _check_unanchored_length(sequence: str, anchors: int) -> None:
             f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
             f"stretches occur in the reference, and at {judged:,} bases from its first "
             f"base other than N to its last, Ns between included, it is longer than any "
-            f"mtDNA record ({MAX_UNANCHORED_LENGTH:,})"
+            f"mtDNA record ({MAX_UNANCHORED_LENGTH:,}); {NOT_MTDNA_FIX}"
         )
     bases = len(sequence) - sequence.upper().count("N")
     if bases > MAX_JUDGED_LENGTH:
         raise InputError(
             f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
             f"stretches occur in the reference, and with {bases:,} bases other than N it is "
-            f"longer than any mtDNA record ({MAX_JUDGED_LENGTH:,})"
+            f"longer than any mtDNA record ({MAX_JUDGED_LENGTH:,}); {NOT_MTDNA_FIX}"
         )
     anchorable = sum(len(stretch) for stretch in _ANCHORABLE.findall(sequence.upper()))
     if anchorable > MAX_JUDGED_BASES:
@@ -217,7 +222,7 @@ def _check_unanchored_length(sequence: str, anchors: int) -> None:
             f"does not look like human mtDNA: {anchorable:,} of its {len(sequence):,} bases "
             f"lie in stretches of {ANCHOR_LENGTH} or more without an N, but only {anchors} "
             f"of its {ANCHOR_LENGTH}-base stretches occur in the reference (a human record "
-            f"with more than {MAX_JUDGED_BASES:,} such bases has dozens)"
+            f"with more than {MAX_JUDGED_BASES:,} such bases has dozens); {NOT_MTDNA_FIX}"
         )
 
 
@@ -240,7 +245,7 @@ def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:
             f"does not look like human mtDNA: its best match to the reference on either "
             f"strand scores {best:.0f} over its {bases:,} bases (+1 a matching base, -1 "
             f"a mismatch; a human sequence scores at least {MIN_LOCAL_SCORE:.0%} of "
-            "its bases)"
+            f"its bases); {NOT_MTDNA_FIX}"
         )
     return backward > forward
 

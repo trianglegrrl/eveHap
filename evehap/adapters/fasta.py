@@ -50,7 +50,10 @@ if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
 
 #: How a FASTA names its samples, said of one that names none (TASKS.md M7)
-NO_SAMPLES = "each sample is a record that starts with a '>' line naming it"
+NO_SAMPLES = (
+    "each sample is a record that starts with a '>' line naming it; add a '>' line naming "
+    "the sample before each sequence"
+)
 
 # IUPAC ambiguity codes for nucleotides
 # Maps each ambiguity code to the bases it represents

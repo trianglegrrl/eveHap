@@ -148,7 +148,7 @@ def _too_long() -> str:
     return (
         f"the record has more than {MAX_RECORD_BASES:,} bases; an mtDNA genome has "
         f"{MTDNA_LENGTH:,}: it is not an mtDNA sequence (a nuclear chromosome or a whole "
-        "genome?), and was not read"
+        "genome?), and was not read; give the mtDNA sequence alone"
     )
 
 
@@ -156,7 +156,10 @@ def _undecoded(line: str) -> Optional[str]:
     """What is wrong with a line read with surrogateescape, if a byte was not text."""
     for column, char in enumerate(line, start=1):
         if "\udc80" <= char <= "\udcff":
-            return f"byte 0x{ord(char) - 0xDC00:02x} at column {column} is not UTF-8 text"
+            return (
+                f"byte 0x{ord(char) - 0xDC00:02x} at column {column} is not UTF-8 text; save "
+                "the file as plain ASCII or UTF-8 text"
+            )
     return None
 
 

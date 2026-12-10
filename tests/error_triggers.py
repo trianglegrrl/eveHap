@@ -10,6 +10,7 @@ says why in ``no_fix``, so the gaps are listed here. A new error gets a trigger 
 from __future__ import annotations
 
 import gzip
+import random
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import pysam
 
+from evehap.core.roots import rcrs_sequence
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
 
@@ -41,6 +43,7 @@ class Trigger:
     ``expected`` is the words that say what was expected, or what is wrong.
     ``fix`` is the option, command or action that fixes it; None when the message gives
     none, and then ``no_fix`` says why (a gap the guard makes explicit).
+    ``slow`` marks a trigger that takes seconds to fail, kept out of the fast tier.
     """
 
     name: str
@@ -51,6 +54,7 @@ class Trigger:
     expected: str
     fix: str | None
     no_fix: str | None = None
+    slow: bool = False
 
 
 def _write(path: Path, text: str) -> str:
@@ -355,6 +359,18 @@ def _fasta_not_utf8(tmp: Path) -> list[str]:
 
 def _fasta_not_mtdna(tmp: Path) -> list[str]:
     return _classify(_fasta(tmp))
+
+
+def _fasta_too_costly(tmp: Path) -> list[str]:
+    """Two rCRS genomes end to end with half the bases masked at random: no exact run of
+    20 bases to cut the alignment at, and too long to align whole."""
+    rng = random.Random(7)
+    masked = "".join(b if rng.random() < 0.5 else "N" for b in rcrs_sequence() * 2)
+    return _classify(_write(tmp / "sample.fasta", f">s1\n{masked}\n"))
+
+
+def _fasta_too_long(tmp: Path) -> list[str]:
+    return _classify(_write(tmp / "sample.fasta", ">s1\n" + "ACGT" * 2_500_001 + "\n"))
 
 
 def _fasta_bad_gzip(tmp: Path) -> list[str]:
@@ -951,8 +967,7 @@ FASTA_TRIGGERS = [
         "sample.fasta",
         None,
         "starts with a '>' line",
-        None,
-        "says how a FASTA names a sample, but not what to do",
+        "add a '>' line naming the sample before each sequence",
     ),
     Trigger(
         "fasta-not-utf8",
@@ -961,8 +976,7 @@ FASTA_TRIGGERS = [
         "sample.fasta",
         "line 3",
         "is not UTF-8 text",
-        None,
-        "names the byte, but no next step",
+        "save the file as plain ASCII or UTF-8 text",
     ),
     Trigger(
         "fasta-not-mtdna",
@@ -971,8 +985,26 @@ FASTA_TRIGGERS = [
         "sample.fasta",
         "'s1'",
         "does not look like human mtDNA",
-        None,
-        "says why the record is refused, but no next step",
+        "check that the record is human mtDNA, or give the other sequences as a separate file",
+    ),
+    Trigger(
+        "fasta-too-costly",
+        _fasta_too_costly,
+        1,
+        "sample.fasta",
+        "'s1'",
+        "too costly to align",
+        "give a VCF of the calls instead, or a shorter sequence",
+        slow=True,
+    ),
+    Trigger(
+        "fasta-too-long",
+        _fasta_too_long,
+        1,
+        "sample.fasta",
+        "'s1'",
+        "it is not an mtDNA sequence",
+        "give the mtDNA sequence alone",
     ),
     Trigger(
         "fasta-bad-gzip",

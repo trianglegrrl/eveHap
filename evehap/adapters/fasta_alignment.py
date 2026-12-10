@@ -100,7 +100,7 @@ def _check_pieces(points: List[Tuple[int, int]]) -> None:
             f"too costly to align: {what} to the reference's {r1 - r0:,} bases there "
             f"takes a table of {cells:,} cells, more than {MAX_ALIGNED_CELLS:,} (a genome "
             "masked base by base, the longest record that cannot be cut, needs at most "
-            "276 million)"
+            "276 million); give a VCF of the calls instead, or a shorter sequence"
         )
 
 
