@@ -194,14 +194,14 @@ NOT_THRESHOLDS = {
     "formats.SNIFF_BYTES": "format detection: how much is read to tell the format",
     "formats.SNIFF_LINES": "format detection: how much is read to tell the format",
     # evehap download: network safeguards (E2), not results
-    "downloads.BYTES_PER_MB": "download",
+    "download_pins.BYTES_PER_MB": "download",
     "downloads.DOWNLOAD_TIMEOUT": "download",
-    "downloads.READ_CHUNK_BYTES": "download",
+    "download_pins.READ_CHUNK_BYTES": "download",
     "downloads.DOWNLOAD_DEADLINE": "download",
     "downloads.STALE_PART_SECONDS": "download",
-    "downloads.MAX_TREE_JSON_BYTES": "download",
-    "downloads.MAX_MOTIFS_JSON_BYTES": "download",
-    "downloads.MAX_CSV_BYTES": "download",
+    "download_pins.MAX_TREE_JSON_BYTES": "download",
+    "download_pins.MAX_MOTIFS_JSON_BYTES": "download",
+    "download_pins.MAX_CSV_BYTES": "download",
 }
 
 

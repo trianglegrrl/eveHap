@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -220,9 +221,17 @@ def _imported(module: str) -> set[str]:
     return names | {f"{n.module}.{a.name}" for n in froms for a in n.names}
 
 
-@pytest.mark.parametrize("module", ["api", "run"])
+@pytest.mark.parametrize("module", ["api", "run", "inputs", "download_pins"])
 def test_the_shared_steps_and_the_api_import_no_click(module: str) -> None:
     assert {m for m in _imported(module) if m.split(".")[0] == "click"} == set()
+
+
+def test_the_api_does_not_load_the_download_command() -> None:
+    """The pins run.py checks a tree against live in evehap.download_pins, so the
+    library path does not load evehap.downloads, a click command."""
+    code = "import sys, evehap.api; print('evehap.downloads' in sys.modules)"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.stdout == "False\n", done.stderr
 
 
 def test_the_api_does_not_import_the_command_line() -> None:

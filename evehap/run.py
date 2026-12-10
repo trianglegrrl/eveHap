@@ -10,7 +10,6 @@ progress lines go to stderr as they happen.
 """
 
 import os
-import sys
 import warnings
 from contextlib import contextmanager
 from dataclasses import replace
@@ -42,20 +41,15 @@ from evehap.core.roots import (
     rsrs_root_sequence,
 )
 from evehap.debug import echo_traceback
-from evehap.downloads import DOWNLOAD_RESOURCES, pinned_mismatch
+from evehap.download_pins import DOWNLOAD_RESOURCES, pinned_mismatch
 from evehap.errors import InputError, OptionError, ReferenceDataError
 from evehap.formats import FORMAT_CHOICES, detect_format
 from evehap.inputs import check_callable_bed, file_error_reason, refuse_sample_id
+from evehap.messages import say
 from evehap.output.provenance import Provenance, reference_name, run_provenance
 from evehap.output.result import HaplogroupResult, as_typed_line
 from evehap.reference_fasta import ReferenceRefused, rcrs_name
 from evehap.resources import TREE_TYPES
-
-
-def _say(line: str) -> None:
-    """Print a warning, an error or a progress line on stderr, as it happens."""
-    print(line, file=sys.stderr, flush=True)
-
 
 BUNDLED_REFERENCE: Path = Path(TREE_TYPES["rcrs"]["reference"])
 
@@ -481,7 +475,7 @@ def _tree_warnings(tree_path: str, ignore: Tuple[type, ...] = ()) -> Iterator[No
         yield
     for item in caught:
         if not issubclass(item.category, ignore):
-            _say(f"Warning: {as_typed_line(f'{tree_path}: {item.message}')}")
+            say(f"Warning: {as_typed_line(f'{tree_path}: {item.message}')}")
 
 
 def _load_phylotree(
@@ -507,12 +501,12 @@ def _load_phylotree(
         if not quiet:
             shown_tree = as_typed_line(Path(tree_path).name)
             # The loader adds a top node, "root", that is not one of the file's haplogroups
-            _say(
+            say(
                 f"Using phylotree: {shown_tree} ({len(phylotree.nodes) - 1} haplogroups"
                 f"{_unscored_text(phylotree)})"
             )
-            _say(f"Using reference: {as_typed_line(Path(reference_path).name)}")
-            _say(tree_line)
+            say(f"Using reference: {as_typed_line(Path(reference_path).name)}")
+            say(tree_line)
     except TREE_INFO_ERRORS as e:  # a bad tree exits 3 (B10); the parsers say what is
         # wrong as ValueError, a JSON tree's shape is checked first (core/mitoleaf_json.py);
         # anything else is a bug, reported as an unexpected error (evehap.debug)
@@ -561,7 +555,7 @@ def _warn_if_build17_under_another_type(tree_path: str, tree_type: str) -> None:
             return
     except OSError:  # an unreadable tree is reported when it is loaded
         return
-    _say(
+    say(
         f"Warning: {as_typed_line(tree_path)}: this is the PhyloTree Build 17 rCRS tree; give "
         "--tree-type rcrs17 to score it with its own weights"
     )
@@ -575,7 +569,7 @@ def _warn_if_not_pinned(tree_path: str) -> None:
         return
     stale = pinned_mismatch(Path(tree_path), resource["sha256"])
     if stale is not None:
-        _say(
+        say(
             f"Warning: {as_typed_line(tree_path)} is not the pinned mitoLeaf tree ({stale}); "
             "evehap download fetches it"
         )
