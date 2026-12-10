@@ -471,4 +471,23 @@ OPTION_TRIGGERS = [
     Trigger("skill-not-skill", _skill_not_skill, 1, "skill-dir", None, "--dest"),
 ]
 
-TRIGGERS = OPTION_TRIGGERS
+#: Trees: --tree, --tree-type and a tree file that cannot be read
+TREE_TRIGGERS = [
+    Trigger("mitoleaf-without-tree", _mitoleaf_without_tree, 2, None, None, "evehap download"),
+    Trigger("tree-not-found", _tree_not_found, 3, "missing-tree.xml", None, "leave --tree out"),
+    Trigger("mitoleaf-with-xml", _mitoleaf_with_xml, 2, "tree-rcrs.xml", None, "--tree-type rcrs"),
+    Trigger("rcrs-with-json", _rcrs_with_json, 2, "leaf-tree.json", None, "--tree-type mitoleaf"),
+    Trigger(
+        "tree-without-haplogroups",
+        _tree_without_haplogroups,
+        3,
+        "empty-tree.xml",
+        None,
+        "leave --tree out",
+    ),
+    Trigger("tree-not-xml", _tree_not_xml, 3, "bad-tree.xml", None, "leave --tree out"),
+    Trigger("tree-bad-json", _tree_bad_json, 3, "bad-tree.json", None, "evehap download"),
+    Trigger("info-bad-tree", _info_bad_tree, 1, "bad-tree.xml", None, "PhyloTree XML"),
+]
+
+TRIGGERS = OPTION_TRIGGERS + TREE_TRIGGERS

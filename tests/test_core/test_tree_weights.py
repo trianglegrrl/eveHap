@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from evehap.cli import TREE_TYPES
+from evehap.cli import INCOMPLETE_INSTALLATION, TREE_TYPES
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.roots import rcrs_sequence
@@ -107,7 +107,8 @@ def test_the_cli_exits_3_when_the_tree_s_weights_file_is_missing(tmp_path, monke
         result = CliRunner().invoke(main, ["classify", str(hsd), "-q", *extra])
         assert result.exit_code == 3, result.output
         assert result.stderr.strip().splitlines() == [
-            f"Error: Weights file not found: {missing} (the rcrs tree's weights)"
+            f"Error: Weights file not found: {missing} (the rcrs tree's weights)",
+            INCOMPLETE_INSTALLATION,
         ]
 
 

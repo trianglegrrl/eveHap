@@ -133,6 +133,19 @@ TREE_INFO_ERRORS = (InputError, UnicodeDecodeError, OSError, RecursionError)
 #: What ``info`` says of a tree nested deeper than Python's recursion goes
 TOO_DEEP = "the tree is nested too deeply to read"
 
+#: What to do about a --tree file that cannot be used
+TREE_FIX = "give another --tree, or leave --tree out to use the bundled tree"
+#: What to do about a --tree path that does not exist
+TREE_NOT_FOUND_FIX = (
+    "give the path of a PhyloTree XML or mitoLeaf JSON tree, or leave --tree out to use "
+    "the bundled tree"
+)
+#: What to do about a mitoLeaf --tree file that cannot be read
+MITOLEAF_TREE_FIX = (
+    "evehap download fetches the pinned mitoLeaf tree; or leave --tree out to use the "
+    "bundled tree"
+)
+
 #: Said after a bundled file that is missing
 INCOMPLETE_INSTALLATION = "The installation is incomplete: reinstall evehap."
 
@@ -549,7 +562,10 @@ def _tree_path(tree: Optional[str], tree_type: str) -> str:
             return tree
         # --tree takes a path; a bundled tree's name is chosen with --tree-type
         hint = f" (did you mean --tree-type {tree}?)" if tree in TREE_TYPES else ""
-        click.echo(f"Error: Tree file not found: {as_typed_line(tree)}{hint}", err=True)
+        click.echo(
+            f"Error: Tree file not found: {as_typed_line(tree)}{hint}; {TREE_NOT_FOUND_FIX}",
+            err=True,
+        )
         sys.exit(EXIT_REFERENCE_DATA)
     tree_path = str(TREE_TYPES[tree_type]["tree"])
     if not Path(tree_path).exists():
@@ -621,7 +637,8 @@ def _tree_type_for(tree: Optional[str], tree_type: str) -> str:
     if tree_type == MITOLEAF_TREE_TYPE and not is_json:
         raise click.UsageError(
             "--tree-type mitoleaf reads a mitoLeaf JSON tree (a .json file); "
-            f"{as_typed_line(tree)} is not one"
+            f"{as_typed_line(tree)} is not one: give --tree-type rcrs or rsrs for a "
+            "PhyloTree XML tree"
         )
     if tree_type != MITOLEAF_TREE_TYPE and is_json:
         raise click.UsageError(
@@ -644,6 +661,7 @@ def _weights_path(tree_type: str) -> Optional[str]:
         click.echo(
             f"Error: Weights file not found: {shown} (the {tree_type} tree's weights)", err=True
         )
+        click.echo(INCOMPLETE_INSTALLATION, err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return weights_path
 
@@ -687,7 +705,10 @@ def _load_phylotree(
         with _tree_warnings(tree_path):
             phylotree = Phylotree.load(tree_path, weights_path, root_sequence)
         if len(phylotree.nodes) <= 1:
-            click.echo(f"Error: the tree {as_typed_line(tree_path)} has no haplogroups", err=True)
+            click.echo(
+                f"Error: the tree {as_typed_line(tree_path)} has no haplogroups; {TREE_FIX}",
+                err=True,
+            )
             sys.exit(EXIT_REFERENCE_DATA)
         _warn_if_not_pinned(tree_path)
         if not quiet:
@@ -704,13 +725,22 @@ def _load_phylotree(
         # wrong as ValueError, a JSON tree's shape is checked first (core/mitoleaf_json.py);
         # anything else is a bug, reported as an unexpected error (evehap.debug)
         echo_traceback(e)
-        default = "" if tree_path.lower().endswith(".json") else TREE_FORMATS_HINT
-        hint = _tree_hint(e, root, default)
+        hint = _tree_hint(e, root, _tree_fix(tree_path))
         hint = f"; {hint}" if hint else ""
         reason = as_typed_line(f"{tree_path}: {e}")
         click.echo(f"Error loading phylotree {reason}{hint}", err=True)
         sys.exit(EXIT_REFERENCE_DATA)
     return phylotree
+
+
+def _tree_fix(tree_path: str) -> str:
+    """What to do about a tree file that cannot be read: reinstall for a bundled tree,
+    fetch the mitoLeaf tree for a JSON one, else give a tree of a format eveHap reads."""
+    if any(Path(tree_path) == Path(t["tree"]) for t in TREE_TYPES.values()):
+        return INCOMPLETE_INSTALLATION
+    if tree_path.lower().endswith(".json"):
+        return MITOLEAF_TREE_FIX
+    return f"{TREE_FORMATS_HINT}: {TREE_FIX}"
 
 
 def _tree_hint(error: BaseException, root: Optional[str], default: str) -> str:
