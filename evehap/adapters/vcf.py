@@ -47,12 +47,12 @@ from evehap.adapters.vcf_calls import (
 )
 from evehap.adapters.vcf_coverage import (
     block_end,
+    callable_regions,
     mask_unobserved,
     meets,
     new_observed,
     note_observed,
     observed_positions,
-    read_callable_bed,
 )
 from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py imports it here)
     GZIP_MAGIC,
@@ -167,19 +167,18 @@ class VCFAdapter(InputAdapter):
             include_filtered: Read records whose FILTER is not PASS (default: skip them)
             callable_bed: A BED of the positions the calls cover; only they are
                 observed (``vcf_coverage.read_callable_bed``)
-            callable_positions: Those positions already read (1-based); used in place of
+            callable_positions: Those positions already read (1-based), in place of
                 ``callable_bed``, so a run reads its BED once
 
         Raises:
-            InputError: If the BED is not one, or has no interval on the mtDNA
+            InputError: If the BED is not one or has no interval on the mtDNA, both a BED
+                and positions are given, or the positions are none or not all in 1-16569
         """
         self.reference_path = reference_path
         self.sample_id = sample_id
         self.mt_contig = mt_contig
         self.include_filtered = include_filtered
-        if callable_positions is None and callable_bed:
-            callable_positions = read_callable_bed(callable_bed)
-        self.callable_positions = callable_positions
+        self.callable_positions = callable_regions(callable_bed, callable_positions)
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a VCF."""

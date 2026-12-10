@@ -220,3 +220,23 @@ def test_a_bed_whose_mtdna_intervals_are_all_empty_is_refused(tmp_path: Path) ->
     path = write_bed(tmp_path / "b.bed", [("chrM", 10, 10), ("chr1", 0, 100)])
     with pytest.raises(InputError, match="no interval on the mtDNA"):
         read_callable_bed(str(path))
+
+
+def test_an_adapter_given_a_bed_and_positions_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(InputError, match="not both"):
+        VCFAdapter(
+            str(REFERENCE),
+            callable_bed=str(_bed(tmp_path, (0, 10))),
+            callable_positions=frozenset({1}),
+        )
+
+
+def test_an_adapter_given_no_positions_is_refused() -> None:
+    with pytest.raises(InputError, match="no position"):
+        VCFAdapter(str(REFERENCE), callable_positions=frozenset())
+
+
+@pytest.mark.parametrize("position", [0, MTDNA_LENGTH + 1])
+def test_an_adapter_given_a_position_outside_rcrs_is_refused(position: int) -> None:
+    with pytest.raises(InputError, match="1-16569"):
+        VCFAdapter(str(REFERENCE), callable_positions=frozenset({1, position}))

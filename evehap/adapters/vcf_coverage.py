@@ -153,6 +153,28 @@ def read_callable_bed(path: str) -> FrozenSet[int]:
     return frozenset(positions)
 
 
+def callable_regions(
+    callable_bed: Optional[str], callable_positions: Optional[FrozenSet[int]]
+) -> Optional[FrozenSet[int]]:
+    """The callable positions from a BED path or as given (1-based), or None for neither.
+
+    Raises:
+        InputError: If both are given, the positions are none or not all in 1-16569, or
+            the BED cannot be read as one (``read_callable_bed``)
+    """
+    if callable_bed and callable_positions is not None:
+        raise InputError("Give a callable-regions BED or its positions, not both")
+    if callable_bed:
+        return read_callable_bed(callable_bed)
+    if callable_positions is None:
+        return None
+    if not callable_positions:
+        raise InputError("The callable positions hold no position")
+    if not all(1 <= p <= MTDNA_LENGTH for p in callable_positions):
+        raise InputError(f"Callable positions must be rCRS positions 1-{MTDNA_LENGTH}")
+    return frozenset(callable_positions)
+
+
 def _interval(path: str, number: int, fields: list) -> tuple:
     """(start, end) of an mtDNA BED line, checked.
 
