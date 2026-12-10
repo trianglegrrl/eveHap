@@ -2149,10 +2149,38 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   by default (4,557 -> 4,570 of 4,564 -> 4,577, 7 deselected) and with CI's
   `-m "not integration and not simulation and not slow"` (3,411 -> 3,424, 1,153 deselected) differ only by
   the 13 tests I13 and K4 add; `pytest --markers` is the same. No command changes.
-- [ ] **K5** Equivalence tests _(PD)_  
+- [x] **K5** Equivalence tests _(PD)_  
   Same sample across formats, CLI against API, TSV against JSON, single against multi-sample, and the
   exit-code table.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-equiv, 2026-12-10):_ five modules, `tests/test_equivalence_*.py`, beside M5's
+  `tests/test_invariance.py`. Formats: FASTA against a VCF with `AD`/`DP` and a BAM (both trees,
+  6 seeded nodes and a heteroplasmy); each allowed difference cites the doc words, checked by a
+  test. Samples: a sample after an L0 sample with 80 mixed sites (VCF, HSD, FASTA, and by
+  `--sample-id`), and a BAM after a damaged one (`--damage-filter`) or a two-person mixture, get
+  their rows alone. TSV against JSON: every fixture input (the golden FASTA slow), the reads
+  under `--damage-filter`, mixed sites and a failed row. Exit codes: each row of `classify
+  --help`'s table triggered (M7's triggers for 0-3; 130 and 141 here), and every trigger's code,
+  every `sys.exit` in the package and the `EXIT_` constants in the table. Found: a bare-genotype
+  VCF with no mixed site has `minor_verdict` `too_few_sites` where the skill's classify.md says
+  `not_measured` (xfail strict, for the owner); the same breaks M5's slow
+  `test_one_sample_in_every_format_gets_one_row` at c8eab22. Left: CLI against API waits for I1;
+  add `evehap.classify` to `ENTRY_POINTS` in `tests/test_equivalence_api.py` (one line), then tick.
+  _Done (b-equiv, 2026-12-10):_ merged 1.2-work at ea60209 (I1, b-vcfmeasure). `evehap.classify` is in
+  `ENTRY_POINTS` and equals `classify --output-format json` on every field, `input`, `tree` and
+  `provenance` included (BAM, HSD, FASTA, VCF; both trees); the lower-level `Classifier` path stays exempt
+  from those three. The bare-VCF finding was fixed on b-vcfmeasure (H3), so its xfail is gone. 104 tests
+  in the five modules, 18 in the fast tier (under a second together), 86 slow (about 2.7 minutes). Fast
+  tier 4,324 passed, 16 skipped; the five modules with `tests/test_api.py`, `tests/test_invariance.py`
+  and `tests/test_minor_summary_vcf.py` under `-m ""`, 206 passed. Tests only: no CHANGELOG line.
+  _Review (b-equiv, 2026-12-10):_ merged 1.2-work at 5a560a5 (F2), then M1-M4, L1-L6 and L8 one
+  commit each. Every baseline runs before any loud sample and is checked by hand (J1c2, no mixed
+  site, its format's minor verdict); a module global leaking the last summary passed all 28 old
+  tests and fails 14 new ones. The exit scan sees `raise SystemExit`, click's `Exit` and
+  `os._exit` (17 exits); low depth and the BAM's mean depth are checked by value, from
+  `write_bam`'s tiling (89 positions, 19.88). 153 tests in the five modules and
+  `tests/test_truth/test_samples_vcf_with_depths.py`, 23 fast, 130 slow; under `-m ""` 153 passed
+  in 126 s (was 161 s for the five). Fast tier 4,338 passed, 16 skipped.
 - [ ] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
