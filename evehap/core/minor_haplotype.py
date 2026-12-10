@@ -95,13 +95,14 @@ class MixedSite:
         return minor
 
     def to_dict(self) -> Dict[str, object]:
-        """The site for JSON: major and minor only when measured."""
-        measured = self.fractions is not None
+        """The site for JSON: major and minor only when measured and not tied. An allele is
+        a base, ``-`` (reads that delete it) or, for a VCF indel, the record's allele."""
+        minor = self.minor
         return {
             "position": self.position,
             "alleles": list(self.alleles),
-            "major": self.alleles[0] if measured else None,
-            "minor": self.alleles[1] if measured and len(self.alleles) > 1 else None,
+            "major": None if minor is None else self.alleles[0],
+            "minor": minor,
             "fractions": None if self.fractions is None else [round(f, 4) for f in self.fractions],
             "depth": self.depth,
         }

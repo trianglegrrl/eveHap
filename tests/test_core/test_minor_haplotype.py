@@ -259,3 +259,11 @@ def test_the_sample_keeps_its_insertions() -> None:
     profile.add_insertion(2232, "A")
     minor_profile(profile, mixed_site_list(profile))
     assert profile.has_insertion(2232, 1, "A") is True
+
+
+def test_a_tie_lists_no_minor_allele() -> None:
+    assert MixedSite(MIXED, ("A", "G"), (0.5, 0.5), 20).to_dict()["minor"] is None
+
+
+def test_a_tie_lists_no_major_allele() -> None:
+    assert MixedSite(MIXED, ("A", "G"), (0.5, 0.5), 20).to_dict()["major"] is None
