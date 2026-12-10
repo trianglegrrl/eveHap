@@ -190,3 +190,7 @@ These are in the git repository and the source archive, not in the wheel or the 
 - `tests/fixtures/mitoleaf/tree-fragment.json`: 56 nodes of the mitoLeaf tree (forensicgenomics/mitoLeaf,
   commit 25b6076), under the Mozilla Public License 2.0, copyright 2024 Noah Hurmer & mitoLEAF. Its
   source, sha256 and what was kept are in [tests/fixtures/mitoleaf/README.md](https://github.com/trianglegrrl/eveHap/blob/main/tests/fixtures/mitoleaf/README.md).
+- `tests/fixtures/ERR1341819.chrM.bam` and `ERR1341839.chrM.bam`: the mtDNA reads of two ENA runs of
+  study PRJEB13123 (Fu et al. 2016, "The genetic history of Ice Age Europe"), shared by ENA
+  without restriction. Runs, samples, terms and sha256 are in
+  [tests/fixtures/README.md](https://github.com/trianglegrrl/eveHap/blob/main/tests/fixtures/README.md).

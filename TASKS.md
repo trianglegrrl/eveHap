@@ -1276,9 +1276,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Build 17 names are what AADR and the literature use. FU 1.2 dates from 2021; Mitotree and mitoLeaf are
   newer.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E7** Test-fixture provenance _(SR)_  
+- [x] **E7** Test-fixture provenance _(SR)_  
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
+  _Done (b-data, 2026-12-10):_ documented, BAMs kept. ENA portal API (2026-12-10): both runs are
+  study PRJEB13123 (ERP014659, "bam files of The genetic history of Ice Age Europe", MPI-EVA, public
+  2016-05-01; Fu et al. 2016, Nature 534:200, doi:10.1038/nature17993), targeted capture on HiSeq
+  2500. ERR1341819: sample SAMEA3913304, GoyetQ56-16, submitted `GoyetQ56-16.bam` (md5 661ed9fc...);
+  6 MT reads. ERR1341839: sample SAMEA3913324, Vestonice15, submitted `Vestonice15.bam` (md5
+  531395dd...); 30 MT reads. Terms: INSDC, no restriction on use; no licence attached. How the slice
+  was made was not recorded (added in the first commit); the header and reads are consistent with
+  every MT read of the submitted BAM, not checked by download (whole genomes stay off the laptop).
+  `tests/fixtures/README.md` records them and the other top-level fixtures with sha256;
+  `tests/test_fixture_provenance.py` checks it. README's third-party section points at it.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at

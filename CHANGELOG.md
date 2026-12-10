@@ -7,6 +7,10 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- `tests/fixtures/README.md` records where each test fixture came from (TASKS.md E7): the two
+  BAMs are the mtDNA reads of ENA runs ERR1341819 (GoyetQ56-16) and ERR1341839 (Vestonice15),
+  study PRJEB13123 (Fu et al. 2016), with sample accessions, submitted files, terms and sha256.
+  A test checks every fixture is listed with its sha256. The BAMs are unchanged.
 - Haplogrep 3's tree files and alignment rules ship in the package (TASKS.md E5):
   `evehap/data/phylotree/tree-rcrs.yaml` and `tree-rsrs.yaml` (whose `hotspots` lists are the 13
   polys eveHap leaves out; a test checks the two lists are the same) and `rules.csv`, all
