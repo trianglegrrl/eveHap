@@ -377,7 +377,7 @@ class VCFAdapter(InputAdapter):
         # Which records (their order among the mtDNA records) were read before the first
         # block: what they observe is noted only once the file is known to be a gVCF, by
         # reading them again, so a plain VCF pays nothing for it and holds no record
-        before_block: List[int] = []
+        before_block: List[Tuple[int, int]] = []
         samples = len(vcf.header.samples)
         rcrs = rcrs_sequence()
         mismatches = 0
@@ -416,7 +416,7 @@ class VCFAdapter(InputAdapter):
                 if state.error is None:
                     self._read_state(record, caller, state, end, gvcf)
             if not gvcf:
-                before_block.append(order)
+                before_block.append((order, record.pos))
         if first_mismatch is not None:
             raise _ref_refusal(os.fsdecode(vcf.filename), first_mismatch, mismatches)
         return FileReading(filtered, out_of_range, gvcf)
@@ -425,22 +425,35 @@ class VCFAdapter(InputAdapter):
         self,
         vcf: pysam.VariantFile,
         mt_contig: Optional[str],
-        orders: Sequence[int],
+        orders: Sequence[Tuple[int, int]],
         caller: str,
         states: Sequence[_SampleState],
     ) -> None:
         """Note what the records read before the first block (``orders``: their order
-        among ``vcf``'s mtDNA records) observe for each sample, reading them again from
-        the file."""
+        among ``vcf``'s mtDNA records, and POS) observe for each sample, reading them
+        again from the file.
+
+        Raises:
+            InputError: If a record read again is not the one read first, or the file
+                ends before it: the file changed while it was read
+        """
         if not orders:
             return
-        wanted = set(orders)
-        with _open_vcf(os.fsdecode(vcf.filename)) as again:
+        path = os.fsdecode(vcf.filename)
+        wanted = dict(orders)
+        found = 0
+        with _open_vcf(path) as again:
             for order, record in enumerate(self._mtdna_records(again, mt_contig)):
-                if order > orders[-1]:
+                if order > orders[-1][0]:
                     break
-                if order in wanted:
-                    self._note_record(record, caller, states)
+                if order not in wanted:
+                    continue
+                if record.pos != wanted[order]:
+                    break
+                self._note_record(record, caller, states)
+                found += 1
+        if found != len(wanted):
+            raise InputError(f"{path} changed while it was read")
 
     def _note_record(
         self, record: pysam.VariantRecord, caller: str, states: Sequence[_SampleState]

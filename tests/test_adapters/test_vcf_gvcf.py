@@ -481,3 +481,25 @@ def test_a_pipe_is_refused_not_waited_on(tmp_path: Path, method: str) -> None:
     reader.start()
     reader.join(timeout=10)
     assert any(isinstance(o, InputError) and "not a regular file" in str(o) for o in outcome)
+
+
+@pytest.mark.parametrize("change", ["ends-early", "other-record"])
+def test_a_file_that_changes_before_it_is_read_again_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """The records before the first block are read again; if they are not the same
+    (the file was rewritten meanwhile), the read is refused, not noted wrongly."""
+    original = VCFAdapter._mtdna_records
+    calls: list = []
+
+    def records(self, vcf, contig):
+        calls.append(1)
+        found = original(self, vcf, contig)
+        if len(calls) == 1:
+            return found
+        return iter(()) if change == "ends-early" else (r for i, r in enumerate(found) if i)
+
+    monkeypatch.setattr(VCFAdapter, "_mtdna_records", records)
+    path = _gvcf(tmp_path, [VARIANT, Line(80, RCRS[79], "A", ("1/1",)), block(100, 8000)])
+    with pytest.raises(InputError, match="changed while it was read"):
+        _profile(path)
