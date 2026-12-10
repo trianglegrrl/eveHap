@@ -1474,7 +1474,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (b-download, 2026-12-09):_ done. The label is `not measured for VCF input`
   (`UNKNOWN_COVERAGE_TEXT`); README, the skill's `info.md` and `classify.md` quote it, and
   `tests/test_skill_facts.py` fails if one of them stops quoting it. Measuring it is H1.
-- [ ] **G15** Nodes tied within the tolerance are ordered by float noise _(b-invariance review)_  
+- [x] **G15** Nodes tied within the tolerance are ordered by float noise _(b-invariance review)_  
   `KulczynskiScorer.score_all` sorts on the exact `-score` first; the evidence, path-length and name
   keys break only exact ties. The back-off takes scores within `TIE_TOLERANCE` (1e-9) of the best as
   tied (`backoff.py` `_tied_names`), but which tied node is first is decided by a last-digit
@@ -1482,6 +1482,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Fix: sort on the score rounded to the tolerance (or group within it) before the other keys, with a
   test of two nodes whose scores differ by less than 1e-9. Found by the M5 review; not fixed there.
   1.2.0 gate.
+  _Done (b-ties, 2026-12-10):_ `score_all` groups scores within `TIE_TOLERANCE` of each group's
+  highest (`backoff.tie_groups`), then orders by evaluated states, path length and name; each node
+  keeps its own score (5e610c9). Grouping from the top, not rounding to a grid (which splits two
+  scores straddling a grid line) or chaining neighbours (which ties a run of steps wider than the
+  tolerance), makes the first group exactly what `_tied_names` takes as tied; `_tied_names` and the
+  backed-off score cap now measure from the highest score (`best_score`), since the first may be
+  up to the tolerance below it. `tests/test_core/test_score_ties.py`. On popmix-fast, base e14ec78
+  against 5e610c9: truth simulation 80,000 calls, 0 differ (table.txt the same but its header);
+  1000 Genomes phase 3 FASTA, both trees, 5,068 rows, 15 differ, only in the order of
+  `alternative_haplogroups` among near-tied nodes; no call moved. Golden tests pass unchanged.
 ## H. Features
 
 - [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
