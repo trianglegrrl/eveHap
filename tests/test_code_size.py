@@ -25,7 +25,6 @@ LONG_FUNCTIONS: dict[str, str] = {
     "adapters/fasta.py:_extract_variants_naive": "I4: to split",
     "adapters/hsd.py:_read_polymorphisms": "I4: to split",
     "adapters/hsd.py:_hsd_entries": "I4: to split",
-    "api.py:classify": "I4: to split",
     "core/backoff.py:place": "I4: to split",
     "core/classifier.py:_place": "I4: to split",
     "core/mitoleaf_polys.py:parse_mitoleaf_poly": "I4: to split",

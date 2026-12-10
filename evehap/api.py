@@ -50,25 +50,12 @@ def classify(
 
     Raises:
         FileNotFoundError: If there is no file at ``path``
+        PermissionError: If it cannot be read
         ValueError: For a keyword the command line refuses (exit 2 there)
         evehap.errors.ReferenceDataError: If the tree, its weights or the reference
             cannot be loaded (exit 3 there), with the command's message
     """
     check_method(method)
-    _refuse_bad_keywords(
-        tree_type=tree_type,
-        input_format=input_format,
-        root=root,
-        library_type=library_type,
-        min_depth=min_depth,
-        min_major_fraction=min_major_fraction,
-        top_n=top_n,
-    )
-    input_file = os.fspath(path)
-    if not Path(input_file).exists():
-        raise FileNotFoundError(f"{input_file}: no such file")
-    if not os.access(input_file, os.R_OK):
-        raise PermissionError(f"{input_file}: not readable")
     options = ClassifyOptions(
         tree_type=tree_type,
         input_format=input_format,
@@ -84,11 +71,17 @@ def classify(
         include_filtered=include_filtered,
         callable_bed=callable_bed,
     )
+    _refuse_bad_keywords(options)
+    return _rows(_checked_path(path), options)
+
+
+def _rows(input_file: str, options: ClassifyOptions) -> list[HaplogroupResult]:
+    """The command's steps: check the options, load the tree, classify every sample."""
     checked = check_options((input_file,), options)
     prepared = load_run(options, checked, quiet=True)
     rows = file_results(
         input_file,
-        input_format,
+        options.input_format,
         prepared.adapter_args,
         prepared.classifier,
         prepared.dmg_filter,
@@ -97,15 +90,33 @@ def classify(
     return prepared.named(rows)
 
 
-def _refuse_bad_keywords(**keywords: Any) -> None:
+def _checked_path(path: Union[str, "os.PathLike[str]"]) -> str:
+    """``path`` as a string, if the command would read it: refused if there is no file
+    there or it cannot be read.
+
+    Raises:
+        FileNotFoundError: If there is no file at ``input_file``
+        PermissionError: If it cannot be read
+    """
+    input_file = os.fspath(path)
+    if not Path(input_file).exists():
+        raise FileNotFoundError(f"{input_file}: no such file")
+    if not os.access(input_file, os.R_OK):
+        raise PermissionError(f"{input_file}: not readable")
+    return input_file
+
+
+def _refuse_bad_keywords(options: ClassifyOptions) -> None:
     """Refuse a keyword outside the choices (``OPTION_CHOICES``) or the type and range
     (``OPTION_RANGES``) of its option, as click does on the command line; None is the
-    option not given.
+    option not given. The keywords are checked in the order ``ClassifyOptions`` lists them.
 
     Raises:
         ValueError: Naming the first such keyword and what it takes
     """
-    for name, value in keywords.items():
+    for name, value in options._asdict().items():
+        if name not in OPTION_CHOICES and name not in OPTION_RANGES:
+            continue
         takes = _what_it_takes(name, value)
         if takes is not None:
             raise ValueError(f"{name}={value!r}: {name} takes {takes}")
