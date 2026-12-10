@@ -18,7 +18,8 @@ Any other text raises ``UnrecognisedPolyError``.
 import re
 from dataclasses import dataclass, replace
 from functools import cached_property
-from typing import TYPE_CHECKING, Match, Optional, Union
+from re import Match
+from typing import TYPE_CHECKING, Optional, Union
 
 from evehap.errors import TreeError
 

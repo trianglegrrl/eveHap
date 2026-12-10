@@ -7,7 +7,7 @@ several runs (the pipelines' merge keeps only the first file's header) keep thei
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Optional
 
 from evehap import __version__
 from evehap.core.roots import rcrs_sequence
@@ -16,7 +16,7 @@ from evehap.core.roots import rcrs_sequence
 _CHUNK = 1 << 20
 
 #: The TSV columns of a Provenance, in order; JSON has the same keys under ``provenance``
-PROVENANCE_COLUMNS: Tuple[str, ...] = (
+PROVENANCE_COLUMNS: tuple[str, ...] = (
     "evehap_version",
     "tree_sha256",
     "weights_sha256",
@@ -63,12 +63,12 @@ class Provenance:
     reference_md5: str
     options: str
 
-    def to_dict(self) -> Dict[str, Optional[str]]:
+    def to_dict(self) -> dict[str, Optional[str]]:
         """The JSON object: PROVENANCE_COLUMNS and their values."""
         return {name: getattr(self, name) for name in PROVENANCE_COLUMNS}
 
 
-def options_text(options: Tuple[Tuple[str, object], ...]) -> str:
+def options_text(options: tuple[tuple[str, object], ...]) -> str:
     """``name=value`` pairs joined by ``;``: True and False as on and off, None as empty."""
 
     def shown(value: object) -> str:
@@ -84,7 +84,7 @@ def run_provenance(
     weights_path: Optional[str],
     reference: str,
     reference_sequence: str,
-    options: Tuple[Tuple[str, object], ...],
+    options: tuple[tuple[str, object], ...],
 ) -> Provenance:
     """The Provenance of a run: hashes of the tree and weights it read, the reference as
     named and its rCRS sequence, and its options. The reference file is not hashed: a

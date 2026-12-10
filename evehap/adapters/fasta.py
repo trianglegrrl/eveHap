@@ -5,18 +5,12 @@ Uses alignment-aware comparison to handle insertions/deletions
 relative to the rCRS reference.
 """
 
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
-    Dict,
-    FrozenSet,
-    Iterable,
-    Iterator,
-    List,
     Optional,
-    Set,
-    Tuple,
 )
 
 from evehap.adapters.base import InputAdapter, SampleProfile
@@ -65,7 +59,7 @@ NO_SAMPLES = (
 
 # IUPAC ambiguity codes for nucleotides
 # Maps each ambiguity code to the bases it represents
-IUPAC_CODES: Dict[str, str] = {
+IUPAC_CODES: dict[str, str] = {
     "A": "A",
     "C": "C",
     "G": "G",
@@ -163,7 +157,7 @@ class FASTAAdapter(InputAdapter):
         self.sequence_index = sequence_index
         self.force_alignment = force_alignment
         self.sample_id = sample_id
-        self._aligners: Dict[str, Any] = {}
+        self._aligners: dict[str, Any] = {}
         self._reference_checked = False
 
     def can_handle(self, file_path: str) -> bool:
@@ -245,7 +239,7 @@ class FASTAAdapter(InputAdapter):
         # which Ns may hide from the count: every anchor must lie on its own position
         return any(i != r for i, r in anchor_chain(ref_sequence, sample_sequence))
 
-    def _align_sequences(self, ref: str, sample: str, fragment: bool = False) -> Tuple[str, str]:
+    def _align_sequences(self, ref: str, sample: str, fragment: bool = False) -> tuple[str, str]:
         """Align sample to reference globally, in pieces between exact matches
         (``fasta_alignment``; TASKS.md F1).
 
@@ -266,7 +260,7 @@ class FASTAAdapter(InputAdapter):
         sample_id: str,
         rotation: int = 0,
         fragment: bool = False,
-        unknown: FrozenSet[int] = frozenset(),
+        unknown: frozenset[int] = frozenset(),
     ) -> AlleleProfile:
         """The profile of an aligned sample: an observation for each reference position
         it covers, deletion runs at their 3'-most placement, and its insertions. For a
@@ -298,16 +292,16 @@ class FASTAAdapter(InputAdapter):
         return profile
 
     def _walk_alignment(
-        self, aligned_ref: str, aligned_sample: str, rotation: int, span: Tuple[int, int]
-    ) -> Tuple[Dict[int, AlleleObservation], Dict[int, str]]:
+        self, aligned_ref: str, aligned_sample: str, rotation: int, span: tuple[int, int]
+    ) -> tuple[dict[int, AlleleObservation], dict[int, str]]:
         """The observation at each reference position of the alignment columns in
         ``span``, and the bases inserted after each (insertions before the first
         reference position have no anchor), by 1-based position on the unrotated
         reference."""
         first, last = span
         length = len(aligned_ref) - aligned_ref.count("-")
-        observed: Dict[int, AlleleObservation] = {}
-        inserted: Dict[int, str] = {}
+        observed: dict[int, AlleleObservation] = {}
+        inserted: dict[int, str] = {}
         ref_pos = 0  # 1-based position in aligned_ref of the last reference base seen
         columns = zip(aligned_ref.upper(), aligned_sample.upper(), strict=True)
         for i, (ref_base, sample_base) in enumerate(columns):
@@ -362,7 +356,7 @@ class FASTAAdapter(InputAdapter):
         profile.observes_insertions = not any(gap in sample_sequence for gap in ALIGNMENT_GAPS)
 
         max_len = min(len(ref_sequence), len(sample_sequence))
-        observed: Dict[int, AlleleObservation] = {}
+        observed: dict[int, AlleleObservation] = {}
 
         for pos_0based in range(max_len):
             pos_1based = pos_0based + 1
@@ -531,7 +525,7 @@ class FASTAAdapter(InputAdapter):
         profile.input_warnings.extend(placement.warnings + (ROTATED,) * ends.crosses)
         return profile
 
-    def file_notes(self, file_path: str) -> List[str]:
+    def file_notes(self, file_path: str) -> list[str]:
         """A warning when the file has several records and every one is shorter than
         FRAGMENT_FRACTION of the genome: they look like the fragments of one sample.
         Each is still classified as its own sample (TASKS.md B4)."""
@@ -568,7 +562,7 @@ class FASTAAdapter(InputAdapter):
 
         return sample_id, sequences[sample_id]
 
-    def _parse_fasta(self, file_path: str) -> Dict[str, str]:
+    def _parse_fasta(self, file_path: str) -> dict[str, str]:
         """Parse FASTA file into dictionary.
 
         Args:
@@ -580,7 +574,7 @@ class FASTAAdapter(InputAdapter):
         """
         return dict(self._fasta_records(file_path))
 
-    def _fasta_records(self, file_path: str) -> Iterator[Tuple[str, str]]:
+    def _fasta_records(self, file_path: str) -> Iterator[tuple[str, str]]:
         """Each (id, sequence) of a FASTA file in order, one sequence held at a time.
 
         Raises:
@@ -625,7 +619,7 @@ def _free_reference_ends(aligner: Any, ends: str) -> None:
             setattr(aligner, f"query_{side}_gap_score", 0)
 
 
-def _aligned_span(aligned_ref: str, aligned_sample: str) -> Tuple[int, int]:
+def _aligned_span(aligned_ref: str, aligned_sample: str) -> tuple[int, int]:
     """The first and last alignment columns where both sequences have a base; (0, -1)
     if there is none."""
     both = [
@@ -636,7 +630,7 @@ def _aligned_span(aligned_ref: str, aligned_sample: str) -> Tuple[int, int]:
     return (both[0], both[-1]) if both else (0, -1)
 
 
-def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
+def _alleles(sample_base: str) -> Optional[dict[str, float]]:
     """The alleles a sample base (upper case) stands for: a gap is a deletion, an IUPAC
     ambiguity code splits equally between its bases; None for N or an unknown code."""
     if sample_base == "-":
@@ -648,7 +642,7 @@ def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
 
 
 def _placed_deletions(
-    profile: AlleleProfile, observed: Dict[int, AlleleObservation]
+    profile: AlleleProfile, observed: dict[int, AlleleObservation]
 ) -> Iterable[AlleleObservation]:
     """``observed`` with its deletions at their 3'-most placement. An ambiguity code is
     not a call there: one holding the base the repeat needs is crossed and carried with
@@ -677,10 +671,10 @@ def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]
 
 def _add_insertions(
     profile: AlleleProfile,
-    inserted: Dict[int, str],
-    margins: Set[int],
+    inserted: dict[int, str],
+    margins: set[int],
     length: int,
-    unknown: FrozenSet[int],
+    unknown: frozenset[int],
 ) -> None:
     """Add each insertion to ``profile`` at its 3'-most placement (see
     AlleleProfile.add_insertion). One stored in an end margin is not observed; one
@@ -690,7 +684,7 @@ def _add_insertions(
     stored (AlleleProfile.add_unknown_insertion), not N matching nothing. Insertions
     stored at the same anchor are joined in record order (two Cs inserted apart in a C
     tract are its CC); add_insertion would keep only the last."""
-    joined: Set[int] = set()
+    joined: set[int] = set()
     for anchor, bases in inserted.items():
         stored = _stored_anchor(anchor, bases)
         if stored in margins:
@@ -709,8 +703,8 @@ def _add_insertions(
 
 
 def _end_margins(
-    aligned_ref: str, aligned_sample: str, span: Tuple[int, int], rotation: int
-) -> Set[int]:
+    aligned_ref: str, aligned_sample: str, span: tuple[int, int], rotation: int
+) -> set[int]:
     """The reference positions at either end of a fragment's aligned span (columns
     ``span``, on ``aligned_ref`` rotated by ``rotation``) up to the end of its first
     FRAGMENT_END_MARGIN consecutive columns without a gap that start with MARGIN_SEED
@@ -724,12 +718,12 @@ def _end_margins(
 
 def _columns(
     aligned_ref: str, aligned_sample: str, rotation: int
-) -> List[Tuple[Optional[int], Optional[bool]]]:
+) -> list[tuple[Optional[int], Optional[bool]]]:
     """For each alignment column: the 1-based position on the unrotated reference (None
     at an insertion), and whether the sample base differs from the reference's (None
     for a gap; N and ambiguity codes do not)."""
     length = len(aligned_ref) - aligned_ref.count("-")
-    columns: List[Tuple[Optional[int], Optional[bool]]] = []
+    columns: list[tuple[Optional[int], Optional[bool]]] = []
     ref_pos = 0
     for ref_base, sample_base in zip(aligned_ref.upper(), aligned_sample.upper(), strict=True):
         ref_pos += ref_base != "-"
@@ -740,7 +734,7 @@ def _columns(
     return columns
 
 
-def _margin(columns: List[Tuple[Optional[int], Optional[bool]]]) -> Set[int]:
+def _margin(columns: list[tuple[Optional[int], Optional[bool]]]) -> set[int]:
     """The reference positions of ``columns`` up to and including their first
     FRAGMENT_END_MARGIN consecutive ones without a gap (``None``) whose first
     MARGIN_SEED match the reference."""

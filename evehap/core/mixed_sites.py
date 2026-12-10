@@ -8,8 +8,9 @@ every simulated 2-10x BAM. Such a site is counted as unresolved instead. Nothing
 changes what is scored: a site the adapter did not call stays unobserved either way.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Iterator, Optional
+from typing import Optional
 
 from evehap.core.profile import READS_FORMAT, AlleleObservation, AlleleProfile
 

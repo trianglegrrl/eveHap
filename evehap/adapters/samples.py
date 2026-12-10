@@ -6,7 +6,8 @@ whose id occurs more than once is not classified: its rows could not be told apa
 """
 
 from collections import Counter
-from typing import TYPE_CHECKING, Callable, List, NamedTuple, Optional, Sequence
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, NamedTuple, Optional
 
 from evehap.adapters.base import SampleProfile
 from evehap.debug import REPORT_HINT, echo_traceback
@@ -63,7 +64,7 @@ class SelectedSample(NamedTuple):
 
 def select_samples(
     file_path: str, sample_ids: Sequence[str], wanted: Optional[str], expected: str = ""
-) -> List[SelectedSample]:
+) -> list[SelectedSample]:
     """The samples to report from a file holding ``sample_ids``, in file order: all of
     them, or the one named ``wanted``. A duplicated id carries an error instead of being
     classified. ``expected`` says how the format names a sample, for a file with none.

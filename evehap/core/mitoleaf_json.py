@@ -10,7 +10,7 @@ without recursion.
 """
 
 import json
-from typing import Any, List, Optional, Set, Tuple
+from typing import Any, Optional
 
 from evehap.core.unprintable import has_unprintable
 from evehap.errors import TreeError
@@ -96,7 +96,7 @@ def _kind(value: Any) -> str:
 
 def _tree_fault(top: dict) -> Optional[str]:
     """What is wrong with the tree under ``top``, depth first; None if nothing."""
-    pending: List[Tuple[Any, str, int]] = [(top, "", 1)]
+    pending: list[tuple[Any, str, int]] = [(top, "", 1)]
     while pending:
         node, where, depth = pending.pop()
         label = _label(where)
@@ -127,9 +127,9 @@ def _names_fault(top: dict) -> Optional[str]:
     first node without a name (blank counts); None if nothing. A repeated name would
     replace the earlier node's place in the tree; nodes without one all became the
     haplogroup ``unknown``."""
-    seen: Set[str] = set()
+    seen: set[str] = set()
     unnamed: Optional[str] = None
-    pending: List[Tuple[dict, str]] = [(top, "")]
+    pending: list[tuple[dict, str]] = [(top, "")]
     while pending:
         node, where = pending.pop()
         name = node.get("name")

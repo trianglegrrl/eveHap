@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 from typing import (
     Any,
-    List,
     NamedTuple,
     NoReturn,
     Optional,
@@ -510,7 +509,7 @@ def _write_results(run: Run, inputs: int, outputs: Outputs, quiet: bool) -> None
         sys.exit(EXIT_INPUT_FAILED)
 
 
-def _write_json_file(path: Optional[str], results: List[HaplogroupResult], quiet: bool) -> None:
+def _write_json_file(path: Optional[str], results: list[HaplogroupResult], quiet: bool) -> None:
     """Write the rows as JSON to ``path`` (--json-output), if it is given."""
     if path is not None:
         _write_file(path, format_output(results, "json"), quiet)
@@ -525,7 +524,7 @@ def _write_file(path: str, text: str, quiet: bool) -> None:
         click.echo(f"Results written to: {as_typed_line(path)}", err=True)
 
 
-def format_output(results: List[HaplogroupResult], fmt: str) -> str:
+def format_output(results: list[HaplogroupResult], fmt: str) -> str:
     """Format results for output.
 
     Args:

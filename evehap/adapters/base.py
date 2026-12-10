@@ -1,8 +1,9 @@
 """Base adapter interface for eveHap."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -24,7 +25,7 @@ class SampleProfile:
     sample_id: str
     profile: Optional["AlleleProfile"] = None
     error: Optional[str] = None
-    notes: Tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()
 
 
 class InputAdapter(ABC):
@@ -80,7 +81,7 @@ class InputAdapter(ABC):
         profile = self.extract_profile(file_path, damage_filter=damage_filter)
         yield SampleProfile(profile.sample_id, profile)
 
-    def file_notes(self, file_path: str) -> List[str]:
+    def file_notes(self, file_path: str) -> list[str]:
         """Warnings about the file as a whole, for stderr: none unless a format has some
         (FASTA: records that look like fragments, TASKS.md B4)."""
         return []

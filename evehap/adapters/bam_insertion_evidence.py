@@ -17,8 +17,9 @@ clipped at either end of the contig.
 """
 
 from bisect import bisect_left, bisect_right
+from collections.abc import Iterable, Mapping
 from functools import lru_cache
-from typing import Dict, Iterable, List, Mapping, Optional, Set, Tuple
+from typing import Optional
 
 from evehap.core.indels import right_align_insertion, wrap_position
 from evehap.core.roots import rcrs_sequence
@@ -27,11 +28,11 @@ from evehap.core.roots import rcrs_sequence
 MAX_REPEAT_UNIT = 4
 
 #: Aligned reference stretch of a read, 0-based (first, last)
-Segment = Tuple[int, int]
+Segment = tuple[int, int]
 
 
 @lru_cache(maxsize=1)
-def stored_units() -> Tuple[Tuple[str, ...], ...]:
+def stored_units() -> tuple[tuple[str, ...], ...]:
     """For each anchor (index ``anchor - 1``), the copies of the 1 to MAX_REPEAT_UNIT
     bases before it (across the origin: 16569 is before 1) whose insertion is stored
     there (whose 3'-most placement in rCRS it is)."""
@@ -62,7 +63,7 @@ def _left_anchor(anchor: int, unit: str, reference: str) -> int:
 
 
 @lru_cache(maxsize=1)
-def window_starts() -> Tuple[int, ...]:
+def window_starts() -> tuple[int, ...]:
     """For each anchor (index ``anchor - 1``), the 1-based first position of its
     window in rCRS: the 5'-most anchor of an insertion stored there (``stored_units``),
     0 or below where it lies before the origin (0 is 16569)."""
@@ -73,7 +74,7 @@ def window_starts() -> Tuple[int, ...]:
     )
 
 
-def _sample_window(anchor: int, bases: Mapping[int, str]) -> Tuple[int, int]:
+def _sample_window(anchor: int, bases: Mapping[int, str]) -> tuple[int, int]:
     """The anchor's window (1-based first, last) in the sample's own sequence: rCRS's,
     widened over runs the sample's substitutions lengthen (A5b's 961C makes the Cs at
     956-960 run to 965, so an insertion stored at 960 may be written up to 965). The
@@ -99,13 +100,13 @@ def _sample_window(anchor: int, bases: Mapping[int, str]) -> Tuple[int, int]:
     return first, last
 
 
-def _windows(anchors: Iterable[int], bases: Mapping[int, str]) -> List[Tuple[int, int]]:
+def _windows(anchors: Iterable[int], bases: Mapping[int, str]) -> list[tuple[int, int]]:
     """Each anchor's window, 0-based: rCRS's, or the sample's where it has a
     substitution beside it (``_sample_window``)."""
     length = len(rcrs_sequence())
     near = {wrap_position(p + d, length) for p in bases for d in (-1, 0, 1)}
     starts = window_starts()
-    windows: List[Tuple[int, int]] = []
+    windows: list[tuple[int, int]] = []
     for anchor in anchors:
         first, last = starts[anchor - 1], anchor + 1
         if near.intersection(wrap_position(p, length) for p in range(first - 1, last + 1)):
@@ -120,7 +121,7 @@ def unspanned_anchors(
     min_depth: int,
     bases: Mapping[int, str],
     across: Optional[Mapping[Segment, int]] = None,
-) -> Set[int]:
+) -> set[int]:
     """The ``anchors`` (1-based) fewer than ``min_depth`` read segments span the window
     of: from its first position to the base after the last anchor an insertion stored
     there may be written at, in the sample's own sequence (``_windows``; ``bases``: the
@@ -135,7 +136,7 @@ def unspanned_anchors(
     windows = _windows(anchors, bases)
     longest = max((high - low for low, high in windows), default=0) + 1
     short = [(s, n) for s, n in segments.items() if s[1] - s[0] < longest]
-    unspanned: Set[int] = set()
+    unspanned: set[int] = set()
     for anchor, (low, high) in zip(anchors, windows, strict=True):
         if low < 0 or high >= length:
             turn = length if low < 0 else 0
@@ -155,10 +156,10 @@ def unspanned_anchors(
     return unspanned
 
 
-def _cumulative(segments: Mapping[Segment, int], end: int) -> Tuple[List[int], List[int]]:
+def _cumulative(segments: Mapping[Segment, int], end: int) -> tuple[list[int], list[int]]:
     """The segments' distinct firsts (``end`` 0) or lasts (1), sorted, and for each
     index k the reads whose segment's value is among the first k."""
-    reads: Dict[int, int] = {}
+    reads: dict[int, int] = {}
     for segment, n in segments.items():
         reads[segment[end]] = reads.get(segment[end], 0) + n
     values = sorted(reads)

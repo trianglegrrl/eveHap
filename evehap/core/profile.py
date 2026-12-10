@@ -6,10 +6,11 @@ from any input source (BAM, VCF, FASTA, etc.).
 
 import copy
 import math
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from types import MappingProxyType
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
+from typing import Any, Optional
 
 from evehap.core.indels import insertion_anchors, right_align_insertion
 from evehap.core.roots import rcrs_sequence
@@ -127,7 +128,7 @@ class AlleleObservation:
 
 #: One placement of a deletion beside ambiguity codes: the observation at each position
 #: it may cover, None for one with none
-DeletionReading = Dict[int, Optional[AlleleObservation]]
+DeletionReading = dict[int, Optional[AlleleObservation]]
 
 
 class AlleleProfile:
@@ -162,37 +163,37 @@ class AlleleProfile:
         self.sample_id = sample_id
         self.source_format = source_format
         self.assumes_full_coverage = assumes_full_coverage
-        self.observations: Dict[int, AlleleObservation] = {}
-        self.covered_positions: Set[int] = set()
+        self.observations: dict[int, AlleleObservation] = {}
+        self.covered_positions: set[int] = set()
         # Positions the input has a record for but no usable call (no-call, ambiguous
         # genotype, heteroplasmic site), or that a gVCF or callable-regions BED does not
         # observe. Never read as reference, even when assumes_full_coverage is True.
-        self.unobserved_positions: Set[int] = set()
+        self.unobserved_positions: set[int] = set()
         # Heteroplasmic sites left out of scoring, kept so they can be reported
-        self.heteroplasmic_sites: Dict[int, AlleleObservation] = {}
+        self.heteroplasmic_sites: dict[int, AlleleObservation] = {}
         # The QC warning a mixed site raises: HETEROPLASMY for reads or a genotype that
         # show a mixture, AMBIGUOUS_BASE where the input wrote an ambiguity code (FASTA, HSD)
         self.mixed_site_warning = HETEROPLASMY
         # Inserted bases after an anchor position. Only meaningful if the input can
         # show insertions (observes_insertions); microarray input cannot.
-        self.insertions: Dict[int, str] = {}
+        self.insertions: dict[int, str] = {}
         self.observes_insertions = False
         # Anchors whose base is observed but whether bases are inserted after it is not
         # (no read spans the repeat an insertion there may be written in)
-        self.unknown_insertions: Set[int] = set()
+        self.unknown_insertions: set[int] = set()
         # Anchors an insertion holding N or an ambiguity code may be stored at
         # (add_unknown_insertion): no insertion is known there, whatever else is added
-        self.unknown_insertion_anchors: Set[int] = set()
+        self.unknown_insertion_anchors: set[int] = set()
         # For each deletion beside an ambiguity code that the sample's sequence lets
         # sit at several placements, its reading at each (5' to 3'); the profile holds
         # the 3'-most until the tree's states choose (evehap.core.deletion_placement)
-        self.deletion_placements: List[Tuple[DeletionReading, ...]] = []
+        self.deletion_placements: list[tuple[DeletionReading, ...]] = []
         # False when the input cannot say which positions were measured (a variant-only
         # VCF): coverage is then reported as unknown, see reported_coverage()
         self.coverage_is_measured = True
         # QC warning codes the adapter raises about its input (keys of QC_WARNINGS)
-        self.input_warnings: List[str] = []
-        self.metadata: Dict[str, Any] = {}
+        self.input_warnings: list[str] = []
+        self.metadata: dict[str, Any] = {}
 
     def copy_with(self, **changes: Any) -> "AlleleProfile":
         """A new profile carrying every attribute of this one, with ``changes`` applied.
@@ -429,7 +430,7 @@ class AlleleProfile:
         # fsum: exact, so the mean does not depend on the order the sites were added (M5)
         return math.fsum(depths) / len(depths)
 
-    def get_variants(self) -> List[Tuple[int, str, str]]:
+    def get_variants(self) -> list[tuple[int, str, str]]:
         """Return list of (position, ref, alt) variants vs reference.
 
         Returns:

@@ -36,7 +36,8 @@ mixed site, unscored (``MIXED_GENOTYPE``), and a single-allele genotype is trust
 (``vcf_calls``).
 """
 
-from typing import Any, List, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from typing import Any, Optional
 
 MUTSERVE = "mutserve"
 MUTECT2 = "mutect2"
@@ -71,8 +72,8 @@ def caller_from_header(header: Any) -> str:
 
 
 def caller_fractions(
-    caller: str, sample: Any, gt: Tuple[Optional[int], ...], n_alleles: int
-) -> Optional[Tuple[float, ...]]:
+    caller: str, sample: Any, gt: tuple[Optional[int], ...], n_alleles: int
+) -> Optional[tuple[float, ...]]:
     """Fraction of each allele, REF first, from the caller's own fraction field.
 
     Returns None when the caller is unknown or the field is absent or does not fit.
@@ -86,7 +87,7 @@ def caller_fractions(
     return None
 
 
-def alt_fractions(values: Optional[Sequence[float]], n_alleles: int) -> Optional[Tuple[float, ...]]:
+def alt_fractions(values: Optional[Sequence[float]], n_alleles: int) -> Optional[tuple[float, ...]]:
     """REF and ALT fractions from one fraction per ALT allele, REF taking the rest."""
     if values is None or len(values) != n_alleles - 1:
         return None
@@ -97,8 +98,8 @@ def alt_fractions(values: Optional[Sequence[float]], n_alleles: int) -> Optional
 
 
 def _mutserve_fractions(
-    levels: Optional[Sequence[float]], gt: Tuple[Optional[int], ...], n_alleles: int
-) -> Optional[Tuple[float, ...]]:
+    levels: Optional[Sequence[float]], gt: tuple[Optional[int], ...], n_alleles: int
+) -> Optional[tuple[float, ...]]:
     """One level: the single ALT's. Two levels: the two ALTs named by GT, major first."""
     if levels is None:
         return None
@@ -118,12 +119,12 @@ def _mutserve_fractions(
     return tuple(fractions)
 
 
-def _floats(value: Any) -> Optional[Tuple[float, ...]]:
+def _floats(value: Any) -> Optional[tuple[float, ...]]:
     """A FORMAT value as floats: a number, a sequence, or a comma-separated string
     (mutserve declares AF as a String). None if missing or not numeric."""
     if value is None:
         return None
-    parts: List[Any]
+    parts: list[Any]
     if isinstance(value, str):
         parts = value.split(",")
     elif isinstance(value, (int, float)):

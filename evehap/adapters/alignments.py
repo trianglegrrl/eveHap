@@ -17,9 +17,10 @@ import sys
 import tempfile
 import threading
 import traceback
+from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Optional
 
 import pysam
 
@@ -71,7 +72,7 @@ class _LookupOverride:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._users = 0
-        self._saved: Dict[str, Optional[str]] = {}
+        self._saved: dict[str, Optional[str]] = {}
         self._directory: Optional[str] = None
 
     def acquire(self) -> None:
@@ -120,7 +121,7 @@ def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None)
     return candidates[0] if candidates else None
 
 
-def _contig_lengths(bam: pysam.AlignmentFile) -> Dict[str, Optional[int]]:
+def _contig_lengths(bam: pysam.AlignmentFile) -> dict[str, Optional[int]]:
     """Each contig of the header and its length."""
     return dict(zip(bam.references, bam.lengths, strict=True))
 
@@ -280,7 +281,7 @@ def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
 
 def _header_md5(bam: pysam.AlignmentFile, contig: str) -> str:
     """The ``@SQ M5`` of ``contig``, lower case; empty if the header has none."""
-    entries: List[Dict[str, Any]] = bam.header.to_dict().get("SQ", [])
+    entries: list[dict[str, Any]] = bam.header.to_dict().get("SQ", [])
     sq = next((entry for entry in entries if entry.get("SN") == contig), {})
     return str(sq.get("M5", "")).lower()
 

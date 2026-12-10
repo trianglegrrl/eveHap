@@ -19,8 +19,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from types import TracebackType
-from typing import Any, Callable, List, Optional, Tuple, Type
+from typing import Any, Optional
 
 #: The port of a URL that names none, by scheme (``origin``)
 DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -34,7 +35,7 @@ class Deadline:
         self.seconds = seconds
         self._ends = time.monotonic() + seconds
         self._lock = threading.Lock()
-        self._sockets: List[socket.socket] = []
+        self._sockets: list[socket.socket] = []
         self._cut = False
         self._timer = threading.Timer(seconds, self._expire)
         self._timer.daemon = True
@@ -45,7 +46,7 @@ class Deadline:
 
     def __exit__(
         self,
-        kind: Optional[Type[BaseException]],
+        kind: Optional[type[BaseException]],
         error: Optional[BaseException],
         trace: Optional[TracebackType],
     ) -> None:
@@ -149,7 +150,7 @@ class _DeadlineHTTPSHandler(urllib.request.HTTPSHandler):
         return super().do_open(_tracked(self._deadline, http_class), req, **kwargs)
 
 
-def origin(url: str) -> Tuple[str, Optional[str], Optional[int]]:
+def origin(url: str) -> tuple[str, Optional[str], Optional[int]]:
     """(scheme, host, port) of ``url``: lower case, the port its scheme's default if not
     written; None for a port that cannot be read (out of range, not a number)."""
     parts = urllib.parse.urlsplit(url)

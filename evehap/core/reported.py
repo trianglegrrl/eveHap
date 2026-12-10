@@ -18,8 +18,9 @@ capped the same way.
 The formula is A17's to change. The label is read from the score (``quality``, G1).
 """
 
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from typing import List, Mapping, NamedTuple, Optional, Sequence, Tuple
+from typing import NamedTuple, Optional
 
 from evehap.core.backoff import (
     BranchEvidence,
@@ -137,7 +138,7 @@ def path_evidence(
 def call_evidence(path: BranchEvidence, own: BranchEvidence) -> CallEvidence:
     """The row's CallEvidence from the path's and the own branch's evidence."""
 
-    def counts(evidence: BranchEvidence) -> Tuple[int, int, int, int]:
+    def counts(evidence: BranchEvidence) -> tuple[int, int, int, int]:
         observed = evidence.support + evidence.conflict
         return observed + evidence.unobserved, observed, evidence.support, evidence.conflict
 
@@ -149,7 +150,7 @@ def supported_only_at_hotspots(
     parents: Mapping[str, Optional[str]],
     name: str,
     expected: ExpectedStates,
-    observed: Tuple[Carries, Optional[Weak]],
+    observed: tuple[Carries, Optional[Weak]],
     recurrence: Mapping[StateKey, int],
 ) -> bool:
     """Whether some state of ``name``'s own branch is observed as expected, and every such
@@ -206,7 +207,7 @@ def placed_result(
     profile: AlleleProfile,
     tree: Phylotree,
     placement: Placement,
-    scores: Sequence[Tuple[str, float]],
+    scores: Sequence[tuple[str, float]],
     node_score: float,
     own: BranchEvidence,
     carries: Carries,
@@ -265,7 +266,7 @@ def placed_result(
     )
 
 
-def _confidence_and_label(score: float, profile: AlleleProfile, capped: bool) -> Tuple[float, str]:
+def _confidence_and_label(score: float, profile: AlleleProfile, capped: bool) -> tuple[float, str]:
     """The reported confidence (``score`` adjusted for coverage, rounded to the printed
     step) and its quality label; a ``capped`` call (backed off, or a root partly shown)
     at most BACKED_OFF_MAX_CONFIDENCE and BACKED_OFF_MAX_QUALITY."""
@@ -321,10 +322,10 @@ def _partly_shown_root(placement: Placement) -> bool:
 class _Described(NamedTuple):
     """A placed node's expected mutations, and which the sample shows, lacks or adds."""
 
-    expected: List[Mutation]
-    found: List[Mutation]
-    missing: List[Mutation]
-    extra: List[Mutation]
+    expected: list[Mutation]
+    found: list[Mutation]
+    missing: list[Mutation]
+    extra: list[Mutation]
 
 
 def _described_mutations(
@@ -376,7 +377,7 @@ def _carried(mutation: Mutation, carries: Carries) -> Optional[bool]:
     return carries(state.position, state.key)
 
 
-def _warnings(profile: AlleleProfile) -> List[str]:
+def _warnings(profile: AlleleProfile) -> list[str]:
     """QC warnings from the input: its own, low coverage, low depth, and heteroplasmy
     or an ambiguity code (the profile's ``mixed_site_warning``; for reads only sites deep
     enough to be heteroplasmy, ``evehap.core.mixed_sites``)."""

@@ -15,7 +15,8 @@ reads from 4 reads up, and none below 4 (1:1 and 2:1 are not called; one or two
 agreeing reads are).
 """
 
-from typing import Optional, Sequence
+from collections.abc import Sequence
+from typing import Optional
 
 # One discordant read is tolerated from this depth up, whatever the fraction. Below 10
 # reads a 90% fraction cannot absorb a single sequencing error or deaminated base (4:1 is

@@ -9,7 +9,7 @@ warnings and errors on stderr, no progress lines.
 
 import os
 from pathlib import Path
-from typing import Any, List, Optional, Union
+from typing import Any, Optional, Union
 
 from evehap.core.classifier import check_method
 from evehap.inputs import file_results
@@ -39,7 +39,7 @@ def classify(
     sample_id: Optional[str] = None,
     include_filtered: bool = False,
     callable_bed: Optional[str] = None,
-) -> List[HaplogroupResult]:
+) -> list[HaplogroupResult]:
     """Classify every sample of one input file: the rows ``evehap classify PATH -q``
     writes, in file order, with the same ``tree`` and ``provenance``.
 

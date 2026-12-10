@@ -14,8 +14,9 @@ A record gives one of four answers for the sample:
 
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Optional, Sequence, Tuple
+from typing import Any, Optional
 
 from evehap.adapters.vcf_callers import UNKNOWN_CALLER, caller_fractions
 from evehap.core.indels import inserted_after, right_align_insertion, trim_alleles
@@ -57,7 +58,7 @@ class SiteCall:
     kind: str
     allele_index: int = 0
     fraction: float = 1.0
-    fractions: Tuple[float, ...] = ()
+    fractions: tuple[float, ...] = ()
     measured: bool = False
 
 
@@ -114,10 +115,10 @@ def _depth_fractions(ad: Any, n_alleles: int) -> Optional[tuple]:
 
 def allele_fractions(
     sample: Any,
-    gt: Tuple[Optional[int], ...],
+    gt: tuple[Optional[int], ...],
     n_alleles: int,
     caller: str = UNKNOWN_CALLER,
-) -> Optional[Tuple[float, ...]]:
+) -> Optional[tuple[float, ...]]:
     """Fraction of each allele, REF first; None if the record does not give them.
 
     FORMAT AD (read depths) is used first. Without it, the caller's own fraction field
@@ -130,14 +131,14 @@ def allele_fractions(
     return fractions
 
 
-def _call_from_fractions(fractions: Tuple[float, ...]) -> SiteCall:
+def _call_from_fractions(fractions: tuple[float, ...]) -> SiteCall:
     major = max(range(len(fractions)), key=lambda i: fractions[i])
     if fractions[major] < MIN_MAJOR_ALLELE_FRACTION:
         return SiteCall(HETEROPLASMIC, fractions=fractions)
     return SiteCall(CALLED, allele_index=major, fraction=fractions[major], fractions=fractions)
 
 
-def _call_from_genotype(gt: Tuple[Optional[int], ...], n_alleles: int) -> SiteCall:
+def _call_from_genotype(gt: tuple[Optional[int], ...], n_alleles: int) -> SiteCall:
     indices = {i for i in gt if i is not None}
     if len(indices) != len(set(gt)) or max(indices) >= n_alleles:
         # ./1: one allele unknown
@@ -166,7 +167,7 @@ def interpret_sample(record: Any, sample: Any, caller: str = UNKNOWN_CALLER) -> 
     return replace(_observable(call, alleles), measured=bool(fractions))
 
 
-def _observable(call: SiteCall, alleles: Tuple[str, ...]) -> SiteCall:
+def _observable(call: SiteCall, alleles: tuple[str, ...]) -> SiteCall:
     """``call``, or UNOBSERVED where it names an allele that is not a base."""
     if call.kind == CALLED and not (
         call.allele_index < len(alleles) and is_base_allele(alleles[call.allele_index])
@@ -187,7 +188,7 @@ def allele_observations(
     depth: Optional[float],
     quality: Optional[float],
     source: str,
-) -> Tuple[AlleleObservation, ...]:
+) -> tuple[AlleleObservation, ...]:
     """Observations implied by calling ``allele`` at a record with this REF.
 
     The bases REF and ALT share (VCF padding) are dropped first. Bases replaced one for
@@ -217,7 +218,7 @@ def allele_observations(
     return replaced + deleted
 
 
-def inserted_bases(pos: int, ref: str, allele: str) -> Optional[Tuple[int, str]]:
+def inserted_bases(pos: int, ref: str, allele: str) -> Optional[tuple[int, str]]:
     """(anchor, bases) if calling ``allele`` at a record with this REF inserts bases.
 
     After dropping VCF padding (``trim_alleles``), the ALT bases beyond REF's length are
@@ -239,7 +240,7 @@ def site_depth(sample: Any, n_alleles: int) -> Optional[float]:
     return numeric_depth(sample.get("DP"))
 
 
-def one_base_alleles(pos: int, alleles: Sequence[str]) -> Optional[Tuple[str, ...]]:
+def one_base_alleles(pos: int, alleles: Sequence[str]) -> Optional[tuple[str, ...]]:
     """``alleles`` (REF first) as the one base each has at ``pos``, when every ALT trimmed
     against REF (``trim_alleles``: the padding and shared bases dropped) is one base at
     ``pos`` itself: ``AC`` and ``GC`` are ``A`` and ``G``. None for an indel (``A`` and

@@ -30,9 +30,10 @@ from the 5' end (what is left over is inserted after them, or the rest deleted a
 3' end), so a sequence without the major's deletion shows the reference bases there.
 """
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Callable, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
+from typing import Any, Optional
 
 #: Alignment scores against rCRS, for FASTA records (``FASTAAdapter._get_aligner``) and
 #: for reads across an indel region. Chosen with the FASTA aligner (0ddd658), not tuned:
@@ -48,7 +49,7 @@ MAX_GAPLESS_MISMATCHES = 3
 DELETED = "-"
 
 #: An alignment column: (index in the first sequence, index in the second), None for a gap
-Column = Tuple[Optional[int], Optional[int]]
+Column = tuple[Optional[int], Optional[int]]
 
 
 @dataclass(frozen=True)
@@ -61,8 +62,8 @@ class RegionAllele:
     sequence inserts bases (-1: before the region's first position), their indices.
     """
 
-    shown: Tuple[Tuple[int, str, int], ...]
-    inserted: Tuple[Tuple[int, Tuple[int, ...]], ...]
+    shown: tuple[tuple[int, str, int], ...]
+    inserted: tuple[tuple[int, tuple[int, ...]], ...]
 
 
 @lru_cache(maxsize=1)
@@ -78,14 +79,14 @@ def _aligner() -> Any:
     return aligner
 
 
-def _raw_columns(first: str, second: str) -> List[Column]:
+def _raw_columns(first: str, second: str) -> list[Column]:
     """A best global alignment of two sequences, as columns."""
     if len(first) == len(second):
         mismatches = sum(a != b for a, b in zip(first, second, strict=True))
         if mismatches <= MAX_GAPLESS_MISMATCHES:
             return [(i, i) for i in range(len(first))]
     best = next(iter(_aligner().align(first, second)))
-    columns: List[Column] = []
+    columns: list[Column] = []
     i = j = 0
     blocks = zip(best.aligned[0].tolist(), best.aligned[1].tolist(), strict=True)
     for (start1, end1), (start2, end2) in blocks:
@@ -104,7 +105,7 @@ def _is_pair(column: Column) -> bool:
 
 def _rotated(
     columns: Sequence[Column], i: int, j: int, first: str, second: str, as_fasta: bool
-) -> Optional[List[Column]]:
+) -> Optional[list[Column]]:
     """Columns ``i..j`` with the gap run ``i..j-1`` moved one column 3' across the pair
     at ``j``, if the second sequence's base there equals the run's first base (the
     same sequences, no more mismatches); None otherwise. ``as_fasta``: a deletion moves
@@ -117,11 +118,11 @@ def _rotated(
             return None
         if as_fasta and second[pair_second] != first[pair_first]:
             return None
-        deleted: List[Column] = [(c[0], None) for c in columns[i + 1 : j]]
+        deleted: list[Column] = [(c[0], None) for c in columns[i + 1 : j]]
         return [(run_first, pair_second), *deleted, (pair_first, None)]
     if as_fasta or second[pair_second] != second[run_second]:
         return None
-    inserted: List[Column] = [(None, c[1]) for c in columns[i + 1 : j]]
+    inserted: list[Column] = [(None, c[1]) for c in columns[i + 1 : j]]
     return [(pair_first, run_second), *inserted, (None, pair_second)]
 
 
@@ -132,7 +133,7 @@ def _index(index: Optional[int]) -> int:
     return index
 
 
-def _pair(column: Column) -> Tuple[int, int]:
+def _pair(column: Column) -> tuple[int, int]:
     """The indices of an aligned pair of bases."""
     first, second = column
     if first is None or second is None:
@@ -150,7 +151,7 @@ def _three_prime(
     second: str,
     as_fasta: bool = False,
     keep: Optional[Keep] = None,
-) -> List[Column]:
+) -> list[Column]:
     """The alignment with each gap run moved 3' as far as it goes (``_rotated``), or
     until ``keep`` says it stays."""
     out = list(columns)
@@ -174,7 +175,7 @@ def _three_prime(
     return out
 
 
-def _reversed(columns: Sequence[Column], first: str, second: str) -> List[Column]:
+def _reversed(columns: Sequence[Column], first: str, second: str) -> list[Column]:
     """The alignment of the two sequences read backwards."""
 
     def back(index: Optional[int], length: int) -> Optional[int]:
@@ -183,13 +184,13 @@ def _reversed(columns: Sequence[Column], first: str, second: str) -> List[Column
     return [(back(a, len(first)), back(b, len(second))) for a, b in reversed(columns)]
 
 
-def _five_prime(columns: Sequence[Column], first: str, second: str) -> List[Column]:
+def _five_prime(columns: Sequence[Column], first: str, second: str) -> list[Column]:
     """The alignment with each gap run moved 5' as far as it goes."""
     backwards = _three_prime(_reversed(columns, first, second), first[::-1], second[::-1])
     return _reversed(backwards, first[::-1], second[::-1])
 
 
-def align(first: str, second: str, as_fasta: bool = False) -> Tuple[Column, ...]:
+def align(first: str, second: str, as_fasta: bool = False) -> tuple[Column, ...]:
     """The canonical alignment of ``second`` to ``first``: a best global alignment with
     each gap at its 3'-most placement; ``as_fasta``, with gaps moved only as FASTA input
     moves them (``_rotated``)."""
@@ -204,9 +205,9 @@ class _MajorShape:
     rCRS positions deleted just before them (``slots``), and its bases that differ from
     the rCRS base they align to (``changed``)."""
 
-    free: FrozenSet[int]
-    slots: FrozenSet[int]
-    changed: FrozenSet[int]
+    free: frozenset[int]
+    slots: frozenset[int]
+    changed: frozenset[int]
 
     def keeps(self, columns: Sequence[Column], i: int, j: int) -> bool:
         """Whether a sequence's gap run (columns ``i..j-1`` of its alignment to the
@@ -224,9 +225,9 @@ class _MajorShape:
 
 
 def _major_shape(reference: str, major: str, against_reference: Sequence[Column]) -> _MajorShape:
-    free: Set[int] = set()
-    slots: Set[int] = set()
-    changed: Set[int] = set()
+    free: set[int] = set()
+    slots: set[int] = set()
+    changed: set[int] = set()
     deleting = False
     for offset, in_major in against_reference:
         if in_major is None:
@@ -244,14 +245,14 @@ def _major_shape(reference: str, major: str, against_reference: Sequence[Column]
 
 def _against_major(
     major: str, sequence: str, shape: _MajorShape
-) -> Tuple[List[Optional[int]], List[List[int]]]:
+) -> tuple[list[Optional[int]], list[list[int]]]:
     """For each base of the major, the sequence's base aligned to it (None: deleted),
     and for each gap before a base of the major (the last: after it), the sequence's
     bases inserted there. A gap is placed at the major's own gap where it can be
     (``_MajorShape.keeps``: the sequence then reads as rCRS there), else 3'-most."""
-    at: List[Optional[int]] = [None] * len(major)
-    before: List[List[int]] = [[] for _ in range(len(major) + 1)]
-    pending: List[int] = []
+    at: list[Optional[int]] = [None] * len(major)
+    before: list[list[int]] = [[] for _ in range(len(major) + 1)]
+    pending: list[int] = []
     columns: Sequence[Column] = [(i, i) for i in range(len(major))]
     if major != sequence:
         leftmost = _five_prime(_raw_columns(major, sequence), major, sequence)
@@ -271,8 +272,8 @@ class _Reading:
     """A RegionAllele as it is built, walking the region 5' to 3'."""
 
     sequence: str
-    shown: List[Tuple[int, str, int]]
-    inserted: Dict[int, List[int]]
+    shown: list[tuple[int, str, int]]
+    inserted: dict[int, list[int]]
     last_offset: int = -1
     last_index: int = -1
 
@@ -315,7 +316,7 @@ def read_allele(
     shape = _major_shape(reference, major, against_reference)
     at, before = _against_major(major, sequence, shape)
     reading = _Reading(sequence, [], {})
-    deleted: List[int] = []
+    deleted: list[int] = []
     for offset, in_major in against_reference:
         if in_major is None:
             deleted = [*deleted, _index(offset)]

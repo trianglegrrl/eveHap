@@ -4,8 +4,8 @@ Shared by the adapters whose input writes a deletion's position itself (FASTA, V
 the placement rule is in ``evehap.core.indels``.
 """
 
+from collections.abc import Set as AbstractSet
 from dataclasses import replace
-from typing import AbstractSet, Dict, List, Set, Tuple
 
 from evehap.core.indels import deletion_runs, right_align_deletion, wrap_position
 from evehap.core.polys import DELETED
@@ -13,12 +13,12 @@ from evehap.core.profile import AlleleObservation, DeletionReading
 
 
 def right_align_deleted(
-    observed: Dict[int, AlleleObservation],
+    observed: dict[int, AlleleObservation],
     reference: str,
     absent_is_reference: bool = False,
     unobserved: AbstractSet[int] = frozenset(),
     mixed: AbstractSet[int] = frozenset(),
-) -> Dict[int, AlleleObservation]:
+) -> dict[int, AlleleObservation]:
     """A copy of ``observed`` with each run of deleted positions at its 3'-most placement.
 
     The aligner may open a gap anywhere in a repeat, and a normalising variant caller
@@ -65,7 +65,7 @@ def right_align_deleted(
 def _shifted_end(
     first: int,
     last: int,
-    observed: Dict[int, AlleleObservation],
+    observed: dict[int, AlleleObservation],
     reference: str,
     absent_is_reference: bool,
     unobserved: AbstractSet[int],
@@ -94,13 +94,13 @@ def _shifted_end(
 
 
 def _moved_run(
-    observed: Dict[int, AlleleObservation],
+    observed: dict[int, AlleleObservation],
     reference: str,
     first: int,
     last: int,
     end: int,
     absent_is_reference: bool,
-) -> Tuple[Set[int], Dict[int, AlleleObservation]]:
+) -> tuple[set[int], dict[int, AlleleObservation]]:
     """(positions to drop, observations to set) moving the run first..last to end at
     ``end``: vacated positions take the reference base (or are dropped, with
     ``absent_is_reference``), newly reached ones hold the run's deletion."""
@@ -117,13 +117,13 @@ def _moved_run(
 
 
 def _carried_codes(
-    observed: Dict[int, AlleleObservation],
+    observed: dict[int, AlleleObservation],
     reference: str,
     first: int,
     last: int,
     end: int,
     mixed: AbstractSet[int],
-) -> Dict[int, AlleleObservation]:
+) -> dict[int, AlleleObservation]:
     """The codes the run first..last crossed moving to end at ``end``, each at the
     position the sample's sequence puts it once the run is there: ``length`` (the run's)
     before where it was, as the bases between shift by the run. A crossed position the
@@ -140,7 +140,7 @@ def _carried_codes(
         for q in crossed
         if q in mixed
     }
-    placed: Dict[int, AlleleObservation] = {
+    placed: dict[int, AlleleObservation] = {
         q: replace(observed[q], alleles={reference[q - 1]: 1.0})
         for q in crossed
         if q in mixed and q not in reached and q not in carried
@@ -150,13 +150,13 @@ def _carried_codes(
 
 
 def placements_across_codes(
-    observed: Dict[int, AlleleObservation], reference: str, mixed: AbstractSet[int]
-) -> List[Tuple[DeletionReading, ...]]:
+    observed: dict[int, AlleleObservation], reference: str, mixed: AbstractSet[int]
+) -> list[tuple[DeletionReading, ...]]:
     """For each deletion run whose 3' move crosses a code (``mixed``), its reading at each
     placement it may take, from where it is (5') to its 3'-most: each the same sequence,
     a crossed code carried as ``right_align_deleted`` carries it. The last is the one
     ``right_align_deleted`` gives. Runs crossing no code have no entry."""
-    found: List[Tuple[DeletionReading, ...]] = []
+    found: list[tuple[DeletionReading, ...]] = []
     deleted = [p for p, obs in observed.items() if obs.major_allele == DELETED]
     for first, last in deletion_runs(deleted, len(reference)):
         end = _shifted_end(first, last, observed, reference, False, frozenset(), mixed)

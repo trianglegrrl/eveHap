@@ -6,7 +6,7 @@ with, or with none, every mutation then weighing the same.
 """
 
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Optional
 
 from evehap.resources import BUNDLED_TREE_WEIGHTS, PHYLOTREE_DIR
 
@@ -28,7 +28,7 @@ def bundled_weights_path(tree_path: str) -> Optional[str]:
     return str(BUNDLED_PHYLOTREE_DIR / weights_name)
 
 
-def load_mutation_weights(weights_path: str) -> Dict[str, float]:
+def load_mutation_weights(weights_path: str) -> dict[str, float]:
     """Load mutation weights from Haplogrep3-format weights file.
 
     Format: MUTATION<tab>WEIGHT1<tab>WEIGHT2<tab>...
@@ -49,14 +49,14 @@ def load_mutation_weights(weights_path: str) -> Dict[str, float]:
     return _read_weights(path)
 
 
-def _read_weights(path: Path) -> Dict[str, float]:
+def _read_weights(path: Path) -> dict[str, float]:
     """Each mutation's weight: the first weight column of its line, or of its last line if
     it has several. A back mutation (``X!``) is its own key: it does not
     overwrite its forward mutation's weight (``X``, TASKS.md A17), but gives ``X`` its
     weight when ``X`` has no line of its own (the RSRS tree's file lists 152C! and 146C!
     only). A line without a weight, or whose weight is not a number, is skipped, as are
     blank and ``#`` lines."""
-    weights: Dict[str, float] = {}
+    weights: dict[str, float] = {}
     with open(path) as f:
         for line in f:
             line = line.strip()

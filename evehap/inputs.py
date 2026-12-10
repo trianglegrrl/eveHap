@@ -5,9 +5,10 @@ progress lines on stderr. Moved out of ``evehap.cli``, which re-exports ``detect
 and ``get_adapter``.
 """
 
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Sequence
+from typing import Any, NamedTuple, Optional
 
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.base import SampleProfile
@@ -67,7 +68,7 @@ def refuse_sample_id(
 
 def check_callable_bed(
     callable_bed: Optional[str], input_files: Sequence[str], input_format: str
-) -> Optional[FrozenSet[int]]:
+) -> Optional[frozenset[int]]:
     """The positions of --callable-bed (None when not given), read once for the run;
     refused if it cannot be read as one, or any input is not a VCF, which alone it
     applies to (TASKS.md H1).
@@ -95,8 +96,8 @@ def get_adapter(
     format_name: str,
     sample_id: Optional[str] = None,
     include_filtered: bool = False,
-    bam_options: Optional[Dict[str, Any]] = None,
-    callable_positions: Optional[FrozenSet[int]] = None,
+    bam_options: Optional[dict[str, Any]] = None,
+    callable_positions: Optional[frozenset[int]] = None,
 ):
     """Get the appropriate adapter for a format. Every input is read against the bundled
     rCRS, and a CRAM is decoded with it under the CRAM's own contig name: ``--reference``
@@ -162,7 +163,7 @@ FILE_ERRORS = (OSError, InputError)
 class Run(NamedTuple):
     """The rows of a ``classify`` run, and where it was interrupted (TASKS.md B6)."""
 
-    results: List[HaplogroupResult]
+    results: list[HaplogroupResult]
     #: The input being read when Ctrl-C came (None if the run finished)
     interrupted_at: Optional[str]
     #: Inputs not finished: the one interrupted and those not reached
@@ -179,7 +180,7 @@ def classify_inputs(
 ) -> Run:
     """Classify every input in order. Ctrl-C stops the run but keeps every row finished
     before it, the samples already classified of the input being read included."""
-    results: List[HaplogroupResult] = []
+    results: list[HaplogroupResult] = []
     for done, path in enumerate(input_files):
         try:
             for result in file_results(
@@ -198,7 +199,7 @@ def classify_file(
     classifier: Classifier,
     dmg_filter: Optional[DamageFilter],
     quiet: bool,
-) -> List[HaplogroupResult]:
+) -> list[HaplogroupResult]:
     """Every row of one input file (``file_results``)."""
     return list(file_results(input_file, input_format, adapter_args, classifier, dmg_filter, quiet))
 

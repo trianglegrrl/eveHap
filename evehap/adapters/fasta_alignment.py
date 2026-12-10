@@ -20,8 +20,9 @@ than MAX_ALIGNED_CELLS is refused before it is aligned (TASKS.md B5).
 """
 
 from bisect import bisect_left
+from collections.abc import Callable
 from functools import lru_cache
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any
 
 from evehap.adapters.fasta_placement import ANCHOR_LENGTH, COMPLETE_GENOME_SLACK
 from evehap.errors import InputError
@@ -57,7 +58,7 @@ FREE_ENDS = "both"
 
 def align(
     aligner_for: Callable[[str], Any], ref: str, sample: str, fragment: bool
-) -> Tuple[str, str]:
+) -> tuple[str, str]:
     """``ref`` and ``sample`` aligned end to end (for a ``fragment``, the reference's
     ends free), with "-" for gaps, joined from the pieces between ``cuts``. Each piece
     is aligned by ``aligner_for(ends)``, the aligner with those of the reference's ends
@@ -69,8 +70,8 @@ def align(
     """
     points = [(0, 0)] + cuts(ref, sample) + [(len(sample), len(ref))]
     _check_pieces(points)
-    aligned_ref: List[str] = []
-    aligned_sample: List[str] = []
+    aligned_ref: list[str] = []
+    aligned_sample: list[str] = []
     for piece, ((s0, r0), (s1, r1)) in enumerate(zip(points, points[1:], strict=False)):
         ends = _free_ends(fragment, first=piece == 0, last=piece == len(points) - 2)
         piece_ref, piece_sample = _align_piece(aligner_for(ends), ref[r0:r1], sample[s0:s1])
@@ -79,7 +80,7 @@ def align(
     return "".join(aligned_ref), "".join(aligned_sample)
 
 
-def _check_pieces(points: List[Tuple[int, int]]) -> None:
+def _check_pieces(points: list[tuple[int, int]]) -> None:
     """Refuse an alignment with a piece larger than MAX_ALIGNED_CELLS between two of
     ``points`` (sample, reference): the record's whole length if it has no cut."""
     for (s0, r0), (s1, r1) in zip(points, points[1:], strict=False):
@@ -114,7 +115,7 @@ def _free_ends(fragment: bool, first: bool, last: bool) -> str:
     return FREE_LEFT_END if first else FREE_RIGHT_END
 
 
-def cuts(ref: str, sample: str) -> List[Tuple[int, int]]:
+def cuts(ref: str, sample: str) -> list[tuple[int, int]]:
     """The (sample, reference) indices the alignment is cut at, in order: the middle of
     an anchor of the longest chain (anchors in order on both sequences) at the centre of
     CUT_RUN chain anchors in a row on its diagonal, at least SPLIT_SPACING sample bases
@@ -122,7 +123,7 @@ def cuts(ref: str, sample: str) -> List[Tuple[int, int]]:
     chain = anchor_chain(ref, sample)
     linked = set(chain)
     side = CUT_RUN // 2
-    found: List[Tuple[int, int]] = []
+    found: list[tuple[int, int]] = []
     middle = ANCHOR_LENGTH // 2
     last = 0
     for i, r in chain:
@@ -136,29 +137,29 @@ def cuts(ref: str, sample: str) -> List[Tuple[int, int]]:
     return found
 
 
-def anchor_chain(ref: str, sample: str) -> List[Tuple[int, int]]:
+def anchor_chain(ref: str, sample: str) -> list[tuple[int, int]]:
     """The longest chain of anchors (sample index, reference index) in order on both
     sequences (``_anchors``)."""
     return _longest_chain(_anchors(ref.upper(), sample.upper()))
 
 
 @lru_cache(maxsize=4)
-def _unique_stretches(ref: str) -> Dict[str, int]:
+def _unique_stretches(ref: str) -> dict[str, int]:
     """Each ANCHOR_LENGTH-base stretch that occurs once in the linear ``ref``, and its
     0-based start."""
-    starts: Dict[str, List[int]] = {}
+    starts: dict[str, list[int]] = {}
     for start in range(len(ref) - ANCHOR_LENGTH + 1):
         starts.setdefault(ref[start : start + ANCHOR_LENGTH], []).append(start)
     return {kmer: found[0] for kmer, found in starts.items() if len(found) == 1}
 
 
-def _anchors(ref: str, sample: str) -> List[Tuple[int, int]]:
+def _anchors(ref: str, sample: str) -> list[tuple[int, int]]:
     """Each (sample index, reference index) of a stretch of ``sample`` that occurs once
     in ``ref`` and recurs in ``sample`` only a whole number of reference lengths away
     (``_alone``), in sample order."""
     index = _unique_stretches(ref)
     stretches = [sample[i : i + ANCHOR_LENGTH] for i in range(len(sample) - ANCHOR_LENGTH + 1)]
-    starts: Dict[str, List[int]] = {}
+    starts: dict[str, list[int]] = {}
     for i, kmer in enumerate(stretches):
         if kmer in index:
             starts.setdefault(kmer, []).append(i)
@@ -169,7 +170,7 @@ def _anchors(ref: str, sample: str) -> List[Tuple[int, int]]:
     ]
 
 
-def _alone(starts: List[int], i: int, genome: int) -> bool:
+def _alone(starts: list[int], i: int, genome: int) -> bool:
     """Whether every start of ``starts`` but ``i`` lies a whole number of genomes (1 to
     GENOME_COPIES - 1, within COMPLETE_GENOME_SLACK) from it: a copy of the genome, not
     of a duplication."""
@@ -183,11 +184,11 @@ def _alone(starts: List[int], i: int, genome: int) -> bool:
     )
 
 
-def _longest_chain(anchors: List[Tuple[int, int]]) -> List[Tuple[int, int]]:
+def _longest_chain(anchors: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """The longest run of ``anchors`` (in sample order) whose reference indices rise."""
-    tails: List[int] = []  # reference index ending the best chain of each length
-    tail_at: List[int] = []  # the anchor ending it
-    before: List[int] = []  # each anchor's predecessor in its chain, -1 for none
+    tails: list[int] = []  # reference index ending the best chain of each length
+    tail_at: list[int] = []  # the anchor ending it
+    before: list[int] = []  # each anchor's predecessor in its chain, -1 for none
     for k, (_, r) in enumerate(anchors):
         length = bisect_left(tails, r)
         if length == len(tails):
@@ -197,7 +198,7 @@ def _longest_chain(anchors: List[Tuple[int, int]]) -> List[Tuple[int, int]]:
             tails[length] = r
             tail_at[length] = k
         before.append(tail_at[length - 1] if length else -1)
-    chain: List[Tuple[int, int]] = []
+    chain: list[tuple[int, int]] = []
     k = tail_at[-1] if tail_at else -1
     while k >= 0:
         chain.append(anchors[k])
@@ -205,7 +206,7 @@ def _longest_chain(anchors: List[Tuple[int, int]]) -> List[Tuple[int, int]]:
     return chain[::-1]
 
 
-def _align_piece(aligner: Any, ref: str, sample: str) -> Tuple[str, str]:
+def _align_piece(aligner: Any, ref: str, sample: str) -> tuple[str, str]:
     """The first optimal alignment of ``sample`` to ``ref``, with "-" for gaps. Not
     len(alignments): that counts every optimal alignment, and raised OverflowError past
     2**63 for a reverse complement (B4)."""
@@ -214,8 +215,8 @@ def _align_piece(aligner: Any, ref: str, sample: str) -> Tuple[str, str]:
     best = next(iter(aligner.align(ref.upper(), sample.upper())), None)
     if best is None:
         raise ValueError("Failed to align sequences")
-    aligned_ref: List[str] = []
-    aligned_sample: List[str] = []
+    aligned_ref: list[str] = []
+    aligned_sample: list[str] = []
     ref_pos = sample_pos = 0
     for (ref_start, ref_end), (sample_start, sample_end) in zip(
         best.aligned[0], best.aligned[1], strict=True

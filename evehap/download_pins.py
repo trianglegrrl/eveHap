@@ -8,7 +8,7 @@ The run that classifies checks a downloaded mitoLeaf tree against its pin
 
 import hashlib
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
 BYTES_PER_MB = 1024 * 1024
 
@@ -46,7 +46,7 @@ MITOLEAF_LIVE = "https://forensicgenomics.github.io/mitoLeaf/data"
 # download of each (2026-12-09). "upstream" is where its source serves it today, which
 # --check-updates compares with the pin. Note: 'filename' is relative to the download
 # directory
-DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
+DOWNLOAD_RESOURCES: dict[str, dict[str, Any]] = {
     # mitoLeaf phylotree data, at one commit. The tree there is the file eveHap's mitoLeaf
     # parser was written and measured against (TASKS.md A9; 6,409 nodes;
     # tests/fixtures/mitoleaf/README.md)

@@ -3,8 +3,9 @@ runs on a body before it replaces a file (moved out of ``evehap.downloads``).
 """
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Optional
 
 from evehap.core.mitoleaf_json import tree_from_bytes
 
@@ -64,14 +65,14 @@ def _is_csv(content: bytes) -> bool:
 
 #: What a resource's body must be, by its file's suffix: the check and the description
 #: the refusal gives. No resource is gzipped, so no gzip magic is checked.
-FORMAT_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
+FORMAT_CHECKS: dict[str, tuple[Callable[[bytes], bool], str]] = {
     ".json": (_is_json, "a JSON file"),
     ".csv": (_is_csv, "a CSV file (a header line with commas)"),
 }
 
 #: What a resource's body must be, by its file name, where the suffix says too little:
 #: checked instead of FORMAT_CHECKS (shapes of the files mitoLeaf serves)
-RESOURCE_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
+RESOURCE_CHECKS: dict[str, tuple[Callable[[bytes], bool], str]] = {
     "mitoleaf_tree.json": (_is_tree_json, "a mitoLeaf tree (a JSON object: named nodes)"),
     "mitoleaf_motifs.json": (
         _is_motifs_json,
@@ -82,7 +83,7 @@ RESOURCE_CHECKS: Dict[str, Tuple[Callable[[bytes], bool], str]] = {
 
 #: What is wrong with a refused body, by its file name, where more can be said than
 #: RESOURCE_CHECKS' description: the fault ``--tree`` names
-FAULT_DETAILS: Dict[str, Callable[[bytes], Optional[str]]] = {
+FAULT_DETAILS: dict[str, Callable[[bytes], Optional[str]]] = {
     "mitoleaf_tree.json": _tree_json_fault,
 }
 

@@ -17,7 +17,7 @@ more, and with either the coverage is measured and every other position is unobs
 """
 
 import re
-from typing import Any, Dict, FrozenSet, Optional
+from typing import Any, Optional
 
 from evehap.adapters.contigs import is_mtdna_name
 from evehap.adapters.vcf_calls import CALLED, SiteCall, whole_number
@@ -134,7 +134,7 @@ def _info_depth(record: Any) -> Any:
     return None
 
 
-def read_callable_bed(path: str) -> FrozenSet[int]:
+def read_callable_bed(path: str) -> frozenset[int]:
     """The rCRS positions (1-based) in a BED's intervals on the mtDNA contig.
 
     Intervals are 0-based and end-exclusive, on a contig named as the mtDNA (``chrM``,
@@ -165,8 +165,8 @@ def read_callable_bed(path: str) -> FrozenSet[int]:
 
 
 def callable_regions(
-    callable_bed: Optional[str], callable_positions: Optional[FrozenSet[int]]
-) -> Optional[FrozenSet[int]]:
+    callable_bed: Optional[str], callable_positions: Optional[frozenset[int]]
+) -> Optional[frozenset[int]]:
     """The callable positions from a BED path or as given (1-based), or None for neither.
 
     Raises:
@@ -247,7 +247,7 @@ def note_observed(
     observed[record.pos : last + 1] = b"\x01" * (last + 1 - record.pos)
 
 
-def meets(record: Any, callable_positions: Optional[FrozenSet[int]]) -> bool:
+def meets(record: Any, callable_positions: Optional[frozenset[int]]) -> bool:
     """True if a BED is given and the record's REF has a position in it."""
     if callable_positions is None:
         return False
@@ -264,8 +264,8 @@ def observes(call: SiteCall, sample: Any, record: Any) -> bool:
 
 
 def observed_positions(
-    observed: Optional[bytearray], callable_positions: Optional[FrozenSet[int]]
-) -> Optional[FrozenSet[int]]:
+    observed: Optional[bytearray], callable_positions: Optional[frozenset[int]]
+) -> Optional[frozenset[int]]:
     """The positions a sample is observed at, or None when the VCF does not say (a plain
     VCF without a BED, read as before).
 
@@ -284,8 +284,8 @@ def observed_positions(
 
 
 def mask_unobserved(
-    profile: AlleleProfile, called_at: Dict[int, AlleleObservation], observed: FrozenSet[int]
-) -> Dict[int, AlleleObservation]:
+    profile: AlleleProfile, called_at: dict[int, AlleleObservation], observed: frozenset[int]
+) -> dict[int, AlleleObservation]:
     """Mark every position not in ``observed`` unobserved, drop the insertions anchored
     and the mixed sites written there, and return the calls in ``observed``; the
     profile's coverage is then measured."""

@@ -11,20 +11,14 @@ progress lines go to stderr as they happen.
 
 import os
 import warnings
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import (
     Any,
-    Dict,
-    FrozenSet,
-    Iterable,
-    Iterator,
-    List,
     NamedTuple,
     Optional,
-    Sequence,
-    Tuple,
 )
 
 from evehap.adapters.bam import DEFAULT_MIN_DEPTH
@@ -73,7 +67,7 @@ TREE_TYPE_CHOICES = (*TREE_TYPES, MITOLEAF_TREE_TYPE)
 
 #: The choices of the options that take one, by keyword: the command's click.Choice and
 #: ``evehap.classify``'s check are both made from these (TASKS.md I1)
-OPTION_CHOICES: Dict[str, Tuple[str, ...]] = {
+OPTION_CHOICES: dict[str, tuple[str, ...]] = {
     "tree_type": TREE_TYPE_CHOICES,
     "input_format": FORMAT_CHOICES,
     "root": tuple(ROOT_CHOICES),
@@ -93,7 +87,7 @@ class Range(NamedTuple):
 
 #: The ranges of the numeric options, by keyword, for click's IntRange or FloatRange and
 #: ``evehap.classify``'s check alike
-OPTION_RANGES: Dict[str, Range] = {
+OPTION_RANGES: dict[str, Range] = {
     "min_depth": Range(1, None, False, True),
     "min_major_fraction": Range(0.5, 1.0, True, False),
     "top_n": Range(1, None, False, True),
@@ -210,9 +204,9 @@ class CheckedOptions(NamedTuple):
     positions."""
 
     tree_type: str
-    bam_options: Dict[str, Any]
+    bam_options: dict[str, Any]
     dmg_filter: Optional[DamageFilter]
-    callable_positions: Optional[FrozenSet[int]]
+    callable_positions: Optional[frozenset[int]]
 
 
 class PreparedRun(NamedTuple):
@@ -225,7 +219,7 @@ class PreparedRun(NamedTuple):
     tree: str
     provenance: Provenance
 
-    def named(self, rows: Iterable[HaplogroupResult]) -> List[HaplogroupResult]:
+    def named(self, rows: Iterable[HaplogroupResult]) -> list[HaplogroupResult]:
         """``rows`` with the run's tree and provenance."""
         return [replace(row, tree=self.tree, provenance=self.provenance) for row in rows]
 
@@ -292,7 +286,7 @@ def _provenance(
     tree_type: str,
     reference: Optional[str],
     sequence: str,
-    options: Tuple[Tuple[str, object], ...],
+    options: tuple[tuple[str, object], ...],
 ) -> Provenance:
     """The run's provenance (TASKS.md G5): the tree and weights ``_load_classifier``
     reads, hashed, the reference as given and its rCRS ``sequence``, and ``options``;
@@ -318,7 +312,7 @@ def _read_options(
     library_type: Optional[str],
     min_depth: Optional[int],
     min_major_fraction: Optional[float],
-) -> Tuple[Dict[str, Any], Optional[DamageFilter]]:
+) -> tuple[dict[str, Any], Optional[DamageFilter]]:
     """The BAMAdapter keyword arguments given and the read-level damage filter (TASKS.md
     A7), after refusing read-only options for any input without reads, and --library-type
     without --damage-filter."""
@@ -466,7 +460,7 @@ def _tree_line(tree: Optional[str], tree_type: str) -> str:
 
 
 @contextmanager
-def _tree_warnings(tree_path: str, ignore: Tuple[type, ...] = ()) -> Iterator[None]:
+def _tree_warnings(tree_path: str, ignore: tuple[type, ...] = ()) -> Iterator[None]:
     """Say what loading ``tree_path`` warns of as one line each on stderr, naming the
     file, in place of Python's warning format (TASKS.md B19); a warning of the ``ignore``
     class is dropped. They follow ``-q``'s rule for the tree's own notes: always said."""
