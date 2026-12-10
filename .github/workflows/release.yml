@@ -35,8 +35,9 @@ jobs:
         run: ruff check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
       - name: Run black (check)
         run: black --check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
+      # Its paths and settings are in pyproject.toml ([tool.mypy], TASKS.md K6)
       - name: Run mypy
-        run: mypy evehap/ --ignore-missing-imports
+        run: mypy
 
   # As ci.yml (TASKS.md K8): the tests that are not slow on every Python version,
   # and the whole suite on one, in shards. No pip cache: a release installs afresh.

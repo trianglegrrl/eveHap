@@ -108,6 +108,9 @@ def vcf_to_23andme(
         else:
             continue
 
+        if ref is None:  # a VCF record always has a REF
+            raise TypeError(f"no REF at {chrom}:{pos}")
+
         # For multi-base alleles, handle each position
         if len(ref) == 1 and len(allele) == 1:
             # Simple SNP

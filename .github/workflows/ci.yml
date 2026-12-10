@@ -34,8 +34,9 @@ jobs:
       - name: Run black (check)
         run: black --check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
 
+      # Its paths and settings are in pyproject.toml ([tool.mypy], TASKS.md K6)
       - name: Run mypy
-        run: mypy evehap/ --ignore-missing-imports
+        run: mypy
 
   # The tests that are not slow (TASKS.md K8: under a second each on a runner, as
   # recorded in tests/durations.json), on every Python version and on macOS

@@ -20,6 +20,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 # Paths relative to this script
 SCRIPT_DIR = Path(__file__).parent
@@ -83,7 +84,7 @@ class TestResult:
         return self.match_type in ("exact", "prefix", "major_clade")
 
 
-def normalize_haplogroup(hg: str) -> str:
+def normalize_haplogroup(hg: str | None) -> str:
     """Normalize haplogroup for comparison."""
     if not hg:
         return ""
@@ -108,7 +109,7 @@ def get_major_clade(hg: str) -> str:
     return hg[0] if hg else ""
 
 
-def classify_match(predicted: str, ground_truth: str) -> str:
+def classify_match(predicted: str | None, ground_truth: str) -> str:
     """Classify match type between predicted and ground truth."""
     pred_norm = normalize_haplogroup(predicted)
     gt_norm = normalize_haplogroup(ground_truth)
@@ -320,7 +321,7 @@ def print_summary(results: dict[str, list[TestResult]], verbose: bool = False) -
 
 def output_json(results: dict[str, list[TestResult]]) -> None:
     """Output results as JSON."""
-    output = {
+    output: dict[str, Any] = {
         "formats": {},
         "summary": {"passed": True, "total_tests": 0, "passed_tests": 0},
     }

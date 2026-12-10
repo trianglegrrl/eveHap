@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -111,6 +112,19 @@ def test_every_tracked_python_file_is_linted(tool: str) -> None:
     """A new directory of Python cannot escape the linters (TASKS.md K6)."""
     paths = _lint_commands("ci.yml")[tool].split()[len(tool.split()) :]
     assert _outside(_tracked_python(), paths) == []
+
+
+def test_the_lint_job_runs_mypy_with_the_settings_in_pyproject() -> None:
+    """The paths and options live in pyproject.toml's [tool.mypy] (TASKS.md K6)."""
+    assert _lint_commands("ci.yml").get("mypy") == "mypy"
+
+
+@needs_git
+def test_every_tracked_python_file_but_the_tests_is_type_checked() -> None:
+    """tests/ is left out: 126 errors when K6 measured it, TASKS.md K6."""
+    files = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["mypy"]["files"]
+    untyped = _outside(_tracked_python(), files)
+    assert [f for f in untyped if not f.startswith("tests/")] == []
 
 
 def test_agents_md_gives_the_lint_commands_ci_runs() -> None:
