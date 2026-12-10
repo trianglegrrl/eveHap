@@ -1,11 +1,13 @@
 """Every test fixture says where it came from (TASKS.md E7).
 
 ``tests/fixtures/README.md`` records each file at the top of ``tests/fixtures`` and in
-``dbsnp/`` with its sha256; the other directories have their own README.
+``dbsnp/`` with its sha256; each file in ``arrays/`` says how it was made in its header; the
+other directories have their own README. The files are those git tracks.
 """
 
 import hashlib
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,12 @@ FIXTURES = Path(__file__).parent / "fixtures"
 README = FIXTURES / "README.md"
 #: Directories whose own README records their files
 DOCUMENTED_DIRECTORIES = ("circularmapper", "golden", "mitoleaf")
+#: Directories whose files say in their header how they were made
+SELF_DESCRIBED_DIRECTORIES = ("arrays",)
+#: Directories the README's table records file by file
+TABLED_DIRECTORIES = ("dbsnp",)
+#: How many header lines a self-described file may take to say it
+HEADER_LINES = 5
 
 
 def _recorded() -> dict[str, str]:
@@ -22,9 +30,26 @@ def _recorded() -> dict[str, str]:
     return dict(rows)
 
 
+def _tracked() -> list[str]:
+    """The fixture files git tracks, relative to tests/fixtures."""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--", "."],
+        cwd=FIXTURES,
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout
+    return sorted(name for name in listed.split("\0") if name)
+
+
 def _files() -> list[Path]:
-    top = [p for p in FIXTURES.iterdir() if p.is_file() and p != README]
-    return sorted(top + list((FIXTURES / "dbsnp").iterdir()))
+    """The tracked files the README's table must record: top level and tabled directories."""
+    tabled = [
+        name
+        for name in _tracked()
+        if "/" not in name or name.split("/", 1)[0] in TABLED_DIRECTORIES
+    ]
+    return [FIXTURES / name for name in tabled if FIXTURES / name != README]
 
 
 def test_every_fixture_file_is_recorded() -> None:
@@ -35,7 +60,9 @@ def test_every_fixture_file_is_recorded() -> None:
 @pytest.mark.parametrize("path", _files(), ids=lambda p: p.name)
 def test_each_recorded_sha256_matches(path: Path) -> None:
     name = path.relative_to(FIXTURES).as_posix()
-    assert _recorded()[name] == hashlib.sha256(path.read_bytes()).hexdigest()
+    recorded = _recorded()
+    assert name in recorded, f"tests/fixtures/README.md has no table row for {name}"
+    assert recorded[name] == hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 @pytest.mark.parametrize("run", ["ERR1341819", "ERR1341839"])
@@ -50,3 +77,19 @@ def test_each_bam_names_its_ena_run_study_and_sample(run: str) -> None:
 def test_the_other_directories_have_their_own_readme(directory: str) -> None:
     assert (FIXTURES / directory / "README.md").is_file()
     assert f"`{directory}/`" in README.read_text()
+
+
+def test_every_tracked_directory_is_documented() -> None:
+    directories = {name.split("/", 1)[0] for name in _tracked() if "/" in name}
+    known = set(DOCUMENTED_DIRECTORIES + SELF_DESCRIBED_DIRECTORIES + TABLED_DIRECTORIES)
+    assert directories <= known, f"undocumented fixture directories: {directories - known}"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [n for n in _tracked() if n.split("/", 1)[0] in SELF_DESCRIBED_DIRECTORIES],
+)
+def test_each_array_file_s_header_says_how_it_was_made(name: str) -> None:
+    with (FIXTURES / name).open(encoding="utf-8") as handle:
+        header = [next(handle, "") for _ in range(HEADER_LINES)]
+    assert any("Synthetic" in line for line in header if line.startswith("#")), name

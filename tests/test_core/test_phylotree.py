@@ -197,9 +197,6 @@ class TestPhylotreeLoad:
         """Test loading phylotree from tree.xml."""
         tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
 
-        if not tree_path.exists():
-            pytest.skip("tree.xml not available")
-
         tree = Phylotree.load(str(tree_path))
 
         assert tree.root.haplogroup == "root"
@@ -211,9 +208,6 @@ class TestPhylotreeLoad:
         """Test loading phylotree with weights file."""
         tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
         weights_path = evehap_data_dir / "phylotree" / "weights-rcrs.txt"
-
-        if not tree_path.exists() or not weights_path.exists():
-            pytest.skip("tree.xml or weights.txt not available")
 
         tree = Phylotree.load(str(tree_path), str(weights_path))
 
