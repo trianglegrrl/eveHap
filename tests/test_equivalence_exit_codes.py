@@ -65,7 +65,7 @@ def _raise(error: BaseException) -> Callable[..., Any]:
 
 def _interrupted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Result:
     """Ctrl-C while the tree loads."""
-    monkeypatch.setattr("evehap.cli._load_phylotree", _raise(KeyboardInterrupt()))
+    monkeypatch.setattr("evehap.run._load_phylotree", _raise(KeyboardInterrupt()))
     return CliRunner().invoke(main, ["classify", "-q", str(_na_hsd(tmp_path))])
 
 

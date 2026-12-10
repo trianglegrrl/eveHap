@@ -61,7 +61,8 @@ ALLOWED: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "minor_verdict": (
             "docs/method.md",
-            "Only input that measures allele shares is checked: BAM/CRAM, and VCF with `AD`",
+            "Only input that measures allele shares is checked: BAM/CRAM, and a VCF sample with "
+            "usable `AD`",
         ),
         "warnings": (
             "DEVIATIONS.md",
@@ -84,7 +85,8 @@ ALLOWED: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "minor_verdict": (
             "docs/method.md",
-            "Only input that measures allele shares is checked: BAM/CRAM, and VCF with `AD`",
+            "Only input that measures allele shares is checked: BAM/CRAM, and a VCF sample with "
+            "usable `AD`",
         ),
     },
 }
