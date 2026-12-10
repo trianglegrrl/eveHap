@@ -66,6 +66,7 @@ def _profiles(path: Path) -> list:
         return [BAMAdapter(reference_path=str(REFERENCE)).extract_profile(str(path))]
     if name.endswith(".hsd"):
         return [sample.profile for sample in HSDAdapter().extract_profiles(str(path))]
+    adapter: VCFAdapter | FASTAAdapter
     if name.endswith(".vcf"):
         adapter = VCFAdapter(reference_path=str(REFERENCE))
     else:
@@ -96,7 +97,8 @@ def _cli(path: Path, tree_type: str) -> list[dict]:
     args = ["classify", str(path), "--tree-type", tree_type, "-q", "--output-format", "json"]
     result = CliRunner().invoke(main, args, catch_exceptions=False)
     assert result.exit_code == 0, result.stderr
-    return json.loads(result.stdout)
+    rows: list[dict] = json.loads(result.stdout)
+    return rows
 
 
 def _without_run(rows: list[dict]) -> list[dict]:

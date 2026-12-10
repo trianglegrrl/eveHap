@@ -80,7 +80,8 @@ def _run(paths: Sequence[Path], tree_type: str, *extra: str) -> list[dict]:
     args = ["classify", *map(str, paths), "--tree-type", tree_type, "-q"]
     result = CliRunner().invoke(main, [*args, "--output-format", "json", *extra])
     assert result.exit_code == 0, result.stderr
-    return json.loads(result.stdout)
+    rows: list[dict] = json.loads(result.stdout)
+    return rows
 
 
 def _without_input(row: dict) -> dict:

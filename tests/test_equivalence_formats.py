@@ -112,7 +112,8 @@ def _run(paths: Sequence[Path], tree_type: str) -> list[dict]:
     args = ["classify", *map(str, paths), "--tree-type", tree_type, "-q"]
     result = CliRunner().invoke(main, [*args, "--output-format", "json"], catch_exceptions=False)
     assert result.exit_code == 0, result.stderr
-    return json.loads(result.stdout)
+    rows: list[dict] = json.loads(result.stdout)
+    return rows
 
 
 def _rows(tree_type: str, directory: Path) -> dict[str, dict[str, dict]]:
