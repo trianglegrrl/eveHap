@@ -20,7 +20,6 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 # Paths relative to this script
 SCRIPT_DIR = Path(__file__).parent
@@ -74,10 +73,10 @@ class TestResult:
     format_type: str
     expected_haplogroup: str
     expected_clade: str
-    called_haplogroup: Optional[str]
-    called_clade: Optional[str]
+    called_haplogroup: str | None
+    called_clade: str | None
     match_type: str  # exact, prefix, major_clade, mismatch, error
-    error: Optional[str] = None
+    error: str | None = None
 
     @property
     def passed(self) -> bool:
@@ -130,7 +129,7 @@ def classify_match(predicted: str, ground_truth: str) -> str:
     return "mismatch"
 
 
-def run_evehap_classify(input_path: Path, verbose: bool = False) -> Tuple[Optional[str], Optional[str]]:
+def run_evehap_classify(input_path: Path, verbose: bool = False) -> tuple[str | None, str | None]:
     """
     Run evehap classify and return (haplogroup, error).
 
@@ -248,13 +247,13 @@ def test_sample(
 
 
 def run_verification(
-    hgdp_samples: List[Tuple[str, str, str]],
-    onekg_samples: List[Tuple[str, str, str]],
-    formats: List[str],
+    hgdp_samples: list[tuple[str, str, str]],
+    onekg_samples: list[tuple[str, str, str]],
+    formats: list[str],
     verbose: bool = False,
-) -> Dict[str, List[TestResult]]:
+) -> dict[str, list[TestResult]]:
     """Run verification for all samples across all formats."""
-    results: Dict[str, List[TestResult]] = {fmt: [] for fmt in formats}
+    results: dict[str, list[TestResult]] = {fmt: [] for fmt in formats}
 
     for fmt in formats:
         if verbose:
@@ -283,7 +282,7 @@ def run_verification(
     return results
 
 
-def print_summary(results: Dict[str, List[TestResult]], verbose: bool = False) -> bool:
+def print_summary(results: dict[str, list[TestResult]], verbose: bool = False) -> bool:
     """Print summary and return True if all tests passed."""
     print("\n" + "=" * 50)
     print("SUMMARY")
@@ -319,7 +318,7 @@ def print_summary(results: Dict[str, List[TestResult]], verbose: bool = False) -
     return all_passed
 
 
-def output_json(results: Dict[str, List[TestResult]]) -> None:
+def output_json(results: dict[str, list[TestResult]]) -> None:
     """Output results as JSON."""
     output = {
         "formats": {},
@@ -384,9 +383,13 @@ Examples:
     if not args.json:
         print("eveHap CLI Verification")
         print("=" * 50)
-        n_samples = len(hgdp_samples) if "bam" in args.formats or "fasta" in args.formats else len(onekg_samples)
+        n_samples = (
+            len(hgdp_samples)
+            if "bam" in args.formats or "fasta" in args.formats
+            else len(onekg_samples)
+        )
         print(f"Testing {n_samples} samples per format across {len(args.formats)} formats...")
-        print(f"  BAM/FASTA: HGDP samples | HSD: 1000 Genomes samples")
+        print("  BAM/FASTA: HGDP samples | HSD: 1000 Genomes samples")
 
     # Check data paths exist
     missing = []

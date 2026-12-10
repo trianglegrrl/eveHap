@@ -3,6 +3,7 @@
 Usage: build_tracker.py TASKS.md STATUS.json OUT.html
 STATUS.json maps task id -> "done" | "in-progress"; anything absent is open.
 """
+
 import html
 import json
 import re
