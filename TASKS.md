@@ -1989,9 +1989,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   deletion placement read keys through `state_of`; `split_insertion_key` is removed. Left:
   `Mutation` keeps its `kind`/`insertion_index`/`end` fields (the typed state is derived from
   them; replacing them changes the public constructor); the matching keys stay (position, key
-  string) pairs, named `State` in `backoff` and `tree_spellings`. Found: a reported extra
-  deletion has kind `substitution` (strict xfail in `tests/test_core/test_typed_states.py`;
-  output spells it `523d`). Proof against 5a560a5: every fixture input (two ERR BAMs, the
+  string) pairs, named `StateKey` in `backoff`, `tree_spellings` and `root_damage`. Found and
+  fixed (Python API only): a reported extra deletion had kind `substitution` and no `end`.
+  Proof against 5a560a5: every fixture input (two ERR BAMs, the
   CircularMapper BAMs and CRAM, F2's simulated BAMs, VCFs, HSDs and FASTAs, the two arrays, the
   129 golden records) under rcrs, rsrs, rcrs17 and the mitoLeaf fixture tree, reads with and
   without `--damage-filter`, JSON `--top-n 5`: 120 runs, 776 rows, 3,686 alternatives, 0 differ
@@ -2003,6 +2003,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   bundled or mitoLeaf tree writes one) keeps its key `.0C` but is replayed in slot 1, so it is
   right-aligned (`309.1C`), as before I3. Refusing `.0` at load, as an unknown notation, is a
   possible separate task; it would change results for custom trees that write it.
+  _Review fixes (b-typedmut, 2026-12-10):_ the index-0 slot restored (M1); extra deletions
+  built as deletions (M2); the (position, key) aliases renamed `StateKey` (L1); docs for
+  `Mutation.state`, an index-less insertion's key and the reversed `Deletion` / empty
+  `Insertion` (L2, L3, L5). The 120 runs again against 5a560a5: 776 rows, 0 differ (43 rows
+  carry 91 extra deletions), exit codes and stderr the same.
 - [ ] **I4** File and function size; immutability _(AI)_  
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.
