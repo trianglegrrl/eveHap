@@ -1519,6 +1519,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   it (612ba58); a malformed END refuses only a gVCF (e308e80); records are noted only once a
   block is seen (461e890: 1000 Genomes VCF read in 97.2 s, 98.5 s before H1, 114 s with the
   first version); the BED is read once per run (3a76823); D15 wording.
+  _Re-review fixes (b-vcfcov, 2026-12-09):_ a gVCF of one-position blocks (END=POS, declared,
+  which htslib hides) is a gVCF again: a record with ALT `<NON_REF>`/`<*>` always has its END
+  read from the text, only no-ALT records skip it before the first block (83cc2df; this also
+  makes a one-position block read the same before or after a longer one); records before the
+  first block are read again from the file, not held (0a78b2f); a BED whose mtDNA intervals
+  are all empty is refused (2caa59b); `VCFAdapter` refuses a BED and positions together, none,
+  or positions outside 1-16569 (a4decfe); only a call that observes its position (an ALT, or
+  the reference with evidence) counts as a call in the BED (3f1ae72); a depth or GQ declared
+  Number=. is read as its one value (e914425).
 - [ ] **H2** A likelihood-based clade posterior, calibrated on the simulation _(PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  

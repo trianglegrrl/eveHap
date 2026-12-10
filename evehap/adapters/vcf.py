@@ -50,10 +50,10 @@ from evehap.adapters.vcf_coverage import (
     callable_regions,
     mask_unobserved,
     meets,
-    observes,
     new_observed,
     note_observed,
     observed_positions,
+    observes,
 )
 from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py imports it here)
     GZIP_MAGIC,
