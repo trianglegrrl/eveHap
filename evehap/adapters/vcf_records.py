@@ -10,8 +10,8 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import (
-    TYPE_CHECKING,
     Any,
+    NamedTuple,
 )
 
 import pysam
@@ -22,21 +22,15 @@ from evehap.adapters.vcf_calls import (
     allele_observations,
     inserted_bases,
 )
-from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py imports it here)
-    GZIP_MAGIC,
+from evehap.adapters.vcf_text import (
     VCF_FIXED_COLUMNS,
     record_fault,
     text_lines,
-    undeclared_formats,
 )
 from evehap.core.polys import UNKNOWN_BASE
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
-
-if TYPE_CHECKING:
-    pass
-
 
 #: Bases a REF is compared with rCRS on; N and ambiguity codes are not compared
 PLAIN_BASES = frozenset("ACGT")
@@ -236,7 +230,7 @@ def _keep_called(
             variant_positions.setdefault(obs.position, []).append(obs)
 
 
-@dataclass
+@dataclass(frozen=True)
 class _Alts:
     """The ALTs of a sample's GT 0 records (``refused``) and of its records calling an
     ALT (``called``), by ``_alt_key``, with the positions each was written at."""
@@ -307,3 +301,27 @@ def _merge(observations: list[AlleleObservation]) -> AlleleObservation | None:
         return None
     best = max(observations, key=lambda obs: max(obs.alleles.values()))
     return best
+
+
+# Warning raised on the result when records outside rCRS 1-16569 were skipped
+OUT_OF_RANGE_WARNING = "OUT_OF_RANGE_RECORDS"
+
+
+class RecordCounts(NamedTuple):
+    """How many of the sample's mtDNA records were skipped or called."""
+
+    filtered: int
+    called: int
+    out_of_range: int
+    conflicting: int
+
+
+def _add_counts(profile: AlleleProfile, counts: RecordCounts) -> None:
+    """Record the record counts in the profile's metadata, and warn of records out of
+    range."""
+    profile.metadata["vcf_filtered_records"] = counts.filtered
+    profile.metadata["vcf_called_records"] = counts.called
+    profile.metadata["vcf_out_of_range_records"] = counts.out_of_range
+    profile.metadata["vcf_conflicting_positions"] = counts.conflicting
+    if counts.out_of_range:
+        profile.input_warnings.append(OUT_OF_RANGE_WARNING)

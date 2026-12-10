@@ -74,9 +74,10 @@ SITES = {
     "adapters/vcf.py:VCFAdapter.list_samples": 1,
     "adapters/vcf.py:VCFAdapter.extract_profile": 3,
     "adapters/vcf.py:VCFAdapter._check_paths": 4,
-    "adapters/vcf.py:VCFAdapter._read_records": 2,
+    "adapters/vcf.py:VCFAdapter._rcrs_records": 2,
     "adapters/vcf.py:VCFAdapter._note_earlier": 1,
-    "adapters/vcf.py:VCFAdapter._mtdna_records": 2,
+    "adapters/vcf.py:VCFAdapter._mtdna_records": 1,
+    "adapters/vcf.py:VCFAdapter._refuse_no_mtdna": 1,
     "adapters/vcf_records.py:_every_record": 1,
     "adapters/vcf_records.py:_open_vcf": 3,
     "adapters/vcf_records.py:_check_contig_length": 1,
@@ -210,6 +211,10 @@ EXEMPT = {
     "adapters/vcf.py:VCFAdapter._check_paths": API_ONLY,
     "adapters/vcf.py:VCFAdapter._note_earlier": NO_TRIGGER + "the file changes while it is read",
     "adapters/vcf_records.py:_every_record": "an internal signal, reported as vcf-bad-record",
+    "adapters/vcf.py:VCFAdapter._mtdna_records": (
+        "an internal signal (_UnreadableRecord), as vcf-bad-record raises for an unindexed VCF; no "
+        "trigger yet for a bad record in an indexed one"
+    ),
     "adapters/vcf_records.py:_ref": NO_TRIGGER + "a record with no REF that htslib reads",
     "adapters/vcf_coverage.py:callable_regions": API_ONLY,
     "api.py:classify": API_ONLY,

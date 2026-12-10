@@ -83,7 +83,7 @@ VCF_TRIGGERS = [
         None,
         "no mtDNA contig",
         "Call the variants against rCRS",
-        sites=("adapters/vcf.py:VCFAdapter._mtdna_records", "cli.py:_write_results"),
+        sites=("adapters/vcf.py:VCFAdapter._refuse_no_mtdna", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-contig-length",
@@ -153,7 +153,7 @@ VCF_TRIGGERS = [
         "chrM:100",
         "but rCRS has G there",
         "Call the variants against rCRS",
-        sites=("adapters/vcf.py:VCFAdapter._read_records", "cli.py:_write_results"),
+        sites=("adapters/vcf.py:VCFAdapter._rcrs_records", "cli.py:_write_results"),
     ),
     Trigger(
         "vcf-rsrs-contig",
