@@ -51,7 +51,7 @@ def check_output_path(
     if not parent.is_dir():
         raise click.BadParameter(
             f"cannot write {as_typed_line(value)}: {as_typed_line(str(parent))} is not an "
-            "existing directory (it is not created): create it first, as with mkdir -p"
+            "existing directory (it is not created); create it first, as with mkdir -p"
         )
     if path.exists() and not os.access(path, os.W_OK):
         raise click.BadParameter(

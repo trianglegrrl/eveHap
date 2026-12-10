@@ -154,6 +154,11 @@ def _tree_bad_json(tmp: Path) -> list[str]:
     return _classify(_hsd(tmp), "--tree", tree)
 
 
+def _reference_unreadable(tmp: Path) -> list[str]:
+    reference = _write(tmp / "text-ref.fasta", "hello\n")
+    return _classify(_hsd(tmp), "--reference", reference)
+
+
 def _sample_id_on_bam(tmp: Path) -> list[str]:
     return _classify(str(BAM), "--sample-id", "x")
 
@@ -485,8 +490,7 @@ OPTION_TRIGGERS = [
         "calls.bed",
         "line 2",
         "(contig, start and end)",
-        None,
-        "names the line and what it must hold, but no next step",
+        "leave --callable-bed out",
     ),
     Trigger(
         "callable-bed-no-mtdna",
@@ -495,7 +499,7 @@ OPTION_TRIGGERS = [
         "calls.bed",
         None,
         "no interval on the mtDNA",
-        "leave --callable-bed out",
+        "name the mtDNA intervals' contig chrM or MT",
     ),
     Trigger(
         "method-traversal",
@@ -551,6 +555,15 @@ OPTION_TRIGGERS = [
         None,
         "holds no rCRS",
         "--reference rcrs",
+    ),
+    Trigger(
+        "reference-unreadable",
+        _reference_unreadable,
+        3,
+        "text-ref.fasta",
+        None,
+        "error when opening file",
+        "leave --reference out",
     ),
     Trigger(
         "directory-input",

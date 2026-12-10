@@ -51,7 +51,7 @@ def test_classify_refuses_a_named_pipe(fifo: Path) -> None:
     (row,) = json.loads(result.stdout)
     assert (
         row["error"]
-        == f"{fifo}: not a regular file (a pipe, socket or device): save the data to a file and give that"
+        == f"{fifo}: not a regular file (a pipe, socket or device); save the data to a file and give that"
     )
 
 
@@ -60,7 +60,7 @@ def test_info_refuses_a_named_pipe(fifo: Path) -> None:
     result = CliRunner().invoke(main, ["info", str(fifo)])
     assert result.exit_code == 1, result.output
     assert (
-        f"{fifo}: not a regular file (a pipe, socket or device): save the data to a file and give that"
+        f"{fifo}: not a regular file (a pipe, socket or device); save the data to a file and give that"
         in result.stderr
     )
 
@@ -71,7 +71,7 @@ def test_damage_refuses_a_named_pipe_saying_what_it_is(fifo: Path) -> None:
     result = CliRunner().invoke(main, ["damage", str(fifo)])
     assert result.exit_code == 1, result.output
     assert (
-        f"{fifo}: not a regular file (a pipe, socket or device): save the data to a file and give that"
+        f"{fifo}: not a regular file (a pipe, socket or device); save the data to a file and give that"
         in result.stderr
     )
     assert "not found" not in result.stderr

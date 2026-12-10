@@ -162,6 +162,9 @@ REFERENCE_DEPRECATED = (
     "against the bundled rCRS (CRAM too), so it changes nothing; leave it out"
 )
 
+#: What to do about a --reference that cannot be found or read
+REFERENCE_FIX = "leave --reference out, as every input is read against the bundled rCRS"
+
 #: A gzip file's first bytes: a reference compressed with gzip, not bgzip, cannot be indexed
 GZIP_MAGIC = b"\x1f\x8b"
 #: The gzip header byte of flags, and the flag for an extra field (RFC 1952)
@@ -592,7 +595,7 @@ def _check_root(root: Optional[str], tree: Optional[str], tree_type: str) -> Non
         )
     if tree_type == MITOLEAF_TREE_TYPE:
         raise click.UsageError(
-            "--root applies to a PhyloTree XML --tree; mitoLeaf is rCRS: leave --root out"
+            "--root applies to a PhyloTree XML --tree; mitoLeaf is rCRS; leave --root out"
         )
 
 
@@ -605,8 +608,7 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
         if Path(reference).exists():
             return reference
         click.echo(
-            f"Error: Reference file not found: {as_typed_line(reference)}; leave --reference "
-            "out: every input is read against the bundled rCRS",
+            f"Error: Reference file not found: {as_typed_line(reference)}; {REFERENCE_FIX}",
             err=True,
         )
         sys.exit(EXIT_REFERENCE_DATA)
@@ -794,7 +796,7 @@ def _check_reference(reference_path: str) -> str:
         ) from e
     except REFERENCE_ERRORS as e:
         echo_traceback(e)
-        hint = _unreadable_hint(reference_path)
+        hint = _unreadable_hint(reference_path) or f"; {REFERENCE_FIX}"
         click.echo(
             f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}{hint}", err=True
         )
@@ -919,7 +921,7 @@ def _require_reads(option: str, input_files: tuple, input_format: str) -> None:
         if fmt != "bam":
             raise click.UsageError(
                 f"{option} needs reads: it works on BAM/CRAM input only, and "
-                f"{as_typed_line(input_file)} is {fmt}: leave {option} out for it"
+                f"{as_typed_line(input_file)} is {fmt}; leave {option} out for it"
             )
 
 
@@ -1003,7 +1005,7 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
     if path.suffix.lower() in TREE_SUFFIXES:
         if reference:
             raise click.UsageError(
-                "--reference is for an input file; a tree is read without one: leave "
+                "--reference is for an input file; a tree is read without one; leave "
                 "--reference out"
             )
         try:
