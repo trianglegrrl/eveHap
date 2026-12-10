@@ -31,7 +31,7 @@ verified that way.
 import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 from typing import TYPE_CHECKING
 
 from evehap.core.expected import Polarity, make_polarity
@@ -149,7 +149,7 @@ class Redundancy:
         return self.redundant / self.total if self.total else 0.0
 
 
-@lru_cache(maxsize=None)
+@cache
 def rcrs_sequence() -> str:
     """The bundled rCRS sequence, upper case: the one reader of the bundled rCRS, for every
     input (TASKS.md I1).
@@ -171,7 +171,7 @@ def rcrs_sequence() -> str:
     return sequence
 
 
-@lru_cache(maxsize=None)
+@cache
 def rsrs_root_sequence() -> str:
     """The RSRS root sequence: rCRS with ``RSRS_ROOT_DIFFERENCES`` applied."""
     root = list(rcrs_sequence())

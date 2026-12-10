@@ -19,7 +19,7 @@ import threading
 import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
-from functools import lru_cache
+from functools import cache
 from typing import Any
 
 import pysam
@@ -222,14 +222,14 @@ def _has_reads(bam: pysam.AlignmentFile, contig: str) -> bool | None:
         return True
 
 
-@lru_cache(maxsize=None)
+@cache
 def rcrs_md5() -> str:
     """md5 of the bundled rCRS, upper case without line breaks: what a SAM ``@SQ M5`` tag
     holds for rCRS (c68f52674c9fb33aef52dcf399755519)."""
     return hashlib.md5(rcrs_sequence().encode()).hexdigest()
 
 
-@lru_cache(maxsize=None)
+@cache
 def elongated_md5(extra: int) -> str:
     """md5 of rCRS with its first ``extra`` bases appended, as an ``@SQ M5`` holds it."""
     sequence = rcrs_sequence()
