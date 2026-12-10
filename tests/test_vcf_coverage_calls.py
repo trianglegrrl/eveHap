@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
+from evehap.adapters import vcf_coverage
 from evehap.cli import main
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.output.result import QC_WARNINGS
@@ -206,3 +207,18 @@ def test_a_bed_with_no_called_record_in_it_gives_no_called_records(tmp_path: Pat
 
 def test_no_called_records_says_a_bed_does_not_stand_in_for_a_gvcf() -> None:
     assert "callable-regions BED does not" in QC_WARNINGS["NO_CALLED_RECORDS"]
+
+
+def test_the_bed_is_read_once_per_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    reads = []
+    original = vcf_coverage.text_lines
+
+    def counted(path: str):
+        reads.append(path)
+        return original(path)
+
+    monkeypatch.setattr(vcf_coverage, "text_lines", counted)
+    first = _plain(tmp_path, "rcrs")
+    second = str(write_vcf(tmp_path / "q.vcf", ["S2"], [VcfRecord(73, "A", "G", ("1",))]))
+    _row(first, second, "--callable-bed", _whole_bed(tmp_path))
+    assert len(reads) == 1

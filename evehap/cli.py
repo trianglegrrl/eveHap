@@ -410,7 +410,7 @@ def classify(
         input_files, input_format, damage_filter, library_type, min_depth, min_major_fraction
     )
     refuse_sample_id(sample_id, input_files, input_format)
-    check_callable_bed(callable_bed, input_files, input_format)
+    callable_positions = check_callable_bed(callable_bed, input_files, input_format)
     if top_n is not None and output_format != "json":
         raise click.UsageError(
             f"--top-n sets how many alternatives a JSON row lists; {output_format} output "
@@ -442,7 +442,7 @@ def classify(
     except KeyboardInterrupt:  # before any input: no row, exit 130 as for the rest
         run = Run([], "the tree", len(input_files))
         _write_results(run, len(input_files), output, output_format, quiet)  # exits 130
-    adapter_args = (sample_id, include_filtered, bam_options, callable_bed)
+    adapter_args = (sample_id, include_filtered, bam_options, callable_positions)
     run = classify_inputs(input_files, input_format, adapter_args, classifier, dmg_filter, quiet)
     named = [replace(row, tree=tree or tree_type, provenance=provenance) for row in run.results]
     _write_results(run._replace(results=named), len(input_files), output, output_format, quiet)

@@ -43,11 +43,14 @@ reached only from Python:
   bases damage could have changed, and a site's minority bases that are a damage-type
   change from its majority.
 - `VCFAdapter(reference_path, sample_id=None, mt_contig="MT", include_filtered=False,
-  callable_bed=None)`.
+  callable_bed=None, callable_positions=None)`.
   `reference_path` must exist. `mt_contig` is the contig tried first; the other mtDNA
   names (`chrM`, `chrMT`, ...) follow. `sample_id` and `include_filtered` are `--sample-id`
   and `--include-filtered`. `callable_bed` is `--callable-bed`, a BED path; a bad BED raises
-  `InputError` here. A gVCF's reference blocks are read without it.
+  `InputError` here. `callable_positions`, a frozenset of 1-based positions (as
+  `evehap.adapters.vcf_coverage.read_callable_bed` returns), is used in place of the path,
+  so one BED is read once for many files. A gVCF's reference blocks are read without
+  either.
 - `FASTAAdapter(reference_path, sequence_index=0, force_alignment=False, sample_id=None)`.
   Sequences are aligned to the first sequence of `reference_path`, as given: the command
   line passes the bundled rCRS. `sequence_index` is the sequence `extract_profile` reads.

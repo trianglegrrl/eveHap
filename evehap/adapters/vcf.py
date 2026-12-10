@@ -156,6 +156,7 @@ class VCFAdapter(InputAdapter):
         mt_contig: str = "MT",
         include_filtered: bool = False,
         callable_bed: Optional[str] = None,
+        callable_positions: Optional[FrozenSet[int]] = None,
     ) -> None:
         """Initialize VCF adapter.
 
@@ -166,6 +167,8 @@ class VCFAdapter(InputAdapter):
             include_filtered: Read records whose FILTER is not PASS (default: skip them)
             callable_bed: A BED of the positions the calls cover; only they are
                 observed (``vcf_coverage.read_callable_bed``)
+            callable_positions: Those positions already read (1-based); used in place of
+                ``callable_bed``, so a run reads its BED once
 
         Raises:
             InputError: If the BED is not one, or has no interval on the mtDNA
@@ -174,7 +177,9 @@ class VCFAdapter(InputAdapter):
         self.sample_id = sample_id
         self.mt_contig = mt_contig
         self.include_filtered = include_filtered
-        self.callable_positions = read_callable_bed(callable_bed) if callable_bed else None
+        if callable_positions is None and callable_bed:
+            callable_positions = read_callable_bed(callable_bed)
+        self.callable_positions = callable_positions
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a VCF."""
