@@ -1693,8 +1693,6 @@
  "tests/test_core/test_phylotree.py::TestPhylotree::test_get_haplogroup_not_exists": 0.0,
  "tests/test_core/test_phylotree.py::TestPhylotree::test_get_mutations_at_empty_position": 0.0,
  "tests/test_core/test_phylotree.py::TestPhylotree::test_get_mutations_at_position": 0.0,
- "tests/test_core/test_phylotree.py::TestPhylotree::test_is_hotspot_false": 0.0,
- "tests/test_core/test_phylotree.py::TestPhylotree::test_is_hotspot_true": 0.0,
  "tests/test_core/test_phylotree.py::TestPhylotreeLoad::test_load_tree_xml": 0.923,
  "tests/test_core/test_phylotree.py::TestPhylotreeLoad::test_load_with_weights": 0.622,
  "tests/test_core/test_placeholder_3107.py::test_a_base_at_3107_changes_no_call[A-bam]": 2.756,
