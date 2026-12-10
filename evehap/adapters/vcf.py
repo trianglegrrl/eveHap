@@ -47,6 +47,8 @@ from evehap.adapters.vcf_coverage import (
 )
 from evehap.adapters.vcf_records import (
     OUT_OF_RANGE_WARNING,  # noqa: F401 - re-exported, as before the move (TASKS.md I4)
+    PLAIN_BASES,  # noqa: F401 - re-exported, as before the move (TASKS.md I4)
+    AltKey,  # noqa: F401 - re-exported, as before the move (TASKS.md I4)
     RecordCounts,
     _add_counts,
     _Alts,
