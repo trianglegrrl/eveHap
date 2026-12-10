@@ -43,9 +43,10 @@ Classify the samples in one or more input files.
 evehap classify [OPTIONS] INPUT_FILES...
 
 Options:
-  --tree-type [rcrs|rsrs|mitoleaf]
-                                  Tree: rcrs (rCRS-rooted, as in Haplogrep 3), rsrs (RSRS-rooted) or
-                                  mitoleaf (a downloaded tree, given with --tree)  [default: rcrs]
+  --tree-type [rcrs|rsrs|rcrs17|mitoleaf]
+                                  Tree: rcrs (rCRS-rooted, as in Haplogrep 3), rsrs (RSRS-rooted),
+                                  rcrs17 (PhyloTree Build 17 on rCRS) or mitoleaf (both downloaded,
+                                  given with --tree)  [default: rcrs]
   --format [auto|bam|vcf|fasta|hsd|microarray]
                                   Input format. auto goes by the extension, and reads a .txt, .csv
                                   or unknown file to tell its format. A FASTA may be compressed with
@@ -117,9 +118,18 @@ the best-scoring nodes other than the call, best first. Scores within 1e-9 of ea
 tied, and eveHap orders tied nodes by evidence, then path length, then name. TSV and text output
 list no alternatives, so `--top-n` exits 2 without `--output-format json` or `--json-output`.
 
-`--tree-type` chooses the tree. `rcrs`, the default, and `rsrs` are bundled; `mitoleaf` reads
-the downloaded mitoLeaf tree given with `--tree`. Without `--tree-type`, eveHap reads a `.json`
-`--tree` as mitoLeaf. [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and
+`--tree-type` chooses the tree. `rcrs`, the default, and `rsrs` are bundled. `rcrs17` reads
+the downloaded PhyloTree Build 17 rCRS tree given with `--tree`, with the weights file downloaded
+beside it; without `--tree` it exits 2 and says how to download them, and without the weights it
+exits 3. `mitoleaf` reads the downloaded mitoLeaf tree given with `--tree`. Without
+`--tree-type`, eveHap reads a `.json` `--tree` as mitoLeaf.
+
+```bash
+evehap download --outdir ./evehap_data/ --resource phylotree17-rcrs-tree \
+  --resource phylotree17-rcrs-weights
+evehap classify sample.bam --tree-type rcrs17 --tree ./evehap_data/phylotree17_rcrs_tree.xml
+```
+ [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and
 the names it produces.
 
 eveHap prints each error as one line on stderr that names the file. For a bug report, give
@@ -131,7 +141,8 @@ evehap --debug classify sample.bam
 
 ## download
 
-Download the mitoLeaf tree and its tables. The reference sequences are bundled, not downloaded.
+Download the mitoLeaf tree and its tables, and the PhyloTree Build 17 rCRS tree and its weights.
+The reference sequences are bundled, not downloaded.
 
 ```bash
 evehap download [OPTIONS]
@@ -166,9 +177,10 @@ resource does not stop the others; at the end, `download` names the ones that fa
 It downloads again a file in `--outdir` that is not the recorded one.
 
 `--check-updates` says whether each file in `--outdir` is the pinned one. It also compares the
-pin with what mitoLeaf serves today (forensicgenomics.github.io/mitoLeaf), and answers `the same
-file` or `a different file (sha256 ...)`. eveHap does not download a different file until a
-release pins it. `--check-updates` says it could not check, says why, and exits 1 when mitoLeaf:
+pin with what the source serves today (forensicgenomics.github.io/mitoLeaf, and the main branch
+of genepi/phylotree-rcrs-17), and answers `the same file` or `a different file (sha256 ...)`.
+eveHap does not download a different file until a release pins it. `--check-updates` says it
+could not check, says why, and exits 1 when the source:
 
 - cannot be reached;
 - answers with an HTTP error;
@@ -181,6 +193,8 @@ release pins it. `--check-updates` says it could not check, says why, and exits 
 | `mitoleaf-tree` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/tree.json), at commit 25b6076 | Complete phylotree in JSON format (~15MB) |
 | `mitoleaf-motifs` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/hgmotifs.json), at commit 25b6076 | Haplogroup defining mutations |
 | `mitoleaf-representatives` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/mito_representatives.csv), at commit 25b6076 | Representative sequences per haplogroup |
+| `phylotree17-rcrs-tree` | [github.com/genepi/phylotree-rcrs-17](https://raw.githubusercontent.com/genepi/phylotree-rcrs-17/4fc8e791790bc9a19ee3f68f7c1444a17822d23f/src/tree.xml), at commit 4fc8e79 (release 17.3) | PhyloTree Build 17 rooted at rCRS, `phylotree17_rcrs_tree.xml` (~2MB; `--tree-type rcrs17`) |
+| `phylotree17-rcrs-weights` | [github.com/genepi/phylotree-rcrs-17](https://raw.githubusercontent.com/genepi/phylotree-rcrs-17/4fc8e791790bc9a19ee3f68f7c1444a17822d23f/src/weights.txt), at commit 4fc8e79 | Its weights, `phylotree17_rcrs_weights.txt`, read from beside the tree |
 
 ```bash
 # Download all resources

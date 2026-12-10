@@ -1272,9 +1272,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   package-data pattern (`*.yaml`, `*.csv` added). `rules.csv` is not read by the code: the 3' shift
   stays. No call changes (no code path changed).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
+- [x] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
   Build 17 names are what AADR and the literature use. FU 1.2 dates from 2021; Mitotree and mitoLeaf are
   newer.
+  _Done (b-data, 2026-12-10):_ `--tree-type rcrs17`, download-only. Source genepi/phylotree-rcrs-17 (MIT, the
+  LICENSE byte-identical to the bundled trees') at release 17.3, commit 4fc8e79; `src/tree.xml` (sha256
+  5490d375..., 1,949,319 bytes) and `src/weights.txt` (d0962699..., 130,364 bytes) are unchanged since 17.0.
+  Resources `phylotree17-rcrs-tree` and `phylotree17-rcrs-weights` in `DOWNLOAD_RESOURCES`; `classify` reads
+  the weights beside `--tree`; a tree of the download name that is not the pinned file warns. Bundling was not
+  decided: no decision covers a third tree's size (1.9 MB, 137 KB gzipped); RSRS was bundled for offline use
+  and mitoLeaf (MPL-2.0, 16 MB) is downloaded; download-only until the owner says (question below). Docs:
+  `docs/method.md` (table, source, "Which tree is current", names differ), `docs/cli.md`, the skill.
+  Proof: `evehap download` fetched both and `--check-updates` says pinned and the same upstream; the tree
+  loads (5,435 haplogroups, no warnings); rCRS is H2a2a1 (`test_integration/test_rcrs17_download.py`, needs
+  the network). The 129 golden records on rcrs17: all `ok`, 97 high, 32 medium; 114 have the same name as on
+  `rcrs` (e.g. NA11893 `V23` on rcrs, `V+@72` on rcrs17). Haplogrep 3's Build 17 calls are recorded nowhere in
+  the repository, and Haplogrep 3 was not run (no Java on the laptop): to do on the VM with
+  `phylotree-rcrs@17.3`. Existing types: the golden set on `rcrs` and `rsrs`, base a2b55d3 against this branch,
+  129 + 129 rows, 0 differ on every field but provenance; the golden test and fast tier pass. Not done:
+  the Nextflow and Snakemake pipelines still accept rcrs, rsrs and mitoleaf only.
+  _Owner question:_ bundle Build 17 rCRS in the package (as rcrs and rsrs) or keep it a download?
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E7** Test-fixture provenance _(SR)_  
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or

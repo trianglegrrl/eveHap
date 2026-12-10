@@ -23,6 +23,8 @@ LIMITS = {
     "mitoleaf-tree": 32 * MIB,
     "mitoleaf-motifs": 16 * MIB,
     "mitoleaf-representatives": 16 * MIB,
+    "phylotree17-rcrs-tree": 4 * MIB,
+    "phylotree17-rcrs-weights": 1 * MIB,
 }
 
 

@@ -21,7 +21,7 @@ matching skill with `evehap install-skill --force`.
 | Which haplogroups are the samples of a multi-sample VCF, FASTA or HSD? | [classify](commands/classify.md) |
 | Is this ancient DNA? Which `--damage-filter` and `--library-type` should I use? | [damage](commands/damage.md), then [classify](commands/classify.md) |
 | What is in this file: format, samples, coverage, depth? Or in this tree file? | [info](commands/info.md) |
-| Classify against the mitoLeaf tree, or fetch RSRS or rCRS FASTA | [download](commands/download.md), then [classify](commands/classify.md) `--tree-type mitoleaf --tree FILE` |
+| Classify against the mitoLeaf tree or PhyloTree Build 17 on rCRS (`--tree-type rcrs17`), or fetch RSRS or rCRS FASTA | [download](commands/download.md), then [classify](commands/classify.md) `--tree-type mitoleaf --tree FILE` or `--tree-type rcrs17 --tree FILE` |
 | Which version and bundled trees are installed? | [version](commands/version.md) |
 | Install this skill for Claude Code | [install-skill](commands/install-skill.md) |
 

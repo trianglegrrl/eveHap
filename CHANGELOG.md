@@ -7,6 +7,15 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- `--tree-type rcrs17`: PhyloTree Build 17 rooted at rCRS, the tree whose names AADR and most of
+  the literature use (TASKS.md E6). It is Haplogrep 3's `phylotree-rcrs` (genepi/phylotree-rcrs-17
+  at release 17.3, MIT, 5,435 haplogroups) and is downloaded, not bundled: `evehap download
+  --resource phylotree17-rcrs-tree --resource phylotree17-rcrs-weights` fetches the tree and its
+  weights pinned by sha256, and `classify --tree-type rcrs17 --tree DIR/phylotree17_rcrs_tree.xml`
+  reads the weights from beside it. Without `--tree` it exits 2 and says how to download it;
+  without the weights, 3. `docs/method.md` now says which tree is current and that names differ
+  between trees. The pipelines do not offer it yet. Calls on `rcrs` and `rsrs` do not change:
+  the golden set's 129 records give the same rows on both trees as before.
 - `tests/fixtures/README.md` records where each test fixture came from (TASKS.md E7): the two
   BAMs are the mtDNA reads of ENA runs ERR1341819 (GoyetQ56-16) and ERR1341839 (Vestonice15),
   study PRJEB13123 (Fu et al. 2016), with sample accessions, submitted files, terms and sha256.
