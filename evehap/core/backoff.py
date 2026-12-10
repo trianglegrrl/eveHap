@@ -270,7 +270,8 @@ def tie_groups(scores: Sequence[float]) -> List[int]:
     takes as tied; the first score further down starts the next group. Rounding to a grid
     would split two scores 1e-12 apart on either side of a grid line, and chaining each
     score to its neighbour would tie a run of small steps that together exceed the
-    tolerance.
+    tolerance. The boundary itself is exact only to float error: a difference within about
+    1e-16 of TIE_TOLERANCE may fall either side, as it does in ``_tied_names``.
     """
     groups: List[int] = []
     group = -1
