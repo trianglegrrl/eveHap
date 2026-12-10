@@ -22,6 +22,7 @@ from evehap.core.mixed_sites import MIN_HETEROPLASMY_DEPTH, is_heteroplasmy
 from evehap.core.polys import split_insertion_key
 from evehap.core.profile import READS_FORMAT, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
+from evehap.output.result import SECOND_HAPLOTYPE
 
 #: Profile metadata key: positions of a VCF whose mixed genotype came without ``AD`` or a
 #: known caller's ``AF`` (a bare ``0/1``): their alleles are present, not measured
@@ -43,8 +44,7 @@ MIN_MINOR_SITES = 3
 MIN_MINOR_SUPPORT = 3
 MIN_MINOR_SUPPORT_SHARE = 0.75
 
-#: ``minor_verdict`` values
-SECOND_HAPLOTYPE = "second_haplotype"
+#: ``minor_verdict`` values, with SECOND_HAPLOTYPE (from ``evehap.output.result``)
 NOT_SHOWN = "not_shown"
 TOO_FEW_SITES = "too_few_sites"
 NOT_MEASURED = "not_measured"

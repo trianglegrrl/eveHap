@@ -211,6 +211,10 @@ EVIDENCE_FIELDS = (
 )
 
 
+#: ``minor_verdict`` when the minor alleles form a second haplotype (TASKS.md H3;
+#: ``evehap.core.minor_haplotype``, which imports it from here)
+SECOND_HAPLOTYPE = "second_haplotype"
+
 #: The minor summary's fields (TASKS.md H3), in TSV order, last in a row
 MINOR_FIELDS = (
     "minor_haplogroup",
@@ -713,7 +717,7 @@ def backoff_text_lines(result: HaplogroupResult) -> List[str]:
 def second_haplotype_text(result: HaplogroupResult) -> Optional[str]:
     """Text output's line on the minor alleles, when they form a second haplotype
     (TASKS.md H3)."""
-    if result.minor_verdict != "second_haplotype":
+    if result.minor_verdict != SECOND_HAPLOTYPE:
         return None
     carried = result.minor_support or 0
     total = carried + (result.minor_conflict or 0)
