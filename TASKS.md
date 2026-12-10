@@ -1779,7 +1779,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `core/reference.py` (B14), `score_with_pruning` and `adaptive_quality` (I12), `RCRS_REFERENCE`
   (408b34e); every `QC_WARNINGS` code is now raised (`test_every_warning_code_is_raised_somewhere`).
   Deleted here, each with no caller in `evehap/`, `validation/`, `scripts/` or `pipelines/` by grep
-  and mypy (vulture is not in the venv): `adapters/fastq.py` (`FASTQAdapter`, exported from
+  and mypy; after the deletions `uvx vulture evehap/ --min-confidence 80` reports only `cli.py:257`
+  `debug` (click's option parameter) and `download_http.py:50` `trace` (`__exit__`'s), both required by
+  their signatures: `adapters/fastq.py` (`FASTQAdapter`, exported from
   `evehap.adapters`), `output/report.py` (`QCReport`, exported from `evehap.output`),
   `Mutation.weight` (set from the weights file at load, never read: the scorer reads the file; the
   loader's `weights` threading went with it), `HaplogroupResult.damage_stats`,
