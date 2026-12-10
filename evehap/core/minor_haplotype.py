@@ -27,12 +27,19 @@ from evehap.output.result import SECOND_HAPLOTYPE
 #: Profile metadata key: positions of a VCF whose mixed genotype came without ``AD`` or a
 #: known caller's ``AF`` (a bare ``0/1``): their alleles are present, not measured
 MIXED_WITHOUT_FRACTIONS = "mixed_without_fractions"
+#: Profile metadata key, True for a VCF sample with a record whose allele shares were
+#: measured (``AD``, or a known caller's ``AF``; ``vcf_calls.allele_fractions``). A VCF
+#: sample without it measures nothing, mixed sites or none: like FASTA and HSD, its
+#: verdict is NOT_MEASURED (owner, 2026-12-10, K5)
+MEASURES_ALLELE_SHARES = "measures_allele_shares"
+#: The VCF adapter's ``source_format``
+_VCF_FORMAT = "VCF"
 #: Profile metadata key, set with ``--damage-filter``: sites that would have been mixed
 #: sites but for the damage-type minority bases the filter left out (TASKS.md I14)
 DAMAGE_REMOVED_MIXED_SITES = "damage_removed_mixed_sites"
 
 #: Formats whose mixed sites can carry measured allele fractions
-_MEASURING_FORMATS = frozenset({READS_FORMAT, "VCF"})
+_MEASURING_FORMATS = frozenset({READS_FORMAT, _VCF_FORMAT})
 #: Bases a minor allele must be to be read into the minor haplotype
 _BASES = frozenset("ACGT")
 
@@ -252,6 +259,8 @@ def summarize(
 ) -> MinorSummary:
     """The minor summary of ``profile``, whose own call is ``called``."""
     if profile.source_format not in _MEASURING_FORMATS:
+        return MinorSummary(None, None, None, NOT_MEASURED)
+    if profile.source_format == _VCF_FORMAT and not profile.metadata.get(MEASURES_ALLELE_SHARES):
         return MinorSummary(None, None, None, NOT_MEASURED)
     # Mixed sites none of which was measured (a VCF of bare 0/1 genotypes) say nothing
     if sites and all(site.fractions is None for site in sites):

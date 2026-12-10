@@ -68,3 +68,48 @@ def test_a_measured_vcf_site_has_its_allele_depths_summed_as_its_depth(tmp_path:
         "mixed_site_list"
     ]
     assert site["depth"] == 100
+
+
+#: Three homoplasmic ALT calls, GT only: no record measures an allele share
+GT_ONLY = (
+    "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT\t1\n"
+    "chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT\t1\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT\t1\n"
+)
+#: The same calls with allele depths: shares measured, and no mixed site among them
+WITH_DEPTHS = (
+    "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT:AD\t1:0,30\n"
+    "chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT:AD\t1:0,30\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT:AD\t1:0,30\n"
+)
+#: mutserve's header line and its FORMAT AF, the level of the ALT allele (vcf_callers)
+MUTSERVE_HEADER = HEADER.replace(
+    "#CHROM",
+    "##Mutserve=call --reference rCRS.fasta --output s.vcf.gz s.bam\n"
+    '##FORMAT=<ID=AF,Number=1,Type=String,Description="Inferred Allele Frequency">\n'
+    "#CHROM",
+)
+#: The same calls as mutserve writes them: AF counts, so shares are measured
+MUTSERVE_CALLS = (
+    "chrM\t73\t.\tA\tG\t.\tPASS\t.\tGT:AF\t1:1.0\n"
+    "chrM\t263\t.\tA\tG\t.\tPASS\t.\tGT:AF\t1:1.0\n"
+    "chrM\t3010\t.\tG\tA\t.\tPASS\t.\tGT:AF\t1:1.0\n"
+)
+
+
+def test_a_vcf_of_genotypes_alone_without_mixed_sites_is_not_measured(tmp_path: Path) -> None:
+    """docs/method.md and the skill's classify.md: a VCF without allele fractions is
+    not_measured, as FASTA and HSD are, whether or not it has mixed sites (K5)."""
+    assert _row(tmp_path, GT_ONLY)["minor_verdict"] == "not_measured"
+
+
+def test_a_vcf_with_allele_depths_and_no_mixed_site_has_too_few_sites(tmp_path: Path) -> None:
+    assert _row(tmp_path, WITH_DEPTHS)["minor_verdict"] == "too_few_sites"
+
+
+def test_a_known_callers_vcf_with_no_mixed_site_has_too_few_sites(tmp_path: Path) -> None:
+    path = tmp_path / "s.vcf"
+    path.write_text(MUTSERVE_HEADER + MUTSERVE_CALLS)
+    args = ["classify", str(path), "-q", "--output-format", "json"]
+    row = json.loads(CliRunner().invoke(main, args, catch_exceptions=False).stdout)[0]
+    assert row["minor_verdict"] == "too_few_sites"

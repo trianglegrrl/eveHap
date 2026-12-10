@@ -33,7 +33,9 @@ All notable changes to eveHap are written here. The format follows
   major and minor allele, their shares and the depth. Where three or more minor alleles are measured
   (BAM/CRAM, VCF with `AD` or a known caller's `AF`), they are read as one haplotype and classified:
   `minor_haplogroup`, `minor_support` and `minor_conflict` (the minor alleles it carries and does
-  not), and `minor_verdict` (`second_haplotype`, `not_shown`, `too_few_sites` or `not_measured`).
+  not), and `minor_verdict` (`second_haplotype`, `not_shown`, `too_few_sites` or `not_measured`;
+  `not_measured` for FASTA, HSD, arrays and a VCF sample without `AD` or a known caller's `AF`,
+  with mixed sites or none).
   With `--damage-filter`, `damage_removed_mixed_sites` counts the sites the filter stopped being
   mixed. The five fields are new TSV columns after every existing one; the text format adds a
   `Second haplotype:` line. In the truth simulation `second_haplotype` (a minor haplogroup that is

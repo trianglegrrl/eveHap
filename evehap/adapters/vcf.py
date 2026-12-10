@@ -64,7 +64,7 @@ from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py impor
     text_lines,
     undeclared_formats,
 )
-from evehap.core.minor_haplotype import MIXED_WITHOUT_FRACTIONS
+from evehap.core.minor_haplotype import MEASURES_ALLELE_SHARES, MIXED_WITHOUT_FRACTIONS
 from evehap.core.polys import UNKNOWN_BASE
 from evehap.core.profile import MTDNA_LENGTH, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -598,6 +598,8 @@ class VCFAdapter(InputAdapter):
                 profile.mark_unobserved(position)
             return None
 
+        if call.measured:
+            profile.metadata[MEASURES_ALLELE_SHARES] = True
         ref = _ref(record)
         alleles = (ref,) + tuple(record.alts or ())
         if call.kind in (HETEROPLASMIC, MIXED_GENOTYPE):
