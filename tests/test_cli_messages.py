@@ -135,3 +135,10 @@ def test_the_damage_count_has_thousands_separators(capsys: pytest.CaptureFixture
     _echo_result(result)
     lines = capsys.readouterr().err.splitlines()
     assert "  Damage filter: 12,345 damage-type read bases ignored" in lines
+
+
+def test_damage_says_it_could_not_estimate_damage_once(tmp_path: Path) -> None:
+    from tests.error_triggers.bam import _damage_no_reads
+
+    result = CliRunner().invoke(main, _damage_no_reads(tmp_path))
+    assert result.stderr.lower().count("could not estimate damage") == 1

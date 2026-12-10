@@ -174,6 +174,8 @@ REFERENCE_DEPRECATED = (
     "against the bundled rCRS (CRAM too), so it changes nothing; leave it out"
 )
 
+#: How damage's errors begin
+COULD_NOT_ESTIMATE = "could not estimate damage"
 #: What to do about a --reference that cannot be found or read
 REFERENCE_FIX = "leave --reference out, as every input is read against the bundled rCRS"
 
@@ -1188,7 +1190,7 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
     unreadable = not_a_file(bam_file)
     if unreadable is not None:
         shown = as_typed_line(bam_file)
-        click.echo(f"Error: could not estimate damage: {shown}: {unreadable}", err=True)
+        click.echo(f"Error: {COULD_NOT_ESTIMATE}: {shown}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
     if output_format == "text":
         click.echo(f"Analyzing: {as_typed_line(bam_file)}")
@@ -1197,7 +1199,10 @@ def damage(bam_file: str, library_type: str, output_format: str) -> None:
         stats, fit = measure_libraries(bam_file, library=library_type)
     except (OSError, InputError) as e:
         echo_traceback(e)
-        click.echo(f"Error: could not estimate damage: {as_typed_line(str(e))}", err=True)
+        message = as_typed_line(str(e))
+        if not message.lower().startswith(COULD_NOT_ESTIMATE):  # the message says it already
+            message = f"{COULD_NOT_ESTIMATE}: {message}"
+        click.echo(f"Error: {message}", err=True)
         sys.exit(1)
     if output_format == "json":
         report = damage_report.json_report(bam_file, stats, fit, library_type)
