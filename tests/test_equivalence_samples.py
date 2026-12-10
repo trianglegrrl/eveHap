@@ -8,6 +8,12 @@ as a second haplotype). Nothing of it (mixed sites, the minor summary) may reach
 sample after it, in one file, picked with ``--sample-id``, or in the next input of a run:
 a damaged ancient BAM before a modern one under ``--damage-filter``, and a BAM of two
 people mixed before a BAM of one.
+
+Every target alone is classified first, before any loud sample in this module, so a leak
+through a module global cannot make the baseline wrong in the same way as the row it is
+compared with. As modules before this one may have run in the same process, the target
+alone is also checked against what is known without eveHap: it is the tree's J1c2, has
+no mixed site, and its minor verdict is the one docs/method.md gives its format.
 """
 
 from __future__ import annotations
@@ -50,6 +56,15 @@ WRITERS: dict[str, Writer] = {
     "vcf": write_samples_vcf_with_depths,
 }
 FORMATS = tuple(WRITERS)
+#: Each target's minor verdict with no mixed site (docs/method.md, "Mixed sites and a
+#: second haplotype", step 1): FASTA and HSD measure no share; a VCF with AD and reads do
+VERDICT_ALONE = {
+    "fasta": "not_measured",
+    "hsd": "not_measured",
+    "vcf": "too_few_sites",
+    "bam": "too_few_sites",
+    "bam_filtered": "too_few_sites",
+}
 
 
 def _substitutions_only(hap: Haplotype) -> Haplotype:
@@ -78,7 +93,9 @@ def _target(tree_type: str) -> Sample:
 
 def _run(paths: Sequence[Path], tree_type: str, *extra: str) -> list[dict]:
     args = ["classify", *map(str, paths), "--tree-type", tree_type, "-q"]
-    result = CliRunner().invoke(main, [*args, "--output-format", "json", *extra])
+    result = CliRunner().invoke(
+        main, [*args, "--output-format", "json", *extra], catch_exceptions=False
+    )
     assert result.exit_code == 0, result.stderr
     rows: list[dict] = json.loads(result.stdout)
     return rows
@@ -88,73 +105,9 @@ def _without_input(row: dict) -> dict:
     return {**row, "input": None}
 
 
-def _files(directory: Path, tree_type: str, fmt: str) -> tuple[Path, Path]:
-    """The loud sample and the target in one file, and the target alone in another."""
-    loud, target = _loud(tree_type), _target(tree_type)
-    together = WRITERS[fmt](directory / f"together.{fmt}", [loud, target])
-    alone = WRITERS[fmt](directory / f"alone.{fmt}", [target])
-    return together, alone
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("fmt", FORMATS)
-@pytest.mark.parametrize("tree_type", TREES)
-def test_the_sample_before_has_mixed_sites(tmp_path: Path, tree_type: str, fmt: str) -> None:
-    """So that the tests below have something to leak."""
-    together, _ = _files(tmp_path, tree_type, fmt)
-    loud = _run([together], tree_type)[0]
-    assert loud["mixed_sites"] >= MIN_MINOR_SITES
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("tree_type", TREES)
-def test_the_sample_before_shows_a_second_haplotype_in_a_vcf(
-    tmp_path: Path, tree_type: str
-) -> None:
-    """Allele depths measure the shares, so the minor summary is made (docs/method.md)."""
-    together, _ = _files(tmp_path, tree_type, "vcf")
-    loud = _run([together], tree_type)[0]
-    assert loud["minor_verdict"] == "second_haplotype"
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("fmt", FORMATS)
-@pytest.mark.parametrize("tree_type", TREES)
-def test_a_sample_after_a_very_different_one_gets_its_row_alone(
-    tmp_path: Path, tree_type: str, fmt: str
-) -> None:
-    together, alone = _files(tmp_path, tree_type, fmt)
-    after = _run([together], tree_type)[1]
-    (by_itself,) = _run([alone], tree_type)
-    assert _without_input(after) == _without_input(by_itself)
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("fmt", FORMATS)
-@pytest.mark.parametrize("tree_type", TREES)
-def test_a_sample_picked_by_sample_id_gets_its_row_alone(
-    tmp_path: Path, tree_type: str, fmt: str
-) -> None:
-    together, alone = _files(tmp_path, tree_type, fmt)
-    (picked,) = _run([together], tree_type, "--sample-id", "target")
-    (by_itself,) = _run([alone], tree_type)
-    assert _without_input(picked) == _without_input(by_itself)
-
-
-def _target_bams(directory: Path, tree_type: str) -> tuple[Path, Path]:
-    """The target as two BAMs of one name (a BAM's sample id is its file's stem)."""
-    hap = haplotype(tree_type, TARGET)
-    (directory / "a").mkdir()
-    (directory / "b").mkdir()
-    first = write_bam(directory / "a" / "target.bam", hap, BAM_DEPTH)
-    second = write_bam(directory / "b" / "target.bam", hap, BAM_DEPTH)
-    return first, second
-
-
 def _ancient(directory: Path, tree_type: str) -> Path:
-    return write_damaged_bam(
-        directory / "ancient.bam", haplotype(tree_type, LOUD_MAJOR), BAM_DEPTH, seed=1
-    )
+    hap = haplotype(tree_type, LOUD_MAJOR)
+    return write_damaged_bam(directory / "ancient.bam", hap, BAM_DEPTH, seed=1)
 
 
 def _mixture(directory: Path, tree_type: str) -> Path:
@@ -162,35 +115,132 @@ def _mixture(directory: Path, tree_type: str) -> Path:
     return write_mixed_bam(directory / "mixed.bam", major, minor, MINOR_SHARE, MIXED_DEPTH, seed=1)
 
 
+def _alone(directory: Path, tree_type: str) -> dict[str, dict]:
+    """The target alone, in each format: the baselines."""
+    target = _target(tree_type)
+    rows = {
+        fmt: _run([WRITERS[fmt](directory / f"alone.{fmt}", [target])], tree_type)[0]
+        for fmt in FORMATS
+    }
+    bam = write_bam(directory / "alone" / "target.bam", target.hap, BAM_DEPTH)
+    rows["bam"] = _run([bam], tree_type)[0]
+    rows["bam_filtered"] = _run([bam], tree_type, *DAMAGE_OPTIONS)[0]
+    return rows
+
+
+def _with_loud(directory: Path, tree_type: str) -> dict[str, dict]:
+    """The loud samples' rows and the target's after them, by what was run."""
+    loud, target = _loud(tree_type), _target(tree_type)
+    rows: dict[str, dict] = {}
+    for fmt in FORMATS:
+        together = WRITERS[fmt](directory / f"together.{fmt}", [loud, target])
+        rows[f"loud/{fmt}"], rows[f"after/{fmt}"] = _run([together], tree_type)
+        (rows[f"picked/{fmt}"],) = _run([together], tree_type, "--sample-id", "target")
+    # A BAM's sample id is its file's stem: the target BAM is named as the baseline's
+    bam = write_bam(directory / "after" / "target.bam", target.hap, BAM_DEPTH)
+    ancient = _ancient(directory, tree_type)
+    rows["loud/ancient"], rows["after/ancient"] = _run([ancient, bam], tree_type, *DAMAGE_OPTIONS)
+    rows["loud/mixed"], rows["after/mixed"] = _run([_mixture(directory, tree_type), bam], tree_type)
+    return rows
+
+
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, dict]]:
+    """Every row the module compares, by tree: every baseline on both trees before the
+    first loud sample."""
+    directories = {tree: tmp_path_factory.mktemp(tree) for tree in TREES}
+    for directory in directories.values():
+        (directory / "alone").mkdir()
+        (directory / "after").mkdir()
+    alone = {tree: _alone(directories[tree], tree) for tree in TREES}
+    loud = {tree: _with_loud(directories[tree], tree) for tree in TREES}
+    return {
+        tree: {**{f"alone/{k}": row for k, row in alone[tree].items()}, **loud[tree]}
+        for tree in TREES
+    }
+
+
+ALONE = (*FORMATS, "bam", "bam_filtered")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("kind", ALONE)
+@pytest.mark.parametrize("tree_type", TREES)
+def test_the_target_alone_is_called_as_its_node(runs, tree_type: str, kind: str) -> None:
+    assert runs[tree_type][f"alone/{kind}"]["haplogroup"] == TARGET
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("kind", ALONE)
+@pytest.mark.parametrize("tree_type", TREES)
+def test_the_target_alone_has_no_mixed_site(runs, tree_type: str, kind: str) -> None:
+    row = runs[tree_type][f"alone/{kind}"]
+    assert (row["mixed_sites"], row["mixed_site_list"]) == (0, [])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("kind", ALONE)
+@pytest.mark.parametrize("tree_type", TREES)
+def test_the_target_alone_has_its_formats_minor_verdict(runs, tree_type: str, kind: str) -> None:
+    assert runs[tree_type][f"alone/{kind}"]["minor_verdict"] == VERDICT_ALONE[kind]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("tree_type", TREES)
+def test_the_sample_before_has_mixed_sites(runs, tree_type: str, fmt: str) -> None:
+    """So that the tests below have something to leak."""
+    assert runs[tree_type][f"loud/{fmt}"]["mixed_sites"] >= MIN_MINOR_SITES
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("tree_type", TREES)
-def test_the_ancient_bam_has_damage_filtered(tmp_path: Path, tree_type: str) -> None:
+def test_the_sample_before_shows_a_second_haplotype_in_a_vcf(runs, tree_type: str) -> None:
+    """Allele depths measure the shares, so the minor summary is made (docs/method.md)."""
+    assert runs[tree_type]["loud/vcf"]["minor_verdict"] == "second_haplotype"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("tree_type", TREES)
+def test_a_sample_after_a_very_different_one_gets_its_row_alone(
+    runs, tree_type: str, fmt: str
+) -> None:
+    rows = runs[tree_type]
+    assert _without_input(rows[f"after/{fmt}"]) == _without_input(rows[f"alone/{fmt}"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("tree_type", TREES)
+def test_a_sample_picked_by_sample_id_gets_its_row_alone(runs, tree_type: str, fmt: str) -> None:
+    rows = runs[tree_type]
+    assert _without_input(rows[f"picked/{fmt}"]) == _without_input(rows[f"alone/{fmt}"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_the_ancient_bam_has_damage_filtered(runs, tree_type: str) -> None:
     """So that the next test has damage to leak."""
-    (row,) = _run([_ancient(tmp_path, tree_type)], tree_type, *DAMAGE_OPTIONS)
-    assert row["damage_masked_bases"] > 0
+    assert runs[tree_type]["loud/ancient"]["damage_masked_bases"] > 0
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("tree_type", TREES)
-def test_a_bam_after_a_damaged_one_gets_its_row_alone(tmp_path: Path, tree_type: str) -> None:
-    first, second = _target_bams(tmp_path, tree_type)
-    after = _run([_ancient(tmp_path, tree_type), first], tree_type, *DAMAGE_OPTIONS)[1]
-    (by_itself,) = _run([second], tree_type, *DAMAGE_OPTIONS)
-    assert _without_input(after) == _without_input(by_itself)
+def test_a_bam_after_a_damaged_one_gets_its_row_alone(runs, tree_type: str) -> None:
+    rows = runs[tree_type]
+    assert _without_input(rows["after/ancient"]) == _without_input(rows["alone/bam_filtered"])
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("tree_type", TREES)
-def test_the_mixed_bam_shows_a_second_haplotype(tmp_path: Path, tree_type: str) -> None:
+def test_the_mixed_bam_shows_a_second_haplotype(runs, tree_type: str) -> None:
     """So that the next test has a minor summary to leak."""
-    (row,) = _run([_mixture(tmp_path, tree_type)], tree_type)
-    assert row["minor_verdict"] == "second_haplotype"
+    assert runs[tree_type]["loud/mixed"]["minor_verdict"] == "second_haplotype"
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("tree_type", TREES)
-def test_a_bam_after_a_mixed_one_gets_its_row_alone(tmp_path: Path, tree_type: str) -> None:
-    first, second = _target_bams(tmp_path, tree_type)
-    after = _run([_mixture(tmp_path, tree_type), first], tree_type)[1]
-    (by_itself,) = _run([second], tree_type)
-    assert _without_input(after) == _without_input(by_itself)
+def test_a_bam_after_a_mixed_one_gets_its_row_alone(runs, tree_type: str) -> None:
+    rows = runs[tree_type]
+    assert _without_input(rows["after/mixed"]) == _without_input(rows["alone/bam"])
