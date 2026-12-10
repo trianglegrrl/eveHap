@@ -115,6 +115,8 @@ Details:
 | coverage 50%, 25%, 10% | The score is multiplied by 1.0 at 50% or more, 0.7 at 25% or more, 0.5 at 10% or more, 0.3 below |
 | coverage below 50% | `LOW_COVERAGE`, on a row with a call |
 | depth below 10x | `LOW_DEPTH`, on a row with a call |
+| 3 minor alleles | Measured mixed sites (BAM/CRAM, or VCF with allele fractions) with a base as the minor allele needed before the minor alleles are classified as one haplotype; fewer gives `minor_verdict` `too_few_sites` |
+| 3 and 75% of the minor alleles | The minor haplogroup must carry at least this many, and this share, of the minor alleles (and differ from the call) for `minor_verdict` `second_haplotype` |
 
 **`evehap damage`**
 

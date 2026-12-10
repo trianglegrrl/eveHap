@@ -1,7 +1,8 @@
 # Method
 
 How eveHap scores haplogroups and decides the call, the reference sequences it reads against, the
-trees it uses, and how it filters ancient DNA damage. [DEVIATIONS.md](../DEVIATIONS.md) lists
+trees it uses, how it filters ancient DNA damage, and how it reads mixed sites as a second
+haplotype. [DEVIATIONS.md](../DEVIATIONS.md) lists
 every place where a call can differ from Haplogrep 3's by design.
 
 ## Scoring and back-off
@@ -245,3 +246,73 @@ contamination then no longer shows as a mixed site or as `HETEROPLASMY`.
 
 The other way round, a C minority under a T majority or a G under an A stays a mixed site. Use
 the filter only on damaged libraries, as `evehap damage` shows them.
+
+## Mixed sites and a second haplotype
+
+Every row lists its mixed sites (JSON `mixed_site_list`: position, alleles, and for reads and
+VCF allele fractions, the major and minor allele, their shares and the depth) and says whether
+the minor alleles form a haplogroup of their own. A mixture of two people (contamination, or
+two samples in one library) shows as many mixed sites whose minor alleles all fall on one
+lineage; heteroplasmy usually shows as one or two sites, and damage or sequencing errors as
+minor alleles on no lineage.
+
+How it is decided (`evehap/core/minor_haplotype.py`):
+
+1. Only input that measures allele shares is checked: BAM/CRAM, and VCF with `AD` or a known
+   caller's `AF`. FASTA, HSD, arrays and a bare VCF genotype say only which alleles are
+   present: `minor_verdict` is `not_measured` for them, and for a VCF whose mixed sites are
+   all bare genotypes.
+2. The minor haplotype is the sample with each mixed site's minor allele in place of its
+   major one. Elsewhere a site stands for the minor haplotype only where a second allele could
+   have shown and none did: in reads, at 10 or more reads with no read of another base. A site
+   with stray reads, or a shallower one, is left unobserved, and so is whether the sample's
+   insertions are in it.
+3. With 3 or more mixed sites whose minor allele is a base, away from the positions of the
+   hotspot polys eveHap leaves out of scoring (16182, 16183, 16519, 523, 524 and 3107 on the
+   bundled trees: still listed, never used), the minor haplotype is classified with the same
+   tree and rules (`minor_haplogroup`). `minor_support` counts the minor alleles
+   that haplogroup carries (its state at the position, or rCRS's where it has none),
+   `minor_conflict` those it does not.
+4. `minor_verdict` is `second_haplotype` when the minor haplogroup is neither the sample's
+   call nor an ancestor of it and carries at least 3, and at least 75%, of the minor alleles;
+   else `not_shown`. A minor call at or above the sample's call is no evidence of a second
+   person: heteroplasmy that reverts the sample's own sites gives one. A minor call below it
+   counts: when two sister lineages are mixed, the mixed sites are left out of scoring, the
+   sample's call backs off to their parent, and the sister lies below it. With fewer than 3
+   such sites it is `too_few_sites`.
+
+The summary is computed after the call, from a copy of the sample, and never changes the
+call, its score or its quality. It is always on: building the list costs nothing measurable,
+and the second classification runs only for a sample with 3 or more measured mixed sites.
+
+`second_haplotype` says the minor alleles are consistent with a second haplotype, not that
+the sample is contaminated: heteroplasmy that follows a lineage, or a mixture of mother and
+child, looks the same. A mixture of two close relatives' lineages (sister haplogroups) differs
+at a few sites only, and is often `too_few_sites`. The sample's own call can be the worse for
+the mixture: the mixed sites are left out of scoring, so it often backs off to an ancestor.
+
+With `--damage-filter`, a T minority under a C, or an A under a G, is read as damage and
+dropped ([Minority bases](#minority-bases)). Most differences
+between lineages are such transitions, so a contaminant then loses most of its minor alleles
+and is seldom found. `damage_removed_mixed_sites` counts the sites the filter stopped being
+mixed; when it is large, run without the filter to see the minor alleles.
+
+Measured on the truth simulation's deep cells (50-base reads at 10x or 20x; the mixtures at
+20x; both trees, 400 nodes each): `mix15` mixes 15% of reads from a sister node into the sample.
+
+| Cells | Samples | `second_haplotype` | Minor haplogroup when it is |
+|---|---|---|---|
+| `mix15` (15% sister) | 800 | 348 (44%) | the sister 348 |
+| `mix15df` (the same, `--damage-filter`) | 800 | 30 (4%) | the sister 29, other 1 |
+| 15% from a distant lineage | 800 | 761 (95%) | the contaminant 511, an ancestor of it on its own side 247, other 3 |
+| The same, `--damage-filter` | 800 | 93 (12%) | the contaminant 28, an ancestor of it on its own side 65 |
+| Unmixed: `clean`, `dmg30`, `dmgtail` at 10x and 20x, with and without `--damage-filter` | 8,000 | 0 | |
+
+Most `mix15` samples not flagged have fewer than 3 measured mixed sites: a sister differs at few
+sites, and at 20x a 15% allele reaches the 3 reads a mixed site needs only about 60% of the time. In
+the others the minor call is an ancestor of the sample's call (their common ancestor, most often),
+or carries too few of the minor alleles. Many of those flagged lie below a call that backed off to
+the sisters' parent. Damaged samples without the filter show 4 to 278 mixed sites each, but their
+minor alleles read as the sample's own haplogroup, carrying none of them. The distant-lineage cells
+are not in the committed grid; they draw, for each node, a resolved node sharing at most three
+ancestors with it. `python -m tests.truth.simulation.minor_summary --workers 16` writes this table.

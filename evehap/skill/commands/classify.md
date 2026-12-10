@@ -59,12 +59,28 @@ TSV columns, in order: `input`, `sample_id`, `haplogroup`, `score`, `quality`, `
 `damage_masked_bases`, `call_status`, `path_sites`, `path_observed`, `path_supporting`,
 `path_conflicting`, `branch_sites`, `branch_observed`, `branch_supporting`,
 `branch_conflicting`, `tied_nodes`, then the provenance: `evehap_version`, `tree_sha256`,
-`weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`.
+`weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`, then the
+minor-allele summary: `minor_haplogroup`, `minor_support`, `minor_conflict`, `minor_verdict`,
+`damage_removed_mixed_sites`.
+
+The minor-allele summary (BAM/CRAM, and VCF with `AD` or a known caller's `AF`): the mixed
+sites' minor alleles, read as one haplotype in place of the major ones, are classified when
+3 or more have a base as the minor allele. `minor_verdict` is `second_haplotype` when that
+call is neither the sample's call nor an ancestor of it and carries at least 3, and at least
+75%, of the minor alleles (a second person's DNA, or heteroplasmy that follows a lineage);
+`not_shown` otherwise; `too_few_sites` under 3; `not_measured` for FASTA, HSD, arrays and a VCF
+without allele fractions; `error` if the summary itself failed (a bug, said on stderr). It never
+changes the call. With `--damage-filter`, the damage-type minority bases (see docs/method.md,
+Minority bases) are dropped as damage: `damage_removed_mixed_sites` counts the sites that lost
+their mixed status that way, so a contaminant can go unseen.
 
 JSON has the same fields (`coverage_fraction` for `coverage`, `mean_depth` for `depth`,
 `confidence` as a second name for `score`, provenance as an object under `provenance`),
 plus `expected_mutations`, `found_mutations`, `missing_mutations`, `extra_mutations`,
-`alternative_haplogroups`, `backed_off_from`, `best_haplogroups` and `backed_off_to`.
+`alternative_haplogroups`, `backed_off_from`, `best_haplogroups`, `backed_off_to` and
+`mixed_site_list` (each mixed site's position, alleles, major and minor allele, fractions and
+depth; major, minor and fractions are null where the input only says which alleles are
+present).
 
 ```text
 input             sample_id  haplogroup  score  quality  coverage  ...  status  ...  call_status

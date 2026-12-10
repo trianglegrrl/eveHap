@@ -6,8 +6,8 @@ The [README](../README.md) has the short version. These pages hold the reference
 - [inputs.md](inputs.md): the input formats, and how a VCF or gVCF says which positions it
   covers.
 - [outputs.md](outputs.md): the TSV, JSON and text formats, every field, and the warning codes.
-- [method.md](method.md): scoring and back-off, the reference sequences, the trees, and ancient
-  DNA damage filtering.
+- [method.md](method.md): scoring and back-off, the reference sequences, the trees, ancient DNA
+  damage filtering, and mixed sites read as a second haplotype.
 - [accuracy.md](accuracy.md): the simulation and real-data results.
 - [thresholds.md](thresholds.md): every threshold eveHap keeps as a constant.
 - [python-api.md](python-api.md): classifying from Python.

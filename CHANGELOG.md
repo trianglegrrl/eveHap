@@ -28,6 +28,24 @@ All notable changes to eveHap are written here. The format follows
   current `rules.csv` (genepi/phylotree-rcrs-17 at 4fc8e79, as at fu-rcrs 1.3), all
   MIT, with source, commit and sha256 in `evehap/data/NOTICE` and `evehap version`. eveHap does
   not read `rules.csv`: it still moves each indel to its 3'-most placement (A13). No call changes.
+- A heteroplasmy and contamination summary on every row (TASKS.md H3). JSON `mixed_site_list` lists
+  the sites `mixed_sites` counts, with their alleles and, for reads and VCF allele fractions, the
+  major and minor allele, their shares and the depth. Where three or more minor alleles are measured
+  (BAM/CRAM, VCF with `AD` or a known caller's `AF`), they are read as one haplotype and classified:
+  `minor_haplogroup`, `minor_support` and `minor_conflict` (the minor alleles it carries and does
+  not), and `minor_verdict` (`second_haplotype`, `not_shown`, `too_few_sites` or `not_measured`).
+  With `--damage-filter`, `damage_removed_mixed_sites` counts the sites the filter stopped being
+  mixed. The five fields are new TSV columns after every existing one; the text format adds a
+  `Second haplotype:` line. In the truth simulation `second_haplotype` (a minor haplogroup that is
+  neither the call nor an ancestor of it and carries at least 3, and 75%, of the minor alleles)
+  marks 348 of 800 samples with 15% of reads from a sister haplogroup, 761 of 800 with 15% from a
+  distant lineage, and none of 8,000 unmixed ones (docs/method.md, "Mixed sites and a second
+  haplotype"). It is computed after the call, from a copy of the sample, and moves no call: over the
+  80,000-sample truth simulation, 0 rows differ from e14ec78 on any of the 37 existing fields; over
+  1,528 samples from 1,428 real BAMs (AADR 100, the same 100 again with `--damage-filter`, 1000
+  Genomes NYGC 500, HGDP 828; 148 runs, all exit 0), 0 differ on any existing JSON field but
+  provenance. `second_haplotype` marks 1 of 500 1000 Genomes samples, 1 of 828 HGDP and none of the
+  AADR's. The simulation's run time rose by about 2.6%.
 - `classify --json-output FILE` writes the rows as JSON too, from the same run (TASKS.md H7):
   `-o results.tsv --json-output results.json` gives, byte for byte, the files a TSV run and a JSON
   run give, classifying each sample once. The main output keeps its `--output-format` and may be

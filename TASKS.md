@@ -1632,9 +1632,58 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   changed meanwhile is refused (8e46b94); callable positions must be integers (f4d777e).
 - [ ] **H2** A likelihood-based clade posterior, calibrated on the simulation _(PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
+- [x] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-hetsum, 2026-12-09):_ built (`evehap/core/minor_haplotype.py`; README "Mixed sites and a
+  second haplotype"). Design: every row lists its mixed sites (JSON `mixed_site_list`; fractions and depth
+  only for reads and VCF `AD`/`AF`, a bare `0/1`, FASTA, HSD and arrays carry presence only). The minor
+  haplotype is the sample with each measured mixed site's minor base in place of the major; elsewhere a
+  read site stands for it only at 10+ reads with no read of another base (else unobserved). With 3+ such
+  sites it is classified by the same classifier (`minor_haplogroup`), and `minor_support`/`minor_conflict`
+  count the minor bases that haplogroup carries or not; `minor_verdict` is `second_haplotype` when it
+  is neither the call nor an ancestor of it (review, b-hetsum) and carries at least 3 and 75% of them. With `--damage-filter`,
+  `damage_removed_mixed_sites` counts sites the filter stopped being mixed. Five TSV columns appended after
+  the provenance (39 columns). Always on: the second classification runs only with 3+ measured sites.
+  Thresholds chosen on a relaxed run of the deep cells (11,200 samples, 24.1 min on 16 workers): no
+  setting from 2 sites / 2 supporting up flagged any of the 8,000 unmixed deep samples (clean, dmg30,
+  dmgtail, 10x/20x, with and without the filter; damaged ones show 4-278 mixed sites, whose minor
+  haplotype calls the sample's own haplogroup). 3 and 3 were kept over 2 so that two point heteroplasmies
+  at recurrent tree sites (152, 16093) cannot make a verdict. At 3/3/75%: mix15 385 of 800 (sister exact
+  347, common ancestor 38; 363 of the misses had under 3 measured sites), mix15df 64; 15% from a distant
+  lineage (`tests/truth/simulation/minor_summary.py`, not in the grid) 771 of 800 (contaminant 511, its
+  own-side ancestor 256, other 4), with the filter 92. With the minor call required to be neither the
+  call nor an ancestor of it (review; decided by the coordinator over excluding descendants too, which
+  gave mix15 203): mix15 343 (all the sister, 140 of them below a call backed off to the sisters'
+  parent; 42 ancestors of the call no longer count), mix15df 28, distant 770, distant with the filter 92,
+  unmixed 0 of 8,000 (the relaxed run's rows re-scored offline).
+  Review fixes (b-hetsum): a VCF indel's padded allele is never a minor base; a VCF of bare genotypes is
+  `not_measured`; a failed summary keeps the call (`minor_verdict` `error`, MinorSummaryWarning); hotspot
+  positions are listed but not used; insertion keys and the sample's insertions stay out of the minor
+  haplotype; VCF mixed sites have a depth; a tie lists no major or minor; golden rows from e14ec78 pin the
+  existing fields. The b71dfbd VM runs are superseded: the proof reruns on the final code.
+  Still open: the base/branch row-by-row proof on every existing field over the full simulation, the
+  added run time, a real-data run (AADR, 1kg-nygc, HGDP BAMs on the VM), and the deep-cell table rerun on
+  the final code (`python -m tests.truth.simulation.minor_summary`; the hotspot rule may move it).
+  _Proof (b-hetsum, 2026-12-10, VM):_ base e14ec78, branch 400a0ae; the merge of 1.2-work (b15cc7a)
+  changes no call (fixtures against 4f0884e, 552 rows, 0 differ). Truth simulation, 80,000 samples: 0 rows differ on any of the 37 existing fields;
+  the new fields are `damage_removed_mixed_sites`, `minor_conflict`, `minor_haplogroup`,
+  `minor_support`, `minor_verdict`, `mixed_site_list`. CLI seconds summed over batches: base 41,792,
+  branch 42,898 (about 2.6% more). Real BAMs, 1,528 samples from 1,428 BAMs (AADR 100, the same AADR
+  100 with `--damage-filter`, 1000 Genomes NYGC 500, HGDP 828), every JSON field but provenance: 0 differ on an existing field,
+  all 148 runs exit 0; seconds summed base 66,752, branch 66,091. `minor_verdict` on them
+  (second_haplotype / not_shown / too_few_sites): 1000 Genomes 1/33/466, AADR 0/42/58, AADR
+  damage-filtered 0/7/93, HGDP 1/84/743. Deep-cell table on the final code
+  (`~/evehap/b-hetsum/minor_summary.txt` on the VM): mix15 348 of 800 (all the sister), mix15df 30
+  (sister 29, other 1), distant 761 (contaminant 511, its own-side ancestor 247, other 3), distant
+  with the filter 93 (contaminant 28, own side 65); d_clean, d_dmg30, d_dmgtail, with and without
+  `-df`, at 10x and 20x: 0 of 800 each. docs/method.md and CHANGELOG carry these numbers.
+  _Done (b-hetsum, 2026-12-10):_ every row lists its mixed sites and, for read and VCF allele-fraction
+  input with 3+ measured minor alleles, classifies them as one haplotype (`minor_*`, five TSV columns
+  after the provenance); the call is never changed (decision above: neither the call nor an ancestor of
+  it counts, 3 and 75%). Works from the CLI on real data: 1,528 samples from 1,428 BAMs (AADR, with
+  and without `--damage-filter`, 1000 Genomes NYGC, HGDP), 0 existing fields moved, 2 flagged `second_haplotype`. Docs moved with D7 to docs/method.md "Mixed
+  sites and a second haplotype", docs/outputs.md and docs/thresholds.md.
 - [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.

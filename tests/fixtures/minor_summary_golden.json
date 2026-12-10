@@ -1,0 +1,212 @@
+{
+ "ERR1341839.chrM.bam": {
+  "alternative_haplogroups": [
+   [
+    "H5a2a",
+    0.5925925925925926
+   ],
+   [
+    "L4b1",
+    0.5925925925925926
+   ],
+   [
+    "K1a1b1*2",
+    0.5925925925925926
+   ],
+   [
+    "C1b5b*",
+    0.5824074074074074
+   ]
+  ],
+  "backed_off_from": "L3'4",
+  "backed_off_to": null,
+  "best_haplogroups": [
+   "H5a2a",
+   "L4b1",
+   "K1a1b1*2"
+  ],
+  "branch_conflicting": 0,
+  "branch_observed": 1,
+  "branch_sites": 2,
+  "branch_supporting": 1,
+  "call_status": "resolved_to_ancestor",
+  "confidence": 0.178,
+  "coverage_fraction": 0.07731,
+  "damage_filtered": false,
+  "damage_masked_bases": null,
+  "error": null,
+  "expected_mutations": [
+   "73G",
+   "182T",
+   "263G",
+   "750G",
+   "769A",
+   "1018A",
+   "1438G",
+   "2706G",
+   "3594T",
+   "4769G",
+   "7028T",
+   "7256T",
+   "8701G",
+   "8860G",
+   "9540C",
+   "10398G",
+   "10873C",
+   "11719A",
+   "12705T",
+   "13650T",
+   "14766T",
+   "15301A",
+   "15326G",
+   "16223T",
+   "16278T",
+   "16311C"
+  ],
+  "extra_mutations": [
+   "664A",
+   "3171T",
+   "3310T",
+   "3311T",
+   "3797T",
+   "7817T",
+   "8027A",
+   "8991T",
+   "8992T",
+   "9403T",
+   "10812T",
+   "10813T",
+   "12080T",
+   "12537T",
+   "12576T",
+   "12980A",
+   "13202T",
+   "14061T",
+   "14697T",
+   "15424T",
+   "15661T",
+   "15855T"
+  ],
+  "found_mutations": [],
+  "haplogroup": "L3'4'6",
+  "low_depth_positions": 1281,
+  "mean_depth": 1.2,
+  "method": "kulczynski",
+  "missing_mutations": [],
+  "mixed_sites": 0,
+  "path_conflicting": 0,
+  "path_observed": 2,
+  "path_sites": 27,
+  "path_supporting": 2,
+  "quality": "low",
+  "sample_id": "ERR1341839",
+  "score": 0.178,
+  "status": "ok",
+  "tied_nodes": 3,
+  "tree": "rcrs",
+  "unresolved_mixed_sites": 8,
+  "warnings": [
+   "LOW_COVERAGE",
+   "LOW_DEPTH",
+   "BACKED_OFF"
+  ]
+ },
+ "mixed": {
+  "alternative_haplogroups": [
+   [
+    "U5a1+@16192",
+    0.9841445427728615
+   ],
+   [
+    "U5a1c",
+    0.9829059829059829
+   ],
+   [
+    "U5a1d",
+    0.9771287825475017
+   ],
+   [
+    "U5a1f",
+    0.9771287825475017
+   ]
+  ],
+  "backed_off_from": null,
+  "backed_off_to": null,
+  "best_haplogroups": [],
+  "branch_conflicting": 0,
+  "branch_observed": 1,
+  "branch_sites": 2,
+  "branch_supporting": 1,
+  "call_status": "called",
+  "confidence": 1.0,
+  "coverage_fraction": 0.99807,
+  "damage_filtered": false,
+  "damage_masked_bases": null,
+  "error": null,
+  "expected_mutations": [
+   "73G",
+   "263G",
+   "750G",
+   "1438G",
+   "2706G",
+   "3197C",
+   "4769G",
+   "7028T",
+   "8860G",
+   "9477A",
+   "11467G",
+   "11719A",
+   "12308G",
+   "12372A",
+   "13617C",
+   "14766T",
+   "14793G",
+   "15218G",
+   "15326G",
+   "16192T",
+   "16256T",
+   "16270T",
+   "16399G"
+  ],
+  "extra_mutations": [],
+  "found_mutations": [
+   "73G",
+   "263G",
+   "750G",
+   "1438G",
+   "2706G",
+   "4769G",
+   "7028T",
+   "8860G",
+   "9477A",
+   "11719A",
+   "12372A",
+   "14766T",
+   "15218G",
+   "15326G",
+   "16192T",
+   "16256T",
+   "16270T"
+  ],
+  "haplogroup": "U5a1",
+  "low_depth_positions": 111,
+  "mean_depth": 20.0,
+  "method": "kulczynski",
+  "missing_mutations": [],
+  "mixed_sites": 20,
+  "path_conflicting": 0,
+  "path_observed": 35,
+  "path_sites": 50,
+  "path_supporting": 35,
+  "quality": "high",
+  "sample_id": "mixed",
+  "score": 1.0,
+  "status": "ok",
+  "tied_nodes": 1,
+  "tree": "rcrs",
+  "unresolved_mixed_sites": 8,
+  "warnings": [
+   "HETEROPLASMY"
+  ]
+ }
+}
