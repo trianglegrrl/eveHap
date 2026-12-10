@@ -1,23 +1,28 @@
-"""The README's output examples and field table match what eveHap writes."""
+"""The output examples and field tables (docs/outputs.md, the README's until TASKS.md D7),
+and the README's quick look, match what eveHap writes."""
 
 from __future__ import annotations
 
 import json
 import re
+import shlex
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
 from evehap.output.provenance import PROVENANCE_COLUMNS
 from evehap.output.result import TSV_COLUMNS, HaplogroupResult
 
-README = (Path(__file__).parents[1] / "README.md").read_text()
+ROOT = Path(__file__).parents[1]
+README = (ROOT / "README.md").read_text()
+OUTPUTS = (ROOT / "docs" / "outputs.md").read_text()
 
 
 def _section(title: str) -> str:
-    start = README.index(f"### {title}\n")
-    return README[start : README.index("\n### ", start + 1)]
+    start = OUTPUTS.index(f"## {title}\n")
+    return OUTPUTS[start : OUTPUTS.index("\n## ", start + 1)]
 
 
 def _first_block(text: str, language: str = "") -> str:
@@ -95,3 +100,26 @@ def test_the_json_example_is_what_evehap_writes_with_its_lists_cut() -> None:
         written[key] = written[key][:3]
     written["alternative_haplogroups"] = written["alternative_haplogroups"][:2]
     assert json.loads(_first_block(_section("JSON"), "json")) == [written]
+
+
+def _quick_look() -> list[tuple[str, str]]:
+    """(command, output) for each command of the README's "A quick look" shown with its
+    output: a bash block then a plain block."""
+    start = README.index("## A quick look\n")
+    section = README[start : README.index("\n## ", start + 1)]
+    return re.findall(r"```bash\n(evehap [^\n]*)\n```\n\n```\n(.*?)```", section, re.S)
+
+
+def test_the_readme_shows_two_commands_with_their_output() -> None:
+    assert len(_quick_look()) == 2
+
+
+@pytest.mark.parametrize("index", range(2))
+def test_the_readme_quick_look_is_what_evehap_prints(
+    index: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(ROOT)
+    command, shown = _quick_look()[index]
+    result = CliRunner().invoke(main, shlex.split(command)[1:])
+    assert result.exit_code == 0, result.output
+    assert result.stdout == shown

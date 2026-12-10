@@ -1,4 +1,4 @@
-"""The README's copies of `classify`, `download` and `damage` --help are the program's own:
+"""docs/cli.md's copies of `classify`, `download` and `damage` --help are the program's own:
 the usage line and the Options section, as click renders them 100 columns wide."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import pytest
 from evehap.cli import main
 from tests.external_data import EVEHAP_ROOT
 
-#: The width the README's copies are rendered at
+#: The width the copies are rendered at
 WIDTH = 100
 COPIED = ("classify", "download", "damage")
 
@@ -34,10 +34,10 @@ def _usage_and_options(name: str) -> str:
 
 
 def _readme_copy(name: str) -> str:
-    readme = (EVEHAP_ROOT / "README.md").read_text(encoding="utf-8")
-    section = readme.split(f"\n### {name}\n", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
+    cli = (EVEHAP_ROOT / "docs" / "cli.md").read_text(encoding="utf-8")
+    section = cli.split(f"\n## {name}\n", 1)[1].split("\n## ", 1)[0]
     block = re.search(rf"```bash\n(evehap {name} \[OPTIONS\].*?)\n```", section, re.S)
-    assert block, f"README's ### {name} has no copy of its --help"
+    assert block, f"docs/cli.md's ## {name} has no copy of its --help"
     return block.group(1).rstrip()
 
 

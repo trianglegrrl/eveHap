@@ -1,0 +1,308 @@
+# Output Formats
+
+## TSV (default)
+
+```
+input	sample_id	haplogroup	score	quality	coverage	depth	method	tree	warnings	status	error	mixed_sites	unresolved_mixed_sites	low_depth_positions	damage_filtered	damage_masked_bases	call_status	path_sites	path_observed	path_supporting	path_conflicting	branch_sites	branch_observed	branch_supporting	branch_conflicting	tied_nodes	evehap_version	tree_sha256	weights_sha256	reference	reference_sequence	reference_md5	options
+ERR1341839.chrM.bam	ERR1341839	L3'4'6	0.178	low	0.07731	1.20	kulczynski	rcrs	LOW_COVERAGE;LOW_DEPTH;BACKED_OFF	ok		0	8	1281	false		resolved_to_ancestor	27	2	2	0	2	1	1	0	3	1.1.0	07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be	5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23	rcrs	rCRS	c68f52674c9fb33aef52dcf399755519	format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off
+```
+
+This row is `ERR1341839.chrM.bam` from the test fixtures, as are the JSON and text examples. The
+agent skill's [classify.md](../evehap/skill/commands/classify.md) explains how to read a row in
+short.
+
+`input` is the file as given on the command line. A file that eveHap cannot read at all has one
+row, with an empty `sample_id`, status `error` and the reason in `error`.
+
+`tree` names the tree the row was classified with. That is `rcrs` or `rsrs` for a bundled tree
+(`--tree-type`), or the path of a `--tree` file as given on the command line. Every row has it,
+failed rows included. `method` names the scoring method, not the tree.
+
+### Printing
+
+Every field is one line. In TSV, and in the text format's `Input:`, `Sample:`, `Tree:` and
+`Error:` lines, a tab or line break in a path, a sample id or an error becomes a space. JSON keeps
+it.
+
+eveHap writes a `'` before a TSV field that a spreadsheet would run as a formula, so that it shows
+as text. That is a field that:
+
+- starts with `=` or `@`, such as a sample id or path `=1+1`; or
+- starts with `+` or `-`, is not a plain number, and holds `(`, `!`, `|`, `=` or `@`, such as
+  `+cmd|'/C calc'!A0`.
+
+`-1`, `-x` and `+ctrl` are written as they are. JSON and text output add no `'`.
+
+Every format prints the same numbers:
+
+- the score to three decimals;
+- the coverage to five, enough to tell every number of positions apart;
+- the mean depth to two, rounded down.
+
+### Coverage
+
+`coverage` (JSON `coverage_fraction`) is the share of the 16,569 rCRS positions for which the
+input, as eveHap read it, gives a base or a deletion:
+
+- BAM/CRAM: the positions with at least `--min-depth` reads and a called base. A mixed site left
+  out is not counted.
+- FASTA: the aligned bases that are not N or an ambiguity code.
+- HSD: the range, plus any listed polymorphism outside it.
+- Array: the probed positions with a call.
+
+A plain VCF lists variants and never says which positions were sequenced, so its coverage is
+empty (JSON `null`). eveHap still reads its unlisted positions as the reference when scoring.
+
+`path_observed / path_sites` says how much of the call itself was seen. For a plain VCF, it counts
+the positions assumed to be the reference.
+
+Two inputs say which positions a VCF observes: a gVCF's reference blocks, and a BED given with
+`--callable-bed`. With either, eveHap measures the coverage, and a position not observed is
+unobserved, not the reference. See
+[VCF coverage: gVCF and callable regions](inputs.md#vcf-coverage-gvcf-and-callable-regions).
+
+### Score and quality
+
+`score` is in [0, 1] and is **not a probability**:
+
+- For a call at a best-scoring haplogroup, it is the weighted Kulczynski similarity between the
+  sample and the haplogroup.
+- For a call backed off to an ancestor, it is the share of the ancestor's own observed branch
+  sites seen as expected, at most the best haplogroup's score.
+
+Below 50% coverage, eveHap scales either score down: by 0.7 from 25%, 0.5 from 10%, and 0.3 below.
+The score has not been calibrated against how often calls are right. It ranks calls, and does not
+say how likely one is to be correct. JSON also gives it as `confidence`, its name before 1.0.0.
+
+`quality` is read from the printed score: `high` at 0.9 or more, `medium` at 0.7 or more, `low`
+below. eveHap caps the score at 0.899, so the quality is at most `medium`, for:
+
+- a call backed off to an ancestor (`BACKED_OFF`);
+- a root partly shown (`ROOT_PARTLY_SHOWN`);
+- a call whose own branch is supported only at hotspot sites.
+
+An `NA` row scores 0 and is `low`. Score and quality never disagree.
+
+An `NA` row carries the warning that says why there is no call, and the input's own warnings,
+such as `POOLED_SAMPLES` or `ARRAY_COORDINATES_SHIFTED`. It does not carry `LOW_COVERAGE` or
+`LOW_DEPTH`.
+
+### Counts and provenance
+
+The columns after `error`, and the JSON keys of the same names, count what the row rests on and
+then record what the run was made with. The counts are empty on a failed row. eveHap fills the
+provenance columns on every row, so rows merged from several runs keep theirs. In JSON they are an
+object under `provenance`. eveHap hashes the tree, weights and reference files once, before it
+reads any input. A file that cannot be read stops the run with exit code 3.
+
+**Columns**
+
+Every column, in the order written. A failed row (status `error`) has only `input`,
+`sample_id`, `tree`, `status`, `error` and the provenance columns filled.
+
+| Field | Meaning |
+|-------|---------|
+| `input` | The input file, as given on the command line. |
+| `sample_id` | The sample's id; empty on the row of a file that could not be read at all. |
+| `haplogroup` | The call; `NA` when no haplogroup was called. |
+| `score` | How well the sample matches the call, in [0, 1], to three decimals; not a probability (see below). JSON: `score` and `confidence`. |
+| `quality` | `high`, `medium` or `low`, read from the printed score (see below). |
+| `coverage` | Share of the 16,569 rCRS positions the input gives a base or deletion for, to five decimals; empty for a VCF (see below). JSON: `coverage_fraction`. |
+| `depth` | Mean read depth over the observed positions, to two decimals, rounded down; empty for input without read depth. JSON: `mean_depth`. |
+| `method` | The scoring method: `kulczynski`, or `none` on an `NA` row. |
+| `tree` | The tree used: `rcrs`, `rsrs`, or the `--tree` path as given. |
+| `warnings` | The row's warning codes, separated by `;` (see [Warning codes](#warning-codes)). |
+| `status` | `ok` when the sample was classified (an `NA` call included), `error` when it could not be. |
+| `error` | Why the row failed; empty on an `ok` row. |
+| `mixed_sites` | Sites behind `HETEROPLASMY` or `AMBIGUOUS_BASE`: sites left out of scoring because the input shows two alleles, and called sites, scored on their major allele, whose minor allele is listed at 10% or more. |
+| `unresolved_mixed_sites` | BAM/CRAM only (0 otherwise): sites left out of scoring because the reads disagree, but too shallow or with too few minor-allele reads to call heteroplasmy. |
+| `low_depth_positions` | Observed positions read by fewer than 10 reads; empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`). |
+| `damage_filtered` | `true` when `--damage-filter` ran on the sample's reads, else `false`. |
+| `damage_masked_bases` | Read bases `--damage-filter` ignored; empty when it did not run. The text format prints it as a `Damage filter:` line. |
+| `call_status` | `called` (a best-scoring haplogroup), `resolved_to_ancestor` (the back-off settled on an ancestor, warning `BACKED_OFF`) or `no_call` (`NA`). |
+| `path_sites` | States that set the call apart from the root (mt-MRCA, or mtMRCA on the RSRS tree): where the call differs from it, net of changes reverted on the way (back mutations). For a call at the root, the root's own differences from rCRS. Empty for `NA`. |
+| `path_observed` | Of `path_sites`, those the input shows. `path_observed / path_sites` is the share of the call's defining sites observed. |
+| `path_supporting` | Of `path_observed`, those observed as the call expects. |
+| `path_conflicting` | Of `path_observed`, those observed otherwise. |
+| `branch_sites`, `branch_observed`, `branch_supporting`, `branch_conflicting` | The same for the call's own branch: the states it changes from its parent. |
+| `tied_nodes` | Haplogroups tied for the best score; 1 when one scored best. Empty when no haplogroup was scored, as with `NO_DATA` or `TOO_FEW_SITES`. |
+| `evehap_version` | The eveHap version that wrote the row. |
+| `tree_sha256` | sha256 of the tree file read (the bundled trees' are in `evehap/data/NOTICE`). |
+| `weights_sha256` | sha256 of the mutation weights file read; empty when the tree is scored without one. |
+| `reference` | `rcrs` for the bundled rCRS, else the `--reference` path as given. |
+| `reference_sequence` | The name of the rCRS sequence in the reference FASTA (`rCRS` in the bundled one; `chrM` in GRCh38). |
+| `reference_md5` | md5 of the rCRS every input was read against, upper case as a SAM `@SQ M5`: always the bundled rCRS's, `c68f52674c9fb33aef52dcf399755519`. The reference file is not hashed. |
+| `options` | The options that can change a call, with the values used, as `name=value` pairs separated by `;`. |
+
+Details:
+
+- `mixed_sites`: for reads, a site counts only when it is at least 10 reads deep and at least 3
+  reads show the minor allele. Any VCF genotype with two alleles, array call with two bases or
+  ambiguity code counts.
+- `path_observed`: a damage-like base on few reads against a state counts as not shown, as the
+  back-off counts it.
+- `options`: the defaults are filled in. The pairs are `format`, `method`, `damage_filter`,
+  `library_type`, `min_depth`, `min_major_fraction` and `include_filtered`. `root` and
+  `callable_bed`, with the paths as given, follow when `--root` or `--callable-bed` is given.
+
+## JSON
+
+A list with one object per row. This row is `ERR1341839.chrM.bam` from the test fixtures, with
+its mutation lists cut to three entries and its alternatives to two:
+
+```json
+[
+  {
+    "input": "ERR1341839.chrM.bam",
+    "sample_id": "ERR1341839",
+    "haplogroup": "L3'4'6",
+    "score": 0.178,
+    "confidence": 0.178,
+    "quality": "low",
+    "method": "kulczynski",
+    "tree": "rcrs",
+    "coverage_fraction": 0.07731,
+    "mean_depth": 1.2,
+    "expected_mutations": ["73G", "182T", "263G"],
+    "found_mutations": [],
+    "missing_mutations": [],
+    "extra_mutations": ["664A", "3171T", "3310T"],
+    "alternative_haplogroups": [
+      [
+        "H5a2a",
+        0.5925925925925926
+      ],
+      [
+        "L4b1",
+        0.5925925925925926
+      ]
+    ],
+    "warnings": ["LOW_COVERAGE", "LOW_DEPTH", "BACKED_OFF"],
+    "backed_off_from": "L3'4",
+    "best_haplogroups": ["H5a2a", "L4b1", "K1a1b1*2"],
+    "backed_off_to": null,
+    "damage_filtered": false,
+    "damage_masked_bases": null,
+    "status": "ok",
+    "error": null,
+    "mixed_sites": 0,
+    "unresolved_mixed_sites": 8,
+    "low_depth_positions": 1281,
+    "call_status": "resolved_to_ancestor",
+    "path_sites": 27,
+    "path_observed": 2,
+    "path_supporting": 2,
+    "path_conflicting": 0,
+    "branch_sites": 2,
+    "branch_observed": 1,
+    "branch_supporting": 1,
+    "branch_conflicting": 0,
+    "tied_nodes": 3,
+    "provenance": {
+      "evehap_version": "1.1.0",
+      "tree_sha256": "07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be",
+      "weights_sha256": "5328a963015f17156754b38acc319ad1d3afdb63e83fbe50e44ebf616412cd23",
+      "reference": "rcrs",
+      "reference_sequence": "rCRS",
+      "reference_md5": "c68f52674c9fb33aef52dcf399755519",
+      "options": "format=auto;method=kulczynski;damage_filter=off;library_type=;min_depth=1;min_major_fraction=0.9;include_filtered=off"
+    }
+  }
+]
+```
+
+JSON has every TSV column under the same name, except three:
+
+- `coverage` is `coverage_fraction`;
+- `depth` is `mean_depth`;
+- the provenance columns are keys of `provenance`.
+
+A count that is empty in TSV is `null`. On a failed row, every field is `null` except `input`,
+`sample_id`, `tree`, `status`, `error` and `provenance`, and `warnings` is an empty list.
+`sample_id` is `null` too when the whole file failed. The columns' numbers carry the same
+decimals as in TSV.
+
+**Keys that are not TSV columns**
+
+| Key | Meaning |
+|-----|---------|
+| `confidence` | The same number as `score`, under its name before 1.0.0. |
+| `expected_mutations` | The states the tree gives the called haplogroup, as changes from rCRS, by position. |
+| `found_mutations` | Of `expected_mutations`, those the sample shows. |
+| `missing_mutations` | Of `expected_mutations`, those the sample shows otherwise. Neither found nor missing: not observed. |
+| `extra_mutations` | The sample's differences from rCRS that the call does not expect (private variants). |
+| `alternative_haplogroups` | The best-scoring haplogroups other than the call, best first: 4, or `--top-n`; fewer when fewer nodes score above 0. Each is `[name, score]`. |
+| `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
+| `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |
+| `backed_off_to` | When the back-off reached the root and the row is `NA` (`NO_SUPPORTED_NODE` or `ROOT_TOO_DISTANT`): the root. Else `null`. |
+| `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`. |
+
+In `alternative_haplogroups`, the score is the Kulczynski similarity, unrounded and not scaled for
+coverage. Scores within 1e-9 count as tied, and eveHap orders tied nodes by evidence, then path
+length, then name.
+
+## Text
+
+```
+Input: ERR1341839.chrM.bam
+Sample: ERR1341839
+  Haplogroup: L3'4'6
+  Backed off from: L3'4
+  Best-scoring: H5a2a, L4b1, K1a1b1*2
+  Score: 0.178
+  Quality: low
+  Method: kulczynski
+  Tree: rcrs
+  Coverage: 0.07731
+  Warnings: LOW_COVERAGE, LOW_DEPTH, BACKED_OFF
+```
+
+A blank line follows each row. Some lines appear only on some rows:
+
+- `Backed off from:`, `Best-scoring:`: only when the JSON has `backed_off_from` or
+  `best_haplogroups`.
+- `Back-off stopped at: <root> (not confirmed)`: only when the JSON has `backed_off_to`. With
+  `ROOT_TOO_DISTANT` the line ends `(confirmed, but the sample is too far from it)` instead.
+- `Coverage: not measured for VCF input` for a plain VCF without `--callable-bed`.
+- `Damage filter: <n> damage-type read bases ignored`: only when `--damage-filter` ran.
+- `Warnings:`: only when the row has a warning.
+- A failed row has `Input:`, `Sample:` when known, `Tree:`, `Status: error` and `Error:`, and
+  nothing else.
+
+## Warning codes
+
+The `warnings` field lists the codes below. TSV separates them by `;`, the text format's
+`Warnings:` line by `, `, and JSON gives a list. A row can carry several. Each meaning is the
+program's own message, word for word, so some are long.
+
+| Code | Meaning |
+|------|---------|
+| `LOW_COVERAGE` | Coverage below 50% - the score is scaled down. |
+| `LOW_DEPTH` | Mean read depth over the observed positions below 10x - single reads may be errors; `low_depth_positions` counts the positions read by fewer than 10 reads. |
+| `HETEROPLASMY` | Sites where the reads disagree or a genotype has two alleles: a site not called was left out of classification, a called one with a minor allele was scored on its major allele. For reads, only sites at least 10 reads deep with at least 3 reads of the minor allele count (`mixed_sites`; shallower sites not called are `unresolved_mixed_sites`). |
+| `AMBIGUOUS_BASE` | Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence were left out of classification. |
+| `HOTSPOT_VARIANT` | Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) were left out of classification. |
+| `NO_DATA` | No mtDNA position observed - no haplogroup called. |
+| `NO_CALLED_RECORDS` | The VCF has no called mtDNA record (with --callable-bed, none in the BED) - no haplogroup called. A sample identical to rCRS produces the same file; supply an all-sites VCF or gVCF to call it (a callable-regions BED does not: it says where calls can be trusted, not that the sample was sequenced). |
+| `NO_MATCH` | No haplogroup in the tree matched the observed positions - no haplogroup called. |
+| `OUT_OF_RANGE_RECORDS` | VCF records outside rCRS positions 1-16569 were skipped. |
+| `REVERSE_COMPLEMENTED` | The FASTA record is the reverse complement of the genome; it was read turned. |
+| `ROTATED` | The FASTA record starts elsewhere than rCRS position 1 and runs past 16569; it was read around the origin. |
+| `FRAGMENT_ENDS_ONLY` | No base of the FASTA record was far enough from its ends to be read: a fragment's ends are not read up to the first 40 bases in a row aligned without a gap (their alignment is uncertain), so nothing was left to classify. |
+| `BACKED_OFF` | The best-scoring haplogroup's own defining sites were not observed (or were tied with other branches); the call is the deepest ancestor the data supports. |
+| `HSD_NO_RANGE` | The HSD line gives no range: only its listed polymorphisms are read as observed. |
+| `POOLED_SAMPLES` | The BAM/CRAM read groups name several samples: their reads were classified together as one, named after the file. |
+| `SAMPLE_NAME_IS_FILE_NAME` | The BAM/CRAM read groups' sample name (SM) is a file name: it ends, in any case, in .fastq or .fq (alone or with .gz, .bz2 or .zst), .bam, .sam or .cram. `sample_id` is that name, as the file gives it; to report the sample, set SM in the read groups (samtools addreplacerg) and classify again, or rename `sample_id` in the output. |
+| `ARRAY_SKIPPED_ROWS` | Array rows on the mtDNA chromosome whose position is not a number or lies outside 1-16569 were skipped (stderr says how many). |
+| `ARRAY_HALF_CALLS` | Array genotypes with one base and one missing allele (A-, AN, G and 0) were read as the one base (stderr says how many). |
+| `ARRAY_COORDINATES_SHIFTED` | The array export's mtDNA positions fit another sequence than rCRS (the Yoruba sequence of hg18 and hg19 chrM, in older exports) and were moved to rCRS (stderr names the table and the share of bases that match rCRS under each). |
+| `ARRAY_COORDINATES_UNKNOWN` | The array export has too few mtDNA bases to tell whether its positions are on rCRS or the Yoruba sequence, and some lie at 310 or above, where the two differ: they were read as rCRS. |
+| `ARRAY_REFERENCE_MISMATCH` | Fewer than 80% of the array export's mtDNA bases match rCRS under any known coordinate table: its positions or alleles may be on another reference or strand. |
+| `HSD_SKIPPED_POLYS` | HSD polymorphisms that could not be read, or lie outside 1-16569, were skipped. |
+| `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
+| `ROOT_ASSUMED` | The tree has no node equal to the RSRS, so it was rooted at its top node; ancestors and back-off follow the file's own rooting. |
+| `LIBRARY_MISMATCH` | With --damage-filter: the read-end damage fits the other library type than --library-type (see evehap damage); the filter used --library-type as given. |
+| `ROOT_TOO_DISTANT` | The sample is on neither branch just below the root, but differs from the root, for the share of the genome it shows, at more sites than any branch of the tree changes: it is unlike any lineage the tree knows (an outgroup or archaic sequence, another species, a mixture) - no haplogroup called. |
+| `DAMAGE_SUSPECTED` | Refused as too far from the root (ROOT_TOO_DISTANT), but at least 80% of the read sample's differences from the root are C>T or G>A, the changes ancient-DNA damage makes, and the run did not use --damage-filter: rerun with --damage-filter (and the matching --library-type). |
+| `ROOT_PARTLY_SHOWN` | The call is the root, but only some of the sites that confirm it (sites of the branches just below it that their descendants keep) were observed: its score and quality are capped below high, as for a backed-off call. |
+| `NO_SUPPORTED_NODE` | No haplogroup on the best-scoring path has an observed defining site, or the path reached the root and it is not confirmed (fewer than two sites of a branch just below it, among those the branch's descendants keep, were observed in the root's state) - no haplogroup called. |
