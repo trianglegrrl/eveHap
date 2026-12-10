@@ -1,8 +1,8 @@
 """Every error says what to do (TASKS.md M7, after popmix): it names the file, the line or
 record where one applies, what was expected, and the option or command that fixes it.
 
-The triggers are in ``tests/error_triggers.py``; a new error gets one there. A trigger
-whose message gives no fix carries the reason in ``no_fix``.
+The triggers are in ``tests/error_triggers/``; a new error gets one in its area's module. A
+trigger whose message gives no fix carries the reason in ``no_fix``.
 """
 
 from __future__ import annotations

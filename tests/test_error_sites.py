@@ -3,14 +3,14 @@
 An error site is a ``raise`` of an exception (a re-raise of a name too, but not a bare
 ``raise``), a ``sys.exit`` or a ``ctx.fail``/``ctx.exit``. SITES counts them by function
 (module:function). A function with an error site is covered when a trigger in
-``tests/error_triggers.py`` raises there (its ``sites``, checked by running it), and is
+``tests/error_triggers/`` raises there (its ``sites``, checked by running it), and is
 otherwise in EXEMPT with the reason it has no trigger.
 
 The tests fail when a function's number of sites changes, when a function with a site
 has neither a trigger nor a reason, and when a trigger does not raise where it says. A
 function is covered by one trigger even if it has other sites: the counts make a new
 site in it seen, not tested. Errors a reader returns as a row's text, rather than
-raises, are not sites; their triggers are in ``tests/error_triggers.py`` all the same.
+raises, are not sites; their triggers are in ``tests/error_triggers/`` all the same.
 """
 
 from __future__ import annotations
