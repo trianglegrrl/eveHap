@@ -366,6 +366,37 @@ def indel_regions(
     and the anchors whose insertion is unknown in the regions too wide to read
     (``_unread``); those indels; and the stretches running past the contig's end, not
     wrapped (``_across``)."""
+    first_seen, lows, highs, carried, segments, across = _read_indels(bam, contig, length, filters)
+    regions = _agreed_regions(first_seen, lows, highs, carried)
+    spans = _support_depths(segments, length, regions, across)
+    expected = filters.expected()
+    kept = [
+        event for event, span in spans.items() if _is_supported(min(carried[event], span), span)
+    ]
+    supported, unwidened = _folded(
+        [_widened(regions[event], expected) for event in kept],
+        [regions[event] for event in kept],
+        length,
+    )
+    cores = _cores(supported, unwidened)
+    counted, dropped = _merged(
+        supported,
+        lambda region: _is_spanned(segments, length, region, across),
+        cores.__getitem__,
+        lambda region: _spans(segments, length, region, across),
+    )
+    unread, unknown = _unread(kept, supported, dropped, length)
+    counted = sorted(_unfolded(region, length) for region in counted)
+    return counted, segments, unread, unknown, kept, across
+
+
+def _read_indels(
+    bam: pysam.AlignmentFile, contig: str, length: int, filters: ReadFilters
+) -> tuple[dict[Event, Region], Counter, Counter, Counter, Counter, Counter]:
+    """From the reads passing the read filters: each indel's region as its first read
+    places it, the reads per edge of it (``_add_edges``), the reads carrying each indel,
+    the reference stretches the reads align to (``_segments``, wrapped) and those running
+    past the contig's end (``_across``)."""
     first_seen: dict[Event, Region] = {}
     lows: Counter = Counter()
     highs: Counter = Counter()
@@ -384,35 +415,30 @@ def indel_regions(
             carried.update(own.keys())
             for event, region in own.items():
                 _add_edges(event, region, first_seen, lows, highs)
-    regions = first_seen  # each indel's region: its one read's, or agreed by its reads
+    return first_seen, lows, highs, carried, segments, across
+
+
+def _agreed_regions(
+    first_seen: dict[Event, Region], lows: Counter, highs: Counter, carried: Counter
+) -> dict[Event, Region]:
+    """Each indel's region: its one read's, or the edges its reads agree on
+    (``_agreed``)."""
+    regions = dict(first_seen)
     agreed_lows = _agreed(lows, carried, lambda event: -first_seen[event][0])
     for event, low in agreed_lows.items():
         regions[event] = (-low, regions[event][1])
     for event, high in _agreed(highs, carried, lambda event: first_seen[event][1]).items():
         regions[event] = (regions[event][0], high)
-    spans = _support_depths(segments, length, regions, across)
-    expected = filters.expected()
-    kept = [
-        event for event, span in spans.items() if _is_supported(min(carried[event], span), span)
-    ]
-    supported, unwidened = _folded(
-        [_widened(regions[event], expected) for event in kept],
-        [regions[event] for event in kept],
-        length,
-    )
+    return regions
+
+
+def _cores(supported: list[Region], unwidened: list[Region]) -> dict[Region, Region]:
+    """For each widened region, the span of the unwidened regions widened to it."""
     cores: dict[Region, Region] = {}
     for widened, (low, high) in zip(supported, unwidened, strict=True):
         known = cores.get(widened, (low, high))
         cores[widened] = (min(low, known[0]), max(high, known[1]))
-    counted, dropped = _merged(
-        supported,
-        lambda region: _is_spanned(segments, length, region, across),
-        cores.__getitem__,
-        lambda region: _spans(segments, length, region, across),
-    )
-    unread, unknown = _unread(kept, supported, dropped, length)
-    counted = sorted(_unfolded(region, length) for region in counted)
-    return counted, segments, unread, unknown, kept, across
+    return cores
 
 
 def _unfolded(region: Region, length: int) -> Region:
