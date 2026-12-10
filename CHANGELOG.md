@@ -72,6 +72,9 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- With `--tree`, the provenance `options` field (TSV, JSON) records `tree_type=...`, the tree
+  type the file was read as and whose weights scored it (TASKS.md E6): the `tree` field holds only
+  the path. Only that field changes; no call does. Rows from a bundled tree are unchanged.
 - One copy of the data, in the package (TASKS.md E4). The repository's root `data/` (6.9 MB)
   is gone: its trees, weights and `rCRS.fasta` were copies of `evehap/data/` (`tree.xml` and
   `weights.txt` were the rcrs files under a second name), `rCRS_MT.fasta` and `rCRS_chrM.fasta`

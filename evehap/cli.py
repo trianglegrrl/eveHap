@@ -446,6 +446,9 @@ def classify(
         ("min_depth", bam_options.get("min_depth", DEFAULT_MIN_DEPTH)),
         ("min_major_fraction", bam_options.get("min_major_fraction", MIN_MAJOR_ALLELE_FRACTION)),
         ("include_filtered", include_filtered),
+        # With --tree the row's tree is a path; the type it was read as, whose weights
+        # scored it, is recorded here (TASKS.md E6)
+        *((("tree_type", tree_type),) if tree else ()),
         *((("root", root),) if root else ()),
         *((("callable_bed", callable_bed),) if callable_bed else ()),
     )

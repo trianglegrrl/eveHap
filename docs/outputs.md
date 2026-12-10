@@ -142,8 +142,10 @@ Details:
 - `path_observed`: a damage-like base on few reads against a state counts as not shown, as the
   back-off counts it.
 - `options`: the defaults are filled in. The pairs are `format`, `method`, `damage_filter`,
-  `library_type`, `min_depth`, `min_major_fraction` and `include_filtered`. `root` and
-  `callable_bed`, with the paths as given, follow when `--root` or `--callable-bed` is given.
+  `library_type`, `min_depth`, `min_major_fraction` and `include_filtered`. `tree_type`, the
+  type a `--tree` file was read as and whose weights scored it, follows when `--tree` is given;
+  `root` and `callable_bed`, with the paths as given, follow when `--root` or `--callable-bed` is
+  given.
 
 ## JSON
 
