@@ -4,7 +4,8 @@ Each trigger builds its input in a temporary directory and returns the ``evehap`
 that fail. ``tests/test_error_guidance.py`` runs each and checks that the message names the
 file, the line or record where one exists, what was expected and the option or command
 that fixes it, and that the exit code is the one documented. An error that gives no fix
-says why in ``no_fix``, so the gaps are listed here. A new error gets a trigger in its area's module.
+says why in ``no_fix``, so the gaps are listed here. A new error gets a trigger in its
+area's module.
 """
 
 from __future__ import annotations

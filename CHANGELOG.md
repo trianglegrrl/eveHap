@@ -58,8 +58,8 @@ All notable changes to eveHap are written here. The format follows
   index said "Failed to count coverage for MT: fetch called on bamfile without index"; a BAM
   whose index cannot be read now says so, not that it has none. `info` now names the file and
   sample of a sample it cannot read. An HSD line's skipped polymorphisms (HSD_SKIPPED_POLYS) are
-  named in a warning on stderr, the first five and how many more; the row is unchanged. Of 75
-  errors triggered from the command line (`tests/error_triggers/`), 54 messages changed; no
+  named in a warning on stderr, the first five and how many more; the row is unchanged. Of 83
+  errors triggered from the command line (`tests/error_triggers/`), 59 messages changed; no
   exit code and no call changed. `tests/test_error_sites.py` counts the 226 error sites in 134
   functions and fails when a function's count changes, or when a function with a site has
   neither a trigger that reaches it nor a stated reason (Python API only, a bug, a download,

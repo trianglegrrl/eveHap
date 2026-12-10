@@ -1,4 +1,5 @@
-"""Options of classify, info, damage, download and skill, output paths, and inputs that are not files: the errors they cause (TASKS.md M7)."""
+"""The errors that options of classify, info, damage, download and install-skill cause,
+and output paths and inputs that are not files (TASKS.md M7)."""
 
 from __future__ import annotations
 

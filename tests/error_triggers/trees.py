@@ -1,4 +1,5 @@
-"""Trees: --tree, --tree-type and a tree file that cannot be read: the errors they cause (TASKS.md M7)."""
+"""The errors that --tree, --tree-type and a tree file that cannot be read cause
+(TASKS.md M7)."""
 
 from __future__ import annotations
 
