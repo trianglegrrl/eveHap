@@ -1,43 +1,54 @@
 # Thresholds
 
-These tables list every threshold eveHap keeps as a module-level or class constant: those
-that change a call, a quality label or a warning, and those that decide how an input or a tree
-is read. Most are not options. The values come from simulations and measurements on the bundled
-trees, not from real samples. How numbers are printed, exit codes, and `evehap download`'s
-timeouts and size limits are left out.
+These tables list every threshold eveHap keeps as a module-level or class constant. Some change
+a call, a quality label or a warning; others decide how eveHap reads an input or a tree. Most are
+not options. The values come from simulations and measurements on the bundled trees, not from
+real samples. The tables leave out how numbers are printed, exit codes, and `evehap download`'s
+timeouts and size limits.
 
-`tests/test_readme_thresholds.py` checks each value against the program, and fails on a new
-constant until it is listed here or named there as not a threshold. It does not see values
-written inline in the code or given as a function's default (such as the BAM reader's mapping
-quality of 20), so this list may miss one of those.
+`tests/test_readme_thresholds.py` checks each value against the program. It fails on a new
+constant until the constant is listed here, or named there as not a threshold. It does not see
+values written inline in the code or given as a function's default, such as the BAM reader's
+mapping quality of 20. So this list may miss one of those.
 
 **Reading reads (BAM/CRAM)**
 
 | Value | Meaning | Option |
 |---|---|---|
 | 1 read | Reads needed to call a BAM/CRAM position | `--min-depth` |
-| 0.9 | Share of reads the commonest base needs in a BAM/CRAM (`--min-major-fraction`); below it the site is not called and not scored (heteroplasmic or unresolved, by the rows below). Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
+| 0.9 | Share of reads the commonest base needs in a BAM/CRAM. Below 1.0, one discordant read is also tolerated from 4 reads up. For VCF the allele fraction is fixed at 0.9, with no option | `--min-major-fraction` (BAM/CRAM only) |
 | 10% | A minor allele at this share or more is heteroplasmic (`HETEROPLASMY`) | none |
 | 10 reads and 3 reads | A read site counts as heteroplasmic (`HETEROPLASMY`, `mixed_sites`) only when at least 10 reads deep with at least 3 reads of the minor allele; a shallower mixed site is left out as `unresolved_mixed_sites` | none |
 | fewer than 10 reads | A position read by fewer is counted in `low_depth_positions` | none |
 | Q20 | Lowest base quality and mapping quality counted in a BAM, by `evehap classify` and `evehap damage` alike | none |
 | 15% and 2 reads | Read share a minor allele needs to be read as an insertion or deletion in a BAM, and the reads that must carry it (1 read when depth is 2 or less) | none |
 | 5 bases | Aligned bases a read needs past an indel region on each side to count there | none |
-| 10 positions | Indel regions this close or closer are read as one while the joined region is no wider than 30 bases; wider, they are read apart, unless they overlap or lie fewer than 5 positions apart (next row) | none |
-| 30 and 60 bases | Widest indel region read: 30 bases, or 60 where regions overlap or lie fewer than 5 positions apart. A read too short to span a region says nothing there | none |
+| 10 positions | Indel regions this close or closer are read as one while the joined region is no wider than 30 bases | none |
+| 30 and 60 bases | Widest indel region read: 30 bases, or 60 where regions overlap or lie fewer than 5 positions apart | none |
 | 6 indels | Most indels a region's sequence is spelled with | none |
 | 4 bases | Longest repeat unit an insertion is placed in (shifted to its 3'-most copy) | none |
 | 3 mismatches | Within an indel region, two sequences of one length that differ at no more positions are compared base to base, not aligned | none |
 | 3 bases | Bases from each read end that `--damage-filter` ignores when they show the damage base | none |
-| Over 25% of the positions shown, once 200 or more are shown | Reads whose called bases differ from rCRS this much are refused as aligned to another sequence of rCRS's length, such as a reference rotated to start elsewhere | none |
-| 10 to 16,568 bases | A BAM or CRAM contig this many bases longer than rCRS is read as CircularMapper's elongated rCRS; one only a few bases longer is another sequence, such as hg19's 16,571-bp chrM, and is refused | none |
+| Over 25% of the positions shown, once 200 or more are shown | Reads whose called bases differ from rCRS this much are refused as aligned to another sequence of rCRS's length | none |
+| 10 to 16,568 bases | A BAM or CRAM contig this many bases longer than rCRS is read as CircularMapper's elongated rCRS | none |
+
+Details:
+
+- 0.9: below it, the site is not called and not scored. It is heteroplasmic or unresolved, by the
+  rows that follow.
+- 10 positions: regions joined wider than 30 bases are read apart, unless they overlap or lie
+  fewer than 5 positions apart. Then the 60-base limit applies.
+- 30 and 60 bases: a read too short to span a region says nothing there.
+- Over 25%: such a sequence is, for example, a reference rotated to start elsewhere.
+- 10 to 16,568 bases: a contig only a few bases longer than rCRS is another sequence, such as
+  hg19's 16,571-bp chrM, and is refused.
 
 **Reading a FASTA record**
 
 | Value | Meaning |
 |---|---|
 | match 2, mismatch -1, gap -10, extension -0.5 | Alignment scores against rCRS, for FASTA records and for reads across an indel region |
-| 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer (an N or another ambiguity code is not a difference), and whose exact 20-base matches to rCRS all lie at their own positions (no insertion and deletion shift the bases between them), is read position by position, without aligning it |
+| 100 differences | A record exactly as long as rCRS that differs from it at 100 positions or fewer, and whose exact 20-base matches to rCRS all lie at their own positions, is read position by position, without aligning it |
 | 16,519 bases or more | A record this long (rCRS's 16,569 less 50) is a complete genome, aligned end to end, however long. A shorter one is a fragment: the positions beyond its ends are not observed |
 | 40 bases, 8 matching | A fragment's positions are not read from each end up to its first 40 aligned bases in a row without a gap, the first 8 of them matching rCRS (`FRAGMENT_ENDS_ONLY` when nothing is left) |
 | under 50% of the genome | When every record of a file is this short, stderr says they look like fragments of one sample; each is still classified alone |
@@ -47,7 +58,17 @@ quality of 20), so this list may miss one of those.
 | 2,000 bases; 2 and 3 genomes | A record with fewer anchors is refused without that check when it has more than 2,000 bases in stretches long enough to hold an anchor, more than 2 genomes (33,138) of bases other than N, or is longer than 3 genomes (49,707) without its end Ns |
 | 10,000,000 bases | Longest record read; a longer one fails |
 | 1,000,000 records | Most records read from one FASTA file; a file with more fails, naming the file and the cap |
-| 300,000,000 cells | Largest table aligned at once. A record is aligned in pieces cut inside runs of exact 20-base matches to rCRS; a record with a piece larger (its length times the reference bases across from it), such as a genome masked base by base given twice, fails. A genome masked base by base needs at most 276 million; the Ns at the ends of a record too long to align whole are not aligned |
+| 300,000,000 cells | Largest table aligned at once; a record with a larger piece fails |
+
+Details:
+
+- 100 differences: an N or another ambiguity code is not a difference. The matches lying at their
+  own positions means that no insertion and deletion shift the bases between them.
+- 300,000,000 cells: eveHap aligns a record in pieces cut inside runs of exact 20-base matches to
+  rCRS. A piece's table is its length times the reference bases across from it. A genome masked
+  base by base given twice has a larger piece, and fails. A genome masked base by base needs at
+  most 276 million. eveHap does not align the Ns at the ends of a record too long to align
+  whole.
 
 **Reading a VCF or a tree**
 
