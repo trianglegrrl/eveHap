@@ -37,7 +37,8 @@ SITES = {
     "adapters/alignments.py:find_rcrs_contig": 1,
     "adapters/alignments.py:_refuse_if_read": 2,
     "adapters/alignments.py:check_rcrs_contig": 3,
-    "adapters/alignments.py:open_alignments": 2,
+    "adapters/alignments.py:_cram_layout": 1,
+    "adapters/alignments.py:_opened_cram": 1,
     "adapters/alignments.py:_probe": 2,
     "adapters/alignments.py:_bam_read_errors": 1,
     "adapters/alignments.py:_decoding_errors": 2,
@@ -189,7 +190,8 @@ CUSTOM_TREE = (
 #: Functions with an error site and no trigger, and why
 EXEMPT = {
     "adapters/alignments.py:_refuse_if_read": NO_TRIGGER + "reads beside an rCRS contig",
-    "adapters/alignments.py:open_alignments": CRAM,
+    "adapters/alignments.py:_cram_layout": CRAM,
+    "adapters/alignments.py:_opened_cram": CRAM,
     "adapters/alignments.py:_decoding_errors": CRAM,
     "adapters/alignments.py:_require_contig": CRAM,
     "adapters/bam.py:_add_past_end": SECOND_READ,

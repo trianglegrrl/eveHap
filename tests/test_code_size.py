@@ -18,7 +18,6 @@ LONG_FILES: dict[str, str] = {}
 
 # module:function: reason
 LONG_FUNCTIONS: dict[str, str] = {
-    "adapters/alignments.py:open_alignments": "I4: to split",
     "adapters/bam.py:extract_profile": "I4: to split",
     "adapters/bam.py:_add_sites": "I4: to split",
     "adapters/bam_indel_regions.py:indel_regions": "I4: to split",
