@@ -24,7 +24,6 @@ the replayed state, not poly by poly, because the tree writes one event as sever
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from typing import Optional
 
 from evehap.core.indels import (
     deletion_runs,
@@ -140,7 +139,7 @@ def _against_reference(stacks: PositionStacks, polarity: Polarity) -> dict[int, 
 
 
 def replay_path(
-    path_mutations: Iterable[Mutation], polarity: Optional[Polarity] = None
+    path_mutations: Iterable[Mutation], polarity: Polarity | None = None
 ) -> tuple[Mutation, ...]:
     """The mutations that make up a node's expected state at the end of its path.
 

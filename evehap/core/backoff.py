@@ -38,7 +38,6 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import Optional
 
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, Insertion, state_of
@@ -47,7 +46,7 @@ from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 
 StateKey = tuple[int, str]
 #: Whether the sample carries a (position, state key): True, False, or None if unobserved
-Carries = Callable[[int, str], Optional[bool]]
+Carries = Callable[[int, str], bool | None]
 #: Sites at which the sample, as observed, differs from a node's expected states
 Differences = Callable[[set[StateKey]], int]
 #: Whether the sample is too far from a node's expected states to be at that node
@@ -242,13 +241,13 @@ class Placement:
             observed in the root's state, kept sites); None otherwise
     """
 
-    node: Optional[PhyloNode]
+    node: PhyloNode | None
     start: str
     best: str
     tied: tuple[str, ...]
-    stopped_at: Optional[str] = None
-    refusal: Optional[str] = None
-    root_sites: Optional[tuple[int, int]] = None
+    stopped_at: str | None = None
+    refusal: str | None = None
+    root_sites: tuple[int, int] | None = None
 
 
 def best_score(scores: Sequence[tuple[str, float]]) -> float:
@@ -318,14 +317,14 @@ def _phylogenetic_root(tree: Phylotree, expected: ExpectedStates) -> PhyloNode:
     return max(matches, key=lambda n: len(n.get_path_from_root()))
 
 
-def phylogenetic_parents(tree: Phylotree, expected: ExpectedStates) -> Mapping[str, Optional[str]]:
+def phylogenetic_parents(tree: Phylotree, expected: ExpectedStates) -> Mapping[str, str | None]:
     """Each node's parent when the tree is rooted at the most recent common ancestor.
 
     The rCRS tree is written rooted at rCRS (H2a2a1): its path from the top down to
     mt-MRCA runs against the direction of descent, so on that path each node's parent is
     the node below it. A tree already rooted at the RSRS is returned as written.
     """
-    parents: dict[str, Optional[str]] = {
+    parents: dict[str, str | None] = {
         name: node.parent.haplogroup if node.parent is not None else None
         for name, node in tree.nodes.items()
     }
@@ -338,17 +337,17 @@ def phylogenetic_parents(tree: Phylotree, expected: ExpectedStates) -> Mapping[s
     return MappingProxyType(parents)
 
 
-def _lineage(name: str, parents: Mapping[str, Optional[str]]) -> list[str]:
+def _lineage(name: str, parents: Mapping[str, str | None]) -> list[str]:
     """``name`` and its ancestors, root first."""
     chain: list[str] = []
-    current: Optional[str] = name
+    current: str | None = name
     while current is not None:
         chain.append(current)
         current = parents[current]
     return chain[::-1]
 
 
-def common_ancestor(names: Sequence[str], parents: Mapping[str, Optional[str]]) -> str:
+def common_ancestor(names: Sequence[str], parents: Mapping[str, str | None]) -> str:
     """The deepest node that is an ancestor of (or is) every node named.
 
     Raises:
@@ -392,7 +391,7 @@ def _base_at(states: set[StateKey], pos: int) -> str:
 
 
 def branch_evidence(
-    own: set[StateKey], parent: set[StateKey], carries: Carries, weak: Optional[Weak] = None
+    own: set[StateKey], parent: set[StateKey], carries: Carries, weak: Weak | None = None
 ) -> BranchEvidence:
     """How the sample's observations bear on the branch from ``parent`` to ``own``.
 
@@ -413,8 +412,8 @@ def branch_evidence(
 
 
 def branch_outcomes(
-    own: set[StateKey], parent: set[StateKey], carries: Carries, weak: Optional[Weak]
-) -> list[tuple[Optional[bool], bool, StateKey]]:
+    own: set[StateKey], parent: set[StateKey], carries: Carries, weak: Weak | None
+) -> list[tuple[bool | None, bool, StateKey]]:
     """Each state the branch from ``parent`` to ``own`` changes: (whether the sample is on
     the branch there, True, False or None if unobserved; whether that observation is weak;
     the change, as (position, the node's state there), or for a dropped insertion
@@ -429,7 +428,7 @@ def branch_outcomes(
         after = LOST_INSERTION + k if lost else _base_at(own, p)
         outcomes.append((None if carried is None else not carried, p, k, after))
 
-    def is_weak(outcome: Optional[bool], pos: int, before: str, after: str) -> bool:
+    def is_weak(outcome: bool | None, pos: int, before: str, after: str) -> bool:
         if weak is None or outcome is None or not {before, after} <= _BASES:
             return False
         return weak(pos, before if outcome else after)
@@ -438,7 +437,7 @@ def branch_outcomes(
 
 
 def branch_recurrence(
-    tree: Phylotree, parents: Mapping[str, Optional[str]], expected: ExpectedStates
+    tree: Phylotree, parents: Mapping[str, str | None], expected: ExpectedStates
 ) -> Mapping[StateKey, int]:
     """How many branches of the tree change to each state: (position, the node's state
     there) for every state a branch adds or drops, as ``branch_outcomes`` names the change."""
@@ -453,7 +452,7 @@ def branch_recurrence(
 def stable_conflicts(
     own: set[StateKey],
     parent: set[StateKey],
-    observed: tuple[Carries, Optional[Weak]],
+    observed: tuple[Carries, Weak | None],
     recurrence: Mapping[StateKey, int],
 ) -> frozenset[StateKey]:
     """The changes of the branch from ``parent`` to ``own`` observed against (not weakly)
@@ -503,7 +502,7 @@ def damage_like_on_few_reads(profile: AlleleProfile) -> Weak:
     return weak
 
 
-def _below(name: str, parents: Mapping[str, Optional[str]]) -> list[str]:
+def _below(name: str, parents: Mapping[str, str | None]) -> list[str]:
     """Every node below ``name``."""
     children: dict[str, list[str]] = {}
     for child, parent in parents.items():
@@ -539,10 +538,10 @@ def _keeps(states: set[StateKey], state: StateKey, dropped: bool, base: str) -> 
 
 def branch_keeping(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     name: str,
     expected: ExpectedStates,
-) -> Mapping[StateKey, Optional[tuple[int, int]]]:
+) -> Mapping[StateKey, tuple[int, int] | None]:
     """For each state of the branch from ``name``'s parent to ``name`` (as
     ``branch_states`` gives them): (nodes below ``name`` that keep it, nodes below
     ``name``), or None for a state at a hotspot poly (in the branch's or the parent's
@@ -552,7 +551,7 @@ def branch_keeping(
     added, dropped = branch_states(own, before)
     hotspots = frozenset(tree.hotspot_polys)
     below = [expected(tree.nodes[n]) for n in _below(name, parents)]
-    counts: dict[StateKey, Optional[tuple[int, int]]] = {}
+    counts: dict[StateKey, tuple[int, int] | None] = {}
     for state in sorted(added | dropped):
         pos, key = state
         base = _base_at(own, pos)
@@ -566,7 +565,7 @@ def branch_keeping(
 
 def kept_branch_states(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     name: str,
     expected: ExpectedStates,
 ) -> frozenset[StateKey]:
@@ -582,7 +581,7 @@ def kept_branch_states(
 
 def kept_root_child_states(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     root: str,
     expected: ExpectedStates,
 ) -> Mapping[str, frozenset[StateKey]]:
@@ -610,7 +609,7 @@ class Rooting:
         recurrence: ``branch_recurrence``
     """
 
-    parents: Mapping[str, Optional[str]]
+    parents: Mapping[str, str | None]
     kept: Mapping[str, frozenset[StateKey]]
     root_assumed: bool
     recurrence: Mapping[StateKey, int]
@@ -635,13 +634,13 @@ def _only_at(carries: Carries, states: frozenset[StateKey]) -> Carries:
 
 def root_support(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     root: str,
     expected: ExpectedStates,
     carries: Carries,
-    weak: Optional[Weak] = None,
-    kept: Optional[Mapping[str, frozenset[StateKey]]] = None,
-) -> Optional[tuple[int, int]]:
+    weak: Weak | None = None,
+    kept: Mapping[str, frozenset[StateKey]] | None = None,
+) -> tuple[int, int] | None:
     """(kept sites observed in the root's state, kept sites), over the branches just below
     the root, if the sample is shown to be at the root, not merely not shown below it:
     every branch just below the root that changes something has at least
@@ -669,12 +668,12 @@ def root_support(
 
 def root_is_confirmed(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     root: str,
     expected: ExpectedStates,
     carries: Carries,
-    weak: Optional[Weak] = None,
-    kept: Optional[Mapping[str, frozenset[StateKey]]] = None,
+    weak: Weak | None = None,
+    kept: Mapping[str, frozenset[StateKey]] | None = None,
 ) -> bool:
     """Whether ``root_support`` confirms the root."""
     return root_support(tree, parents, root, expected, carries, weak, kept) is not None
@@ -718,10 +717,10 @@ def too_distant_from(profile: AlleleProfile, carries: Carries) -> TooDistant:
 
 def _at_root(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     placement: Placement,
-    checks: tuple[ExpectedStates, Carries, Optional[Weak], Optional[TooDistant]],
-    kept: Optional[Mapping[str, frozenset[StateKey]]],
+    checks: tuple[ExpectedStates, Carries, Weak | None, TooDistant | None],
+    kept: Mapping[str, frozenset[StateKey]] | None,
 ) -> Placement:
     """``placement``, whose node is the root, kept only if the root is confirmed and the
     sample is not too far from it (``too_distant_from``); else no node, stopped at the
@@ -738,7 +737,7 @@ def _at_root(
 
 
 def branch_of(
-    tree: Phylotree, parents: Mapping[str, Optional[str]], expected: ExpectedStates, name: str
+    tree: Phylotree, parents: Mapping[str, str | None], expected: ExpectedStates, name: str
 ) -> tuple[set[StateKey], set[StateKey]]:
     """(``name``'s expected states, its parent's). The root's branch is its difference
     from the reference (rCRS)."""
@@ -749,11 +748,11 @@ def branch_of(
 
 def _below_unobserved_branch(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     expected: ExpectedStates,
     name: str,
     evidence: BranchEvidence,
-    observed: tuple[Carries, Optional[Weak]],
+    observed: tuple[Carries, Weak | None],
 ) -> bool:
     """Whether ``name``'s branch, with ``evidence``, has fewer than
     MIN_SUPPORT_BELOW_UNOBSERVED strong states while the branch above it was not observed
@@ -773,7 +772,7 @@ def _below_unobserved_branch(
 
 
 def _below_contradicted_branch(
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     name: str,
     states: set[StateKey],
     conflicts_of: Callable[[str], frozenset[StateKey]],
@@ -794,15 +793,15 @@ def _below_contradicted_branch(
 
 def place(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     scores: Sequence[tuple[str, float]],
     expected: ExpectedStates,
     carries: Carries,
-    weak: Optional[Weak] = None,
-    kept: Optional[Mapping[str, frozenset[StateKey]]] = None,
-    too_distant: Optional[TooDistant] = None,
+    weak: Weak | None = None,
+    kept: Mapping[str, frozenset[StateKey]] | None = None,
+    too_distant: TooDistant | None = None,
     reads: bool = False,
-    recurrence: Optional[Mapping[StateKey, int]] = None,
+    recurrence: Mapping[StateKey, int] | None = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
@@ -842,7 +841,7 @@ def place(
             conflicts[name] = stable_conflicts(own, before, (carries, weak), recurrence)
         return conflicts[name]
 
-    current: Optional[str] = start
+    current: str | None = start
     while current is not None:
         evidence = branch_evidence(*branch_of(tree, parents, expected, current), carries, weak)
         if (

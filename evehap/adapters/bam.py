@@ -214,7 +214,7 @@ def _read_group_samples(header: dict[str, Any]) -> set[str]:
     return {name for name in names if name.lower() not in PLACEHOLDER_SAMPLE_NAMES}
 
 
-def _sample_id(path: Path, header: Optional[dict[str, Any]] = None) -> str:
+def _sample_id(path: Path, header: dict[str, Any] | None = None) -> str:
     """The sample ID: the ``SM`` of the header's read groups when they name exactly one
     sample (TASKS.md B11), a placeholder (PLACEHOLDER_SAMPLE_NAMES) not counted;
     otherwise (none, or several pooled in one file: POOLED_SAMPLES) the file name
@@ -412,7 +412,7 @@ class BAMAdapter(InputAdapter):
 
     def __init__(
         self,
-        reference_path: Optional[str] = None,
+        reference_path: str | None = None,
         min_base_quality: int = MIN_BASE_QUALITY,
         min_mapping_quality: int = 20,
         min_depth: int = DEFAULT_MIN_DEPTH,
@@ -503,8 +503,8 @@ class BAMAdapter(InputAdapter):
             extra = max(elongation(bam.get_reference_length(mt_contig)), 0)
             thresholds = Thresholds(self.min_base_quality, self.min_mapping_quality, extra)
             counts: Sequence[Sequence[int]]
-            distances: Optional[Sequence[Sequence[int]]]
-            on_reverse: Optional[Sequence[Sequence[int]]] = None
+            distances: Sequence[Sequence[int]] | None
+            on_reverse: Sequence[Sequence[int]] | None = None
             masked = 0
             if damage_filter is not None:
                 counted = self._count_reads(bam, mt_contig, mt_length, thresholds, damage_filter)
@@ -582,9 +582,9 @@ class BAMAdapter(InputAdapter):
         self,
         profile: AlleleProfile,
         counts: Iterable[Sequence[int]],
-        end_distances: Optional[Sequence[Sequence[int]]],
+        end_distances: Sequence[Sequence[int]] | None,
         indels: IndelCounts,
-        on_reverse: Optional[Sequence[Sequence[int]]] = None,
+        on_reverse: Sequence[Sequence[int]] | None = None,
         damage_filter: Optional["DamageFilter"] = None,
     ) -> int:
         """Call each position from its (A, C, G, T) read counts (TASKS.md A19), and the
@@ -693,7 +693,7 @@ class BAMAdapter(InputAdapter):
             source=self.format_name,
         )
 
-    def _cram_reference(self) -> Optional[str]:
+    def _cram_reference(self) -> str | None:
         """The FASTA to decode a CRAM with: ``reference_path`` unless it is the bundled
         rCRS, whose sequence name (``rCRS``) no CRAM contig has (TASKS.md B15)."""
         if not self.reference_path:
@@ -702,7 +702,7 @@ class BAMAdapter(InputAdapter):
             return None
         return self.reference_path
 
-    def _find_mtdna_contig(self, bam: pysam.AlignmentFile, preferred: str) -> Optional[str]:
+    def _find_mtdna_contig(self, bam: pysam.AlignmentFile, preferred: str) -> str | None:
         """Find the mtDNA contig name in the BAM file: the first known name that is rCRS
         (``find_rcrs_contig``, TASKS.md B16).
 

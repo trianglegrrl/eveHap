@@ -19,7 +19,6 @@ clipped at either end of the contig.
 from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
-from typing import Optional
 
 from evehap.core.indels import right_align_insertion, wrap_position
 from evehap.core.roots import rcrs_sequence
@@ -120,7 +119,7 @@ def unspanned_anchors(
     anchors: Iterable[int],
     min_depth: int,
     bases: Mapping[int, str],
-    across: Optional[Mapping[Segment, int]] = None,
+    across: Mapping[Segment, int] | None = None,
 ) -> set[int]:
     """The ``anchors`` (1-based) fewer than ``min_depth`` read segments span the window
     of: from its first position to the base after the last anchor an insertion stored

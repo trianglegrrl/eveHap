@@ -33,7 +33,7 @@ from the 5' end (what is left over is inserted after them, or the rest deleted a
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Optional
+from typing import Any
 
 #: Alignment scores against rCRS, for FASTA records (``FASTAAdapter._get_aligner``) and
 #: for reads across an indel region. Chosen with the FASTA aligner (0ddd658), not tuned:
@@ -49,7 +49,7 @@ MAX_GAPLESS_MISMATCHES = 3
 DELETED = "-"
 
 #: An alignment column: (index in the first sequence, index in the second), None for a gap
-Column = tuple[Optional[int], Optional[int]]
+Column = tuple[int | None, int | None]
 
 
 @dataclass(frozen=True)
@@ -105,7 +105,7 @@ def _is_pair(column: Column) -> bool:
 
 def _rotated(
     columns: Sequence[Column], i: int, j: int, first: str, second: str, as_fasta: bool
-) -> Optional[list[Column]]:
+) -> list[Column] | None:
     """Columns ``i..j`` with the gap run ``i..j-1`` moved one column 3' across the pair
     at ``j``, if the second sequence's base there equals the run's first base (the
     same sequences, no more mismatches); None otherwise. ``as_fasta``: a deletion moves
@@ -126,7 +126,7 @@ def _rotated(
     return [(pair_first, run_second), *inserted, (None, pair_second)]
 
 
-def _index(index: Optional[int]) -> int:
+def _index(index: int | None) -> int:
     """An index from an alignment column that must hold a base."""
     if index is None:
         raise ValueError("Alignment column holds no base on either side")
@@ -150,7 +150,7 @@ def _three_prime(
     first: str,
     second: str,
     as_fasta: bool = False,
-    keep: Optional[Keep] = None,
+    keep: Keep | None = None,
 ) -> list[Column]:
     """The alignment with each gap run moved 3' as far as it goes (``_rotated``), or
     until ``keep`` says it stays."""
@@ -178,7 +178,7 @@ def _three_prime(
 def _reversed(columns: Sequence[Column], first: str, second: str) -> list[Column]:
     """The alignment of the two sequences read backwards."""
 
-    def back(index: Optional[int], length: int) -> Optional[int]:
+    def back(index: int | None, length: int) -> int | None:
         return None if index is None else length - 1 - index
 
     return [(back(a, len(first)), back(b, len(second))) for a, b in reversed(columns)]
@@ -245,12 +245,12 @@ def _major_shape(reference: str, major: str, against_reference: Sequence[Column]
 
 def _against_major(
     major: str, sequence: str, shape: _MajorShape
-) -> tuple[list[Optional[int]], list[list[int]]]:
+) -> tuple[list[int | None], list[list[int]]]:
     """For each base of the major, the sequence's base aligned to it (None: deleted),
     and for each gap before a base of the major (the last: after it), the sequence's
     bases inserted there. A gap is placed at the major's own gap where it can be
     (``_MajorShape.keeps``: the sequence then reads as rCRS there), else 3'-most."""
-    at: list[Optional[int]] = [None] * len(major)
+    at: list[int | None] = [None] * len(major)
     before: list[list[int]] = [[] for _ in range(len(major) + 1)]
     pending: list[int] = []
     columns: Sequence[Column] = [(i, i) for i in range(len(major))]
@@ -305,7 +305,7 @@ def read_allele(
     reference: str,
     major: str,
     sequence: str,
-    major_columns: Optional[Sequence[Column]] = None,
+    major_columns: Sequence[Column] | None = None,
 ) -> RegionAllele:
     """``sequence`` read against the region's rCRS bases ``reference`` through the
     region's major sequence (see the module docstring); ``major_columns``: the major's

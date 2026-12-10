@@ -9,7 +9,6 @@ error-free data.
 import warnings
 from dataclasses import replace
 from functools import partial
-from typing import Optional
 
 from evehap.core.backoff import (
     ROOT_TOO_DISTANT,
@@ -86,8 +85,8 @@ class Classifier:
         self,
         phylotree: Phylotree,
         method: str = "auto",
-        reference: Optional[str] = None,
-        weights_path: Optional[str] = None,
+        reference: str | None = None,
+        weights_path: str | None = None,
         top_n: int = DEFAULT_TOP_N,
     ) -> None:
         """Initialize classifier.
@@ -117,12 +116,12 @@ class Classifier:
 
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
         # The tree rooted at its common ancestor, with the root's kept sites; on first use
-        self._rooting: Optional[Rooting] = None
+        self._rooting: Rooting | None = None
         # Where the tree's indels cluster, and its spellings there; on first use
-        self._clusters: Optional[tuple[Cluster, ...]] = None
+        self._clusters: tuple[Cluster, ...] | None = None
         # Each node's states at bases and deletions, for placing a deletion beside an
         # ambiguity code; on first use
-        self._node_alleles: Optional[dict[str, NodeAlleles]] = None
+        self._node_alleles: dict[str, NodeAlleles] | None = None
 
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
@@ -177,7 +176,7 @@ class Classifier:
             return False
         return minor in {above.haplogroup for above in node.get_path_from_root()}
 
-    def _expected_of(self, haplogroup: str) -> Optional[frozenset[tuple[int, str]]]:
+    def _expected_of(self, haplogroup: str) -> frozenset[tuple[int, str]] | None:
         """The expected states of ``haplogroup``; None when the tree has no such node."""
         node = self.phylotree.get_haplogroup(haplogroup)
         return None if node is None else frozenset(self._scorer.expected_states(node))

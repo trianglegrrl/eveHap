@@ -6,7 +6,6 @@ with, or with none, every mutation then weighing the same.
 """
 
 from pathlib import Path
-from typing import Optional
 
 from evehap.resources import BUNDLED_TREE_WEIGHTS, PHYLOTREE_DIR
 
@@ -18,7 +17,7 @@ BACK_MUTATION_MARK = "!"
 BUNDLED_PHYLOTREE_DIR = PHYLOTREE_DIR
 
 
-def bundled_weights_path(tree_path: str) -> Optional[str]:
+def bundled_weights_path(tree_path: str) -> str | None:
     """The weights file of ``tree_path`` if it is one of the package's own trees, else
     None. A copy of a bundled tree elsewhere is a custom tree."""
     tree = Path(tree_path).resolve()

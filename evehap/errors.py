@@ -9,8 +9,6 @@ keeps working. A ValueError raised inside the core (an invalid observation, an u
 method) is a broken invariant, not a bad input.
 """
 
-from typing import Optional
-
 
 class EveHapError(Exception):
     """An error eveHap raises on purpose, its message written for the user."""
@@ -35,6 +33,6 @@ class OptionError(EveHapError, ValueError):
     command line, a ValueError from ``evehap.classify`` (TASKS.md I1). ``param_hint``
     names the option when the command line says "Invalid value for" it."""
 
-    def __init__(self, message: str, param_hint: Optional[str] = None) -> None:
+    def __init__(self, message: str, param_hint: str | None = None) -> None:
         super().__init__(message)
         self.param_hint = param_hint

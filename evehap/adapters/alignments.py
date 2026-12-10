@@ -20,7 +20,7 @@ import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
-from typing import Any, Optional
+from typing import Any
 
 import pysam
 
@@ -72,8 +72,8 @@ class _LookupOverride:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._users = 0
-        self._saved: dict[str, Optional[str]] = {}
-        self._directory: Optional[str] = None
+        self._saved: dict[str, str | None] = {}
+        self._directory: str | None = None
 
     def acquire(self) -> None:
         with self._lock:
@@ -105,7 +105,7 @@ _LOOKUP_OVERRIDE = _LookupOverride()
 TRUNCATED = "truncated"
 
 
-def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
+def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: str | None = None) -> str | None:
     """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name,
     else the only contig of rCRS's length (``mtdna_candidates``).
 
@@ -121,14 +121,14 @@ def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None)
     return candidates[0] if candidates else None
 
 
-def _contig_lengths(bam: pysam.AlignmentFile) -> dict[str, Optional[int]]:
+def _contig_lengths(bam: pysam.AlignmentFile) -> dict[str, int | None]:
     """Each contig of the header and its length."""
     return dict(zip(bam.references, bam.lengths, strict=True))
 
 
 def find_rcrs_contig(
-    bam: pysam.AlignmentFile, preferred: Optional[str] = None, refuse: bool = True
-) -> Optional[str]:
+    bam: pysam.AlignmentFile, preferred: str | None = None, refuse: bool = True
+) -> str | None:
     """The mtDNA contig of an open BAM that is rCRS: among ``preferred`` and the known
     names in the header, in that order (or the only contig of rCRS's length, if none is
     there: ``mtdna_candidates``), the first that passes ``check_rcrs_contig``.
@@ -195,7 +195,7 @@ def _refuse_if_read(
         )
 
 
-def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
+def _refusal(bam: pysam.AlignmentFile, contig: str) -> ValueError | None:
     """Why ``check_rcrs_contig`` refuses ``contig``; None if it is rCRS."""
     try:
         check_rcrs_contig(bam, contig)
@@ -204,7 +204,7 @@ def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
     return None
 
 
-def _has_reads(bam: pysam.AlignmentFile, contig: str) -> Optional[bool]:
+def _has_reads(bam: pysam.AlignmentFile, contig: str) -> bool | None:
     """Whether any read is aligned to ``contig``: the index is asked for its first
     record. A CRAM is read with htslib's reference lookup off: if the index has a slice
     on the contig, decoding it without the contig's reference fails (OSError), which
@@ -288,7 +288,7 @@ def _header_md5(bam: pysam.AlignmentFile, contig: str) -> str:
 
 @contextmanager
 def open_alignments(
-    path: str, reference: Optional[str] = None, preferred: Optional[str] = None
+    path: str, reference: str | None = None, preferred: str | None = None
 ) -> Iterator[pysam.AlignmentFile]:
     """Open a BAM or CRAM for reading.
 

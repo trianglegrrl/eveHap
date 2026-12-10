@@ -9,7 +9,7 @@ warnings and errors on stderr, no progress lines.
 
 import os
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Union
 
 from evehap.core.classifier import check_method
 from evehap.inputs import file_results
@@ -26,19 +26,19 @@ from evehap.run import (
 def classify(
     path: Union[str, "os.PathLike[str]"],
     *,
-    tree_type: Optional[str] = None,
+    tree_type: str | None = None,
     input_format: str = "auto",
-    tree: Optional[str] = None,
-    root: Optional[str] = None,
+    tree: str | None = None,
+    root: str | None = None,
     damage_filter: bool = False,
-    library_type: Optional[str] = None,
+    library_type: str | None = None,
     method: str = "auto",
-    min_depth: Optional[int] = None,
-    min_major_fraction: Optional[float] = None,
-    top_n: Optional[int] = None,
-    sample_id: Optional[str] = None,
+    min_depth: int | None = None,
+    min_major_fraction: float | None = None,
+    top_n: int | None = None,
+    sample_id: str | None = None,
     include_filtered: bool = False,
-    callable_bed: Optional[str] = None,
+    callable_bed: str | None = None,
 ) -> list[HaplogroupResult]:
     """Classify every sample of one input file: the rows ``evehap classify PATH -q``
     writes, in file order, with the same ``tree`` and ``provenance``.
@@ -111,7 +111,7 @@ def _refuse_bad_keywords(**keywords: Any) -> None:
             raise ValueError(f"{name}={value!r}: {name} takes {takes}")
 
 
-def _what_it_takes(name: str, value: Any) -> Optional[str]:
+def _what_it_takes(name: str, value: Any) -> str | None:
     """What ``name`` takes if ``value`` is not one of them, else None."""
     if value is None:
         return None

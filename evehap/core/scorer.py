@@ -6,7 +6,6 @@
 """
 
 from collections.abc import Sequence
-from typing import Optional
 
 from evehap.core.backoff import tie_groups
 from evehap.core.phylotree import PhyloNode, Phylotree
@@ -17,9 +16,9 @@ from evehap.core.weights import load_mutation_weights
 
 #: A node's expected state as scored: position, state key, the insertion the key names
 #: (None for any other key), and the state's weight
-ScoredState = tuple[int, str, Optional[Insertion], float]
+ScoredState = tuple[int, str, Insertion | None, float]
 #: An informative state: position, state key, and the insertion the key names or None
-InformativeState = tuple[int, str, Optional[Insertion]]
+InformativeState = tuple[int, str, Insertion | None]
 
 
 class KulczynskiScorer:
@@ -48,8 +47,8 @@ class KulczynskiScorer:
     def __init__(
         self,
         phylotree: Phylotree,
-        reference: Optional[str] = None,
-        weights_path: Optional[str] = None,
+        reference: str | None = None,
+        weights_path: str | None = None,
     ) -> None:
         """Initialize scorer with phylotree.
 
@@ -72,12 +71,10 @@ class KulczynskiScorer:
         # weights, which the scorer keeps (F2)
         self._scored: dict[str, tuple[ScoredState, ...]] = {}
         # Each node's path length, for ordering ties (G15); built once, on first use
-        self._path_lengths: Optional[dict[str, int]] = None
+        self._path_lengths: dict[str, int] | None = None
         # The informative states as a set and sorted, published together in one
         # assignment, so a thread never sees one without the other
-        self._informative: Optional[tuple[set[tuple[int, str]], tuple[InformativeState, ...]]] = (
-            None
-        )
+        self._informative: tuple[set[tuple[int, str]], tuple[InformativeState, ...]] | None = None
         if weights_path is None:
             weights_path = phylotree.weights_path
         self.weights = {} if weights_path is None else load_mutation_weights(weights_path)
@@ -212,7 +209,7 @@ class KulczynskiScorer:
 
     def _carries(
         self, profile: AlleleProfile, pos: int, key: str, uses_reference: bool
-    ) -> Optional[bool]:
+    ) -> bool | None:
         """Whether the profile carries the expected state; None if it cannot tell.
 
         An insertion key (``.1A``) is checked against the profile's insertions, and
@@ -225,9 +222,9 @@ class KulczynskiScorer:
         profile: AlleleProfile,
         pos: int,
         key: str,
-        insertion: Optional[Insertion],
+        insertion: Insertion | None,
         uses_reference: bool,
-    ) -> Optional[bool]:
+    ) -> bool | None:
         """``_carries`` with the key's insertion read (None for any other key)."""
         if insertion is not None:
             return _has(profile, insertion)
@@ -246,7 +243,7 @@ class KulczynskiScorer:
         (``Phylotree.sequence_mutations``), for comparing sequences, not for scoring."""
         return {(m.position, m.state_key) for m in self.phylotree.sequence_mutations(node)}
 
-    def carries(self, profile: AlleleProfile, pos: int, key: str) -> Optional[bool]:
+    def carries(self, profile: AlleleProfile, pos: int, key: str) -> bool | None:
         """Whether the profile carries a state; None if it does not show the position."""
         return self._carries(profile, pos, key, self._uses_reference(profile))
 
@@ -337,7 +334,7 @@ class KulczynskiScorer:
         self,
         profile: AlleleProfile,
         haplogroup: PhyloNode,
-        sample_info: Optional[tuple[set[tuple[int, str]], float]] = None,
+        sample_info: tuple[set[tuple[int, str]], float] | None = None,
     ) -> float:
         """Kulczynski score for a haplogroup (see ``score_with_evidence``)."""
         return self.score_with_evidence(profile, haplogroup, sample_info)[0]
@@ -346,7 +343,7 @@ class KulczynskiScorer:
         self,
         profile: AlleleProfile,
         haplogroup: PhyloNode,
-        sample_info: Optional[tuple[set[tuple[int, str]], float]] = None,
+        sample_info: tuple[set[tuple[int, str]], float] | None = None,
     ) -> tuple[float, int]:
         """Calculate Kulczynski score for a haplogroup using weighted mutations.
 
@@ -404,7 +401,7 @@ class KulczynskiScorer:
 
     def _haplogroup_weight(
         self, profile: AlleleProfile, expected: tuple[ScoredState, ...]
-    ) -> tuple[Optional[float], int]:
+    ) -> tuple[float | None, int]:
         """The share of the node's expected weight the profile carries, and the expected
         states evaluated. None, which scores 0, if none of that weight was evaluated, or,
         for a node with nothing expected, if there is no reference evidence."""
@@ -463,13 +460,13 @@ class KulczynskiScorer:
         return self._path_lengths
 
 
-def _insertion(pos: int, key: str) -> Optional[Insertion]:
+def _insertion(pos: int, key: str) -> Insertion | None:
     """The insertion a state key names, None for a base or deletion key."""
     state = state_of(pos, key)
     return state if isinstance(state, Insertion) else None
 
 
-def _has(profile: AlleleProfile, insertion: Insertion) -> Optional[bool]:
+def _has(profile: AlleleProfile, insertion: Insertion) -> bool | None:
     """Whether the profile carries the insertion; None if it cannot show it."""
     return profile.has_insertion(insertion.position, insertion.index, insertion.bases)
 
@@ -477,7 +474,7 @@ def _has(profile: AlleleProfile, insertion: Insertion) -> Optional[bool]:
 def _path_length(node: PhyloNode) -> int:
     """Number of nodes from the root down to ``node``."""
     length = 0
-    current: Optional[PhyloNode] = node
+    current: PhyloNode | None = node
     while current is not None:
         length += 1
         current = current.parent

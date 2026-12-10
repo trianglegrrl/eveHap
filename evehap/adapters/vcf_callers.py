@@ -37,7 +37,7 @@ mixed site, unscored (``MIXED_GENOTYPE``), and a single-allele genotype is trust
 """
 
 from collections.abc import Sequence
-from typing import Any, Optional
+from typing import Any
 
 MUTSERVE = "mutserve"
 MUTECT2 = "mutect2"
@@ -72,8 +72,8 @@ def caller_from_header(header: Any) -> str:
 
 
 def caller_fractions(
-    caller: str, sample: Any, gt: tuple[Optional[int], ...], n_alleles: int
-) -> Optional[tuple[float, ...]]:
+    caller: str, sample: Any, gt: tuple[int | None, ...], n_alleles: int
+) -> tuple[float, ...] | None:
     """Fraction of each allele, REF first, from the caller's own fraction field.
 
     Returns None when the caller is unknown or the field is absent or does not fit.
@@ -87,7 +87,7 @@ def caller_fractions(
     return None
 
 
-def alt_fractions(values: Optional[Sequence[float]], n_alleles: int) -> Optional[tuple[float, ...]]:
+def alt_fractions(values: Sequence[float] | None, n_alleles: int) -> tuple[float, ...] | None:
     """REF and ALT fractions from one fraction per ALT allele, REF taking the rest."""
     if values is None or len(values) != n_alleles - 1:
         return None
@@ -98,8 +98,8 @@ def alt_fractions(values: Optional[Sequence[float]], n_alleles: int) -> Optional
 
 
 def _mutserve_fractions(
-    levels: Optional[Sequence[float]], gt: tuple[Optional[int], ...], n_alleles: int
-) -> Optional[tuple[float, ...]]:
+    levels: Sequence[float] | None, gt: tuple[int | None, ...], n_alleles: int
+) -> tuple[float, ...] | None:
     """One level: the single ALT's. Two levels: the two ALTs named by GT, major first."""
     if levels is None:
         return None
@@ -119,7 +119,7 @@ def _mutserve_fractions(
     return tuple(fractions)
 
 
-def _floats(value: Any) -> Optional[tuple[float, ...]]:
+def _floats(value: Any) -> tuple[float, ...] | None:
     """A FORMAT value as floats: a number, a sequence, or a comma-separated string
     (mutserve declares AF as a String). None if missing or not numeric."""
     if value is None:

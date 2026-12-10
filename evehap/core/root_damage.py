@@ -9,7 +9,6 @@ most differences are the changes damage makes, C>T and G>A against the root's ba
 """
 
 from collections.abc import Callable
-from typing import Optional
 
 from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import DAMAGE_FILTERED, READS_FORMAT, AlleleProfile
@@ -30,7 +29,7 @@ DAMAGE_SHARE = 0.8
 
 _SHOWN = frozenset("ACGT-")
 
-Carries = Callable[[int, str], Optional[bool]]
+Carries = Callable[[int, str], bool | None]
 StateKey = tuple[int, str]
 
 

@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from types import MappingProxyType
-from typing import Any, Optional
+from typing import Any
 
 from evehap.core.indels import insertion_anchors, right_align_insertion
 from evehap.core.roots import rcrs_sequence
@@ -64,10 +64,10 @@ class AlleleObservation:
     position: int
     ref_allele: str
     alleles: Mapping[str, float]
-    depth: Optional[float] = None
-    quality: Optional[float] = None
+    depth: float | None = None
+    quality: float | None = None
     source: str = "unknown"
-    read_end_distance: Optional[int] = None
+    read_end_distance: int | None = None
 
     def __post_init__(self) -> None:
         """Validate the observation."""
@@ -128,7 +128,7 @@ class AlleleObservation:
 
 #: One placement of a deletion beside ambiguity codes: the observation at each position
 #: it may cover, None for one with none
-DeletionReading = dict[int, Optional[AlleleObservation]]
+DeletionReading = dict[int, AlleleObservation | None]
 
 
 class AlleleProfile:
@@ -283,7 +283,7 @@ class AlleleProfile:
             self.unknown_insertions.add(stored)
             self.unknown_insertion_anchors.add(stored)
 
-    def inserted_bases(self, anchor: int) -> Optional[str]:
+    def inserted_bases(self, anchor: int) -> str | None:
         """Bases inserted after ``anchor``: ``""`` if none, None if the input cannot tell.
 
         The input can tell if it shows insertions at all and the anchor is observed
@@ -300,7 +300,7 @@ class AlleleProfile:
             return ""
         return None
 
-    def has_insertion(self, anchor: int, index: int, bases: str) -> Optional[bool]:
+    def has_insertion(self, anchor: int, index: int, bases: str) -> bool | None:
         """Whether ``bases`` are inserted after ``anchor``, starting at insertion ``index``.
 
         ``2232.1A`` is (2232, 1, "A"); ``8289.2C`` asks for C as the second inserted base.
@@ -314,7 +314,7 @@ class AlleleProfile:
         start = index - 1
         return inserted[start : start + len(bases)] == bases.upper()
 
-    def get_allele(self, position: int) -> Optional[str]:
+    def get_allele(self, position: int) -> str | None:
         """Get major allele at position, None if not covered.
 
         Args:
@@ -328,7 +328,7 @@ class AlleleProfile:
             return None
         return obs.major_allele
 
-    def called_allele(self, position: int, reference: Optional[str]) -> Optional[str]:
+    def called_allele(self, position: int, reference: str | None) -> str | None:
         """The allele the sample is read as at ``position`` when it is scored.
 
         An observation is a call (the adapter called it by its own rule; a site it could
@@ -350,7 +350,7 @@ class AlleleProfile:
             return None
         return reference[position - 1].upper()
 
-    def get_observation(self, position: int) -> Optional[AlleleObservation]:
+    def get_observation(self, position: int) -> AlleleObservation | None:
         """Get full observation at position.
 
         Args:
@@ -361,7 +361,7 @@ class AlleleProfile:
         """
         return self.observations.get(position)
 
-    def is_derived(self, position: int, derived_allele: str) -> Optional[bool]:
+    def is_derived(self, position: int, derived_allele: str) -> bool | None:
         """Check if position has derived allele.
 
         Args:
@@ -400,7 +400,7 @@ class AlleleProfile:
             return MTDNA_LENGTH - len(unobserved)
         return len(self.covered_positions)
 
-    def reported_coverage(self) -> Optional[float]:
+    def reported_coverage(self) -> float | None:
         """Coverage to show the user: coverage_fraction(), or None if it is not measured.
 
         A plain variant-only VCF never says which positions were sequenced, so its
@@ -416,7 +416,7 @@ class AlleleProfile:
         """True if any position is observed or assumed to be reference."""
         return self.assumes_full_coverage or bool(self.covered_positions)
 
-    def mean_depth(self) -> Optional[float]:
+    def mean_depth(self) -> float | None:
         """Mean read depth across covered positions.
 
         Only considers observations that have depth information.

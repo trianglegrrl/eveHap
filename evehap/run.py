@@ -18,7 +18,6 @@ from pathlib import Path
 from typing import (
     Any,
     NamedTuple,
-    Optional,
 )
 
 from evehap.adapters.bam import DEFAULT_MIN_DEPTH
@@ -80,7 +79,7 @@ class Range(NamedTuple):
     ``high`` (None: no limit), integers only if ``integer``."""
 
     low: float
-    high: Optional[float]
+    high: float | None
     low_open: bool
     integer: bool
 
@@ -182,20 +181,20 @@ class ClassifyOptions(NamedTuple):
     below, so that their rows cannot differ (TASKS.md I1). ``tree_type`` None is
     --tree-type not given: rcrs, or mitoleaf for a .json --tree."""
 
-    tree_type: Optional[str] = None
+    tree_type: str | None = None
     input_format: str = "auto"
-    tree: Optional[str] = None
-    reference: Optional[str] = None
-    root: Optional[str] = None
+    tree: str | None = None
+    reference: str | None = None
+    root: str | None = None
     damage_filter: bool = False
-    library_type: Optional[str] = None
-    min_depth: Optional[int] = None
-    min_major_fraction: Optional[float] = None
+    library_type: str | None = None
+    min_depth: int | None = None
+    min_major_fraction: float | None = None
     method: str = "auto"
-    top_n: Optional[int] = None
-    sample_id: Optional[str] = None
+    top_n: int | None = None
+    sample_id: str | None = None
     include_filtered: bool = False
-    callable_bed: Optional[str] = None
+    callable_bed: str | None = None
 
 
 class CheckedOptions(NamedTuple):
@@ -205,8 +204,8 @@ class CheckedOptions(NamedTuple):
 
     tree_type: str
     bam_options: dict[str, Any]
-    dmg_filter: Optional[DamageFilter]
-    callable_positions: Optional[frozenset[int]]
+    dmg_filter: DamageFilter | None
+    callable_positions: frozenset[int] | None
 
 
 class PreparedRun(NamedTuple):
@@ -214,7 +213,7 @@ class PreparedRun(NamedTuple):
     the adapter's arguments (``get_adapter``), the rows' ``tree`` and provenance."""
 
     classifier: Classifier
-    dmg_filter: Optional[DamageFilter]
+    dmg_filter: DamageFilter | None
     adapter_args: tuple
     tree: str
     provenance: Provenance
@@ -282,9 +281,9 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
 
 
 def _provenance(
-    tree: Optional[str],
+    tree: str | None,
     tree_type: str,
-    reference: Optional[str],
+    reference: str | None,
     sequence: str,
     options: tuple[tuple[str, object], ...],
 ) -> Provenance:
@@ -309,10 +308,10 @@ def _read_options(
     input_files: Sequence[str],
     input_format: str,
     damage_filter: bool,
-    library_type: Optional[str],
-    min_depth: Optional[int],
-    min_major_fraction: Optional[float],
-) -> tuple[dict[str, Any], Optional[DamageFilter]]:
+    library_type: str | None,
+    min_depth: int | None,
+    min_major_fraction: float | None,
+) -> tuple[dict[str, Any], DamageFilter | None]:
     """The BAMAdapter keyword arguments given and the read-level damage filter (TASKS.md
     A7), after refusing read-only options for any input without reads, and --library-type
     without --damage-filter."""
@@ -335,7 +334,7 @@ def _read_options(
     return bam_options, dmg_filter
 
 
-def _tree_path(tree: Optional[str], tree_type: str) -> str:
+def _tree_path(tree: str | None, tree_type: str) -> str:
     """The --tree override, or the bundled tree for --tree-type; ReferenceDataError
     (exit 3) if it is missing.
 
@@ -364,7 +363,7 @@ def _tree_path(tree: Optional[str], tree_type: str) -> str:
     return tree_path
 
 
-def _check_root(root: Optional[str], tree: Optional[str], tree_type: str) -> None:
+def _check_root(root: str | None, tree: str | None, tree_type: str) -> None:
     """Refuse --root but with a PhyloTree XML --tree: the bundled trees' roots are known,
     and a mitoLeaf tree is rooted at rCRS.
 
@@ -383,7 +382,7 @@ def _check_root(root: Optional[str], tree: Optional[str], tree_type: str) -> Non
         )
 
 
-def _reference_path(reference: Optional[str], tree_type: str) -> str:
+def _reference_path(reference: str | None, tree_type: str) -> str:
     """The --reference override (``rcrs`` for the bundled one), or the bundled reference;
     ReferenceDataError (exit 3) if it is missing."""
     if reference:
@@ -403,7 +402,7 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
     return reference_path
 
 
-def _tree_type_for(tree: Optional[str], tree_type: Optional[str]) -> str:
+def _tree_type_for(tree: str | None, tree_type: str | None) -> str:
     """The tree type a --tree file is read as: ``mitoleaf`` for a JSON file when
     --tree-type was not given (``tree_type`` None), else --tree-type (rcrs when not
     given).
@@ -432,7 +431,7 @@ def _tree_type_for(tree: Optional[str], tree_type: Optional[str]) -> str:
     return tree_type
 
 
-def _weights_path(tree_type: str) -> Optional[str]:
+def _weights_path(tree_type: str) -> str | None:
     """The weights file a tree is scored with: the --tree-type's, for a bundled or a
     custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``). It is what
     ``_load_classifier`` loads and ``_provenance`` hashes. Exit 3, naming
@@ -449,7 +448,7 @@ def _weights_path(tree_type: str) -> Optional[str]:
     return weights_path
 
 
-def _tree_line(tree: Optional[str], tree_type: str) -> str:
+def _tree_line(tree: str | None, tree_type: str) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
     --tree file with the weights it is scored with (TASKS.md D1)."""
     if tree and tree_type == MITOLEAF_TREE_TYPE:
@@ -474,11 +473,11 @@ def _tree_warnings(tree_path: str, ignore: tuple[type, ...] = ()) -> Iterator[No
 
 def _load_phylotree(
     tree_path: str,
-    weights_path: Optional[str],
+    weights_path: str | None,
     reference_path: str,
     tree_line: str,
     quiet: bool,
-    root: Optional[str] = None,
+    root: str | None = None,
 ) -> Phylotree:
     """Load the tree, from the --root ``root`` if given, and, unless ``quiet``, say which
     tree and reference are used (``tree_line``); ReferenceDataError (exit 3) if the tree
@@ -523,7 +522,7 @@ def _tree_fix(tree_path: str) -> str:
     return f"{TREE_FORMATS_HINT}; {TREE_FIX}"
 
 
-def _tree_hint(error: BaseException, root: Optional[str], default: str) -> str:
+def _tree_hint(error: BaseException, root: str | None, default: str) -> str:
     """What to do about a tree that could not be loaded: for a root error, give the other
     --root or none (with --root), or pass --root (without); else ``default``."""
     if root is not None and isinstance(error, RootSequenceError):
@@ -621,13 +620,13 @@ def _is_plain_gzip(path: str) -> bool:
 
 
 def _load_classifier(
-    tree: Optional[str],
+    tree: str | None,
     tree_type: str,
     reference_path: str,
     method: str,
     quiet: bool,
     top_n: int = DEFAULT_TOP_N,
-    root: Optional[str] = None,
+    root: str | None = None,
 ) -> Classifier:
     """The classifier for the tree chosen (read from the --root ``root`` if given),
     listing ``top_n`` alternatives. It is given the bundled rCRS; ``reference_path``,

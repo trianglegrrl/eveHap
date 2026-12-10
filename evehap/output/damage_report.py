@@ -5,7 +5,7 @@ library fit (``evehap.core.library_fit``) is reported beside them and decides on
 suggested ``classify`` options, never the model measured.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 from evehap.core.damage import BaseCount, DamageStats
 from evehap.core.library import SINGLE_STRANDED
@@ -27,7 +27,7 @@ _SIGNAL_TEXT = {
 
 def suggested_options(
     stats: dict[str, DamageStats], fit: LibraryFit, library_type: str
-) -> Optional[list[str]]:
+) -> list[str] | None:
     """``classify`` options to suggest: the damage filter for the fitted library (the
     measured one if the fit cannot tell), or None if that library's verdict is not
     ancient."""

@@ -14,7 +14,6 @@ reported to the user keep the names users know. Normalised VCFs (5' end) move in
 """
 
 from collections.abc import Iterable
-from typing import Optional
 
 
 def right_align_insertion(anchor: int, bases: str, reference: str) -> tuple[int, str]:
@@ -169,7 +168,7 @@ def insertion_span(anchor: int, bases: str, reference: str) -> tuple[int, int]:
 
 
 def deletion_runs(
-    positions: Iterable[int], length: Optional[int] = None
+    positions: Iterable[int], length: int | None = None
 ) -> tuple[tuple[int, int], ...]:
     """Group deleted positions into (first, last) runs of consecutive positions.
 
@@ -203,7 +202,7 @@ def trim_alleles(pos: int, ref: str, alt: str) -> tuple[int, str, str]:
     return pos, ref, alt
 
 
-def inserted_after(pos: int, ref: str, alt: str, length: int) -> Optional[tuple[int, str]]:
+def inserted_after(pos: int, ref: str, alt: str, length: int) -> tuple[int, str] | None:
     """(anchor, bases) inserted by trimmed alleles that lengthen REF, else None.
 
     The extra ALT bases are read as inserted after the last REF base (after

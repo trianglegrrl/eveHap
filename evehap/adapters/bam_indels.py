@@ -135,7 +135,7 @@ Event = tuple[str, int, str]
 #: filters (None: all), its query index at the region's first position, its length,
 #: whether it is a reverse read; the last three are 0 (False) unless the read-end or
 #: damage filter needs them)
-ReadKey = tuple[str, Optional[tuple[bool, ...]], int, int, bool]
+ReadKey = tuple[str, tuple[bool, ...] | None, int, int, bool]
 
 
 @dataclass(frozen=True)
@@ -147,7 +147,7 @@ class ReadFilters:
     damage_filter: Optional["DamageFilter"] = None
     #: The sample's base at each 0-based position by the pileup (its commonest; rCRS's
     #: where no read shows one); None: rCRS. A region is widened across its runs
-    consensus: Optional[str] = None
+    consensus: str | None = None
 
     def expected(self) -> str:
         """The sample's bases by the pileup (``consensus``), or rCRS."""
@@ -253,7 +253,7 @@ def _is_across(region: Region, length: int) -> bool:
     return region[1] > length
 
 
-def _across_spans(across: Optional[Counter], low: int, high: int) -> int:
+def _across_spans(across: Counter | None, low: int, high: int) -> int:
     """The reads aligned past the contig's end (``across``) covering 0-based
     ``low..high``, positions past the end from the contig's length on."""
     return sum(n for (a, b), n in (across or {}).items() if a <= low and b >= high)
@@ -391,7 +391,7 @@ def _spanning(segments: Counter, length: int, regions: Sequence[Region]) -> list
     return spans
 
 
-def _spans(segments: Counter, length: int, region: Region, across: Optional[Counter] = None) -> int:
+def _spans(segments: Counter, length: int, region: Region, across: Counter | None = None) -> int:
     """The reads spanning all of the region with READ_ANCHOR aligned bases each side;
     across the origin, of the reads aligned past the contig's end (``across``)."""
     low, high = region
@@ -402,7 +402,7 @@ def _spans(segments: Counter, length: int, region: Region, across: Optional[Coun
 
 
 def _is_spanned(
-    segments: Counter, length: int, region: Region, across: Optional[Counter] = None
+    segments: Counter, length: int, region: Region, across: Counter | None = None
 ) -> bool:
     """Whether enough of the reads covering the region's ends span it (``_spans``) to
     be read (``_is_supported``)."""
@@ -416,7 +416,7 @@ def _support_depths(
     segments: Counter,
     length: int,
     regions: dict[Event, Region],
-    across: Optional[Counter] = None,
+    across: Counter | None = None,
 ) -> dict[Event, int]:
     """For each indel, the reads its share is taken of (``_is_supported``): those
     spanning its region (``_spanning``); for a region wider than MAX_REGION_WIDTH, those
@@ -651,12 +651,12 @@ def _segments(start: int, ops: list[tuple[int, int]]) -> list[Segment]:
 Stretch = tuple[int, int, int]
 
 
-def _stretches(read: pysam.AlignedSegment) -> list[Optional[Stretch]]:
+def _stretches(read: pysam.AlignedSegment) -> list[Stretch | None]:
     """The read's ungapped stretches of aligned bases in order, None for each skip
     (``N``) between them."""
-    stretches: list[Optional[Stretch]] = []
+    stretches: list[Stretch | None] = []
     ref, query = read.reference_start, 0
-    current: Optional[Stretch] = None
+    current: Stretch | None = None
     for op, size in read.cigartuples or []:
         if op in _MATCH_OPS:
             start = current if current is not None else (ref, ref, query)
@@ -673,7 +673,7 @@ def _stretches(read: pysam.AlignedSegment) -> list[Optional[Stretch]]:
 
 def _query_span(
     read: pysam.AlignedSegment, low: int, high: int, length: int
-) -> Optional[tuple[int, int]]:
+) -> tuple[int, int] | None:
     """The query indices of the read's bases aligned at 0-based ``low`` and ``high``,
     if it is anchored beyond both (``READ_ANCHOR``) and skips no reference between
     them; else None."""
@@ -716,7 +716,7 @@ def _read_key(
     length: int,
     filters: ReadFilters,
     turn: int = 0,
-) -> Optional[ReadKey]:
+) -> ReadKey | None:
     """The read's view of ``region`` if it spans it, anchored (``_query_span``), else
     None; with ``turn`` (the contig's length), its view of the region past the end. A
     region across the origin is anchored on both sides: the contig's end is not the
@@ -830,7 +830,7 @@ def _count_region(
 
 def _spelled(
     reference: str, low: int, major: str, events: Sequence[Event]
-) -> Optional[tuple[Column, ...]]:
+) -> tuple[Column, ...] | None:
     """In a region wider than MAX_REGION_WIDTH (regions joined because they overlap or
     are too close to be read apart), the major's alignment to the region's rCRS bases
     (``reference``, from ``low``) as the indels the reads carry spell it: of the sets of
@@ -846,7 +846,7 @@ def _spelled(
     inside = [e for e in events if _placed_in(e, low, high)]
     if len(reference) <= MAX_REGION_WIDTH or len(inside) > MAX_SPELLED_INDELS:
         return None
-    best: Optional[tuple[float, tuple[Column, ...]]] = None
+    best: tuple[float, tuple[Column, ...]] | None = None
     for count in range(len(inside) + 1):
         for chosen in combinations(inside, count):
             applied = _applied(reference, low, chosen)
@@ -877,7 +877,7 @@ def _placed_in(event: Event, low: int, high: int) -> bool:
 
 def _applied(
     reference: str, low: int, chosen: Sequence[Event]
-) -> Optional[tuple[tuple[Column, ...], str]]:
+) -> tuple[tuple[Column, ...], str] | None:
     """The region's rCRS bases with the ``chosen`` indels at their 3'-most placements:
     their alignment to the bases that gives, and those bases; None if two indels meet."""
     deleted: set[int] = set()
@@ -955,12 +955,12 @@ def _add(
     distances[allele] = min(distances[allele], from_end)
 
 
-def _insertions(allele: RegionAllele, key: ReadKey, low: int) -> dict[int, Optional[str]]:
+def _insertions(allele: RegionAllele, key: ReadKey, low: int) -> dict[int, str | None]:
     """The reads' insertions by their 3'-most anchor: the bases, or None if a base
     filter drops a base the insertion may be written as (``_written_as``), or two
     insertions share the anchor."""
     sequence, mask, *_ = key
-    inserted: dict[int, Optional[str]] = {}
+    inserted: dict[int, str | None] = {}
     for offset, indices in allele.inserted:
         bases = "".join(sequence[i] for i in indices)
         stored, rotated = right_align_insertion(low + offset, bases, rcrs_sequence())

@@ -107,7 +107,7 @@ class MicroarrayAdapter(InputAdapter):
 
         return self._detect_format(file_path) is not None
 
-    def _detect_format(self, file_path: str) -> Optional[str]:
+    def _detect_format(self, file_path: str) -> str | None:
         """Detect the format of a genotype file.
 
         Args:
@@ -260,9 +260,7 @@ class MicroarrayAdapter(InputAdapter):
         )
 
 
-def _coordinates(
-    file_path: str, profile: AlleleProfile, rows: list[Row]
-) -> tuple[str, Optional[str]]:
+def _coordinates(file_path: str, profile: AlleleProfile, rows: list[Row]) -> tuple[str, str | None]:
     """The coordinate table ``rows`` fit, recorded on ``profile`` with its warnings, and
     a note saying why when it raised one (None for rCRS coordinates that fit)."""
     calls = [(position, bases[0]) for position, bases, _ in rows if len(bases) == 1]
@@ -297,7 +295,7 @@ def _head(file_path: str) -> list[str]:
         return list(islice(handle, HEAD_LINES))
 
 
-def _vendor(lines: list[str]) -> Optional[str]:
+def _vendor(lines: list[str]) -> str | None:
     """The vendor the header names: '23andMe', 'AncestryDNA', or None."""
     text = "".join(lines).lower()
     if "23andme" in text:
@@ -387,7 +385,7 @@ def _no_mtdna(file_path: str, chromosomes: set[str]) -> str:
     )
 
 
-def _position(text: str) -> Optional[int]:
+def _position(text: str) -> int | None:
     """A row's position, or None if it is not plain ASCII digits (``int`` would also take
     ``+73``, ``7_3`` and other digit scripts)."""
     return int(text) if text.isascii() and text.isdigit() else None

@@ -7,7 +7,6 @@ length.
 """
 
 from collections.abc import Iterable, Mapping
-from typing import Optional
 
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.errors import InputError
@@ -29,7 +28,7 @@ CONTIGS_SHOWN = 10
 
 
 def mtdna_candidates(
-    lengths: Mapping[str, Optional[int]], preferred: Optional[str] = None, by_length: bool = True
+    lengths: Mapping[str, int | None], preferred: str | None = None, by_length: bool = True
 ) -> list[str]:
     """The header's contigs that may be the mtDNA, in the order to try them.
 

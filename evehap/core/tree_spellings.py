@@ -22,7 +22,6 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import Optional
 
 from evehap.core.indels import (
     deletion_runs,
@@ -74,7 +73,7 @@ def tree_clusters(
     node_states: Iterable[Iterable[StateKey]],
     reference: str,
     reach: int = CLUSTER_REACH,
-    sequence_states: Optional[Iterable[Iterable[StateKey]]] = None,
+    sequence_states: Iterable[Iterable[StateKey]] | None = None,
 ) -> tuple[Cluster, ...]:
     """The clusters of the tree's events and the combinations its nodes carry in each.
 
@@ -191,7 +190,7 @@ def _by_window(
     return local
 
 
-def _combination(states: list[StateKey]) -> Optional[Combination]:
+def _combination(states: list[StateKey]) -> Combination | None:
     """The states as one Combination, or None if they cannot be one sequence."""
     alleles: dict[int, str] = {}
     inserted: dict[int, dict[int, str]] = {}
@@ -323,7 +322,7 @@ def read_placeholder_base(profile: AlleleProfile, reference: str) -> AlleleProfi
 
 def _shown_combination(
     profile: AlleleProfile, cluster: Cluster, reference: str
-) -> Optional[tuple[str, Combination]]:
+) -> tuple[str, Combination] | None:
     """The sample's local sequence in the cluster and what it reads there as a
     Combination; None if any position there is not called (``_allele``) or any
     insertion there is not known."""
@@ -342,7 +341,7 @@ def _shown_combination(
     return sequence, Combination(tuple(sorted(alleles.items())), tuple(sorted(insertions.items())))
 
 
-def _allele(profile: AlleleProfile, position: int, reference: str) -> Optional[str]:
+def _allele(profile: AlleleProfile, position: int, reference: str) -> str | None:
     """The allele the scorer reads at ``position`` (``AlleleProfile.called_allele``);
     None where it reads none, or the observation is heteroplasmic (an ambiguity code in
     FASTA input): such a site is not one sequence."""

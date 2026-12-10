@@ -17,7 +17,6 @@ call: the summary is computed after it, from a copy.
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Optional
 
 from evehap.core.mixed_sites import MIN_HETEROPLASMY_DEPTH, is_heteroplasmy
 from evehap.core.polys import Insertion, state_of
@@ -77,11 +76,11 @@ class MixedSite:
 
     position: int
     alleles: tuple[str, ...]
-    fractions: Optional[tuple[float, ...]]
-    depth: Optional[float]
+    fractions: tuple[float, ...] | None
+    depth: float | None
 
     @property
-    def minor(self) -> Optional[str]:
+    def minor(self) -> str | None:
         """The measured minor allele: the second commonest, when it is less common than
         the first; None for a tie or an unmeasured site."""
         if self.fractions is None or len(self.fractions) < 2:
@@ -91,7 +90,7 @@ class MixedSite:
         return self.alleles[1]
 
     @property
-    def minor_base(self) -> Optional[str]:
+    def minor_base(self) -> str | None:
         """``minor`` when it is a base and every allele of the site is one character (a base
         or a read deletion), the only kind read into the minor haplotype. A VCF indel keeps
         its padded alleles (``A`` and ``AC``), so its REF is never taken for a base."""
@@ -125,9 +124,9 @@ class MinorSummary:
         verdict: SECOND_HAPLOTYPE, NOT_SHOWN, TOO_FEW_SITES or NOT_MEASURED
     """
 
-    haplogroup: Optional[str]
-    support: Optional[int]
-    conflict: Optional[int]
+    haplogroup: str | None
+    support: int | None
+    conflict: int | None
     verdict: str
 
 
@@ -247,7 +246,7 @@ class MinorTree:
     """
 
     classify: Callable[[AlleleProfile], str]
-    expected_of: Callable[[str], Optional[frozenset[tuple[int, str]]]]
+    expected_of: Callable[[str], frozenset[tuple[int, str]] | None]
     call_or_ancestor: Callable[[str, str], bool]
     no_call: str
     hotspots: frozenset[int] = frozenset()

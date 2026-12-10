@@ -32,7 +32,7 @@ import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from evehap.core.expected import Polarity, make_polarity
 from evehap.core.polys import DELETION, SUBSTITUTION
@@ -303,7 +303,7 @@ def check_stated_root(tree: "Phylotree", root_sequence: str) -> None:
         )
 
 
-def resolve_polarity(tree: "Phylotree", root_sequence: Optional[str]) -> Polarity:
+def resolve_polarity(tree: "Phylotree", root_sequence: str | None) -> Polarity:
     """Root and reference for a tree: the given root, else ``choose_root``."""
     root = root_sequence if root_sequence is not None else choose_root(tree)
     return make_polarity(root, rcrs_sequence())

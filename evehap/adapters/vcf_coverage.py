@@ -17,7 +17,7 @@ more, and with either the coverage is measured and every other position is unobs
 """
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 from evehap.adapters.contigs import is_mtdna_name
 from evehap.adapters.vcf_calls import CALLED, SiteCall, whole_number
@@ -43,7 +43,7 @@ def is_block_shaped(record: Any) -> bool:
     return all(alt in REF_BLOCK_ALLELES for alt in record.alts or ())
 
 
-def block_end(record: Any, block_seen: bool, end_declared: bool) -> Optional[int]:
+def block_end(record: Any, block_seen: bool, end_declared: bool) -> int | None:
     """The END of a reference block, or None if the record is not one.
 
     htslib folds a declared END (``end_declared``: the header declares INFO END) into
@@ -80,7 +80,7 @@ def block_end(record: Any, block_seen: bool, end_declared: bool) -> Optional[int
     )
 
 
-def _position(text: str) -> Optional[int]:
+def _position(text: str) -> int | None:
     """``text`` as an integer, or None if it is not one."""
     try:
         return int(text)
@@ -88,7 +88,7 @@ def _position(text: str) -> Optional[int]:
         return None
 
 
-def _written_end(record: Any, folded_only: bool) -> Optional[str]:
+def _written_end(record: Any, folded_only: bool) -> str | None:
     """The record's INFO END as written, or None if it has none; with ``folded_only``,
     only an END htslib folded into the record's length is read, not the text."""
     if record.rlen != len(record.ref or ""):
@@ -165,8 +165,8 @@ def read_callable_bed(path: str) -> frozenset[int]:
 
 
 def callable_regions(
-    callable_bed: Optional[str], callable_positions: Optional[frozenset[int]]
-) -> Optional[frozenset[int]]:
+    callable_bed: str | None, callable_positions: frozenset[int] | None
+) -> frozenset[int] | None:
     """The callable positions from a BED path or as given (1-based), or None for neither.
 
     Raises:
@@ -227,7 +227,7 @@ def new_observed() -> bytearray:
 
 
 def note_observed(
-    observed: bytearray, record: Any, sample: Any, call: SiteCall, end: Optional[int]
+    observed: bytearray, record: Any, sample: Any, call: SiteCall, end: int | None
 ) -> None:
     """Flag the positions the record observes for the sample (``call`` its reading): its
     REF's, or for a reference block (``end`` given) POS..END. A reference call observes
@@ -247,7 +247,7 @@ def note_observed(
     observed[record.pos : last + 1] = b"\x01" * (last + 1 - record.pos)
 
 
-def meets(record: Any, callable_positions: Optional[frozenset[int]]) -> bool:
+def meets(record: Any, callable_positions: frozenset[int] | None) -> bool:
     """True if a BED is given and the record's REF has a position in it."""
     if callable_positions is None:
         return False
@@ -264,8 +264,8 @@ def observes(call: SiteCall, sample: Any, record: Any) -> bool:
 
 
 def observed_positions(
-    observed: Optional[bytearray], callable_positions: Optional[frozenset[int]]
-) -> Optional[frozenset[int]]:
+    observed: bytearray | None, callable_positions: frozenset[int] | None
+) -> frozenset[int] | None:
     """The positions a sample is observed at, or None when the VCF does not say (a plain
     VCF without a BED, read as before).
 

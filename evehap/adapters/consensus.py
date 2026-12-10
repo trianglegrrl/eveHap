@@ -16,7 +16,6 @@ agreeing reads are).
 """
 
 from collections.abc import Sequence
-from typing import Optional
 
 # One discordant read is tolerated from this depth up, whatever the fraction. Below 10
 # reads a 90% fraction cannot absorb a single sequencing error or deaminated base (4:1 is
@@ -29,7 +28,7 @@ ONE_DISCORDANT_READ_MIN_DEPTH = 4
 UNANIMOUS = 1.0
 
 
-def major_base(counts: Sequence[int], min_major_fraction: float) -> Optional[int]:
+def major_base(counts: Sequence[int], min_major_fraction: float) -> int | None:
     """Index into ``counts`` of the base to call, or None for a mixed site.
 
     Args:

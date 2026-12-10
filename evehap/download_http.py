@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from types import TracebackType
-from typing import Any, Optional
+from typing import Any
 
 #: The port of a URL that names none, by scheme (``origin``)
 DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -46,9 +46,9 @@ class Deadline:
 
     def __exit__(
         self,
-        kind: Optional[type[BaseException]],
-        error: Optional[BaseException],
-        trace: Optional[TracebackType],
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
     ) -> None:
         self._timer.cancel()
         with self._lock:
@@ -150,7 +150,7 @@ class _DeadlineHTTPSHandler(urllib.request.HTTPSHandler):
         return super().do_open(_tracked(self._deadline, http_class), req, **kwargs)
 
 
-def origin(url: str) -> tuple[str, Optional[str], Optional[int]]:
+def origin(url: str) -> tuple[str, str | None, int | None]:
     """(scheme, host, port) of ``url``: lower case, the port its scheme's default if not
     written; None for a port that cannot be read (out of range, not a number)."""
     parts = urllib.parse.urlsplit(url)
@@ -174,7 +174,7 @@ class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(
         self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
-    ) -> Optional[urllib.request.Request]:
+    ) -> urllib.request.Request | None:
         scheme, host, port = origin(newurl)
         refused = f"{msg} - Redirection to url {newurl!r} is not allowed"
         if scheme != self._scheme or "@" in urllib.parse.urlsplit(newurl).netloc:

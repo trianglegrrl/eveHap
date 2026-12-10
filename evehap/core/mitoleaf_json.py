@@ -10,7 +10,7 @@ without recursion.
 """
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 from evehap.core.unprintable import has_unprintable
 from evehap.errors import TreeError
@@ -82,7 +82,7 @@ def tree_from_bytes(content: bytes) -> dict:
     return tree
 
 
-def tree_fault(data: Any) -> Optional[str]:
+def tree_fault(data: Any) -> str | None:
     """What is wrong with parsed JSON as a mitoLeaf tree (its shape, then its names);
     None if it is one."""
     if not isinstance(data, dict):
@@ -94,7 +94,7 @@ def _kind(value: Any) -> str:
     return JSON_TYPE_NAMES.get(type(value), type(value).__name__)
 
 
-def _tree_fault(top: dict) -> Optional[str]:
+def _tree_fault(top: dict) -> str | None:
     """What is wrong with the tree under ``top``, depth first; None if nothing."""
     pending: list[tuple[Any, str, int]] = [(top, "", 1)]
     while pending:
@@ -121,14 +121,14 @@ def _label(where: str) -> str:
     return f"node {where}" if where else "the top node"
 
 
-def _names_fault(top: dict) -> Optional[str]:
+def _names_fault(top: dict) -> str | None:
     """What is wrong with the names of a tree whose shape is right (``_tree_fault``), in
     file order: a name given twice or the reserved name, else no node named, else the
     first node without a name (blank counts); None if nothing. A repeated name would
     replace the earlier node's place in the tree; nodes without one all became the
     haplogroup ``unknown``."""
     seen: set[str] = set()
-    unnamed: Optional[str] = None
+    unnamed: str | None = None
     pending: list[tuple[dict, str]] = [(top, "")]
     while pending:
         node, where = pending.pop()
@@ -155,7 +155,7 @@ def _names_fault(top: dict) -> Optional[str]:
     return None
 
 
-def _name_fault(name: str) -> Optional[str]:
+def _name_fault(name: str) -> str | None:
     """What is wrong with a node's name as text: whitespace around it (``' L0'`` was a
     node apart from ``'L0'``, and ``' root '`` passed the reserved check) or
     a control or format character (``has_unprintable``), which would reach the terminal
@@ -167,7 +167,7 @@ def _name_fault(name: str) -> Optional[str]:
     return None
 
 
-def _node_fault(node: dict, label: str) -> Optional[str]:
+def _node_fault(node: dict, label: str) -> str | None:
     """What is wrong with one node's own fields; None if nothing."""
     for field in TEXT_FIELDS:
         if field in node and not isinstance(node[field], str):

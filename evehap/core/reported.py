@@ -20,7 +20,7 @@ The formula is A17's to change. The label is read from the score (``quality``, G
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 from evehap.core.backoff import (
     BranchEvidence,
@@ -104,11 +104,11 @@ LOW_COVERAGE = 0.5
 
 def own_branch_evidence(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     name: str,
     expected: ExpectedStates,
     carries: Carries,
-    weak: Optional[Weak] = None,
+    weak: Weak | None = None,
 ) -> BranchEvidence:
     """Evidence on the branch from ``name``'s parent to ``name`` (the root's branch is its
     difference from rCRS), as the back-off judged it."""
@@ -117,11 +117,11 @@ def own_branch_evidence(
 
 def path_evidence(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     name: str,
     expected: ExpectedStates,
     carries: Carries,
-    weak: Optional[Weak] = None,
+    weak: Weak | None = None,
 ) -> BranchEvidence:
     """Evidence on the path from the root down to ``name``: the states ``name`` differs
     from the root at, net of changes reverted on the way (a back mutation), judged as a
@@ -147,10 +147,10 @@ def call_evidence(path: BranchEvidence, own: BranchEvidence) -> CallEvidence:
 
 def supported_only_at_hotspots(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     name: str,
     expected: ExpectedStates,
-    observed: tuple[Carries, Optional[Weak]],
+    observed: tuple[Carries, Weak | None],
     recurrence: Mapping[StateKey, int],
 ) -> bool:
     """Whether some state of ``name``'s own branch is observed as expected, and every such
@@ -212,7 +212,7 @@ def placed_result(
     own: BranchEvidence,
     carries: Carries,
     hotspots_only: bool = False,
-    path: Optional[BranchEvidence] = None,
+    path: BranchEvidence | None = None,
     top_n: int = DEFAULT_TOP_N,
 ) -> HaplogroupResult:
     """The result for a sample placed at ``placement.node`` (which must not be None).
@@ -362,7 +362,7 @@ def _variant(pos: int, ref: str, alt: str) -> Mutation:
     return Mutation(position=pos, ancestral=ref, derived=alt)
 
 
-def _carried(mutation: Mutation, carries: Carries) -> Optional[bool]:
+def _carried(mutation: Mutation, carries: Carries) -> bool | None:
     """Whether the sample carries ``mutation``, as ``Mutation.matches`` asks it (a
     deletion of a range: every position deleted; None if it cannot tell) but read
     through ``carries``."""

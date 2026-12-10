@@ -16,7 +16,6 @@ is picked by a fixed direction.
 """
 
 from collections.abc import Iterable, Mapping
-from typing import Optional
 
 from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import AlleleObservation, AlleleProfile, DeletionReading
@@ -60,7 +59,7 @@ def _differing(readings: tuple[DeletionReading, ...]) -> list[int]:
     return sorted(p for p in shown[0] if len({s[p] for s in shown}) > 1)
 
 
-def _alleles(obs: Optional[AlleleObservation]) -> frozenset[str]:
+def _alleles(obs: AlleleObservation | None) -> frozenset[str]:
     return frozenset() if obs is None else frozenset(obs.alleles)
 
 

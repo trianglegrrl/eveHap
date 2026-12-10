@@ -6,7 +6,7 @@ import gzip
 import shlex
 import zlib
 from collections.abc import Iterator
-from typing import NamedTuple, Optional, TextIO
+from typing import NamedTuple, TextIO
 
 from evehap.adapters.vcf_text import GZIP_MAGIC
 from evehap.core.profile import MTDNA_LENGTH
@@ -36,7 +36,7 @@ class FastaRecord(NamedTuple):
 
     id: str
     sequence: str
-    error: Optional[str]
+    error: str | None
 
 
 def _records(file_path: str) -> Iterator[FastaRecord]:
@@ -100,7 +100,7 @@ def _gzip_fault(error: Exception) -> str:
 
 def _handle_records(handle: TextIO) -> Iterator[FastaRecord]:
     """The records of ``_records`` from an open text handle."""
-    record: Optional[FastaRecord] = None
+    record: FastaRecord | None = None
     parts: list[str] = []
     length = 0
     for number, line_start, piece in _pieces(handle):
@@ -153,7 +153,7 @@ def _too_long() -> str:
     )
 
 
-def _undecoded(line: str) -> Optional[str]:
+def _undecoded(line: str) -> str | None:
     """What is wrong with a line read with surrogateescape, if a byte was not text."""
     for column, char in enumerate(line, start=1):
         if "\udc80" <= char <= "\udcff":

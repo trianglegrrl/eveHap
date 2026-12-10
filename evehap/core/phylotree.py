@@ -64,7 +64,7 @@ class PhyloNode:
     def get_path_from_root(self) -> list["PhyloNode"]:
         """Return path from root to this node."""
         path = []
-        node: Optional[PhyloNode] = self
+        node: PhyloNode | None = self
         while node is not None:
             path.append(node)
             node = node.parent
@@ -89,7 +89,7 @@ def _lost_insertion(lost: Mutation, node: PhyloNode) -> Mutation:
     counted so, ``Phylotree.unscored_poly_count``) if the path has none, or the nearest
     event at the slot is already a loss: a slot is not lost twice."""
     slot = (lost.position, lost.insertion_index)
-    current: Optional[PhyloNode] = node
+    current: PhyloNode | None = node
     while current is not None:
         for mutation in reversed(current.defining_mutations):
             if mutation.kind != INSERTION or (mutation.position, mutation.insertion_index) != slot:
@@ -110,7 +110,7 @@ def _placed(parent: PhyloNode) -> str:
     """Where a node whose parent is ``parent`` is, for a message: the names on the path
     to it (``under 'L0' > 'L0a'``), or at the top of the tree."""
     names: list[str] = []
-    node: Optional[PhyloNode] = parent
+    node: PhyloNode | None = parent
     while node is not None and node.parent is not None:  # the synthetic root is left out
         names = [node.haplogroup, *names]
         node = node.parent
@@ -128,7 +128,7 @@ class Phylotree:
 
     def __init__(self) -> None:
         """Initialize an empty Phylotree."""
-        self.root: Optional[PhyloNode] = None
+        self.root: PhyloNode | None = None
         self.nodes: dict[str, PhyloNode] = {}
         self.mutations: dict[int, list[Mutation]] = {}
         # Polys left out of every sample before classifying (core/hotspots.py, TASKS.md
@@ -136,19 +136,19 @@ class Phylotree:
         # none for a tree built in code
         self.hotspot_polys: tuple[str, ...] = ()
         # Root and reference sequences the replayed states are read against
-        self.polarity: Optional[Polarity] = None
+        self.polarity: Polarity | None = None
         # (haplogroup, poly) back mutations with nothing to revert (core/backmutations.py)
         self.unresolved_back_mutations: tuple[tuple[str, str], ...] = ()
         # The weights file the tree is scored with; None: every mutation weighs the same
         # (core/weights.py, TASKS.md A17)
-        self.weights_path: Optional[str] = None
+        self.weights_path: str | None = None
 
     @classmethod
     def load(
         cls,
         tree_path: str,
-        weights_path: Optional[str] = None,
-        root_sequence: Optional[str] = None,
+        weights_path: str | None = None,
+        root_sequence: str | None = None,
     ) -> "Phylotree":
         """Load phylotree from file (auto-detects format).
 
@@ -262,8 +262,8 @@ class Phylotree:
     def load_xml(
         cls,
         tree_path: str,
-        weights_path: Optional[str] = None,
-        root_sequence: Optional[str] = None,
+        weights_path: str | None = None,
+        root_sequence: str | None = None,
     ) -> "Phylotree":
         """Load phylotree from Haplogrep3 XML format.
 
@@ -425,7 +425,7 @@ class Phylotree:
         """Number of defining mutations of each kind (``Mutation.label``) in the tree."""
         return Counter(m.label for n in self.nodes.values() for m in n.defining_mutations)
 
-    def get_haplogroup(self, name: str) -> Optional[PhyloNode]:
+    def get_haplogroup(self, name: str) -> PhyloNode | None:
         """Get node by haplogroup name.
 
         Args:
@@ -436,7 +436,7 @@ class Phylotree:
         """
         return self.nodes.get(lookup_key(name))
 
-    def get_root(self) -> Optional[PhyloNode]:
+    def get_root(self) -> PhyloNode | None:
         """Get the root node of the phylotree (None if the tree is empty)."""
         return self.root
 

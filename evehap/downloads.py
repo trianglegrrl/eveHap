@@ -16,7 +16,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, BinaryIO, NamedTuple, Optional, Union
+from typing import Any, BinaryIO, NamedTuple
 
 import click
 
@@ -80,7 +80,7 @@ REFERENCE_NAMES = ("rcrs", "rsrs")
 BUNDLED_REFERENCES = (BUNDLED_REFERENCE, BUNDLED_RSRS)
 
 
-def get_resource_path(resource_name: str, download_dir: Optional[Path] = None) -> Path:
+def get_resource_path(resource_name: str, download_dir: Path | None = None) -> Path:
     """Get the path for a downloadable resource.
 
     Args:
@@ -105,7 +105,7 @@ def _open_url(request: Any, deadline: Deadline, timeout: float = DOWNLOAD_TIMEOU
     return opener(deadline, request.full_url).open(request, timeout=timeout)
 
 
-def _content_length(value: Any) -> Optional[int]:
+def _content_length(value: Any) -> int | None:
     """A Content-Length header as a whole number; None if there is none or it is not
     ASCII digits (``"\u00b2".isdigit()`` is True, but ``int`` refuses it)."""
     text = "" if value is None else str(value).strip()
@@ -116,7 +116,7 @@ class BodySize(NamedTuple):
     """What a body may be: the length the server announced (None: none), and the most
     bytes the resource saved as ``filename`` can be (its "max_bytes")."""
 
-    declared: Optional[int]
+    declared: int | None
     most: int
     filename: str
 
@@ -129,10 +129,10 @@ class Pin(NamedTuple):
     """The file a resource is pinned to: its sha256 and size (None: not recorded)."""
 
     sha256: str
-    size: Optional[int]
+    size: int | None
 
 
-def _pin_of(info: dict[str, Any]) -> Optional[Pin]:
+def _pin_of(info: dict[str, Any]) -> Pin | None:
     """The pin of resource ``info``; None if it records no sha256."""
     return None if info.get("sha256") is None else Pin(info["sha256"], info.get("size"))
 
@@ -181,7 +181,7 @@ def _stream_body(response: Any, handle: BinaryIO, size: BodySize, deadline: Dead
 
 
 def _save_body(
-    dest: Path, response: Any, size: BodySize, deadline: Deadline, pin: Optional[Pin] = None
+    dest: Path, response: Any, size: BodySize, deadline: Deadline, pin: Pin | None = None
 ) -> int:
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
     (``check_body``, and against ``pin`` if given), then move it into place; the bytes
@@ -203,7 +203,7 @@ def _save_body(
     return saved
 
 
-def _check_pinned(content: bytes, pin: Optional[Pin]) -> None:
+def _check_pinned(content: bytes, pin: Pin | None) -> None:
     """Raise NotPinnedFile if ``content``'s sha256 or size is not ``pin``'s (when given)."""
     if pin is None:
         return
@@ -495,7 +495,7 @@ def _check_local(name: str, info: dict[str, Any], dest: Path) -> bool:
     return False
 
 
-def _check_upstream(info: dict[str, Any]) -> Union[bool, Exception]:
+def _check_upstream(info: dict[str, Any]) -> bool | Exception:
     """Say whether upstream serves another file than the pinned one; whether it does,
     or why it could not be checked."""
     try:

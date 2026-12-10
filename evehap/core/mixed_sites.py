@@ -10,7 +10,6 @@ changes what is scored: a site the adapter did not call stays unobserved either 
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Optional
 
 from evehap.core.profile import READS_FORMAT, AlleleObservation, AlleleProfile
 
@@ -80,7 +79,7 @@ def mixed_site_counts(profile: AlleleProfile) -> MixedSites:
     )
 
 
-def low_depth_positions(profile: AlleleProfile) -> Optional[int]:
+def low_depth_positions(profile: AlleleProfile) -> int | None:
     """Observed positions read by fewer than LOW_DEPTH reads; None for input without
     read depth (FASTA, HSD, arrays, a VCF without DP)."""
     depths = [obs.depth for obs in profile.observations.values() if obs.depth is not None]

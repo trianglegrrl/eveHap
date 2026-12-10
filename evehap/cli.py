@@ -10,8 +10,6 @@ from typing import (
     Any,
     NamedTuple,
     NoReturn,
-    Optional,
-    Union,
 )
 
 import click
@@ -202,7 +200,7 @@ def _validate_method(ctx: click.Context, param: click.Parameter, value: str) -> 
     return value
 
 
-def _click_range(name: str) -> Union[click.IntRange, click.FloatRange]:
+def _click_range(name: str) -> click.IntRange | click.FloatRange:
     """The click type of a numeric option, from its range in ``OPTION_RANGES``."""
     low, high, low_open, integer = OPTION_RANGES[name]
     if integer:
@@ -360,21 +358,21 @@ def classify(
     input_files: tuple,
     tree_type: str,
     input_format: str,
-    output: Optional[str],
+    output: str | None,
     output_format: str,
-    json_output: Optional[str],
-    tree: Optional[str],
-    reference: Optional[str],
-    root: Optional[str],
+    json_output: str | None,
+    tree: str | None,
+    reference: str | None,
+    root: str | None,
     damage_filter: bool,
-    library_type: Optional[str],
-    min_depth: Optional[int],
-    min_major_fraction: Optional[float],
+    library_type: str | None,
+    min_depth: int | None,
+    min_major_fraction: float | None,
     method: str,
-    top_n: Optional[int],
-    sample_id: Optional[str],
+    top_n: int | None,
+    sample_id: str | None,
     include_filtered: bool,
-    callable_bed: Optional[str],
+    callable_bed: str | None,
     quiet: bool,
 ) -> None:
     """Classify every input (help text: CLASSIFY_HELP)."""
@@ -443,7 +441,7 @@ def _exit_reference_data(error: ReferenceDataError) -> NoReturn:
 
 
 def _check_outputs_distinct(
-    output: Optional[str], json_output: Optional[str], input_files: tuple
+    output: str | None, json_output: str | None, input_files: tuple
 ) -> None:
     """Refuse an --output or --json-output file that is one of the inputs, or the two
     outputs as one file, by a symlink, a hard link or a name in another case too (TASKS.md
@@ -466,7 +464,7 @@ def _check_outputs_distinct(
         )
 
 
-def _warn_if_reference(reference: Optional[str]) -> None:
+def _warn_if_reference(reference: str | None) -> None:
     """Say on stderr, under -q too, that --reference is deprecated, if it was given."""
     if reference is not None:
         click.echo(REFERENCE_DEPRECATED, err=True)
@@ -476,9 +474,9 @@ class Outputs(NamedTuple):
     """Where ``classify`` writes its rows: ``output`` (stdout when None) in
     ``output_format``, and also ``json_output`` as JSON when given (TASKS.md H7)."""
 
-    output: Optional[str]
+    output: str | None
     output_format: str
-    json_output: Optional[str]
+    json_output: str | None
 
 
 def _write_results(run: Run, inputs: int, outputs: Outputs, quiet: bool) -> None:
@@ -509,7 +507,7 @@ def _write_results(run: Run, inputs: int, outputs: Outputs, quiet: bool) -> None
         sys.exit(EXIT_INPUT_FAILED)
 
 
-def _write_json_file(path: Optional[str], results: list[HaplogroupResult], quiet: bool) -> None:
+def _write_json_file(path: str | None, results: list[HaplogroupResult], quiet: bool) -> None:
     """Write the rows as JSON to ``path`` (--json-output), if it is given."""
     if path is not None:
         _write_file(path, format_output(results, "json"), quiet)
@@ -584,7 +582,7 @@ def format_output(results: list[HaplogroupResult], fmt: str) -> str:
     help="For a PhyloTree XML file: the root its polys are written against (default: "
     "inferred from the tree)",
 )
-def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None:
+def info(input_file: str, reference: str | None, root: str | None) -> None:
     """Show information about an input or tree file.
 
     For an input: its format, size, sample count, and the first sample's coverage,

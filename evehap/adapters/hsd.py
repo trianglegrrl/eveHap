@@ -80,7 +80,7 @@ SKIPPED_POLYS_KEY = "hsd_skipped_polys"
 SKIPPED_SHOWN = 5
 
 
-def parse_polymorphism(poly_str: str) -> tuple[Optional[str], State]:
+def parse_polymorphism(poly_str: str) -> tuple[str | None, State]:
     """Parse a polymorphism notation string.
 
     Args:
@@ -118,7 +118,7 @@ def parse_polymorphism(poly_str: str) -> tuple[Optional[str], State]:
 UNKNOWN_RANGES = frozenset({"", "?", "."})
 
 
-def parse_range(text: str) -> Optional[frozenset[int]]:
+def parse_range(text: str) -> frozenset[int] | None:
     """Positions an HSD range column covers, or None if it gives no range.
 
     Segments are separated by ``;`` (``16024-16569;1-576``); each is ``start-end`` or a
@@ -301,7 +301,7 @@ class HSDAdapter(InputAdapter):
     Polymorphisms describe differences from the rCRS reference.
     """
 
-    def __init__(self, sample_id: Optional[str] = None) -> None:
+    def __init__(self, sample_id: str | None = None) -> None:
         """Initialize HSD adapter.
 
         Args:
@@ -360,7 +360,7 @@ class HSDAdapter(InputAdapter):
         self,
         file_path: str,
         damage_filter: Optional["DamageFilter"] = None,
-        sample_id: Optional[str] = None,
+        sample_id: str | None = None,
         **kwargs: Any,
     ) -> AlleleProfile:
         """Extract profile from HSD file.
@@ -431,7 +431,7 @@ class HSDAdapter(InputAdapter):
                 yield _with_skipped_note(file_path, sample)
 
     def _sample_profile(
-        self, sample_id: str, sample_data: dict, error: Optional[str]
+        self, sample_id: str, sample_data: dict, error: str | None
     ) -> SampleProfile:
         """The sample's profile, or ``error`` or the reason its line cannot be read."""
         if error is not None:
@@ -485,7 +485,7 @@ class HSDAdapter(InputAdapter):
         return profile
 
     def _read_polymorphisms(
-        self, polymorphisms: list[str], observed_range: Optional[frozenset[int]]
+        self, polymorphisms: list[str], observed_range: frozenset[int] | None
     ) -> tuple[dict[int, AlleleObservation], dict[int, dict[int, str]], list[str]]:
         """Substitution and deletion observations by position, inserted bases by anchor and
         index, and the polymorphisms skipped (unreadable or outside 1-16569), as written.
@@ -543,7 +543,7 @@ class HSDAdapter(InputAdapter):
         return right_align_deleted(variants, rcrs, True, outside), inserted, skipped
 
     def _observations(
-        self, variants: dict[int, AlleleObservation], observed_range: Optional[frozenset[int]]
+        self, variants: dict[int, AlleleObservation], observed_range: frozenset[int] | None
     ) -> list[AlleleObservation]:
         """The listed variants, and the reference base at every other position in the range
         (TASKS.md A6). With no range, only the listed variants are observed."""

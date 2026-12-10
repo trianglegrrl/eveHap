@@ -5,7 +5,7 @@ runs on a body before it replaces a file (moved out of ``evehap.downloads``).
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from evehap.core.mitoleaf_json import tree_from_bytes
 
@@ -36,7 +36,7 @@ def _is_tree_json(content: bytes) -> bool:
     return _tree_json_fault(content) is None
 
 
-def _tree_json_fault(content: bytes) -> Optional[str]:
+def _tree_json_fault(content: bytes) -> str | None:
     """What ``--tree`` would say is wrong with ``content`` as a mitoLeaf tree; None if
     nothing is (a refused download did not say)."""
     try:
@@ -83,12 +83,12 @@ RESOURCE_CHECKS: dict[str, tuple[Callable[[bytes], bool], str]] = {
 
 #: What is wrong with a refused body, by its file name, where more can be said than
 #: RESOURCE_CHECKS' description: the fault ``--tree`` names
-FAULT_DETAILS: dict[str, Callable[[bytes], Optional[str]]] = {
+FAULT_DETAILS: dict[str, Callable[[bytes], str | None]] = {
     "mitoleaf_tree.json": _tree_json_fault,
 }
 
 
-def check_body(filename: str, content: bytes, declared: Optional[int]) -> None:
+def check_body(filename: str, content: bytes, declared: int | None) -> None:
     """Raise DownloadFailed if ``content`` is shorter than the ``declared`` length,
     empty, or not the format FORMAT_CHECKS gives for ``filename``."""
     if declared is not None and len(content) < declared:

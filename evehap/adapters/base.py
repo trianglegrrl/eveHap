@@ -24,7 +24,7 @@ class SampleProfile:
 
     sample_id: str
     profile: Optional["AlleleProfile"] = None
-    error: Optional[str] = None
+    error: str | None = None
     notes: tuple[str, ...] = ()
 
 

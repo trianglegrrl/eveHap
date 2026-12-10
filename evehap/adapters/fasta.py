@@ -140,7 +140,7 @@ class FASTAAdapter(InputAdapter):
         reference_path: str,
         sequence_index: int = 0,
         force_alignment: bool = False,
-        sample_id: Optional[str] = None,
+        sample_id: str | None = None,
     ) -> None:
         """Initialize FASTA adapter.
 
@@ -447,7 +447,7 @@ class FASTAAdapter(InputAdapter):
                 error = chosen.error if chosen.error is not None else record.error
                 yield self._sample_profile(record.id, record.sequence, error)
 
-    def _sample_profile(self, sample_id: str, sequence: str, error: Optional[str]) -> SampleProfile:
+    def _sample_profile(self, sample_id: str, sequence: str, error: str | None) -> SampleProfile:
         """The sequence's profile, or ``error`` or the reason it cannot be read."""
         if error is not None:
             return SampleProfile(sample_id, error=error)
@@ -630,7 +630,7 @@ def _aligned_span(aligned_ref: str, aligned_sample: str) -> tuple[int, int]:
     return (both[0], both[-1]) if both else (0, -1)
 
 
-def _alleles(sample_base: str) -> Optional[dict[str, float]]:
+def _alleles(sample_base: str) -> dict[str, float] | None:
     """The alleles a sample base (upper case) stands for: a gap is a deletion, an IUPAC
     ambiguity code splits equally between its bases; None for N or an unknown code."""
     if sample_base == "-":
@@ -718,12 +718,12 @@ def _end_margins(
 
 def _columns(
     aligned_ref: str, aligned_sample: str, rotation: int
-) -> list[tuple[Optional[int], Optional[bool]]]:
+) -> list[tuple[int | None, bool | None]]:
     """For each alignment column: the 1-based position on the unrotated reference (None
     at an insertion), and whether the sample base differs from the reference's (None
     for a gap; N and ambiguity codes do not)."""
     length = len(aligned_ref) - aligned_ref.count("-")
-    columns: list[tuple[Optional[int], Optional[bool]]] = []
+    columns: list[tuple[int | None, bool | None]] = []
     ref_pos = 0
     for ref_base, sample_base in zip(aligned_ref.upper(), aligned_sample.upper(), strict=True):
         ref_pos += ref_base != "-"
@@ -734,7 +734,7 @@ def _columns(
     return columns
 
 
-def _margin(columns: list[tuple[Optional[int], Optional[bool]]]) -> set[int]:
+def _margin(columns: list[tuple[int | None, bool | None]]) -> set[int]:
     """The reference positions of ``columns`` up to and including their first
     FRAGMENT_END_MARGIN consecutive ones without a gap (``None``) whose first
     MARGIN_SEED match the reference."""

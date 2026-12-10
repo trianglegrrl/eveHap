@@ -7,7 +7,6 @@ several runs (the pipelines' merge keeps only the first file's header) keep thei
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from evehap import __version__
 from evehap.core.roots import rcrs_sequence
@@ -27,7 +26,7 @@ PROVENANCE_COLUMNS: tuple[str, ...] = (
 )
 
 
-def file_sha256(path: Optional[str]) -> Optional[str]:
+def file_sha256(path: str | None) -> str | None:
     """The sha256 of the file at ``path`` as hex; None for no path."""
     if path is None:
         return None
@@ -56,14 +55,14 @@ class Provenance:
     """
 
     evehap_version: str
-    tree_sha256: Optional[str]
-    weights_sha256: Optional[str]
+    tree_sha256: str | None
+    weights_sha256: str | None
     reference: str
     reference_sequence: str
     reference_md5: str
     options: str
 
-    def to_dict(self) -> dict[str, Optional[str]]:
+    def to_dict(self) -> dict[str, str | None]:
         """The JSON object: PROVENANCE_COLUMNS and their values."""
         return {name: getattr(self, name) for name in PROVENANCE_COLUMNS}
 
@@ -81,7 +80,7 @@ def options_text(options: tuple[tuple[str, object], ...]) -> str:
 
 def run_provenance(
     tree_path: str,
-    weights_path: Optional[str],
+    weights_path: str | None,
     reference: str,
     reference_sequence: str,
     options: tuple[tuple[str, object], ...],
@@ -108,7 +107,7 @@ def run_provenance(
     )
 
 
-def reference_name(reference: Optional[str], bundled: Path) -> str:
+def reference_name(reference: str | None, bundled: Path) -> str:
     """``rcrs`` for the bundled reference (no --reference, or --reference rcrs or its
     path, however reached), else the --reference path as given."""
     if reference is None or reference == "rcrs" or Path(reference).resolve() == bundled.resolve():

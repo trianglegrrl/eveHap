@@ -23,7 +23,7 @@ MIN_CHECKED_BASES bases of A, C, G and T is read as given.
 import re
 from collections import Counter
 from functools import lru_cache
-from typing import Any, NamedTuple, Optional
+from typing import Any, NamedTuple
 
 from Bio.Align import PairwiseAligner
 
@@ -120,7 +120,7 @@ class Placement(NamedTuple):
     sequence: str
     rotation: int
     warnings: tuple[str, ...]
-    cut: Optional[int] = None
+    cut: int | None = None
 
 
 def reverse_complement(sequence: str) -> str:

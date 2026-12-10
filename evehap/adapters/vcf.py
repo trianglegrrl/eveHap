@@ -125,10 +125,10 @@ class _SampleState:
     #: The ALTs of the sample's GT 0 records, and of its records calling an ALT
     alts: "_Alts" = field(default_factory=lambda: _Alts())
     called: int = 0
-    error: Optional[str] = None
+    error: str | None = None
     #: The first FORMAT DP of the sample that is not a depth, which is not used, as the
     #: warning names it (``_depth_as_written``)
-    odd_depth: Optional[str] = None
+    odd_depth: str | None = None
     #: The positions the sample's records and reference blocks observe (``note_observed``)
     observed: bytearray = field(default_factory=new_observed)
     #: Called records whose REF meets the callable-regions BED and whose call observes
@@ -152,11 +152,11 @@ class VCFAdapter(InputAdapter):
     def __init__(
         self,
         reference_path: str,
-        sample_id: Optional[str] = None,
+        sample_id: str | None = None,
         mt_contig: str = "MT",
         include_filtered: bool = False,
-        callable_bed: Optional[str] = None,
-        callable_positions: Optional[frozenset[int]] = None,
+        callable_bed: str | None = None,
+        callable_positions: frozenset[int] | None = None,
     ) -> None:
         """Initialize VCF adapter.
 
@@ -351,7 +351,7 @@ class VCFAdapter(InputAdapter):
     def _read_records(
         self,
         vcf: pysam.VariantFile,
-        mt_contig: Optional[str],
+        mt_contig: str | None,
         caller: str,
         states: Sequence[_SampleState],
     ) -> FileReading:
@@ -381,7 +381,7 @@ class VCFAdapter(InputAdapter):
         samples = len(vcf.header.samples)
         rcrs = rcrs_sequence()
         mismatches = 0
-        first_mismatch: Optional[tuple[str, int, str, str]] = None
+        first_mismatch: tuple[str, int, str, str] | None = None
         for order, record in enumerate(self._mtdna_records(vcf, mt_contig)):
             if len(record.samples) != samples:
                 # htslib reads a record of 8 columns (no FORMAT, no sample) with no
@@ -424,7 +424,7 @@ class VCFAdapter(InputAdapter):
     def _note_earlier(
         self,
         vcf: pysam.VariantFile,
-        mt_contig: Optional[str],
+        mt_contig: str | None,
         orders: Sequence[tuple[int, int]],
         caller: str,
         states: Sequence[_SampleState],
@@ -475,7 +475,7 @@ class VCFAdapter(InputAdapter):
         record: pysam.VariantRecord,
         caller: str,
         state: _SampleState,
-        end: Optional[int],
+        end: int | None,
         gvcf: bool,
     ) -> None:
         """Apply one record's call for the sample (``end``: a reference block's END, else
@@ -580,7 +580,7 @@ class VCFAdapter(InputAdapter):
         profile: AlleleProfile,
         variant_positions: dict[int, list[AlleleObservation]],
         alts: "_Alts",
-    ) -> Optional[SiteCall]:
+    ) -> SiteCall | None:
         """Apply one record's call for the sample to the profile and variant positions;
         ``alts`` are the ALTs refused and called so far: a reference call adds each of
         the record's ALTs to the refused, an ALT call its ALT to the called.
@@ -642,7 +642,7 @@ class VCFAdapter(InputAdapter):
         """Contig names accepted as mtDNA: the requested one first, then the common ones."""
         return tuple(dict.fromkeys([self.mt_contig, *MTDNA_CONTIGS]))
 
-    def _find_mtdna_contig(self, vcf: pysam.VariantFile) -> Optional[str]:
+    def _find_mtdna_contig(self, vcf: pysam.VariantFile) -> str | None:
         """Find the mtDNA contig name declared in the VCF header: a known name
         (``mtdna_candidates``, TASKS.md B9); a contig named RSRS is refused.
 
@@ -668,7 +668,7 @@ class VCFAdapter(InputAdapter):
         return candidates[0]
 
     def _mtdna_records(
-        self, vcf: pysam.VariantFile, contig: Optional[str]
+        self, vcf: pysam.VariantFile, contig: str | None
     ) -> Iterator[pysam.VariantRecord]:
         """Yield the records on the mtDNA contig.
 
@@ -729,7 +729,7 @@ class _UnreadableRecord(Exception):
     index pysam raises OSError for some faults, ValueError for others (a record with no
     sample column)."""
 
-    def __init__(self, contig: Optional[str]) -> None:
+    def __init__(self, contig: str | None) -> None:
         super().__init__(contig)
         self.contig = contig
 
@@ -777,7 +777,7 @@ def _open_vcf(file_path: str) -> Iterator[pysam.VariantFile]:
         raise _record_error(file_path, None) from e
 
 
-def _record_error(file_path: str, contig: Optional[str]) -> InputError:
+def _record_error(file_path: str, contig: str | None) -> InputError:
     """The error for a record htslib could not read, naming it when ``record_fault``
     finds it among ``contig``'s records (every record's for None)."""
     fault = record_fault(file_path, contig) or "it is malformed, or the file is truncated"
@@ -868,7 +868,7 @@ def _duplicated_samples(file_path: str) -> list[str]:
     return [name for name, n in Counter(names).items() if n > 1]
 
 
-def _check_contig_length(name: str, length: Optional[int]) -> None:
+def _check_contig_length(name: str, length: int | None) -> None:
     """Refuse an mtDNA contig whose declared length is not rCRS's.
 
     Positions on another mtDNA reference (hg19's chrM is the Yoruba sequence
@@ -883,7 +883,7 @@ def _check_contig_length(name: str, length: Optional[int]) -> None:
         )
 
 
-def _ref_mismatch(record: pysam.VariantRecord, rcrs: str) -> Optional[str]:
+def _ref_mismatch(record: pysam.VariantRecord, rcrs: str) -> str | None:
     """rCRS's bases under the record's REF if the REF differs from them (the VCF was
     called against another sequence: the RSRS differs at about 52 positions, and every
     position it does not list would be read as rCRS's base); None if it agrees. N and
@@ -987,7 +987,7 @@ def _ref(record: pysam.VariantRecord) -> str:
     return record.ref
 
 
-def _merge(observations: list[AlleleObservation]) -> Optional[AlleleObservation]:
+def _merge(observations: list[AlleleObservation]) -> AlleleObservation | None:
     """One observation from the records called at a position, or None if they disagree.
 
     Records naming the same allele (duplicates) are one call with the highest fraction.

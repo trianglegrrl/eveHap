@@ -6,7 +6,6 @@ known by its path whatever link the package was reached through.
 """
 
 from pathlib import Path
-from typing import Union
 
 #: The installed package, ``evehap/``
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -29,7 +28,7 @@ BUNDLED_TREE_WEIGHTS = {
 }
 
 
-def _bundled(tree_name: str, description: str) -> dict[str, Union[Path, str]]:
+def _bundled(tree_name: str, description: str) -> dict[str, Path | str]:
     """A bundled tree type: its tree, its own weights, the rCRS, and its description."""
     return {
         "tree": PHYLOTREE_DIR / tree_name,
@@ -41,7 +40,7 @@ def _bundled(tree_name: str, description: str) -> dict[str, Union[Path, str]]:
 
 #: The bundled tree types (``--tree-type``): each one's tree, weights, reference and
 #: description
-TREE_TYPES: dict[str, dict[str, Union[Path, str]]] = {
+TREE_TYPES: dict[str, dict[str, Path | str]] = {
     "rcrs": _bundled("tree-rcrs.xml", "PhyloTree 17 Forensic Update, rooted at rCRS"),
     "rsrs": _bundled("tree-rsrs.xml", "PhyloTree Build 17, rooted at RSRS"),
     # Build 17 itself on rCRS, Haplogrep 3's phylotree-rcrs (TASKS.md E6; bundled by the

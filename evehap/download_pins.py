@@ -8,7 +8,7 @@ The run that classifies checks a downloaded mitoLeaf tree against its pin
 
 import hashlib
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 BYTES_PER_MB = 1024 * 1024
 
@@ -92,7 +92,7 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def pinned_mismatch(path: Path, expected: Optional[str]) -> Optional[str]:
+def pinned_mismatch(path: Path, expected: str | None) -> str | None:
     """Why the file at ``path`` is not the pinned one (``expected`` sha256), or None if it
     is, or nothing is pinned. A file that cannot be read is not the pinned one."""
     if expected is None:

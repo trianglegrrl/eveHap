@@ -8,7 +8,6 @@ FASTA's index, so a whole-genome FASTA's chromosomes are never read.
 """
 
 import os
-from typing import Optional
 
 import pysam
 
@@ -102,7 +101,7 @@ def _why_not(lengths: dict[str, int], named: list[str], sequences: dict[str, str
     return f"looked for {EXPECTED}; " + "; ".join(reasons)
 
 
-def _reason(name: str, length: int, sequence: Optional[str]) -> str:
+def _reason(name: str, length: int, sequence: str | None) -> str:
     """Why the sequence ``name`` is not the rCRS."""
     if sequence is None:
         return f"{name} is {length:,} bp"

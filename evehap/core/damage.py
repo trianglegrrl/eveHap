@@ -29,7 +29,7 @@ import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Protocol
+from typing import Protocol
 
 import pysam
 
@@ -104,7 +104,7 @@ class BaseCount:
 
 def _excess_bounds(
     by_position: tuple[BaseCount, ...], interior: BaseCount
-) -> Optional[tuple[float, float]]:
+) -> tuple[float, float] | None:
     """95% bounds of the end base's rate less the interior rate; None if too few bases."""
     if not by_position or by_position[0].total < MIN_TERMINAL_BASES:
         return None
@@ -268,7 +268,7 @@ class DamageFilter:
         self,
         bam_path: str,
         max_reads: int = DEFAULT_MAX_READS,
-        reference: Optional[str] = None,
+        reference: str | None = None,
     ) -> DamageStats:
         """Estimate the damage rates at read ends, for the filter's library type, against
         the reference sequence.
@@ -307,7 +307,7 @@ def count_reads(
     bam_path: str,
     counters: Sequence[ReadCounter],
     max_reads: int = DEFAULT_MAX_READS,
-    reference: Optional[str] = None,
+    reference: str | None = None,
 ) -> None:
     """Feed each counter the reads sampled from a BAM/CRAM (``_sample_reads``), compared
     with ``reference`` (default: the bundled rCRS, after the contig's rCRS check).
