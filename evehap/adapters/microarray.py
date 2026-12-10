@@ -183,7 +183,8 @@ class MicroarrayAdapter(InputAdapter):
             if not detected:
                 raise InputError(
                     f"{file_path}: not a 23andMe or AncestryDNA export: no header names "
-                    "either, and the first row is not rsid, chromosome, position and genotype"
+                    "either, and the first row is not rsid, chromosome, position and genotype; "
+                    "download the raw data again, or give the file's own --format"
                 )
         if detected not in ("23andme", "ancestry"):
             raise InputError(f"Unknown format: {detected}")

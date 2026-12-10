@@ -537,6 +537,17 @@ HSD_TRIGGERS = [
     Trigger("hsd-bad-deletion", _hsd_bad_deletion, 1, "sample.hsd", "'s1'", "8281-8289d"),
 ]
 
+ARRAY_TRIGGERS = [
+    Trigger("array-no-mtdna", _array_no_mtdna, 1, "genome.txt", None, "MT"),
+    Trigger("array-not-export", _array_not_export, 1, "genome.txt", None, "--format"),
+]
+
 TRIGGERS = (
-    OPTION_TRIGGERS + TREE_TRIGGERS + VCF_TRIGGERS + BAM_TRIGGERS + FASTA_TRIGGERS + HSD_TRIGGERS
+    OPTION_TRIGGERS
+    + TREE_TRIGGERS
+    + VCF_TRIGGERS
+    + BAM_TRIGGERS
+    + FASTA_TRIGGERS
+    + HSD_TRIGGERS
+    + ARRAY_TRIGGERS
 )
