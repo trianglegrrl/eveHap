@@ -33,8 +33,10 @@ class KulczynskiScorer:
     typically have common mutations with low weights.
     """
 
-    # Default weight for mutations not in the weights file
-    DEFAULT_WEIGHT = 5.0  # Middle of the 1-10 range
+    # Weight of a mutation the weights file does not list: inside the 1-10 range of
+    # Haplogrep's weights files (weights-rcrs.txt, weights-rsrs.txt). Chosen with the first
+    # classifier (9eb8e99), not tuned. See TASKS.md I5
+    DEFAULT_WEIGHT = 5.0
 
     def __init__(
         self,

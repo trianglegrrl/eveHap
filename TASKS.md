@@ -1608,6 +1608,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   it read every position as observed whatever the range. `min_base_quality`, `min_mapping_quality`,
   `filter_read_ends` and `read_end_length` stay as deliberate Python knobs, documented in
   `python-api.md` with every other adapter keyword; a test fails when one is missing (5c5ce78).
+  _Note (2026-12-10):_ `filter_read_ends` and `read_end_length` were later deleted under I2 (f4e4869):
+  the CLI never set them.
 - [x] **H6** Single-stranded library option for damage _(PG)_  
   _Progress (a-damage2):_ done (1827c87): `--library-type double-stranded|single-stranded` on `damage`
   and on `classify` (with `--damage-filter` only, else exit 2; BAM/CRAM only). Single-stranded: C>T
@@ -1766,7 +1768,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I2** Delete dead and stubbed code _(AI, PD; reviewer-verified with `vulture`)_  
+- [x] **I2** Delete dead and stubbed code _(AI, PD; reviewer-verified with `vulture`)_  
   `core/reference.py` (179 lines, no callers), `score_with_pruning` (116), `output/report.py`,
   `FASTQAdapter` (raises `NotImplementedError`, exported), `RCRS_REFERENCE`, `Mutation.weight`,
   `QC_WARNINGS` codes never raised, "Stub module" docstrings.
@@ -1775,6 +1777,35 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `Phylotree.hotspots` / `is_hotspot` (positions; `hotspot_polys` replaces them).
   _Progress (b-core):_ `PhyloNode.distance_to` (wrong through any non-root ancestor, no caller) is
   deleted (22df886, I11).
+  _Done (b-tidy, 2026-12-10):_ already gone before this branch:
+  `core/reference.py` (B14), `score_with_pruning` and `adaptive_quality` (I12), `RCRS_REFERENCE`
+  (408b34e); every `QC_WARNINGS` code is now raised (`test_every_warning_code_is_raised_somewhere`).
+  Deleted here, each with no caller in `evehap/`, `validation/`, `scripts/` or `pipelines/` by grep
+  and mypy; after the deletions `uvx vulture evehap/ --min-confidence 80` reports only `cli.py:257`
+  `debug` (click's option parameter) and `download_http.py:50` `trace` (`__exit__`'s), both required by
+  their signatures: `adapters/fastq.py` (`FASTQAdapter`, exported from
+  `evehap.adapters`), `output/report.py` (`QCReport`, exported from `evehap.output`),
+  `Mutation.weight` (set from the weights file at load, never read: the scorer reads the file; the
+  loader's `weights` threading went with it), `HaplogroupResult.damage_stats`,
+  `DamageFilter(min_damage_rate=)`, `Phylotree.hotspots` / `is_hotspot`, the "Stub module"
+  docstring of `output/result.py`, and the skill's lines for these and for `distance_to`. evehap/
+  169 lines removed, 11 added. Tests that went: `TestPhylotree.test_is_hotspot_true/_false`, the
+  `weight` and `min_damage_rate` asserts, QCReport's lines in three `test_reported.py` tests;
+  `test_load_with_weights` keeps 1.7/2.5, read through `tree.weights_path`. `tests/test_removed_names.py`
+  (11 tests, all failed before). CHANGELOG under Removed (API change). With `weight` gone, mutations
+  compare equal regardless of weight: 12 CLI runs (129 golden FASTA, `synthetic_samples.hsd`, the two
+  fixture BAMs with and without `--damage-filter`, rcrs and rsrs, JSON) give 274 rows, 0 differ on any
+  field but provenance against a2b55d3. No call changed.
+  `BAMAdapter(filter_read_ends, read_end_length)` (owner's decision after review; the CLI never set it)
+  went in a second commit with `ReadFilters.read_end_length` and `_near_end`. The 17 "per read" cases of
+  `test_bam_origin.py` and `test_bam_circularmapper.py` that reached `_count_reads` through it now pass
+  the CLI's `DamageFilter()` to `extract_profile`; with `_count_reads` made to raise, exactly those 17
+  fail, so each origin case is still asserted on the per-read path. Gone as tests of the filter's own
+  effect: the `[]` branch at `test_bam_origin.py:281` (now `[3]` on both paths),
+  `test_extract_profile_read_end_filtering`, `test_read_end_filtering_different_lengths`,
+  `test_the_read_end_filter_drops_a_deletion_seven_bases_from_a_read_end`,
+  `test_read_end_filter_drops_an_insertion_near_a_read_end`, and the default assert in `test_init_defaults`.
+  The two fixture BAMs on both trees, with and without `--damage-filter`: 8 rows, 0 differ against a2b55d3.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.
@@ -1783,10 +1814,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I5** Name or cite every constant _(AI, PR)_  
+- [x] **I5** Name or cite every constant _(AI, PR)_  
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-tidy, 2026-12-10):_ 0.33/0.67 and the depth bonus are gone (A17 68baff9, A22); the score is
+  the plain mean of the two Kulczynski shares. The rest were already named; each now gives its source:
+  `reported.HIGH_QUALITY_SCORE`/`MEDIUM_QUALITY_SCORE` 0.9/0.7 (chosen, 9eb8e99; G1, H2),
+  `reported.COVERAGE_FACTORS` 1.0/0.7/0.5/0.3 at 50/25/10% (chosen, 795a6b0; kept by G1),
+  `scorer.KulczynskiScorer.DEFAULT_WEIGHT` 5.0 (chosen, 9eb8e99; inside Haplogrep's 1-10 weights),
+  `damage.ANCIENT_EXCESS` 3% (chosen, 9eb8e99; applied to the excess since A14),
+  `profile.HETEROPLASMY_THRESHOLD` 10% (chosen, 9eb8e99); the alignment scores are I13's. None is tuned on
+  data. Comments only: no value changed, `docs/thresholds.md` already lists each, and the tests of
+  `reported`, `scorer`, `damage`, `profile` and the thresholds pass with slow ones included. No call changed.
 - [x] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
   `profile.source_format == VCF_FORMAT` picks `NO_CALLED_RECORDS` over `NO_DATA`; the property that
   matters is `not profile.coverage_is_measured`.
@@ -1855,9 +1895,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (b-options, 2026-12-09):_ both deleted, with their exemptions: `core/pruning.py`,
   `score_with_pruning` and `score_all(use_pruning=)` (ea4bb6f); `BAMAdapter(adaptive_quality=)`,
   `ADAPTIVE_THRESHOLDS`, `ESTIMATE_QUALITY` (f710a06). No caller existed outside their own tests.
-- [ ] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
+- [x] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
   `adapters/fasta.py` `_get_aligner` writes 2/-1/-10/-0.5 inline, not the constants in
   `region_alleles.py`; the README's Thresholds gives one set for both. Use the constants.
+  _Done (b-tidy, 2026-12-10):_ `_get_aligner` sets its scores from `region_alleles`' four constants. The
+  local alignment that judges a record with few anchors (`fasta_placement`) wrote its 1/-1/-4/-1 twice,
+  for Biopython and for parasail; they are `LOCAL_MATCH_SCORE`, `LOCAL_MISMATCH_SCORE`,
+  `LOCAL_OPEN_GAP_SCORE`, `LOCAL_EXTEND_GAP_SCORE`, listed in `docs/thresholds.md`. `fasta_alignment.py`
+  has no scores of its own. `tests/test_adapters/test_alignment_scores.py` (8 tests, all failed before:
+  each aligner kept its literal). Values unchanged; the FASTA, indel-region and threshold tests with slow
+  ones included pass unchanged (641 passed, 3 skipped: parasail is not installed on the laptop). CLI on
+  the 129 golden 1000 Genomes FASTA records (`tests/fixtures/golden/`), rCRS tree: 129 calls, 0 differ on
+  any field against a2b55d3. No call changed.
 - [x] **I14** AADR double-stranded libraries: diagnose the back-offs _(lead, from C3)_  
   On rcrs, exact among rows with no LOW_DEPTH/LOW_COVERAGE: ss 19/21, ds.half 7/10, ds.minus 4/10. Most of
   the ds gap is depth and UDG treatment (README, Real data), but about 6 ds misses with enough reads back
@@ -1923,9 +1972,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   shipped, `evehap version`, rCRS a high H2a2a1 on both trees, a J1c2 FASTA and a synthetic J1c2 BAM high J1c2 on
   the installed reference's sha256, the fixture BAM read, `install-skill` into a temporary HOME. 11 tests, 8 s; with
   the .fai removed from the install 6 fail. `pytest.ini` leaves `tests/installed` out; `test_workflows.py` requires both.
-- [ ] **K4** One pytest configuration _(PD, AI, SR)_  
+- [x] **K4** One pytest configuration _(PD, AI, SR)_  
   `pytest.ini` overrides `[tool.pytest.ini_options]` and they disagree.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-tidy, 2026-12-10):_ pyproject's table was already removed under L11 (a9c5bbc); `pytest.ini` is the
+  one configuration (pytest reports `configfile: pytest.ini` and no "ignoring" line).
+  `tests/test_repository_hygiene.py` asserts `pytest.ini` exists and, for every other name in pytest's
+  `CONFIG_LOADERS_BY_NAME` (`pytest.toml`, `.pytest.toml`, `.pytest.ini`, `pyproject.toml` with
+  `[tool.pytest]` or `[tool.pytest.ini_options]`, `tox.ini`, `setup.cfg`), that the file is absent or its
+  loader finds no configuration (an empty stray `pytest.toml`, which overrides `pytest.ini`, fails it). Against a2b55d3, `pytest --co`
+  by default (4,557 -> 4,570 of 4,564 -> 4,577, 7 deselected) and with CI's
+  `-m "not integration and not simulation and not slow"` (3,411 -> 3,424, 1,153 deselected) differ only by
+  the 13 tests I13 and K4 add; `pytest --markers` is the same. No command changes.
 - [ ] **K5** Equivalence tests _(PD)_  
   Same sample across formats, CLI against API, TSV against JSON, single against multi-sample, and the
   exit-code table.

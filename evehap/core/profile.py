@@ -17,7 +17,9 @@ from evehap.output.result import HETEROPLASMY
 # mtDNA genome length (rCRS)
 MTDNA_LENGTH = 16569
 
-# Heteroplasmy threshold (minor allele frequency to consider heteroplasmic)
+#: Minor allele share at or above which a site is heteroplasmic. Chosen with the first
+#: profile (9eb8e99), not tuned on data; the VCF allele fraction follows it
+#: (vcf_calls.MIN_MAJOR_ALLELE_FRACTION). See TASKS.md I5
 HETEROPLASMY_THRESHOLD = 0.10
 
 # Bases an insertion may hold

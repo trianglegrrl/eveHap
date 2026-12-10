@@ -124,7 +124,6 @@ class Phylotree:
         root: Root node of the tree
         nodes: Dictionary mapping haplogroup name to node
         mutations: Dictionary mapping position to mutations at that position
-        hotspots: Set of known hotspot positions
     """
 
     def __init__(self) -> None:
@@ -132,7 +131,6 @@ class Phylotree:
         self.root: Optional[PhyloNode] = None
         self.nodes: Dict[str, PhyloNode] = {}
         self.mutations: Dict[int, List[Mutation]] = {}
-        self.hotspots: Set[int] = set()
         # Polys left out of every sample before classifying (core/hotspots.py, TASKS.md
         # A20): Haplogrep's list for PhyloTree XML and mitoLeaf JSON trees alike (A9);
         # none for a tree built in code
@@ -304,9 +302,8 @@ class Phylotree:
                 ),
                 stacklevel=3,
             )
-        weights: Dict[str, float] = {}
         if weights_path is not None:
-            weights = load_mutation_weights(weights_path)
+            load_mutation_weights(weights_path)  # raises if it is missing
             phylotree.weights_path = weights_path
 
         # Parse XML tree
@@ -327,7 +324,7 @@ class Phylotree:
         # Parse all haplogroups recursively, from the top-level <haplogroup> elements
         for child_element in root_element:
             if child_element.tag == "haplogroup":
-                phylotree._parse_haplogroup_element(child_element, phylotree.root, weights)
+                phylotree._parse_haplogroup_element(child_element, phylotree.root)
 
         phylotree.require_polys(XML_NO_POLYS)
         if root_sequence is not None:
@@ -342,14 +339,12 @@ class Phylotree:
         self,
         element: ET.Element,
         parent: PhyloNode,
-        weights: Dict[str, float],
     ) -> PhyloNode:
         """Parse a <haplogroup> element and its children.
 
         Args:
             element: XML element representing a haplogroup
             parent: Parent PhyloNode
-            weights: Dictionary of mutation weights
 
         Returns:
             Parsed PhyloNode
@@ -375,26 +370,25 @@ class Phylotree:
         if details is not None:
             for poly in details.findall("poly"):
                 if poly.text and poly.text.strip():
-                    self._add_defining_mutation(node, poly.text, weights)
+                    self._add_defining_mutation(node, poly.text)
 
         # Recursively parse child haplogroups
         for child_element in element:
             if child_element.tag == "haplogroup":
-                self._parse_haplogroup_element(child_element, node, weights)
+                self._parse_haplogroup_element(child_element, node)
 
         return node
 
-    def _add_defining_mutation(self, node: PhyloNode, text: str, weights: Dict[str, float]) -> None:
+    def _add_defining_mutation(self, node: PhyloNode, text: str) -> None:
         """Parse one poly of a node and index it by position.
 
         Raises:
             UnrecognisedPolyError: If the poly is not a known notation
         """
         try:
-            parsed = parse_poly(text)
+            mutation = parse_poly(text)
         except UnrecognisedPolyError as e:
             raise UnrecognisedPolyError(f"haplogroup {node.haplogroup!r}: {e}") from e
-        mutation = replace(parsed, weight=weights.get(parsed.notation, 1.0))
         node.defining_mutations.append(mutation)
         self.mutations.setdefault(mutation.position, []).append(mutation)
 
@@ -464,14 +458,3 @@ class Phylotree:
             List of Mutations at this position
         """
         return self.mutations.get(position, [])
-
-    def is_hotspot(self, position: int) -> bool:
-        """Check if position is a known hotspot.
-
-        Args:
-            position: 1-based mtDNA position
-
-        Returns:
-            True if this is a hypermutable hotspot position
-        """
-        return position in self.hotspots
