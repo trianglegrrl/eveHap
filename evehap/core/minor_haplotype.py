@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, FrozenSet, Iterable, Optional, Set, Tuple
 
 from evehap.core.mixed_sites import MIN_HETEROPLASMY_DEPTH, is_heteroplasmy
+from evehap.core.polys import split_insertion_key
 from evehap.core.profile import READS_FORMAT, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -191,7 +192,9 @@ def minor_support(
     expected states (changes from rCRS) carries, and those it does not."""
     states: Dict[int, Set[str]] = {}
     for pos, key in expected:
-        states.setdefault(pos, set()).add(key)
+        # An insertion after a position says nothing of the base at it
+        if split_insertion_key(key) is None:
+            states.setdefault(pos, set()).add(key)
     rcrs = rcrs_sequence()
     carried = conflicting = 0
     for site in sites:

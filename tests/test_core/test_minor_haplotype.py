@@ -235,3 +235,9 @@ def test_minor_bases_at_hotspot_positions_are_not_used() -> None:
 
 def test_hotspot_positions_are_the_hotspot_sites_not_insertions() -> None:
     assert hotspot_positions(["16519C", "523d", "315.1C"]) == frozenset({16519, 523})
+
+
+def test_an_insertion_after_a_site_says_nothing_of_its_base() -> None:
+    """A haplogroup with 310.1C (an insertion after 310) keeps rCRS's T at 310."""
+    site = MixedSite(310, ("C", "T"), (0.8, 0.2), 20)
+    assert minor_support([site], {(310, ".1C")}) == (1, 0)
