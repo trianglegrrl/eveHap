@@ -6,6 +6,7 @@ no user input pasted into a shell script, and the release workflow's order of wo
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -18,7 +19,10 @@ yaml = pytest.importorskip("yaml")
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
 LINTERS = ("ruff check", "black --check", "mypy")
-needs_git = pytest.mark.skipif(not (ROOT / ".git").exists(), reason="needs a git checkout")
+needs_git = pytest.mark.skipif(
+    not (ROOT / ".git").exists() or shutil.which("git") is None,
+    reason="needs a git checkout and git",
+)
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 #: GitHub event inputs a user types, which must not be pasted into a ``run`` script
 UNTRUSTED = re.compile(
@@ -91,6 +95,15 @@ def _tracked_python() -> list[str]:
     return out.splitlines()
 
 
+def _lint_paths(tool: str) -> list[str]:
+    return _lint_commands("ci.yml")[tool].split()[len(tool.split()) :]
+
+
+def _pyproject_tool(name: str) -> dict[str, Any]:
+    table: dict[str, Any] = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"][name]
+    return table
+
+
 def _outside(files: list[str], paths: list[str]) -> list[str]:
     roots = [path.rstrip("/") for path in paths]
     return [f for f in files if not any(f == r or f.startswith(r + "/") for r in roots)]
@@ -110,8 +123,29 @@ def test_the_lint_job_runs_each_linter(tool: str) -> None:
 @pytest.mark.parametrize("tool", ["ruff check", "black --check"])
 def test_every_tracked_python_file_is_linted(tool: str) -> None:
     """A new directory of Python cannot escape the linters (TASKS.md K6)."""
-    paths = _lint_commands("ci.yml")[tool].split()[len(tool.split()) :]
-    assert _outside(_tracked_python(), paths) == []
+    assert _outside(_tracked_python(), _lint_paths(tool)) == []
+
+
+@pytest.mark.parametrize("tool", ["ruff check", "black --check"])
+def test_the_linters_are_given_paths_and_no_flags(tool: str) -> None:
+    """A flag such as --exclude among the paths could drop files unseen (TASKS.md K6)."""
+    assert [p for p in _lint_paths(tool) if p.startswith("-")] == []
+
+
+@pytest.mark.parametrize(
+    ("tool", "key"),
+    [
+        ("ruff", "exclude"),
+        ("ruff", "extend-exclude"),
+        ("black", "exclude"),
+        ("black", "extend-exclude"),
+        ("black", "force-exclude"),
+        ("mypy", "exclude"),
+    ],
+)
+def test_pyproject_excludes_no_files_from_a_linter(tool: str, key: str) -> None:
+    """The paths CI names are all that decide what is linted (TASKS.md K6)."""
+    assert key not in _pyproject_tool(tool)
 
 
 def test_the_lint_job_runs_mypy_with_the_settings_in_pyproject() -> None:
@@ -121,9 +155,8 @@ def test_the_lint_job_runs_mypy_with_the_settings_in_pyproject() -> None:
 
 @needs_git
 def test_every_tracked_python_file_but_the_tests_is_type_checked() -> None:
-    """tests/ is left out: 126 errors when K6 measured it, TASKS.md K6."""
-    files = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["mypy"]["files"]
-    untyped = _outside(_tracked_python(), files)
+    """tests/ is left out until TASKS.md K9 (126 errors when K6 measured it)."""
+    untyped = _outside(_tracked_python(), _pyproject_tool("mypy")["files"])
     assert [f for f in untyped if not f.startswith("tests/")] == []
 
 
