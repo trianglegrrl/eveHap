@@ -7,7 +7,8 @@ are M7's (``tests/error_triggers/``, each declaring its code and run by
 command line cannot cause, so they are made here.
 
 "No other code" is checked three ways: every code a trigger declares is in the table, every
-``sys.exit``, ``ctx.exit`` and ``exit`` in the package exits with a code in the table, and
+exit in the package (``sys.exit``, ``ctx.exit``, ``os._exit``, ``exit``, ``quit``, and
+``SystemExit`` or click's ``Exit`` raised) exits with a code in the table, and
 ``evehap/exit_codes.py`` names the table's codes and no others.
 """
 
@@ -128,29 +129,42 @@ def test_the_exit_code_constants_are_the_table() -> None:
     assert constants == DOCUMENTED
 
 
-def _exit_calls(tree: ast.AST) -> list[ast.Call]:
-    """``sys.exit(...)``, ``ctx.exit(...)`` and the builtins ``exit`` and ``quit``."""
-    calls = []
+#: Names whose call ends the process: ``sys.exit``, ``ctx.exit``, ``os._exit`` and the
+#: builtins ``exit`` and ``quit``
+EXIT_FUNCTIONS = frozenset({"exit", "_exit", "quit"})
+#: Exceptions that end the process with their code: ``SystemExit`` and click's ``Exit``
+EXIT_EXCEPTIONS = frozenset({"SystemExit", "Exit"})
+
+
+def _name(node: ast.expr) -> str:
+    """The last name of ``node`` (``click.exceptions.Exit`` is ``Exit``); "" for others."""
+    if isinstance(node, ast.Name):
+        return node.id
+    return node.attr if isinstance(node, ast.Attribute) else ""
+
+
+def _exits(tree: ast.AST) -> list[tuple[int, int | str]]:
+    """Each exit in ``tree`` as (line, code): a call of EXIT_FUNCTIONS, an EXIT_EXCEPTIONS
+    built with a code (``raise SystemExit(4)``), or one raised bare (code 0)."""
+    found = []
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        func = node.func
-        if isinstance(func, ast.Attribute) and func.attr == "exit":
-            calls.append(node)
-        elif isinstance(func, ast.Name) and func.id in {"exit", "quit"}:
-            calls.append(node)
-    return calls
+        if isinstance(node, ast.Call) and _name(node.func) in EXIT_FUNCTIONS | EXIT_EXCEPTIONS:
+            found.append((node.lineno, _code(node.args)))
+        elif isinstance(node, ast.Raise) and node.exc is not None:
+            if _name(node.exc) in EXIT_EXCEPTIONS:
+                found.append((node.lineno, 0))
+    return found
 
 
-def _code(call: ast.Call) -> int | str:
-    """The code ``call`` exits with: a number, an EXIT_ constant's value, or 0 for none;
-    else its source, so that a new form is seen."""
-    if not call.args:
+def _code(args: list[ast.expr]) -> int | str:
+    """The code an exit given ``args`` exits with: a number, an EXIT_ constant's value, or
+    0 for none; else its source, so that a new form is seen."""
+    if not args:
         return 0
-    arg = call.args[0]
+    arg = args[0]
     if isinstance(arg, ast.Constant) and isinstance(arg.value, int):
         return arg.value
-    name = arg.id if isinstance(arg, ast.Name) else getattr(arg, "attr", "")
+    name = _name(arg)
     if name.startswith("EXIT_") and hasattr(exit_codes, name):
         return int(getattr(exit_codes, name))
     return ast.unparse(arg)
@@ -161,8 +175,8 @@ def _codes_used() -> dict[str, int | str]:
     used = {}
     for path in sorted(PACKAGE.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        for call in _exit_calls(tree):
-            used[f"{path.relative_to(PACKAGE)}:{call.lineno}"] = _code(call)
+        for line, code in _exits(tree):
+            used[f"{path.relative_to(PACKAGE)}:{line}"] = code
     return used
 
 
@@ -174,3 +188,26 @@ def test_the_package_exits_only_with_codes_in_the_table() -> None:
 def test_the_package_exit_scan_finds_the_exits() -> None:
     """The scan above sees something: classify's 1, 3 and 130 at least."""
     assert {1, 3, 130} <= set(_codes_used().values())
+
+
+#: Every way of exiting the scan must see, each with its own code (5 to 13 are none of the
+#: table's, as a new exit could be)
+EVERY_FORM = """
+import os, sys, click
+from click.exceptions import Exit
+sys.exit(5)
+ctx.exit(6)
+exit(7)
+quit(8)
+raise SystemExit(9)
+raise click.exceptions.Exit(10)
+raise Exit(11)
+os._exit(12)
+raise SystemExit
+sys.exit(13)
+"""
+
+
+def test_the_exit_scan_sees_every_way_of_exiting() -> None:
+    codes = [code for _, code in sorted(_exits(ast.parse(EVERY_FORM)))]
+    assert codes == [5, 6, 7, 8, 9, 10, 11, 12, 0, 13]
