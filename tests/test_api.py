@@ -106,6 +106,51 @@ def test_a_missing_input_raises_file_not_found(tmp_path: Path) -> None:
         evehap.classify(tmp_path / "absent.bam")
 
 
+def test_an_unreadable_input_raises_permission_error(tmp_path: Path) -> None:
+    """click.Path(exists=True) refuses a file it cannot read; a directory it lets through,
+    to a failed row, and so does the function."""
+    locked = tmp_path / "locked.hsd"
+    locked.write_text("")
+    locked.chmod(0)
+    with pytest.raises(PermissionError, match="locked.hsd"):
+        evehap.classify(locked)
+
+
+def test_a_directory_gives_the_command_s_failed_row(tmp_path: Path) -> None:
+    (row,) = evehap.classify(tmp_path)
+    assert row.error == f"{tmp_path}: is a directory, not an input file; give the files in it"
+
+
+def test_root_without_a_tree_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="--root states the root of a --tree file"):
+        evehap.classify(BAM, root="rcrs")
+
+
+ARRAY = FIXTURES / "arrays" / "yoruba_23andme.txt"
+MITOLEAF_TREE = FIXTURES / "mitoleaf" / "tree-fragment.json"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("keywords", "args"),
+    [
+        (
+            {"tree": str(resources.TREE_TYPES["rcrs"]["tree"]), "root": "rcrs"},
+            ["--tree", str(resources.TREE_TYPES["rcrs"]["tree"]), "--root", "rcrs"],
+        ),
+        ({"tree": str(MITOLEAF_TREE)}, ["--tree", str(MITOLEAF_TREE)]),
+        ({"top_n": 3}, ["--top-n", "3"]),
+    ],
+    ids=["root-with-tree", "mitoleaf-json-tree", "top-n"],
+)
+def test_the_keywords_give_the_options_rows(keywords: dict, args: list[str]) -> None:
+    """top_n needs JSON output on the command line; the function has no output format,
+    so it takes top_n alone and keeps the alternatives in the rows."""
+    rows = evehap.classify(ARRAY, **keywords)
+    expected = _cli_output([str(ARRAY), *args, "--output-format", "json"])
+    assert format_output(rows, "json") + "\n" == expected
+
+
 def test_an_unknown_tree_type_raises_value_error() -> None:
     with pytest.raises(ValueError, match="tree_type"):
         evehap.classify(FIXTURES / "ERR1341839.chrM.bam", tree_type="build18")

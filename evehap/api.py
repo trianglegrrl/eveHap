@@ -67,6 +67,8 @@ def classify(
     input_file = os.fspath(path)
     if not Path(input_file).exists():
         raise FileNotFoundError(f"{input_file}: no such file")
+    if not os.access(input_file, os.R_OK):
+        raise PermissionError(f"{input_file}: not readable")
     options = ClassifyOptions(
         tree_type=tree_type,
         input_format=input_format,

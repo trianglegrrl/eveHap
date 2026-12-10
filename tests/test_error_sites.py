@@ -85,7 +85,7 @@ SITES = {
     "adapters/vcf_coverage.py:read_callable_bed": 1,
     "adapters/vcf_coverage.py:callable_regions": 4,
     "adapters/vcf_coverage.py:_interval": 4,
-    "api.py:classify": 1,
+    "api.py:classify": 2,
     "api.py:_refuse_bad_keywords": 1,
     "cli.py:_validate_method": 1,
     "cli.py:_exit_reference_data": 1,

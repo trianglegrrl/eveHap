@@ -12,8 +12,13 @@ All notable changes to eveHap are written here. The format follows
   `provenance` included; its keywords are the command's options with their defaults. The
   command and the function share the steps that check the options, load the tree and read the
   input, so their rows cannot differ: `tests/test_api.py` compares their TSV and JSON text on a
-  BAM, an HSD and an array export. It raises `ValueError` where the command exits 2 and the new
-  `evehap.errors.ReferenceDataError` where it exits 3. `docs/python-api.md` and the skill's
+  BAM, an HSD and an array export. It raises `FileNotFoundError` or `PermissionError` for a
+  path the command refuses, `ValueError` where the command exits 2 (the new
+  `evehap.errors.OptionError`, also for a keyword of the wrong type or range, such as
+  `min_depth=1.5` or `top_n="3"`) and the new `evehap.errors.ReferenceDataError` where it exits
+  3. It leaves `sys.stderr` alone, so calls from several threads at once are safe; the steps
+  it shares with the command are in `evehap/run.py`, which neither exits nor uses click, and
+  both take their choices and ranges from one table there. `docs/python-api.md` and the skill's
   `python-api.md` lead with it. Calls do not change: on every fixture input (4 BAMs, the CRAM,
   the HSD, 2 arrays, the golden FASTA) under rcrs, rsrs and rcrs17, TSV and JSON, with and
   without `--damage-filter` on the BAMs and the CRAM, 870 rows, 0 differ (provenance too); the

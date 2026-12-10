@@ -30,10 +30,12 @@ share the steps that check the options, load the tree and read the input. Each k
 the option of its name (`input_format` is `--format`), with its default; `tree_type=None`
 is `--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. A sample or file
 that cannot be read gets a row with `status` `error`. Warnings and errors go to stderr, as
-under `-q`. It raises `FileNotFoundError` for no file at `path`, `ValueError` for a
-keyword the command line refuses (exit 2 there), and `evehap.errors.ReferenceDataError`
+under `-q`. It raises `FileNotFoundError` for no file at `path`, `PermissionError` for one
+it cannot read, `ValueError` for a keyword the command line refuses (exit 2 there, as for
+`min_depth=1.5` or `top_n="3"`), and `evehap.errors.ReferenceDataError`
 with the command's message when the tree, its weights or the reference cannot be loaded
-(exit 3 there). `evehap.cli.format_output(rows, "tsv")` (or `"json"`, `"text"`) gives the
+(exit 3 there). `top_n` is taken without an output format (`--top-n` needs JSON).
+`evehap.cli.format_output(rows, "tsv")` (or `"json"`, `"text"`) gives the
 text the command writes.
 
 ```python

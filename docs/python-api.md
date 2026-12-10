@@ -35,10 +35,14 @@ with the same default; [cli.md](cli.md) says what each does. `tree_type=None` is
 - One row per sample, in file order. A sample or file that cannot be read gets a row with
   `status` `error` and the reason in `error`, as on the command line.
 - Warnings and errors are printed on stderr, as under `-q`; there are no progress lines.
-- It raises `FileNotFoundError` when there is no file at `path`; `ValueError` for a keyword
-  the command line refuses (it exits 2 there), such as `sample_id` with a BAM file; and
+- It raises `FileNotFoundError` when there is no file at `path` and `PermissionError` when
+  it cannot be read, as the command refuses them; `ValueError` for a keyword the command
+  line refuses (it exits 2 there), such as `sample_id` with a BAM file, `min_depth=1.5` or
+  `top_n="3"`; and
   `evehap.errors.ReferenceDataError`, with the command's message, when the tree, its
   weights or the reference cannot be loaded (it exits 3 there).
+- `top_n` needs no output format, unlike `--top-n`, which needs JSON: the rows keep the
+  alternatives it asks for.
 - `--reference` (deprecated) and the output options have no keyword: the rows are
   returned, and `evehap.cli.format_output(rows, "tsv")` or `"json"` gives the text the
   command writes.
