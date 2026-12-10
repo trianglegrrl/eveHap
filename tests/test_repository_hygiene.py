@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from _pytest.config.findpaths import CONFIG_LOADERS_BY_NAME
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Built in parts, so this file does not itself name a home directory
@@ -32,18 +33,17 @@ def test_scripts_and_validation_name_no_home_directory() -> None:
             assert not any(prefix in text for prefix in HOME_PREFIXES), name
 
 
-def test_pytest_ini_is_the_only_pytest_configuration() -> None:
-    """pytest reads the first configuration it finds and ignores the rest, so a second
-    one would silently disagree with pytest.ini, which CI and AGENTS.md describe (TASKS.md
-    K4)."""
-    others = {
-        "pyproject.toml": "[tool.pytest.ini_options]",
-        "setup.cfg": "[tool:pytest]",
-        "tox.ini": "[pytest]",
-    }
-    found = [
-        name
-        for name, section in others.items()
-        if (ROOT / name).exists() and section in (ROOT / name).read_text(encoding="utf-8")
-    ]
-    assert found == []
+def test_pytest_ini_exists() -> None:
+    """CI and AGENTS.md describe pytest.ini (TASKS.md K4)."""
+    assert (ROOT / "pytest.ini").is_file()
+
+
+@pytest.mark.parametrize(
+    "name", sorted(set(CONFIG_LOADERS_BY_NAME) - {"pytest.ini"}), ids=lambda name: name
+)
+def test_no_other_file_configures_pytest(name: str) -> None:
+    """pytest reads the first of these it finds, in CONFIG_LOADERS_BY_NAME's order, and
+    ignores the rest: a pytest.toml, even empty, would override pytest.ini, and a later file
+    with a pytest section would silently disagree with it (TASKS.md K4)."""
+    path = ROOT / name
+    assert not path.is_file() or CONFIG_LOADERS_BY_NAME[name](path) is None

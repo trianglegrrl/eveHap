@@ -1970,8 +1970,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
   _Done (b-tidy, 2026-12-10):_ pyproject's table was already removed under L11 (a9c5bbc); `pytest.ini` is the
   one configuration (pytest reports `configfile: pytest.ini` and no "ignoring" line).
-  `tests/test_repository_hygiene.py` now fails if `pyproject.toml`, `setup.cfg` or `tox.ini` carries a pytest
-  section (checked by adding the table back: it failed naming pyproject.toml). Against a2b55d3, `pytest --co`
+  `tests/test_repository_hygiene.py` asserts `pytest.ini` exists and, for every other name in pytest's
+  `CONFIG_LOADERS_BY_NAME` (`pytest.toml`, `.pytest.toml`, `.pytest.ini`, `pyproject.toml` with
+  `[tool.pytest]` or `[tool.pytest.ini_options]`, `tox.ini`, `setup.cfg`), that the file is absent or its
+  loader finds no configuration (an empty stray `pytest.toml`, which overrides `pytest.ini`, fails it). Against a2b55d3, `pytest --co`
   by default (4,557 -> 4,570 of 4,564 -> 4,577, 7 deselected) and with CI's
   `-m "not integration and not simulation and not slow"` (3,411 -> 3,424, 1,153 deselected) differ only by
   the 13 tests I13 and K4 add; `pytest --markers` is the same. No command changes.
