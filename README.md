@@ -409,9 +409,9 @@ starts with `#` is not read.
   contigs are skipped, so a genome-wide BED can be given. A BED with no mtDNA interval, or one
   reaching past 16569 (hg19's chrM has 16,571 bases), is refused, exit 2. Calls, mixed sites
   and insertions outside the BED are not scored or reported. The BED applies to every sample
-  of every VCF in the run. A sample with no called record is still `NA` with
-  `NO_CALLED_RECORDS`: the BED says where calls can be trusted, not that the sample was
-  sequenced. With a gVCF, a position must be in a block or record and in the BED.
+  of every VCF in the run. A sample with no called record whose REF meets the BED is still
+  `NA` with `NO_CALLED_RECORDS`: the BED says where calls can be trusted, not that the sample
+  was sequenced. With a gVCF, a position must be in a block or record and in the BED.
 
 Deletions are moved to their 3'-most placement only across observed positions, so a deletion
 at the edge of what the blocks or the BED observe stays where it was written, and one at
@@ -1121,7 +1121,7 @@ format's `Warnings:` line, and as a list in JSON. A row can carry several.
 | `AMBIGUOUS_BASE` | Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence were left out of classification. |
 | `HOTSPOT_VARIANT` | Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) were left out of classification. |
 | `NO_DATA` | No mtDNA position observed - no haplogroup called. |
-| `NO_CALLED_RECORDS` | The VCF has no called mtDNA record - no haplogroup called. A sample identical to rCRS produces the same file; supply an all-sites VCF or gVCF to call it. |
+| `NO_CALLED_RECORDS` | The VCF has no called mtDNA record (with --callable-bed, none in the BED) - no haplogroup called. A sample identical to rCRS produces the same file; supply an all-sites VCF or gVCF to call it (a callable-regions BED does not: it says where calls can be trusted, not that the sample was sequenced). |
 | `NO_MATCH` | No haplogroup in the tree matched the observed positions - no haplogroup called. |
 | `OUT_OF_RANGE_RECORDS` | VCF records outside rCRS positions 1-16569 were skipped. |
 | `REVERSE_COMPLEMENTED` | The FASTA record is the reverse complement of the genome; it was read turned. |

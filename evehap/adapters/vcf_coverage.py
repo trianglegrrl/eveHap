@@ -169,8 +169,15 @@ def note_observed(
     observed[record.pos : last + 1] = b"\x01" * (last + 1 - record.pos)
 
 
+def meets(record: Any, callable_positions: Optional[FrozenSet[int]]) -> bool:
+    """True if a BED is given and the record's REF has a position in it."""
+    if callable_positions is None:
+        return False
+    return any(p in callable_positions for p in range(record.pos, record.pos + len(record.ref)))
+
+
 def observed_positions(
-    observed: Optional[bytearray], callable_positions: Optional[FrozenSet[int]], called: int
+    observed: Optional[bytearray], callable_positions: Optional[FrozenSet[int]]
 ) -> Optional[FrozenSet[int]]:
     """The positions a sample is observed at, or None when the VCF does not say (a plain
     VCF without a BED, read as before).
@@ -178,11 +185,8 @@ def observed_positions(
     Args:
         observed: The flags of ``note_observed`` for a gVCF, None for a plain VCF
         callable_positions: The BED's positions, or None
-        called: The sample's called records; a plain VCF in which the sample has none
-            stays as it was (NO_CALLED_RECORDS): a BED says where calls can be trusted,
-            not that this sample was sequenced
     """
-    if observed is None and (callable_positions is None or not called):
+    if observed is None and callable_positions is None:
         return None
     seen = (
         frozenset(i for i in range(1, MTDNA_LENGTH + 1) if observed[i])

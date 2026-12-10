@@ -145,7 +145,7 @@ evehap classify *.bam --output-format json -o results.json
 | `AMBIGUOUS_BASE` | Ambiguity codes (R, Y and the other two- and three-base codes) in the sequence were left out of classification. |
 | `HOTSPOT_VARIANT` | Polys at recurrent hotspots (Haplogrep's list: 309.1C, 315.1C, 16519C and others) were left out of classification. |
 | `NO_DATA` | No mtDNA position observed - no haplogroup called. |
-| `NO_CALLED_RECORDS` | The VCF has no called mtDNA record - no haplogroup called. A sample identical to rCRS produces the same file; supply an all-sites VCF or gVCF to call it. |
+| `NO_CALLED_RECORDS` | The VCF has no called mtDNA record (with --callable-bed, none in the BED) - no haplogroup called. A sample identical to rCRS produces the same file; supply an all-sites VCF or gVCF to call it (a callable-regions BED does not: it says where calls can be trusted, not that the sample was sequenced). |
 | `NO_MATCH` | No haplogroup in the tree matched the observed positions - no haplogroup called. |
 | `OUT_OF_RANGE_RECORDS` | VCF records outside rCRS positions 1-16569 were skipped. |
 | `REVERSE_COMPLEMENTED` | The FASTA record is the reverse complement of the genome; it was read turned. |
@@ -184,4 +184,4 @@ evehap classify *.bam --output-format json -o results.json
 - A plain VCF's coverage is empty, an all-sites VCF's included (the text output says
   `not measured for VCF input`); positions without a record are read as the reference. A
   gVCF's reference blocks, or `--callable-bed`, measure it: positions outside them are
-  unobserved, not the reference. A sample with no called record is still `NA` with a BED.
+  unobserved, not the reference. A sample with no called record in the BED is still `NA` (`NO_CALLED_RECORDS`).

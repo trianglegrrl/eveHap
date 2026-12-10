@@ -161,3 +161,28 @@ def test_a_gvcf_with_a_bed_observes_the_positions_in_both(tmp_path: Path) -> Non
     adapter = VCFAdapter(str(REFERENCE), callable_bed=str(_bed(tmp_path, (4000, 9000))))
     profile = adapter.extract_profile(str(gvcf))
     assert profile.reported_coverage() == pytest.approx(4000 / MTDNA_LENGTH)
+
+
+def _outside_only(tmp_path: Path) -> AlleleProfile:
+    """The sample's only called record, 16519T>C, lies outside the BED."""
+    return _profile(tmp_path, _bed(tmp_path, (0, 8000)), [VcfRecord(16519, "T", "C", ("1",))])
+
+
+def test_a_sample_whose_called_records_all_lie_outside_the_bed_has_no_data(
+    tmp_path: Path,
+) -> None:
+    """As a sample with no called record at all: the BED is no evidence it was sequenced."""
+    assert not _outside_only(tmp_path).has_data()
+
+
+def test_a_sample_whose_called_records_all_lie_outside_the_bed_is_unmeasured(
+    tmp_path: Path,
+) -> None:
+    assert not _outside_only(tmp_path).coverage_is_measured
+
+
+def test_a_deletion_reaching_into_the_bed_meets_it(tmp_path: Path) -> None:
+    """A record meets the BED when any position of its REF is in it."""
+    record = VcfRecord(7999, RCRS[7998:8003], RCRS[7998], ("1",))  # 8000-8003 deleted
+    profile = _profile(tmp_path, _bed(tmp_path, (7999, 8000)), [record])
+    assert profile.has_data()

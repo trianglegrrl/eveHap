@@ -48,6 +48,7 @@ from evehap.adapters.vcf_calls import (
 from evehap.adapters.vcf_coverage import (
     block_end,
     mask_unobserved,
+    meets,
     new_observed,
     note_observed,
     observed_positions,
@@ -131,6 +132,8 @@ class _SampleState:
     odd_depth: Optional[str] = None
     #: The positions the sample's records and reference blocks observe (``note_observed``)
     observed: bytearray = field(default_factory=new_observed)
+    #: Called records whose REF meets the callable-regions BED
+    called_in_bed: int = 0
 
 
 class VCFAdapter(InputAdapter):
@@ -415,6 +418,8 @@ class VCFAdapter(InputAdapter):
             if call is not None:
                 state.called += 1
                 note_observed(state.observed, record, sample, call, end)
+                if meets(record, self.callable_positions):
+                    state.called_in_bed += 1
         except Exception as e:  # per sample: the others go on (TASKS.md B3)
             state.error = describe_error(e)
 
@@ -448,10 +453,13 @@ class VCFAdapter(InputAdapter):
             anchors.add(anchor)
         conflicting = len(unmerged | refused | anchors)
         observed = observed_positions(
-            state.observed if reading.gvcf else None, self.callable_positions, state.called
+            state.observed if reading.gvcf else None, self.callable_positions
         )
         if observed is not None:
             called_at = mask_unobserved(profile, called_at, observed)
+        # A plain VCF whose sample has no called record in the BED says nothing of it: the
+        # BED says where calls can be trusted, not that this sample was sequenced
+        no_record = not reading.gvcf and not state.called_in_bed
         # Deletions at their 3'-most placement, where the tree's are compared
         placed = right_align_deleted(
             called_at, rcrs_sequence(), True, frozenset(profile.unobserved_positions)
@@ -468,7 +476,10 @@ class VCFAdapter(InputAdapter):
         # With no called mtDNA record there is nothing to assume reference from:
         # the profile observes nothing and the classifier reports a no-call.
         profile.assumes_full_coverage = counts.called > 0
-        if profile.coverage_is_measured and profile.coverage_fraction() == 0:
+        if observed is not None and no_record:
+            profile.assumes_full_coverage = False
+            profile.coverage_is_measured = False
+        elif profile.coverage_is_measured and profile.coverage_fraction() == 0:
             # A gVCF or BED that observes nothing of the sample
             profile.assumes_full_coverage = False
 

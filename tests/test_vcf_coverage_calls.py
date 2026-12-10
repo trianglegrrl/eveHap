@@ -13,9 +13,10 @@ from click.testing import CliRunner
 
 from evehap.cli import main
 from evehap.core.profile import MTDNA_LENGTH
+from evehap.output.result import QC_WARNINGS
 from tests.gvcf import Line, block, blocks_except, ref_span, write_bed, write_gvcf
 from tests.truth.haplotype import haplotype
-from tests.truth.writers import haplotype_records, write_fasta, write_vcf
+from tests.truth.writers import VcfRecord, haplotype_records, write_fasta, write_vcf
 
 TREES = ("rcrs", "rsrs")
 #: A node with substitutions, an insertion and a deletion on its path on both trees
@@ -195,3 +196,13 @@ def test_the_refusal_says_why(tmp_path: Path) -> None:
     bed = write_bed(tmp_path / "c.bed", [("chr1", 0, 100)])
     result = _run(_plain(tmp_path, "rcrs"), "--callable-bed", str(bed))
     assert "no interval on the mtDNA" in result.output
+
+
+def test_a_bed_with_no_called_record_in_it_gives_no_called_records(tmp_path: Path) -> None:
+    vcf = write_vcf(tmp_path / "p.vcf", ["S1"], [VcfRecord(16519, "T", "C", ("1",))])
+    bed = write_bed(tmp_path / "c.bed", [("chrM", 0, 8000)])
+    assert _row(str(vcf), "--callable-bed", str(bed))["warnings"] == ["NO_CALLED_RECORDS"]
+
+
+def test_no_called_records_says_a_bed_does_not_stand_in_for_a_gvcf() -> None:
+    assert "callable-regions BED does not" in QC_WARNINGS["NO_CALLED_RECORDS"]
