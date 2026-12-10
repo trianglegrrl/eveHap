@@ -1775,11 +1775,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `Phylotree.hotspots` / `is_hotspot` (positions; `hotspot_polys` replaces them).
   _Progress (b-core):_ `PhyloNode.distance_to` (wrong through any non-root ancestor, no caller) is
   deleted (22df886, I11).
-  _Done (b-tidy, 2026-12-10), except the BAM read-end filter:_ already gone before this branch:
+  _Done (b-tidy, 2026-12-10):_ already gone before this branch:
   `core/reference.py` (B14), `score_with_pruning` and `adaptive_quality` (I12), `RCRS_REFERENCE`
   (408b34e); every `QC_WARNINGS` code is now raised (`test_every_warning_code_is_raised_somewhere`).
   Deleted here, each with no caller in `evehap/`, `validation/`, `scripts/` or `pipelines/` by grep
-  (vulture is not in the venv): `adapters/fastq.py` (`FASTQAdapter`, exported from
+  and mypy (vulture is not in the venv): `adapters/fastq.py` (`FASTQAdapter`, exported from
   `evehap.adapters`), `output/report.py` (`QCReport`, exported from `evehap.output`),
   `Mutation.weight` (set from the weights file at load, never read: the scorer reads the file; the
   loader's `weights` threading went with it), `HaplogroupResult.damage_stats`,
@@ -1792,13 +1792,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   compare equal regardless of weight: 12 CLI runs (129 golden FASTA, `synthetic_samples.hsd`, the two
   fixture BAMs with and without `--damage-filter`, rcrs and rsrs, JSON) give 274 rows, 0 differ on any
   field but provenance against a2b55d3. No call changed.
-  **Left: `BAMAdapter(filter_read_ends, read_end_length)`.** Unreachable from the CLI, but
-  `tests/test_adapters/test_bam_origin.py` (13 cases) and `test_bam_circularmapper.py` (1) use
-  `filter_read_ends=True` to reach the per-read counting path (`_count_reads`, otherwise only under
-  `--damage-filter`), and `test_bam_origin.py:281` expects `[]` there against `[3]` from the pileup
-  because the filter drops the deletion. Deleting it changes those tests' expectations or drops that
-  path's origin coverage; for the lead to decide (drive the per-read path through a test hook or a
-  no-op damage filter, re-deriving line 281).
+  `BAMAdapter(filter_read_ends, read_end_length)` (owner's decision after review; the CLI never set it)
+  went in a second commit with `ReadFilters.read_end_length` and `_near_end`. The 17 "per read" cases of
+  `test_bam_origin.py` and `test_bam_circularmapper.py` that reached `_count_reads` through it now pass
+  the CLI's `DamageFilter()` to `extract_profile`; with `_count_reads` made to raise, exactly those 17
+  fail, so each origin case is still asserted on the per-read path. Gone as tests of the filter's own
+  effect: the `[]` branch at `test_bam_origin.py:281` (now `[3]` on both paths),
+  `test_extract_profile_read_end_filtering`, `test_read_end_filtering_different_lengths`,
+  `test_the_read_end_filter_drops_a_deletion_seven_bases_from_a_read_end`,
+  `test_read_end_filter_drops_an_insertion_near_a_read_end`, and the default assert in `test_init_defaults`.
+  The two fixture BAMs on both trees, with and without `--damage-filter`: 8 rows, 0 differ against a2b55d3.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.

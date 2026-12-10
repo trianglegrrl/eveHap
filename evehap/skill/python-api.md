@@ -33,15 +33,13 @@ Each adapter's keywords, with their defaults; those the command line does not se
 reached only from Python:
 
 - `BAMAdapter(reference_path=None, min_base_quality=20, min_mapping_quality=20,
-  min_depth=1, filter_read_ends=False, read_end_length=3, min_major_fraction=0.9)`.
+  min_depth=1, min_major_fraction=0.9)`.
   `reference_path` is the FASTA a CRAM is decoded with, which must hold the CRAM's contig
   by name (by default, and on the command line, the bundled rCRS under the CRAM's contig
   name). Reference bases are always the bundled rCRS's. Bases and reads below `min_base_quality` and `min_mapping_quality` are not counted
   (the command line keeps Q20). `min_depth` and `min_major_fraction` are `--min-depth` and
-  `--min-major-fraction`. `filter_read_ends` drops every base within `read_end_length` of
-  either read end, whatever the base, and the indels there; `--damage-filter` drops only the
-  bases damage could have changed, and a site's minority bases that are a damage-type
-  change from its majority.
+  `--min-major-fraction`. `--damage-filter` drops the bases damage could have changed, and a
+  site's minority bases that are a damage-type change from its majority.
 - `VCFAdapter(reference_path, sample_id=None, mt_contig="MT", include_filtered=False,
   callable_bed=None, callable_positions=None)`.
   `reference_path` must exist. `mt_contig` is the contig tried first; the other mtDNA

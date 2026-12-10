@@ -8,6 +8,7 @@ import inspect
 
 import pytest
 
+from evehap.adapters.bam import BAMAdapter
 from evehap.core.damage import DamageFilter
 from evehap.core.phylotree import Phylotree
 from evehap.core.polys import Mutation
@@ -22,6 +23,8 @@ REMOVED_NAMES = [
 REMOVED_MODULES = ["evehap.adapters.fastq", "evehap.output.report"]
 #: (callable, parameter) no longer accepted
 REMOVED_PARAMETERS = [
+    (BAMAdapter, "filter_read_ends"),
+    (BAMAdapter, "read_end_length"),
     (DamageFilter, "min_damage_rate"),
     (Mutation, "weight"),
     (HaplogroupResult, "damage_stats"),
