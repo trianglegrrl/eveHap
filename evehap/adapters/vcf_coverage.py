@@ -109,7 +109,15 @@ def block_has_evidence(sample: Any, record: Any) -> bool:
         depth = sample.get("DP")
     if depth is None and len(record.samples) == 1:
         depth = _info_depth(record)
-    return all(whole_number(value) != 0 for value in (depth, sample.get("GQ")))
+    return all(whole_number(_one(value)) != 0 for value in (depth, sample.get("GQ")))
+
+
+def _one(value: Any) -> Any:
+    """A field declared Number=. holding one value, which pysam reads as a tuple of one,
+    as that value (as ``vcf_calls.numeric_depth`` reads FORMAT DP); anything else as it is."""
+    if isinstance(value, tuple) and len(value) == 1:
+        return value[0]
+    return value
 
 
 def _info_depth(record: Any) -> Any:

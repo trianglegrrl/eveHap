@@ -422,3 +422,35 @@ def test_a_record_before_the_first_block_of_a_bgzipped_gvcf_is_noted(
     if indexed:
         pysam.tabix_index(str(path), preset="vcf", keep_original=True)
     assert _profile(path).reported_coverage() == pytest.approx(7902 / MTDNA_LENGTH)
+
+
+def _number_dot(tmp_path: Path, info: str, fmt: str, value: str) -> AlleleProfile:
+    """A one-block gVCF whose MIN_DP (INFO) and DP (FORMAT) are declared Number=., which
+    pysam reads as a tuple of one."""
+    header = [
+        "##fileformat=VCFv4.2",
+        f"##contig=<ID=chrM,length={MTDNA_LENGTH}>",
+        '##INFO=<ID=END,Number=1,Type=Integer,Description="End">',
+        '##INFO=<ID=MIN_DP,Number=.,Type=Integer,Description="Least depth">',
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+        '##FORMAT=<ID=DP,Number=.,Type=Integer,Description="Depth">',
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1",
+    ]
+    lines = [
+        "chrM\t1\t.\tG\t.\t.\tPASS\tEND=8000;MIN_DP=30\tGT:DP\t0:30",
+        f"chrM\t8001\t.\t{RCRS[8000]}\t.\t.\tPASS\tEND=9000;{info}\t{fmt}\t{value}",
+    ]
+    path = tmp_path / "s.g.vcf"
+    path.write_text("\n".join(header + lines) + "\n")
+    return _profile(path)
+
+
+@pytest.mark.parametrize(
+    ("info", "fmt", "value"),
+    [("MIN_DP=0", "GT", "0"), ("MIN_DP=30", "GT:DP", "0:0")],
+    ids=["info-min-dp", "format-dp"],
+)
+def test_a_depth_of_0_declared_number_dot_observes_nothing(
+    tmp_path: Path, info: str, fmt: str, value: str
+) -> None:
+    assert _seen(_number_dot(tmp_path, info, fmt, value), 8500) is None
