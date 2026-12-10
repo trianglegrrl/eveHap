@@ -211,28 +211,26 @@ def _field(by_format: dict, field: str) -> dict[str, set]:
     }
 
 
-@pytest.mark.slow
-@pytest.mark.parametrize("tree_type", TREES)
-def test_only_a_vcf_leaves_coverage_unmeasured(rows, tree_type: str) -> None:
-    values = _field(rows(tree_type), "coverage_fraction")
-    assert {fmt: "None" in found for fmt, found in values.items()} == {
-        "fasta": False,
-        "vcf_ad": True,
-        "vcf": True,
-        "bam": False,
-    }
+#: Whether each format leaves a field empty, for every sample (docs/outputs.md: a VCF's
+#: coverage is not measured; FASTA and a VCF without depths give no mean depth)
+ALWAYS_EMPTY = {
+    "coverage_fraction": {"fasta": False, "vcf_ad": True, "vcf": True, "bam": False},
+    "mean_depth": {"fasta": True, "vcf_ad": False, "vcf": True, "bam": False},
+}
+EMPTINESS = [(field, fmt) for field, formats in ALWAYS_EMPTY.items() for fmt in formats]
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize(("field", "fmt"), EMPTINESS)
 @pytest.mark.parametrize("tree_type", TREES)
-def test_only_inputs_with_read_depth_give_a_mean_depth(rows, tree_type: str) -> None:
-    values = _field(rows(tree_type), "mean_depth")
-    assert {fmt: "None" in found for fmt, found in values.items()} == {
-        "fasta": True,
-        "vcf_ad": False,
-        "vcf": True,
-        "bam": False,
-    }
+def test_a_field_is_always_or_never_empty_in_a_format(
+    rows, tree_type: str, field: str, fmt: str
+) -> None:
+    found = _field(rows(tree_type), field)[fmt]
+    if ALWAYS_EMPTY[field][fmt]:
+        assert found == {"None"}
+    else:
+        assert "None" not in found
 
 
 @pytest.mark.slow
