@@ -1528,6 +1528,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   or positions outside 1-16569 (a4decfe); only a call that observes its position (an ALT, or
   the reference with evidence) counts as a call in the BED (3f1ae72); a depth or GQ declared
   Number=. is read as its one value (e914425).
+  _Third review (b-vcfcov, 2026-12-09):_ `VCFAdapter` refuses a directory or a non-regular file
+  (a pipe, socket or device) in the command line's words: re-reading a FIFO's records waited
+  for a writer forever (33cc514); records read again are checked by POS, and a file that
+  changed meanwhile is refused (8e46b94); callable positions must be integers (f4d777e).
 - [ ] **H2** A likelihood-based clade posterior, calibrated on the simulation _(PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
