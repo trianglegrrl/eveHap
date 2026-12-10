@@ -2181,7 +2181,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `write_bam`'s tiling (89 positions, 19.88). 153 tests in the five modules and
   `tests/test_truth/test_samples_vcf_with_depths.py`, 23 fast, 130 slow; under `-m ""` 153 passed
   in 126 s (was 161 s for the five). Fast tier 4,338 passed, 16 skipped.
-- [ ] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
+- [x] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
   `mypy evehap/core` also reports 7 errors at `adapters/bam.py:135` through imports (still open).
@@ -2192,6 +2192,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (ticks15, 2026-12-07):_ `ruff` is clean on `tests/` and CI lints it (4b0ff61). Left: `scripts/` and `validation/` are not
   linted, the `mypy` errors through `adapters/bam.py:135`, and the choice of one formatter.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Decided (b-lint, 2026-12-10):_ black is the one formatter, as CI and AGENTS.md already had it.
+  `ruff format --check` would change 24 of the 387; nothing runs it (no pre-commit config,
+  Makefile or doc names it). Do not add it.
+  _Done (b-lint, 2026-12-10):_ 387 tracked `.py` files; before, ruff and black skipped `scripts/`
+  (4), `validation/` (7) and `docs/review/` (1), and mypy checked only `evehap/`. Before / after:
+  ruff `scripts/` 54 / 0, `validation/` 0 / 0, `docs/review/` 0 / 0; black `scripts/` 3 / 0,
+  `docs/review/` 1 / 0; mypy `scripts/` 11 / 0, `docs/review/` 15 / 0, `validation/` 0 / 0,
+  `evehap/` 0 / 0 with pysam installed (CI's lint job installs it, `-e .`). The `adapters/bam.py`
+  errors appear only without pysam (4 at lines 155-156 now), so `[[tool.mypy.overrides]]` makes a
+  missing pysam an error instead of Any. CI and release run the same three commands, and mypy
+  reads its paths from `[tool.mypy] files` in `pyproject.toml`. `tests/` is not type-checked:
+  126 errors in 65 files, over the 20 allowed (open). `tests/test_workflows.py` fails if a tracked
+  `.py` file is outside the linted paths, outside mypy's (bar `tests/`), if the two workflows'
+  commands differ or AGENTS.md does not give them. No script changes what it does: each `--help`
+  is the same, `generate_23andme_from_vcf.py` writes the same files from a small VCF,
+  `build_tracker.py` the same page from TASKS.md, and `validation.run_validation` and
+  `validation.rescore` ran on the two fixture BAMs (validation/ itself is unchanged).
+  Fast tier 4,346 passed, 16 skipped. Tests and CI only: no CHANGELOG line.
 - [x] **K7** The left-aligned VCF writer can shift a deletion across the sample's own SNP _(lead; found in A1 work)_  
   `tests/truth/writers.left_aligned_deletion` moves a deletion left past a neighbouring substitution of the
   same sample, so the file is not the node: L0d2b1b (both trees), L1c1c*1 and L1c2b2*2 (rcrs) are called
