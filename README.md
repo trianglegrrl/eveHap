@@ -22,14 +22,14 @@ eveHap is one of a suite of three tools, each built for the command line and for
 | Where do I get the mitoLeaf tree? | `evehap download` |
 | Which version is this, and what is bundled? | `evehap version` |
 
-It reads BAM, CRAM, VCF (gVCF too), FASTA, HSD, and consumer genotyping exports (23andMe,
+eveHap reads BAM, CRAM, VCF and gVCF, FASTA, HSD, and consumer genotyping exports (23andMe,
 AncestryDNA). It scores haplogroups by the Kulczynski measure, as Haplogrep 3 does. When the data
 are incomplete, the call backs off to the deepest ancestor the data support, or is `NA`. Each
 call comes with a score, a quality label, the counts of evidence behind it, coverage, depth and
 warnings, as TSV, JSON or text.
 
-The `rcrs` and `rsrs` trees and the rCRS and RSRS sequences are bundled. Nothing is downloaded
-unless you run `evehap download`, and a downloaded file is always given by its path, so a
+eveHap bundles the `rcrs` and `rsrs` trees and the rCRS and RSRS sequences. It downloads nothing
+unless you run `evehap download`, and you always give a downloaded file by its path, so a
 pipeline runs offline. The mitoLeaf tree is an optional download.
 
 ## Install
@@ -39,10 +39,10 @@ pip install evehap
 conda install -c bioconda evehap   # once the 1.1.0 package is built there
 ```
 
-eveHap needs Python 3.11 or later. On x86-64 it also installs parasail, which judges a FASTA
-record's strand faster. pip has no parasail wheel for other machines, nor for musl Linux such as
-Alpine, where pip builds it from source and needs a C compiler and autotools; Bioconda has it for
-every machine. Without it, Biopython gives the same result.
+eveHap needs Python 3.11 or later. On x86-64, pip also installs parasail, which judges a FASTA
+record's strand faster. On musl Linux such as Alpine, pip builds parasail from source, and needs
+a C compiler and autotools. pip has no parasail wheel for other machines, so eveHap runs without
+it there, and Biopython gives the same result. Bioconda has parasail for every machine.
 
 ## A quick look
 
@@ -83,8 +83,8 @@ Sample: ERR1341839
   Warnings: LOW_COVERAGE, LOW_DEPTH, BACKED_OFF
 ```
 
-Three haplogroups tie for the best score, and the reads do not support their common ancestor,
-L3'4, so the call backs off to L3'4'6 and says so. Score and quality are low. More examples:
+Three haplogroups tie for the best score. The reads do not support their common ancestor, L3'4,
+so the call backs off to L3'4'6 and says so, with a low score and quality. More examples:
 
 ```bash
 evehap damage ancient.bam
@@ -112,18 +112,19 @@ they measure agreement with another call on the same sample:
 | HGDP BAM, 828 people | Haplogrep 3 | 91.9% | 5.1% | 0.2% |
 | AADR, 97 ancient people | AADR's listed haplogroup | 59.8% | 22.7% | 4.1% |
 
-The rest of each row are no calls, or calls more specific than the other. The simulated rows
-mix both bundled trees; the real data are on the `rcrs` tree. [docs/accuracy.md](https://github.com/trianglegrrl/eveHap/blob/main/docs/accuracy.md)
-has the full tables, with every depth, error rate, damage level and data set, 95% intervals,
-and the commands that rerun them. Every place where a call can differ from Haplogrep 3's by
-design is listed, with its reason and tests, in
-[DEVIATIONS.md](https://github.com/trianglegrrl/eveHap/blob/main/DEVIATIONS.md).
+The rest of each row is no call, or a call more specific than the other. The simulated rows mix
+both bundled trees; the real-data rows use the `rcrs` tree.
+[docs/accuracy.md](https://github.com/trianglegrrl/eveHap/blob/main/docs/accuracy.md) has the
+full tables: every depth, error rate, damage level and data set, with 95% intervals and the
+commands that rerun them.
+[DEVIATIONS.md](https://github.com/trianglegrrl/eveHap/blob/main/DEVIATIONS.md) lists every place
+where a call can differ from Haplogrep 3's by design, with its reason and tests.
 
-Less data gives more ancestor calls, not more wrong ones. The score ranks calls; it is not a
-probability and has not been calibrated. The simulations assume the tree is right and errors
-are independent; real samples have private variants, contamination, heteroplasmy and alignment
-errors, and will do worse. At 0.1x most calls are an ancestor or `NA`: use them for major clades
-only. On ancient DNA, AADR's haplogroups are published or automatic calls, not truth.
+Less data gives more ancestor calls, not more wrong ones. The score ranks calls. It is not a
+probability, and has not been calibrated. The simulations assume the tree is right and errors
+are independent. Real samples have private variants, contamination, heteroplasmy and alignment
+errors, and will do worse. At 0.1x most calls are an ancestor or `NA`, so use them for major
+clades only. On ancient DNA, AADR's haplogroups are published or automatic calls, not truth.
 
 ## Agent skill
 
