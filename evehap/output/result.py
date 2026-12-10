@@ -296,6 +296,9 @@ class HaplogroupResult:
             mixed sites but for the damage-type minority bases it left out; None otherwise
     """
 
+    # Unhashable, as it was before it was frozen (TASKS.md I4)
+    __hash__ = None  # type: ignore[assignment]
+
     sample_id: str = ""
     haplogroup: str = ""
     confidence: float = 0.0

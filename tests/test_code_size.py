@@ -6,7 +6,7 @@ below with its reason; the lists should only shrink.
 """
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Hashable, Iterator
 from pathlib import Path
 
 PACKAGE = Path(__file__).parent.parent / "evehap"
@@ -111,3 +111,15 @@ def test_a_frozen_dataclass_is_found_frozen() -> None:
     decorator = ast.parse("@dataclass(frozen=True, slots=True)\nclass A: pass").body[0]
     assert isinstance(decorator, ast.ClassDef)
     assert _is_frozen_dataclass(decorator.decorator_list[0]) is True
+
+
+def test_a_phylo_node_is_unhashable_as_before_it_was_frozen() -> None:
+    from evehap.core.phylotree import PhyloNode
+
+    assert not isinstance(PhyloNode(haplogroup="H"), Hashable)
+
+
+def test_a_haplogroup_result_is_unhashable_as_before_it_was_frozen() -> None:
+    from evehap.output.result import HaplogroupResult
+
+    assert not isinstance(HaplogroupResult(sample_id="S1", haplogroup="H"), Hashable)

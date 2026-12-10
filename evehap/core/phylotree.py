@@ -56,6 +56,9 @@ class PhyloNode:
         defining_mutations: Mutations that define this branch
     """
 
+    # Unhashable, as it was before it was frozen (TASKS.md I4)
+    __hash__ = None  # type: ignore[assignment]
+
     haplogroup: str
     parent: Optional["PhyloNode"] = None
     children: list["PhyloNode"] = field(default_factory=list)
