@@ -157,7 +157,8 @@ def read_callable_bed(path: str) -> FrozenSet[int]:
     if not positions:
         raise InputError(
             f"{path}: the callable-regions BED has no interval on the mtDNA (a contig named "
-            "chrM, MT, NC_012920 or another rCRS name) that holds a position"
+            "chrM, MT, NC_012920 or another rCRS name) that holds a position: name the mtDNA "
+            "intervals so, or leave --callable-bed out"
         )
     return frozenset(positions)
 

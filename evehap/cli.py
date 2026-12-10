@@ -571,9 +571,13 @@ def _check_root(root: Optional[str], tree: Optional[str], tree_type: str) -> Non
     if root is None:
         return
     if not tree:
-        raise click.UsageError("--root states the root of a --tree file; give --tree")
+        raise click.UsageError(
+            "--root states the root of a --tree file; give --tree, or leave --root out"
+        )
     if tree_type == MITOLEAF_TREE_TYPE:
-        raise click.UsageError("--root applies to a PhyloTree XML --tree; mitoLeaf is rCRS")
+        raise click.UsageError(
+            "--root applies to a PhyloTree XML --tree; mitoLeaf is rCRS: leave --root out"
+        )
 
 
 def _reference_path(reference: Optional[str], tree_type: str) -> str:
@@ -584,7 +588,11 @@ def _reference_path(reference: Optional[str], tree_type: str) -> str:
             return str(BUNDLED_REFERENCE)
         if Path(reference).exists():
             return reference
-        click.echo(f"Error: Reference file not found: {as_typed_line(reference)}", err=True)
+        click.echo(
+            f"Error: Reference file not found: {as_typed_line(reference)}; leave --reference "
+            "out: every input is read against the bundled rCRS",
+            err=True,
+        )
         sys.exit(EXIT_REFERENCE_DATA)
     reference_path = str(TREE_TYPES.get(tree_type, TREE_TYPES[DEFAULT_TREE_TYPE])["reference"])
     if not Path(reference_path).exists():
@@ -881,7 +889,7 @@ def _require_reads(option: str, input_files: tuple, input_format: str) -> None:
         if fmt != "bam":
             raise click.UsageError(
                 f"{option} needs reads: it works on BAM/CRAM input only, and "
-                f"{as_typed_line(input_file)} is {fmt}"
+                f"{as_typed_line(input_file)} is {fmt}: leave {option} out for it"
             )
 
 
@@ -958,10 +966,16 @@ def info(input_file: str, reference: Optional[str], root: Optional[str]) -> None
         click.echo(f"Error reading file: {as_typed_line(input_file)}: {unreadable}", err=True)
         sys.exit(EXIT_INPUT_FAILED)
     if root is not None and path.suffix.lower() != ".xml":
-        raise click.UsageError("--root states the root of a PhyloTree XML tree (a .xml file)")
+        raise click.UsageError(
+            "--root states the root of a PhyloTree XML tree (a .xml file); leave --root out "
+            "for any other file"
+        )
     if path.suffix.lower() in TREE_SUFFIXES:
         if reference:
-            raise click.UsageError("--reference is for an input file; a tree is read without one")
+            raise click.UsageError(
+                "--reference is for an input file; a tree is read without one: leave "
+                "--reference out"
+            )
         try:
             # info scores nothing: weights do not matter
             with _tree_warnings(input_file, ignore=(UnweightedTreeWarning,)):
@@ -1028,7 +1042,7 @@ def _first_profile(adapter: InputAdapter, input_file: str) -> AlleleProfile:
     for note in first.notes:
         click.echo(f"  Warning: {as_typed_line(note)}", err=True)
     if first.profile is None:
-        raise InputError(first.error)
+        raise InputError(f"{input_file}: sample '{first.sample_id}': {first.error}")
     return first.profile
 
 

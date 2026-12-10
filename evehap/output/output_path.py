@@ -51,15 +51,19 @@ def check_output_path(
     if not parent.is_dir():
         raise click.BadParameter(
             f"cannot write {as_typed_line(value)}: {as_typed_line(str(parent))} is not an "
-            "existing directory (it is not created)"
+            "existing directory (it is not created): create it first, as with mkdir -p"
         )
     if path.exists() and not os.access(path, os.W_OK):
-        raise click.BadParameter(f"cannot write {as_typed_line(value)}: the file is not writable")
+        raise click.BadParameter(
+            f"cannot write {as_typed_line(value)}: the file is not writable; make it "
+            "writable (chmod u+w) or give another file"
+        )
     # A regular file is written beside its target and moved into place (write_output)
     replaced_in_place = path.exists() and not path.is_file()
     if not replaced_in_place and not os.access(parent, os.W_OK | os.X_OK):
         raise click.BadParameter(
-            f"cannot write {as_typed_line(value)}: {as_typed_line(str(parent))} is not writable"
+            f"cannot write {as_typed_line(value)}: {as_typed_line(str(parent))} is not "
+            "writable; give a file in a directory you can write"
         )
     return value
 
