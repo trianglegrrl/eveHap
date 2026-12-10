@@ -1893,8 +1893,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   every bundled file and `TREE_TYPES`; `rcrs_sequence` is the one rCRS reader (FASTAAdapter no
   longer reads `reference_path`, as BAM and VCF already did not). 6c47f9c: the copies use the
   contig tuple. 8289fe6: `evehap.classify(path, *, tree_type=None, ...)`, the CLI's options as
-  keywords with its defaults; the command and the function share `cli.check_options`,
-  `cli.load_run` and `inputs.file_results` (`tests/test_api.py`). Validation is left on the
+  keywords with its defaults; the command and the function share `check_options`,
+  `load_run` and `inputs.file_results` (`tests/test_api.py`). Validation is left on the
   installed `evehap classify`, which it runs as a user does on purpose (it builds no classifier;
   it loads the tree only to score), and takes `TREE_TYPES` from the resolver; the README has no
   Python example since D7, docs/python-api.md and the skill's python-api.md lead with the function.
@@ -1903,6 +1903,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `--damage-filter`: 12 runs, 870 rows, 0 differ, provenance included; exit codes and stderr the
   same; the 85 error triggers give the same exit codes, stdout and stderr (3 name the copy's own
   install path).
+  After review (same branch, 2026-12-10): b2eee81 raises `ReferenceDataError` at the nine exit-3
+  sites, caught once in `classify` and once in `info`, so the function no longer swaps
+  `sys.stderr` (it was process-wide and unsafe across threads); 1247b0b moves the shared steps to
+  `evehap/run.py`, with no click and no exits (`OptionError` is the command's usage error and the
+  function's `ValueError`); `api.py` imports neither `evehap.cli` nor click. 5bb18da derives the
+  choices and ranges once (`run.OPTION_CHOICES`, `run.OPTION_RANGES`) for click and the function.
+  1519ffd classifies each test input once and marks slow cases by hand; f414dec refuses a
+  `FASTAAdapter` reference that is not the rCRS and names a link to the bundled rCRS `rcrs`;
+  32d5d19 raises `PermissionError` for an unreadable input. cli.py is 834 lines (1,280 at
+  c8eab22), run.py 679, api.py 131. Proof, c8eab22 against 32d5d19: the same 12 runs, 870 rows,
+  0 differ, provenance included; the 85 triggers, 0 differ (copy path normalised); `classify
+  --help` byte-identical.
 - [x] **I2** Delete dead and stubbed code _(AI, PD; reviewer-verified with `vulture`)_  
   `core/reference.py` (179 lines, no callers), `score_with_pruning` (116), `output/report.py`,
   `FASTQAdapter` (raises `NotImplementedError`, exported), `RCRS_REFERENCE`, `Mutation.weight`,
