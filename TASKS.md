@@ -1484,8 +1484,31 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   1.2.0 gate.
 ## H. Features
 
-- [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
+- [x] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-vcfcov, 2026-12-09):_ 371e0a5, docs 3c30e84 (`evehap/adapters/vcf_coverage.py`).
+  gVCF: a reference block (ALTs only `<NON_REF>` or `<*>`, or none, with INFO `END`) observes
+  POS..END for a sample whose GT there is a reference call with FORMAT `GQ` and least depth
+  (`MIN_DP`, else `DP`) not 0; low but nonzero GQ counts (no VCF record has a GQ or depth
+  threshold). Every record with a genotype observes its REF span; no-calls, mixed sites (the bare
+  0/1 rule, M5) and conflicts stay unobserved. Filtered blocks are skipped unless
+  `--include-filtered`. A file is a gVCF when any mtDNA record is a block (the header does not
+  decide: joint-called VCFs keep `##GVCFBlock` lines). Multi-sample: each sample's own GT. A
+  block END before POS or past 16569 is refused. `--callable-bed FILE` (classify, VCF only, exit 2
+  otherwise or for a BED with no mtDNA interval or one past 16569): only BED positions observed;
+  calls, mixed sites and insertions outside are dropped; a sample with no called record stays
+  `NO_CALLED_RECORDS`. Both measure coverage (TSV, JSON, text, `info` `Positions covered`); a
+  gVCF observing nothing is `NA` `NO_DATA`. Deletions move 3' only across observed positions,
+  so one at a block edge or at 16569 with 1-3 unobserved stays put (tests). DEVIATIONS D15.
+  Tests: `tests/test_adapters/test_vcf_gvcf.py`, `test_callable_bed.py`,
+  `tests/test_vcf_coverage_calls.py` (both trees). Real data: gVCFs made with bcftools
+  (`mpileup | call -m --ploidy 1 -g 1`, ALT `.` blocks) from the fixture BAMs: ERR1341839 was
+  `H2a2a1 0.499` from its gVCF (coverage unmeasured) and is now `L3'4'6 0.182 low`, coverage
+  0.08570, as its BAM (`L3'4'6 0.178`, 0.07731); ERR1341819 was `H2a2a1 1.000 high`, now `NA`
+  `NO_SUPPORTED_NODE` as its BAM. Plain VCFs unchanged: 1000 Genomes phase 3 chrMT VCF
+  (`--include-filtered`, sha256 ab1a8264...) 2,534 rows per tree, rcrs and rsrs, 0 differ on any
+  field but provenance; simulation VCF cells (a_vcf, b1_*, b2_mix, b3_*; 400 nodes, both trees)
+  5,600 rows, 0 differ in call, quality or outcome (e14ec78 against the branch).
 - [ ] **H2** A likelihood-based clade posterior, calibrated on the simulation _(PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
