@@ -277,18 +277,18 @@ each): `mix15` mixes 15% of reads from a sister node into the sample.
 
 | Cells | Samples | `second_haplotype` | Minor haplogroup when it is |
 |---|---|---|---|
-| `mix15` (15% sister) | 800 | 343 (43%) | the sister 343 |
-| `mix15df` (the same, `--damage-filter`) | 800 | 28 (4%) | the sister 27, other 1 |
-| 15% from a distant lineage | 800 | 770 (96%) | the contaminant 511, an ancestor of it on its own side 256, other 3 |
-| The same, `--damage-filter` | 800 | 92 (12%) | |
+| `mix15` (15% sister) | 800 | 348 (44%) | the sister 348 |
+| `mix15df` (the same, `--damage-filter`) | 800 | 30 (4%) | the sister 29, other 1 |
+| 15% from a distant lineage | 800 | 761 (95%) | the contaminant 511, an ancestor of it on its own side 247, other 3 |
+| The same, `--damage-filter` | 800 | 93 (12%) | the contaminant 28, an ancestor of it on its own side 65 |
 | Unmixed: `clean`, `dmg30`, `dmgtail` at 10x and 20x, with and without `--damage-filter` | 8,000 | 0 | |
 
-Of the 457 `mix15` samples not flagged, 363 had fewer than 3 measured mixed sites: a sister
-differs at few sites, and at 20x a 15% allele reaches the 3 reads a mixed site needs only about
-60% of the time. In 42 the minor call was an ancestor of the sample's call (their common
-ancestor, most often), and 52 carried too few of the minor alleles. Of the 343 flagged, 140
-were sisters below a call that backed off to their parent. Damaged samples without the filter show 4 to 278 mixed sites each, but their
-minor alleles read as the sample's own haplogroup, carrying none of them. The distant-lineage
+Most `mix15` samples not flagged have fewer than 3 measured mixed sites: a sister differs at
+few sites, and at 20x a 15% allele reaches the 3 reads a mixed site needs only about 60% of the
+time. In the others the minor call is an ancestor of the sample's call (their common ancestor,
+most often), or carries too few of the minor alleles. Many of those flagged are sisters below a
+call that backed off to their parent. Damaged samples without the filter show 4 to 278 mixed
+sites each, but their minor alleles read as the sample's own haplogroup, carrying none of them. The distant-lineage
 cells are not in the committed grid; they draw, for each node, a resolved node sharing at most
 three ancestors with it. `python -m tests.truth.simulation.minor_summary --workers 16` writes
 this table.

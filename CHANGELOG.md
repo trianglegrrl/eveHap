@@ -17,9 +17,14 @@ All notable changes to eveHap are written here. The format follows
   counts the sites the filter stopped being mixed. The five fields are new TSV columns after
   every existing one; the text format adds a `Second haplotype:` line. In the truth simulation
   `second_haplotype` (a minor haplogroup that is neither the call nor an ancestor of it and
-  carries most minor alleles) marks 343 of 800 samples with 15% of reads from a sister
-  haplogroup, 770 of 800 with 15% from a distant lineage, and none of 8,000 unmixed ones (docs/method.md, "Mixed sites
-  and a second haplotype"). It is computed after the call, from a copy of the sample.
+  carries most minor alleles) marks 348 of 800 samples with 15% of reads from a sister
+  haplogroup, 761 of 800 with 15% from a distant lineage, and none of 8,000 unmixed ones
+  (docs/method.md, "Mixed sites and a second haplotype"). It is computed after the call, from a
+  copy of the sample, and moves no call: over the 80,000-sample truth simulation, 0 rows differ
+  from e14ec78 on any of the 37 existing fields; over 1,528 real BAMs (AADR 100, AADR with
+  `--damage-filter` 100, 1000 Genomes NYGC 500, HGDP 828; 148 runs, all exit 0), 0 differ on any
+  existing JSON field but provenance. `second_haplotype` marks 1 of 500 1000 Genomes samples, 1
+  of 828 HGDP and none of the AADR's. The simulation's run time rose by about 2.6%.
 - `classify --json-output FILE` writes the rows as JSON too, from the same run (TASKS.md H7):
   `-o results.tsv --json-output results.json` gives, byte for byte, the files a TSV run and a JSON
   run give, classifying each sample once. The main output keeps its `--output-format` and may be

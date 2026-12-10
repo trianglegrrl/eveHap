@@ -1600,6 +1600,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Still open: the base/branch row-by-row proof on every existing field over the full simulation, the
   added run time, a real-data run (AADR, 1kg-nygc, HGDP BAMs on the VM), and the deep-cell table rerun on
   the final code (`python -m tests.truth.simulation.minor_summary`; the hotspot rule may move it).
+  _Proof (b-hetsum, 2026-12-10, VM):_ base e14ec78, branch 400a0ae; the merge of 1.2-work (b15cc7a)
+  changes no call. Truth simulation, 80,000 samples: 0 rows differ on any of the 37 existing fields;
+  the new fields are `damage_removed_mixed_sites`, `minor_conflict`, `minor_haplogroup`,
+  `minor_support`, `minor_verdict`, `mixed_site_list`. CLI seconds summed over batches: base 41,792,
+  branch 42,898 (about 2.6% more). Real BAMs, 1,528 samples (AADR 100, AADR `--damage-filter` 100,
+  1000 Genomes NYGC 500, HGDP 828), every JSON field but provenance: 0 differ on an existing field,
+  all 148 runs exit 0; seconds summed base 66,752, branch 66,091. `minor_verdict` on them
+  (second_haplotype / not_shown / too_few_sites): 1000 Genomes 1/33/466, AADR 0/42/58, AADR
+  damage-filtered 0/7/93, HGDP 1/84/743. Deep-cell table on the final code
+  (`~/evehap/b-hetsum/minor_summary.txt` on the VM): mix15 348 of 800 (all the sister), mix15df 30
+  (sister 29, other 1), distant 761 (contaminant 511, its own-side ancestor 247, other 3), distant
+  with the filter 93 (contaminant 28, own side 65); d_clean, d_dmg30, d_dmgtail, with and without
+  `-df`, at 10x and 20x: 0 of 800 each. docs/method.md and CHANGELOG carry these numbers.
 - [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
