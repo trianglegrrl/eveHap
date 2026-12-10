@@ -512,4 +512,19 @@ BAM_TRIGGERS = [
     Trigger("damage-not-bam", _damage_not_bam, 1, "reads.bam", None, "samtools quickcheck"),
 ]
 
-TRIGGERS = OPTION_TRIGGERS + TREE_TRIGGERS + VCF_TRIGGERS + BAM_TRIGGERS
+FASTA_TRIGGERS = [
+    Trigger("fasta-empty", _fasta_empty, 1, "sample.fasta", None, ">"),
+    Trigger("fasta-not-utf8", _fasta_not_utf8, 1, "sample.fasta", "line 3", "UTF-8"),
+    Trigger("fasta-not-mtdna", _fasta_not_mtdna, 1, "sample.fasta", "'s1'", "human mtDNA"),
+    Trigger("fasta-bad-gzip", _fasta_bad_gzip, 1, "sample.fasta.gz", None, "gzip -t"),
+    Trigger(
+        "fasta-sample-not-found",
+        _fasta_sample_not_found,
+        1,
+        "sample.fasta",
+        "'NOPE'",
+        "--sample-id",
+    ),
+]
+
+TRIGGERS = OPTION_TRIGGERS + TREE_TRIGGERS + VCF_TRIGGERS + BAM_TRIGGERS + FASTA_TRIGGERS
