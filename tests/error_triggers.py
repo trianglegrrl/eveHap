@@ -406,6 +406,10 @@ def _hsd_no_samples(tmp: Path) -> list[str]:
     return _classify(_write(tmp / "sample.hsd", "# only a comment\n"))
 
 
+def _hsd_unreadable_poly(tmp: Path) -> list[str]:
+    return _classify(_write(tmp / "sample.hsd", "s1\t1-16569\tH\t263G\t73XY\t20000A\n"))
+
+
 def _hsd_duplicate_id(tmp: Path) -> list[str]:
     text = "s1\t1-16569\tH\t263G\ns1\t1-16569\tH\t263G\n"
     return _classify(_write(tmp / "sample.hsd", text))
@@ -1043,8 +1047,7 @@ HSD_TRIGGERS = [
         "sample.hsd",
         "'s1'",
         "is outside 1-16569",
-        None,
-        "names the range and the limits, but no next step",
+        "give positions within 1-16569",
     ),
     Trigger(
         "hsd-lost-dash",
@@ -1062,8 +1065,7 @@ HSD_TRIGGERS = [
         "sample.hsd",
         "'s1'",
         "no tab-separated range column",
-        None,
-        "says what the line lacks, but no next step",
+        "separate the id and the range with a tab",
     ),
     Trigger(
         "hsd-no-samples",
@@ -1072,8 +1074,7 @@ HSD_TRIGGERS = [
         "sample.hsd",
         None,
         "each sample is a line",
-        None,
-        "says what a line holds, but not what to do",
+        "add a line for each sample",
     ),
     Trigger(
         "hsd-duplicate-id",
@@ -1082,8 +1083,16 @@ HSD_TRIGGERS = [
         "sample.hsd",
         "'s1'",
         "appears 2 times",
-        None,
-        "says ids must be unique, but no next step",
+        "give each sample its own id",
+    ),
+    Trigger(
+        "hsd-unreadable-poly",
+        _hsd_unreadable_poly,
+        0,
+        "sample.hsd",
+        "'s1'",
+        "skipped HSD polymorphisms that cannot be read or lie outside 1-16569: '73XY', '20000A'",
+        "write each as 16519C, 315.1C or 8281-8289d",
     ),
     Trigger(
         "hsd-bad-deletion",

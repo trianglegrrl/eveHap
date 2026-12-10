@@ -95,5 +95,5 @@ def _duplicate_error(count: int) -> Optional[str]:
         return None
     return (
         f"the id appears {count} times in the file; ids must be unique, so none of "
-        "these samples is classified"
+        "these samples is classified; give each sample its own id"
     )
