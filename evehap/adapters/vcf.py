@@ -364,14 +364,15 @@ class VCFAdapter(InputAdapter):
         out_of_range = 0
         gvcf = False
         end_declared = "END" in vcf.header.info
-        # Records read before the first block: what they observe is noted only once the
-        # file is known to be a gVCF, so a plain VCF pays nothing for it
-        before_block: List[pysam.VariantRecord] = []
+        # Which records (their order among the mtDNA records) were read before the first
+        # block: what they observe is noted only once the file is known to be a gVCF, by
+        # reading them again, so a plain VCF pays nothing for it and holds no record
+        before_block: List[int] = []
         samples = len(vcf.header.samples)
         rcrs = rcrs_sequence()
         mismatches = 0
         first_mismatch: Optional[Tuple[str, int, str, str]] = None
-        for record in self._mtdna_records(vcf, mt_contig):
+        for order, record in enumerate(self._mtdna_records(vcf, mt_contig)):
             if len(record.samples) != samples:
                 # htslib reads a record of 8 columns (no FORMAT, no sample) with no
                 # sample at all; reading one from it raised IndexError
@@ -392,7 +393,7 @@ class VCFAdapter(InputAdapter):
             end = block_end(record, gvcf, end_declared)
             if end is not None and not gvcf:
                 gvcf = True
-                self._note_earlier(before_block, caller, states)
+                self._note_earlier(vcf, mt_contig, before_block, caller, states)
                 before_block = []
             if not self.include_filtered and not record_passes(record):
                 # The caller rejected the site: neither allele is trusted
@@ -405,29 +406,46 @@ class VCFAdapter(InputAdapter):
                 if state.error is None:
                     self._read_state(record, caller, state, end, gvcf)
             if not gvcf:
-                before_block.append(record)
+                before_block.append(order)
         if first_mismatch is not None:
             raise _ref_refusal(os.fsdecode(vcf.filename), first_mismatch, mismatches)
         return FileReading(filtered, out_of_range, gvcf)
 
     def _note_earlier(
         self,
-        records: Sequence[pysam.VariantRecord],
+        vcf: pysam.VariantFile,
+        mt_contig: Optional[str],
+        orders: Sequence[int],
         caller: str,
         states: Sequence[_SampleState],
     ) -> None:
-        """Note what ``records``, read before the first block, observe for each sample."""
-        for record in records:
-            for state in states:
-                if state.error is not None:
-                    continue
-                try:
-                    sample = record.samples[state.index]
-                    call = interpret_sample(record, sample, caller)
-                    if call is not None:
-                        note_observed(state.observed, record, sample, call, None)
-                except Exception as e:  # per sample: the others go on (TASKS.md B3)
-                    state.error = describe_error(e)
+        """Note what the records read before the first block (``orders``: their order
+        among ``vcf``'s mtDNA records) observe for each sample, reading them again from
+        the file."""
+        if not orders:
+            return
+        wanted = set(orders)
+        with _open_vcf(os.fsdecode(vcf.filename)) as again:
+            for order, record in enumerate(self._mtdna_records(again, mt_contig)):
+                if order > orders[-1]:
+                    break
+                if order in wanted:
+                    self._note_record(record, caller, states)
+
+    def _note_record(
+        self, record: pysam.VariantRecord, caller: str, states: Sequence[_SampleState]
+    ) -> None:
+        """Note what ``record`` observes for each sample (``note_observed``)."""
+        for state in states:
+            if state.error is not None:
+                continue
+            try:
+                sample = record.samples[state.index]
+                call = interpret_sample(record, sample, caller)
+                if call is not None:
+                    note_observed(state.observed, record, sample, call, None)
+            except Exception as e:  # per sample: the others go on (TASKS.md B3)
+                state.error = describe_error(e)
 
     def _read_state(
         self,

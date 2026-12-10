@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pysam
 import pytest
 
 from evehap.adapters.vcf import VCFAdapter
@@ -408,3 +409,16 @@ def test_a_one_position_block_reads_the_same_before_or_after_a_longer_one(
     tmp_path: Path,
 ) -> None:
     assert _mixed_block_reported(tmp_path, True) == _mixed_block_reported(tmp_path, False)
+
+
+@pytest.mark.parametrize("indexed", [False, True], ids=["bgzipped", "indexed"])
+def test_a_record_before_the_first_block_of_a_bgzipped_gvcf_is_noted(
+    tmp_path: Path, indexed: bool
+) -> None:
+    """The records read before the first block are read again from the file."""
+    plain = _gvcf(tmp_path, [VARIANT, block(100, 8000)])
+    path = tmp_path / "s.g.vcf.gz"
+    pysam.tabix_compress(str(plain), str(path))
+    if indexed:
+        pysam.tabix_index(str(path), preset="vcf", keep_original=True)
+    assert _profile(path).reported_coverage() == pytest.approx(7902 / MTDNA_LENGTH)
