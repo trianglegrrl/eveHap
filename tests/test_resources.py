@@ -84,3 +84,10 @@ def test_a_missing_bundled_rcrs_says_to_reinstall(
             roots.rcrs_sequence()
     finally:
         roots.rcrs_sequence.cache_clear()
+
+
+def test_the_readers_share_one_contig_list() -> None:
+    """The BAM and VCF readers try the names of ``evehap.adapters.contigs``, not copies."""
+    from evehap.adapters import alignments, contigs, vcf
+
+    assert (alignments.MTDNA_CONTIGS, vcf.MTDNA_CONTIGS) == (contigs.MTDNA_CONTIGS,) * 2

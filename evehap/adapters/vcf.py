@@ -28,8 +28,7 @@ from typing import (
 import pysam
 
 from evehap.adapters.base import InputAdapter, SampleProfile
-from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
-from evehap.adapters.contigs import is_mtdna_name, mtdna_candidates, refuse_rsrs
+from evehap.adapters.contigs import MTDNA_CONTIGS, is_mtdna_name, mtdna_candidates, refuse_rsrs
 from evehap.adapters.deletions import right_align_deleted
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.adapters.samples import SelectedSample, describe_error, select_samples
@@ -72,10 +71,6 @@ from evehap.errors import InputError
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
-
-# Contig names recognised as mtDNA, in order of preference after the requested one: the
-# list every reader shares (TASKS.md B9)
-MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
 # How many contig names to quote in an error message
 CONTIGS_SHOWN_IN_ERRORS = 10
