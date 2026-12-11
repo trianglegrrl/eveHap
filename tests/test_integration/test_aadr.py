@@ -112,7 +112,7 @@ class TestAADRIntegration:
         print(f"Sample: {sample_bam.stem}")
         print(f"Haplogroup: {result.haplogroup}")
         print(f"Confidence: {result.confidence:.2%}")
-        print(f"Coverage: {result.coverage:.2%}")
+        print(f"Coverage: {result.coverage_fraction:.2%}")
 
     def test_classify_multiple_samples(
         self,

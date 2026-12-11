@@ -157,7 +157,8 @@ def first_sample_error(path: Path) -> str | None:
         sample = next(iter(get_adapter(fmt).extract_profiles(str(path))))
     except (InputError, ValueError, OSError) as e:
         return str(e)
-    return sample.error
+    error: str | None = sample.error
+    return error
 
 
 EXPECTED_FORMAT = {

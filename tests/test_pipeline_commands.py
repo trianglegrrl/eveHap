@@ -10,6 +10,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import click
 import pytest
 from click.testing import CliRunner
 
@@ -221,4 +222,5 @@ def test_each_pipeline_accepts_every_tree_type_classify_does(run: str) -> None:
     from evehap.cli import classify as classify_command
 
     option = next(p for p in classify_command.params if p.name == "tree_type")
+    assert isinstance(option.type, click.Choice)
     assert sorted(_accepted_tree_types(run)[0]) == sorted(option.type.choices)

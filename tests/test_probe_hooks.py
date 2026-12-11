@@ -5,10 +5,12 @@ thread is dropped."""
 
 from __future__ import annotations
 
+import builtins
 import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
+from types import TracebackType
 from typing import Any
 
 import pysam
@@ -78,10 +80,20 @@ def test_only_an_oserror_of_the_opening_thread_is_dropped(recorded: list[str]) -
 
 
 class _Unraisable:
-    """What sys.unraisablehook is given: an error and the object being freed."""
+    """What sys.unraisablehook is given (``sys.UnraisableHookArgs``): here a pysam error
+    closing the object being freed."""
 
-    def __init__(self, obj: object) -> None:
+    exc_type: type[BaseException]
+    exc_value: BaseException | None
+    exc_traceback: TracebackType | None
+    err_msg: str | None
+    object: builtins.object
+
+    def __init__(self, obj: builtins.object) -> None:
+        self.exc_type = OSError
         self.exc_value = OSError("Closing failed")
+        self.exc_traceback = None
+        self.err_msg = None
         self.object = obj
 
 

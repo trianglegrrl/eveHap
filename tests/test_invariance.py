@@ -39,6 +39,7 @@ from click.testing import CliRunner
 
 from evehap.adapters.hsd import HSDAdapter
 from evehap.cli import main
+from evehap.core.profile import AlleleProfile
 from evehap.run import _load_classifier, _reference_path
 from tests.truth.haplotype import Haplotype, all_haplotypes, haplotype
 from tests.truth.sample_files import (
@@ -135,7 +136,8 @@ def _run(paths: Sequence[Path], tree_type: str) -> list[dict]:
     args = ["classify", *map(str, paths), "--tree-type", tree_type, "-q"]
     result = CliRunner().invoke(main, [*args, "--output-format", "json"], catch_exceptions=False)
     assert result.exit_code == 0, result.stderr
-    return json.loads(result.stdout)
+    rows: list[dict] = json.loads(result.stdout)
+    return rows
 
 
 def _by_sample(rows: Sequence[dict], names: dict[str, str] | None = None) -> dict[str, dict]:
@@ -247,7 +249,10 @@ def test_threads_sharing_a_classifier_give_the_rows_of_one(tmp_path: Path, tree_
     fresh classifier gives the serial rows. A smoke test: a race may not show in one run.
     The deterministic guard is ``_ReadMidway`` in tests/test_core/test_scorer_order.py."""
     path = write_samples_hsd(tmp_path / "s.hsd", _samples(tree_type, THREADED_COUNT, "threads"))
-    profiles = [s.profile for s in HSDAdapter().extract_profiles(str(path))]
+    profiles: list[AlleleProfile] = []
+    for sample in HSDAdapter().extract_profiles(str(path)):
+        assert sample.profile is not None, sample.error
+        profiles.append(sample.profile)
     reference = _reference_path(None, tree_type)
     shared_classifier = _load_classifier(None, tree_type, reference, "kulczynski", True)
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:

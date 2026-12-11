@@ -166,4 +166,6 @@ def test_the_cli_and_the_loader_name_the_same_weights_for_a_bundled_tree(tree_ty
     from evehap.core.weights import bundled_weights_path
 
     config = TREE_TYPES[tree_type]
-    assert Path(bundled_weights_path(str(config["tree"]))) == Path(config["weights"]).resolve()
+    weights = bundled_weights_path(str(config["tree"]))
+    assert weights is not None
+    assert Path(weights) == Path(config["weights"]).resolve()

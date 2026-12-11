@@ -75,7 +75,8 @@ def _invoke(*args: str) -> str:
 
 def _coverage_in_json(path: Path) -> float | None:
     out = _invoke("classify", str(path), "--tree-type", "rcrs", "-q", "--output-format", "json")
-    return json.loads(out)[0]["coverage_fraction"]
+    coverage: float | None = json.loads(out)[0]["coverage_fraction"]
+    return coverage
 
 
 def test_json_coverage_is_null(tmp_path):

@@ -89,7 +89,9 @@ def test_a_joined_region_is_spelled_with_the_fewest_indels_the_reads_carry() -> 
     """Deleting the C at 8297 and inserting a C after 8296 gives the same sequence: the
     reads' B deletion alone spells it, as an aligner would score it."""
     events = [B_EVENT, ("-", 8297, "C"), ("+", 8296, "C")]
-    assert _spelled(REGION, LOW, _with([B_EVENT]), events) == _applied(REGION, LOW, [B_EVENT])[0]
+    applied = _applied(REGION, LOW, [B_EVENT])
+    assert applied is not None
+    assert _spelled(REGION, LOW, _with([B_EVENT]), events) == applied[0]
 
 
 def test_a_joined_region_is_not_spelled_with_more_mismatches_than_the_cap() -> None:

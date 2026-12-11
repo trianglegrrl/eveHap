@@ -2310,7 +2310,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   had it); ci.yml caches pip, release.yml does not. The determinism test is unchanged: its 6.7 minutes fit a shard.
   First run (4bf2a01): 12.5 minutes, from about 50; fast tier 2-6 minutes a version, 8 shards 5-12 minutes, 3,453
   passed. The 12-minute shard holds the determinism test (F1/F3 would shorten it).
-- [ ] **K9** Type-check tests/: 126 mypy errors in 65 files _(lead, found in K6, 2026-12-10)_  
+- [x] **K9** Type-check tests/: 126 mypy errors in 65 files _(lead, found in K6, 2026-12-10)_  
   K6 left `tests/` out of `[tool.mypy] files`: `mypy tests/` with the package's settings reports
   126 errors in 65 of 300 files. By code: no-any-return 30, arg-type 28, attr-defined 13,
   operator 10, union-attr 8, return-value 7, misc 6, call-arg 6, var-annotated 5, index 5,
@@ -2320,6 +2320,44 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   each). Fix them, add `tests` to `files`, and drop the `tests/` exception in
   `tests/test_workflows.py`.
   _Not in the 1.2.0 gate:_ a new task; the owner decides when it ships.
+  _Done (b-mypytests, 2026-12-11):_ measured again, 126 errors in 65 files, the same counts by
+  code; now 0 (`mypy`, 394 files). Fixed by type, none silenced: no-any-return (30) by typing
+  the value `json.loads` or YAML gives before returning it; arg-type, attr-defined,
+  union-attr, index, operator, type-var and call-overload (67) by narrowing optionals the
+  test expects set (`assert x is not None`, a `window_start()` in `tests/truth/bam_writer.py`
+  for a trimmed window's first position, `isinstance(option.type, click.Choice)`) or by
+  honest types (depths are `float | None`; `_run` returns a `Result`, not a `CliRunner`; a
+  workflow's keys are not all strings, YAML reads `on` as True; a `cast` to
+  `sys.UnraisableHookArgs` for the stand-in hook argument); var-annotated, misc,
+  return-value, assignment (21) by annotations; func-returns-value (2) by functions in place
+  of `append(...) or 0.0` lambdas; call-arg (6): pysam's stubs make `BGZFile`'s `index` required, so it is passed as None,
+  its default, and three in `test_library_fit.py` call keyword-only arguments positionally
+  on purpose. Those three are the only new `# type: ignore[call-arg]` (one also
+  `arg-type`); the `sorted` stand-in in `test_scoring_cache.py` loses its old one. One test
+  bug: `test_integration/test_aadr.py` printed `result.coverage`, which `HaplogroupResult`
+  does not have, so the test would raise after its assertions; it prints `coverage_fraction`.
+  No `evehap/` change and no `evehap/` bug. `[tool.mypy] files` gains `tests`, and
+  `tests/test_workflows.py` now requires every tracked Python file to be type-checked. Fast
+  tier 4,710 passed, 15 skipped (as before); the slow tests of the 58 changed `tests/test_*` files outside test_integration
+  355 passed, 2 skipped; ruff, black and mypy clean. The six older ignores
+  `mypy --warn-unused-ignores` found unneeded (five in tests/, one in
+  `evehap/download_http.py`, annotation only) are gone, and `warn_unused_ignores = true` in
+  `[tool.mypy]` fails lint on a stale one from now on; fast tier again 4,710 passed, 15
+  skipped.
+  _Review fix (b-mypytests, 2026-12-11):_ `check_untyped_defs = true` too, so the bodies of
+  unannotated tests are checked: `mypy --check-untyped-defs` found 16 errors in 12 files (14
+  in tests/, 2 in `scripts/generate_23andme_from_vcf.py`, a variable reused as Path and str,
+  no bug), by code union-attr 8, arg-type 5 (one in the script), index 1, assignment 1,
+  call-arg 1; now 0. Fixed as before, by narrowing and honest types; two
+  deliberate wrong calls keep a `# type: ignore` with the reason above it
+  (`test_kept_sites.py`'s `Rooting(parents=...)`, restored with its test annotated, and
+  `test_polys.py`'s `matches(object())`), and `test_root_inference.py` casts its
+  SimpleNamespace stand-in to Phylotree. New ignores in K9: five, all `call-arg` or
+  `arg-type` on calls wrong on purpose. `_raise` (`test_error_types.py`,
+  `test_tree_errors.py`) and the validation placeholder are annotated; `test_probe_hooks.py`
+  passes an object with all five `sys.UnraisableHookArgs` fields instead of a cast. Fast
+  tier 4,710 passed, 15 skipped; the slow tests of the 13 changed `tests/test_*` files
+  outside test_integration 18 passed; ruff, black and mypy (394 files) clean.
 
 ## L. Packaging and release
 

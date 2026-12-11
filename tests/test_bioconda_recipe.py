@@ -24,7 +24,8 @@ def _recipe() -> dict[str, Any]:
     text = re.sub(r"^\{%.*?%\}.*$", "", RECIPE.read_text(), flags=re.M)
     text = re.sub(r"\{\{\s*PYTHON\s*\}\}", "python", text)
     text = re.sub(r"\{\{[^}]*\}\}", "VALUE", text)
-    return yaml.safe_load(text)
+    recipe: dict[str, Any] = yaml.safe_load(text)
+    return recipe
 
 
 def _names(requirements: list[str]) -> dict[str, str]:

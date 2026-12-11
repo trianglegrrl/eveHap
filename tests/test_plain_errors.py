@@ -62,7 +62,7 @@ def _truncated_vcf_gz(tmp: Path) -> Path:
 
 def _headerless_bam(tmp: Path) -> Path:
     path = tmp / "noheader.bam"
-    with pysam.BGZFile(str(path), "wb") as handle:
+    with pysam.BGZFile(str(path), "wb", index=None) as handle:
         handle.write(b"")
     return path
 
@@ -76,7 +76,7 @@ BGZF_BLOCK_HEADER = bytes([31, 139, 8, 4, 0, 0, 0, 0, 0, 255, 6, 0, 66, 67, 2, 0
 def _bgzipped(name: str, data: bytes) -> Callable[[Path], Path]:
     def make(tmp: Path) -> Path:
         path = tmp / name
-        with pysam.BGZFile(str(path), "wb") as handle:
+        with pysam.BGZFile(str(path), "wb", index=None) as handle:
             handle.write(data)
         return path
 

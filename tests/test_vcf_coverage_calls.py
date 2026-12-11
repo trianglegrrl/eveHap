@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 import pytest
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 
 from evehap.adapters import vcf_coverage
 from evehap.cli import main
@@ -25,14 +25,15 @@ NODE = "J1c2"
 SUBSTITUTION = re.compile(r"^(\d+)([ACGT])$")
 
 
-def _run(*args: str) -> CliRunner:
+def _run(*args: str) -> Result:
     return CliRunner().invoke(main, ["classify", "-q", *args])
 
 
 def _row(*args: str) -> dict:
     result = _run("--output-format", "json", *args)
     assert result.exit_code == 0, result.output
-    return json.loads(result.stdout)[0]
+    row: dict = json.loads(result.stdout)[0]
+    return row
 
 
 def _lines(tree: str, left_out: int | None = None) -> list[Line]:

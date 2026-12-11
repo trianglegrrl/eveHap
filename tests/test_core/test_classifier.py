@@ -12,6 +12,12 @@ from evehap.core.roots import rcrs_sequence
 from evehap.output.result import HaplogroupResult
 
 
+def _node(tree: Phylotree, name: str) -> PhyloNode:
+    node = tree.get_haplogroup(name)
+    assert node is not None, name
+    return node
+
+
 class TestKulczynskiScorer:
     """Tests for Kulczynski similarity scoring."""
 
@@ -79,7 +85,7 @@ class TestKulczynskiScorer:
         )
 
         scorer = KulczynskiScorer(simple_tree)
-        h_node = simple_tree.get_haplogroup("H")
+        h_node = _node(simple_tree, "H")
         score = scorer.score(profile, h_node)
 
         # Should be high score (close to 1.0)
@@ -100,7 +106,7 @@ class TestKulczynskiScorer:
         )
 
         scorer = KulczynskiScorer(simple_tree)
-        h_node = simple_tree.get_haplogroup("H")
+        h_node = _node(simple_tree, "H")
         score = scorer.score(profile, h_node)
 
         # Should be low score
@@ -123,7 +129,7 @@ class TestKulczynskiScorer:
         )
 
         scorer = KulczynskiScorer(simple_tree)
-        h_node = simple_tree.get_haplogroup("H")
+        h_node = _node(simple_tree, "H")
         score = scorer.score(profile, h_node)
 
         # Should be medium score
@@ -168,16 +174,16 @@ class TestKulczynskiScorer:
         """TASKS.md A11: the root expects nothing, so nothing is missing."""
         profile = self._profile({73: "A", 263: "A", 750: "A"})
         scorer = KulczynskiScorer(simple_tree)
-        assert scorer.score(profile, simple_tree.get_haplogroup("root")) == 1.0
+        assert scorer.score(profile, _node(simple_tree, "root")) == 1.0
 
     def test_node_with_nothing_expected_is_penalised_by_unexplained_variants(
         self, simple_tree: Phylotree
     ) -> None:
         profile = self._profile({73: "G", 263: "A", 750: "A"})
         scorer = KulczynskiScorer(simple_tree)
-        root_score = scorer.score(profile, simple_tree.get_haplogroup("root"))
+        root_score = scorer.score(profile, _node(simple_tree, "root"))
         assert root_score < 1.0
-        assert root_score < scorer.score(profile, simple_tree.get_haplogroup("L"))
+        assert root_score < scorer.score(profile, _node(simple_tree, "L"))
 
 
 class TestClassifier:

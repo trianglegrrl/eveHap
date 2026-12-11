@@ -73,7 +73,9 @@ def _is_reference_call(profile: AlleleProfile) -> bool:
 def test_mutserve_major_alt_is_called(tmp_path, sample):
     profile = _profile(tmp_path, MUTSERVE_HEADER, "G", "GT:AF:DP", sample)
     assert profile.get_allele(POS) == "G"
-    assert profile.get_observation(POS).alleles["G"] == pytest.approx(float(sample.split(":")[1]))
+    observation = profile.get_observation(POS)
+    assert observation is not None
+    assert observation.alleles["G"] == pytest.approx(float(sample.split(":")[1]))
 
 
 def test_mutserve_minor_alt_is_a_reference_call(tmp_path):
@@ -95,7 +97,9 @@ def test_mutserve_two_alt_levels_follow_the_genotype_order(tmp_path, sample, maj
     """Neither allele is REF: AF holds both levels and GT names the major allele first."""
     profile = _profile(tmp_path, MUTSERVE_HEADER, "G,T", "GT:AF:DP", sample)
     assert profile.get_allele(POS) == major
-    assert profile.get_observation(POS).alleles[major] == pytest.approx(0.95)
+    observation = profile.get_observation(POS)
+    assert observation is not None
+    assert observation.alleles[major] == pytest.approx(0.95)
 
 
 def test_mutserve_record_split_by_bcftools_norm_is_unobserved(tmp_path):

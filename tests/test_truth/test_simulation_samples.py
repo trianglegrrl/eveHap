@@ -46,13 +46,19 @@ def test_the_node_sample_is_the_one_the_measurements_used():
     assert sample_nodes("rcrs")[:5] == ("A13", "A15a", "A15a*", "A2+(64)+@153*2", "A2a")
 
 
+def _tagged_position(tag: str) -> int:
+    found = re.search(r":(\d+)", tag)
+    assert found is not None, tag
+    return int(found.group(1))
+
+
 @pytest.mark.parametrize("cell", ["b1_other", "b1_hot", "b1_ct", "b2_mix", "b3_mix", "b3_hot"])
 def test_a_perturbed_sample_differs_from_its_node_as_tagged(cell):
     node = sample_nodes("rcrs")[0]
     hap, tags = sample_haplotype("rcrs", cell, node)
     truth = all_haplotypes("rcrs")[node]
     changed = set(hap.substitutions) ^ set(truth.substitutions)
-    tagged = {int(re.search(r":(\d+)", tag).group(1)) for tag in tags}
+    tagged = {_tagged_position(tag) for tag in tags}
     assert 1 <= len(tags) <= 3
     assert changed
     assert {p for p, _ in changed} <= tagged

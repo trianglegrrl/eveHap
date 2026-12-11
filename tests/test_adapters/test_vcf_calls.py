@@ -84,7 +84,8 @@ def _row_with(tmp_path: Path, sample: str, alt: str) -> dict:
     path = write_vcf(tmp_path / "h1.vcf", ("s",), records)
     args = ["classify", str(path), "--tree-type", "rcrs", "-q", "--output-format", "json"]
     result = CliRunner().invoke(main, args, catch_exceptions=False)
-    (row,) = json.loads(result.stdout)
+    rows: list[dict] = json.loads(result.stdout)
+    (row,) = rows
     return row
 
 

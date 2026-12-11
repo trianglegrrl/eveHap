@@ -89,7 +89,7 @@ def test_a_read_ending_just_past_an_insertion_says_nothing_there(tmp_path: Path)
     bases past 309, with the insertion written as mismatches."""
     columns = _columns(_hap(insertions=[(309, "C")]), False)
     windows = [_window(columns, 200, READ_LENGTH)] * 10
-    ends = [_as_mismatches(_window(columns, 309 + 3 - 99, 100))] * 3
+    ends: list[Sequence[Column]] = [_as_mismatches(_window(columns, 309 + 3 - 99, 100))] * 3
     assert all(not _is_gap(c) for w in ends for c in w)
     profile = BAMAdapter().extract_profile(_write(tmp_path / "e.bam", windows + ends))
     assert profile.inserted_bases(309) == "C"

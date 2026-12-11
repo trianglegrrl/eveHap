@@ -24,6 +24,7 @@ from evehap.adapters.bam import BAMAdapter, is_repeat_twin
 from evehap.cli import main
 from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import fit_library
+from evehap.core.profile import AlleleObservation
 from tests.truth.haplotype import rcrs_sequence
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -46,7 +47,8 @@ def _alleles(profile) -> dict:
 def _haplogroup(path: Path) -> str:
     result = CliRunner().invoke(main, ["classify", str(path), "-q", "--output-format", "json"])
     (row,) = json.loads(result.stdout)
-    return row["haplogroup"]
+    haplogroup: str = row["haplogroup"]
+    return haplogroup
 
 
 # --- the fixtures, made by CircularMapper ---
@@ -92,14 +94,19 @@ def test_the_elongated_fixture_reads_the_repeated_first_500_bases() -> None:
     assert set(range(1, ELONGATION + 1)) <= elongated.covered_positions
 
 
+def _depth(observation: AlleleObservation) -> float:
+    assert observation.depth is not None, observation.position
+    return observation.depth
+
+
 def test_the_elongated_and_realigned_fixtures_give_one_depth() -> None:
     """But for 441-500: RealignSAMFile restores the mapping quality of a read wholly in
     the first 500 bases only if it ends before 500, so the read at 441-500 stays at 0 in
     its output, and eveHap reads it in the elongated BAM only."""
     elongated = BAMAdapter().extract_profile(str(ELONGATED))
     realigned = BAMAdapter().extract_profile(str(REALIGNED))
-    depths = {p: o.depth for p, o in elongated.observations.items()}
-    extra = {p: depths[p] - o.depth for p, o in realigned.observations.items()}
+    depths = {p: _depth(o) for p, o in elongated.observations.items()}
+    extra = {p: depths[p] - _depth(o) for p, o in realigned.observations.items()}
     assert {p: n for p, n in extra.items() if n} == dict.fromkeys(range(441, 501), 1)
 
 
@@ -199,7 +206,7 @@ def _write(path: Path, length: int, reads: list[Read], md5: str = "") -> str:
 def _elongated(path: Path, md5: str = "") -> str:
     """As an aligner writes them: the reads in the repeated part at mapping quality 0,
     their twin in XA."""
-    reads = [(s, s, n, 60, {}) for s, n in CROSSING]
+    reads: list[Read] = [(s, s, n, 60, {}) for s, n in CROSSING]
     reads += [(s, s, n, 0, _twin(s, -LAST)) for s, n in PAST]
     reads += [(s, s, n, 0, _twin(s, LAST)) for s, n in FIRST]
     return _write(path, LAST + ELONGATION, reads, md5)
@@ -207,7 +214,7 @@ def _elongated(path: Path, md5: str = "") -> str:
 
 def _realigned(path: Path) -> str:
     """The same reads on rCRS: those across the origin past its end, the rest from 1."""
-    reads = [(s, s, n, 60, {}) for s, n in CROSSING]
+    reads: list[Read] = [(s, s, n, 60, {}) for s, n in CROSSING]
     reads += [(s - LAST, s, n, 60, {}) for s, n in PAST]
     reads += [(s, s, n, 60, {}) for s, n in FIRST]
     return _write(path, LAST, reads)

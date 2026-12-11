@@ -44,7 +44,8 @@ def _rows(tmp_path: Path) -> list:
     args = ["classify", *map(str, [*inputs, *BAMS]), "-q", "--output-format", "json"]
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 0, result.output
-    return json.loads(result.stdout)
+    rows: list = json.loads(result.stdout)
+    return rows
 
 
 def test_quality_is_read_from_the_score_on_every_row(tmp_path: Path) -> None:

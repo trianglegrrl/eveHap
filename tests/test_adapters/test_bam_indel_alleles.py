@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pysam
 import pytest
@@ -26,6 +27,7 @@ from tests.truth.bam_writer import (
     _write_read,
     alignment_columns,
     left_aligned_columns,
+    window_start,
 )
 from tests.truth.haplotype import Haplotype, all_haplotypes, rcrs_sequence
 
@@ -42,7 +44,7 @@ def _hap(
     return Haplotype("s", tuple(substitutions), tuple(deletions), tuple(insertions), ())
 
 
-def _node(name: str, **changes: object) -> Haplotype:
+def _node(name: str, **changes: Any) -> Haplotype:
     return replace(all_haplotypes("rcrs")[name], **changes)
 
 
@@ -53,7 +55,7 @@ def _columns(hap: Haplotype, left: bool) -> tuple[Column, ...]:
 
 def _write(path: Path, windows: Sequence[Sequence[Column]]) -> str:
     """One read per window of alignment columns, alternating strands."""
-    ordered = sorted((_trim(w) for w in windows), key=lambda w: w[0][0])
+    ordered = sorted((_trim(w) for w in windows), key=window_start)
     with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
         for k, window in enumerate(ordered):
             _write_read(out, k, window, bool(k % 2))

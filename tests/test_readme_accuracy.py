@@ -269,7 +269,7 @@ def _relations(tree: str) -> dict[str, int]:
     }
 
     def ancestors(name: str | None) -> list[str | None]:
-        found = []
+        found: list[str | None] = []
         while name in parent:
             name = parent[name]
             found.append(name)

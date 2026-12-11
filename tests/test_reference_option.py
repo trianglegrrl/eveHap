@@ -234,7 +234,7 @@ def _genome_cram(directory: Path, reference: Path, nuclear: str) -> Path:
         ],
     }
     cram = directory / "genome.cram"
-    options = [b"seqs_per_slice=100000", b"multi_seq_per_slice=1"]
+    options = ["seqs_per_slice=100000", "multi_seq_per_slice=1"]
     with pysam.AlignmentFile(
         str(cram), "wc", header=header, reference_filename=str(reference), format_options=options
     ) as out:
@@ -340,6 +340,7 @@ def test_without_a_reference_nothing_is_said(hsd: Path) -> None:
 @pytest.mark.parametrize("command", ["classify", "info"])
 def test_the_help_says_reference_is_deprecated(command: str) -> None:
     option = next(p for p in main.commands[command].params if p.name == "reference")
+    assert option.help is not None
     assert option.help.startswith("Deprecated, to be removed in 2.0")
 
 

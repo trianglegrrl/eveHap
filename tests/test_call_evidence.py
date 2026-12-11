@@ -34,7 +34,8 @@ def _json(path: Path, *args: str) -> dict:
         main, ["classify", str(path), "-q", "--output-format", "json", *args]
     )
     assert result.exit_code == 0, result.output
-    (row,) = json.loads(result.stdout)
+    rows: list[dict] = json.loads(result.stdout)
+    (row,) = rows
     return row
 
 

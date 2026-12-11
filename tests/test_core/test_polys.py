@@ -77,7 +77,8 @@ def test_unknown_notation_raises(text):
 
 def test_unscored_kinds_never_match():
     assert not parse_poly("16172Y").is_scored
-    assert parse_poly("16172Y").matches(object()) is None
+    # Not a profile, on purpose: an unscored kind must not read it
+    assert parse_poly("16172Y").matches(object()) is None  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])

@@ -37,7 +37,8 @@ def _notice_sha256(name: str) -> str:
 
 def _json_rows(*args: str) -> list:
     result = CliRunner().invoke(main, ["classify", *args, "-q", "--output-format", "json"])
-    return json.loads(result.stdout)
+    rows: list = json.loads(result.stdout)
+    return rows
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])

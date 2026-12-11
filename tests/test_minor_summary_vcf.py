@@ -44,7 +44,8 @@ def _row(tmp_path: Path, records: str) -> dict:
     path.write_text(HEADER + records)
     args = ["classify", str(path), "-q", "--output-format", "json"]
     result = CliRunner().invoke(main, args, catch_exceptions=False)
-    return json.loads(result.stdout)[0]
+    row: dict = json.loads(result.stdout)[0]
+    return row
 
 
 def test_indel_alleles_are_not_minor_bases(tmp_path: Path) -> None:

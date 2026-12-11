@@ -69,7 +69,9 @@ def _lineage_masked(tmp_path, tree_type, node="L1b1a", top="L1'2'3'4'5'6"):
     lineage = _lineage(node, parents)
     masked = set()
     for name in lineage[lineage.index(top) :]:
-        own, before = expected(tree.nodes[name]), expected(tree.nodes[parents[name]])
+        parent = parents[name]
+        assert parent is not None, name
+        own, before = expected(tree.nodes[name]), expected(tree.nodes[parent])
         masked |= {p for p, _ in own ^ before}
     sequence = all_haplotypes(tree_type)[node].sequence()
     text = "".join("N" if i + 1 in masked else b for i, b in enumerate(sequence))

@@ -20,7 +20,8 @@ LEFT_OUT = 15326
 def _row(path: Path) -> dict:
     result = CliRunner().invoke(main, ["classify", str(path), "-q", "--output-format", "json"])
     assert result.exit_code == 0, result.output
-    return json.loads(result.stdout)[0]
+    row: dict = json.loads(result.stdout)[0]
+    return row
 
 
 def test_an_expected_state_a_vcf_has_no_record_for_is_missing(tmp_path: Path) -> None:

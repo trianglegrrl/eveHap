@@ -28,7 +28,8 @@ RCRS_N = 1
 def _row(path: Path) -> dict:
     result = CliRunner().invoke(main, ["classify", str(path), "-q", "--output-format", "json"])
     assert result.exit_code == 0, result.output
-    (row,) = json.loads(result.stdout)
+    rows: list[dict] = json.loads(result.stdout)
+    (row,) = rows
     return row
 
 

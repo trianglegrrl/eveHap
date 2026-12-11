@@ -138,7 +138,9 @@ def _help_commands(command: str) -> list[str]:
     after one taken as its continuation (click rewraps the rendered help, so the
     command's own text is read)."""
     examples: list[str] = []
-    for line in (main.get_command(click.Context(main), command).help or "").splitlines():
+    documented = main.get_command(click.Context(main), command)
+    assert documented is not None, command
+    for line in (documented.help or "").splitlines():
         line = line.strip()
         if line.startswith("evehap "):
             examples.append(line)

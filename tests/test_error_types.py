@@ -9,6 +9,7 @@ error (one line, or its traceback under ``--debug``).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -66,7 +67,7 @@ def test_a_bad_file_in_info_is_still_said_plainly(tmp_path: Path) -> None:
 # Only InputError, which the readers raise on purpose, is a bad input now.
 
 
-def _raise(error: Exception):  # type: ignore[no-untyped-def]
+def _raise(error: Exception) -> Callable[..., None]:
     def raising(*args: object, **kwargs: object) -> None:
         raise error
 

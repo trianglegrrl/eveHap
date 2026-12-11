@@ -145,7 +145,8 @@ def test_a_duplication_near_a_fragment_end_is_not_misread(tmp_path: Path, name: 
     """The margin counts the record's own bases, so a false gap does not use it up."""
     anchor, size = DUPLICATIONS[name]
     stored, bases = right_align_insertion(anchor, REF[anchor - size : anchor], REF)
-    deleted, inserted = frozenset(), {stored: bases}
+    deleted: frozenset[int] = frozenset()
+    inserted = {stored: bases}
     genome = REF[:anchor] + REF[anchor - size : anchor] + REF[anchor:]
     found = {}
     for t in range(0, 61, 2):
