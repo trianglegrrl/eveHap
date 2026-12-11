@@ -5,6 +5,253 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-11
+
+### Added
+
+- `evehap.classify(path, tree_type=..., ...)`, one public entry point for Python (TASKS.md I1).
+  It returns the rows `evehap classify PATH -q` writes for one input file, `tree` and
+  `provenance` included; its keywords are the command's options with their defaults. The
+  command and the function share the steps that check the options, load the tree and read the
+  input, so their rows cannot differ: `tests/test_api.py` compares their TSV and JSON text on a
+  BAM, an HSD and an array export. It raises `FileNotFoundError` or `PermissionError` for a
+  path the command refuses, `ValueError` where the command exits 2 (the new
+  `evehap.errors.OptionError`, also for a keyword of the wrong type or range, such as
+  `min_depth=1.5` or `top_n="3"`) and the new `evehap.errors.ReferenceDataError` where it exits
+  3. It leaves `sys.stderr` alone, so calls from several threads at once are safe; the steps
+  it shares with the command are in `evehap/run.py`, which neither exits nor uses click, and
+  both take their choices and ranges from one table there. `docs/python-api.md` and the skill's
+  `python-api.md` lead with it. Calls do not change: on every fixture input (4 BAMs, the CRAM,
+  the HSD, 2 arrays, the golden FASTA) under rcrs, rsrs and rcrs17, TSV and JSON, with and
+  without `--damage-filter` on the BAMs and the CRAM, 870 rows, 0 differ (provenance too); the
+  85 error triggers give the same exit codes and messages.
+
+- `--tree-type rcrs17`: PhyloTree Build 17 rooted at rCRS, the tree whose names AADR and most of
+  the literature use (TASKS.md E6). It is Haplogrep 3's `phylotree-rcrs` (genepi/phylotree-rcrs-17
+  at release 17.3, MIT, 5,435 haplogroups), bundled with its weights like `rcrs` and `rsrs`, so it
+  works offline. The Nextflow and Snakemake pipelines accept it. On the 129 golden 1000 Genomes
+  records it agrees with Haplogrep 3.3.2 on the same tree for 116; the 13 others are listed with
+  their `DEVIATIONS.md` entries. `docs/method.md` now says which tree is current and that names
+  differ between trees. Calls on `rcrs` and `rsrs` do not change: the golden set gives the same
+  rows on both trees as before. A `--tree` file that is the Build 17 rCRS tree, given without
+  `--tree-type rcrs17`, is warned of on stderr, since it is then scored with another tree's
+  weights; the exit code does not change.
+- `tests/fixtures/README.md` records where each test fixture came from (TASKS.md E7): the two
+  BAMs are the mtDNA reads of ENA runs ERR1341819 (GoyetQ56-16) and ERR1341839 (Vestonice15),
+  study PRJEB13123 (Fu et al. 2016), with sample accessions, submitted files, terms and sha256.
+  A test checks every fixture is listed with its sha256. The BAMs are unchanged.
+- Haplogrep 3's tree files and alignment rules ship in the package (TASKS.md E5):
+  `evehap/data/phylotree/tree-rcrs.yaml` and `tree-rsrs.yaml` (whose `hotspots` lists are the 13
+  polys eveHap leaves out; a test checks the lists are the same), byte-identical to
+  genepi/phylotree-fu-rcrs at 75fde97 and genepi/phylotree-rsrs-17 at 1b6e677, and Haplogrep 3's
+  current `rules.csv` (genepi/phylotree-rcrs-17 at 4fc8e79, as at fu-rcrs 1.3), all
+  MIT, with source, commit and sha256 in `evehap/data/NOTICE` and `evehap version`. eveHap does
+  not read `rules.csv`: it still moves each indel to its 3'-most placement (A13). No call changes.
+- A heteroplasmy and contamination summary on every row (TASKS.md H3). JSON `mixed_site_list` lists
+  the sites `mixed_sites` counts, with their alleles and, for reads and VCF allele fractions, the
+  major and minor allele, their shares and the depth. Where three or more minor alleles are measured
+  (BAM/CRAM, VCF with `AD` or a known caller's `AF`), they are read as one haplotype and classified:
+  `minor_haplogroup`, `minor_support` and `minor_conflict` (the minor alleles it carries and does
+  not), and `minor_verdict` (`second_haplotype`, `not_shown`, `too_few_sites` or `not_measured`;
+  `not_measured` for FASTA, HSD, arrays and a VCF sample without `AD` or a known caller's `AF`,
+  with mixed sites or none).
+  With `--damage-filter`, `damage_removed_mixed_sites` counts the sites the filter stopped being
+  mixed. The five fields are new TSV columns after every existing one; the text format adds a
+  `Second haplotype:` line. In the truth simulation `second_haplotype` (a minor haplogroup that is
+  neither the call nor an ancestor of it and carries at least 3, and 75%, of the minor alleles)
+  marks 348 of 800 samples with 15% of reads from a sister haplogroup, 761 of 800 with 15% from a
+  distant lineage, and none of 8,000 unmixed ones (docs/method.md, "Mixed sites and a second
+  haplotype"). It is computed after the call, from a copy of the sample, and moves no call: over the
+  80,000-sample truth simulation, 0 rows differ from e14ec78 on any of the 37 existing fields; over
+  1,528 samples from 1,428 real BAMs (AADR 100, the same 100 again with `--damage-filter`, 1000
+  Genomes NYGC 500, HGDP 828; 148 runs, all exit 0), 0 differ on any existing JSON field but
+  provenance. `second_haplotype` marks 1 of 500 1000 Genomes samples, 1 of 828 HGDP and none of the
+  AADR's. The simulation's run time rose by about 2.6%.
+- `classify --json-output FILE` writes the rows as JSON too, from the same run (TASKS.md H7):
+  `-o results.tsv --json-output results.json` gives, byte for byte, the files a TSV run and a JSON
+  run give, classifying each sample once. The main output keeps its `--output-format` and may be
+  stdout; `--top-n` is accepted with it. A `--json-output` that is the `-o` file or an input is
+  refused (exit 2). Interrupted, both files get the rows finished. No call changes.
+- A withdrawn-data guard (TASKS.md M8). AADR v66.p1 withdrew the 161 present-day genomes of
+  Jacobs et al. 2019 that v62.0 and v66.0 held. `validation/aadr_withdrawn_v66p1.json` lists them
+  as SHA-256 hashes only; `tests/test_withdrawn_data.py` fails if any tracked file or path names
+  one (also inside a file name such as `ID.DG.bam` or `ID_mt.fa`), or points at a v62.0 or v66.0
+  file, and checks that the AADR validation read v66.p1. The AADR selection script
+  (`validation/results/aadr/aadr_select.py`) refuses an annotation older than v66.p1 and drops a
+  withdrawn individual. No call changes.
+- Project instructions for agents (TASKS.md M9): `AGENTS.md` (setup, the test tiers, lint, the
+  working rules, how a change in calls is proven, data rules, release steps), imported by
+  `CLAUDE.md`. `tests/test_agent_instructions.py` checks that every path and command it names
+  exists and that its list of files carrying the version is the list that does.
+- `DEVIATIONS.md`: every place where eveHap's call can differ from Haplogrep 3's by design (14
+  entries), each with what differs, why, and the tests that pin it. A test checks that every cited
+  test exists. The Haplogrep 3 rerun behind D5 (back mutations) is in
+  `validation/results/1kg-phase3/rsrs-same-letter/`.
+- Golden tests against Haplogrep 3: 129 public 1000 Genomes phase 3 sequences, bundled in
+  `tests/fixtures/golden/`, are classified on both trees and compared with Haplogrep 3.3.2's calls.
+  Exact agreement must stay at or above 110 (rcrs) and 70 (rsrs) of 129, and every disagreement
+  must be one listed, with its `DEVIATIONS.md` entry. The set is weighted towards disagreements.
+- VCF coverage from gVCF reference blocks and a callable-regions BED (TASKS.md H1). A gVCF's
+  reference blocks (ALT `<NON_REF>`, `<*>` or none, with INFO `END`, and a reference genotype)
+  and its records are the positions it observes; any other position is unobserved, not the
+  reference, and the coverage is measured (TSV, JSON, text and `evehap info`). A block whose
+  `GQ` or least depth (FORMAT `MIN_DP`, else `DP`; INFO `MIN_DP` for a one-sample bcftools
+  gVCF) is 0 observes nothing, and so does such a reference call on any record of a gVCF; a
+  filtered block is skipped unless `--include-filtered`. `classify --callable-bed FILE` does the
+  same for any VCF: only the BED's mtDNA positions are observed, and calls outside them are not
+  scored; a sample with no called record in the BED is `NA` with `NO_CALLED_RECORDS`. A plain
+  VCF without a BED is read as before. `DEVIATIONS.md` D15.
+
+### Results change
+
+- A gVCF's call can change: positions outside its blocks and records were read as the
+  reference, and its coverage was not measured (so never scaled the score or warned
+  `LOW_COVERAGE`). A plain VCF's calls do not change: the 1000 Genomes phase 3 VCF (2,534
+  people, both trees) and the truth simulation's VCF cells give the same rows as before.
+
+### Changed
+
+- One resolver for the bundled data (TASKS.md I1): `evehap/resources.py` names every bundled
+  file, where seven modules found the package directory for themselves, and
+  `evehap.core.roots.rcrs_sequence` is the one reader of the bundled rCRS, where the BAM and
+  FASTA readers had their own. From Python, `FASTAAdapter(reference_path)` now aligns samples to
+  the bundled rCRS, as the BAM and VCF readers already read every input against it;
+  `reference_path` must still exist and must hold the rCRS, plain or compressed, read as a
+  sample FASTA is, with no index written beside it (`InputError` naming the file and the fix
+  otherwise, also when it cannot be read), and the command line always passed the bundled rCRS. The
+  provenance names a `--reference` that is a link to the bundled rCRS `rcrs`, as it names the
+  bundled file. The
+  bundled paths are resolved, so `evehap version` names the package directory through any link.
+  When a run has two refused options, the one reported first can differ: the checks `evehap
+  classify` shares with `evehap.classify` (`--damage-filter` and the read options,
+  `--sample-id`, `--callable-bed`, `--tree-type` with `--tree`, `--root`) now all come before
+  its own (`--output` or `--json-output` naming an input, `--top-n` without JSON output).
+- Scoring is about three times faster (TASKS.md F2). An observation finds its major allele once,
+  not each time it is asked (36.5 million times for the 129 golden 1000 Genomes records), and the
+  scorer reads each node's insertions, weights and path length once per scorer, not once per
+  sample. On the golden records, with the tree loaded, classifying takes 0.062 s a sample on
+  `rcrs` (was 0.162), 0.044 on `rsrs` (0.155) and 0.042 on `rcrs17` (0.131); the whole CLI run
+  of the golden FASTA takes 24 s on `rcrs` (was 37), reading the sequences now most of it. No
+  call or score changes: against 1.2-work (c8eab22), the 9 fixture inputs and 11 simulated ones
+  under `rcrs`, `rsrs` and `rcrs17`, 537 rows in TSV and in JSON, 0 differ on any field but
+  provenance, and JSON's alternative scores are equal to the last bit.
+- Errors say what to do (TASKS.md M7, after popmix). Each names the file, the line, record or
+  sample where one applies, what was expected, and what to do: `leave --sample-id out`,
+  `samtools index reads.bam`, `bcftools view FILE > /dev/null`, `leave --tree out to use the
+  bundled tree`, `give a VCF of the calls instead, or a shorter sequence`. A BAM without an
+  index said "Failed to count coverage for MT: fetch called on bamfile without index"; a BAM
+  whose index cannot be read now says so, not that it has none. `info` now names the file and
+  sample of a sample it cannot read. An HSD line's skipped polymorphisms (HSD_SKIPPED_POLYS) are
+  named in a warning on stderr, the first five and how many more; the row is unchanged. Of 85
+  errors triggered from the command line (`tests/error_triggers/`), 61 messages changed; no
+  exit code and no call changed. `tests/test_error_sites.py` counts the 225 error sites in 133
+  functions and fails when a function's count changes, or when a function with a site has
+  neither a trigger that reaches it nor a stated reason (Python API only, a bug, a download,
+  bundled data, or no trigger yet).
+- With `--tree`, the provenance `options` field (TSV, JSON) records `tree_type=...`, the tree
+  type the file was read as and whose weights scored it (TASKS.md E6): the `tree` field holds only
+  the path. Only that field changes; no call does. Rows from a bundled tree are unchanged.
+- One copy of the data, in the package (TASKS.md E4). The repository's root `data/` (6.9 MB)
+  is gone: its trees, weights and `rCRS.fasta` were copies of `evehap/data/` (`tree.xml` and
+  `weights.txt` were the rcrs files under a second name), `rCRS_MT.fasta` and `rCRS_chrM.fasta`
+  were the rCRS under other contig names that nothing read, and `RSRS.fasta.fai` indexed a file
+  that was not there. The tests read `evehap/data/`, and the microarray test's rsID table moved to
+  `tests/fixtures/dbsnp/`. The wheel and sdist never held root `data/`; they are unchanged by
+  this. No call changes.
+- A short README, about 1,150 words where it was 13,560 (TASKS.md D7). It says what eveHap does,
+  how to install it, shows two real runs on the test fixtures and one table of how far to trust
+  the calls, and names yallHap and popmix as the suite's other tools. The reference moved to
+  `docs/`: `cli.md` (every command and option), `inputs.md`, `outputs.md` (every field and
+  warning code), `method.md` (scoring and back-off, reference sequences, trees, damage
+  filtering), `accuracy.md`, `thresholds.md` and `python-api.md`, each with a readability pass
+  that keeps every fact. One was wrong: parasail installs only on x86-64, and pip builds it from
+  source only on musl Linux, where 1.3.4 has no wheel; other machines run without it. A test
+  checks every link and anchor. The pipeline section was a copy of `pipelines/README.md`, and testing and
+  layout are in `AGENTS.md`. The package's Documentation link points at `docs/`. No call changes.
+- The Nextflow and Snakemake pipelines classify each sample once: with `--json` / `json: true`
+  the TSV run also writes the JSON result (`--json-output`), where a second run of evehap wrote it.
+  Snakemake's `classify_json` rule is gone; `classify` makes both files.
+- VCF: a genotype of two base alleles with no allele depths or allele fractions eveHap can read
+  (a bare `0/1`, `1/2`, or an AF from an unknown caller) is reported as a mixed site: counted in
+  `mixed_sites`, with the `HETEROPLASMY` warning, as an ambiguity code in FASTA or HSD is counted
+  (there with `AMBIGUOUS_BASE`). It was left unobserved and not reported. It is still not scored,
+  and the same positions are unobserved, so no call, score or quality changes. A genotype with a
+  missing allele (`./1`) or a non-base allele stays unobserved and unreported (TASKS.md M5).
+
+- Typed mutation states (TASKS.md I3). `evehap.core.polys` has `Substitution(position, base)`,
+  `Deletion(position, end)` and `Insertion(position, index, bases)`, frozen dataclasses for
+  the state a mutation reaches; each has `key` (`G`, `-`, `.1A`, what eveHap scores by) and
+  `poly` (`73G`, `8281-8289d`, `2232.1A`, as output spells it). `state_of(position, key)` reads
+  a key back. `Mutation.state` is a property: the state it writes, typed (for a back
+  mutation, the letter written; None for a notation that states none, such as `16172Y`);
+  `state_key` and `canonical` are written from it, unchanged. For
+  Python users: `evehap.core.polys.split_insertion_key` is gone (use `state_of`, an
+  `Insertion` for an insertion key); `evehap.adapters.hsd.parse_polymorphism` returns (the
+  reference base written or None, the typed state) in place of `(position, ref, alt, kind)`,
+  and `insertion_index` is gone; `deleted_positions` takes the parsed `Deletion` and the text.
+  A `Mutation` of kind `insertion` built by hand with no `insertion_index` now keys as `.1A`
+  (it was `.NoneA`), the slot `matches` and the path replay already read it in; every
+  parser sets the index. No call, score or output changes.
+
+- Python users (TASKS.md I4): `HaplogroupResult` and `PhyloNode` are frozen dataclasses.
+  Assigning a field now raises `dataclasses.FrozenInstanceError`; build a changed copy with
+  `dataclasses.replace`. A `PhyloNode`'s `children` and `defining_mutations` lists are still
+  filled in place as a tree loads. Code moved out of the four modules over 800 lines (`cli.py`, `adapters/bam_indels.py`,
+  `adapters/vcf.py`, `core/backoff.py`) into `cli_text.py`, `cli_version.py`,
+  `adapters/bam_indel_regions.py`, `adapters/vcf_records.py` and `core/branch_evidence.py`;
+  the old modules re-export what they exported. Patching a moved constant at its old path
+  (for example `bam_indels.MIN_INDEL_SHARE`) no longer reaches the code that reads it; patch
+  it in its new module. No call, score or output changes.
+
+### Removed
+
+- Dead and stubbed Python API (TASKS.md I2), none of it reached by the command line:
+  `evehap.adapters.FASTQAdapter` (it raised `NotImplementedError`) and its module
+  `evehap.adapters.fastq`; `evehap.output.QCReport` and its module `evehap.output.report`;
+  `Mutation.weight` (set from the weights file but never read: scoring reads the file itself);
+  `HaplogroupResult.damage_stats` (never set); `DamageFilter(min_damage_rate=)` (not used);
+  `Phylotree.hotspots` and `Phylotree.is_hotspot` (never filled; `hotspot_polys` is the list
+  used); `BAMAdapter(filter_read_ends=, read_end_length=)`, which dropped every base and indel
+  near a read end (`--damage-filter` drops only those damage could have changed). Code passing
+  any of these must drop it. No call changes.
+
+### Fixed
+
+- Python API only: a result's `extra_mutations` built a position the sample shows deleted as
+  a `Mutation` of kind `substitution` with no `end`; it is now kind `deletion` with `end` its
+  position (TASKS.md I3). The output was and is `523d`. Extras never include insertions:
+  `AlleleProfile.get_variants`, which they are built from, gives substitutions and deletions
+  only. No call, score or output changes.
+- `classify -o` naming one of the inputs replaced it with the results. It is refused now, exit 2,
+  as `--json-output` is: by its own name, a symlink, a hard link, or another spelling the file
+  system reads as the same file (another case where case folds, another Unicode normal form on
+  macOS). Two new output files the file system would make one are refused alike.
+- `classify -o -` wrote a file named `-`; it is refused now, exit 2, as is `--json-output -`, each
+  with how to reach standard output. `-o /dev/stdout` piped, or a file that can be
+  written but not read, was refused as "not readable"; it is written now.
+- Nodes whose scores differ by less than 1e-9, the tolerance the back-off treats as a tie, are
+  ordered by evaluated evidence, path length, then name, not by a last-digit float difference.
+  That order chose the best-scoring node, `backed_off_from` and the order of `best_haplogroups`,
+  and it orders JSON `alternative_haplogroups`; each node keeps its own score (TASKS.md G15). No
+  call moved: the truth simulation (80,000 calls) and the 1000 Genomes phase 3 FASTA (2,534
+  samples, both trees: 5,068 rows) were compared with the base on every field but provenance.
+  The simulation has 0 rows that differ; in the FASTA, 15 rows differ, all in the order of
+  `alternative_haplogroups` among near-tied nodes (and so, in 5 of them, which of nodes tied at
+  the fourth place is listed). No call, score, quality, `backed_off_from` or `best_haplogroups`
+  changed.
+- JSON `alternative_haplogroups` scores no longer differ in the last digit with the order the
+  input lists a sample's sites: an HSD line's polymorphisms in another order, or the same sample
+  as FASTA, VCF and HSD, gave scores such as 0.9698981850376273 and ...274. The sample's weight
+  is now summed in position order (TASKS.md M5). No call, score or quality changes; the
+  scores of alternatives are printed in full.
+- Python API: threads sharing a new `Classifier` could score a sample against an empty list of
+  the tree's informative states, so the root's reference evidence came out 0. The scorer now
+  stores the sorted states before the set that says they are built (TASKS.md M5). The command
+  line classifies one sample at a time and was not affected.
+- A sample's mean depth is summed exactly (`math.fsum`), so it no longer depends on the order the
+  input lists its sites in the last digit, which the depth printed two decimals rounded down could
+  show at a boundary (TASKS.md M5).
+
 ## [1.1.0] - 2026-12-09
 
 ### Results change
@@ -490,7 +737,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 - First tagged release. Its package reported its version as 0.1.0.
 
-[Unreleased]: https://github.com/trianglegrrl/eveHap/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/trianglegrrl/eveHap/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/trianglegrrl/eveHap/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/trianglegrrl/eveHap/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/trianglegrrl/eveHap/compare/v0.1.2...v1.0.0
 [0.1.2]: https://github.com/trianglegrrl/eveHap/compare/v0.1.1...v0.1.2

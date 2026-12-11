@@ -17,7 +17,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from evehap.cli import ROOT_CHOICES, TREE_TYPES
+from evehap.cli import ROOT_CHOICES
+from evehap.resources import TREE_TYPES
 from validation.run_validation import (
     file_sha256,
     load_tree,

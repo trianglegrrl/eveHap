@@ -14,7 +14,7 @@ molecule's 5' end and at its 3' end, in stored (reference) orientation, and whic
 the alignment each is.
 """
 
-from typing import NamedTuple, Tuple
+from typing import NamedTuple
 
 DOUBLE_STRANDED = "double-stranded"
 SINGLE_STRANDED = "single-stranded"
@@ -52,7 +52,7 @@ def check_library(library: str) -> str:
     return library
 
 
-def end_substitutions(library: str, is_reverse: bool) -> Tuple[EndSubstitution, EndSubstitution]:
+def end_substitutions(library: str, is_reverse: bool) -> tuple[EndSubstitution, EndSubstitution]:
     """(5'-end, 3'-end) damage substitutions of one read, in stored orientation.
 
     For a double-stranded library the pair does not depend on the strand: the left end's

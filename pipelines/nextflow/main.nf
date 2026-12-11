@@ -17,13 +17,13 @@ nextflow.enable.dsl=2
 // Parameters - only input is required
 params.input = null                          // Input files (glob pattern)
 params.outdir = 'results'                    // Output directory
-params.tree_type = 'rcrs'                    // 'rcrs' (default) or 'rsrs' (bundled), or 'mitoleaf' (with --tree)
+params.tree_type = 'rcrs'                    // 'rcrs' (default), 'rsrs' or 'rcrs17' (bundled), or 'mitoleaf' (with --tree)
 params.tree = null                           // Optional: path to a custom tree file
 params.reference = null                      // Deprecated (removed in 2.0): changes nothing; passed only when set
 params.method = 'auto'                       // Classification method
 params.damage_filter = false                 // Ancient DNA damage filtering; BAM and CRAM inputs only
 params.sample_id = null                      // One sample of a multi-sample VCF, HSD or FASTA
-params.json = false                          // Also write a JSON result per sample (a second run of evehap)
+params.json = false                          // Also write a JSON result per sample (from the same run)
 params.evehap_version = null                 // The evehap release the conda profile installs (nextflow.config)
 params.container = null                      // The evehap image, for -profile docker or singularity
 
@@ -64,16 +64,17 @@ if (!params.input) {
     """
 }
 
-if (!(params.tree_type in ['rcrs', 'rsrs', 'mitoleaf'])) {
+if (!(params.tree_type in ['rcrs', 'rsrs', 'rcrs17', 'mitoleaf'])) {
     error """
     ════════════════════════════════════════════════════════════════════
-    ERROR: --tree_type must be rcrs, rsrs or mitoleaf, not '${params.tree_type}'
+    ERROR: --tree_type must be rcrs, rsrs, rcrs17 or mitoleaf, not '${params.tree_type}'
 
     Options:
       --tree_type rcrs            Bundled rCRS tree (the default)
       --tree_type rsrs            Bundled RSRS tree
-      --tree /path/to/tree.xml    A custom PhyloTree XML file (with the rcrs weights
-                                  unless --tree_type rsrs)
+      --tree_type rcrs17          Bundled PhyloTree Build 17 rCRS tree
+      --tree /path/to/tree.xml    A custom PhyloTree XML file (scored with the weights
+                                  of --tree_type, rcrs by default)
       --tree_type mitoleaf        The mitoLeaf tree, given with --tree
 
     To download the mitoLeaf tree (6,409 nodes):
@@ -149,20 +150,8 @@ process EVEHAP_CLASSIFY {
     def tsv_out = shellQuote("${sample_id}.haplogroup.tsv")
     def json_out = shellQuote("${sample_id}.haplogroup.json")
 
-    // The JSON result is a second run of evehap, so it is asked for (--json)
-    def json_cmd = params.json ? """
-    evehap classify \\
-        ${tree_type_opt} \\
-        ${tree_opt} \\
-        ${ref_opt} \\
-        ${method_opt} \\
-        ${damage_opt} \\
-        ${sample_opt} \\
-        --output-format json \\
-        -o ${json_out} \\
-        -q \\
-        -- ${input_arg}
-    """ : ""
+    // The JSON result comes from the same run (--json-output), only when asked for (--json)
+    def json_opt = params.json ? "--json-output ${json_out}" : ""
 
     """
     evehap classify \\
@@ -174,9 +163,9 @@ process EVEHAP_CLASSIFY {
         ${sample_opt} \\
         --output-format tsv \\
         -o ${tsv_out} \\
+        ${json_opt} \\
         -q \\
         -- ${input_arg}
-    ${json_cmd}
     """
 }
 

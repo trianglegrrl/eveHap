@@ -103,7 +103,22 @@ RUNS = (
 )
 
 
-@pytest.mark.parametrize("body", RUNS, ids=[f"python-api.md#{i}" for i in range(1, len(RUNS) + 1)])
+#: What an example that classifies calls: each takes seconds, so it is marked slow by its
+#: content rather than by its number, which shifts when an example is added above it
+CLASSIFIES = re.compile(r"\.classify\(|\bmain\(")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(
+            body,
+            id=f"python-api.md#{i}",
+            marks=[pytest.mark.slow] if CLASSIFIES.search(body) else [],
+        )
+        for i, body in enumerate(RUNS, start=1)
+    ],
+)
 def test_python_example_runs(body: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("ERR1341839.chrM.bam", "ERR1341839.chrM.bam.bai"):
         shutil.copy(FIXTURES / name, tmp_path / name)

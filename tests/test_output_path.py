@@ -34,7 +34,7 @@ def test_a_bad_output_path_is_refused_before_any_work(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str
 ) -> None:
     output = tmp_path / "missing" / "out.tsv" if where == "missing-directory" else tmp_path
-    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    monkeypatch.setattr("evehap.run._load_classifier", _no_work)
     result = _classify(output)
     assert result.exit_code == USAGE_ERROR, result.output
     assert isinstance(result.exception, SystemExit)
@@ -72,7 +72,7 @@ def test_an_unwritable_output_path_is_refused_before_any_work(
         output = tmp_path / "ro.tsv"
         output.write_text("kept")
         output.chmod(READ_ONLY_FILE)
-    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    monkeypatch.setattr("evehap.run._load_classifier", _no_work)
     try:
         result = _classify(output)
     finally:
@@ -109,7 +109,7 @@ def test_a_dangling_symlink_is_checked_where_it_points(
         directory.chmod(READ_ONLY_DIRECTORY)
     output = tmp_path / "link.tsv"
     output.symlink_to(directory / "out.tsv")
-    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    monkeypatch.setattr("evehap.run._load_classifier", _no_work)
     try:
         result = _classify(output)
     finally:
@@ -134,7 +134,7 @@ def test_a_symlink_loop_is_a_usage_error(tmp_path: Path, monkeypatch: pytest.Mon
     3.13 raises OSError). Whatever is raised, the user gets one error line, exit 2."""
     (tmp_path / "a").symlink_to(tmp_path / "b")
     (tmp_path / "b").symlink_to(tmp_path / "a")
-    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    monkeypatch.setattr("evehap.run._load_classifier", _no_work)
     result = _classify(tmp_path / "a")
     assert result.exit_code == USAGE_ERROR, result.output
     assert isinstance(result.exception, SystemExit)
@@ -150,7 +150,7 @@ def test_a_symlink_loop_resolved_as_python_3_13_does_is_a_usage_error(
     (tmp_path / "a").symlink_to(tmp_path / "b")
     (tmp_path / "b").symlink_to(tmp_path / "a")
     monkeypatch.setattr(Path, "resolve", lambda self, strict=False: self.absolute())
-    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    monkeypatch.setattr("evehap.run._load_classifier", _no_work)
     result = _classify(tmp_path / "a")
     assert result.exit_code == USAGE_ERROR, result.output
     assert "loop of symbolic links" in result.output
@@ -254,7 +254,7 @@ def test_a_writable_file_in_a_read_only_directory_is_refused_before_any_work(
     output = directory / "out.tsv"
     output.write_text("kept")
     directory.chmod(READ_ONLY_DIRECTORY)
-    monkeypatch.setattr("evehap.cli._load_classifier", _no_work)
+    monkeypatch.setattr("evehap.run._load_classifier", _no_work)
     try:
         result = _classify(output)
     finally:

@@ -6,7 +6,7 @@ else. They share this one resolver: a known name, or else the only contig of rCR
 length.
 """
 
-from typing import Iterable, List, Mapping, Optional
+from collections.abc import Iterable, Mapping
 
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.errors import InputError
@@ -28,8 +28,8 @@ CONTIGS_SHOWN = 10
 
 
 def mtdna_candidates(
-    lengths: Mapping[str, Optional[int]], preferred: Optional[str] = None, by_length: bool = True
-) -> List[str]:
+    lengths: Mapping[str, int | None], preferred: str | None = None, by_length: bool = True
+) -> list[str]:
     """The header's contigs that may be the mtDNA, in the order to try them.
 
     ``preferred`` first, then the known names (MTDNA_CONTIGS) in the header, then any
@@ -100,7 +100,7 @@ def _is_rsrs(name: str) -> bool:
     return name.lower() == RSRS_NAME
 
 
-def no_mtdna_contig(path: str, contigs: List[str]) -> InputError:
+def no_mtdna_contig(path: str, contigs: list[str]) -> InputError:
     """The error for a header with no mtDNA contig, naming the file and its contigs."""
     shown = contigs[:CONTIGS_SHOWN]
     more = ", ..." if len(contigs) > CONTIGS_SHOWN else ""
@@ -108,5 +108,5 @@ def no_mtdna_contig(path: str, contigs: List[str]) -> InputError:
         f"{path}: no mtDNA contig: none of its contigs ({', '.join(shown)}{more}) is named "
         f"{', '.join(MTDNA_CONTIGS)}, and not exactly one is {MTDNA_LENGTH:,} bp long or "
         f"CircularMapper's elongated rCRS ({MTDNA_LENGTH + MIN_ELONGATION:,} to "
-        f"{2 * MTDNA_LENGTH - 1:,} bp)"
+        f"{2 * MTDNA_LENGTH - 1:,} bp); align the reads to rCRS (chrM of hg38, MT of GRCh37)"
     )

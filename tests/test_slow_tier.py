@@ -43,7 +43,7 @@ def _collected(*args: str) -> list[str]:
 
 
 def test_collection_marks_the_recorded_slow_tests() -> None:
-    """The determinism tests take minutes; the README threshold tests take milliseconds."""
+    """The determinism tests take minutes; the docs threshold tests take milliseconds."""
     slow = "tests/test_determinism.py"
     fast = "tests/test_readme_thresholds.py"
     assert _collected(slow, "-m", "slow")

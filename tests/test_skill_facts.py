@@ -262,7 +262,9 @@ def test_the_docs_do_not_limit_unknown_coverage_to_variant_only_vcf(doc: str) ->
 
 
 @pytest.mark.parametrize(
-    "doc", [CLASSIFY, SKILL_DIR / "commands" / "info.md", ROOT / "README.md"], ids=lambda p: p.name
+    "doc",
+    [CLASSIFY, SKILL_DIR / "commands" / "info.md", ROOT / "docs" / "outputs.md"],
+    ids=lambda p: p.name,
 )
 def test_the_docs_quote_the_unknown_coverage_label_as_printed(doc: Path) -> None:
     assert UNKNOWN_COVERAGE_TEXT in doc.read_text(encoding="utf-8")

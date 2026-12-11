@@ -5,7 +5,7 @@ library fit (``evehap.core.library_fit``) is reported beside them and decides on
 suggested ``classify`` options, never the model measured.
 """
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from evehap.core.damage import BaseCount, DamageStats
 from evehap.core.library import SINGLE_STRANDED
@@ -26,8 +26,8 @@ _SIGNAL_TEXT = {
 
 
 def suggested_options(
-    stats: Dict[str, DamageStats], fit: LibraryFit, library_type: str
-) -> Optional[List[str]]:
+    stats: dict[str, DamageStats], fit: LibraryFit, library_type: str
+) -> list[str] | None:
     """``classify`` options to suggest: the damage filter for the fitted library (the
     measured one if the fit cannot tell), or None if that library's verdict is not
     ancient."""
@@ -38,7 +38,7 @@ def suggested_options(
     return ["--damage-filter", *extra]
 
 
-def text_lines(stats: Dict[str, DamageStats], fit: LibraryFit, library_type: str) -> List[str]:
+def text_lines(stats: dict[str, DamageStats], fit: LibraryFit, library_type: str) -> list[str]:
     """The report after the "Analyzing" and "Library" lines."""
     chosen = stats[library_type]
     three = chosen.three_prime_label
@@ -57,7 +57,7 @@ def text_lines(stats: Dict[str, DamageStats], fit: LibraryFit, library_type: str
     return lines
 
 
-def _rate_lines(label: str, by_position: Tuple[BaseCount, ...], interior: BaseCount) -> List[str]:
+def _rate_lines(label: str, by_position: tuple[BaseCount, ...], interior: BaseCount) -> list[str]:
     """One line per position from the damaged end: rate, 95% interval, counts."""
     lines = [f"\n{label} (position: rate [95% interval] damaged/total):"]
     for i, count in enumerate(by_position, start=1):
@@ -69,7 +69,7 @@ def _rate_lines(label: str, by_position: Tuple[BaseCount, ...], interior: BaseCo
     return lines
 
 
-def _fit_lines(fit: LibraryFit, library_type: str) -> List[str]:
+def _fit_lines(fit: LibraryFit, library_type: str) -> list[str]:
     verdict = fit.verdict
     head = CANNOT_TELL if verdict == CANNOT_TELL else f"fits {verdict}"
     lines = [f"\nLibrary fit: {head} (substitutions only one library type makes):"]
@@ -92,8 +92,8 @@ def _fit_lines(fit: LibraryFit, library_type: str) -> List[str]:
 
 
 def json_report(
-    path: str, stats: Dict[str, DamageStats], fit: LibraryFit, library_type: str
-) -> Dict[str, Any]:
+    path: str, stats: dict[str, DamageStats], fit: LibraryFit, library_type: str
+) -> dict[str, Any]:
     """The report as a JSON-ready dict: both models, the fit, and the suggestion."""
     return {
         "file": path,
@@ -106,7 +106,7 @@ def json_report(
     }
 
 
-def _count_json(count: BaseCount) -> Dict[str, Any]:
+def _count_json(count: BaseCount) -> dict[str, Any]:
     low, high = count.interval()
     return {
         "changed": count.changed,
@@ -116,8 +116,8 @@ def _count_json(count: BaseCount) -> Dict[str, Any]:
     }
 
 
-def _model_json(stats: DamageStats) -> Dict[str, Any]:
-    def end(label: str, rows: Tuple[BaseCount, ...], interior: BaseCount, excess: float):
+def _model_json(stats: DamageStats) -> dict[str, Any]:
+    def end(label: str, rows: tuple[BaseCount, ...], interior: BaseCount, excess: float):
         return {
             "substitution": label,
             "by_position": [_count_json(c) for c in rows],
@@ -134,7 +134,7 @@ def _model_json(stats: DamageStats) -> Dict[str, Any]:
     }
 
 
-def _fit_json(fit: LibraryFit) -> Dict[str, Any]:
+def _fit_json(fit: LibraryFit) -> dict[str, Any]:
     signals = {}
     for library, signal in fit.signals:
         signals[library] = {

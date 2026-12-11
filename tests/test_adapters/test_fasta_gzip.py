@@ -23,6 +23,7 @@ import pytest
 from click.testing import CliRunner, Result
 
 from evehap.adapters import fasta_reading
+from evehap.adapters.fasta import NO_SAMPLES
 from evehap.adapters.fasta_placement import reverse_complement
 from evehap.adapters.fasta_reading import _records
 from evehap.cli import main
@@ -189,7 +190,9 @@ def test_a_compressed_file_that_is_not_fasta_is_refused_as_the_plain_one_is(
     result = _run(plain, compressed)
     assert result.exit_code == EXIT_INPUT_FAILED
     assert _rows_of(result, compressed, plain) == _rows_of(result, plain, plain)
-    assert _rows_of(result, plain, plain)[0]["error"] == f"No samples found in {plain}"
+    assert (
+        _rows_of(result, plain, plain)[0]["error"] == f"No samples found in {plain}: {NO_SAMPLES}"
+    )
 
 
 def _truncated(data: bytes) -> bytes:

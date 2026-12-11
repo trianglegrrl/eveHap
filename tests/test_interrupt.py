@@ -125,7 +125,7 @@ def test_an_interrupt_while_the_tree_loads_exits_130(
     def interrupted(*args: Any, **kwargs: Any) -> Any:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("evehap.cli._load_phylotree", interrupted)
+    monkeypatch.setattr("evehap.run._load_phylotree", interrupted)
     result = _run(_inputs(tmp_path), "--output-format", "json")
     assert result.exit_code == EXIT_INTERRUPTED
     assert json.loads(result.stdout) == []

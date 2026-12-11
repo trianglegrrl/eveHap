@@ -152,7 +152,7 @@ def test_a_line_without_a_haplogroup_column_keeps_its_first_polymorphism(tmp_pat
     path = tmp_path / "s.hsd"
     path.write_text("\t".join(["s", "1-16569", " ".join(tokens)]) + "\n")
     profile = hsd.HSDAdapter().extract_profile(str(path))
-    listed = {hsd.parse_polymorphism(t)[0] for t in tokens}
+    listed = {hsd.parse_polymorphism(t)[1].position for t in tokens}
     assert listed <= {p for p, o in profile.observations.items() if o.source == "HSD"}
 
 

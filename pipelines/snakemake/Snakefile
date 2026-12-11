@@ -26,19 +26,21 @@ TREE = config.get("tree")
 REFERENCE = config.get("reference")
 METHOD = config.get("method", "auto")
 DAMAGE_FILTER = config.get("damage_filter", False)
-# A JSON result per sample is a second run of evehap, so it is asked for
+# Also a JSON result per sample, written by the same run as the TSV
 JSON = config.get("json", False)
 
 # Validate parameters
-if TREE_TYPE not in ("rcrs", "rsrs", "mitoleaf"):
+if TREE_TYPE not in ("rcrs", "rsrs", "rcrs17", "mitoleaf"):
     print(f"""
 ════════════════════════════════════════════════════════════════════
-ERROR: 'tree_type' must be rcrs, rsrs or mitoleaf, not {TREE_TYPE!r}
+ERROR: 'tree_type' must be rcrs, rsrs, rcrs17 or mitoleaf, not {TREE_TYPE!r}
 
 Options:
   tree_type: rcrs            # Bundled rCRS tree (the default)
   tree_type: rsrs            # Bundled RSRS tree
-  tree: /path/to/tree.xml    # A custom PhyloTree XML file (rcrs weights unless tree_type: rsrs)
+  tree_type: rcrs17          # Bundled PhyloTree Build 17 rCRS tree
+  tree: /path/to/tree.xml    # A custom PhyloTree XML file (scored with the weights of
+                             # tree_type, rcrs by default)
   tree_type: mitoleaf        # The mitoLeaf tree, given with tree:
 
 To download the mitoLeaf tree (6,409 nodes):
@@ -141,39 +143,26 @@ rule all:
         f"{OUTDIR}/summary.txt"
 
 
-# Classify haplogroups; the input comes after "--", so a file named -x.bam is a path
+# Classify haplogroups; the input comes after "--", so a file named -x.bam is a path.
+# With json: true the same run also writes the JSON result (--json-output)
 rule classify:
     input:
         lambda wildcards: SAMPLES[wildcards.sample]
     output:
-        tsv = f"{OUTDIR}/{{sample}}.haplogroup.tsv"
+        tsv = f"{OUTDIR}/{{sample}}.haplogroup.tsv",
+        **({"json": f"{OUTDIR}/{{sample}}.haplogroup.json"} if JSON else {})
     params:
-        opts = get_evehap_opts()
+        opts = get_evehap_opts(),
+        json_opt = lambda wildcards, output: (
+            f"--json-output {shlex.quote(output.json)}" if JSON else ""
+        )
     log:
         f"{OUTDIR}/logs/{{sample}}.classify.log"
     conda:
         "envs/evehap.yaml"
     shell:
         """
-        evehap classify {params.opts} --output-format tsv -o {output.tsv:q} -- {input:q} 2> {log:q}
-        """
-
-
-# The JSON result, only for json: true
-rule classify_json:
-    input:
-        lambda wildcards: SAMPLES[wildcards.sample]
-    output:
-        json = f"{OUTDIR}/{{sample}}.haplogroup.json"
-    params:
-        opts = get_evehap_opts()
-    log:
-        f"{OUTDIR}/logs/{{sample}}.classify_json.log"
-    conda:
-        "envs/evehap.yaml"
-    shell:
-        """
-        evehap classify {params.opts} --output-format json -o {output.json:q} -- {input:q} 2> {log:q}
+        evehap classify {params.opts} --output-format tsv -o {output.tsv:q} {params.json_opt} -- {input:q} 2> {log:q}
         """
 
 

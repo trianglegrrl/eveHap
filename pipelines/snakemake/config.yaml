@@ -10,6 +10,7 @@ outdir: "results"             # Output directory
 # Phylotree:
 #   rcrs     - the bundled rCRS-rooted tree (the default; offline-ready)
 #   rsrs     - the bundled RSRS-rooted tree (offline-ready)
+#   rcrs17   - the bundled PhyloTree Build 17 rCRS-rooted tree (offline-ready)
 #   mitoleaf - the downloaded mitoLeaf tree, given as tree: below
 tree_type: "rcrs"
 
@@ -24,7 +25,7 @@ reference: null
 # Classification options
 method: "auto"                # Method: 'auto' or 'kulczynski' (the same; traversal removed in 1.0.0)
 damage_filter: false          # Ancient DNA damage filtering; BAM and CRAM inputs only
-json: false                   # Also write a JSON result per sample (a second run of evehap)
+json: false                   # Also write a JSON result per sample (from the same run)
 
 
 # ============================================================================

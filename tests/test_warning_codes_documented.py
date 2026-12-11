@@ -1,6 +1,7 @@
-"""Every warning code a row can carry is explained in the README.
+"""Every warning code a row can carry is explained in docs/outputs.md (the README until
+TASKS.md D7).
 
-The README's table of warning codes has a row for each code in QC_WARNINGS, so a new
+Its table of warning codes has a row for each code in QC_WARNINGS, so a new
 code cannot reach users without a line saying what it means.
 """
 
@@ -13,12 +14,12 @@ import pytest
 
 from evehap.output.result import QC_WARNINGS
 
-README = Path(__file__).parents[1] / "README.md"
+OUTPUTS = Path(__file__).parents[1] / "docs" / "outputs.md"
 
 
 def _documented_codes() -> set[str]:
-    """The codes in the first column of the README's warning-code table."""
-    return set(re.findall(r"^\| `([A-Z_]+)` \|", README.read_text(), flags=re.MULTILINE))
+    """The codes in the first column of docs/outputs.md's warning-code table."""
+    return set(re.findall(r"^\| `([A-Z_]+)` \|", OUTPUTS.read_text(), flags=re.MULTILINE))
 
 
 @pytest.mark.parametrize("code", sorted(QC_WARNINGS))
@@ -43,7 +44,7 @@ def test_every_warning_code_is_raised_somewhere(code: str) -> None:
 
 @pytest.mark.parametrize("code", sorted(QC_WARNINGS))
 def test_the_readme_gives_each_code_the_programs_meaning(code: str) -> None:
-    """The README's meaning is QC_WARNINGS's message, with field names in backticks."""
-    row = re.search(rf"^\| `{code}` \| (.*) \|$", README.read_text(), flags=re.MULTILINE)
+    """The documented meaning is QC_WARNINGS's message, with field names in backticks."""
+    row = re.search(rf"^\| `{code}` \| (.*) \|$", OUTPUTS.read_text(), flags=re.MULTILINE)
     assert row, code
     assert row.group(1).replace("`", "").removesuffix(".") == QC_WARNINGS[code]

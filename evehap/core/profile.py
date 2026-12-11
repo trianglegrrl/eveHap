@@ -5,9 +5,12 @@ from any input source (BAM, VCF, FASTA, etc.).
 """
 
 import copy
+import math
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from functools import cached_property
 from types import MappingProxyType
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
+from typing import Any
 
 from evehap.core.indels import insertion_anchors, right_align_insertion
 from evehap.core.roots import rcrs_sequence
@@ -16,7 +19,9 @@ from evehap.output.result import HETEROPLASMY
 # mtDNA genome length (rCRS)
 MTDNA_LENGTH = 16569
 
-# Heteroplasmy threshold (minor allele frequency to consider heteroplasmic)
+#: Minor allele share at or above which a site is heteroplasmic. Chosen with the first
+#: profile (9eb8e99), not tuned on data; the VCF allele fraction follows it
+#: (vcf_calls.MIN_MAJOR_ALLELE_FRACTION). See TASKS.md I5
 HETEROPLASMY_THRESHOLD = 0.10
 
 # Bases an insertion may hold
@@ -29,6 +34,8 @@ DAMAGE_MASKED_BASES = "damage_masked_bases"
 
 #: source_format of profiles read from BAM or CRAM reads (BAMAdapter.format_name)
 READS_FORMAT = "BAM"
+#: source_format of profiles read from a VCF (VCFAdapter.format_name)
+VCF_FORMAT = "VCF"
 
 
 @dataclass(frozen=True)
@@ -57,10 +64,10 @@ class AlleleObservation:
     position: int
     ref_allele: str
     alleles: Mapping[str, float]
-    depth: Optional[float] = None
-    quality: Optional[float] = None
+    depth: float | None = None
+    quality: float | None = None
     source: str = "unknown"
-    read_end_distance: Optional[int] = None
+    read_end_distance: int | None = None
 
     def __post_init__(self) -> None:
         """Validate the observation."""
@@ -72,11 +79,13 @@ class AlleleObservation:
             raise ValueError("Reference allele must be provided")
         object.__setattr__(self, "alleles", MappingProxyType(dict(self.alleles)))
 
-    @property
+    @cached_property
     def major_allele(self) -> str:
         """Return the most frequent allele.
 
-        In case of a tie, returns the alphabetically first allele.
+        In case of a tie, returns the alphabetically first allele. Found once: the alleles
+        cannot change, and scoring asks for it hundreds of times a sample (TASKS.md F2).
+        ``dataclasses.replace`` makes a new observation, which finds its own.
         """
         if not self.alleles:
             raise ValueError("No alleles present")
@@ -119,7 +128,7 @@ class AlleleObservation:
 
 #: One placement of a deletion beside ambiguity codes: the observation at each position
 #: it may cover, None for one with none
-DeletionReading = Dict[int, Optional[AlleleObservation]]
+DeletionReading = dict[int, AlleleObservation | None]
 
 
 class AlleleProfile:
@@ -154,37 +163,37 @@ class AlleleProfile:
         self.sample_id = sample_id
         self.source_format = source_format
         self.assumes_full_coverage = assumes_full_coverage
-        self.observations: Dict[int, AlleleObservation] = {}
-        self.covered_positions: Set[int] = set()
+        self.observations: dict[int, AlleleObservation] = {}
+        self.covered_positions: set[int] = set()
         # Positions the input has a record for but no usable call (no-call, ambiguous
-        # genotype, heteroplasmic site). Never read as reference, even when
-        # assumes_full_coverage is True.
-        self.unobserved_positions: Set[int] = set()
+        # genotype, heteroplasmic site), or that a gVCF or callable-regions BED does not
+        # observe. Never read as reference, even when assumes_full_coverage is True.
+        self.unobserved_positions: set[int] = set()
         # Heteroplasmic sites left out of scoring, kept so they can be reported
-        self.heteroplasmic_sites: Dict[int, AlleleObservation] = {}
+        self.heteroplasmic_sites: dict[int, AlleleObservation] = {}
         # The QC warning a mixed site raises: HETEROPLASMY for reads or a genotype that
         # show a mixture, AMBIGUOUS_BASE where the input wrote an ambiguity code (FASTA, HSD)
         self.mixed_site_warning = HETEROPLASMY
         # Inserted bases after an anchor position. Only meaningful if the input can
         # show insertions (observes_insertions); microarray input cannot.
-        self.insertions: Dict[int, str] = {}
+        self.insertions: dict[int, str] = {}
         self.observes_insertions = False
         # Anchors whose base is observed but whether bases are inserted after it is not
         # (no read spans the repeat an insertion there may be written in)
-        self.unknown_insertions: Set[int] = set()
+        self.unknown_insertions: set[int] = set()
         # Anchors an insertion holding N or an ambiguity code may be stored at
         # (add_unknown_insertion): no insertion is known there, whatever else is added
-        self.unknown_insertion_anchors: Set[int] = set()
+        self.unknown_insertion_anchors: set[int] = set()
         # For each deletion beside an ambiguity code that the sample's sequence lets
         # sit at several placements, its reading at each (5' to 3'); the profile holds
         # the 3'-most until the tree's states choose (evehap.core.deletion_placement)
-        self.deletion_placements: List[Tuple[DeletionReading, ...]] = []
+        self.deletion_placements: list[tuple[DeletionReading, ...]] = []
         # False when the input cannot say which positions were measured (a variant-only
         # VCF): coverage is then reported as unknown, see reported_coverage()
         self.coverage_is_measured = True
         # QC warning codes the adapter raises about its input (keys of QC_WARNINGS)
-        self.input_warnings: List[str] = []
-        self.metadata: Dict[str, Any] = {}
+        self.input_warnings: list[str] = []
+        self.metadata: dict[str, Any] = {}
 
     def copy_with(self, **changes: Any) -> "AlleleProfile":
         """A new profile carrying every attribute of this one, with ``changes`` applied.
@@ -274,7 +283,7 @@ class AlleleProfile:
             self.unknown_insertions.add(stored)
             self.unknown_insertion_anchors.add(stored)
 
-    def inserted_bases(self, anchor: int) -> Optional[str]:
+    def inserted_bases(self, anchor: int) -> str | None:
         """Bases inserted after ``anchor``: ``""`` if none, None if the input cannot tell.
 
         The input can tell if it shows insertions at all and the anchor is observed
@@ -291,7 +300,7 @@ class AlleleProfile:
             return ""
         return None
 
-    def has_insertion(self, anchor: int, index: int, bases: str) -> Optional[bool]:
+    def has_insertion(self, anchor: int, index: int, bases: str) -> bool | None:
         """Whether ``bases`` are inserted after ``anchor``, starting at insertion ``index``.
 
         ``2232.1A`` is (2232, 1, "A"); ``8289.2C`` asks for C as the second inserted base.
@@ -305,7 +314,7 @@ class AlleleProfile:
         start = index - 1
         return inserted[start : start + len(bases)] == bases.upper()
 
-    def get_allele(self, position: int) -> Optional[str]:
+    def get_allele(self, position: int) -> str | None:
         """Get major allele at position, None if not covered.
 
         Args:
@@ -319,7 +328,7 @@ class AlleleProfile:
             return None
         return obs.major_allele
 
-    def called_allele(self, position: int, reference: Optional[str]) -> Optional[str]:
+    def called_allele(self, position: int, reference: str | None) -> str | None:
         """The allele the sample is read as at ``position`` when it is scored.
 
         An observation is a call (the adapter called it by its own rule; a site it could
@@ -341,7 +350,7 @@ class AlleleProfile:
             return None
         return reference[position - 1].upper()
 
-    def get_observation(self, position: int) -> Optional[AlleleObservation]:
+    def get_observation(self, position: int) -> AlleleObservation | None:
         """Get full observation at position.
 
         Args:
@@ -352,7 +361,7 @@ class AlleleProfile:
         """
         return self.observations.get(position)
 
-    def is_derived(self, position: int, derived_allele: str) -> Optional[bool]:
+    def is_derived(self, position: int, derived_allele: str) -> bool | None:
         """Check if position has derived allele.
 
         Args:
@@ -371,24 +380,33 @@ class AlleleProfile:
     def coverage_fraction(self) -> float:
         """Fraction of mtDNA genome covered (0.0-1.0).
 
-        If assumes_full_coverage is True (variant-only VCF), every position without
-        a record is assumed covered, so this is 1.0 less the positions marked
-        unobserved. That is an assumption, not a measurement (TASKS.md G3, H1).
+        If assumes_full_coverage is True (a VCF), every position without a record is
+        assumed covered, so this is 1.0 less the positions marked unobserved. For a
+        plain VCF that is an assumption, not a measurement (TASKS.md G3); a gVCF or a
+        callable-regions BED marks every position it does not observe (H1).
 
         Returns:
             Fraction of the 16569 bp mtDNA genome that has coverage
         """
+        return self.covered_count() / MTDNA_LENGTH
+
+    def covered_count(self) -> int:
+        """How many positions coverage_fraction() counts as covered: the positions with
+        an observation, or, with assumes_full_coverage, every position not marked
+        unobserved (all of them assumed for a plain VCF; those a gVCF's blocks or a
+        callable-regions BED observe, TASKS.md H1)."""
         if self.assumes_full_coverage:
             unobserved = self.unobserved_positions - self.covered_positions
-            return (MTDNA_LENGTH - len(unobserved)) / MTDNA_LENGTH
-        return len(self.covered_positions) / MTDNA_LENGTH
+            return MTDNA_LENGTH - len(unobserved)
+        return len(self.covered_positions)
 
-    def reported_coverage(self) -> Optional[float]:
+    def reported_coverage(self) -> float | None:
         """Coverage to show the user: coverage_fraction(), or None if it is not measured.
 
-        A variant-only VCF never says which positions were sequenced, so its coverage
-        is unknown. Method selection and confidence still use coverage_fraction(),
-        where unlisted positions are assumed reference (TASKS.md H1).
+        A plain variant-only VCF never says which positions were sequenced, so its
+        coverage is unknown. Method selection and confidence still use
+        coverage_fraction(), where unlisted positions are assumed reference. A gVCF or
+        a callable-regions BED measures it (TASKS.md H1).
         """
         if not self.coverage_is_measured:
             return None
@@ -398,7 +416,7 @@ class AlleleProfile:
         """True if any position is observed or assumed to be reference."""
         return self.assumes_full_coverage or bool(self.covered_positions)
 
-    def mean_depth(self) -> Optional[float]:
+    def mean_depth(self) -> float | None:
         """Mean read depth across covered positions.
 
         Only considers observations that have depth information.
@@ -409,9 +427,10 @@ class AlleleProfile:
         depths = [obs.depth for obs in self.observations.values() if obs.depth is not None]
         if not depths:
             return None
-        return sum(depths) / len(depths)
+        # fsum: exact, so the mean does not depend on the order the sites were added (M5)
+        return math.fsum(depths) / len(depths)
 
-    def get_variants(self) -> List[Tuple[int, str, str]]:
+    def get_variants(self) -> list[tuple[int, str, str]]:
         """Return list of (position, ref, alt) variants vs reference.
 
         Returns:

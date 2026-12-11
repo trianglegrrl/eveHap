@@ -10,8 +10,8 @@ out restores it, in whatever order they end.
 """
 
 import threading
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator
 
 import pysam
 

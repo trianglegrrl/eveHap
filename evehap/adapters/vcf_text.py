@@ -1,6 +1,6 @@
 """What is wrong with a VCF, said in plain words where htslib would log it (TASKS.md B12).
 
-htslib is silenced while a VCF is open (``vcf._open_vcf``). pysam (0.24) has no way to
+htslib is silenced while a VCF is open (``vcf_records._open_vcf``). pysam (0.24) has no way to
 capture htslib's log: its only logging functions are ``pysam.set_verbosity`` and
 ``pysam.get_verbosity`` (``pysam/libchtslib.pyi``), and htslib's ``hts_log``
 (``htslib/hts_log.h``) writes to the process's stderr, which only a process-wide file
@@ -12,7 +12,8 @@ meets one (``undeclared_formats``).
 
 import gzip
 import re
-from typing import Any, Iterator, List, Optional, Tuple
+from collections.abc import Iterator
+from typing import Any
 
 # The first bytes of a gzip (and so a bgzip) file
 GZIP_MAGIC = b"\x1f\x8b"
@@ -53,7 +54,7 @@ def text_lines(file_path: str) -> Iterator[str]:
         yield from handle
 
 
-def record_fault(file_path: str, contig: Optional[str] = None) -> Optional[str]:
+def record_fault(file_path: str, contig: str | None = None) -> str | None:
     """The first record of a text VCF that htslib cannot read, in plain words: its line,
     position and fault. None if none is found (a BCF, or a fault not looked for).
 
@@ -62,7 +63,7 @@ def record_fault(file_path: str, contig: Optional[str] = None) -> Optional[str]:
         contig: Only this contig's records are looked at (the header always is): with an
             index htslib reads no other, so a fault elsewhere was never met; None for all
     """
-    samples: Optional[List[str]] = None
+    samples: list[str] | None = None
     try:
         for number, line in enumerate(text_lines(file_path), start=1):
             if line.startswith("##"):
@@ -83,7 +84,7 @@ def record_fault(file_path: str, contig: Optional[str] = None) -> Optional[str]:
     return None
 
 
-def _fault(columns: List[str], samples: List[str]) -> Optional[str]:
+def _fault(columns: list[str], samples: list[str]) -> str | None:
     """What is wrong with one record's ``columns`` in a VCF of the sample columns
     ``samples``, as the rest of a sentence that begins with its line number; None if
     nothing this module looks for."""
@@ -101,7 +102,7 @@ def _fault(columns: List[str], samples: List[str]) -> Optional[str]:
     return _genotype_fault(columns, samples, where)
 
 
-def _genotype_fault(columns: List[str], samples: List[str], where: str) -> Optional[str]:
+def _genotype_fault(columns: list[str], samples: list[str], where: str) -> str | None:
     """The first sample of a record whose GT htslib cannot read (``-1`` or
     ``x`` gave no line), as ``_fault`` says it; None if every GT reads or there is none."""
     keys = columns[VCF_FIXED_COLUMNS - 1].split(":")
@@ -124,7 +125,7 @@ def _htslib_reads_gt(value: str) -> bool:
     return all(int(number or "0") % GT_ALLELE_WRAP <= GT_ALLELE_MAX for number in numbers)
 
 
-def undeclared_formats(header: Any) -> Tuple[str, ...]:
+def undeclared_formats(header: Any) -> tuple[str, ...]:
     """The FORMAT fields htslib met in the records read so far that the header does not
     declare: htslib reads each as text (Type=String) and adds a placeholder line."""
     return tuple(

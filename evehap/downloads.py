@@ -16,32 +16,38 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, BinaryIO, Dict, List, NamedTuple, Optional, Union
+from typing import Any, BinaryIO, NamedTuple
 
 import click
 
 from evehap.download_checks import DownloadFailed, check_body
 from evehap.download_http import Deadline, opener
+from evehap.download_pins import (  # noqa: F401 - re-exported, as before the move
+    BYTES_PER_MB,
+    DOWNLOAD_RESOURCES,
+    MAX_CSV_BYTES,
+    MAX_MOTIFS_JSON_BYTES,
+    MAX_TREE_JSON_BYTES,
+    MITOLEAF_AT_COMMIT,
+    MITOLEAF_COMMIT,
+    MITOLEAF_LIVE,
+    MITOLEAF_TREE_SHA256,
+    READ_CHUNK_BYTES,
+    file_sha256,
+    pinned_mismatch,
+)
 from evehap.exit_codes import EXIT_INTERRUPTED
 from evehap.inputs import BUNDLED_REFERENCE, BUNDLED_RSRS
 from evehap.output.result import as_typed_line
-
-# Where get_resource_path looks by default: the package's data directory, as evehap.cli's
-DATA_DIR = Path(__file__).parent / "data"
+from evehap.resources import DATA_DIR  # where get_resource_path looks by default
 
 #: What a download raises: no network, an HTTP error or a file not written (OSError,
 #: URLError included), a broken response (HTTPException) or a bad URL or size header
 #: (ValueError) (TASKS.md B10)
 DOWNLOAD_ERRORS = (OSError, http.client.HTTPException, ValueError)
 
-BYTES_PER_MB = 1024 * 1024
-
 #: Seconds to wait for the server before a download fails
 DOWNLOAD_TIMEOUT = 60
-
-#: Bytes read from the server at a time: the body goes to disk a piece at a time, so a
-#: download never holds more than this in memory before the format check
-READ_CHUNK_BYTES = 64 * 1024
 
 #: Seconds one download may take in all. DOWNLOAD_TIMEOUT bounds each read only, so a
 #: server sending a little at a time was never stopped; the mitoLeaf tree,
@@ -60,33 +66,8 @@ IDENTITY = "identity"
 #: A uuid4's hex, as in the name of a download's temporary file
 UUID_HEX_PATTERN = "[0-9a-f]{32}"
 
-#: Largest body each resource may be ("max_bytes" below), far above the file served
-#: (tree 16 MB, motifs 1.6 MB, CSV 0.8 MB) and checked while it streams in: one limit of
-#: 1 GiB for all let a 500 MB file through, and its format check, which reads the whole
-#: body, took 1.76 GB of memory. A Content-Length above it
-#: is refused before reading: http.client raised OverflowError for one too large for an
-#: index. The tree's is twice the real file (at 64 MiB a dense tree
-#: took 1.2 GB to check); its node count is capped too (``MAX_TREE_NODES``)
-MAX_TREE_JSON_BYTES = 32 * BYTES_PER_MB
-MAX_MOTIFS_JSON_BYTES = 16 * BYTES_PER_MB
-MAX_CSV_BYTES = 16 * BYTES_PER_MB
-
-#: The mitoLeaf commit every mitoLeaf file is downloaded from (2026-08-19), and the tree's
-#: sha256 there
-MITOLEAF_COMMIT = "25b60760d4a58e6f13172d4cf1b01c9750104d01"
-MITOLEAF_TREE_SHA256 = "bc881cedd59d16cd0fadfe2ab31f33d4b140c6a69f6a075fefb0e442376b0452"
-
-#: The mitoLeaf files at MITOLEAF_COMMIT (``forensicgenomics.github.io/mitoLeaf`` serves
-#: the ``docs/`` directory of the latest commit)
-MITOLEAF_AT_COMMIT = (
-    f"https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/{MITOLEAF_COMMIT}/docs/data"
-)
-
 #: Where a pinned file that cannot be downloaded is reported
 ISSUES_URL = "https://github.com/trianglegrrl/eveHap/issues"
-
-#: Where mitoLeaf serves its files today, as the latest commit has them
-MITOLEAF_LIVE = "https://forensicgenomics.github.io/mitoLeaf/data"
 
 #: The categories --category names: the mitoLeaf files are "phylotree"; "reference" names
 #: the reference sequences, which are bundled (BUNDLED_REFERENCES) and never downloaded
@@ -98,49 +79,8 @@ REFERENCE_CATEGORY = "reference"
 REFERENCE_NAMES = ("rcrs", "rsrs")
 BUNDLED_REFERENCES = (BUNDLED_REFERENCE, BUNDLED_RSRS)
 
-# Download resources configuration. Each comes from an immutable URL ("url") and is
-# checked against the sha256 and size of the file there ("sha256", "size"), read from a
-# download of each (2026-12-09). "upstream" is where its source serves it today, which
-# --check-updates compares with the pin. Note: 'filename' is relative to the download
-# directory
-DOWNLOAD_RESOURCES: Dict[str, Dict[str, Any]] = {
-    # mitoLeaf phylotree data, at one commit. The tree there is the file eveHap's mitoLeaf
-    # parser was written and measured against (TASKS.md A9; 6,409 nodes;
-    # tests/fixtures/mitoleaf/README.md)
-    "mitoleaf-tree": {
-        "url": f"{MITOLEAF_AT_COMMIT}/tree.json",
-        "upstream": f"{MITOLEAF_LIVE}/tree.json",
-        "sha256": MITOLEAF_TREE_SHA256,
-        "size": 16030855,
-        "filename": "mitoleaf_tree.json",
-        "category": "phylotree",
-        "description": "Complete phylotree (JSON format, ~15MB)",
-        "max_bytes": MAX_TREE_JSON_BYTES,
-    },
-    "mitoleaf-motifs": {
-        "url": f"{MITOLEAF_AT_COMMIT}/hgmotifs.json",
-        "upstream": f"{MITOLEAF_LIVE}/hgmotifs.json",
-        "sha256": "9796a4832f5185b08da7a33438956c63136437f95b97e0362a20aeca028ffa6a",
-        "size": 1605285,
-        "filename": "mitoleaf_motifs.json",
-        "category": "phylotree",
-        "description": "Haplogroup defining mutations",
-        "max_bytes": MAX_MOTIFS_JSON_BYTES,
-    },
-    "mitoleaf-representatives": {
-        "url": f"{MITOLEAF_AT_COMMIT}/mito_representatives.csv",
-        "upstream": f"{MITOLEAF_LIVE}/mito_representatives.csv",
-        "sha256": "fecf024d2e41a57266d8c734dcbe0b5b1cc80032615cb333ae44073eff66307f",
-        "size": 830331,
-        "filename": "mitoleaf_representatives.csv",
-        "category": "phylotree",
-        "description": "Representative sequences per haplogroup",
-        "max_bytes": MAX_CSV_BYTES,
-    },
-}
 
-
-def get_resource_path(resource_name: str, download_dir: Optional[Path] = None) -> Path:
+def get_resource_path(resource_name: str, download_dir: Path | None = None) -> Path:
     """Get the path for a downloadable resource.
 
     Args:
@@ -165,7 +105,7 @@ def _open_url(request: Any, deadline: Deadline, timeout: float = DOWNLOAD_TIMEOU
     return opener(deadline, request.full_url).open(request, timeout=timeout)
 
 
-def _content_length(value: Any) -> Optional[int]:
+def _content_length(value: Any) -> int | None:
     """A Content-Length header as a whole number; None if there is none or it is not
     ASCII digits (``"\u00b2".isdigit()`` is True, but ``int`` refuses it)."""
     text = "" if value is None else str(value).strip()
@@ -176,7 +116,7 @@ class BodySize(NamedTuple):
     """What a body may be: the length the server announced (None: none), and the most
     bytes the resource saved as ``filename`` can be (its "max_bytes")."""
 
-    declared: Optional[int]
+    declared: int | None
     most: int
     filename: str
 
@@ -189,10 +129,10 @@ class Pin(NamedTuple):
     """The file a resource is pinned to: its sha256 and size (None: not recorded)."""
 
     sha256: str
-    size: Optional[int]
+    size: int | None
 
 
-def _pin_of(info: Dict[str, Any]) -> Optional[Pin]:
+def _pin_of(info: dict[str, Any]) -> Pin | None:
     """The pin of resource ``info``; None if it records no sha256."""
     return None if info.get("sha256") is None else Pin(info["sha256"], info.get("size"))
 
@@ -241,7 +181,7 @@ def _stream_body(response: Any, handle: BinaryIO, size: BodySize, deadline: Dead
 
 
 def _save_body(
-    dest: Path, response: Any, size: BodySize, deadline: Deadline, pin: Optional[Pin] = None
+    dest: Path, response: Any, size: BodySize, deadline: Deadline, pin: Pin | None = None
 ) -> int:
     """Copy the body of ``response`` to a temporary file beside ``dest``, check it
     (``check_body``, and against ``pin`` if given), then move it into place; the bytes
@@ -263,28 +203,7 @@ def _save_body(
     return saved
 
 
-def file_sha256(path: Path) -> str:
-    """The sha256 of the file at ``path``, read a piece at a time."""
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for piece in iter(lambda: handle.read(READ_CHUNK_BYTES), b""):
-            digest.update(piece)
-    return digest.hexdigest()
-
-
-def pinned_mismatch(path: Path, expected: Optional[str]) -> Optional[str]:
-    """Why the file at ``path`` is not the pinned one (``expected`` sha256), or None if it
-    is, or nothing is pinned. A file that cannot be read is not the pinned one."""
-    if expected is None:
-        return None
-    try:
-        found = file_sha256(path)
-    except OSError as e:
-        return f"it cannot be read: {e.strerror or e}"
-    return None if found == expected else f"sha256 {found}, not {expected}"
-
-
-def _check_pinned(content: bytes, pin: Optional[Pin]) -> None:
+def _check_pinned(content: bytes, pin: Pin | None) -> None:
     """Raise NotPinnedFile if ``content``'s sha256 or size is not ``pin``'s (when given)."""
     if pin is None:
         return
@@ -400,8 +319,8 @@ def download(
     \b
     Examples:
         evehap download --outdir ./evehap_data/
-        evehap download --outdir ./data/ --resource mitoleaf-tree
-        evehap download --outdir ./data/ --check-updates
+        evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
+        evehap download --outdir ./evehap_data/ --check-updates
 
     \b
     Then use with classify:
@@ -429,8 +348,8 @@ def download(
 
 
 def _download_all(
-    resources: Dict[str, Dict[str, Any]], download_dir: Path, force: bool
-) -> List[str]:
+    resources: dict[str, dict[str, Any]], download_dir: Path, force: bool
+) -> list[str]:
     """Download each resource; one that fails does not stop the others. The names of
     those that failed. Ctrl-C exits EXIT_INTERRUPTED (click's "Aborted!" exited
     1); the resource being fetched keeps the file it had, and no ``.part`` is left."""
@@ -449,7 +368,7 @@ def _download_all(
     return failed
 
 
-def _failed_text(name: str, info: Dict[str, Any], dest: Path) -> str:
+def _failed_text(name: str, info: dict[str, Any], dest: Path) -> str:
     """``name`` as the closing "Failed:" line gives it, saying when the file kept in its
     place is not the pinned one (a download to replace it failed)."""
     if dest.exists() and pinned_mismatch(dest, info.get("sha256")) is not None:
@@ -488,7 +407,7 @@ def _refuse_references(resource: tuple, category: str) -> None:
         )
 
 
-def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, Dict[str, Any]]:
+def _chosen_resources(resource: tuple, category: str, outdir: str) -> dict[str, dict[str, Any]]:
     """The resources named with --resource, else those of --category; exit 1 naming any
     unknown name."""
     if not resource:
@@ -510,7 +429,7 @@ def _chosen_resources(resource: tuple, category: str, outdir: str) -> Dict[str, 
     return chosen
 
 
-def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, outdir: str) -> None:
+def _check_updates(resources: dict[str, dict[str, Any]], download_dir: Path, outdir: str) -> None:
     """``--check-updates``: say whether each resource in ``download_dir`` is the pinned file,
     and whether upstream serves a different file than the pinned one, then the command that
     fetches the files missing or not pinned; download nothing. Exit 1 naming the resources
@@ -544,7 +463,7 @@ def _check_updates(resources: Dict[str, Dict[str, Any]], download_dir: Path, out
         sys.exit(1)
 
 
-def _unchecked_text(unchecked: Dict[str, Exception]) -> str:
+def _unchecked_text(unchecked: dict[str, Exception]) -> str:
     """Which resources' upstream could not be checked, and what to do: check the network
     only when every failure was not reaching a server (not an HTTP error or a refused
     body)."""
@@ -562,7 +481,7 @@ def _unchecked_text(unchecked: Dict[str, Exception]) -> str:
     return f"Could not check upstream for: {names}; see the reasons above."
 
 
-def _check_local(name: str, info: Dict[str, Any], dest: Path) -> bool:
+def _check_local(name: str, info: dict[str, Any], dest: Path) -> bool:
     """Say whether ``dest`` is resource ``name``'s pinned file; True if it is missing or
     not the pinned file, so must be downloaded."""
     if not dest.exists():
@@ -576,7 +495,7 @@ def _check_local(name: str, info: Dict[str, Any], dest: Path) -> bool:
     return False
 
 
-def _check_upstream(info: Dict[str, Any]) -> Union[bool, Exception]:
+def _check_upstream(info: dict[str, Any]) -> bool | Exception:
     """Say whether upstream serves another file than the pinned one; whether it does,
     or why it could not be checked."""
     try:
@@ -593,7 +512,7 @@ def _check_upstream(info: Dict[str, Any]) -> Union[bool, Exception]:
     return True
 
 
-def _upstream_sha256(info: Dict[str, Any]) -> str:
+def _upstream_sha256(info: dict[str, Any]) -> str:
     """The sha256 of the file resource ``info``'s upstream serves now, read whole within
     DOWNLOAD_DEADLINE and its limits (``max_bytes``, the format check)."""
     import urllib.request
@@ -629,19 +548,13 @@ def _failure_text(error: Exception) -> str:
     return _reason(error) if isinstance(error, OSError) else str(error) or type(error).__name__
 
 
-def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> bool:
+def _download_one(name: str, info: dict[str, Any], dest: Path, force: bool) -> bool:
     """Download one resource to ``dest`` (kept if it exists, unless ``force``), saying
     how it went; False if it failed, and then ``dest`` is as it was."""
     import urllib.error
 
-    if dest.exists() and not force:
-        stale = pinned_mismatch(dest, info.get("sha256"))
-        if stale is None:
-            click.echo(f"✓ {name}: Already exists at {as_typed_line(str(dest))}")
-            return True
-        # A file an older eveHap downloaded unpinned: fetched again, replaced only once
-        # the new one has passed its checks
-        click.echo(f"↻ {name}: {as_typed_line(str(dest))} is not the pinned file ({stale})")
+    if dest.exists() and not force and _kept(name, info, dest):
+        return True
     click.echo(f"↓ Downloading {name}...")
     click.echo(f"   {as_typed_line(info['url'])}")
     try:
@@ -682,7 +595,20 @@ def _download_one(name: str, info: Dict[str, Any], dest: Path, force: bool) -> b
     return True
 
 
-def _fetch(info: Dict[str, Any], dest: Path, deadline: Deadline) -> int:
+def _kept(name: str, info: dict[str, Any], dest: Path) -> bool:
+    """Whether the file at ``dest`` is the pinned one and is kept, saying so; else say it
+    is fetched again."""
+    stale = pinned_mismatch(dest, info.get("sha256"))
+    if stale is None:
+        click.echo(f"✓ {name}: Already exists at {as_typed_line(str(dest))}")
+        return True
+    # A file an older eveHap downloaded unpinned: fetched again, replaced only once
+    # the new one has passed its checks
+    click.echo(f"↻ {name}: {as_typed_line(str(dest))} is not the pinned file ({stale})")
+    return False
+
+
+def _fetch(info: dict[str, Any], dest: Path, deadline: Deadline) -> int:
     """Download ``info``'s URL to ``dest`` within ``deadline`` with one GET: the bytes
     saved. Its Content-Length, when over 1 MB, is printed as the size. An error once the
     deadline has passed is DownloadFailed saying so: it cut the connection."""

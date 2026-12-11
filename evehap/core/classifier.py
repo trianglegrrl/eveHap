@@ -6,22 +6,31 @@ Tree traversal was removed in 1.0.0 (TASKS.md A5): it returned wrong haplogroups
 error-free data.
 """
 
+import warnings
 from dataclasses import replace
 from functools import partial
-from typing import Dict, List, Optional, Tuple
 
 from evehap.core.backoff import (
     ROOT_TOO_DISTANT,
     Carries,
     Placement,
     Rooting,
+    Weak,
     damage_like_on_few_reads,
     place,
     root_tree,
     too_distant_from,
 )
 from evehap.core.deletion_placement import NodeAlleles, node_alleles, place_deletions
-from evehap.core.hotspots import exclude_hotspots
+from evehap.core.hotspots import exclude_hotspots, hotspot_positions
+from evehap.core.minor_haplotype import (
+    DAMAGE_REMOVED_MIXED_SITES,
+    SUMMARY_FAILED,
+    MinorSummaryWarning,
+    MinorTree,
+    mixed_site_list,
+    summarize,
+)
 from evehap.core.mixed_sites import low_depth_positions, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.profile import (
@@ -43,7 +52,7 @@ from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import KulczynskiScorer
 from evehap.core.tree_spellings import Cluster, read_in_tree_notation, tree_clusters
 from evehap.core.weights import load_mutation_weights
-from evehap.output.result import HaplogroupResult
+from evehap.output.result import NO_CALL, HaplogroupResult
 
 # Importers of these from here keep working
 __all__ = ["Classifier", "KulczynskiScorer", "check_method", "load_mutation_weights"]
@@ -77,8 +86,8 @@ class Classifier:
         self,
         phylotree: Phylotree,
         method: str = "auto",
-        reference: Optional[str] = None,
-        weights_path: Optional[str] = None,
+        reference: str | None = None,
+        weights_path: str | None = None,
         top_n: int = DEFAULT_TOP_N,
     ) -> None:
         """Initialize classifier.
@@ -108,12 +117,12 @@ class Classifier:
 
         self._scorer = KulczynskiScorer(phylotree, reference=reference, weights_path=weights_path)
         # The tree rooted at its common ancestor, with the root's kept sites; on first use
-        self._rooting: Optional[Rooting] = None
+        self._rooting: Rooting | None = None
         # Where the tree's indels cluster, and its spellings there; on first use
-        self._clusters: Optional[Tuple[Cluster, ...]] = None
+        self._clusters: tuple[Cluster, ...] | None = None
         # Each node's states at bases and deletions, for placing a deletion beside an
         # ambiguity code; on first use
-        self._node_alleles: Optional[Dict[str, NodeAlleles]] = None
+        self._node_alleles: dict[str, NodeAlleles] | None = None
 
     def classify(self, profile: AlleleProfile) -> HaplogroupResult:
         """Classify sample and return haplogroup result.
@@ -124,6 +133,57 @@ class Classifier:
         Returns:
             HaplogroupResult with classification details
         """
+        result, profile = self._call(profile)
+        try:
+            return self._with_minor_summary(result, profile)
+        except Exception as error:  # boundary: the summary never costs the call (H3)
+            warnings.warn(
+                MinorSummaryWarning(
+                    f"{profile.sample_id}: the minor-allele summary failed ({error!r}); the "
+                    "call stands, minor_verdict is 'error'. This is a bug in eveHap"
+                ),
+                stacklevel=2,
+            )
+            return replace(result, minor_verdict=SUMMARY_FAILED)
+
+    def _with_minor_summary(
+        self, result: HaplogroupResult, profile: AlleleProfile
+    ) -> HaplogroupResult:
+        """``result`` with the minor-allele summary of ``profile`` (TASKS.md H3)."""
+        sites = mixed_site_list(profile)
+        tree = MinorTree(
+            classify=lambda minor_haplotype: self._call(minor_haplotype)[0].haplogroup,
+            expected_of=self._expected_of,
+            call_or_ancestor=self._call_or_ancestor,
+            no_call=NO_CALL,
+            hotspots=hotspot_positions(self.phylotree.hotspot_polys),
+        )
+        minor = summarize(profile, result.haplogroup, sites, tree)
+        return replace(
+            result,
+            mixed_site_list=sites,
+            minor_haplogroup=minor.haplogroup,
+            minor_support=minor.support,
+            minor_conflict=minor.conflict,
+            minor_verdict=minor.verdict,
+            damage_removed_mixed_sites=profile.metadata.get(DAMAGE_REMOVED_MIXED_SITES),
+        )
+
+    def _call_or_ancestor(self, called: str, minor: str) -> bool:
+        """Whether ``minor`` is ``called`` or an ancestor of it; False when the tree holds
+        either not."""
+        node = self.phylotree.get_haplogroup(called)
+        if node is None or self.phylotree.get_haplogroup(minor) is None:
+            return False
+        return minor in {above.haplogroup for above in node.get_path_from_root()}
+
+    def _expected_of(self, haplogroup: str) -> frozenset[tuple[int, str]] | None:
+        """The expected states of ``haplogroup``; None when the tree has no such node."""
+        node = self.phylotree.get_haplogroup(haplogroup)
+        return None if node is None else frozenset(self._scorer.expected_states(node))
+
+    def _call(self, profile: AlleleProfile) -> tuple[HaplogroupResult, AlleleProfile]:
+        """The sample's call, without the minor summary, and the profile as scored."""
         if profile.deletion_placements:
             profile = self._place_deletions(profile)
         profile = self.read_in_tree_notation(profile)
@@ -136,7 +196,7 @@ class Classifier:
             result = self._classify_kulczynski(profile)
         mixed = mixed_site_counts(profile)
         # Damage is filtered on reads, by the BAM adapter (TASKS.md A7, A15)
-        return replace(
+        result = replace(
             result,
             damage_filtered=bool(profile.metadata.get(DAMAGE_FILTERED, False)),
             damage_masked_bases=profile.metadata.get(DAMAGE_MASKED_BASES),
@@ -146,6 +206,7 @@ class Classifier:
             # An NA from reads has a depth too (TASKS.md G7)
             mean_depth=profile.mean_depth(),
         )
+        return result, profile
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:
         """``profile`` with a sequence the tree writes another way read in the tree's
@@ -167,7 +228,7 @@ class Classifier:
         (L0d2b1b*'s placed B5a1d*1's deletion on its 16261T); not changed itself."""
         reference = rcrs_sequence()
         unplaced = place_deletions(profile, [], reference)
-        called = self.phylotree.get_haplogroup(self.classify(unplaced).haplogroup)
+        called = self.phylotree.get_haplogroup(self._call(unplaced)[0].haplogroup)
         if called is None:
             return unplaced
         if self._node_alleles is None:
@@ -203,30 +264,41 @@ class Classifier:
         return result
 
     def _place(
-        self, profile: AlleleProfile, scores: List[Tuple[str, float]], rooting: Rooting
+        self, profile: AlleleProfile, scores: list[tuple[str, float]], rooting: Rooting
     ) -> HaplogroupResult:
         """Back off from the scores to a supported node and build its result (TASKS.md A1)."""
-        expected = self._scorer.expected_states
         carries = partial(self._scorer.carries, profile)
         weak = damage_like_on_few_reads(profile)
-        too_distant = too_distant_from(profile, carries)
         placement = place(
             self.phylotree,
             rooting.parents,
             scores,
-            expected,
+            self._scorer.expected_states,
             carries,
             weak,
             rooting.kept,
-            too_distant,
+            too_distant_from(profile, carries),
             reads=profile.source_format == READS_FORMAT,
             recurrence=rooting.recurrence,
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)
             return self._with_damage_hint(result, profile, placement, carries)
+        return self._placed(profile, scores, rooting, placement, placement.node, (carries, weak))
 
-        node = placement.node
+    def _placed(
+        self,
+        profile: AlleleProfile,
+        scores: list[tuple[str, float]],
+        rooting: Rooting,
+        placement: Placement,
+        node: PhyloNode,
+        observed: tuple[Carries, Weak | None],
+    ) -> HaplogroupResult:
+        """The result of a placement at ``node`` (``placement.node``): its score, and the
+        evidence of its own branch and of its path."""
+        carries, weak = observed
+        expected = self._scorer.expected_states
         score = dict(scores).get(node.haplogroup)
         if score is None:
             score = self._scorer.score(profile, node)
@@ -296,9 +368,9 @@ def _no_data_warning(profile: AlleleProfile) -> str:
     return "NO_DATA" if profile.coverage_is_measured else "NO_CALLED_RECORDS"
 
 
-def _descendants(node: PhyloNode) -> List[PhyloNode]:
+def _descendants(node: PhyloNode) -> list[PhyloNode]:
     """Every node below ``node``."""
-    found: List[PhyloNode] = []
+    found: list[PhyloNode] = []
     stack = list(node.children)
     while stack:
         child = stack.pop()

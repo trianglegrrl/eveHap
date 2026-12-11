@@ -20,7 +20,7 @@ evehap version
 Reads nothing outside the package. Prints to stdout:
 
 ```text
-eveHap v1.1.0
+eveHap v1.2.0
 Package directory: .../evehap
 
 Bundled resources (offline-ready):
@@ -28,6 +28,7 @@ Bundled resources (offline-ready):
   Phylotrees:
     ✓ --tree-type rsrs  (tree-rsrs.xml, 1837.7 KB)
     ✓ --tree-type rcrs  (tree-rcrs.xml, 2369.2 KB)
+    ✓ --tree-type rcrs17  (tree-rcrs17.xml, 1903.6 KB)
 
   References:
     ✓ rCRS.fasta  (the rCRS every input is read against, 16.7 KB)

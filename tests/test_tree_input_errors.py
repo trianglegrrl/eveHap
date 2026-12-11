@@ -13,6 +13,7 @@ from click.testing import CliRunner
 from evehap.cli import main
 from evehap.core import mitoleaf_json
 from evehap.core.mitoleaf_json import MAX_TREE_DEPTH, MAX_TREE_NODES, load_tree_json
+from evehap.run import MITOLEAF_TREE_FIX, TREE_FIX, TREE_NOT_FOUND_FIX
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import write_hsd
 
@@ -140,7 +141,8 @@ def test_a_json_tree_that_is_not_utf8_says_so(tmp_path: Path, hsd: Path) -> None
     result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(tree)])
     assert result.exit_code == 3, result.output
     assert result.stderr.strip().splitlines() == [
-        f"Error loading phylotree {tree}: not valid JSON: the file is not UTF-8 text"
+        f"Error loading phylotree {tree}: not valid JSON: the file is not UTF-8 text; "
+        f"{MITOLEAF_TREE_FIX}"
     ]
 
 
@@ -161,7 +163,7 @@ def test_an_xml_tree_error_says_what_a_tree_must_be(tmp_path: Path, hsd: Path, t
     assert len(lines) == 1, result.stderr
     assert lines[0].startswith(f"Error loading phylotree {tree}: ")
     assert lines[0].endswith(
-        "a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file"
+        f"a tree must be a PhyloTree XML file or an eveHap (mitoLeaf) JSON file; {TREE_FIX}"
     )
 
 
@@ -219,7 +221,8 @@ def test_a_bundled_tree_name_given_to_tree_suggests_tree_type(
     result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", name])
     assert result.exit_code == 3, result.output
     assert result.stderr.strip().splitlines() == [
-        f"Error: Tree file not found: {name} (did you mean --tree-type {name}?)"
+        f"Error: Tree file not found: {name} (did you mean --tree-type {name}?); "
+        f"{TREE_NOT_FOUND_FIX}"
     ]
 
 
@@ -227,7 +230,7 @@ def test_a_missing_tree_path_gets_no_tree_type_hint(tmp_path: Path, hsd: Path) -
     missing = tmp_path / "rsrs.json"
     result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree", str(missing)])
     assert result.exit_code == 3, result.output
-    assert result.stderr.strip() == f"Error: Tree file not found: {missing}"
+    assert result.stderr.strip() == f"Error: Tree file not found: {missing}; {TREE_NOT_FOUND_FIX}"
 
 
 #: XML files that are not trees: no <phylotree> root, not XML, a node named with a
@@ -305,3 +308,11 @@ def test_a_tree_of_max_tree_nodes_loads_and_one_more_is_refused_before_parsing(
     monkeypatch.setattr(mitoleaf_json.json, "loads", unparsed)
     with pytest.raises(ValueError, match=f"more than {MAX_TREE_NODES:,} nodes"):
         load_tree_json(str(tree))
+
+
+def test_a_bundled_tree_named_another_way_is_still_bundled() -> None:
+    from evehap.run import INCOMPLETE_INSTALLATION, TREE_TYPES, _tree_fix
+
+    bundled = Path(TREE_TYPES["rcrs"]["tree"])
+    other_spelling = str(bundled.parent / ".." / bundled.parent.name / bundled.name)
+    assert _tree_fix(other_spelling) == INCOMPLETE_INSTALLATION

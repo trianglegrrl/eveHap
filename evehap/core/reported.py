@@ -18,23 +18,25 @@ capped the same way.
 The formula is A17's to change. The label is read from the score (``quality``, G1).
 """
 
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from typing import List, Mapping, NamedTuple, Optional, Sequence, Tuple
+from typing import NamedTuple
 
 from evehap.core.backoff import (
     BranchEvidence,
     Carries,
     ExpectedStates,
     Placement,
-    State,
+    StateKey,
     Weak,
+    best_score,
     branch_evidence,
     branch_of,
     branch_outcomes,
 )
 from evehap.core.mixed_sites import LOW_DEPTH, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import DELETED, DELETION, INSERTION, Mutation
+from evehap.core.polys import DELETED, DELETION, Deletion, Insertion, Mutation
 from evehap.core.profile import AlleleProfile
 from evehap.output.result import (
     CALL_ANCESTOR,
@@ -46,12 +48,14 @@ from evehap.output.result import (
 
 #: Score thresholds of the quality label. The score is not a probability and these are not
 #: calibrated (a calibrated posterior is TASKS.md H2): they are fixed, documented cut-offs
-#: on the printed score, so that quality never says more or less than the score (G1)
+#: on the printed score, so that quality never says more or less than the score (G1).
+#: Chosen with the first classifier (9eb8e99), not tuned
 HIGH_QUALITY_SCORE = 0.9
 MEDIUM_QUALITY_SCORE = 0.7
 QUALITY_ORDER = ("low", "medium", "high")
 
-#: (lowest coverage fraction, confidence factor), highest first (unchanged; see G1)
+#: (lowest coverage fraction, confidence factor), highest first. Chosen with the BAM
+#: filters (795a6b0), not tuned; kept as they were by G1. See TASKS.md G1, I5
 COVERAGE_FACTORS = ((0.50, 1.0), (0.25, 0.7), (0.10, 0.5), (0.0, 0.3))
 
 #: Highest quality of a backed-off call. Chosen on simulated sets (25 sets x 400
@@ -100,11 +104,11 @@ LOW_COVERAGE = 0.5
 
 def own_branch_evidence(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     name: str,
     expected: ExpectedStates,
     carries: Carries,
-    weak: Optional[Weak] = None,
+    weak: Weak | None = None,
 ) -> BranchEvidence:
     """Evidence on the branch from ``name``'s parent to ``name`` (the root's branch is its
     difference from rCRS), as the back-off judged it."""
@@ -113,11 +117,11 @@ def own_branch_evidence(
 
 def path_evidence(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     name: str,
     expected: ExpectedStates,
     carries: Carries,
-    weak: Optional[Weak] = None,
+    weak: Weak | None = None,
 ) -> BranchEvidence:
     """Evidence on the path from the root down to ``name``: the states ``name`` differs
     from the root at, net of changes reverted on the way (a back mutation), judged as a
@@ -134,7 +138,7 @@ def path_evidence(
 def call_evidence(path: BranchEvidence, own: BranchEvidence) -> CallEvidence:
     """The row's CallEvidence from the path's and the own branch's evidence."""
 
-    def counts(evidence: BranchEvidence) -> Tuple[int, int, int, int]:
+    def counts(evidence: BranchEvidence) -> tuple[int, int, int, int]:
         observed = evidence.support + evidence.conflict
         return observed + evidence.unobserved, observed, evidence.support, evidence.conflict
 
@@ -143,11 +147,11 @@ def call_evidence(path: BranchEvidence, own: BranchEvidence) -> CallEvidence:
 
 def supported_only_at_hotspots(
     tree: Phylotree,
-    parents: Mapping[str, Optional[str]],
+    parents: Mapping[str, str | None],
     name: str,
     expected: ExpectedStates,
-    observed: Tuple[Carries, Optional[Weak]],
-    recurrence: Mapping[State, int],
+    observed: tuple[Carries, Weak | None],
+    recurrence: Mapping[StateKey, int],
 ) -> bool:
     """Whether some state of ``name``'s own branch is observed as expected, and every such
     state is one the tree changes on at least HOTSPOT_BRANCHES branches (``recurrence``,
@@ -203,12 +207,12 @@ def placed_result(
     profile: AlleleProfile,
     tree: Phylotree,
     placement: Placement,
-    scores: Sequence[Tuple[str, float]],
+    scores: Sequence[tuple[str, float]],
     node_score: float,
     own: BranchEvidence,
     carries: Carries,
     hotspots_only: bool = False,
-    path: Optional[BranchEvidence] = None,
+    path: BranchEvidence | None = None,
     top_n: int = DEFAULT_TOP_N,
 ) -> HaplogroupResult:
     """The result for a sample placed at ``placement.node`` (which must not be None).
@@ -230,16 +234,47 @@ def placed_result(
     if node is None:
         raise ValueError("no node to report")
     called = node.haplogroup
+    graded = _graded(placement, called, profile, scores, node_score, own, hotspots_only)
+    described = _described_mutations(tree, node, profile, carries)
+    evidence = None if path is None else call_evidence(path, own)
+    return _placed_row(profile, placement, called, scores, graded, described, evidence, top_n)
+
+
+def _graded(
+    placement: Placement,
+    called: str,
+    profile: AlleleProfile,
+    scores: Sequence[tuple[str, float]],
+    node_score: float,
+    own: BranchEvidence,
+    hotspots_only: bool,
+) -> tuple[float, str, list[str], bool]:
+    """A placed call's confidence and quality label, its warnings of a root partly shown
+    or a back-off, and whether it backed off (``placed_result``)."""
     # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
     backed_off = called not in placement.tied
-    score = backed_off_score(own, scores[0][1]) if backed_off else node_score
+    score = backed_off_score(own, best_score(scores)) if backed_off else node_score
     partly_shown = _partly_shown_root(placement)
     capped = backed_off or partly_shown or hotspots_only
     confidence, label = _confidence_and_label(score, profile, capped)
-    described = _described_mutations(tree, node, profile, carries)
     flags = [ROOT_PARTLY_SHOWN] if partly_shown else []
     if backed_off:
         flags.append("BACKED_OFF")
+    return confidence, label, flags, backed_off
+
+
+def _placed_row(
+    profile: AlleleProfile,
+    placement: Placement,
+    called: str,
+    scores: Sequence[tuple[str, float]],
+    graded: tuple[float, str, list[str], bool],
+    described: "_Described",
+    evidence: CallEvidence | None,
+    top_n: int,
+) -> HaplogroupResult:
+    """The row of a placed call (``placed_result``)."""
+    confidence, label, flags, backed_off = graded
     return HaplogroupResult(
         sample_id=profile.sample_id,
         haplogroup=called,
@@ -257,12 +292,12 @@ def placed_result(
         backed_off_from=_backed_off_from(placement, called) if backed_off else None,
         best_haplogroups=list(placement.tied) if backed_off else [],
         call_status=CALL_ANCESTOR if backed_off else CALL_CALLED,
-        evidence=None if path is None else call_evidence(path, own),
+        evidence=evidence,
         tied_nodes=len(placement.tied),
     )
 
 
-def _confidence_and_label(score: float, profile: AlleleProfile, capped: bool) -> Tuple[float, str]:
+def _confidence_and_label(score: float, profile: AlleleProfile, capped: bool) -> tuple[float, str]:
     """The reported confidence (``score`` adjusted for coverage, rounded to the printed
     step) and its quality label; a ``capped`` call (backed off, or a root partly shown)
     at most BACKED_OFF_MAX_CONFIDENCE and BACKED_OFF_MAX_QUALITY."""
@@ -318,10 +353,10 @@ def _partly_shown_root(placement: Placement) -> bool:
 class _Described(NamedTuple):
     """A placed node's expected mutations, and which the sample shows, lacks or adds."""
 
-    expected: List[Mutation]
-    found: List[Mutation]
-    missing: List[Mutation]
-    extra: List[Mutation]
+    expected: list[Mutation]
+    found: list[Mutation]
+    missing: list[Mutation]
+    extra: list[Mutation]
 
 
 def _described_mutations(
@@ -333,7 +368,9 @@ def _described_mutations(
     ``Mutation.matches`` read as not shown)."""
     expected = list(tree.expected_mutations(node))
     # An insertion is not an allele at its anchor, so it is left out here
-    expected_positions = {m.position: m.derived for m in expected if m.kind != INSERTION}
+    expected_positions = {
+        m.position: m.derived for m in expected if not isinstance(m.state, Insertion)
+    }
     matches = [(mutation, _carried(mutation, carries)) for mutation in expected]
     return _Described(
         expected=expected,
@@ -341,28 +378,37 @@ def _described_mutations(
         missing=[m for m, matched in matches if matched is False],
         # Variants at unexpected positions, or with another allele than expected
         extra=[
-            Mutation(position=pos, ancestral=ref, derived=alt, weight=1.0)
+            _variant(pos, ref, alt)
             for pos, ref, alt in profile.get_variants()
             if expected_positions.get(pos) != alt
         ],
     )
 
 
-def _carried(mutation: Mutation, carries: Carries) -> Optional[bool]:
+def _variant(pos: int, ref: str, alt: str) -> Mutation:
+    """A sample's variant as a mutation: a deleted position is a deletion of that position,
+    any other allele a substitution (``get_variants`` gives no insertions)."""
+    if alt == DELETED:
+        return Mutation(position=pos, ancestral=ref, derived=alt, kind=DELETION, end=pos)
+    return Mutation(position=pos, ancestral=ref, derived=alt)
+
+
+def _carried(mutation: Mutation, carries: Carries) -> bool | None:
     """Whether the sample carries ``mutation``, as ``Mutation.matches`` asks it (a
     deletion of a range: every position deleted; None if it cannot tell) but read
     through ``carries``."""
-    if not mutation.is_scored:
+    state = mutation.state
+    if state is None:
         return None
-    if mutation.kind == DELETION and mutation.end is not None and mutation.end > mutation.position:
-        found = [carries(p, DELETED) for p in range(mutation.position, mutation.end + 1)]
+    if isinstance(state, Deletion) and state.end > state.position:
+        found = [carries(p, DELETED) for p in range(state.position, state.end + 1)]
         if False in found:
             return False
         return None if None in found else True
-    return carries(mutation.position, mutation.state_key)
+    return carries(state.position, state.key)
 
 
-def _warnings(profile: AlleleProfile) -> List[str]:
+def _warnings(profile: AlleleProfile) -> list[str]:
     """QC warnings from the input: its own, low coverage, low depth, and heteroplasmy
     or an ambiguity code (the profile's ``mixed_site_warning``; for reads only sites deep
     enough to be heteroplasmy, ``evehap.core.mixed_sites``)."""

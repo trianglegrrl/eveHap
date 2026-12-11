@@ -24,7 +24,7 @@ import pysam
 import pytest
 from click.testing import CliRunner
 
-from evehap.adapters import bam_indels
+from evehap.adapters import bam_indel_regions, bam_indels
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.bam_indels import MAX_REGION_WIDTH
 from evehap.cli import main
@@ -146,13 +146,13 @@ def test_reads_with_a_long_deletion_too_few_to_be_one_change_nothing(
     against every region no wider than the widest; one 4977-base region made it test
     them all (70 times slower)."""
     widths: list[int] = []
-    spanning = bam_indels._spanning
+    spanning = bam_indel_regions._spanning
 
     def recorded(segments: Counter, length: int, regions: list) -> list[int]:
         widths.extend(high - low + 1 for low, high in regions)
         return spanning(segments, length, regions)
 
-    monkeypatch.setattr(bam_indels, "_spanning", recorded)
+    monkeypatch.setattr(bam_indel_regions, "_spanning", recorded)
     without = BAMAdapter().extract_profile(_manual(tmp_path / "a.bam", _plain_reads()))
     reads = _plain_reads() + _common_deletion_reads(range(8410, 8410 + carrying))
     with_deletion = BAMAdapter().extract_profile(_manual(tmp_path / "b.bam", reads))

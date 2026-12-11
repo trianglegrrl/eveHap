@@ -1,6 +1,6 @@
-"""The README's Thresholds section lists every threshold eveHap keeps as a constant, with
-its value (TASKS.md D6). Each numeric module-level or class constant is either a
-threshold, with the text the README gives it, or named below as not one, with the
+"""docs/thresholds.md (the README's Thresholds section until TASKS.md D7) lists every
+threshold eveHap keeps as a constant, with its value (TASKS.md D6). Each numeric
+module-level or class constant is either a threshold, with the text the page gives it, or named below as not one, with the
 reason; a new constant fails until it is put in one or the other. Values written inline
 and function defaults are not seen."""
 
@@ -16,16 +16,15 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).parents[1]
-README = (ROOT / "README.md").read_text()
-SECTION = README[README.index("## Thresholds\n") : README.index("\n## Reference sequences")]
+SECTION = (ROOT / "docs" / "thresholds.md").read_text()
 
-#: Numbers the README writes in words
+#: Numbers the page writes in words
 WORDS = {1: "one", 2: "two", 3: "three"}
 SUPERSCRIPTS = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 #: Threshold constant -> (its value, the text the Thresholds section gives it). The text
 #: is a format string filled with the value (or a function of it), so that changing the
-#: value here without changing the README fails; a text without a field states the value
+#: value here without changing docs/thresholds.md fails; a text without a field states the value
 #: in words, or only refers to it
 THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.alignments.MIN_BASE_QUALITY": (20, "| Q{} |"),
@@ -41,17 +40,20 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "core.mixed_sites.MIN_HETEROPLASMY_DEPTH": (10, "| {} reads and 3 reads |"),
     "core.mixed_sites.MIN_MINOR_ALLELE_READS": (3, "| 10 reads and {} reads |"),
     "core.mixed_sites.LOW_DEPTH": (10, "| fewer than {} reads |"),
-    "adapters.bam_indels.MIN_INDEL_SHARE": (0.15, "| {:.0%} and 2 reads |"),
-    "adapters.bam_indels.MIN_INDEL_READS": (2, "| 15% and {} reads |"),
-    "adapters.bam_indels.SINGLE_READ_DEPTH": (2, "1 read when depth is {} or less"),
-    "adapters.bam_indels.READ_ANCHOR": (5, "| {} bases |"),
-    "adapters.bam_indels.JOINED_REGION_GAP": (
+    "core.minor_haplotype.MIN_MINOR_SITES": (3, "| {} minor alleles |"),
+    "core.minor_haplotype.MIN_MINOR_SUPPORT": (3, "| {} and 75% of the minor alleles |"),
+    "core.minor_haplotype.MIN_MINOR_SUPPORT_SHARE": (0.75, "| 3 and {:.0%} of the minor alleles |"),
+    "adapters.bam_indel_regions.MIN_INDEL_SHARE": (0.15, "| {:.0%} and 2 reads |"),
+    "adapters.bam_indel_regions.MIN_INDEL_READS": (2, "| 15% and {} reads |"),
+    "adapters.bam_indel_regions.SINGLE_READ_DEPTH": (2, "1 read when depth is {} or less"),
+    "adapters.bam_indel_regions.READ_ANCHOR": (5, "| {} bases |"),
+    "adapters.bam_indel_regions.JOINED_REGION_GAP": (
         10,
         "| {} positions | Indel regions this close or closer are read as one while the joined"
         " region is no wider than 30 bases",
     ),
-    "adapters.bam_indels.MAX_REGION_WIDTH": (30, "| {} and 60 bases |"),
-    "adapters.bam_indels.JOINED_REGION_WIDTH": (60, "| 30 and {} bases |"),
+    "adapters.bam_indel_regions.MAX_REGION_WIDTH": (30, "| {} and 60 bases |"),
+    "adapters.bam_indel_regions.JOINED_REGION_WIDTH": (60, "| 30 and {} bases |"),
     "adapters.bam_indels.MAX_SPELLED_INDELS": (6, "| {} indels |"),
     "adapters.bam_insertion_evidence.MAX_REPEAT_UNIT": (4, "| {} bases |"),
     "adapters.region_alleles.MATCH_SCORE": (2, "match {}, mismatch"),
@@ -78,6 +80,10 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "adapters.fasta_placement.INDEL_SLACK": (50, "within {} bases"),
     "adapters.fasta_placement.MIN_CHECKED_BASES": (50, "| {} bases, 0.5 per base |"),
     "adapters.fasta_placement.MIN_LOCAL_SCORE": (0.5, "| 50 bases, {} per base |"),
+    "adapters.fasta_placement.LOCAL_MATCH_SCORE": (1, "| local match {}, mismatch"),
+    "adapters.fasta_placement.LOCAL_MISMATCH_SCORE": (-1, "local match 1, mismatch {}, gap"),
+    "adapters.fasta_placement.LOCAL_OPEN_GAP_SCORE": (-4, "mismatch -1, gap {}, extension"),
+    "adapters.fasta_placement.LOCAL_EXTEND_GAP_SCORE": (-1, "gap -4, extension {} |"),
     "adapters.fasta_placement.MAX_JUDGED_BASES": (2000, "| {:,} bases; 2 and 3 genomes |"),
     "adapters.fasta_placement.MAX_JUDGED_LENGTH": (33_138, "2 genomes ({:,})"),
     "adapters.fasta_placement.MAX_UNANCHORED_LENGTH": (49_707, "3 genomes ({:,})"),
@@ -92,16 +98,16 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
         1e-9,
         lambda v: "| 10" + str(round(math.log10(v))).translate(SUPERSCRIPTS) + " |",
     ),
-    "core.backoff.MIN_BRANCH_SUPPORT": (1, "| {} site |"),
-    "core.backoff.TOLERATED_CONFLICTS": (1, "| {} conflict, 3 supports |"),
-    "core.backoff.MIN_SUPPORT_WITH_CONFLICT": (3, "| 1 conflict, {} supports |"),
+    "core.branch_evidence.MIN_BRANCH_SUPPORT": (1, "| {} site |"),
+    "core.branch_evidence.TOLERATED_CONFLICTS": (1, "| {} conflict, 3 supports |"),
+    "core.branch_evidence.MIN_SUPPORT_WITH_CONFLICT": (3, "| 1 conflict, {} supports |"),
     "core.backoff.MIN_SUPPORT_BELOW_UNOBSERVED": (2, lambda v: f"needs {WORDS[v]} of its own"),
-    "core.backoff.STABLE_CONFLICT_BRANCHES": (10, "| fewer than {} branches |"),
-    "core.backoff.MIN_READS_FOR_DAMAGE_LIKE_SUPPORT": (
+    "core.branch_evidence.STABLE_CONFLICT_BRANCHES": (10, "| fewer than {} branches |"),
+    "core.branch_evidence.MIN_READS_FOR_DAMAGE_LIKE_SUPPORT": (
         2,
         lambda v: f"needs at least {WORDS[v]} reads",
     ),
-    "core.backoff.MAX_DAMAGE_LIKE_END_DISTANCE": (20, "within {} bases of a read end"),
+    "core.branch_evidence.MAX_DAMAGE_LIKE_END_DISTANCE": (20, "within {} bases of a read end"),
     "core.backoff.MIN_ROOT_ANCESTRAL_SITES": (2, "| {} sites, 95% |"),
     "core.backoff.MIN_KEPT_SHARE": (0.95, "| 2 sites, {:.0%} |"),
     "core.backoff.MAX_ROOT_DIFFERENCES": (33, "| {} differences |"),
@@ -135,8 +141,9 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
 #: Numeric constants that are not thresholds, and why
 NOT_THRESHOLDS = {
     "adapters.microarray.NAMES_SHOWN": "printing",
+    "adapters.hsd.SKIPPED_SHOWN": "printing",
     "adapters.microarray.HEAD_LINES": "how much of a file is read to tell its format",
-    # How numbers are printed (README: Output Formats)
+    # How numbers are printed (docs/outputs.md)
     "output.result.CONFIDENCE_DECIMALS": "printing",
     "core.reported.DEFAULT_TOP_N": "how many alternatives JSON output lists (--top-n)",
     "output.result.COVERAGE_DECIMALS": "printing",
@@ -151,9 +158,9 @@ NOT_THRESHOLDS = {
     "notice.SHORT_COMMIT": "printing",
     # Facts, file formats and codes, not choices
     "reference_fasta.LONGEST_RCRS": "CircularMapper's elongation is shorter than the genome",
-    "cli.GZIP_FLAGS": "gzip file format (RFC 1952)",
-    "cli.GZIP_FEXTRA": "gzip file format (RFC 1952)",
-    "cli.BGZF_HEADER_BYTES": "BGZF file format (SAM specification)",
+    "run.GZIP_FLAGS": "gzip file format (RFC 1952)",
+    "run.GZIP_FEXTRA": "gzip file format (RFC 1952)",
+    "run.BGZF_HEADER_BYTES": "BGZF file format (SAM specification)",
     "core.profile.MTDNA_LENGTH": "the length of rCRS",
     "adapters.vcf_text.VCF_FIXED_COLUMNS": "the VCF format",
     "adapters.vcf_text.VCF_REQUIRED_COLUMNS": "the VCF format",
@@ -187,14 +194,14 @@ NOT_THRESHOLDS = {
     "formats.SNIFF_BYTES": "format detection: how much is read to tell the format",
     "formats.SNIFF_LINES": "format detection: how much is read to tell the format",
     # evehap download: network safeguards (E2), not results
-    "downloads.BYTES_PER_MB": "download",
+    "download_pins.BYTES_PER_MB": "download",
     "downloads.DOWNLOAD_TIMEOUT": "download",
-    "downloads.READ_CHUNK_BYTES": "download",
+    "download_pins.READ_CHUNK_BYTES": "download",
     "downloads.DOWNLOAD_DEADLINE": "download",
     "downloads.STALE_PART_SECONDS": "download",
-    "downloads.MAX_TREE_JSON_BYTES": "download",
-    "downloads.MAX_MOTIFS_JSON_BYTES": "download",
-    "downloads.MAX_CSV_BYTES": "download",
+    "download_pins.MAX_TREE_JSON_BYTES": "download",
+    "download_pins.MAX_MOTIFS_JSON_BYTES": "download",
+    "download_pins.MAX_CSV_BYTES": "download",
 }
 
 
@@ -247,7 +254,7 @@ def _numeric_constants() -> list[str]:
 
 def test_every_numeric_constant_is_a_threshold_or_named_as_not_one() -> None:
     unsorted = set(_numeric_constants()) - set(THRESHOLDS) - set(NOT_THRESHOLDS)
-    assert not unsorted, f"say in the README's Thresholds or NOT_THRESHOLDS: {sorted(unsorted)}"
+    assert not unsorted, f"say in docs/thresholds.md or NOT_THRESHOLDS: {sorted(unsorted)}"
 
 
 def test_no_listed_constant_is_gone() -> None:
@@ -259,4 +266,4 @@ def test_the_thresholds_section_gives_the_value_the_program_uses(name: str) -> N
     value, template = THRESHOLDS[name]
     assert _value(name) == value
     text = template(value) if callable(template) else template.format(value)
-    assert text in SECTION, f"{name} = {value}: no {text!r} in the README's Thresholds"
+    assert text in SECTION, f"{name} = {value}: no {text!r} in docs/thresholds.md"

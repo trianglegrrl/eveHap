@@ -17,7 +17,7 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
-from evehap.core.damage import DEFAULT_MAX_READS, BaseCount
+from evehap.core.damage import DEFAULT_MAX_READS, NO_READS_FIX, BaseCount
 from evehap.core.library import DOUBLE_STRANDED, SINGLE_STRANDED
 from evehap.core.library_fit import (
     CANNOT_TELL,
@@ -331,7 +331,7 @@ def test_the_refusal_says_plainly_when_no_model_measured(tmp_path: Path, library
         measure_libraries(bam, library=library)
     message = str(refused.value)
     assert f"the {library} model" in message
-    assert message.endswith("; no library model counted a read-end base")
+    assert message.endswith("; no library model counted a read-end base; " + NO_READS_FIX)
     assert "reference C or G" not in message
     assert "--library-type" not in message
 

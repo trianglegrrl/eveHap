@@ -33,8 +33,10 @@ Variants from reference: 13
 ```
 
 `Mean depth: 1.20x` follows `Coverage` for a BAM/CRAM, and for a VCF whose records carry
-FORMAT `DP`. For a VCF the line reads `Positions with a record`, and the coverage is
-not measured, all-sites VCFs and gVCFs included (shown as `not measured for VCF input`).
+FORMAT `DP`. For a plain VCF the line reads `Positions with a record`, and the coverage
+is not measured, all-sites VCFs included (shown as `not measured for VCF input`). A gVCF's
+coverage is measured from its reference blocks, and the line reads `Positions covered`.
+A callable-regions BED is a `classify` option only.
 
 For a tree file:
 

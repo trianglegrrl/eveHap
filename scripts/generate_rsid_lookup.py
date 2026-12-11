@@ -5,21 +5,21 @@ Downloads mtDNA variant RSIDs from NCBI dbSNP and creates a position-to-RSID
 lookup table for generating 23andMe-format files.
 
 Usage:
-    python generate_rsid_lookup.py --output data/dbsnp/mtdna_rsids.tsv
+    python generate_rsid_lookup.py --output tests/fixtures/dbsnp/mtdna_rsids.tsv
 """
 
 import argparse
 import gzip
-import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
 from urllib.request import urlretrieve
 
 # dbSNP VCF URL for chrMT (GRCh38)
 DBSNP_CHRMT_URL = "https://ftp.ncbi.nih.gov/snp/organisms/human_9606/VCF/00-All.vcf.gz"
 # Alternative: use the chrMT-specific file
-DBSNP_CHRMT_ONLY = "https://ftp.ncbi.nih.gov/snp/organisms/human_9606_b151_GRCh38p7/VCF/00-common_all.vcf.gz"
+DBSNP_CHRMT_ONLY = (
+    "https://ftp.ncbi.nih.gov/snp/organisms/human_9606_b151_GRCh38p7/VCF/00-common_all.vcf.gz"
+)
 
 
 def download_dbsnp_vcf(output_dir: Path, force: bool = False) -> Path:
@@ -45,23 +45,23 @@ def download_dbsnp_vcf(output_dir: Path, force: bool = False) -> Path:
         raise
 
 
-def extract_chrmt_rsids(vcf_path: Path) -> Dict[int, List[Tuple[str, str, str]]]:
+def extract_chrmt_rsids(vcf_path: Path) -> dict[int, list[tuple[str, str, str]]]:
     """Extract chrMT RSIDs from dbSNP VCF.
 
     Returns dict mapping position to list of (rsid, ref, alt) tuples.
     """
-    rsids: Dict[int, List[Tuple[str, str, str]]] = {}
+    rsids: dict[int, list[tuple[str, str, str]]] = {}
 
     chrmt_names = {"MT", "chrM", "chrMT", "NC_012920.1"}
 
     print(f"Extracting chrMT variants from {vcf_path}...")
 
-    with gzip.open(vcf_path, 'rt') as f:
+    with gzip.open(vcf_path, "rt") as f:
         for line in f:
-            if line.startswith('#'):
+            if line.startswith("#"):
                 continue
 
-            parts = line.strip().split('\t')
+            parts = line.strip().split("\t")
             if len(parts) < 5:
                 continue
 
@@ -78,21 +78,21 @@ def extract_chrmt_rsids(vcf_path: Path) -> Dict[int, List[Tuple[str, str, str]]]
             ref = parts[3]
             alt = parts[4]
 
-            if not rsid.startswith('rs'):
+            if not rsid.startswith("rs"):
                 continue
 
             if pos not in rsids:
                 rsids[pos] = []
 
             # Handle multiple alts
-            for alt_allele in alt.split(','):
+            for alt_allele in alt.split(","):
                 rsids[pos].append((rsid, ref, alt_allele))
 
     print(f"Found {len(rsids)} mtDNA positions with RSIDs")
     return rsids
 
 
-def generate_from_existing_files() -> Dict[int, List[Tuple[str, str, str]]]:
+def generate_from_existing_files() -> dict[int, list[tuple[str, str, str]]]:
     """Generate RSID lookup from known mtDNA variants.
 
     Uses common mtDNA variants that have well-known RSIDs.
@@ -266,12 +266,12 @@ def generate_from_existing_files() -> Dict[int, List[Tuple[str, str, str]]]:
     return known_rsids
 
 
-def write_lookup_table(rsids: Dict[int, List[Tuple[str, str, str]]], output_path: Path):
+def write_lookup_table(rsids: dict[int, list[tuple[str, str, str]]], output_path: Path):
     """Write RSID lookup table to TSV file.
 
     Format: position<tab>ref<tab>alt<tab>rsid
     """
-    with open(output_path, 'w') as f:
+    with open(output_path, "w") as f:
         f.write("position\tref\talt\trsid\n")
 
         for pos in sorted(rsids.keys()):
@@ -307,4 +307,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

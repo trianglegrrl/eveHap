@@ -8,20 +8,20 @@ mtDNA positions are the same in any person, so the right table matches nearly ev
 and a shifted one about a quarter of them.
 """
 
-from typing import Dict, Iterable, Optional, Tuple
+from collections.abc import Iterable
 
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
 
 #: (first position, offset to add to reach rCRS), in position order; an offset of None
 #: marks positions with no rCRS counterpart (bases the other sequence has and rCRS lacks)
-Table = Tuple[Tuple[int, Optional[int]], ...]
+Table = tuple[tuple[int, int | None], ...]
 
 RCRS = "rCRS"
 YORUBA = "Yoruba"
 SHIFT_ABOVE_310 = "build-36 shift (-1 above 310)"
 
-COORDINATE_TABLES: Dict[str, Table] = {
+COORDINATE_TABLES: dict[str, Table] = {
     RCRS: ((1, 0),),
     # NC_001807.4 against rCRS (sequence and UCSC's hg19ToHg38 chrM chain agree): Yoruba
     # 303-318 is CCCCCCCC T CCCCCC G where rCRS 303-316 is CCCCCCC T CCCCC G, so each C
@@ -50,10 +50,10 @@ FIT_MARGIN = 0.10
 MIN_MATCH = 0.80
 
 
-def to_rcrs(table: Table, position: int) -> Optional[int]:
+def to_rcrs(table: Table, position: int) -> int | None:
     """``position`` under ``table`` as an rCRS position; None if rCRS has no counterpart
     (it may still lie outside 1-16569)."""
-    offset: Optional[int] = 0
+    offset: int | None = 0
     for start, step in table:
         if position < start:
             break
@@ -61,12 +61,12 @@ def to_rcrs(table: Table, position: int) -> Optional[int]:
     return None if offset is None else position + offset
 
 
-def match_fractions(calls: Iterable[Tuple[int, str]]) -> Dict[str, Optional[float]]:
+def match_fractions(calls: Iterable[tuple[int, str]]) -> dict[str, float | None]:
     """For each table, the share of ``calls`` (position, base) whose base is the rCRS base
     at the position it maps to; None if no call maps inside 1-16569."""
     reference = rcrs_sequence()
     calls = tuple(calls)
-    fractions: Dict[str, Optional[float]] = {}
+    fractions: dict[str, float | None] = {}
     for name, table in COORDINATE_TABLES.items():
         mapped = [(to_rcrs(table, position), base) for position, base in calls]
         inside = [(p, base) for p, base in mapped if p is not None and 1 <= p <= MTDNA_LENGTH]
@@ -75,7 +75,7 @@ def match_fractions(calls: Iterable[Tuple[int, str]]) -> Dict[str, Optional[floa
     return fractions
 
 
-def choose_table(fractions: Dict[str, Optional[float]], bases: int) -> str:
+def choose_table(fractions: dict[str, float | None], bases: int) -> str:
     """The table whose mapping matches rCRS best, if it beats rCRS by FIT_MARGIN on at
     least MIN_FIT_BASES bases; rCRS otherwise."""
     if bases < MIN_FIT_BASES:

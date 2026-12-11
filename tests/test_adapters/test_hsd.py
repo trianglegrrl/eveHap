@@ -6,57 +6,31 @@ from pathlib import Path
 import pytest
 
 from evehap.adapters.hsd import HSDAdapter, parse_polymorphism
+from evehap.core.polys import Deletion, Insertion, Substitution
 
 
-class TestParsePolymorphism:
-    """Tests for polymorphism parsing."""
+@pytest.mark.parametrize(
+    ("text", "parsed"),
+    [
+        ("73G", (None, Substitution(73, "G"))),
+        ("A73G", ("A", Substitution(73, "G"))),
+        ("a73g", ("A", Substitution(73, "G"))),
+        ("315.1C", (None, Insertion(315, 1, "C"))),
+        ("309.1CC", (None, Insertion(309, 1, "CC"))),
+        ("309.2C", (None, Insertion(309, 2, "C"))),
+        ("315.1N", (None, Insertion(315, 1, "N"))),
+        ("523d", (None, Deletion(523, 523))),
+        ("523DEL", (None, Deletion(523, 523))),
+        ("8281-8289d", (None, Deletion(8281, 8289))),
+    ],
+)
+def test_a_polymorphism_parses_to_its_reference_base_and_typed_state(text, parsed) -> None:
+    assert parse_polymorphism(text) == parsed
 
-    def test_parse_substitution(self) -> None:
-        """Test parsing simple substitution."""
-        pos, ref, alt, ptype = parse_polymorphism("73G")
-        assert pos == 73
-        assert alt == "G"
-        assert ptype == "substitution"
 
-    def test_parse_substitution_with_ref(self) -> None:
-        """Test parsing substitution with reference base."""
-        pos, ref, alt, ptype = parse_polymorphism("A73G")
-        assert pos == 73
-        assert ref == "A"
-        assert alt == "G"
-        assert ptype == "substitution"
-
-    def test_parse_insertion(self) -> None:
-        """Test parsing insertion (e.g., 315.1C)."""
-        pos, ref, alt, ptype = parse_polymorphism("315.1C")
-        assert pos == 315
-        assert alt == "C"
-        assert ptype == "insertion"
-
-    def test_parse_multi_insertion(self) -> None:
-        """Test parsing multi-base insertion (e.g., 309.1CC)."""
-        pos, ref, alt, ptype = parse_polymorphism("309.1CC")
-        assert pos == 309
-        assert alt == "CC"
-        assert ptype == "insertion"
-
-    def test_parse_deletion_lowercase(self) -> None:
-        """Test parsing deletion with lowercase d."""
-        pos, ref, alt, ptype = parse_polymorphism("523d")
-        assert pos == 523
-        assert ptype == "deletion"
-
-    def test_parse_deletion_uppercase(self) -> None:
-        """Test parsing deletion with DEL."""
-        pos, ref, alt, ptype = parse_polymorphism("523DEL")
-        assert pos == 523
-        assert ptype == "deletion"
-
-    def test_parse_deletion_hyphen(self) -> None:
-        """Test parsing deletion with hyphen notation."""
-        pos, ref, alt, ptype = parse_polymorphism("8281-8289d")
-        assert pos == 8281
-        assert ptype == "deletion"
+def test_a_reversed_deletion_range_parses_as_written() -> None:
+    """``deleted_positions`` refuses it, outside the skip of unreadable polymorphisms."""
+    assert parse_polymorphism("8289-8281d") == (None, Deletion(8289, 8281))
 
 
 class TestHSDAdapter:

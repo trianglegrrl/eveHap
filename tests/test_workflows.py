@@ -6,6 +6,9 @@ no user input pasted into a shell script, and the release workflow's order of wo
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +16,13 @@ import pytest
 
 yaml = pytest.importorskip("yaml")
 
-WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+ROOT = Path(__file__).resolve().parent.parent
+WORKFLOWS = ROOT / ".github" / "workflows"
+LINTERS = ("ruff check", "black --check", "mypy")
+needs_git = pytest.mark.skipif(
+    not (ROOT / ".git").exists() or shutil.which("git") is None,
+    reason="needs a git checkout and git",
+)
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 #: GitHub event inputs a user types, which must not be pasted into a ``run`` script
 UNTRUSTED = re.compile(
@@ -66,6 +75,95 @@ def test_the_lint_job_installs_the_package_so_mypy_sees_its_dependencies() -> No
         lint = _load(name)["jobs"]["lint"]
         install = " ".join(step.get("run", "") for step in lint["steps"])
         assert re.search(r"pip install [^\n]*-e \.", install), name
+
+
+def _lint_commands(name: str) -> dict[str, str]:
+    """The lint job's ruff, black and mypy command lines, by tool."""
+    commands = {}
+    for step in _load(name)["jobs"]["lint"]["steps"]:
+        for line in step.get("run", "").splitlines():
+            for tool in LINTERS:
+                if line == tool or line.startswith(tool + " "):
+                    commands[tool] = line
+    return commands
+
+
+def _tracked_python() -> list[str]:
+    out = subprocess.run(
+        ["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    return out.splitlines()
+
+
+def _lint_paths(tool: str) -> list[str]:
+    return _lint_commands("ci.yml")[tool].split()[len(tool.split()) :]
+
+
+def _pyproject_tool(name: str) -> dict[str, Any]:
+    table: dict[str, Any] = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"][name]
+    return table
+
+
+def _outside(files: list[str], paths: list[str]) -> list[str]:
+    roots = [path.rstrip("/") for path in paths]
+    return [f for f in files if not any(f == r or f.startswith(r + "/") for r in roots)]
+
+
+def test_ci_and_release_lint_with_the_same_commands() -> None:
+    """TASKS.md K6: one lint, stated the same way in both workflows."""
+    assert _lint_commands("ci.yml") == _lint_commands("release.yml")
+
+
+@pytest.mark.parametrize("tool", ["ruff check", "black --check"])
+def test_the_lint_job_runs_each_linter(tool: str) -> None:
+    assert tool in _lint_commands("ci.yml")
+
+
+@needs_git
+@pytest.mark.parametrize("tool", ["ruff check", "black --check"])
+def test_every_tracked_python_file_is_linted(tool: str) -> None:
+    """A new directory of Python cannot escape the linters (TASKS.md K6)."""
+    assert _outside(_tracked_python(), _lint_paths(tool)) == []
+
+
+@pytest.mark.parametrize("tool", ["ruff check", "black --check"])
+def test_the_linters_are_given_paths_and_no_flags(tool: str) -> None:
+    """A flag such as --exclude among the paths could drop files unseen (TASKS.md K6)."""
+    assert [p for p in _lint_paths(tool) if p.startswith("-")] == []
+
+
+@pytest.mark.parametrize(
+    ("tool", "key"),
+    [
+        ("ruff", "exclude"),
+        ("ruff", "extend-exclude"),
+        ("black", "exclude"),
+        ("black", "extend-exclude"),
+        ("black", "force-exclude"),
+        ("mypy", "exclude"),
+    ],
+)
+def test_pyproject_excludes_no_files_from_a_linter(tool: str, key: str) -> None:
+    """The paths CI names are all that decide what is linted (TASKS.md K6)."""
+    assert key not in _pyproject_tool(tool)
+
+
+def test_the_lint_job_runs_mypy_with_the_settings_in_pyproject() -> None:
+    """The paths and options live in pyproject.toml's [tool.mypy] (TASKS.md K6)."""
+    assert _lint_commands("ci.yml").get("mypy") == "mypy"
+
+
+@needs_git
+def test_every_tracked_python_file_but_the_tests_is_type_checked() -> None:
+    """tests/ is left out until TASKS.md K9 (126 errors when K6 measured it)."""
+    untyped = _outside(_tracked_python(), _pyproject_tool("mypy")["files"])
+    assert [f for f in untyped if not f.startswith("tests/")] == []
+
+
+def test_agents_md_gives_the_lint_commands_ci_runs() -> None:
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8").splitlines()
+    for command in _lint_commands("ci.yml").values():
+        assert command in agents, command
 
 
 def test_ci_tests_on_macos_as_well() -> None:

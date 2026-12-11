@@ -1,0 +1,5 @@
+source_url	https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/MT/chrMT_sequences_2534.20160505.fasta.gz
+source_sha256	43751e522a83b79de11347669d35a6f9ea52abdb8da17dfc66e4e3614dad3f39
+records	129
+1kg_phase3_chrMT_golden.fasta.gz_sha256	0af722cf7f553840c99819733b27e838ec1a98c60d7d2ba65273c6d9d7503c0b
+haplogrep3.rcrs17.txt_sha256	f25c6677029adb355b56e68f369e3c2ba8e58235e638d29fdb40be3dce85babc

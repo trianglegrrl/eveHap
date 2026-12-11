@@ -5,11 +5,10 @@ progress lines on stderr. Moved out of ``evehap.cli``, which re-exports ``detect
 and ``get_adapter``.
 """
 
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Sequence
-
-import click
+from typing import Any, NamedTuple
 
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.base import SampleProfile
@@ -18,28 +17,29 @@ from evehap.adapters.hsd import HSDAdapter
 from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.adapters.samples import describe_error
 from evehap.adapters.vcf import VCFAdapter
+from evehap.adapters.vcf_coverage import read_callable_bed
 from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.library_fit import CANNOT_TELL, fit_library
 from evehap.core.profile import AlleleProfile
 from evehap.debug import echo_traceback
-from evehap.errors import InputError
+from evehap.errors import InputError, OptionError
 from evehap.formats import SAM, UNKNOWN, detect_format
+from evehap.messages import say
 from evehap.output.result import (
     HaplogroupResult,
     as_typed_line,
     damage_text,
     format_confidence,
 )
+from evehap.resources import RCRS_FASTA, RSRS_FASTA
 
 # Warning code: the damage fits the other library type than --library-type (TASKS.md H6)
 LIBRARY_MISMATCH = "LIBRARY_MISMATCH"
 
-# The bundled rCRS, used when no reference path is given
-BUNDLED_REFERENCE = Path(__file__).parent / "data" / "reference" / "rCRS.fasta"
-
-# The bundled RSRS FASTA: a file for users; samples are always read against rCRS
-BUNDLED_RSRS = Path(__file__).parent / "data" / "reference" / "RSRS.fasta"
+# The bundled rCRS, used when no reference path is given, and the bundled RSRS FASTA
+BUNDLED_REFERENCE = RCRS_FASTA
+BUNDLED_RSRS = RSRS_FASTA
 
 
 #: Formats with one sample per file: --sample-id, which picks one sample of a VCF, HSD or
@@ -47,29 +47,55 @@ BUNDLED_RSRS = Path(__file__).parent / "data" / "reference" / "RSRS.fasta"
 SINGLE_SAMPLE_FORMATS = ("bam", "microarray")
 
 
-def refuse_sample_id(
-    sample_id: Optional[str], input_files: Sequence[str], input_format: str
-) -> None:
+def refuse_sample_id(sample_id: str | None, input_files: Sequence[str], input_format: str) -> None:
     """Refuse --sample-id (when given) if any input has one sample per file: it was
     ignored for them. An input whose format is unknown gets its failed row instead.
 
     Raises:
-        click.UsageError: Naming the first such input and its format
+        OptionError: Naming the first such input and its format
     """
     for input_file in input_files if sample_id is not None else ():
         fmt = input_format if input_format != "auto" else detect_format(input_file)
         if fmt in SINGLE_SAMPLE_FORMATS:
-            raise click.UsageError(
+            raise OptionError(
                 f"--sample-id picks one sample of a multi-sample VCF, HSD or FASTA; "
-                f"{as_typed_line(input_file)} is {fmt}, which has one sample per file"
+                f"{as_typed_line(input_file)} is {fmt}, which has one sample per file; "
+                "leave --sample-id out"
             )
+
+
+def check_callable_bed(
+    callable_bed: str | None, input_files: Sequence[str], input_format: str
+) -> frozenset[int] | None:
+    """The positions of --callable-bed (None when not given), read once for the run;
+    refused if it cannot be read as one, or any input is not a VCF, which alone it
+    applies to (TASKS.md H1).
+
+    Raises:
+        OptionError: If the BED cannot be read or holds no mtDNA interval (naming
+            --callable-bed), or naming the first input that is not a VCF and its format
+    """
+    if callable_bed is None:
+        return None
+    for input_file in input_files:
+        fmt = input_format if input_format != "auto" else detect_format(input_file)
+        if fmt != "vcf":
+            raise OptionError(
+                "--callable-bed states which positions a VCF's calls cover; "
+                f"{as_typed_line(input_file)} is {fmt}; leave --callable-bed out for it"
+            )
+    try:
+        return read_callable_bed(callable_bed)
+    except (OSError, InputError) as e:
+        raise OptionError(as_typed_line(str(e)), param_hint="--callable-bed") from e
 
 
 def get_adapter(
     format_name: str,
-    sample_id: Optional[str] = None,
+    sample_id: str | None = None,
     include_filtered: bool = False,
-    bam_options: Optional[Dict[str, Any]] = None,
+    bam_options: dict[str, Any] | None = None,
+    callable_positions: frozenset[int] | None = None,
 ):
     """Get the appropriate adapter for a format. Every input is read against the bundled
     rCRS, and a CRAM is decoded with it under the CRAM's own contig name: ``--reference``
@@ -82,6 +108,8 @@ def get_adapter(
         include_filtered: VCF only: read records whose FILTER is not PASS
         bam_options: BAM only: BAMAdapter keyword arguments (min_depth,
             min_major_fraction)
+        callable_positions: VCF only: the positions the calls cover (a callable-regions
+            BED, ``read_callable_bed``)
 
     Returns:
         InputAdapter instance
@@ -93,6 +121,7 @@ def get_adapter(
             reference_path=str(BUNDLED_REFERENCE),
             sample_id=sample_id,
             include_filtered=include_filtered,
+            callable_positions=callable_positions,
         )
     elif format_name == "fasta":
         return FASTAAdapter(reference_path=str(BUNDLED_REFERENCE), sample_id=sample_id)
@@ -132,9 +161,9 @@ FILE_ERRORS = (OSError, InputError)
 class Run(NamedTuple):
     """The rows of a ``classify`` run, and where it was interrupted (TASKS.md B6)."""
 
-    results: List[HaplogroupResult]
+    results: list[HaplogroupResult]
     #: The input being read when Ctrl-C came (None if the run finished)
-    interrupted_at: Optional[str]
+    interrupted_at: str | None
     #: Inputs not finished: the one interrupted and those not reached
     not_finished: int
 
@@ -144,12 +173,12 @@ def classify_inputs(
     input_format: str,
     adapter_args: tuple,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> Run:
     """Classify every input in order. Ctrl-C stops the run but keeps every row finished
     before it, the samples already classified of the input being read included."""
-    results: List[HaplogroupResult] = []
+    results: list[HaplogroupResult] = []
     for done, path in enumerate(input_files):
         try:
             for result in file_results(
@@ -166,9 +195,9 @@ def classify_file(
     input_format: str,
     adapter_args: tuple,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
-) -> List[HaplogroupResult]:
+) -> list[HaplogroupResult]:
     """Every row of one input file (``file_results``)."""
     return list(file_results(input_file, input_format, adapter_args, classifier, dmg_filter, quiet))
 
@@ -178,7 +207,7 @@ def file_results(
     input_format: str,
     adapter_args: tuple,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> Iterator[HaplogroupResult]:
     """Classify every sample of one input file, in file order (TASKS.md B3), one row at
@@ -198,12 +227,12 @@ def _file_rows(
     input_format: str,
     adapter_args: tuple,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> Iterator[HaplogroupResult]:
     """The rows of ``file_results``, before their ``input`` is set."""
     if not quiet:
-        click.echo(f"Processing: {as_typed_line(input_file)}", err=True)
+        say(f"Processing: {as_typed_line(input_file)}")
     unreadable = not_a_file(input_file)  # before htslib, which would log its own line
     if unreadable is not None:
         yield _failed("", f"{input_file}: {unreadable}")
@@ -215,7 +244,7 @@ def _file_rows(
             return
         adapter = get_adapter(fmt, *adapter_args)
         for note in adapter.file_notes(input_file):  # under -q too: no row records it
-            click.echo(f"  Warning: {as_typed_line(note)}", err=True)
+            say(f"  Warning: {as_typed_line(note)}")
         noted: frozenset = frozenset()
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
             noted = _warn_once(sample.notes, noted)
@@ -226,15 +255,18 @@ def _file_rows(
         yield _failed("", message)
 
 
-def not_a_file(input_file: str) -> Optional[str]:
+def not_a_file(input_file: str) -> str | None:
     """Why ``input_file`` is not read: a directory, or not a regular file (a named pipe
     or a device would block a reader waiting for data); None for a file. eveHap does not
     read standard input."""
     path = Path(input_file)
     if path.is_dir():
-        return "is a directory, not an input file"
+        return "is a directory, not an input file; give the files in it"
     if not path.is_file():
-        return "not a regular file (a pipe, socket or device)"
+        return (
+            "not a regular file (a pipe, socket or device); save the data to a file and "
+            "give that"
+        )
     return None
 
 
@@ -243,7 +275,7 @@ def _warn_once(notes: Sequence[str], noted: frozenset) -> frozenset:
     notes printed so far."""
     for note in notes:
         if note not in noted:
-            click.echo(f"  Warning: {as_typed_line(note)}", err=True)
+            say(f"  Warning: {as_typed_line(note)}")
     return noted | frozenset(notes)
 
 
@@ -262,7 +294,7 @@ def file_error_reason(error: Exception) -> str:
 
 def _failed(sample_id: str, message: str) -> HaplogroupResult:
     """The failed row for ``sample_id``, with ``message`` on stderr."""
-    click.echo(f"  Error: {as_typed_line(message)}", err=True)
+    say(f"  Error: {as_typed_line(message)}")
     return HaplogroupResult.failed(sample_id, message)
 
 
@@ -270,7 +302,7 @@ def _classify_sample(
     input_file: str,
     sample: SampleProfile,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> HaplogroupResult:
     """Classify one sample of ``input_file``, or its failed row if it could not be read
@@ -291,7 +323,7 @@ def _classified(
     input_file: str,
     profile: AlleleProfile,
     classifier: Classifier,
-    dmg_filter: Optional[DamageFilter],
+    dmg_filter: DamageFilter | None,
     quiet: bool,
 ) -> HaplogroupResult:
     """The classified row of one sample's profile, with its progress lines."""
@@ -307,11 +339,10 @@ def _echo_result(result: HaplogroupResult) -> None:
     """The per-sample progress lines: the damage filter's count and the call."""
     damage_line = damage_text(result)
     if damage_line:
-        click.echo(damage_line, err=True)
-    click.echo(
+        say(damage_line)
+    say(
         f"  → {as_typed_line(result.haplogroup)} "
-        f"(score: {format_confidence(result.confidence)}, quality: {result.quality})",
-        err=True,
+        f"(score: {format_confidence(result.confidence)}, quality: {result.quality})"
     )
 
 
@@ -331,16 +362,15 @@ def warn_on_library_mismatch(
     except FIT_ERRORS as e:  # advisory pass: the note names the file, sample and error
         reason = str(e) or type(e).__name__
         shown = as_typed_line(f"{path}: {result.sample_id}: library fit not measured: {reason}")
-        click.echo(f"  Warning: {shown}", err=True)
+        say(f"  Warning: {shown}")
         return result
     if fitted in (CANNOT_TELL, library):
         return result
     mismatched = replace(result, warnings=[*result.warnings, LIBRARY_MISMATCH])
     if quiet:
         return mismatched
-    click.echo(
+    say(
         f"  Warning: {as_typed_line(result.sample_id)}: the damage fits a {fitted} library, not "
-        f"--library-type {library}; filtered as {library} (see evehap damage)",
-        err=True,
+        f"--library-type {library}; filtered as {library} (see evehap damage)"
     )
     return mismatched

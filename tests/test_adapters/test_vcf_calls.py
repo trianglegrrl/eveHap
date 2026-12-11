@@ -3,13 +3,17 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
 
 from evehap.adapters.vcf import VCFAdapter
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
+from evehap.cli import main
 from evehap.core.profile import AlleleProfile
+from evehap.output.result import HETEROPLASMY
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.writers import VcfRecord, haplotype_records, write_vcf
 
@@ -63,9 +67,60 @@ def test_sixty_forty_site_is_heteroplasmic_and_unobserved(tmp_path, sample):
     assert set(site.alleles) == {REF, ALT}
 
 
-@pytest.mark.parametrize("sample", ["0/1", "1/2", "./1"])
-def test_mixed_genotype_without_depths_is_unobserved(tmp_path, sample):
-    alt = "G,T" if sample == "1/2" else ALT
+def _is_a_mixed_site(profile: AlleleProfile, alleles: set[str]) -> None:
+    """Unobserved and unscored, kept as a mixed site to report (owner, 2026-12-09), as an
+    ambiguity code in FASTA or HSD is."""
+    assert profile.get_observation(POS) is None
+    assert POS in profile.unobserved_positions
+    assert set(profile.heteroplasmic_sites[POS].alleles) == alleles
+
+
+def _row_with(tmp_path: Path, sample: str, alt: str) -> dict:
+    """The JSON row of an H1 sample (rCRS at POS) with one more record at POS."""
+    records = [
+        *haplotype_records(all_haplotypes("rcrs")["H1"]),
+        VcfRecord(POS, REF, alt, (sample,)),
+    ]
+    path = write_vcf(tmp_path / "h1.vcf", ("s",), records)
+    args = ["classify", str(path), "--tree-type", "rcrs", "-q", "--output-format", "json"]
+    result = CliRunner().invoke(main, args, catch_exceptions=False)
+    (row,) = json.loads(result.stdout)
+    return row
+
+
+#: (GT, ALT) of a genotype of two or more base alleles, no depths
+MIXED_GENOTYPES = [
+    ("0/1", ALT),
+    ("1|0", ALT),
+    ("1/2", "G,T"),
+    ("0/1/2", "G,T"),
+    ("0/1", "G,<NON_REF>"),
+]
+
+
+@pytest.mark.parametrize(("sample", "alt"), MIXED_GENOTYPES)
+def test_mixed_genotype_without_depths_is_a_mixed_site(tmp_path, sample, alt):
+    profile = _one(tmp_path, sample, fmt="GT", alt=alt)
+    bases = {"0": REF, "1": "G", "2": alt.split(",")[-1]}
+    _is_a_mixed_site(profile, {bases[i] for i in sample.replace("|", "/").split("/")})
+
+
+@pytest.mark.parametrize(("sample", "alt"), MIXED_GENOTYPES)
+def test_a_mixed_genotype_is_counted_and_warned_heteroplasmy(tmp_path, sample, alt):
+    """Counted in ``mixed_sites`` and warned HETEROPLASMY (owner, 2026-12-07: a VCF
+    genotype's warning; an ambiguity code in FASTA or HSD is AMBIGUOUS_BASE)."""
+    row = _row_with(tmp_path, sample, alt)
+    assert row["haplogroup"] == "H1"
+    assert row["mixed_sites"] == 1
+    assert HETEROPLASMY in row["warnings"]
+    assert "AMBIGUOUS_BASE" not in row["warnings"]
+
+
+@pytest.mark.parametrize(
+    ("sample", "alt"), [("./1", ALT), ("0/1", "*"), ("0/1", "<NON_REF>"), ("0/2", ALT)]
+)
+def test_a_genotype_with_an_unknown_allele_is_unobserved(tmp_path, sample, alt):
+    """One allele missing, not a base, or not in the record: no mixture can be named."""
     profile = _one(tmp_path, sample, fmt="GT", alt=alt)
     assert profile.get_observation(POS) is None
     assert POS in profile.unobserved_positions
@@ -138,12 +193,10 @@ def test_format_af_of_a_known_caller_is_used_when_ad_is_absent(tmp_path, af, cal
 
 
 @pytest.mark.parametrize("af", ["0.97", "0.03", "0.4"])
-def test_format_af_of_an_unknown_caller_leaves_a_mixed_genotype_unobserved(tmp_path, af):
+def test_format_af_of_an_unknown_caller_leaves_a_mixed_genotype_a_mixed_site(tmp_path, af):
     path = _write_af_vcf(tmp_path / "s.vcf", af, "##source=SomeCaller")
     profile = VCFAdapter(str(REFERENCE)).extract_profile(str(path))
-    assert profile.get_observation(POS) is None
-    assert POS in profile.unobserved_positions
-    assert not profile.heteroplasmic_sites
+    _is_a_mixed_site(profile, {REF, ALT})
 
 
 def test_heteroplasmic_site_raises_the_warning_and_leaves_the_call(tmp_path):
@@ -248,10 +301,8 @@ def test_unusable_depths_fall_back_to_the_genotype(tmp_path, ad):
 
 
 @pytest.mark.parametrize("ad", [".,30", "0,0"])
-def test_unusable_depths_with_a_mixed_genotype_are_unobserved(tmp_path, ad):
-    profile = _one(tmp_path, f"0/1:{ad}")
-    assert profile.get_observation(POS) is None
-    assert POS in profile.unobserved_positions
+def test_unusable_depths_with_a_mixed_genotype_are_a_mixed_site(tmp_path, ad):
+    _is_a_mixed_site(_one(tmp_path, f"0/1:{ad}"), {REF, ALT})
 
 
 @pytest.mark.parametrize("order", ["reference first", "alt first"])

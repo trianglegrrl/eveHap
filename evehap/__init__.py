@@ -1,8 +1,9 @@
 """eveHap - Universal mtDNA haplogroup classifier."""
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __author__ = "eveHap Contributors"
 
+from evehap.api import classify
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Mutation, PhyloNode, Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
@@ -16,5 +17,6 @@ __all__ = [
     "Phylotree",
     "Classifier",
     "HaplogroupResult",
+    "classify",
     "__version__",
 ]

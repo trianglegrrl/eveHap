@@ -69,7 +69,7 @@ class TestTreeTypeOption:
         result = runner.invoke(classify, [hsd, "--tree-type", "invalid"])
         assert result.exit_code == 2
         assert (
-            "Invalid value for '--tree-type': 'invalid' is not one of 'rcrs', 'rsrs', 'mitoleaf'."
+            "Invalid value for '--tree-type': 'invalid' is not one of 'rcrs', 'rsrs', 'rcrs17', 'mitoleaf'."
             in result.output
         )
 

@@ -63,53 +63,76 @@ def parse_mitoleaf_poly(text: str) -> Mutation:
         UnrecognisedPolyError: If the text is neither mitoLeaf nor PhyloTree notation
     """
     stripped = text.strip()
-    match = _REVERSION.fullmatch(stripped)
-    if match:
-        position = int(match.group("pos"))
-        return Mutation(
-            position=position,
-            ancestral=UNKNOWN_BASE,
-            derived=match.group("base"),
-            kind=SUBSTITUTION,
-            notation=stripped,
-        )
-    match = _DELETION.fullmatch(stripped)
-    if match:
-        position = int(match.group("pos"))
-        return Mutation(
-            position=position,
-            ancestral=UNKNOWN_BASE,
-            derived=DELETED,
-            kind=DELETION,
-            end=position,
-            notation=stripped,
-        )
-    match = _LOST_INSERTION.fullmatch(stripped)
-    if match:
-        return Mutation(
-            position=int(match.group("pos")),
-            ancestral=UNKNOWN_BASE,
-            derived="",
-            is_backmutation=True,
-            kind=INSERTION,
-            insertion_index=int(match.group("index")),
-            notation=stripped,
-        )
-    match = _LOWER_CASE.fullmatch(stripped)
-    if match:
-        kind = UNSCORED_INSERTION if match.group("index") else UNSCORED_POSITION
-        derived = match.group("bases").upper()
-        return Mutation(
-            position=int(match.group("pos")),
-            ancestral=UNKNOWN_BASE,
-            derived=derived,
-            kind=kind,
-            notation=stripped,
-        )
+    for read in (_reversion, _deletion, _lost_insertion, _lower_case):
+        mutation = read(stripped)
+        if mutation is not None:
+            return mutation
     try:
         return parse_poly(stripped)
     except UnrecognisedPolyError:
         raise UnrecognisedPolyError(f"unrecognised mitoLeaf poly notation: {text!r}") from None
+
+
+def _reversion(stripped: str) -> Mutation | None:
+    """``A263``: the position returns to the base; None for other text."""
+    match = _REVERSION.fullmatch(stripped)
+    if not match:
+        return None
+    return Mutation(
+        position=int(match.group("pos")),
+        ancestral=UNKNOWN_BASE,
+        derived=match.group("base"),
+        kind=SUBSTITUTION,
+        notation=stripped,
+    )
+
+
+def _deletion(stripped: str) -> Mutation | None:
+    """``8281-``: one position deleted; None for other text."""
+    match = _DELETION.fullmatch(stripped)
+    if not match:
+        return None
+    position = int(match.group("pos"))
+    return Mutation(
+        position=position,
+        ancestral=UNKNOWN_BASE,
+        derived=DELETED,
+        kind=DELETION,
+        end=position,
+        notation=stripped,
+    )
+
+
+def _lost_insertion(stripped: str) -> Mutation | None:
+    """``-5899.1``: the insertion at that slot lost, its bases not yet known; None for
+    other text."""
+    match = _LOST_INSERTION.fullmatch(stripped)
+    if not match:
+        return None
+    return Mutation(
+        position=int(match.group("pos")),
+        ancestral=UNKNOWN_BASE,
+        derived="",
+        is_backmutation=True,
+        kind=INSERTION,
+        insertion_index=int(match.group("index")),
+        notation=stripped,
+    )
+
+
+def _lower_case(stripped: str) -> Mutation | None:
+    """A lower-case base or insertion: unscored; None for other text."""
+    match = _LOWER_CASE.fullmatch(stripped)
+    if not match:
+        return None
+    kind = UNSCORED_INSERTION if match.group("index") else UNSCORED_POSITION
+    return Mutation(
+        position=int(match.group("pos")),
+        ancestral=UNKNOWN_BASE,
+        derived=match.group("bases").upper(),
+        kind=kind,
+        notation=stripped,
+    )
 
 
 def with_lost_bases(lost: Mutation, inserted: Mutation) -> Mutation:

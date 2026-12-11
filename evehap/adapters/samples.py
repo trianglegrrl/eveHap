@@ -6,7 +6,8 @@ whose id occurs more than once is not classified: its rows could not be told apa
 """
 
 from collections import Counter
-from typing import TYPE_CHECKING, Callable, List, NamedTuple, Optional, Sequence
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, NamedTuple
 
 from evehap.adapters.base import SampleProfile
 from evehap.debug import REPORT_HINT, echo_traceback
@@ -58,27 +59,28 @@ class SelectedSample(NamedTuple):
 
     file_index: int
     sample_id: str
-    error: Optional[str]
+    error: str | None
 
 
 def select_samples(
-    file_path: str, sample_ids: Sequence[str], wanted: Optional[str]
-) -> List[SelectedSample]:
+    file_path: str, sample_ids: Sequence[str], wanted: str | None, expected: str = ""
+) -> list[SelectedSample]:
     """The samples to report from a file holding ``sample_ids``, in file order: all of
     them, or the one named ``wanted``. A duplicated id carries an error instead of being
-    classified.
+    classified. ``expected`` says how the format names a sample, for a file with none.
 
     Raises:
         ValueError: If the file has no samples, or none with the id ``wanted``
     """
     if not sample_ids:
-        raise InputError(f"No samples found in {file_path}")
+        raise InputError(f"No samples found in {file_path}" + (f": {expected}" if expected else ""))
     if wanted is not None and wanted not in sample_ids:
         shown = list(sample_ids[:SAMPLES_SHOWN_IN_ERRORS])
         more = ", ..." if len(sample_ids) > SAMPLES_SHOWN_IN_ERRORS else ""
         raise InputError(
             f"Sample {wanted!r} not found in {file_path}; its {len(sample_ids)} "
-            f"sample(s) are {shown}{more}"
+            f"sample(s) are {shown}{more}; give one of them to --sample-id, or leave "
+            "--sample-id out to classify every sample"
         )
     counts = Counter(sample_ids)
     return [
@@ -88,11 +90,11 @@ def select_samples(
     ]
 
 
-def _duplicate_error(count: int) -> Optional[str]:
+def _duplicate_error(count: int) -> str | None:
     """Why a sample whose id occurs ``count`` times in its file is not classified."""
     if count == 1:
         return None
     return (
         f"the id appears {count} times in the file; ids must be unique, so none of "
-        "these samples is classified"
+        "these samples is classified; give each sample its own id"
     )

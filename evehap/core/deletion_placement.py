@@ -15,22 +15,26 @@ about those positions, which are left unobserved (the code is still reported). N
 is picked by a fixed direction.
 """
 
-from typing import FrozenSet, Iterable, List, Mapping, Optional, Set, Tuple
+from collections.abc import Iterable, Mapping
 
-from evehap.core.polys import split_insertion_key
+from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import AlleleObservation, AlleleProfile, DeletionReading
 
 #: A node's state key at each position it carries a base or deletion at
 NodeAlleles = Mapping[int, str]
 
 
-def node_alleles(states: Iterable[Tuple[int, str]]) -> NodeAlleles:
+def node_alleles(states: Iterable[tuple[int, str]]) -> NodeAlleles:
     """A node's expected (position, state key) pairs without its insertions."""
-    return {position: key for position, key in states if split_insertion_key(key) is None}
+    return {
+        position: key
+        for position, key in states
+        if not isinstance(state_of(position, key), Insertion)
+    }
 
 
 def place_deletions(
-    profile: AlleleProfile, nodes: List[NodeAlleles], reference: str
+    profile: AlleleProfile, nodes: list[NodeAlleles], reference: str
 ) -> AlleleProfile:
     """``profile`` with each deletion of ``profile.deletion_placements`` read at the
     placement the tree's states fit best (module docstring); the same profile if none
@@ -49,23 +53,23 @@ def place_deletions(
     return new
 
 
-def _differing(readings: Tuple[DeletionReading, ...]) -> List[int]:
+def _differing(readings: tuple[DeletionReading, ...]) -> list[int]:
     """The positions at which the placements do not all show the same alleles."""
     shown = [{p: _alleles(obs) for p, obs in reading.items()} for reading in readings]
     return sorted(p for p in shown[0] if len({s[p] for s in shown}) > 1)
 
 
-def _alleles(obs: Optional[AlleleObservation]) -> FrozenSet[str]:
+def _alleles(obs: AlleleObservation | None) -> frozenset[str]:
     return frozenset() if obs is None else frozenset(obs.alleles)
 
 
 def _misfit(
-    reading: DeletionReading, differ: List[int], nodes: List[NodeAlleles], reference: str
+    reading: DeletionReading, differ: list[int], nodes: list[NodeAlleles], reference: str
 ) -> int:
     """The fewest positions of ``differ`` at which a node's state is not one the reading
     shows there (a position without an observation fits anything)."""
     shown = [reading[p] for p in differ]
-    seen: Set[Tuple[str, ...]] = set()
+    seen: set[tuple[str, ...]] = set()
     best = len(differ)
     for node in nodes:
         states = tuple(node.get(p, reference[p - 1]) for p in differ)

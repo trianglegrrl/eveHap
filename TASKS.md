@@ -189,6 +189,27 @@ Made by the owner on 2026-12-07, accepting the lead's recommendations unless not
 Still to be agreed with the owner at the end: the go-aheads to push, archive on Zenodo, tag, release and
 update bioconda.
 
+Made by the owner on 2026-12-09, after 1.1.0 was tagged:
+
+- **1.2.0 is gated on every open task but H2 (the likelihood posterior):** trust (M3, M4, M5),
+  features (H1, H3, H7), cleanup (E4-E7, F2, I1-I5, I9, I13, K4-K6), agents and errors (M7, M8,
+  M9), and G15 (found in M5's review). D7 (a short README) was added on 2026-12-10.
+- **M4's golden set bundles a small subset of the public 1000 Genomes mt FASTA** (about 100-200
+  records, with source URL and checksum) in the repository, so CI runs it offline. This is an exception
+  to the rule that no person's genotypes are committed, for open, consented 1000 Genomes data only.
+- **No cap on the `--damage-filter` minority (I14)** until users ask for one.
+- **A bare VCF `0/1` is a mixed site (M5):** a genotype of two or more base alleles with no usable
+  `AD` or `AF` is counted in `mixed_sites`, warned `HETEROPLASMY` (the 2026-12-07 split), and not
+  scored, as an ambiguity code in FASTA or HSD is.
+
+Made by the owner on 2026-12-10, after the review of b-data (E4-E7):
+
+- **PhyloTree Build 17 rCRS is bundled (E6):** `--tree-type rcrs17` ships in the package like
+  `rcrs` and `rsrs` and works offline with no `--tree`; `evehap download` does not fetch it, as
+  it no longer fetches RSRS. The Nextflow and Snakemake pipelines offer it too.
+- **The test BAMs stay (E7):** public INSDC data from ancient individuals, now documented, is
+  enough.
+
 Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and input handling B;
 (3) reference data E; (4) validation C; (5) honest reporting G; (6) structure I and performance F;
 (7) docs D, packaging L, workflows; (8) features H.
@@ -1160,6 +1181,29 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (docs21, 2026-12-07):_ 12ce2a2, 9045248: simulation accuracy and every call-changing threshold documented; the real-data section waits for C3.
   _Progress (docs26, 2026-12-08):_ 1c5897b: "Real data" gives every C3 result file as one row (n, share, Wilson interval), as agreement not accuracy, with the rsrs VCF comparison left out and why, the 7 of 2534 VCF/FASTA differences, the AADR double- vs single-stranded gap, and rerun.sh; simulation figures checked against table.txt (1x wrong 0.26%, 2% error 0.89% corrected) with 1-3x and below-90% guidance; Thresholds lists every numeric constant or names it in tests/test_readme_thresholds.py as not a threshold. tests/test_readme_accuracy.py checks each figure against its file. array24's constants are not in yet.
 
+- [x] **D7** A short README, with the reference in `docs/` _(owner, 2026-12-10)_  
+  The README is 13,560 words; popmix's is about 1,400, Haplogrep 3's 231, bwa's 1,356. Model it on popmix's
+  README: what eveHap does, install, a quick look with real output, how much to trust it (one table,
+  linked to the full figures and DEVIATIONS.md), the agent skill, citation, licence. Say that eveHap,
+  yallHap and popmix are one suite of pipeline- and CLI-first tools, with links. Move the rest to
+  `docs/` (options, inputs, outputs, accuracy, thresholds, method, Python API) and point each README
+  test at the file its section moved to. Then a readability pass, one file per commit
+  (writing-clearly-and-concisely). PyPI shows the README, so its links are full GitHub URLs.
+  _Decided (owner, 2026-12-10):_ part of the 1.2.0 gate. yallHap and popmix get the same treatment in
+  their own repositories.
+  _Done (b-docs, 2026-12-10):_ the README is 1,151 words (was 13,560): what it does, install, a quick
+  look, how much to trust it (one table), the agent skill, building, citation, licence, and the suite
+  with yallHap and popmix. The quick look's two runs are real (the 1000 Genomes golden FASTA's
+  HG00140, H4a1a4b; `ERR1341839.chrM.bam`, backed off to L3'4'6), and a test runs them. The reference
+  moved verbatim first (commit 1), then had a readability pass, one file per commit: `docs/cli.md`
+  1,780 words, `inputs.md` 966, `outputs.md` 3,149, `method.md` 2,139, `accuracy.md` 2,832,
+  `thresholds.md` 2,002, `python-api.md` 239, and the index `docs/README.md` 139. Each README test
+  now reads the page its section moved to; new tests check the README's accuracy table against
+  `docs/accuracy.md` and its quick look against the program, and `tests/test_doc_links.py` checks
+  every link and anchor of the README and `docs/`. Test files keep their names, as
+  renaming would drop their recorded durations (`tests/durations.json`). Pipeline integration (a copy
+  of `pipelines/README.md`), testing, project structure and the dependency versions were cut.
+
 ## E. Reference data
 - [x] **E1** Ship the upstream notices and record provenance _(SR; reviewer-verified)_  
   Trees and weights are byte-identical to `genepi/phylotree-fu-rcrs` (commit `75fde97`) and
@@ -1203,20 +1247,77 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress:_ done (e89f859); `Phylotree.get_haplogroup` now applies the same normalisation to its
   argument (e47183b). Output mutation lists use one notation (`73G`, `8281d`, `2232.1A`, no `!`). Left:
   the mitoLeaf JSON loader (A9).
-- [ ] **E4** One copy of the data, inside the package _(SR, AI; reviewer-verified)_  
+- [x] **E4** One copy of the data, inside the package _(SR, AI; reviewer-verified)_  
   `data/` (6.9 MB) duplicates `evehap/data/`; `tree.xml` equals `tree-rcrs.xml`; three copies of rCRS under
   different contig names; an orphan `RSRS.fasta.fai`. Remove root `data/`; move test-only files to `tests/`.
+  _Done (b-data, 2026-12-10):_ root `data/` removed (15 files). Byte-identical copies of
+  `evehap/data/` dropped: `tree-rcrs.xml`, `tree-rsrs.xml`, `weights-rcrs.txt`, `weights-rsrs.txt`,
+  `rCRS.fasta`, `rCRS.fasta.fai`, and `tree.xml`/`weights.txt` (= the rcrs files). Dropped as unread:
+  `rCRS_MT.fasta(.fai)`, `rCRS_chrM.fasta(.fai)`, the orphan `RSRS.fasta.fai`, and
+  `phylotree-fu-rcrs.yaml` (a non-upstream copy, replaced by E5's bundled `tree-rcrs.yaml`). Moved:
+  `dbsnp/mtdna_rsids.tsv` to `tests/fixtures/dbsnp/` (read by `test_integration/test_microarray.py`
+  and `scripts/generate_23andme_from_vcf.py`; `scripts/generate_rsid_lookup.py` writes the same
+  bytes, checked). Readers repointed: `tests/conftest.py` (`evehap_data_dir`), `test_classifier.py`,
+  `test_phylotree.py`, `test_hgdp.py` (these skipped when the file was missing, so they now read
+  `tree-rcrs.xml`/`weights-rcrs.txt` in the package and run), `test_damage_filter.py`,
+  `run_integration_tests.py`, the two scripts, `.gitignore`, `MANIFEST.in`, `AGENTS.md`.
+  `test_the_package_holds_the_only_copy_of_the_data` fails if git tracks anything under `data/`;
+  `tests/installed` checks every NOTICE file is installed with its sha256. Wheel and sdist built
+  from a2b55d3 and from this branch: listings differ only by E5's three files (root `data/` was
+  never packaged); the installed tests pass on the built wheel from outside the checkout (12 passed).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E5** Bundle Haplogrep's `rules.csv` and hotspot list _(PG)_  
+- [x] **E5** Bundle Haplogrep's `rules.csv` and hotspot list _(PG)_  
   Needed by A13 and A20; both ship with the MIT upstream trees.
+  _Done (b-data, 2026-12-10):_ A20 had already put the 13 hotspot polys in code
+  (`core/hotspots.py`), checked against root `data/phylotree/phylotree-fu-rcrs.yaml`, a copy that is
+  not byte-identical to either upstream file; A13 chose the 3' shift over `rules.csv`, which was in
+  neither `data/` nor the package. Now bundled, byte-identical and recorded in NOTICE (source,
+  commit, sha256, MIT): `phylotree/tree-rcrs.yaml` (phylotree-fu-rcrs 75fde97, sha256 fea56048...),
+  `phylotree/tree-rsrs.yaml` (phylotree-rsrs-17 1b6e677, 80b36660...) and `phylotree/rules.csv`
+  (1df29352..., the same bytes in both repositories, so one copy). `test_hotspots.py` reads each
+  bundled YAML with PyYAML and requires its list to equal `HAPLOGREP_HOTSPOTS`;
+  `test_every_bundled_file_is_package_data` requires every file in `evehap/data` to match a
+  package-data pattern (`*.yaml`, `*.csv` added). `rules.csv` is not read by the code: the 3' shift
+  stays. No call changes (no code path changed).
+  _Review fix (b-data, 2026-12-10):_ the `rules.csv` of the trees' first commits (sha256 1df29352...) was a
+  draft that upstream replaced in 2023; the bundled one is now Haplogrep 3's current file
+  (0a4834cd...), pinned to phylotree-rcrs-17 4fc8e79 (the bundled rcrs17 tree's) and the same
+  at phylotree-fu-rcrs 1.3 (5c74097), checked with curl. NOTICE says so. Still not read by the code.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
+- [x] **E6** Offer PhyloTree Build 17 rCRS as a tree type; note tree currency _(PG; suspected need)_  
   Build 17 names are what AADR and the literature use. FU 1.2 dates from 2021; Mitotree and mitoLeaf are
   newer.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **E7** Test-fixture provenance _(SR)_  
+  _Done (b-data, 2026-12-10):_ `--tree-type rcrs17`, bundled by the owner's decision of 2026-12-10
+  (Decisions). Source genepi/phylotree-rcrs-17 (MIT, the LICENSE byte-identical to the other bundled
+  trees') at release 17.3, commit 4fc8e79: `phylotree/tree-rcrs17.xml` (sha256 5490d375..., 1,949,319
+  bytes), `weights-rcrs17.txt` (d0962699..., 130,364 bytes), both unchanged since 17.0, and
+  `tree-rcrs17.yaml`; NOTICE records each. Haplogrep 3.3.2's installed `phylotree-rcrs@17.3` has the
+  same tree and weights sha256 (checked by the lead on the VM). A first, download-only version
+  (37a7128) was replaced; no download resource is left for it, as for RSRS. The pipelines accept
+  `rcrs17` (`test_each_pipeline_accepts_every_tree_type_classify_does`). Docs: `docs/method.md`
+  (table, source, "Which tree is current", names differ between trees), `docs/cli.md`,
+  `docs/outputs.md`, `pipelines/README.md`, the skill. Proof on real data: the 129 golden 1000 Genomes
+  records against Haplogrep 3.3.2's `phylotree-rcrs@17.3` calls (`tests/fixtures/golden/haplogrep3.rcrs17.txt`,
+  run by the lead on the VM): 116 agree, 13 differ and each is explained in `explained.tsv` (11 back-offs
+  to an ancestor, D1; HG00543 and NA19011 as on `rcrs`, D1/D5 and D7); `test_golden_haplogrep3.py` now
+  checks rcrs17 too. Existing types: the golden set on `rcrs` and `rsrs`, base a2b55d3 against this
+  branch, 129 + 129 rows, 0 differ on every field but provenance.
+- [x] **E7** Test-fixture provenance _(SR)_  
   `tests/fixtures/*.bam` are real reads from ENA runs ERR1341819 and ERR1341839 with no note on study or
   terms. Document, or replace with synthetic BAMs that have a known truth.
+  _Done (b-data, 2026-12-10):_ documented, BAMs kept. ENA portal API (2026-12-10): both runs are
+  study PRJEB13123 (ERP014659, "bam files of The genetic history of Ice Age Europe", MPI-EVA, public
+  2016-05-01; Fu et al. 2016, Nature 534:200, doi:10.1038/nature17993), targeted capture on HiSeq
+  2500. ERR1341819: sample SAMEA3913304, GoyetQ56-16, submitted `GoyetQ56-16.bam` (md5 661ed9fc...);
+  6 MT reads. ERR1341839: sample SAMEA3913324, Vestonice15, submitted `Vestonice15.bam` (md5
+  531395dd...); 30 MT reads. Terms: INSDC, no restriction on use; no licence attached. How the slice
+  was made was not recorded (added in the first commit); the header and reads are consistent with
+  every MT read of the submitted BAM, not checked by download (whole genomes stay off the laptop).
+  `tests/fixtures/README.md` records them and the other top-level fixtures with sha256;
+  `tests/test_fixture_provenance.py` checks it. README's third-party section points at it.
+  _Decided (owner, 2026-12-10):_ the BAMs stay; public INSDC data from ancient individuals, now
+  documented, is enough.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
 - [x] **E8** Custom trees: root choice fails or mis-roots, with no override _(reviewer)_  
   Exported subtrees P, P2, K1a4c1, L2e1 and M35b2 fail "fits neither root"; RSRS subtrees U and U5 fail at
@@ -1261,9 +1362,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `fasta._add_insertions` now joins them in record order (309.1C + 309.1C is 309.1CC). FASTA only: VCF, HSD and BAM
   still replace.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
+- [x] **F2** Scoring recomputes path walks and `major_allele` per node _(PD; reviewer-verified)_  
   0.16-0.22 s per sample; 12,759 path walks and 70,909 sorts. Cache per node. Low priority.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-scorefast, 2026-12-10):_ profiled at c8eab22 (cProfile, the 129 golden records on
+  rcrs): the path walks were already once per scorer (`_get_expected_positions`, 12,894 walks in
+  all); per sample the time was `AlleleObservation.major_allele` (36.5 million calls, each with
+  a sort), the weight lookup (36.4 million) and the insertion-key regex (31.4
+  million) in `_expected_weights`. Now the major allele is a `cached_property` (the alleles are a
+  read-only copy; `replace` makes a new observation), and the scorer builds each node's states
+  with insertion and weight once (`_scored_states`, sorted as before, G13/M5) and every node's
+  path length once (G15's tie key). The sums add the same floats in the same order. Caches live
+  on the observation or the scorer, so none outlives its tree or sample; each is published in
+  one assignment. With the tree loaded, s/sample base -> branch: rcrs 0.162 -> 0.062, rsrs
+  0.155 -> 0.044, rcrs17 0.131 -> 0.042. Against c8eab22, 9 fixture and 11 simulated inputs x
+  3 trees, 537 rows in TSV and JSON, 0 differ on every field but provenance
+  (`tests/test_scoring_cache.py` holds 10 of them).
+  _Done (b-scorefast, 2026-12-10):_ VM proof, c8eab22 against 7166c81: the truth simulation,
+  80,000 calls, 0 differ; the 1000 Genomes phase 3 FASTA under rcrs, rsrs and rcrs17, 7,602 rows,
+  0 differ on every field but provenance. The simulation took 51 min (was 63) on 20 workers. The
+  later commits (one cache dropped, the fixture cut to 10 rows) were checked on the 537 rows.
 - [x] **F3** FASTA: an `N` counts as a difference, so a masked full-length sequence is aligned _(lead; found in A1 work)_  
   A 16,569-bp FASTA with N runs takes the alignment path (2-5 s each, F1) instead of the direct
   comparison. Treat `N` (and other ambiguity codes, B4) as missing before deciding to align.
@@ -1461,15 +1579,129 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (b-download, 2026-12-09):_ done. The label is `not measured for VCF input`
   (`UNKNOWN_COVERAGE_TEXT`); README, the skill's `info.md` and `classify.md` quote it, and
   `tests/test_skill_facts.py` fails if one of them stops quoting it. Measuring it is H1.
+- [x] **G15** Nodes tied within the tolerance are ordered by float noise _(b-invariance review)_  
+  `KulczynskiScorer.score_all` sorts on the exact `-score` first; the evidence, path-length and name
+  keys break only exact ties. The back-off takes scores within `TIE_TOLERANCE` (1e-9) of the best as
+  tied (`backoff.py` `_tied_names`), but which tied node is first is decided by a last-digit
+  difference, and it sets `Placement.best`, `backed_off_from` and the order of `best_haplogroups`.
+  Fix: sort on the score rounded to the tolerance (or group within it) before the other keys, with a
+  test of two nodes whose scores differ by less than 1e-9. Found by the M5 review; not fixed there.
+  1.2.0 gate.
+  _Done (b-ties, 2026-12-10):_ `score_all` groups scores within `TIE_TOLERANCE` of each group's
+  highest (`backoff.tie_groups`), then orders by evaluated states, path length and name; each node
+  keeps its own score (5e610c9). Grouping from the top, not rounding to a grid (which splits two
+  scores straddling a grid line) or chaining neighbours (which ties a run of steps wider than the
+  tolerance), makes the first group exactly what `_tied_names` takes as tied; `_tied_names` and the
+  backed-off score cap now measure from the highest score (`best_score`), since the first may be
+  up to the tolerance below it. `tests/test_core/test_score_ties.py`. On popmix-fast, base e14ec78
+  against 5e610c9: truth simulation 80,000 calls, 0 differ (table.txt the same but its header);
+  1000 Genomes phase 3 FASTA, both trees, 5,068 rows, 15 differ, only in the order of
+  `alternative_haplogroups` among near-tied nodes; no call moved. Golden tests pass unchanged.
 ## H. Features
 
-- [ ] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
+- [x] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-vcfcov, 2026-12-09):_ 371e0a5, docs 3c30e84 (`evehap/adapters/vcf_coverage.py`).
+  gVCF: a reference block (ALTs only `<NON_REF>` or `<*>`, or none, with INFO `END`) observes
+  POS..END for a sample whose GT there is a reference call with FORMAT `GQ` and least depth
+  (`MIN_DP`, else `DP`) not 0; low but nonzero GQ counts (no VCF record has a GQ or depth
+  threshold). Every record with a genotype observes its REF span; no-calls, mixed sites (the bare
+  0/1 rule, M5) and conflicts stay unobserved. Filtered blocks are skipped unless
+  `--include-filtered`. A file is a gVCF when any mtDNA record is a block (the header does not
+  decide: joint-called VCFs keep `##GVCFBlock` lines). Multi-sample: each sample's own GT. A
+  block END before POS or past 16569 is refused. `--callable-bed FILE` (classify, VCF only, exit 2
+  otherwise or for a BED with no mtDNA interval or one past 16569): only BED positions observed;
+  calls, mixed sites and insertions outside are dropped; a sample with no called record stays
+  `NO_CALLED_RECORDS`. Both measure coverage (TSV, JSON, text, `info` `Positions covered`); a
+  gVCF observing nothing is `NA` `NO_DATA`. Deletions move 3' only across observed positions,
+  so one at a block edge or at 16569 with 1-3 unobserved stays put (tests). DEVIATIONS D15.
+  Tests: `tests/test_adapters/test_vcf_gvcf.py`, `test_callable_bed.py`,
+  `tests/test_vcf_coverage_calls.py` (both trees). Real data: gVCFs made with bcftools
+  (`mpileup | call -m --ploidy 1 -g 1`, ALT `.` blocks) from the fixture BAMs: ERR1341839 was
+  `H2a2a1 0.499` from its gVCF (coverage unmeasured) and is now `L3'4'6 0.182 low`, coverage
+  0.08570, as its BAM (`L3'4'6 0.178`, 0.07731); ERR1341819 was `H2a2a1 1.000 high`, now `NA`
+  `NO_SUPPORTED_NODE` as its BAM. Plain VCFs unchanged: 1000 Genomes phase 3 chrMT VCF
+  (`--include-filtered`, sha256 ab1a8264...) 2,534 rows per tree, rcrs and rsrs, 0 differ on any
+  field but provenance; simulation VCF cells (a_vcf, b1_*, b2_mix, b3_*; 400 nodes, both trees)
+  5,600 rows, 0 differ in call, quality or outcome (e14ec78 against the branch).
+  _Review fixes (b-vcfcov, 2026-12-09):_ a reference call with no evidence (GQ or least depth 0)
+  on any gVCF record observes nothing (122d6e1: a merged gVCF gives a zero-depth sample `0/0`
+  at another's variant); NO_CALLED_RECORDS with a BED counts only called records meeting it, and
+  its text says a BED does not stand in for a gVCF (dc4485a; the owner to confirm `NA` here);
+  the BED is read on mtDNA lines only, split on any whitespace, a header line and empty
+  intervals skipped, an interval across the origin refused with how to split it (498e77f); a
+  one-sample block with no FORMAT depth is judged by INFO `MIN_DP`/`MinDP`, as bcftools writes
+  it (612ba58); a malformed END refuses only a gVCF (e308e80); records are noted only once a
+  block is seen (461e890: 1000 Genomes VCF read in 97.2 s, 98.5 s before H1, 114 s with the
+  first version); the BED is read once per run (3a76823); D15 wording.
+  _Re-review fixes (b-vcfcov, 2026-12-09):_ a gVCF of one-position blocks (END=POS, declared,
+  which htslib hides) is a gVCF again: a record with ALT `<NON_REF>`/`<*>` always has its END
+  read from the text, only no-ALT records skip it before the first block (83cc2df; this also
+  makes a one-position block read the same before or after a longer one); records before the
+  first block are read again from the file, not held (0a78b2f); a BED whose mtDNA intervals
+  are all empty is refused (2caa59b); `VCFAdapter` refuses a BED and positions together, none,
+  or positions outside 1-16569 (a4decfe); only a call that observes its position (an ALT, or
+  the reference with evidence) counts as a call in the BED (3f1ae72); a depth or GQ declared
+  Number=. is read as its one value (e914425).
+  _Third review (b-vcfcov, 2026-12-09):_ `VCFAdapter` refuses a directory or a non-regular file
+  (a pipe, socket or device) in the command line's words: re-reading a FIFO's records waited
+  for a writer forever (33cc514); records read again are checked by POS, and a file that
+  changed meanwhile is refused (8e46b94); callable positions must be integers (f4d777e).
 - [ ] **H2** A likelihood-based clade posterior, calibrated on the simulation _(PR)_
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **H3** Heteroplasmy and contamination summary _(PR)_  
+- [x] **H3** Heteroplasmy and contamination summary _(PR)_  
   Sites with a minor allele at adequate depth, and whether the minor alleles form a haplogroup.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Progress (b-hetsum, 2026-12-09):_ built (`evehap/core/minor_haplotype.py`; README "Mixed sites and a
+  second haplotype"). Design: every row lists its mixed sites (JSON `mixed_site_list`; fractions and depth
+  only for reads and VCF `AD`/`AF`, a bare `0/1`, FASTA, HSD and arrays carry presence only). The minor
+  haplotype is the sample with each measured mixed site's minor base in place of the major; elsewhere a
+  read site stands for it only at 10+ reads with no read of another base (else unobserved). With 3+ such
+  sites it is classified by the same classifier (`minor_haplogroup`), and `minor_support`/`minor_conflict`
+  count the minor bases that haplogroup carries or not; `minor_verdict` is `second_haplotype` when it
+  is neither the call nor an ancestor of it (review, b-hetsum) and carries at least 3 and 75% of them. With `--damage-filter`,
+  `damage_removed_mixed_sites` counts sites the filter stopped being mixed. Five TSV columns appended after
+  the provenance (39 columns). Always on: the second classification runs only with 3+ measured sites.
+  Thresholds chosen on a relaxed run of the deep cells (11,200 samples, 24.1 min on 16 workers): no
+  setting from 2 sites / 2 supporting up flagged any of the 8,000 unmixed deep samples (clean, dmg30,
+  dmgtail, 10x/20x, with and without the filter; damaged ones show 4-278 mixed sites, whose minor
+  haplotype calls the sample's own haplogroup). 3 and 3 were kept over 2 so that two point heteroplasmies
+  at recurrent tree sites (152, 16093) cannot make a verdict. At 3/3/75%: mix15 385 of 800 (sister exact
+  347, common ancestor 38; 363 of the misses had under 3 measured sites), mix15df 64; 15% from a distant
+  lineage (`tests/truth/simulation/minor_summary.py`, not in the grid) 771 of 800 (contaminant 511, its
+  own-side ancestor 256, other 4), with the filter 92. With the minor call required to be neither the
+  call nor an ancestor of it (review; decided by the coordinator over excluding descendants too, which
+  gave mix15 203): mix15 343 (all the sister, 140 of them below a call backed off to the sisters'
+  parent; 42 ancestors of the call no longer count), mix15df 28, distant 770, distant with the filter 92,
+  unmixed 0 of 8,000 (the relaxed run's rows re-scored offline).
+  Review fixes (b-hetsum): a VCF indel's padded allele is never a minor base; a VCF of bare genotypes is
+  `not_measured`; a failed summary keeps the call (`minor_verdict` `error`, MinorSummaryWarning); hotspot
+  positions are listed but not used; insertion keys and the sample's insertions stay out of the minor
+  haplotype; VCF mixed sites have a depth; a tie lists no major or minor; golden rows from e14ec78 pin the
+  existing fields. The b71dfbd VM runs are superseded: the proof reruns on the final code.
+  Still open: the base/branch row-by-row proof on every existing field over the full simulation, the
+  added run time, a real-data run (AADR, 1kg-nygc, HGDP BAMs on the VM), and the deep-cell table rerun on
+  the final code (`python -m tests.truth.simulation.minor_summary`; the hotspot rule may move it).
+  _Proof (b-hetsum, 2026-12-10, VM):_ base e14ec78, branch 400a0ae; the merge of 1.2-work (b15cc7a)
+  changes no call (fixtures against 4f0884e, 552 rows, 0 differ). Truth simulation, 80,000 samples: 0 rows differ on any of the 37 existing fields;
+  the new fields are `damage_removed_mixed_sites`, `minor_conflict`, `minor_haplogroup`,
+  `minor_support`, `minor_verdict`, `mixed_site_list`. CLI seconds summed over batches: base 41,792,
+  branch 42,898 (about 2.6% more). Real BAMs, 1,528 samples from 1,428 BAMs (AADR 100, the same AADR
+  100 with `--damage-filter`, 1000 Genomes NYGC 500, HGDP 828), every JSON field but provenance: 0 differ on an existing field,
+  all 148 runs exit 0; seconds summed base 66,752, branch 66,091. `minor_verdict` on them
+  (second_haplotype / not_shown / too_few_sites): 1000 Genomes 1/33/466, AADR 0/42/58, AADR
+  damage-filtered 0/7/93, HGDP 1/84/743. Deep-cell table on the final code
+  (`~/evehap/b-hetsum/minor_summary.txt` on the VM): mix15 348 of 800 (all the sister), mix15df 30
+  (sister 29, other 1), distant 761 (contaminant 511, its own-side ancestor 247, other 3), distant
+  with the filter 93 (contaminant 28, own side 65); d_clean, d_dmg30, d_dmgtail, with and without
+  `-df`, at 10x and 20x: 0 of 800 each. docs/method.md and CHANGELOG carry these numbers.
+  _Done (b-hetsum, 2026-12-10):_ every row lists its mixed sites and, for read and VCF allele-fraction
+  input with 3+ measured minor alleles, classifies them as one haplotype (`minor_*`, five TSV columns
+  after the provenance); the call is never changed (decision above: neither the call nor an ancestor of
+  it counts, 3 and 75%). Works from the CLI on real data: 1,528 samples from 1,428 BAMs (AADR, with
+  and without `--damage-filter`, 1000 Genomes NYGC, HGDP), 0 existing fields moved, 2 flagged `second_haplotype`. Docs moved with D7 to docs/method.md "Mixed
+  sites and a second haplotype", docs/outputs.md and docs/thresholds.md.
+  _Fix (b-vcfmeasure, 2026-12-10, found in K5):_ a VCF sample with no record giving allele shares (`AD`, or a known caller's `AF`, as `allele_fractions` reads them) is `not_measured` with no mixed site too, as the docs say (owner, 2026-12-10); over 344 rows (every fixture input on both trees, the reads with `--damage-filter`, and VCFs of GT, `AD` and mutserve `AF`), only `minor_verdict` moved, on the 16 GT-only VCF samples without a mixed site (`too_few_sites` -> `not_measured`).
 - [x] **H4** Circular genome: reads and sequences spanning 16569/1 _(PG, PD; suspected)_
   _Note (a-adapter):_ deletion placement now wraps (A24), but `deletion_runs` does not join runs across
   the origin, so `16569d 1d` (one 2-bp event) is two runs, each left where it is.
@@ -1508,6 +1740,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   it read every position as observed whatever the range. `min_base_quality`, `min_mapping_quality`,
   `filter_read_ends` and `read_end_length` stay as deliberate Python knobs, documented in
   `python-api.md` with every other adapter keyword; a test fails when one is missing (5c5ce78).
+  _Note (2026-12-10):_ `filter_read_ends` and `read_end_length` were later deleted under I2 (f4e4869):
+  the CLI never set them.
 - [x] **H6** Single-stranded library option for damage _(PG)_  
   _Progress (a-damage2):_ done (1827c87): `--library-type double-stranded|single-stranded` on `damage`
   and on `classify` (with `--damage-filter` only, else exit 2; BAM/CRAM only). Single-stranded: C>T
@@ -1551,9 +1785,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   "neither library model found a reference C or G at a read end", untrue for reads starting on a
   reference G (no model counts a G at the left end; review-l's leftG.bam). It now says "no library model
   counted a read-end base", true for any number of models; tested on both shapes and both models.
-- [ ] **H7** Write TSV and JSON in one run _(SR, AI)_  
+- [x] **H7** Write TSV and JSON in one run _(SR, AI)_  
   Both workflows classify each sample twice to get both.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-output, 2026-12-09):_ `classify --json-output FILE` also writes the rows as JSON from the same
+  run, beside the `--output-format` output (file or stdout); `--top-n` is accepted with it; the `-o` file or an
+  input is refused (exit 2). Each file is byte for byte what a run of its format alone writes: both trees, BAM,
+  VCF, FASTA, HSD, microarray and a mixed run (`tests/test_json_output.py`). Both pipelines run evehap once per
+  sample (`--json-output` when `json` is set); the Snakemake JSON matches a separate JSON run. Rejected: a
+  list in `--output-format tsv,json` (then `-o` must become a stem or a list, and one `--output-format` value
+  no longer names one file), and a repeatable `-o` with the format taken from the extension (a second way to
+  choose the format, and a guess for `/dev/stdout` or `.txt`). `--json` itself reads as a flag, and
+  `--json a.bam b.bam` would have taken `a.bam` as the file to write.
 
 - [x] **H8** Read gzipped FASTA _(owner, 2026-12-09; 1.1.0 requirement)_  
   A FASTA compressed with gzip or bgzip (`.fasta.gz`, `.fa.gz`, `.fna.gz`, `.fas.gz`, `.fsa.gz`, and one found by
@@ -1653,11 +1896,44 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   library fit take repeat-twin reads (b-bam2). A CRAM on the elongated rCRS is decoded with the bundled rCRS and
   its first N bases (38c096e; fixture `elongated.cram`). (b): `--reference` (deprecated) accepts the elongated
   FASTA as rCRS, and every input is read against the bundled rCRS (b-options). Only bwa's tags let 1..N be read.
-- [ ] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
+- [x] **I1** One resource resolver and one public entry point _(AI, PD, SR)_  
   Three definitions of the package directory, four FASTA readers, two weights loaders, three contig lists.
   `evehap.classify(path, tree_type=...)` used by the CLI, README and validation.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I2** Delete dead and stubbed code _(AI, PD; reviewer-verified with `vulture`)_  
+  _Done (b-resolver, 2026-12-10):_ inventory at c8eab22: seven definitions of the package directory
+  (`cli.py:82-83`, `inputs.py:40,43`, `downloads.py:30`, `notice.py:7`, `core/roots.py:44`,
+  `core/weights.py:15`, `adapters/bam.py:65`); three readers of the bundled rCRS
+  (`core/roots.rcrs_sequence`, `adapters/bam._load_rcrs_sequence`, `FASTAAdapter._load_reference`
+  through the sample-FASTA reader) and pysam in the documented Python example; one weights loader
+  already (`core/weights.load_mutation_weights`, A17), its bundled paths named twice
+  (`BUNDLED_TREE_WEIGHTS`, cli's `TREE_TYPES`); one contig list already (`adapters/contigs`, B9)
+  with list copies in `alignments.py:34` and `vcf.py:78`. f63c789: `evehap/resources.py` names
+  every bundled file and `TREE_TYPES`; `rcrs_sequence` is the one rCRS reader (FASTAAdapter no
+  longer reads `reference_path`, as BAM and VCF already did not). 6c47f9c: the copies use the
+  contig tuple. 8289fe6: `evehap.classify(path, *, tree_type=None, ...)`, the CLI's options as
+  keywords with its defaults; the command and the function share `check_options`,
+  `load_run` and `inputs.file_results` (`tests/test_api.py`). Validation is left on the
+  installed `evehap classify`, which it runs as a user does on purpose (it builds no classifier;
+  it loads the tree only to score), and takes `TREE_TYPES` from the resolver; the README has no
+  Python example since D7, docs/python-api.md and the skill's python-api.md lead with the function.
+  Proof, c8eab22 against 8289fe6: every fixture input (4 BAMs, the CRAM, the HSD, 2 arrays, the
+  golden FASTA) under rcrs, rsrs and rcrs17, TSV and JSON, and the BAMs and CRAM with
+  `--damage-filter`: 12 runs, 870 rows, 0 differ, provenance included; exit codes and stderr the
+  same; the 85 error triggers give the same exit codes, stdout and stderr (3 name the copy's own
+  install path).
+  After review (same branch, 2026-12-10): b2eee81 raises `ReferenceDataError` at the nine exit-3
+  sites, caught once in `classify` and once in `info`, so the function no longer swaps
+  `sys.stderr` (it was process-wide and unsafe across threads); 1247b0b moves the shared steps to
+  `evehap/run.py`, with no click and no exits (`OptionError` is the command's usage error and the
+  function's `ValueError`); `api.py` imports neither `evehap.cli` nor click. 5bb18da derives the
+  choices and ranges once (`run.OPTION_CHOICES`, `run.OPTION_RANGES`) for click and the function.
+  1519ffd classifies each test input once and marks slow cases by hand; f414dec refuses a
+  `FASTAAdapter` reference that is not the rCRS and names a link to the bundled rCRS `rcrs`;
+  32d5d19 raises `PermissionError` for an unreadable input. cli.py is 834 lines (1,280 at
+  c8eab22), run.py 679, api.py 131. Proof, c8eab22 against 32d5d19: the same 12 runs, 870 rows,
+  0 differ, provenance included; the 85 triggers, 0 differ (copy path normalised); `classify
+  --help` byte-identical.
+- [x] **I2** Delete dead and stubbed code _(AI, PD; reviewer-verified with `vulture`)_  
   `core/reference.py` (179 lines, no callers), `score_with_pruning` (116), `output/report.py`,
   `FASTQAdapter` (raises `NotImplementedError`, exported), `RCRS_REFERENCE`, `Mutation.weight`,
   `QC_WARNINGS` codes never raised, "Stub module" docstrings.
@@ -1666,18 +1942,123 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `Phylotree.hotspots` / `is_hotspot` (positions; `hotspot_polys` replaces them).
   _Progress (b-core):_ `PhyloNode.distance_to` (wrong through any non-root ancestor, no caller) is
   deleted (22df886, I11).
+  _Done (b-tidy, 2026-12-10):_ already gone before this branch:
+  `core/reference.py` (B14), `score_with_pruning` and `adaptive_quality` (I12), `RCRS_REFERENCE`
+  (408b34e); every `QC_WARNINGS` code is now raised (`test_every_warning_code_is_raised_somewhere`).
+  Deleted here, each with no caller in `evehap/`, `validation/`, `scripts/` or `pipelines/` by grep
+  and mypy; after the deletions `uvx vulture evehap/ --min-confidence 80` reports only `cli.py:257`
+  `debug` (click's option parameter) and `download_http.py:50` `trace` (`__exit__`'s), both required by
+  their signatures: `adapters/fastq.py` (`FASTQAdapter`, exported from
+  `evehap.adapters`), `output/report.py` (`QCReport`, exported from `evehap.output`),
+  `Mutation.weight` (set from the weights file at load, never read: the scorer reads the file; the
+  loader's `weights` threading went with it), `HaplogroupResult.damage_stats`,
+  `DamageFilter(min_damage_rate=)`, `Phylotree.hotspots` / `is_hotspot`, the "Stub module"
+  docstring of `output/result.py`, and the skill's lines for these and for `distance_to`. evehap/
+  169 lines removed, 11 added. Tests that went: `TestPhylotree.test_is_hotspot_true/_false`, the
+  `weight` and `min_damage_rate` asserts, QCReport's lines in three `test_reported.py` tests;
+  `test_load_with_weights` keeps 1.7/2.5, read through `tree.weights_path`. `tests/test_removed_names.py`
+  (11 tests, all failed before). CHANGELOG under Removed (API change). With `weight` gone, mutations
+  compare equal regardless of weight: 12 CLI runs (129 golden FASTA, `synthetic_samples.hsd`, the two
+  fixture BAMs with and without `--damage-filter`, rcrs and rsrs, JSON) give 274 rows, 0 differ on any
+  field but provenance against a2b55d3. No call changed.
+  `BAMAdapter(filter_read_ends, read_end_length)` (owner's decision after review; the CLI never set it)
+  went in a second commit with `ReadFilters.read_end_length` and `_near_end`. The 17 "per read" cases of
+  `test_bam_origin.py` and `test_bam_circularmapper.py` that reached `_count_reads` through it now pass
+  the CLI's `DamageFilter()` to `extract_profile`; with `_count_reads` made to raise, exactly those 17
+  fail, so each origin case is still asserted on the per-read path. Gone as tests of the filter's own
+  effect: the `[]` branch at `test_bam_origin.py:281` (now `[3]` on both paths),
+  `test_extract_profile_read_end_filtering`, `test_read_end_filtering_different_lengths`,
+  `test_the_read_end_filter_drops_a_deletion_seven_bases_from_a_read_end`,
+  `test_read_end_filter_drops_an_insertion_near_a_read_end`, and the default assert in `test_init_defaults`.
+  The two fixture BAMs on both trees, with and without `--damage-filter`: 8 rows, 0 differ against a2b55d3.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I3** Typed mutations _(PD, PG)_  
+- [x] **I3** Typed mutations _(PD, PG)_  
   Substitution / insertion / deletion / back mutation with the resulting state. Carries A8, A9, A10, A13.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I4** File and function size; immutability _(AI)_  
+  _Progress (b-typedmut, 2026-12-10):_ `evehap.core.polys` has `Substitution(position, base)`,
+  `Deletion(position, end)` and `Insertion(position, index, bases)` (frozen, slotted): the state
+  a mutation reaches. `state_of(position, key)` is the one reader of the internal keys (`G`,
+  `-`, `.1A`); each state's `key` and `poly` write them back. `Mutation.state` is a mutation's
+  typed state, None for an unscored notation; for a back mutation it is the letter written,
+  and the path replay's results carry the state reached (A8). `state_key` and `canonical` are
+  written from it. Parsers, one per notation: `parse_poly` (PhyloTree XML),
+  `parse_mitoleaf_poly` (A9), `hsd.parse_polymorphism` (now `(ref, state)`; `insertion_index`
+  gone), `state_of`. Migrated: F2's scored and informative states hold the typed `Insertion`
+  (sorted by (position, key) as before, so every sum is unchanged); the replay (A10, A13
+  notations), found/missing, back-off, tree spellings, minor haplotypes, root damage and
+  deletion placement read keys through `state_of`; `split_insertion_key` is removed. Left:
+  `Mutation` keeps its `kind`/`insertion_index`/`end` fields (the typed state is derived from
+  them; replacing them changes the public constructor); the matching keys stay (position, key
+  string) pairs, named `StateKey` in `backoff`, `tree_spellings` and `root_damage`. Found and
+  fixed (Python API only): a reported extra deletion had kind `substitution` and no `end`.
+  Proof against 5a560a5: every fixture input (two ERR BAMs, the
+  CircularMapper BAMs and CRAM, F2's simulated BAMs, VCFs, HSDs and FASTAs, the two arrays, the
+  129 golden records) under rcrs, rsrs, rcrs17 and the mitoLeaf fixture tree, reads with and
+  without `--damage-filter`, JSON `--top-n 5`: 120 runs, 776 rows, 3,686 alternatives, 0 differ
+  on any field but provenance (floats by bits), stderr and exit codes the same; the 85 error
+  triggers, 0 differ. Golden FASTA, whole CLI on rcrs: 22.39 s base, 22.64 s branch (3 runs
+  each); scoring with the tree loaded, s/sample base -> branch: rcrs 0.051 -> 0.049, rsrs 0.042
+  -> 0.040, rcrs17 0.043 -> 0.041. Waits for the VM truth simulation.
+  _Note (b-typedmut review, 2026-12-10):_ an insertion written with index 0 (`302.0C`; no
+  bundled or mitoLeaf tree writes one) keeps its key `.0C` but is replayed in slot 1, so it is
+  right-aligned (`309.1C`), as before I3. Refusing `.0` at load, as an unknown notation, is a
+  possible separate task; it would change results for custom trees that write it.
+  _Review fixes (b-typedmut, 2026-12-10):_ the index-0 slot restored (M1); extra deletions
+  built as deletions (M2); the (position, key) aliases renamed `StateKey` (L1); docs for
+  `Mutation.state`, an index-less insertion's key and the reversed `Deletion` / empty
+  `Insertion` (L2, L3, L5). The 120 runs again against 5a560a5: 776 rows, 0 differ (43 rows
+  carry 91 extra deletions), exit codes and stderr the same.
+  _Done (b-typedmut, 2026-12-10):_ on popmix-fast against 5a560a5, at ec8e13a and again at
+  0a01634: 80,000 simulated calls, 0 differ; 7,602 1000 Genomes FASTA rows under rcrs, rsrs
+  and rcrs17, 0 differ. `Mutation` keeps `kind`, `insertion_index` and `end`; refusing `.0`
+  insertions would be a separate results-changing task.
+- [x] **I4** File and function size; immutability _(AI)_  
   `classifier.py` 928 lines; 24 functions over 50 lines (`BAMAdapter.extract_profile` 316); mutable
   dataclasses; `_save_metadata` mutates its argument.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **I5** Name or cite every constant _(AI, PR)_  
+  _Progress (b-size, 2026-12-10):_ `tests/test_code_size.py` guards it: no module in `evehap/`
+  over 800 lines (`cli.py` 831 -> 738, `adapters/bam_indels.py` 1025 -> 516, `adapters/vcf.py`
+  1002 -> 785, `core/backoff.py` 867 -> 665; the largest is now `vcf.py`), no function over 50
+  lines (21 were, the longest `info` 81; none is excepted, so `LONG_FILES` and
+  `LONG_FUNCTIONS` are empty), and every dataclass frozen but two: `region_alleles._Reading`, a
+  cursor local to one `read_allele` call, and `vcf._SampleState`, an accumulator over one pass of
+  the records local to `VCFAdapter._read_profiles`. `HaplogroupResult`, `PhyloNode`,
+  `IndelCounts` and `_Alts` are frozen. New modules `cli_text.py`, `cli_version.py`,
+  `adapters/bam_indel_regions.py`, `adapters/vcf_records.py` and `core/branch_evidence.py`; the
+  old modules re-export every moved name. `_save_metadata` no longer exists. Still mutating
+  arguments: the profile builders the adapters fill in place (`AlleleProfile`, the BAM counters,
+  `_SampleState`) and the tree loaders adding children to their parent node; left as builders.
+  Base 946f88b and branch compared on the golden FASTA, `synthetic_samples.hsd`, ERR1341819 and
+  ERR1341839 with and without `--damage-filter`, the CircularMapper BAMs and CRAM, both arrays, a
+  VCF with indels and AD, and the mitoLeaf fixture tree, each under rcrs, rsrs and rcrs17: 60
+  classify runs, 592 rows and 2,871 alternatives, 0 differ; 111 other outputs (`info`,
+  `version`, every `--help`, `damage`, the 85 error triggers), 0 differ byte for byte.
+  Scoring time per sample of the golden FASTA's 129 (as F2: the best of 3 passes, base and branch
+  interleaved 4 times), base -> branch: rcrs 0.0478 -> 0.0470 s, rsrs 0.0407 -> 0.0403 s,
+  rcrs17 0.0403 -> 0.0397 s, within the runs' noise.
+  _Review fixes (b-size, 2026-12-10):_ `PhyloNode` and `HaplogroupResult` keep `__hash__ = None`,
+  unhashable as they were before they were frozen (tested); `evehap.adapters.vcf` re-exports
+  `AltKey` and `PLAIN_BASES` again; the skill's Python API page calls both classes frozen, and the
+  CHANGELOG names `defining_mutations` as filled in place and warns that patching a moved
+  constant at its old path no longer reaches its readers; an empty `TYPE_CHECKING` block, a
+  split literal and a docstring's parameter name are fixed. Against 946f88b again: 592 rows and
+  2,871 alternatives, 0 differ; 111 other outputs, 0 differ. Not ticked: the 80,000-sample comparison is the owner's.
+  _Done (b-size, 2026-12-10):_ on popmix-fast against 946f88b at f588cd7: 80,000 simulated
+  calls, 0 differ; 7,602 1000 Genomes FASTA rows under rcrs, rsrs and rcrs17, 0 differ. The
+  review fixes after it are docs, the restored `__hash__ = None`, two re-exports and dead code.
+- [x] **I5** Name or cite every constant _(AI, PR)_  
   0.33/0.67, the 0.7/0.5/0.3 coverage steps, quality 0.9/0.7, default weight 5.0, depth bonus, 3% ancient
   threshold, 10% heteroplasmy, alignment scores.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-tidy, 2026-12-10):_ 0.33/0.67 and the depth bonus are gone (A17 68baff9, A22); the score is
+  the plain mean of the two Kulczynski shares. The rest were already named; each now gives its source:
+  `reported.HIGH_QUALITY_SCORE`/`MEDIUM_QUALITY_SCORE` 0.9/0.7 (chosen, 9eb8e99; G1, H2),
+  `reported.COVERAGE_FACTORS` 1.0/0.7/0.5/0.3 at 50/25/10% (chosen, 795a6b0; kept by G1),
+  `scorer.KulczynskiScorer.DEFAULT_WEIGHT` 5.0 (chosen, 9eb8e99; inside Haplogrep's 1-10 weights),
+  `damage.ANCIENT_EXCESS` 3% (chosen, 9eb8e99; applied to the excess since A14),
+  `profile.HETEROPLASMY_THRESHOLD` 10% (chosen, 9eb8e99); the alignment scores are I13's. None is tuned on
+  data. Comments only: no value changed, `docs/thresholds.md` already lists each, and the tests of
+  `reported`, `scorer`, `damage`, `profile` and the thresholds pass with slow ones included. No call changed.
 - [x] **I6** `classifier.py` tells VCF input by its format string _(reviewer)_  
   `profile.source_format == VCF_FORMAT` picks `NO_CALLED_RECORDS` over `NO_DATA`; the property that
   matters is `not profile.coverage_is_measured`.
@@ -1707,7 +2088,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   helpers under 50 (a6ba003). 92 invocations compared (PYTHONHASHSEED=0, see G13): 91 byte-identical; the
   92nd, `-o` into a missing directory, is the same uncaught FileNotFoundError with other frames. cli.py
   682 lines.
-- [ ] **I9** The py310 upgrades in `evehap/` _(a-py310)_  
+- [x] **I9** The py310 upgrades in `evehap/` _(a-py310)_  
   With ruff's target at py310 (9026eab), `ruff check evehap/` finds 523: UP006 286, UP045 135, UP035 88,
   B905 10, UP033 3, UP007 1 (441 auto-fixable). They are ignored for `evehap/**` in `pyproject.toml`
   until one mechanical pass, when `backoff.py`, `alignments.py` and `library_fit.py` are not under review;
@@ -1718,6 +2099,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Biopython's two block lists; the two read ends; VCF alleles and their fractions, built at
   `len(alleles)`), False for 2 (the spine's consecutive pairs; REF and an allele of another length).
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Done (b-py310, 2026-12-10):_ with the ignore off, `ruff check evehap/` found 1,472: UP006 851,
+  UP045 414, UP035 198, UP007 5, UP033 4; now 0, and the `evehap/**` ignore is gone. ruff's safe
+  fixes, then F401 for the 206 typing names left unused; by hand, `typing.AbstractSet` as
+  `collections.abc.Set` and the runtime alias `polys.State` as `X | Y`. Nothing in `evehap/` reads
+  annotations at runtime. 62 files: ASTs with annotations, typing imports and the cache decorators
+  stripped are equal to 01688c2's. CLI on the golden FASTA, `synthetic_samples.hsd`, both ERR BAMs,
+  both array fixtures and a 3-sample VCF (rcrs, JSON, `--top-n 5`): 140 calls, 0 differ.
 - [x] **I10** The remaining no-call results are built by mutation _(a-root-fix2; by reading)_  
   `classifier._no_call` extends the warnings of a fresh result, and `Classifier.classify` sets
   `damage_filtered` and `damage_masked_bases` on every result after it is built. The back-off's NA row is
@@ -1746,9 +2134,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (b-options, 2026-12-09):_ both deleted, with their exemptions: `core/pruning.py`,
   `score_with_pruning` and `score_all(use_pruning=)` (ea4bb6f); `BAMAdapter(adaptive_quality=)`,
   `ADAPTIVE_THRESHOLDS`, `ESTIMATE_QUALITY` (f710a06). No caller existed outside their own tests.
-- [ ] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
+- [x] **I13** The FASTA aligner repeats the alignment scores as literals _(a-docs26)_  
   `adapters/fasta.py` `_get_aligner` writes 2/-1/-10/-0.5 inline, not the constants in
   `region_alleles.py`; the README's Thresholds gives one set for both. Use the constants.
+  _Done (b-tidy, 2026-12-10):_ `_get_aligner` sets its scores from `region_alleles`' four constants. The
+  local alignment that judges a record with few anchors (`fasta_placement`) wrote its 1/-1/-4/-1 twice,
+  for Biopython and for parasail; they are `LOCAL_MATCH_SCORE`, `LOCAL_MISMATCH_SCORE`,
+  `LOCAL_OPEN_GAP_SCORE`, `LOCAL_EXTEND_GAP_SCORE`, listed in `docs/thresholds.md`. `fasta_alignment.py`
+  has no scores of its own. `tests/test_adapters/test_alignment_scores.py` (8 tests, all failed before:
+  each aligner kept its literal). Values unchanged; the FASTA, indel-region and threshold tests with slow
+  ones included pass unchanged (641 passed, 3 skipped: parasail is not installed on the laptop). CLI on
+  the 129 golden 1000 Genomes FASTA records (`tests/fixtures/golden/`), rCRS tree: 129 calls, 0 differ on
+  any field against a2b55d3. No call changed.
 - [x] **I14** AADR double-stranded libraries: diagnose the back-offs _(lead, from C3)_  
   On rcrs, exact among rows with no LOW_DEPTH/LOW_COVERAGE: ss 19/21, ds.half 7/10, ds.minus 4/10. Most of
   the ds gap is depth and UDG treatment (README, Real data), but about 6 ds misses with enough reads back
@@ -1814,17 +2211,55 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   shipped, `evehap version`, rCRS a high H2a2a1 on both trees, a J1c2 FASTA and a synthetic J1c2 BAM high J1c2 on
   the installed reference's sha256, the fixture BAM read, `install-skill` into a temporary HOME. 11 tests, 8 s; with
   the .fai removed from the install 6 fail. `pytest.ini` leaves `tests/installed` out; `test_workflows.py` requires both.
-- [ ] **K4** One pytest configuration _(PD, AI, SR)_  
+- [x] **K4** One pytest configuration _(PD, AI, SR)_  
   `pytest.ini` overrides `[tool.pytest.ini_options]` and they disagree.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **K5** Equivalence tests _(PD)_  
+  _Done (b-tidy, 2026-12-10):_ pyproject's table was already removed under L11 (a9c5bbc); `pytest.ini` is the
+  one configuration (pytest reports `configfile: pytest.ini` and no "ignoring" line).
+  `tests/test_repository_hygiene.py` asserts `pytest.ini` exists and, for every other name in pytest's
+  `CONFIG_LOADERS_BY_NAME` (`pytest.toml`, `.pytest.toml`, `.pytest.ini`, `pyproject.toml` with
+  `[tool.pytest]` or `[tool.pytest.ini_options]`, `tox.ini`, `setup.cfg`), that the file is absent or its
+  loader finds no configuration (an empty stray `pytest.toml`, which overrides `pytest.ini`, fails it). Against a2b55d3, `pytest --co`
+  by default (4,557 -> 4,570 of 4,564 -> 4,577, 7 deselected) and with CI's
+  `-m "not integration and not simulation and not slow"` (3,411 -> 3,424, 1,153 deselected) differ only by
+  the 13 tests I13 and K4 add; `pytest --markers` is the same. No command changes.
+- [x] **K5** Equivalence tests _(PD)_  
   Same sample across formats, CLI against API, TSV against JSON, single against multi-sample, and the
   exit-code table.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
-- [ ] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
+  _Progress (b-equiv, 2026-12-10):_ five modules, `tests/test_equivalence_*.py`, beside M5's
+  `tests/test_invariance.py`. Formats: FASTA against a VCF with `AD`/`DP` and a BAM (both trees,
+  6 seeded nodes and a heteroplasmy); each allowed difference cites the doc words, checked by a
+  test. Samples: a sample after an L0 sample with 80 mixed sites (VCF, HSD, FASTA, and by
+  `--sample-id`), and a BAM after a damaged one (`--damage-filter`) or a two-person mixture, get
+  their rows alone. TSV against JSON: every fixture input (the golden FASTA slow), the reads
+  under `--damage-filter`, mixed sites and a failed row. Exit codes: each row of `classify
+  --help`'s table triggered (M7's triggers for 0-3; 130 and 141 here), and every trigger's code,
+  every `sys.exit` in the package and the `EXIT_` constants in the table. Found: a bare-genotype
+  VCF with no mixed site has `minor_verdict` `too_few_sites` where the skill's classify.md says
+  `not_measured` (xfail strict, for the owner); the same breaks M5's slow
+  `test_one_sample_in_every_format_gets_one_row` at c8eab22. Left: CLI against API waits for I1;
+  add `evehap.classify` to `ENTRY_POINTS` in `tests/test_equivalence_api.py` (one line), then tick.
+  _Done (b-equiv, 2026-12-10):_ merged 1.2-work at ea60209 (I1, b-vcfmeasure). `evehap.classify` is in
+  `ENTRY_POINTS` and equals `classify --output-format json` on every field, `input`, `tree` and
+  `provenance` included (BAM, HSD, FASTA, VCF; both trees); the lower-level `Classifier` path stays exempt
+  from those three. The bare-VCF finding was fixed on b-vcfmeasure (H3), so its xfail is gone. 104 tests
+  in the five modules, 18 in the fast tier (under a second together), 86 slow (about 2.7 minutes). Fast
+  tier 4,324 passed, 16 skipped; the five modules with `tests/test_api.py`, `tests/test_invariance.py`
+  and `tests/test_minor_summary_vcf.py` under `-m ""`, 206 passed. Tests only: no CHANGELOG line.
+  _Review (b-equiv, 2026-12-10):_ merged 1.2-work at 5a560a5 (F2), then M1-M4, L1-L6 and L8 one
+  commit each. Every baseline runs before any loud sample and is checked by hand (J1c2, no mixed
+  site, its format's minor verdict); a module global leaking the last summary passed all 28 old
+  tests and fails 14 new ones. The exit scan sees `raise SystemExit`, click's `Exit` and
+  `os._exit` (17 exits); low depth and the BAM's mean depth are checked by value, from
+  `write_bam`'s tiling (89 positions, 19.88). 153 tests in the five modules and
+  `tests/test_truth/test_samples_vcf_with_depths.py`, 23 fast, 130 slow; under `-m ""` 153 passed
+  in 126 s (was 161 s for the five). Fast tier 4,338 passed, 16 skipped.
+- [x] **K6** Lint and type-check everything tracked _(PD, AI, SR; reviewer-verified)_  
   92 ruff errors in `tests scripts validation` (one is the C1 crash); 15 mypy errors, hidden in CI because
   pysam is not installed in the lint job.
-  `mypy evehap/core` also reports 7 errors at `adapters/bam.py:135` through imports (still open).
+  `mypy evehap/core` also reports 7 errors at `adapters/bam.py:135` through imports (resolved in
+  K6: gone with pysam installed, and the pysam override now fails loudly without it).
   _Note (a-py310):_ at ruff target py310 `ruff check tests/` reports 98: 85 are the py310 upgrades (UP006
   34, UP035 27, UP033 11, B905 7, UP045 6), then F841 7, E741 2, C401 2, B007 2. `black --check tests/`:
   2 files (`test_cram.py`, `test_cram_reference.py`); `ruff format --check tests/`: 10, as ruff format and
@@ -1832,6 +2267,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Progress (ticks15, 2026-12-07):_ `ruff` is clean on `tests/` and CI lints it (4b0ff61). Left: `scripts/` and `validation/` are not
   linted, the `mypy` errors through `adapters/bam.py:135`, and the choice of one formatter.
   _Decided (2026-12-07):_ moves to 1.x. The 1.0.0 gate is A, B, C and G plus the D and L tasks needed to publish, unless this blocks one of them (the decisions block "Made by the owner on 2026-12-07").
+  _Decided (b-lint, 2026-12-10):_ black is the one formatter, as CI and AGENTS.md already had it.
+  `ruff format --check` would change 24 of the 387; nothing runs it (no pre-commit config,
+  Makefile or doc names it). Do not add it.
+  _Done (b-lint, 2026-12-10):_ 387 tracked `.py` files; before, ruff and black skipped `scripts/`
+  (4), `validation/` (7) and `docs/review/` (1), and mypy checked only `evehap/`. Before / after:
+  ruff `scripts/` 54 / 0, `validation/` 0 / 0, `docs/review/` 0 / 0; black `scripts/` 3 / 0,
+  `docs/review/` 1 / 0; mypy `scripts/` 11 / 0, `docs/review/` 15 / 0, `validation/` 0 / 0,
+  `evehap/` 0 / 0 with pysam installed (CI's lint job installs it, `-e .`). The `adapters/bam.py`
+  errors appear only without pysam (4 at lines 155-156 now), so `[[tool.mypy.overrides]]` makes a
+  missing pysam an error instead of Any. CI and release run the same three commands, and mypy
+  reads its paths from `[tool.mypy] files` in `pyproject.toml`. `tests/` is not type-checked:
+  126 errors in 65 files, opened as K9. `tests/test_workflows.py` fails if a tracked
+  `.py` file is outside the linted paths, outside mypy's (bar `tests/`), if the two workflows'
+  commands differ or AGENTS.md does not give them. No script changes what it does: each `--help`
+  is the same, `generate_23andme_from_vcf.py` writes the same files from a small VCF,
+  `build_tracker.py` the same page from TASKS.md, and `validation.run_validation` and
+  `validation.rescore` ran on the two fixture BAMs (validation/ itself is unchanged).
+  Fast tier 4,346 passed, 16 skipped. Tests and CI only: no CHANGELOG line.
 - [x] **K7** The left-aligned VCF writer can shift a deletion across the sample's own SNP _(lead; found in A1 work)_  
   `tests/truth/writers.left_aligned_deletion` moves a deletion left past a neighbouring substitution of the
   same sample, so the file is not the node: L0d2b1b (both trees), L1c1c*1 and L1c2b2*2 (rcrs) are called
@@ -1857,6 +2310,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   had it); ci.yml caches pip, release.yml does not. The determinism test is unchanged: its 6.7 minutes fit a shard.
   First run (4bf2a01): 12.5 minutes, from about 50; fast tier 2-6 minutes a version, 8 shards 5-12 minutes, 3,453
   passed. The 12-minute shard holds the determinism test (F1/F3 would shorten it).
+- [ ] **K9** Type-check tests/: 126 mypy errors in 65 files _(lead, found in K6, 2026-12-10)_  
+  K6 left `tests/` out of `[tool.mypy] files`: `mypy tests/` with the package's settings reports
+  126 errors in 65 of 300 files. By code: no-any-return 30, arg-type 28, attr-defined 13,
+  operator 10, union-attr 8, return-value 7, misc 6, call-arg 6, var-annotated 5, index 5,
+  assignment 3, type-var 2, func-returns-value 2, call-overload 1. Most in
+  `test_vcf_coverage_calls.py` (9), `truth/bam_writer.py`, `test_core/test_classifier.py`,
+  `test_adapters/test_bam_indel_alleles.py` and `test_adapters/test_bam_circularmapper.py` (6
+  each). Fix them, add `tests` to `files`, and drop the `tests/` exception in
+  `tests/test_workflows.py`.
+  _Not in the 1.2.0 gate:_ a new task; the owner decides when it ships.
 
 ## L. Packaging and release
 
@@ -2098,18 +2561,58 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   without the file. README.md's copies of `classify --help` and `download --help` need refreshing.
   _Progress (lead, 2026-12-09):_ both lanes reviewed and merged into 1.1-work (7f6ffda, 91e9ff2). The README's copies
   of `classify`, `download` and `damage --help` are now the program's own output, held by a test (79f7b04).
-- [ ] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
+- [x] **M3** `DEVIATIONS.md`: every intentional difference from Haplogrep 3, numbered _(popmix)_  
   Each place eveHap's call can differ from Haplogrep 3's by design (back-off to the supported ancestor, `NA`,
   hotspot-only support never `high`, root shown only when seen, damage filtering, the A33 VCF rule) gets an
   entry: what differs, why, and the test that pins it. A disagreement in validation is explained there or is a
   bug (popmix's loop: failing test, least code, ask the oracle, fix or record).
-- [ ] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
+  _Done (b-golden, 2026-12-09):_ `DEVIATIONS.md`, D1-D14, linked from the README;
+  `tests/test_deviations.py` checks the numbering, the three parts of each entry and that each of
+  the 57 cited tests exists. Found on the C3 data and added: back mutations replayed to states (D5;
+  Haplogrep 3 keeps `182T` expected under `182C!` on rsrs, so 68 of the 211 rsrs disagreements agree
+  once the tree is rewritten in its same-letter form, shown by a Haplogrep 3.3.2 rerun on the VM,
+  committed in `validation/results/1kg-phase3/rsrs-same-letter/` and checked by
+  `tests/test_same_letter_rerun.py`), rsrs scored on differences from rCRS (D6), tree polys with no
+  definite state unscored (D7), indel placement (D8), FILTER (D10), and after review mixed and
+  ambiguous sites (D14; Haplogrep 3's side read from haplogrep-core 3.0.1's source, not tested).
+- [x] **M4** Golden tests against Haplogrep 3 in the suite _(popmix)_  
   A small bundled set of real sequences (1000 Genomes FASTA, public) with Haplogrep 3's calls and an
   agreement floor per tree, run in CI, so the C3 result cannot regress unseen between validation runs.
-- [ ] **M5** Invariance checks _(popmix)_  
+  _Done (b-golden, 2026-12-09):_ `tests/test_golden_haplogrep3.py` classifies 129 records of the
+  public 1000 Genomes phase 3 chrMT FASTA (`tests/fixtures/golden/`, 103 KB gzip; source URL and
+  sha256 in its MANIFEST and README; built by `scripts/build_golden_set.py` from the committed C3
+  results: 2 + n/100 per macro-haplogroup, 10 back-offs per tree, one of each other kind of
+  disagreement) on both trees against Haplogrep 3.3.2's committed calls. Exact: rcrs 110 of 129,
+  rsrs 70 of 129 (the set is weighted towards disagreements). Each of the 78 disagreements is listed
+  in `explained.tsv` with its eveHap call and a DEVIATIONS.md entry (rcrs: D1 18, D7 1; rsrs: D5 43,
+  D1 10, D6 6); a new or changed disagreement fails, and so does a listed one that now agrees. The
+  six D6 rows (five not backed off; HG01515 backs off from another best-scoring node) are
+  attributed from Haplogrep 3's extended report, not shown by a rerun as D5's are.
+  The two classifying tests take about 30 s each and are marked `slow`; record them in
+  `tests/durations.json` at the next refresh on a GitHub-sized runner. Every eveHap call on the
+  2,534 records, both trees, is unchanged from C3's b9cabb9 at 59bfd1f (VM run).
+- [x] **M5** Invariance checks _(popmix)_  
   The output does not change with sample order in a multi-sample file, input file order on the command line,
   file and sample names, or worker count; one sample written as FASTA, VCF and HSD gets one call (as far as each
   format can carry it). Determinism under hash seeds is already G13.
+  _Done (b-invariance, 2026-12-09):_ `tests/test_invariance.py` (97aa027), seeded tree haplotypes on
+  both trees, JSON rows compared by sample with only `input` and `sample_id` ignored. Hold: sample
+  order in a FASTA, VCF and HSD; file order; file and sample names; one run per input (the
+  pipelines' workers; `classify` has no worker option) and 4 threads sharing a `Classifier`; one
+  sample as FASTA, VCF and HSD (a VCF carries no coverage, so `coverage_fraction` is null), and a
+  control-region HSD range against an N-masked FASTA. Failed and fixed (ae0a277): JSON alternative
+  scores differed in the last digit with the order an input lists a sample's sites (HSD polymorphism
+  order, FASTA against HSD); the sample weight is now summed in position order. Every test is over a
+  second, so all are in the slow tier (durations.json).
+  Review fixes: a thread could read the scorer's sorted informative states as `()` while they
+  were built (940f7cf; the thread test now starts cold); a fast-tier scorer test of site order
+  (e5686d4); hand-built heteroplasmy, back-off, unobserved-site (VCF `.`) and NA samples (5c727ae;
+  a bare VCF `0/1` is unobserved and unreported where an IUPAC code is AMBIGUOUS_BASE); the mean
+  depth summed with `math.fsum` (c71ce6e); G15 filed for tied nodes ordered by float noise.
+  Owner decision (2026-12-09) applied: a bare VCF `0/1` (no AD or readable AF) is a mixed site,
+  counted in `mixed_sites` with `HETEROPLASMY` (the 2026-12-07 split: `AMBIGUOUS_BASE` stays for
+  FASTA and HSD codes); still unscored, the same positions unobserved, so no call moves. The
+  every-format test now compares that sample too, mapping the warning name per format.
 - [ ] **M6** Refuse, don't guess _(popmix)_  
   An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
   with FASTA input, `--top-n`: H5). Audit every option against every input format.
@@ -2144,15 +2647,46 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a
   bgzipped one, writing `.fai` and `.gzi` beside it; a bgzipped reference now classifies a FASTA (it gave H2a2a1
   for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
-- [ ] **M7** Errors that say what to do _(popmix)_  
+- [x] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
-- [ ] **M8** Withdrawn-data guard _(popmix O6)_  
+  _Done (b-errors, 2026-12-10):_ 225 error sites in 133 functions inventoried: every `raise` of an
+  exception (`ValueError`, `FileNotFoundError` and re-raises of a name included), every call of
+  `exit`, `fail` or `abort` (`sys.exit`, `ctx.fail`) and the builtins `exit` and `quit` in `evehap/`.
+  85 errors are triggered from the command line (`tests/error_triggers/`, one module per area);
+  `tests/test_error_guidance.py` checks that each names the file, the record, what was expected and
+  the fix, with its exit code, and every trigger has a fix. Of the 85 messages, 61 changed against
+  1.2-work (a31e3a1); no exit code changed and none was found wrong; no call moves (message text, and an HSD
+  note on stderr). `tests/test_error_sites.py` counts the sites by function and fails when a count
+  changes; each function with a site has a trigger that reaches it (60 functions, 119 sites, checked
+  under a trace; sites are module:function, their lines found afresh each run, so moved code does not
+  break the guard) or a reason in `EXEMPT` (73): Python API only (17), an invariant reported as a bug
+  (14), a download (12), bundled data (5), the Ctrl-C/bug boundary and an internal signal (2), and 23
+  reached by the CLI with no trigger yet (CRAM decoding, custom trees, a --tree removed after it was
+  found, and others), each saying what a trigger would need. Owner decisions (2026-12-10): the FASTA
+  "not human mtDNA" and "too costly to align" refusals, an array export with no mtDNA rows and `info`
+  on a bad tree each give a next step; an HSD line's skipped polymorphisms are named in a warning on
+  stderr (the first five, then how many more; shown under `-q` too), the row keeping
+  HSD_SKIPPED_POLYS; click's own messages (a path that does not exist) and Python-API-only errors are
+  left. Checked on every input in `tests/fixtures/` against 1.2-work (a31e3a1), TSV and JSON, every
+  field but provenance: the four BAMs, the CRAM, synthetic_samples.hsd, the two array exports, and
+  the 129-record golden FASTA under rcrs, rsrs and rcrs17: 796 rows (398 per format), 0 differ.
+- [x] **M8** Withdrawn-data guard _(popmix O6)_  
   The AADR validation uses v66.p1; a test fails if any individual withdrawn in a `.p1` release appears in the
   repository.
-- [ ] **M9** Project instructions for agents _(popmix CLAUDE.md)_  
+  _Done (b-agents, 2026-12-09):_ popmix's hash list (O6, e42abce: 161 JacobsCell2019 individuals, 27
+  populations, 376 SHA-256 hashes, no names) is `validation/aadr_withdrawn_v66p1.json`, with its generator in
+  `validation/aadr_withdrawn.py`. `tests/test_withdrawn_data.py` scans every tracked file's tokens (none found),
+  forbids paths into v62.0 and v66.0 and checks MANIFEST.tsv names v66.p1; `aadr_select.py` refuses an annotation
+  before v66.p1 and drops withdrawn rows. Not regenerated here: the v62.0 annotation is on the VM only.
+- [x] **M9** Project instructions for agents _(popmix CLAUDE.md)_  
   A `CLAUDE.md` (and `AGENTS.md`) with the working rules this review settled on: failing test first, done means
   reachable from the CLI and run on real data, one expectation per assertion, ask an independent oracle, no
   private data on the VM or in the repo, human approval for every outward step.
+  _Done (b-agents, 2026-12-09):_ `AGENTS.md` is canonical; `CLAUDE.md` imports it (`@AGENTS.md`). It holds
+  those rules plus setup, the four test tiers and the durations refresh, lint, row-by-row proof against the
+  simulation and validation, the data rules (the 1000 Genomes golden-set exception, M8's guard) and the
+  release steps. `tests/test_agent_instructions.py` checks its paths, `python -m` modules and pytest markers
+  exist, and that its "Files that carry the version" list equals the tracked files holding `__version__`.
 - [x] **M10** Weak assertions _(popmix)_  
   Find and split `assert a or b` and similar assertions that pass when either half does (with K2).
   _Progress (b-tests, 2026-12-09):_ done. 11 `assert a or b` became one expectation each (26631ae; four more went with the K2 rewrites); 63 tuple-packed

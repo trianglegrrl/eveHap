@@ -31,11 +31,13 @@ read only when the header names a caller whose meaning is known from its own sou
   https://github.com/KCCG/mity/blob/master/mitylib/normalise.py
   https://github.com/freebayes/freebayes/blob/master/src/AlleleParser.cpp
 
-For any other caller, ``AF`` without ``AD`` is not read: a mixed genotype is then
-unobserved and a single-allele genotype is trusted (``vcf_calls``).
+For any other caller, ``AF`` without ``AD`` is not read: a mixed genotype is then a
+mixed site, unscored (``MIXED_GENOTYPE``), and a single-allele genotype is trusted
+(``vcf_calls``).
 """
 
-from typing import Any, List, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from typing import Any
 
 MUTSERVE = "mutserve"
 MUTECT2 = "mutect2"
@@ -70,8 +72,8 @@ def caller_from_header(header: Any) -> str:
 
 
 def caller_fractions(
-    caller: str, sample: Any, gt: Tuple[Optional[int], ...], n_alleles: int
-) -> Optional[Tuple[float, ...]]:
+    caller: str, sample: Any, gt: tuple[int | None, ...], n_alleles: int
+) -> tuple[float, ...] | None:
     """Fraction of each allele, REF first, from the caller's own fraction field.
 
     Returns None when the caller is unknown or the field is absent or does not fit.
@@ -85,7 +87,7 @@ def caller_fractions(
     return None
 
 
-def alt_fractions(values: Optional[Sequence[float]], n_alleles: int) -> Optional[Tuple[float, ...]]:
+def alt_fractions(values: Sequence[float] | None, n_alleles: int) -> tuple[float, ...] | None:
     """REF and ALT fractions from one fraction per ALT allele, REF taking the rest."""
     if values is None or len(values) != n_alleles - 1:
         return None
@@ -96,8 +98,8 @@ def alt_fractions(values: Optional[Sequence[float]], n_alleles: int) -> Optional
 
 
 def _mutserve_fractions(
-    levels: Optional[Sequence[float]], gt: Tuple[Optional[int], ...], n_alleles: int
-) -> Optional[Tuple[float, ...]]:
+    levels: Sequence[float] | None, gt: tuple[int | None, ...], n_alleles: int
+) -> tuple[float, ...] | None:
     """One level: the single ALT's. Two levels: the two ALTs named by GT, major first."""
     if levels is None:
         return None
@@ -117,12 +119,12 @@ def _mutserve_fractions(
     return tuple(fractions)
 
 
-def _floats(value: Any) -> Optional[Tuple[float, ...]]:
+def _floats(value: Any) -> tuple[float, ...] | None:
     """A FORMAT value as floats: a number, a sequence, or a comma-separated string
     (mutserve declares AF as a String). None if missing or not numeric."""
     if value is None:
         return None
-    parts: List[Any]
+    parts: list[Any]
     if isinstance(value, str):
         parts = value.split(",")
     elif isinstance(value, (int, float)):

@@ -16,29 +16,26 @@ from click.testing import CliRunner
 import evehap
 from evehap.adapters import bam
 from evehap.cli import main
+from evehap.core.roots import rcrs_sequence
+from evehap.resources import RCRS_FASTA
 
 RCRS_LENGTH = 16569
 
 
-@pytest.fixture(autouse=True)
-def _clear_reference_cache(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(bam, "_RCRS_SEQUENCE", None)
-
-
 def test_default_reference_is_inside_the_package() -> None:
     package_dir = Path(evehap.__file__).parent
-    assert package_dir in bam.DEFAULT_REFERENCE.parents
-    assert bam.DEFAULT_REFERENCE.is_file()
+    assert package_dir in RCRS_FASTA.parents
+    assert RCRS_FASTA.is_file()
 
 
 def test_bundled_rcrs_loads_at_full_length() -> None:
-    assert len(bam._load_rcrs_sequence()) == RCRS_LENGTH
+    assert len(rcrs_sequence()) == RCRS_LENGTH
 
 
-def test_missing_bundled_reference_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(bam, "DEFAULT_REFERENCE", tmp_path / "absent.fasta")
-    with pytest.raises(FileNotFoundError, match="rCRS"):
-        bam._load_rcrs_sequence()
+def test_the_bam_reader_reads_the_bundled_rcrs_through_roots() -> None:
+    """One reader of the bundled rCRS (TASKS.md I1): its missing file is
+    ``tests/test_resources.py``'s"""
+    assert bam.rcrs_sequence is rcrs_sequence
 
 
 def test_version_matches_package_metadata() -> None:

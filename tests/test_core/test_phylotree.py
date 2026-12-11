@@ -6,6 +6,7 @@ import pytest
 
 from evehap.core.phylotree import Mutation, PhyloNode, Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.weights import load_mutation_weights
 
 
 class TestMutation:
@@ -17,19 +18,16 @@ class TestMutation:
             position=73,
             ancestral="A",
             derived="G",
-            weight=1.5,
             is_backmutation=False,
         )
         assert mut.position == 73
         assert mut.ancestral == "A"
         assert mut.derived == "G"
-        assert mut.weight == 1.5
         assert mut.is_backmutation is False
 
     def test_default_values(self) -> None:
         """Test default values."""
         mut = Mutation(position=73, ancestral="A", derived="G")
-        assert mut.weight == 1.0
         assert mut.is_backmutation is False
 
     def test_repr(self) -> None:
@@ -83,9 +81,9 @@ class TestPhyloNode:
         l3 = PhyloNode(haplogroup="L3", parent=node_l)
         n = PhyloNode(haplogroup="N", parent=l3)
 
-        root.children = [node_l]
-        node_l.children = [l3]
-        l3.children = [n]
+        root.children.append(node_l)
+        node_l.children.append(l3)
+        l3.children.append(n)
 
         path = n.get_path_from_root()
         assert len(path) == 4
@@ -102,9 +100,9 @@ class TestPhyloNode:
         h2 = PhyloNode(haplogroup="H2", parent=h, defining_mutations=[mut2])
         h2a = PhyloNode(haplogroup="H2a", parent=h2, defining_mutations=[mut3])
 
-        root.children = [h]
-        h.children = [h2]
-        h2.children = [h2a]
+        root.children.append(h)
+        h.children.append(h2)
+        h2.children.append(h2a)
 
         mutations = h2a.get_all_expected_mutations()
         assert len(mutations) == 3
@@ -122,7 +120,6 @@ class TestPhylotree:
         assert tree.root is None
         assert len(tree.nodes) == 0
         assert len(tree.mutations) == 0
-        assert len(tree.hotspots) == 0
 
     def test_get_haplogroup_exists(self) -> None:
         """Test getting an existing haplogroup."""
@@ -167,23 +164,6 @@ class TestPhylotree:
         mutations = tree.get_mutations_at(73)
         assert mutations == []
 
-    def test_is_hotspot_true(self) -> None:
-        """Test is_hotspot returns True for hotspot."""
-        tree = Phylotree()
-        tree.hotspots = {310, 315, 16519}
-
-        assert tree.is_hotspot(310) is True
-        assert tree.is_hotspot(315) is True
-        assert tree.is_hotspot(16519) is True
-
-    def test_is_hotspot_false(self) -> None:
-        """Test is_hotspot returns False for non-hotspot."""
-        tree = Phylotree()
-        tree.hotspots = {310, 315, 16519}
-
-        assert tree.is_hotspot(73) is False
-        assert tree.is_hotspot(263) is False
-
 
 class TestPhylotreeLoad:
     """Tests for Phylotree.load() functionality."""
@@ -191,14 +171,11 @@ class TestPhylotreeLoad:
     @pytest.fixture
     def evehap_data_dir(self) -> Path:
         """Return eveHap data directory."""
-        return Path(__file__).parent.parent.parent / "data"
+        return Path(__file__).parent.parent.parent / "evehap" / "data"
 
     def test_load_tree_xml(self, evehap_data_dir: Path) -> None:
         """Test loading phylotree from tree.xml."""
-        tree_path = evehap_data_dir / "phylotree" / "tree.xml"
-
-        if not tree_path.exists():
-            pytest.skip("tree.xml not available")
+        tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
 
         tree = Phylotree.load(str(tree_path))
 
@@ -209,15 +186,13 @@ class TestPhylotreeLoad:
 
     def test_load_with_weights(self, evehap_data_dir: Path) -> None:
         """Test loading phylotree with weights file."""
-        tree_path = evehap_data_dir / "phylotree" / "tree.xml"
-        weights_path = evehap_data_dir / "phylotree" / "weights.txt"
-
-        if not tree_path.exists() or not weights_path.exists():
-            pytest.skip("tree.xml or weights.txt not available")
+        tree_path = evehap_data_dir / "phylotree" / "tree-rcrs.xml"
+        weights_path = evehap_data_dir / "phylotree" / "weights-rcrs.txt"
 
         tree = Phylotree.load(str(tree_path), str(weights_path))
 
-        # Each mutation weighs what weights.txt says, not the unweighted 1.0
-        weights = {str(mut): mut.weight for muts in tree.mutations.values() for mut in muts}
+        # The tree is scored with weights.txt: each mutation weighs what it says
+        assert tree.weights_path == str(weights_path)
+        weights = load_mutation_weights(tree.weights_path)
         assert weights["16311C"] == 1.7
         assert weights["16189C"] == 2.5

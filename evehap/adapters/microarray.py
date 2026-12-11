@@ -16,9 +16,10 @@ do). Positions are moved to rCRS by the coordinate table the export's bases fit
 """
 
 from collections import Counter
+from collections.abc import Iterator
 from itertools import islice
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, Optional
 
 from evehap.adapters.array_coordinates import (
     COORDINATE_TABLES,
@@ -79,7 +80,7 @@ DISAGREE = "probes disagree"
 
 #: One usable mtDNA row: its position as written, its distinct bases, and whether it
 #: was a half-call (one base, one allele missing)
-Row = Tuple[int, Tuple[str, ...], bool]
+Row = tuple[int, tuple[str, ...], bool]
 
 
 class MicroarrayAdapter(InputAdapter):
@@ -106,7 +107,7 @@ class MicroarrayAdapter(InputAdapter):
 
         return self._detect_format(file_path) is not None
 
-    def _detect_format(self, file_path: str) -> Optional[str]:
+    def _detect_format(self, file_path: str) -> str | None:
         """Detect the format of a genotype file.
 
         Args:
@@ -173,7 +174,7 @@ class MicroarrayAdapter(InputAdapter):
         profile, notes = self._read(file_path)
         yield SampleProfile(profile.sample_id, profile, notes=notes)
 
-    def _read(self, file_path: str) -> Tuple[AlleleProfile, Tuple[str, ...]]:
+    def _read(self, file_path: str) -> tuple[AlleleProfile, tuple[str, ...]]:
         """The file's profile and its notes."""
         if not Path(file_path).exists():
             raise FileNotFoundError(f"File not found: {file_path}")
@@ -183,7 +184,9 @@ class MicroarrayAdapter(InputAdapter):
             if not detected:
                 raise InputError(
                     f"{file_path}: not a 23andMe or AncestryDNA export: no header names "
-                    "either, and the first row is not rsid, chromosome, position and genotype"
+                    "either, and the first row is not rsid, chromosome, position and genotype; "
+                    "give the file's own format with --format, or leave --format out; if it is "
+                    "an export, download the raw data again"
                 )
         if detected not in ("23andme", "ancestry"):
             raise InputError(f"Unknown format: {detected}")
@@ -212,12 +215,12 @@ class MicroarrayAdapter(InputAdapter):
         return profile, tuple(note for note in notes if note is not None)
 
     def _add_rows(
-        self, profile: AlleleProfile, rows: List[Row], table: str, skipped: Counter
-    ) -> Tuple[int, int]:
+        self, profile: AlleleProfile, rows: list[Row], table: str, skipped: Counter
+    ) -> tuple[int, int]:
         """Add ``rows`` to ``profile`` at their rCRS positions under ``table``, counting
         the rows not used in ``skipped``; how many rows were used, and how many of them
         were half-calls."""
-        by_position: Dict[int, List[Tuple[str, ...]]] = {}
+        by_position: dict[int, list[tuple[str, ...]]] = {}
         half_calls: Counter = Counter()
         for written, bases, half_call in rows:
             position = to_rcrs(COORDINATE_TABLES[table], written)
@@ -244,7 +247,7 @@ class MicroarrayAdapter(InputAdapter):
                 profile.add_observation(self._observation(position, seen))
         return used, half
 
-    def _observation(self, position: int, bases: List[str]) -> AlleleObservation:
+    def _observation(self, position: int, bases: list[str]) -> AlleleObservation:
         """An observation of ``bases`` (in equal shares) at ``position``."""
         return AlleleObservation(
             position=position,
@@ -257,9 +260,7 @@ class MicroarrayAdapter(InputAdapter):
         )
 
 
-def _coordinates(
-    file_path: str, profile: AlleleProfile, rows: List[Row]
-) -> Tuple[str, Optional[str]]:
+def _coordinates(file_path: str, profile: AlleleProfile, rows: list[Row]) -> tuple[str, str | None]:
     """The coordinate table ``rows`` fit, recorded on ``profile`` with its warnings, and
     a note saying why when it raised one (None for rCRS coordinates that fit)."""
     calls = [(position, bases[0]) for position, bases, _ in rows if len(bases) == 1]
@@ -288,13 +289,13 @@ def _coordinates(
     return table, f"{note} (bases matching rCRS under each table: {shares})"
 
 
-def _head(file_path: str) -> List[str]:
+def _head(file_path: str) -> list[str]:
     """The first HEAD_LINES lines of ``file_path``."""
     with open(file_path, encoding="utf-8", errors="ignore") as handle:
         return list(islice(handle, HEAD_LINES))
 
 
-def _vendor(lines: List[str]) -> Optional[str]:
+def _vendor(lines: list[str]) -> str | None:
     """The vendor the header names: '23andMe', 'AncestryDNA', or None."""
     text = "".join(lines).lower()
     if "23andme" in text:
@@ -304,14 +305,14 @@ def _vendor(lines: List[str]) -> Optional[str]:
     return None
 
 
-def _fields(line: str) -> List[str]:
+def _fields(line: str) -> list[str]:
     """A row's fields: tab-separated, or comma-separated when it has no tab; quotes and
     spaces around a field are dropped."""
     separator = "\t" if "\t" in line else ","
     return [field.strip().strip('"').strip() for field in line.rstrip("\r\n").split(separator)]
 
 
-def _looks_like_genotype(columns: List[str]) -> bool:
+def _looks_like_genotype(columns: list[str]) -> bool:
     """Whether a row's genotype columns read as one: a genotype of up to two letters, or
     two alleles of one letter each (bases, I/D, or a missing mark)."""
     letters = "ACGTID" + "".join(MISSING_ALLELES)
@@ -333,13 +334,13 @@ def _chromosome(name: str) -> str:
     return name[3:] if name.startswith("CHR") else name
 
 
-def _mtdna_rows(file_path: str) -> Tuple[List[Row], Set[str], int, Counter]:
+def _mtdna_rows(file_path: str) -> tuple[list[Row], set[str], int, Counter]:
     """The usable mtDNA rows of ``file_path``; the chromosome names its mtDNA rows use
     (every chromosome name in the file if it has none); how many mtDNA rows there are;
     and those skipped, by reason."""
-    rows: List[Row] = []
-    chromosomes: Set[str] = set()
-    others: Set[str] = set()
+    rows: list[Row] = []
+    chromosomes: set[str] = set()
+    others: set[str] = set()
     total = 0
     skipped: Counter = Counter()
     with open(file_path, encoding="utf-8", errors="ignore") as handle:
@@ -373,17 +374,18 @@ def _mtdna_rows(file_path: str) -> Tuple[List[Row], Set[str], int, Counter]:
     return rows, chromosomes if total else others, total, skipped
 
 
-def _no_mtdna(file_path: str, chromosomes: Set[str]) -> str:
+def _no_mtdna(file_path: str, chromosomes: set[str]) -> str:
     """Why ``file_path`` cannot be read: it has no mtDNA row, only ``chromosomes``."""
     shown = sorted(chromosomes, key=lambda name: (len(name), name))
     listed = ", ".join(shown[:NAMES_SHOWN]) + (", ..." if len(shown) > NAMES_SHOWN else "")
     return (
         f"{file_path}: no mtDNA rows (chromosome MT, M, chrM, chrMT or 26); "
-        f"chromosomes seen: {listed or 'none'}"
+        f"chromosomes seen: {listed or 'none'}; check the export includes the MT rows "
+        "(some exports leave them out)"
     )
 
 
-def _position(text: str) -> Optional[int]:
+def _position(text: str) -> int | None:
     """A row's position, or None if it is not plain ASCII digits (``int`` would also take
     ``+73``, ``7_3`` and other digit scripts)."""
     return int(text) if text.isascii() and text.isdigit() else None

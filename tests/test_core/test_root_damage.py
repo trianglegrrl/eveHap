@@ -93,5 +93,5 @@ def test_the_share_is_counted_over_every_difference_from_the_root():
 
 def test_the_warning_is_explained():
     assert "--damage-filter" in QC_WARNINGS[DAMAGE_SUSPECTED]
-    readme = (Path(__file__).parents[2] / "README.md").read_text()
-    assert DAMAGE_SUSPECTED in readme
+    outputs = (Path(__file__).parents[2] / "docs" / "outputs.md").read_text()
+    assert DAMAGE_SUSPECTED in outputs

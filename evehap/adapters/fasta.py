@@ -5,18 +5,12 @@ Uses alignment-aware comparison to handle insertions/deletions
 relative to the rCRS reference.
 """
 
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
-    Dict,
-    FrozenSet,
-    Iterable,
-    Iterator,
-    List,
     Optional,
-    Set,
-    Tuple,
 )
 
 from evehap.adapters.base import InputAdapter, SampleProfile
@@ -39,19 +33,33 @@ from evehap.adapters.fasta_placement import (
     place,
 )
 from evehap.adapters.fasta_reading import _records
+from evehap.adapters.region_alleles import (
+    EXTEND_GAP_SCORE,
+    MATCH_SCORE,
+    MISMATCH_SCORE,
+    OPEN_GAP_SCORE,
+)
 from evehap.adapters.samples import read_sample, select_samples
 from evehap.core.indels import right_align_insertion
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 from evehap.output.result import AMBIGUOUS_BASE
+from evehap.reference_fasta import EXPECTED, is_rcrs
+from evehap.resources import RCRS_FASTA
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
 
+#: How a FASTA names its samples, said of one that names none (TASKS.md M7)
+NO_SAMPLES = (
+    "each sample is a record that starts with a '>' line naming it; add a '>' line naming "
+    "the sample before each sequence"
+)
+
 # IUPAC ambiguity codes for nucleotides
 # Maps each ambiguity code to the bases it represents
-IUPAC_CODES: Dict[str, str] = {
+IUPAC_CODES: dict[str, str] = {
     "A": "A",
     "C": "C",
     "G": "G",
@@ -107,6 +115,10 @@ MARGIN_SEED = 8
 FRAGMENT_ENDS_ONLY = "FRAGMENT_ENDS_ONLY"
 
 
+#: What to do about a reference_path that cannot be used
+REFERENCE_FIX = "give a FASTA holding the rCRS, such as the bundled evehap.resources.RCRS_FASTA"
+
+
 class FASTAAdapter(InputAdapter):
     """Adapter for FASTA consensus sequences.
 
@@ -128,12 +140,14 @@ class FASTAAdapter(InputAdapter):
         reference_path: str,
         sequence_index: int = 0,
         force_alignment: bool = False,
-        sample_id: Optional[str] = None,
+        sample_id: str | None = None,
     ) -> None:
         """Initialize FASTA adapter.
 
         Args:
-            reference_path: Path to rCRS reference FASTA
+            reference_path: A FASTA that must hold the rCRS (``reference_fasta.rcrs_name``;
+                InputError on reading if it does not); samples are aligned to the bundled
+                rCRS, as every input is read against it (TASKS.md I1)
             sequence_index: Which sequence ``extract_profile`` reads from a multi-FASTA
                 (default: 0)
             force_alignment: If True, always use alignment even for exact-length sequences
@@ -143,8 +157,8 @@ class FASTAAdapter(InputAdapter):
         self.sequence_index = sequence_index
         self.force_alignment = force_alignment
         self.sample_id = sample_id
-        self._ref_sequence: Optional[str] = None
-        self._aligners: Dict[str, Any] = {}
+        self._aligners: dict[str, Any] = {}
+        self._reference_checked = False
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a FASTA."""
@@ -174,19 +188,18 @@ class FASTAAdapter(InputAdapter):
             # Global alignment
             aligner.mode = "global"
             # Scoring: favor matches, penalize gaps heavily
-            aligner.match_score = 2
-            aligner.mismatch_score = -1
-            aligner.open_gap_score = -10
-            aligner.extend_gap_score = -0.5
+            aligner.match_score = MATCH_SCORE
+            aligner.mismatch_score = MISMATCH_SCORE
+            aligner.open_gap_score = OPEN_GAP_SCORE
+            aligner.extend_gap_score = EXTEND_GAP_SCORE
             _free_reference_ends(aligner, ends)
             self._aligners = {**self._aligners, ends: aligner}
         return self._aligners[ends]
 
     def _get_reference(self) -> str:
-        """Get reference sequence, loading if needed."""
-        if self._ref_sequence is None:
-            self._ref_sequence = self._load_reference()
-        return self._ref_sequence
+        """The sequence samples are aligned to: the bundled rCRS, whatever
+        ``reference_path`` names, as for every other input (TASKS.md I1)."""
+        return rcrs_sequence()
 
     def _count_naive_differences(self, ref: str, sample: str) -> int:
         """Count differences using naive position-by-position comparison.
@@ -226,7 +239,7 @@ class FASTAAdapter(InputAdapter):
         # which Ns may hide from the count: every anchor must lie on its own position
         return any(i != r for i, r in anchor_chain(ref_sequence, sample_sequence))
 
-    def _align_sequences(self, ref: str, sample: str, fragment: bool = False) -> Tuple[str, str]:
+    def _align_sequences(self, ref: str, sample: str, fragment: bool = False) -> tuple[str, str]:
         """Align sample to reference globally, in pieces between exact matches
         (``fasta_alignment``; TASKS.md F1).
 
@@ -247,7 +260,7 @@ class FASTAAdapter(InputAdapter):
         sample_id: str,
         rotation: int = 0,
         fragment: bool = False,
-        unknown: FrozenSet[int] = frozenset(),
+        unknown: frozenset[int] = frozenset(),
     ) -> AlleleProfile:
         """The profile of an aligned sample: an observation for each reference position
         it covers, deletion runs at their 3'-most placement, and its insertions. For a
@@ -279,16 +292,16 @@ class FASTAAdapter(InputAdapter):
         return profile
 
     def _walk_alignment(
-        self, aligned_ref: str, aligned_sample: str, rotation: int, span: Tuple[int, int]
-    ) -> Tuple[Dict[int, AlleleObservation], Dict[int, str]]:
+        self, aligned_ref: str, aligned_sample: str, rotation: int, span: tuple[int, int]
+    ) -> tuple[dict[int, AlleleObservation], dict[int, str]]:
         """The observation at each reference position of the alignment columns in
         ``span``, and the bases inserted after each (insertions before the first
         reference position have no anchor), by 1-based position on the unrotated
         reference."""
         first, last = span
         length = len(aligned_ref) - aligned_ref.count("-")
-        observed: Dict[int, AlleleObservation] = {}
-        inserted: Dict[int, str] = {}
+        observed: dict[int, AlleleObservation] = {}
+        inserted: dict[int, str] = {}
         ref_pos = 0  # 1-based position in aligned_ref of the last reference base seen
         columns = zip(aligned_ref.upper(), aligned_sample.upper(), strict=True)
         for i, (ref_base, sample_base) in enumerate(columns):
@@ -342,44 +355,11 @@ class FASTAAdapter(InputAdapter):
         # A gapped (pre-aligned) one may have had its insertion columns removed.
         profile.observes_insertions = not any(gap in sample_sequence for gap in ALIGNMENT_GAPS)
 
-        max_len = min(len(ref_sequence), len(sample_sequence))
-        observed: Dict[int, AlleleObservation] = {}
-
-        for pos_0based in range(max_len):
-            pos_1based = pos_0based + 1
-
-            ref_base = ref_sequence[pos_0based].upper()
-            sample_base = sample_sequence[pos_0based].upper()
-
-            # Skip a reference that is not a standard base, but for a base at rCRS's
-            # placeholder N (3107): core/tree_spellings.py
-            if ref_base not in "ACGT" and sample_base not in "ACGT":
-                continue
-
-            # Handle deletion marker
-            if sample_base == "-":
-                alleles = {"-": 1.0}
-            else:
-                # Resolve IUPAC code
-                resolved_bases = IUPAC_CODES.get(sample_base, "")
-
-                if not resolved_bases:
-                    continue
-
-                if len(resolved_bases) == 1:
-                    alleles = {resolved_bases: 1.0}
-                else:
-                    freq = 1.0 / len(resolved_bases)
-                    alleles = dict.fromkeys(resolved_bases, freq)
-
-            observed[pos_1based] = AlleleObservation(
-                position=pos_1based,
-                ref_allele=ref_base,
-                alleles=alleles,
-                depth=None,
-                quality=None,
-                source=self.format_name,
-            )
+        observed: dict[int, AlleleObservation] = {}
+        for pos_0based in range(min(len(ref_sequence), len(sample_sequence))):
+            obs = _naive_observation(ref_sequence, sample_sequence, pos_0based, self.format_name)
+            if obs is not None:
+                observed[obs.position] = obs
 
         _add_calls(profile, _placed_deletions(profile, observed))
         return profile
@@ -425,14 +405,16 @@ class FASTAAdapter(InputAdapter):
         """
         self._check_paths(file_path)
         ids = [record.id for record in _records(file_path)]
-        selected = {s.file_index: s for s in select_samples(file_path, ids, self.sample_id)}
+        selected = {
+            s.file_index: s for s in select_samples(file_path, ids, self.sample_id, NO_SAMPLES)
+        }
         for index, record in enumerate(_records(file_path)):
             chosen = selected.get(index)
             if chosen is not None:
                 error = chosen.error if chosen.error is not None else record.error
                 yield self._sample_profile(record.id, record.sequence, error)
 
-    def _sample_profile(self, sample_id: str, sequence: str, error: Optional[str]) -> SampleProfile:
+    def _sample_profile(self, sample_id: str, sequence: str, error: str | None) -> SampleProfile:
         """The sequence's profile, or ``error`` or the reason it cannot be read."""
         if error is not None:
             return SampleProfile(sample_id, error=error)
@@ -444,6 +426,24 @@ class FASTAAdapter(InputAdapter):
             raise FileNotFoundError(f"FASTA file not found: {file_path}")
         if not Path(self.reference_path).exists():
             raise FileNotFoundError(f"Reference file not found: {self.reference_path}")
+        if not self._reference_checked and Path(self.reference_path).resolve() != RCRS_FASTA:
+            self._check_reference()
+            self._reference_checked = True
+
+    def _check_reference(self) -> None:
+        """Refuse a reference that holds no rCRS (``reference_fasta.is_rcrs``), reading it as
+        a sample FASTA is read: plain or compressed, with no index, writing nothing.
+
+        Raises:
+            InputError: If it holds no rCRS or cannot be read, naming it and the fix
+        """
+        path = self.reference_path
+        try:
+            found = any(r.error is None and is_rcrs(r.sequence) for r in _records(path))
+        except (OSError, InputError) as e:
+            raise InputError(f"reference {path}: {e}; {REFERENCE_FIX}") from e
+        if not found:
+            raise InputError(f"reference {path}: holds no {EXPECTED}; {REFERENCE_FIX}")
 
     def _profile(self, sample_id: str, sample_sequence: str) -> AlleleProfile:
         """The profile of one sample sequence, aligned to the reference if needed.
@@ -492,7 +492,7 @@ class FASTAAdapter(InputAdapter):
         profile.input_warnings.extend(placement.warnings + (ROTATED,) * ends.crosses)
         return profile
 
-    def file_notes(self, file_path: str) -> List[str]:
+    def file_notes(self, file_path: str) -> list[str]:
         """A warning when the file has several records and every one is shorter than
         FRAGMENT_FRACTION of the genome: they look like the fragments of one sample.
         Each is still classified as its own sample (TASKS.md B4)."""
@@ -506,19 +506,6 @@ class FASTAAdapter(InputAdapter):
             "fragments. Each record is classified as its own sample: join the fragments "
             "of one sample into one record to classify them together"
         ]
-
-    def _load_reference(self) -> str:
-        """Load reference sequence from FASTA.
-
-        Returns:
-            Reference sequence string
-        """
-        sequences = self._parse_fasta(self.reference_path)
-        if not sequences:
-            raise InputError(f"No sequences found in reference: {self.reference_path}")
-
-        # Return first sequence
-        return list(sequences.values())[0]
 
     def _load_sample_sequence(self, file_path: str) -> tuple:
         """Load sample sequence from FASTA.
@@ -542,7 +529,7 @@ class FASTAAdapter(InputAdapter):
 
         return sample_id, sequences[sample_id]
 
-    def _parse_fasta(self, file_path: str) -> Dict[str, str]:
+    def _parse_fasta(self, file_path: str) -> dict[str, str]:
         """Parse FASTA file into dictionary.
 
         Args:
@@ -554,7 +541,7 @@ class FASTAAdapter(InputAdapter):
         """
         return dict(self._fasta_records(file_path))
 
-    def _fasta_records(self, file_path: str) -> Iterator[Tuple[str, str]]:
+    def _fasta_records(self, file_path: str) -> Iterator[tuple[str, str]]:
         """Each (id, sequence) of a FASTA file in order, one sequence held at a time.
 
         Raises:
@@ -599,7 +586,7 @@ def _free_reference_ends(aligner: Any, ends: str) -> None:
             setattr(aligner, f"query_{side}_gap_score", 0)
 
 
-def _aligned_span(aligned_ref: str, aligned_sample: str) -> Tuple[int, int]:
+def _aligned_span(aligned_ref: str, aligned_sample: str) -> tuple[int, int]:
     """The first and last alignment columns where both sequences have a base; (0, -1)
     if there is none."""
     both = [
@@ -610,7 +597,35 @@ def _aligned_span(aligned_ref: str, aligned_sample: str) -> Tuple[int, int]:
     return (both[0], both[-1]) if both else (0, -1)
 
 
-def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
+def _naive_observation(
+    ref_sequence: str, sample_sequence: str, pos_0based: int, source: str
+) -> AlleleObservation | None:
+    """The sample's base at ``pos_0based`` of a sequence read position by position (FASTA's
+    naive path); None where it says nothing."""
+    pos_1based = pos_0based + 1
+    ref_base = ref_sequence[pos_0based].upper()
+    sample_base = sample_sequence[pos_0based].upper()
+
+    # Skip a reference that is not a standard base, but for a base at rCRS's
+    # placeholder N (3107): core/tree_spellings.py
+    if ref_base not in "ACGT" and sample_base not in "ACGT":
+        return None
+
+    # A deletion marker, or a base or IUPAC code; none for N or an unknown code
+    alleles = _alleles(sample_base)
+    if alleles is None:
+        return None
+    return AlleleObservation(
+        position=pos_1based,
+        ref_allele=ref_base,
+        alleles=alleles,
+        depth=None,
+        quality=None,
+        source=source,
+    )
+
+
+def _alleles(sample_base: str) -> dict[str, float] | None:
     """The alleles a sample base (upper case) stands for: a gap is a deletion, an IUPAC
     ambiguity code splits equally between its bases; None for N or an unknown code."""
     if sample_base == "-":
@@ -622,7 +637,7 @@ def _alleles(sample_base: str) -> Optional[Dict[str, float]]:
 
 
 def _placed_deletions(
-    profile: AlleleProfile, observed: Dict[int, AlleleObservation]
+    profile: AlleleProfile, observed: dict[int, AlleleObservation]
 ) -> Iterable[AlleleObservation]:
     """``observed`` with its deletions at their 3'-most placement. An ambiguity code is
     not a call there: one holding the base the repeat needs is crossed and carried with
@@ -651,10 +666,10 @@ def _add_calls(profile: AlleleProfile, observations: Iterable[AlleleObservation]
 
 def _add_insertions(
     profile: AlleleProfile,
-    inserted: Dict[int, str],
-    margins: Set[int],
+    inserted: dict[int, str],
+    margins: set[int],
     length: int,
-    unknown: FrozenSet[int],
+    unknown: frozenset[int],
 ) -> None:
     """Add each insertion to ``profile`` at its 3'-most placement (see
     AlleleProfile.add_insertion). One stored in an end margin is not observed; one
@@ -664,7 +679,7 @@ def _add_insertions(
     stored (AlleleProfile.add_unknown_insertion), not N matching nothing. Insertions
     stored at the same anchor are joined in record order (two Cs inserted apart in a C
     tract are its CC); add_insertion would keep only the last."""
-    joined: Set[int] = set()
+    joined: set[int] = set()
     for anchor, bases in inserted.items():
         stored = _stored_anchor(anchor, bases)
         if stored in margins:
@@ -683,8 +698,8 @@ def _add_insertions(
 
 
 def _end_margins(
-    aligned_ref: str, aligned_sample: str, span: Tuple[int, int], rotation: int
-) -> Set[int]:
+    aligned_ref: str, aligned_sample: str, span: tuple[int, int], rotation: int
+) -> set[int]:
     """The reference positions at either end of a fragment's aligned span (columns
     ``span``, on ``aligned_ref`` rotated by ``rotation``) up to the end of its first
     FRAGMENT_END_MARGIN consecutive columns without a gap that start with MARGIN_SEED
@@ -698,12 +713,12 @@ def _end_margins(
 
 def _columns(
     aligned_ref: str, aligned_sample: str, rotation: int
-) -> List[Tuple[Optional[int], Optional[bool]]]:
+) -> list[tuple[int | None, bool | None]]:
     """For each alignment column: the 1-based position on the unrotated reference (None
     at an insertion), and whether the sample base differs from the reference's (None
     for a gap; N and ambiguity codes do not)."""
     length = len(aligned_ref) - aligned_ref.count("-")
-    columns: List[Tuple[Optional[int], Optional[bool]]] = []
+    columns: list[tuple[int | None, bool | None]] = []
     ref_pos = 0
     for ref_base, sample_base in zip(aligned_ref.upper(), aligned_sample.upper(), strict=True):
         ref_pos += ref_base != "-"
@@ -714,7 +729,7 @@ def _columns(
     return columns
 
 
-def _margin(columns: List[Tuple[Optional[int], Optional[bool]]]) -> Set[int]:
+def _margin(columns: list[tuple[int | None, bool | None]]) -> set[int]:
     """The reference positions of ``columns`` up to and including their first
     FRAGMENT_END_MARGIN consecutive ones without a gap (``None``) whose first
     MARGIN_SEED match the reference."""

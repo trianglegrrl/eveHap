@@ -23,7 +23,7 @@ MIN_CHECKED_BASES bases of A, C, G and T is read as given.
 import re
 from collections import Counter
 from functools import lru_cache
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, NamedTuple
 
 from Bio.Align import PairwiseAligner
 
@@ -39,6 +39,9 @@ except (ImportError, OSError):  # pragma: no cover - not installed, or its libra
 #: bases, 58 do not); 20 leaves room, and a 20-base stretch of random DNA matches one by
 #: chance with probability 16,569 / 4**20 = 1.5e-8, so a random genome has none
 ANCHOR_LENGTH = 20
+
+#: What to do about a record that does not look like human mtDNA (TASKS.md M7)
+NOT_MTDNA_FIX = "check that the record is human mtDNA, and leave it out if it is not"
 #: Anchors a strand needs before the record is turned or rotated by them alone: with
 #: chance anchors that rare, 10 is little more than an error-free 29-base stretch. A
 #: record with fewer is judged by its best local alignment instead
@@ -56,6 +59,13 @@ MIN_CHECKED_BASES = 50
 #: most 0.32 (100 seeds each), rCRS with 40% of its bases substituted 0.20. Half lies
 #: between them
 MIN_LOCAL_SCORE = 0.5
+#: The local alignment scores MIN_LOCAL_SCORE was measured with (chosen with it in B4,
+#: 0f00b19; see TASKS.md B4 and I13): a gap costs LOCAL_OPEN_GAP_SCORE for its first base
+#: and LOCAL_EXTEND_GAP_SCORE for each further one, by Biopython and by parasail alike
+LOCAL_MATCH_SCORE = 1
+LOCAL_MISMATCH_SCORE = -1
+LOCAL_OPEN_GAP_SCORE = -4
+LOCAL_EXTEND_GAP_SCORE = -1
 #: Bases in stretches of A, C, G and T long enough to hold an anchor (ANCHOR_LENGTH or
 #: more without another character) above which a record with fewer than MIN_ANCHORS
 #: anchors is refused without being judged: judging aligns it against the whole circular
@@ -109,8 +119,8 @@ class Placement(NamedTuple):
 
     sequence: str
     rotation: int
-    warnings: Tuple[str, ...]
-    cut: Optional[int] = None
+    warnings: tuple[str, ...]
+    cut: int | None = None
 
 
 def reverse_complement(sequence: str) -> str:
@@ -119,17 +129,17 @@ def reverse_complement(sequence: str) -> str:
 
 
 @lru_cache(maxsize=4)
-def _anchor_index(reference: str) -> Dict[str, int]:
+def _anchor_index(reference: str) -> dict[str, int]:
     """Each ANCHOR_LENGTH-base stretch occurring once on the circular ``reference``, and
     its 0-based start."""
     circular = reference.upper() + reference[: ANCHOR_LENGTH - 1].upper()
-    starts: Dict[str, List[int]] = {}
+    starts: dict[str, list[int]] = {}
     for start in range(len(reference)):
         starts.setdefault(circular[start : start + ANCHOR_LENGTH], []).append(start)
     return {kmer: found[0] for kmer, found in starts.items() if len(found) == 1}
 
 
-def _anchors(sequence: str, reference: str) -> List[Tuple[int, int]]:
+def _anchors(sequence: str, reference: str) -> list[tuple[int, int]]:
     """For each anchor of ``sequence`` in record order, its index in the record and in
     the reference."""
     index = _anchor_index(reference)
@@ -168,7 +178,7 @@ def place(sequence: str, reference: str) -> Placement:
 
 
 def _cut_genome(
-    read: str, anchors: List[Tuple[int, int]], reference_length: int, warnings: Tuple[str, ...]
+    read: str, anchors: list[tuple[int, int]], reference_length: int, warnings: tuple[str, ...]
 ) -> Placement:
     """A complete genome whose first agreeing anchor puts its start at the origin and
     whose last leaves no more bases after it than the reference has, as given; any other
@@ -202,14 +212,14 @@ def _check_unanchored_length(sequence: str, anchors: int) -> None:
             f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
             f"stretches occur in the reference, and at {judged:,} bases from its first "
             f"base other than N to its last, Ns between included, it is longer than any "
-            f"mtDNA record ({MAX_UNANCHORED_LENGTH:,})"
+            f"mtDNA record ({MAX_UNANCHORED_LENGTH:,}); {NOT_MTDNA_FIX}"
         )
     bases = len(sequence) - sequence.upper().count("N")
     if bases > MAX_JUDGED_LENGTH:
         raise InputError(
             f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
             f"stretches occur in the reference, and with {bases:,} bases other than N it is "
-            f"longer than any mtDNA record ({MAX_JUDGED_LENGTH:,})"
+            f"longer than any mtDNA record ({MAX_JUDGED_LENGTH:,}); {NOT_MTDNA_FIX}"
         )
     anchorable = sum(len(stretch) for stretch in _ANCHORABLE.findall(sequence.upper()))
     if anchorable > MAX_JUDGED_BASES:
@@ -217,7 +227,7 @@ def _check_unanchored_length(sequence: str, anchors: int) -> None:
             f"does not look like human mtDNA: {anchorable:,} of its {len(sequence):,} bases "
             f"lie in stretches of {ANCHOR_LENGTH} or more without an N, but only {anchors} "
             f"of its {ANCHOR_LENGTH}-base stretches occur in the reference (a human record "
-            f"with more than {MAX_JUDGED_BASES:,} such bases has dozens)"
+            f"with more than {MAX_JUDGED_BASES:,} such bases has dozens); {NOT_MTDNA_FIX}"
         )
 
 
@@ -240,7 +250,7 @@ def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:
             f"does not look like human mtDNA: its best match to the reference on either "
             f"strand scores {best:.0f} over its {bases:,} bases (+1 a matching base, -1 "
             f"a mismatch; a human sequence scores at least {MIN_LOCAL_SCORE:.0%} of "
-            "its bases)"
+            f"its bases); {NOT_MTDNA_FIX}"
         )
     return backward > forward
 
@@ -267,13 +277,15 @@ def _parasail_local_score(record: str, circular: str) -> float:
     ``_local_aligner`` scores: +1 the same character, -1 another, 0 a pair with an N; a
     gap -4, and -1 each further base. ``sat`` redoes it in 32 bits if 16 overflow."""
     alphabet = "".join(sorted(set(record) | set(circular)))
-    matrix = parasail.matrix_create(alphabet, 1, -1)
+    matrix = parasail.matrix_create(alphabet, LOCAL_MATCH_SCORE, LOCAL_MISMATCH_SCORE)
     if "N" in alphabet:
         wildcard = alphabet.index("N")
         for other in range(len(alphabet)):
             matrix[wildcard, other] = 0
             matrix[other, wildcard] = 0
-    return float(parasail.sw_striped_sat(record, circular, 4, 1, matrix).score)
+    # parasail takes the gap penalties as positive numbers
+    opening, extension = -LOCAL_OPEN_GAP_SCORE, -LOCAL_EXTEND_GAP_SCORE
+    return float(parasail.sw_striped_sat(record, circular, opening, extension, matrix).score)
 
 
 @lru_cache(maxsize=1)
@@ -281,15 +293,15 @@ def _local_aligner() -> Any:
     """The aligner MIN_LOCAL_SCORE is measured with."""
     aligner = PairwiseAligner()
     aligner.mode = "local"
-    aligner.match_score = 1
-    aligner.mismatch_score = -1
-    aligner.open_gap_score = -4
-    aligner.extend_gap_score = -1
+    aligner.match_score = LOCAL_MATCH_SCORE
+    aligner.mismatch_score = LOCAL_MISMATCH_SCORE
+    aligner.open_gap_score = LOCAL_OPEN_GAP_SCORE
+    aligner.extend_gap_score = LOCAL_EXTEND_GAP_SCORE
     aligner.wildcard = "N"
     return aligner
 
 
-def _rotation(anchors: List[Tuple[int, int]], reference_length: int) -> int:
+def _rotation(anchors: list[tuple[int, int]], reference_length: int) -> int:
     """Where to start the reference so that the record does not cross its end: the
     record's start, from its first anchor agreeing with most of the others, if those
     anchors run across the origin; else 0."""
@@ -300,7 +312,7 @@ def _rotation(anchors: List[Tuple[int, int]], reference_length: int) -> int:
     return (ref - index) % reference_length
 
 
-def _agreeing(anchors: List[Tuple[int, int]], reference_length: int) -> List[Tuple[int, int]]:
+def _agreeing(anchors: list[tuple[int, int]], reference_length: int) -> list[tuple[int, int]]:
     """The anchors, in record order, whose start (where they put the record's first
     base) is within INDEL_SLACK of the most common one."""
     starts = [(ref - i) % reference_length for i, ref in anchors]
@@ -312,7 +324,7 @@ def _agreeing(anchors: List[Tuple[int, int]], reference_length: int) -> List[Tup
     ]
 
 
-def _crosses_origin(positions: List[int], reference_length: int) -> bool:
+def _crosses_origin(positions: list[int], reference_length: int) -> bool:
     """Whether anchors at these reference indices, in record order, run across the
     origin: one spans it, or one lies far before the one ahead of it in the record. Two
     agreeing anchors fall back by at most twice INDEL_SLACK (a short duplication) unless

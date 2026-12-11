@@ -11,26 +11,29 @@ own contig name in a temporary directory.
 
 import hashlib
 import os
+import shlex
 import shutil
 import sys
 import tempfile
 import threading
 import traceback
+from collections.abc import Iterator
 from contextlib import contextmanager
-from functools import lru_cache
-from typing import Any, Dict, Iterator, List, Optional
+from functools import cache
+from typing import Any
 
 import pysam
 
-from evehap.adapters.contigs import MTDNA_CONTIGS as KNOWN_MTDNA_CONTIGS
-from evehap.adapters.contigs import elongation, mtdna_candidates, refuse_rsrs
+from evehap.adapters.contigs import (
+    MTDNA_CONTIGS,  # noqa: F401 - re-exported for bam
+    elongation,
+    mtdna_candidates,
+    refuse_rsrs,
+)
 from evehap.adapters.htslib_quiet import htslib_silenced
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
-
-# mtDNA contig names to try (one list for every reader, TASKS.md B9)
-MTDNA_CONTIGS = list(KNOWN_MTDNA_CONTIGS)
 
 #: Lowest base quality a base is counted at: by the BAM adapter (its default), the damage
 #: estimate and the library fit alike (TASKS.md A27)
@@ -69,8 +72,8 @@ class _LookupOverride:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._users = 0
-        self._saved: Dict[str, Optional[str]] = {}
-        self._directory: Optional[str] = None
+        self._saved: dict[str, str | None] = {}
+        self._directory: str | None = None
 
     def acquire(self) -> None:
         with self._lock:
@@ -102,7 +105,7 @@ _LOOKUP_OVERRIDE = _LookupOverride()
 TRUNCATED = "truncated"
 
 
-def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None) -> Optional[str]:
+def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: str | None = None) -> str | None:
     """The mtDNA contig of an open BAM: ``preferred`` if present, else a known name,
     else the only contig of rCRS's length (``mtdna_candidates``).
 
@@ -118,14 +121,14 @@ def find_mtdna_contig(bam: pysam.AlignmentFile, preferred: Optional[str] = None)
     return candidates[0] if candidates else None
 
 
-def _contig_lengths(bam: pysam.AlignmentFile) -> Dict[str, Optional[int]]:
+def _contig_lengths(bam: pysam.AlignmentFile) -> dict[str, int | None]:
     """Each contig of the header and its length."""
     return dict(zip(bam.references, bam.lengths, strict=True))
 
 
 def find_rcrs_contig(
-    bam: pysam.AlignmentFile, preferred: Optional[str] = None, refuse: bool = True
-) -> Optional[str]:
+    bam: pysam.AlignmentFile, preferred: str | None = None, refuse: bool = True
+) -> str | None:
     """The mtDNA contig of an open BAM that is rCRS: among ``preferred`` and the known
     names in the header, in that order (or the only contig of rCRS's length, if none is
     there: ``mtdna_candidates``), the first that passes ``check_rcrs_contig``.
@@ -192,7 +195,7 @@ def _refuse_if_read(
         )
 
 
-def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
+def _refusal(bam: pysam.AlignmentFile, contig: str) -> ValueError | None:
     """Why ``check_rcrs_contig`` refuses ``contig``; None if it is rCRS."""
     try:
         check_rcrs_contig(bam, contig)
@@ -201,7 +204,7 @@ def _refusal(bam: pysam.AlignmentFile, contig: str) -> Optional[ValueError]:
     return None
 
 
-def _has_reads(bam: pysam.AlignmentFile, contig: str) -> Optional[bool]:
+def _has_reads(bam: pysam.AlignmentFile, contig: str) -> bool | None:
     """Whether any read is aligned to ``contig``: the index is asked for its first
     record. A CRAM is read with htslib's reference lookup off: if the index has a slice
     on the contig, decoding it without the contig's reference fails (OSError), which
@@ -219,14 +222,14 @@ def _has_reads(bam: pysam.AlignmentFile, contig: str) -> Optional[bool]:
         return True
 
 
-@lru_cache(maxsize=None)
+@cache
 def rcrs_md5() -> str:
     """md5 of the bundled rCRS, upper case without line breaks: what a SAM ``@SQ M5`` tag
     holds for rCRS (c68f52674c9fb33aef52dcf399755519)."""
     return hashlib.md5(rcrs_sequence().encode()).hexdigest()
 
 
-@lru_cache(maxsize=None)
+@cache
 def elongated_md5(extra: int) -> str:
     """md5 of rCRS with its first ``extra`` bases appended, as an ``@SQ M5`` holds it."""
     sequence = rcrs_sequence()
@@ -278,14 +281,14 @@ def check_rcrs_contig(bam: pysam.AlignmentFile, contig: str) -> None:
 
 def _header_md5(bam: pysam.AlignmentFile, contig: str) -> str:
     """The ``@SQ M5`` of ``contig``, lower case; empty if the header has none."""
-    entries: List[Dict[str, Any]] = bam.header.to_dict().get("SQ", [])
+    entries: list[dict[str, Any]] = bam.header.to_dict().get("SQ", [])
     sq = next((entry for entry in entries if entry.get("SN") == contig), {})
     return str(sq.get("M5", "")).lower()
 
 
 @contextmanager
 def open_alignments(
-    path: str, reference: Optional[str] = None, preferred: Optional[str] = None
+    path: str, reference: str | None = None, preferred: str | None = None
 ) -> Iterator[pysam.AlignmentFile]:
     """Open a BAM or CRAM for reading.
 
@@ -321,20 +324,45 @@ def open_alignments(
             a ``reference`` without the contig or not the header's, or a file that cannot
             be decoded
     """
-    with _probe(path) as probe:  # header only: no record is decoded
-        if not probe.is_cram:
-            cram_contig = None
-        else:
-            cram_contig = find_rcrs_contig(probe, preferred, refuse=reference is None)
-            if cram_contig is None:
-                raise InputError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
-            header_md5 = _header_md5(probe, cram_contig)
-            extra = max(elongation(probe.get_reference_length(cram_contig)), 0)
-    if cram_contig is None:
+    cram = _cram_layout(path, reference, preferred)
+    if cram is None:
         with _bam_read_errors(path):
             with pysam.AlignmentFile(path, "rb", reference_filename=reference) as bam:
                 yield bam
         return
+    yield from _opened_cram(path, reference, *cram)
+
+
+def _cram_layout(
+    path: str, reference: str | None, preferred: str | None
+) -> tuple[str, str, int] | None:
+    """For a CRAM, its mtDNA contig (``find_rcrs_contig``), the header's M5 of it and the
+    bases its contig is elongated by; None for a BAM. Only the header is read.
+
+    Raises:
+        InputError: For a CRAM with no mtDNA contig
+    """
+    with _probe(path) as probe:  # header only: no record is decoded
+        if not probe.is_cram:
+            return None
+        cram_contig = find_rcrs_contig(probe, preferred, refuse=reference is None)
+        if cram_contig is None:
+            raise InputError(f"No mtDNA contig in {path}; contigs: {list(probe.references)}")
+        header_md5 = _header_md5(probe, cram_contig)
+        extra = max(elongation(probe.get_reference_length(cram_contig)), 0)
+    return cram_contig, header_md5, extra
+
+
+def _opened_cram(
+    path: str, reference: str | None, cram_contig: str, header_md5: str, extra: int
+) -> Iterator[pysam.AlignmentFile]:
+    """The CRAM opened as ``open_alignments`` says: decoded with ``reference`` or the
+    bundled rCRS under ``cram_contig``, refused if that is not the header's M5.
+
+    Raises:
+        ValueError: For a decoding sequence that is not the header's (``_mismatch``), or
+            as ``_require_contig`` and ``_decoding_errors``
+    """
     with tempfile.TemporaryDirectory(prefix="evehap-ref-") as tmp:
         fasta = reference or _bundled_rcrs_as(cram_contig, tmp, extra)
         label = reference or "the bundled rCRS"
@@ -346,6 +374,10 @@ def open_alignments(
         with _no_reference_lookup(), decoding:
             with pysam.AlignmentFile(path, "rc", reference_filename=fasta) as cram:
                 yield cram
+
+
+#: What to do about an alignment file that is cut short or damaged (TASKS.md M7)
+REMAKE_FILE = "copy or make the file again"
 
 
 @contextmanager
@@ -365,9 +397,13 @@ def _probe(path: str) -> Iterator[pysam.AlignmentFile]:
         if isinstance(e, OSError) and e.errno is not None:
             raise
         if TRUNCATED in str(e):
-            raise InputError(f"{path}: the file is truncated: it has no end-of-file marker") from e
+            raise InputError(
+                f"{path}: the file is truncated: it has no end-of-file marker; {REMAKE_FILE}"
+            ) from e
         raise InputError(
-            f"{path}: not a BAM or CRAM alignment file, or its header is damaged or truncated"
+            f"{path}: not a BAM or CRAM alignment file, or its header is damaged or "
+            f"truncated; check it with samtools quickcheck {shlex.quote(path)}, and give a BAM "
+            "or CRAM file"
         ) from e
     with handle:
         yield handle
@@ -424,7 +460,9 @@ def _bam_read_errors(path: str) -> Iterator[None]:
                 raise
             reads = _readable_reads(path)
             raise InputError(
-                f"{path}: the file is damaged or cut short after {reads:,} reads"
+                f"{path}: the file is damaged or cut short after {reads:,} reads, or its "
+                "index does not match it; make the index again with samtools index "
+                f"{shlex.quote(path)}, or {REMAKE_FILE}"
             ) from e
 
 

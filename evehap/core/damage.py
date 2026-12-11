@@ -26,9 +26,10 @@ sample towards rCRS.
 """
 
 import math
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, List, Optional, Protocol, Sequence, Tuple
+from typing import Protocol
 
 import pysam
 
@@ -53,8 +54,9 @@ ESTIMATE_POSITIONS = 5
 # A base at least this far from both ends is interior: mapDamage profiles are flat there,
 # so its C>T / G>A rate is the background (true variants, sequencing error) to subtract
 INTERIOR_OFFSET = 10
-# Terminal excess over the interior rate that counts as ancient: the old 3% threshold,
-# now applied to the excess at the first base rather than to a raw 3-base average
+# Terminal excess over the interior rate that counts as ancient. Chosen with the first
+# damage estimate (9eb8e99), as a raw C>T or G>A rate; since A14 it is applied, with 95%
+# confidence, to the excess at the first base over the interior rate. See TASKS.md A14, I5
 ANCIENT_EXCESS = 0.03
 # Below this many reference C (or G) bases at the first (last) read position the 95%
 # interval is too wide to tell 0% from several percent (Wilson, 0 of 50: 0-7%)
@@ -90,7 +92,7 @@ class BaseCount:
         """Fraction changed; 0.0 when nothing was counted."""
         return self.changed / self.total if self.total else 0.0
 
-    def interval(self) -> Tuple[float, float]:
+    def interval(self) -> tuple[float, float]:
         """Wilson 95% interval for the rate; (0, 1) when nothing was counted."""
         if not self.total:
             return 0.0, 1.0
@@ -101,8 +103,8 @@ class BaseCount:
 
 
 def _excess_bounds(
-    by_position: Tuple[BaseCount, ...], interior: BaseCount
-) -> Optional[Tuple[float, float]]:
+    by_position: tuple[BaseCount, ...], interior: BaseCount
+) -> tuple[float, float] | None:
     """95% bounds of the end base's rate less the interior rate; None if too few bases."""
     if not by_position or by_position[0].total < MIN_TERMINAL_BASES:
         return None
@@ -129,8 +131,8 @@ class DamageStats:
     """
 
     total_reads: int = 0
-    ct_by_position: Tuple[BaseCount, ...] = ()
-    ga_by_position: Tuple[BaseCount, ...] = ()
+    ct_by_position: tuple[BaseCount, ...] = ()
+    ga_by_position: tuple[BaseCount, ...] = ()
     ct_interior: BaseCount = BaseCount()
     ga_interior: BaseCount = BaseCount()
     library: str = DOUBLE_STRANDED
@@ -200,7 +202,6 @@ class DamageFilter:
         filter_ct_5prime: bool = True,
         filter_ga_3prime: bool = True,
         end_positions: int = DEFAULT_END_POSITIONS,
-        min_damage_rate: float = 0.1,
         library: str = DOUBLE_STRANDED,
     ) -> None:
         """Initialize damage filter.
@@ -209,7 +210,6 @@ class DamageFilter:
             filter_ct_5prime: Filter C>T at read 5' ends (the alignment's left end)
             filter_ga_3prime: Filter G>A at read 3' ends (the alignment's right end)
             end_positions: Number of positions from read ends to filter
-            min_damage_rate: Not used; kept for compatibility
             library: ``double-stranded`` or ``single-stranded`` (evehap.core.library)
 
         Raises:
@@ -218,7 +218,6 @@ class DamageFilter:
         self.filter_ct_5prime = filter_ct_5prime
         self.filter_ga_3prime = filter_ga_3prime
         self.end_positions = end_positions
-        self.min_damage_rate = min_damage_rate
         self.library = check_library(library)
 
     def should_filter(
@@ -269,7 +268,7 @@ class DamageFilter:
         self,
         bam_path: str,
         max_reads: int = DEFAULT_MAX_READS,
-        reference: Optional[str] = None,
+        reference: str | None = None,
     ) -> DamageStats:
         """Estimate the damage rates at read ends, for the filter's library type, against
         the reference sequence.
@@ -308,7 +307,7 @@ def count_reads(
     bam_path: str,
     counters: Sequence[ReadCounter],
     max_reads: int = DEFAULT_MAX_READS,
-    reference: Optional[str] = None,
+    reference: str | None = None,
 ) -> None:
     """Feed each counter the reads sampled from a BAM/CRAM (``_sample_reads``), compared
     with ``reference`` (default: the bundled rCRS, after the contig's rCRS check).
@@ -333,6 +332,10 @@ def count_reads(
 def measured_bases(stats: DamageStats) -> int:
     """Read-end bases the estimate counted (a reference C or G where its model counts)."""
     return stats.ct_by_position[0].total + stats.ga_by_position[0].total
+
+
+#: What to do when no read-end base could be counted (TASKS.md M7)
+NO_READS_FIX = "check the file has mapped mtDNA reads, or give one that has"
 
 
 def require_measured(stats: DamageStats, bam_path: str, others: Sequence[DamageStats] = ()) -> None:
@@ -369,8 +372,8 @@ def _nothing_measured(stats: DamageStats, bam_path: str, others: Sequence[Damage
     if others:
         # Not "no reference C or G at a read end": a G at a read's left end is one no
         # model counts
-        return f"{head}; no library model counted a read-end base"
-    return f"{head}, none with a reference C or G at a read end that model counts"
+        return f"{head}; no library model counted a read-end base; {NO_READS_FIX}"
+    return f"{head}, none with a reference C or G at a read end that model counts; {NO_READS_FIX}"
 
 
 def _sample_reads(bam: pysam.AlignmentFile, contig: str, max_reads: int) -> Iterator:
@@ -404,8 +407,8 @@ class DamageCounts:
         self.library = library
         self.reads = 0
         # [changed, total] per position from the end, and for the interior (last entry)
-        self.ct: List[List[int]] = [[0, 0] for _ in range(ESTIMATE_POSITIONS + 1)]
-        self.ga: List[List[int]] = [[0, 0] for _ in range(ESTIMATE_POSITIONS + 1)]
+        self.ct: list[list[int]] = [[0, 0] for _ in range(ESTIMATE_POSITIONS + 1)]
+        self.ga: list[list[int]] = [[0, 0] for _ in range(ESTIMATE_POSITIONS + 1)]
 
     def add_read(self, read: pysam.AlignedSegment, reference: str) -> None:
         """Count one read's 5'-end and 3'-end substitutions (evehap.core.library), at the
@@ -432,14 +435,14 @@ class DamageCounts:
     def stats(self) -> DamageStats:
         """The counts as DamageStats."""
 
-        def frozen(rows: Sequence[List[int]]) -> Tuple[BaseCount, ...]:
+        def frozen(rows: Sequence[list[int]]) -> tuple[BaseCount, ...]:
             return tuple(BaseCount(changed, total) for changed, total in rows)
 
         ct, ga = frozen(self.ct), frozen(self.ga)
         return DamageStats(self.reads, ct[:-1], ga[:-1], ct[-1], ga[-1], self.library)
 
 
-def _tally(rows: List[List[int]], from_end: int, from_other_end: int, changed: bool) -> None:
+def _tally(rows: list[list[int]], from_end: int, from_other_end: int, changed: bool) -> None:
     """Add a base to the row for its distance from the damaged end, or to the interior."""
     if from_end < ESTIMATE_POSITIONS:
         row = rows[from_end]

@@ -5,7 +5,8 @@ file or one compressed with gzip or bgzip (TASKS.md H8).
 import gzip
 import shlex
 import zlib
-from typing import Iterator, List, NamedTuple, Optional, TextIO, Tuple
+from collections.abc import Iterator
+from typing import NamedTuple, TextIO
 
 from evehap.adapters.vcf_text import GZIP_MAGIC
 from evehap.core.profile import MTDNA_LENGTH
@@ -35,7 +36,7 @@ class FastaRecord(NamedTuple):
 
     id: str
     sequence: str
-    error: Optional[str]
+    error: str | None
 
 
 def _records(file_path: str) -> Iterator[FastaRecord]:
@@ -99,8 +100,8 @@ def _gzip_fault(error: Exception) -> str:
 
 def _handle_records(handle: TextIO) -> Iterator[FastaRecord]:
     """The records of ``_records`` from an open text handle."""
-    record: Optional[FastaRecord] = None
-    parts: List[str] = []
+    record: FastaRecord | None = None
+    parts: list[str] = []
     length = 0
     for number, line_start, piece in _pieces(handle):
         if line_start and piece.lstrip().startswith(">"):
@@ -124,7 +125,7 @@ def _handle_records(handle: TextIO) -> Iterator[FastaRecord]:
         yield record._replace(sequence="".join(parts))
 
 
-def _pieces(handle: TextIO) -> Iterator[Tuple[int, bool, str]]:
+def _pieces(handle: TextIO) -> Iterator[tuple[int, bool, str]]:
     """The file's lines as pieces of at most READ_CHUNK characters, so that one long
     unwrapped line is never held whole (TASKS.md B5): each with its line number and
     whether it starts its line. A header line is given whole up to READ_CHUNK; the rest
@@ -148,15 +149,18 @@ def _too_long() -> str:
     return (
         f"the record has more than {MAX_RECORD_BASES:,} bases; an mtDNA genome has "
         f"{MTDNA_LENGTH:,}: it is not an mtDNA sequence (a nuclear chromosome or a whole "
-        "genome?), and was not read"
+        "genome?), and was not read; give the mtDNA sequence alone"
     )
 
 
-def _undecoded(line: str) -> Optional[str]:
+def _undecoded(line: str) -> str | None:
     """What is wrong with a line read with surrogateescape, if a byte was not text."""
     for column, char in enumerate(line, start=1):
         if "\udc80" <= char <= "\udcff":
-            return f"byte 0x{ord(char) - 0xDC00:02x} at column {column} is not UTF-8 text"
+            return (
+                f"byte 0x{ord(char) - 0xDC00:02x} at column {column} is not UTF-8 text; check "
+                "the file is not damaged, or save it as plain ASCII or UTF-8 text"
+            )
     return None
 
 

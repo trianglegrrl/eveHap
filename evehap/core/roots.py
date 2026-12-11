@@ -29,20 +29,18 @@ verified that way.
 """
 
 import warnings
+from collections.abc import Iterator
 from dataclasses import dataclass
-from functools import lru_cache
-from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Tuple
+from functools import cache
+from typing import TYPE_CHECKING
 
 from evehap.core.expected import Polarity, make_polarity
 from evehap.core.polys import DELETION, SUBSTITUTION
 from evehap.errors import TreeError
+from evehap.resources import DATA_DIR, RCRS_FASTA  # noqa: F401 - DATA_DIR re-exported
 
 if TYPE_CHECKING:
     from evehap.core.phylotree import PhyloNode, Phylotree
-
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-RCRS_FASTA = DATA_DIR / "reference" / "rCRS.fasta"
 
 # The haplogroup whose sequence is rCRS, in both trees
 RCRS_HAPLOGROUP = "H2a2a1"
@@ -51,7 +49,7 @@ DIFFERENCES_SHOWN = 10
 
 # (position, RSRS base) where RSRS differs from rCRS: the bundled rCRS tree's path to
 # mt-MRCA (tests/test_core/test_roots.py checks it against the tree)
-RSRS_ROOT_DIFFERENCES: Tuple[Tuple[int, str], ...] = (
+RSRS_ROOT_DIFFERENCES: tuple[tuple[int, str], ...] = (
     (73, "G"),
     (146, "C"),
     (152, "C"),
@@ -151,13 +149,21 @@ class Redundancy:
         return self.redundant / self.total if self.total else 0.0
 
 
-@lru_cache(maxsize=None)
+@cache
 def rcrs_sequence() -> str:
-    """The bundled rCRS sequence, upper case.
+    """The bundled rCRS sequence, upper case: the one reader of the bundled rCRS, for every
+    input (TASKS.md I1).
 
     Raises:
+        FileNotFoundError: If the bundled FASTA is missing. Classifying without the
+            reference gives wrong calls, so there is no fallback
         ValueError: If the bundled FASTA holds no sequence
     """
+    if not RCRS_FASTA.is_file():
+        raise FileNotFoundError(
+            f"Bundled rCRS reference not found at {RCRS_FASTA}. "
+            "The evehap installation is incomplete; reinstall evehap."
+        )
     lines = RCRS_FASTA.read_text().splitlines()
     sequence = "".join(line.strip() for line in lines if not line.startswith(">")).upper()
     if not sequence:
@@ -165,7 +171,7 @@ def rcrs_sequence() -> str:
     return sequence
 
 
-@lru_cache(maxsize=None)
+@cache
 def rsrs_root_sequence() -> str:
     """The RSRS root sequence: rCRS with ``RSRS_ROOT_DIFFERENCES`` applied."""
     root = list(rcrs_sequence())
@@ -174,18 +180,18 @@ def rsrs_root_sequence() -> str:
     return "".join(root)
 
 
-def _walk(tree: "Phylotree") -> Iterator[Tuple["PhyloNode", Dict[int, Tuple[str, ...]]]]:
+def _walk(tree: "Phylotree") -> Iterator[tuple["PhyloNode", dict[int, tuple[str, ...]]]]:
     """Each node with the state history, per position, of the path above it."""
-    History = Dict[int, Tuple[str, ...]]
+    History = dict[int, tuple[str, ...]]
     top = tree.root.children if tree.root else []
-    stack: List[Tuple[PhyloNode, History]] = [(child, {}) for child in top]
+    stack: list[tuple[PhyloNode, History]] = [(child, {}) for child in top]
     while stack:
         node, history = stack.pop()
         yield node, history
         stack.extend((child, _after(node, history)) for child in node.children)
 
 
-def _after(node: "PhyloNode", history: Dict[int, Tuple[str, ...]]) -> Dict[int, Tuple[str, ...]]:
+def _after(node: "PhyloNode", history: dict[int, tuple[str, ...]]) -> dict[int, tuple[str, ...]]:
     """The history below ``node``: substitutions and deletions (``-`` at each position
     deleted) push a state, back mutations undo one."""
     updated = dict(history)
@@ -222,7 +228,7 @@ def redundant_substitutions(tree: "Phylotree", root: str) -> Redundancy:
     return Redundancy(redundant, total)
 
 
-def root_votes(tree: "Phylotree") -> Dict[str, int]:
+def root_votes(tree: "Phylotree") -> dict[str, int]:
     """Forward substitutions redundant from one known root only, as votes for the other.
 
     Raises:
@@ -297,7 +303,7 @@ def check_stated_root(tree: "Phylotree", root_sequence: str) -> None:
         )
 
 
-def resolve_polarity(tree: "Phylotree", root_sequence: Optional[str]) -> Polarity:
+def resolve_polarity(tree: "Phylotree", root_sequence: str | None) -> Polarity:
     """Root and reference for a tree: the given root, else ``choose_root``."""
     root = root_sequence if root_sequence is not None else choose_root(tree)
     return make_polarity(root, rcrs_sequence())

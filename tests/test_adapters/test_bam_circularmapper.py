@@ -213,10 +213,12 @@ def _realigned(path: Path) -> str:
     return _write(path, LAST, reads)
 
 
-@pytest.mark.parametrize("options", [{}, {"filter_read_ends": True}], ids=["pileup", "per read"])
+@pytest.mark.parametrize(
+    "options", [{}, {"damage_filter": DamageFilter()}], ids=["pileup", "per read"]
+)
 def test_an_elongated_contig_reads_as_the_reads_on_rcrs(tmp_path: Path, options: dict) -> None:
-    elongated = BAMAdapter(**options).extract_profile(_elongated(tmp_path / "e.bam"))
-    realigned = BAMAdapter(**options).extract_profile(_realigned(tmp_path / "r.bam"))
+    elongated = BAMAdapter().extract_profile(_elongated(tmp_path / "e.bam"), **options)
+    realigned = BAMAdapter().extract_profile(_realigned(tmp_path / "r.bam"), **options)
     assert _alleles(elongated) == _alleles(realigned)
 
 

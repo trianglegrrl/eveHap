@@ -1,4 +1,4 @@
-"""Every ``evehap`` command in README.md, and every one ``evehap version`` suggests, runs
+"""Every ``evehap`` command in README.md and docs/, and every one ``evehap version`` suggests, runs
 (TASKS.md D1). Placeholder inputs are replaced by fixtures; a command that needs the
 network or downloaded files is parsed only, so its options and arguments are still
 checked."""
@@ -20,6 +20,8 @@ from tests.truth.writers import haplotype_records, write_vcf
 
 ROOT = Path(__file__).parent.parent
 README = ROOT / "README.md"
+#: The README and the reference pages it links to (TASKS.md D7)
+DOCS = (README, *sorted((ROOT / "docs").glob("*.md")))
 FIXTURES = Path(__file__).parent / "fixtures"
 BAMS = (FIXTURES / "ERR1341839.chrM.bam", FIXTURES / "ERR1341819.chrM.bam")
 #: A command naming one of these needs the network or a download, or writes to the home
@@ -54,6 +56,7 @@ def _substitute(args: list[str], tmp: Path) -> list[str]:
     named = {"sample.bam": str(BAMS[0]), "ancient.bam": str(BAMS[0]), "samples.vcf.gz": str(vcf)}
     named["population.vcf.gz"] = str(vcf)
     named["results.tsv"] = str(tmp / "results.tsv")
+    named["results.json"] = str(tmp / "results.json")
     out: list[str] = []
     for arg in args:
         out += [str(b) for b in BAMS] if arg == "*.bam" else [named.get(arg, arg)]
@@ -75,12 +78,22 @@ def _check(command: str, tmp: Path) -> None:
     assert result.exit_code == 0, f"{command}: exit {result.exit_code}\n{result.output}"
 
 
-README_COMMANDS = sorted(set(_commands(README.read_text())))
+README_COMMANDS = sorted({command for page in DOCS for command in _commands(page.read_text())})
 
 
 @pytest.mark.parametrize("command", README_COMMANDS)
-def test_a_readme_command_runs(command: str, tmp_path: Path) -> None:
+def test_a_readme_command_runs(
+    command: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A path such as tests/fixtures/... is relative to the repository root."""
+    monkeypatch.chdir(ROOT)
     _check(command, tmp_path)
+
+
+@pytest.mark.parametrize("page", ["README.md", "cli.md"])
+def test_the_pages_with_commands_have_some(page: str) -> None:
+    path = README if page == "README.md" else ROOT / "docs" / page
+    assert list(_commands(path.read_text()))
 
 
 def test_the_commands_version_suggests_run(tmp_path: Path) -> None:
