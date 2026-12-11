@@ -36,7 +36,7 @@ pipeline runs offline. The mitoLeaf tree is an optional download.
 
 ```bash
 pip install evehap
-conda install -c bioconda evehap   # once the 1.3.0 package is built there
+conda install -c bioconda evehap   # once the 1.3.0rc1 package is built there
 ```
 
 eveHap needs Python 3.11 or later. On x86-64, pip also installs parasail, which judges a FASTA

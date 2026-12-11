@@ -22,7 +22,7 @@ evehap install-skill [--dest DIR] [--force]
 Copies the skill files from the package (`evehap/skill/`) into `--dest` and prints:
 
 ```text
-Installed the eveHap 1.3.0 skill (9 files) to <your home>/.claude/skills/evehap
+Installed the eveHap 1.3.0rc1 skill (9 files) to <your home>/.claude/skills/evehap
 ```
 
 It fills a missing or empty directory. It refuses, with one `Error: ...` line on stderr and
