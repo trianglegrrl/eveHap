@@ -76,7 +76,16 @@ def test_the_lint_job_installs_the_package_so_mypy_sees_its_dependencies() -> No
     for name in ("ci.yml", "release.yml"):
         lint = _load(name)["jobs"]["lint"]
         install = " ".join(step.get("run", "") for step in lint["steps"])
-        assert re.search(r"pip install [^\n]*-e \.", install), name
+        assert re.search(r"pip install [^\n]*-e \"?\.", install), name
+
+
+def test_the_lint_job_installs_the_test_dependencies_so_mypy_reads_tests_as_they_run() -> None:
+    """mypy checks tests/ (K9): without pytest installed it reads pytest as Any, so
+    pytest.skip() no longer ends a branch and four tests' narrowing fails in CI alone."""
+    for name in ("ci.yml", "release.yml"):
+        lint = _load(name)["jobs"]["lint"]
+        install = " ".join(step.get("run", "") for step in lint["steps"])
+        assert 'pip install -c .github/tool-versions.txt -e ".[dev]"' in install, name
 
 
 def _lint_commands(name: str) -> dict[str, str]:
