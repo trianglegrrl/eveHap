@@ -205,3 +205,15 @@ def test_snakemake_says_mitoleaf_needs_a_tree(tmp_path: Path) -> None:
     run = _snakemake("-n", "--cores", "1", "--config", f"input_dir={samples}", "tree_type=mitoleaf")
     assert run.returncode != 0
     assert MITOLEAF_NEEDS_TREE in run.stdout + run.stderr
+
+
+@needs_snakemake
+def test_snakemake_damage_filter_runs_a_batch_of_reads_and_sequences(tmp_path: Path) -> None:
+    """With damage_filter: true, a FASTA beside a BAM is classified without
+    --damage-filter, which classify refuses for it (TASKS.md M6)."""
+    samples = _samples(tmp_path, "a.bam")
+    shutil.copy(ROOT / "evehap" / "data" / "reference" / "rCRS.fasta", samples / "b.fasta")
+    out = tmp_path / "out"
+    config = ["--config", f"input_dir={samples}", f"outdir={out}", "damage_filter=true"]
+    run = _snakemake("--cores", "1", *config)
+    assert run.returncode == 0, run.stderr

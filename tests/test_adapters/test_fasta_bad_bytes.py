@@ -18,6 +18,7 @@ from click.testing import CliRunner, Result
 
 from evehap.adapters.fasta import FASTAAdapter
 from evehap.cli import main
+from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
 from evehap.exit_codes import EXIT_INPUT_FAILED
@@ -92,7 +93,7 @@ def _rcrs_reference(directory: Path, compress: bool = False) -> Path:
     return path
 
 
-def _profile_with(reference: Path, tmp_path: Path) -> object:
+def _profile_with(reference: Path, tmp_path: Path) -> AlleleProfile:
     sample = _write(tmp_path / "s.fasta", [(b"s1", GENOME)])
     return FASTAAdapter(str(reference)).extract_profile(str(sample))
 

@@ -22,7 +22,9 @@ RCRS = rcrs_sequence()
 RECORDS = [VcfRecord(73, "A", "G", ("1",)), VcfRecord(16519, "T", "C", ("1",))]
 
 
-def _profile(tmp_path: Path, bed: Path, records=RECORDS, samples=("S1",), sample=None):
+def _profile(
+    tmp_path: Path, bed: Path, records=RECORDS, samples=("S1",), sample=None
+) -> AlleleProfile:
     vcf = write_vcf(tmp_path / "s.vcf", samples, records)
     adapter = VCFAdapter(str(REFERENCE), sample_id=sample, callable_bed=str(bed))
     return adapter.extract_profile(str(vcf))

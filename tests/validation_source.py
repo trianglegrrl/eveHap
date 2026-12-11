@@ -6,6 +6,8 @@ their own repository and are left alone."""
 
 import subprocess
 from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -28,7 +30,9 @@ def commit_outside_git(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     if not IN_GIT_CHECKOUT:
         lookup = run_validation.source_commit
 
-        def placeholder(given: str | None, repository=run_validation.REPOSITORY):  # type: ignore[no-untyped-def]
+        def placeholder(
+            given: str | None, repository: Path = run_validation.REPOSITORY
+        ) -> dict[str, Any]:
             if not given and repository == run_validation.REPOSITORY:
                 given = PLACEHOLDER_COMMIT
             return lookup(given, repository)

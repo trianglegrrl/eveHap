@@ -28,6 +28,7 @@ from tests.truth.bam_writer import (
     _write_read,
     alignment_columns,
     left_aligned_columns,
+    window_start,
     write_bam,
 )
 from tests.truth.haplotype import Haplotype, all_haplotypes, rcrs_sequence
@@ -52,7 +53,7 @@ def _write(path: Path, reads: Iterable[tuple[Haplotype, int, int]]) -> str:
         columns = left_aligned_columns(alignment_columns(hap))
         start = next(i for i, (pos, _) in enumerate(columns) if pos == first)
         windows.append(_trim(columns[start : start + length]))
-    windows.sort(key=lambda window: window[0][0])
+    windows.sort(key=window_start)
     with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
         for k, window in enumerate(windows):
             _write_read(out, k, window, bool(k % 2))
@@ -130,6 +131,7 @@ def test_low_quality_inserted_bases_leave_the_insertion_unknown(tmp_path: Path):
     with pysam.AlignmentFile(path) as bam, pysam.AlignmentFile(str(low), "wb", template=bam) as out:
         for read in bam:
             quals = read.query_qualities
+            assert quals is not None
             inserted = 302 - read.reference_start  # the query index after anchor 302
             quals[inserted] = 5
             read.query_qualities = quals
@@ -236,7 +238,7 @@ def test_two_insertions_of_one_read_stored_at_one_anchor_leave_it_unknown():
     low, sequence = 16388, "GGGGGGTTCCCTTGACC"
     allele = read_allele(rcrs_sequence()[low - 1 : 16401], "GGGGGTCCCTTGACC", sequence)
     assert len(allele.inserted) == 2
-    assert _insertions(allele, (sequence, None, 0, 0), low) == {16391: None}
+    assert _insertions(allele, (sequence, None, 0, 0, False), low) == {16391: None}
 
 
 def _region_summary(profile: AlleleProfile, low: int, high: int) -> tuple:

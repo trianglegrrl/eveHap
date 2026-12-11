@@ -64,7 +64,7 @@ def _profile(path: str, library: str | None) -> AlleleProfile:
     return BAMAdapter().extract_profile(path, damage_filter=damage)
 
 
-def _site(profile: AlleleProfile, position: int) -> tuple[str, int] | str:
+def _site(profile: AlleleProfile, position: int) -> tuple[str, float | None] | str:
     """(called base, depth), or ``mixed`` for a site left unobserved as heteroplasmic."""
     if position in profile.observations:
         observation = profile.observations[position]
@@ -234,5 +234,8 @@ def test_a_regions_reverse_counts_never_exceed_its_counts(tmp_path: Path) -> Non
     assert counts.regions == [(247, 250)]
     assert counts.counts[247] == [12, 0, 0, 0, 0]  # rCRS 248
     for position, site in counts.counts.items():
-        reverse = counts.reverse_counts[position]
-        assert all(r <= c for r, c in zip(reverse, site, strict=True)), (position, reverse)
+        reverse_site = counts.reverse_counts[position]
+        assert all(r <= c for r, c in zip(reverse_site, site, strict=True)), (
+            position,
+            reverse_site,
+        )

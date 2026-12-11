@@ -2310,7 +2310,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   had it); ci.yml caches pip, release.yml does not. The determinism test is unchanged: its 6.7 minutes fit a shard.
   First run (4bf2a01): 12.5 minutes, from about 50; fast tier 2-6 minutes a version, 8 shards 5-12 minutes, 3,453
   passed. The 12-minute shard holds the determinism test (F1/F3 would shorten it).
-- [ ] **K9** Type-check tests/: 126 mypy errors in 65 files _(lead, found in K6, 2026-12-10)_  
+- [x] **K9** Type-check tests/: 126 mypy errors in 65 files _(lead, found in K6, 2026-12-10)_  
   K6 left `tests/` out of `[tool.mypy] files`: `mypy tests/` with the package's settings reports
   126 errors in 65 of 300 files. By code: no-any-return 30, arg-type 28, attr-defined 13,
   operator 10, union-attr 8, return-value 7, misc 6, call-arg 6, var-annotated 5, index 5,
@@ -2320,6 +2320,44 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   each). Fix them, add `tests` to `files`, and drop the `tests/` exception in
   `tests/test_workflows.py`.
   _Not in the 1.2.0 gate:_ a new task; the owner decides when it ships.
+  _Done (b-mypytests, 2026-12-11):_ measured again, 126 errors in 65 files, the same counts by
+  code; now 0 (`mypy`, 394 files). Fixed by type, none silenced: no-any-return (30) by typing
+  the value `json.loads` or YAML gives before returning it; arg-type, attr-defined,
+  union-attr, index, operator, type-var and call-overload (67) by narrowing optionals the
+  test expects set (`assert x is not None`, a `window_start()` in `tests/truth/bam_writer.py`
+  for a trimmed window's first position, `isinstance(option.type, click.Choice)`) or by
+  honest types (depths are `float | None`; `_run` returns a `Result`, not a `CliRunner`; a
+  workflow's keys are not all strings, YAML reads `on` as True; a `cast` to
+  `sys.UnraisableHookArgs` for the stand-in hook argument); var-annotated, misc,
+  return-value, assignment (21) by annotations; func-returns-value (2) by functions in place
+  of `append(...) or 0.0` lambdas; call-arg (6): pysam's stubs make `BGZFile`'s `index` required, so it is passed as None,
+  its default, and three in `test_library_fit.py` call keyword-only arguments positionally
+  on purpose. Those three are the only new `# type: ignore[call-arg]` (one also
+  `arg-type`); the `sorted` stand-in in `test_scoring_cache.py` loses its old one. One test
+  bug: `test_integration/test_aadr.py` printed `result.coverage`, which `HaplogroupResult`
+  does not have, so the test would raise after its assertions; it prints `coverage_fraction`.
+  No `evehap/` change and no `evehap/` bug. `[tool.mypy] files` gains `tests`, and
+  `tests/test_workflows.py` now requires every tracked Python file to be type-checked. Fast
+  tier 4,710 passed, 15 skipped (as before); the slow tests of the 58 changed `tests/test_*` files outside test_integration
+  355 passed, 2 skipped; ruff, black and mypy clean. The six older ignores
+  `mypy --warn-unused-ignores` found unneeded (five in tests/, one in
+  `evehap/download_http.py`, annotation only) are gone, and `warn_unused_ignores = true` in
+  `[tool.mypy]` fails lint on a stale one from now on; fast tier again 4,710 passed, 15
+  skipped.
+  _Review fix (b-mypytests, 2026-12-11):_ `check_untyped_defs = true` too, so the bodies of
+  unannotated tests are checked: `mypy --check-untyped-defs` found 16 errors in 12 files (14
+  in tests/, 2 in `scripts/generate_23andme_from_vcf.py`, a variable reused as Path and str,
+  no bug), by code union-attr 8, arg-type 5 (one in the script), index 1, assignment 1,
+  call-arg 1; now 0. Fixed as before, by narrowing and honest types; two
+  deliberate wrong calls keep a `# type: ignore` with the reason above it
+  (`test_kept_sites.py`'s `Rooting(parents=...)`, restored with its test annotated, and
+  `test_polys.py`'s `matches(object())`), and `test_root_inference.py` casts its
+  SimpleNamespace stand-in to Phylotree. New ignores in K9: five, all `call-arg` or
+  `arg-type` on calls wrong on purpose. `_raise` (`test_error_types.py`,
+  `test_tree_errors.py`) and the validation placeholder are annotated; `test_probe_hooks.py`
+  passes an object with all five `sys.UnraisableHookArgs` fields instead of a cast. Fast
+  tier 4,710 passed, 15 skipped; the slow tests of the 13 changed `tests/test_*` files
+  outside test_integration 18 passed; ruff, black and mypy (394 files) clean.
 
 ## L. Packaging and release
 
@@ -2480,10 +2518,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   built from stay as they are, so this task's rewrite is not done (the decisions block "Made by the owner on 2026-12-07").
   _Progress (a-lic16):_ done. `.mailmap` maps `VerbalCant <verbalcant@gmail.com>` and `Alaina Hardie
   <alaina@precisionnutrition.com>` to `Alaina Hardie <alainahardie@gmail.com>`; `git shortlog -sne` now gives one line (413 commits over all refs).
-- [ ] **L13** Consider yanking or superseding 0.1.1 _(lead; follows from B1)_  
+- [x] **L13** Consider yanking or superseding 0.1.1 _(lead; follows from B1)_  
   The released wheel and bioconda package give wrong BAM calls at "high" quality. Decided: publish a 0.1.2 with the B1 fix
   alone, from a `hotfix-0.1.2` branch off `v0.1.1`.
   _Decided (2026-12-07):_ 0.1.2 is published, which is the supersede this task chose (the decisions block "Made by the owner on 2026-12-07").
+  _Done (1.3-work, 2026-12-11):_ superseded, not yanked. On PyPI 0.1.2 superseded 0.1.1, and 1.2.0
+  is the latest; on Bioconda 1.1.0 superseded 0.1.1 (2026-12-10, #72939), and #73075 brings 1.2.0.
+
+- [ ] **L14** Snakemake skips inputs it does not name in lower case _(lead, found in M6's review, 2026-12-11)_  
+  `pipelines/snakemake/Snakefile` collects inputs by case-sensitive globs of `INPUT_EXTENSIONS`
+  (`.bam`, `.cram`, `.vcf`, `.vcf.gz`, `.fasta`, `.fa`), so `sample.BAM`, `a.fna`, `a.fa.gz`, `.bcf`
+  and `.hsd` inputs are never classified, and nothing says so. evehap reads all of them and
+  matches names in any case (`evehap/formats.py`). Collect every suffix evehap reads, in any case,
+  and report the files in `input_dir` that were left out. Older than 1.2.0; M6 did not change it.
+  _Not in the 1.3.0 gate:_ a new task; the owner decides when it ships.
 
 ## The 1.1.0 gate
 
@@ -2613,7 +2661,7 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   counted in `mixed_sites` with `HETEROPLASMY` (the 2026-12-07 split: `AMBIGUOUS_BASE` stays for
   FASTA and HSD codes); still unscored, the same positions unobserved, so no call moves. The
   every-format test now compares that sample too, mapping the warning name per format.
-- [ ] **M6** Refuse, don't guess _(popmix)_  
+- [x] **M6** Refuse, don't guess _(popmix)_  
   An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
   with FASTA input, `--top-n`: H5). Audit every option against every input format.
   _Note (m2-readme, 2026-12-09):_ `--reference` accepts a FASTA that is not rCRS without complaint (classifying
@@ -2647,6 +2695,30 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a
   bgzipped one, writing `.fai` and `.gzi` beside it; a bgzipped reference now classifies a FASTA (it gave H2a2a1
   for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
+  _Done (b-refuse, 2026-12-11):_ every option of every command audited against BAM, CRAM, VCF, gVCF,
+  FASTA (plain and gzipped), HSD and array input, by the code and by runs with and without each
+  option (`docs/review/m6-option-audit.md`): of 144 `classify` cells 97 used, 8 partly (`--reference`,
+  deprecated, left as the owner decided), 33 already refused, 6 ignored: `--include-filtered` without
+  a VCF, which was also recorded in the row's provenance. Now refused, exit 2, before any input is
+  read, naming the input and its format (`refuse_include_filtered`); `evehap.classify` raises
+  ValueError. In `download`, `--list` read none of `--category`, `--resource`, `--force`,
+  `--check-updates`; `--check-updates` ignored `--force`; `--resource` ignored `--category`: each
+  is now a usage error, counted as given by click's parameter source, not its value
+  (`_refuse_ignored`). Mixed batches keep the rule A7, A19, B3 and H1 shipped: one input an option
+  cannot use refuses the whole run, and with more than one input the message says to classify the
+  inputs that can use it in a run of their own. The pipelines run one input per call; Nextflow now withholds
+  an option only from a name (any case, `evehap/formats.py`'s suffixes) that cannot use it,
+  `--damage-filter` from VCF/FASTA/HSD and `--sample-id` from BAM/CRAM, and passes it to `.txt`
+  and the rest for classify to refuse loudly; Snakemake passes `--damage-filter` to BAM/CRAM only; with
+  `damage_filter` set a FASTA or VCF sample had failed with exit 2 (Snakemake run on a BAM and a
+  FASTA). Two triggers added (`include-filtered-on-hsd`, `download-list-force`). Calls: the
+  fixtures (6 BAM/CRAM, HSD, 2 arrays, golden FASTA, a VCF and a gVCF) under rcrs, rsrs and rcrs17,
+  TSV and JSON, with the options that still apply, 936 rows against 747c406, 0 differ.
+  _For the owner:_ a looser mixed-batch rule (refuse only when the option applies to no input, warn
+  for the others) would let `classify *.bam *.vcf --damage-filter` run; it turns six refusals into
+  warnings that `-q` pipeline logs hide. Recommendation: keep the strict rule.
+  _Decided by the owner (2026-12-11):_ keep the strict rule. One input an option cannot use refuses
+  the whole run, and the message says to classify each format in a run of its own.
 - [x] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
   _Done (b-errors, 2026-12-10):_ 225 error sites in 133 functions inventoried: every `raise` of an

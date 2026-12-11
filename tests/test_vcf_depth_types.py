@@ -74,7 +74,8 @@ def _strict_json(text: str) -> list:
     def refuse(constant: str) -> None:
         raise ValueError(f"not JSON: {constant}")
 
-    return json.loads(text, parse_constant=refuse)
+    rows: list = json.loads(text, parse_constant=refuse)
+    return rows
 
 
 @pytest.mark.parametrize("value", ["inf", "-inf", "nan", "-5.5"])

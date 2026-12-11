@@ -19,7 +19,8 @@ PYTHON_BLOCK = re.compile(r"```python\n(.*?)```", re.S)
 def _example() -> str:
     blocks = PYTHON_BLOCK.findall((ROOT / "docs" / "python-api.md").read_text())
     assert len(blocks) == 1, "docs/python-api.md has one Python example"
-    return blocks[0]
+    example: str = blocks[0]
+    return example
 
 
 def _cli_call(bam: Path) -> tuple[str, str, str]:

@@ -81,7 +81,8 @@ def _run(*paths: Path, output_format: str = "json") -> Result:
 
 
 def _json_rows(result: Result) -> list[dict[str, Any]]:
-    return json.loads(result.stdout)
+    rows: list[dict[str, Any]] = json.loads(result.stdout)
+    return rows
 
 
 def _without_input(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -154,7 +155,7 @@ def test_a_bgzf_file_of_several_blocks_holds_the_plain_files_records(tmp_path: P
     records = [(f"s{i}", J1C2) for i in range(BLOCKS_OF_RECORDS)]
     plain = write_fasta(tmp_path / "s.fasta", records)
     compressed = _bgzip(plain, tmp_path / "s.fasta.gz")
-    with pysam.BGZFile(str(compressed), "rb") as handle:  # BGZF, read as BGZF
+    with pysam.BGZFile(str(compressed), "rb", index=None) as handle:  # BGZF, read as BGZF
         assert handle.read().startswith(b">s0\n")
     assert list(_records(str(compressed))) == list(_records(str(plain)))
 

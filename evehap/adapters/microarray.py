@@ -19,7 +19,7 @@ from collections import Counter
 from collections.abc import Iterator
 from itertools import islice
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from evehap.adapters.array_coordinates import (
     COORDINATE_TABLES,
@@ -154,7 +154,7 @@ class MicroarrayAdapter(InputAdapter):
     def extract_profile(
         self,
         file_path: str,
-        damage_filter: Optional["DamageFilter"] = None,
+        damage_filter: "DamageFilter | None" = None,
         **kwargs: Any,
     ) -> AlleleProfile:
         """Extract profile from raw genotype file: its mtDNA rows, on rCRS.
@@ -166,7 +166,7 @@ class MicroarrayAdapter(InputAdapter):
         return self._read(file_path)[0]
 
     def extract_profiles(
-        self, file_path: str, damage_filter: Optional["DamageFilter"] = None
+        self, file_path: str, damage_filter: "DamageFilter | None" = None
     ) -> Iterator[SampleProfile]:
         """The file's one sample, with notes for stderr on the markers read, kept and
         skipped when any was skipped or half-called, and on the coordinates the positions

@@ -12,7 +12,6 @@ from typing import (
     TYPE_CHECKING,
     Any,
     NamedTuple,
-    Optional,
 )
 
 import pysam
@@ -202,7 +201,7 @@ class VCFAdapter(InputAdapter):
     def extract_profile(
         self,
         file_path: str,
-        damage_filter: Optional["DamageFilter"] = None,
+        damage_filter: "DamageFilter | None" = None,
         **kwargs: Any,
     ) -> AlleleProfile:
         """Extract profile from VCF.
@@ -245,7 +244,7 @@ class VCFAdapter(InputAdapter):
         return state.profile
 
     def extract_profiles(
-        self, file_path: str, damage_filter: Optional["DamageFilter"] = None
+        self, file_path: str, damage_filter: "DamageFilter | None" = None
     ) -> Iterator[SampleProfile]:
         """Every sample of the VCF (or the adapter's ``sample_id`` only), in header order
         (TASKS.md B3). The records are read once per SAMPLES_PER_PASS samples, so memory

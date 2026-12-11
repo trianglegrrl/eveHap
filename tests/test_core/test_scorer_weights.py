@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import warnings
 from functools import cache
+from pathlib import Path
 
 import pytest
 
@@ -88,7 +89,7 @@ def test_152c_weighs_1_on_the_rsrs_tree():
 def test_every_forward_weight_of_a_bundled_file_is_its_own(tree_type):
     """Each mutation's weight is its own line's weight, ``X`` and ``X!`` apart; ``X``
     without a line of its own has ``X!``'s."""
-    path = TREE_TYPES[tree_type]["weights"]
+    path = Path(TREE_TYPES[tree_type]["weights"])
     expected = {}
     for line in path.read_text().splitlines():
         parts = line.strip().split("\t")

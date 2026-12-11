@@ -97,7 +97,7 @@ def _walk(element: ET.Element, parent: str | None, depth: int) -> Iterator[tuple
         for p in (details.findall("poly") if details is not None else ())
         if p.text and p.text.strip()
     )
-    name = canonical_name(element.get("name"))
+    name = canonical_name(element.attrib["name"])
     yield name, parent, raws, depth
     for child in element.findall("haplogroup"):
         yield from _walk(child, name, depth + 1)
@@ -129,5 +129,5 @@ def load_tree(tree_type: str) -> TruthTree:
         raise UnrecognisedPolyError(f"{len(bad)} unrecognised polys: {bad[:10]}")
     known = set(PolyKind)
     assert all(p.kind in known for n in nodes.values() for p in n.polys)
-    root = canonical_name(root_elements[0].get("name"))
+    root = canonical_name(root_elements[0].attrib["name"])
     return TruthTree(tree_type, root, MappingProxyType(nodes))

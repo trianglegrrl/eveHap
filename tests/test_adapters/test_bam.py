@@ -62,7 +62,7 @@ def _variants(profile: AlleleProfile) -> set[tuple[int, str, str]]:
     return set(profile.get_variants())
 
 
-def _depths(profile: AlleleProfile) -> dict[int, int]:
+def _depths(profile: AlleleProfile) -> dict[int, float]:
     """Reads kept at each site, called or mixed (a mixed site is not a covered position)."""
     sites = {**profile.observations, **profile.heteroplasmic_sites}
     return {pos: obs.depth or 0 for pos, obs in sites.items()}
@@ -105,8 +105,9 @@ class TestBAMAdapterExtractProfile:
     def test_extract_profile_depth(self) -> None:
         depths = [obs.depth for obs in _profile().observations.values()]
         assert None not in depths
-        assert min(depths) >= 1
-        assert max(depths) >= 2
+        counted = [depth for depth in depths if depth is not None]
+        assert min(counted) >= 1
+        assert max(counted) >= 2
 
     def test_extract_profile_region_spelling_does_not_matter(self) -> None:
         """The mtDNA contig is found by length, whatever region name is asked for."""

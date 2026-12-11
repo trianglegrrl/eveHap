@@ -122,7 +122,8 @@ def test_undamaged_data_cannot_tell(bams: dict) -> None:
 
 class TestJson:
     def _json(self, bam: str, *extra: str) -> dict:
-        return json.loads(_damage(bam, "--output-format", "json", *extra))
+        row: dict = json.loads(_damage(bam, "--output-format", "json", *extra))
+        return row
 
     def test_reports_both_models_and_the_fit(self, bams: dict) -> None:
         report = self._json(bams["ss"])
@@ -375,9 +376,10 @@ def test_an_unknown_library_is_refused_by_name(tmp_path: Path, library) -> None:
 @pytest.mark.parametrize(
     "call",
     [
-        lambda bam: measure_libraries(bam, DOUBLE_STRANDED),
-        lambda bam: measure_libraries(bam, 5000),
-        lambda bam: fit_library(bam, 5000),
+        # Each passes positionally what is keyword-only, as the test means it to
+        lambda bam: measure_libraries(bam, DOUBLE_STRANDED),  # type: ignore[call-arg]
+        lambda bam: measure_libraries(bam, 5000),  # type: ignore[call-arg, arg-type]
+        lambda bam: fit_library(bam, 5000),  # type: ignore[call-arg]
     ],
     ids=["measure-library", "measure-max-reads", "fit-max-reads"],
 )

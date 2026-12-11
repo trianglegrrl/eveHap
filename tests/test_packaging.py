@@ -52,7 +52,10 @@ def _is_this_checkout(dist: importlib.metadata.Distribution, path: Path) -> bool
     if CHECKOUT in path.parents:
         return True
     direct = dist.read_text("direct_url.json")
-    return bool(direct) and json.loads(direct).get("url") == CHECKOUT.as_uri()
+    if not direct:
+        return False
+    url = json.loads(direct).get("url")
+    return bool(url == CHECKOUT.as_uri())
 
 
 def _this_checkouts_metadata() -> importlib.metadata.Distribution:
@@ -148,11 +151,22 @@ def test_validation_scripts_do_not_hard_code_a_version(script: str) -> None:
 
 def _citation() -> dict:
     yaml = pytest.importorskip("yaml")
-    return yaml.safe_load(_source_file("CITATION.cff").read_text(encoding="utf-8"))
+    citation: dict = yaml.safe_load(_source_file("CITATION.cff").read_text(encoding="utf-8"))
+    return citation
 
 
 def test_citation_version_is_the_package_version() -> None:
     assert str(_citation()["version"]) == evehap.__version__
+
+
+#: The Citation File Format's own version (https://citation-file-format.github.io/), which a
+#: release's version bump must leave alone: 1.2.0 is the format's latest, and the only one
+#: whose schema Zenodo and GitHub read
+CFF_FORMAT_VERSION = "1.2.0"
+
+
+def test_citation_states_the_format_version_not_the_package_version() -> None:
+    assert str(_citation()["cff-version"]) == CFF_FORMAT_VERSION
 
 
 def test_citation_says_mit_and_names_a_person() -> None:

@@ -42,7 +42,8 @@ def _classify(tree_type: str, *extra: str) -> dict:
     args: Sequence[str] = ["classify", str(BAM), "--tree-type", tree_type, "-q"]
     result = CliRunner().invoke(main, [*args, "--output-format", "json", *extra])
     assert result.exit_code == 0, result.output
-    (row,) = json.loads(result.stdout)
+    rows: list[dict] = json.loads(result.stdout)
+    (row,) = rows
     return row
 
 

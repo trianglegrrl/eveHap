@@ -87,6 +87,13 @@ def _trim(window: Sequence[Column]) -> Sequence[Column]:
     return window[start:end]
 
 
+def window_start(window: Sequence[Column]) -> int:
+    """The first reference position of a trimmed window, which starts on a match."""
+    position = window[0][0]
+    assert position is not None, window[0]
+    return position
+
+
 def _cigar_and_md(window: Sequence[Column]) -> tuple[list[tuple[int, int]], str, str]:
     """CIGAR, MD tag and read sequence for a trimmed window."""
     ref = rcrs_sequence()
@@ -102,12 +109,13 @@ def _cigar_and_md(window: Sequence[Column]) -> tuple[list[tuple[int, int]], str,
                 md.extend([str(run), "^"])
                 run = 0
             cigar.append((op, 1))
+        ref_base = "" if pos is None else ref[pos - 1]
         if op == _OP_DEL:
-            md.append(ref[pos - 1])
-        elif op == _OP_MATCH and base == ref[pos - 1]:
+            md.append(ref_base)
+        elif op == _OP_MATCH and base == ref_base:
             run += 1
         elif op == _OP_MATCH:
-            md.extend([str(run), ref[pos - 1]])
+            md.extend([str(run), ref_base])
             run = 0
         if base is not None:
             bases.append(base)
@@ -136,7 +144,7 @@ def _write_read(
     read.query_sequence = seq
     read.flag = 16 if reverse else 0
     read.reference_id = 0
-    read.reference_start = window[0][0] - 1
+    read.reference_start = window_start(window) - 1
     read.mapping_quality = 60
     read.cigartuples = cigar
     read.query_qualities = pysam.qualitystring_to_array("I" * len(seq))
@@ -289,7 +297,7 @@ def write_mixed_bam(
         window = _trim(columns[start : start + read_length])
         if window:
             reads.append((window, rng.random() < 0.5))
-    reads.sort(key=lambda read: read[0][0][0])
+    reads.sort(key=lambda read: window_start(read[0]))
     with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
         for k, (window, reverse) in enumerate(reads):
             _write_read(out, k, window, reverse)

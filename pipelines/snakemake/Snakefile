@@ -113,14 +113,16 @@ print(f"Using tree: {TREE or 'bundled'}")
 print(f"Using reference: {REFERENCE or 'bundled rCRS'}")
 
 
-# Build evehap options; every value is quoted for the shell (a path may hold a space)
-def get_evehap_opts(wildcards=None, extra=""):
+# Build evehap options for one input; every value is quoted for the shell (a path may hold a
+# space). --damage-filter is passed for BAM and CRAM inputs only: classify refuses an option
+# an input cannot use (TASKS.md M6)
+def get_evehap_opts(input_path, extra=""):
     opts = [f"--tree-type {shlex.quote(TREE_TYPE)}", f"--method {shlex.quote(METHOD)}"]
     if TREE:
         opts.append(f"--tree {shlex.quote(TREE)}")
     if REFERENCE:
         opts.append(f"--reference {shlex.quote(REFERENCE)}")
-    if DAMAGE_FILTER:
+    if DAMAGE_FILTER and input_path.endswith((".bam", ".cram")):
         opts.append("--damage-filter")
     opts.append("-q")
     if extra:
@@ -152,7 +154,7 @@ rule classify:
         tsv = f"{OUTDIR}/{{sample}}.haplogroup.tsv",
         **({"json": f"{OUTDIR}/{{sample}}.haplogroup.json"} if JSON else {})
     params:
-        opts = get_evehap_opts(),
+        opts = lambda wildcards: get_evehap_opts(SAMPLES[wildcards.sample]),
         json_opt = lambda wildcards, output: (
             f"--json-output {shlex.quote(output.json)}" if JSON else ""
         )

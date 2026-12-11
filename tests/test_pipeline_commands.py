@@ -4,16 +4,26 @@ built that way runs."""
 
 from __future__ import annotations
 
+import ast
 import re
 import shlex
 import shutil
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
+import click
 import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
+from evehap.formats import (
+    BAM_SUFFIXES,
+    FASTA_SUFFIXES,
+    GZIPPED_FASTA_SUFFIXES,
+    VCF_SUFFIXES,
+    detect_format,
+)
 
 ROOT = Path(__file__).parent.parent
 NEXTFLOW = ROOT / "pipelines" / "nextflow" / "main.nf"
@@ -148,9 +158,10 @@ def _config_defaults() -> dict[str, object]:
     return settings
 
 
-def _snakemake_args(params: dict[str, str]) -> list[str]:
-    """The classify options the Snakefile builds for ``params``: its own configuration
-    lines and ``get_evehap_opts``, run with config.yaml's values and ``params``."""
+def _snakemake_args(params: Mapping[str, object], input_path: str = str(GOOD_BAM)) -> list[str]:
+    """The classify options the Snakefile builds for ``params`` and ``input_path``: its own
+    configuration lines and ``get_evehap_opts``, run with config.yaml's values and
+    ``params``."""
     text = SNAKEFILE.read_text()
     settings = text[text.index('configfile: "config.yaml"\n') : text.index("# Validate parameters")]
     settings = settings.split("\n", 1)[1]
@@ -161,7 +172,7 @@ def _snakemake_args(params: dict[str, str]) -> list[str]:
     exec(settings + function.group(0), namespace)  # noqa: S102 - the repository's own file
     build = namespace["get_evehap_opts"]
     assert callable(build)
-    return shlex.split(build())
+    return shlex.split(build(input_path))
 
 
 def _nextflow_args(params: dict[str, str]) -> list[str]:
@@ -194,7 +205,7 @@ def test_the_pipelines_pass_the_options_they_build() -> None:
         assert f"${{{name}}}" in command, name
     snakefile = SNAKEFILE.read_text()
     rule = snakefile[snakefile.index("rule classify:") : snakefile.index("rule damage:")]
-    assert "opts = get_evehap_opts()" in rule
+    assert "opts = lambda wildcards: get_evehap_opts(SAMPLES[wildcards.sample])" in rule
     assert "evehap classify {params.opts}" in rule
 
 
@@ -221,4 +232,84 @@ def test_each_pipeline_accepts_every_tree_type_classify_does(run: str) -> None:
     from evehap.cli import classify as classify_command
 
     option = next(p for p in classify_command.params if p.name == "tree_type")
+    assert isinstance(option.type, click.Choice)
     assert sorted(_accepted_tree_types(run)[0]) == sorted(option.type.choices)
+
+
+@pytest.mark.parametrize("name", ["a.vcf.gz", "a.fasta", "a.fa"])
+def test_snakemake_passes_no_damage_filter_to_an_input_without_reads(name: str) -> None:
+    """classify refuses --damage-filter for an input without reads (TASKS.md M6)."""
+    assert "--damage-filter" not in _snakemake_args({"damage_filter": True}, name)
+
+
+@pytest.mark.parametrize("name", ["a.bam", "a.cram"])
+def test_snakemake_passes_the_damage_filter_to_reads(name: str) -> None:
+    assert "--damage-filter" in _snakemake_args({"damage_filter": True}, name)
+
+
+def _nextflow_classify_process() -> str:
+    script = NEXTFLOW.read_text()
+    return script[script.index("process EVEHAP_CLASSIFY") : script.index("process EVEHAP_DAMAGE")]
+
+
+#: Names in every suffix evehap's own lists name, lower and upper case, and two names whose
+#: format only their content tells
+NEXTFLOW_NAMES = sorted(
+    f"sample{suffix}"
+    for base in (
+        *BAM_SUFFIXES,
+        *VCF_SUFFIXES,
+        *FASTA_SUFFIXES,
+        *GZIPPED_FASTA_SUFFIXES,
+        ".hsd",
+        ".txt",
+        ".csv",
+    )
+    for suffix in (base, base.upper())
+)
+
+
+def _nextflow_suffixes(function: str) -> list[str]:
+    """The suffix list a main.nf function returns (a Groovy list of quoted strings)."""
+    match = re.search(rf"def {function}\(\) \{{\s*(\[.*?\])\s*\}}", NEXTFLOW.read_text(), re.S)
+    assert match, function
+    suffixes = ast.literal_eval(match.group(1))
+    assert isinstance(suffixes, list), function
+    return [str(suffix) for suffix in suffixes]
+
+
+def _nextflow_withholds(option: str, name: str) -> bool:
+    """Whether main.nf leaves ``option`` out for an input named ``name``: it gates the
+    option on ``!namedWith(input_file, LIST())``, which compares the name in lower case
+    with the suffixes LIST returns."""
+    gate = rf"def {option}_opt = params\.\w+ && !namedWith\(input_file, (\w+)\(\)\)"
+    match = re.search(gate, NEXTFLOW.read_text())
+    assert match, option
+    return name.lower().endswith(tuple(_nextflow_suffixes(match.group(1))))
+
+
+@pytest.mark.parametrize("name", NEXTFLOW_NAMES)
+def test_nextflow_withholds_the_damage_filter_only_from_formats_without_reads(name: str) -> None:
+    """--damage-filter is withheld only from a name evehap reads as a VCF, FASTA or HSD;
+    any other name gets it, and classify refuses it loudly if it is wrong (TASKS.md M6)."""
+    certain = detect_format(name) in ("vcf", "fasta", "hsd")
+    assert _nextflow_withholds("damage", name) is certain
+
+
+@pytest.mark.parametrize("name", NEXTFLOW_NAMES)
+def test_nextflow_withholds_the_sample_id_only_from_bam_and_cram(name: str) -> None:
+    """--sample-id is withheld only from a name evehap reads as BAM or CRAM; a .txt may be
+    a VCF, HSD or FASTA, found by its content (TASKS.md M6)."""
+    assert _nextflow_withholds("sample", name) is (detect_format(name) == "bam")
+
+
+def test_nextflow_reads_evehap_s_own_suffixes() -> None:
+    """main.nf's suffix lists are evehap/formats.py's, so the two cannot drift."""
+    lists = {f: sorted(_nextflow_suffixes(f)) for f in ("readsSuffixes", "noReadsSuffixes")}
+    expected = {
+        "readsSuffixes": sorted(BAM_SUFFIXES),
+        "noReadsSuffixes": sorted(
+            (*VCF_SUFFIXES, *FASTA_SUFFIXES, *GZIPPED_FASTA_SUFFIXES, ".hsd")
+        ),
+    }
+    assert lists == expected

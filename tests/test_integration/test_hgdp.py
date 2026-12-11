@@ -122,6 +122,7 @@ class TestHGDPIntegration:
         assert result.haplogroup != ""
 
         # Check major clade match
+        assert expected_hg is not None
         expected_clade = get_major_clade(expected_hg)
         result_clade = get_major_clade(result.haplogroup)
 

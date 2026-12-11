@@ -54,7 +54,7 @@ class TestMicroarrayRoundTrip:
             reference = fasta.fetch(fasta.references[0])
 
         phylotree = Phylotree.load(str(config["tree"]), None)
-        weights_path = str(config["weights"]) if config["weights"].exists() else None
+        weights_path = str(config["weights"]) if Path(config["weights"]).exists() else None
         classifier = Classifier(phylotree, reference=reference, weights_path=weights_path)
 
         return classifier, config, reference
@@ -224,7 +224,7 @@ class TestReal23andMeFiles:
             reference = fasta.fetch(fasta.references[0])
 
         phylotree = Phylotree.load(str(config["tree"]), None)
-        weights_path = str(config["weights"]) if config["weights"].exists() else None
+        weights_path = str(config["weights"]) if Path(config["weights"]).exists() else None
         classifier = Classifier(phylotree, reference=reference, weights_path=weights_path)
 
         return classifier, reference

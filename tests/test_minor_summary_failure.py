@@ -21,7 +21,8 @@ def _row() -> dict:
     args = ["classify", str(FIXTURE), "-q", "--output-format", "json"]
     result = CliRunner().invoke(main, args, catch_exceptions=False)
     assert result.exit_code == 0, result.output
-    return json.loads(result.stdout)[0]
+    row: dict = json.loads(result.stdout)[0]
+    return row
 
 
 def _raise(*_: object) -> None:

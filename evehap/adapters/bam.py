@@ -12,7 +12,6 @@ from typing import (
     TYPE_CHECKING,
     Any,
     NamedTuple,
-    Optional,
 )
 
 import pysam
@@ -324,7 +323,7 @@ def _count_read(
     counts: list[list[int]],
     distances: list[list[int]],
     min_base_quality: int,
-    damage_filter: Optional["DamageFilter"],
+    damage_filter: "DamageFilter | None",
 ) -> int:
     """Add the read's aligned bases passing the filters to ``counts`` and
     ``distances`` (this run's accumulators); return how many the damage filter masked.
@@ -460,7 +459,7 @@ class BAMAdapter(InputAdapter):
     def extract_profile(
         self,
         file_path: str,
-        damage_filter: Optional["DamageFilter"] = None,
+        damage_filter: "DamageFilter | None" = None,
         region: str = "chrM",
         **kwargs: Any,
     ) -> AlleleProfile:
@@ -527,7 +526,7 @@ class BAMAdapter(InputAdapter):
         contig: str,
         length: int,
         thresholds: Thresholds,
-        damage_filter: Optional["DamageFilter"],
+        damage_filter: "DamageFilter | None",
     ) -> tuple[
         Sequence[Sequence[int]],
         Sequence[Sequence[int]] | None,
@@ -548,7 +547,7 @@ class BAMAdapter(InputAdapter):
         contig: str,
         length: int,
         thresholds: Thresholds,
-        damage_filter: Optional["DamageFilter"],
+        damage_filter: "DamageFilter | None",
     ) -> tuple[list[list[int]], list[list[int]], list[list[int]], int]:
         """Read by read, for each position the reads per base (A, C, G, T), those of
         them on reverse reads (``_without_damaged_minority``), the fewest bases to a read
@@ -580,7 +579,7 @@ class BAMAdapter(InputAdapter):
         contig: str,
         length: int,
         thresholds: Thresholds,
-        damage_filter: Optional["DamageFilter"],
+        damage_filter: "DamageFilter | None",
         consensus: str,
     ) -> IndelCounts:
         """The indel regions counted from the reads (``evehap.adapters.bam_indels``),
@@ -603,7 +602,7 @@ class BAMAdapter(InputAdapter):
         end_distances: Sequence[Sequence[int]] | None,
         indels: IndelCounts,
         on_reverse: Sequence[Sequence[int]] | None = None,
-        damage_filter: Optional["DamageFilter"] = None,
+        damage_filter: "DamageFilter | None" = None,
     ) -> int:
         """Call each position from its (A, C, G, T) read counts (TASKS.md A19), and the
         insertions and deletions the reads carry (A21, ``evehap.adapters.bam_indels``);
@@ -653,7 +652,7 @@ class BAMAdapter(InputAdapter):
         bases: Sequence[int],
         indels: IndelCounts,
         on_reverse: Sequence[Sequence[int]] | None,
-        damage_filter: Optional["DamageFilter"],
+        damage_filter: "DamageFilter | None",
     ) -> tuple[Sequence[int], int, bool]:
         """A position's reads per allele (its indel region's where reads carry an indel),
         with ``damage_filter``'s minority bases left out (``_without_damaged_minority``);

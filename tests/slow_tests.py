@@ -25,7 +25,8 @@ def recorded_durations() -> dict[str, float]:
     """Seconds per test id, as recorded; empty when the file is absent (an sdist)."""
     if not DURATIONS_PATH.is_file():
         return {}
-    return json.loads(DURATIONS_PATH.read_text(encoding="utf-8"))
+    durations: dict[str, float] = json.loads(DURATIONS_PATH.read_text(encoding="utf-8"))
+    return durations
 
 
 def is_slow(nodeid: str, durations: dict[str, float]) -> bool:

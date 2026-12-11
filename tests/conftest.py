@@ -51,13 +51,13 @@ def sample_count(request: pytest.FixtureRequest) -> int:
 
 
 @pytest.fixture
-def random_seed(request: pytest.FixtureRequest) -> int:
+def random_seed(request: pytest.FixtureRequest) -> int | None:
     """Return the random seed for sample selection."""
-    seed = request.config.getoption("--random-seed")
+    seed: int | None = request.config.getoption("--random-seed")
     return seed
 
 
-def select_samples(items: list, count: int, seed: int = None) -> list:
+def select_samples(items: list, count: int, seed: int | None = None) -> list:
     """Select a subset of samples, optionally randomized.
 
     Args:

@@ -61,7 +61,7 @@ def _deleted(first: int, last: int) -> dict[int, str]:
     return dict.fromkeys(range(first, last + 1), DELETED)
 
 
-def _shown(profile: AlleleProfile, first: int, last: int) -> dict[int, str]:
+def _shown(profile: AlleleProfile, first: int, last: int) -> dict[int, str | None]:
     return {p: profile.get_allele(p) for p in range(first, last + 1) if p in profile.observations}
 
 

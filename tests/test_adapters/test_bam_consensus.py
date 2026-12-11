@@ -76,6 +76,7 @@ def test_a_mixed_site_in_the_reads_is_heteroplasmy_not_an_ambiguous_base(tmp_pat
         for k, read in enumerate(reads):
             at = {ref: query for query, ref in read.get_aligned_pairs(matches_only=True)}
             if k % 3 == 0 and SITE - 1 in at:
+                assert read.query_sequence is not None
                 bases, quals = list(read.query_sequence), read.query_qualities
                 bases[at[SITE - 1]] = "A"
                 read.query_sequence, read.query_qualities = "".join(bases), quals
@@ -91,7 +92,9 @@ def test_a_mixed_site_in_the_reads_is_heteroplasmy_not_an_ambiguous_base(tmp_pat
 def test_clear_majority_is_called(tmp_path: Path) -> None:
     profile = BAMAdapter().extract_profile(_bam(tmp_path / "major.bam", "A" * 9 + "G"))
     assert profile.get_allele(SITE) == "A"
-    assert profile.get_observation(SITE).depth == 10
+    observation = profile.get_observation(SITE)
+    assert observation is not None
+    assert observation.depth == 10
 
 
 @pytest.mark.parametrize("major", [3, 4, 8])

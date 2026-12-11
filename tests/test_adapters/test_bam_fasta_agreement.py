@@ -33,6 +33,7 @@ from tests.truth.bam_writer import (
     _write_read,
     alignment_columns,
     left_aligned_columns,
+    window_start,
 )
 from tests.truth.haplotype import Haplotype, all_haplotypes, rcrs_sequence
 
@@ -102,7 +103,7 @@ def _bam(path: Path, cluster: IndelCluster) -> str:
         stop = positions.index(min(cluster.last + FLANK + 3 * k, len(rcrs_sequence())))
         windows.append(_trim(placed[start:stop]))
     with pysam.AlignmentFile(str(path), "wb", header=_header()) as out:
-        for k, window in enumerate(sorted(windows, key=lambda w: w[0][0])):
+        for k, window in enumerate(sorted(windows, key=window_start)):
             _write_read(out, k, window, bool(k % 2))
     pysam.index(str(path))
     return str(path)

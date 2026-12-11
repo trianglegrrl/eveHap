@@ -119,7 +119,7 @@ class TestVCFWithTreeTypes:
             classifier = Classifier(
                 phylotree,
                 reference=reference,
-                weights_path=str(config["weights"]) if config["weights"].exists() else None,
+                weights_path=str(config["weights"]) if Path(config["weights"]).exists() else None,
             )
 
             adapter = VCFAdapter(
@@ -195,7 +195,7 @@ class TestBAMWithTreeTypes:
             classifier = Classifier(
                 phylotree,
                 reference=reference,
-                weights_path=str(config["weights"]) if config["weights"].exists() else None,
+                weights_path=str(config["weights"]) if Path(config["weights"]).exists() else None,
             )
 
             adapter = BAMAdapter(reference_path=str(config["reference"]))
@@ -272,7 +272,9 @@ class TestTreeTypeConsistency:
                 classifier = Classifier(
                     phylotree,
                     reference=reference,
-                    weights_path=str(config["weights"]) if config["weights"].exists() else None,
+                    weights_path=(
+                        str(config["weights"]) if Path(config["weights"]).exists() else None
+                    ),
                 )
 
                 adapter = VCFAdapter(

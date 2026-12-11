@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
-    Optional,
 )
 
 from evehap.adapters.base import InputAdapter, SampleProfile
@@ -367,7 +366,7 @@ class FASTAAdapter(InputAdapter):
     def extract_profile(
         self,
         file_path: str,
-        damage_filter: Optional["DamageFilter"] = None,
+        damage_filter: "DamageFilter | None" = None,
         **kwargs: Any,
     ) -> AlleleProfile:
         """Extract profile from FASTA.
@@ -393,7 +392,7 @@ class FASTAAdapter(InputAdapter):
         return self._profile(sample_id, sample_sequence)
 
     def extract_profiles(
-        self, file_path: str, damage_filter: Optional["DamageFilter"] = None
+        self, file_path: str, damage_filter: "DamageFilter | None" = None
     ) -> Iterator[SampleProfile]:
         """Every sequence of the FASTA (or the adapter's ``sample_id`` only), one at a
         time, in file order (TASKS.md B3). A sequence that cannot be read, or whose id is

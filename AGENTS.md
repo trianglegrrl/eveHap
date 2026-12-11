@@ -93,6 +93,12 @@ Each outward step needs the owner's go-ahead.
    checks, builds and publishes to PyPI once the owner approves the `pypi` environment.
 4. Update Bioconda (`packaging/bioconda/`); Zenodo archives the GitHub release.
 
+A test release goes to TestPyPI first, with the owner's go-ahead: set the version to a
+pre-release (`X.Y.ZrcN`) in the files below, commit, and push the tag `vX.Y.ZrcN` from the work
+branch. `.github/workflows/release.yml` runs the same checks, publishes to TestPyPI from the `testpypi`
+environment, then installs it from there and runs it. PyPI never gets a
+pre-release, and only a final tag must be on `main`.
+
 ### Files that carry the version
 
 - `evehap/__init__.py` (`__version__`; pyproject.toml reads it from here)

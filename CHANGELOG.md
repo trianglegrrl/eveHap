@@ -5,6 +5,53 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-11
+
+### Added
+
+- Test releases: a pre-release tag (`v1.4.0rc1`) publishes to TestPyPI, never to PyPI, and the
+  release workflow then installs it from TestPyPI in a new environment and runs it. eveHap's own
+  wheel is the only file taken from TestPyPI; its dependencies come from PyPI. A pre-release tag
+  may be on a work branch; a final release tag must still be on `main`.
+
+### Changed
+
+- An option that would do nothing is a usage error (exit 2) that says why, raised before any input
+  is read or any file downloaded (TASKS.md M6; the audit of every option against every input
+  format is `docs/review/m6-option-audit.md`). Commands that ran before and now exit 2:
+  - `classify --include-filtered` with any input that is not a VCF (BAM, CRAM, FASTA, gzipped
+    FASTA, HSD, microarray): only a VCF has a FILTER column, and the option was recorded in the
+    row's provenance as `include_filtered=on` for inputs it never touched. The message names the
+    input and its format. `evehap.classify(path, include_filtered=True)` raises `ValueError` for
+    such a file. As for the read options, `--sample-id` and `--callable-bed`, one input the
+    option cannot use refuses the whole run.
+  - `download --list` with `--category`, `--resource`, `--force` or `--check-updates`, none of
+    which it read (`--list --category reference` listed instead of refusing).
+  - `download --check-updates --force`: `--check-updates` downloads nothing.
+  - `download --resource` with `--category`, which `--resource` overrode; refused when
+    `--category` is given, whatever its value.
+- In a batch of several inputs, the refusal of an option one input cannot use (`--damage-filter`,
+  `--library-type`, `--min-depth`, `--min-major-fraction`, `--sample-id`, `--callable-bed`,
+  `--include-filtered`) also says to classify the inputs that can use it in a run of their own,
+  beside leaving the option out.
+
+No call changes: the fixtures (6 BAM and CRAM files, the HSD, 2 array exports, the 129-record
+golden FASTA, a VCF and a gVCF) under rcrs, rsrs and rcrs17, TSV and JSON, with the options
+that still apply, give 936 rows against 1.3-work (747c406), 0 differ on any field but provenance.
+
+### Fixed
+
+- The Nextflow and Snakemake pipelines failed every FASTA or VCF sample with exit 2 when
+  `damage_filter` was set, because they passed `--damage-filter` to every input (in 1.2.0);
+  Nextflow failed every BAM and CRAM sample the same way when `sample_id` was set. Nextflow now
+  withholds an option only from an input whose name says it cannot use it, in any case:
+  `--damage-filter` from names ending `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf`, `.fasta`, `.fa`,
+  `.fna`, `.fas`, `.fsa` (each also gzipped) or `.hsd`; `--sample-id` from `.bam` and `.cram`.
+  Every other name, `.txt` and `.csv` included, gets the option, and `classify` refuses it with
+  exit 2 if the content shows a format it does not apply to. Snakemake collects only `.bam`,
+  `.cram`, `.vcf`, `.vcf.gz`, `.fasta` and `.fa` files and passes `--damage-filter` to the
+  `.bam` and `.cram` ones.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added
@@ -737,7 +784,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 - First tagged release. Its package reported its version as 0.1.0.
 
-[Unreleased]: https://github.com/trianglegrrl/eveHap/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/trianglegrrl/eveHap/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/trianglegrrl/eveHap/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/trianglegrrl/eveHap/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/trianglegrrl/eveHap/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/trianglegrrl/eveHap/compare/v0.1.2...v1.0.0

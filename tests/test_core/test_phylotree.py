@@ -179,6 +179,7 @@ class TestPhylotreeLoad:
 
         tree = Phylotree.load(str(tree_path))
 
+        assert tree.root is not None
         assert tree.root.haplogroup == "root"
         assert len(tree.nodes) == 6381
         assert "H" in tree.nodes
