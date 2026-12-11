@@ -132,12 +132,38 @@ def test_prose_and_other_releases_are_not_paths_into_them(text: str) -> None:
     assert RELEASE_PATH.search(text) is None
 
 
+#: tests/durations.json records every test id, this file's parametrized ones among them
+DURATIONS = ROOT / "tests" / "durations.json"
+OWN_IDS = f"tests/{Path(__file__).name}::"
+
+
+def without_own_ids(text: str) -> str:
+    """The lines of a durations file but those recording one of this file's tests."""
+    return "\n".join(line for line in text.splitlines() if OWN_IDS not in line)
+
+
+def scanned_text(path: Path) -> str:
+    """The text to search; in the durations file, without this file's own test ids."""
+    text = text_of(path) or ""
+    return without_own_ids(text) if path == DURATIONS else text
+
+
+def test_this_file_s_own_ids_are_left_out_of_a_durations_file() -> None:
+    line = f'"{OWN_IDS}test_x[v66.0/a.anno]": 0.1'
+    assert without_own_ids(line) == ""
+
+
+def test_another_file_s_id_in_a_durations_file_is_kept() -> None:
+    line = '"tests/test_other.py::test_x[v66.0/a.anno]": 0.1'
+    assert without_own_ids(line) == line
+
+
 def test_no_tracked_file_points_at_a_release_with_the_withdrawn_genomes() -> None:
     """This file names them to test the refusal; no other file does."""
     found = [
         str(p.relative_to(ROOT))
         for p in tracked_files()
-        if p != Path(__file__).resolve() and RELEASE_PATH.search(text_of(p) or "")
+        if p != Path(__file__).resolve() and RELEASE_PATH.search(scanned_text(p))
     ]
     assert found == []
 
