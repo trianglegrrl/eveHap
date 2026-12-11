@@ -4,6 +4,7 @@ built that way runs."""
 
 from __future__ import annotations
 
+import ast
 import re
 import shlex
 import shutil
@@ -14,6 +15,13 @@ import pytest
 from click.testing import CliRunner
 
 from evehap.cli import main
+from evehap.formats import (
+    BAM_SUFFIXES,
+    FASTA_SUFFIXES,
+    GZIPPED_FASTA_SUFFIXES,
+    VCF_SUFFIXES,
+    detect_format,
+)
 
 ROOT = Path(__file__).parent.parent
 NEXTFLOW = ROOT / "pipelines" / "nextflow" / "main.nf"
@@ -241,44 +249,62 @@ def _nextflow_classify_process() -> str:
     return script[script.index("process EVEHAP_CLASSIFY") : script.index("process EVEHAP_DAMAGE")]
 
 
-def test_nextflow_passes_the_damage_filter_to_reads_only() -> None:
-    """classify refuses --damage-filter for an input without reads (TASKS.md M6)."""
-    expected = 'def damage_opt = params.damage_filter && holdsReads(input_file) ? "--damage-filter"'
-    assert expected in _nextflow_classify_process()
-
-
-def test_nextflow_passes_the_sample_id_to_multi_sample_formats_only() -> None:
-    """classify refuses --sample-id for a BAM, CRAM or array input (TASKS.md B3, M6)."""
-    expected = "def sample_opt = params.sample_id && holdsSamples(input_file) ?"
-    assert expected in _nextflow_classify_process()
-
-
-def _nextflow_name_pattern(function: str) -> str:
-    """The file-name regex of one of main.nf's format tests (Groovy's ``==~`` matches the
-    whole name, as ``re.fullmatch`` does)."""
-    pattern = rf"def {function}\(file\) \{{\n\s*file\.name ==~ /(.*)/\n"
-    match = re.search(pattern, NEXTFLOW.read_text())
-    assert match, function
-    return match.group(1)
-
-
-@pytest.mark.parametrize(
-    ("function", "name", "applies"),
-    [
-        ("holdsReads", "a.bam", True),
-        ("holdsReads", "a.cram", True),
-        ("holdsReads", "a.vcf.gz", False),
-        ("holdsReads", "a.fasta", False),
-        ("holdsSamples", "a.vcf.gz", True),
-        ("holdsSamples", "a.fasta", True),
-        ("holdsSamples", "a.fa.gz", True),
-        ("holdsSamples", "a.hsd", True),
-        ("holdsSamples", "a.bam", False),
-        ("holdsSamples", "a.cram", False),
-        ("holdsSamples", "a.txt", False),
-    ],
+#: Names in every suffix evehap's own lists name, lower and upper case, and two names whose
+#: format only their content tells
+NEXTFLOW_NAMES = sorted(
+    f"sample{suffix}"
+    for base in (
+        *BAM_SUFFIXES,
+        *VCF_SUFFIXES,
+        *FASTA_SUFFIXES,
+        *GZIPPED_FASTA_SUFFIXES,
+        ".hsd",
+        ".txt",
+        ".csv",
+    )
+    for suffix in (base, base.upper())
 )
-def test_nextflow_names_the_formats_an_option_applies_to(
-    function: str, name: str, applies: bool
-) -> None:
-    assert bool(re.fullmatch(_nextflow_name_pattern(function), name)) is applies
+
+
+def _nextflow_suffixes(function: str) -> list[str]:
+    """The suffix list a main.nf function returns (a Groovy list of quoted strings)."""
+    match = re.search(rf"def {function}\(\) \{{\s*(\[.*?\])\s*\}}", NEXTFLOW.read_text(), re.S)
+    assert match, function
+    return ast.literal_eval(match.group(1))
+
+
+def _nextflow_withholds(option: str, name: str) -> bool:
+    """Whether main.nf leaves ``option`` out for an input named ``name``: it gates the
+    option on ``!namedWith(input_file, LIST())``, which compares the name in lower case
+    with the suffixes LIST returns."""
+    gate = rf"def {option}_opt = params\.\w+ && !namedWith\(input_file, (\w+)\(\)\)"
+    match = re.search(gate, NEXTFLOW.read_text())
+    assert match, option
+    return name.lower().endswith(tuple(_nextflow_suffixes(match.group(1))))
+
+
+@pytest.mark.parametrize("name", NEXTFLOW_NAMES)
+def test_nextflow_withholds_the_damage_filter_only_from_formats_without_reads(name: str) -> None:
+    """--damage-filter is withheld only from a name evehap reads as a VCF, FASTA or HSD;
+    any other name gets it, and classify refuses it loudly if it is wrong (TASKS.md M6)."""
+    certain = detect_format(name) in ("vcf", "fasta", "hsd")
+    assert _nextflow_withholds("damage", name) is certain
+
+
+@pytest.mark.parametrize("name", NEXTFLOW_NAMES)
+def test_nextflow_withholds_the_sample_id_only_from_bam_and_cram(name: str) -> None:
+    """--sample-id is withheld only from a name evehap reads as BAM or CRAM; a .txt may be
+    a VCF, HSD or FASTA, found by its content (TASKS.md M6)."""
+    assert _nextflow_withholds("sample", name) is (detect_format(name) == "bam")
+
+
+def test_nextflow_reads_evehap_s_own_suffixes() -> None:
+    """main.nf's suffix lists are evehap/formats.py's, so the two cannot drift."""
+    lists = {f: sorted(_nextflow_suffixes(f)) for f in ("readsSuffixes", "noReadsSuffixes")}
+    expected = {
+        "readsSuffixes": sorted(BAM_SUFFIXES),
+        "noReadsSuffixes": sorted(
+            (*VCF_SUFFIXES, *FASTA_SUFFIXES, *GZIPPED_FASTA_SUFFIXES, ".hsd")
+        ),
+    }
+    assert lists == expected

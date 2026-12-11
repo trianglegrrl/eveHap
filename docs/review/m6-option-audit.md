@@ -154,5 +154,11 @@ warning on stderr is lost under the pipelines' `-q` logs. It is listed for the o
 
 Both pipelines run `classify` once per input. Nextflow passed `--damage-filter` and `--sample-id`
 to every input, and Snakemake `--damage-filter`, so `damage_filter: true` already failed every VCF
-and FASTA sample with exit 2. They now pass `--damage-filter` to BAM and CRAM inputs only and
-`--sample-id` (Nextflow) to VCF, FASTA and HSD inputs only. Neither passes `--include-filtered`.
+and FASTA sample with exit 2. Nextflow now withholds an option only from an input whose name, in
+any case, says it cannot use it, with the suffixes of `evehap/formats.py`: `--damage-filter` from
+VCF, FASTA (gzipped too) and HSD names, `--sample-id` from BAM and CRAM names. Any other name
+(`.txt`, `.csv`) gets the option, and `classify` refuses it loudly if the content shows it does
+not apply: an option is never dropped silently. Snakemake collects only lower-case `.bam`,
+`.cram`, `.vcf`, `.vcf.gz`, `.fasta` and `.fa` files (a `.BAM` is not collected: a gap before this
+task, left as it is) and passes `--damage-filter` to the `.bam` and `.cram` ones. Neither passes
+`--include-filtered`.

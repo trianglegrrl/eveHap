@@ -33,9 +33,15 @@ that still apply, give 936 rows against 1.3-work (747c406), 0 differ on any fiel
 ### Fixed
 
 - The Nextflow and Snakemake pipelines failed every FASTA or VCF sample with exit 2 when
-  `damage_filter` was set, because they passed `--damage-filter` to every input (in 1.2.0).
-  They now pass it to BAM and CRAM inputs only, and Nextflow passes `--sample-id` to VCF, FASTA
-  and HSD inputs only (it failed BAM and CRAM samples the same way).
+  `damage_filter` was set, because they passed `--damage-filter` to every input (in 1.2.0);
+  Nextflow failed every BAM and CRAM sample the same way when `sample_id` was set. Nextflow now
+  withholds an option only from an input whose name says it cannot use it, in any case:
+  `--damage-filter` from names ending `.vcf`, `.vcf.gz`, `.vcf.bgz`, `.bcf`, `.fasta`, `.fa`,
+  `.fna`, `.fas`, `.fsa` (each also gzipped) or `.hsd`; `--sample-id` from `.bam` and `.cram`.
+  Every other name, `.txt` and `.csv` included, gets the option, and `classify` refuses it with
+  exit 2 if the content shows a format it does not apply to. Snakemake collects only `.bam`,
+  `.cram`, `.vcf`, `.vcf.gz`, `.fasta` and `.fa` files and passes `--damage-filter` to the
+  `.bam` and `.cram` ones.
 
 ## [1.2.0] - 2026-12-11
 

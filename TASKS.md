@@ -2660,8 +2660,10 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   is now a usage error, counted as given by click's parameter source, not its value
   (`_refuse_ignored`). Mixed batches keep the rule A7, A19, B3 and H1 shipped: one input an option
   cannot use refuses the whole run, and with more than one input the message says to classify the
-  inputs that can use it in a run of their own. The pipelines run one input per call and now pass
-  `--damage-filter` to BAM/CRAM only and (Nextflow) `--sample-id` to VCF/FASTA/HSD only; with
+  inputs that can use it in a run of their own. The pipelines run one input per call; Nextflow now withholds
+  an option only from a name (any case, `evehap/formats.py`'s suffixes) that cannot use it,
+  `--damage-filter` from VCF/FASTA/HSD and `--sample-id` from BAM/CRAM, and passes it to `.txt`
+  and the rest for classify to refuse loudly; Snakemake passes `--damage-filter` to BAM/CRAM only; with
   `damage_filter` set a FASTA or VCF sample had failed with exit 2 (Snakemake run on a BAM and a
   FASTA). Two triggers added (`include-filtered-on-hsd`, `download-list-force`). Calls: the
   fixtures (6 BAM/CRAM, HSD, 2 arrays, golden FASTA, a VCF and a gVCF) under rcrs, rsrs and rcrs17,

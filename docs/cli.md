@@ -161,8 +161,8 @@ Options:
                                   refused: the reference sequences are bundled. Refused with
                                   --resource or --list  [default: all]
   --resource TEXT                 Download only this resource (repeat for more; --list names them)
-  --force                         Download again a file that is already there; refused with --check-
-                                  updates or --list
+  --force                         Download again a file that is already there (refused with --list
+                                  or --check-updates)
   --check-updates                 Say which files in --outdir are missing or not the pinned ones,
                                   and whether upstream serves a different file; download nothing.
                                   Exits 1 if upstream cannot be checked

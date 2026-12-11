@@ -21,8 +21,8 @@ params.tree_type = 'rcrs'                    // 'rcrs' (default), 'rsrs' or 'rcr
 params.tree = null                           // Optional: path to a custom tree file
 params.reference = null                      // Deprecated (removed in 2.0): changes nothing; passed only when set
 params.method = 'auto'                       // Classification method
-params.damage_filter = false                 // Ancient DNA damage filtering; passed for BAM and CRAM inputs only
-params.sample_id = null                      // One sample of a multi-sample VCF, HSD or FASTA; passed for those only
+params.damage_filter = false                 // Ancient DNA damage filtering; not passed to VCF, FASTA or HSD inputs
+params.sample_id = null                      // One sample of a multi-sample VCF, HSD or FASTA; not passed to BAM or CRAM inputs
 params.json = false                          // Also write a JSON result per sample (from the same run)
 params.evehap_version = null                 // The evehap release the conda profile installs (nextflow.config)
 params.container = null                      // The evehap image, for -profile docker or singularity
@@ -39,15 +39,25 @@ def sampleIdOf(file) {
         .replaceAll(/\.(chrM|chrMT|MT)$/, '')
 }
 
-// Whether an input holds reads (BAM or CRAM): --damage-filter applies to these alone
-def holdsReads(file) {
-    file.name ==~ /.*\.(bam|cram)$/
+// The suffixes evehap reads as BAM or CRAM, and those it reads as VCF, FASTA (gzipped too) or HSD:
+// evehap/formats.py's lists (tests/test_pipeline_commands.py checks that they match)
+def readsSuffixes() {
+    ['.bam', '.cram']
 }
 
-// Whether an input may hold several samples (VCF, FASTA, HSD): --sample-id applies to these
-// alone; classify refuses an option an input cannot use (TASKS.md M6)
-def holdsSamples(file) {
-    file.name ==~ /.*\.(vcf|vcf\.gz|vcf\.bgz|bcf|fasta|fa|fna|fas|fsa|fasta\.gz|fa\.gz|fna\.gz|fas\.gz|fsa\.gz|hsd)$/
+def noReadsSuffixes() {
+    ['.vcf', '.bcf', '.vcf.gz', '.vcf.bgz',
+     '.fasta', '.fa', '.fna', '.fas', '.fsa',
+     '.fasta.gz', '.fa.gz', '.fna.gz', '.fas.gz', '.fsa.gz',
+     '.hsd']
+}
+
+// Whether a file's name ends with one of the suffixes, in any case. An option is withheld only
+// from a file whose name says it cannot use it; any other file gets it, and classify refuses
+// it with exit 2 if it does not apply (TASKS.md M6)
+def namedWith(file, suffixes) {
+    def name = file.name.toLowerCase()
+    suffixes.any { name.endsWith(it) }
 }
 
 // The index beside an input, if any: staged next to the input so evehap finds it
@@ -131,7 +141,7 @@ Tree type    : ${params.tree_type}
 Tree         : ${params.tree ?: 'bundled'}
 Reference    : ${params.reference ?: 'bundled rCRS'}
 Method       : ${params.method}
-Damage filter: ${params.damage_filter}
+Damage filter: ${params.damage_filter} (not passed to VCF, FASTA or HSD inputs)
 JSON results : ${params.json}
 """
 
@@ -154,8 +164,8 @@ process EVEHAP_CLASSIFY {
     def tree_opt = params.tree ? "--tree ${shellQuote(params.tree)}" : ""
     def ref_opt = params.reference ? "--reference ${shellQuote(params.reference)}" : ""
     def method_opt = "--method ${shellQuote(params.method)}"
-    def damage_opt = params.damage_filter && holdsReads(input_file) ? "--damage-filter" : ""
-    def sample_opt = params.sample_id && holdsSamples(input_file) ? "--sample-id ${shellQuote(params.sample_id)}" : ""
+    def damage_opt = params.damage_filter && !namedWith(input_file, noReadsSuffixes()) ? "--damage-filter" : ""
+    def sample_opt = params.sample_id && !namedWith(input_file, readsSuffixes()) ? "--sample-id ${shellQuote(params.sample_id)}" : ""
     // After "--": an input staged as -x.bam is a path, not an option
     def input_arg = shellQuote(input_file)
     def tsv_out = shellQuote("${sample_id}.haplogroup.tsv")
