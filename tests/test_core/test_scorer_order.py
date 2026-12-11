@@ -16,7 +16,7 @@ from evehap.cli import TREE_TYPES
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
-from evehap.core.scorer import KulczynskiScorer
+from evehap.core.scorer import InformativeState, KulczynskiScorer
 from tests.truth.haplotype import haplotype
 
 
@@ -36,6 +36,8 @@ class _ReadMidway(KulczynskiScorer):
     """A scorer that reads its sorted informative states the moment the informative states
     are published, as a second thread could right after that statement. It is the
     deterministic guard; the threaded test in test_invariance.py is a smoke test."""
+
+    seen_midway: tuple[InformativeState, ...]
 
     def __setattr__(self, name: str, value: Any) -> None:
         super().__setattr__(name, value)

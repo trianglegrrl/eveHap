@@ -47,7 +47,8 @@ def _expected(tree: Phylotree, name: str) -> set[str]:
 
 
 def _tokens(node: dict) -> list[str]:
-    return node["HG"].split() + [t for child in node["children"] for t in _tokens(child)]
+    tokens: list[str] = node["HG"].split()
+    return tokens + [t for child in node["children"] for t in _tokens(child)]
 
 
 @pytest.mark.parametrize(
