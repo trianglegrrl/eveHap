@@ -2525,6 +2525,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Done (1.3-work, 2026-12-11):_ superseded, not yanked. On PyPI 0.1.2 superseded 0.1.1, and 1.2.0
   is the latest; on Bioconda 1.1.0 superseded 0.1.1 (2026-12-10, #72939), and #73075 brings 1.2.0.
 
+- [ ] **L14** Snakemake skips inputs it does not name in lower case _(lead, found in M6's review, 2026-12-11)_  
+  `pipelines/snakemake/Snakefile` collects inputs by case-sensitive globs of `INPUT_EXTENSIONS`
+  (`.bam`, `.cram`, `.vcf`, `.vcf.gz`, `.fasta`, `.fa`), so `sample.BAM`, `a.fna`, `a.fa.gz`, `.bcf`
+  and `.hsd` inputs are never classified, and nothing says so. evehap reads all of them and
+  matches names in any case (`evehap/formats.py`). Collect every suffix evehap reads, in any case,
+  and report the files in `input_dir` that were left out. Older than 1.2.0; M6 did not change it.
+  _Not in the 1.3.0 gate:_ a new task; the owner decides when it ships.
+
 ## The 1.1.0 gate
 
 _Decided by the owner, 2026-12-09:_ 1.1.0 fixes the bugs. Its gate is M1 and M2 (this round), every open
