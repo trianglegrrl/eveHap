@@ -159,6 +159,16 @@ def test_citation_version_is_the_package_version() -> None:
     assert str(_citation()["version"]) == evehap.__version__
 
 
+#: The Citation File Format's own version (https://citation-file-format.github.io/), which a
+#: release's version bump must leave alone: 1.2.0 is the format's latest, and the only one
+#: whose schema Zenodo and GitHub read
+CFF_FORMAT_VERSION = "1.2.0"
+
+
+def test_citation_states_the_format_version_not_the_package_version() -> None:
+    assert str(_citation()["cff-version"]) == CFF_FORMAT_VERSION
+
+
 def test_citation_says_mit_and_names_a_person() -> None:
     citation = _citation()
     assert citation["license"] == "MIT"
