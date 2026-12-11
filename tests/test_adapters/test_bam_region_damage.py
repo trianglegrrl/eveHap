@@ -27,7 +27,7 @@ FIRST = 242
 WIDE = 8
 
 
-def _region(path: str, damage: DamageFilter | None) -> dict[int, tuple[str, int]]:
+def _region(path: str, damage: DamageFilter | None) -> dict[int, tuple[str, float | None]]:
     profile = BAMAdapter().extract_profile(path, damage_filter=damage)
     return {
         p: (profile.observations[p].major_allele, profile.observations[p].depth)

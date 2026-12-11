@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import random
 import time
+from typing import Any
 
 import pytest
 
@@ -95,9 +96,12 @@ def test_a_long_record_without_anchorable_stretches_is_refused_without_judging(
     too few anchors and more than MAX_JUDGED_LENGTH bases other than N is refused at once;
     its Ns do not count (a masked genome padded with Ns is read)."""
     judged: list[int] = []
-    monkeypatch.setattr(
-        fasta_placement, "_local_score", lambda sequence, reference: judged.append(0) or 0.0
-    )
+
+    def local_score(sequence: str, reference: str) -> float:
+        judged.append(0)
+        return 0.0
+
+    monkeypatch.setattr(fasta_placement, "_local_score", local_score)
     step = 14
     for count, judged_times in ((MAX_JUDGED_LENGTH, 2), (MAX_JUDGED_LENGTH + 1, 0)):
         bases = _random(count, 4)
@@ -140,9 +144,12 @@ def test_a_record_padded_with_more_ns_than_a_genome_is_refused_fast(
     the check is what is handed to it, not how long a machine takes (a wall-clock bound
     failed on a slower machine)."""
     judged: list[str] = []
-    monkeypatch.setattr(
-        fasta_placement, "_local_score", lambda sequence, reference: judged.append(sequence) or 0.0
-    )
+
+    def local_score(sequence: str, reference: str) -> float:
+        judged.append(sequence)
+        return 0.0
+
+    monkeypatch.setattr(fasta_placement, "_local_score", local_score)
     bases = _random(MAX_JUDGED_LENGTH, 4)
     masked = "N".join(bases[i : i + 14] for i in range(0, len(bases), 14))
     with pytest.raises(ValueError, match=NOT_MT):
@@ -163,7 +170,7 @@ def test_a_masked_genome_padded_with_more_ns_than_a_genome_is_read_fast(
     aligned: list[str] = []
     real = FASTAAdapter._align_sequences
 
-    def recording(self: FASTAAdapter, ref: str, sample: str, *args: object) -> object:
+    def recording(self: FASTAAdapter, ref: str, sample: str, *args: Any) -> object:
         aligned.append(sample)
         return real(self, ref, sample, *args)
 

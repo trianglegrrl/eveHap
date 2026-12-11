@@ -105,7 +105,8 @@ def _bams(tmp_path: Path, depth: int, rate: float) -> tuple[str, str, Counter]:
         for _ in range(depth * len(columns) // READ_LENGTH)
     ]
     clean = [columns[s : s + READ_LENGTH] for s in starts]
-    noisy, deleted = [], Counter()
+    noisy: list[list[Column]] = []
+    deleted: Counter[int] = Counter()
     for window in clean:
         read, gone = _sprinkled(window, rate, rng)
         noisy.append(read)
@@ -255,7 +256,7 @@ def test_regions_overlapping_only_where_widened_are_read_apart_if_more_reads_spa
     widened = [(8270, 8293), (8292, 8304)]
     core = dict(zip(widened, cores, strict=True))
     assert _merged(widened, lambda _: False, core.__getitem__, spans.__getitem__) == (read, [])
-    joined = ([(8270, 8304)], [])
+    joined: tuple[list[tuple[int, int]], list[tuple[int, int]]] = ([(8270, 8304)], [])
     assert _merged(widened, lambda _: True, core.__getitem__, spans.__getitem__) == joined
 
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import random
 import time
+from typing import Any
 
 import pytest
 
@@ -56,7 +57,7 @@ def _aligned(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     aligned: list[str] = []
     real = FASTAAdapter._align_sequences
 
-    def recording(self: FASTAAdapter, ref: str, sample: str, *args: object) -> object:
+    def recording(self: FASTAAdapter, ref: str, sample: str, *args: Any) -> object:
         aligned.append(sample)
         return real(self, ref, sample, *args)
 
@@ -160,7 +161,7 @@ def _whole(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fasta_alignment, "cuts", lambda ref, sample: [])
 
 
-def _profile(sequence: str) -> dict[str, object]:
+def _profile(sequence: str) -> dict[str, Any]:
     return vars(FASTAAdapter(reference_path=REFERENCE)._profile("s", sequence))
 
 
