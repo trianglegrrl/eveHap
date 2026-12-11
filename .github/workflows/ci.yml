@@ -161,7 +161,7 @@ jobs:
           test "$(tail -n +2 "$RUNNER_TEMP/nf-out/all_haplogroups.tsv" | wc -l)" -eq 2
 
       # With damage_filter set, a FASTA beside the BAMs gets no --damage-filter, which
-      # classify refuses for it; in 1.2.0 it did, and the run failed (TASKS.md M6)
+      # classify refuses for it; before M6 it did, and the run failed (TASKS.md M6)
       - name: Both pipelines run a mixed batch with the damage filter
         run: |
           mkdir "$RUNNER_TEMP/mix"

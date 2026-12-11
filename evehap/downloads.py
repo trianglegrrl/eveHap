@@ -284,7 +284,7 @@ def _check_declared(size: BodySize) -> None:
 @click.option(
     "--force",
     is_flag=True,
-    help="Download again a file that is already there (refused with --list or " "--check-updates)",
+    help="Download again a file that is already there (refused with --list or --check-updates)",
 )
 @click.option(
     "--check-updates",
