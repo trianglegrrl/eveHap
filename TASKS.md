@@ -2480,10 +2480,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   built from stay as they are, so this task's rewrite is not done (the decisions block "Made by the owner on 2026-12-07").
   _Progress (a-lic16):_ done. `.mailmap` maps `VerbalCant <verbalcant@gmail.com>` and `Alaina Hardie
   <alaina@precisionnutrition.com>` to `Alaina Hardie <alainahardie@gmail.com>`; `git shortlog -sne` now gives one line (413 commits over all refs).
-- [ ] **L13** Consider yanking or superseding 0.1.1 _(lead; follows from B1)_  
+- [x] **L13** Consider yanking or superseding 0.1.1 _(lead; follows from B1)_  
   The released wheel and bioconda package give wrong BAM calls at "high" quality. Decided: publish a 0.1.2 with the B1 fix
   alone, from a `hotfix-0.1.2` branch off `v0.1.1`.
   _Decided (2026-12-07):_ 0.1.2 is published, which is the supersede this task chose (the decisions block "Made by the owner on 2026-12-07").
+  _Done (1.3-work, 2026-12-11):_ superseded, not yanked. On PyPI 0.1.2 superseded 0.1.1, and 1.2.0
+  is the latest; on Bioconda 1.1.0 superseded 0.1.1 (2026-12-10, #72939), and #73075 brings 1.2.0.
 
 ## The 1.1.0 gate
 
