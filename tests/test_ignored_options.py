@@ -141,3 +141,35 @@ def test_category_all_given_with_resource_is_refused_too(tmp_path: Path) -> None
 @pytest.mark.usefixtures("no_network")
 def test_resource_without_category_is_not_refused(tmp_path: Path) -> None:
     assert _download(tmp_path, "--resource", "mitoleaf-tree").exit_code == 0
+
+
+#: A mixed batch for each refused option: the options, and the inputs (one can use them)
+MIXED = {
+    "damage-filter": (["--damage-filter"], "bam"),
+    "min-depth": (["--min-depth", "2"], "bam"),
+    "min-major-fraction": (["--min-major-fraction", "0.8"], "bam"),
+    "sample-id": (["--sample-id", "s1"], "hsd-bam"),
+    "callable-bed": (["--callable-bed", "BED"], "vcf"),
+    "include-filtered": (["--include-filtered"], "vcf"),
+}
+
+
+def _mixed_batch(tmp: Path, case: str) -> list[str]:
+    options, kind = MIXED[case]
+    bed = tmp / "calls.bed"
+    bed.write_text("chrM\t0\t16569\n")
+    options = [str(bed) if word == "BED" else word for word in options]
+    usable = {"bam": str(BAM), "vcf": _vcf(tmp), "hsd-bam": _hsd(tmp)}[kind]
+    other = str(BAM) if kind == "hsd-bam" else _hsd(tmp)
+    return [*options, usable, other]
+
+
+@pytest.mark.parametrize("case", sorted(MIXED))
+def test_a_mixed_batch_is_told_to_run_the_formats_apart(tmp_path: Path, case: str) -> None:
+    """One input that cannot use the option refuses the run; the message says to drop the
+    option or classify the formats in separate runs."""
+    assert "in a run of their own" in _classify(*_mixed_batch(tmp_path, case)).stderr
+
+
+def test_one_input_is_told_only_to_leave_the_option_out(tmp_path: Path) -> None:
+    assert "in a run of their own" not in _classify("--damage-filter", _hsd(tmp_path)).stderr

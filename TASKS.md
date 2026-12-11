@@ -2659,7 +2659,8 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   `--check-updates`; `--check-updates` ignored `--force`; `--resource` ignored `--category`: each
   is now a usage error, counted as given by click's parameter source, not its value
   (`_refuse_ignored`). Mixed batches keep the rule A7, A19, B3 and H1 shipped: one input an option
-  cannot use refuses the whole run. The pipelines run one input per call and now pass
+  cannot use refuses the whole run, and with more than one input the message says to classify the
+  inputs that can use it in a run of their own. The pipelines run one input per call and now pass
   `--damage-filter` to BAM/CRAM only and (Nextflow) `--sample-id` to VCF/FASTA/HSD only; with
   `damage_filter` set a FASTA or VCF sample had failed with exit 2 (Snakemake run on a BAM and a
   FASTA). Two triggers added (`include-filtered-on-hsd`, `download-list-force`). Calls: the

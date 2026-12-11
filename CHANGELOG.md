@@ -21,13 +21,21 @@ All notable changes to eveHap are written here. The format follows
   - `download --check-updates --force`: `--check-updates` downloads nothing.
   - `download --resource` with `--category`, which `--resource` overrode; refused when
     `--category` is given, whatever its value.
-- The Nextflow and Snakemake pipelines pass `--damage-filter` to BAM and CRAM inputs only, and
-  Nextflow `--sample-id` to VCF, FASTA and HSD inputs only. With `damage_filter` set, a FASTA or
-  VCF sample had failed with exit 2.
+- In a batch of several inputs, the refusal of an option one input cannot use (`--damage-filter`,
+  `--library-type`, `--min-depth`, `--min-major-fraction`, `--sample-id`, `--callable-bed`,
+  `--include-filtered`) also says to classify the inputs that can use it in a run of their own,
+  beside leaving the option out.
 
 No call changes: the fixtures (6 BAM and CRAM files, the HSD, 2 array exports, the 129-record
 golden FASTA, a VCF and a gVCF) under rcrs, rsrs and rcrs17, TSV and JSON, with the options
 that still apply, give 936 rows against 1.3-work (747c406), 0 differ on any field but provenance.
+
+### Fixed
+
+- The Nextflow and Snakemake pipelines failed every FASTA or VCF sample with exit 2 when
+  `damage_filter` was set, because they passed `--damage-filter` to every input (in 1.2.0).
+  They now pass it to BAM and CRAM inputs only, and Nextflow passes `--sample-id` to VCF, FASTA
+  and HSD inputs only (it failed BAM and CRAM samples the same way).
 
 ## [1.2.0] - 2026-12-11
 

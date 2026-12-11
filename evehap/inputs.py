@@ -47,6 +47,13 @@ BUNDLED_RSRS = RSRS_FASTA
 SINGLE_SAMPLE_FORMATS = ("bam", "microarray")
 
 
+def run_apart(input_files: Sequence[str], which: str) -> str:
+    """What a refusal adds for a batch of several inputs (TASKS.md M6): the inputs that can
+    use the option (``which``) may be classified in a run of their own. Empty for one input,
+    where leaving the option out is the only fix."""
+    return f", or classify the {which} in a run of their own" if len(input_files) > 1 else ""
+
+
 def refuse_sample_id(sample_id: str | None, input_files: Sequence[str], input_format: str) -> None:
     """Refuse --sample-id (when given) if any input has one sample per file: it was
     ignored for them. An input whose format is unknown gets its failed row instead.
@@ -60,7 +67,7 @@ def refuse_sample_id(sample_id: str | None, input_files: Sequence[str], input_fo
             raise OptionError(
                 f"--sample-id picks one sample of a multi-sample VCF, HSD or FASTA; "
                 f"{as_typed_line(input_file)} is {fmt}, which has one sample per file; "
-                "leave --sample-id out"
+                f"leave --sample-id out{run_apart(input_files, 'VCF, HSD and FASTA files')}"
             )
 
 
@@ -80,8 +87,8 @@ def refuse_include_filtered(
             raise OptionError(
                 "--include-filtered reads a VCF's records whose FILTER is not PASS; "
                 f"{as_typed_line(input_file)} is {fmt}, which has no FILTER column, so it "
-                "would do nothing; leave --include-filtered out, or classify the VCFs in a "
-                "run of their own"
+                "would do nothing; leave --include-filtered out"
+                f"{run_apart(input_files, 'VCFs')}"
             )
 
 
@@ -104,6 +111,7 @@ def check_callable_bed(
             raise OptionError(
                 "--callable-bed states which positions a VCF's calls cover; "
                 f"{as_typed_line(input_file)} is {fmt}; leave --callable-bed out for it"
+                f"{run_apart(input_files, 'VCFs')}"
             )
     try:
         return read_callable_bed(callable_bed)

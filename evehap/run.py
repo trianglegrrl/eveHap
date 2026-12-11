@@ -42,6 +42,7 @@ from evehap.inputs import (
     file_error_reason,
     refuse_include_filtered,
     refuse_sample_id,
+    run_apart,
 )
 from evehap.messages import say
 from evehap.output.provenance import Provenance, reference_name, run_provenance
@@ -669,4 +670,5 @@ def _require_reads(option: str, input_files: Sequence[str], input_format: str) -
             raise OptionError(
                 f"{option} needs reads: it works on BAM/CRAM input only, and "
                 f"{as_typed_line(input_file)} is {fmt}; leave {option} out for it"
+                f"{run_apart(input_files, 'BAM and CRAM files')}"
             )

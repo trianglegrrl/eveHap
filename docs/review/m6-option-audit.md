@@ -139,7 +139,9 @@ message as `ValueError` (`OptionError`), as the Python API does for every refusa
 
 One `classify` call may name inputs of several formats. The rule is the one A7, A19, B3 and H1
 already apply: an option that some input cannot use refuses the whole run, naming the first such
-input and its format. `--include-filtered` follows it. Rows never depend on which other files
+input and its format. `--include-filtered` follows it. With more than one input, each of these
+refusals says what to do: leave the option out, or classify the inputs that can use it in a run of
+their own. Rows never depend on which other files
 shared the run, and nothing an option was meant to do is silently skipped for part of a batch. A
 batch that mixes formats gives each format's options in a call of its own (one call for the BAMs
 with `--damage-filter`, one for the VCFs with `--include-filtered`).
