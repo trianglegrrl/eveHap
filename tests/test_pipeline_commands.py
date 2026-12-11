@@ -9,6 +9,7 @@ import re
 import shlex
 import shutil
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 import click
@@ -157,7 +158,7 @@ def _config_defaults() -> dict[str, object]:
     return settings
 
 
-def _snakemake_args(params: dict[str, str], input_path: str = str(GOOD_BAM)) -> list[str]:
+def _snakemake_args(params: Mapping[str, object], input_path: str = str(GOOD_BAM)) -> list[str]:
     """The classify options the Snakefile builds for ``params`` and ``input_path``: its own
     configuration lines and ``get_evehap_opts``, run with config.yaml's values and
     ``params``."""
@@ -272,7 +273,9 @@ def _nextflow_suffixes(function: str) -> list[str]:
     """The suffix list a main.nf function returns (a Groovy list of quoted strings)."""
     match = re.search(rf"def {function}\(\) \{{\s*(\[.*?\])\s*\}}", NEXTFLOW.read_text(), re.S)
     assert match, function
-    return ast.literal_eval(match.group(1))
+    suffixes = ast.literal_eval(match.group(1))
+    assert isinstance(suffixes, list), function
+    return [str(suffix) for suffix in suffixes]
 
 
 def _nextflow_withholds(option: str, name: str) -> bool:
