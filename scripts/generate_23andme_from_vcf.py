@@ -213,12 +213,12 @@ def main():
             print("Error: --sample required (or use --all)", file=__import__("sys").stderr)
             return
 
-        output_path = args.output or f"{args.sample}.txt"
+        output_file: str = args.output or f"{args.sample}.txt"
 
         print(f"Converting {args.sample} from {args.vcf}")
         lines = vcf_to_23andme(args.vcf, args.sample, rsid_lookup)
-        write_23andme_file(lines, output_path)
-        print(f"Written {len(lines) - 4} variants to {output_path}")
+        write_23andme_file(lines, output_file)
+        print(f"Written {len(lines) - 4} variants to {output_file}")
 
 
 if __name__ == "__main__":

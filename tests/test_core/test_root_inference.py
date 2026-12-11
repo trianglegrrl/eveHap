@@ -12,6 +12,7 @@ from __future__ import annotations
 import warnings
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -97,7 +98,7 @@ def test_no_subtree_of_a_bundled_tree_is_inferred_with_the_other_root(source):
     for name, node in tree.nodes.items():
         subtree = SimpleNamespace(root=SimpleNamespace(children=[node]))
         try:
-            root = choose_root(subtree)
+            root = choose_root(cast(Phylotree, subtree))  # a stand-in: only root.children
         except RootNotInferredError:
             continue
         if root != ROOTS[SOURCE_ROOTS[source]]:

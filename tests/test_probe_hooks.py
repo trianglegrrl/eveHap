@@ -5,11 +5,13 @@ thread is dropped."""
 
 from __future__ import annotations
 
+import builtins
 import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, cast
+from types import TracebackType
+from typing import Any
 
 import pysam
 import pytest
@@ -78,16 +80,21 @@ def test_only_an_oserror_of_the_opening_thread_is_dropped(recorded: list[str]) -
 
 
 class _Unraisable:
-    """What sys.unraisablehook is given: an error and the object being freed."""
+    """What sys.unraisablehook is given (``sys.UnraisableHookArgs``): here a pysam error
+    closing the object being freed."""
 
-    def __init__(self, obj: object) -> None:
+    exc_type: type[BaseException]
+    exc_value: BaseException | None
+    exc_traceback: TracebackType | None
+    err_msg: str | None
+    object: builtins.object
+
+    def __init__(self, obj: builtins.object) -> None:
+        self.exc_type = OSError
         self.exc_value = OSError("Closing failed")
+        self.exc_traceback = None
+        self.err_msg = None
         self.object = obj
-
-
-def _unraisable(obj: object) -> sys.UnraisableHookArgs:
-    """An ``_Unraisable``, as the hook's argument: the hook reads only those two fields."""
-    return cast("sys.UnraisableHookArgs", _Unraisable(obj))
 
 
 def test_a_pysam_free_error_of_another_thread_during_an_open_is_reported(
@@ -97,8 +104,8 @@ def test_a_pysam_free_error_of_another_thread_during_an_open_is_reported(
     thread's."""
     freed = alignments.PYSAM_DEALLOC
     with _no_dealloc_report():
-        other = threading.Thread(target=lambda: sys.unraisablehook(_unraisable(freed)))
+        other = threading.Thread(target=lambda: sys.unraisablehook(_Unraisable(freed)))
         other.start()
         other.join()
-        sys.unraisablehook(_unraisable(freed))
+        sys.unraisablehook(_Unraisable(freed))
     assert recorded == ["unraisable Closing failed"]

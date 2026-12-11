@@ -147,7 +147,7 @@ def test_a_hotspot_state_just_below_the_root_is_never_kept():
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
-def test_the_rooting_carries_its_kept_sites(tree_type):
+def test_the_rooting_carries_its_kept_sites(tree_type: str) -> None:
     """The parents and the kept sites are built together (``Rooting``), so a classifier
     cannot hold parents without kept sites, which would never confirm the root."""
     from evehap.core.backoff import Rooting, kept_root_child_states, root_tree
@@ -160,6 +160,7 @@ def test_the_rooting_carries_its_kept_sites(tree_type):
     assert rooting.kept == kept_root_child_states(tree, rooting.parents, root, expected)
     assert not rooting.root_assumed
     with pytest.raises(TypeError):
-        Rooting(parents=rooting.parents)
+        # Wrong on purpose: checks the TypeError
+        Rooting(parents=rooting.parents)  # type: ignore[call-arg]
     assert not hasattr(classifier, "_kept")
     assert not hasattr(classifier, "_parents")

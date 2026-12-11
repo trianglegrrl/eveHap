@@ -74,14 +74,18 @@ def test_output_mutations_are_states_in_one_notation():
 
 @pytest.mark.parametrize("spelling", ["H2a2a1", " H2a2a1 ", "H2a2a1\t"])
 def test_get_haplogroup_normalises_like_the_loader(spelling):
-    assert _load("rcrs").get_haplogroup(spelling).haplogroup == "H2a2a1"
+    node = _load("rcrs").get_haplogroup(spelling)
+    assert node is not None
+    assert node.haplogroup == "H2a2a1"
 
 
 def test_get_haplogroup_accepts_typographic_quotes():
     tree = _load("rsrs")
     ascii_name = next(n for n in tree.nodes if "''" in n)
     typographic = ascii_name.replace("'", "’")
-    assert tree.get_haplogroup(typographic).haplogroup == ascii_name
+    node = tree.get_haplogroup(typographic)
+    assert node is not None
+    assert node.haplogroup == ascii_name
 
 
 @pytest.mark.parametrize("name", ["", "   ", "NOT_A_NODE"])

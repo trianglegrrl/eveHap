@@ -4,6 +4,7 @@ commands is a bug (TASKS.md B10).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import pysam
@@ -43,7 +44,7 @@ def test_a_bad_tree_is_an_input_error(tmp_path: Path, suffix: str, text: str) ->
 # A ValueError out of the loader is a bug, an InputError a bad tree.
 
 
-def _raise(error: Exception):
+def _raise(error: Exception) -> Callable[..., None]:
     def raising(*args: object, **kwargs: object) -> None:
         raise error
 

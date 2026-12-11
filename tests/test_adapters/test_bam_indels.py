@@ -238,7 +238,7 @@ def test_two_insertions_of_one_read_stored_at_one_anchor_leave_it_unknown():
     low, sequence = 16388, "GGGGGGTTCCCTTGACC"
     allele = read_allele(rcrs_sequence()[low - 1 : 16401], "GGGGGTCCCTTGACC", sequence)
     assert len(allele.inserted) == 2
-    assert _insertions(allele, (sequence, None, 0, 0), low) == {16391: None}
+    assert _insertions(allele, (sequence, None, 0, 0, False), low) == {16391: None}
 
 
 def _region_summary(profile: AlleleProfile, low: int, high: int) -> tuple:
