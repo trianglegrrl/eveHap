@@ -2344,6 +2344,20 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `evehap/download_http.py`, annotation only) are gone, and `warn_unused_ignores = true` in
   `[tool.mypy]` fails lint on a stale one from now on; fast tier again 4,710 passed, 15
   skipped.
+  _Review fix (b-mypytests, 2026-12-11):_ `check_untyped_defs = true` too, so the bodies of
+  unannotated tests are checked: `mypy --check-untyped-defs` found 16 errors in 12 files (14
+  in tests/, 2 in `scripts/generate_23andme_from_vcf.py`, a variable reused as Path and str,
+  no bug), by code union-attr 8, arg-type 5 (one in the script), index 1, assignment 1,
+  call-arg 1; now 0. Fixed as before, by narrowing and honest types; two
+  deliberate wrong calls keep a `# type: ignore` with the reason above it
+  (`test_kept_sites.py`'s `Rooting(parents=...)`, restored with its test annotated, and
+  `test_polys.py`'s `matches(object())`), and `test_root_inference.py` casts its
+  SimpleNamespace stand-in to Phylotree. New ignores in K9: five, all `call-arg` or
+  `arg-type` on calls wrong on purpose. `_raise` (`test_error_types.py`,
+  `test_tree_errors.py`) and the validation placeholder are annotated; `test_probe_hooks.py`
+  passes an object with all five `sys.UnraisableHookArgs` fields instead of a cast. Fast
+  tier 4,710 passed, 15 skipped; the slow tests of the 13 changed `tests/test_*` files
+  outside test_integration 18 passed; ruff, black and mypy (394 files) clean.
 
 ## L. Packaging and release
 
