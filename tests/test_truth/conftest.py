@@ -36,10 +36,10 @@ def _write_inputs(directory: Path, tree_type: str) -> dict[str, dict[str, Path]]
 @pytest.fixture(scope="session")
 def regression_calls(tmp_path_factory: pytest.TempPathFactory):
     """``calls(tree_type, fmt)`` -> {node: CallRow}, computed lazily and cached."""
-    cache: dict[tuple[str, str], dict[str, CallRow]] = {}
+    cache: dict[tuple[str, str], dict[str, CallRow | None]] = {}
     inputs: dict[str, dict[str, dict[str, Path]]] = {}
 
-    def calls(tree_type: str, fmt: str) -> dict[str, CallRow]:
+    def calls(tree_type: str, fmt: str) -> dict[str, CallRow | None]:
         if tree_type not in inputs:
             directory = tmp_path_factory.mktemp(f"truth-{tree_type}")
             inputs[tree_type] = _write_inputs(directory, tree_type)

@@ -78,7 +78,9 @@ def _round_trip(tree_type: str, node: str) -> tuple[str, list[str]]:
 
 def _misread(classifier: Classifier, node: str, profile: AlleleProfile) -> list[str]:
     scorer = classifier._scorer
-    expected = scorer.expected_states(classifier.phylotree.get_haplogroup(node))
+    haplogroup = classifier.phylotree.get_haplogroup(node)
+    assert haplogroup is not None, node
+    expected = scorer.expected_states(haplogroup)
     inserted: dict[int, str] = {}
     for pos, key in sorted(expected):
         insertion = state_of(pos, key)

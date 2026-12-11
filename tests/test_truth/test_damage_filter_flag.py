@@ -54,7 +54,8 @@ def _classify_json(inputs: Sequence[Path], tree_type: str, *extra: str) -> list:
     args = ["classify", *map(str, inputs), "--tree-type", tree_type, "-q"]
     result = CliRunner().invoke(main, [*args, "--output-format", "json", *extra])
     assert result.exit_code == 0, result.output
-    return json.loads(result.stdout)
+    rows: list = json.loads(result.stdout)
+    return rows
 
 
 def _spurious(hap: Haplotype, extras: Sequence[str]) -> int:
