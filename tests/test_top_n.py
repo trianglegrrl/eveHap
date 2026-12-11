@@ -34,7 +34,8 @@ def _alternatives(hsd: Path, *options: str) -> list:
     result = CliRunner().invoke(main, args)
     assert result.exit_code == 0, result.output
     (row,) = json.loads(result.stdout)
-    return row["alternative_haplogroups"]
+    alternatives: list = row["alternative_haplogroups"]
+    return alternatives
 
 
 @pytest.mark.parametrize("count", [1, 2, 10])

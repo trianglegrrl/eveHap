@@ -41,7 +41,8 @@ def _classify(path: Path, *extra: str) -> dict:
     args = ["classify", str(path), "-q", "--output-format", "json", *extra]
     result = CliRunner().invoke(main, args, catch_exceptions=False)
     assert result.exit_code == 0, result.output
-    return json.loads(result.stdout)[0]
+    row: dict = json.loads(result.stdout)[0]
+    return row
 
 
 @pytest.fixture(scope="module")

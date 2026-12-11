@@ -4,7 +4,7 @@ A local HTTP server only (127.0.0.1)."""
 
 from __future__ import annotations
 
-import email.message
+import http.client
 import http.server
 import io
 import threading
@@ -92,13 +92,11 @@ def test_a_redirect_within_http_is_followed_for_an_http_url(redirect_to, tmp_pat
 
 def _redirect(opened: str, location: str) -> urllib.request.Request | None:
     """What the opener for ``opened`` makes of a 302 to ``location``."""
-    handler = next(
-        h
-        for h in opener(Deadline(60), opened).handlers
-        if isinstance(h, urllib.request.HTTPRedirectHandler)
-    )
+    # typeshed leaves out OpenerDirector.handlers, which build_opener fills
+    handlers: list[urllib.request.BaseHandler] = vars(opener(Deadline(60), opened))["handlers"]
+    handler = next(h for h in handlers if isinstance(h, urllib.request.HTTPRedirectHandler))
     request = urllib.request.Request(opened)
-    headers = email.message.Message()
+    headers = http.client.HTTPMessage()
     return handler.redirect_request(request, io.BytesIO(), 302, "Found", headers, location)
 
 

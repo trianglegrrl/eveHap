@@ -59,7 +59,8 @@ def _run(paths: Sequence[Path], *extra: str, output_format: str = "json") -> Res
 
 
 def _rows(result: Result) -> list:
-    return json.loads(result.stdout)
+    rows: list = json.loads(result.stdout)
+    return rows
 
 
 def _calls(result: Result) -> list:

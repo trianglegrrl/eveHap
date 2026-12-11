@@ -39,6 +39,7 @@ from evehap.output.result import QC_WARNINGS, TSV_COLUMNS, HaplogroupResult
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import haplotype_records, write_vcf
 
+UNSET: object
 try:
     from click._utils import UNSET
 except ImportError:  # click before 8.3: a parameter without a default has None

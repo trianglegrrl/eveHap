@@ -19,6 +19,7 @@ import json
 import warnings
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -60,9 +61,10 @@ def test_an_observation_finds_its_major_allele_once(monkeypatch: pytest.MonkeyPa
     obs = AlleleObservation(position=73, ref_allele="A", alleles={"G": 0.5, "A": 0.5})
     sorts: list[object] = []
 
-    def counting_sorted(*args: object, **kwargs: object) -> list:
+    def counting_sorted(*args: Any, **kwargs: Any) -> list:
         sorts.append(args)
-        return sorted(*args, **kwargs)  # type: ignore[call-overload]
+        ordered: list = sorted(*args, **kwargs)
+        return ordered
 
     monkeypatch.setattr(profile_module, "sorted", counting_sorted, raising=False)
     for _ in range(3):

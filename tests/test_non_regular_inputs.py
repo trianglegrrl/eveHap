@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -34,7 +35,7 @@ def _unblock(fifo: Path, stop: threading.Event) -> None:
 
 
 @pytest.fixture
-def fifo(tmp_path: Path, request: pytest.FixtureRequest) -> Path:
+def fifo(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[Path]:
     path = tmp_path / f"pipe{request.param}"
     os.mkfifo(path)
     stop = threading.Event()

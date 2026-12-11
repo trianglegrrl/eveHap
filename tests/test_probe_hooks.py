@@ -9,7 +9,7 @@ import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pysam
 import pytest
@@ -85,6 +85,11 @@ class _Unraisable:
         self.object = obj
 
 
+def _unraisable(obj: object) -> sys.UnraisableHookArgs:
+    """An ``_Unraisable``, as the hook's argument: the hook reads only those two fields."""
+    return cast("sys.UnraisableHookArgs", _Unraisable(obj))
+
+
 def test_a_pysam_free_error_of_another_thread_during_an_open_is_reported(
     recorded: list[str],
 ) -> None:
@@ -92,8 +97,8 @@ def test_a_pysam_free_error_of_another_thread_during_an_open_is_reported(
     thread's."""
     freed = alignments.PYSAM_DEALLOC
     with _no_dealloc_report():
-        other = threading.Thread(target=lambda: sys.unraisablehook(_Unraisable(freed)))
+        other = threading.Thread(target=lambda: sys.unraisablehook(_unraisable(freed)))
         other.start()
         other.join()
-        sys.unraisablehook(_Unraisable(freed))
+        sys.unraisablehook(_unraisable(freed))
     assert recorded == ["unraisable Closing failed"]

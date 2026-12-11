@@ -10,7 +10,7 @@ import json
 import os
 import unicodedata
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 import click
 import pytest
@@ -352,10 +352,16 @@ def test_the_json_file_is_written_before_stdout(
     """A reader that stops early (| head) must not cost the JSON file."""
     echo = click.echo
 
-    def closed_stdout(message: Any = None, *args: Any, err: bool = False, **kwargs: Any) -> None:
+    def closed_stdout(
+        message: Any = None,
+        file: IO[Any] | None = None,
+        nl: bool = True,
+        err: bool = False,
+        color: bool | None = None,
+    ) -> None:
         if not err:
             raise BrokenPipeError
-        echo(message, *args, err=err, **kwargs)
+        echo(message, file, nl, err, color)
 
     monkeypatch.setattr(click, "echo", closed_stdout)
     _invoke(*map(str, _hsd(tmp_path)), "--json-output", str(tmp_path / "b.json"))
