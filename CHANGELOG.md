@@ -7,6 +7,13 @@ All notable changes to eveHap are written here. The format follows
 
 ## [1.3.0] - 2026-12-11
 
+### Added
+
+- Test releases: a pre-release tag (`v1.4.0rc1`) publishes to TestPyPI, never to PyPI, and the
+  release workflow then installs it from TestPyPI in a new environment and runs it. eveHap's own
+  wheel is the only file taken from TestPyPI; its dependencies come from PyPI. A pre-release tag
+  may be on a work branch; a final release tag must still be on `main`.
+
 ### Changed
 
 - An option that would do nothing is a usage error (exit 2) that says why, raised before any input

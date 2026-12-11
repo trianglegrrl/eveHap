@@ -241,17 +241,101 @@ def test_release_builds_the_tag_and_publishes_only_from_a_tag_push() -> None:
     assert "build" in publish["needs"]
 
 
+#: The release jobs that upload, each by trusted publishing to its own index
+PUBLISHING_JOBS = ("publish", "publish-testpypi")
+TESTPYPI_UPLOAD = "https://test.pypi.org/legacy/"
+
+
 def test_release_publishes_by_trusted_publishing_with_no_token() -> None:
     release = _load("release.yml")
     publish = release["jobs"]["publish"]
     assert publish["permissions"] == {"id-token": "write"}
     assert publish["environment"]["name"] == "pypi"
     for name, job in release["jobs"].items():
-        if name != "publish":
+        if name not in PUBLISHING_JOBS:
             assert "id-token" not in job.get("permissions", {}), name
     text = (WORKFLOWS / "release.yml").read_text()
     assert "PYPI_API_TOKEN" not in text
     assert "password:" not in text
+
+
+def test_only_a_final_tag_publishes_to_pypi() -> None:
+    publish = _load("release.yml")["jobs"]["publish"]
+    assert "needs.build.outputs.final == 'true'" in publish["if"]
+
+
+def test_a_pre_release_tag_publishes_to_testpypi_alone() -> None:
+    """A pre- or dev-release tag (v1.4.0rc1) is a test release: TestPyPI, never PyPI."""
+    job = _load("release.yml")["jobs"]["publish-testpypi"]
+    assert "github.event_name == 'push'" in job["if"]
+    assert "refs/tags/v" in job["if"]
+    assert "needs.build.outputs.final == 'false'" in job["if"]
+    assert "build" in job["needs"]
+
+
+def test_testpypi_is_published_by_trusted_publishing_from_its_own_environment() -> None:
+    jobs = _load("release.yml")["jobs"]
+    job = jobs["publish-testpypi"]
+    assert job["permissions"] == {"id-token": "write"}
+    assert job["environment"]["name"] == "testpypi"
+    upload = next(step for step in job["steps"] if "gh-action-pypi-publish" in step.get("uses", ""))
+    assert upload["with"]["repository-url"] == TESTPYPI_UPLOAD
+
+
+def test_testpypi_and_pypi_upload_with_the_same_pinned_action() -> None:
+    jobs = _load("release.yml")["jobs"]
+
+    def action(job: str) -> str:
+        steps = jobs[job]["steps"]
+        return str(next(s["uses"] for s in steps if "gh-action-pypi-publish" in s.get("uses", "")))
+
+    assert action("publish-testpypi") == action("publish")
+
+
+def test_pypi_uploads_to_its_default_index() -> None:
+    steps = _load("release.yml")["jobs"]["publish"]["steps"]
+    upload = next(s for s in steps if "gh-action-pypi-publish" in s.get("uses", ""))
+    assert "repository-url" not in upload.get("with", {})
+
+
+def test_the_testpypi_release_is_installed_back_and_run() -> None:
+    """What TestPyPI serves is what users would get: install it in a new venv, from TestPyPI
+    with the dependencies from PyPI, and run it."""
+    job = _load("release.yml")["jobs"]["check-testpypi"]
+    assert "publish-testpypi" in job["needs"]
+    assert "id-token" not in job.get("permissions", {})
+    script = _script(job)
+    assert "--index-url https://test.pypi.org/simple/" in script
+    assert '"evehap==$version"' in script
+    assert "-m venv" in script
+    assert "evehap --version" in script
+
+
+def test_no_dependency_is_taken_from_testpypi() -> None:
+    """Anyone may upload any name to TestPyPI: only eveHap's own wheel comes from it, with
+    --no-deps, and the dependencies come from PyPI alone."""
+    script = _script(_load("release.yml")["jobs"]["check-testpypi"])
+    fetch = next(line for line in script.splitlines() if "pip download" in line)
+    assert "--no-deps" in fetch
+    assert "--extra-index-url" not in script
+
+
+def test_the_testpypi_check_installs_the_version_the_tag_names() -> None:
+    script = _script(_load("release.yml")["jobs"]["check-testpypi"])
+    assert 'version="${TAG#v}"' in script
+
+
+def test_only_a_final_tag_must_be_on_main() -> None:
+    """A test release may come from a work branch; a final release comes from main."""
+    step = _release_step("build", "The tag is on main")
+    assert "steps.release.outputs.final == 'true'" in step["if"]
+
+
+def test_the_build_knows_whether_a_tag_is_final_before_it_checks_main() -> None:
+    names = [s.get("name", "") for s in _load("release.yml")["jobs"]["build"]["steps"]]
+    final = names.index("Is the tag a final release")
+    on_main = names.index("The tag is on main")
+    assert final < on_main
 
 
 def test_release_checks_the_tag_against_the_wheel_the_package_and_the_citation() -> None:
