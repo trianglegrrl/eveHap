@@ -5,6 +5,30 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- An option that would do nothing is a usage error (exit 2) that says why, raised before any input
+  is read or any file downloaded (TASKS.md M6; the audit of every option against every input
+  format is `docs/review/m6-option-audit.md`). Commands that ran before and now exit 2:
+  - `classify --include-filtered` with any input that is not a VCF (BAM, CRAM, FASTA, gzipped
+    FASTA, HSD, microarray): only a VCF has a FILTER column, and the option was recorded in the
+    row's provenance as `include_filtered=on` for inputs it never touched. The message names the
+    input and its format. `evehap.classify(path, include_filtered=True)` raises `ValueError` for
+    such a file. As for the read options, `--sample-id` and `--callable-bed`, one input the
+    option cannot use refuses the whole run.
+  - `download --list` with `--category`, `--resource`, `--force` or `--check-updates`, none of
+    which it read (`--list --category reference` listed instead of refusing).
+  - `download --check-updates --force`: `--check-updates` downloads nothing.
+  - `download --resource` with `--category`, which `--resource` overrode; refused when
+    `--category` is given, whatever its value.
+- The Nextflow and Snakemake pipelines pass `--damage-filter` to BAM and CRAM inputs only, and
+  Nextflow `--sample-id` to VCF, FASTA and HSD inputs only. With `damage_filter` set, a FASTA or
+  VCF sample had failed with exit 2.
+
+No call changes: the fixtures (6 BAM and CRAM files, the HSD, 2 array exports, the 129-record
+golden FASTA, a VCF and a gVCF) under rcrs, rsrs and rcrs17, TSV and JSON, with the options
+that still apply, give 936 rows against 1.3-work (747c406), 0 differ on any field but provenance.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

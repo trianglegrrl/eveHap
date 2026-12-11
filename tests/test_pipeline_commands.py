@@ -148,9 +148,10 @@ def _config_defaults() -> dict[str, object]:
     return settings
 
 
-def _snakemake_args(params: dict[str, str]) -> list[str]:
-    """The classify options the Snakefile builds for ``params``: its own configuration
-    lines and ``get_evehap_opts``, run with config.yaml's values and ``params``."""
+def _snakemake_args(params: dict[str, str], input_path: str = str(GOOD_BAM)) -> list[str]:
+    """The classify options the Snakefile builds for ``params`` and ``input_path``: its own
+    configuration lines and ``get_evehap_opts``, run with config.yaml's values and
+    ``params``."""
     text = SNAKEFILE.read_text()
     settings = text[text.index('configfile: "config.yaml"\n') : text.index("# Validate parameters")]
     settings = settings.split("\n", 1)[1]
@@ -161,7 +162,7 @@ def _snakemake_args(params: dict[str, str]) -> list[str]:
     exec(settings + function.group(0), namespace)  # noqa: S102 - the repository's own file
     build = namespace["get_evehap_opts"]
     assert callable(build)
-    return shlex.split(build())
+    return shlex.split(build(input_path))
 
 
 def _nextflow_args(params: dict[str, str]) -> list[str]:
@@ -194,7 +195,7 @@ def test_the_pipelines_pass_the_options_they_build() -> None:
         assert f"${{{name}}}" in command, name
     snakefile = SNAKEFILE.read_text()
     rule = snakefile[snakefile.index("rule classify:") : snakefile.index("rule damage:")]
-    assert "opts = get_evehap_opts()" in rule
+    assert "opts = lambda wildcards: get_evehap_opts(SAMPLES[wildcards.sample])" in rule
     assert "evehap classify {params.opts}" in rule
 
 
@@ -222,3 +223,62 @@ def test_each_pipeline_accepts_every_tree_type_classify_does(run: str) -> None:
 
     option = next(p for p in classify_command.params if p.name == "tree_type")
     assert sorted(_accepted_tree_types(run)[0]) == sorted(option.type.choices)
+
+
+@pytest.mark.parametrize("name", ["a.vcf.gz", "a.fasta", "a.fa"])
+def test_snakemake_passes_no_damage_filter_to_an_input_without_reads(name: str) -> None:
+    """classify refuses --damage-filter for an input without reads (TASKS.md M6)."""
+    assert "--damage-filter" not in _snakemake_args({"damage_filter": True}, name)
+
+
+@pytest.mark.parametrize("name", ["a.bam", "a.cram"])
+def test_snakemake_passes_the_damage_filter_to_reads(name: str) -> None:
+    assert "--damage-filter" in _snakemake_args({"damage_filter": True}, name)
+
+
+def _nextflow_classify_process() -> str:
+    script = NEXTFLOW.read_text()
+    return script[script.index("process EVEHAP_CLASSIFY") : script.index("process EVEHAP_DAMAGE")]
+
+
+def test_nextflow_passes_the_damage_filter_to_reads_only() -> None:
+    """classify refuses --damage-filter for an input without reads (TASKS.md M6)."""
+    expected = 'def damage_opt = params.damage_filter && holdsReads(input_file) ? "--damage-filter"'
+    assert expected in _nextflow_classify_process()
+
+
+def test_nextflow_passes_the_sample_id_to_multi_sample_formats_only() -> None:
+    """classify refuses --sample-id for a BAM, CRAM or array input (TASKS.md B3, M6)."""
+    expected = "def sample_opt = params.sample_id && holdsSamples(input_file) ?"
+    assert expected in _nextflow_classify_process()
+
+
+def _nextflow_name_pattern(function: str) -> str:
+    """The file-name regex of one of main.nf's format tests (Groovy's ``==~`` matches the
+    whole name, as ``re.fullmatch`` does)."""
+    pattern = rf"def {function}\(file\) \{{\n\s*file\.name ==~ /(.*)/\n"
+    match = re.search(pattern, NEXTFLOW.read_text())
+    assert match, function
+    return match.group(1)
+
+
+@pytest.mark.parametrize(
+    ("function", "name", "applies"),
+    [
+        ("holdsReads", "a.bam", True),
+        ("holdsReads", "a.cram", True),
+        ("holdsReads", "a.vcf.gz", False),
+        ("holdsReads", "a.fasta", False),
+        ("holdsSamples", "a.vcf.gz", True),
+        ("holdsSamples", "a.fasta", True),
+        ("holdsSamples", "a.fa.gz", True),
+        ("holdsSamples", "a.hsd", True),
+        ("holdsSamples", "a.bam", False),
+        ("holdsSamples", "a.cram", False),
+        ("holdsSamples", "a.txt", False),
+    ],
+)
+def test_nextflow_names_the_formats_an_option_applies_to(
+    function: str, name: str, applies: bool
+) -> None:
+    assert bool(re.fullmatch(_nextflow_name_pattern(function), name)) is applies

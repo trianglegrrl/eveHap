@@ -64,6 +64,27 @@ def refuse_sample_id(sample_id: str | None, input_files: Sequence[str], input_fo
             )
 
 
+def refuse_include_filtered(
+    include_filtered: bool, input_files: Sequence[str], input_format: str
+) -> None:
+    """Refuse --include-filtered (when given) if any input is not a VCF: no other format
+    has a FILTER column, so it was ignored for them (TASKS.md M6). An input whose format
+    is unknown gets its failed row instead.
+
+    Raises:
+        OptionError: Naming the first such input and its format
+    """
+    for input_file in input_files if include_filtered else ():
+        fmt = input_format if input_format != "auto" else detect_format(input_file)
+        if fmt not in ("vcf", UNKNOWN, SAM):
+            raise OptionError(
+                "--include-filtered reads a VCF's records whose FILTER is not PASS; "
+                f"{as_typed_line(input_file)} is {fmt}, which has no FILTER column, so it "
+                "would do nothing; leave --include-filtered out, or classify the VCFs in a "
+                "run of their own"
+            )
+
+
 def check_callable_bed(
     callable_bed: str | None, input_files: Sequence[str], input_format: str
 ) -> frozenset[int] | None:

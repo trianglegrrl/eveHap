@@ -94,8 +94,8 @@ Options:
   --sample-id TEXT                Classify only this sample of a multi-sample VCF, HSD or FASTA;
                                   refused for BAM/CRAM and microarray input  [default: every sample,
                                   in file order]
-  --include-filtered              VCF: also read records whose FILTER is not PASS (skipped by
-                                  default)
+  --include-filtered              VCF only: also read records whose FILTER is not PASS (skipped by
+                                  default); refused for any other input
   --callable-bed FILE             VCF only: a BED of the positions the calls cover (callable
                                   regions). Only these positions are observed, as the reference
                                   where no record says otherwise; calls outside them are not scored,
@@ -112,6 +112,13 @@ standard output.
 
 eveHap exits 2 when `-o` or `--json-output` names an input, or when both name one file. It also
 refuses `-`, which would be a file named `-`. For standard output, leave `-o` out.
+
+An option that would do nothing for an input is refused with exit 2 before any input is read, and
+the message names the input and its format. The read options (`--damage-filter`, `--library-type`,
+`--min-depth`, `--min-major-fraction`) need BAM or CRAM; `--include-filtered` and
+`--callable-bed` need a VCF; `--sample-id` needs a VCF, HSD or FASTA. One input the option cannot
+use refuses the whole run, so a batch of mixed formats gives each format's options in a run of its
+own.
 
 `--top-n` sets how many alternatives a JSON row lists in `alternative_haplogroups`. These are
 the best-scoring nodes other than the call, best first. Scores within 1e-9 of each other count as
@@ -151,19 +158,26 @@ Options:
   -o, --outdir PATH               Directory to save the files in; created if missing  [required]
   --category [all|reference|phylotree]
                                   Download only the resources of this category; reference is
-                                  refused: the reference sequences are bundled  [default: all]
+                                  refused: the reference sequences are bundled. Refused with
+                                  --resource or --list  [default: all]
   --resource TEXT                 Download only this resource (repeat for more; --list names them)
-  --force                         Download again a file that is already there
+  --force                         Download again a file that is already there; refused with --check-
+                                  updates or --list
   --check-updates                 Say which files in --outdir are missing or not the pinned ones,
                                   and whether upstream serves a different file; download nothing.
                                   Exits 1 if upstream cannot be checked
-  --list                          List the resources, marking those already in --outdir
+  --list                          List the resources, marking those already in --outdir; refused
+                                  with any option but --outdir
   --help                          Show this message and exit.
 ```
 
 The rCRS and RSRS reference sequences are bundled, and `evehap version` prints where. `download`
 fetches neither. `--category reference`, `--resource rcrs` and `--resource rsrs` are usage
 errors: they exit 2 and name the bundled files.
+
+An option that another makes do nothing is a usage error too (exit 2): `--list` with
+`--category`, `--resource`, `--force` or `--check-updates`; `--check-updates` with `--force`;
+`--resource` with `--category`.
 
 `download` checks each file before it saves it. Every resource comes from a fixed URL, and the
 file must have the sha256 and size eveHap records for it. `download` refuses a reply that is:

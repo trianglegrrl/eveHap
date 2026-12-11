@@ -37,7 +37,12 @@ from evehap.debug import echo_traceback
 from evehap.download_pins import DOWNLOAD_RESOURCES, pinned_mismatch
 from evehap.errors import InputError, OptionError, ReferenceDataError
 from evehap.formats import FORMAT_CHOICES, detect_format
-from evehap.inputs import check_callable_bed, file_error_reason, refuse_sample_id
+from evehap.inputs import (
+    check_callable_bed,
+    file_error_reason,
+    refuse_include_filtered,
+    refuse_sample_id,
+)
 from evehap.messages import say
 from evehap.output.provenance import Provenance, reference_name, run_provenance
 from evehap.output.result import HaplogroupResult, as_typed_line
@@ -235,6 +240,7 @@ def check_options(input_files: Sequence[str], options: ClassifyOptions) -> Check
         options.min_major_fraction,
     )
     refuse_sample_id(options.sample_id, input_files, options.input_format)
+    refuse_include_filtered(options.include_filtered, input_files, options.input_format)
     callable_positions = check_callable_bed(options.callable_bed, input_files, options.input_format)
     tree_type = _tree_type_for(options.tree, options.tree_type)
     _check_root(options.root, options.tree, tree_type)

@@ -2615,7 +2615,7 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   counted in `mixed_sites` with `HETEROPLASMY` (the 2026-12-07 split: `AMBIGUOUS_BASE` stays for
   FASTA and HSD codes); still unscored, the same positions unobserved, so no call moves. The
   every-format test now compares that sample too, mapping the warning name per format.
-- [ ] **M6** Refuse, don't guess _(popmix)_  
+- [x] **M6** Refuse, don't guess _(popmix)_  
   An option that a mode would ignore is an error that says why (for example `--library-type` or `--min-depth`
   with FASTA input, `--top-n`: H5). Audit every option against every input format.
   _Note (m2-readme, 2026-12-09):_ `--reference` accepts a FASTA that is not rCRS without complaint (classifying
@@ -2649,6 +2649,25 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a
   bgzipped one, writing `.fai` and `.gzi` beside it; a bgzipped reference now classifies a FASTA (it gave H2a2a1
   for rCRS.fasta). Behaviour left as is: another branch is changing `--reference`.
+  _Done (b-refuse, 2026-12-11):_ every option of every command audited against BAM, CRAM, VCF, gVCF,
+  FASTA (plain and gzipped), HSD and array input, by the code and by runs with and without each
+  option (`docs/review/m6-option-audit.md`): of 144 `classify` cells 97 used, 8 partly (`--reference`,
+  deprecated, left as the owner decided), 33 already refused, 6 ignored: `--include-filtered` without
+  a VCF, which was also recorded in the row's provenance. Now refused, exit 2, before any input is
+  read, naming the input and its format (`refuse_include_filtered`); `evehap.classify` raises
+  ValueError. In `download`, `--list` read none of `--category`, `--resource`, `--force`,
+  `--check-updates`; `--check-updates` ignored `--force`; `--resource` ignored `--category`: each
+  is now a usage error, counted as given by click's parameter source, not its value
+  (`_refuse_ignored`). Mixed batches keep the rule A7, A19, B3 and H1 shipped: one input an option
+  cannot use refuses the whole run. The pipelines run one input per call and now pass
+  `--damage-filter` to BAM/CRAM only and (Nextflow) `--sample-id` to VCF/FASTA/HSD only; with
+  `damage_filter` set a FASTA or VCF sample had failed with exit 2 (Snakemake run on a BAM and a
+  FASTA). Two triggers added (`include-filtered-on-hsd`, `download-list-force`). Calls: the
+  fixtures (6 BAM/CRAM, HSD, 2 arrays, golden FASTA, a VCF and a gVCF) under rcrs, rsrs and rcrs17,
+  TSV and JSON, with the options that still apply, 936 rows against 747c406, 0 differ.
+  _For the owner:_ a looser mixed-batch rule (refuse only when the option applies to no input, warn
+  for the others) would let `classify *.bam *.vcf --damage-filter` run; it turns six refusals into
+  warnings that `-q` pipeline logs hide. Recommendation: keep the strict rule.
 - [x] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
   _Done (b-errors, 2026-12-10):_ 225 error sites in 133 functions inventoried: every `raise` of an

@@ -14,11 +14,11 @@ evehap download --outdir DIR [--category CATEGORY] [--resource NAME ...] [--forc
 | Option | Type | Default | Meaning |
 |--------|------|---------|---------|
 | `--outdir`, `-o` | path | required | Directory to save to; created when downloading. Also where `--list` and `--check-updates` look. |
-| `--category` | choice: `all`, `reference`, `phylotree` | `all` | Which resources to fetch when `--resource` is not given. `reference` is a usage error (exit 2) naming the bundled reference files. |
+| `--category` | choice: `all`, `reference`, `phylotree` | `all` | Which resources to fetch. `reference` is a usage error (exit 2) naming the bundled reference files. Given with `--resource` or `--list`, which do not read it, it is a usage error (exit 2), whatever its value. |
 | `--resource` | text, repeatable | every resource of `--category` | A resource by name: `mitoleaf-tree`, `mitoleaf-motifs`, `mitoleaf-representatives`. `rcrs` and `rsrs` are usage errors (exit 2) naming the bundled files; any other unknown name exits 1. |
-| `--force` | flag | off | Download again even when the file is there. |
+| `--force` | flag | off | Download again even when the file is there. A usage error (exit 2) with `--check-updates` or `--list`, which download nothing. |
 | `--check-updates` | flag | off | Say whether each chosen resource in `--outdir` is the pinned file, and whether upstream serves a different file; print the command that fetches those missing or not pinned; download nothing. Exits 1 if upstream cannot be checked. |
-| `--list` | flag | off | List every resource and whether it is in `--outdir`; download nothing. |
+| `--list` | flag | off | List every resource and whether it is in `--outdir`; download nothing. With `--category`, `--resource`, `--force` or `--check-updates`, which it does not read, a usage error (exit 2). |
 
 ## Inputs and outputs
 
@@ -37,7 +37,8 @@ resource (`✓` already there, `↓` downloading, `✗` failed) and how to use t
 file is fetched again, and if that fails it is kept and the closing `Failed:` line says it
 is not the pinned one. An interrupted download leaves the old file, if any.
 Exit code 1 if any resource failed (the others are still fetched) or a name is unknown;
-2 when a reference is asked for; 130 when interrupted.
+2 when a reference is asked for, or an option is given that another makes do nothing; 130 when
+interrupted.
 
 ## Examples
 

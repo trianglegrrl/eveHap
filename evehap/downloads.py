@@ -274,7 +274,7 @@ def _check_declared(size: BodySize) -> None:
     default="all",
     show_default=True,
     help="Download only the resources of this category; reference is refused: the "
-    "reference sequences are bundled",
+    "reference sequences are bundled. Refused with --resource or --list",
 )
 @click.option(
     "--resource",
@@ -284,7 +284,7 @@ def _check_declared(size: BodySize) -> None:
 @click.option(
     "--force",
     is_flag=True,
-    help="Download again a file that is already there",
+    help="Download again a file that is already there; refused with --check-updates or " "--list",
 )
 @click.option(
     "--check-updates",
@@ -299,7 +299,8 @@ def _check_declared(size: BodySize) -> None:
     "--list",
     "list_resources",
     is_flag=True,
-    help="List the resources, marking those already in --outdir",
+    help="List the resources, marking those already in --outdir; refused with any option "
+    "but --outdir",
 )
 def download(
     outdir: str,
@@ -327,7 +328,7 @@ def download(
         evehap classify sample.bam --tree-type mitoleaf --tree ./evehap_data/mitoleaf_tree.json
     """
     download_dir = Path(outdir)
-
+    _refuse_ignored(click.get_current_context())
     if list_resources:
         _list_resources(download_dir)
         return
@@ -393,6 +394,45 @@ def _list_resources(download_dir: Path) -> None:
 def _bundled_text() -> str:
     """The bundled reference files, by path."""
     return " and ".join(as_typed_line(str(path)) for path in BUNDLED_REFERENCES)
+
+
+#: What each option does that another can make do nothing (TASKS.md M6)
+OPTION_DOES = {
+    "category": ("--category", "chooses the resources to download"),
+    "resource": ("--resource", "chooses the resources to download"),
+    "force": ("--force", "downloads again a file that is already there"),
+    "check_updates": ("--check-updates", "checks the files against upstream"),
+}
+
+#: The options that make others do nothing: the option, what it does, and the options
+#: (by parameter name) it does not read
+MODES = (
+    ("list_resources", "--list", "lists the resources and downloads nothing", tuple(OPTION_DOES)),
+    ("check_updates", "--check-updates", "downloads nothing", ("force",)),
+    ("resource", "--resource", "names the resources itself", ("category",)),
+)
+
+
+def _refuse_ignored(ctx: click.Context) -> None:
+    """Raise a usage error (exit 2) for an option given beside one that makes it do
+    nothing (TASKS.md M6): --list reads no other choice, --check-updates downloads
+    nothing to --force, --resource names what --category would choose. An option counts
+    as given when it came from the command line or the environment, whatever its value.
+    """
+    given = {
+        name
+        for name in ctx.params
+        if ctx.get_parameter_source(name)
+        in (click.core.ParameterSource.COMMANDLINE, click.core.ParameterSource.ENVIRONMENT)
+    }
+    for mode, mode_option, mode_does, unread in MODES:
+        ignored = sorted(set(unread) & given) if mode in given else []
+        if ignored:
+            option, does = OPTION_DOES[ignored[0]]
+            raise click.UsageError(
+                f"{option} {does}; {mode_option} {mode_does}, so {option} would do nothing. "
+                f"Leave {option} out, or leave {mode_option} out"
+            )
 
 
 def _refuse_references(resource: tuple, category: str) -> None:

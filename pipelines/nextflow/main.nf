@@ -21,8 +21,8 @@ params.tree_type = 'rcrs'                    // 'rcrs' (default), 'rsrs' or 'rcr
 params.tree = null                           // Optional: path to a custom tree file
 params.reference = null                      // Deprecated (removed in 2.0): changes nothing; passed only when set
 params.method = 'auto'                       // Classification method
-params.damage_filter = false                 // Ancient DNA damage filtering; BAM and CRAM inputs only
-params.sample_id = null                      // One sample of a multi-sample VCF, HSD or FASTA
+params.damage_filter = false                 // Ancient DNA damage filtering; passed for BAM and CRAM inputs only
+params.sample_id = null                      // One sample of a multi-sample VCF, HSD or FASTA; passed for those only
 params.json = false                          // Also write a JSON result per sample (from the same run)
 params.evehap_version = null                 // The evehap release the conda profile installs (nextflow.config)
 params.container = null                      // The evehap image, for -profile docker or singularity
@@ -37,6 +37,17 @@ def sampleIdOf(file) {
     file.name
         .replaceAll(/\.(bam|cram|vcf\.gz|vcf|fasta|fa)$/, '')
         .replaceAll(/\.(chrM|chrMT|MT)$/, '')
+}
+
+// Whether an input holds reads (BAM or CRAM): --damage-filter applies to these alone
+def holdsReads(file) {
+    file.name ==~ /.*\.(bam|cram)$/
+}
+
+// Whether an input may hold several samples (VCF, FASTA, HSD): --sample-id applies to these
+// alone; classify refuses an option an input cannot use (TASKS.md M6)
+def holdsSamples(file) {
+    file.name ==~ /.*\.(vcf|vcf\.gz|vcf\.bgz|bcf|fasta|fa|fna|fas|fsa|fasta\.gz|fa\.gz|fna\.gz|fas\.gz|fsa\.gz|hsd)$/
 }
 
 // The index beside an input, if any: staged next to the input so evehap finds it
@@ -143,8 +154,8 @@ process EVEHAP_CLASSIFY {
     def tree_opt = params.tree ? "--tree ${shellQuote(params.tree)}" : ""
     def ref_opt = params.reference ? "--reference ${shellQuote(params.reference)}" : ""
     def method_opt = "--method ${shellQuote(params.method)}"
-    def damage_opt = params.damage_filter ? "--damage-filter" : ""
-    def sample_opt = params.sample_id ? "--sample-id ${shellQuote(params.sample_id)}" : ""
+    def damage_opt = params.damage_filter && holdsReads(input_file) ? "--damage-filter" : ""
+    def sample_opt = params.sample_id && holdsSamples(input_file) ? "--sample-id ${shellQuote(params.sample_id)}" : ""
     // After "--": an input staged as -x.bam is a path, not an option
     def input_arg = shellQuote(input_file)
     def tsv_out = shellQuote("${sample_id}.haplogroup.tsv")

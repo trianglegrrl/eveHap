@@ -262,7 +262,8 @@ def main(debug: bool) -> None:
 @click.option(
     "--include-filtered",
     is_flag=True,
-    help="VCF: also read records whose FILTER is not PASS (skipped by default)",
+    help="VCF only: also read records whose FILTER is not PASS (skipped by default); "
+    "refused for any other input",
 )
 @click.option(
     "--callable-bed",
