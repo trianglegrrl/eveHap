@@ -11,7 +11,6 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
-    Optional,
 )
 
 import pysam
@@ -90,7 +89,7 @@ class ReadFilters:
 
     is_vote: Callable[[pysam.AlignedSegment], bool]
     min_base_quality: int
-    damage_filter: Optional["DamageFilter"] = None
+    damage_filter: "DamageFilter | None" = None
     #: The sample's base at each 0-based position by the pileup (its commonest; rCRS's
     #: where no read shows one); None: rCRS. A region is widened across its runs
     consensus: str | None = None

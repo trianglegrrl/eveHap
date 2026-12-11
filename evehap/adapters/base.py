@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from evehap.core.damage import DamageFilter
@@ -23,7 +23,7 @@ class SampleProfile:
     """
 
     sample_id: str
-    profile: Optional["AlleleProfile"] = None
+    profile: "AlleleProfile | None" = None
     error: str | None = None
     notes: tuple[str, ...] = ()
 
@@ -51,7 +51,7 @@ class InputAdapter(ABC):
     def extract_profile(
         self,
         file_path: str,
-        damage_filter: Optional["DamageFilter"] = None,
+        damage_filter: "DamageFilter | None" = None,
         **kwargs: Any,
     ) -> "AlleleProfile":
         """Extract AlleleProfile from input file.
@@ -67,7 +67,7 @@ class InputAdapter(ABC):
         pass
 
     def extract_profiles(
-        self, file_path: str, damage_filter: Optional["DamageFilter"] = None
+        self, file_path: str, damage_filter: "DamageFilter | None" = None
     ) -> Iterator[SampleProfile]:
         """Every sample of the file, in file order (TASKS.md B3).
 

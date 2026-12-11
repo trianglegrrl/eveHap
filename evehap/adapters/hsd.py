@@ -11,7 +11,7 @@ import dataclasses
 import re
 from collections.abc import Iterator
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import placements_across_codes, right_align_deleted
@@ -359,7 +359,7 @@ class HSDAdapter(InputAdapter):
     def extract_profile(
         self,
         file_path: str,
-        damage_filter: Optional["DamageFilter"] = None,
+        damage_filter: "DamageFilter | None" = None,
         sample_id: str | None = None,
         **kwargs: Any,
     ) -> AlleleProfile:
@@ -408,7 +408,7 @@ class HSDAdapter(InputAdapter):
         return self._profile(target_id, samples_data[target_id])
 
     def extract_profiles(
-        self, file_path: str, damage_filter: Optional["DamageFilter"] = None
+        self, file_path: str, damage_filter: "DamageFilter | None" = None
     ) -> Iterator[SampleProfile]:
         """Every sample of the HSD file (or the adapter's ``sample_id`` only), one line at
         a time, in file order (TASKS.md B3). A line that cannot be read, or whose id is on

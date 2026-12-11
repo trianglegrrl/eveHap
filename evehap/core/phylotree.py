@@ -8,7 +8,6 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Optional
 
 from evehap.core.backmutations import unresolved_back_mutations
 from evehap.core.expected import Polarity, replay_path, replay_sequence
@@ -60,7 +59,7 @@ class PhyloNode:
     __hash__ = None  # type: ignore[assignment]
 
     haplogroup: str
-    parent: Optional["PhyloNode"] = None
+    parent: "PhyloNode | None" = None
     children: list["PhyloNode"] = field(default_factory=list)
     defining_mutations: list[Mutation] = field(default_factory=list)
 
