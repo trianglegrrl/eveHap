@@ -108,9 +108,9 @@ target-version = ["py311", "py312", "py313", "py314"]
 # MyPy type checking configuration
 [tool.mypy]
 python_version = "3.11"
-# Every tracked Python file but tests/ (126 errors there when K6 measured, TASKS.md K6);
-# tests/test_workflows.py checks the list, and CI runs plain `mypy`
-files = ["evehap", "scripts", "validation", "docs/review", ".github/scripts"]
+# Every tracked Python file, the tests too (TASKS.md K6, K9); tests/test_workflows.py checks
+# the list, and CI runs plain `mypy`
+files = ["evehap", "tests", "scripts", "validation", "docs/review", ".github/scripts"]
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true

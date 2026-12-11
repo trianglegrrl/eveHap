@@ -34,8 +34,10 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _load(name: str) -> dict[str, Any]:
-    return yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+def _load(name: str) -> dict[Any, Any]:
+    """A workflow; YAML reads its key ``on`` as True, so not every key is a string."""
+    workflow: dict[Any, Any] = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+    return workflow
 
 
 def _steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:
@@ -154,10 +156,9 @@ def test_the_lint_job_runs_mypy_with_the_settings_in_pyproject() -> None:
 
 
 @needs_git
-def test_every_tracked_python_file_but_the_tests_is_type_checked() -> None:
-    """tests/ is left out until TASKS.md K9 (126 errors when K6 measured it)."""
-    untyped = _outside(_tracked_python(), _pyproject_tool("mypy")["files"])
-    assert [f for f in untyped if not f.startswith("tests/")] == []
+def test_every_tracked_python_file_is_type_checked() -> None:
+    """The tests too, since TASKS.md K9."""
+    assert _outside(_tracked_python(), _pyproject_tool("mypy")["files"]) == []
 
 
 def test_agents_md_gives_the_lint_commands_ci_runs() -> None:
@@ -206,7 +207,9 @@ def test_the_whole_suite_runs_in_shards_one_job_each() -> None:
         workflow = _load(name)
         suite = workflow["jobs"]["suite"]
         script = _script(suite)
-        splits = int(re.search(r"--splits (\d+)", script).group(1))
+        found = re.search(r"--splits (\d+)", script)
+        assert found is not None, name
+        splits = int(found.group(1))
         assert "--group ${{ matrix.group }}" in script, name
         assert suite["strategy"]["matrix"]["group"] == list(range(1, splits + 1)), name
         assert "--durations-path tests/durations.json" in script, name
