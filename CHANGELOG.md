@@ -5,6 +5,8 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-11
+
 ### Changed
 
 - An option that would do nothing is a usage error (exit 2) that says why, raised before any input
@@ -775,7 +777,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 - First tagged release. Its package reported its version as 0.1.0.
 
-[Unreleased]: https://github.com/trianglegrrl/eveHap/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/trianglegrrl/eveHap/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/trianglegrrl/eveHap/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/trianglegrrl/eveHap/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/trianglegrrl/eveHap/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/trianglegrrl/eveHap/compare/v0.1.2...v1.0.0

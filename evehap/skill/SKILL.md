@@ -5,7 +5,7 @@ description: Use when the user wants the mitochondrial DNA (mtDNA) haplogroup of
 
 # eveHap
 
-This skill documents eveHap 1.2.0.
+This skill documents eveHap 1.3.0.
 
 eveHap places mtDNA samples on a haplogroup tree: the bundled PhyloTree 17 trees
 (rCRS-rooted Forensic Update, RSRS-rooted) or the downloaded mitoLeaf tree. It scores with
