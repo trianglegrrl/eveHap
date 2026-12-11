@@ -2339,8 +2339,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   No `evehap/` change and no `evehap/` bug. `[tool.mypy] files` gains `tests`, and
   `tests/test_workflows.py` now requires every tracked Python file to be type-checked. Fast
   tier 4,710 passed, 15 skipped (as before); the slow tests of the 58 changed `tests/test_*` files outside test_integration
-  355 passed, 2 skipped; ruff, black and mypy clean. `mypy --warn-unused-ignores` finds six
-  older ignores no longer needed (five in tests/, one in `evehap/download_http.py`); left.
+  355 passed, 2 skipped; ruff, black and mypy clean. The six older ignores
+  `mypy --warn-unused-ignores` found unneeded (five in tests/, one in
+  `evehap/download_http.py`, annotation only) are gone, and `warn_unused_ignores = true` in
+  `[tool.mypy]` fails lint on a stale one from now on; fast tier again 4,710 passed, 15
+  skipped.
 
 ## L. Packaging and release
 

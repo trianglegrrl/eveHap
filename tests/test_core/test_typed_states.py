@@ -109,9 +109,7 @@ def _scored_polys(tree_type):
 def test_every_scored_poly_in_a_bundled_tree_spells_as_the_tree_writes_it(tree_type):
     """The output spelling is the tree's text without its back-mutation mark."""
     differ = [
-        m.notation
-        for m in _scored_polys(tree_type)
-        if m.state.poly != m.notation.rstrip("!")  # type: ignore[union-attr]
+        m.notation for m in _scored_polys(tree_type) if m.state.poly != m.notation.rstrip("!")
     ]
     assert differ == []
 

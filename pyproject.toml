@@ -112,6 +112,7 @@ python_version = "3.11"
 # the list, and CI runs plain `mypy`
 files = ["evehap", "tests", "scripts", "validation", "docs/review", ".github/scripts"]
 warn_return_any = true
+warn_unused_ignores = true
 warn_unused_configs = true
 ignore_missing_imports = true
 

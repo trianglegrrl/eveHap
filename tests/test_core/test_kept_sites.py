@@ -160,6 +160,6 @@ def test_the_rooting_carries_its_kept_sites(tree_type):
     assert rooting.kept == kept_root_child_states(tree, rooting.parents, root, expected)
     assert not rooting.root_assumed
     with pytest.raises(TypeError):
-        Rooting(parents=rooting.parents)  # type: ignore[call-arg]
+        Rooting(parents=rooting.parents)
     assert not hasattr(classifier, "_kept")
     assert not hasattr(classifier, "_parents")

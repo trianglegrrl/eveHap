@@ -122,7 +122,7 @@ def _tracked(deadline: Deadline, http_class: Any) -> Any:
     """``http_class`` (HTTPConnection or HTTPSConnection), connecting within ``deadline``
     and telling it of each connection it makes."""
 
-    class Tracked(http_class):  # type: ignore[misc, valid-type]
+    class Tracked(http_class):
         _create_connection: Callable[..., socket.socket]
 
         def __init__(self, *args: Any, **kwargs: Any) -> None:
