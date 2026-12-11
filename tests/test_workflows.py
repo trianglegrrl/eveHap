@@ -367,3 +367,20 @@ def test_release_compares_citation_with_the_version_on_every_run(tmp_path: Path)
 def test_the_pytest_that_runs_tests_installed_is_pinned() -> None:
     pins = (WORKFLOWS.parent / "tool-versions.txt").read_text(encoding="utf-8")
     assert re.search(r"^pytest==\d+\.\d+\.\d+$", pins, re.MULTILINE)
+
+
+def _pipelines_script() -> str:
+    """Every shell line the CI pipelines job runs, joined."""
+    steps = _load("ci.yml")["jobs"]["pipelines"]["steps"]
+    return "\n".join(step.get("run", "") for step in steps)
+
+
+@pytest.mark.parametrize(
+    "run",
+    [r"nextflow\" run .*\\\n.*--damage_filter true", r"snakemake .*damage_filter=true"],
+    ids=["nextflow", "snakemake"],
+)
+def test_ci_runs_each_pipeline_with_the_damage_filter_on_a_mixed_batch(run: str) -> None:
+    """With damage_filter set, a FASTA beside BAMs must get no --damage-filter, which
+    classify refuses for it (TASKS.md M6); both pipelines failed such a batch in 1.2.0."""
+    assert re.search(run, _pipelines_script())
