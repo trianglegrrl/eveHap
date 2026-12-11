@@ -20,7 +20,7 @@ evehap version
 Reads nothing outside the package. Prints to stdout:
 
 ```text
-eveHap v1.1.0
+eveHap v1.2.0
 Package directory: .../evehap
 
 Bundled resources (offline-ready):

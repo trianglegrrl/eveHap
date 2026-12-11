@@ -17,7 +17,7 @@ adapter), and a `Classifier` that turns a profile into a `HaplogroupResult`.
 | `AlleleObservation` | The alleles observed at one position, with depth and quality. |
 | `Classifier` | Scores a profile against a tree (Kulczynski similarity) and applies the back-off rule. |
 | `HaplogroupResult` | The call for one sample: one row of `evehap classify`. |
-| `__version__` | The package version, a string such as `"1.1.0"`. |
+| `__version__` | The package version, a string such as `"1.2.0"`. |
 
 ## `classify`
 
