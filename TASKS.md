@@ -2717,6 +2717,8 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _For the owner:_ a looser mixed-batch rule (refuse only when the option applies to no input, warn
   for the others) would let `classify *.bam *.vcf --damage-filter` run; it turns six refusals into
   warnings that `-q` pipeline logs hide. Recommendation: keep the strict rule.
+  _Decided by the owner (2026-12-11):_ keep the strict rule. One input an option cannot use refuses
+  the whole run, and the message says to classify each format in a run of its own.
 - [x] **M7** Errors that say what to do _(popmix)_  
   Every error names the file (and line or record), what was expected, and the command or option that fixes it.
   _Done (b-errors, 2026-12-10):_ 225 error sites in 133 functions inventoried: every `raise` of an
