@@ -130,6 +130,14 @@ def _download_reference(tmp: Path) -> list[str]:
     return ["download", "--outdir", str(tmp), "--category", "reference"]
 
 
+def _include_filtered_on_hsd(tmp: Path) -> list[str]:
+    return _classify(_hsd(tmp), "--include-filtered")
+
+
+def _download_list_force(tmp: Path) -> list[str]:
+    return ["download", "--outdir", str(tmp), "--list", "--force"]
+
+
 def _download_unknown(tmp: Path) -> list[str]:
     return ["download", "--outdir", str(tmp), "--resource", "nope"]
 
@@ -468,6 +476,26 @@ OPTION_TRIGGERS = [
         "bundled with eveHap",
         "drop --category",
         sites=("downloads.py:_refuse_references",),
+    ),
+    Trigger(
+        "include-filtered-on-hsd",
+        _include_filtered_on_hsd,
+        2,
+        "sample.hsd",
+        None,
+        "no FILTER column",
+        "leave --include-filtered out",
+        sites=("inputs.py:refuse_include_filtered",),
+    ),
+    Trigger(
+        "download-list-force",
+        _download_list_force,
+        2,
+        None,
+        None,
+        "would do nothing",
+        "Leave --force out",
+        sites=("downloads.py:_refuse_ignored",),
     ),
     Trigger(
         "download-unknown",

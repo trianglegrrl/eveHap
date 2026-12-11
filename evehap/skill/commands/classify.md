@@ -29,7 +29,7 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `--min-major-fraction` | number, above 0.5 up to 1.0 | 0.9 (BAM/CRAM only) | Share of reads the commonest base needs for a call. Below 1.0, one read disagreeing with all others is also tolerated from 4 reads up. A site not called is not scored; it is `HETEROPLASMY` when at least 10 reads deep with 3 minor-allele reads, else counted in `unresolved_mixed_sites`. Refused for formats without reads. |
 | `--top-n` | integer, at least 1 | 4 | JSON output only: how many alternatives a row lists (`alternative_haplogroups`), the best-scoring nodes other than the call, best first; scores within 1e-9 of each other count as tied and are ordered by evidence, path length, then name. Needs `--output-format json` or `--json-output`; refused, exit 2, without either. |
 | `--sample-id` | text | every sample | Classify only this sample of a multi-sample VCF, HSD or FASTA. Refused for BAM/CRAM and microarray input. |
-| `--include-filtered` | flag | off | VCF: also read records whose FILTER is not PASS. |
+| `--include-filtered` | flag | off | VCF only: also read records whose FILTER is not PASS. Refused, exit 2, when any input is not a VCF: no other format has a FILTER column. |
 | `--callable-bed` | path | none | VCF only: a BED of the positions the calls cover. Only they are observed (the reference where no record says otherwise); calls outside them are not scored, and the coverage is measured. Refused, exit 2, with any other input, or a BED with no mtDNA interval. |
 | `--quiet`, `-q` | flag | off | No progress lines on stderr (which tree and reference are used). Warnings and errors still print. |
 

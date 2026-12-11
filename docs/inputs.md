@@ -62,7 +62,8 @@ samples, which gives a sample with no reads a `0/0` on another sample's variant 
 no-call, a mixed site or two disagreeing records there stay unobserved, as in any VCF.
 
 - **Filters.** eveHap skips a block whose FILTER is not `PASS`, unless `--include-filtered` is
-  given.
+  given. `--include-filtered` with an input that is not a VCF exits 2: only a VCF has a FILTER
+  column.
 - **Which files are gVCFs.** A file is a gVCF when any of its mtDNA records is a reference block.
   Its header does not decide, so eveHap reads a VCF joint-called from gVCFs as a plain VCF,
   although it keeps their header lines.
