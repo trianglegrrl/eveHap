@@ -7,10 +7,13 @@ eveHap classifies mitochondrial DNA (mtDNA) haplogroups. It is a Python program 
 weights. It reads modern and ancient DNA, low-depth BAM files included, and says how much of each
 call the data support.
 
-eveHap is one of a suite of three tools, each built for the command line and for pipelines:
-[yallHap](https://github.com/trianglegrrl/yallHap) calls Y-chromosome haplogroups, and
-[popmix](https://github.com/trianglegrrl/popmix) runs population genetics analyses
-(f-statistics, qpAdm, PCA, DATES, ADMIXTURE and others).
+eveHap is one of three tools built for pipelines and AI agents: eveHap calls mtDNA
+haplogroups, [yallHap](https://github.com/trianglegrrl/yallHap) calls Y-chromosome haplogroups,
+and [popmix](https://github.com/trianglegrrl/popmix) runs population-genetics analyses such as
+f-statistics, qpAdm and PCA. Each runs from the command line or from Python. Each also ships a
+skill that tells an agent such as Claude Code which command answers which question. Each tool's
+test suite runs the skill's examples and checks the skill against the command line, so the skill
+matches the installed version.
 
 ## What it does
 
