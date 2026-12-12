@@ -28,6 +28,16 @@ All notable changes to eveHap are written here. The format follows
   - `.chrM`, `.chrMT` and `.MT` are stripped from the sample id in any case, so `X.CHRM.BAM`
     is sample `X` (was `X.CHRM`): that input's output files are renamed. Lower-case names keep
     their ids.
+- A BAM or CRAM whose read groups name no sample took its `sample_id` from its file name less
+  `.chrM`, `.chrMT`, `.MT` or `.mito` only as spelt so: `X.CHRM.bam` was `X.CHRM`, while the
+  Snakemake pipeline wrote it to `X.haplogroup.tsv` (TASKS.md L15). evehap now strips them in
+  any case, keeping the rest of the name as written: `X.CHRM.bam`, `x.chrm.bam`, `a.Mt.cram`
+  and `a.MITO.bam` are `X`, `x`, `a` and `a`. Names spelt as before (`ERR1341839.chrM.bam`,
+  `a.MT.bam`, `a.chrMT.cram`, `a.mito.bam`) keep their ids, and a read-group sample name
+  still wins over the file name (`--sample-id` is refused for BAM and CRAM, as before). The Snakemake pipeline now strips `.mito` too,
+  and Nextflow strips the extension and all four suffixes in any case, so each pipeline's
+  output file names the row's `sample_id`. No call changes; no tracked fixture or validation row
+  moves.
 
 ## [1.3.0] - 2026-12-11
 

@@ -100,13 +100,13 @@ def input_suffix_of(name):
 
 
 def sample_id_of(path):
-    """The file name without its input suffix and without a trailing .chrM, .chrMT or .MT,
-    each in any case."""
+    """The file name without its input suffix and without a trailing .chrM, .chrMT, .MT or
+    .mito, each in any case: evehap's own file-name sample id (SAMPLE_SUFFIXES)."""
     name = path.name
     suffix = input_suffix_of(name)
     if suffix:
         name = name[: -len(suffix)]
-    for chrom in (".chrmt", ".chrm", ".mt"):
+    for chrom in (".chrmt", ".chrm", ".mt", ".mito"):
         if name.lower().endswith(chrom):
             name = name[: -len(chrom)]
             break

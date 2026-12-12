@@ -19,6 +19,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
+from evehap.adapters.bam import _sample_id
 from evehap.cli import main
 from evehap.formats import (
     BAM_SUFFIXES,
@@ -28,6 +29,7 @@ from evehap.formats import (
     detect_format,
 )
 from evehap.inputs import SAM_REFUSAL
+from tests.test_adapters.test_bam_sample_id import CASE_IDS, UNCHANGED_IDS
 
 ROOT = Path(__file__).parent.parent
 NEXTFLOW = ROOT / "pipelines" / "nextflow" / "main.nf"
@@ -524,3 +526,37 @@ def test_snakemake_says_how_to_convert_a_sam_file(tmp_path: Path) -> None:
     """evehap refuses SAM with how to make a BAM of it; the warning says the same."""
     (tmp_path / "reads.sam").touch()
     assert SAM_REFUSAL in _snakefile_inputs(tmp_path)[1]
+
+
+#: A BAM or CRAM named with a contig suffix, in the case evehap spells it and in others
+#: (tests/test_adapters/test_bam_sample_id.py works out each id by hand)
+SHARED_ID_NAMES = [name for name, _ in [*UNCHANGED_IDS, *CASE_IDS]]
+
+
+def _nextflow_sample_id(name: str) -> str:
+    """main.nf's ``sampleIdOf`` for a file named ``name``: its ``replaceAll`` patterns, in
+    order (a Groovy slashy string is a Java pattern, read the same by ``re`` here)."""
+    text = NEXTFLOW.read_text()
+    body = re.search(r"def sampleIdOf\(file\) \{(.*?)\n\}", text, re.S)
+    assert body is not None
+    patterns = re.findall(r"\.replaceAll\(/(.*?)/, ''\)", body.group(1))
+    assert patterns
+    for pattern in patterns:
+        name = re.sub(pattern, "", name)
+    return name
+
+
+@pytest.mark.parametrize("name", SHARED_ID_NAMES)
+def test_snakemake_names_a_bam_as_evehap_does(name: str) -> None:
+    """The output file Snakemake names and the row's sample_id agree (TASKS.md L15)."""
+    namespace: dict[str, object] = {"Path": Path}
+    exec(_snakefile_input_definitions(), namespace)  # noqa: S102 - the repository's own file
+    sample_id_of = namespace["sample_id_of"]
+    assert callable(sample_id_of)
+    assert sample_id_of(Path(name)) == _sample_id(Path(name))
+
+
+@pytest.mark.parametrize("name", SHARED_ID_NAMES)
+def test_nextflow_names_a_bam_as_evehap_does(name: str) -> None:
+    """The output file Nextflow names and the row's sample_id agree (TASKS.md L15)."""
+    assert _nextflow_sample_id(name) == _sample_id(Path(name))

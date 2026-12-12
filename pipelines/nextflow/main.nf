@@ -32,11 +32,12 @@ def shellQuote(value) {
     "'" + value.toString().replace("'", "'\"'\"'") + "'"
 }
 
-// The sample id: the file name without its extension and without a trailing .chrM/.chrMT/.MT
+// The sample id: the file name without its extension and without a trailing .chrM, .chrMT, .MT
+// or .mito, each in any case: evehap's own file-name sample id (SAMPLE_SUFFIXES)
 def sampleIdOf(file) {
     file.name
-        .replaceAll(/\.(bam|cram|vcf\.gz|vcf|fasta|fa)$/, '')
-        .replaceAll(/\.(chrM|chrMT|MT)$/, '')
+        .replaceAll(/(?i)\.(bam|cram|vcf\.gz|vcf|fasta|fa)$/, '')
+        .replaceAll(/(?i)\.(chrMT|chrM|MT|mito)$/, '')
 }
 
 // The suffixes evehap reads as BAM or CRAM, and those it reads as VCF, FASTA (gzipped too) or HSD:

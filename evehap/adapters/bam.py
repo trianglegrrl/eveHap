@@ -82,7 +82,9 @@ FILE_NAME_SUFFIXES = (
     ".sam",
     ".cram",
 )
-#: Suffixes dropped from a file name to give the sample ID
+#: Suffixes (any case) dropped from a file name to give the sample ID; none ends another, so
+#: their order does not matter (a.chrMT is a, not a.chr). The pipelines' sample ids strip the
+#: same (TASKS.md L15)
 SAMPLE_SUFFIXES = (".chrM", ".MT", ".chrMT", ".mito")
 #: Share of the called positions differing from rCRS above which the reads are refused
 #: as aligned to another sequence of rCRS's length (a reference rotated to start
@@ -217,13 +219,13 @@ def _sample_id(path: Path, header: dict[str, Any] | None = None) -> str:
     """The sample ID: the ``SM`` of the header's read groups when they name exactly one
     sample (TASKS.md B11), a placeholder (PLACEHOLDER_SAMPLE_NAMES) not counted;
     otherwise (none, or several pooled in one file: POOLED_SAMPLES) the file name
-    without its extension or a contig suffix."""
+    without its extension or a contig suffix (SAMPLE_SUFFIXES, in any case)."""
     samples = _read_group_samples(header or {})
     if len(samples) == 1:
         return samples.pop()
     stem = path.stem
     for suffix in SAMPLE_SUFFIXES:
-        if stem.endswith(suffix):
+        if stem.lower().endswith(suffix.lower()):
             return stem[: -len(suffix)]
     return stem
 

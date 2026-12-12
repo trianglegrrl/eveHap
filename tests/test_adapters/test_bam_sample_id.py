@@ -15,7 +15,12 @@ import pysam
 import pytest
 from click.testing import CliRunner
 
-from evehap.adapters.bam import POOLED_SAMPLES, SAMPLE_NAME_IS_FILE_NAME, BAMAdapter
+from evehap.adapters.bam import (
+    POOLED_SAMPLES,
+    SAMPLE_NAME_IS_FILE_NAME,
+    BAMAdapter,
+    _sample_id,
+)
 from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
 
@@ -140,3 +145,58 @@ def test_the_row_carries_the_file_name_warning(tmp_path: Path) -> None:
     result = CliRunner().invoke(main, ["classify", bam, "-q", "--output-format", "json"])
     (row,) = json.loads(result.stdout)
     assert SAMPLE_NAME_IS_FILE_NAME in row["warnings"]
+
+
+# Without a read-group sample, the file name less a contig suffix names the sample. The suffixes
+# were stripped only as SAMPLE_SUFFIXES spells them, so X.CHRM.bam was X.CHRM while the Snakemake
+# pipeline wrote it to X.haplogroup.tsv (TASKS.md L15). Expected ids are worked by hand.
+
+#: Names whose ids were already stripped, or never were: unchanged by L15
+UNCHANGED_IDS = [
+    ("ERR1341839.chrM.bam", "ERR1341839"),
+    ("ERR1341819.chrM.bam", "ERR1341819"),
+    ("I8135.MT.bam", "I8135"),
+    ("a.MT.bam", "a"),
+    ("a.chrMT.cram", "a"),
+    ("a.chrMT.bam", "a"),
+    ("a.mito.bam", "a"),
+    ("run43.bam", "run43"),
+    ("a.chr.bam", "a.chr"),
+    ("aMT.bam", "aMT"),
+    ("achrM.bam", "achrM"),
+    ("a.chrM.x.bam", "a.chrM.x"),
+    ("a.MT.chrM.bam", "a.MT"),
+]
+
+#: Names whose suffix is spelt in another case: stripped since L15, the rest kept as written
+CASE_IDS = [
+    ("X.CHRM.bam", "X"),
+    ("X.CHRM.BAM", "X"),
+    ("x.chrm.bam", "x"),
+    ("a.mt.bam", "a"),
+    ("a.Mt.cram", "a"),
+    ("a.CHRMT.bam", "a"),
+    ("a.ChrMt.bam", "a"),
+    ("a.MITO.bam", "a"),
+    ("AbC.Mito.cram", "AbC"),
+]
+
+
+@pytest.mark.parametrize(("name", "sample_id"), UNCHANGED_IDS)
+def test_a_file_name_sample_id_is_unchanged(name: str, sample_id: str) -> None:
+    assert _sample_id(Path(name)) == sample_id
+
+
+@pytest.mark.parametrize(("name", "sample_id"), CASE_IDS)
+def test_a_contig_suffix_is_stripped_in_any_case(name: str, sample_id: str) -> None:
+    assert _sample_id(Path(name)) == sample_id
+
+
+def test_an_upper_case_suffix_is_stripped_from_the_profile_s_sample_id(tmp_path: Path) -> None:
+    bam = _bam(tmp_path / "X.CHRM.bam", [])
+    assert BAMAdapter().extract_profile(bam).sample_id == "X"
+
+
+def test_the_read_group_sample_wins_over_an_upper_case_file_name(tmp_path: Path) -> None:
+    bam = _bam(tmp_path / "X.CHRM.bam", [{"ID": "a", "SM": "NA12878.CHRM"}])
+    assert BAMAdapter().extract_profile(bam).sample_id == "NA12878.CHRM"

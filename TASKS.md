@@ -2553,12 +2553,24 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `SUMMARY_NAME`), are not named; a `.sam` is named with evehap's `SAM_REFUSAL`. CHANGELOG
   says what this does to existing runs.
 
-- [ ] **L15** evehap's sample id strips `.chrM` in lower case only _(lead, found in L14, 2026-12-12)_  
+- [x] **L15** evehap's sample id strips `.chrM` in lower case only _(lead, found in L14, 2026-12-12)_  
   Snakemake strips `.chrM`, `.chrMT` and `.MT` in any case since L14, so `X.CHRM.BAM` writes
   `X.haplogroup.tsv`, but evehap's own `sample_id` column still says `X.CHRM`. Make evehap's
   file-name sample id strip them in any case too, or say why not. A `sample_id` change, not a call
   change; list every fixture row whose id moves.
   _Not in a gate:_ the owner decides when it ships.
+  _Done (b-sampleid, 2026-12-12):_ `bam.py`'s `_sample_id` matches `SAMPLE_SUFFIXES` in any case
+  and keeps the stem's own case (`X.CHRM.bam` is `X`); no suffix ends another, so `a.chrMT` is
+  `a` whatever the order (pinned). The file name is only the fallback: a single read-group `SM`
+  wins (B11), and `--sample-id` is refused for BAM and CRAM. Snakemake's `sample_id_of` strips
+  `.mito` too (evehap's direction), and Nextflow's `sampleIdOf` strips the extension and
+  `.chrMT`/`.chrM`/`.MT`/`.mito` in any case (it was case-sensitive, without `.mito`); tests in
+  `tests/test_pipeline_commands.py` check both against `_sample_id` over a shared table. No tracked
+  fixture or validation row moves (none is named with a suffix in another case). Real data:
+  `tests/fixtures/ERR1341839.chrM.bam` copied as `X.CHRM.bam`, `x.chrM.bam` and `Y.MITO.bam`:
+  `evehap classify` gives `X`, `x` and `Y` (base `X.CHRM`, `x`, `Y.MITO`), every other field equal;
+  Snakemake 9.27.2 on `X.CHRM.bam` and `Y.MITO.bam` wrote `X.haplogroup.tsv` and
+  `Y.haplogroup.tsv` with rows `X` and `Y`. Nextflow not run (not installed here).
 
 ## The 1.1.0 gate
 
