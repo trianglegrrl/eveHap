@@ -2598,6 +2598,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   keeps it in both pipelines, as evehap's `Path(".bam").stem` does (each gave the empty id);
   CHANGELOG states the clash rule generally.
 
+- [ ] **L17** Nextflow stages no index for `.bcf`, `.vcf.bgz` or a CRAM's `.csi` _(lead, found in L15's re-review, 2026-12-12)_  
+  `indexFiles` in `pipelines/nextflow/main.nf` stages `.bai`, `.crai` and `.tbi` only. No call changes,
+  since evehap reads a VCF whole, but a CRAM indexed as `.cram.csi` gets no index. Stage every index
+  htslib finds, in any case, with a test per suffix.
+  _Not in a gate:_ the owner decides when it ships.
+
 ## The 1.1.0 gate
 
 _Decided by the owner, 2026-12-09:_ 1.1.0 fixes the bugs. Its gate is M1 and M2 (this round), every open
