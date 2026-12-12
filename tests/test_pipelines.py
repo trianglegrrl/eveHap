@@ -141,6 +141,21 @@ def test_snakemake_refuses_two_inputs_with_one_sample_id(tmp_path: Path) -> None
 
 
 @needs_snakemake
+def test_snakemake_classifies_an_upper_case_bam_and_an_hsd_and_names_a_readme(
+    tmp_path: Path,
+) -> None:
+    """Inputs are collected by evehap's suffixes in any case; a file left out is named
+    (TASKS.md L14)."""
+    samples = _samples(tmp_path, "X.BAM")
+    shutil.copy(FIXTURES / "synthetic_samples.hsd", samples / "s.hsd")
+    (samples / "README.txt").write_text("not an input\n")
+    run = _snakemake("--dry-run", "--cores", "1", "--config", f"input_dir={samples}")
+    assert run.returncode == 0, run.stderr
+    assert _classify_jobs(run.stdout) == 2
+    assert "  README.txt\n" in run.stderr
+
+
+@needs_snakemake
 def test_the_slurm_profile_parses_on_this_snakemake(tmp_path: Path) -> None:
     pytest.importorskip("snakemake_executor_plugin_slurm")
     samples = _samples(tmp_path, "a.bam")

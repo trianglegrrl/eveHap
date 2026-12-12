@@ -5,10 +5,13 @@ built that way runs."""
 from __future__ import annotations
 
 import ast
+import contextlib
+import io
 import re
 import shlex
 import shutil
 import subprocess
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -158,6 +161,33 @@ def _config_defaults() -> dict[str, object]:
     return settings
 
 
+#: Where the Snakefile's input suffixes and sample_id_of end, and its collection begins
+SNAKEFILE_COLLECTION = "\nFILES_BY_ID = {}\n"
+
+
+def _snakefile_input_definitions() -> str:
+    """The Snakefile's input suffix lists and ``sample_id_of``: from ``# Discover input
+    files`` to its collection of ``input_dir``."""
+    text = SNAKEFILE.read_text()
+    return text[text.index("# Discover input files") : text.index(SNAKEFILE_COLLECTION)]
+
+
+def _snakefile_inputs(input_dir: Path) -> tuple[dict[str, object], str]:
+    """The Snakefile's names after it collects ``input_dir`` (its ``SAMPLES`` among them),
+    and what it printed to stderr: its own lines from ``configfile`` to the check that
+    some input was found."""
+    text = SNAKEFILE.read_text()
+    settings = text[text.index('configfile: "config.yaml"\n') : text.index("# Validate parameters")]
+    collection = text[text.index(SNAKEFILE_COLLECTION) : text.index("\nif not SAMPLES:")]
+    config = {**_config_defaults(), "input_dir": str(input_dir)}
+    namespace: dict[str, object] = {"config": config, "Path": Path, "sys": sys}
+    code = settings.split("\n", 1)[1] + _snakefile_input_definitions() + collection
+    stderr = io.StringIO()
+    with contextlib.redirect_stderr(stderr):
+        exec(code, namespace)  # noqa: S102 - the repository's own file
+    return namespace, stderr.getvalue()
+
+
 def _snakemake_args(params: Mapping[str, object], input_path: str = str(GOOD_BAM)) -> list[str]:
     """The classify options the Snakefile builds for ``params`` and ``input_path``: its own
     configuration lines and ``get_evehap_opts``, run with config.yaml's values and
@@ -168,8 +198,9 @@ def _snakemake_args(params: Mapping[str, object], input_path: str = str(GOOD_BAM
     function = re.search(r"^def get_evehap_opts\(.*?\n(?=\S)", text, re.M | re.S)
     assert function, "no get_evehap_opts in the Snakefile"
     config = {**_config_defaults(), **params}
-    namespace: dict[str, object] = {"config": config, "shlex": shlex}
-    exec(settings + function.group(0), namespace)  # noqa: S102 - the repository's own file
+    namespace: dict[str, object] = {"config": config, "shlex": shlex, "Path": Path}
+    code = settings + _snakefile_input_definitions() + function.group(0)
+    exec(code, namespace)  # noqa: S102 - the repository's own file
     build = namespace["get_evehap_opts"]
     assert callable(build)
     return shlex.split(build(input_path))
@@ -236,17 +267,6 @@ def test_each_pipeline_accepts_every_tree_type_classify_does(run: str) -> None:
     assert sorted(_accepted_tree_types(run)[0]) == sorted(option.type.choices)
 
 
-@pytest.mark.parametrize("name", ["a.vcf.gz", "a.fasta", "a.fa"])
-def test_snakemake_passes_no_damage_filter_to_an_input_without_reads(name: str) -> None:
-    """classify refuses --damage-filter for an input without reads (TASKS.md M6)."""
-    assert "--damage-filter" not in _snakemake_args({"damage_filter": True}, name)
-
-
-@pytest.mark.parametrize("name", ["a.bam", "a.cram"])
-def test_snakemake_passes_the_damage_filter_to_reads(name: str) -> None:
-    assert "--damage-filter" in _snakemake_args({"damage_filter": True}, name)
-
-
 def _nextflow_classify_process() -> str:
     script = NEXTFLOW.read_text()
     return script[script.index("process EVEHAP_CLASSIFY") : script.index("process EVEHAP_DAMAGE")]
@@ -254,7 +274,7 @@ def _nextflow_classify_process() -> str:
 
 #: Names in every suffix evehap's own lists name, lower and upper case, and two names whose
 #: format only their content tells
-NEXTFLOW_NAMES = sorted(
+SUFFIX_NAMES = sorted(
     f"sample{suffix}"
     for base in (
         *BAM_SUFFIXES,
@@ -288,7 +308,7 @@ def _nextflow_withholds(option: str, name: str) -> bool:
     return name.lower().endswith(tuple(_nextflow_suffixes(match.group(1))))
 
 
-@pytest.mark.parametrize("name", NEXTFLOW_NAMES)
+@pytest.mark.parametrize("name", SUFFIX_NAMES)
 def test_nextflow_withholds_the_damage_filter_only_from_formats_without_reads(name: str) -> None:
     """--damage-filter is withheld only from a name evehap reads as a VCF, FASTA or HSD;
     any other name gets it, and classify refuses it loudly if it is wrong (TASKS.md M6)."""
@@ -296,7 +316,7 @@ def test_nextflow_withholds_the_damage_filter_only_from_formats_without_reads(na
     assert _nextflow_withholds("damage", name) is certain
 
 
-@pytest.mark.parametrize("name", NEXTFLOW_NAMES)
+@pytest.mark.parametrize("name", SUFFIX_NAMES)
 def test_nextflow_withholds_the_sample_id_only_from_bam_and_cram(name: str) -> None:
     """--sample-id is withheld only from a name evehap reads as BAM or CRAM; a .txt may be
     a VCF, HSD or FASTA, found by its content (TASKS.md M6)."""
@@ -313,3 +333,121 @@ def test_nextflow_reads_evehap_s_own_suffixes() -> None:
         ),
     }
     assert lists == expected
+
+
+@pytest.mark.parametrize("name", SUFFIX_NAMES)
+def test_snakemake_withholds_the_damage_filter_only_from_formats_without_reads(name: str) -> None:
+    """classify refuses --damage-filter for an input without reads: it is withheld from a
+    name evehap reads as a VCF, FASTA or HSD, in any case. Any other name gets it, and
+    classify refuses it loudly if it is wrong (TASKS.md M6)."""
+    withheld = detect_format(name) in ("vcf", "fasta", "hsd")
+    assert ("--damage-filter" not in _snakemake_args({"damage_filter": True}, name)) is withheld
+
+
+def test_snakemake_reads_evehap_s_own_suffixes() -> None:
+    """The Snakefile's suffix lists are evehap/formats.py's (it runs in Snakemake's Python,
+    which may not import evehap), so the two cannot drift."""
+    namespace: dict[str, object] = {"Path": Path}
+    exec(_snakefile_input_definitions(), namespace)  # noqa: S102 - the repository's own file
+    names = ("BAM_SUFFIXES", "VCF_SUFFIXES", "FASTA_SUFFIXES", "GZIPPED_FASTA_SUFFIXES")
+    values = {name: namespace[name] for name in (*names, "INPUT_SUFFIXES")}
+    lists = {name: sorted(value) for name, value in values.items() if isinstance(value, tuple)}
+    expected = {
+        "BAM_SUFFIXES": sorted(BAM_SUFFIXES),
+        "VCF_SUFFIXES": sorted(VCF_SUFFIXES),
+        "FASTA_SUFFIXES": sorted(FASTA_SUFFIXES),
+        "GZIPPED_FASTA_SUFFIXES": sorted(GZIPPED_FASTA_SUFFIXES),
+        "INPUT_SUFFIXES": sorted(
+            (*BAM_SUFFIXES, *VCF_SUFFIXES, *FASTA_SUFFIXES, *GZIPPED_FASTA_SUFFIXES, ".hsd")
+        ),
+    }
+    assert lists == expected
+
+
+#: A format evehap tells by a file's name alone, so the Snakefile collects the file
+NAMED_FORMATS = ("bam", "vcf", "fasta", "hsd")
+
+
+@pytest.mark.parametrize("name", [*SUFFIX_NAMES, "sample.sam", "sample.xyz"])
+def test_snakemake_collects_every_name_evehap_reads_in_any_case(tmp_path: Path, name: str) -> None:
+    """A .txt or .csv microarray export is told only by its content, and an input directory
+    often holds READMEs and sample sheets: neither is collected (TASKS.md L14)."""
+    (tmp_path / name).touch()
+    namespace, _ = _snakefile_inputs(tmp_path)
+    collected = namespace["SAMPLES"] == {"sample": str(tmp_path / name)}
+    assert collected is (detect_format(name) in NAMED_FORMATS)
+
+
+@pytest.mark.parametrize("name", [n for n in SUFFIX_NAMES if detect_format(n) in NAMED_FORMATS])
+def test_snakemake_s_sample_id_is_the_name_without_its_suffix_in_any_case(name: str) -> None:
+    namespace: dict[str, object] = {"Path": Path}
+    exec(_snakefile_input_definitions(), namespace)  # noqa: S102 - the repository's own file
+    sample_id_of = namespace["sample_id_of"]
+    assert callable(sample_id_of)
+    assert sample_id_of(Path(name.replace("sample", "sample.chrM", 1))) == "sample"
+
+
+@pytest.mark.parametrize(
+    ("name", "sample_id"), [("a.vcf.gz", "a"), ("A.FA.GZ", "A"), ("b.chrMT.Vcf.Bgz", "b")]
+)
+def test_snakemake_strips_the_longest_suffix(name: str, sample_id: str) -> None:
+    namespace: dict[str, object] = {"Path": Path}
+    exec(_snakefile_input_definitions(), namespace)  # noqa: S102 - the repository's own file
+    sample_id_of = namespace["sample_id_of"]
+    assert callable(sample_id_of)
+    assert sample_id_of(Path(name)) == sample_id
+
+
+def test_snakemake_refuses_two_inputs_with_one_sample_id_across_suffixes(tmp_path: Path) -> None:
+    for name in ("a.fa", "a.fasta.gz"):
+        (tmp_path / name).touch()
+    with pytest.raises(SystemExit) as refused:
+        _snakefile_inputs(tmp_path)
+    assert refused.value.code == 1
+
+
+#: An input directory: inputs, their indexes, a hidden file, and two files not inputs
+LEFT_OUT_DIR = {
+    "inputs": ("a.bam", "B.VCF.GZ", "c.fa", "d.cram", "e.bcf", "f.fa.gz", "g.hsd"),
+    "companions": (
+        "a.bam.bai",
+        "a.bai",
+        "B.VCF.GZ.TBI",
+        "c.fa.fai",
+        "d.cram.crai",
+        "e.bcf.csi",
+        "f.fa.gz.gzi",
+        ".hidden",
+    ),
+    "left out": ("README.txt", "unknown.xyz"),
+}
+
+
+def _left_out_report(tmp_path: Path) -> str:
+    for names in LEFT_OUT_DIR.values():
+        for name in names:
+            (tmp_path / name).touch()
+    return _snakefile_inputs(tmp_path)[1]
+
+
+@pytest.mark.parametrize("name", LEFT_OUT_DIR["left out"])
+def test_snakemake_reports_a_file_it_left_out(tmp_path: Path, name: str) -> None:
+    assert _left_out_report(tmp_path).count(name) == 1
+
+
+@pytest.mark.parametrize("name", LEFT_OUT_DIR["companions"] + LEFT_OUT_DIR["inputs"])
+def test_snakemake_does_not_report_an_index_a_hidden_file_or_an_input(
+    tmp_path: Path, name: str
+) -> None:
+    report = _left_out_report(tmp_path)
+    assert not re.search(rf"(^|\s){re.escape(name)}(\s|,|$)", report, re.M)
+
+
+def test_snakemake_s_left_out_report_is_a_warning(tmp_path: Path) -> None:
+    assert _left_out_report(tmp_path).startswith("WARNING")
+
+
+def test_snakemake_reports_nothing_when_it_leaves_nothing_out(tmp_path: Path) -> None:
+    for name in ("a.bam", "a.bam.bai"):
+        (tmp_path / name).touch()
+    assert _snakefile_inputs(tmp_path)[1] == ""

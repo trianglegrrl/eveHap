@@ -5,6 +5,19 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Snakemake pipeline skipped, without a word, every input it did not name in lower case
+  with `.bam`, `.cram`, `.vcf`, `.vcf.gz`, `.fasta` or `.fa`: `sample.BAM`, `.fna`, `.fas`,
+  `.fsa`, gzipped FASTA (`.fa.gz` and the rest), `.bcf`, `.vcf.bgz` and `.hsd` files in
+  `input_dir` were never classified (TASKS.md L14). It now collects every file whose name, in
+  any case, ends with a suffix evehap reads by name, and prints a warning naming each other file
+  it left out (index files such as `.bai`, `.tbi` and `.fai`, and hidden files, are not named).
+  A `.txt` or `.csv` microarray export is still not collected, as only its content tells its
+  format: classify it on its own. `damage_filter: true` withholds `--damage-filter` from VCF,
+  FASTA and HSD names in any case, and the `all_damage` target takes upper-case BAM and CRAM
+  names too. No call changes: which files are classified changes, not how.
+
 ## [1.3.0] - 2026-12-11
 
 ### Added

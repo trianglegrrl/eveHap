@@ -480,3 +480,16 @@ def test_ci_runs_each_pipeline_with_the_damage_filter_on_a_mixed_batch(run: str)
     """With damage_filter set, a FASTA beside BAMs must get no --damage-filter, which
     classify refuses for it (TASKS.md M6); both pipelines failed such a batch in 1.2.0."""
     assert re.search(run, _pipelines_script())
+
+
+@pytest.mark.parametrize(
+    "copy",
+    [r'cp \S+\.bam "\$RUNNER_TEMP/mix/\w+\.BAM"', r'cp \S+\.hsd "\$RUNNER_TEMP/mix/\w+\.hsd"'],
+    ids=["upper-case BAM", "HSD"],
+)
+def test_ci_s_snakemake_mixed_batch_holds_an_upper_case_bam_and_an_hsd(copy: str) -> None:
+    """Snakemake collects every suffix evehap reads, in any case (TASKS.md L14); before,
+    a .BAM or .hsd in input_dir was skipped without a word."""
+    script = _pipelines_script()
+    before_snakemake = script[: script.rindex("snakemake --cores 2 --config input_dir=")]
+    assert re.search(copy, before_snakemake)
