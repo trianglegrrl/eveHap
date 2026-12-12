@@ -484,7 +484,10 @@ def test_ci_runs_each_pipeline_with_the_damage_filter_on_a_mixed_batch(run: str)
 
 @pytest.mark.parametrize(
     "copy",
-    [r'cp \S+\.bam "\$RUNNER_TEMP/mix/\w+\.BAM"', r'cp \S+\.hsd "\$RUNNER_TEMP/mix/\w+\.hsd"'],
+    [
+        r'cp "?\S+\.bam"? "\$RUNNER_TEMP/mix/\w+\.BAM"',
+        r'cp "?\S+\.hsd"? "\$RUNNER_TEMP/mix/\w+\.hsd"',
+    ],
     ids=["upper-case BAM", "HSD"],
 )
 def test_ci_s_snakemake_mixed_batch_holds_an_upper_case_bam_and_an_hsd(copy: str) -> None:
@@ -493,3 +496,28 @@ def test_ci_s_snakemake_mixed_batch_holds_an_upper_case_bam_and_an_hsd(copy: str
     script = _pipelines_script()
     before_snakemake = script[: script.rindex("snakemake --cores 2 --config input_dir=")]
     assert re.search(copy, before_snakemake)
+
+
+# A repository path such as tests/fixtures/x, not inside a longer path
+REPO_RELATIVE_PATH = re.compile(r"(?<![\w/.$\"-])(?:tests|evehap|pipelines)/")
+
+
+def _relative_paths_after_a_cd(script: str) -> list[str]:
+    """The lines of one step that name a repository path relative to the checkout after the
+    step has changed directory, where that path no longer resolves."""
+    lines = script.splitlines()
+    first_cd = next((i for i, line in enumerate(lines) if line.lstrip().startswith("cd ")), None)
+    if first_cd is None:
+        return []
+    return [line.strip() for line in lines[first_cd + 1 :] if REPO_RELATIVE_PATH.search(line)]
+
+
+@pytest.mark.parametrize("workflow", ["ci.yml", "release.yml"])
+def test_no_step_names_a_checkout_path_relative_to_a_directory_it_has_left(
+    workflow: str,
+) -> None:
+    """After a cd, tests/fixtures/x names nothing; L14's CI copies failed on this, from
+    Nextflow's work directory. Such a path takes $GITHUB_WORKSPACE."""
+    jobs = _load(workflow)["jobs"].values()
+    scripts = [step.get("run", "") for job in jobs for step in job.get("steps", [])]
+    assert [line for script in scripts for line in _relative_paths_after_a_cd(script)] == []
