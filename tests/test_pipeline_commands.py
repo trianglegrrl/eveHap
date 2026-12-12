@@ -532,31 +532,74 @@ def test_snakemake_says_how_to_convert_a_sam_file(tmp_path: Path) -> None:
 #: (tests/test_adapters/test_bam_sample_id.py works out each id by hand)
 SHARED_ID_NAMES = [name for name, _ in [*UNCHANGED_IDS, *CASE_IDS]]
 
+#: Inputs whose sample id evehap takes from their content, not their name: each pipeline still
+#: names its output files after the name less its longest input suffix and a contig suffix, in
+#: any case (worked by hand)
+NAMED_IDS = [
+    ("a.fa.gz", "a"),
+    ("A.FA.GZ", "A"),
+    ("a.fna", "a"),
+    ("A.FNA", "A"),
+    ("x.vcf.bgz", "x"),
+    ("X.VCF.BGZ", "X"),
+    ("s.hsd", "s"),
+    ("S.HSD", "S"),
+    ("z.bcf", "z"),
+    ("Z.Fas.Gz", "Z"),
+    ("q.fsa", "q"),
+    ("r.vcf.gz", "r"),
+    ("b.chrMT.vcf.gz", "b"),
+    ("c.MITO.fasta.gz", "c"),
+    ("y.mt.fa", "y"),
+]
+
 
 def _nextflow_sample_id(name: str) -> str:
-    """main.nf's ``sampleIdOf`` for a file named ``name``: its ``replaceAll`` patterns, in
-    order (a Groovy slashy string is a Java pattern, read the same by ``re`` here)."""
-    text = NEXTFLOW.read_text()
-    body = re.search(r"def sampleIdOf\(file\) \{(.*?)\n\}", text, re.S)
+    """main.nf's ``sampleIdOf`` for a file named ``name``, as read here: the longest suffix of
+    its ``readsSuffixes`` and ``noReadsSuffixes`` the name ends with in any case comes off,
+    then its contig ``replaceAll`` pattern (a Java pattern, read the same by ``re``).
+    ``test_pipelines.py`` runs the function itself in Nextflow."""
+    body = re.search(r"def sampleIdOf\(file\) \{(.*?)\n\}", NEXTFLOW.read_text(), re.S)
     assert body is not None
-    patterns = re.findall(r"\.replaceAll\(/(.*?)/, ''\)", body.group(1))
-    assert patterns
-    for pattern in patterns:
-        name = re.sub(pattern, "", name)
-    return name
+    assert "readsSuffixes() + noReadsSuffixes()" in body.group(1)
+    suffixes = sorted(
+        _nextflow_suffixes("readsSuffixes") + _nextflow_suffixes("noReadsSuffixes"),
+        key=len,
+        reverse=True,
+    )
+    suffix = next((s for s in suffixes if name.lower().endswith(s)), "")
+    name = name[: len(name) - len(suffix)]
+    (pattern,) = re.findall(r"\.replaceAll\(/(.*?)/, ''\)", body.group(1))
+    return re.sub(pattern, "", name)
+
+
+def _snakemake_sample_id(name: str) -> str:
+    namespace: dict[str, object] = {"Path": Path}
+    exec(_snakefile_input_definitions(), namespace)  # noqa: S102 - the repository's own file
+    sample_id_of = namespace["sample_id_of"]
+    assert callable(sample_id_of)
+    return str(sample_id_of(Path(name)))
 
 
 @pytest.mark.parametrize("name", SHARED_ID_NAMES)
 def test_snakemake_names_a_bam_as_evehap_does(name: str) -> None:
     """The output file Snakemake names and the row's sample_id agree (TASKS.md L15)."""
-    namespace: dict[str, object] = {"Path": Path}
-    exec(_snakefile_input_definitions(), namespace)  # noqa: S102 - the repository's own file
-    sample_id_of = namespace["sample_id_of"]
-    assert callable(sample_id_of)
-    assert sample_id_of(Path(name)) == _sample_id(Path(name))
+    assert _snakemake_sample_id(name) == _sample_id(Path(name))
 
 
 @pytest.mark.parametrize("name", SHARED_ID_NAMES)
 def test_nextflow_names_a_bam_as_evehap_does(name: str) -> None:
     """The output file Nextflow names and the row's sample_id agree (TASKS.md L15)."""
     assert _nextflow_sample_id(name) == _sample_id(Path(name))
+
+
+@pytest.mark.parametrize(("name", "sample_id"), NAMED_IDS)
+def test_snakemake_strips_every_input_suffix_from_the_id(name: str, sample_id: str) -> None:
+    assert _snakemake_sample_id(name) == sample_id
+
+
+@pytest.mark.parametrize(("name", "sample_id"), NAMED_IDS)
+def test_nextflow_strips_every_input_suffix_from_the_id(name: str, sample_id: str) -> None:
+    """Nextflow stripped only .bam, .cram, .vcf.gz, .vcf, .fasta and .fa, in lower case, so
+    a.fa.gz wrote a.fa.gz.haplogroup.tsv (TASKS.md L15)."""
+    assert _nextflow_sample_id(name) == sample_id

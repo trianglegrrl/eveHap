@@ -2571,6 +2571,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `evehap classify` gives `X`, `x` and `Y` (base `X.CHRM`, `x`, `Y.MITO`), every other field equal;
   Snakemake 9.27.2 on `X.CHRM.bam` and `Y.MITO.bam` wrote `X.haplogroup.tsv` and
   `Y.haplogroup.tsv` with rows `X` and `Y`. Nextflow not run (not installed here).
+  _Round 2 (b-sampleid, 2026-12-12):_ Nextflow's `sampleIdOf` strips the longest suffix of
+  its own `readsSuffixes()` and `noReadsSuffixes()` (formats.py's lists, checked) in any case,
+  then the contig suffix, as Snakemake's `sample_id_of` does: `a.fa.gz`, `A.FNA`, `x.vcf.bgz`
+  and `s.hsd` are `a`, `A`, `x` and `s` (each was the whole name).
+  `tests/test_pipelines.py` runs main.nf's own function in Nextflow over the shared table
+  (skipped without `nextflow`; CI's `pipelines` job runs no pytest, so there it is checked by
+  reading, in `tests/test_pipeline_commands.py`). Real run: Nextflow 25.04.6 (Java 21) on
+  `X.CHRM.bam`, `Y.MITO.bam` (copies of `ERR1341839.chrM.bam`) and `Z.FA.GZ` (gzipped
+  `rCRS.fasta`) wrote `X`, `Y` and `Z.haplogroup.tsv` (base main.nf: `X.CHRM`, `Y.MITO` and
+  `Z.FA.GZ.haplogroup.tsv`); rows `X`, `Y` and `rCRS` (a FASTA's id is its record's name).
 
 ## The 1.1.0 gate
 

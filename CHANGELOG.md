@@ -34,10 +34,17 @@ All notable changes to eveHap are written here. The format follows
   any case, keeping the rest of the name as written: `X.CHRM.bam`, `x.chrm.bam`, `a.Mt.cram`
   and `a.MITO.bam` are `X`, `x`, `a` and `a`. Names spelt as before (`ERR1341839.chrM.bam`,
   `a.MT.bam`, `a.chrMT.cram`, `a.mito.bam`) keep their ids, and a read-group sample name
-  still wins over the file name (`--sample-id` is refused for BAM and CRAM, as before). The Snakemake pipeline now strips `.mito` too,
-  and Nextflow strips the extension and all four suffixes in any case, so each pipeline's
-  output file names the row's `sample_id`. No call changes; no tracked fixture or validation row
-  moves.
+  still wins over the file name (`--sample-id` is refused for BAM and CRAM, as before). The
+  Snakemake pipeline now strips `.mito` too, so its output file names the row's `sample_id`.
+  No call changes; no tracked fixture or validation row moves.
+- The Nextflow pipeline named its output files after the input's name less `.bam`, `.cram`,
+  `.vcf.gz`, `.vcf`, `.fasta` or `.fa` in lower case, then less `.chrM`, `.chrMT` or `.MT` as
+  spelt so (TASKS.md L15). It now strips the longest suffix evehap reads by name (every BAM,
+  VCF, FASTA and gzipped-FASTA suffix, and `.hsd`), then `.chrM`, `.chrMT`, `.MT` or `.mito`,
+  each in any case, as the Snakemake pipeline does. Output files are renamed for those inputs:
+  `a.fa.gz.haplogroup.tsv` is now `a.haplogroup.tsv`, and `A.FNA`, `x.vcf.bgz`, `s.hsd`,
+  `X.CHRM.bam`, `Y.MITO.bam` and `Z.FA.GZ` write `A`, `x`, `s`, `X`, `Y` and `Z` files. Two inputs
+  that now share an id (`a.fa` beside `a.fa.gz`) stop the run. No call changes.
 
 ## [1.3.0] - 2026-12-11
 

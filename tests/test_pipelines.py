@@ -232,3 +232,55 @@ def test_snakemake_damage_filter_runs_a_batch_of_reads_and_sequences(tmp_path: P
     config = ["--config", f"input_dir={samples}", f"outdir={out}", "damage_filter=true"]
     run = _snakemake("--cores", "1", *config)
     assert run.returncode == 0, run.stderr
+
+
+needs_nextflow = pytest.mark.skipif(shutil.which("nextflow") is None, reason="no nextflow")
+
+#: main.nf's functions that make a sample id, run by Nextflow on the names in ids.txt
+SAMPLE_ID_FUNCTIONS = ("sampleIdOf", "readsSuffixes", "noReadsSuffixes")
+
+
+@pytest.fixture(scope="module")
+def nextflow_sample_ids(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
+    """Each shared name's sample id, as main.nf's own ``sampleIdOf`` gives it in Nextflow."""
+    from tests.test_pipeline_commands import NAMED_IDS, SHARED_ID_NAMES
+
+    names = [*SHARED_ID_NAMES, *(name for name, _ in NAMED_IDS)]
+    work = tmp_path_factory.mktemp("nf-ids")
+    (work / "ids.txt").write_text("\n".join(names) + "\n")
+    script = (NEXTFLOW / "main.nf").read_text()
+    functions = [
+        re.search(rf"^def {name}\(.*?^\}}\n", script, re.S | re.M) for name in SAMPLE_ID_FUNCTIONS
+    ]
+    assert all(functions)
+    body = "".join(match.group(0) for match in functions if match)
+    printer = 'new File("ids.txt").eachLine { println "${it}\\t${sampleIdOf(new File(it))}" }\n'
+    (work / "ids.nf").write_text(body + printer)
+    run = subprocess.run(
+        ["nextflow", "-q", "run", "ids.nf"],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=300,
+    )
+    assert run.returncode == 0, run.stderr
+    return dict(line.split("\t") for line in run.stdout.splitlines() if "\t" in line)
+
+
+def _expected_sample_ids() -> list[tuple[str, str]]:
+    from evehap.adapters.bam import _sample_id
+    from tests.test_pipeline_commands import NAMED_IDS, SHARED_ID_NAMES
+
+    return [*((name, _sample_id(Path(name))) for name in SHARED_ID_NAMES), *NAMED_IDS]
+
+
+@needs_nextflow
+@pytest.mark.slow
+@pytest.mark.parametrize(("name", "sample_id"), _expected_sample_ids())
+def test_nextflow_s_own_sample_id_is_evehap_s(
+    nextflow_sample_ids: dict[str, str], name: str, sample_id: str
+) -> None:
+    """main.nf's ``sampleIdOf`` run in Nextflow, not read: a BAM or CRAM is named as evehap
+    names it, and every other input after its name less its input suffix (TASKS.md L15)."""
+    assert nextflow_sample_ids[name] == sample_id
