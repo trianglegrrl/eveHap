@@ -2604,6 +2604,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   htslib finds, in any case, with a test per suffix.
   _Not in a gate:_ the owner decides when it ships.
 
+- [ ] **R1** Measure where real VCF and BAM runs spend their time _(lead, 2026-12-12)_  
+  Before any Rust: time the workloads users run most, VCF then BAM (owner, 2026-12-12). Inputs, public
+  and fetched on the VM with URL and checksum recorded as `validation/fetch.sh` does: the 1000 Genomes
+  phase 3 chrMT VCF (2,504 samples, one file) and a few deep 1000 Genomes chrM BAMs; also the golden
+  FASTA and a truth-simulation slice. For each, at 1, 4 and 20 workers: wall clock, and how it splits
+  between startup, reading, scoring and writing, with a profile. Add a benchmark script to the repo so
+  every later change is measured the same way. A laptop profile (2026-12-12) found about 3.5 s of
+  startup per run (tree and branch evidence) and, for FASTA, scoring at about half the time.
+  _Decided (owner, 2026-12-12):_ a Rust engine ships in 1.x, wheels for Linux and macOS only, and
+  only where it makes a representative run (the 2,504-sample VCF, or 100 BAMs through a pipeline)
+  at least 3 times faster end to end, measured after R2, with 0 calls that differ. Python stays the
+  reference implementation behind the same interface (strangler fig).
+
+- [ ] **R2** Cache the built tree so a run does not rebuild it _(lead, 2026-12-12)_  
+  Every run spends about 3.5 s building the tree and its branch evidence (`polys.state_of`,
+  `branch_evidence`, `expected._replay` lead the profile), and Nextflow and Snakemake start one
+  process per input, so a 1,000-BAM batch pays about an hour of it. Build once and cache, in plain
+  Python, keyed so a changed tree, rules file or eveHap version never reads a stale cache. Prove
+  calls do not change (truth simulation and real-data sets, 0 differ) and measure with R1's script.
+
 ## The 1.1.0 gate
 
 _Decided by the owner, 2026-12-09:_ 1.1.0 fixes the bugs. Its gate is M1 and M2 (this round), every open
