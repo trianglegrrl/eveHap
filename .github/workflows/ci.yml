@@ -174,10 +174,16 @@ jobs:
             --outdir "$RUNNER_TEMP/nf-mix-out"
           # Two BAMs and the FASTA each have a row
           test "$(tail -n +2 "$RUNNER_TEMP/nf-mix-out/all_haplogroups.tsv" | wc -l)" -eq 3
+          # Snakemake collects every suffix evehap reads, in any case: an upper-case BAM
+          # and an HSD were skipped without a word before (TASKS.md L14)
+          cp "$GITHUB_WORKSPACE/tests/fixtures/ERR1341839.chrM.bam" "$RUNNER_TEMP/mix/UPPER.BAM"
+          cp "$GITHUB_WORKSPACE/tests/fixtures/ERR1341839.chrM.bam.bai" "$RUNNER_TEMP/mix/UPPER.BAM.bai"
+          cp "$GITHUB_WORKSPACE/tests/fixtures/synthetic_samples.hsd" "$RUNNER_TEMP/mix/four.hsd"
           cd "$GITHUB_WORKSPACE/pipelines/snakemake"
           snakemake --cores 2 --config input_dir="$RUNNER_TEMP/mix" damage_filter=true \
             outdir="$RUNNER_TEMP/smk-mix"
-          test "$(tail -n +2 "$RUNNER_TEMP/smk-mix/all_haplogroups.tsv" | wc -l)" -eq 3
+          # Three BAMs and the FASTA have a row each, and the HSD's four samples one each
+          test "$(tail -n +2 "$RUNNER_TEMP/smk-mix/all_haplogroups.tsv" | wc -l)" -eq 8
 
   # The built wheel, installed in a new venv with its package read-only, tested
   # from outside the checkout (TASKS.md K3). Every other job imports the checkout,

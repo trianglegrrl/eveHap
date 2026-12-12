@@ -2525,13 +2525,40 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Done (1.3-work, 2026-12-11):_ superseded, not yanked. On PyPI 0.1.2 superseded 0.1.1, and 1.2.0
   is the latest; on Bioconda 1.1.0 superseded 0.1.1 (2026-12-10, #72939), and #73075 brings 1.2.0.
 
-- [ ] **L14** Snakemake skips inputs it does not name in lower case _(lead, found in M6's review, 2026-12-11)_  
+- [x] **L14** Snakemake skips inputs it does not name in lower case _(lead, found in M6's review, 2026-12-11)_  
   `pipelines/snakemake/Snakefile` collects inputs by case-sensitive globs of `INPUT_EXTENSIONS`
   (`.bam`, `.cram`, `.vcf`, `.vcf.gz`, `.fasta`, `.fa`), so `sample.BAM`, `a.fna`, `a.fa.gz`, `.bcf`
   and `.hsd` inputs are never classified, and nothing says so. evehap reads all of them and
   matches names in any case (`evehap/formats.py`). Collect every suffix evehap reads, in any case,
   and report the files in `input_dir` that were left out. Older than 1.2.0; M6 did not change it.
   _Not in the 1.3.0 gate:_ a new task; the owner decides when it ships.
+  _Done (b-snakeinputs, 2026-12-11):_ the Snakefile collects every file in `input_dir` whose
+  name, lower-cased, ends with a suffix of `evehap/formats.py`'s four lists or `.hsd` (literal in
+  the Snakefile, which may run without evehap importable; `test_snakemake_reads_evehap_s_own_suffixes`
+  checks they match). `.txt` and `.csv` are not collected: only content tells them. `sample_id_of`
+  strips the longest suffix in any case; the clash refusal catches `a.fa` beside `a.fasta.gz`. Every
+  other file is named once on stderr in a `WARNING:` and the run goes on; index files (`.bai`,
+  `.crai`, `.csi`, `.tbi`, `.fai`, `.gzi`) and hidden files are not named. `--damage-filter` is
+  withheld from VCF, FASTA and HSD names in any case (M6's rule). CI's mixed batch gains `UPPER.BAM`
+  and a four-sample `.hsd` (8 rows). Real run (Snakemake 9.27.2, damage_filter true): `X.BAM`,
+  `Y.BAM` (`.BAM.BAI` indexes, found because macOS ignores case; on Linux the index must be
+  `X.BAM.bai`, as CI names it) from the fixture BAMs, `Z.FA.GZ` (gzipped rCRS) and
+  `synthetic_samples.hsd` gave 7 rows equal to `evehap classify` run on each file by hand, and named
+  `README.txt`. No call changes: which files are classified changes, not how.
+  _Review round (b-snakeinputs, 2026-12-11):_ hidden files and directories are passed over
+  before the suffix check (`._z.bam` was sample `._z`, and its job failed); `.chrM`, `.chrMT`
+  and `.MT` are stripped in any case (`X.CHRM.BAM` is `X`; lower-case ids pinned by a test);
+  `.md5`, `.sha1`, `.sha256` and `.dict` files, and the rules' own outputs when `outdir` is
+  `input_dir` (names the rules take from `TSV_SUFFIX`, `JSON_SUFFIX`, `MERGED_NAME`,
+  `SUMMARY_NAME`), are not named; a `.sam` is named with evehap's `SAM_REFUSAL`. CHANGELOG
+  says what this does to existing runs.
+
+- [ ] **L15** evehap's sample id strips `.chrM` in lower case only _(lead, found in L14, 2026-12-12)_  
+  Snakemake strips `.chrM`, `.chrMT` and `.MT` in any case since L14, so `X.CHRM.BAM` writes
+  `X.haplogroup.tsv`, but evehap's own `sample_id` column still says `X.CHRM`. Make evehap's
+  file-name sample id strip them in any case too, or say why not. A `sample_id` change, not a call
+  change; list every fixture row whose id moves.
+  _Not in a gate:_ the owner decides when it ships.
 
 ## The 1.1.0 gate
 
