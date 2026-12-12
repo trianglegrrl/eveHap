@@ -521,3 +521,35 @@ def test_no_step_names_a_checkout_path_relative_to_a_directory_it_has_left(
     jobs = _load(workflow)["jobs"].values()
     scripts = [step.get("run", "") for job in jobs for step in job.get("steps", [])]
     assert [line for script in scripts for line in _relative_paths_after_a_cd(script)] == []
+
+
+@pytest.mark.parametrize(
+    "copy",
+    [
+        r'cp "?\S+\.bam"? "\$RUNNER_TEMP/mix/\w+\.BAM"',
+        r'cp "?\S+\.hsd"? "\$RUNNER_TEMP/mix/\w+\.hsd"',
+    ],
+    ids=["upper-case BAM", "HSD"],
+)
+def test_ci_s_nextflow_mixed_batch_holds_an_upper_case_bam_and_an_hsd(copy: str) -> None:
+    """Nextflow stages an upper-case BAM's index and estimates its damage (TASKS.md L15):
+    the copies come before its run, and its glob takes them."""
+    script = _pipelines_script()
+    nextflow_mix = script.index('--input "$RUNNER_TEMP/mix/')
+    assert re.search(copy, script[:nextflow_mix])
+
+
+@pytest.mark.parametrize("suffix", ["BAM", "hsd"])
+def test_ci_s_nextflow_mixed_batch_glob_takes_the_upper_case_bam_and_the_hsd(suffix: str) -> None:
+    match = re.search(r'--input "\$RUNNER_TEMP/mix/\*\.\{([\w,]+)\}"', _pipelines_script())
+    assert match
+    assert suffix in match.group(1).split(",")
+
+
+def test_the_pipelines_job_runs_the_pipeline_tests_with_nextflow_on_the_path() -> None:
+    """tests/test_pipelines.py runs Nextflow and Snakemake for real where they are
+    installed, and skips otherwise: this job installs both (TASKS.md L15)."""
+    assert re.search(
+        r'PATH="\$RUNNER_TEMP:\$PATH" python -m pytest tests/test_pipelines\.py -m ""',
+        _pipelines_script(),
+    )

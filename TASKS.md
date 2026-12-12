@@ -2553,12 +2553,50 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `SUMMARY_NAME`), are not named; a `.sam` is named with evehap's `SAM_REFUSAL`. CHANGELOG
   says what this does to existing runs.
 
-- [ ] **L15** evehap's sample id strips `.chrM` in lower case only _(lead, found in L14, 2026-12-12)_  
+- [x] **L15** evehap's sample id strips `.chrM` in lower case only _(lead, found in L14, 2026-12-12)_  
   Snakemake strips `.chrM`, `.chrMT` and `.MT` in any case since L14, so `X.CHRM.BAM` writes
   `X.haplogroup.tsv`, but evehap's own `sample_id` column still says `X.CHRM`. Make evehap's
   file-name sample id strip them in any case too, or say why not. A `sample_id` change, not a call
   change; list every fixture row whose id moves.
   _Not in a gate:_ the owner decides when it ships.
+  _Done (b-sampleid, 2026-12-12):_ `bam.py`'s `_sample_id` matches `SAMPLE_SUFFIXES` in any case
+  and keeps the stem's own case (`X.CHRM.bam` is `X`); no suffix ends another, so `a.chrMT` is
+  `a` whatever the order (pinned). The file name is only the fallback: a single read-group `SM`
+  wins (B11), and `--sample-id` is refused for BAM and CRAM. Snakemake's `sample_id_of` strips
+  `.mito` too (evehap's direction), and Nextflow's `sampleIdOf` strips the extension and
+  `.chrMT`/`.chrM`/`.MT`/`.mito` in any case (it was case-sensitive, without `.mito`); tests in
+  `tests/test_pipeline_commands.py` check both against `_sample_id` over a shared table. No tracked
+  fixture or validation row moves (none is named with a suffix in another case). Real data:
+  `tests/fixtures/ERR1341839.chrM.bam` copied as `X.CHRM.bam`, `x.chrM.bam` and `Y.MITO.bam`:
+  `evehap classify` gives `X`, `x` and `Y` (base `X.CHRM`, `x`, `Y.MITO`), every other field equal;
+  Snakemake 9.27.2 on `X.CHRM.bam` and `Y.MITO.bam` wrote `X.haplogroup.tsv` and
+  `Y.haplogroup.tsv` with rows `X` and `Y`. Nextflow not run (not installed here).
+  _Round 2 (b-sampleid, 2026-12-12):_ Nextflow's `sampleIdOf` strips the longest suffix of
+  its own `readsSuffixes()` and `noReadsSuffixes()` (formats.py's lists, checked) in any case,
+  then the contig suffix, as Snakemake's `sample_id_of` does: `a.fa.gz`, `A.FNA`, `x.vcf.bgz`
+  and `s.hsd` are `a`, `A`, `x` and `s` (each was the whole name).
+  `tests/test_pipelines.py` runs main.nf's own function in Nextflow over the shared table
+  (skipped without `nextflow`; CI's `pipelines` job runs it since L15's review round, below;
+  `tests/test_pipeline_commands.py` also checks it by reading, in the fast tier). Real run:
+  Nextflow 25.04.6 (Java 21) on `X.CHRM.bam`, `Y.MITO.bam` (copies of `ERR1341839.chrM.bam`)
+  and `Z.FA.GZ` (gzipped
+  `rCRS.fasta`) wrote `X`, `Y` and `Z.haplogroup.tsv` (base main.nf: `X.CHRM`, `Y.MITO` and
+  `Z.FA.GZ.haplogroup.tsv`); rows `X`, `Y` and `rCRS` (a FASTA's id is its record's name).
+  _Review round (b-sampleid, 2026-12-12):_ a name that is the suffix alone keeps it in all
+  three (`.chrM.bam` is `.chrM`; evehap gave the empty id; Nextflow's pattern takes a
+  lookbehind); the read-only stand-in for Java's `(?i)` folds ASCII only (`re.ASCII`); CHANGELOG
+  lists what the entry does to an existing run.
+  Nextflow's `indexFiles`, the damage filter and EVEHAP_DAMAGE's `when:` match `.bam`, `.cram`
+  and `.vcf.gz` in any case (`namedWith`); the `when:` was found by running CI's mixed batch,
+  after the filter was fixed. `tests/test_pipelines.py` runs `indexFiles` in Nextflow. CI's
+  pipelines job installs `.[dev]` and runs `tests/test_pipelines.py -m ""` with Nextflow and
+  Snakemake on PATH (replayed: 66 passed, 0 skipped, Python 3.15, Nextflow 25.04.6, Snakemake
+  9.27.2 with the SLURM plugin); Nextflow's mixed batch now takes `UPPER.BAM` and `four.hsd`
+  (8 rows, `damage/UPPER.damage.txt`). Real run: Nextflow on `X.CHRM.bam` and `UPPER.BAM` with
+  `--damage_filter true` wrote `X` and `UPPER` result and damage files, `UPPER.BAM.bai` staged.
+  _Re-review (b-sampleid, 2026-12-12):_ a name that is an input suffix alone (`.bam`, `.BAM`)
+  keeps it in both pipelines, as evehap's `Path(".bam").stem` does (each gave the empty id);
+  CHANGELOG states the clash rule generally.
 
 ## The 1.1.0 gate
 

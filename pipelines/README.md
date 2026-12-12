@@ -83,8 +83,9 @@ Snakemake classifies every file in `input_dir` whose name, in any case, ends wit
 evehap reads by name: `.bam`, `.cram`, `.vcf`, `.bcf`, `.vcf.gz`, `.vcf.bgz`, `.fasta`, `.fa`,
 `.fna`, `.fas`, `.fsa`, those five gzipped (`.fa.gz`), and `.hsd`. Hidden files (a macOS
 `._x.bam`) and directories are passed over. The sample id is the name without that suffix and
-without a trailing `.chrM`, `.chrMT` or `.MT`, each in any case; two inputs with one sample id
-stop the run. A `.txt` or `.csv` microarray export is not collected, as only its content tells
+without a trailing `.chrM`, `.chrMT`, `.MT` or `.mito`, each in any case, as evehap names a BAM
+whose read groups name no sample (Nextflow names its outputs the same way); two inputs with one
+sample id stop the run. A `.txt` or `.csv` microarray export is not collected, as only its content tells
 its format and an input directory often holds READMEs and sample sheets: classify it with
 `evehap classify`.
 

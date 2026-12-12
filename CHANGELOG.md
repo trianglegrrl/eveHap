@@ -27,7 +27,44 @@ All notable changes to eveHap are written here. The format follows
     `x.hsd`) stop a run that used to complete.
   - `.chrM`, `.chrMT` and `.MT` are stripped from the sample id in any case, so `X.CHRM.BAM`
     is sample `X` (was `X.CHRM`): that input's output files are renamed. Lower-case names keep
-    their ids.
+    their ids, but for a trailing `.mito`, which L15 strips too (below).
+- A BAM or CRAM whose read groups name no sample took its `sample_id` from its file name less
+  `.chrM`, `.chrMT`, `.MT` or `.mito` only as spelt so: `X.CHRM.bam` was `X.CHRM`, while the
+  Snakemake pipeline wrote it to `X.haplogroup.tsv` (TASKS.md L15). evehap now strips them in
+  any case, keeping the rest of the name as written: `X.CHRM.bam`, `x.chrm.bam`, `a.Mt.cram`
+  and `a.MITO.bam` are `X`, `x`, `a` and `a`. Names spelt as before (`ERR1341839.chrM.bam`,
+  `a.MT.bam`, `a.chrMT.cram`, `a.mito.bam`) keep their ids, and a read-group sample name
+  still wins over the file name (`--sample-id` is refused for BAM and CRAM, as before). A name
+  that is the suffix alone keeps it: `.chrM.bam` is `.chrM` (was the empty id). The Snakemake
+  pipeline now strips `.mito` too. The Nextflow pipeline named its output files after the
+  input's name less `.bam`, `.cram`, `.vcf.gz`, `.vcf`, `.fasta` or `.fa` in lower case, then
+  less `.chrM`, `.chrMT` or `.MT` as spelt so; it now strips the longest suffix evehap reads by
+  name (every BAM, VCF, FASTA and gzipped-FASTA suffix, and `.hsd`), then `.chrM`, `.chrMT`,
+  `.MT` or `.mito`, each in any case, as the Snakemake pipeline does. So each pipeline's output
+  file names the row's `sample_id`. No call changes; no tracked fixture or validation row
+  moves. What this does to an existing run:
+  - evehap's `sample_id` column: a lower-case `.mt` is stripped now, so `sample.mt.bam` is
+    `sample` (was `sample.mt`), as are the other-case names above.
+  - Renamed Snakemake outputs: `a.mito.bam` writes `a.haplogroup.tsv` (was
+    `a.mito.haplogroup.tsv`).
+  - Renamed Nextflow outputs: `a.mt.bam` and `a.mito.bam` write `a.haplogroup.tsv` (were
+    `a.mt` and `a.mito`), `X.BAM` writes `X.haplogroup.tsv` (was `X.BAM.haplogroup.tsv`),
+    `X.CHRM.bam` writes `X`, and `a.fa.gz`, `A.FNA`, `x.vcf.bgz` and `s.hsd` write `a`, `A`, `x`
+    and `s` files (each was the whole name).
+  - A name that is a contig suffix alone (`.chrM.bam`, reached only as a path given by hand,
+    as both pipelines pass over hidden files) writes `.chrM.haplogroup.tsv` in either
+    pipeline, where it wrote `.haplogroup.tsv`.
+  - Runs that now stop on a sample-id clash: in Nextflow, any two inputs whose names differ
+    only in an input suffix, or in a contig suffix, in any case: `a.fa` beside `a.fa.gz`,
+    `a.vcf` beside `a.bcf`, `a.bam` beside `a.CHRM.bam`, `a.mt.bam` or `a.mito.bam`, and
+    `A.bam` beside `A.BAM`. Snakemake has clashed on input suffixes and on `.chrM`, `.chrMT`
+    and `.MT` in any case since L14 (above); it now clashes on `.mito` too, in any case
+    (`a.bam` beside `a.mito.bam` or `a.MITO.bam`).
+- The Nextflow pipeline staged an input's index, and ran the damage step, only for a name in
+  lower case: `X.BAM` got no `X.BAM.bai` beside it (on a file system that tells case, evehap
+  then reads it without an index) and no `damage/X.damage.txt`, without a word (TASKS.md L15).
+  `.bam`, `.cram` and `.vcf.gz` are now matched in any case, in the index staging, the damage
+  step's filter and its `when:`.
 
 ## [1.3.0] - 2026-12-11
 

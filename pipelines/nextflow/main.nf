@@ -32,11 +32,17 @@ def shellQuote(value) {
     "'" + value.toString().replace("'", "'\"'\"'") + "'"
 }
 
-// The sample id: the file name without its extension and without a trailing .chrM/.chrMT/.MT
+// The sample id: the file name without the longest suffix evehap reads by name and without a
+// trailing .chrM, .chrMT, .MT or .mito, each in any case: evehap's own file-name sample id
+// (SAMPLE_SUFFIXES), and the Snakefile's sample_id_of. A name that is the suffix alone
+// (.chrM.bam) keeps it: the lookbehind needs a character before the dot
 def sampleIdOf(file) {
-    file.name
-        .replaceAll(/\.(bam|cram|vcf\.gz|vcf|fasta|fa)$/, '')
-        .replaceAll(/\.(chrM|chrMT|MT)$/, '')
+    def name = file.name
+    def suffix = (readsSuffixes() + noReadsSuffixes())
+        .sort(false) { -it.size() }
+        .find { name.toLowerCase().endsWith(it) }
+    def stem = suffix && name.size() > suffix.size() ? name.substring(0, name.size() - suffix.size()) : name
+    stem.replaceAll(/(?i)(?<=.)\.(chrMT|chrM|MT|mito)$/, '')
 }
 
 // The suffixes evehap reads as BAM or CRAM, and those it reads as VCF, FASTA (gzipped too) or HSD:
@@ -60,14 +66,15 @@ def namedWith(file, suffixes) {
     suffixes.any { name.endsWith(it) }
 }
 
-// The index beside an input, if any: staged next to the input so evehap finds it
+// The index beside an input, if any: staged next to the input so evehap finds it. The input's
+// suffix is matched in any case (X.BAM's index is X.BAM.bai)
 def indexFiles(file) {
     def names = []
-    if (file.name.endsWith('.bam')) {
+    if (namedWith(file, ['.bam'])) {
         names = ["${file.name}.bai", "${file.name}.csi", "${file.baseName}.bai"]
-    } else if (file.name.endsWith('.cram')) {
+    } else if (namedWith(file, ['.cram'])) {
         names = ["${file.name}.crai", "${file.baseName}.crai"]
-    } else if (file.name.endsWith('.vcf.gz')) {
+    } else if (namedWith(file, ['.vcf.gz'])) {
         names = ["${file.name}.tbi", "${file.name}.csi"]
     }
     names.collect { file.resolveSibling(it) }.findAll { it.exists() }
@@ -203,7 +210,7 @@ process EVEHAP_DAMAGE {
     tuple val(sample_id), path("${sample_id}.damage.txt"), emit: damage
 
     when:
-    bam_file.extension == 'bam' || bam_file.extension == 'cram'
+    namedWith(bam_file, readsSuffixes())
 
     script:
     """
@@ -251,10 +258,10 @@ workflow {
     // Run classification
     EVEHAP_CLASSIFY(input_ch)
 
-    // Estimate damage for BAM and CRAM inputs
+    // Estimate damage for BAM and CRAM inputs, named in any case
     input_ch
         .filter { sample_id, file, index_files ->
-            file.extension == 'bam' || file.extension == 'cram'
+            namedWith(file, readsSuffixes())
         }
         .set { bam_ch }
     EVEHAP_DAMAGE(bam_ch)

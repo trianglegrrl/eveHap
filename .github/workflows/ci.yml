@@ -121,10 +121,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install evehap and Snakemake
+      - name: Install evehap, its test dependencies and Snakemake
         run: |
           python -m pip install --upgrade pip
-          pip install -c .github/tool-versions.txt . snakemake snakemake-executor-plugin-slurm
+          pip install -c .github/tool-versions.txt ".[dev]" snakemake snakemake-executor-plugin-slurm
 
       - name: Snakemake runs, and its SLURM profile parses
         working-directory: pipelines/snakemake
@@ -167,23 +167,32 @@ jobs:
           mkdir "$RUNNER_TEMP/mix"
           cp tests/fixtures/*.bam tests/fixtures/*.bai "$RUNNER_TEMP/mix/"
           cp evehap/data/reference/rCRS.fasta "$RUNNER_TEMP/mix/sample.fasta"
+          # Both pipelines take every suffix evehap reads, in any case: an upper-case BAM
+          # and an HSD were skipped without a word before (TASKS.md L14, L15)
+          cp tests/fixtures/ERR1341839.chrM.bam "$RUNNER_TEMP/mix/UPPER.BAM"
+          cp tests/fixtures/ERR1341839.chrM.bam.bai "$RUNNER_TEMP/mix/UPPER.BAM.bai"
+          cp tests/fixtures/synthetic_samples.hsd "$RUNNER_TEMP/mix/four.hsd"
           mkdir "$RUNNER_TEMP/nf-mix"
           cd "$RUNNER_TEMP/nf-mix"
           "$RUNNER_TEMP/nextflow" run "$GITHUB_WORKSPACE/pipelines/nextflow/main.nf" \
-            --input "$RUNNER_TEMP/mix/*.{bam,fasta}" --damage_filter true \
+            --input "$RUNNER_TEMP/mix/*.{bam,BAM,fasta,hsd}" --damage_filter true \
             --outdir "$RUNNER_TEMP/nf-mix-out"
-          # Two BAMs and the FASTA each have a row
-          test "$(tail -n +2 "$RUNNER_TEMP/nf-mix-out/all_haplogroups.tsv" | wc -l)" -eq 3
-          # Snakemake collects every suffix evehap reads, in any case: an upper-case BAM
-          # and an HSD were skipped without a word before (TASKS.md L14)
-          cp "$GITHUB_WORKSPACE/tests/fixtures/ERR1341839.chrM.bam" "$RUNNER_TEMP/mix/UPPER.BAM"
-          cp "$GITHUB_WORKSPACE/tests/fixtures/ERR1341839.chrM.bam.bai" "$RUNNER_TEMP/mix/UPPER.BAM.bai"
-          cp "$GITHUB_WORKSPACE/tests/fixtures/synthetic_samples.hsd" "$RUNNER_TEMP/mix/four.hsd"
+          # Three BAMs and the FASTA have a row each, and the HSD's four samples one each
+          test "$(tail -n +2 "$RUNNER_TEMP/nf-mix-out/all_haplogroups.tsv" | wc -l)" -eq 8
+          # The upper-case BAM's index is staged and its damage estimated (TASKS.md L15)
+          test -s "$RUNNER_TEMP/nf-mix-out/damage/UPPER.damage.txt"
           cd "$GITHUB_WORKSPACE/pipelines/snakemake"
           snakemake --cores 2 --config input_dir="$RUNNER_TEMP/mix" damage_filter=true \
             outdir="$RUNNER_TEMP/smk-mix"
           # Three BAMs and the FASTA have a row each, and the HSD's four samples one each
           test "$(tail -n +2 "$RUNNER_TEMP/smk-mix/all_haplogroups.tsv" | wc -l)" -eq 8
+
+      # The pipeline tests that run Nextflow or Snakemake for real skip without them; here
+      # both are installed, so none skips but for want of a plugin (TASKS.md L15)
+      - name: The pipeline tests run with Nextflow and Snakemake
+        run: |
+          PATH="$RUNNER_TEMP:$PATH" python -m pytest tests/test_pipelines.py -m "" -q \
+            -p no:cacheprovider
 
   # The built wheel, installed in a new venv with its package read-only, tested
   # from outside the checkout (TASKS.md K3). Every other job imports the checkout,
