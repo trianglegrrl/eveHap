@@ -210,18 +210,20 @@ def test_every_python_version_runs_the_tests_that_are_not_slow() -> None:
         assert re.search(r'-m "[^"]*not slow"', _script(_load(name)["jobs"]["test"])), name
 
 
+#: CI's suite shards (TASKS.md L16): with the 5 test jobs and lint, pipelines and
+#: installed, 18 jobs, within the 20 a free account runs at once
+SHARDS = 10
+
+
 def test_the_whole_suite_runs_in_shards_one_job_each() -> None:
-    """Every shard of --splits N runs, each as its own job (pytest-split)."""
+    """Every shard of --shards N runs, each as its own job (tests/shards.py)."""
     for name in ("ci.yml", "release.yml"):
         workflow = _load(name)
         suite = workflow["jobs"]["suite"]
         script = _script(suite)
-        found = re.search(r"--splits (\d+)", script)
-        assert found is not None, name
-        splits = int(found.group(1))
-        assert "--group ${{ matrix.group }}" in script, name
-        assert suite["strategy"]["matrix"]["group"] == list(range(1, splits + 1)), name
-        assert "--durations-path tests/durations.json" in script, name
+        assert f"--shards {SHARDS} --shard ${{{{ matrix.shard }}}}" in script, name
+        assert suite["strategy"]["matrix"]["shard"] == list(range(1, SHARDS + 1)), name
+        assert "--splits" not in script, name
         assert '-m "' not in script.replace('-m "not integration and not simulation"', ""), name
         needs = workflow["jobs"]["build"]["needs"]
         assert "suite" in needs, name

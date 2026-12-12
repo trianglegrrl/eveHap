@@ -2560,6 +2560,39 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   change; list every fixture row whose id moves.
   _Not in a gate:_ the owner decides when it ships.
 
+- [x] **L16** CI time _(lead, 2026-12-12)_  
+  CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
+  221-458 s, the rest about a minute. Make it faster without testing less.
+  _Done (b-ci, 2026-12-12):_ measured from the job logs, each test's time taken from the
+  timestamps of its `[gwN] PASSED` line. Install is 8-18 s a job with pip-cache hits, so uv
+  or a cached venv would save seconds; not done. pytest-split did balance the shards on
+  recorded time (686-705 s each), but (1) the runners differ: the same tests took 1.3x their
+  recorded time in shards 2 and 7 and 2.5x in 1, 4, 6 and 8 (the same image), and the shard
+  times follow that order; no split fixes it. (2) It dealt the suite out test by test, so all
+  8 shards built `test_equivalence_samples.py`'s and `test_simulation_fast.py`'s module
+  fixtures and ran the truth-regression batches (`regression_calls`, a session fixture), work
+  pytest-split never counted: modelled, 8,175 recorded seconds against 5,644 (within 11% of
+  each shard's measured work, over its runner's speed). The K8 plan chose per-test
+  distribution; this keeps it except where tests share a fixture. (3) `tests/durations.json`
+  lacks 319 of the 6,056 tests (236 in `test_pipeline_commands.py`) and holds 91 that are gone;
+  pytest-split counts a missing test at the mean, 0.98 s. Workers within a shard finish within
+  10% of each other, so `--dist loadfile` pins none, except the shard with
+  `test_fasta_alignment_cost.py`'s one 258 s test (397 s on CI), which bounds any split.
+  Changed: `tests/shards.py` replaces pytest-split's split (`--shards N --shard I`): a test
+  that uses a fixture wider than a function, defined under `tests/`, goes in one unit with its
+  file; other tests are units alone; units go longest first to the shard with the least
+  recorded time; a missing test counts as the median. ci.yml and release.yml run 10 shards (18
+  jobs at once, within the free 20). pytest-split stays, to write durations.json. Predicted
+  with the same model on the shards pytest now selects: 6,352 recorded seconds of work, the
+  worst shard but the pinned one 222 (from 312), so about 550 s on the slowest runner seen,
+  from 760; CI about 10 minutes, from 13, with the 3.13 and 3.11 fast-tier jobs (430-460 s)
+  next. Tests collected: suite 6,056 before, the 10 shards together 6,065 after, each test once
+  (9 new, in `tests/test_shards.py`); fast tier 5,031 and 5,040; no test changed tier. Not
+  done: the fast tier also pays the truth-regression batches (163-257 s of a job's work), as
+  the test each batch is recorded under is `slow` and the next one in the batch pays it; and
+  on macOS five download tests take 35 s each. Neither is on the critical path. To do on a
+  4-core VM: refresh durations.json with `--clean-durations`.
+
 ## The 1.1.0 gate
 
 _Decided by the owner, 2026-12-09:_ 1.1.0 fixes the bugs. Its gate is M1 and M2 (this round), every open

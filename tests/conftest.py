@@ -8,6 +8,9 @@ import pytest
 from tests.external_data import EVEHAP_ROOT, EXTERNAL_DATA_DIR, readable
 from tests.slow_tests import is_slow, recorded_durations
 
+#: --shards and --shard, CI's suite shards (TASKS.md L16)
+pytest_plugins = ["tests.shards"]
+
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Mark ``slow`` the tests recorded at a second or more (tests/slow_tests.py)."""
