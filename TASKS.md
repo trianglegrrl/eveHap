@@ -2581,6 +2581,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `X.CHRM.bam`, `Y.MITO.bam` (copies of `ERR1341839.chrM.bam`) and `Z.FA.GZ` (gzipped
   `rCRS.fasta`) wrote `X`, `Y` and `Z.haplogroup.tsv` (base main.nf: `X.CHRM`, `Y.MITO` and
   `Z.FA.GZ.haplogroup.tsv`); rows `X`, `Y` and `rCRS` (a FASTA's id is its record's name).
+  _Review round (b-sampleid, 2026-12-12):_ a name that is the suffix alone keeps it in all
+  three (`.chrM.bam` is `.chrM`; evehap gave the empty id; Nextflow's pattern takes a
+  lookbehind); the read-only stand-in for Java's `(?i)` folds ASCII only (`re.ASCII`); CHANGELOG
+  lists what the entry does to an existing run.
 
 ## The 1.1.0 gate
 

@@ -29,7 +29,7 @@ from evehap.formats import (
     detect_format,
 )
 from evehap.inputs import SAM_REFUSAL
-from tests.test_adapters.test_bam_sample_id import CASE_IDS, UNCHANGED_IDS
+from tests.test_adapters.test_bam_sample_id import CASE_IDS, SUFFIX_ONLY_IDS, UNCHANGED_IDS
 
 ROOT = Path(__file__).parent.parent
 NEXTFLOW = ROOT / "pipelines" / "nextflow" / "main.nf"
@@ -530,7 +530,7 @@ def test_snakemake_says_how_to_convert_a_sam_file(tmp_path: Path) -> None:
 
 #: A BAM or CRAM named with a contig suffix, in the case evehap spells it and in others
 #: (tests/test_adapters/test_bam_sample_id.py works out each id by hand)
-SHARED_ID_NAMES = [name for name, _ in [*UNCHANGED_IDS, *CASE_IDS]]
+SHARED_ID_NAMES = [name for name, _ in [*UNCHANGED_IDS, *CASE_IDS, *SUFFIX_ONLY_IDS]]
 
 #: Inputs whose sample id evehap takes from their content, not their name: each pipeline still
 #: names its output files after the name less its longest input suffix and a contig suffix, in
@@ -570,7 +570,8 @@ def _nextflow_sample_id(name: str) -> str:
     suffix = next((s for s in suffixes if name.lower().endswith(s)), "")
     name = name[: len(name) - len(suffix)]
     (pattern,) = re.findall(r"\.replaceAll\(/(.*?)/, ''\)", body.group(1))
-    return re.sub(pattern, "", name)
+    # Java's (?i) folds ASCII letters only, unless UNICODE_CASE is set; re's folds Unicode
+    return re.sub(pattern, "", name, flags=re.ASCII)
 
 
 def _snakemake_sample_id(name: str) -> str:
@@ -602,4 +603,14 @@ def test_snakemake_strips_every_input_suffix_from_the_id(name: str, sample_id: s
 def test_nextflow_strips_every_input_suffix_from_the_id(name: str, sample_id: str) -> None:
     """Nextflow stripped only .bam, .cram, .vcf.gz, .vcf, .fasta and .fa, in lower case, so
     a.fa.gz wrote a.fa.gz.haplogroup.tsv (TASKS.md L15)."""
+    assert _nextflow_sample_id(name) == sample_id
+
+
+@pytest.mark.parametrize(("name", "sample_id"), SUFFIX_ONLY_IDS)
+def test_snakemake_keeps_a_name_that_is_only_a_contig_suffix(name: str, sample_id: str) -> None:
+    assert _snakemake_sample_id(name) == sample_id
+
+
+@pytest.mark.parametrize(("name", "sample_id"), SUFFIX_ONLY_IDS)
+def test_nextflow_keeps_a_name_that_is_only_a_contig_suffix(name: str, sample_id: str) -> None:
     assert _nextflow_sample_id(name) == sample_id

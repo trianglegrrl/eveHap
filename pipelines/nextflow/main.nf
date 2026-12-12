@@ -34,14 +34,15 @@ def shellQuote(value) {
 
 // The sample id: the file name without the longest suffix evehap reads by name and without a
 // trailing .chrM, .chrMT, .MT or .mito, each in any case: evehap's own file-name sample id
-// (SAMPLE_SUFFIXES), and the Snakefile's sample_id_of
+// (SAMPLE_SUFFIXES), and the Snakefile's sample_id_of. A name that is the suffix alone
+// (.chrM.bam) keeps it: the lookbehind needs a character before the dot
 def sampleIdOf(file) {
     def name = file.name
     def suffix = (readsSuffixes() + noReadsSuffixes())
         .sort(false) { -it.size() }
         .find { name.toLowerCase().endsWith(it) }
     def stem = suffix ? name.substring(0, name.size() - suffix.size()) : name
-    stem.replaceAll(/(?i)\.(chrMT|chrM|MT|mito)$/, '')
+    stem.replaceAll(/(?i)(?<=.)\.(chrMT|chrM|MT|mito)$/, '')
 }
 
 // The suffixes evehap reads as BAM or CRAM, and those it reads as VCF, FASTA (gzipped too) or HSD:

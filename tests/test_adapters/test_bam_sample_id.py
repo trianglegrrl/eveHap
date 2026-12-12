@@ -166,6 +166,7 @@ UNCHANGED_IDS = [
     ("achrM.bam", "achrM"),
     ("a.chrM.x.bam", "a.chrM.x"),
     ("a.MT.chrM.bam", "a.MT"),
+    ("chrM.bam", "chrM"),
 ]
 
 #: Names whose suffix is spelt in another case: stripped since L15, the rest kept as written
@@ -179,6 +180,15 @@ CASE_IDS = [
     ("a.ChrMt.bam", "a"),
     ("a.MITO.bam", "a"),
     ("AbC.Mito.cram", "AbC"),
+]
+
+
+#: Names that are a contig suffix alone: stripping it would leave no id, so the stem is kept
+#: (``.chrM.bam`` was the empty id before L15's review)
+SUFFIX_ONLY_IDS = [
+    (".chrM.bam", ".chrM"),
+    (".CHRM.bam", ".CHRM"),
+    (".mito.bam", ".mito"),
 ]
 
 
@@ -200,3 +210,8 @@ def test_an_upper_case_suffix_is_stripped_from_the_profile_s_sample_id(tmp_path:
 def test_the_read_group_sample_wins_over_an_upper_case_file_name(tmp_path: Path) -> None:
     bam = _bam(tmp_path / "X.CHRM.bam", [{"ID": "a", "SM": "NA12878.CHRM"}])
     assert BAMAdapter().extract_profile(bam).sample_id == "NA12878.CHRM"
+
+
+@pytest.mark.parametrize(("name", "sample_id"), SUFFIX_ONLY_IDS)
+def test_a_name_that_is_only_a_contig_suffix_keeps_it(name: str, sample_id: str) -> None:
+    assert _sample_id(Path(name)) == sample_id

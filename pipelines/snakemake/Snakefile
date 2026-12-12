@@ -108,8 +108,8 @@ def sample_id_of(path):
         name = name[: -len(suffix)]
     for chrom in (".chrmt", ".chrm", ".mt", ".mito"):
         if name.lower().endswith(chrom):
-            name = name[: -len(chrom)]
-            break
+            # A name that is the suffix alone (.chrM.bam) keeps it, as evehap does
+            return name[: -len(chrom)] or name
     return name
 
 

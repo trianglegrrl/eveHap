@@ -219,14 +219,15 @@ def _sample_id(path: Path, header: dict[str, Any] | None = None) -> str:
     """The sample ID: the ``SM`` of the header's read groups when they name exactly one
     sample (TASKS.md B11), a placeholder (PLACEHOLDER_SAMPLE_NAMES) not counted;
     otherwise (none, or several pooled in one file: POOLED_SAMPLES) the file name
-    without its extension or a contig suffix (SAMPLE_SUFFIXES, in any case)."""
+    without its extension or a contig suffix (SAMPLE_SUFFIXES, in any case); a stem that is
+    the suffix alone (.chrM.bam) is kept, as stripping it would leave no id."""
     samples = _read_group_samples(header or {})
     if len(samples) == 1:
         return samples.pop()
     stem = path.stem
     for suffix in SAMPLE_SUFFIXES:
         if stem.lower().endswith(suffix.lower()):
-            return stem[: -len(suffix)]
+            return stem[: -len(suffix)] or stem
     return stem
 
 
