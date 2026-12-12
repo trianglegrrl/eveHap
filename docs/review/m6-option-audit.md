@@ -158,7 +158,9 @@ and FASTA sample with exit 2. Nextflow now withholds an option only from an inpu
 any case, says it cannot use it, with the suffixes of `evehap/formats.py`: `--damage-filter` from
 VCF, FASTA (gzipped too) and HSD names, `--sample-id` from BAM and CRAM names. Any other name
 (`.txt`, `.csv`) gets the option, and `classify` refuses it loudly if the content shows it does
-not apply: an option is never dropped silently. Snakemake collects only lower-case `.bam`,
-`.cram`, `.vcf`, `.vcf.gz`, `.fasta` and `.fa` files (a `.BAM` is not collected: a gap before this
-task, left as it is) and passes `--damage-filter` to the `.bam` and `.cram` ones. Neither passes
+not apply: an option is never dropped silently. Snakemake collected only lower-case `.bam`,
+`.cram`, `.vcf`, `.vcf.gz`, `.fasta` and `.fa` files (a `.BAM` was not collected: a gap before this
+task, left as it was) and passed `--damage-filter` to the `.bam` and `.cram` ones. L14 then made
+it collect every suffix evehap reads, in any case, and withhold `--damage-filter` by the same rule
+as Nextflow. Neither passes
 `--include-filtered`.
