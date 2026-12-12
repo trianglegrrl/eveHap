@@ -81,12 +81,18 @@ snakemake --profile profiles/slurm --config \
 
 Snakemake classifies every file in `input_dir` whose name, in any case, ends with a suffix
 evehap reads by name: `.bam`, `.cram`, `.vcf`, `.bcf`, `.vcf.gz`, `.vcf.bgz`, `.fasta`, `.fa`,
-`.fna`, `.fas`, `.fsa`, those five gzipped (`.fa.gz`), and `.hsd`. The sample id is the name
-without that suffix and without a trailing `.chrM`, `.chrMT` or `.MT`; two inputs with one
-sample id stop the run. It prints a warning naming every other file it left out, and goes on;
-index files (`.bai`, `.crai`, `.csi`, `.tbi`, `.fai`, `.gzi`) and hidden files are not named. A
-`.txt` or `.csv` microarray export is not collected, as only its content tells its format and
-an input directory often holds READMEs and sample sheets: classify it with `evehap classify`.
+`.fna`, `.fas`, `.fsa`, those five gzipped (`.fa.gz`), and `.hsd`. Hidden files (a macOS
+`._x.bam`) and directories are passed over. The sample id is the name without that suffix and
+without a trailing `.chrM`, `.chrMT` or `.MT`, each in any case; two inputs with one sample id
+stop the run. A `.txt` or `.csv` microarray export is not collected, as only its content tells
+its format and an input directory often holds READMEs and sample sheets: classify it with
+`evehap classify`.
+
+The run prints a warning naming every other file it left out, and goes on; a `.sam` is named
+with how to convert it to BAM. Index, checksum and dictionary files (`.bai`, `.crai`, `.csi`,
+`.tbi`, `.fai`, `.gzi`, `.md5`, `.sha1`, `.sha256`, `.dict`) are not named, nor, when `outdir`
+is `input_dir`, the pipeline's own outputs. On Linux a BAM's index must end in lower-case
+`.bai`: `X.BAM` needs `X.BAM.bai`, as htslib does not find `X.BAM.BAI`.
 
 ## Downloading files for offline use
 

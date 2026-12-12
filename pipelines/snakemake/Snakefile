@@ -74,8 +74,22 @@ GZIPPED_FASTA_SUFFIXES = (".fasta.gz", ".fa.gz", ".fna.gz", ".fas.gz", ".fsa.gz"
 #: Inputs without reads, which classify refuses --damage-filter for (TASKS.md M6)
 NO_READS_SUFFIXES = VCF_SUFFIXES + FASTA_SUFFIXES + GZIPPED_FASTA_SUFFIXES + (".hsd",)
 INPUT_SUFFIXES = BAM_SUFFIXES + NO_READS_SUFFIXES
-#: Indexes and companions of inputs, not reported as left out (x.bam.bai ends with .bai)
-COMPANION_SUFFIXES = (".bai", ".crai", ".csi", ".tbi", ".fai", ".gzi")
+#: Indexes, checksums and sequence dictionaries of inputs, not reported as left out (a
+#: double suffix such as x.bam.bai ends with one of these)
+COMPANION_SUFFIXES = (
+    ".bai", ".crai", ".csi", ".tbi", ".fai", ".gzi", ".md5", ".sha1", ".sha256", ".dict"
+)
+#: What the rules write in outdir: each sample's TSV and JSON, the merged table, the summary.
+#: When outdir is input_dir these are not reported as left out
+TSV_SUFFIX = ".haplogroup.tsv"
+JSON_SUFFIX = ".haplogroup.json"
+MERGED_NAME = "all_haplogroups.tsv"
+SUMMARY_NAME = "summary.txt"
+#: evehap's own words for a SAM file (evehap/inputs.py SAM_REFUSAL)
+SAM_REFUSAL = (
+    "a SAM file cannot be indexed, so its reads cannot be fetched; convert it to an "
+    "indexed BAM: samtools sort -o reads.bam reads.sam && samtools index reads.bam"
+)
 
 
 def input_suffix_of(name):
@@ -86,13 +100,14 @@ def input_suffix_of(name):
 
 
 def sample_id_of(path):
-    """The file name without its input suffix and without a trailing .chrM, .chrMT or .MT."""
+    """The file name without its input suffix and without a trailing .chrM, .chrMT or .MT,
+    each in any case."""
     name = path.name
     suffix = input_suffix_of(name)
     if suffix:
         name = name[: -len(suffix)]
-    for chrom in (".chrMT", ".chrM", ".MT"):
-        if name.endswith(chrom):
+    for chrom in (".chrmt", ".chrm", ".mt"):
+        if name.lower().endswith(chrom):
             name = name[: -len(chrom)]
             break
     return name
@@ -101,12 +116,22 @@ def sample_id_of(path):
 FILES_BY_ID = {}
 LEFT_OUT = []
 INPUT_PATH = Path(INPUT_DIR)
+OUTPUTS_HERE = INPUT_PATH.resolve() == Path(OUTDIR).resolve()
+
+
+def is_own_output(name):
+    """Whether the name is one the rules write, when outdir is input_dir."""
+    named = name.endswith((TSV_SUFFIX, JSON_SUFFIX)) or name in (MERGED_NAME, SUMMARY_NAME)
+    return OUTPUTS_HERE and named
+
+
+# Directories and hidden files (a macOS ._x.bam is not a BAM) are passed over first
 for f in sorted(INPUT_PATH.iterdir()) if INPUT_PATH.is_dir() else []:
-    if f.is_dir():
+    if f.is_dir() or f.name.startswith("."):
         continue
     if input_suffix_of(f.name):
         FILES_BY_ID.setdefault(sample_id_of(f), set()).add(str(f))
-    elif not f.name.startswith(".") and not f.name.lower().endswith(COMPANION_SUFFIXES):
+    elif not f.name.lower().endswith(COMPANION_SUFFIXES) and not is_own_output(f.name):
         LEFT_OUT.append(f.name)
 
 # A file not collected is named, so that none is skipped without a word; the run goes on
@@ -114,7 +139,10 @@ if LEFT_OUT:
     print(
         f"WARNING: {len(LEFT_OUT)} file(s) in {INPUT_DIR} not classified, as their names do"
         " not end with an input suffix:\n"
-        + "".join(f"  {name}\n" for name in LEFT_OUT)
+        + "".join(
+            f"  {name}: {SAM_REFUSAL}\n" if name.lower().endswith(".sam") else f"  {name}\n"
+            for name in LEFT_OUT
+        )
         + f"Input suffixes, in any case: {', '.join(INPUT_SUFFIXES)}\n"
         "A .txt or .csv microarray export is not collected: classify it on its own",
         file=sys.stderr,
@@ -174,10 +202,10 @@ wildcard_constraints:
 # Target rule
 rule all:
     input:
-        expand(f"{OUTDIR}/{{sample}}.haplogroup.tsv", sample=SAMPLES.keys()),
-        expand(f"{OUTDIR}/{{sample}}.haplogroup.json", sample=SAMPLES.keys()) if JSON else [],
-        f"{OUTDIR}/all_haplogroups.tsv",
-        f"{OUTDIR}/summary.txt"
+        expand(f"{OUTDIR}/{{sample}}{TSV_SUFFIX}", sample=SAMPLES.keys()),
+        expand(f"{OUTDIR}/{{sample}}{JSON_SUFFIX}", sample=SAMPLES.keys()) if JSON else [],
+        f"{OUTDIR}/{MERGED_NAME}",
+        f"{OUTDIR}/{SUMMARY_NAME}"
 
 
 # Classify haplogroups; the input comes after "--", so a file named -x.bam is a path.
@@ -186,8 +214,8 @@ rule classify:
     input:
         lambda wildcards: SAMPLES[wildcards.sample]
     output:
-        tsv = f"{OUTDIR}/{{sample}}.haplogroup.tsv",
-        **({"json": f"{OUTDIR}/{{sample}}.haplogroup.json"} if JSON else {})
+        tsv = f"{OUTDIR}/{{sample}}{TSV_SUFFIX}",
+        **({"json": f"{OUTDIR}/{{sample}}{JSON_SUFFIX}"} if JSON else {})
     params:
         opts = lambda wildcards: get_evehap_opts(SAMPLES[wildcards.sample]),
         json_opt = lambda wildcards, output: (
@@ -223,9 +251,9 @@ rule damage:
 # with a newline, whether or not a file ends with one
 rule merge_results:
     input:
-        expand(f"{OUTDIR}/{{sample}}.haplogroup.tsv", sample=SAMPLES.keys())
+        expand(f"{OUTDIR}/{{sample}}{TSV_SUFFIX}", sample=SAMPLES.keys())
     output:
-        f"{OUTDIR}/all_haplogroups.tsv"
+        f"{OUTDIR}/{MERGED_NAME}"
     shell:
         """
         awk 'FNR > 1 || NR == 1' {input:q} > {output:q}
@@ -236,9 +264,9 @@ rule merge_results:
 # the header lacks is an error naming it
 rule summary:
     input:
-        f"{OUTDIR}/all_haplogroups.tsv"
+        f"{OUTDIR}/{MERGED_NAME}"
     output:
-        f"{OUTDIR}/summary.txt"
+        f"{OUTDIR}/{SUMMARY_NAME}"
     shell:
         """
         echo "=== eveHap Classification Summary ===" > {output:q}

@@ -27,6 +27,7 @@ from evehap.formats import (
     VCF_SUFFIXES,
     detect_format,
 )
+from evehap.inputs import SAM_REFUSAL
 
 ROOT = Path(__file__).parent.parent
 NEXTFLOW = ROOT / "pipelines" / "nextflow" / "main.nf"
@@ -172,7 +173,7 @@ def _snakefile_input_definitions() -> str:
     return text[text.index("# Discover input files") : text.index(SNAKEFILE_COLLECTION)]
 
 
-def _snakefile_inputs(input_dir: Path) -> tuple[dict[str, object], str]:
+def _snakefile_inputs(input_dir: Path, outdir: Path | None = None) -> tuple[dict[str, object], str]:
     """The Snakefile's names after it collects ``input_dir`` (its ``SAMPLES`` among them),
     and what it printed to stderr: its own lines from ``configfile`` to the check that
     some input was found."""
@@ -180,6 +181,8 @@ def _snakefile_inputs(input_dir: Path) -> tuple[dict[str, object], str]:
     settings = text[text.index('configfile: "config.yaml"\n') : text.index("# Validate parameters")]
     collection = text[text.index(SNAKEFILE_COLLECTION) : text.index("\nif not SAMPLES:")]
     config = {**_config_defaults(), "input_dir": str(input_dir)}
+    if outdir is not None:
+        config["outdir"] = str(outdir)
     namespace: dict[str, object] = {"config": config, "Path": Path, "sys": sys}
     code = settings.split("\n", 1)[1] + _snakefile_input_definitions() + collection
     stderr = io.StringIO()
@@ -388,7 +391,18 @@ def test_snakemake_s_sample_id_is_the_name_without_its_suffix_in_any_case(name: 
 
 
 @pytest.mark.parametrize(
-    ("name", "sample_id"), [("a.vcf.gz", "a"), ("A.FA.GZ", "A"), ("b.chrMT.Vcf.Bgz", "b")]
+    ("name", "sample_id"),
+    [
+        ("a.vcf.gz", "a"),
+        ("A.FA.GZ", "A"),
+        ("b.chrMT.Vcf.Bgz", "b"),
+        ("X.CHRM.BAM", "X"),
+        ("y.mt.fa", "y"),
+        ("a.chrM.vcf.gz", "a"),
+        ("a.MT.bam", "a"),
+        ("ERR1.chrM.bam", "ERR1"),
+        ("c.chrMT.hsd", "c"),
+    ],
 )
 def test_snakemake_strips_the_longest_suffix(name: str, sample_id: str) -> None:
     namespace: dict[str, object] = {"Path": Path}
@@ -418,6 +432,13 @@ LEFT_OUT_DIR = {
         "e.bcf.csi",
         "f.fa.gz.gzi",
         ".hidden",
+        "._a.bam",
+        ".hidden.vcf",
+        "a.bam.md5",
+        "B.VCF.GZ.sha256",
+        "c.fa.sha1",
+        "c.dict",
+        "c.fa.MD5",
     ),
     "left out": ("README.txt", "unknown.xyz"),
 }
@@ -451,3 +472,55 @@ def test_snakemake_reports_nothing_when_it_leaves_nothing_out(tmp_path: Path) ->
     for name in ("a.bam", "a.bam.bai"):
         (tmp_path / name).touch()
     assert _snakefile_inputs(tmp_path)[1] == ""
+
+
+@pytest.mark.parametrize("name", ["._a.bam", ".hidden.vcf"])
+def test_snakemake_does_not_collect_a_hidden_file_with_an_input_suffix(
+    tmp_path: Path, name: str
+) -> None:
+    """A macOS AppleDouble file (._a.bam) is not a BAM: its job would fail."""
+    (tmp_path / name).touch()
+    assert _snakefile_inputs(tmp_path)[0]["SAMPLES"] == {}
+
+
+def test_snakemake_does_not_collect_a_directory_with_an_input_suffix(tmp_path: Path) -> None:
+    (tmp_path / "x.bam").mkdir()
+    assert _snakefile_inputs(tmp_path)[0]["SAMPLES"] == {}
+
+
+def test_snakemake_does_not_report_a_directory(tmp_path: Path) -> None:
+    (tmp_path / "x.bam").mkdir()
+    assert _snakefile_inputs(tmp_path)[1] == ""
+
+
+def _snakefile_top_level_outputs() -> list[str]:
+    """The names the Snakefile's rules write directly in outdir, for sample ``a``: each
+    ``f"{OUTDIR}/..."`` path of its rules, evaluated with its own names."""
+    literals = re.findall(r'f"\{OUTDIR\}/[^"/]+"', SNAKEFILE.read_text())
+    assert literals, "no outputs in outdir"
+    namespace: dict[str, object] = {"Path": Path, "OUTDIR": "out"}
+    exec(_snakefile_input_definitions(), namespace)  # noqa: S102 - the repository's own file
+    paths = {str(eval(literal, namespace)) for literal in literals}  # noqa: S307 - our file
+    return sorted(path.removeprefix("out/").replace("{sample}", "a") for path in paths)
+
+
+@pytest.mark.parametrize("name", _snakefile_top_level_outputs())
+def test_snakemake_does_not_report_its_own_outputs_when_outdir_is_input_dir(
+    tmp_path: Path, name: str
+) -> None:
+    for each in ("a.bam", name):
+        (tmp_path / each).touch()
+    assert _snakefile_inputs(tmp_path, outdir=tmp_path)[1] == ""
+
+
+def test_snakemake_reports_an_output_name_in_input_dir_that_is_not_outdir(tmp_path: Path) -> None:
+    """Only this run's outdir holds its outputs: elsewhere such a name is any other file."""
+    (tmp_path / "all_haplogroups.tsv").touch()
+    report = _snakefile_inputs(tmp_path, outdir=tmp_path / "results")[1]
+    assert "  all_haplogroups.tsv" in report
+
+
+def test_snakemake_says_how_to_convert_a_sam_file(tmp_path: Path) -> None:
+    """evehap refuses SAM with how to make a BAM of it; the warning says the same."""
+    (tmp_path / "reads.sam").touch()
+    assert SAM_REFUSAL in _snakefile_inputs(tmp_path)[1]

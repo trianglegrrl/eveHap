@@ -2541,9 +2541,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `.crai`, `.csi`, `.tbi`, `.fai`, `.gzi`) and hidden files are not named. `--damage-filter` is
   withheld from VCF, FASTA and HSD names in any case (M6's rule). CI's mixed batch gains `UPPER.BAM`
   and a four-sample `.hsd` (8 rows). Real run (Snakemake 9.27.2, damage_filter true): `X.BAM`,
-  `Y.BAM` (`.BAM.BAI` indexes) from the fixture BAMs, `Z.FA.GZ` (gzipped rCRS) and
+  `Y.BAM` (`.BAM.BAI` indexes, found because macOS ignores case; on Linux the index must be
+  `X.BAM.bai`, as CI names it) from the fixture BAMs, `Z.FA.GZ` (gzipped rCRS) and
   `synthetic_samples.hsd` gave 7 rows equal to `evehap classify` run on each file by hand, and named
   `README.txt`. No call changes: which files are classified changes, not how.
+  _Review round (b-snakeinputs, 2026-12-11):_ hidden files and directories are passed over
+  before the suffix check (`._z.bam` was sample `._z`, and its job failed); `.chrM`, `.chrMT`
+  and `.MT` are stripped in any case (`X.CHRM.BAM` is `X`; lower-case ids pinned by a test);
+  `.md5`, `.sha1`, `.sha256` and `.dict` files, and the rules' own outputs when `outdir` is
+  `input_dir` (names the rules take from `TSV_SUFFIX`, `JSON_SUFFIX`, `MERGED_NAME`,
+  `SUMMARY_NAME`), are not named; a `.sam` is named with evehap's `SAM_REFUSAL`. CHANGELOG
+  says what this does to existing runs.
 
 ## The 1.1.0 gate
 

@@ -12,11 +12,22 @@ All notable changes to eveHap are written here. The format follows
   `.fsa`, gzipped FASTA (`.fa.gz` and the rest), `.bcf`, `.vcf.bgz` and `.hsd` files in
   `input_dir` were never classified (TASKS.md L14). It now collects every file whose name, in
   any case, ends with a suffix evehap reads by name, and prints a warning naming each other file
-  it left out (index files such as `.bai`, `.tbi` and `.fai`, and hidden files, are not named).
-  A `.txt` or `.csv` microarray export is still not collected, as only its content tells its
-  format: classify it on its own. `damage_filter: true` withholds `--damage-filter` from VCF,
-  FASTA and HSD names in any case, and the `all_damage` target takes upper-case BAM and CRAM
-  names too. No call changes: which files are classified changes, not how.
+  it left out, with how to convert a `.sam` to BAM. Not named: index, checksum and dictionary
+  files (`.bai`, `.tbi`, `.fai`, `.md5`, `.sha256`, `.dict` and the like), hidden files and
+  directories (a macOS `._x.bam` is passed over, not classified), and the pipeline's own
+  outputs when `outdir` is `input_dir`. A `.txt` or `.csv` microarray export is still not
+  collected, as only its content tells its format: classify it on its own. `damage_filter: true`
+  withholds `--damage-filter` from VCF, FASTA and HSD names in any case, and the `all_damage`
+  target takes upper-case BAM and CRAM names too. No call changes: which files are classified
+  changes, not how. What this does to an existing run:
+  - A file ignored before (an `.hsd`, `.bcf`, `.fna` or `.fa.gz`; for example a reference genome
+    such as `hs37d5.fa.gz` left in `input_dir`) is now classified and adds rows to
+    `all_haplogroups.tsv`.
+  - Two inputs that now share a sample id across suffixes (`x.bam` beside `x.fa.gz` or
+    `x.hsd`) stop a run that used to complete.
+  - `.chrM`, `.chrMT` and `.MT` are stripped from the sample id in any case, so `X.CHRM.BAM`
+    is sample `X` (was `X.CHRM`): that input's output files are renamed. Lower-case names keep
+    their ids.
 
 ## [1.3.0] - 2026-12-11
 
