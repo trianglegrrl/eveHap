@@ -2592,6 +2592,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the test each batch is recorded under is `slow` and the next one in the batch pays it; and
   on macOS five download tests take 35 s each. Neither is on the critical path. To do on a
   4-core VM: refresh durations.json with `--clean-durations`.
+  _Review fix (b-ci, 2026-12-12):_ the grouping test could not fail (a plain deal put both
+  tests together too); it now uses 3 shards, where a deal that ignores keys sends a::2 to the
+  third. A unit's seconds are `math.fsum` of its sorted times, so the run order cannot round
+  it differently (a test over every order, with values that `sum` rounds two ways on 3.11 and
+  on 3.12). A fixture counts as under `tests/` by its `baseid` (`tests` or `tests/...`), not
+  its module name, which a pytester case checks for a session, a class and a root fixture;
+  fixtures taken by `request.getfixturevalue` are not seen, which costs speed only. The same
+  tests are grouped on the real suite; 10 shards, 6,068 tests, each once.
 
 ## The 1.1.0 gate
 

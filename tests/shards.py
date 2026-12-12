@@ -10,6 +10,7 @@ counts as the median, as new tests are mostly fast.
 from __future__ import annotations
 
 import heapq
+import math
 import statistics
 from collections.abc import Mapping, Sequence
 
@@ -19,13 +20,19 @@ from tests.slow_tests import recorded_durations
 
 
 def shares_fixture(item: pytest.Item) -> bool:
-    """Whether the test uses a fixture of wider scope than a function, defined in tests/."""
+    """Whether the test uses a fixture of wider scope than a function, defined under tests/.
+
+    A fixture's ``baseid`` is the node id of the directory or file that defines it: ``tests``
+    or ``tests/...`` for tests/, empty for plugins and a conftest at the root. Fixtures a test
+    pulls in with ``request.getfixturevalue`` are not seen; that costs speed only, as every
+    test still runs in exactly one shard.
+    """
     info = getattr(item, "_fixtureinfo", None)
     if info is None:
         return False
     return any(
         definition.scope != "function"
-        and getattr(definition.func, "__module__", "").startswith("tests")
+        and (definition.baseid == "tests" or definition.baseid.startswith("tests/"))
         for definitions in info.name2fixturedefs.values()
         for definition in definitions
     )
@@ -44,7 +51,10 @@ def split(
     units: dict[str, list[str]] = {}
     for test, key in tests:
         units.setdefault(key, []).append(test)
-    seconds = {key: sum(durations.get(t, unknown) for t in ids) for key, ids in units.items()}
+    # Summed exactly and in a fixed order, so the run order cannot round a unit differently
+    seconds = {
+        key: math.fsum(sorted(durations.get(t, unknown) for t in ids)) for key, ids in units.items()
+    }
     loads = [(0.0, shard) for shard in range(shards)]
     chosen: dict[str, int] = {}
     for key in sorted(units, key=lambda k: (-seconds[k], k)):
