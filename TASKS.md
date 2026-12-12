@@ -2553,6 +2553,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `SUMMARY_NAME`), are not named; a `.sam` is named with evehap's `SAM_REFUSAL`. CHANGELOG
   says what this does to existing runs.
 
+- [ ] **L15** evehap's sample id strips `.chrM` in lower case only _(lead, found in L14, 2026-12-12)_  
+  Snakemake strips `.chrM`, `.chrMT` and `.MT` in any case since L14, so `X.CHRM.BAM` writes
+  `X.haplogroup.tsv`, but evehap's own `sample_id` column still says `X.CHRM`. Make evehap's
+  file-name sample id strip them in any case too, or say why not. A `sample_id` change, not a call
+  change; list every fixture row whose id moves.
+  _Not in a gate:_ the owner decides when it ships.
+
 ## The 1.1.0 gate
 
 _Decided by the owner, 2026-12-09:_ 1.1.0 fixes the bugs. Its gate is M1 and M2 (this round), every open
