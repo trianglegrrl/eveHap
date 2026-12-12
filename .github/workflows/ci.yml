@@ -74,15 +74,17 @@ jobs:
           pytest tests/ -n auto --dist loadfile --durations=10 \
             -m "not integration and not simulation and not slow"
 
-  # The whole suite on one Python version, in shards of about equal time
-  # (pytest-split, from tests/durations.json), each its own job
+  # The whole suite on one Python version, in shards of about equal recorded time
+  # (tests/shards.py, from tests/durations.json), each its own job. A file whose tests
+  # share a module or session fixture stays in one shard, so one shard builds it
+  # (TASKS.md L16)
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -99,13 +101,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
-      - name: Run shard ${{ matrix.group }} of the whole suite
+      - name: Run shard ${{ matrix.shard }} of the whole suite
         run: |
           # One worker per core, a test file to a worker (the truth tests share
           # per-file fixtures)
           pytest tests/ -n auto --dist loadfile --durations=10 \
-            --splits 8 --group ${{ matrix.group }} --splitting-algorithm least_duration \
-            --durations-path tests/durations.json
+            --shards 10 --shard ${{ matrix.shard }}
 
   # Both pipelines on the fixture BAMs: a pipeline that fails on its first command
   # was never run (TASKS.md L10). Nextflow is the release file, checked against the
