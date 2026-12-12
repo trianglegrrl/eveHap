@@ -1,7 +1,7 @@
 """Which tests are slow, from the time each took on a GitHub runner (TASKS.md K8).
 
-``tests/durations.json`` maps each test id to its seconds. It is also pytest-split's
-durations file: CI's full-suite job splits the suite into shards by it. Refresh it after
+``tests/durations.json`` maps each test id to its seconds. CI's full-suite job also splits
+the suite into shards by it (``tests/shards.py``). pytest-split writes it: refresh it after
 adding slow tests, on a GitHub-sized machine (4 cores), with::
 
     pytest -p no:randomly --store-durations --durations-path tests/durations.json

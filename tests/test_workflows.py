@@ -210,18 +210,20 @@ def test_every_python_version_runs_the_tests_that_are_not_slow() -> None:
         assert re.search(r'-m "[^"]*not slow"', _script(_load(name)["jobs"]["test"])), name
 
 
+#: CI's suite shards (TASKS.md L16): with the 5 test jobs and lint, pipelines and
+#: installed, 18 jobs, within the 20 a free account runs at once
+SHARDS = 10
+
+
 def test_the_whole_suite_runs_in_shards_one_job_each() -> None:
-    """Every shard of --splits N runs, each as its own job (pytest-split)."""
+    """Every shard of --shards N runs, each as its own job (tests/shards.py)."""
     for name in ("ci.yml", "release.yml"):
         workflow = _load(name)
         suite = workflow["jobs"]["suite"]
         script = _script(suite)
-        found = re.search(r"--splits (\d+)", script)
-        assert found is not None, name
-        splits = int(found.group(1))
-        assert "--group ${{ matrix.group }}" in script, name
-        assert suite["strategy"]["matrix"]["group"] == list(range(1, splits + 1)), name
-        assert "--durations-path tests/durations.json" in script, name
+        assert f"--shards {SHARDS} --shard ${{{{ matrix.shard }}}}" in script, name
+        assert suite["strategy"]["matrix"]["shard"] == list(range(1, SHARDS + 1)), name
+        assert "--splits" not in script, name
         assert '-m "' not in script.replace('-m "not integration and not simulation"', ""), name
         needs = workflow["jobs"]["build"]["needs"]
         assert "suite" in needs, name
@@ -521,3 +523,35 @@ def test_no_step_names_a_checkout_path_relative_to_a_directory_it_has_left(
     jobs = _load(workflow)["jobs"].values()
     scripts = [step.get("run", "") for job in jobs for step in job.get("steps", [])]
     assert [line for script in scripts for line in _relative_paths_after_a_cd(script)] == []
+
+
+@pytest.mark.parametrize(
+    "copy",
+    [
+        r'cp "?\S+\.bam"? "\$RUNNER_TEMP/mix/\w+\.BAM"',
+        r'cp "?\S+\.hsd"? "\$RUNNER_TEMP/mix/\w+\.hsd"',
+    ],
+    ids=["upper-case BAM", "HSD"],
+)
+def test_ci_s_nextflow_mixed_batch_holds_an_upper_case_bam_and_an_hsd(copy: str) -> None:
+    """Nextflow stages an upper-case BAM's index and estimates its damage (TASKS.md L15):
+    the copies come before its run, and its glob takes them."""
+    script = _pipelines_script()
+    nextflow_mix = script.index('--input "$RUNNER_TEMP/mix/')
+    assert re.search(copy, script[:nextflow_mix])
+
+
+@pytest.mark.parametrize("suffix", ["BAM", "hsd"])
+def test_ci_s_nextflow_mixed_batch_glob_takes_the_upper_case_bam_and_the_hsd(suffix: str) -> None:
+    match = re.search(r'--input "\$RUNNER_TEMP/mix/\*\.\{([\w,]+)\}"', _pipelines_script())
+    assert match
+    assert suffix in match.group(1).split(",")
+
+
+def test_the_pipelines_job_runs_the_pipeline_tests_with_nextflow_on_the_path() -> None:
+    """tests/test_pipelines.py runs Nextflow and Snakemake for real where they are
+    installed, and skips otherwise: this job installs both (TASKS.md L15)."""
+    assert re.search(
+        r'PATH="\$RUNNER_TEMP:\$PATH" python -m pytest tests/test_pipelines\.py -m ""',
+        _pipelines_script(),
+    )

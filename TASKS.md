@@ -2553,12 +2553,117 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `SUMMARY_NAME`), are not named; a `.sam` is named with evehap's `SAM_REFUSAL`. CHANGELOG
   says what this does to existing runs.
 
-- [ ] **L15** evehap's sample id strips `.chrM` in lower case only _(lead, found in L14, 2026-12-12)_  
+- [x] **L15** evehap's sample id strips `.chrM` in lower case only _(lead, found in L14, 2026-12-12)_  
   Snakemake strips `.chrM`, `.chrMT` and `.MT` in any case since L14, so `X.CHRM.BAM` writes
   `X.haplogroup.tsv`, but evehap's own `sample_id` column still says `X.CHRM`. Make evehap's
   file-name sample id strip them in any case too, or say why not. A `sample_id` change, not a call
   change; list every fixture row whose id moves.
   _Not in a gate:_ the owner decides when it ships.
+  _Done (b-sampleid, 2026-12-12):_ `bam.py`'s `_sample_id` matches `SAMPLE_SUFFIXES` in any case
+  and keeps the stem's own case (`X.CHRM.bam` is `X`); no suffix ends another, so `a.chrMT` is
+  `a` whatever the order (pinned). The file name is only the fallback: a single read-group `SM`
+  wins (B11), and `--sample-id` is refused for BAM and CRAM. Snakemake's `sample_id_of` strips
+  `.mito` too (evehap's direction), and Nextflow's `sampleIdOf` strips the extension and
+  `.chrMT`/`.chrM`/`.MT`/`.mito` in any case (it was case-sensitive, without `.mito`); tests in
+  `tests/test_pipeline_commands.py` check both against `_sample_id` over a shared table. No tracked
+  fixture or validation row moves (none is named with a suffix in another case). Real data:
+  `tests/fixtures/ERR1341839.chrM.bam` copied as `X.CHRM.bam`, `x.chrM.bam` and `Y.MITO.bam`:
+  `evehap classify` gives `X`, `x` and `Y` (base `X.CHRM`, `x`, `Y.MITO`), every other field equal;
+  Snakemake 9.27.2 on `X.CHRM.bam` and `Y.MITO.bam` wrote `X.haplogroup.tsv` and
+  `Y.haplogroup.tsv` with rows `X` and `Y`. Nextflow not run (not installed here).
+  _Round 2 (b-sampleid, 2026-12-12):_ Nextflow's `sampleIdOf` strips the longest suffix of
+  its own `readsSuffixes()` and `noReadsSuffixes()` (formats.py's lists, checked) in any case,
+  then the contig suffix, as Snakemake's `sample_id_of` does: `a.fa.gz`, `A.FNA`, `x.vcf.bgz`
+  and `s.hsd` are `a`, `A`, `x` and `s` (each was the whole name).
+  `tests/test_pipelines.py` runs main.nf's own function in Nextflow over the shared table
+  (skipped without `nextflow`; CI's `pipelines` job runs it since L15's review round, below;
+  `tests/test_pipeline_commands.py` also checks it by reading, in the fast tier). Real run:
+  Nextflow 25.04.6 (Java 21) on `X.CHRM.bam`, `Y.MITO.bam` (copies of `ERR1341839.chrM.bam`)
+  and `Z.FA.GZ` (gzipped
+  `rCRS.fasta`) wrote `X`, `Y` and `Z.haplogroup.tsv` (base main.nf: `X.CHRM`, `Y.MITO` and
+  `Z.FA.GZ.haplogroup.tsv`); rows `X`, `Y` and `rCRS` (a FASTA's id is its record's name).
+  _Review round (b-sampleid, 2026-12-12):_ a name that is the suffix alone keeps it in all
+  three (`.chrM.bam` is `.chrM`; evehap gave the empty id; Nextflow's pattern takes a
+  lookbehind); the read-only stand-in for Java's `(?i)` folds ASCII only (`re.ASCII`); CHANGELOG
+  lists what the entry does to an existing run.
+  Nextflow's `indexFiles`, the damage filter and EVEHAP_DAMAGE's `when:` match `.bam`, `.cram`
+  and `.vcf.gz` in any case (`namedWith`); the `when:` was found by running CI's mixed batch,
+  after the filter was fixed. `tests/test_pipelines.py` runs `indexFiles` in Nextflow. CI's
+  pipelines job installs `.[dev]` and runs `tests/test_pipelines.py -m ""` with Nextflow and
+  Snakemake on PATH (replayed: 66 passed, 0 skipped, Python 3.15, Nextflow 25.04.6, Snakemake
+  9.27.2 with the SLURM plugin); Nextflow's mixed batch now takes `UPPER.BAM` and `four.hsd`
+  (8 rows, `damage/UPPER.damage.txt`). Real run: Nextflow on `X.CHRM.bam` and `UPPER.BAM` with
+  `--damage_filter true` wrote `X` and `UPPER` result and damage files, `UPPER.BAM.bai` staged.
+  _Re-review (b-sampleid, 2026-12-12):_ a name that is an input suffix alone (`.bam`, `.BAM`)
+  keeps it in both pipelines, as evehap's `Path(".bam").stem` does (each gave the empty id);
+  CHANGELOG states the clash rule generally.
+
+- [ ] **L17** Nextflow stages no index for `.bcf`, `.vcf.bgz` or a CRAM's `.csi` _(lead, found in L15's re-review, 2026-12-12)_  
+  `indexFiles` in `pipelines/nextflow/main.nf` stages `.bai`, `.crai` and `.tbi` only. No call changes,
+  since evehap reads a VCF whole, but a CRAM indexed as `.cram.csi` gets no index. Stage every index
+  htslib finds, in any case, with a test per suffix.
+  _Not in a gate:_ the owner decides when it ships.
+
+- [ ] **R1** Measure where real VCF and BAM runs spend their time _(lead, 2026-12-12)_  
+  Before any Rust: time the workloads users run most, VCF then BAM (owner, 2026-12-12). Inputs, public
+  and fetched on the VM with URL and checksum recorded as `validation/fetch.sh` does: the 1000 Genomes
+  phase 3 chrMT VCF (2,504 samples, one file) and a few deep 1000 Genomes chrM BAMs; also the golden
+  FASTA and a truth-simulation slice. For each, at 1, 4 and 20 workers: wall clock, and how it splits
+  between startup, reading, scoring and writing, with a profile. Add a benchmark script to the repo so
+  every later change is measured the same way. A laptop profile (2026-12-12) found about 3.5 s of
+  startup per run (tree and branch evidence) and, for FASTA, scoring at about half the time.
+  _Decided (owner, 2026-12-12):_ a Rust engine ships in 1.x, wheels for Linux and macOS only, and
+  only where it makes a representative run (the 2,504-sample VCF, or 100 BAMs through a pipeline)
+  at least 3 times faster end to end, measured after R2, with 0 calls that differ. Python stays the
+  reference implementation behind the same interface (strangler fig).
+
+- [ ] **R2** Cache the built tree so a run does not rebuild it _(lead, 2026-12-12)_  
+  Every run spends about 3.5 s building the tree and its branch evidence (`polys.state_of`,
+  `branch_evidence`, `expected._replay` lead the profile), and Nextflow and Snakemake start one
+  process per input, so a 1,000-BAM batch pays about an hour of it. Build once and cache, in plain
+  Python, keyed so a changed tree, rules file or eveHap version never reads a stale cache. Prove
+  calls do not change (truth simulation and real-data sets, 0 differ) and measure with R1's script.
+
+- [x] **L16** CI time _(lead, 2026-12-12)_  
+  CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
+  221-458 s, the rest about a minute. Make it faster without testing less.
+  _Done (b-ci, 2026-12-12):_ measured from the job logs, each test's time taken from the
+  timestamps of its `[gwN] PASSED` line. Install is 8-18 s a job with pip-cache hits, so uv
+  or a cached venv would save seconds; not done. pytest-split did balance the shards on
+  recorded time (686-705 s each), but (1) the runners differ: the same tests took 1.3x their
+  recorded time in shards 2 and 7 and 2.5x in 1, 4, 6 and 8 (the same image), and the shard
+  times follow that order; no split fixes it. (2) It dealt the suite out test by test, so all
+  8 shards built `test_equivalence_samples.py`'s and `test_simulation_fast.py`'s module
+  fixtures and ran the truth-regression batches (`regression_calls`, a session fixture), work
+  pytest-split never counted: modelled, 8,175 recorded seconds against 5,644 (within 11% of
+  each shard's measured work, over its runner's speed). The K8 plan chose per-test
+  distribution; this keeps it except where tests share a fixture. (3) `tests/durations.json`
+  lacks 319 of the 6,056 tests (236 in `test_pipeline_commands.py`) and holds 91 that are gone;
+  pytest-split counts a missing test at the mean, 0.98 s. Workers within a shard finish within
+  10% of each other, so `--dist loadfile` pins none, except the shard with
+  `test_fasta_alignment_cost.py`'s one 258 s test (397 s on CI), which bounds any split.
+  Changed: `tests/shards.py` replaces pytest-split's split (`--shards N --shard I`): a test
+  that uses a fixture wider than a function, defined under `tests/`, goes in one unit with its
+  file; other tests are units alone; units go longest first to the shard with the least
+  recorded time; a missing test counts as the median. ci.yml and release.yml run 10 shards (18
+  jobs at once, within the free 20). pytest-split stays, to write durations.json. Predicted
+  with the same model on the shards pytest now selects: 6,352 recorded seconds of work, the
+  worst shard but the pinned one 222 (from 312), so about 550 s on the slowest runner seen,
+  from 760; CI about 10 minutes, from 13, with the 3.13 and 3.11 fast-tier jobs (430-460 s)
+  next. Tests collected: suite 6,056 before, the 10 shards together 6,065 after, each test once
+  (9 new, in `tests/test_shards.py`); fast tier 5,031 and 5,040; no test changed tier. Not
+  done: the fast tier also pays the truth-regression batches (163-257 s of a job's work), as
+  the test each batch is recorded under is `slow` and the next one in the batch pays it; and
+  on macOS five download tests take 35 s each. Neither is on the critical path. To do on a
+  4-core VM: refresh durations.json with `--clean-durations`.
+  _Review fix (b-ci, 2026-12-12):_ the grouping test could not fail (a plain deal put both
+  tests together too); it now uses 3 shards, where a deal that ignores keys sends a::2 to the
+  third. A unit's seconds are `math.fsum` of its sorted times, so the run order cannot round
+  it differently (a test over every order, with values that `sum` rounds two ways on 3.11 and
+  on 3.12). A fixture counts as under `tests/` by its `baseid` (`tests` or `tests/...`), not
+  its module name, which a pytester case checks for a session, a class and a root fixture;
+  fixtures taken by `request.getfixturevalue` are not seen, which costs speed only. The same
+  tests are grouped on the real suite; 10 shards, 6,068 tests, each once.
 
 ## The 1.1.0 gate
 

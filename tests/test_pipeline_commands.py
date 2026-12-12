@@ -19,6 +19,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
+from evehap.adapters.bam import _sample_id
 from evehap.cli import main
 from evehap.formats import (
     BAM_SUFFIXES,
@@ -28,6 +29,7 @@ from evehap.formats import (
     detect_format,
 )
 from evehap.inputs import SAM_REFUSAL
+from tests.test_adapters.test_bam_sample_id import CASE_IDS, SUFFIX_ONLY_IDS, UNCHANGED_IDS
 
 ROOT = Path(__file__).parent.parent
 NEXTFLOW = ROOT / "pipelines" / "nextflow" / "main.nf"
@@ -524,3 +526,129 @@ def test_snakemake_says_how_to_convert_a_sam_file(tmp_path: Path) -> None:
     """evehap refuses SAM with how to make a BAM of it; the warning says the same."""
     (tmp_path / "reads.sam").touch()
     assert SAM_REFUSAL in _snakefile_inputs(tmp_path)[1]
+
+
+#: A BAM or CRAM named with a contig suffix, in the case evehap spells it and in others
+#: (tests/test_adapters/test_bam_sample_id.py works out each id by hand)
+SHARED_ID_NAMES = [name for name, _ in [*UNCHANGED_IDS, *CASE_IDS, *SUFFIX_ONLY_IDS]]
+
+#: Inputs whose sample id evehap takes from their content, not their name: each pipeline still
+#: names its output files after the name less its longest input suffix and a contig suffix, in
+#: any case (worked by hand)
+NAMED_IDS = [
+    ("a.fa.gz", "a"),
+    ("A.FA.GZ", "A"),
+    ("a.fna", "a"),
+    ("A.FNA", "A"),
+    ("x.vcf.bgz", "x"),
+    ("X.VCF.BGZ", "X"),
+    ("s.hsd", "s"),
+    ("S.HSD", "S"),
+    ("z.bcf", "z"),
+    ("Z.Fas.Gz", "Z"),
+    ("q.fsa", "q"),
+    ("r.vcf.gz", "r"),
+    ("b.chrMT.vcf.gz", "b"),
+    ("c.MITO.fasta.gz", "c"),
+    ("y.mt.fa", "y"),
+]
+
+
+def _nextflow_sample_id(name: str) -> str:
+    """main.nf's ``sampleIdOf`` for a file named ``name``, as read here: the longest suffix of
+    its ``readsSuffixes`` and ``noReadsSuffixes`` the name ends with in any case comes off,
+    then its contig ``replaceAll`` pattern (a Java pattern, read the same by ``re``).
+    ``test_pipelines.py`` runs the function itself in Nextflow."""
+    body = re.search(r"def sampleIdOf\(file\) \{(.*?)\n\}", NEXTFLOW.read_text(), re.S)
+    assert body is not None
+    assert "readsSuffixes() + noReadsSuffixes()" in body.group(1)
+    suffixes = sorted(
+        _nextflow_suffixes("readsSuffixes") + _nextflow_suffixes("noReadsSuffixes"),
+        key=len,
+        reverse=True,
+    )
+    suffix = next((s for s in suffixes if name.lower().endswith(s)), "")
+    # main.nf strips the suffix only from a longer name: .bam alone stays .bam
+    assert "suffix && name.size() > suffix.size()" in body.group(1)
+    if len(name) > len(suffix):
+        name = name[: len(name) - len(suffix)]
+    (pattern,) = re.findall(r"\.replaceAll\(/(.*?)/, ''\)", body.group(1))
+    # Java's (?i) folds ASCII letters only, unless UNICODE_CASE is set; re's folds Unicode
+    return re.sub(pattern, "", name, flags=re.ASCII)
+
+
+def _snakemake_sample_id(name: str) -> str:
+    namespace: dict[str, object] = {"Path": Path}
+    exec(_snakefile_input_definitions(), namespace)  # noqa: S102 - the repository's own file
+    sample_id_of = namespace["sample_id_of"]
+    assert callable(sample_id_of)
+    return str(sample_id_of(Path(name)))
+
+
+@pytest.mark.parametrize("name", SHARED_ID_NAMES)
+def test_snakemake_names_a_bam_as_evehap_does(name: str) -> None:
+    """The output file Snakemake names and the row's sample_id agree (TASKS.md L15)."""
+    assert _snakemake_sample_id(name) == _sample_id(Path(name))
+
+
+@pytest.mark.parametrize("name", SHARED_ID_NAMES)
+def test_nextflow_names_a_bam_as_evehap_does(name: str) -> None:
+    """The output file Nextflow names and the row's sample_id agree (TASKS.md L15)."""
+    assert _nextflow_sample_id(name) == _sample_id(Path(name))
+
+
+@pytest.mark.parametrize(("name", "sample_id"), NAMED_IDS)
+def test_snakemake_strips_every_input_suffix_from_the_id(name: str, sample_id: str) -> None:
+    assert _snakemake_sample_id(name) == sample_id
+
+
+@pytest.mark.parametrize(("name", "sample_id"), NAMED_IDS)
+def test_nextflow_strips_every_input_suffix_from_the_id(name: str, sample_id: str) -> None:
+    """Nextflow stripped only .bam, .cram, .vcf.gz, .vcf, .fasta and .fa, in lower case, so
+    a.fa.gz wrote a.fa.gz.haplogroup.tsv (TASKS.md L15)."""
+    assert _nextflow_sample_id(name) == sample_id
+
+
+@pytest.mark.parametrize(("name", "sample_id"), SUFFIX_ONLY_IDS)
+def test_snakemake_keeps_a_name_that_is_only_a_contig_suffix(name: str, sample_id: str) -> None:
+    assert _snakemake_sample_id(name) == sample_id
+
+
+@pytest.mark.parametrize(("name", "sample_id"), SUFFIX_ONLY_IDS)
+def test_nextflow_keeps_a_name_that_is_only_a_contig_suffix(name: str, sample_id: str) -> None:
+    assert _nextflow_sample_id(name) == sample_id
+
+
+def _nextflow_runs_damage(name: str) -> bool:
+    """Whether main.nf's damage step takes an input named ``name``: the workflow filters
+    ``bam_ch`` on ``namedWith(file, LIST())``, which compares the name in lower case with
+    the suffixes LIST returns."""
+    text = NEXTFLOW.read_text()
+    filtered = text[text.index("input_ch\n        .filter") : text.index(".set { bam_ch }")]
+    match = re.search(r"namedWith\(file, (\w+)\(\)\)", filtered)
+    assert match
+    return name.lower().endswith(tuple(_nextflow_suffixes(match.group(1))))
+
+
+@pytest.mark.parametrize("name", SUFFIX_NAMES)
+def test_nextflow_runs_the_damage_step_on_bam_and_cram_in_any_case(name: str) -> None:
+    """``file.extension == 'bam'`` passed over X.BAM without a word (L15's review)."""
+    assert _nextflow_runs_damage(name) is (detect_format(name) == "bam")
+
+
+def _nextflow_damage_process_runs(name: str) -> bool:
+    """Whether EVEHAP_DAMAGE's ``when:`` lets an input named ``name`` run: it must gate on
+    ``namedWith(bam_file, LIST())``, as the workflow's filter does."""
+    text = NEXTFLOW.read_text()
+    process = text[text.index("process EVEHAP_DAMAGE") : text.index("process MERGE_RESULTS")]
+    when = process[process.index("when:") : process.index("script:")]
+    match = re.search(r"namedWith\(bam_file, (\w+)\(\)\)", when)
+    assert match
+    return name.lower().endswith(tuple(_nextflow_suffixes(match.group(1))))
+
+
+@pytest.mark.parametrize("name", SUFFIX_NAMES)
+def test_nextflow_s_damage_process_runs_on_bam_and_cram_in_any_case(name: str) -> None:
+    """Its ``when: bam_file.extension == 'bam'`` dropped X.BAM after the filter let it
+    through, without a word (found running CI's mixed batch, L15's review)."""
+    assert _nextflow_damage_process_runs(name) is (detect_format(name) == "bam")
