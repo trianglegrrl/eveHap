@@ -614,3 +614,38 @@ def test_snakemake_keeps_a_name_that_is_only_a_contig_suffix(name: str, sample_i
 @pytest.mark.parametrize(("name", "sample_id"), SUFFIX_ONLY_IDS)
 def test_nextflow_keeps_a_name_that_is_only_a_contig_suffix(name: str, sample_id: str) -> None:
     assert _nextflow_sample_id(name) == sample_id
+
+
+def _nextflow_runs_damage(name: str) -> bool:
+    """Whether main.nf's damage step takes an input named ``name``: the workflow filters
+    ``bam_ch`` on ``namedWith(file, LIST())``, which compares the name in lower case with
+    the suffixes LIST returns."""
+    text = NEXTFLOW.read_text()
+    filtered = text[text.index("input_ch\n        .filter") : text.index(".set { bam_ch }")]
+    match = re.search(r"namedWith\(file, (\w+)\(\)\)", filtered)
+    assert match
+    return name.lower().endswith(tuple(_nextflow_suffixes(match.group(1))))
+
+
+@pytest.mark.parametrize("name", SUFFIX_NAMES)
+def test_nextflow_runs_the_damage_step_on_bam_and_cram_in_any_case(name: str) -> None:
+    """``file.extension == 'bam'`` passed over X.BAM without a word (L15's review)."""
+    assert _nextflow_runs_damage(name) is (detect_format(name) == "bam")
+
+
+def _nextflow_damage_process_runs(name: str) -> bool:
+    """Whether EVEHAP_DAMAGE's ``when:`` lets an input named ``name`` run: it must gate on
+    ``namedWith(bam_file, LIST())``, as the workflow's filter does."""
+    text = NEXTFLOW.read_text()
+    process = text[text.index("process EVEHAP_DAMAGE") : text.index("process MERGE_RESULTS")]
+    when = process[process.index("when:") : process.index("script:")]
+    match = re.search(r"namedWith\(bam_file, (\w+)\(\)\)", when)
+    assert match
+    return name.lower().endswith(tuple(_nextflow_suffixes(match.group(1))))
+
+
+@pytest.mark.parametrize("name", SUFFIX_NAMES)
+def test_nextflow_s_damage_process_runs_on_bam_and_cram_in_any_case(name: str) -> None:
+    """Its ``when: bam_file.extension == 'bam'`` dropped X.BAM after the filter let it
+    through, without a word (found running CI's mixed batch, L15's review)."""
+    assert _nextflow_damage_process_runs(name) is (detect_format(name) == "bam")

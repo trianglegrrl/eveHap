@@ -54,6 +54,11 @@ All notable changes to eveHap are written here. The format follows
   - Runs that now stop on a sample-id clash: in Snakemake, `a.bam` beside `a.mito.bam`; in
     Nextflow, `a.bam` beside `a.mt.bam` or `a.mito.bam`, `A.bam` beside `A.BAM`, and `a.fa`
     beside `a.fa.gz`.
+- The Nextflow pipeline staged an input's index, and ran the damage step, only for a name in
+  lower case: `X.BAM` got no `X.BAM.bai` beside it (on a file system that tells case, evehap
+  then reads it without an index) and no `damage/X.damage.txt`, without a word (TASKS.md L15).
+  `.bam`, `.cram` and `.vcf.gz` are now matched in any case, in the index staging, the damage
+  step's filter and its `when:`.
 
 ## [1.3.0] - 2026-12-11
 

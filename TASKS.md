@@ -2585,6 +2585,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   three (`.chrM.bam` is `.chrM`; evehap gave the empty id; Nextflow's pattern takes a
   lookbehind); the read-only stand-in for Java's `(?i)` folds ASCII only (`re.ASCII`); CHANGELOG
   lists what the entry does to an existing run.
+  Nextflow's `indexFiles`, the damage filter and EVEHAP_DAMAGE's `when:` match `.bam`, `.cram`
+  and `.vcf.gz` in any case (`namedWith`); the `when:` was found by running CI's mixed batch,
+  after the filter was fixed. `tests/test_pipelines.py` runs `indexFiles` in Nextflow. CI's
+  pipelines job installs `.[dev]` and runs `tests/test_pipelines.py -m ""` with Nextflow and
+  Snakemake on PATH (replayed: 66 passed, 0 skipped, Python 3.15, Nextflow 25.04.6, Snakemake
+  9.27.2 with the SLURM plugin); Nextflow's mixed batch now takes `UPPER.BAM` and `four.hsd`
+  (8 rows, `damage/UPPER.damage.txt`). Real run: Nextflow on `X.CHRM.bam` and `UPPER.BAM` with
+  `--damage_filter true` wrote `X` and `UPPER` result and damage files, `UPPER.BAM.bai` staged.
 
 ## The 1.1.0 gate
 

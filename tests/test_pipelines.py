@@ -240,6 +240,25 @@ needs_nextflow = pytest.mark.skipif(shutil.which("nextflow") is None, reason="no
 SAMPLE_ID_FUNCTIONS = ("sampleIdOf", "readsSuffixes", "noReadsSuffixes")
 
 
+def _main_nf_functions(work: Path, functions: tuple[str, ...], printer: str) -> str:
+    """What ``printer`` prints when Nextflow runs it in ``work`` after main.nf's own
+    ``functions``, copied from main.nf."""
+    script = (NEXTFLOW / "main.nf").read_text()
+    found = [re.search(rf"^def {name}\(.*?^\}}\n", script, re.S | re.M) for name in functions]
+    assert all(found)
+    (work / "run.nf").write_text("".join(match.group(0) for match in found if match) + printer)
+    run = subprocess.run(
+        ["nextflow", "-q", "run", "run.nf"],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=300,
+    )
+    assert run.returncode == 0, run.stderr
+    return run.stdout
+
+
 @pytest.fixture(scope="module")
 def nextflow_sample_ids(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
     """Each shared name's sample id, as main.nf's own ``sampleIdOf`` gives it in Nextflow."""
@@ -248,24 +267,9 @@ def nextflow_sample_ids(tmp_path_factory: pytest.TempPathFactory) -> dict[str, s
     names = [*SHARED_ID_NAMES, *(name for name, _ in NAMED_IDS)]
     work = tmp_path_factory.mktemp("nf-ids")
     (work / "ids.txt").write_text("\n".join(names) + "\n")
-    script = (NEXTFLOW / "main.nf").read_text()
-    functions = [
-        re.search(rf"^def {name}\(.*?^\}}\n", script, re.S | re.M) for name in SAMPLE_ID_FUNCTIONS
-    ]
-    assert all(functions)
-    body = "".join(match.group(0) for match in functions if match)
     printer = 'new File("ids.txt").eachLine { println "${it}\\t${sampleIdOf(new File(it))}" }\n'
-    (work / "ids.nf").write_text(body + printer)
-    run = subprocess.run(
-        ["nextflow", "-q", "run", "ids.nf"],
-        cwd=work,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=300,
-    )
-    assert run.returncode == 0, run.stderr
-    return dict(line.split("\t") for line in run.stdout.splitlines() if "\t" in line)
+    stdout = _main_nf_functions(work, SAMPLE_ID_FUNCTIONS, printer)
+    return dict(line.split("\t") for line in stdout.splitlines() if "\t" in line)
 
 
 def _expected_sample_ids() -> list[tuple[str, str]]:
@@ -284,3 +288,46 @@ def test_nextflow_s_own_sample_id_is_evehap_s(
     """main.nf's ``sampleIdOf`` run in Nextflow, not read: a BAM or CRAM is named as evehap
     names it, and every other input after its name less its input suffix (TASKS.md L15)."""
     assert nextflow_sample_ids[name] == sample_id
+
+
+#: An input and the index beside it that Nextflow must stage, worked by hand: evehap looks
+#: for the input's name with .bai, .csi or .crai added, or a BAM's name less .bam with .bai
+#: (bam.py INDEX_SUFFIXES); an upper-case name was staged with no index before L15's review.
+#: Every name differs in more than case, for a file system that ignores case
+STAGED_INDEXES = [
+    ("x.bam", "x.bam.bai"),
+    ("U.BAM", "U.BAM.bai"),
+    ("B.BAM", "B.bai"),
+    ("y.cram", "y.cram.crai"),
+    ("V.CRAM", "V.CRAM.crai"),
+    ("a.vcf.gz", "a.vcf.gz.tbi"),
+    ("W.VCF.GZ", "W.VCF.GZ.tbi"),
+]
+
+
+@pytest.fixture(scope="module")
+def nextflow_indexes(tmp_path_factory: pytest.TempPathFactory) -> dict[str, list[str]]:
+    """The files main.nf's own ``indexFiles`` stages beside each input of STAGED_INDEXES."""
+    work = tmp_path_factory.mktemp("nf-index")
+    inputs = work / "inputs"
+    inputs.mkdir()
+    for name, index in STAGED_INDEXES:
+        (inputs / name).touch()
+        (inputs / index).touch()
+    names = ", ".join(f"'{name}'" for name, _ in STAGED_INDEXES)
+    printer = (
+        f"[{names}].each {{ n -> "
+        'println "${n}\\t${indexFiles(file("inputs/" + n)).collect { it.name }.join(",")}" }\n'
+    )
+    stdout = _main_nf_functions(work, ("indexFiles", "namedWith"), printer)
+    rows = (line.split("\t") for line in stdout.splitlines() if "\t" in line)
+    return {name: staged.split(",") if staged else [] for name, staged in rows}
+
+
+@needs_nextflow
+@pytest.mark.slow
+@pytest.mark.parametrize(("name", "index"), STAGED_INDEXES)
+def test_nextflow_stages_the_index_beside_an_input_in_any_case(
+    nextflow_indexes: dict[str, list[str]], name: str, index: str
+) -> None:
+    assert nextflow_indexes[name] == [index]

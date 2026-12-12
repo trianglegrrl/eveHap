@@ -66,14 +66,15 @@ def namedWith(file, suffixes) {
     suffixes.any { name.endsWith(it) }
 }
 
-// The index beside an input, if any: staged next to the input so evehap finds it
+// The index beside an input, if any: staged next to the input so evehap finds it. The input's
+// suffix is matched in any case (X.BAM's index is X.BAM.bai)
 def indexFiles(file) {
     def names = []
-    if (file.name.endsWith('.bam')) {
+    if (namedWith(file, ['.bam'])) {
         names = ["${file.name}.bai", "${file.name}.csi", "${file.baseName}.bai"]
-    } else if (file.name.endsWith('.cram')) {
+    } else if (namedWith(file, ['.cram'])) {
         names = ["${file.name}.crai", "${file.baseName}.crai"]
-    } else if (file.name.endsWith('.vcf.gz')) {
+    } else if (namedWith(file, ['.vcf.gz'])) {
         names = ["${file.name}.tbi", "${file.name}.csi"]
     }
     names.collect { file.resolveSibling(it) }.findAll { it.exists() }
@@ -209,7 +210,7 @@ process EVEHAP_DAMAGE {
     tuple val(sample_id), path("${sample_id}.damage.txt"), emit: damage
 
     when:
-    bam_file.extension == 'bam' || bam_file.extension == 'cram'
+    namedWith(bam_file, readsSuffixes())
 
     script:
     """
@@ -257,10 +258,10 @@ workflow {
     // Run classification
     EVEHAP_CLASSIFY(input_ch)
 
-    // Estimate damage for BAM and CRAM inputs
+    // Estimate damage for BAM and CRAM inputs, named in any case
     input_ch
         .filter { sample_id, file, index_files ->
-            file.extension == 'bam' || file.extension == 'cram'
+            namedWith(file, readsSuffixes())
         }
         .set { bam_ch }
     EVEHAP_DAMAGE(bam_ch)
