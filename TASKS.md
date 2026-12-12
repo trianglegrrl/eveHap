@@ -2624,6 +2624,19 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Python, keyed so a changed tree, rules file or eveHap version never reads a stale cache. Prove
   calls do not change (truth simulation and real-data sets, 0 differ) and measure with R1's script.
 
+- [ ] **R3** Classify a large VCF's samples in parallel in one process _(lead, 2026-12-12)_  
+  On popmix-fast the 2,534-sample phase 3 chrMT VCF takes 16.2 s in one process, about 4.4 s of
+  it startup and about 4.7 ms a sample after that (R1's first run, `scripts/benchmark.py` at
+  66ebed1). Split into 4 VCFs it takes 4.8 s, into 20 3.2 s, with 0 calls that differ. At that
+  rate one process takes about 4 minutes for 50,000 samples and 40 for 500,000, and evehap reads
+  a VCF whole. If needed: a `--workers N` that builds the tree once, then forks a pool that
+  classifies samples and shares its tables, writing rows in file order; not separate VCFs, which
+  pay startup once each. Until then a user can split with `bcftools view -s` and get the same
+  calls.
+  _Decided (owner, 2026-12-12):_ not now; chrM VCFs of the size users run are fast enough, and
+  R2 cuts the larger cost. Take it up when someone brings a cohort in the tens of thousands.
+  _Not in a gate._
+
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
   221-458 s, the rest about a minute. Make it faster without testing less.
