@@ -568,7 +568,10 @@ def _nextflow_sample_id(name: str) -> str:
         reverse=True,
     )
     suffix = next((s for s in suffixes if name.lower().endswith(s)), "")
-    name = name[: len(name) - len(suffix)]
+    # main.nf strips the suffix only from a longer name: .bam alone stays .bam
+    assert "suffix && name.size() > suffix.size()" in body.group(1)
+    if len(name) > len(suffix):
+        name = name[: len(name) - len(suffix)]
     (pattern,) = re.findall(r"\.replaceAll\(/(.*?)/, ''\)", body.group(1))
     # Java's (?i) folds ASCII letters only, unless UNICODE_CASE is set; re's folds Unicode
     return re.sub(pattern, "", name, flags=re.ASCII)

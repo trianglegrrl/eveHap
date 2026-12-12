@@ -183,12 +183,15 @@ CASE_IDS = [
 ]
 
 
-#: Names that are a contig suffix alone: stripping it would leave no id, so the stem is kept
-#: (``.chrM.bam`` was the empty id before L15's review)
+#: Names that are a contig or input suffix alone: stripping it would leave no id, so the
+#: stem is kept (``.chrM.bam`` was the empty id before L15's review; ``Path(".bam").stem`` is
+#: ``.bam``, and the pipelines' ``.bam`` was the empty id)
 SUFFIX_ONLY_IDS = [
     (".chrM.bam", ".chrM"),
     (".CHRM.bam", ".CHRM"),
     (".mito.bam", ".mito"),
+    (".bam", ".bam"),
+    (".BAM", ".BAM"),
 ]
 
 

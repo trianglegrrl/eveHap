@@ -2576,9 +2576,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   then the contig suffix, as Snakemake's `sample_id_of` does: `a.fa.gz`, `A.FNA`, `x.vcf.bgz`
   and `s.hsd` are `a`, `A`, `x` and `s` (each was the whole name).
   `tests/test_pipelines.py` runs main.nf's own function in Nextflow over the shared table
-  (skipped without `nextflow`; CI's `pipelines` job runs no pytest, so there it is checked by
-  reading, in `tests/test_pipeline_commands.py`). Real run: Nextflow 25.04.6 (Java 21) on
-  `X.CHRM.bam`, `Y.MITO.bam` (copies of `ERR1341839.chrM.bam`) and `Z.FA.GZ` (gzipped
+  (skipped without `nextflow`; CI's `pipelines` job runs it since L15's review round, below;
+  `tests/test_pipeline_commands.py` also checks it by reading, in the fast tier). Real run:
+  Nextflow 25.04.6 (Java 21) on `X.CHRM.bam`, `Y.MITO.bam` (copies of `ERR1341839.chrM.bam`)
+  and `Z.FA.GZ` (gzipped
   `rCRS.fasta`) wrote `X`, `Y` and `Z.haplogroup.tsv` (base main.nf: `X.CHRM`, `Y.MITO` and
   `Z.FA.GZ.haplogroup.tsv`); rows `X`, `Y` and `rCRS` (a FASTA's id is its record's name).
   _Review round (b-sampleid, 2026-12-12):_ a name that is the suffix alone keeps it in all
@@ -2593,6 +2594,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   9.27.2 with the SLURM plugin); Nextflow's mixed batch now takes `UPPER.BAM` and `four.hsd`
   (8 rows, `damage/UPPER.damage.txt`). Real run: Nextflow on `X.CHRM.bam` and `UPPER.BAM` with
   `--damage_filter true` wrote `X` and `UPPER` result and damage files, `UPPER.BAM.bai` staged.
+  _Re-review (b-sampleid, 2026-12-12):_ a name that is an input suffix alone (`.bam`, `.BAM`)
+  keeps it in both pipelines, as evehap's `Path(".bam").stem` does (each gave the empty id);
+  CHANGELOG states the clash rule generally.
 
 ## The 1.1.0 gate
 

@@ -41,7 +41,7 @@ def sampleIdOf(file) {
     def suffix = (readsSuffixes() + noReadsSuffixes())
         .sort(false) { -it.size() }
         .find { name.toLowerCase().endsWith(it) }
-    def stem = suffix ? name.substring(0, name.size() - suffix.size()) : name
+    def stem = suffix && name.size() > suffix.size() ? name.substring(0, name.size() - suffix.size()) : name
     stem.replaceAll(/(?i)(?<=.)\.(chrMT|chrM|MT|mito)$/, '')
 }
 
