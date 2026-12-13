@@ -50,10 +50,13 @@ scoring builds the tree's derived tables, so it is the per-process tree cost.
   saves 3.8 s of 34, about 1.1 times faster.
 - **VCF:** the whole 2,534-sample file takes 16 s; reading it is 11.8 s of that.
 - **FASTA:** reading, which aligns each record, is two thirds of the time.
-- **Every process** spends about 4 s of CPU, on 44 threads, importing parasail, which is built
-  with OpenMP: `/usr/bin/time` gives 0.25 s wall and 4.5 s user for `import evehap.cli`, 0.19 s
-  user with `OMP_NUM_THREADS=1`. It costs little wall clock on an idle machine, but every
-  process pays it, BAM and VCF too.
+- **Every process** spends about 3 s of CPU, on 44 threads, loading numpy, which Biopython's
+  aligner and parasail import: numpy's OpenBLAS starts a thread per core as it loads.
+  `/usr/bin/time` gives 0.25 s wall and 3.3 s user for `import evehap.cli`, 0.19 s user with
+  `OMP_NUM_THREADS=1` or `OPENBLAS_NUM_THREADS=1`. It costs little wall clock on an idle
+  machine, but every process pays it, BAM and VCF too. This first read 4.5 s and blamed
+  parasail's OpenMP; L18 found numpy's OpenBLAS (`import numpy` alone: 3.3 s user, 0.06 s with
+  `OPENBLAS_NUM_THREADS=1`) and fixed it.
 - The `cpu_s` column in `timings.tsv` includes those 4 s per process.
 
 `profile-<workload>.txt` lists the 30 functions with the most time of their own under cProfile,

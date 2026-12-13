@@ -2624,7 +2624,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the reads are walked three times) and tree tables 3.8; the golden FASTA 48.8 s, reading
   (alignment) 32.1. 100 BAMs one process each: 3,377 s on 1 worker, 194 s on 20. So R2 makes a
   BAM pipeline about 1.1 times faster, not 3; the 3-times candidate is reading a BAM in one pass,
-  in Rust. Every process also burns about 4 s of CPU on 44 OpenMP threads importing parasail (L18).
+  in Rust. Every process also burns about 3 s of CPU on 44 OpenBLAS threads loading numpy (L18).
 
 - [ ] **R2** Cache the built tree so a run does not rebuild it _(lead, 2026-12-12)_  
   Every run spends about 3.5 s building the tree and its branch evidence (`polys.state_of`,
@@ -2633,7 +2633,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Python, keyed so a changed tree, rules file or eveHap version never reads a stale cache. Prove
   calls do not change (truth simulation and real-data sets, 0 differ) and measure with R1's script.
 
-- [ ] **L18** Importing parasail starts an OpenMP thread per core in every process _(lead, found in R1, 2026-12-13)_  
+- [x] **L18** Loading numpy starts an OpenBLAS thread per core in every process _(lead, found in R1, 2026-12-13)_  
   parasail (FASTA alignment) is built with OpenMP. `import evehap.cli` imports it, so every
   `evehap` process, BAM and VCF too, spins 44 threads on popmix-fast for about 4 s of CPU (0.25 s
   wall, 4.5 s user; 0.19 s user with `OMP_NUM_THREADS=1`). On a node that limits a job to one CPU,
@@ -2641,6 +2641,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   only when a FASTA is aligned, and keep it from spinning threads, with a test that a BAM run
   never imports it. No call changes.
   _Not in a gate:_ the owner decides when it ships.
+  _Done (l18-parasail, 2026-12-13):_ the cause was numpy, not parasail's OpenMP: Biopython's
+  aligner and parasail both import numpy, whose OpenBLAS starts a thread per core as it loads
+  (`import numpy` alone 3.3 s user on popmix-fast, 0.06 s with `OPENBLAS_NUM_THREADS=1`).
+  `evehap/adapters/aligner_threads.py` loads the aligners only when a record or a read across
+  an indel region is aligned, with `OMP_NUM_THREADS=1` unless the user set it, restoring the
+  environment; parasail on the first alignment. `tests/test_aligner_threads.py` runs the CLI
+  in child processes and records each request for parasail, numpy and Bio with the thread
+  setting at the time. On popmix-fast, 1.3.1 against this branch: `import evehap.cli` 4.50 s
+  user to 0.12 s, numpy no longer loaded; one NYGC BAM 38.5 s user to 34.9 s (wall 34.3 s,
+  35.0 s); golden FASTA 53.0 to 49.7 s user (wall 48.9, 49.8); phase 3 VCF 21.6 to 17.5 s user
+  (wall 17.4, 17.5). Calls on every field but provenance: 3 BAMs, 129 FASTA records and
+  2,534 VCF samples, 0 differ. Tests on the VM with parasail: 1,315 passed.
 
 - [ ] **R3** Classify a large VCF's samples in parallel in one process _(lead, 2026-12-12)_  
   On popmix-fast the 2,534-sample phase 3 chrMT VCF takes 16.2 s in one process, about 4.4 s of
