@@ -35,6 +35,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
+from evehap.adapters.aligner_threads import pairwise_aligner
+
 #: Alignment scores against rCRS, for FASTA records (``FASTAAdapter._get_aligner``) and
 #: for reads across an indel region. Chosen with the FASTA aligner (0ddd658), not tuned:
 #: gaps cost far more than mismatches, as indels are rarer than substitutions in mtDNA
@@ -68,9 +70,7 @@ class RegionAllele:
 
 @lru_cache(maxsize=1)
 def _aligner() -> Any:
-    from Bio.Align import PairwiseAligner
-
-    aligner = PairwiseAligner()
+    aligner = pairwise_aligner()
     aligner.mode = "global"
     aligner.match_score = MATCH_SCORE
     aligner.mismatch_score = MISMATCH_SCORE

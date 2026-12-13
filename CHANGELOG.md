@@ -5,6 +5,15 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Every `evehap` process loaded numpy at start, through Biopython's aligner and parasail,
+  and numpy's OpenBLAS started a thread per core: on a 44-core machine about 3 s of CPU in
+  each process, BAM and VCF runs included, competing with the run where a job gets one CPU.
+  The aligners now load only when a FASTA record or a read across an indel region is
+  aligned, and then with one thread, unless `OMP_NUM_THREADS` is set (TASKS.md L18). No
+  calls change.
+
 ## [1.3.1] - 2026-12-12
 
 ### Fixed

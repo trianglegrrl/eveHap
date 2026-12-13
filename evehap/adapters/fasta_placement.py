@@ -23,17 +23,39 @@ MIN_CHECKED_BASES bases of A, C, G and T is read as given.
 import re
 from collections import Counter
 from functools import lru_cache
+from importlib import import_module
+from types import ModuleType
 from typing import Any, NamedTuple
 
-from Bio.Align import PairwiseAligner
-
+from evehap.adapters.aligner_threads import one_thread, pairwise_aligner
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.errors import InputError
 
-try:  # no wheel for some machines (Apple silicon, ARM Linux, musl): Biopython scores there
-    import parasail
-except (ImportError, OSError):  # pragma: no cover - not installed, or its library failed to load
-    parasail = None
+#: Stands for parasail before the first alignment asks for it
+NOT_LOADED: Any = object()
+#: parasail once loaded, None where it is not installed or its library fails to load (no
+#: wheel for some machines: Apple silicon, ARM Linux, musl), when Biopython scores
+parasail: Any = NOT_LOADED
+
+
+def parasail_module() -> ModuleType | None:
+    """parasail, imported on the first alignment and not before, so a BAM or VCF run never
+    loads it or numpy (TASKS.md L18); None where it cannot be imported."""
+    global parasail
+    if parasail is NOT_LOADED:
+        parasail = _import_parasail()
+    loaded: ModuleType | None = parasail
+    return loaded
+
+
+def _import_parasail() -> ModuleType | None:
+    """Import parasail with one thread (``one_thread``)."""
+    with one_thread():
+        try:
+            return import_module("parasail")
+        except (ImportError, OSError):
+            return None
+
 
 #: Bases in an anchor. Every 16-base stretch of rCRS already occurs once in it (at 12
 #: bases, 58 do not); 20 leaves room, and a 20-base stretch of random DNA matches one by
@@ -262,9 +284,10 @@ def _local_score(sequence: str, reference: str) -> float:
     (1.5-5 s), with the same scoring and so the same score."""
     record = sequence.upper().replace("-", "").replace(".", "")
     circular = reference.upper() + reference[: len(record)].upper()
-    if parasail is None:
+    aligner = parasail_module()
+    if aligner is None:
         return _biopython_local_score(record, circular)
-    return _parasail_local_score(record, circular)
+    return _parasail_local_score(aligner, record, circular)
 
 
 def _biopython_local_score(record: str, circular: str) -> float:
@@ -272,7 +295,7 @@ def _biopython_local_score(record: str, circular: str) -> float:
     return float(_local_aligner().score(circular, record))
 
 
-def _parasail_local_score(record: str, circular: str) -> float:
+def _parasail_local_score(parasail: Any, record: str, circular: str) -> float:
     """The best local alignment score of ``record`` on ``circular`` by parasail, scored as
     ``_local_aligner`` scores: +1 the same character, -1 another, 0 a pair with an N; a
     gap -4, and -1 each further base. ``sat`` redoes it in 32 bits if 16 overflow."""
@@ -291,7 +314,7 @@ def _parasail_local_score(record: str, circular: str) -> float:
 @lru_cache(maxsize=1)
 def _local_aligner() -> Any:
     """The aligner MIN_LOCAL_SCORE is measured with."""
-    aligner = PairwiseAligner()
+    aligner = pairwise_aligner()
     aligner.mode = "local"
     aligner.match_score = LOCAL_MATCH_SCORE
     aligner.mismatch_score = LOCAL_MISMATCH_SCORE
