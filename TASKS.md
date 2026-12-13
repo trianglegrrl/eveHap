@@ -2604,7 +2604,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   htslib finds, in any case, with a test per suffix.
   _Not in a gate:_ the owner decides when it ships.
 
-- [ ] **R1** Measure where real VCF and BAM runs spend their time _(lead, 2026-12-12)_  
+- [x] **R1** Measure where real VCF and BAM runs spend their time _(lead, 2026-12-12)_  
   Before any Rust: time the workloads users run most, VCF then BAM (owner, 2026-12-12). Inputs, public
   and fetched on the VM with URL and checksum recorded as `validation/fetch.sh` does: the 1000 Genomes
   phase 3 chrMT VCF (2,504 samples, one file) and a few deep 1000 Genomes chrM BAMs; also the golden
@@ -2616,6 +2616,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   only where it makes a representative run (the 2,504-sample VCF, or 100 BAMs through a pipeline)
   at least 3 times faster end to end, measured after R2, with 0 calls that differ. Python stays the
   reference implementation behind the same interface (strangler fig).
+  _Done (b-bench, 2026-12-13):_ `scripts/benchmark.py` (66ebed1) ran on popmix-fast, idle, with
+  eveHap 1.3.1; results and inputs in `validation/results/benchmark/`. The VCF has 2,534 samples,
+  not 2,504. 0 calls differ between 1, 4 and 20 workers in every workload. One process: the VCF
+  16.0 s (reading 11.8, tree tables 2.0); a deep 1000 Genomes chrM BAM (about 1.7 million reads)
+  35.1 s, of which reading 30.8 (pysam's `count_coverage` about 17, the indel passes about 12.5;
+  the reads are walked three times) and tree tables 3.8; the golden FASTA 48.8 s, reading
+  (alignment) 32.1. 100 BAMs one process each: 3,377 s on 1 worker, 194 s on 20. So R2 makes a
+  BAM pipeline about 1.1 times faster, not 3; the 3-times candidate is reading a BAM in one pass,
+  in Rust. Every process also burns about 4 s of CPU on 44 OpenMP threads importing parasail (L18).
 
 - [ ] **R2** Cache the built tree so a run does not rebuild it _(lead, 2026-12-12)_  
   Every run spends about 3.5 s building the tree and its branch evidence (`polys.state_of`,
@@ -2623,6 +2632,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   process per input, so a 1,000-BAM batch pays about an hour of it. Build once and cache, in plain
   Python, keyed so a changed tree, rules file or eveHap version never reads a stale cache. Prove
   calls do not change (truth simulation and real-data sets, 0 differ) and measure with R1's script.
+
+- [ ] **L18** Importing parasail starts an OpenMP thread per core in every process _(lead, found in R1, 2026-12-13)_  
+  parasail (FASTA alignment) is built with OpenMP. `import evehap.cli` imports it, so every
+  `evehap` process, BAM and VCF too, spins 44 threads on popmix-fast for about 4 s of CPU (0.25 s
+  wall, 4.5 s user; 0.19 s user with `OMP_NUM_THREADS=1`). On a node that limits a job to one CPU,
+  as Nextflow and Snakemake jobs often are, they compete with the run itself. Import parasail
+  only when a FASTA is aligned, and keep it from spinning threads, with a test that a BAM run
+  never imports it. No call changes.
+  _Not in a gate:_ the owner decides when it ships.
 
 - [ ] **R3** Classify a large VCF's samples in parallel in one process _(lead, 2026-12-12)_  
   On popmix-fast the 2,534-sample phase 3 chrMT VCF takes 16.2 s in one process, about 4.4 s of

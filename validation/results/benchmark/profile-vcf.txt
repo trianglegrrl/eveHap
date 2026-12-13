@@ -1,0 +1,40 @@
+Sun Dec 13 01:13:06 2026    /home/alaina/evehap/bench-66ebed1/work/profile-vcf.prof
+
+         64131522 function calls (64033696 primitive calls) in 31.527 seconds
+
+   Ordered by: internal time
+   List reduced from 693 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+159042/158960    7.033    0.000    7.070    0.000 {built-in method builtins.next}
+  9862328    4.929    0.000    8.155    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf_records.py:275(_ref_span)
+       40    4.231    0.106   24.323    0.608 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf.py:344(_read_records)
+ 10173688    2.497    0.000    2.497    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf_records.py:280(_ref)
+ 10528770    2.170    0.000    3.536    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/profile.py:228(mark_unobserved)
+     2534    1.430    0.001    1.431    0.001 /home/alaina/evehap/src-66ebed1/evehap/core/tree_spellings.py:281(read_placeholder_base)
+ 10547391    1.383    0.000    1.408    0.000 {method 'add' of 'set' objects}
+10903964/10903959    0.918    0.000    0.918    0.000 {built-in method builtins.len}
+105933/14709    0.640    0.000    0.901    0.000 {method 'join' of 'str' objects}
+    12763    0.267    0.000    0.834    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/expected.py:96(_replay)
+   155720    0.249    0.000    7.990    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf.py:395(_rcrs_records)
+   155680    0.240    0.000    0.320    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf_records.py:187(_ref_mismatch)
+     6381    0.229    0.000    0.840    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/expected.py:182(_unchanged_reference)
+     2534    0.197    0.000    0.215    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf.py:517(_finish)
+   415974    0.193    0.000    0.321    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/expected.py:88(_apply_state)
+    30397    0.185    0.000    0.379    0.000 /usr/lib/python3.12/dataclasses.py:1533(replace)
+   444726    0.169    0.000    0.169    0.000 <string>:2(__init__)
+    12762    0.166    0.000    0.560    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/tree_spellings.py:108(_indels)
+   450226    0.164    0.000    0.334    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/polys.py:305(state_of)
+   155680    0.144    0.000    0.220    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf_coverage.py:41(is_block_shaped)
+  1283447    0.141    0.000    0.141    0.000 {built-in method builtins.isinstance}
+     2535    0.139    0.000   24.783    0.010 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf.py:246(extract_profiles)
+    12763    0.138    0.000    0.191    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/expected.py:122(_against_reference)
+   155680    0.137    0.000    0.137    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf_calls.py:70(record_passes)
+   155720    0.128    0.000    7.248    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/vcf.py:680(_mtdna_records)
+     2534    0.126    0.000    1.762    0.001 /home/alaina/evehap/src-66ebed1/evehap/core/tree_spellings.py:248(read_in_tree_notation)
+     6381    0.119    0.000    0.957    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/scorer.py:109(_get_expected_positions)
+   415974    0.107    0.000    0.152    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/expected.py:111(_per_position)
+   131045    0.104    0.000    0.143    0.000 {built-in method builtins.sorted}
+     6381    0.102    0.000    1.560    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/expected.py:165(replay_sequence)
+
+

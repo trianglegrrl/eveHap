@@ -203,11 +203,17 @@ def test_the_aadr_bullet_counts_the_individuals_with_mixed_libraries() -> None:
 
 #: A results file the README leaves out of its table, and the words it says why with
 LEFT_OUT = {"1kg-phase3/vcf.rsrs.json": "The VCF on the rsrs tree is left out"}
+#: Results directories that hold no calls: timings (TASKS.md R1)
+NOT_ACCURACY = {"benchmark"}
 
 
 def test_the_real_data_table_has_a_row_for_every_results_file() -> None:
     files = {row[-1].strip("`") for row in _real_data_rows()}
-    committed = {str(path.relative_to(RESULTS)) for path in RESULTS.glob("*/*.json")}
+    committed = {
+        str(path.relative_to(RESULTS))
+        for path in RESULTS.glob("*/*.json")
+        if path.parent.name not in NOT_ACCURACY
+    }
     assert files == committed - set(LEFT_OUT)
     for name, reason in LEFT_OUT.items():
         assert name in REAL_DATA, name
