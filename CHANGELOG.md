@@ -5,6 +5,8 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-13
+
 ### Fixed
 
 - Every `evehap` process loaded numpy at start, through Biopython's aligner and parasail,
@@ -856,7 +858,8 @@ Classification results are different from 0.1.2. Expect these shifts when you co
 
 - First tagged release. Its package reported its version as 0.1.0.
 
-[Unreleased]: https://github.com/trianglegrrl/eveHap/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/trianglegrrl/eveHap/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/trianglegrrl/eveHap/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/trianglegrrl/eveHap/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/trianglegrrl/eveHap/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/trianglegrrl/eveHap/compare/v1.1.0...v1.2.0
