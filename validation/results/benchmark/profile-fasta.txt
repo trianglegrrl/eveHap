@@ -1,0 +1,40 @@
+Sun Dec 13 03:15:10 2026    /home/alaina/evehap/bench-66ebed1/work/profile-fasta.prof
+
+         211270432 function calls (211257899 primitive calls) in 93.915 seconds
+
+   Ordered by: internal time
+   List reduced from 904 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     1450   14.777    0.010   14.777    0.010 {function PairwiseAligner.align at 0x730f40db4c20}
+ 27965953    7.870    0.000   11.778    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/profile.py:331(called_allele)
+ 27336969    6.698    0.000   18.326    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/scorer.py:220(_carries_state)
+   822891    5.534    0.000   22.970    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/scorer.py:304(_expected_weights)
+ 33505458    4.773    0.000    4.773    0.000 {method 'get' of 'dict' objects}
+  2137314    4.261    0.000    5.200    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/fasta.py:627(_alleles)
+  2137430    3.904    0.000    5.328    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/profile.py:82(major_allele)
+      129    2.754    0.021    5.448    0.042 /home/alaina/evehap/src-66ebed1/evehap/adapters/fasta_alignment.py:156(_anchors)
+   823020    2.014    0.000    2.014    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/scorer.py:391(_found_sample_weight)
+       91    1.912    0.021    8.659    0.095 /home/alaina/evehap/src-66ebed1/evehap/adapters/fasta.py:293(_walk_alignment)
+      129    1.617    0.013    2.957    0.023 /home/alaina/evehap/src-66ebed1/evehap/adapters/fasta_alignment.py:187(_longest_chain)
+17758504/17758499    1.595    0.000    1.595    0.000 {built-in method builtins.len}
+ 12848356    1.381    0.000    1.381    0.000 {method 'append' of 'list' objects}
+  3554122    1.341    0.000    1.341    0.000 <string>:2(__init__)
+  3635912    1.335    0.000    2.717    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/polys.py:305(state_of)
+  2137430    1.294    0.000    1.294    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/profile.py:72(__post_init__)
+  2155021    1.220    0.000    6.876    0.000 /usr/lib/python3.12/functools.py:979(__get__)
+  6466692    1.172    0.000    1.743    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/profile.py:104(is_heteroplasmic)
+   823020    1.122    0.000   30.078    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/scorer.py:342(score_with_evidence)
+  2960931    1.091    0.000    3.588    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/branch_evidence.py:250(_is_insertion)
+   629622    0.830    0.000    3.838    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/fasta.py:599(_naive_observation)
+  2299489    0.825    0.000    1.143    0.000 {built-in method builtins.sorted}
+      258    0.824    0.003    0.841    0.003 /home/alaina/evehap/src-66ebed1/evehap/adapters/fasta_placement.py:142(_anchors)
+   823020    0.818    0.000    1.466    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/scorer.py:127(_scored_states)
+    91291    0.745    0.000    4.243    0.000 /home/alaina/evehap/src-66ebed1/evehap/core/branch_evidence.py:112(_by_position)
+  2044070    0.745    0.000    1.955    0.000 /home/alaina/evehap/src-66ebed1/evehap/adapters/fasta_alignment.py:173(_alone)
+      129    0.722    0.006   32.756    0.254 /home/alaina/evehap/src-66ebed1/evehap/core/scorer.py:419(score_all)
+  2065088    0.709    0.000    1.381    0.000 {built-in method builtins.all}
+  2961040    0.680    0.000    0.782    0.000 {built-in method builtins.max}
+130982/126338    0.638    0.000    0.653    0.000 {method 'join' of 'str' objects}
+
+

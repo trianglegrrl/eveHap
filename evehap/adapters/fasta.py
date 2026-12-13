@@ -12,6 +12,7 @@ from typing import (
     Any,
 )
 
+from evehap.adapters.aligner_threads import pairwise_aligner
 from evehap.adapters.base import InputAdapter, SampleProfile
 from evehap.adapters.deletions import placements_across_codes, right_align_deleted
 from evehap.adapters.fasta_alignment import (
@@ -181,9 +182,7 @@ class FASTAAdapter(InputAdapter):
         - Strong gap penalties (indels are rare in mtDNA)
         """
         if ends not in self._aligners:
-            from Bio.Align import PairwiseAligner
-
-            aligner = PairwiseAligner()
+            aligner = pairwise_aligner()
             # Global alignment
             aligner.mode = "global"
             # Scoring: favor matches, penalize gaps heavily

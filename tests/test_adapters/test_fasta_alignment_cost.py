@@ -252,7 +252,7 @@ def test_a_piece_too_large_to_align_is_refused_at_once() -> None:
     start = time.perf_counter()
     with pytest.raises(InputError, match=f"more than {MAX_ALIGNED_CELLS:,}"):
         FASTAAdapter(reference_path=REFERENCE)._profile("s", record)
-    if fasta_placement.parasail is not None:
+    if fasta_placement.parasail_module() is not None:
         assert time.perf_counter() - start < REFUSING_SECONDS
 
 

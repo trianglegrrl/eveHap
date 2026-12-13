@@ -1,0 +1,6 @@
+workload	samples	import_s	startup_s	first_sample_s	reading_s	scoring_later_s	writing_s	other_s	total_s
+startup	1	0.195	0.243	3.683	0.129	0	0.003	0.025	4.278
+vcf	2534	0.195	0.242	1.96	11.784	1.707	0.078	0.044	16.01
+bam-pipeline	1	0.195	0.243	3.773	30.823	0	0.002	0.024	35.06
+bam-batch	100	0.195	0.243	3.802	2978.628	11.972	0.006	0.033	2994.879
+fasta	129	0.196	0.242	3.761	32.083	12.527	0.007	0.025	48.84

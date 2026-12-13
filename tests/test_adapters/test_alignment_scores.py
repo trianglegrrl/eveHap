@@ -76,10 +76,9 @@ class _RecordingParasail:
 
 
 @pytest.fixture
-def recorded(monkeypatch: pytest.MonkeyPatch) -> _RecordingParasail:
+def recorded() -> _RecordingParasail:
     stub = _RecordingParasail()
-    monkeypatch.setattr(fasta_placement, "parasail", stub)
-    fasta_placement._parasail_local_score("ACGTN", "ACGTACGT")
+    fasta_placement._parasail_local_score(stub, "ACGTN", "ACGTACGT")
     return stub
 
 
