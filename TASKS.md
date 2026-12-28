@@ -2667,6 +2667,59 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   R2 cuts the larger cost. Take it up when someone brings a cohort in the tens of thousands.
   _Not in a gate._
 
+- [ ] **R4** The VCF benchmark timed a run that called no sample _(lead, 2026-12-28)_  
+  Every record of the 1000 Genomes chrMT VCF has FILTER `fa`, evehap skips a record that is not
+  PASS unless given `--include-filtered`, and `scripts/benchmark.py` never passed it. So R1's
+  VCF figures (16.2 s; "reading 11.8 s"; "0 differ" between 1, 4 and 20 workers), R3's "4.7 ms a
+  sample" and L18's "2,534 VCF samples, 0 differ" describe runs in which all 2,534 samples were
+  `NA` with `NO_CALLED_RECORDS`. Seen on the VM on 2026-12-28 in the kept outputs
+  (`~/evehap/bench-66ebed1/work/profile-vcf.tsv` and `~/evehap/l18-check/base.v.tsv`: 2,534 rows,
+  2,534 `NA` each) and replayed at `66ebed1` on 32 samples (32 of 32 `NA` without the option, 32
+  of 32 called with it). Give the benchmark the option for that VCF; make it stop when a
+  workload calls none of its samples, and record the no-call count of every workload; rerun the
+  VCF on the VM; correct R1, R3, L18 and `validation/results/benchmark/`; and redo L18's VCF
+  comparison (1.3.1 against 1.3.2) with the option. R1's BAM, FASTA and simulation figures are
+  not affected: those runs made calls.
+
+- [ ] **R5** Score each distinct state once a sample _(lead, 2026-12-28)_  
+  `KulczynskiScorer.score_all` asks whether the sample carries a state once for every node that
+  expects it: about 200,000 checks a sample on the rCRS tree, which has 5,068 distinct scored
+  states. Look each distinct state up once a sample, then sum each node's states in the present
+  order, so the same floats are added in the same order and every score keeps its bits. Plain
+  Python, no numpy (a VCF run must load none, L18). A reviewer's prototype (2026-12-28, laptop
+  CPU, not in the repo): 46.9 to 14.6 ms a sample, 32 of 32 real VCF profiles bit-equal. Prove
+  with the standing comparison (truth simulation and the real-data sets, 0 differ) and R1's
+  script. Design: `docs/design/rust-core.md`, step A.
+
+- [ ] **R6** Skip the aligner for a FASTA piece that has no indel _(lead, 2026-12-28)_  
+  For an equal-length piece with no free ends and fewer than 8 mismatches the ungapped
+  alignment is the only optimum (match 2, mismatch -1, gap open -10: ungapped scores 2L - 3m,
+  any gapped alternative at most 2L - 22), so take it without calling Biopython. Prototype
+  (2026-12-28): 678 of 765 pieces in 50 golden records qualify, all equal to Biopython's
+  output; reading 115 to 61 ms a record, 50 of 50 profiles equal. Write the proof of the bound
+  as a test over generated pieces against the aligner, then the standing comparison.
+
+- [ ] **R7** `root_tree` parses every state key to ask if it is an insertion _(lead, 2026-12-28)_  
+  `_is_insertion` (`evehap/core/branch_evidence.py`) runs the full parse on each key; testing
+  for the `.` first cut `root_tree` from 0.62 to 0.20 s in a prototype (2026-12-28), rooting
+  and clusters equal. About a quarter of the fixed cost; R2 is still needed.
+
+- [ ] **R8** Profile reading a multi-sample VCF _(lead, 2026-12-28)_  
+  With filtered records included, reading the 1000 Genomes VCF costs about as much as
+  classifying it (44 against 49 ms a sample, 127 samples, laptop CPU, 2026-12-28):
+  `_read_records` (`evehap/adapters/vcf.py`) loops over every record for every sample. Profile
+  it on the VM after R4 and take what Python allows, 0 calls differing.
+
+- [ ] **R9** Measure again, beside Haplogrep 3 _(lead, 2026-12-28)_  
+  After R2 and R4 to R8: on the VM, the VCF, the golden FASTA, the 2,534-record FASTA, one deep
+  BAM and 100 BAMs one process each, with start-up, reading, classifying and peak memory for
+  each, and Haplogrep 3 on the inputs it reads. This decides which pieces, if any, move to Rust
+  (`docs/design/rust-core.md`, step C; reading a BAM in one pass is the expected first).
+  _Decided (owner, 2026-12-28):_ a piece's Python may be removed once Rust has replaced it. This
+  changes R1's "Python stays the reference implementation"; R1's other conditions stand until
+  the owner says otherwise (asked 2026-12-28: whether "3 times faster" becomes "what the 2.0.0
+  margin needs, for each kind of input").
+
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
   221-458 s, the rest about a minute. Make it faster without testing less.
