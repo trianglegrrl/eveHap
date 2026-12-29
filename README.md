@@ -42,7 +42,7 @@ a tree other than the bundled ones and the pinned mitoLeaf tree can move calls.
 
 ```bash
 pip install evehap
-conda install -c bioconda evehap   # once the 1.3.2 package is built there
+conda install -c bioconda evehap   # once the 2.0.0rc1 package is built there
 ```
 
 eveHap needs Python 3.11 or later. On x86-64, pip also installs parasail, which judges a FASTA

@@ -144,8 +144,8 @@ maturin as build backend, the compiler pinned in `rust-toolchain.toml`.
   platform. No behaviour changes.
 - **Platforms:** Linux x86_64 and aarch64, macOS; no Windows, as today. The sdist needs a Rust
   toolchain.
-- **Version:** maturin cannot read `evehap/__init__.py`, and Cargo spells `2.0.0rc1` as
-  `2.0.0-rc.1`. One source must be chosen and the others checked against it, as popmix does
+- **Version:** maturin cannot read `evehap/__init__.py`, and Cargo spells a release
+  candidate such as `X.Y.ZrcN` as `X.Y.Z-rc.N`. One source must be chosen and the others checked against it, as popmix does
   with a script.
 - **Also changing:** `release.yml` (it builds and installs one wheel), the Bioconda recipe
   (no longer `noarch`), the installed-wheel and packaging tests, the list of files that carry
