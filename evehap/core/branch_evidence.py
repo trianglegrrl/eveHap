@@ -248,8 +248,10 @@ def damage_like_on_few_reads(profile: AlleleProfile) -> Weak:
 
 
 def _is_insertion(pos: int, key: str) -> bool:
-    """Whether a state key names an insertion (its slots are not the position's base)."""
-    return isinstance(state_of(pos, key), Insertion)
+    """Whether a state key names an insertion (its slots are not the position's base).
+    Only a key that starts with the insertion's dot is parsed: rooting a tree asks this of
+    every state of every node (TASKS.md R7)."""
+    return key[:1] == "." and isinstance(state_of(pos, key), Insertion)
 
 
 def branch_of(
