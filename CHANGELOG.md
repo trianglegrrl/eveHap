@@ -49,8 +49,26 @@ All notable changes to eveHap are written here. The format follows
   (one inserted C where a node is defined by two is not that node). The mutation lists still
   name each base. `path_sites`, `branch_sites` and the counts beside them fall for a call
   with such an event on its path (TASKS.md A34).
-  Calls moved, base against this change, on what one laptop reaches (the 80,000-sample
-  simulation and the validation sets are still to run):
+  Calls moved, base against this change (the lists are in `validation/results/a34/`):
+  - Real data, 15,344 calls (the 2,534 samples of the 1000 Genomes phase 3 FASTA and VCF on
+    `rcrs`, `rsrs` and `rcrs17`, and 140 BAMs from AADR, HGDP and NYGC): 252 moved, 1,762
+    rows differ in some field. FASTA 43, 40 and 45; VCF 42, 39 and 43; BAM 0. The 42 moved
+    on the VCF on `rcrs` were checked by hand against the VCF and the tree: each old call
+    is an ancestor of the new one, and the VCF gives each sample an explicit reference
+    genotype at its lineage's deletion (8281-8289d, 290-291d or 106-111d), which it calls
+    for most carriers. 37 carry every defining substitution between the two calls; 5 are
+    without one or two. The 30x reads of all 42 show the deletion in essentially every
+    read spanning it, so the VCF's reference genotype there is wrong for each and the
+    deeper call is the sample's lineage. Of the 43 moved on the FASTA on `rcrs`, Haplogrep
+    3 has the old call for 41 and the new one for 2 (DEVIATIONS.md D16); on `rsrs`, of 40,
+    the old for 24, the new for 6, neither for 10.
+  - Truth simulation, 80,000 calls: 50 rows differ, all BAM cells at 0.1x to 5x; 24 change
+    only their quality label, 26 their call. Exact 54,964 to 54,965, less specific 22,147
+    to 22,146, NA 2,717 to 2,716, wrong 172 to 173 (L0a1a3 at 0.1x: NA to L0a2c, "low"),
+    wrong and "high" 11 to 11, "high" 41,880 to 41,866. At low depth a B4 sample whose
+    reads do not show the deletion can stop one branch higher (R or N for B4'5).
+  - One core, the 2,534-sample VCF on `rcrs17`: 150.9 s where it took 143.2 s; peak memory
+    192 MB as before.
   - mitoLeaf tree (`25b6076`), 11 public GenBank records as FASTA: 11 of 11 moved, each to
     mitoLeaf's own placement or its parent. KF540519.1, KF540523.1, KF540533.1 and
     KF540542.1: B4b1a2g to B4b1a2h. KF540675.1, KF540811.1 and KF540838.1: B4b1a2g to
@@ -59,7 +77,8 @@ All notable changes to eveHap are written here. The format follows
   - Golden 1000 Genomes set, 129 records on each bundled tree: 4 calls moved on each
     (387 calls, 12 moved; 43 rows differ in some field). HG01323: L3e1e to L3e1e2.
     HG01369: C to C1d1d. NA18541: R+16189 (`rsrs`: R+16189T!) to B4i1. NA19732: C to C1c.
-    Each record lacks a deletion its lineage has (290-291d, 8281-8289d). On `rsrs` and for
+    Each record has the reference bases at a deletion of the lineage it is now called in
+    (290-291d, 8281-8289d). On `rsrs` and for
     HG01323 the new call is Haplogrep 3's; on `rcrs` and `rcrs17` the other three now
     differ from Haplogrep 3, which calls C, R+16189 and C as eveHap did.
   - Fast slice of the truth simulation: 680 calls, 0 differ.
@@ -67,8 +86,7 @@ All notable changes to eveHap are written here. The format follows
   the count of the root's kept sites (`root_sites`) count a deletion of several bases once
   too, the node's or the sample's (TASKS.md A34). The limit was set beside the longest
   branch counted in states, so nothing it accepted is now refused. Calls moved by this
-  alone, on the same inputs: golden set 387 calls, 0 differ; the 11 mitoLeaf records, 0
-  differ; fast slice 680 calls, 0 differ.
+  alone: the 15,344 real-data calls, 0 rows differ.
 
 ### Changed
 

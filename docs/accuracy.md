@@ -22,7 +22,7 @@ conditions of the next table: 11,200 samples per depth.
 
 | Mean depth | Exact | Less specific | Wrong | NA |
 |---|---|---|---|---|
-| 0.1x | 8.2% | 71.6% | 0.46% | 19.7% |
+| 0.1x | 8.2% | 71.6% | 0.47% | 19.7% |
 | 0.5x | 44.1% | 55.2% | 0.49% | 0.2% |
 | 1x | 68.5% | 31.2% | 0.26% | 0.1% |
 | 2x | 88.7% | 11.1% | 0.17% | 0.1% |
@@ -34,7 +34,7 @@ conditions of the next table: 11,200 samples per depth.
 |---|---|---|---|---|
 | No errors, no damage | 63.3% | 33.4% | 0.00% | 3.4% |
 | 0.5% sequencing error | 62.7% | 33.3% | 0.26% | 3.7% |
-| 2% sequencing error | 60.4% | 34.7% | 0.89% | 4.1% |
+| 2% sequencing error | 60.4% | 34.6% | 0.90% | 4.1% |
 | Damage 10% at the first base, no filter | 63.3% | 32.8% | 0.31% | 3.6% |
 | The same, with `--damage-filter` | 60.0% | 34.9% | 0.00% | 5.1% |
 | Damage 30% at the first base, no filter | 62.3% | 33.8% | 0.51% | 3.4% |

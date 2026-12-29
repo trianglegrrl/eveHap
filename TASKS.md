@@ -753,7 +753,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   FASTA deletes 3 bases (HG03870), and overlaps a deletion with an MNP at 16183-16189 (NA11894).
   Simulation (70,400 samples, both trees): no call changed by either commit.
 
-- [ ] **A34** A multi-base indel counts once for each base _(found by the mtDNA diversity session, 2026-12-29)_  
+- [x] **A34** A multi-base indel counts once for each base _(found by the mtDNA diversity session, 2026-12-29)_  
   Not yet reproduced in this repository. On released 1.3.2 with the mitoLeaf tree
   (`25b60760`), FASTA input: a record without the 9-bp deletion gets nine supporting sites
   for B4b1a2g (reversal of 8281-8289d), which outweigh the one coding mutation that places
@@ -791,6 +791,42 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `root_damage.root_changes` and `root_support`'s kept-site total: 0 calls moved on the same
   inputs. Still by position: `informative_sites` and `_reference_evidence`. A35 and A36
   are not addressed; A35's cases were not rerun.
+  _Done (evehapUpdate, 2026-12-29):_ approved by the owner; c3a6f02 (the count by event),
+  8a830fe (the root's limit and kept sites) and 364d33e (a partly contradicted event is weak).
+  The rule: a run of deleted positions, and the insertions at one anchor, are one event, in a
+  node, a sample and a branch. In the score its bases share one weight, the mean of theirs, and
+  part of it earns that share. In the back-off it is one site: for a branch when a base is seen
+  for it and at most one against (`TOLERATED_STATES_AGAINST`, for a deletion an aligner places
+  one base off), against it otherwise; with a base against it and fewer than three for it, it
+  is weak support, which cannot place a sample alone (one inserted C of L1b1a16*'s two; one or
+  two deleted bases of H27e's nine beside an undeleted one). Proof on the VM at 364d33e, base
+  4481b05 (`validation/results/a34/`): real data, 15,344 calls, 252 moved (FASTA 43 rcrs, 40
+  rsrs, 45 rcrs17; VCF 42, 39, 43; the 140 BAMs 0), 1,762 rows differ; all with c3a6f02, the
+  other two commits 0 rows each. Hand check of the 42 moved on the VCF on rcrs, from the VCF's
+  genotypes and the tree: each old call is an ancestor of the new; the VCF, which calls these
+  deletions for most carriers (8281-8289d in 175 samples, 290-291d in 33, 106-111d in 2),
+  gives each of the 42 an explicit reference genotype at its lineage's; 37 carry every defining
+  substitution between the calls, 5 are without one or two (HG02164 5894C; HG02374 5894C and
+  150T; HG01341, HG01369, HG02256 194T). The 30x NYGC reads of all 42 show the deletion in
+  essentially every read spanning it (HG00729 13,705 with, 0 without; the most without,
+  HG02164, 19,380 and 34): the phase 3 VCF's reference genotype there is wrong for all 42, and
+  the deeper call is the lineage. Concordance cost: Haplogrep 3 has the old call for 41 of the
+  43 FASTA rcrs moves and 40 of the 42 VCF ones, the new for 2 each; on rsrs FASTA old 24, new
+  6, neither 10; VCF old 0, new 9, neither 30 (DEVIATIONS.md D16; golden set now 108, 74 and
+  114 of 129, from 110, 70 and 116). Simulation at 364d33e (committed as
+  `tests/truth/simulation/results/`): 80,000 calls, 50 rows differ, all BAM cells at 0.1x to
+  5x, 24 in their quality label only; exact 54,964 to 54,965, ancestor 22,147 to 22,146, NA
+  2,717 to 2,716, wrong 172 to 173, wrong-high 11 to 11, high 41,880 to 41,866. Low-coverage
+  cost: a B4 sample whose reads do not show the deletion can back off one branch further (R or
+  N for B4'5; L2a1m1a to an L2a1 ancestor), since the deletion is one supporting site where it
+  was up to nine; one new wrong call (L0a1a3 at 0.1x, 2% errors: NA to L0a2c, "low"). Speed:
+  the 2,534-sample VCF on rcrs17, one core, 143.2 s to 150.9 s (5%); memory the same. The
+  mitoLeaf records: 10 of the 11 at mitoLeaf's placement, KF540810.1 on its parent B4b1a2b.
+  `scoring_golden.json` and `explained.tsv` are re-recorded. Still by position:
+  `informative_sites` (the count behind `TOO_FEW_SITES`) and `_reference_evidence` (the score
+  of a node that expects nothing, H2a2a1 on rcrs); a run across the origin is not joined. Not
+  re-recorded: `validation/results/1kg-phase3` and the real-data rows of `docs/accuracy.md`,
+  which still give the calls of b9cabb9.
 
 - [ ] **A35** On an unweighted tree a reversal weighs as much as a new mutation _(found by the mtDNA diversity session, 2026-12-29)_  
   Not yet reproduced here. Same run as A34: on the mitoLeaf tree, which has no weights, a

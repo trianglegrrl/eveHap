@@ -52,15 +52,17 @@ python scripts/build_golden_set.py chrMT_sequences_2534.20160505.fasta.gz
    eveHap's call).
 
 Within each group, samples are taken in order of the sha256 of their id. The set is weighted
-towards disagreements. Its agreement rates (rcrs 110 of 129, rsrs 70 of 129) are therefore far
+towards disagreements. Its agreement rates (rcrs 108 of 129, rsrs 74 of 129) are therefore far
 below the C3 rates (93.0% and 91.7%). The records were chosen before `rcrs17` was added (from
-the rcrs and rsrs calls only); on it, 116 of 129 agree.
+the rcrs and rsrs calls only); on it, 114 of 129 agree. When the set was built the three were
+110, 70 and 116; counting a multi-base indel once moved four records on each tree (TASKS.md
+A34, DEVIATIONS.md D16).
 
 ## What the test requires
 
 On each tree, every call that differs from Haplogrep 3's must be a row of `explained.tsv` with
 that eveHap call. A disagreement not listed, a listed one whose call changed, and a listed one
 that now agrees each fail, and the one failure lists them all with what to do. Exact agreements
-must reach the records less the listed rows. `EXACT_FLOOR` in the test (110 and 70) bounds that
+must reach the records less the listed rows. `EXACT_FLOOR` in the test (108, 74 and 114) bounds that
 from below: a list that grows past it fails until the floor is lowered on purpose. A listed
 sample must be in the set.

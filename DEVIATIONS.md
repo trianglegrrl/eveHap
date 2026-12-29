@@ -445,3 +445,44 @@ reads, is a position not sequenced, and reading it as the reference could suppor
 - `tests/test_vcf_coverage_calls.py`
   - `::test_a_state_in_no_block_is_not_missing`
   - `::test_a_state_outside_the_bed_is_not_missing`
+
+### D16. An insertion or deletion of several bases counts once
+
+**What differs.** The trees state a deletion as one deleted position for each base (`8281d` to
+`8289d`), and Haplogrep 3's weights files give each of those positions its own weight (5.0 each
+for the 9-bp deletion, 45 in all, where the rarest substitution weighs 10). eveHap counts the
+positions of one run of deleted positions, and the insertions at one anchor, as one event: they
+share one weight (the mean of the bases' weights) in the score, and are one site for or against
+a branch in the back-off. Part of a deletion earns that share of the weight; in the back-off an
+event counts for a branch when at least one of its bases is seen for it and at most one against.
+That Haplogrep 3 counts each base is read from its weights files and its calls (its `rcrs` calls
+and scores for NA18541, HG01369 and NA19732 are those eveHap gave when it counted each base),
+not from its source.
+
+**Why.** A deletion is one mutational event. Counted by base, a sample read without the 9-bp
+deletion missed nine sites of a node that has it and showed nine for a node that reverses it, which
+outweighed the coding mutation that places it (TASKS.md A34: ten GenBank records called B4b1a2g
+on the mitoLeaf tree, and one called A2h for A2af1b).
+
+**Effect.** On the 1000 Genomes phase 3 FASTA, 43 `rcrs` calls and 40 `rsrs` calls moved, each to
+a lineage with a multi-base deletion where the record has the reference bases. The phase 3 VCF
+calls those deletions for most carriers and gives the moved samples an explicit reference genotype
+there. The 30x reads of all 42 samples moved on the VCF show the deletion in essentially every
+read spanning it, so that reference genotype is wrong for each and the deeper call is the sample's
+lineage. Haplogrep 3 has the old call for 41 of the 43 and the new one for 2; on `rsrs` the old
+for 24, the new for 6 and neither for 10 (`validation/results/a34/`). In the golden set four
+records moved on each tree: HG01323 (L3e1e to L3e1e2), HG01369 (C to C1d1d), NA18541 (R+16189 to
+B4i1) and NA19732 (C to C1c). On `rcrs` and `rcrs17` the last three now differ from Haplogrep 3
+(three rows each in `explained.tsv`) and HG01323 now agrees; on `rsrs` all four now agree.
+
+**Pinned by.**
+
+- `tests/test_core/test_indel_events.py`
+  - `::test_a_missing_9bp_deletion_weighs_as_one_event`
+  - `::test_a_coding_mutation_outweighs_the_reversal_of_a_9bp_deletion`
+  - `::test_the_reversal_of_a_9bp_deletion_is_one_supporting_state`
+  - `::test_a_deletion_with_one_base_undeleted_still_supports`
+- `tests/test_core/test_indel_events_bundled.py`
+  - `::test_every_node_with_a_multi_base_indel_scores_one_from_its_own_states`
+- `tests/test_golden_haplogrep3.py`
+  - `::test_calls_agree_with_haplogrep3_or_are_explained`
