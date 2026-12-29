@@ -1,0 +1,142 @@
+# A35, A37: weights derived from the mitoLeaf tree
+
+2026-12-29. The owner (coord ruling R-26): "yes, build the mitoLeaf weights rule": score a
+mitoLeaf tree with weights derived from the tree itself, list every call that moves, and leave
+the score formula and the bundled trees as they are.
+
+## The fault
+
+A mitoLeaf JSON tree has no weights file, so every mutation weighed 5. The Kulczynski score is
+the mean of two shares: the node's expected weight that the sample shows, and the sample's
+weight that the node expects. With equal weights, and a sample that carries a private mutation
+or two, a node that explains one mutation fewer and misses none scores above the node that
+explains one more and misses one. The day's diagnosis found eight public GenBank records
+called with high quality at a node other than mitoLeaf's own placement, the two scores 0.0004
+to 0.010 apart (TASKS.md A35, A37). In five the node chosen reverses a control-region mutation
+the record lacks (`A2+(64)+@16111`, `L3b1a+@16124`) or is a sister whose path the record
+partly lacks (W4a), and the coding mutation that places the record (6308T, 9300A, 14097T) was
+left in `extra_mutations`.
+
+The bundled PhyloTree trees do not have the fault. Haplogrep's weights files give a mutation
+found on many branches a low weight, so missing 16111T costs little and finding 6308T counts
+for much.
+
+## The rule
+
+When a mitoLeaf tree is loaded without a weights file, each poly gets the weight
+
+    w = 10 - 9 ln(n) / ln(n_max)
+
+where `n` is the number of times the poly is written in the tree and `n_max` the count of the
+most repeated one, rounded half up to hundredths and then to tenths. A poly written once
+weighs 10; the most repeated one weighs 1. A tree that repeats no poly weighs each 10.
+
+What is counted is the poly as written:
+
+- A mutation and its reversal are two polys, each with its own count: `152C` and mitoLeaf's
+  `T152` (PhyloTree's `152C!`). Only the forward one is ever looked up: a reversal leaves the
+  reference base, which is not a state a node expects.
+- A deletion, an insertion slot and a substitution are counted alike. mitoLeaf writes a
+  deletion one position at a time (`8281-` to `8289-`); a JSON tree in PhyloTree notation may
+  write a range (`522-523d`), which is counted for each position, because the scorer keeps a
+  state for each. The positions of one event share one event's weight afterwards (A34).
+- A poly that is never scored (`16519Y`, `315.1c`) is counted too, so it can be the most
+  repeated. Haplogrep's files do the same (`573.XC` has a line). In the pinned tree the most
+  repeated is `152C`, 273 times.
+- Nothing is treated apart for being a hotspot: hotspots are left out of the sample before
+  scoring, as before.
+
+The table is keyed as a weights file is (`73G`, `8281d`, `573.1C`), which is how the scorer
+looks a state's weight up.
+
+## Is this Haplogrep's rule?
+
+Haplogrep's weights files do not state how they were made, and nothing in this repository
+does. The rule was checked against the three bundled files instead, counting the `<poly>`
+elements of each bundled tree by their text (`tests/test_core/test_derived_weights.py` pins
+these counts):
+
+| File | Lines | Given exactly | One rounding only | Not given |
+|---|---|---|---|---|
+| `weights-rcrs.txt` (tree-rcrs.xml, `n_max` 275) | 5,270 | 5,269 (99.98%) | 5,262 | 1 |
+| `weights-rcrs17.txt` (tree-rcrs17.xml, `n_max` 197) | 4,560 | 4,560 (100%) | 4,462 | 0 |
+| `weights-rsrs.txt` (tree-rsrs.xml, `n_max` 196) | 4,588 | 4,555 (99.28%) | 4,554 | 33 |
+
+- The rcrs and rcrs17 files carry the count in a column of their own. It equals the number of
+  polys of that text in the tree on every line but one: `2232.2A`, which the rcrs tree writes
+  once and the file counts twice (weight 8.9, the rule's value for two).
+- Counting a mutation and its reversal together fits far worse: 3,920 of 5,270 on rcrs.
+- Rounding once to tenths misses the lines whose value ends in 45 to 49 hundredths (a count of
+  22 of 275 gives 5.0471 and the file says 5.1). Rounding to hundredths first gives every one
+  of them, so that is the rounding used.
+- The rsrs file's 33 other lines are the RSRS tree's renamed polys: 15 name a poly the tree
+  does not write (`152C!`), and 18 carry a weight no count of theirs gives (`152T!`, written
+  196 times, weighs 5.5). The file looks made from the rCRS tree's and renamed, not counted
+  from the RSRS tree. eveHap scores the RSRS tree with that file as before.
+
+So the rule is Haplogrep's as far as its files show, and a mitoLeaf tree's weights are made as
+the bundled trees' were.
+
+## Where it is done
+
+- At load (`Phylotree.load_mitoleaf`, kept in `Phylotree.derived_weights`). No file can be
+  shipped: the tree is downloaded, and it may be any version. Loading the pinned tree
+  (18,114 polys) takes 0.12 s where it took 0.09 s; a one-sample run takes 1.1 to 1.3 s on
+  the laptop either way (21 runs each: median 1.28 s before and after).
+- Only for a JSON tree loaded without a weights file. A weights file given in Python
+  (`Phylotree.load(tree, weights_path)`, `Classifier(..., weights_path=...)`) wins. The
+  command line has no weights option.
+- The bundled trees, and an XML `--tree` file, are scored as before: with their weights file.
+  An XML tree loaded without one in Python is still unweighted and still warns.
+
+## What the row records
+
+`weights_sha256` was empty for a mitoLeaf tree. It is now the sha256 of the derived table as
+text: a first line naming the rule (`# evehap derived weights 1: ...`), then `MUTATION<tab>WEIGHT`
+with one decimal for each poly, sorted by code point, each line ended by a line feed
+(`evehap.core.derived_weights.weights_text`). The same tree and rule give the same value on
+any machine; a change to the rule changes the first line, so two rules never share a value.
+The pinned tree's is `9a7af58cd51ef60de9b186d63ce05b7a387a2169546c71c32a627231376c2acc`.
+A fixed label was the other choice; a hash was taken because the column already holds one
+and it names the table, not only the rule.
+
+The "Tree:" line on stderr says `(a mitoLeaf tree, weighted by its own branch counts)`.
+
+## What moves
+
+Only calls on a mitoLeaf tree. Measured on the pinned tree, base `f1f312c` against the change
+(`validation/results/a35/README.md` lists every call):
+
+| Set | Rows | Calls moved | Rows differing in any field |
+|---|---|---|---|
+| The report's 19 records and 4 no-calls | 23 | 6 | 19 |
+| 3,000 GenBank records | 3,000 | 70 | 2,999 |
+| Golden set, mitoLeaf tree | 129 | 3 | 129 |
+| Golden set, the three bundled trees | 387 | 0 | 0 |
+
+Of the 70, 55 moved to mitoLeaf's own placement, 7 away from it and 8 between two other
+nodes; calls that are mitoLeaf's placement went from 2,768 to 2,816 of 3,000. Agreement with
+mitoLeaf's placement is concordance, not accuracy. Nearly every row on a mitoLeaf tree changes
+in its score and in the alternatives listed.
+
+## What it does not fix
+
+- MZ387642.1: K1a36 now scores best, but its branch has two sites for and one against, and a
+  branch with a conflict needs three (`MIN_SUPPORT_WITH_CONFLICT`), so the call backs off to
+  K1a+195, quality medium. That gate is unchanged.
+- MZ920407.1 stays X2m'n (mitoLeaf: X2c2).
+- JQ044839.1 stays `L2a1+143+@16309`: its uninterrupted C-tract is spelled `16189d`, so
+  `16189C` reads as not carried (TASKS.md A38). Weights do not bear on it.
+- The FASTA aligner's `309.1CT` beside `310C` (TASKS.md A39) is unchanged.
+- One scored state of the pinned tree's 5,105 has no derived weight and weighs 5:
+  `15946.1C`, which the tree writes `15944.1C` and eveHap keys at its 3' placement. The
+  bundled rcrs tree has the same state and its weights file the same gap.
+- A poly counted in a small tree, or a tree fragment, gets a weight from that tree's counts:
+  the weights of the 56-node test fragment are not those of the whole tree.
+- A record whose call rested on a reversal alone can still do so: the rule changes what a
+  missed or found mutation weighs, not which nodes exist.
+- It has a cost. A mutation written once weighs 10 when it is missed, too: JX171088.1 has
+  five mutations of the H11a2 path and lacks two written once, and is now called H24 by one
+  control-region site. And weights of one decimal can tie two nodes exactly (PV621636.1:
+  5.2 + 1.0 against 6.2), which reports their common ancestor. Seven of 3,000 calls left
+  mitoLeaf's placement, four of them for an ancestor of it.
