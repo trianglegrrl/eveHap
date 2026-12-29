@@ -1663,7 +1663,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   against 5e610c9: truth simulation 80,000 calls, 0 differ (table.txt the same but its header);
   1000 Genomes phase 3 FASTA, both trees, 5,068 rows, 15 differ, only in the order of
   `alternative_haplogroups` among near-tied nodes; no call moved. Golden tests pass unchanged.
-- [x] **G16** `extra_mutations` lists no private insertion _(t20, MitoMiner; owner ruling R-23, 2026-12-29)_  
+- [x] **G16** `extra_mutations` lists no private insertion _(the HaploScout session; owner ruling R-23, 2026-12-29)_  
   `_described_mutations` (`core/reported.py`) builds the list from `AlleleProfile.get_variants`,
   which gives substitutions and deleted positions; inserted bases are in `AlleleProfile.insertions`
   and were never listed (0 insertion tokens in 73,165 calls of 1.3.2, t20). A reader counting
