@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import (
     Any,
     NamedTuple,
@@ -39,6 +40,9 @@ PLAIN_BASES = frozenset("ACGT")
 _BASE = "base"
 _INSERTED = "inserted"
 AltKey = frozenset[tuple[str, int, str]]
+#: How many ALTs ``_alt_note`` remembers. Records are read one at a time for every sample,
+#: so the ALTs of the record being read are enough; not a threshold on any call
+ALT_NOTES_KEPT = 256
 
 
 class _UnreadableRecord(Exception):
@@ -241,12 +245,11 @@ class _Alts:
 
     def note(self, called: bool, pos: int, ref: str, alt: str) -> None:
         """Add ``alt`` of a record with this REF, called or refused."""
-        key = _alt_key(pos, ref, alt)
+        key, positions = _alt_note(pos, ref, alt)
         if not key:
             return
         (self.called if called else self.refused).add(key)
-        written = allele_observations(pos, ref, alt, 1.0, None, None, "")
-        self.positions.setdefault(key, set()).update(obs.position for obs in written)
+        self.positions.setdefault(key, set()).update(positions)
 
     def disputed(self) -> tuple[set[int], list[tuple[int, str]]]:
         """The positions, as written, and the insertions (anchor, bases) of every ALT
@@ -255,6 +258,14 @@ class _Alts:
         positions = {p for key in both for p in self.positions[key]}
         insertions = [(a, b) for key in both for kind, a, b in key if kind == _INSERTED]
         return positions, insertions
+
+
+@lru_cache(maxsize=ALT_NOTES_KEPT)
+def _alt_note(pos: int, ref: str, alt: str) -> tuple[AltKey, frozenset[int]]:
+    """``_alt_key`` of an ALT and the positions it is written at. They follow from the
+    record alone, so they are worked out once a record, not once a sample (TASKS.md R8)."""
+    written = allele_observations(pos, ref, alt, 1.0, None, None, "")
+    return _alt_key(pos, ref, alt), frozenset(obs.position for obs in written)
 
 
 def _alt_key(pos: int, ref: str, alt: str) -> AltKey:

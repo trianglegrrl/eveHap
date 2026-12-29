@@ -16,6 +16,7 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any
 
 from evehap.adapters.vcf_callers import UNKNOWN_CALLER, caller_fractions
@@ -34,6 +35,11 @@ PASSING_FILTERS = frozenset({"PASS"})
 # Alleles that are bases. Anything else (the spanning deletion "*", symbolic alleles such
 # as <NON_REF> or <DEL>, breakends) never becomes a mutation.
 _BASE_ALLELE = re.compile(r"^[ACGTN]+$", re.IGNORECASE)
+
+#: How many (genotype, alleles) pairs ``_genotype_call`` remembers. Records are read one
+#: at a time for every sample, so those of the record being read are enough; not a
+#: threshold on any call
+GENOTYPE_CALLS_KEPT = 256
 
 CALLED = "called"
 HETEROPLASMIC = "heteroplasmic"
@@ -163,8 +169,17 @@ def interpret_sample(record: Any, sample: Any, caller: str = UNKNOWN_CALLER) -> 
 
     alleles = (record.ref,) + tuple(record.alts or ())
     fractions = allele_fractions(sample, gt, len(alleles), caller)
-    call = _call_from_fractions(fractions) if fractions else _call_from_genotype(gt, len(alleles))
-    return replace(_observable(call, alleles), measured=bool(fractions))
+    if not fractions:
+        return _genotype_call(gt, alleles)
+    return replace(_observable(_call_from_fractions(fractions), alleles), measured=True)
+
+
+@lru_cache(maxsize=GENOTYPE_CALLS_KEPT)
+def _genotype_call(gt: tuple[int | None, ...], alleles: tuple[str, ...]) -> SiteCall:
+    """The call of a genotype with no allele shares. It follows from the genotype and the
+    record's alleles alone, so the samples of a record that share a genotype share the
+    call (TASKS.md R8); a SiteCall cannot be changed."""
+    return _observable(_call_from_genotype(gt, len(alleles)), alleles)
 
 
 def _observable(call: SiteCall, alleles: tuple[str, ...]) -> SiteCall:
