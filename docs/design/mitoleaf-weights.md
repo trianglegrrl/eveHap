@@ -100,7 +100,9 @@ The pinned tree's is `9a7af58cd51ef60de9b186d63ce05b7a387a2169546c71c32a62723137
 A fixed label was the other choice; a hash was taken because the column already holds one
 and it names the table, not only the rule.
 
-The "Tree:" line on stderr says `(a mitoLeaf tree, weighted by its own branch counts)`.
+The "Tree:" line on stderr says `(a mitoLeaf tree, weighted by its own branch counts; reads
+below 5x mean depth are scored unweighted)`. A row scored unweighted has an empty
+`weights_sha256` ([the read-depth floor](#the-read-depth-floor)).
 
 ## What moves
 
@@ -150,11 +152,85 @@ in its score and in the alternatives listed.
   J1c3, and probably wrong (`validation/results/a35/README.md`). The bundled trees call the
   same records the same way at high, so the weighted score does this on every tree. Whether
   a call should keep the label high when a node on another branch scores almost the same is
-  a separate question, under measurement on the 80,000-sample simulation; nothing here
-  caps it.
+  a separate question; it was measured on the 80,000-sample simulation and a cap was
+  rejected ([the read-depth floor](#the-read-depth-floor)).
 - A small tree of the user's own gets the weights its own counts give. With no poly
   repeated (`n_max` of 1) every mutation weighs 10. With few polys repeated, a mutation
   written twice can be the most repeated and weigh 1, a tenth of one written once.
+
+## The read-depth floor
+
+Added the same day, after the truth simulation was run on the pinned mitoLeaf tree (40,000
+samples, each scored with the derived weights and with every mutation weighing the same; VM,
+harness of branch `sim-margin` on `9cee2b4`). The owner (coord ruling R-39): "ship weights
+only for complete, high-coverage input and keep unweighted scoring for low-coverage reads."
+
+What the simulation showed:
+
+| Scoring | Exact | Ancestor | NA | Wrong | Wrong and high |
+|---|---|---|---|---|---|
+| Every mutation weighing the same | 27,969 | 10,678 | 1,310 | 43 | 1 |
+| Derived weights | 27,999 | 10,624 | 1,304 | 73 | 4 |
+| Derived weights but for reads of nominal depth below 5x | 27,992 | 10,657 | 1,310 | 41 | 1 |
+
+Derived minus unweighted, by the cell's nominal depth:
+
+| Input | Samples | Exact | Wrong | Wrong and high |
+|---|---|---|---|---|
+| Reads, 0.1x | 5,600 | +1 | +13 | 0 |
+| Reads, 0.5x | 5,600 | 0 | +11 | 0 |
+| Reads, 1x | 5,600 | +3 | +5 | +2 |
+| Reads, 2x | 5,600 | +3 | +3 | +1 |
+| Reads, 5x | 5,600 | +1 | 0 | 0 |
+| Reads, 10x, 20x and 30x | 5,600 | 0 | 0 | 0 |
+| Not reads (FASTA, HSD, VCF, array) | 6,400 | +22 | -2 | 0 |
+
+The weights help where the sample is whole and hurt where one wrong base in a shallow read
+is a mutation "found": a rare mutation weighs up to 10, so a sequencing error or a damaged
+base at a rare site outweighs the sample's real, common mutations.
+
+The rule: on a tree whose weights are derived from it, a sample read from BAM or CRAM reads
+whose mean depth is below 5 (`WEIGHTS_MIN_READ_DEPTH`, `evehap/core/classifier.py`) is scored
+with every mutation weighing the same, as before the derived weights. Everything else is
+scored with them.
+
+- The depth is the row's `depth` (`AlleleProfile.mean_depth`): the mean, over the positions
+  observed, of the reads at each, taken from the profile as it is scored. No new figure. It
+  is a mean over the positions seen, not over the genome, so a sample at a nominal 0.1x has
+  a depth a little above 1 and one at a nominal 5x a depth a little above 5. The outputs
+  print it rounded down, so a printed depth below 5.00 is a row scored unweighted.
+- Exactly 5 is scored with the weights: the floor is "below 5".
+- Only reads. Input with no depth (FASTA, HSD, array, a VCF without DP) is scored with the
+  weights, and so is a VCF that states a low DP, in a single-sample or a multi-sample file:
+  the simulation has no low-depth VCF, so nothing measured says a VCF's DP should switch
+  the weights off, and the ruling names reads.
+- No gate on the share of the genome covered. The simulation's partial inputs that are not
+  reads (HSD ranges of 2% to 50% of positions, HVS-I, HVS-I+II, the coding region, an
+  array's sites: 2,800 samples) have the same outcome counts scored either way.
+- A weights file given in Python is used at any depth, and the bundled trees and XML trees
+  are untouched: they have no derived weights and no second scorer.
+- One choice for a sample: the minor haplotype is scored by the scorer its sample's call
+  used, whatever its own depth, and a `--damage-filter` run is classified once, from the
+  filtered reads, at their depth.
+- The classifier holds two scorers of one tree. The unweighted one is a copy that shares the
+  weighted one's replayed states and keeps its own weighted tables, so neither reads the
+  other's. Pickled for `--workers`, the classifier of the pinned tree is 1,796,391 bytes
+  with both and 1,796,273 with one.
+- The row says which it was: an unweighted row carries `UNWEIGHTED_LOW_DEPTH` and an empty
+  `weights_sha256`; any other row of the run carries the derived table's sha256. The "Tree:"
+  line says `weighted by its own branch counts; reads below 5x mean depth are scored
+  unweighted`.
+
+What the floor does not address:
+
+- The J1c3 records with 188G called J1c2 at high are finished sequences (FASTA), scored with
+  the weights as before.
+- A cap on "high" for a call nearly tied with a node on another branch was measured and
+  rejected. On the 80,000 samples of the bundled trees a cap at a margin of 0.005 caught 0
+  of the 11 wrong calls labelled high and demoted 11 correct ones; at 0.02 it caught 4 and
+  demoted 3,516.
+- Reads at 5x and above are scored with the weights whatever their damage or error rate.
+  The simulation's deepest damaged cells (10x and 20x) show no difference.
 
 ## Supporting evidence from the review
 

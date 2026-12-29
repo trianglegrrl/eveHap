@@ -19,7 +19,12 @@ file, so eveHap derives its weights from the tree itself when it loads it, by th
 Haplogrep's files follow: a mutation written on `n` branches weighs `10 - 9 ln(n) / ln(n_max)`,
 where `n_max` is the count of the tree's most repeated mutation, rounded to one decimal. A
 mutation and its reversal are counted apart
-([design/mitoleaf-weights.md](design/mitoleaf-weights.md)).
+([design/mitoleaf-weights.md](design/mitoleaf-weights.md)). The derived weights are not used
+for BAM or CRAM reads whose mean depth (the row's `depth`) is below 5x: such a sample is scored
+with every mutation weighing the same and its row carries `UNWEIGHTED_LOW_DEPTH`. In the truth
+simulation of the mitoLeaf tree the derived weights added wrong calls only in reads at 2x and
+below ([thresholds.md](thresholds.md), under Making a call). Input without reads (FASTA, HSD, VCF,
+arrays) is always scored with the weights.
 
 The best-scoring haplogroup is not always the call. These rules decide what eveHap reports:
 
@@ -155,8 +160,8 @@ with its weights, like `rcrs` and `rsrs`, and is MIT as they are. Haplogrep 3.3.
 `phylotree-rcrs@17.3` is the same tree and weights, byte for byte.
 
 The mitoLeaf tree is pinned to mitoLeaf commit 25b6076 (2026-08-19), and `evehap download` checks
-it by sha256. eveHap scores it with weights derived from its own branch counts (above), whatever
-its version. `evehap download --tree-version` fetches the
+it by sha256. eveHap scores it with weights derived from its own branch counts (above; reads
+below 5x mean depth excepted), whatever its version. `evehap download --tree-version` fetches the
 tree at another mitoLeaf commit and `--url` a tree from anywhere; neither is checked against a
 recorded sha256, and eveHap's accuracy is measured on neither, so calls can differ
 ([download](cli.md#download)).

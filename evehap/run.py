@@ -22,7 +22,7 @@ from typing import (
 
 from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
-from evehap.core.classifier import Classifier
+from evehap.core.classifier import UNWEIGHTED_LOW_DEPTH, WEIGHTS_MIN_READ_DEPTH, Classifier
 from evehap.core.damage import DamageFilter
 from evehap.core.derived_weights import weights_sha256
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
@@ -228,8 +228,18 @@ class PreparedRun(NamedTuple):
     provenance: Provenance
 
     def named(self, rows: Iterable[HaplogroupResult]) -> list[HaplogroupResult]:
-        """``rows`` with the run's tree and provenance."""
-        return [replace(row, tree=self.tree, provenance=self.provenance) for row in rows]
+        """``rows`` with the run's tree and provenance. A row scored unweighted because
+        its reads are below the depth floor (``UNWEIGHTED_LOW_DEPTH``, TASKS.md A35) names
+        no weights: the derived table did not score it."""
+        unweighted = replace(self.provenance, weights_sha256=None)
+        return [
+            replace(
+                row,
+                tree=self.tree,
+                provenance=unweighted if UNWEIGHTED_LOW_DEPTH in row.warnings else self.provenance,
+            )
+            for row in rows
+        ]
 
 
 def check_options(input_files: Sequence[str], options: ClassifyOptions) -> CheckedOptions:
@@ -478,7 +488,10 @@ def _tree_line(tree: str | None, tree_type: str) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
     --tree file with the weights it is scored with (TASKS.md D1)."""
     if tree and tree_type == MITOLEAF_TREE_TYPE:
-        return f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, weighted by its own branch counts)"
+        return (
+            f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, weighted by its own branch counts; "
+            f"reads below {WEIGHTS_MIN_READ_DEPTH:g}x mean depth are scored unweighted)"
+        )
     if tree:
         return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
     return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"

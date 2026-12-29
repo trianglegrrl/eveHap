@@ -32,8 +32,8 @@ evehap classify sample.bam \
 
 `evehap download --resource mitoleaf-tree` fetches the mitoLeaf tree at the commit eveHap is
 pinned to and checks its sha256. `evehap classify` warns when a file named `mitoleaf_tree.json`
-is not that tree. A mitoLeaf tree is read with `--tree-type mitoleaf` and scored without
-weights. The pipelines always pass a tree type, so set it to `mitoleaf` with the tree: under
+is not that tree. A mitoLeaf tree is read with `--tree-type mitoleaf` and scored with weights
+derived from the tree (reads below 5x mean depth: unweighted, `UNWEIGHTED_LOW_DEPTH`). The pipelines always pass a tree type, so set it to `mitoleaf` with the tree: under
 the default, `rcrs`, a JSON tree is refused.
 
 ### Nextflow

@@ -276,7 +276,7 @@ def test_the_table_hashed_is_the_trees(tmp_path: Path) -> None:
 def test_the_tree_line_says_the_weights_are_derived(tmp_path: Path) -> None:
     args = ["classify", str(_fasta(tmp_path)), "--tree", str(_tree(tmp_path))]
     result = CliRunner().invoke(main, args)
-    assert "(a mitoLeaf tree, weighted by its own branch counts)" in result.stderr
+    assert "(a mitoLeaf tree, weighted by its own branch counts; " in result.stderr
 
 
 # --- the bundled trees are left alone --------------------------------------------------------

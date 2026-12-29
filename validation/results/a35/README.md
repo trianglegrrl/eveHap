@@ -147,3 +147,57 @@ The 129 records of `tests/fixtures/golden` (1000 Genomes phase 3):
   quality 9, each medium to high). HG01746: U5b to U5b3a2. NA11893: V (backed off from V23) to
   `V+@72`. NA18566: C5+16093 to C. No placement by mitoLeaf exists for these records. For
   comparison, on another tree: Haplogrep 3 on the bundled rcrs tree calls them U5b, V23 and C.
+
+## The truth simulation and the read-depth floor
+
+The 3,000 records above are finished sequences. For reads, the truth simulation
+(`tests/truth/`) was run on the pinned mitoLeaf tree on 2026-12-29, on a VM (40 workers, 23.2
+minutes), with the harness of branch `sim-margin` on `9cee2b4`: 400 nodes in 100 cells, each
+of the 40,000 samples scored with the derived weights and with every mutation weighing the
+same. Here the true haplogroup is known, so these are accuracy figures.
+
+| Scoring | Exact | Ancestor | NA | Wrong | Wrong and high |
+|---|---|---|---|---|---|
+| Every mutation weighing the same | 27,969 | 10,678 | 1,310 | 43 | 1 |
+| Derived weights | 27,999 | 10,624 | 1,304 | 73 | 4 |
+
+By the cell's input, with the derived weights and then without (exact / ancestor / NA / wrong /
+wrong and high):
+
+| Input | Samples | Derived weights | Every mutation the same |
+|---|---|---|---|
+| Reads, 0.1x | 5,600 | 501 / 4,017 / 1,054 / 28 / 0 | 500 / 4,025 / 1,060 / 15 / 0 |
+| Reads, 0.5x | 5,600 | 2,645 / 2,918 / 15 / 22 / 0 | 2,645 / 2,929 / 15 / 11 / 0 |
+| Reads, 1x | 5,600 | 4,015 / 1,564 / 6 / 15 / 2 | 4,012 / 1,572 / 6 / 10 / 0 |
+| Reads, 2x | 5,600 | 5,039 / 555 / 3 / 3 / 1 | 5,036 / 561 / 3 / 0 / 0 |
+| Reads, 5x | 5,600 | 5,545 / 54 / 1 / 0 / 0 | 5,544 / 55 / 1 / 0 / 0 |
+| Reads, 10x | 2,000 | 1,989 / 11 / 0 / 0 / 0 | 1,989 / 11 / 0 / 0 / 0 |
+| Reads, 20x | 2,800 | 2,529 / 271 / 0 / 0 / 0 | 2,529 / 271 / 0 / 0 / 0 |
+| Reads, 30x | 800 | 800 / 0 / 0 / 0 / 0 | 800 / 0 / 0 / 0 / 0 |
+| Whole input that is not reads (FASTA, VCF, HSD; clean and perturbed) | 3,600 | 3,569 / 24 / 3 / 4 / 1 | 3,547 / 44 / 3 / 6 / 1 |
+| Partial input that is not reads (HSD ranges, an array's sites) | 2,800 | 1,367 / 1,210 / 222 / 1 / 0 | 1,367 / 1,210 / 222 / 1 / 0 |
+
+So eveHap scores reads below a mean depth of 5 with every mutation weighing the same, and
+everything else with the derived weights (TASKS.md A35, `docs/design/mitoleaf-weights.md`).
+Taking each cell's nominal depth for the sample's, that gives 27,992 exact, 10,657 ancestor,
+1,310 NA, 41 wrong and 1 wrong and high.
+
+A slice of the simulation was run with the floor in place, on one laptop (25 nodes in the
+same 100 cells; each of the 2,500 samples scored three ways: as eveHap now does, with the
+derived weights at every depth, and unweighted):
+
+- Reads in cells of nominal depth below 5x: 1,400 samples, all 1,400 scored unweighted, each
+  row equal to the unweighted run's in call, quality, outcome and depth.
+- Input that is not reads: 400 samples, each row equal to the derived-weights run's.
+- Reads in cells of nominal depth 5x and above: 700 samples. 611 have a measured depth of 5 or
+  more and equal the derived-weights run's rows; 89 have a measured depth below 5, were
+  scored unweighted and equal the unweighted run's rows. All 89 are in the four 5x cells read
+  with `--damage-filter`, which ignores damage-like bases at the read ends (89 of their 100
+  samples; depths 4.81 to 4.99). No sample of a nominal depth below 5x measured 5 or more.
+- The measured depth is a mean over the positions observed, so it is above the nominal depth
+  where the genome is partly covered (minimum, median, maximum): 0.1x 1.00, 1.03, 1.29;
+  0.5x 1.14, 1.26, 1.37; 1x 1.42, 1.57, 1.72; 2x 2.18, 2.30, 2.49; 5x 4.81, 5.03, 5.16;
+  10x 9.50, 9.97, 10.01; 20x 19.02, 20.00, 20.04; 30x 29.99, 30.01, 30.04.
+- In the slice the three scorings differ little (exact 1,884 as eveHap now does, 1,885 with
+  derived weights everywhere, 1,883 unweighted; 4 wrong each): 2,500 samples are too few to
+  show the difference in wrong calls. The full run is for the VM.

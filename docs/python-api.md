@@ -63,7 +63,9 @@ Weights:
   `UnweightedTreeWarning`. `evehap classify --tree` uses the weights of the `--tree-type`.
 - A mitoLeaf JSON tree has no weights file: loaded without one, it is scored with weights
   derived from its own branch counts (`Phylotree.derived_weights`,
-  [method.md](method.md#scoring-and-back-off)). A weights file you pass is used instead.
+  [method.md](method.md#scoring-and-back-off)), but for BAM or CRAM reads below 5x mean
+  depth, which are scored unweighted (`UNWEIGHTED_LOW_DEPTH`). A weights file you pass is
+  used instead, at any depth.
 
 Scoring with another tree's weights file, or with a classifier that has no `reference`, gives
 results that differ from `evehap classify`. `evehap.classify` takes care of both.

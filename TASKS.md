@@ -868,6 +868,30 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   resting on reversals alone and their 6%), the 80,000-sample simulation (it uses the bundled
   trees, whose calls do not change) and anything on the VM. The owner's question of which
   tree is the default is still open.
+  _Decision (owner, coord R-39, 2026-12-29):_ "ship weights only for complete, high-coverage
+  input and keep unweighted scoring for low-coverage reads." From the truth simulation run on
+  the pinned mitoLeaf tree (40,000 samples scored both ways): derived weights 27,999 exact
+  and 73 wrong (4 labelled high), unweighted 27,969 and 43 (1); the 33 samples wrong only
+  with the weights are all reads of nominal depth 0.1x to 2x.
+  _Done (evehapUpdate, 2026-12-29):_ on a tree with derived weights, BAM or CRAM reads whose
+  mean depth (the row's `depth`) is below 5 (`WEIGHTS_MIN_READ_DEPTH`,
+  `evehap/core/classifier.py`, `docs/thresholds.md`) are scored with every mutation weighing
+  the same; the row carries `UNWEIGHTED_LOW_DEPTH` and an empty `weights_sha256`. Exactly 5
+  is weighted. Input that is not reads is always weighted, a VCF with a low DP included (the
+  simulation has no low-depth VCF; not measured). No gate on the share of the genome
+  covered: the simulation's 2,800 partial samples that are not reads have the same outcome
+  counts either way. The minor haplotype is scored as its sample's call was. Checked on the
+  laptop against `4d9d4db`: the 23 records, 23 rows, 0 differ; 3,000 GenBank records, 3,000
+  rows, 0 differ; golden set on the mitoLeaf tree, 129 rows, 0 differ; golden set on the
+  three bundled trees, 387 rows, 0 differ (every field, provenance included). The fixture
+  BAM ERR1341839 (depth 1.20) on the pinned tree: the row of `f1f312c` plus the warning. A
+  2,500-sample slice of the simulation scored three ways (`validation/results/a35/README.md`):
+  every row equals the run its warning names; 89 samples of nominal 5x, all read with
+  `--damage-filter`, measure below 5 (4.81 to 4.99) and are scored unweighted. Not done: the
+  full simulation with the floor (for the VM), the J1c3 records with 188G (finished
+  sequences, still weighted), and any cap on "high" for near-ties, which was measured on
+  the 80,000-sample simulation of the bundled trees and rejected (a cap at 0.005 caught 0 of
+  11 wrong calls labelled high and demoted 11 correct ones; at 0.02, 4 and 3,516).
 
 - [ ] **A36** A sequence two or three differences from rCRS gets no call and empty lists _(found by the mtDNA diversity session, 2026-12-29)_  
   Not yet reproduced here. MZ459543.1, MZ459720.1, MZ459980.1 and MZ460456.1 return NA,

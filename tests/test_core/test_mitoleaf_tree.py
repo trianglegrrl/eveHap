@@ -142,7 +142,7 @@ def test_the_cli_reads_a_mitoleaf_tree_with_its_own_weights(tmp_path):
         )
         assert result.exit_code == 0, result.output
         assert json.loads(result.stdout)[0]["haplogroup"] == "HV"
-        assert "(a mitoLeaf tree, weighted by its own branch counts)" in result.stderr
+        assert "(a mitoLeaf tree, weighted by its own branch counts; " in result.stderr
 
 
 def test_tree_type_mitoleaf_without_a_tree_file_looks_in_the_data_directory(tmp_path):

@@ -47,6 +47,18 @@ All notable changes to eveHap are written here. The format follows
   in Python still wins; the bundled trees and XML `--tree` files are scored as before.
   `weights_sha256`, empty for a mitoLeaf tree until now, is the sha256 of the derived table
   as text (`docs/outputs.md`), and the "Tree:" line says `weighted by its own branch counts`.
+  **Reads below 5x are not scored with the derived weights.** A sample read from BAM or CRAM
+  reads whose mean depth (the row's `depth`) is below 5 is scored with every mutation
+  weighing the same, as before; its row carries the new warning `UNWEIGHTED_LOW_DEPTH` and
+  an empty `weights_sha256`. A depth of exactly 5, and every input that is not reads (FASTA,
+  HSD, arrays, a VCF whatever its DP), is scored with the weights (owner's ruling, 2026-12-29;
+  `docs/thresholds.md`). In the truth simulation of the pinned tree, 40,000 samples scored
+  both ways, the derived weights gave 30 more exact calls and 30 more wrong ones (73 against
+  43); 33 samples were wrong only with the weights, all of them reads of nominal depth 0.1x
+  to 2x, where 69 of 22,400 calls differ between the two scorings. With the floor, by nominal
+  depth: 27,992 exact and 41 wrong, against 27,969 and 43 unweighted. For such reads the
+  derived weights so move no call: for the fixture BAM ERR1341839 (depth 1.20) the row is
+  the one from before the weights, plus the warning.
   Calls moved, base against this change, on the pinned tree (`25b6076`), FASTA input; every
   one is listed in `validation/results/a35/`:
   - 3,000 public GenBank records: 70 calls moved, 55 to mitoLeaf's own placement, 7 away from

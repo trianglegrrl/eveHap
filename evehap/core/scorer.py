@@ -5,6 +5,7 @@
 - This naturally prevents basal haplogroups from dominating
 """
 
+import copy
 from collections.abc import Sequence
 
 from evehap.core.backoff import tie_groups
@@ -100,6 +101,20 @@ class KulczynskiScorer:
             self.weights = load_mutation_weights(weights_path)
         else:
             self.weights = dict(phylotree.derived_weights or {})
+        #: Whether the weights are the tree's derived ones, which apply only above a
+        #: read-depth floor (``Classifier``, TASKS.md A35)
+        self.weights_derived = weights_path is None and phylotree.derived_weights is not None
+
+    def unweighted(self) -> "KulczynskiScorer":
+        """A scorer of the same tree in which every mutation weighs ``DEFAULT_WEIGHT``. It
+        shares this one's replayed states (the same dictionaries, so neither replays a
+        node the other has) and keeps its own weighted tables."""
+        plain = copy.copy(self)
+        plain.weights = {}
+        plain.weights_derived = False
+        plain._scored = {}
+        plain._node_tables = None
+        return plain
 
     def _get_mutation_weight(self, position: int, derived: str) -> float:
         """Get weight for a mutation.
