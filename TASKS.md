@@ -2691,7 +2691,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   1.3.1 (`66ebed1`) against 1.3.2 (`e037a68`): 2,534 calls each, 0 no-calls, 0 differ; 532.7 and
   534.3 s. L18's conclusion stands.
 
-- [ ] **R3** Classify a large VCF's samples in parallel in one process _(lead, 2026-12-12; reopened 2026-12-29)_  
+- [x] **R3** Classify a large VCF's samples in parallel in one process _(lead, 2026-12-12; reopened 2026-12-29)_  
   On popmix-fast the 2,534-sample phase 3 chrMT VCF takes 16.2 s in one process, about 4.4 s of
   it startup and about 4.7 ms a sample after that (R1's first run, `scripts/benchmark.py` at
   66ebed1). Split into 4 VCFs it takes 4.8 s, into 20 3.2 s, with 0 calls that differ. At that
@@ -2709,7 +2709,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   in 20, 0 calls differing.
   _Decided (owner, 2026-12-29):_ reopened. Do it after R5 and R8 have cut the cost of one
   sample, so the workers share what is left; `docs/design/rust-core.md` has the order.
-
+  _Done (evehapUpdate, 2026-12-29):_ `evehap classify --workers N` (`evehap/workers.py`; design
+  and its review in `docs/design/workers.md`). A multi-sample VCF's batches of 64 samples are
+  read and classified in N spawned processes that start from the parent's classifier; rows,
+  their order and stderr are those of one process. The VCF alone: a FASTA, BAMs, a VCF of one
+  batch and a run with the damage filter are read by one process. Proof on popmix-fast,
+  `fbb3ceb` (the code of `91cc5c5`) against `4481b05`: the 1000 Genomes VCF and FASTA on three
+  trees and the AADR, HGDP and NYGC BAMs, 15,344 calls, 0 differ, and no column of the 59
+  whole files differs; `--workers` 4 and 20 against 1 on three trees, TSV, JSON and 2,541
+  stderr lines byte for byte the same; the simulation at `4481b05`, 80,000 calls, 0 differ.
+  The VCF on PhyloTree 17, idle machine, wall clock and the summed peak memory of the run's
+  processes: 141.8 s and 187 MB before; 140.3 s, 72.0 s, 37.8 s, 20.9 s, 11.8 s and 11.8 s on
+  1, 2, 4, 8, 20 and 44 workers, with 188, 426, 776, 1,465, 3,400 and 5,050 MB. 2,534 samples
+  are 40 units, so nothing is gained past 20 workers. Found by the first proof run and fixed
+  with tests: a worker imported the script that started the run (a launcher with no
+  `__main__` guard ran the whole command again in each worker and hung), and started with the
+  current directory first on its import path (a `multiprocessing.py` among the data was
+  run). Not done: workers for a FASTA or for several files.
 - [x] **R4** The VCF benchmark timed a run that called no sample _(lead, 2026-12-28)_  
   Every record of the 1000 Genomes chrMT VCF has FILTER `fa`, evehap skips a record that is not
   PASS unless given `--include-filtered`, and `scripts/benchmark.py` never passed it. So R1's
