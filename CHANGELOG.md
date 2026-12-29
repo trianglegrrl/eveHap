@@ -5,6 +5,14 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Scoring a sample against the tree is faster: `score_all` looks each distinct tree state up
+  once a sample (5,068 on the rCRS tree) where it looked one up for every node that expects
+  it (about 207,000). On one core of a 44-core VM the 2,534-sample 1000 Genomes phase 3 VCF
+  takes 369 s where it took 545 s, and the same samples as FASTA 819 s where they took 959 s;
+  peak memory rises by 15 MB (TASKS.md R5). No calls change: 95,404 calls compared, 0 differ.
+
 ## [1.3.2] - 2026-12-13
 
 ### Fixed

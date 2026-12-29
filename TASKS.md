@@ -2705,7 +2705,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   took 22.5 to 27.7 s on the same file and VM (a hand-run pilot, 2026-12-28), about 20 times
   faster; R9 measures that properly.
 
-- [ ] **R5** Score each distinct state once a sample _(lead, 2026-12-28)_  
+- [x] **R5** Score each distinct state once a sample _(lead, 2026-12-28)_  
   `KulczynskiScorer.score_all` asks whether the sample carries a state once for every node that
   expects it: about 200,000 checks a sample on the rCRS tree, which has 5,068 distinct scored
   states. Look each distinct state up once a sample, then sum each node's states in the present
@@ -2714,6 +2714,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   CPU, not in the repo): 46.9 to 14.6 ms a sample, 32 of 32 real VCF profiles bit-equal. Prove
   with the standing comparison (truth simulation and the real-data sets, 0 differ) and R1's
   script. Design: `docs/design/rust-core.md`, step A.
+
+  _Done (evehapUpdate, 2026-12-29):_ `9a5c216`. `score_all` takes its scores from
+  `_node_scores`: one `_carries_state` call per distinct state (5,068 on rcrs, counted in
+  `tests/test_scoring_once.py`), then each node's sum in the old order. `score_with_evidence`
+  is unchanged and the tests compare every node's score with it by float equality on rcrs and
+  rsrs. `tests/test_core/test_score_ties.py` fed scores in through `score_with_evidence`,
+  which `score_all` no longer calls; its helper now feeds `_node_scores`, its assertions are
+  unchanged. Proof on popmix-fast, `bd6d76f` against `9a5c216`, every field from `sample_id`
+  to `tied_nodes`: the 1000 Genomes phase 3 VCF (`--include-filtered`) and FASTA under rcrs,
+  rsrs and rcrs17, 15,204 calls; 100 HGDP and 100 NYGC BAM slices under rcrs, 200 calls;
+  0 differ, 0 no-calls. The truth simulation at `9a5c216`: 80,000 calls, 0 differ from the
+  committed `calls.tsv.gz`. Time, one process pinned to one core, old and new run at the same
+  moment, one run each (another session's 8-core job was on the machine): VCF 545.4 s to
+  368.7 s, peak 296 to 311 MB; FASTA, 2,534 records in one file, 959.3 s to 818.8 s, peak
+  162 to 177 MB. The FASTA time is well above the 592 s of the 2026-12-28 pilot for the same
+  records; not yet explained (R9 measures it properly). The memory rise is the per-node
+  tables; R9 weighs it against the 2.0.0 margin.
 
 - [ ] **R6** Skip the aligner for a FASTA piece that has no indel _(lead, 2026-12-28)_  
   For an equal-length piece with no free ends and fewer than 8 mismatches the ungapped
