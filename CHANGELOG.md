@@ -5,6 +5,13 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `evehap classify --workers N` reads and classifies a multi-sample VCF's samples in N
+  processes, 64 samples to a unit. The rows, their order and the text on stderr are those of
+  one process; a VCF of 64 samples or fewer, and every other input, is read by one process
+  as before. The default is 1 (TASKS.md R3).
+
 ### Changed
 
 - Scoring a sample against the tree is faster: `score_all` looks each distinct tree state up

@@ -204,14 +204,22 @@ def classify_inputs(
     classifier: Classifier,
     dmg_filter: DamageFilter | None,
     quiet: bool,
+    workers: int = 1,
 ) -> Run:
     """Classify every input in order. Ctrl-C stops the run but keeps every row finished
-    before it, the samples already classified of the input being read included."""
+    before it, the samples already classified of the input being read included. With
+    ``workers`` above 1 a multi-sample VCF's batches go to that many processes
+    (``evehap.workers``); the rows and stderr are those of one worker."""
     results: list[HaplogroupResult] = []
+    frozen = None
+    if workers > 1:
+        from evehap.workers import frozen_classifier  # the pool's module: only when asked
+
+        frozen = frozen_classifier(classifier)
     for done, path in enumerate(input_files):
         try:
             for result in file_results(
-                path, input_format, adapter_args, classifier, dmg_filter, quiet
+                path, input_format, adapter_args, classifier, dmg_filter, quiet, workers, frozen
             ):
                 results.append(result)
         except KeyboardInterrupt:
@@ -238,6 +246,8 @@ def file_results(
     classifier: Classifier,
     dmg_filter: DamageFilter | None,
     quiet: bool,
+    workers: int = 1,
+    frozen: bytes | None = None,
 ) -> Iterator[HaplogroupResult]:
     """Classify every sample of one input file, in file order (TASKS.md B3), one row at
     a time; every row's ``input`` is ``input_file`` as given.
@@ -247,7 +257,10 @@ def file_results(
     there with a failed row without a sample id; the samples already classified are kept.
     Every reason also goes to stderr, under -q too.
     """
-    for row in _file_rows(input_file, input_format, adapter_args, classifier, dmg_filter, quiet):
+    rows = _file_rows(
+        input_file, input_format, adapter_args, classifier, dmg_filter, quiet, workers, frozen
+    )
+    for row in rows:
         yield replace(row, input=input_file)
 
 
@@ -258,8 +271,13 @@ def _file_rows(
     classifier: Classifier,
     dmg_filter: DamageFilter | None,
     quiet: bool,
+    workers: int = 1,
+    frozen: bytes | None = None,
 ) -> Iterator[HaplogroupResult]:
-    """The rows of ``file_results``, before their ``input`` is set."""
+    """The rows of ``file_results``, before their ``input`` is set. ``frozen`` is the
+    classifier for worker processes (``evehap.workers.frozen_classifier``); with it and
+    ``workers`` above 1, a VCF of more than one batch of samples is read and classified
+    by the workers."""
     if not quiet:
         say(f"Processing: {as_typed_line(input_file)}")
     unreadable = not_a_file(input_file)  # before htslib, which would log its own line
@@ -274,6 +292,13 @@ def _file_rows(
         adapter = get_adapter(fmt, *adapter_args)
         for note in adapter.file_notes(input_file):  # under -q too: no row records it
             say(f"  Warning: {as_typed_line(note)}")
+        if workers > 1 and frozen is not None and fmt == "vcf" and dmg_filter is None:
+            batches = adapter.batches(input_file)
+            if len(batches) > 1:
+                from evehap.workers import vcf_rows
+
+                yield from vcf_rows(input_file, adapter_args, batches, frozen, quiet, workers)
+                return
         noted: frozenset = frozenset()
         for sample in adapter.extract_profiles(input_file, damage_filter=dmg_filter):
             noted = _warn_once(sample.notes, noted)

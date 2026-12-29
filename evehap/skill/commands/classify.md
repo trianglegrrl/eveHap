@@ -31,6 +31,7 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `--sample-id` | text | every sample | Classify only this sample of a multi-sample VCF, HSD or FASTA. Refused for BAM/CRAM and microarray input. |
 | `--include-filtered` | flag | off | VCF only: also read records whose FILTER is not PASS. Refused, exit 2, when any input is not a VCF: no other format has a FILTER column. |
 | `--callable-bed` | path | none | VCF only: a BED of the positions the calls cover. Only they are observed (the reference where no record says otherwise); calls outside them are not scored, and the coverage is measured. Refused, exit 2, with any other input, or a BED with no mtDNA interval. |
+| `--workers` | integer, at least 1 | 1 | Processes that read and classify a multi-sample VCF's samples, 64 samples to a unit. The rows, their order and stderr are those of one process; a VCF of 64 samples or fewer, and every other input, is read by one process. Each worker takes about 2 s to start and up to about 250 MB. |
 | `--quiet`, `-q` | flag | off | No progress lines on stderr (which tree and reference are used). Warnings and errors still print. |
 
 ## Input formats

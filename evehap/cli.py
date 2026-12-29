@@ -275,6 +275,14 @@ def main(debug: bool) -> None:
     "reference blocks need no BED",
 )
 @click.option(
+    "--workers",
+    type=click.IntRange(1),
+    default=1,
+    show_default=True,
+    help="Processes that read and classify a multi-sample VCF's samples, 64 samples at a "
+    "time; the output is that of one. Other inputs are read by one process",
+)
+@click.option(
     "--quiet",
     "-q",
     is_flag=True,
@@ -299,6 +307,7 @@ def classify(
     sample_id: str | None,
     include_filtered: bool,
     callable_bed: str | None,
+    workers: int,
     quiet: bool,
 ) -> None:
     """Classify every input (help text: CLASSIFY_HELP)."""
@@ -323,11 +332,13 @@ def classify(
     outputs = Outputs(output, output_format, json_output)
     checked = _checked_options(input_files, options, outputs)
     prepared = _prepared_run(input_files, options, checked, outputs, quiet)
-    run = _classified(input_files, input_format, prepared, quiet)
+    run = _classified(input_files, input_format, prepared, quiet, workers)
     _write_results(run, len(input_files), outputs, quiet)
 
 
-def _classified(input_files: tuple, input_format: str, prepared: PreparedRun, quiet: bool) -> Run:
+def _classified(
+    input_files: tuple, input_format: str, prepared: PreparedRun, quiet: bool, workers: int = 1
+) -> Run:
     """Every input classified, its rows named with the run's tree and provenance."""
     run = classify_inputs(
         input_files,
@@ -336,6 +347,7 @@ def _classified(input_files: tuple, input_format: str, prepared: PreparedRun, qu
         prepared.classifier,
         prepared.dmg_filter,
         quiet,
+        workers,
     )
     return run._replace(results=prepared.named(run.results))
 

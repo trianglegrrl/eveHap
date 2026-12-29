@@ -21,8 +21,22 @@ DEBUG_OPTION = "--debug"
 REPORT_HINT = f"a bug in eveHap; please report it with what evehap {DEBUG_OPTION} prints"
 
 
+#: True in a worker process of a run given ``--debug`` (``force_debug``): a worker has no
+#: click context to read the option from
+_forced = False
+
+
+def force_debug(on: bool) -> None:
+    """Make ``debug_enabled`` true in this process whatever its click context; for a
+    worker process, told its parent's ``--debug`` (``evehap.workers``)."""
+    global _forced
+    _forced = on
+
+
 def debug_enabled() -> bool:
     """Whether the running command was given ``evehap --debug``; False outside one."""
+    if _forced:
+        return True
     ctx = click.get_current_context(silent=True)
     return ctx is not None and bool(ctx.find_root().params.get("debug"))
 

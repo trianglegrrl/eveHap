@@ -193,6 +193,7 @@ NOT_THRESHOLDS = {
     "adapters.vcf_records.ALT_NOTES_KEPT": "how many worked answers are remembered",
     "adapters.fasta_reading.READ_CHUNK": "chunk size",
     "adapters.vcf.SAMPLES_PER_PASS": "chunk size",
+    "workers.UNITS_AHEAD_PER_WORKER": "how much work is queued ahead",
     "output.provenance._CHUNK": "chunk size",
     "formats.SNIFF_BYTES": "format detection: how much is read to tell the format",
     "formats.SNIFF_LINES": "format detection: how much is read to tell the format",
