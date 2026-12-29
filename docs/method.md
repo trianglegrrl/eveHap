@@ -46,7 +46,12 @@ The best-scoring haplogroup is not always the call. These rules decide what eveH
   sample has one variant the tree knows, and any haplogroup that carries that variant ranks
   above it. When the back-off from the best-scoring haplogroup finds nothing supported, eveHap
   tests the reference's haplogroup by the same rules: its own site observed (263A), two sites
-  at low depth, no conflicting ancestor. If it passes, it is the call, with the warning
+  at low depth, no conflicting ancestor. It must also be near: the row would list at most
+  three `extra_mutations` against it, counting every listed variant, whether the tree knows it
+  or not. A sample with more is not beside the reference. A partial sequence filled in with
+  rCRS, or a variant-only VCF of a few regions given without `--callable-bed`, shows another
+  lineage's variants on what looks like the reference; it stays `NA` with `NO_SUPPORTED_NODE`.
+  If the reference's haplogroup passes, it is the call, with the warning
   `REFERENCE_HAPLOGROUP_FALLBACK`, a score of about 0.5 and quality `low`; the sample's
   variants are its `extra_mutations`, and the JSON names the best-scoring haplogroups in
   `best_haplogroups`. eveHap reads that haplogroup from the tree: the scored node that

@@ -138,12 +138,15 @@ QC_WARNINGS = {
         "and quality are capped below high, as for a backed-off call"
     ),
     "REFERENCE_HAPLOGROUP_FALLBACK": (
-        "The best-scoring haplogroup and every ancestor of it are unsupported, and the "
-        "sample passes the back-off's tests at the reference's own haplogroup (H2a2a1, "
-        "the rCRS), which expects no mutation and so cannot explain the sample's private "
-        "variants (extra_mutations) or rank first: that haplogroup is the call, its "
-        "score is about a half and its quality is never high; best_haplogroups names "
-        "the haplogroups that ranked first"
+        "The sample is the reference (rCRS) but for at most three private variants "
+        "(extra_mutations), so the call is the reference's own haplogroup (H2a2a1), which "
+        "expects no mutation: the best-scoring haplogroup and every ancestor of it were "
+        "unsupported, and the reference's haplogroup passed the back-off's tests. Its "
+        "score is about a half and its quality is never high; best_haplogroups names the "
+        "haplogroups that ranked first. It means the input shows almost nothing but the "
+        "reference: true of a sample near rCRS, and also of a partial sequence filled in "
+        "with rCRS or a variant-only VCF of a few regions, which should be given "
+        "--callable-bed so that only the positions it covers are read"
     ),
     "NO_SUPPORTED_NODE": (
         "No haplogroup on the best-scoring path has an observed defining site, or the "

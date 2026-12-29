@@ -86,7 +86,7 @@ All notable changes to eveHap are written here. The format follows
   behaviour, now on the mitoLeaf tree too (`validation/results/a35/README.md`).
   Not fixed: MZ920407.1 (X2m'n; mitoLeaf X2c2) and JQ044839.1 (TASKS.md A38). The
   80,000-sample simulation and the validation sets use the bundled trees.
-- A sample one or two private variants from the reference is called the reference's own
+- A sample at most three private variants from the reference is called the reference's own
   haplogroup, not left without a call (TASKS.md A36). H2a2a1, the rCRS, expects no mutation,
   so it can explain none of a sample's variants and scores at most 0.5 once the sample has
   one the tree knows; any haplogroup carrying that variant ranked above it, the back-off
@@ -94,7 +94,8 @@ All notable changes to eveHap are written here. The format follows
   empty mutation lists (rCRS with 2759C started at L0a1a1, 80 mutations away). When the
   back-off places nothing, eveHap now tests the reference's haplogroup by the same rules
   (its own site observed, two sites at low depth in reads, no conflicting ancestor) and
-  reports it if it passes: score about 0.5, quality `low`, the new warning
+  reports it if it passes and the row would list at most three `extra_mutations` there
+  (every listed variant counts, whether the tree knows it or not): score about 0.5, quality `low`, the new warning
   `REFERENCE_HAPLOGROUP_FALLBACK`, the sample's variants in `extra_mutations`, and the
   best-scoring haplogroups in the JSON's `best_haplogroups`. The haplogroup is read from
   the tree (the scored node that expects nothing), so a tree without it is unchanged; a
@@ -107,7 +108,13 @@ All notable changes to eveHap are written here. The format follows
   in, 80,000 rows, 0 differ (`validation/results/a36/`). At the commit itself, base against
   fix: 15,344 real-data calls (1000 Genomes phase 3 VCF and FASTA on three trees, HGDP,
   NYGC and AADR BAMs), 0 moved, 0 rows differ; simulation, 80,000 calls, 0 differ. The three
-  AADR no-calls of this kind (LesCloseaux13, GoyetQ56-16, I1370) stay `NA`. Still `NA`:
+  AADR no-calls of this kind (LesCloseaux13, GoyetQ56-16, I1370) stay `NA`. The limit of
+  three was added after review: without it rCRS carrying only the HVS-I variants of an L0
+  haplogroup, as a partial sequence filled in with rCRS or a variant-only VCF given without
+  `--callable-bed`, was H2a2a1 where 1.3.2 gave no call (75 of the `rcrs` tree's 189 L0
+  nodes, 8 to 14 variants listed; with the limit, none). The limit moves no call
+  against the rule without it: golden 387 rows, `all23.fasta` 23 rows and 3,000 GenBank
+  records on mitoLeaf, 0 differ. Still `NA`:
   such a sample when
   263, H2a2a1's own site, is not observed, or in sparse reads that show 263 and nothing of
   the branch above. rCRS with 5459T is still L3 and with 73G still H, backed off (A40).

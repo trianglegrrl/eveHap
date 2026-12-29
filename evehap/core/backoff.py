@@ -29,12 +29,16 @@ call, and the placement records that the back-off stopped at the root
 A sample the walk places nowhere is tested once more, as the reference's own haplogroup
 (TASKS.md A36): the scored node that expects nothing (H2a2a1, the rCRS; read from the tree,
 ``reference_haplogroups``). It can explain none of a sample's variants, so it scores at
-most a half beside any node that carries one of them, and a sample one or two private
+most a half beside any node that carries one of them, and a sample a few private
 variants from the reference started its walk on that node's lineage and found nothing. The
 reference's haplogroup is reported if it passes the tests above as it stands (its own
-branch supported, the read rule, no ancestor's branch the sample is off), marked
-``Placement.reference_fallback``. A sample refused as too far from the root is not
-tested: that refusal says it is unlike any lineage of the tree.
+branch supported, the read rule, no ancestor's branch the sample is off) and the sample
+differs from it by at most REFERENCE_FALLBACK_MAX_PRIVATE variants, marked
+``Placement.reference_fallback``. A sample with more is not beside the reference: a
+partial sequence filled in with rCRS, or a variant-only VCF of a few regions, shows
+another lineage's variants on what looks like the reference, and stays without a call. A
+sample refused as too far from the root is not tested: that refusal says it is unlike any
+lineage of the tree.
 
 "Ancestor" is meant phylogenetically: the tree is rooted at the most recent common ancestor
 even where the file is written rooted at rCRS (see ``phylogenetic_parents``).
@@ -88,6 +92,9 @@ from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 Differences = Callable[[set[StateKey]], int]
 #: Whether the sample is too far from a node's expected states to be at that node
 TooDistant = Callable[[set[StateKey]], bool]
+#: How many private variants the sample's row would list at a node
+#: (``evehap.core.reported.private_count``)
+PrivateCount = Callable[[PhyloNode], int]
 
 #: Scores closer than this are equal. Scores of equally supported nodes can differ only by
 #: the order of float summation (about 1e-16); any real difference in evidence is far
@@ -159,6 +166,18 @@ MAX_ROOT_DIFFERENCES = 33
 #: sparse FASTA, HSD and VCF it would cost 79-103 exact calls per 800 for no wrong one, so
 #: it is limited to reads. Not derived from real data.
 MIN_SUPPORT_BELOW_UNOBSERVED = 2
+
+#: Most private variants a sample may have against the reference's own haplogroup for the
+#: fallback to report it (TASKS.md A36, ``_as_reference``): the ``extra_mutations`` its row
+#: would list there, every one counted, whether the tree knows the variant or not. Without
+#: a limit, rCRS carrying only the HVS-I variants of each of the rcrs tree's 189 L0 nodes
+#: was H2a2a1 for 75 (8 to 14 listed; 74 had no call at the last release), and with a
+#: random tenth of each node's variants for 109 (2 to 15 listed; all no call at that
+#: release). 3 stops 75 of the 75 and 104 of the 109 (2 would stop 107, 5 only 89). The
+#: four GenBank records the fallback was written for list 1 or 2. rCRS plus 1, 2, 3, 4, 5
+#: random variants of the tree, 500 each, took the fallback 8, 2, 0, 0, 0 times, so a
+#: limit of 3 leaves what it was measured to reach. Not derived from real data.
+REFERENCE_FALLBACK_MAX_PRIVATE = 3
 
 #: Warning of a sample at the root that differs from it at more than MAX_ROOT_DIFFERENCES
 ROOT_TOO_DISTANT = "ROOT_TOO_DISTANT"
@@ -614,22 +633,22 @@ def place(
     reads: bool = False,
     recurrence: Mapping[StateKey, int] | None = None,
     reference: Sequence[str] | None = None,
+    private: PrivateCount | None = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
     Args:
-        tree: The tree the scores are for
-        parents: ``phylogenetic_parents(tree, expected)``
+        tree, parents: The tree the scores are for; ``phylogenetic_parents(tree, expected)``
         scores: (node name, score), best first; must not be empty
         expected: A node's expected (position, state key) set
         carries: Whether the sample carries a (position, state key)
         weak: Whether an observed change is too weak to count on its own
-        kept: ``kept_root_child_states`` of the phylogenetic root, if already computed
         too_distant: ``too_distant_from``: a root call it holds for is refused; None, no limit
         reads: Whether the input is reads (BAM or CRAM): a node whose parent's branch was
             not observed then needs MIN_SUPPORT_BELOW_UNOBSERVED strong states
-        recurrence: ``branch_recurrence`` of the tree, if already computed
-        reference: ``reference_haplogroups`` of the tree, if already computed
+        kept, recurrence, reference: ``kept_root_child_states`` of the phylogenetic root,
+            ``branch_recurrence`` and ``reference_haplogroups``, if already computed
+        private: ``PrivateCount``, for REFERENCE_FALLBACK_MAX_PRIVATE; None, no limit
 
     Returns:
         The placement; its node is None when no node up to the root is supported, or the
@@ -651,7 +670,7 @@ def place(
         checks = (expected, carries, weak, too_distant)
         placement = _at_root(tree, parents, placement, checks, kept)
     walk = (tree, parents, expected, (carries, weak), reads, recurrence)
-    return _as_reference(placement, scores, reference, walk)
+    return _as_reference(placement, scores, reference, walk, private)
 
 
 def _as_reference(
@@ -659,13 +678,16 @@ def _as_reference(
     scores: Sequence[tuple[str, float]],
     reference: Sequence[str] | None,
     walk: tuple,
+    private: PrivateCount | None = None,
 ) -> Placement:
     """``placement`` as it is if it placed a node or refused the sample as too far from
     the root; else at the reference's own haplogroup if the back-off's tests accept that
     node as it stands: ``_backed_off`` with the arguments ``walk`` (but its start),
     started there, stays there (TASKS.md A36). Of ``reference``
     (``reference_haplogroups``, computed here if None) the first scored node that passes;
-    the phylogenetic root is left to its own rule."""
+    the phylogenetic root is left to its own rule. A node at which the sample's row would
+    list more than REFERENCE_FALLBACK_MAX_PRIVATE private variants (``private``; None,
+    no limit) is not reported: the placement stays as the walk left it."""
     if placement.node is not None or placement.refusal is not None:
         return placement
     tree, parents, expected, observed, reads, recurrence = walk
@@ -675,7 +697,9 @@ def _as_reference(
     for name in reference:
         if name not in scored or parents.get(name) is None:
             continue
-        if _backed_off(tree, parents, expected, name, observed, reads, recurrence) == name:
+        if _backed_off(tree, parents, expected, name, observed, reads, recurrence) != name:
+            continue
+        if private is None or private(tree.nodes[name]) <= REFERENCE_FALLBACK_MAX_PRIVATE:
             return replace(
                 placement, node=tree.nodes[name], stopped_at=None, reference_fallback=True
             )

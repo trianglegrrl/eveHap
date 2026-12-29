@@ -44,8 +44,10 @@ walk starts at their common ancestor; Haplogrep 3 reports one of the tied nodes.
 
 When that walk finds no supported node, eveHap tests the reference's own haplogroup (H2a2a1 on
 the bundled trees: the scored node that expects no mutation) by the same rules, and reports it
-if it passes, with `REFERENCE_HAPLOGROUP_FALLBACK` (TASKS.md A36). Its score is about 0.5 and
-its quality `low`. Haplogrep 3 was not run on such a sample here.
+if it passes and the row would list at most three private variants (`extra_mutations`) against
+it, with `REFERENCE_HAPLOGROUP_FALLBACK` (TASKS.md A36). Its score is about 0.5 and its quality
+`low`. A sample with more stays `NA`: rCRS carrying only an L0 haplogroup's HVS-I variants is not
+the reference's haplogroup. Haplogrep 3 was not run on such a sample here.
 
 **Why.** A best-scoring node whose own sites were not seen is a guess. It was wrong 21-30% of the
 time on simulated data with 50-60% coverage (TASKS.md A1). The reference's haplogroup can explain

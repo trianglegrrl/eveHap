@@ -44,6 +44,7 @@ from evehap.core.reported import (
     own_branch_evidence,
     path_evidence,
     placed_result,
+    private_count,
     supported_only_at_hotspots,
     unplaced_result,
 )
@@ -327,6 +328,7 @@ class Classifier:
             reads=profile.source_format == READS_FORMAT,
             recurrence=rooting.recurrence,
             reference=rooting.reference,
+            private=partial(private_count, self.phylotree, profile=profile, carries=carries),
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)

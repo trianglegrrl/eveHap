@@ -87,3 +87,44 @@ The three AADR BAM samples that are `NA NO_SUPPORTED_NODE` (LesCloseaux13, Goyet
 I1370; their published haplogroups are U5a2, U2 and B4a1a1) stay `NA`: the read rule does
 not let the reference's haplogroup through for them. Real data took 7.0 minutes per commit
 at 40 commands side by side; the simulation 21.9 minutes on 40 workers.
+
+## The limit of three private variants
+
+Added after the review of the release branch (2026-12-29). Rule C had no limit on how far
+from the reference the sample may be. The reviewers gave both versions the same inputs on
+the `rcrs` tree: for each node, rCRS carrying only the node's variants at 16024 and above
+(HVS-I), and rCRS carrying a random tenth of the node's variants; and rCRS with k random
+variants of the tree. "1.3.2" is `19d2ad5`; "no limit" is `0013ea3`; "limit 3" is the fix.
+
+| input | rows | reference fallback, no limit | the same rows at 1.3.2 | variants listed | fallback, limit 3 |
+|-------|-----:|-----:|------|------|-----:|
+| 189 L0 nodes, HVS-I variants only | 189 | 75 | 74 `NA`, 1 H2a2a1d | 8 to 14 | 0 |
+| 189 L0 nodes, a random tenth of the variants | 189 | 109 | 109 `NA` | 2 to 15 | 5 (2 list two, 3 list three) |
+| 400 other nodes, HVS-I variants only | 400 | 0 | | | 0 |
+| 400 other nodes, a random tenth | 400 | 0 | | | 0 |
+| rCRS plus 1, 2, 3, 4, 5, 6, 8, 10 variants of the tree, 60 each | 480 | 1 (k = 2) | | 2 | 1 |
+
+The 179 rows the limit stops are `NA` with `NO_SUPPORTED_NODE`, 178 of them the row 1.3.2
+gave; the other was H2a2a1d at 1.3.2. No other row of the 1,658 differs between no limit and
+limit 3. A limit of 2 would stop 107 of the 109 and 5 only 89 (reviewer's count). On 500
+draws for each k, rCRS plus 1, 2, 3, 4, 5 random variants of the tree took the fallback 8, 2,
+0, 0, 0 times without a limit (reviewer's count), so 3 leaves what the rule was measured to
+reach. A variant-only VCF of eight HVS-I variants of L0d1, without `--callable-bed`: `NA` at 1.3.2,
+`H2a2a1 0.499 low` without the limit, `NA` with it.
+
+What is counted is the row's own `extra_mutations` at the reference's haplogroup: every
+variant listed, whether the tree knows it or not (hotspot polys, which the row does not
+list, are not counted).
+
+`0013ea3` against the fix, every field but provenance (the golden FASTA is read from each
+commit's own copy, so `input` is compared by file name), on a laptop:
+
+| set | rows | rows differ | fallback rows |
+|-----|-----:|------------:|--------------:|
+| Golden 129 on `rcrs`, `rcrs17`, `rsrs` | 387 | 0 | 0 |
+| `all23.fasta` on the pinned mitoLeaf tree (`bc881ced`) | 23 | 0 | 4 (1, 2, 2 and 2 listed) |
+| 3,000 GenBank records on the pinned mitoLeaf tree | 3,000 | 0 | 0 |
+
+The 15,344 real-data calls and the 80,000 simulated ones were not run again: neither run had
+a fallback row to stop (rule C placed none of the simulation's 2,716 no-calls and moved none
+of the 15,344).

@@ -931,6 +931,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   calls to 173. The harness is on branch `a36-nocalls`, commit `3ed2710`. Left: the
   simulation and the real-data sets at the fix's commit on the VM (expected 0 rows
   differ); Haplogrep 3 was not run on these records; the ranking itself is A40.
+  _Done (evehapUpdate, review fix, 2026-12-29):_ the rule had no limit on distance: rCRS
+  carrying only the HVS-I variants of an L0 node was H2a2a1 by it for 75 of the `rcrs`
+  tree's 189 L0 nodes (8 to 14 variants listed; 74 `NA` at 1.3.2), and with a random tenth of
+  each node's variants for 109. Now refused, the row staying `NA NO_SUPPORTED_NODE`, when the
+  row would list more than 3 `extra_mutations` at the reference's haplogroup
+  (`REFERENCE_FALLBACK_MAX_PRIVATE`, `evehap/core/backoff.py`; the count is the printed list,
+  `evehap.core.reported.private_count`, tree-known or not, hotspot polys not listed and not
+  counted). Remaining: 0 of 75 and 5 of 109 (2 or 3 listed). Against `0013ea3`: golden 387
+  rows, `all23.fasta` 23 rows (the four records still H2a2a1, 1 or 2 listed), 3,000 GenBank
+  records on mitoLeaf: 0 differ. From the CLI: `/tmp/r3job/revc/l0.vcf` (eight HVS-I variants of L0d1,
+  variant-only) `H2a2a1 0.499` before, `NA` now (`validation/results/a36/README.md`).
 
 - [x] **A37** The branch with fewer supported mutations wins _(found by the mtDNA diversity session, 2026-12-29)_  
   Four of the 19 faults in that session's report have no indel and no reversal, and A34 leaves

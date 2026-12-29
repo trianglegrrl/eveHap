@@ -402,6 +402,16 @@ def _described_mutations(
     )
 
 
+def private_count(
+    tree: Phylotree, node: PhyloNode, profile: AlleleProfile, carries: Carries
+) -> int:
+    """How many ``extra_mutations`` the sample's row would list if ``node`` were its call:
+    the variants and insertions the node does not expect, each as the row prints it. The
+    reference's haplogroup is reported after a failed back-off only for a sample with few
+    (``evehap.core.backoff.REFERENCE_FALLBACK_MAX_PRIVATE``, TASKS.md A36)."""
+    return len(_described_mutations(tree, node, profile, carries).extra)
+
+
 def _variant(pos: int, ref: str, alt: str) -> Mutation:
     """A sample's variant as a mutation: a deleted position is a deletion of that position,
     any other allele a substitution (``get_variants`` gives no insertions:

@@ -115,6 +115,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "core.backoff.MIN_ROOT_ANCESTRAL_SITES": (2, "| {} sites, 95% |"),
     "core.backoff.MIN_KEPT_SHARE": (0.95, "| 2 sites, {:.0%} |"),
     "core.backoff.MAX_ROOT_DIFFERENCES": (33, "| {} differences |"),
+    "core.backoff.REFERENCE_FALLBACK_MAX_PRIVATE": (3, "| {} private variants |"),
     "core.root_damage.DAMAGE_SHARE": (0.8, "| {:.0%} |"),
     "core.reported.HIGH_QUALITY_SCORE": (0.9, "| score {} and 0.7 |"),
     "core.reported.MEDIUM_QUALITY_SCORE": (0.7, "| score 0.9 and {} |"),
