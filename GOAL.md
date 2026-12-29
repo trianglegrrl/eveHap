@@ -13,7 +13,7 @@ tree is expected to help. The claim has to rest on a legitimate comparison.
 The verification framework goes in first (the shared `harnesskit`, specified with the yallHap
 session and not yet built), then the comparison, then the work the comparison shows is needed.
 
-## Where eveHap stands (1.3.2)
+## Where eveHap stands (the release at commit `19d2ad5`, December 2026)
 
 - It is compared with one tool, Haplogrep 3.3.2, and that is concordance, not accuracy: Haplogrep
   was run on eveHap's own trees and weights, and eveHap's scorer implements Haplogrep's formula
@@ -104,8 +104,8 @@ margin is fixed in the method log before any run; 10% is the working figure.
 
 Proposed: every analysis above has run under a locked method on the release candidate; the
 README's comparison figures are generated from the result files; every call that moved since
-1.3.2 is listed; and on each pass mark eveHap either meets it or the owner has seen the shortfall
-and decided.
+the December 2026 release is listed; and on each pass mark eveHap either meets it or the owner
+has seen the shortfall and decided.
 
 ## The owner's decisions (2026-12-28)
 

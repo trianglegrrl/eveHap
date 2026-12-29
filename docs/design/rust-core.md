@@ -57,7 +57,7 @@ The author's own pilot made the same mistake and that figure is withdrawn.
 BAM reading walks the reads three times: pysam's `count_coverage` about 17 s, the indel passes
 about 12.5 s.
 
-**Pilot, 2026-12-28** (VM, eveHap 1.3.2, Haplogrep 3.3.2):
+**Pilot, 2026-12-28** (VM, eveHap at `19d2ad5`, Haplogrep 3.3.2):
 
 | Input | eveHap | Haplogrep 3 |
 |---|---|---|
