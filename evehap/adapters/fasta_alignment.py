@@ -25,6 +25,7 @@ from functools import lru_cache
 from typing import Any
 
 from evehap.adapters.fasta_placement import ANCHOR_LENGTH, COMPLETE_GENOME_SLACK
+from evehap.adapters.region_alleles import MATCH_SCORE, MISMATCH_SCORE, OPEN_GAP_SCORE
 from evehap.errors import InputError
 
 #: Record bases at least between two cuts. A piece of about this many bases on both
@@ -48,6 +49,14 @@ CUT_RUN = 121
 #: COMPLETE_GENOME_SLACK. Any other recurrence (a tandem duplication's copy, of any
 #: length) stops the stretch being an anchor
 GENOME_COPIES = 3
+
+#: The most mismatches at which two pieces of one length, no end free, have one best
+#: alignment, the one with no gap, and are not handed to the aligner (TASKS.md R6). With no
+#: gap, L bases with m mismatches score MATCH * (L - m) + MISMATCH * m. Any other alignment
+#: has a gap in each piece: at most L - 1 aligned pairs and two gap openings, so at most
+#: MATCH * (L - 1) + 2 * OPEN_GAP. No gap is strictly better while
+#: m * (MATCH - MISMATCH) < MATCH - 2 * OPEN_GAP: 3m < 22, so 7
+UNGAPPED_MAX_MISMATCHES = (MATCH_SCORE - 2 * OPEN_GAP_SCORE - 1) // (MATCH_SCORE - MISMATCH_SCORE)
 
 #: Which of the reference's ends are free (not penalised when left unaligned)
 NO_FREE_ENDS = "none"
@@ -74,10 +83,25 @@ def align(
     aligned_sample: list[str] = []
     for piece, ((s0, r0), (s1, r1)) in enumerate(zip(points, points[1:], strict=False)):
         ends = _free_ends(fragment, first=piece == 0, last=piece == len(points) - 2)
-        piece_ref, piece_sample = _align_piece(aligner_for(ends), ref[r0:r1], sample[s0:s1])
+        piece_ref, piece_sample = ref[r0:r1], sample[s0:s1]
+        if not (ends == NO_FREE_ENDS and _has_one_ungapped_optimum(piece_ref, piece_sample)):
+            piece_ref, piece_sample = _align_piece(aligner_for(ends), piece_ref, piece_sample)
         aligned_ref.append(piece_ref)
         aligned_sample.append(piece_sample)
     return "".join(aligned_ref), "".join(aligned_sample)
+
+
+def _has_one_ungapped_optimum(ref: str, sample: str) -> bool:
+    """Whether two pieces with no free end are best aligned base to base and in no other
+    way: one length, and no more than UNGAPPED_MAX_MISMATCHES mismatches, counted as the
+    aligner counts them (any two different characters, whatever their case)."""
+    if len(ref) != len(sample) or not ref:
+        return False
+    upper_ref, upper_sample = ref.upper(), sample.upper()
+    if upper_ref == upper_sample:
+        return True
+    mismatches = sum(a != b for a, b in zip(upper_ref, upper_sample, strict=True))
+    return mismatches <= UNGAPPED_MAX_MISMATCHES
 
 
 def _check_pieces(points: list[tuple[int, int]]) -> None:

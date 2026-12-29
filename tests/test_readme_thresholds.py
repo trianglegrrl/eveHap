@@ -186,6 +186,7 @@ NOT_THRESHOLDS = {
     # change a result: the pieces score as the whole on the tested sets (F1)
     "adapters.fasta_alignment.SPLIT_SPACING": "alignment pieces",
     "adapters.fasta_alignment.CUT_RUN": "alignment pieces",
+    "adapters.fasta_alignment.UNGAPPED_MAX_MISMATCHES": "follows from the alignment scores",
     "adapters.fasta_alignment.GENOME_COPIES": "alignment pieces",
     # How much is read at a time: speed and memory, never a result
     "adapters.fasta_reading.READ_CHUNK": "chunk size",
