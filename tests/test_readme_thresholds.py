@@ -94,6 +94,8 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "core.mitoleaf_json.MAX_TREE_NODES": (100_000, "| 300 levels, {:,} nodes |"),
     "core.classifier.MIN_INFORMATIVE_SITES": (20, "| {} sites |"),
     "core.scorer.KulczynskiScorer.DEFAULT_WEIGHT": (5.0, "| weight {:g} |"),
+    "core.derived_weights.HEAVIEST_WEIGHT": (10.0, "| weight {:g}, weight 1 |"),
+    "core.derived_weights.LIGHTEST_WEIGHT": (1.0, "| weight 10, weight {:g} |"),
     "core.backoff.TIE_TOLERANCE": (
         1e-9,
         lambda v: "| 10" + str(round(math.log10(v))).translate(SUPERSCRIPTS) + " |",

@@ -69,8 +69,10 @@ class KulczynskiScorer:
             reference: Optional reference sequence (rCRS) for filling missing positions.
                       If provided, missing positions will be assumed to match reference.
             weights_path: Weights file to score with instead of the tree's own
-                (``Phylotree.weights_path``). With neither, every mutation weighs the
-                same (TASKS.md A17).
+                (``Phylotree.weights_path``). With neither, the weights a mitoLeaf tree
+                derives from its own branch counts (``Phylotree.derived_weights``,
+                TASKS.md A35); with none of the three every mutation weighs the same
+                (A17).
 
         Raises:
             FileNotFoundError: If the weights file does not exist
@@ -94,7 +96,10 @@ class KulczynskiScorer:
         self._node_tables: tuple[NodeTable, ...] | None = None
         if weights_path is None:
             weights_path = phylotree.weights_path
-        self.weights = {} if weights_path is None else load_mutation_weights(weights_path)
+        if weights_path is not None:
+            self.weights = load_mutation_weights(weights_path)
+        else:
+            self.weights = dict(phylotree.derived_weights or {})
 
     def _get_mutation_weight(self, position: int, derived: str) -> float:
         """Get weight for a mutation.

@@ -61,7 +61,9 @@ Weights:
 - A bundled tree loaded without a weights file gets its own.
 - Any other XML tree is unweighted unless you pass its weights file, and says so with an
   `UnweightedTreeWarning`. `evehap classify --tree` uses the weights of the `--tree-type`.
-- A mitoLeaf JSON tree has no weights.
+- A mitoLeaf JSON tree has no weights file: loaded without one, it is scored with weights
+  derived from its own branch counts (`Phylotree.derived_weights`,
+  [method.md](method.md#scoring-and-back-off)). A weights file you pass is used instead.
 
 Scoring with another tree's weights file, or with a classifier that has no `reference`, gives
 results that differ from `evehap classify`. `evehap.classify` takes care of both.

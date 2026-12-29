@@ -26,7 +26,7 @@ CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
         Haplogrep 3
       - rsrs: PhyloTree Build 17, rooted at RSRS
       - rcrs17: PhyloTree Build 17, rooted at rCRS
-      - mitoleaf: a mitoLeaf JSON tree, scored without weights: the --tree
+      - mitoleaf: a mitoLeaf JSON tree, weighted by its own counts: the --tree
         file, or without --tree the pinned tree in the data directory
         (evehap download fetches it). A .json --tree is read as mitoleaf
         when --tree-type is not given

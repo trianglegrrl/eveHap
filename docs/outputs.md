@@ -128,7 +128,7 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `tied_nodes` | Haplogroups tied for the best score; 1 when one scored best. Empty when no haplogroup was scored, as with `NO_DATA` or `TOO_FEW_SITES`. |
 | `evehap_version` | The eveHap version that wrote the row. |
 | `tree_sha256` | sha256 of the tree file read (the bundled trees' are in `evehap/data/NOTICE`). The pinned mitoLeaf tree's is `bc881cedd59d16cd0fadfe2ab31f33d4b140c6a69f6a075fefb0e442376b0452`; a mitoLeaf tree of another version is saved as `mitoleaf_tree.<commit>.json` and has another sha256, which its manifest (`<file>.manifest.json`) records with the commit. |
-| `weights_sha256` | sha256 of the mutation weights file read; empty when the tree is scored without one. |
+| `weights_sha256` | sha256 of the mutation weights file read. A mitoLeaf tree has no weights file: there it is the sha256 of the weights eveHap derived from the tree ([method.md](method.md#scoring-and-back-off)), written as text: a first line naming the rule, then a line of mutation, tab and weight with one decimal for each mutation, sorted by code point, each line ended by a line feed. `evehap.core.derived_weights.weights_text(Phylotree.load(tree).derived_weights)` gives that text. The same tree file and rule give the same value; the pinned mitoLeaf tree's is `9a7af58cd51ef60de9b186d63ce05b7a387a2169546c71c32a627231376c2acc`. |
 | `reference` | `rcrs` for the bundled rCRS, else the `--reference` path as given. |
 | `reference_sequence` | The name of the rCRS sequence in the reference FASTA (`rCRS` in the bundled one; `chrM` in GRCh38). |
 | `reference_md5` | md5 of the rCRS every input was read against, upper case as a SAM `@SQ M5`: always the bundled rCRS's, `c68f52674c9fb33aef52dcf399755519`. The reference file is not hashed. |
@@ -148,7 +148,8 @@ Details:
   back-off counts it.
 - `options`: the defaults are filled in. The pairs are `format`, `method`, `damage_filter`,
   `library_type`, `min_depth`, `min_major_fraction` and `include_filtered`. `tree_type`, the
-  type a `--tree` file was read as and whose weights scored it, follows when `--tree` is given;
+  type a `--tree` file was read as and whose weights scored it (`mitoleaf`: weights derived from
+  the tree), follows when `--tree` is given;
   `root` and `callable_bed`, with the paths as given, follow when `--root` or `--callable-bed` is
   given.
 

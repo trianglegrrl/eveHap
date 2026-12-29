@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from evehap.core.backmutations import unresolved_back_mutations
+from evehap.core.derived_weights import derive_weights
 from evehap.core.expected import Polarity, replay_path, replay_sequence, replay_states
 from evehap.core.hotspots import HAPLOGREP_HOTSPOTS
 from evehap.core.mitoleaf_json import UNPRINTABLE_NAME, load_tree_json
@@ -162,6 +163,9 @@ class Phylotree:
         # The weights file the tree is scored with; None: every mutation weighs the same
         # (core/weights.py, TASKS.md A17)
         self.weights_path: str | None = None
+        # A mitoLeaf JSON tree's weights, derived from its own branch counts when it is
+        # loaded with no weights file (core/derived_weights.py, TASKS.md A35); else None
+        self.derived_weights: dict[str, float] | None = None
 
     @classmethod
     def load(
@@ -175,10 +179,11 @@ class Phylotree:
         Args:
             tree_path: Path to tree file (.xml or .json)
             weights_path: The weights file the tree is scored with. Default: a bundled
-                tree's own weights (``evehap.core.weights``); none for any other tree,
-                every mutation then weighing the same, with an ``UnweightedTreeWarning``
-                for an XML tree (``evehap classify --tree`` passes the --tree-type's
-                weights instead; a mitoLeaf JSON tree is unweighted by design)
+                tree's own weights (``evehap.core.weights``); for a mitoLeaf JSON tree,
+                weights derived from its own branch counts
+                (``evehap.core.derived_weights``); none for any other XML tree, every
+                mutation then weighing the same, with an ``UnweightedTreeWarning``
+                (``evehap classify --tree`` passes the --tree-type's weights instead)
             root_sequence: Root sequence of an XML tree (see ``load_xml``)
 
         Returns:
@@ -198,6 +203,7 @@ class Phylotree:
             if weights_path is not None:
                 load_mutation_weights(weights_path)  # raises if it is missing
                 phylotree.weights_path = weights_path
+                phylotree.derived_weights = None  # the file given wins
             return phylotree
         return cls.load_xml(tree_path, weights_path, root_sequence)
 
@@ -212,7 +218,9 @@ class Phylotree:
         - children: list of child nodes
 
         The tree is read from an rCRS root, as mitoLeaf writes it, and each node's
-        expected state is its replayed path, as for an XML tree (TASKS.md A9).
+        expected state is its replayed path, as for an XML tree (TASKS.md A9). It comes
+        without a weights file, so its weights are derived from its own branch counts
+        (``derived_weights``, TASKS.md A35).
 
         Args:
             tree_path: Path to tree.json file
@@ -248,6 +256,7 @@ class Phylotree:
         verify_polarity(phylotree)
         phylotree.unresolved_back_mutations = unresolved_back_mutations(phylotree)
         phylotree.hotspot_polys = HAPLOGREP_HOTSPOTS
+        phylotree.derived_weights = derive_weights(phylotree)
         return phylotree
 
     def require_polys(self, missing: str) -> None:

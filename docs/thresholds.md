@@ -94,7 +94,8 @@ Details:
 | Value | Meaning |
 |---|---|
 | 20 sites | Fewest informative tree positions that must be seen; fewer gives `NA` (`TOO_FEW_SITES`) |
-| weight 5 | The weight of a mutation the weights file does not list, in the middle of the 1 to 10 range. A tree with no weights file (a mitoLeaf tree, or an XML tree loaded without one in Python) gives every mutation this weight: unweighted |
+| weight 5 | The weight of a mutation the weights file does not list, in the middle of the 1 to 10 range. A tree with no weights (an XML tree loaded without a weights file in Python) gives every mutation this weight: unweighted |
+| weight 10, weight 1 | A mitoLeaf tree's weights, derived from the tree: a mutation written on one branch weighs 10 and the tree's most repeated one weighs 1, with `10 - 9 ln(n) / ln(n_max)` between them for a mutation on `n` branches (the 9 is 10 less 1), rounded half up to hundredths, then to tenths. Haplogrep's weights files follow the same rule ([method.md](method.md#scoring-and-back-off)) |
 | 10⁻⁹ | Scores closer than this are tied |
 | 1 site | An own-branch site must be observed for a haplogroup to be reported; otherwise the call backs off to an ancestor |
 | 1 conflict, 3 supports | One site against a branch is tolerated if at least three sites support it |

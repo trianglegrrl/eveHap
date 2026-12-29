@@ -1,0 +1,112 @@
+# A35, A37: calls moved by the mitoLeaf tree's derived weights
+
+What moved when a mitoLeaf tree stopped being scored with every mutation weighing the same and
+got weights derived from its own branch counts (TASKS.md A35 and A37,
+`docs/design/mitoleaf-weights.md`). **Agreement with mitoLeaf's placement is concordance, not
+accuracy**: mitoLeaf placed these records with its own caller on its own tree, and no record
+here has a known true haplogroup.
+
+Run on 2026-12-29 on one laptop: base `f1f312c` against the change, each as
+`evehap classify -q --tree mitoleaf_tree.json --tree-type mitoleaf FASTA`, compared row by row
+on every field but provenance.
+
+## The data
+
+- **Tree.** The pinned mitoLeaf tree, `docs/data/tree.json` at mitoLeaf commit `25b6076`,
+  sha256 `bc881cedd59d16cd0fadfe2ab31f33d4b140c6a69f6a075fefb0e442376b0452`
+  (`evehap download` fetches and checks it). Its derived weights table has sha256
+  `9a7af58cd51ef60de9b186d63ce05b7a387a2169546c71c32a627231376c2acc`, which every row of the
+  run records as `weights_sha256`.
+- **Records.** 3,000 public GenBank mitochondrial genomes, listed in `sample.tsv` by accession
+  and version. They were drawn for the diagnosis of A37 (2026-12-29) from the 71,046 records
+  the pinned tree lists under its nodes; the draw was seeded, and the seed and its script were
+  not kept with the files, so the list here is the record of it. The sequences are not in the
+  repository: each is `https://www.ncbi.nlm.nih.gov/nuccore/<record>`. The FASTA classified held
+  the 3,000 in the order drawn, 49,742,903 bytes, sha256
+  `454baeaf2c6d59115559c5bcb9e1db99d955acf649d28b547dde55e0af1f395e`.
+- **mitoLeaf's placement** of a record is the node whose `profiles` list in the tree file names
+  it. Each record is listed under one node; all 3,000 were checked against the pinned tree.
+
+## The test
+
+`tests/test_integration/test_mitoleaf_weights.py` classifies the eight records of the report
+that A35 and A37 name and checks each call. It skips unless two files are in a `data` directory
+beside the repository (`tests/external_data.py`): `data/mitoleaf/mitoleaf_tree.json`, the
+pinned tree, and `data/mitoleaf/a35_records.fasta`, the records DQ282418.1, MZ386932.1,
+JN655806.1, JQ702358.1, MZ387429.1, MZ387642.1, MZ920407.1 and JQ044839.1 from GenBank, each
+named by its accession and version.
+
+## What moved
+
+3,000 rows; 70 calls moved; 2,999 rows differ in some field, because the scores and the
+alternatives listed change with the weights (score 2,309 rows; quality 181: 156 medium to high,
+23 high to medium, 1 low to medium, 1 medium to low).
+
+| Class | Calls | Meaning |
+|---|---|---|
+| `to` | 55 | the new call is mitoLeaf's placement |
+| `away` | 7 | the old call was mitoLeaf's placement |
+| `other` | 8 | neither is |
+
+Calls that are mitoLeaf's placement: 2,768 before, 2,816 after.
+
+`moved.tsv` lists the 70: `record`, `old_call`, `old_quality`, `new_call`, `new_quality`,
+`mitoleaf_placement`, `class`.
+
+## The seven that moved away
+
+Read from each record's mutations against the nodes' own polys. The rule was not adjusted
+for them.
+
+| Record | Old, mitoLeaf's | New | Which is better supported |
+|---|---|---|---|
+| FJ748724.1 | A8a | A | Close. It has A8a's 64T and 146C, both among the tree's most repeated, and lacks A8's 16242T. A is their ancestor: a less specific call, not another branch. |
+| JX171088.1 | H11a2 | H24 | mitoLeaf's. It has 13759A, 14587G, 16311C, 195C and 16293G of the H11a2 path and lacks 961G and 8448C, each written once in the tree and so weighing 10. H24 explains 16293G alone. |
+| KY408465.1, KY408539.1 | H1+152 | H23 | Even. Each has H1's 3010A with 152C, and H23's 10211T, and lacks nothing of either. 3010A is written on 20 branches and 10211T on 2, so the rule takes 10211T; by count H1+152 explains one more. |
+| KY670916.1 | N1b1a+195 | N1b1a | mitoLeaf's. N1b1a5 scores best with 4967C found and 12007A lacking, one for and one against, so the call backs off to N1b1a, the parent of both. It has 195C and lacks nothing of N1b1a+195. |
+| PV621636.1 | H1+152 | H | mitoLeaf's. H1+152 (3010A 5.2, 152C 1.0) and H71 (6164T 6.2) tie exactly, and a tie reports the common ancestor. It has all three mutations; weights of one decimal make such a tie possible. |
+| PX366801.1 | A5b1b | A5 | mitoLeaf's. It has 1709A, 16235G and 16234T of A5b1 and A5b1b and lacks A5b's 960.1C with 961C and A5b1's 16126C. A5 is their ancestor. |
+
+In four of the seven the new call is an ancestor of mitoLeaf's placement.
+
+## The eight others
+
+- KJ445894.1, KY408223.1, KY409169.1, KY409480.1, KY409486.1 and KY409512.1: J1c (medium) to
+  J1c2 (high), where mitoLeaf has J1c3. Each has both J1c2's 188G and J1c3's 13934T and lacks
+  nothing of either; 188G is written on 8 branches and 13934T on 12, so J1c2 scores about
+  0.0015 above J1c3 (two of the six looked at). Before, the two tied and the call was their parent.
+- HQ012049.1: A+152+16362 to `A2+(64)+@153`, where mitoLeaf has `A2+(64)+@16111`. It lacks
+  both 153G and 16111T.
+- MW389261.1: H1 to H1+16239, where mitoLeaf has H1e. It has both 16239T and 5460A.
+
+## The 23 records of the report
+
+The 19 records of the mtDNA diversity session's report with a placement, and its 4 no-calls,
+on the same tree: 23 rows; 6 calls moved; 19 rows differ in some field.
+
+| Record | mitoLeaf's placement | Before | After |
+|---|---|---|---|
+| DQ282418.1 | A2d | `A2+(64)+@16111` high | A2d high |
+| MZ386932.1 | A2d | `A2+(64)+@16111` high | A2d high |
+| JN655806.1 | L3b1a2 | `L3b1a+@16124` high | L3b1a2 high |
+| JQ702358.1 | W9 | W4a high | W9 high |
+| MZ387429.1 | W9 | W4a high | W9 high |
+| MZ387642.1 | K1a36 | K1a26 high | K1a+195 medium |
+
+MZ387642.1 now scores K1a36 best; its branch has 1187C and 6357T for it and 6182A against, and
+one conflict needs three supports, so the call is K1a+195, the parent of K1a36. Not moved:
+MZ920407.1 (X2m'n; mitoLeaf X2c2: it has X2m'n's 226C, and of the X2c2 path 16255A and 15314A
+but not 227G), JQ044839.1 (`L2a1+143+@16309`; TASKS.md A38), KF540810.1 (B4b1a2b, the parent of
+mitoLeaf's B4b1a2b2), the ten records A34 moved to mitoLeaf's placement, and the four no-calls
+(A36).
+
+## The golden set
+
+The 129 records of `tests/fixtures/golden` (1000 Genomes phase 3):
+
+- On the three bundled trees: 387 rows, 0 calls moved, 0 rows differ in any field, provenance
+  included.
+- On the mitoLeaf tree: 129 rows, 3 calls moved, 129 rows differ in some field (score 104 rows;
+  quality 9, each medium to high). HG01746: U5b to U5b3a2. NA11893: V (backed off from V23) to
+  `V+@72`. NA18566: C5+16093 to C. No placement by mitoLeaf exists for these records. For
+  comparison, on another tree: Haplogrep 3 on the bundled rcrs tree calls them U5b, V23 and C.

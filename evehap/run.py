@@ -24,6 +24,7 @@ from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.core.classifier import Classifier
 from evehap.core.damage import DamageFilter
+from evehap.core.derived_weights import weights_sha256
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.phylotree import Phylotree
 from evehap.core.reported import DEFAULT_TOP_N
@@ -59,9 +60,10 @@ DEFAULT_TREE_TYPE = "rcrs"
 
 
 #: The --tree-type of a mitoLeaf JSON tree (TASKS.md A9): not bundled, so it needs
-#: --tree, a .json file (``evehap download`` fetches it); scored without weights, because
-#: the bundled weights belong to the bundled trees. A .json --tree without --tree-type is
-#: read as this type; with rcrs or rsrs it is refused, as is any other file with this type
+#: --tree, a .json file (``evehap download`` fetches it); scored with weights derived from
+#: its own branch counts (``evehap.core.derived_weights``, TASKS.md A35), because the
+#: bundled weights belong to the bundled trees. A .json --tree without --tree-type is read
+#: as this type; with rcrs or rsrs it is refused, as is any other file with this type
 MITOLEAF_TREE_TYPE = "mitoleaf"
 
 
@@ -295,7 +297,19 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
         bam_options,
         checked.callable_positions,
     )
+    provenance = _naming_derived_weights(provenance, classifier.phylotree)
     return PreparedRun(classifier, dmg_filter, adapter_args, tree or tree_type, provenance)
+
+
+def _naming_derived_weights(provenance: Provenance, phylotree: Phylotree) -> Provenance:
+    """``provenance`` for a tree scored with weights derived from its own branch counts
+    (a mitoLeaf tree, TASKS.md A35): no weights file was read, so ``weights_sha256`` is
+    that of the derived table as text, which only the loaded tree gives. Any other
+    tree's is returned as it is."""
+    derived = phylotree.derived_weights
+    if derived is None or provenance.weights_sha256 is not None:
+        return provenance
+    return replace(provenance, weights_sha256=weights_sha256(derived))
 
 
 def _provenance(
@@ -444,9 +458,10 @@ def _tree_type_for(tree: str | None, tree_type: str | None) -> str:
 
 def _weights_path(tree_type: str) -> str | None:
     """The weights file a tree is scored with: the --tree-type's, for a bundled or a
-    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``). It is what
-    ``_load_classifier`` loads and ``_provenance`` hashes. Exit 3, naming
-    the file, if it is missing (a tree error's hint about tree formats does not apply)."""
+    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``), which derives its
+    weights from its own branch counts. It is what ``_load_classifier`` loads and
+    ``_provenance`` hashes. Exit 3, naming the file, if it is missing (a tree error's hint
+    about tree formats does not apply)."""
     if tree_type == MITOLEAF_TREE_TYPE:
         return None
     weights_path = str(TREE_TYPES[tree_type]["weights"])
@@ -463,7 +478,7 @@ def _tree_line(tree: str | None, tree_type: str) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
     --tree file with the weights it is scored with (TASKS.md D1)."""
     if tree and tree_type == MITOLEAF_TREE_TYPE:
-        return f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, unweighted)"
+        return f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, weighted by its own branch counts)"
     if tree:
         return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
     return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
@@ -574,7 +589,7 @@ def _warn_if_build17_under_another_type(tree_path: str, tree_type: str) -> bool:
 def _warn_of_another_trees_weights(tree_path: str, tree_type: str) -> None:
     """Warn, under -q too, that a --tree file which is not ``tree_type``'s bundled tree
     is scored with that type's weights (TASKS.md H11): only the "Tree:" information line
-    said so, and -q hides it. A mitoLeaf tree has no weights."""
+    said so, and -q hides it. A mitoLeaf tree is scored with weights of its own."""
     if tree_type == MITOLEAF_TREE_TYPE or _is_bundled_tree(tree_path, tree_type):
         return
     say(

@@ -828,7 +828,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   re-recorded: `validation/results/1kg-phase3` and the real-data rows of `docs/accuracy.md`,
   which still give the calls of b9cabb9.
 
-- [ ] **A35** On an unweighted tree a reversal weighs as much as a new mutation _(found by the mtDNA diversity session, 2026-12-29)_  
+- [x] **A35** On an unweighted tree a reversal weighs as much as a new mutation _(found by the mtDNA diversity session, 2026-12-29)_  
   Not yet reproduced here. Same run as A34: on the mitoLeaf tree, which has no weights, a
   branch defined by a back mutation at a control-region site is preferred to a sister whose
   coding mutation the record carries (DQ282418.1 and MZ386932.1: `A2+(64)+@16111` over A2d's
@@ -836,6 +836,28 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   in the run rest on reversals alone, and 6% of those disagree with mitoLeaf's own placement
   against 0.35% of all calls. Reproduce, then put the options to the owner (weights for
   mitoLeaf, or a rule for reversals): it moves calls and bears on which tree is the default.
+  _Decision (owner, coord R-26, 2026-12-29):_ "yes, build the mitoLeaf weights rule": score a
+  mitoLeaf tree with weights derived from its own tree, list every moved call, and leave the
+  score formula and the bundled trees alone.
+  _Done (evehapUpdate, 2026-12-29):_ a mitoLeaf JSON tree loaded without a weights file is
+  scored with weights derived from its own branch counts (`evehap/core/derived_weights.py`,
+  design `docs/design/mitoleaf-weights.md`): a poly written `n` times weighs
+  `10 - 9 ln(n) / ln(n_max)`, rounded half up to hundredths and then to tenths, a mutation and
+  its reversal counted apart. That is the rule Haplogrep's files follow, checked against the
+  bundled trees' own poly counts: 5,269 of 5,270 lines of `weights-rcrs.txt`, 4,560 of 4,560 of
+  `weights-rcrs17.txt`, 4,555 of 4,588 of `weights-rsrs.txt`
+  (`tests/test_core/test_derived_weights.py`). `weights_sha256` records the sha256 of the
+  derived table as text. Fixed, on the pinned tree as FASTA: DQ282418.1 and MZ386932.1 are
+  A2d and JN655806.1 is L3b1a2, each mitoLeaf's placement. Calls moved, base `f1f312c` against
+  the change (`validation/results/a35/`): the report's 23 records, 6; 3,000 GenBank records,
+  70 (55 to mitoLeaf's placement, 7 away, 8 between other nodes; agreement 2,768 to 2,816);
+  golden set on the mitoLeaf tree, 3 of 129; golden set on the three bundled trees, 0 of 387,
+  0 rows differing in any field. Not fixed: the weights make a missed rare mutation costly
+  too (JX171088.1, H11a2 to H24) and can tie two nodes exactly (PV621636.1); one scored state
+  (`15946.1C`) has no derived weight. Not rerun: the session's whole run (the 760 calls
+  resting on reversals alone and their 6%), the 80,000-sample simulation (it uses the bundled
+  trees, whose calls do not change) and anything on the VM. The owner's question of which
+  tree is the default is still open.
 
 - [ ] **A36** A sequence two or three differences from rCRS gets no call and empty lists _(found by the mtDNA diversity session, 2026-12-29)_  
   Not yet reproduced here. MZ459543.1, MZ459720.1, MZ459980.1 and MZ460456.1 return NA,
@@ -843,7 +865,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   tree and on the default one, where H2a2a1 with private mutations is expected (rCRS itself
   is called H2a2a1). Reproduce from the accessions and find which rule refuses the call.
 
-- [ ] **A37** The branch with fewer supported mutations wins _(found by the mtDNA diversity session, 2026-12-29)_  
+- [x] **A37** The branch with fewer supported mutations wins _(found by the mtDNA diversity session, 2026-12-29)_  
   Four of the 19 faults in that session's report have no indel and no reversal, and A34 leaves
   them as they were (run at `364d33e` on the mitoLeaf tree `bc881ced`, all quality high):
   JQ702358.1 and MZ387429.1 are called W4a (143A, 192C; no 196C, no 16286Y) and carry 14097T
@@ -854,6 +876,33 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   extra sites found, and whether the same happens on the weighted PhyloTree trees. A fix
   moves calls: bring the owner the rule before changing it. Wanted for 2.0.0rc1 (coord
   ruling R-10 names A34 to A36; this is the part of that report they do not cover).
+  _Found (2026-12-29):_ the raw score decides, by 0.0004 to 0.010: with every mutation
+  weighing the same, a node that explains one mutation fewer and misses none beats one that
+  explains one more and misses one. The weighted PhyloTree trees do not do it.
+  _Done (evehapUpdate, 2026-12-29):_ by A35's derived weights, one change. Fixed: JQ702358.1
+  and MZ387429.1 are W9 (high), mitoLeaf's placement. Partly: MZ387642.1 now scores K1a36
+  best, but K1a36's branch has two sites for it (1187C, 6357T) and one against (6182A), and a
+  branch with a conflict needs three, so the call is K1a+195, medium; that gate was left
+  alone. Not fixed: MZ920407.1 is still X2m'n (it has X2m'n's 226C, written twice in the
+  tree, and of the X2c2 path 16255A and 15314A but not 227G; X2m'n 0.927, X2c2 0.914).
+  JQ044839.1 is A38.
+
+- [ ] **A38** An uninterrupted 16189 C-tract is spelled `16189d` _(found diagnosing A37, 2026-12-29)_  
+  JQ044839.1 on the mitoLeaf tree is called `L2a1+143+@16309` where mitoLeaf places it at
+  `L2a1+143+16189+(16192)+@16309`: its C-tract at 16184-16193 has no T, is one base short and holds
+  an N (`CCCCCCCNC` for rCRS `CCCCCTCCCC`), the FASTA aligner writes that `16189d`, and the
+  tree's `16189C` then reads as not carried (`16189d` is in `extra_mutations`). Not worked.
+  Find what Haplogrep and mitoLeaf read there, and whether a tract without its T carries
+  16189C; a fix changes the profile and can move calls on every tree, so bring the owner
+  the rule first.
+
+- [ ] **A39** The 303-315 C-tract insertion is spelled `309.1CT` beside `310C` _(found diagnosing A37, 2026-12-29)_  
+  The FASTA aligner writes `309.1CT` and `310C` where PhyloTree writes `309.1C` and `315.1C`
+  (eight Cs, T, six Cs for rCRS's seven, T, five; seen on JQ702358.1, MZ386932.1 and
+  MZ387429.1, in `extra_mutations` before and after A35). The hotspot exclusion lists `309.1C`, `309.1CC` and `315.1C` and catches neither
+  spelling, so both are scored as private mutations. Not worked. Fixing the spelling changes
+  the profile and could move calls: measure on the golden set and the simulation, and ask
+  the owner before changing it.
 
 ## B. Crashes, silent failures and input handling
 

@@ -156,9 +156,11 @@ assert result.warnings == row["warnings"]
 ### `Phylotree`
 
 Load with `Phylotree.load(tree_path, weights_path=None, root_sequence=None)`; a tree
-without weights warns `UnweightedTreeWarning` (a mitoLeaf JSON tree is unweighted by
-design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutations`
-(position to mutations), `polarity`, `unresolved_back_mutations`.
+without weights warns `UnweightedTreeWarning` (a mitoLeaf JSON tree loaded without a
+weights file is scored with weights derived from its own branch counts, kept in
+`derived_weights`, and does not warn). Attributes: `root`, `nodes` (haplogroup name to
+`PhyloNode`), `mutations` (position to mutations), `polarity`,
+`unresolved_back_mutations`, `derived_weights`.
 
 - `load(tree_path, weights_path=None, root_sequence=None)`: classmethod; reads XML or
   JSON by extension.

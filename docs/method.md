@@ -13,8 +13,13 @@ mean of two weighted shares:
 - the share of the haplogroup's expected mutations that the sample shows;
 - the share of the sample's mutations that the haplogroup expects.
 
-The tree's weights file weights each mutation, and rare mutations weigh more. A mitoLeaf tree has
-no weights file, so there every mutation weighs the same.
+The tree's weights file weights each mutation, and rare mutations weigh more: a mutation found
+on one branch of the tree weighs 10, the most repeated one 1. A mitoLeaf tree has no weights
+file, so eveHap derives its weights from the tree itself when it loads it, by the rule
+Haplogrep's files follow: a mutation written on `n` branches weighs `10 - 9 ln(n) / ln(n_max)`,
+where `n_max` is the count of the tree's most repeated mutation, rounded to one decimal. A
+mutation and its reversal are counted apart
+([design/mitoleaf-weights.md](design/mitoleaf-weights.md)).
 
 The best-scoring haplogroup is not always the call. These rules decide what eveHap reports:
 
@@ -150,7 +155,8 @@ with its weights, like `rcrs` and `rsrs`, and is MIT as they are. Haplogrep 3.3.
 `phylotree-rcrs@17.3` is the same tree and weights, byte for byte.
 
 The mitoLeaf tree is pinned to mitoLeaf commit 25b6076 (2026-08-19), and `evehap download` checks
-it by sha256. eveHap scores it without weights. `evehap download --tree-version` fetches the
+it by sha256. eveHap scores it with weights derived from its own branch counts (above), whatever
+its version. `evehap download --tree-version` fetches the
 tree at another mitoLeaf commit and `--url` a tree from anywhere; neither is checked against a
 recorded sha256, and eveHap's accuracy is measured on neither, so calls can differ
 ([download](cli.md#download)).

@@ -133,7 +133,7 @@ def test_truth_sequences_are_called_on_the_mitoleaf_tree(tree, node, tmp_path):
     assert result.haplogroup == node
 
 
-def test_the_cli_reads_a_mitoleaf_tree_without_weights(tmp_path):
+def test_the_cli_reads_a_mitoleaf_tree_with_its_own_weights(tmp_path):
     fasta = write_fasta(tmp_path / "h.fasta", [("s", haplotype("rcrs", "HV").sequence())])
     for extra in ([], ["--tree-type", "mitoleaf"]):
         result = CliRunner().invoke(
@@ -142,7 +142,7 @@ def test_the_cli_reads_a_mitoleaf_tree_without_weights(tmp_path):
         )
         assert result.exit_code == 0, result.output
         assert json.loads(result.stdout)[0]["haplogroup"] == "HV"
-        assert "(a mitoLeaf tree, unweighted)" in result.stderr
+        assert "(a mitoLeaf tree, weighted by its own branch counts)" in result.stderr
 
 
 def test_tree_type_mitoleaf_without_a_tree_file_looks_in_the_data_directory(tmp_path):

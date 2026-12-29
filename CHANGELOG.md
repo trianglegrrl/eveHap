@@ -33,6 +33,37 @@ All notable changes to eveHap are written here. The format follows
 
 ### Results change
 
+- **Calls on a mitoLeaf tree change; calls on the bundled trees do not.** A mitoLeaf tree
+  (`--tree-type mitoleaf`) has no weights file and was scored with every mutation weighing
+  the same. A node that explained one mutation fewer and missed none then beat the node that
+  explained one more and missed one: a record with A2d's 6308T and without 16111T was called
+  `A2+(64)+@16111`, the branch that reverses 16111T. The tree is now scored with weights
+  derived from its own branch counts when it is loaded, by the rule Haplogrep's weights files
+  follow: a mutation written on `n` branches weighs `10 - 9 ln(n) / ln(n_max)`, 10 on one
+  branch and 1 for the tree's most repeated, a mutation and its reversal counted apart
+  (TASKS.md A35, A37; `docs/design/mitoleaf-weights.md`). The rule gives 5,269 of the 5,270
+  weights of the bundled `weights-rcrs.txt` from the bundled tree's own counts, 4,560 of
+  4,560 of `weights-rcrs17.txt` and 4,555 of 4,588 of `weights-rsrs.txt`. A weights file given
+  in Python still wins; the bundled trees and XML `--tree` files are scored as before.
+  `weights_sha256`, empty for a mitoLeaf tree until now, is the sha256 of the derived table
+  as text (`docs/outputs.md`), and the "Tree:" line says `weighted by its own branch counts`.
+  Calls moved, base against this change, on the pinned tree (`25b6076`), FASTA input; every
+  one is listed in `validation/results/a35/`:
+  - 3,000 public GenBank records: 70 calls moved, 55 to mitoLeaf's own placement, 7 away from
+    it and 8 between two other nodes (calls that are mitoLeaf's placement: 2,768 before,
+    2,816 after; concordance, not accuracy). 2,999 rows differ in some field: the score in
+    2,309 and the quality in 181 (156 medium to high, 23 high to medium, 2 others).
+  - The 19 reported records and 4 no-calls: 6 of 23 moved. DQ282418.1 and MZ386932.1:
+    `A2+(64)+@16111` to A2d. JN655806.1: `L3b1a+@16124` to L3b1a2. JQ702358.1 and MZ387429.1:
+    W4a to W9. Each is mitoLeaf's placement. MZ387642.1: K1a26 (high) to K1a+195 (medium);
+    K1a36, mitoLeaf's placement, now scores best, and its branch has one site against it.
+  - Golden 1000 Genomes set on the mitoLeaf tree: 3 of 129 moved. HG01746: U5b to U5b3a2.
+    NA11893: V to `V+@72`. NA18566: C5+16093 to C.
+  - Golden set on the three bundled trees: 387 calls, 0 moved, 0 rows differ in any field.
+  Not every move is for the better: of the 7 that left mitoLeaf's placement, 4 went to an
+  ancestor of it, and JX171088.1 went from H11a2 to H24, which its mutations support less.
+  Not fixed: MZ920407.1 (X2m'n; mitoLeaf X2c2) and JQ044839.1 (TASKS.md A38). The
+  80,000-sample simulation and the validation sets use the bundled trees.
 - An insertion or deletion of several bases counts once, not once for each base. The tree
   states the 9-bp deletion as nine deleted positions (`8281d` to `8289d`), and a mitoLeaf
   tree an insertion as a slot for each base; each was scored as its own site, in the score's

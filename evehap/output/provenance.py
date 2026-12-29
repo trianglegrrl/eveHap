@@ -44,7 +44,9 @@ class Provenance:
     Attributes:
         evehap_version: The eveHap version
         tree_sha256: sha256 of the tree file (the tree's name is the row's ``tree``)
-        weights_sha256: sha256 of the weights file; None when the tree is scored without one
+        weights_sha256: sha256 of the weights file; for a mitoLeaf tree, which has none,
+            of the table derived from the tree as text
+            (``evehap.core.derived_weights.weights_sha256``)
         reference: ``rcrs`` for the bundled rCRS, else the --reference path as given
         reference_sequence: The name of the reference's rCRS sequence
             (``evehap.reference_fasta.rcrs_name``)

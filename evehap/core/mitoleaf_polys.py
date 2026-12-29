@@ -73,6 +73,11 @@ def parse_mitoleaf_poly(text: str) -> Mutation:
         raise UnrecognisedPolyError(f"unrecognised mitoLeaf poly notation: {text!r}") from None
 
 
+def returns_to_base(mutation: Mutation) -> bool:
+    """Whether the mutation was written letter first (``A263``): a return to that base."""
+    return _REVERSION.fullmatch(mutation.notation) is not None
+
+
 def _reversion(stripped: str) -> Mutation | None:
     """``A263``: the position returns to the base; None for other text."""
     match = _REVERSION.fullmatch(stripped)

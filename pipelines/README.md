@@ -137,7 +137,7 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 | `rcrs` | 6,380 | Bundled | rCRS-rooted, offline-ready, the default |
 | `rsrs` | 5,435 | Bundled | RSRS-rooted, offline-ready |
 | `rcrs17` | 5,435 | Bundled | PhyloTree Build 17, rCRS-rooted, offline-ready |
-| `mitoleaf_tree.json` | 6,409 nodes | Downloaded | `--tree-type mitoleaf`; pinned by `evehap download`; scored without weights |
+| `mitoleaf_tree.json` | 6,409 nodes | Downloaded | `--tree-type mitoleaf`; pinned by `evehap download`; scored with weights derived from the tree |
 
 ## Output files
 
