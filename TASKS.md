@@ -2655,7 +2655,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `--include-filtered` the VCF takes 534.1 s in one process (reading 277.1, scoring 253.5, tree
   tables 3.8), 136.7 s on 4 workers and 32.2 s on 20, 0 calls differing.
 
-- [ ] **R2** Cache the built tree so a run does not rebuild it _(lead, 2026-12-12)_  
+- [x] **R2** Cache the built tree so a run does not rebuild it _(lead, 2026-12-12)_  
   Every run spends about 3.5 s building the tree and its branch evidence (`polys.state_of`,
   `branch_evidence`, `expected._replay` lead the profile), and Nextflow and Snakemake start one
   process per input, so a 1,000-BAM batch pays about an hour of it. Build once and cache, in plain
@@ -2666,6 +2666,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   then saves about 0.5 s a process on a laptop and nothing by default in a Docker or
   Singularity pipeline. Build the cache only if R9 shows start-up still matters.
 
+  _Decided (owner, 2026-12-29), after R9:_ "We don't need the tree cache, but we need the
+  ability to download and specify the tree on the command line." R2 is dropped: start-up is
+  1.8 s after R10, level with Haplogrep 3's. `docs/design/tree-cache.md` stays as the record
+  of the design and its review. `evehap download` and `classify --tree FILE` are what
+  fetches and names a tree today.
 - [x] **L18** Loading numpy starts an OpenBLAS thread per core in every process _(lead, found in R1, 2026-12-13)_  
   parasail (FASTA alignment) is built with OpenMP. `import evehap.cli` imports it, so every
   `evehap` process, BAM and VCF too, spins 44 threads on popmix-fast for about 4 s of CPU (0.25 s
