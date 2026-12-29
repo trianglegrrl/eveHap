@@ -28,11 +28,16 @@ def _tree(names: tuple[str, ...]) -> Phylotree:
 def _ranked(scored: dict[str, tuple[float, int]]):
     """score_all over a tree whose nodes score as ``scored`` gives (name, score), best first."""
     scorer = KulczynskiScorer(_tree(tuple(scored)))
+    lengths = scorer._node_path_lengths()
 
-    def score_with_evidence(profile, node, sample_info=None):
-        return scored[node.haplogroup]
+    # Where score_all takes its scores from since R5 (it was score_with_evidence, node by
+    # node); the order asserted below is score_all's own
+    def node_scores(profile):
+        return [
+            (score, evaluated, lengths[name], name) for name, (score, evaluated) in scored.items()
+        ]
 
-    scorer.score_with_evidence = score_with_evidence  # type: ignore[method-assign]
+    scorer._node_scores = node_scores  # type: ignore[method-assign]
     profile = AlleleProfile(sample_id="s", source_format="test")
     return scorer.score_all(profile, top_n=len(scored))
 
