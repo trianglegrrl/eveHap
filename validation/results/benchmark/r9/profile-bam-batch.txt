@@ -1,0 +1,40 @@
+Tue Dec 29 12:37:51 2026    /home/alaina/evehap/r9-20261229/bench/work/profile-bam-batch.prof
+
+         872882844 function calls (872869808 primitive calls) in 882.500 seconds
+
+   Ordered by: internal time
+   List reduced from 1510 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       20  472.646   23.632  496.448   24.822 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam.py:265(_count_coverage)
+       20  107.018    5.351  273.854   13.693 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indel_regions.py:392(_read_indels)
+       20   58.445    2.922   90.651    4.533 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indels.py:222(_region_reads)
+107734339   39.353    0.000   39.353    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam.py:105(_is_vote)
+ 60744206   24.934    0.000   81.108    0.000 /usr/lib/python3.12/collections/__init__.py:669(update)
+ 71796284   21.572    0.000   47.649    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam.py:591(<lambda>)
+ 61850101   18.410    0.000   42.440    0.000 {built-in method builtins.isinstance}
+ 60743864   13.869    0.000   13.869    0.000 {built-in method _collections._count_elements}
+ 60758777   13.430    0.000   24.030    0.000 <frozen abc>:117(__instancecheck__)
+ 30126205   12.451    0.000   19.471    0.000 {built-in method builtins.any}
+ 60758777   10.600    0.000   10.600    0.000 {built-in method _abc._abc_instancecheck}
+ 30123161   10.293    0.000   14.718    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indel_regions.py:557(_wrapped)
+ 30123161   10.065    0.000   10.065    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indel_regions.py:576(_segments)
+ 35938055    9.990    0.000   23.266    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam.py:279(<lambda>)
+ 61050799    7.019    0.000    7.019    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indel_regions.py:412(<genexpr>)
+ 30123161    6.395    0.000    6.395    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indel_regions.py:571(_across)
+ 33949490    4.854    0.000    4.854    0.000 {method 'append' of 'list' objects}
+44754704/44754669    4.253    0.000    4.253    0.000 {built-in method builtins.len}
+ 30453976    3.790    0.000    3.790    0.000 {built-in method _bisect.bisect_left}
+   998972    3.397    0.000    8.065    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indel_regions.py:111(_event_regions)
+  2005752    1.311    0.000    1.927    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indel_regions.py:176(_repeated)
+   601967    1.226    0.000    4.373    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indels.py:194(_read_key)
+  5960112    1.212    0.000    1.213    0.000 {built-in method builtins.min}
+  4122445    1.089    0.000    1.225    0.000 {built-in method builtins.max}
+   601967    1.021    0.000    2.018    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indels.py:155(_query_span)
+   349168    1.015    0.000    2.446    0.000 /usr/lib/python3.12/dataclasses.py:1533(replace)
+   331520    0.896    0.000    1.627    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/consensus.py:31(major_base)
+   331380    0.729    0.000    1.853    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam.py:719(_observation)
+       51    0.674    0.013    1.279    0.025 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/bam_indel_regions.py:273(_depths)
+  2293006    0.653    0.000    1.204    0.000 {built-in method builtins.sum}
+
+

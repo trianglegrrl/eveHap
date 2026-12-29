@@ -2791,7 +2791,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the VCF in one process pinned to one core on an idle machine, two runs each: 366 and 359 s
   to 162 and 163 s; peak 311 MB to 205 MB.
 
-- [ ] **R9** Measure again, beside Haplogrep 3 _(lead, 2026-12-28)_  
+- [x] **R9** Measure again, beside Haplogrep 3 _(lead, 2026-12-28)_  
   After R2 and R4 to R8: on the VM, the VCF, the golden FASTA, the 2,534-record FASTA, one deep
   BAM and 100 BAMs one process each, with start-up, reading, classifying and peak memory for
   each, and Haplogrep 3 on the inputs it reads. This decides which pieces, if any, move to Rust
@@ -2806,6 +2806,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   that differ. The margin's figure is fixed in the method log before the benchmark is locked.
   _Decided (owner, 2026-12-29):_ R9 runs before R2, after R4 to R8 and R10; it also times a
   one-sample run, where start-up is most of the time, and so decides whether R2 is built.
+  _Done (evehapUpdate, 2026-12-29), a short version to choose the next work:_ eveHap at
+  `fbb3ceb` and Haplogrep 3.3.2 on idle popmix-fast, one core each; results, inputs and
+  caveats in `validation/results/benchmark/r9/`. One sample: 1.5 s each. The VCF's 2,534
+  samples: 144 s against 30 s. The golden FASTA: 25.3 s against 6.6 s. 2,534 FASTA records:
+  505 s against 74 s. eveHap's peak memory is 124 to 193 MB, Haplogrep 3's 160 to 531 MB.
+  By phase: start-up 1.8 s (tables 1.3); VCF reading 71 s and scoring 82 s; a deep BAM 32.1 s
+  of which reading 30.4; golden FASTA reading 18.6 s and scoring 6.6 s. The VCF split over 4
+  and 20 processes takes 40 s and 10 s, 20 BAMs one process each 686, 193 and 50 s on 1, 4
+  and 20 workers, 100 BAMs 20 at once 179 s; 0 calls differ from the 1-worker run anywhere.
+  Not done here: the trees differ (PhyloTree 17 against Haplogrep's `phylotree-fu-rcrs@1.3`),
+  the two tools' calls were not compared, no other tool was run on BAM, and the margin is
+  not fixed; those belong to the locked benchmark. What it decides: start-up is level with
+  Haplogrep 3's, so R2 would bring nothing nearer the margin; workers (R3) bring the VCF's
+  wall clock under Haplogrep 3's but not its CPU time; FASTA alignment and BAM reading are
+  the Rust candidates, in the order `docs/design/rust-core.md` has.
 
 - [x] **R10** Build the tree's tables with one replay a node _(lead, from R2's design review, 2026-12-29)_  
   Start-up replays every node's path twice, once for its expected states and once for the
