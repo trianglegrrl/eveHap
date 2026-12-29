@@ -28,7 +28,9 @@ callable_bed=None)` returns the rows `evehap classify PATH -q` writes for one in
 as `HaplogroupResult`s, `tree` and `provenance` included: the command and the function
 share the steps that check the options, load the tree and read the input. Each keyword is
 the option of its name (`input_format` is `--format`), with its default; `tree_type=None`
-is `--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. A sample or file
+is `--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. As on the command
+line, `tree_type="mitoleaf"` without `tree` reads the pinned mitoLeaf tree in the data
+directory, and a `tree` that is a bare file name is looked for there. A sample or file
 that cannot be read gets a row with `status` `error`. Warnings and errors go to stderr, as
 under `-q`. It raises `FileNotFoundError` for no file at `path`, `PermissionError` for one
 it cannot read, `ValueError` for a keyword the command line refuses (exit 2 there, as for

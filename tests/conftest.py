@@ -93,3 +93,10 @@ def mtdna_poc_data_dir() -> Path:
     if not readable(EXTERNAL_DATA_DIR):
         pytest.skip(f"private data, not in the repository: {EXTERNAL_DATA_DIR}")
     return EXTERNAL_DATA_DIR
+
+
+@pytest.fixture(autouse=True)
+def _own_data_directory(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> None:
+    """Every test has an empty data directory of its own (TASKS.md H11): none reads or
+    writes the trees the person running the suite has downloaded."""
+    monkeypatch.setenv("EVEHAP_DATA_DIR", str(tmp_path_factory.mktemp("evehap-data")))

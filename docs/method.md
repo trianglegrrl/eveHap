@@ -150,7 +150,10 @@ with its weights, like `rcrs` and `rsrs`, and is MIT as they are. Haplogrep 3.3.
 `phylotree-rcrs@17.3` is the same tree and weights, byte for byte.
 
 The mitoLeaf tree is pinned to mitoLeaf commit 25b6076 (2026-08-19), and `evehap download` checks
-it by sha256. eveHap scores it without weights.
+it by sha256. eveHap scores it without weights. `evehap download --tree-version` fetches the
+tree at another mitoLeaf commit and `--url` a tree from anywhere; neither is checked against a
+recorded sha256, and eveHap's accuracy is measured on neither, so calls can differ
+([download](cli.md#download)).
 
 **Which tree is current.** No tree is the one current standard, and names differ between trees:
 

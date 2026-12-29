@@ -49,6 +49,7 @@ from evehap.output.provenance import Provenance, reference_name, run_provenance
 from evehap.output.result import HaplogroupResult, as_typed_line
 from evehap.reference_fasta import ReferenceRefused, rcrs_name
 from evehap.resources import TREE_TYPES
+from evehap.tree_store import looked_in, manifest_note, resolve_tree
 
 BUNDLED_REFERENCE: Path = Path(TREE_TYPES["rcrs"]["reference"])
 
@@ -128,8 +129,8 @@ TREE_NOT_FOUND_FIX = (
 
 #: What to do about a mitoLeaf --tree file that cannot be read
 MITOLEAF_TREE_FIX = (
-    "evehap download fetches the pinned mitoLeaf tree; or leave --tree out to use the "
-    "bundled tree"
+    "evehap download fetches the pinned mitoLeaf tree; or give another --tree, or a "
+    "bundled --tree-type"
 )
 
 
@@ -252,7 +253,12 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
     """Check the reference, hash the tree and weights, and load the classifier;
     ReferenceDataError (exit 3) if one cannot be read. Unless ``quiet``, say which tree
     and reference are used."""
-    tree, tree_type, root = options.tree, checked.tree_type, options.root
+    tree_type, root = checked.tree_type, options.root
+    # A tree named without its path is found in the data directory first (TASKS.md H11):
+    # the rows are then those of the same run given that path
+    tree, found_notes = resolve_tree(options.tree, tree_type == MITOLEAF_TREE_TYPE)
+    for note in () if quiet else found_notes:
+        say(note)
     bam_options, dmg_filter = checked.bam_options, checked.dmg_filter
     recorded = (
         ("format", options.input_format),
@@ -342,24 +348,17 @@ def _read_options(
 
 
 def _tree_path(tree: str | None, tree_type: str) -> str:
-    """The --tree override, or the bundled tree for --tree-type; ReferenceDataError
-    (exit 3) if it is missing.
-
-    Raises:
-        OptionError: For --tree-type mitoleaf without --tree
-    """
-    if tree_type == MITOLEAF_TREE_TYPE and not tree:
-        raise OptionError(
-            "--tree-type mitoleaf needs --tree PATH, the mitoLeaf tree file "
-            "(evehap download fetches it)"
-        )
+    """The --tree file (``load_run`` has looked a bare name up in the data directory), or
+    the bundled tree for --tree-type; ReferenceDataError (exit 3) if it is missing."""
     if tree:
         if Path(tree).exists():
             return tree
         # --tree takes a path; a bundled tree's name is chosen with --tree-type
         hint = f" (did you mean --tree-type {tree}?)" if tree in TREE_TYPES else ""
+        where = looked_in() if Path(tree).name == tree and not hint else ""
         raise ReferenceDataError(
-            f"Error: Tree file not found: {as_typed_line(tree)}{hint}; {TREE_NOT_FOUND_FIX}"
+            f"Error: Tree file not found: {as_typed_line(tree)}{where}{hint}; "
+            f"{TREE_NOT_FOUND_FIX}"
         )
     tree_path = str(TREE_TYPES[tree_type]["tree"])
     if not Path(tree_path).exists():
@@ -498,6 +497,7 @@ def _load_phylotree(
                 f"Error: the tree {as_typed_line(tree_path)} has no haplogroups; {TREE_FIX}"
             )
         _warn_if_not_pinned(tree_path)
+        _say_tree_source(tree_path, quiet)
         if not quiet:
             shown_tree = as_typed_line(Path(tree_path).name)
             # The loader adds a top node, "root", that is not one of the file's haplogroups
@@ -573,6 +573,14 @@ def _warn_if_not_pinned(tree_path: str) -> None:
             f"Warning: {as_typed_line(tree_path)} is not the pinned mitoLeaf tree ({stale}); "
             "evehap download fetches it"
         )
+
+
+def _say_tree_source(tree_path: str, quiet: bool) -> None:
+    """Say what the manifest beside a downloaded tree records (TASKS.md H11): its source
+    and sha256 unless ``quiet``; always, as a warning, that the file has changed since."""
+    note = manifest_note(tree_path)
+    if note is not None and (note[1] or not quiet):
+        say(note[0])
 
 
 def _unscored_text(phylotree: Phylotree) -> str:

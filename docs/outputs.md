@@ -110,7 +110,7 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `coverage` | Share of the 16,569 rCRS positions the input gives a base or deletion for, to five decimals; empty for a VCF (see below). JSON: `coverage_fraction`. |
 | `depth` | Mean read depth over the observed positions, to two decimals, rounded down; empty for input without read depth. JSON: `mean_depth`. |
 | `method` | The scoring method: `kulczynski`, or `none` on an `NA` row. |
-| `tree` | The tree used: `rcrs`, `rsrs`, `rcrs17`, or the `--tree` path as given. |
+| `tree` | The tree used: `rcrs`, `rsrs`, `rcrs17`, or the `--tree` path as given. A tree found by name in the data directory is its full path there. |
 | `warnings` | The row's warning codes, separated by `;` (see [Warning codes](#warning-codes)). |
 | `status` | `ok` when the sample was classified (an `NA` call included), `error` when it could not be. |
 | `error` | Why the row failed; empty on an `ok` row. |
@@ -127,7 +127,7 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `branch_sites`, `branch_observed`, `branch_supporting`, `branch_conflicting` | The same for the call's own branch: the states it changes from its parent. |
 | `tied_nodes` | Haplogroups tied for the best score; 1 when one scored best. Empty when no haplogroup was scored, as with `NO_DATA` or `TOO_FEW_SITES`. |
 | `evehap_version` | The eveHap version that wrote the row. |
-| `tree_sha256` | sha256 of the tree file read (the bundled trees' are in `evehap/data/NOTICE`). |
+| `tree_sha256` | sha256 of the tree file read (the bundled trees' are in `evehap/data/NOTICE`). The pinned mitoLeaf tree's is `bc881cedd59d16cd0fadfe2ab31f33d4b140c6a69f6a075fefb0e442376b0452`; a mitoLeaf tree of another version is saved as `mitoleaf_tree.<commit>.json` and has another sha256, which its manifest (`<file>.manifest.json`) records with the commit. |
 | `weights_sha256` | sha256 of the mutation weights file read; empty when the tree is scored without one. |
 | `reference` | `rcrs` for the bundled rCRS, else the `--reference` path as given. |
 | `reference_sequence` | The name of the rCRS sequence in the reference FASTA (`rCRS` in the bundled one; `chrM` in GRCh38). |

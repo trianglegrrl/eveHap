@@ -77,12 +77,12 @@ TREE_TRIGGERS = [
     Trigger(
         "mitoleaf-without-tree",
         _mitoleaf_without_tree,
-        2,
+        3,
         None,
         None,
-        "needs --tree PATH",
+        "no mitoLeaf tree in the data directory",
         "evehap download",
-        sites=("run.py:_tree_path", "cli.py:_prepared_run"),
+        sites=("tree_store.py:_pinned_tree", "cli.py:_exit_reference_data"),
     ),
     Trigger(
         "tree-not-found",

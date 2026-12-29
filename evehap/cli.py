@@ -157,8 +157,8 @@ def main(debug: bool) -> None:
     show_default=True,
     type=click.Choice(OPTION_CHOICES["tree_type"]),
     help="Tree: rcrs (rCRS-rooted Forensic Update, as in Haplogrep 3), rsrs (RSRS-rooted), "
-    "rcrs17 (PhyloTree Build 17, rCRS-rooted) or mitoleaf (a downloaded tree, given with "
-    "--tree)",
+    "rcrs17 (PhyloTree Build 17, rCRS-rooted) or mitoleaf (a downloaded mitoLeaf tree: "
+    "the --tree file, else the pinned tree in the data directory)",
 )
 @click.option(
     "--format",
@@ -192,7 +192,9 @@ def main(debug: bool) -> None:
 @click.option(
     "--tree",
     required=False,
-    help="Tree file to use in place of the bundled one: PhyloTree XML, or mitoLeaf JSON",
+    help="Tree file to use in place of the bundled one: PhyloTree XML, or mitoLeaf JSON. "
+    "A file name that is not a path here is looked for in the data directory "
+    "(evehap download)",
 )
 @click.option(
     "--reference",

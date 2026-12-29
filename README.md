@@ -32,8 +32,11 @@ call comes with a score, a quality label, the counts of evidence behind it, cove
 warnings, as TSV, JSON or text.
 
 eveHap bundles the `rcrs` and `rsrs` trees and the rCRS and RSRS sequences. It downloads nothing
-unless you run `evehap download`, and you always give a downloaded file by its path, so a
-pipeline runs offline. The mitoLeaf tree is an optional download.
+unless you run `evehap download`, so a pipeline runs offline. The mitoLeaf tree is an optional
+download: `evehap classify --tree-type mitoleaf` then finds it in the data directory, or takes
+its path with `--tree`. `evehap download` can also fetch the mitoLeaf tree at another version or
+a tree file from a URL ([download](https://github.com/trianglegrrl/eveHap/blob/main/docs/cli.md#download));
+a tree other than the bundled ones and the pinned mitoLeaf tree can move calls.
 
 ## Install
 

@@ -20,6 +20,8 @@ from typing import Any, BinaryIO, NamedTuple
 
 import click
 
+from evehap.cli_text import DOWNLOAD_HELP
+from evehap.data_dir import NoDataDirectory, data_dir
 from evehap.download_checks import DownloadFailed, check_body
 from evehap.download_http import Deadline, opener
 from evehap.download_pins import (  # noqa: F401 - re-exported, as before the move
@@ -40,6 +42,7 @@ from evehap.exit_codes import EXIT_INTERRUPTED
 from evehap.inputs import BUNDLED_REFERENCE, BUNDLED_RSRS
 from evehap.output.result import as_typed_line
 from evehap.resources import DATA_DIR  # where get_resource_path looks by default
+from evehap.tree_store import stored_trees
 
 #: What a download raises: no network, an HTTP error or a file not written (OSError,
 #: URLError included), a broken response (HTTPException) or a bad URL or size header
@@ -260,13 +263,14 @@ def _check_declared(size: BodySize) -> None:
         )
 
 
-@click.command()
+@click.command(help=DOWNLOAD_HELP)
 @click.option(
     "--outdir",
     "-o",
     type=click.Path(),
-    required=True,
-    help="Directory to save the files in; created if missing",
+    default=None,
+    help="Directory to save the files in; created if missing  [default: the data "
+    "directory, $EVEHAP_DATA_DIR or ~/.local/share/evehap]",
 )
 @click.option(
     "--category",
@@ -280,6 +284,38 @@ def _check_declared(size: BodySize) -> None:
     "--resource",
     multiple=True,
     help="Download only this resource (repeat for more; --list names them)",
+)
+@click.option(
+    "--tree-version",
+    default="pinned",
+    show_default=True,
+    metavar="pinned|latest|COMMIT",
+    help="The mitoLeaf tree to download: the pinned one, checked against its recorded "
+    "sha256; or the tree at the latest or a named mitoLeaf commit, which is not verified, "
+    "can move calls, and is saved under its own name with a manifest",
+)
+@click.option(
+    "--url",
+    metavar="URL",
+    help="Download one tree file from this https URL in place of the mitoLeaf files: "
+    "PhyloTree XML (.xml), mitoLeaf JSON (.json), or a .zip archive holding one",
+)
+@click.option(
+    "--sha256",
+    metavar="HEX",
+    help="With --url: the sha256 the downloaded file must have; without it the file is not verified",
+)
+@click.option(
+    "--name",
+    metavar="NAME",
+    help="With --url: the file name to save the tree under, ending .xml or .json  "
+    "[default: from the URL]",
+)
+@click.option(
+    "--member",
+    metavar="NAME",
+    help="With --url of a .zip archive: the tree's name in the archive  [default: its one "
+    "tree.xml, .xml or .json file]",
 )
 @click.option(
     "--force",
@@ -299,38 +335,35 @@ def _check_declared(size: BodySize) -> None:
     "--list",
     "list_resources",
     is_flag=True,
-    help="List the resources, marking those already in --outdir; refused with any option "
-    "but --outdir",
+    help="List the resources, marking those already in --outdir, and the trees there; "
+    "refused with any option but --outdir",
 )
 def download(
-    outdir: str,
+    outdir: str | None,
     category: str,
     resource: tuple,
+    tree_version: str,
+    url: str | None,
+    sha256: str | None,
+    name: str | None,
+    member: str | None,
     force: bool,
     check_updates: bool,
     list_resources: bool,
 ) -> None:
-    """Download the mitoLeaf tree and its tables.
+    """Download trees into a directory (help text: DOWNLOAD_HELP)."""
+    from evehap import tree_commands  # it imports this module
 
-    Each file comes from the mitoLeaf GitHub repository at one commit and must have
-    the sha256 and size eveHap records for it. The rCRS and RSRS reference sequences
-    are bundled, not downloaded (evehap version shows where). Exits 1 if any
-    resource fails; the others are still downloaded.
-
-    \b
-    Examples:
-        evehap download --outdir ./evehap_data/
-        evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
-        evehap download --outdir ./evehap_data/ --check-updates
-
-    \b
-    Then use with classify:
-        evehap classify sample.bam --tree-type mitoleaf --tree ./evehap_data/mitoleaf_tree.json
-    """
+    ctx = click.get_current_context()
+    _refuse_ignored(ctx)
+    request = tree_commands.tree_request(ctx)
+    outdir = _outdir(outdir)
     download_dir = Path(outdir)
-    _refuse_ignored(click.get_current_context())
     if list_resources:
         _list_resources(download_dir)
+        return
+    if request is not None:
+        tree_commands.run_request(request, download_dir, force)
         return
     _refuse_references(resource, category)
     resources_to_download = _chosen_resources(resource, category, outdir)
@@ -346,6 +379,17 @@ def download(
     if failed:
         click.echo(f"\nFailed: {', '.join(failed)}", err=True)
         sys.exit(1)
+
+
+def _outdir(outdir: str | None) -> str:
+    """--outdir as given, else the data directory (TASKS.md H11); a usage error (exit 2)
+    when there is none to default to."""
+    if outdir is not None:
+        return outdir
+    try:
+        return str(data_dir())
+    except NoDataDirectory as e:
+        raise click.UsageError(f"{e}, or give --outdir DIR") from e
 
 
 def _download_all(
@@ -389,6 +433,12 @@ def _list_resources(download_dir: Path) -> None:
         click.echo(f"  {status} {name}: {info['description']}")
         click.echo(f"      → {info['filename']}")
     click.echo()
+    trees = stored_trees(download_dir)
+    shown = as_typed_line(str(download_dir))
+    click.echo(f"Trees in {shown}:" if trees else f"Trees in {shown}: no downloaded tree")
+    for tree in trees:
+        click.echo(f"  {as_typed_line(tree.path.name)}: {as_typed_line(tree.source)}")
+        click.echo(f"      sha256 {tree.sha256}")
 
 
 def _bundled_text() -> str:
@@ -402,6 +452,11 @@ OPTION_DOES = {
     "resource": ("--resource", "chooses the resources to download"),
     "force": ("--force", "downloads again a file that is already there"),
     "check_updates": ("--check-updates", "checks the files against upstream"),
+    "tree_version": ("--tree-version", "chooses the mitoLeaf tree to download"),
+    "url": ("--url", "names a tree file to download"),
+    "sha256": ("--sha256", "checks the file --url downloads"),
+    "name": ("--name", "names the file --url saves"),
+    "member": ("--member", "names the tree in the archive --url downloads"),
 }
 
 #: The options that make others do nothing: the option, what it does, and the options
@@ -693,5 +748,16 @@ def _print_summary(download_dir: Path) -> None:
     tree_file = as_typed_line(shlex.quote(str(download_dir / "mitoleaf_tree.json")))
     if (download_dir / "mitoleaf_tree.json").exists():
         click.echo(f"  evehap classify sample.bam --tree-type mitoleaf --tree {tree_file}")
+        if _is_data_dir(download_dir):
+            click.echo("or, as this is the data directory, without the path:")
+            click.echo("  evehap classify sample.bam --tree-type mitoleaf")
     else:
         click.echo("  evehap classify sample.bam  # bundled resources")
+
+
+def _is_data_dir(directory: Path) -> bool:
+    """Whether ``directory`` is the data directory, where classify finds a tree by name."""
+    try:
+        return directory.resolve() == data_dir().resolve()
+    except (NoDataDirectory, OSError):
+        return False

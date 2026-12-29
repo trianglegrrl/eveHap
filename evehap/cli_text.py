@@ -26,9 +26,10 @@ CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
         Haplogrep 3
       - rsrs: PhyloTree Build 17, rooted at RSRS
       - rcrs17: PhyloTree Build 17, rooted at rCRS
-      - mitoleaf: a mitoLeaf JSON tree given with --tree (evehap download
-        fetches it), scored without weights. A .json --tree is read as
-        mitoleaf when --tree-type is not given
+      - mitoleaf: a mitoLeaf JSON tree, scored without weights: the --tree
+        file, or without --tree the pinned tree in the data directory
+        (evehap download fetches it). A .json --tree is read as mitoleaf
+        when --tree-type is not given
 
     Examples:
 
@@ -77,4 +78,33 @@ CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
       3    the tree or the reference cannot be found or read
       130  interrupted
       141  the output pipe was closed early (as by | head)
+"""
+
+#: ``evehap download --help`` (TASKS.md H11); ``\b`` keeps a block's lines as written
+DOWNLOAD_HELP = """Download the mitoLeaf tree and its tables, or another tree.
+
+Without --outdir the files go to the data directory ($EVEHAP_DATA_DIR, else
+~/.local/share/evehap), where classify finds a tree by name. By default each file comes
+from the mitoLeaf GitHub repository at one commit and must have the sha256 and size
+eveHap records for it. --tree-version fetches the tree of another mitoLeaf commit, and
+--url a tree file from anywhere: neither is verified unless --sha256 is given, each is
+saved with a manifest of its source and sha256, and a tree other than the pinned one can
+move calls. The rCRS and RSRS reference sequences are bundled, not downloaded (evehap
+version shows where). Exits 1 if any download fails; the other resources are still
+downloaded.
+
+\b
+Examples:
+    evehap download
+    evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
+    evehap download --check-updates
+    evehap download --tree-version latest
+    evehap download --url https://example.org/tree.xml --sha256 HEX
+    evehap download --list
+
+\b
+Then use with classify:
+    evehap classify sample.bam --tree-type mitoleaf
+    evehap classify sample.bam --tree-type mitoleaf --tree ./evehap_data/mitoleaf_tree.json
+    evehap classify sample.bam --tree tree.xml --tree-type rcrs
 """

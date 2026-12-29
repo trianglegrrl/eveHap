@@ -96,7 +96,7 @@ SITES = {
     "cli.py:_check_outputs_distinct": 2,
     "run.py:_provenance": 1,
     "run.py:_read_options": 1,
-    "run.py:_tree_path": 3,
+    "run.py:_tree_path": 2,
     "run.py:_check_root": 2,
     "run.py:_reference_path": 2,
     "run.py:_tree_type_for": 2,
@@ -176,13 +176,38 @@ SITES = {
     "skill_install.py:install_skill": 3,
     "skill_install.py:_check_parent": 2,
     "skill_install.py:_check_target": 4,
+    # Downloading a tree and finding it by name (TASKS.md H11, 2026-12-29)
+    "data_dir.py:data_dir": 1,
+    "download_http.py:_SchemeRedirectHandler.redirect_request": 1,
+    "downloads.py:_outdir": 1,
+    "tree_commands.py:_refuse_beside": 1,
+    "tree_commands.py:run_request": 2,
+    "tree_commands.py:tree_request": 3,
+    "tree_fetch.py:_check_mitoleaf": 1,
+    "tree_fetch.py:_check_tree": 2,
+    "tree_fetch.py:_tree_member": 2,
+    "tree_fetch.py:checked_sha256": 1,
+    "tree_fetch.py:checked_url": 3,
+    "tree_fetch.py:checked_version": 1,
+    "tree_fetch.py:fetch_url_tree": 2,
+    "tree_fetch.py:read_url": 2,
+    "tree_fetch.py:resolve_commit": 1,
+    "tree_fetch.py:tree_file_name": 2,
+    "tree_fetch.py:tree_from_archive": 3,
+    "tree_store.py:_pinned_tree": 1,
+    "tree_store.py:resolve_tree": 1,
 }
 
 API_ONLY = "Python API only: the CLI checks this first, or does not call it"
 INVARIANT = "an invariant: reaching it is a bug, and the CLI reports it as one"
 BUNDLED = "bundled data: fails only on a broken installation, and says to reinstall"
 DOWNLOAD = "a download: needs a server (tests/test_download_*.py)"
+TREE_DOWNLOAD = (
+    "a download: needs a server (tests/test_download_url.py, "
+    "tests/test_download_tree_version.py)"
+)
 NO_TRIGGER = "reached by the CLI; no trigger yet: "
+NO_HOME = NO_TRIGGER + "a machine with no home directory (tests/test_tree_by_name.py)"
 VANISHED_TREE = NO_TRIGGER + "the --tree file removed after the CLI found it (a race)"
 CRAM = NO_TRIGGER + "a CRAM and its reference"
 SECOND_READ = NO_TRIGGER + "a read failure after _count_coverage read the reads (bam-no-index)"
@@ -268,6 +293,18 @@ EXEMPT = {
     "downloads.py:download": DOWNLOAD,
     "downloads.py:_download_all": DOWNLOAD,
     "downloads.py:_check_updates": DOWNLOAD,
+    "downloads.py:_outdir": NO_HOME,
+    "data_dir.py:data_dir": NO_HOME,
+    "tree_store.py:resolve_tree": NO_HOME,
+    "download_http.py:_SchemeRedirectHandler.redirect_request": TREE_DOWNLOAD,
+    "tree_commands.py:run_request": TREE_DOWNLOAD,
+    "tree_fetch.py:_check_mitoleaf": TREE_DOWNLOAD,
+    "tree_fetch.py:_check_tree": TREE_DOWNLOAD,
+    "tree_fetch.py:_tree_member": TREE_DOWNLOAD,
+    "tree_fetch.py:fetch_url_tree": TREE_DOWNLOAD,
+    "tree_fetch.py:read_url": TREE_DOWNLOAD,
+    "tree_fetch.py:resolve_commit": TREE_DOWNLOAD,
+    "tree_fetch.py:tree_from_archive": TREE_DOWNLOAD,
     "notice.py:bundled_sources": BUNDLED,
     "output/output_path.py:_aliased": NO_TRIGGER + "an output whose directory cannot be listed",
     "output/output_path.py:write_output": NO_TRIGGER + "a write that fails (a full disk)",

@@ -145,11 +145,13 @@ def test_the_cli_reads_a_mitoleaf_tree_without_weights(tmp_path):
         assert "(a mitoLeaf tree, unweighted)" in result.stderr
 
 
-def test_tree_type_mitoleaf_needs_a_tree_file(tmp_path):
+def test_tree_type_mitoleaf_without_a_tree_file_looks_in_the_data_directory(tmp_path):
+    """It was a usage error (exit 2) until a downloaded tree could be found by name
+    (TASKS.md H11): now the pinned tree is looked for, and its absence exits 3."""
     hsd = write_hsd(tmp_path / "s.hsd", [("s1", haplotype("rcrs", "H1"))])
     result = CliRunner().invoke(main, ["classify", str(hsd), "-q", "--tree-type", "mitoleaf"])
-    assert result.exit_code == 2
-    assert "--tree-type mitoleaf needs --tree" in result.output
+    assert result.exit_code == 3
+    assert "no mitoLeaf tree in the data directory" in result.output
 
 
 def _unscored(tree: Phylotree) -> int:

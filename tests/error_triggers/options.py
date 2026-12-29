@@ -138,6 +138,32 @@ def _download_list_force(tmp: Path) -> list[str]:
     return ["download", "--outdir", str(tmp), "--list", "--force"]
 
 
+def _download_sha256_alone(tmp: Path) -> list[str]:
+    return ["download", "--outdir", str(tmp), "--sha256", "0" * 64]
+
+
+def _download_version_with_resource(tmp: Path) -> list[str]:
+    args = ["--tree-version", "latest", "--resource", "mitoleaf-tree"]
+    return ["download", "--outdir", str(tmp), *args]
+
+
+def _download_bad_version(tmp: Path) -> list[str]:
+    return ["download", "--outdir", str(tmp), "--tree-version", "v1"]
+
+
+def _download_bad_sha256(tmp: Path) -> list[str]:
+    args = ["--url", "https://example.org/tree.xml", "--sha256", "abc"]
+    return ["download", "--outdir", str(tmp), *args]
+
+
+def _download_http_url(tmp: Path) -> list[str]:
+    return ["download", "--outdir", str(tmp), "--url", "http://example.org/tree.xml"]
+
+
+def _download_url_without_a_name(tmp: Path) -> list[str]:
+    return ["download", "--outdir", str(tmp), "--url", "https://example.org/download"]
+
+
 def _download_unknown(tmp: Path) -> list[str]:
     return ["download", "--outdir", str(tmp), "--resource", "nope"]
 
@@ -371,7 +397,7 @@ OPTION_TRIGGERS = [
         None,
         "holds no rCRS",
         "--reference rcrs",
-        sites=("reference_fasta.py:rcrs_name", "run.py:_check_reference"),
+        sites=("reference_fasta.py:rcrs_name", "run.py:_check_reference", "cli.py:_prepared_run"),
     ),
     Trigger(
         "reference-unreadable",
@@ -496,6 +522,66 @@ OPTION_TRIGGERS = [
         "would do nothing",
         "Leave --force out",
         sites=("downloads.py:_refuse_ignored",),
+    ),
+    Trigger(
+        "download-sha256-alone",
+        _download_sha256_alone,
+        2,
+        None,
+        None,
+        "--sha256 goes with --url",
+        "give --url",
+        sites=("tree_commands.py:tree_request",),
+    ),
+    Trigger(
+        "download-version-with-resource",
+        _download_version_with_resource,
+        2,
+        None,
+        None,
+        "would do nothing",
+        "Leave --resource out",
+        sites=("tree_commands.py:_refuse_beside",),
+    ),
+    Trigger(
+        "download-bad-version",
+        _download_bad_version,
+        2,
+        None,
+        None,
+        "7 to 40 hex digits",
+        "--tree-version takes pinned, latest",
+        sites=("tree_fetch.py:checked_version",),
+    ),
+    Trigger(
+        "download-bad-sha256",
+        _download_bad_sha256,
+        2,
+        None,
+        None,
+        "64 hex digits",
+        "--sha256 takes",
+        sites=("tree_fetch.py:checked_sha256",),
+    ),
+    Trigger(
+        "download-http-url",
+        _download_http_url,
+        2,
+        None,
+        None,
+        "https URL",
+        "https://HOST/PATH",
+        sites=("tree_fetch.py:checked_url",),
+    ),
+    Trigger(
+        "download-url-without-a-name",
+        _download_url_without_a_name,
+        2,
+        None,
+        None,
+        "does not end in a usable file name",
+        "give --name NAME",
+        sites=("tree_fetch.py:tree_file_name",),
     ),
     Trigger(
         "download-unknown",

@@ -7,6 +7,23 @@ All notable changes to eveHap are written here. The format follows
 
 ### Added
 
+- A downloaded tree can be named without its path (TASKS.md H11). `evehap download` without
+  `--outdir` writes to the data directory (`$EVEHAP_DATA_DIR`, else `$XDG_DATA_HOME/evehap`,
+  else `~/.local/share/evehap`); `evehap classify --tree-type mitoleaf` without `--tree` reads
+  the pinned mitoLeaf tree there, and `--tree NAME` reads the file of that name there when
+  `NAME` is not an existing path. stderr says which file was found, and the rows are those of
+  the same run given the path. `evehap download --list` lists the trees in the directory with
+  each one's sha256 and source. The pipelines take a path, as before.
+- `evehap download --tree-version latest|COMMIT` fetches the mitoLeaf tree at another commit,
+  saved as `mitoleaf_tree.<commit>.json` with a manifest of the commit and sha256. It is not
+  verified against a recorded checksum, and a version eveHap's reader cannot load is refused.
+  **A tree version other than the pinned one can move calls.** The default is still the
+  pinned tree.
+- `evehap download --url URL [--sha256 HEX] [--name NAME] [--member NAME]` fetches a PhyloTree
+  XML or mitoLeaf JSON tree, or the one tree in a `.zip` archive, from an https URL (redirects
+  only to https; at most 64 MiB; the file name never comes from the server), with a manifest
+  of the URL and sha256.
+
 - `evehap classify --workers N` reads and classifies a multi-sample VCF's samples in N
   processes, 64 samples to a unit. The rows, their order and the text on stderr are those of
   one process; a VCF of 64 samples or fewer, and every other input, is read by one process
@@ -52,6 +69,11 @@ All notable changes to eveHap are written here. The format follows
   differ; fast slice 680 calls, 0 differ.
 
 ### Changed
+
+- `evehap classify --tree-type mitoleaf` without `--tree` was a usage error (exit 2). It now
+  looks for the pinned tree in the data directory and exits 3, naming `evehap download`, when
+  it is not there (TASKS.md H11). `evehap download` no longer requires `--outdir`. No call
+  changes: the bundled trees and a `--tree PATH` run are read as before.
 
 - Scoring a sample against the tree is faster: `score_all` looks each distinct tree state up
   once a sample (5,068 on the rCRS tree) where it looked one up for every node that expects

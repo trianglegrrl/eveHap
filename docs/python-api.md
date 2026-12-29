@@ -28,7 +28,9 @@ evehap.classify(path, *, tree_type=None, input_format="auto", tree=None, root=No
 
 Each keyword is the `evehap classify` option of its name (`input_format` is `--format`),
 with the same default; [cli.md](cli.md) says what each does. `tree_type=None` is
-`--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. For example,
+`--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. As on the command line,
+`tree_type="mitoleaf"` without `tree` reads the pinned mitoLeaf tree in the data directory, and a
+`tree` that is a bare file name, not an existing path, is looked for there. For example,
 `evehap.classify("ancient.bam", tree_type="rsrs", damage_filter=True)` is
 `evehap classify ancient.bam --tree-type rsrs --damage-filter -q`.
 

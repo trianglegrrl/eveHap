@@ -207,6 +207,10 @@ NOT_THRESHOLDS = {
     "download_pins.MAX_TREE_JSON_BYTES": "download",
     "download_pins.MAX_MOTIFS_JSON_BYTES": "download",
     "download_pins.MAX_CSV_BYTES": "download",
+    "tree_fetch.MAX_URL_BYTES": "download",
+    "tree_fetch.MAX_COMMIT_REPLY": "download",
+    "tree_store.MAX_MANIFEST_BYTES": "how much of a tree's manifest is read",
+    "tree_store.SHORT_COMMIT": "naming a downloaded mitoLeaf tree by its commit",
 }
 
 

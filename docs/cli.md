@@ -25,8 +25,9 @@ evehap classify *.bam -o results.tsv --json-output results.json
 # Ancient DNA, ignoring likely damaged bases at read ends
 evehap classify ancient.bam --tree-type rsrs --damage-filter
 
-# Download the mitoLeaf tree and the other resources
-evehap download --outdir ./evehap_data/
+# Download the mitoLeaf tree and the other resources, then classify on that tree
+evehap download
+evehap classify sample.bam --tree-type mitoleaf
 
 # Measure ancient DNA damage
 evehap damage ancient.bam
@@ -46,7 +47,8 @@ Options:
   --tree-type [rcrs|rsrs|rcrs17|mitoleaf]
                                   Tree: rcrs (rCRS-rooted Forensic Update, as in Haplogrep 3), rsrs
                                   (RSRS-rooted), rcrs17 (PhyloTree Build 17, rCRS-rooted) or
-                                  mitoleaf (a downloaded tree, given with --tree)  [default: rcrs]
+                                  mitoleaf (a downloaded mitoLeaf tree: the --tree file, else the
+                                  pinned tree in the data directory)  [default: rcrs]
   --format [auto|bam|vcf|fasta|hsd|microarray]
                                   Input format. auto goes by the extension, and reads a .txt, .csv
                                   or unknown file to tell its format. A FASTA may be compressed with
@@ -57,7 +59,8 @@ Options:
   --json-output FILE              Also write the rows as JSON to this file, from the same run,
                                   beside the --output-format output; its directory must exist
   --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
-                                  mitoLeaf JSON
+                                  mitoLeaf JSON. A file name that is not a path here is looked for
+                                  in the data directory (evehap download)
   --reference TEXT                Deprecated, to be removed in 2.0: it changes nothing, as every
                                   input is read, and a CRAM decoded, with the bundled rCRS. A FASTA
                                   given must hold the rCRS (alone, among other sequences as chrM or
@@ -129,7 +132,8 @@ tied, and eveHap orders tied nodes by evidence, then path length, then name. TSV
 list no alternatives, so `--top-n` exits 2 without `--output-format json` or `--json-output`.
 
 `--tree-type` chooses the tree. `rcrs`, the default, `rsrs` and `rcrs17` (PhyloTree Build 17
-on rCRS) are bundled; `mitoleaf` reads the downloaded mitoLeaf tree given with `--tree`. Without
+on rCRS) are bundled; `mitoleaf` reads a downloaded mitoLeaf tree: the `--tree` file, or without
+`--tree` the pinned tree in the data directory ([download](#download); exit 3 if it is not there). Without
 `--tree-type`, eveHap reads a `.json` `--tree` as mitoLeaf. A `--tree` file that is the bundled Build 17 rCRS
 tree, read as another `--tree-type`, is scored with that type's weights; eveHap warns and names
 `--tree-type rcrs17`, and the exit code does not change. [Phylogenetic trees](method.md#phylogenetic-trees) describes each tree and
@@ -152,25 +156,41 @@ evehap --debug classify sample.bam
 
 ## download
 
-Download the mitoLeaf tree and its tables. The reference sequences are bundled, not downloaded.
+Download the mitoLeaf tree and its tables, the mitoLeaf tree at another version, or a tree file
+from a URL. The reference sequences are bundled, not downloaded.
 
 ```bash
 evehap download [OPTIONS]
 
 Options:
-  -o, --outdir PATH               Directory to save the files in; created if missing  [required]
+  -o, --outdir PATH               Directory to save the files in; created if missing  [default: the
+                                  data directory, $EVEHAP_DATA_DIR or ~/.local/share/evehap]
   --category [all|reference|phylotree]
                                   Download only the resources of this category; reference is
                                   refused: the reference sequences are bundled. Refused with
                                   --resource or --list  [default: all]
   --resource TEXT                 Download only this resource (repeat for more; --list names them)
+  --tree-version pinned|latest|COMMIT
+                                  The mitoLeaf tree to download: the pinned one, checked against its
+                                  recorded sha256; or the tree at the latest or a named mitoLeaf
+                                  commit, which is not verified, can move calls, and is saved under
+                                  its own name with a manifest  [default: pinned]
+  --url URL                       Download one tree file from this https URL in place of the
+                                  mitoLeaf files: PhyloTree XML (.xml), mitoLeaf JSON (.json), or a
+                                  .zip archive holding one
+  --sha256 HEX                    With --url: the sha256 the downloaded file must have; without it
+                                  the file is not verified
+  --name NAME                     With --url: the file name to save the tree under, ending .xml or
+                                  .json  [default: from the URL]
+  --member NAME                   With --url of a .zip archive: the tree's name in the archive
+                                  [default: its one tree.xml, .xml or .json file]
   --force                         Download again a file that is already there (refused with --list
                                   or --check-updates)
   --check-updates                 Say which files in --outdir are missing or not the pinned ones,
                                   and whether upstream serves a different file; download nothing.
                                   Exits 1 if upstream cannot be checked
-  --list                          List the resources, marking those already in --outdir; refused
-                                  with any option but --outdir
+  --list                          List the resources, marking those already in --outdir, and the
+                                  trees there; refused with any option but --outdir
   --help                          Show this message and exit.
 ```
 
@@ -178,9 +198,8 @@ The rCRS and RSRS reference sequences are bundled, and `evehap version` prints w
 fetches neither. `--category reference`, `--resource rcrs` and `--resource rsrs` are usage
 errors: they exit 2 and name the bundled files.
 
-An option that another makes do nothing is a usage error too (exit 2): `--list` with
-`--category`, `--resource`, `--force` or `--check-updates`; `--check-updates` with `--force`;
-`--resource` with `--category`.
+An option that another makes do nothing is a usage error too (exit 2): `--list` with any option
+but `--outdir`; `--check-updates` with `--force`; `--resource` with `--category`.
 
 `download` checks each file before it saves it. Every resource comes from a fixed URL, and the
 file must have the sha256 and size eveHap records for it. `download` refuses a reply that is:
@@ -202,6 +221,85 @@ release pins it. `--check-updates` says it could not check, says why, and exits 
 - answers with an HTTP error;
 - sends a body that is not the file.
 
+### The data directory
+
+Without `--outdir`, `download` writes to the data directory, and `classify` looks there for a
+tree named without its path. It is `$EVEHAP_DATA_DIR`; else `$XDG_DATA_HOME/evehap`; else
+`~/.local/share/evehap` (`%LOCALAPPDATA%\evehap` on Windows).
+
+```bash
+evehap download                                   # the pinned mitoLeaf files
+evehap classify sample.bam --tree-type mitoleaf   # reads mitoleaf_tree.json there
+evehap classify sample.bam --tree NAME            # any tree file there, by its file name
+evehap download --list                            # what is there, with each tree's sha256 and source
+```
+
+- `--tree-type mitoleaf` without `--tree` reads the pinned tree, `mitoleaf_tree.json`, and no
+  other. If it is missing, `classify` exits 3 and names the `download` command; other mitoLeaf
+  versions in the directory are listed, never picked.
+- `--tree NAME` is looked up there only when `NAME` is not an existing path and has no directory
+  part. An existing path always wins.
+- Unless `-q`, stderr says which file was found. The rows are those of the same run given
+  `--tree` with that path: `tree` holds the path and `tree_sha256` the file's sha256.
+- A container may have no home directory. Set `EVEHAP_DATA_DIR`, or give `--outdir` and
+  `--tree PATH`; the Nextflow and Snakemake pipelines take the tree as a path, as before.
+
+### Another mitoLeaf version
+
+`--tree-version latest` or `--tree-version COMMIT` (7 to 40 hex digits) downloads the tree, and
+only the tree, as mitoLeaf has it at that commit. `latest` and a short commit are resolved to a
+full commit through the GitHub API.
+
+```bash
+evehap download --tree-version latest
+evehap classify sample.bam --tree mitoleaf_tree.0a1b2c3d4e5f.json
+```
+
+- A commit that is the pinned one is downloaded and checked as the pinned file.
+- Any other is saved as `mitoleaf_tree.<first 12 digits of the commit>.json`, never as
+  `mitoleaf_tree.json`. eveHap records no checksum for it: stderr says it is not verified, and
+  the commit and the sha256 of what was fetched are printed and written to a manifest,
+  `<file>.manifest.json`, beside the file.
+- **Another version can move calls.** eveHap's mitoLeaf reader and its accuracy were measured
+  on the pinned tree only. Before a tree is kept, eveHap loads it whole; a version it cannot
+  read is refused and nothing is saved. On 2026-12-29 the pinned commit was mitoLeaf's latest,
+  and every earlier version tried was refused for a poly spelling (`5899.1-`) the reader does
+  not know.
+- `classify` says on stderr which commit a tree with a manifest is, and warns, under `-q` too,
+  when the file is no longer the one that was downloaded.
+
+### A tree from a URL
+
+`--url` downloads one tree file: PhyloTree XML (`.xml`), mitoLeaf JSON (`.json`), or a `.zip`
+archive holding one (trees packaged for Haplogrep 3 are published so).
+
+```bash
+evehap download --url https://example.org/trees/tree-1.0.zip --sha256 HEX
+evehap classify sample.bam --tree tree-1.0.xml --tree-type rcrs
+```
+
+- Only `https`, with no user name or password; a redirect is followed only to `https`.
+- The file is saved as `--name`, else under the last part of the URL's path, with any character
+  outside letters, digits, `.`, `_` and `-` made `_`. The name never comes from the server. It
+  must end `.xml` or `.json`, and names starting `mitoleaf_` are eveHap's own.
+- At most 64 MiB (32 MiB for JSON). From an archive one file is read, in memory: `--member`,
+  else its only `tree.xml`, else its only `.xml` or `.json` file. Nothing is unpacked or run.
+- With `--sha256`, the downloaded file (the archive, if it is one) must have it, or nothing is
+  saved. Without it, stderr says the file is not verified. The sha256 is printed either way and
+  written to the manifest, with the URL (without its query string, which may hold a token).
+- A name already taken by another file is kept, and the download exits 1, unless `--force`.
+- An XML tree is scored with the weights of `--tree-type` (`rcrs`, `rsrs` or `rcrs17`), not
+  with any weights file published beside it; `--root rsrs` states an RSRS root eveHap cannot
+  infer. eveHap has not measured its accuracy on any tree but the bundled ones and the pinned
+  mitoLeaf tree.
+- The tree's licence is yours to keep. Mitotree (FamilyTreeDNA, `github.com/genebygene/mitotree`)
+  is published as such archives under CC BY-NC-ND 4.0; eveHap bundles no part of it.
+
+Usage errors (exit 2): `--url` with `--tree-version`, `--category`, `--resource` or
+`--check-updates`; a `--tree-version` other than `pinned` with `--category`, `--resource` or
+`--check-updates`; `--sha256`, `--name` or `--member` without `--url`; a value that is not a
+commit, a sha256, an https URL or a safe file name.
+
 **Resources**
 
 | Resource | Source | Description |
@@ -211,7 +309,10 @@ release pins it. `--check-updates` says it could not check, says why, and exits 
 | `mitoleaf-representatives` | [github.com/forensicgenomics/mitoLeaf](https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/mito_representatives.csv), at commit 25b6076 | Representative sequences per haplogroup |
 
 ```bash
-# Download all resources
+# Download all resources into the data directory
+evehap download
+
+# Download all resources into a directory of your choice
 evehap download --outdir ./evehap_data/
 
 # Download only phylotree data

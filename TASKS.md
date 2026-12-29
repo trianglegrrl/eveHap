@@ -1917,6 +1917,49 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   a read whose widening wraps would put the same indel's region in another frame from its other reads
   (`_agreed` compares edges); `_widened` likewise stops at the contig's ends.
 
+- [x] **H11** Download a tree and name it on the command line _(owner, 2026-12-29)_
+  The owner: "we need the ability to download and specify the tree on the command line", in
+  place of the tree cache (R2, dropped). Three gaps: (1) only the pinned mitoLeaf commit could
+  be fetched; (2) no other tree, Mitotree in particular, and no tree by URL; (3) a downloaded
+  tree was two steps and a path. Design: `docs/design/tree-download.md`.
+  _Done (tree-download, 2026-12-29):_
+  (1) `evehap download --tree-version pinned|latest|COMMIT`, default pinned and unchanged. Another
+  version is resolved to a full commit (GitHub API), must load whole in eveHap's mitoLeaf reader,
+  and is saved as `mitoleaf_tree.<commit12>.json` with `<file>.manifest.json` (commit, sha256,
+  `verified: none`); stderr says it is not verified and that calls can differ.
+  (2) `evehap download --url URL [--sha256 HEX] [--name NAME] [--member NAME]`: https only,
+  redirects only to https, at most 64 MiB (JSON 32), the name never from the server, a `.zip`
+  read for its one tree and never unpacked, checked in memory then written through a temporary
+  file, with a manifest (`evehap/tree_fetch.py`, `evehap/tree_commands.py`).
+  (3) The data directory (`$EVEHAP_DATA_DIR`, else `$XDG_DATA_HOME/evehap`, else
+  `~/.local/share/evehap`; no new dependency; `evehap/data_dir.py`, `evehap/tree_store.py`):
+  `download` without `--outdir` writes there, `classify --tree-type mitoleaf` without `--tree`
+  reads the pinned tree there and no other version, `--tree NAME` reads the file of that name
+  there when it is not an existing path, and `download --list` lists the trees with sha256 and
+  source. Shared with `evehap.classify` (`load_run`). The pipelines are unchanged.
+  Identity in the output: no new column. `tree` is the path read (a non-pinned mitoLeaf tree's
+  holds its commit), `tree_sha256` its sha256; `classify` says on stderr what a manifest
+  records and warns, under `-q` too, when the file has changed since.
+  Behaviour changed on purpose: `--tree-type mitoleaf` without `--tree` exited 2 ("needs
+  --tree PATH") and now exits 3 when the pinned tree is not in the data directory; `download`
+  no longer requires `--outdir`. No call moves: the bundled trees and `--tree PATH` are read as
+  before.
+  Real data, from the CLI, in a scratch data directory outside the repository: the pinned tree
+  downloaded (sha256 bc881ced...), then `tests/fixtures/golden/1kg_phase3_chrMT_golden.fasta.gz`
+  classified with `--tree-type mitoleaf` by name and with the explicit `--tree` path: 129
+  rows, the two outputs byte for byte the same. `--tree-version latest` resolved to 25b6076,
+  the pinned commit, so latest and pinned are one file today. The 11 earlier commits of the
+  tree tried were each refused at download: the reader does not know their spelling
+  `5899.1-` (the pinned tree writes `-5899.1`). Not decided: whether to read that spelling.
+  Mitotree: published as two zip archives for Haplogrep 3 at `github.com/genebygene/mitotree`
+  (release 2026.05.06, CC BY-NC-ND 4.0), each with a PhyloTree-style `tree.xml`, which eveHap
+  already reads, so no new reader. In the scratch directory `--url` fetched the rCRS archive
+  (with `--sha256`), `evehap info` read the tree (53,588 haplogroups, root inferred as rCRS, 56
+  polys unscored) and the 129 golden sequences classified on it by name (128 called, 1 `NA`).
+  That shows it runs; accuracy is not measured. Open, for the owner: it is scored with
+  `--tree-type`'s weights, not Mitotree's own `weights.txt`; `rules.csv` is not read; nothing
+  from Mitotree is committed, bundled or in a test (GOAL.md decision 3).
+
 ## I. Structure
 
 - [x] **H10** Support CircularMapper's output and reference _(owner, 2026-12-09; 1.1.0 requirement)_  
