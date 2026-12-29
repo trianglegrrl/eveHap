@@ -1953,12 +1953,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `5899.1-` (the pinned tree writes `-5899.1`). Not decided: whether to read that spelling.
   Mitotree: published as two zip archives for Haplogrep 3 at `github.com/genebygene/mitotree`
   (release 2026.05.06, CC BY-NC-ND 4.0), each with a PhyloTree-style `tree.xml`, which eveHap
-  already reads, so no new reader. In the scratch directory `--url` fetched the rCRS archive
-  (with `--sha256`), `evehap info` read the tree (53,588 haplogroups, root inferred as rCRS, 56
-  polys unscored) and the 129 golden sequences classified on it by name (128 called, 1 `NA`).
-  That shows it runs; accuracy is not measured. Open, for the owner: it is scored with
-  `--tree-type`'s weights, not Mitotree's own `weights.txt`; `rules.csv` is not read; nothing
-  from Mitotree is committed, bundled or in a test (GOAL.md decision 3).
+  already reads, so no new reader. No result of running eveHap on it is recorded: nothing built
+  from Mitotree is published before its authors approve (GOAL.md decision 3). Open, for the
+  owner: an XML tree is scored with `--tree-type`'s weights, not Mitotree's own `weights.txt`;
+  `rules.csv` is not read; nothing from Mitotree is committed, bundled or in a test.
+  _Review fixes (tree-download, 2026-12-29):_ a second `--url` download is kept as "already
+  there" only when it asks for what the manifest records (the URL with its query string, as a
+  hash; the `--member` asked for, or none; `archive_sha256` read back), else it exits 1 naming
+  what is there and `--force`; `--tree-type mitoleaf` without `--tree` exits 3 when the file
+  of the pinned name has another sha256 (a 56-node tree under that name called an H1a1 sample
+  H with only a warning); reserved names are compared in lower case; an empty `--tree` is a
+  usage error; only stored and deflated archive members are read (a forged bzip2 size took
+  437 MB); a corrupt member is a failed download; the changed-tree warning is one line.
 
 ## I. Structure
 

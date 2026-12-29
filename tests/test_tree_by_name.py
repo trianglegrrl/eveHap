@@ -9,6 +9,7 @@ The trees are hand-written or the 56-node public mitoLeaf fragment; no network.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -17,6 +18,7 @@ import pytest
 from click.testing import CliRunner, Result
 
 from evehap import data_dir as data_dir_module
+from evehap import download_pins, tree_store
 from evehap.cli import main
 from evehap.data_dir import DATA_DIR_ENV, NoDataDirectory, data_dir
 from tests.test_download_bodies import serve  # noqa: F401 (a fixture)
@@ -36,6 +38,14 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     directory.mkdir()
     monkeypatch.setenv(DATA_DIR_ENV, str(directory))
     return directory
+
+
+@pytest.fixture
+def pinned(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The 56-node fragment stands in for the pinned tree: its sha256 is the pin."""
+    digest = hashlib.sha256(FRAGMENT.read_bytes()).hexdigest()
+    monkeypatch.setattr(tree_store, "MITOLEAF_TREE_SHA256", digest)
+    monkeypatch.setitem(download_pins.DOWNLOAD_RESOURCES["mitoleaf-tree"], "sha256", digest)
 
 
 @pytest.fixture
@@ -110,21 +120,23 @@ def test_download_without_a_data_directory_exits_2_naming_outdir(monkeypatch) ->
     assert "--outdir" in result.output
 
 
-def test_the_mitoleaf_tree_is_found_by_type(store: Path, fasta: Path) -> None:
+def test_the_mitoleaf_tree_is_found_by_type(store: Path, fasta: Path, pinned: None) -> None:
     shutil.copy(FRAGMENT, store / PINNED_NAME)
     result = _classify(fasta, "--tree-type", "mitoleaf")
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)[0]["haplogroup"] == "HV"
 
 
-def test_the_rows_are_those_of_the_same_run_given_the_path(store: Path, fasta: Path) -> None:
+def test_the_rows_are_those_of_the_same_run_given_the_path(
+    store: Path, fasta: Path, pinned: None
+) -> None:
     shutil.copy(FRAGMENT, store / PINNED_NAME)
     by_name = _classify(fasta, "--tree-type", "mitoleaf")
     by_path = _classify(fasta, "--tree-type", "mitoleaf", "--tree", str(store / PINNED_NAME))
     assert by_name.stdout == by_path.stdout
 
 
-def test_stderr_says_which_file_was_found(store: Path, fasta: Path) -> None:
+def test_stderr_says_which_file_was_found(store: Path, fasta: Path, pinned: None) -> None:
     shutil.copy(FRAGMENT, store / PINNED_NAME)
     result = _classify(fasta, "--tree-type", "mitoleaf")
     assert f"found in the data directory: {store / PINNED_NAME}" in result.stderr
@@ -147,7 +159,7 @@ def test_another_version_is_listed_and_never_picked(store: Path, fasta: Path) ->
 
 
 def test_other_versions_beside_the_pinned_one_are_said_and_not_used(
-    store: Path, fasta: Path
+    store: Path, fasta: Path, pinned: None
 ) -> None:
     shutil.copy(FRAGMENT, store / PINNED_NAME)
     shutil.copy(FRAGMENT, store / OTHER_NAME)
@@ -224,3 +236,44 @@ def test_list_says_a_tree_without_a_manifest_is_of_unknown_source(store: Path) -
 def test_list_of_an_empty_directory_says_there_are_no_trees(store: Path) -> None:
     result = CliRunner().invoke(main, ["download", "--list"])
     assert "no downloaded tree" in result.output
+
+
+def test_a_file_of_the_pinned_name_that_is_not_the_pinned_tree_exits_3(
+    store: Path, fasta: Path
+) -> None:
+    """Without --tree nothing says which tree is meant but the pin: a file of that name
+    with another sha256 called an H1a1 sample H, quality high, exit 0."""
+    shutil.copy(FRAGMENT, store / PINNED_NAME)
+    result = _classify(fasta, "--tree-type", "mitoleaf")
+    assert result.exit_code == 3, result.output
+    assert result.stdout == ""
+    assert "is not the pinned mitoLeaf tree" in result.stderr
+    assert "evehap download --resource mitoleaf-tree --force" in result.stderr
+
+
+def test_the_same_file_given_as_a_path_is_read_with_a_warning(store: Path, fasta: Path) -> None:
+    shutil.copy(FRAGMENT, store / PINNED_NAME)
+    result = _classify(fasta, "--tree-type", "mitoleaf", "--tree", str(store / PINNED_NAME))
+    assert result.exit_code == 0, result.output
+    assert "is not the pinned mitoLeaf tree" in result.stderr
+
+
+@pytest.mark.parametrize("extra", [(), ("--tree-type", "mitoleaf"), ("--tree-type", "rcrs")])
+def test_an_empty_tree_is_a_usage_error(fasta: Path, extra: tuple[str, ...]) -> None:
+    result = _classify(fasta, "--tree", "", *extra)
+    assert result.exit_code == 2, result.output
+    assert "--tree" in result.output
+    assert "KeyError" not in result.output
+
+
+def test_a_changed_tree_s_warning_is_one_line_whatever_the_manifest_holds(
+    store: Path, fasta: Path
+) -> None:
+    shutil.copy(FRAGMENT, store / OTHER_NAME)
+    hostile = "0" * 64 + "\n\tError: forged line"
+    manifest = {"sha256": hostile, "source": "url", "url": "https://example.org/x"}
+    (store / f"{OTHER_NAME}.manifest.json").write_text(json.dumps(manifest))
+    result = _classify(fasta, "-q", "--tree", OTHER_NAME)
+    warning = [line for line in result.stderr.splitlines() if "changed since" in line]
+    assert len(warning) == 1
+    assert "Error: forged line" in warning[0]

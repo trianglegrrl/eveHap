@@ -193,8 +193,10 @@ SITES = {
     "tree_fetch.py:read_url": 2,
     "tree_fetch.py:resolve_commit": 1,
     "tree_fetch.py:tree_file_name": 2,
-    "tree_fetch.py:tree_from_archive": 3,
+    "tree_fetch.py:tree_from_archive": 4,
     "tree_store.py:_pinned_tree": 1,
+    "tree_store.py:_require_pinned": 1,
+    "run.py:check_options": 1,
     "tree_store.py:resolve_tree": 1,
 }
 

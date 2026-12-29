@@ -236,7 +236,9 @@ evehap download --list                            # what is there, with each tre
 
 - `--tree-type mitoleaf` without `--tree` reads the pinned tree, `mitoleaf_tree.json`, and no
   other. If it is missing, `classify` exits 3 and names the `download` command; other mitoLeaf
-  versions in the directory are listed, never picked.
+  versions in the directory are listed, never picked. A file of that name whose sha256 is not
+  the pinned one is refused too (exit 3; `evehap download --resource mitoleaf-tree --force`
+  fetches the pinned tree again). Given as `--tree PATH`, such a file is read with a warning.
 - `--tree NAME` is looked up there only when `NAME` is not an existing path and has no directory
   part. An existing path always wins.
 - Unless `-q`, stderr says which file was found. The rows are those of the same run given
@@ -271,11 +273,11 @@ evehap classify sample.bam --tree mitoleaf_tree.0a1b2c3d4e5f.json
 ### A tree from a URL
 
 `--url` downloads one tree file: PhyloTree XML (`.xml`), mitoLeaf JSON (`.json`), or a `.zip`
-archive holding one (trees packaged for Haplogrep 3 are published so).
+archive holding one.
 
 ```bash
-evehap download --url https://example.org/trees/tree-1.0.zip --sha256 HEX
-evehap classify sample.bam --tree tree-1.0.xml --tree-type rcrs
+evehap download --url https://example.org/tree.zip --sha256 HEX
+evehap classify sample.bam --tree tree.xml --tree-type rcrs
 ```
 
 - Only `https`, with no user name or password; a redirect is followed only to `https`.
@@ -283,17 +285,21 @@ evehap classify sample.bam --tree tree-1.0.xml --tree-type rcrs
   outside letters, digits, `.`, `_` and `-` made `_`. The name never comes from the server. It
   must end `.xml` or `.json`, and names starting `mitoleaf_` are eveHap's own.
 - At most 64 MiB (32 MiB for JSON). From an archive one file is read, in memory: `--member`,
-  else its only `tree.xml`, else its only `.xml` or `.json` file. Nothing is unpacked or run.
+  else its only `tree.xml`, else its only `.xml` or `.json` file. Nothing is unpacked or run. A
+  member compressed other than by deflate (bzip2, LZMA) is refused: unpack it yourself.
 - With `--sha256`, the downloaded file (the archive, if it is one) must have it, or nothing is
   saved. Without it, stderr says the file is not verified. The sha256 is printed either way and
   written to the manifest, with the URL (without its query string, which may hold a token).
-- A name already taken by another file is kept, and the download exits 1, unless `--force`.
+- A file already there is kept, and reported as there, only when the command asks for what its
+  manifest records: the same URL, query string included (recorded as a hash), the same
+  `--member` or none, and the same `--sha256` if one is given. Otherwise the download exits 1,
+  says what is there, and replaces it only with `--force`.
 - An XML tree is scored with the weights of `--tree-type` (`rcrs`, `rsrs` or `rcrs17`), not
   with any weights file published beside it; `--root rsrs` states an RSRS root eveHap cannot
   infer. eveHap has not measured its accuracy on any tree but the bundled ones and the pinned
   mitoLeaf tree.
-- The tree's licence is yours to keep. Mitotree (FamilyTreeDNA, `github.com/genebygene/mitotree`)
-  is published as such archives under CC BY-NC-ND 4.0; eveHap bundles no part of it.
+- The tree's licence is yours to keep: read it before you download, and before you share
+  anything made with the tree.
 
 Usage errors (exit 2): `--url` with `--tree-version`, `--category`, `--resource` or
 `--check-updates`; a `--tree-version` other than `pinned` with `--category`, `--resource` or

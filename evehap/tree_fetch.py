@@ -19,6 +19,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import zipfile
+import zlib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -78,6 +79,11 @@ MAX_COMMIT_REPLY = 1024
 SAFE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
 UNSAFE_CHARACTER = re.compile(r"[^A-Za-z0-9._-]")
 ARCHIVE_SUFFIX = ".zip"
+
+#: How an archive member may be compressed: a deflated member is read a piece at a time,
+#: so the limit on its size bounds the memory; bzip2 and LZMA expand a whole block first
+#: (a 291-byte archive with a forged size took 437 MB)
+ARCHIVE_COMPRESSIONS = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
 
 #: Said of a tree no checksum was given or recorded for
 NOT_VERIFIED = "Not verified"
@@ -165,7 +171,8 @@ def tree_file_name(name: str | None, parts: urllib.parse.SplitResult) -> str:
         chosen, how = name, "--name takes a file name of letters, digits, '.', '_' and '-'"
     if not SAFE_NAME.fullmatch(chosen) or not chosen.lower().endswith(TREE_FILE_SUFFIXES):
         raise BadRequest(f"{how}, ending .xml (PhyloTree XML) or .json (mitoLeaf JSON)")
-    if chosen.startswith(MITOLEAF_PREFIX) or chosen.endswith(MANIFEST_SUFFIX):
+    lower = chosen.lower()  # a file system may not tell the cases apart
+    if lower.startswith(MITOLEAF_PREFIX) or lower.endswith(MANIFEST_SUFFIX):
         raise BadRequest(
             f"{chosen} is a name eveHap keeps for its own files: give another with --name"
         )
@@ -288,6 +295,12 @@ def tree_from_archive(content: bytes, member: str | None, most: int) -> tuple[by
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             info = _tree_member(archive, member)
+            if info.compress_type not in ARCHIVE_COMPRESSIONS:
+                raise DownloadFailed(
+                    f"{info.filename!r} in the archive is compressed in a way eveHap does "
+                    "not read (only stored and deflated members are): unpack it yourself "
+                    "and give the tree with --tree PATH"
+                )
             if info.file_size > most:
                 raise DownloadFailed(
                     f"{info.filename!r} in the archive is {info.file_size} bytes, more than "
@@ -295,7 +308,7 @@ def tree_from_archive(content: bytes, member: str | None, most: int) -> tuple[by
                 )
             with archive.open(info) as handle:
                 tree = handle.read(most + 1)
-    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError) as e:
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError, EOFError) as e:
         raise DownloadFailed(f"the file is not a zip archive eveHap can read: {e}") from e
     if len(tree) > most:
         raise DownloadFailed(f"{info.filename!r} in the archive is more than {most} bytes")
@@ -363,7 +376,8 @@ def save_tree(dest: Path, fetched: Fetched, record: dict[str, Any]) -> dict[str,
 
 def kept_as_recorded(dest: Path, expected: dict[str, str | None]) -> bool:
     """Whether ``dest`` is there, unchanged since its manifest was written, and the
-    manifest's fields are ``expected`` (a None is not compared)."""
+    manifest's fields are ``expected``. A None is not compared: only a --sha256 not given
+    is passed so, since the same request without it asks for the same file."""
     manifest = read_manifest(dest) if dest.is_file() else None
     if manifest is None:
         return False

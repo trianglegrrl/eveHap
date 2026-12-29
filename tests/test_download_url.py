@@ -361,3 +361,140 @@ def test_list_says_which_url_a_tree_came_from(site: Site, tmp_path: Path) -> Non
     _download(tmp_path, "--url", site.url("tree.xml"))
     result = _download(tmp_path, "--list")
     assert f"from {site.url('tree.xml')} (not verified)" in result.output
+
+
+# Review fixes (TASKS.md H11): a second download that asks for something else never
+# reports the tree there as the one asked for
+
+
+def _two_tree_zip(site: Site) -> bytes:
+    other = XML.replace(b'"A"', b'"B"')
+    archive = _zip({"a.xml": XML, "b.xml": other, "tree.xml": XML.replace(b'"A"', b'"C"')})
+    site.replies["pack.zip"] = (200, archive, None)
+    return archive
+
+
+def test_another_member_of_the_same_archive_is_not_already_there(
+    site: Site, tmp_path: Path
+) -> None:
+    _two_tree_zip(site)
+    _download(tmp_path, "--url", site.url("pack.zip"), "--member", "a.xml")
+    result = _download(tmp_path, "--url", site.url("pack.zip"), "--member", "b.xml")
+    assert result.exit_code == 1, result.output
+    assert "Already exists" not in result.output
+    assert "--force" in result.stderr
+    assert (tmp_path / "pack.xml").read_bytes() == XML
+
+
+def test_the_refusal_says_which_member_is_there(site: Site, tmp_path: Path) -> None:
+    _two_tree_zip(site)
+    _download(tmp_path, "--url", site.url("pack.zip"), "--member", "a.xml")
+    result = _download(tmp_path, "--url", site.url("pack.zip"), "--member", "b.xml")
+    assert "a.xml" in result.stderr
+
+
+def test_force_fetches_the_other_member(site: Site, tmp_path: Path) -> None:
+    _two_tree_zip(site)
+    _download(tmp_path, "--url", site.url("pack.zip"), "--member", "a.xml")
+    _download(tmp_path, "--url", site.url("pack.zip"), "--member", "b.xml", "--force")
+    assert (tmp_path / "pack.xml").read_bytes() == XML.replace(b'"A"', b'"B"')
+
+
+def test_no_member_after_a_named_member_is_not_already_there(site: Site, tmp_path: Path) -> None:
+    _two_tree_zip(site)
+    _download(tmp_path, "--url", site.url("pack.zip"), "--member", "b.xml")
+    result = _download(tmp_path, "--url", site.url("pack.zip"))
+    assert result.exit_code == 1, result.output
+    assert "Already exists" not in result.output
+
+
+def test_the_same_member_again_is_kept(site: Site, tmp_path: Path) -> None:
+    _two_tree_zip(site)
+    _download(tmp_path, "--url", site.url("pack.zip"), "--member", "b.xml")
+    site.asked.clear()
+    result = _download(tmp_path, "--url", site.url("pack.zip"), "--member", "b.xml")
+    assert result.exit_code == 0, result.output
+    assert site.asked == []
+
+
+def test_another_query_string_is_not_already_there(site: Site, tmp_path: Path) -> None:
+    _download(tmp_path, "--url", site.url("tree.xml") + "?v=1")
+    result = _download(tmp_path, "--url", site.url("tree.xml") + "?v=2")
+    assert result.exit_code == 1, result.output
+    assert "Already exists" not in result.output
+
+
+def test_the_query_string_is_recorded_only_as_a_hash(site: Site, tmp_path: Path) -> None:
+    url = site.url("tree.xml") + "?token=secret"
+    _download(tmp_path, "--url", url)
+    text = (tmp_path / "tree.xml.manifest.json").read_text()
+    assert json.loads(text)["url_sha256"] == hashlib.sha256(url.encode()).hexdigest()
+    assert "secret" not in text
+
+
+def test_the_same_archive_with_its_sha256_twice_is_kept(site: Site, tmp_path: Path) -> None:
+    digest = hashlib.sha256(_two_tree_zip(site)).hexdigest()
+    args = ("--url", site.url("pack.zip"), "--sha256", digest)
+    _download(tmp_path, *args)
+    site.asked.clear()
+    result = _download(tmp_path, *args)
+    assert result.exit_code == 0, result.output
+    assert site.asked == []
+
+
+def test_another_sha256_for_the_archive_there_is_not_already_there(
+    site: Site, tmp_path: Path
+) -> None:
+    _two_tree_zip(site)
+    _download(tmp_path, "--url", site.url("pack.zip"))
+    result = _download(tmp_path, "--url", site.url("pack.zip"), "--sha256", "0" * 64)
+    assert result.exit_code == 1, result.output
+    assert "Already exists" not in result.output
+
+
+@pytest.mark.parametrize("name", ["Mitoleaf_tree.json", "MITOLEAF_TREE.JSON", "a.Manifest.JSON"])
+def test_a_reserved_name_in_another_case_is_a_usage_error(
+    site: Site, tmp_path: Path, name: str
+) -> None:
+    result = _download(tmp_path, "--url", site.url("tree.xml"), "--name", name)
+    assert result.exit_code == 2, result.output
+    assert site.asked == []
+
+
+def _forged_bzip2(declared: int) -> bytes:
+    """A zip whose one member, ``tree.xml``, is bzip2 of 20 MB of spaces after a tree,
+    its size written as ``declared`` in both headers."""
+    import struct
+
+    body = io.BytesIO()
+    with zipfile.ZipFile(body, "w", zipfile.ZIP_BZIP2) as archive:
+        archive.writestr("tree.xml", XML + b" " * 20_000_000)
+    data = bytearray(body.getvalue())
+    local, central = data.find(b"PK\x03\x04"), data.find(b"PK\x01\x02")
+    struct.pack_into("<I", data, local + 22, declared)
+    struct.pack_into("<I", data, central + 24, declared)
+    return bytes(data)
+
+
+def test_a_bzip2_member_with_a_forged_size_is_refused_unread(site: Site, tmp_path: Path) -> None:
+    site.replies["pack.zip"] = (200, _forged_bzip2(len(XML)), None)
+    result = _download(tmp_path, "--url", site.url("pack.zip"))
+    assert result.exit_code == 1, result.output
+    assert "compress" in result.stderr
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_corrupt_deflate_member_is_a_failed_download_not_a_bug(
+    site: Site, tmp_path: Path
+) -> None:
+    import random
+
+    noise = bytes(random.Random(1).randrange(256) for _ in range(4000))
+    archive = bytearray(_zip({"tree.xml": XML + noise}))
+    start = archive.find(b"tree.xml") + len(b"tree.xml")
+    archive[start : start + 64] = b"\xff" * 64
+    site.replies["pack.zip"] = (200, bytes(archive), None)
+    result = _download(tmp_path, "--url", site.url("pack.zip"))
+    assert result.exit_code == 1, result.output
+    assert "not a zip archive eveHap can read" in result.stderr
+    assert "bug" not in result.output

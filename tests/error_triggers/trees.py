@@ -16,6 +16,16 @@ def _mitoleaf_without_tree(tmp: Path) -> list[str]:
     return _classify(_hsd(tmp), "--tree-type", "mitoleaf")
 
 
+def _mitoleaf_not_the_pinned_tree(tmp: Path) -> list[str]:
+    store = Path(os.environ["EVEHAP_DATA_DIR"])
+    _write(store / "mitoleaf_tree.json", '{"name": "another tree", "children": []}')
+    return _classify(_hsd(tmp), "--tree-type", "mitoleaf")
+
+
+def _tree_empty(tmp: Path) -> list[str]:
+    return _classify(_hsd(tmp), "--tree", "")
+
+
 def _tree_unreadable(tmp: Path) -> list[str]:
     if os.geteuid() == 0:
         pytest.skip("root reads a file whatever its mode")
@@ -83,6 +93,26 @@ TREE_TRIGGERS = [
         "no mitoLeaf tree in the data directory",
         "evehap download",
         sites=("tree_store.py:_pinned_tree", "cli.py:_exit_reference_data"),
+    ),
+    Trigger(
+        "mitoleaf-not-the-pinned-tree",
+        _mitoleaf_not_the_pinned_tree,
+        3,
+        "mitoleaf_tree.json",
+        None,
+        "is not the pinned mitoLeaf tree",
+        "evehap download --resource mitoleaf-tree --force",
+        sites=("tree_store.py:_require_pinned", "cli.py:_exit_reference_data"),
+    ),
+    Trigger(
+        "tree-empty",
+        _tree_empty,
+        2,
+        None,
+        None,
+        "--tree is empty",
+        "leave --tree out",
+        sites=("run.py:check_options",),
     ),
     Trigger(
         "tree-not-found",

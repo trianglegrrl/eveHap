@@ -244,6 +244,11 @@ def check_options(input_files: Sequence[str], options: ClassifyOptions) -> Check
     refuse_sample_id(options.sample_id, input_files, options.input_format)
     refuse_include_filtered(options.include_filtered, input_files, options.input_format)
     callable_positions = check_callable_bed(options.callable_bed, input_files, options.input_format)
+    if options.tree == "":
+        raise OptionError(
+            "--tree is empty: give a tree file's path or name, or leave --tree out to use "
+            "the bundled tree"
+        )
     tree_type = _tree_type_for(options.tree, options.tree_type)
     _check_root(options.root, options.tree, tree_type)
     return CheckedOptions(tree_type, bam_options, dmg_filter, callable_positions)

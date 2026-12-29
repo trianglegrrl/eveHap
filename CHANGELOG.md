@@ -72,7 +72,9 @@ All notable changes to eveHap are written here. The format follows
 
 - `evehap classify --tree-type mitoleaf` without `--tree` was a usage error (exit 2). It now
   looks for the pinned tree in the data directory and exits 3, naming `evehap download`, when
-  it is not there (TASKS.md H11). `evehap download` no longer requires `--outdir`. No call
+  it is not there or the file of its name has another sha256 (TASKS.md H11). An empty
+  `--tree ""` is a usage error (exit 2) with every `--tree-type`; without one it used to be
+  read as no `--tree`. `evehap download` no longer requires `--outdir`. No call
   changes: the bundled trees and a `--tree PATH` run are read as before.
 
 - Scoring a sample against the tree is faster: `score_all` looks each distinct tree state up

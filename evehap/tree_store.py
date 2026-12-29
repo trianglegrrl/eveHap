@@ -20,6 +20,7 @@ from evehap.download_pins import (
     MITOLEAF_COMMIT,
     MITOLEAF_TREE_SHA256,
     file_sha256,
+    pinned_mismatch,
 )
 from evehap.errors import ReferenceDataError
 from evehap.output.result import as_typed_line
@@ -42,8 +43,22 @@ NOT_TREES = frozenset(
 #: Characters of a commit shown, as in a non-pinned mitoLeaf tree's file name
 SHORT_COMMIT = 12
 
-#: The text fields of a manifest; ``size`` is its one number
-MANIFEST_TEXT = ("file", "source", "url", "commit", "requested", "sha256", "verified")
+#: The text fields of a manifest; ``size`` is its one number. ``url`` is without its query
+#: string and ``url_sha256`` the sha256 of the whole URL as given; ``member`` is the archive
+#: member read and ``member_requested`` the --member asked for (empty: none given)
+MANIFEST_TEXT = (
+    "file",
+    "source",
+    "url",
+    "url_sha256",
+    "commit",
+    "requested",
+    "sha256",
+    "verified",
+    "member",
+    "member_requested",
+    "archive_sha256",
+)
 
 #: The command that fetches the pinned mitoLeaf tree
 FETCH_PINNED = "evehap download --resource mitoleaf-tree"
@@ -173,6 +188,8 @@ def _pinned_tree(directory: Path) -> Resolved:
     """
     path = directory / PINNED_TREE_NAME
     others = _other_versions(directory)
+    if path.is_file():
+        _require_pinned(path)
     if not path.is_file():
         listed = "".join(f"\n  --tree {as_typed_line(name)}" for name in others)
         intro = "; other mitoLeaf versions are there, each used by name:" if others else ""
@@ -188,6 +205,24 @@ def _pinned_tree(directory: Path) -> Resolved:
             "give one with --tree NAME"
         )
     return Resolved(str(path), tuple(notes))
+
+
+def _require_pinned(path: Path) -> None:
+    """Refuse a file of the pinned tree's name that is not the pinned tree: without
+    --tree nothing but the pin says which tree is meant, and another tree under that
+    name was read with only a warning (a 56-node tree called an H1a1 sample H).
+
+    Raises:
+        ReferenceDataError: If its sha256 is not the pinned one, or it cannot be read
+    """
+    stale = pinned_mismatch(path, MITOLEAF_TREE_SHA256)
+    if stale is not None:
+        shown = as_typed_line(str(path))
+        raise ReferenceDataError(
+            f"Error: {shown} is not the pinned mitoLeaf tree ({as_typed_line(stale)}): run "
+            f"{FETCH_PINNED} --force to fetch it again, or give that file with --tree PATH "
+            "to read it as it is"
+        )
 
 
 def resolve_tree(tree: str | None, mitoleaf: bool) -> Resolved:
@@ -244,5 +279,6 @@ def manifest_note(tree_path: str) -> tuple[str, bool] | None:
         return None
     shown = as_typed_line(tree_path)
     if sha256 != manifest["sha256"]:
-        return f"Warning: {shown} has {source_text(path, sha256)}; its sha256 is {sha256}", True
+        changed = as_typed_line(source_text(path, sha256))
+        return f"Warning: {shown} has {changed}; its sha256 is {sha256}", True
     return f"Tree source: {as_typed_line(source_text(path, sha256))}; sha256 {sha256}", False

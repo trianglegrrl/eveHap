@@ -99,7 +99,7 @@ Examples:
     evehap download --outdir ./evehap_data/ --resource mitoleaf-tree
     evehap download --check-updates
     evehap download --tree-version latest
-    evehap download --url https://example.org/tree.xml --sha256 HEX
+    evehap download --url https://example.org/tree.zip --sha256 HEX
     evehap download --list
 
 \b

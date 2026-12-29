@@ -5,6 +5,7 @@ checked."""
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shlex
@@ -16,6 +17,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
+from evehap import download_pins, tree_store
 from evehap.cli import main
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import haplotype_records, write_vcf
@@ -195,7 +197,11 @@ def _run_by_type(command: str, tmp: Path) -> None:
     fixture as the pinned tree in the test's own data directory: it must exit 0."""
     store = Path(os.environ["EVEHAP_DATA_DIR"])
     shutil.copy(MITOLEAF_FIXTURE, store / "mitoleaf_tree.json")
-    result = CliRunner().invoke(main, _substitute(shlex.split(command)[1:], tmp))
+    digest = hashlib.sha256(MITOLEAF_FIXTURE.read_bytes()).hexdigest()
+    with pytest.MonkeyPatch.context() as patch:  # the fixture stands in for the pinned tree
+        patch.setattr(tree_store, "MITOLEAF_TREE_SHA256", digest)
+        patch.setitem(download_pins.DOWNLOAD_RESOURCES["mitoleaf-tree"], "sha256", digest)
+        result = CliRunner().invoke(main, _substitute(shlex.split(command)[1:], tmp))
     assert result.exit_code == 0, f"{command}: exit {result.exit_code}\n{result.output}"
 
 

@@ -71,8 +71,8 @@ evehap classify sample.bam --tree-type mitoleaf --tree evehap_data/mitoleaf_tree
 evehap download
 evehap classify sample.bam --tree-type mitoleaf
 evehap download --tree-version latest
-evehap download --url https://example.org/trees/tree-1.0.zip --sha256 HEX
-evehap classify sample.bam --tree tree-1.0.xml --tree-type rcrs
+evehap download --url https://example.org/tree.zip --sha256 HEX
+evehap classify sample.bam --tree tree.xml --tree-type rcrs
 ```
 
 ## Reading the result
@@ -95,8 +95,13 @@ resource; it never calls a resource current that it could not check.
 - A tree other than the bundled ones and the pinned mitoLeaf tree can move calls, and
   eveHap's accuracy is not measured on it. classify scores an XML tree with the `--tree-type`
   weights, not with weights published beside it.
-- The licence of a tree fetched with `--url` is the user's to keep (Mitotree, for one, is
-  CC BY-NC-ND 4.0); eveHap bundles none.
+- The licence of a tree fetched with `--url` is the user's to keep; eveHap bundles none.
+- A second `--url` download to a name already taken is kept only when it asks for what the
+  manifest records (URL with its query string, `--member`, `--sha256`); otherwise it exits 1,
+  says what is there, and replaces it only with `--force`. An archive member compressed other
+  than by deflate is refused.
+- `classify --tree-type mitoleaf` without `--tree` exits 3 when `mitoleaf_tree.json` in the
+  data directory is not the pinned tree by its sha256.
 - The mitoLeaf files are under the Mozilla Public License 2.0; the bundled trees and
   rCRS are what `classify` uses without them.
 - The reference sequences are not downloaded: `rCRS.fasta` and `RSRS.fasta` are bundled,

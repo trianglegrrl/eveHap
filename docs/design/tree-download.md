@@ -87,8 +87,10 @@ records; if the file's sha256 is no longer the manifest's, that is a warning (al
 | `--url` not https, with credentials, or a bad `--name` / `--sha256` / `--tree-version` | 2 |
 | `--url` with `--tree-version`, `--resource`, `--category` or `--check-updates`; `--sha256` or `--name` without `--url`; a non-pinned `--tree-version` with `--resource`, `--category` or `--check-updates` | 2 |
 | Redirect to http, body over the cap, cut short, wrong format, sha256 mismatch, commit not found, API reply not a commit, network error | 1, nothing saved, the old file kept |
-| The name is already there from another URL, without `--force` | 1 |
-| `classify`: no tree of that name in the data directory, or no data directory | 3 |
+| The name is taken and the request is not what its manifest records (URL and query, `--member`, `--sha256`), without `--force` | 1 |
+| An archive member that is not stored or deflated, or is corrupt | 1 |
+| `classify`: an empty `--tree` | 2 |
+| `classify`: no tree of that name in the data directory, no data directory, or `mitoleaf_tree.json` there is not the pinned file | 3 |
 | Interrupted | 130 |
 
 ## Out of scope
@@ -96,9 +98,8 @@ records; if the file's sha256 is no longer the manifest's, that is a warning (al
 - A `--tree-version` on `classify`: a non-pinned tree is named by its file name.
 - Weights for a downloaded tree: a JSON tree is unweighted; an XML tree takes the
   `--tree-type` weights, as any `--tree` does today.
-- Fetching the tables (motifs, representatives) of a non-pinned mitoLeaf version.
-- Pruning or garbage-collecting the data directory, and a build cache (R2, dropped).
-- Changing the pinned commit or the default tree (GOAL.md decision 2).
+- The tables of a non-pinned mitoLeaf version; pruning the data directory; a build cache
+  (R2, dropped); changing the pinned commit or the default tree (GOAL.md decision 2).
 
 ## Mitotree: what was found (2026-12-29)
 
@@ -110,9 +111,8 @@ records; if the file's sha256 is no longer the manifest's, that is a warning (al
   login. The release has no DOI and can be replaced, so give `--sha256`.
 - `tree.xml` is PhyloTree-style XML (`<haplogroup name><details><poly>`), the format eveHap
   already reads. No new reader was written: `--url` with the archive, then `--tree NAME
-  --tree-type rcrs`. Checked from the CLI in a scratch directory outside the repository:
-  `evehap info` reads the rCRS file and infers its root, and the 129 golden 1000 Genomes
-  sequences classify on it. That shows it runs, not that the calls are right.
+  --tree-type rcrs`. No result of running eveHap on it is recorded here: nothing built from
+  Mitotree is published before its authors approve.
 - Not done, and the owner's to decide: Mitotree's own `weights.txt` is not used (an XML
   `--tree` is scored with the `--tree-type` weights), its `rules.csv` is not read, and its
   accuracy on eveHap is not measured. FamilyTreeDNA's own JSON endpoint is a different,

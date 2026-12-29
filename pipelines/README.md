@@ -238,7 +238,8 @@ evehap classify sample.bam --tree-type mitoleaf --tree ./data/mitoleaf_tree.json
 
 ### "Tree file not found"
 
-`--tree` takes a path, not a name.
+The pipelines give `--tree` a path. (On the command line `--tree` also takes the file name of a
+tree in eveHap's data directory; the pipelines do not use that.)
 Check that the path exists, or leave the option out to use the bundled file; `--tree-type
 rcrs`, `rsrs` or `rcrs17` chooses a bundled tree.
 

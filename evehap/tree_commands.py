@@ -5,6 +5,7 @@ options checked against each other, the download, and what is said of it.
 the fetching and its checks are in ``evehap.tree_fetch``.
 """
 
+import hashlib
 import shlex
 import sys
 import urllib.error
@@ -16,11 +17,11 @@ import click
 from evehap import downloads, tree_fetch
 from evehap.data_dir import NoDataDirectory, data_dir
 from evehap.download_checks import DownloadFailed
-from evehap.download_pins import MITOLEAF_COMMIT, MITOLEAF_TREE_SHA256
+from evehap.download_pins import MITOLEAF_COMMIT, MITOLEAF_TREE_SHA256, file_sha256
 from evehap.exit_codes import EXIT_INTERRUPTED
 from evehap.output.result import as_typed_line
 from evehap.tree_fetch import LATEST, PINNED, BadRequest, Fetched
-from evehap.tree_store import SHORT_COMMIT, versioned_tree_name
+from evehap.tree_store import SHORT_COMMIT, read_manifest, source_text, versioned_tree_name
 
 #: What each of these options does, for the refusal of one given beside another that
 #: makes it do nothing
@@ -196,24 +197,24 @@ def _url_tree(request: TreeRequest, download_dir: Path, force: bool) -> bool:
     dest = download_dir / request.name
     is_archive = request.shown_url.lower().endswith(tree_fetch.ARCHIVE_SUFFIX)
     checked = "archive_sha256" if is_archive else "sha256"
-    same = {"url": request.shown_url, checked: request.sha256}
-    if not force and tree_fetch.kept_as_recorded(dest, same):
+    asked = {
+        "url": request.shown_url,
+        "url_sha256": hashlib.sha256(request.url.encode()).hexdigest(),
+        "member_requested": request.member or "",
+    }
+    if not force and tree_fetch.kept_as_recorded(dest, {**asked, checked: request.sha256}):
         click.echo(f"✓ Already exists at {as_typed_line(str(dest))}")
         _say_how_to_use(dest, download_dir)
         return True
     if dest.exists() and not force:
-        click.echo(
-            f"  ✗ Failed: {as_typed_line(str(dest))} is already there and is not this URL's "
-            "file as it was downloaded: give another --name, or --force to replace it",
-            err=True,
-        )
+        click.echo(f"  ✗ Failed: {_taken_text(dest)}", err=True)
         return False
     click.echo(f"↓ Downloading {as_typed_line(request.name)}...")
     click.echo(f"   {as_typed_line(request.shown_url)}")
     fetched = tree_fetch.fetch_url_tree(request.url, request.name, request.sha256, request.member)
     download_dir.mkdir(parents=True, exist_ok=True)
     verified = "none" if request.sha256 is None else "sha256"
-    record = {"source": "url", "url": request.shown_url, "verified": verified}
+    record = {**asked, "source": "url", "verified": verified}
     manifest = tree_fetch.save_tree(dest, fetched, record)
     _say_saved(dest, fetched, manifest)
     if request.sha256 is None:
@@ -222,6 +223,22 @@ def _url_tree(request: TreeRequest, download_dir: Path, force: bool) -> bool:
         click.echo("     The file downloaded has the --sha256 given.")
     _say_how_to_use(dest, download_dir)
     return True
+
+
+def _taken_text(dest: Path) -> str:
+    """Why the file at ``dest`` is not the one a --url request asks for, what it is, and
+    how to replace it: it is never reported as the tree asked for."""
+    try:
+        there = source_text(dest, file_sha256(dest))
+    except OSError:
+        there = "it cannot be read"
+    manifest = read_manifest(dest) or {}
+    member = f", archive member {manifest['member']!r}" if "member" in manifest else ""
+    return (
+        f"{as_typed_line(str(dest))} is already there, and is not what this command asks "
+        f"for (another URL or query string, --member or --sha256, or a file changed since): "
+        f"it is {as_typed_line(there + member)}. Give --force to replace it, or another --name"
+    )
 
 
 def _say_saved(dest: Path, fetched: Fetched, manifest: dict[str, Any]) -> None:
