@@ -204,10 +204,10 @@ the removal can be reverted alone.
    measured after R2 and step A, with 0 calls that differ.
 2. _Answered 2026-12-28:_ a ported piece's Python version may be removed once Rust has
    replaced it (see "Two implementations").
-3. R3 was decided on a figure from a run that called nothing; the corrected rate is about
-   94 ms a sample, over an hour for 50,000. Recommended: leave it closed until steps A and B
-   are in, then decide.
-4. May a packaging-only release candidate go to TestPyPI before any Rust piece is ready?
+3. _Answered 2026-12-29:_ R3 (parallel VCF classification) is reopened. It follows the scorer
+   and VCF-reading changes, so the workers share what is left.
+4. _Answered 2026-12-29:_ yes, a packaging-only release candidate may go to TestPyPI before
+   any Rust piece is ready.
 
 ## Review record
 

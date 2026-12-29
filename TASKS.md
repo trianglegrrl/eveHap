@@ -2625,6 +2625,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (alignment) 32.1. 100 BAMs one process each: 3,377 s on 1 worker, 194 s on 20. So R2 makes a
   BAM pipeline about 1.1 times faster, not 3; the 3-times candidate is reading a BAM in one pass,
   in Rust. Every process also burns about 3 s of CPU on 44 OpenBLAS threads loading numpy (L18).
+  _Corrected (R4, 2026-12-29):_ the VCF figures above are void: that run called no sample. With
+  `--include-filtered` the VCF takes 534.1 s in one process (reading 277.1, scoring 253.5, tree
+  tables 3.8), 136.7 s on 4 workers and 32.2 s on 20, 0 calls differing.
 
 - [ ] **R2** Cache the built tree so a run does not rebuild it _(lead, 2026-12-12)_  
   Every run spends about 3.5 s building the tree and its branch evidence (`polys.state_of`,
@@ -2653,8 +2656,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   35.0 s); golden FASTA 53.0 to 49.7 s user (wall 48.9, 49.8); phase 3 VCF 21.6 to 17.5 s user
   (wall 17.4, 17.5). Calls on every field but provenance: 3 BAMs, 129 FASTA records and
   2,534 VCF samples, 0 differ. Tests on the VM with parasail: 1,315 passed.
+  _Corrected (R4, 2026-12-29):_ the VCF run here called no sample (2,534 rows, all `NA`), so
+  its "0 differ" and its 17.4 and 17.5 s showed nothing. Redone with `--include-filtered`,
+  1.3.1 (`66ebed1`) against 1.3.2 (`e037a68`): 2,534 calls each, 0 no-calls, 0 differ; 532.7 and
+  534.3 s. L18's conclusion stands.
 
-- [ ] **R3** Classify a large VCF's samples in parallel in one process _(lead, 2026-12-12)_  
+- [ ] **R3** Classify a large VCF's samples in parallel in one process _(lead, 2026-12-12; reopened 2026-12-29)_  
   On popmix-fast the 2,534-sample phase 3 chrMT VCF takes 16.2 s in one process, about 4.4 s of
   it startup and about 4.7 ms a sample after that (R1's first run, `scripts/benchmark.py` at
   66ebed1). Split into 4 VCFs it takes 4.8 s, into 20 3.2 s, with 0 calls that differ. At that
@@ -2666,8 +2673,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Decided (owner, 2026-12-12):_ not now; chrM VCFs of the size users run are fast enough, and
   R2 cuts the larger cost. Take it up when someone brings a cohort in the tens of thousands.
   _Not in a gate._
+  _Corrected (R4, 2026-12-29):_ every figure above is from a run that called no sample. With
+  `--include-filtered` the file takes 534.1 s in one process, 211 ms a sample (reading 109,
+  scoring 100): about 3 hours for 50,000 samples at that rate, and 136.7 s split in 4, 32.2 s
+  in 20, 0 calls differing.
+  _Decided (owner, 2026-12-29):_ reopened. Do it after R5 and R8 have cut the cost of one
+  sample, so the workers share what is left; `docs/design/rust-core.md` has the order.
 
-- [ ] **R4** The VCF benchmark timed a run that called no sample _(lead, 2026-12-28)_  
+- [x] **R4** The VCF benchmark timed a run that called no sample _(lead, 2026-12-28)_  
   Every record of the 1000 Genomes chrMT VCF has FILTER `fa`, evehap skips a record that is not
   PASS unless given `--include-filtered`, and `scripts/benchmark.py` never passed it. So R1's
   VCF figures (16.2 s; "reading 11.8 s"; "0 differ" between 1, 4 and 20 workers), R3's "4.7 ms a
@@ -2680,6 +2693,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   VCF on the VM; correct R1, R3, L18 and `validation/results/benchmark/`; and redo L18's VCF
   comparison (1.3.1 against 1.3.2) with the option. R1's BAM, FASTA and simulation figures are
   not affected: those runs made calls.
+  _Done (evehapUpdate, 2026-12-29):_ `scripts/benchmark.py` takes `--vcf-option` (repeatable,
+  as `--vcf-option=--include-filtered`), writes a `no_calls` column for every workload, and
+  exits when a workload, timed or profiled, calls none of its samples (e037a68). On popmix-fast
+  with the real VCF (sha256 `ab1a8264...4a74c726`), eveHap 1.3.2 at e037a68: without the option
+  it stops ("vcf: none of 2534 samples was called", exit 1); with it, 2,534 samples, 0
+  no-calls, 534.1 s on 1 worker, 136.7 s on 4, 32.2 s on 20, 0 differ. One process: reading
+  277.1 s, scoring 253.5 s, tree tables 3.8 s. L18's comparison redone: 2,534 calls, 0 differ.
+  Results in `validation/results/benchmark/vcf-r4/`; the void rows and profile are removed from
+  the directory above it and its README corrected, with R1, R3 and L18 here. Haplogrep 3.3.2
+  took 22.5 to 27.7 s on the same file and VM (a hand-run pilot, 2026-12-28), about 20 times
+  faster; R9 measures that properly.
 
 - [ ] **R5** Score each distinct state once a sample _(lead, 2026-12-28)_  
   `KulczynskiScorer.score_all` asks whether the sample carries a state once for every node that
@@ -2717,6 +2741,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`docs/design/rust-core.md`, step C; reading a BAM in one pass is the expected first).
   _Decided (owner, 2026-12-28):_ a piece's Python may be removed once Rust has replaced it. This
   changes R1's "Python stays the reference implementation".
+  _Decided (owner, 2026-12-29):_ a packaging-only release candidate may go to TestPyPI before
+  any Rust piece is ready (the tag push itself is still asked for when it is ready).
   _Decided (owner, 2026-12-28):_ R1's "at least 3 times faster end to end" is replaced by the
   2.0.0 margin: a Rust piece ships where it is needed to bring that kind of input within the
   margin of the fastest other tool (`GOAL.md`), measured after R2 and R4 to R8, with 0 calls

@@ -1,0 +1,40 @@
+Tue Dec 29 00:10:46 2026    ~/evehap/r4-20261228/bench/work/profile-startup.prof
+
+         21013252 function calls (21006789 primitive calls) in 9.267 seconds
+
+   Ordered by: internal time
+   List reduced from 821 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+  3025134    1.152    0.000    1.152    0.000 <string>:2(__init__)
+  3102113    1.131    0.000    2.322    0.000 evehap/core/polys.py:305(state_of)
+  2445022    0.904    0.000    2.971    0.000 evehap/core/branch_evidence.py:250(_is_insertion)
+9739/9703    0.713    0.000    0.714    0.000 {method 'join' of 'str' objects}
+    75458    0.643    0.000    3.545    0.000 evehap/core/branch_evidence.py:112(_by_position)
+  3935224    0.421    0.000    0.421    0.000 {built-in method builtins.isinstance}
+    12764    0.274    0.000    0.867    0.000 evehap/core/expected.py:96(_replay)
+     6381    0.252    0.000    0.962    0.000 evehap/core/expected.py:182(_unchanged_reference)
+   415974    0.214    0.000    0.348    0.000 evehap/core/expected.py:88(_apply_state)
+    12762    0.166    0.000    0.558    0.000 evehap/core/tree_spellings.py:108(_indels)
+    12764    0.143    0.000    0.199    0.000 evehap/core/expected.py:122(_against_reference)
+   161827    0.137    0.000    0.177    0.000 {built-in method builtins.sorted}
+   208019    0.111    0.000    0.443    0.000 evehap/core/scorer.py:136(<genexpr>)
+   861433    0.111    0.000    0.111    0.000 {method 'append' of 'list' objects}
+     6381    0.105    0.000    1.763    0.000 evehap/core/expected.py:165(replay_sequence)
+   415974    0.104    0.000    0.150    0.000 evehap/core/expected.py:111(_per_position)
+   546615    0.103    0.000    0.103    0.000 {method 'setdefault' of 'dict' objects}
+   403278    0.088    0.000    0.120    0.000 evehap/core/polys.py:207(state_key)
+    35220    0.087    0.000    0.187    0.000 evehap/core/tree_spellings.py:193(_combination)
+   206811    0.079    0.000    0.279    0.000 evehap/core/scorer.py:463(_insertion)
+   511030    0.078    0.000    0.078    0.000 {method 'get' of 'dict' objects}
+    12764    0.075    0.000    0.172    0.000 evehap/core/expected.py:191(_right_aligned_deletions)
+    51086    0.072    0.000    0.915    0.000 evehap/core/scorer.py:109(_get_expected_positions)
+693125/693120    0.067    0.000    0.067    0.000 {built-in method builtins.len}
+     6381    0.065    0.000    1.982    0.000 evehap/core/scorer.py:241(sequence_states)
+   206707    0.062    0.000    0.062    0.000 evehap/core/scorer.py:82(_get_mutation_weight)
+   216756    0.056    0.000    0.088    0.000 evehap/core/profile.py:331(called_allele)
+    17731    0.056    0.000    0.109    0.000 /usr/lib/python3.12/dataclasses.py:1533(replace)
+        1    0.056    0.056    0.971    0.971 evehap/core/tree_spellings.py:72(tree_clusters)
+    23120    0.054    0.000    0.054    0.000 evehap/core/expected.py:200(<genexpr>)
+
+
