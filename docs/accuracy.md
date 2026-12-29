@@ -105,8 +105,9 @@ What the tables show:
 
 The simulations assume that the tree is right, that the sample sits on a node of the tree, and
 that errors are independent. Real samples have private variants, contamination, heteroplasmy
-and alignment errors, and will do worse. The figures were measured with the 1.0.0 scoring
-rules.
+and alignment errors, and will do worse. The figures are those of the run at commit `364d33e`,
+after per-event indel counting (TASKS.md A34), recorded in
+`tests/truth/simulation/results/table.txt`.
 
 ## Real data
 
@@ -155,6 +156,12 @@ What the runs show:
   FASTA calls on rcrs. Where they differ, eveHap is almost always less specific, and every such
   rcrs row carries `BACKED_OFF`, `HOTSPOT_VARIANT` or both. Other lineages: 1 of 2534 on rcrs, 8
   on rsrs.
+  The 93.0% (2,357 of 2,534) was measured at commit `b9cabb9`, before eveHap counted an insertion
+  or deletion of several bases once (TASKS.md A34). Applying the calls that change moved
+  (`validation/results/a34/moved_calls.tsv`: 43 on this set, 41 agreements lost and 2 gained)
+  gives 2,318 of 2,534, 91.5%, pending the re-run at the release proof. This is agreement with
+  another tool, not accuracy: on the matching VCF 42 samples moved, and the 30x reads show the
+  deletion in all 42 (`validation/results/a34/README.md`).
 - VCF and FASTA of the same people: eveHap's calls from the VCF and from the FASTA differ for 7
   of 2534 people on rcrs (9 on rsrs), listed in `validation/results/1kg-phase3/vcf-vs-fasta.tsv`.
   6 of the 7 VCF calls on rcrs are less specific (`T2` for `T2b`, 3 people) and one is more

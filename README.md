@@ -119,6 +119,13 @@ they measure agreement with another call on the same sample:
 | HGDP BAM, 828 people | Haplogrep 3 | 91.9% | 5.1% | 0.2% |
 | AADR, 97 ancient people | AADR's listed haplogroup | 59.8% | 22.7% | 4.1% |
 
+The 1000 Genomes 93.0% (2,357 of 2,534) was measured at commit `b9cabb9`, before eveHap counted
+an insertion or deletion of several bases once (TASKS.md A34). Applying the calls that change moved
+(`validation/results/a34/moved_calls.tsv`: 43 on this set, 41 agreements lost and 2 gained)
+gives 2,318 of 2,534, 91.5%, pending the re-run at the release proof. This is agreement with
+another tool, not accuracy: on the matching VCF 42 samples moved, and the 30x reads show the
+deletion in all 42 (`validation/results/a34/README.md`).
+
 The rest of each row is no call, or a call more specific than the other. The simulated rows mix
 both bundled trees; the real-data rows use the `rcrs` tree.
 [docs/accuracy.md](https://github.com/trianglegrrl/eveHap/blob/main/docs/accuracy.md) has the

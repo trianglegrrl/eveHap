@@ -937,9 +937,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   104, 101; 5th 7, 108, 116; 10th 7, 115, 175; 10th with a score floor of 0.9: 0, 23, 15.
   Every wrong one is labelled low and no row with a call changes under any variant. B
   needs the 4th group to call two of the four records on `rcrs`, where it adds 101 wrong
-  calls to 173. The harness is on branch `a36-nocalls`, commit `3ed2710`. Left: the
-  simulation and the real-data sets at the fix's commit on the VM (expected 0 rows
-  differ); Haplogrep 3 was not run on these records; the ranking itself is A40.
+  calls to 173. The harness is on branch `a36-nocalls`, commit `3ed2710`. Run at
+  the fix's commit against its base on popmix-fast, 2026-12-29: 15,344 real-data calls and
+  80,000 simulated ones, 0 differ (`validation/results/a36/README.md`). Haplogrep 3 was
+  not run on these records; the ranking itself is A40.
   _Done (evehapUpdate, review fix, 2026-12-29):_ the rule had no limit on distance: rCRS
   carrying only the HVS-I variants of an L0 node was H2a2a1 by it for 75 of the `rcrs`
   tree's 189 L0 nodes (8 to 14 variants listed; 74 `NA` at 1.3.2), and with a random tenth of
