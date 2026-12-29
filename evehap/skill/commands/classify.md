@@ -148,7 +148,9 @@ evehap classify *.bam --output-format json -o results.json
 - `quality`: `high` at a printed score of 0.9 or more, `medium` at 0.7 or more, `low`
   below. A call backed off to an ancestor, a partly shown root, or a call resting only on
   hotspot sites is capped at 0.899, so at most `medium`.
-- `call_status`: `called` (the best-scoring haplogroup), `resolved_to_ancestor` (warning
+- `call_status`: `called` (the best-scoring haplogroup; or, with the warning
+  `REFERENCE_HAPLOGROUP_FALLBACK`, the reference's own haplogroup H2a2a1 for a sample a
+  few private variants from rCRS, scored about 0.5 and `low`), `resolved_to_ancestor` (warning
   `BACKED_OFF`: the best-scoring haplogroup's own sites were not observed, or several
   tied; the call is the deepest ancestor the data supports; JSON `best_haplogroups` lists
   the tied best and `backed_off_from` where the back-off started) or `no_call`.
@@ -193,6 +195,7 @@ evehap classify *.bam --output-format json -o results.json
 | `ROOT_TOO_DISTANT` | The sample is on neither branch just below the root, but differs from the root, for the share of the genome it shows, at more sites than any branch of the tree changes: it is unlike any lineage the tree knows (an outgroup or archaic sequence, another species, a mixture) - no haplogroup called. |
 | `DAMAGE_SUSPECTED` | Refused as too far from the root (ROOT_TOO_DISTANT), but at least 80% of the read sample's differences from the root are C>T or G>A, the changes ancient-DNA damage makes, and the run did not use --damage-filter: rerun with --damage-filter (and the matching --library-type). |
 | `ROOT_PARTLY_SHOWN` | The call is the root, but only some of the sites that confirm it (sites of the branches just below it that their descendants keep) were observed: its score and quality are capped below high, as for a backed-off call. |
+| `REFERENCE_HAPLOGROUP_FALLBACK` | The best-scoring haplogroup and every ancestor of it are unsupported, and the sample passes the back-off's tests at the reference's own haplogroup (H2a2a1, the rCRS), which expects no mutation and so cannot explain the sample's private variants (extra_mutations) or rank first: that haplogroup is the call, its score is about a half and its quality is never high; best_haplogroups names the haplogroups that ranked first. |
 | `NO_SUPPORTED_NODE` | No haplogroup on the best-scoring path has an observed defining site, or the path reached the root and it is not confirmed (fewer than two sites of a branch just below it, among those the branch's descendants keep, were observed in the root's state) - no haplogroup called. |
 
 ## Caveats

@@ -79,6 +79,8 @@ below. eveHap caps the score at 0.899, so the quality is at most `medium`, for:
 
 - a call backed off to an ancestor (`BACKED_OFF`);
 - a root partly shown (`ROOT_PARTLY_SHOWN`);
+- the reference's own haplogroup, called after the back-off placed nothing
+  (`REFERENCE_HAPLOGROUP_FALLBACK`; its score is about 0.5, so it is `low`);
 - a call whose own branch is supported only at hotspot sites.
 
 An `NA` row scores 0 and is `low`. Score and quality never disagree.
@@ -119,7 +121,7 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `low_depth_positions` | Observed positions read by fewer than 10 reads; empty for input without read depth (FASTA, HSD, arrays, a VCF without `DP`). |
 | `damage_filtered` | `true` when `--damage-filter` ran on the sample's reads, else `false`. |
 | `damage_masked_bases` | Read bases `--damage-filter` ignored; empty when it did not run. The text format prints it as a `Damage filter:` line. |
-| `call_status` | `called` (a best-scoring haplogroup), `resolved_to_ancestor` (the back-off settled on an ancestor, warning `BACKED_OFF`) or `no_call` (`NA`). |
+| `call_status` | `called` (a best-scoring haplogroup, or the reference's own haplogroup with the warning `REFERENCE_HAPLOGROUP_FALLBACK`), `resolved_to_ancestor` (the back-off settled on an ancestor, warning `BACKED_OFF`) or `no_call` (`NA`). |
 | `path_sites` | States that set the call apart from the root (mt-MRCA, or mtMRCA on the RSRS tree): where the call differs from it, net of changes reverted on the way (back mutations). For a call at the root, the root's own differences from rCRS. An insertion or deletion of several bases is one state, though the mutation lists name each base (`8281d` to `8289d`). Empty for `NA`. |
 | `path_observed` | Of `path_sites`, those the input shows. `path_observed / path_sites` is the share of the call's defining sites observed. |
 | `path_supporting` | Of `path_observed`, those observed as the call expects. |
@@ -247,7 +249,7 @@ decimals as in TSV.
 | `extra_mutations` | The sample's differences from rCRS that the call does not expect (private variants): substitutions, deleted positions (one entry for each position: `8281d`, `8282d`) and inserted bases, written as an expected insertion is, at their 3'-most anchor (`10000.1C`, `10000.1CA`). Of an insertion longer than the one expected, the bases past it (`2156.2A` beside a found `2156.1A`). No insertion is listed from microarray input, where the inserted bases are unknown (an `N` or ambiguity code, an anchor too few reads span), or for a hotspot (`315.1C`; `HOTSPOT_VARIANT`). |
 | `alternative_haplogroups` | The best-scoring haplogroups other than the call, best first: 4, or `--top-n`; fewer when fewer nodes score above 0. Each is `[name, score]`. |
 | `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
-| `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |
+| `best_haplogroups` | When the call is not itself a best-scoring haplogroup (`BACKED_OFF`, `REFERENCE_HAPLOGROUP_FALLBACK`, or an `NA` row stopped at the root): every haplogroup tied for the best score. Else empty. |
 | `backed_off_to` | When the back-off reached the root and the row is `NA` (`NO_SUPPORTED_NODE` or `ROOT_TOO_DISTANT`): the root. Else `null`. |
 | `mixed_site_list` | The sites `mixed_sites` counts, by position. Each is an object: `position`, `alleles` (commonest first where measured), `major` and `minor` (the commonest two; both `null` when they are tied), `fractions` (each allele's share, in the order of `alleles`, to four decimals) and `depth` (reads; for a VCF, the allele depths `AD` summed, or `DP`; `null` without either). `major`, `minor` and `fractions` are `null` where the input only says which alleles are present: FASTA, HSD, arrays, and a VCF genotype without `AD` or a known caller's `AF`. An allele is a base, `-` for reads that delete the position, or for a VCF indel the record's allele as written (`A` and `AC` at 302), which is never read into the minor haplotype. `null` on a failed row. |
 | `provenance` | An object holding the provenance columns: `evehap_version`, `tree_sha256`, `weights_sha256`, `reference`, `reference_sequence`, `reference_md5`, `options`. |
@@ -326,4 +328,5 @@ first five, then how many more) and how to write one.
 | `ROOT_TOO_DISTANT` | The sample is on neither branch just below the root, but differs from the root, for the share of the genome it shows, at more sites than any branch of the tree changes: it is unlike any lineage the tree knows (an outgroup or archaic sequence, another species, a mixture) - no haplogroup called. |
 | `DAMAGE_SUSPECTED` | Refused as too far from the root (ROOT_TOO_DISTANT), but at least 80% of the read sample's differences from the root are C>T or G>A, the changes ancient-DNA damage makes, and the run did not use --damage-filter: rerun with --damage-filter (and the matching --library-type). |
 | `ROOT_PARTLY_SHOWN` | The call is the root, but only some of the sites that confirm it (sites of the branches just below it that their descendants keep) were observed: its score and quality are capped below high, as for a backed-off call. |
+| `REFERENCE_HAPLOGROUP_FALLBACK` | The best-scoring haplogroup and every ancestor of it are unsupported, and the sample passes the back-off's tests at the reference's own haplogroup (H2a2a1, the rCRS), which expects no mutation and so cannot explain the sample's private variants (`extra_mutations`) or rank first: that haplogroup is the call, its score is about a half and its quality is never high; `best_haplogroups` names the haplogroups that ranked first. |
 | `NO_SUPPORTED_NODE` | No haplogroup on the best-scoring path has an observed defining site, or the path reached the root and it is not confirmed (fewer than two sites of a branch just below it, among those the branch's descendants keep, were observed in the root's state) - no haplogroup called. |

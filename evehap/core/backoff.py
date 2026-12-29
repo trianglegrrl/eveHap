@@ -26,6 +26,16 @@ keep count (``kept_root_child_states``): a site most of them carry back in the r
 call, and the placement records that the back-off stopped at the root
 (``Placement.stopped_at``).
 
+A sample the walk places nowhere is tested once more, as the reference's own haplogroup
+(TASKS.md A36): the scored node that expects nothing (H2a2a1, the rCRS; read from the tree,
+``reference_haplogroups``). It can explain none of a sample's variants, so it scores at
+most a half beside any node that carries one of them, and a sample one or two private
+variants from the reference started its walk on that node's lineage and found nothing. The
+reference's haplogroup is reported if it passes the tests above as it stands (its own
+branch supported, the read rule, no ancestor's branch the sample is off), marked
+``Placement.reference_fallback``. A sample refused as too far from the root is not
+tested: that refusal says it is unlike any lineage of the tree.
+
 "Ancestor" is meant phylogenetically: the tree is rooted at the most recent common ancestor
 even where the file is written rooted at rCRS (see ``phylogenetic_parents``).
 
@@ -174,6 +184,10 @@ class Placement:
             from it; None otherwise
         root_sites: For a call at the root, (kept sites of the branches just below it
             observed in the root's state, kept sites); None otherwise
+        reference_fallback: True when the walk from ``start`` placed nothing and ``node``
+            is the reference's own haplogroup, which passed the back-off's tests as it
+            stands (TASKS.md A36); ``start``, ``best`` and ``tied`` still tell of the
+            walk that failed
     """
 
     node: PhyloNode | None
@@ -183,6 +197,7 @@ class Placement:
     stopped_at: str | None = None
     refusal: str | None = None
     root_sites: tuple[int, int] | None = None
+    reference_fallback: bool = False
 
 
 def best_score(scores: Sequence[tuple[str, float]]) -> float:
@@ -399,12 +414,14 @@ class Rooting:
         root_assumed: True if no node equals the RSRS and the tree was rooted at its top
             node (TASKS.md E8)
         recurrence: ``branch_recurrence``
+        reference: ``reference_haplogroups``
     """
 
     parents: Mapping[str, str | None]
     kept: Mapping[str, frozenset[StateKey]]
     root_assumed: bool
     recurrence: Mapping[StateKey, int]
+    reference: tuple[str, ...]
 
 
 def root_tree(tree: Phylotree, expected: ExpectedStates) -> Rooting:
@@ -416,7 +433,16 @@ def root_tree(tree: Phylotree, expected: ExpectedStates) -> Rooting:
         kept=kept_root_child_states(tree, parents, root, expected),
         root_assumed=not rsrs_nodes(tree, expected),
         recurrence=branch_recurrence(tree, parents, expected),
+        reference=reference_haplogroups(tree, expected),
     )
+
+
+def reference_haplogroups(tree: Phylotree, expected: ExpectedStates) -> tuple[str, ...]:
+    """The nodes that expect nothing, in the tree's order: the haplogroup of the reference
+    every sample is read against (H2a2a1, the rCRS), and the top node of a tree file
+    written rooted at it, which holds no sample and is never scored. None in a tree
+    without the reference's haplogroup."""
+    return tuple(name for name, node in tree.nodes.items() if not expected(node))
 
 
 def _only_at(carries: Carries, states: frozenset[StateKey]) -> Carries:
@@ -587,6 +613,7 @@ def place(
     too_distant: TooDistant | None = None,
     reads: bool = False,
     recurrence: Mapping[StateKey, int] | None = None,
+    reference: Sequence[str] | None = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
@@ -598,16 +625,15 @@ def place(
         carries: Whether the sample carries a (position, state key)
         weak: Whether an observed change is too weak to count on its own
         kept: ``kept_root_child_states`` of the phylogenetic root, if already computed
-        too_distant: Whether the sample is too far from a node's states (a root call it
-            holds for is refused, ``too_distant_from``); no limit if None
+        too_distant: ``too_distant_from``: a root call it holds for is refused; None, no limit
         reads: Whether the input is reads (BAM or CRAM): a node whose parent's branch was
             not observed then needs MIN_SUPPORT_BELOW_UNOBSERVED strong states
         recurrence: ``branch_recurrence`` of the tree, if already computed
+        reference: ``reference_haplogroups`` of the tree, if already computed
 
     Returns:
-        The placement; its node is None when not even the root is supported, or the walk
-        reached the root and it is not confirmed or the sample is too far from it
-        (``stopped_at`` names it)
+        The placement; its node is None when no node up to the root is supported, or the
+        root (``stopped_at``) is not confirmed or too far, and ``_as_reference`` places none
 
     Raises:
         ValueError: If ``scores`` is empty
@@ -623,7 +649,36 @@ def place(
     placement = Placement(node=node, start=start, best=scores[0][0], tied=tied)
     if current is not None and parents[current] is None:
         checks = (expected, carries, weak, too_distant)
-        return _at_root(tree, parents, placement, checks, kept)
+        placement = _at_root(tree, parents, placement, checks, kept)
+    walk = (tree, parents, expected, (carries, weak), reads, recurrence)
+    return _as_reference(placement, scores, reference, walk)
+
+
+def _as_reference(
+    placement: Placement,
+    scores: Sequence[tuple[str, float]],
+    reference: Sequence[str] | None,
+    walk: tuple,
+) -> Placement:
+    """``placement`` as it is if it placed a node or refused the sample as too far from
+    the root; else at the reference's own haplogroup if the back-off's tests accept that
+    node as it stands: ``_backed_off`` with the arguments ``walk`` (but its start),
+    started there, stays there (TASKS.md A36). Of ``reference``
+    (``reference_haplogroups``, computed here if None) the first scored node that passes;
+    the phylogenetic root is left to its own rule."""
+    if placement.node is not None or placement.refusal is not None:
+        return placement
+    tree, parents, expected, observed, reads, recurrence = walk
+    if reference is None:
+        reference = reference_haplogroups(tree, expected)
+    scored = {name for name, _ in scores}
+    for name in reference:
+        if name not in scored or parents.get(name) is None:
+            continue
+        if _backed_off(tree, parents, expected, name, observed, reads, recurrence) == name:
+            return replace(
+                placement, node=tree.nodes[name], stopped_at=None, reference_fallback=True
+            )
     return placement
 
 

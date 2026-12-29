@@ -137,6 +137,14 @@ QC_WARNINGS = {
         "branches just below it that their descendants keep) were observed: its score "
         "and quality are capped below high, as for a backed-off call"
     ),
+    "REFERENCE_HAPLOGROUP_FALLBACK": (
+        "The best-scoring haplogroup and every ancestor of it are unsupported, and the "
+        "sample passes the back-off's tests at the reference's own haplogroup (H2a2a1, "
+        "the rCRS), which expects no mutation and so cannot explain the sample's private "
+        "variants (extra_mutations) or rank first: that haplogroup is the call, its "
+        "score is about a half and its quality is never high; best_haplogroups names "
+        "the haplogroups that ranked first"
+    ),
     "NO_SUPPORTED_NODE": (
         "No haplogroup on the best-scoring path has an observed defining site, or the "
         "path reached the root and it is not confirmed (fewer than two sites of a branch "
@@ -266,7 +274,8 @@ class HaplogroupResult:
             else the best-scoring haplogroup, first in the scorer's order (a tie resolved
             at its common ancestor); None otherwise
         best_haplogroups: When the call is not a best-scoring haplogroup (warning
-            BACKED_OFF), every haplogroup tied for the best score; empty otherwise
+            BACKED_OFF or REFERENCE_HAPLOGROUP_FALLBACK), every haplogroup tied for the
+            best score; empty otherwise
         backed_off_to: When the back-off reached the root and it is not confirmed (NA,
             warning NO_SUPPORTED_NODE), or is confirmed but the sample is too far from it
             (NA, warning ROOT_TOO_DISTANT; TASKS.md A26, A32), the root; None otherwise.

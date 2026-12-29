@@ -86,6 +86,33 @@ All notable changes to eveHap are written here. The format follows
   behaviour, now on the mitoLeaf tree too (`validation/results/a35/README.md`).
   Not fixed: MZ920407.1 (X2m'n; mitoLeaf X2c2) and JQ044839.1 (TASKS.md A38). The
   80,000-sample simulation and the validation sets use the bundled trees.
+- A sample one or two private variants from the reference is called the reference's own
+  haplogroup, not left without a call (TASKS.md A36). H2a2a1, the rCRS, expects no mutation,
+  so it can explain none of a sample's variants and scores at most 0.5 once the sample has
+  one the tree knows; any haplogroup carrying that variant ranked above it, the back-off
+  from there found nothing supported, and the row was `NA` with `NO_SUPPORTED_NODE` and
+  empty mutation lists (rCRS with 2759C started at L0a1a1, 80 mutations away). When the
+  back-off places nothing, eveHap now tests the reference's haplogroup by the same rules
+  (its own site observed, two sites at low depth in reads, no conflicting ancestor) and
+  reports it if it passes: score about 0.5, quality `low`, the new warning
+  `REFERENCE_HAPLOGROUP_FALLBACK`, the sample's variants in `extra_mutations`, and the
+  best-scoring haplogroups in the JSON's `best_haplogroups`. The haplogroup is read from
+  the tree (the scored node that expects nothing), so a tree without it is unchanged; a
+  sample refused with `ROOT_TOO_DISTANT` is not tested. Moved: the four GenBank records of
+  the report, MZ459543.1, MZ459720.1, MZ459980.1 and MZ460456.1, `NA` to `H2a2a1 0.500 low`
+  on the mitoLeaf tree and on `rcrs` (4 of 4), and three of them on `rcrs17` and `rsrs`
+  (MZ459720.1 was already H2a2a1 there: its 3555C is in neither tree). Nothing else: the
+  129 golden records on three trees, 387 rows, 0 differ; a seeded sample of 3,000 GenBank
+  records on the mitoLeaf tree, 0 differ; the simulation as measured with the rule patched
+  in, 80,000 rows, 0 differ (`validation/results/a36/`). At the commit itself, base against
+  fix: 15,344 real-data calls (1000 Genomes phase 3 VCF and FASTA on three trees, HGDP,
+  NYGC and AADR BAMs), 0 moved, 0 rows differ; simulation, 80,000 calls, 0 differ. The three
+  AADR no-calls of this kind (LesCloseaux13, GoyetQ56-16, I1370) stay `NA`. Still `NA`: such a sample when
+  263, H2a2a1's own site, is not observed, or in sparse reads that show 263 and nothing of
+  the branch above. rCRS with 5459T is still L3 and with 73G still H, backed off (A40).
+  The other rule measured, starting again from the next-best haplogroups, was rejected: to
+  reach H2a2a1 for these records it must try four groups, and that gave 101 simulated
+  no-calls a wrong call.
 - An insertion or deletion of several bases counts once, not once for each base. The tree
   states the 9-bp deletion as nine deleted positions (`8281d` to `8289d`), and a mitoLeaf
   tree an insertion as a slot for each base; each was scored as its own site, in the score's

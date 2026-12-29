@@ -41,6 +41,17 @@ The best-scoring haplogroup is not always the call. These rules decide what eveH
   tree. The call backs off above that ancestor.
 - **Too little data.** With fewer than 20 informative tree positions observed, the row is `NA`
   with `TOO_FEW_SITES`. With no supported ancestor, it is `NA` with `NO_SUPPORTED_NODE`.
+- **Beside the reference.** The reference's own haplogroup (H2a2a1, the rCRS) expects no
+  mutation. It can explain none of a sample's variants, so it scores at most 0.5 once the
+  sample has one variant the tree knows, and any haplogroup that carries that variant ranks
+  above it. When the back-off from the best-scoring haplogroup finds nothing supported, eveHap
+  tests the reference's haplogroup by the same rules: its own site observed (263A), two sites
+  at low depth, no conflicting ancestor. If it passes, it is the call, with the warning
+  `REFERENCE_HAPLOGROUP_FALLBACK`, a score of about 0.5 and quality `low`; the sample's
+  variants are its `extra_mutations`, and the JSON names the best-scoring haplogroups in
+  `best_haplogroups`. eveHap reads that haplogroup from the tree: the scored node that
+  expects nothing. A tree without one has no such call. A sample refused with
+  `ROOT_TOO_DISTANT` is not tested.
 - **Hotspots.** A call whose own branch is supported only at hotspots is at most "medium". A
   hotspot is a site the tree changes on 20 or more branches, such as 16311C, 16189C, or H1's
   3010A on the rCRS tree. One wrong base at such a site moves the call to a twig that scores

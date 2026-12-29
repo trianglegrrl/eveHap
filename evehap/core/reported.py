@@ -94,6 +94,11 @@ HOTSPOT_BRANCHES = 20
 
 #: Warning of an NA from the back-off: no supported node, or a root not confirmed
 NO_SUPPORTED_NODE = "NO_SUPPORTED_NODE"
+#: Warning of a call at the reference's own haplogroup made after the back-off from the
+#: best-scoring node placed nothing (TASKS.md A36, ``Placement.reference_fallback``). The
+#: score did not rank the node first, so the row says so, and it is capped as a backed-off
+#: call is: never "high"
+REFERENCE_HAPLOGROUP_FALLBACK = "REFERENCE_HAPLOGROUP_FALLBACK"
 #: Warning of a root call confirmed at only some of the kept sites of the branches just
 #: below it, and so capped as a backed-off call is (TASKS.md A26, ``_partly_shown_root``)
 ROOT_PARTLY_SHOWN = "ROOT_PARTLY_SHOWN"
@@ -250,17 +255,22 @@ def _graded(
     own: BranchEvidence,
     hotspots_only: bool,
 ) -> tuple[float, str, list[str], bool]:
-    """A placed call's confidence and quality label, its warnings of a root partly shown
-    or a back-off, and whether it backed off (``placed_result``)."""
-    # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
-    backed_off = called not in placement.tied
+    """A placed call's confidence and quality label, its warnings of a root partly shown,
+    a back-off or a call at the reference's haplogroup after one placed nothing, and
+    whether it backed off (``placed_result``)."""
+    fallback = placement.reference_fallback
+    # Above every best-scoring node: backed off, or a tie resolved at its common ancestor.
+    # The reference's haplogroup after a failed walk is no ancestor of them: its own score
+    backed_off = called not in placement.tied and not fallback
     score = backed_off_score(own, best_score(scores)) if backed_off else node_score
     partly_shown = _partly_shown_root(placement)
-    capped = backed_off or partly_shown or hotspots_only
+    capped = backed_off or partly_shown or hotspots_only or fallback
     confidence, label = _confidence_and_label(score, profile, capped)
     flags = [ROOT_PARTLY_SHOWN] if partly_shown else []
     if backed_off:
         flags.append("BACKED_OFF")
+    if fallback:
+        flags.append(REFERENCE_HAPLOGROUP_FALLBACK)
     return confidence, label, flags, backed_off
 
 
@@ -291,7 +301,10 @@ def _placed_row(
         missing_mutations=described.missing,
         extra_mutations=described.extra,
         backed_off_from=_backed_off_from(placement, called) if backed_off else None,
-        best_haplogroups=list(placement.tied) if backed_off else [],
+        # A call that is not a best-scoring node names those that are (TASKS.md A36)
+        best_haplogroups=(
+            list(placement.tied) if backed_off or placement.reference_fallback else []
+        ),
         call_status=CALL_ANCESTOR if backed_off else CALL_CALLED,
         evidence=evidence,
         tied_nodes=len(placement.tied),

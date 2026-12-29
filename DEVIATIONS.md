@@ -42,8 +42,15 @@ to the first ancestor whose branch is supported. When several nodes tie for the 
 walk starts at their common ancestor; Haplogrep 3 reports one of the tied nodes. The row carries
 `BACKED_OFF`, and the JSON names the node in `backed_off_from`.
 
+When that walk finds no supported node, eveHap tests the reference's own haplogroup (H2a2a1 on
+the bundled trees: the scored node that expects no mutation) by the same rules, and reports it
+if it passes, with `REFERENCE_HAPLOGROUP_FALLBACK` (TASKS.md A36). Its score is about 0.5 and
+its quality `low`. Haplogrep 3 was not run on such a sample here.
+
 **Why.** A best-scoring node whose own sites were not seen is a guess. It was wrong 21-30% of the
-time on simulated data with 50-60% coverage (TASKS.md A1).
+time on simulated data with 50-60% coverage (TASKS.md A1). The reference's haplogroup can explain
+none of a sample's variants, so the score ranks it below any node that carries one of them: rCRS
+with 2759C started its walk at L0a1a1, 80 mutations away, and got no call (TASKS.md A36).
 
 **Effect.** All 175 rcrs disagreements in which eveHap is less specific are back-offs from
 Haplogrep 3's own call. On rsrs, 131 of the 211 disagreements are. Those counts read
@@ -68,13 +75,18 @@ another best-scoring node (D6).
   - `::test_placement_names_every_node_tied_for_the_best_score`
 - `tests/test_golden_haplogrep3.py`
   - `::test_calls_agree_with_haplogrep3_or_are_explained`
+- `tests/test_core/test_backoff_reference.py`
+  - `::test_rcrs_with_private_variants_of_another_node_is_h2a2a1`
+  - `::test_the_fallback_is_marked`
+  - `::test_sparse_reads_showing_one_site_of_h2a2a1_stay_a_no_call`
 
 ### D2. `NA` instead of a forced call
 
 **What differs.** Haplogrep 3 always reports a haplogroup. eveHap reports `NA` in three cases:
 
 - `TOO_FEW_SITES`: fewer than 20 informative tree positions were observed.
-- `NO_SUPPORTED_NODE`: the back-off (D1) reached the root and the root is not confirmed (D3).
+- `NO_SUPPORTED_NODE`: the back-off (D1) reached the root and the root is not confirmed (D3),
+  and the sample does not pass as the reference's own haplogroup either (D1).
 - `ROOT_TOO_DISTANT`: the sample differs from a confirmed root at more sites than any branch of
   either tree changes (33 per whole genome).
 

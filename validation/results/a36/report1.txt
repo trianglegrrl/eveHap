@@ -1,0 +1,159 @@
+baseline tests/truth/simulation/results/calls.tsv.gz: 80000 rows; counted here: 80000
+classes: low_coverage = the c_ cells (breadth) and d_ cells at 1x or less; damaged = d_ cells of kind dmg*; mixture = d_ cells of kind mix*; complete_or_perturbed = the a_ and b cells. A cell can be in two; d_ cells above 1x without damage or mixture are in none.
+record run vs baseline (must be equal): 80000 rows, 0 differ
+baseline no-calls: 2716; decided by the back-off (the rules can act): 2716 ({'NO_SUPPORTED_NODE': 2690, 'ROOT_TOO_DISTANT': 26}); decided before it (too few sites, no data): 0
+
+== C (derived from the record run)
+  rows 80000, calls or labels changed 0
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA  2716
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA  1364
+  class=low_coverage                   n  39200  NA  2703 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA  2703
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA  1338
+  tree=rsrs                            n  40000  NA  1378 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA  1378
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  C          exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+
+== B2 (derived from the record run)
+  rows 80000, calls or labels changed 120
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    5, ancestor   69, wrong   46 (high 0, medium 0, low 46), still NA  2596
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    1, ancestor   15, wrong   12 (high 0, medium 0, low 12), still NA  1336
+  class=low_coverage                   n  39200  NA  2703 -> exact    5, ancestor   69, wrong   46 (high 0, medium 0, low 46), still NA  2583
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    2, ancestor   32, wrong   27 (high 0, medium 0, low 27), still NA  1277
+  tree=rsrs                            n  40000  NA  1378 -> exact    3, ancestor   37, wrong   19 (high 0, medium 0, low 19), still NA  1319
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B2         exact  54970  ancestor  22215  NA  2596  wrong   219  wrong-high   11
+
+== B3 (derived from the record run)
+  rows 80000, calls or labels changed 169
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    6, ancestor   95, wrong   68 (high 0, medium 0, low 68), still NA  2547
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    1, ancestor   17, wrong   18 (high 0, medium 0, low 18), still NA  1328
+  class=low_coverage                   n  39200  NA  2703 -> exact    6, ancestor   95, wrong   68 (high 0, medium 0, low 68), still NA  2534
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    2, ancestor   43, wrong   38 (high 0, medium 0, low 38), still NA  1255
+  tree=rsrs                            n  40000  NA  1378 -> exact    4, ancestor   52, wrong   30 (high 0, medium 0, low 30), still NA  1292
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B3         exact  54971  ancestor  22241  NA  2547  wrong   241  wrong-high   11
+
+== B4 (derived from the record run)
+  rows 80000, calls or labels changed 211
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    6, ancestor  104, wrong  101 (high 0, medium 0, low 101), still NA  2505
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    1, ancestor   20, wrong   35 (high 0, medium 0, low 35), still NA  1308
+  class=low_coverage                   n  39200  NA  2703 -> exact    6, ancestor  104, wrong  101 (high 0, medium 0, low 101), still NA  2492
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    2, ancestor   45, wrong   52 (high 0, medium 0, low 52), still NA  1239
+  tree=rsrs                            n  40000  NA  1378 -> exact    4, ancestor   59, wrong   49 (high 0, medium 0, low 49), still NA  1266
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B4         exact  54971  ancestor  22250  NA  2505  wrong   274  wrong-high   11
+
+== B5 (derived from the record run)
+  rows 80000, calls or labels changed 231
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    7, ancestor  108, wrong  116 (high 0, medium 0, low 116), still NA  2485
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    1, ancestor   22, wrong   42 (high 0, medium 0, low 42), still NA  1299
+  class=low_coverage                   n  39200  NA  2703 -> exact    7, ancestor  108, wrong  116 (high 0, medium 0, low 116), still NA  2472
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    3, ancestor   46, wrong   60 (high 0, medium 0, low 60), still NA  1229
+  tree=rsrs                            n  40000  NA  1378 -> exact    4, ancestor   62, wrong   56 (high 0, medium 0, low 56), still NA  1256
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B5         exact  54972  ancestor  22254  NA  2485  wrong   289  wrong-high   11
+
+== B10 (derived from the record run)
+  rows 80000, calls or labels changed 297
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    7, ancestor  115, wrong  175 (high 0, medium 0, low 175), still NA  2419
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    1, ancestor   23, wrong   73 (high 0, medium 0, low 73), still NA  1267
+  class=low_coverage                   n  39200  NA  2703 -> exact    7, ancestor  115, wrong  175 (high 0, medium 0, low 175), still NA  2406
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    3, ancestor   49, wrong   89 (high 0, medium 0, low 89), still NA  1197
+  tree=rsrs                            n  40000  NA  1378 -> exact    4, ancestor   66, wrong   86 (high 0, medium 0, low 86), still NA  1222
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B10        exact  54972  ancestor  22261  NA  2419  wrong   348  wrong-high   11
+
+== B10>=0.9 (derived from the record run)
+  rows 80000, calls or labels changed 38
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    0, ancestor   23, wrong   15 (high 0, medium 0, low 15), still NA  2678
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    0, ancestor    6, wrong    7 (high 0, medium 0, low 7), still NA  1351
+  class=low_coverage                   n  39200  NA  2703 -> exact    0, ancestor   23, wrong   15 (high 0, medium 0, low 15), still NA  2665
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    0, ancestor   13, wrong    5 (high 0, medium 0, low 5), still NA  1320
+  tree=rsrs                            n  40000  NA  1378 -> exact    0, ancestor   10, wrong   10 (high 0, medium 0, low 10), still NA  1358
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B10>=0.9   exact  54965  ancestor  22169  NA  2678  wrong   188  wrong-high   11
+
+== B10>=0.8 (derived from the record run)
+  rows 80000, calls or labels changed 122
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    3, ancestor   62, wrong   57 (high 0, medium 0, low 57), still NA  2594
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    0, ancestor   13, wrong   22 (high 0, medium 0, low 22), still NA  1329
+  class=low_coverage                   n  39200  NA  2703 -> exact    3, ancestor   62, wrong   57 (high 0, medium 0, low 57), still NA  2581
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    1, ancestor   29, wrong   23 (high 0, medium 0, low 23), still NA  1285
+  tree=rsrs                            n  40000  NA  1378 -> exact    2, ancestor   33, wrong   34 (high 0, medium 0, low 34), still NA  1309
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B10>=0.8   exact  54968  ancestor  22208  NA  2594  wrong   230  wrong-high   11
+
+== B10>=0.7 (derived from the record run)
+  rows 80000, calls or labels changed 200
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    5, ancestor   90, wrong  105 (high 0, medium 0, low 105), still NA  2516
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    0, ancestor   16, wrong   40 (high 0, medium 0, low 40), still NA  1308
+  class=low_coverage                   n  39200  NA  2703 -> exact    5, ancestor   90, wrong  105 (high 0, medium 0, low 105), still NA  2503
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    2, ancestor   39, wrong   52 (high 0, medium 0, low 52), still NA  1245
+  tree=rsrs                            n  40000  NA  1378 -> exact    3, ancestor   51, wrong   53 (high 0, medium 0, low 53), still NA  1271
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B10>=0.7   exact  54970  ancestor  22236  NA  2516  wrong   278  wrong-high   11
+
+== B10>=0.6 (derived from the record run)
+  rows 80000, calls or labels changed 245
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    6, ancestor  104, wrong  135 (high 0, medium 0, low 135), still NA  2471
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    1, ancestor   18, wrong   52 (high 0, medium 0, low 52), still NA  1293
+  class=low_coverage                   n  39200  NA  2703 -> exact    6, ancestor  104, wrong  135 (high 0, medium 0, low 135), still NA  2458
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    3, ancestor   45, wrong   68 (high 0, medium 0, low 68), still NA  1222
+  tree=rsrs                            n  40000  NA  1378 -> exact    3, ancestor   59, wrong   67 (high 0, medium 0, low 67), still NA  1249
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B10>=0.6   exact  54971  ancestor  22250  NA  2471  wrong   308  wrong-high   11
+
+== B10>=0.5 (derived from the record run)
+  rows 80000, calls or labels changed 273
+  rows that were not no-calls at baseline and changed: 0
+  ALL                                  n  80000  NA  2716 -> exact    6, ancestor  107, wrong  160 (high 0, medium 0, low 160), still NA  2443
+  class=complete_or_perturbed          n   8800  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  class=damaged                        n  38400  NA  1364 -> exact    1, ancestor   19, wrong   63 (high 0, medium 0, low 63), still NA  1281
+  class=low_coverage                   n  39200  NA  2703 -> exact    6, ancestor  107, wrong  160 (high 0, medium 0, low 160), still NA  2430
+  class=mixture                        n   1600  NA     2 -> exact    0, ancestor    0, wrong    0 (high 0, medium 0, low 0), still NA     2
+  tree=rcrs                            n  40000  NA  1338 -> exact    3, ancestor   47, wrong   80 (high 0, medium 0, low 80), still NA  1208
+  tree=rsrs                            n  40000  NA  1378 -> exact    3, ancestor   60, wrong   80 (high 0, medium 0, low 80), still NA  1235
+  baseline   exact  54965  ancestor  22146  NA  2716  wrong   173  wrong-high   11
+  B10>=0.5   exact  54971  ancestor  22253  NA  2443  wrong   333  wrong-high   11
+
+== rule B: the first tie group that places a node, by rank (the best group is 1)
+  rank  2: exact    5, ancestor   69, wrong   46 (high 0, medium 0, low 46); labelled high 0, medium 0
+  rank  3: exact    1, ancestor   26, wrong   22 (high 0, medium 0, low 22); labelled high 0, medium 0
+  rank  4: exact    0, ancestor    9, wrong   33 (high 0, medium 0, low 33); labelled high 0, medium 0
+  rank  5: exact    1, ancestor    4, wrong   15 (high 0, medium 0, low 15); labelled high 0, medium 0
+  rank  6: exact    0, ancestor    2, wrong   17 (high 0, medium 0, low 17); labelled high 0, medium 0
+  rank  7: exact    0, ancestor    0, wrong   11 (high 0, medium 0, low 11); labelled high 0, medium 0
+  rank  8: exact    0, ancestor    2, wrong   12 (high 0, medium 0, low 12); labelled high 0, medium 0
+  rank  9: exact    0, ancestor    3, wrong   10 (high 0, medium 0, low 10); labelled high 0, medium 0
+  rank 10: exact    0, ancestor    0, wrong    9 (high 0, medium 0, low 9); labelled high 0, medium 0
+  placements labelled medium or high that are wrong, or come from rank 5 or lower: 0

@@ -893,11 +893,44 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the 80,000-sample simulation of the bundled trees and rejected (a cap at 0.005 caught 0 of
   11 wrong calls labelled high and demoted 11 correct ones; at 0.02, 4 and 3,516).
 
-- [ ] **A36** A sequence two or three differences from rCRS gets no call and empty lists _(found by the mtDNA diversity session, 2026-12-29)_  
+- [x] **A36** A sequence two or three differences from rCRS gets no call and empty lists _(found by the mtDNA diversity session, 2026-12-29)_  
   Not yet reproduced here. MZ459543.1, MZ459720.1, MZ459980.1 and MZ460456.1 return NA,
   `NO_SUPPORTED_NODE`, score 0.0 and empty found, extra and missing lists, on the mitoLeaf
   tree and on the default one, where H2a2a1 with private mutations is expected (rCRS itself
   is called H2a2a1). Reproduce from the accessions and find which rule refuses the call.
+  _Done (evehapUpdate, 2026-12-29):_ reproduced on all four trees at `cdbaa65`. The records
+  are rCRS with 5563A and 14106C (two of them), 3555C, and 2759C with 10420G; each omits
+  position 3107, which changes nothing. Cause: no rule refuses H2a2a1; the score never
+  starts there. H2a2a1 expects nothing, so it explains none of the sample's variants and
+  scores at most 0.5 (0.4998 for MZ459543.1 on `rcrs`), below any node that carries one of
+  them (L0a1b2, 2 of its 86 mutations shown, 0.5136). The back-off from that node tests 12
+  nodes up to the root and none is supported, so the row is `NA`; the lists are empty
+  because they are read against a called node. rCRS with a variant no node carries was
+  already H2a2a1 at 1.000, and with three or more spread over unrelated nodes H2a2a1 at
+  0.5 low: only the samples nearest the reference had no call. Fix (rule C): when the
+  back-off places nothing, the reference's own haplogroup (the scored node that expects
+  nothing, read from the tree) is tested by the back-off's own rules and reported if it
+  passes as it stands, with `REFERENCE_HAPLOGROUP_FALLBACK`, its own score (about 0.5),
+  quality `low` and never `high`, `call_status` `called`, the private variants in
+  `extra_mutations` and the best-scoring nodes in `best_haplogroups`. Not tested for
+  `ROOT_TOO_DISTANT`, which says the sample is unlike any lineage of the tree. The rule
+  runs wherever a call is made, so also in the pass that places a deletion beside an
+  ambiguity code and in the minor-haplotype summary. Moved: the four records, `NA` to
+  `H2a2a1 0.500 low` (mitoLeaf and `rcrs` 4 of 4; `rcrs17` and `rsrs` 3 of 4, MZ459720.1
+  being H2a2a1 there already). Unchanged: golden set 387 rows, 0 differ; 3,000 GenBank
+  records on mitoLeaf, 0 differ; `all23.fasta` 23 rows, only the four. The owner asked for
+  both candidate rules to be measured before choosing; rule B (start again from the
+  next-best tie group) was measured on the 80,000-sample simulation and rejected
+  (`validation/results/a36/`; popmix-fast, 21.9 minutes on 40 workers, every attempt
+  recorded in one run that equals the baseline on 80,000 rows; 2,716 no-calls, 2,690
+  `NO_SUPPORTED_NODE` and 26 `ROOT_TOO_DISTANT`). No-calls given a call, as exact,
+  ancestor, wrong: C 0, 0, 0; B stopping at the 2nd group 5, 69, 46; 3rd 6, 95, 68; 4th 6,
+  104, 101; 5th 7, 108, 116; 10th 7, 115, 175; 10th with a score floor of 0.9: 0, 23, 15.
+  Every wrong one is labelled low and no row with a call changes under any variant. B
+  needs the 4th group to call two of the four records on `rcrs`, where it adds 101 wrong
+  calls to 173. The harness is on branch `a36-nocalls`, commit `3ed2710`. Left: the
+  simulation and the real-data sets at the fix's commit on the VM (expected 0 rows
+  differ); Haplogrep 3 was not run on these records; the ranking itself is A40.
 
 - [x] **A37** The branch with fewer supported mutations wins _(found by the mtDNA diversity session, 2026-12-29)_  
   Four of the 19 faults in that session's report have no indel and no reversal, and A34 leaves
@@ -937,6 +970,22 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   spelling, so both are scored as private mutations. Not worked. Fixing the spelling changes
   the profile and could move calls: measure on the golden set and the simulation, and ask
   the owner before changing it.
+
+- [ ] **A40** The reference's own haplogroup cannot outrank a node that explains one private variant through a contradicted path _(found in A36, 2026-12-29)_  
+  Not worked. H2a2a1 expects nothing, so the half of the Kulczynski score that asks how much
+  of the sample a node explains is 0 for it, and its score is at most 0.5 once the sample
+  has a variant the tree knows; a node that carries the variant gets that half in full
+  however much of its own path the sample contradicts (L0a1b2: 2 of 86 mutations shown,
+  0.5136, against H2a2a1's 0.4998). A36 calls H2a2a1 only when the back-off from that node
+  places nothing. When it places an ancestor the row is that ancestor: rCRS with 5459T is
+  `L3 0.518 low`, backed off from D4a1g (`rsrs` 0.521), and rCRS with 73G is `H 0.539
+  low`, backed off from H32 (`rsrs` 0.554), where the tree's call is H2a2a1 with one
+  private variant. `tests/test_core/test_backoff_contradicted_ancestor.py` pins only that
+  they are not D4a1g and not below H3; `tests/test_core/test_backoff_reference.py` pins L3
+  and H as they are. A sparse read sample of rCRS with 5563A and 14106C can also be placed
+  on the other node's lineage (one read over 200-399, 5500-5699 and 14000-14199: `L0 0.195
+  low`). A fix changes the ranking, which moves calls and bears on A37: bring the owner the
+  rule first.
 
 ## B. Crashes, silent failures and input handling
 

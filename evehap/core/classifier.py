@@ -326,6 +326,7 @@ class Classifier:
             too_distant_from(profile, carries),
             reads=profile.source_format == READS_FORMAT,
             recurrence=rooting.recurrence,
+            reference=rooting.reference,
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)
