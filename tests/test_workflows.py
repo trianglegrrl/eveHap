@@ -176,13 +176,39 @@ def test_agents_md_gives_the_lint_commands_ci_runs() -> None:
         assert command in agents, command
 
 
-def test_ci_tests_on_macos_as_well() -> None:
-    matrix = _load("ci.yml")["jobs"]["test"]["strategy"]["matrix"]
-    systems = (
-        {matrix.get("os", [])} if isinstance(matrix.get("os"), str) else set(matrix.get("os", []))
-    )
-    systems |= {entry.get("os") for entry in matrix.get("include", [])}
-    assert "macos-latest" in systems
+def _declared_pythons() -> set[str]:
+    project = (WORKFLOWS.parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+    return set(re.findall(r"Programming Language :: Python :: (3\.\d+)", project))
+
+
+def test_ci_runs_nothing_on_macos() -> None:
+    """macOS is tested for a release only (owner's ruling, 2026-12-29)."""
+    assert "macos" not in (WORKFLOWS / "ci.yml").read_text(encoding="utf-8").lower()
+
+
+def test_release_tests_on_macos() -> None:
+    assert "macos" in str(_load("release.yml")["jobs"]["macos"]["runs-on"]).lower()
+
+
+def test_release_tests_macos_on_every_declared_python_version() -> None:
+    matrix = _load("release.yml")["jobs"]["macos"]["strategy"]["matrix"]
+    assert set(matrix["python-version"]) == _declared_pythons()
+
+
+def test_release_macos_reports_every_version() -> None:
+    assert _load("release.yml")["jobs"]["macos"]["strategy"]["fail-fast"] is False
+
+
+def test_release_is_not_built_unless_macos_passes() -> None:
+    assert "macos" in _load("release.yml")["jobs"]["build"]["needs"]
+
+
+def test_release_never_runs_for_a_pull_request() -> None:
+    """The macOS job never runs for one. This does not by itself keep a fork off a
+    self-hosted runner: that is the repository's fork-approval setting."""
+    workflow = _load("release.yml")
+    triggers = workflow.get("on", workflow.get(True))
+    assert "pull_request" not in triggers
 
 
 def test_ci_and_release_test_every_declared_python_version() -> None:

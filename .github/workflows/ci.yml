@@ -39,20 +39,16 @@ jobs:
         run: mypy
 
   # The tests that are not slow (TASKS.md K8: under a second each on a runner, as
-  # recorded in tests/durations.json), on every Python version and on macOS
+  # recorded in tests/durations.json), on every Python version. The Mac is tested for
+  # a release only, in release.yml
   test:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       # Every version reports, not only the first to fail
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
-        include:
-          # One run on macOS (arm64): pysam ships wheels for it
-          - os: macos-latest
-            python-version: "3.12"
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

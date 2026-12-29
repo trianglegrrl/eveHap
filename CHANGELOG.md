@@ -178,6 +178,10 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- CI tests on macOS only for a release. The macOS run is out of `ci.yml` and in
+  `release.yml`, on every supported Python version, and the package is not built or
+  published unless it passes. A pull request no longer waits on GitHub's macOS queue;
+  contributors run the fast tier on a Mac themselves (`AGENTS.md`).
 - JSON `extra_mutations` (and `HaplogroupResult.extra_mutations`) now lists the sample's
   private insertions; it listed substitutions and deleted positions only. An insertion is
   written as an expected one is, at its 3'-most anchor: `10000.1C`, `10000.1CA`; of an

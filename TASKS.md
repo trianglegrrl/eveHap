@@ -2695,6 +2695,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   passes an object with all five `sys.UnraisableHookArgs` fields instead of a cast. Fast
   tier 4,710 passed, 15 skipped; the slow tests of the 13 changed `tests/test_*` files
   outside test_integration 18 passed; ruff, black and mypy (394 files) clean.
+- [x] **K10** CI tests on macOS only for a release _(owner, 2026-12-29)_  
+  **Decision (owner, 2026-12-29):** "The eveHap MacOS job should only run on releases, like
+  for yallHap." GitHub's macOS queue cancelled jobs with no steps run; the release run is
+  to move to a self-hosted runner on the owner's Mac (her ruling the same day).  
+  _Done (evehapUpdate, 2026-12-29):_ the macOS entry is out of `ci.yml`'s matrix; `release.yml`
+  has a `macos` job on every declared Python version that `build` needs, so nothing is built
+  or published unless it passes, for PyPI and TestPyPI alike. `release.yml` runs for a `v*`
+  tag or by hand only. Six tests in `tests/test_workflows.py` pin this; five failed first
+  (`'macos'` in `ci.yml`, `KeyError: 'macos'` three times, `'macos'` not in `build`'s needs)
+  and the sixth, no pull-request trigger, is a guard that held already. `AGENTS.md` says to
+  run the fast tier on a Mac before a pull request and to start the release run by hand on
+  the commit to be tagged.  
+  _Left:_ `runs-on` is still `macos-latest`; it changes to the self-hosted runner's labels
+  once that runner is registered and a job has passed on it. Not yet run on GitHub.
+  Before a self-hosted runner is attached to this public repository, the repository's
+  setting for approving workflow runs from forks must cover every outside contributor: a
+  pull request from a fork runs the workflow files of the pull request, so it can add a job
+  of its own on `self-hosted`, and no `if:` or trigger in these files prevents that. On a
+  self-hosted Mac `actions/setup-python` writes outside the workspace and may use `sudo`;
+  the job is to use `uv` there.
 
 ## L. Packaging and release
 

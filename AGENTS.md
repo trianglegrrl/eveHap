@@ -55,6 +55,8 @@ PYTHONPATH=. python -m pytest -p no:randomly --store-durations --durations-path 
 - Tick the task in `TASKS.md` with a `_Done (branch, date):_` note. Read its decision blocks
   before changing behaviour.
 - Ask the owner before every outward step: push, merge, tag, publish, open a pull request.
+- CI tests the Mac only for a release (`.github/workflows/release.yml`). Run the fast tier
+  on a Mac yourself before a pull request is approved, and say in it that you did.
 
 ## Proving calls changed or not
 
@@ -89,7 +91,9 @@ Each outward step needs the owner's go-ahead.
 2. In `CHANGELOG.md`, date the `## [Unreleased]` section as `## [X.Y.Z] - YYYY-MM-DD`, add an
    empty `## [Unreleased]` above it and move the compare links on. Set `date-released` in
    `CITATION.cff` to the same date.
-3. Merge to `main` with CI green, then push the tag `vX.Y.Z`. `.github/workflows/release.yml`
+3. Merge to `main` with CI green. Start `.github/workflows/release.yml` by hand on the commit
+   to be tagged and see the Mac job pass, then push the tag `vX.Y.Z`.
+   `.github/workflows/release.yml`
    checks, builds and publishes to PyPI once the owner approves the `pypi` environment.
 4. Update Bioconda (`packaging/bioconda/`); Zenodo archives the GitHub release.
 
