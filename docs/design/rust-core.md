@@ -130,8 +130,8 @@ Expected candidates, in order of expected gain:
 3. **VCF reading,** if profiling leaves it the larger half.
 4. **The scorer,** only if Mitotree's width needs it.
 
-Each piece ships only if it meets the threshold the owner sets (question 1), with 0 calls that
-differ.
+Each piece ships only where it is needed to come within the 2.0.0 margin of the fastest other
+tool for that kind of input (owner, 2026-12-28), with 0 calls that differ.
 
 ### Shape, when there is a first piece
 
@@ -199,9 +199,9 @@ the removal can be reverted alone.
 
 ## Questions for the owner
 
-1. Does the 2.0.0 goal replace R1's rule? Recommended: keep "0 calls differ" and "measured
-   after R2", add "and after step A", and replace "3 times faster" with "needed to come within
-   the 2.0.0 margin of the fastest tool, per input kind".
+1. _Answered 2026-12-28:_ the 2.0.0 margin replaces "3 times faster". A Rust piece ships where
+   it is needed to bring that kind of input within the margin of the fastest other tool,
+   measured after R2 and step A, with 0 calls that differ.
 2. _Answered 2026-12-28:_ a ported piece's Python version may be removed once Rust has
    replaced it (see "Two implementations").
 3. R3 was decided on a figure from a run that called nothing; the corrected rate is about

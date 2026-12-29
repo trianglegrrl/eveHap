@@ -2716,9 +2716,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   each, and Haplogrep 3 on the inputs it reads. This decides which pieces, if any, move to Rust
   (`docs/design/rust-core.md`, step C; reading a BAM in one pass is the expected first).
   _Decided (owner, 2026-12-28):_ a piece's Python may be removed once Rust has replaced it. This
-  changes R1's "Python stays the reference implementation"; R1's other conditions stand until
-  the owner says otherwise (asked 2026-12-28: whether "3 times faster" becomes "what the 2.0.0
-  margin needs, for each kind of input").
+  changes R1's "Python stays the reference implementation".
+  _Decided (owner, 2026-12-28):_ R1's "at least 3 times faster end to end" is replaced by the
+  2.0.0 margin: a Rust piece ships where it is needed to bring that kind of input within the
+  margin of the fastest other tool (`GOAL.md`), measured after R2 and R4 to R8, with 0 calls
+  that differ. The margin's figure is fixed in the method log before the benchmark is locked.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
