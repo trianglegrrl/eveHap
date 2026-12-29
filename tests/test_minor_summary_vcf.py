@@ -227,5 +227,5 @@ def _hand_built(measures: bool | None) -> AlleleProfile:
 def test_a_hand_built_vcf_profile_measures_only_when_its_metadata_says(
     measures: bool | None, verdict: str
 ) -> None:
-    classifier = _load_classifier(None, "rcrs", _reference_path(None, "rcrs"), "kulczynski", True)
+    classifier = _load_classifier(None, "rcrs", _reference_path("rcrs"), "kulczynski", True)
     assert classifier.classify(_hand_built(measures)).minor_verdict == verdict

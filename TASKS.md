@@ -3379,6 +3379,14 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Decided by the owner (2026-12-09):_ `--reference` is deprecated in 1.1.0 and removed in 2.0. `classify`
   and `info` still take it and refuse a FASTA without the rCRS (exit 2), and warn on stderr when it is
   given, under -q too (3b7c1eb).
+  _Done (evehapUpdate, 2026-12-29):_ `--reference` removed for 2.0 from `classify`, `info`,
+  `ClassifyOptions`, both pipelines (`reference` param and config key) and the validation runner's
+  pass-through; giving it is click's usage error, exit 2 (`tests/test_reference_option.py`). Kept,
+  as the decision names the option only: `Classifier(reference=)` (the sequence a VCF's unlisted
+  positions are read from) and `FASTAAdapter(reference_path=)`, neither deprecated. The provenance
+  keeps `reference`, `reference_sequence` and `reference_md5`, now always the bundled rCRS's. Run
+  from the CLI on `tests/fixtures/golden/1kg_phase3_chrMT_golden.fasta.gz`: 129 rows, exit 0; with `--reference rcrs`:
+  exit 2.
   _Note (b-gzip, H8):_ the FASTA adapter reads its reference through the same reader as a sample, so a
   gzipped `--reference` is decompressed there too. `classify` first loads `--reference` with
   `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a

@@ -61,11 +61,6 @@ Options:
   --tree TEXT                     Tree file to use in place of the bundled one: PhyloTree XML, or
                                   mitoLeaf JSON. A file name that is not a path here is looked for
                                   in the data directory (evehap download)
-  --reference TEXT                Deprecated, to be removed in 2.0: it changes nothing, as every
-                                  input is read, and a CRAM decoded, with the bundled rCRS. A FASTA
-                                  given must hold the rCRS (alone, among other sequences as chrM or
-                                  MT, or elongated as CircularMapper writes it), else exit 2. rcrs
-                                  names the bundled rCRS  [default: rcrs]
   --root [rcrs|rsrs]              With an XML --tree: the root its polys are written against
                                   (default: inferred from the tree; a tree that does not show it is
                                   refused)

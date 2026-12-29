@@ -191,14 +191,9 @@ def _same_evehap(command: str) -> dict[str, str]:
     return theirs
 
 
-def _reference(extra: list[str], tree_type: str) -> Path:
-    """The reference ``evehap classify`` reads: ``--reference`` after ``--``, else the tree
-    type's bundled one."""
-    for i, arg in enumerate(extra):
-        if arg == "--reference" and i + 1 < len(extra):
-            return Path(extra[i + 1])
-        if arg.startswith("--reference="):
-            return Path(arg.split("=", 1)[1])
+def _reference(tree_type: str) -> Path:
+    """The reference ``evehap classify`` reads: the tree type's bundled one (--reference
+    was removed in 2.0)."""
     return Path(TREE_TYPES[tree_type]["reference"])
 
 
@@ -268,7 +263,7 @@ def run(argv: list[str], args: argparse.Namespace, extra: list[str]) -> dict[str
     )
     commands = _commands(args, extra)
     cli = _same_evehap(cli_command())
-    reference = _reference(extra, args.tree_type)
+    reference = _reference(args.tree_type)
     provenance = {
         "evehap_version": __version__,
         "evehap_package": cli["package"],

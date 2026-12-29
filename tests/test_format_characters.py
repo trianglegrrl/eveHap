@@ -1,6 +1,6 @@
 """A bidirectional or invisible format character is written out, not printed, wherever a
 control character is: U+202E (RIGHT-TO-LEFT OVERRIDE) reached the terminal
-raw from an input path, ``-o``, ``--tree``, ``--reference``, ``--outdir``,
+raw from an input path, ``-o``, ``--tree``, ``--outdir``,
 ``--resource``, a VCF, FASTA or HSD sample id and ``damage``, and could make a name read
 backwards. The rule is by Unicode category: Cc, Cf, Cs, Zl and Zp are written out;
 letters, marks and symbols in any script print as they are. A tree node's name holding
@@ -88,9 +88,8 @@ def test_classify_writes_out_the_output_path(tmp_path: Path) -> None:
     assert f"out{RLO_OUT}.tsv" in _clean(result)
 
 
-@pytest.mark.parametrize("option", ["--tree", "--reference"])
-def test_classify_writes_out_a_tree_or_reference_path(tmp_path: Path, option: str) -> None:
-    result = _run("classify", str(_vcf(tmp_path / "a.vcf")), option, f"no{RLO}")
+def test_classify_writes_out_a_tree_path(tmp_path: Path) -> None:
+    result = _run("classify", str(_vcf(tmp_path / "a.vcf")), "--tree", f"no{RLO}")
     assert result.exit_code == 3
     assert f"no{RLO_OUT}" in _clean(result)
 

@@ -1,7 +1,8 @@
-"""Finding the rCRS in a ``--reference`` FASTA (TASKS.md M6, H10).
+"""Finding the rCRS in a reference FASTA (TASKS.md M6, H10).
 
-Every input is read in rCRS coordinates, so ``--reference`` must hold the rCRS. It may hold
-it alone, among other sequences (a whole-genome FASTA such as GRCh38, whose chrM is the
+Every input is read in rCRS coordinates, so a reference FASTA (the bundled one, or the
+``reference_path`` of ``FASTAAdapter``; ``--reference`` was removed in 2.0) must hold the
+rCRS. It may hold it alone, among other sequences (a whole-genome FASTA such as GRCh38, whose chrM is the
 rCRS), or elongated as CircularMapper writes it: the rCRS followed by its own first N
 bases. Only sequences that could be the rCRS are read, found by their lengths in the
 FASTA's index, so a whole-genome FASTA's chromosomes are never read.

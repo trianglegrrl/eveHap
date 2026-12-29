@@ -121,35 +121,21 @@ Details:
   or `XT:A:R` with `X0:i:2`. eveHap understands only bwa's tags. With minimap2 or another aligner
   on the elongated rCRS, positions 1 to N stay unread.
 
-### `--reference`
+### The reference
 
-`--reference`, on `classify` and `info`, is deprecated and will be removed in 2.0. It changes
-nothing, and a run that gives it prints a warning, under `-q` too. Until then it takes a FASTA
-that holds the rCRS, in upper or lower case, in one of these ways:
+eveHap reads every input against the bundled rCRS. It decodes a CRAM with the bundled rCRS under
+the CRAM's own contig name. That decodes a CRAM written against a whole-genome FASTA too, even
+when its mtDNA reads share a slice with another contig's.
 
-- alone, under any name;
-- among other sequences, as a whole-genome FASTA holds it: GRCh38's `chrM`, b37's `MT`;
-- elongated as CircularMapper writes it: the rCRS followed by its own first N bases, with N from 1
-  to 16,568, commonly 500.
-
-Of several sequences, eveHap takes the one under an mtDNA name: `chrM`, `MT`, `chrMT`, `M`,
-`NC_012920.1` or `rCRS`. Else it takes the only one that is the rCRS, and refuses two copies under
-other names as ambiguous. It reads only sequences of an rCRS length, never a chromosome.
-
-Any other FASTA exits 2, saying what eveHap looked for. A FASTA that cannot be read exits 3. A
-FASTA compressed with gzip must be compressed with bgzip instead.
-
-Once eveHap has shown that the file holds the rCRS, it reads nothing more from it. It reads every
-input against the bundled rCRS. It decodes a CRAM with the bundled rCRS under the CRAM's own
-contig name, so `--reference` changes no call. That decodes a CRAM written against a whole-genome
-FASTA too, even when its mtDNA reads share a slice with another contig's.
+`--reference`, deprecated in 1.1.0, when it stopped changing any call, was removed from `classify`
+and `info` in 2.0. Giving it is a usage error, exit 2; leave it out.
 
 In the provenance:
 
-- `reference` names the file as given;
-- `reference_sequence` names the rCRS sequence found in it;
-- `reference_md5` is the md5 of the rCRS every input was read against, always the bundled rCRS's,
-  `c68f52674c9fb33aef52dcf399755519`. eveHap does not hash the file itself.
+- `reference` is `rcrs`;
+- `reference_sequence` names the rCRS sequence in the bundled FASTA, `rCRS`;
+- `reference_md5` is the md5 of the rCRS every input was read against,
+  `c68f52674c9fb33aef52dcf399755519`.
 
 ## Phylogenetic trees
 

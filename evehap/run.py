@@ -9,7 +9,6 @@ reference that cannot be loaded raises ``ReferenceDataError`` (exit 3). Warnings
 progress lines go to stderr as they happen.
 """
 
-import os
 import warnings
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
@@ -46,13 +45,15 @@ from evehap.inputs import (
     run_apart,
 )
 from evehap.messages import say
-from evehap.output.provenance import Provenance, reference_name, run_provenance
+from evehap.output.provenance import Provenance, run_provenance
 from evehap.output.result import HaplogroupResult, as_typed_line
 from evehap.reference_fasta import ReferenceRefused, rcrs_name
 from evehap.resources import TREE_TYPES
 from evehap.tree_store import looked_in, manifest_note, resolve_tree
 
 BUNDLED_REFERENCE: Path = Path(TREE_TYPES["rcrs"]["reference"])
+#: How a row's provenance names it
+BUNDLED_REFERENCE_NAME = "rcrs"
 
 
 #: The bundled tree used without --tree-type (TASKS.md D1, owner decision 2026-12-02)
@@ -140,45 +141,6 @@ MITOLEAF_TREE_FIX = (
 INCOMPLETE_INSTALLATION = "the installation is incomplete: reinstall evehap"
 
 
-#: What to do about a --reference that cannot be found or read
-REFERENCE_FIX = "leave --reference out, as every input is read against the bundled rCRS"
-
-
-#: A gzip file's first bytes: a reference compressed with gzip, not bgzip, cannot be indexed
-GZIP_MAGIC = b"\x1f\x8b"
-
-
-#: The gzip header byte of flags, and the flag for an extra field (RFC 1952)
-GZIP_FLAGS = 3
-
-
-GZIP_FEXTRA = 0x04
-
-
-#: Where bgzip's extra subfield id sits, and what it is (SAM specification, BGZF)
-BGZF_SUBFIELD = slice(12, 14)
-
-
-BGZF_ID = b"BC"
-
-
-BGZF_HEADER_BYTES = 14
-
-
-#: What to do with an unindexed reference whose directory cannot be written
-NO_INDEX = (
-    "its directory cannot be written, so its index (.fai) cannot be made: run samtools "
-    "faidx on it where the directory is writable, or copy it to a writable directory"
-)
-
-
-#: What to do with a gzip, not bgzip, reference
-NOT_BGZIP = (
-    "a gzip-compressed FASTA must be compressed with bgzip to be indexed: compress it with "
-    "bgzip, or decompress it"
-)
-
-
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
 #: ValueError) or it holds no sequence (IndexError) (TASKS.md B10)
 REFERENCE_ERRORS = (OSError, ValueError, IndexError)
@@ -193,7 +155,6 @@ class ClassifyOptions(NamedTuple):
     tree_type: str | None = None
     input_format: str = "auto"
     tree: str | None = None
-    reference: str | None = None
     root: str | None = None
     damage_filter: bool = False
     library_type: str | None = None
@@ -294,9 +255,9 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
     # The reference is checked first, the quickest refusal; then the tree and weights
     # are hashed before anything is read, so the rows name the files as they were
     # loaded and a Ctrl-C here loses no finished row (TASKS.md G5)
-    reference_path = _reference_path(options.reference, tree_type)
+    reference_path = _reference_path(tree_type)
     sequence = _check_reference(reference_path)
-    provenance = _provenance(tree, tree_type, options.reference, sequence, recorded)
+    provenance = _provenance(tree, tree_type, sequence, recorded)
     top_n = options.top_n or DEFAULT_TOP_N
     classifier = _load_classifier(
         tree, tree_type, reference_path, options.method, quiet, top_n, root
@@ -325,19 +286,17 @@ def _naming_derived_weights(provenance: Provenance, phylotree: Phylotree) -> Pro
 def _provenance(
     tree: str | None,
     tree_type: str,
-    reference: str | None,
     sequence: str,
     options: tuple[tuple[str, object], ...],
 ) -> Provenance:
     """The run's provenance (TASKS.md G5): the tree and weights ``_load_classifier``
-    reads, hashed, the reference as given and its rCRS ``sequence``, and ``options``;
+    reads, hashed, the bundled rCRS and the name of its ``sequence``, and ``options``;
     ReferenceDataError (exit 3), as for a file that cannot be loaded, if one cannot be
     read."""
     weights_path = _weights_path(tree_type)
-    shown = reference_name(reference, BUNDLED_REFERENCE)
     tree_path = _tree_path(tree, tree_type)
     try:
-        return run_provenance(tree_path, weights_path, shown, sequence, options)
+        return run_provenance(tree_path, weights_path, BUNDLED_REFERENCE_NAME, sequence, options)
     except OSError as e:
         unread = str(e.filename) if e.filename is not None else str(tree_path)
         given = tree is not None and unread == str(tree_path)
@@ -417,17 +376,10 @@ def _check_root(root: str | None, tree: str | None, tree_type: str) -> None:
         )
 
 
-def _reference_path(reference: str | None, tree_type: str) -> str:
-    """The --reference override (``rcrs`` for the bundled one), or the bundled reference;
+def _reference_path(tree_type: str) -> str:
+    """The bundled reference of ``tree_type``, the rCRS every input is read against
+    (--reference, which could name another file holding it, was removed in 2.0);
     ReferenceDataError (exit 3) if it is missing."""
-    if reference:
-        if reference == "rcrs":
-            return str(BUNDLED_REFERENCE)
-        if Path(reference).exists():
-            return reference
-        raise ReferenceDataError(
-            f"Error: Reference file not found: {as_typed_line(reference)}; {REFERENCE_FIX}"
-        )
     reference_path = str(TREE_TYPES.get(tree_type, TREE_TYPES[DEFAULT_TREE_TYPE])["reference"])
     if not Path(reference_path).exists():
         raise ReferenceDataError(
@@ -640,48 +592,17 @@ def _unscored_text(phylotree: Phylotree) -> str:
 
 
 def _check_reference(reference_path: str) -> str:
-    """The name of the reference FASTA's rCRS sequence (``reference_fasta.rcrs_name``,
-    TASKS.md M6); OptionError (exit 2) if it holds none, ReferenceDataError (exit 3) if it
-    cannot be read."""
+    """The name of the bundled reference FASTA's rCRS sequence
+    (``reference_fasta.rcrs_name``, TASKS.md M6); ReferenceDataError (exit 3) if it holds
+    none or cannot be read."""
     try:
         return rcrs_name(reference_path)
-    except ReferenceRefused as e:
-        raise OptionError(
-            f"--reference {as_typed_line(str(e))}. eveHap reads every input in rCRS "
-            "coordinates: leave --reference out, or give --reference rcrs, to use the "
-            "bundled rCRS (a CRAM is then decoded with it under its own contig name)"
-        ) from e
-    except REFERENCE_ERRORS as e:
+    except (ReferenceRefused, *REFERENCE_ERRORS) as e:
         echo_traceback(e)
-        hint = _unreadable_hint(reference_path) or f"; {REFERENCE_FIX}"
         raise ReferenceDataError(
-            f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}{hint}"
+            f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}; "
+            f"{INCOMPLETE_INSTALLATION}"
         ) from e
-
-
-def _unreadable_hint(path: str) -> str:
-    """What to do about a reference pysam cannot read: compress it with bgzip, or index it
-    where an index can be written; empty when neither applies."""
-    if _is_plain_gzip(path):
-        return f"; {NOT_BGZIP}"
-    directory = os.path.dirname(os.path.abspath(path))
-    if not os.path.exists(f"{path}.fai") and not os.access(directory, os.W_OK):
-        return f"; {NO_INDEX}"
-    return ""
-
-
-def _is_plain_gzip(path: str) -> bool:
-    """Whether the file at ``path`` is gzip-compressed but not with bgzip, whose header
-    carries a ``BC`` extra field (SAM specification, BGZF)."""
-    try:
-        with open(path, "rb") as handle:
-            header = handle.read(BGZF_HEADER_BYTES)
-    except OSError:
-        return False
-    if header[: len(GZIP_MAGIC)] != GZIP_MAGIC:
-        return False
-    has_extra = len(header) > GZIP_FLAGS and header[GZIP_FLAGS] & GZIP_FEXTRA
-    return not (has_extra and header[BGZF_SUBFIELD] == BGZF_ID)
 
 
 def _load_classifier(

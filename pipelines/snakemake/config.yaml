@@ -18,10 +18,6 @@ tree_type: "rcrs"
 # tree, e.g. "/path/to/mitoleaf_tree.json" (null: the bundled tree)
 tree: null
 
-# Deprecated, removed in 2.0: --reference changes nothing (every input is read against the
-# bundled rCRS) and warns; it is passed only when set
-reference: null
-
 # Classification options
 method: "auto"                # Method: 'auto' or 'kulczynski' (the same; traversal removed in 1.0.0)
 damage_filter: false          # Ancient DNA damage filtering; passed for BAM and CRAM inputs only

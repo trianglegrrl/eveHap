@@ -216,15 +216,14 @@ def _nextflow_args(params: dict[str, str]) -> list[str]:
     them (checked by ``test_the_pipelines_pass_the_options_they_build``)."""
     accepted, default = _accepted_tree_types("nextflow")
     args = ["--tree-type", params.get("tree_type", default)]
-    for name in ("tree", "reference"):
-        if name in params:
-            args += [f"--{name}", params[name]]
+    if "tree" in params:
+        args += ["--tree", params["tree"]]
     return [*args, "--method", params.get("method", "auto"), "-q"]
 
 
 def test_the_pipelines_pass_the_options_they_build() -> None:
-    """main.nf's classify process writes ``--tree-type`` and the tree and reference
-    options into its command, and the Snakefile's classify rule writes the options
+    """main.nf's classify process writes ``--tree-type`` and the tree
+    option into its command, and the Snakefile's classify rule writes the options
     ``get_evehap_opts`` builds."""
     script = NEXTFLOW.read_text()
     process = script[
@@ -233,7 +232,6 @@ def test_the_pipelines_pass_the_options_they_build() -> None:
     definitions = {
         "tree_type_opt": '"--tree-type ${shellQuote(params.tree_type)}"',
         "tree_opt": 'params.tree ? "--tree ${shellQuote(params.tree)}" : ""',
-        "ref_opt": 'params.reference ? "--reference ${shellQuote(params.reference)}" : ""',
     }
     command = process[process.rindex('"""\n    evehap classify') :]
     for name, definition in definitions.items():

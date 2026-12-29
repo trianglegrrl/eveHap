@@ -45,7 +45,7 @@ with the same default; [cli.md](cli.md) says what each does. `tree_type=None` is
   weights or the reference cannot be loaded (it exits 3 there).
 - `top_n` needs no output format, unlike `--top-n`, which needs JSON: the rows keep the
   alternatives it asks for.
-- `--reference` (deprecated) and the output options have no keyword: the rows are
+- The output options have no keyword: the rows are
   returned, and `evehap.cli.format_output(rows, "tsv")` or `"json"` gives the text the
   command writes.
 

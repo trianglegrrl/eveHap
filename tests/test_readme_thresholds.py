@@ -162,9 +162,6 @@ NOT_THRESHOLDS = {
     "notice.SHORT_COMMIT": "printing",
     # Facts, file formats and codes, not choices
     "reference_fasta.LONGEST_RCRS": "CircularMapper's elongation is shorter than the genome",
-    "run.GZIP_FLAGS": "gzip file format (RFC 1952)",
-    "run.GZIP_FEXTRA": "gzip file format (RFC 1952)",
-    "run.BGZF_HEADER_BYTES": "BGZF file format (SAM specification)",
     "core.profile.MTDNA_LENGTH": "the length of rCRS",
     "adapters.vcf_text.VCF_FIXED_COLUMNS": "the VCF format",
     "adapters.vcf_text.VCF_REQUIRED_COLUMNS": "the VCF format",

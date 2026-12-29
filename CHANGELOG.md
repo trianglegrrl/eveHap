@@ -213,6 +213,16 @@ All notable changes to eveHap are written here. The format follows
   where there were two. A one-sample run takes 1.8 s on one core of the VM where it took
   3.3 s; memory is unchanged (TASKS.md R10). No calls change: 95,344 calls compared, 0 differ.
 
+### Removed
+
+- **Breaking:** `classify --reference` and `info --reference` are removed, as 1.1.0 said they
+  would be (TASKS.md M6). Since 1.1.0 the option changed no call: every input is read, and a CRAM
+  decoded, with the bundled rCRS. Giving it is now a usage error, exit 2 (`No such option
+  '--reference'`); leave it out. The pipelines no longer take `reference` (Nextflow
+  `--reference`, Snakemake `reference:`), and ignore one left in a configuration. A row's
+  provenance `reference` is always `rcrs`. `validation/run_validation.py` no longer reads a
+  `--reference` after `--`. No call moves.
+
 ## [1.3.2] - 2026-12-13
 
 ### Fixed

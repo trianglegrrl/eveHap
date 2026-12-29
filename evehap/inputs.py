@@ -127,8 +127,7 @@ def get_adapter(
     callable_positions: frozenset[int] | None = None,
 ):
     """Get the appropriate adapter for a format. Every input is read against the bundled
-    rCRS, and a CRAM is decoded with it under the CRAM's own contig name: ``--reference``
-    is only checked to hold the rCRS (``evehap.reference_fasta``), never read from.
+    rCRS, and a CRAM is decoded with it under the CRAM's own contig name.
 
     Args:
         format_name: Format name

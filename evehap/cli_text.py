@@ -1,21 +1,5 @@
 """The help texts of ``evehap classify`` and ``info`` (moved from ``evehap.cli``, TASKS.md I4)."""
 
-#: --reference's help, on classify and info
-REFERENCE_HELP = (
-    "Deprecated, to be removed in 2.0: it changes nothing, as every input is read, and a "
-    "CRAM decoded, with the bundled rCRS. A FASTA given must hold the rCRS (alone, among "
-    "other sequences as chrM or MT, or elongated as CircularMapper writes it), else exit 2. "
-    "rcrs names the bundled rCRS"
-)
-
-
-#: Printed when --reference is given, under -q too: it is a warning, not progress
-REFERENCE_DEPRECATED = (
-    "Warning: --reference is deprecated and will be removed in 2.0: every input is read "
-    "against the bundled rCRS (CRAM too), so it changes nothing; leave it out"
-)
-
-
 #: ``evehap classify --help``, kept out of the function so that it stays short
 CLASSIFY_HELP = """Classify the mtDNA haplogroup of each sample.
 

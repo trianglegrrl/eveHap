@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.error_triggers.base import BAM, RCRS_TREE, Trigger, _classify, _hsd, _vcf, _write
+from tests.error_triggers.base import BAM, Trigger, _classify, _hsd, _vcf, _write
 
 
 def _top_n_tsv(tmp: Path) -> list[str]:
@@ -41,20 +41,6 @@ def _root_without_tree(tmp: Path) -> list[str]:
 def _root_with_mitoleaf(tmp: Path) -> list[str]:
     tree = _write(tmp / "leaf-tree.json", "{}")
     return _classify(_hsd(tmp), "--tree", tree, "--root", "rcrs")
-
-
-def _reference_not_found(tmp: Path) -> list[str]:
-    return _classify(_hsd(tmp), "--reference", str(tmp / "missing-ref.fasta"))
-
-
-def _reference_not_rcrs(tmp: Path) -> list[str]:
-    reference = _write(tmp / "other-ref.fasta", ">chr1\n" + "ACGT" * 100 + "\n")
-    return _classify(_hsd(tmp), "--reference", reference)
-
-
-def _reference_unreadable(tmp: Path) -> list[str]:
-    reference = _write(tmp / "text-ref.fasta", "hello\n")
-    return _classify(_hsd(tmp), "--reference", reference)
 
 
 def _sample_id_on_bam(tmp: Path) -> list[str]:
@@ -116,10 +102,6 @@ def _info_directory(tmp: Path) -> list[str]:
 
 def _info_root_on_input(tmp: Path) -> list[str]:
     return ["info", _hsd(tmp), "--root", "rcrs"]
-
-
-def _info_reference_with_tree(tmp: Path) -> list[str]:
-    return ["info", str(RCRS_TREE), "--reference", "rcrs"]
 
 
 def _info_bad_input(tmp: Path) -> list[str]:
@@ -380,36 +362,6 @@ OPTION_TRIGGERS = [
         sites=("run.py:_check_root",),
     ),
     Trigger(
-        "reference-not-found",
-        _reference_not_found,
-        3,
-        "missing-ref.fasta",
-        None,
-        "not found",
-        "leave --reference out",
-        sites=("run.py:_reference_path",),
-    ),
-    Trigger(
-        "reference-not-rcrs",
-        _reference_not_rcrs,
-        2,
-        "other-ref.fasta",
-        None,
-        "holds no rCRS",
-        "--reference rcrs",
-        sites=("reference_fasta.py:rcrs_name", "run.py:_check_reference", "cli.py:_prepared_run"),
-    ),
-    Trigger(
-        "reference-unreadable",
-        _reference_unreadable,
-        3,
-        "text-ref.fasta",
-        None,
-        "error when opening file",
-        "leave --reference out",
-        sites=("run.py:_check_reference",),
-    ),
-    Trigger(
         "directory-input",
         _directory_input,
         1,
@@ -458,16 +410,6 @@ OPTION_TRIGGERS = [
         "the root of a PhyloTree XML tree",
         "leave --root out",
         sites=("cli.py:info",),
-    ),
-    Trigger(
-        "info-reference-with-tree",
-        _info_reference_with_tree,
-        2,
-        None,
-        None,
-        "a tree is read without one",
-        "leave --reference out",
-        sites=("cli.py:_info_tree",),
     ),
     Trigger(
         "info-bad-input",

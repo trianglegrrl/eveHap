@@ -6,7 +6,6 @@ several runs (the pipelines' merge keeps only the first file's header) keep thei
 
 import hashlib
 from dataclasses import dataclass
-from pathlib import Path
 
 from evehap import __version__
 from evehap.core.roots import rcrs_sequence
@@ -47,11 +46,11 @@ class Provenance:
         weights_sha256: sha256 of the weights file; for a mitoLeaf tree, which has none,
             of the table derived from the tree as text
             (``evehap.core.derived_weights.weights_sha256``)
-        reference: ``rcrs`` for the bundled rCRS, else the --reference path as given
+        reference: ``rcrs``, the bundled rCRS (before 2.0 a --reference path could stand here)
         reference_sequence: The name of the reference's rCRS sequence
             (``evehap.reference_fasta.rcrs_name``)
         reference_md5: md5 of the rCRS every input was read against (upper case, as a
-            SAM ``@SQ M5``): the bundled rCRS, whatever the reference file holds besides
+            SAM ``@SQ M5``): the bundled rCRS
         options: The options that can change a call, with the values used (defaults
             filled in), as ``name=value`` pairs separated by ``;`` in a fixed order
     """
@@ -88,13 +87,13 @@ def run_provenance(
     options: tuple[tuple[str, object], ...],
 ) -> Provenance:
     """The Provenance of a run: hashes of the tree and weights it read, the reference as
-    named and its rCRS sequence, and its options. The reference file is not hashed: a
-    whole-genome FASTA is gigabytes, and nothing but the bundled rCRS is read from it.
+    named and its rCRS sequence, and its options. The reference is named by
+    ``reference_md5``, the md5 of the rCRS.
 
     Args:
         tree_path: The tree file read
         weights_path: The weights file read, or None
-        reference: How the row names the reference (``rcrs`` or the path given)
+        reference: How the row names the reference (``rcrs``, the bundled one)
         reference_sequence: The name of the reference's rCRS sequence
         options: (name, value) of each option that can change a call
     """
@@ -107,11 +106,3 @@ def run_provenance(
         reference_md5=hashlib.md5(rcrs_sequence().encode()).hexdigest(),
         options=options_text(options),
     )
-
-
-def reference_name(reference: str | None, bundled: Path) -> str:
-    """``rcrs`` for the bundled reference (no --reference, or --reference rcrs or its
-    path, however reached), else the --reference path as given."""
-    if reference is None or reference == "rcrs" or Path(reference).resolve() == bundled.resolve():
-        return "rcrs"
-    return reference

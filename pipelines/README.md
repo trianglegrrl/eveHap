@@ -119,7 +119,6 @@ scp -r ./evehap_data/ cluster:~/evehap_data/
 |-------------------|----------|-----------|-------------|---------|
 | `--tree-type` | `--tree_type` | `tree_type` | `rcrs`, `rsrs` or `rcrs17` (bundled), or `mitoleaf` (a downloaded mitoLeaf tree, given with `--tree`) | `rcrs` |
 | `--tree` | `--tree` | `tree` | Path to a tree file: a PhyloTree XML file, or the mitoLeaf JSON tree with `mitoleaf` | the bundled tree |
-| `--reference` | `--reference` | `reference` | Deprecated, to be removed in 2.0: it changes nothing, as inputs are read, and CRAMs decoded, with the bundled rCRS, and each run that gives it warns. The pipelines pass it only when set. A FASTA given must still hold the rCRS (alone, in a whole-genome FASTA as `chrM` or `MT`, or elongated as CircularMapper writes it), else exit 2 | not passed |
 
 ### Other options
 
@@ -226,7 +225,8 @@ tail -f /scratch/results/reports/trace.txt
 
 Without options, `evehap classify` uses the bundled rCRS tree and reference. `--tree-type rsrs`
 selects the bundled RSRS tree, `--tree-type rcrs17` the bundled PhyloTree Build 17 rCRS tree, and `--tree-type mitoleaf` a downloaded mitoLeaf tree.
-`--tree` takes a path to another tree file. `--reference` is deprecated (see below).
+`--tree` takes a path to another tree file. `--reference` was removed in 2.0: every input is
+read against the bundled rCRS, and a `reference` left in a pipeline's configuration is ignored.
 
 ```bash
 # Use bundled resources (the rCRS tree)
