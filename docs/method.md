@@ -163,8 +163,10 @@ recorded sha256, and eveHap's accuracy is measured on neither, so calls can diff
 - The Forensic Update (`rcrs`, the default; Dür et al. 2021, last updated 2021-11-29) refines
   Build 17 for forensic use: 6,380 haplogroups, with new clusters (the `*` names below) and
   some branches renamed. It is Haplogrep 3's default.
-- Newer trees exist: mitoLeaf (`mitoleaf`) and Mitotree (genebygene/mitotree, which Haplogrep 3
-  can read and eveHap cannot).
+- Newer trees exist: mitoLeaf (`mitoleaf`) and Mitotree. Neither is bundled. `evehap download`
+  fetches mitoLeaf, or a tree file from an address you give, and `--tree` names it
+  ([cli.md](cli.md)). A tree file that is not a bundled tree is scored with the weights of its
+  `--tree-type`, and eveHap says so.
 
 The same sample can get a different name on each tree. On the 129 golden 1000 Genomes records,
 `rcrs` and `rcrs17` give the same name for 114: NA11893 is `V23` on `rcrs` and `V+@72` on
