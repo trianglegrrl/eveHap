@@ -242,7 +242,7 @@ decimals as in TSV.
 | `confidence` | The same number as `score`, under its name before 1.0.0. |
 | `expected_mutations` | The states the tree gives the called haplogroup, as changes from rCRS, by position. |
 | `found_mutations` | Of `expected_mutations`, those the sample shows. |
-| `missing_mutations` | Of `expected_mutations`, those the sample shows otherwise. Neither found nor missing: not observed. |
+| `missing_mutations` | Of `expected_mutations`, those the sample shows otherwise. Neither found nor missing: not observed. One base of an insertion or deletion of several bases can be listed here while the event counts for the call (`docs/thresholds.md`). |
 | `extra_mutations` | The sample's differences from rCRS that the call does not expect (private variants). |
 | `alternative_haplogroups` | The best-scoring haplogroups other than the call, best first: 4, or `--top-n`; fewer when fewer nodes score above 0. Each is `[name, score]`. |
 | `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |

@@ -118,7 +118,9 @@ def event_of(pos: int, key: str, runs: dict[int, int]) -> tuple[str, int] | None
 #: score gives such a sample 8/9 of the event. Two against is another event: a 10-base
 #: deletion over five of the nine positions leaves four against. The count by base, before
 #: TASKS.md A34, called the same node in both cases, and for one base of a 2-base deletion
-#: (W5b's 64-65d). Not derived from real data.
+#: (W5b's 64-65d). Such an event with fewer than three states for it is weak support, which
+#: counts only beside other support (``branch_evidence._partly_contradicted``). Not derived
+#: from real data.
 TOLERATED_STATES_AGAINST = 1
 
 

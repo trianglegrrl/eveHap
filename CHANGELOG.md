@@ -44,9 +44,11 @@ All notable changes to eveHap are written here. The format follows
   nine deleted bases are 8/9 of the event. In the back-off an event is whole: it counts for
   a branch when at least one of its bases is seen for it and at most one against (a
   deletion an aligner places one base off the tree's), and against the branch when two or
-  more are, or the only base seen is. The mutation lists still name each base. `path_sites`,
-  `branch_sites` and the counts beside them fall for a call with such an event on its path
-  (TASKS.md A34).
+  more are, or the only base seen is. With a base against it and fewer than three for it,
+  it is weak support: it adds to a branch's other evidence and cannot place a sample alone
+  (one inserted C where a node is defined by two is not that node). The mutation lists still
+  name each base. `path_sites`, `branch_sites` and the counts beside them fall for a call
+  with such an event on its path (TASKS.md A34).
   Calls moved, base against this change, on what one laptop reaches (the 80,000-sample
   simulation and the validation sets are still to run):
   - mitoLeaf tree (`25b6076`), 11 public GenBank records as FASTA: 11 of 11 moved, each to

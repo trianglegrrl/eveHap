@@ -188,9 +188,11 @@ def event_outcomes(
     own: set[StateKey], parent: set[StateKey], carries: Carries, weak: Weak | None
 ) -> list[tuple[bool | None, bool, StateKey]]:
     """``branch_outcomes`` with the states of one insertion or deletion as one outcome
-    (``evehap.core.indel_events.event_outcome``; never weak), under the change of the
-    event's first state: the deleted positions of a run the branch adds, or of one it
-    reverts, and the insertions it adds, or drops, at an anchor (TASKS.md A34)."""
+    (``evehap.core.indel_events.event_outcome``), under the change of the event's first
+    state: the deleted positions of a run the branch adds, or of one it reverts, and the
+    insertions it adds, or drops, at an anchor (TASKS.md A34). An event for the branch is
+    weak when a state of it is against the branch and fewer than MIN_SUPPORT_WITH_CONFLICT
+    are for it (``_partly_contradicted``); one against the branch is never weak."""
     added, dropped = branch_states(own, parent)
     runs = {
         False: deletion_run_lengths(pos for pos, key in added if key == DELETED),
@@ -208,7 +210,23 @@ def event_outcomes(
             single.append((outcome, is_weak, change))
         else:
             events.setdefault((is_dropped, *event), (change, []))[1].append(outcome)
-    return single + [(event_outcome(seen), False, change) for change, seen in events.values()]
+    return single + [
+        (event_outcome(seen), _partly_contradicted(seen), change)
+        for change, seen in events.values()
+    ]
+
+
+def _partly_contradicted(seen: list[bool | None]) -> bool:
+    """Whether an event that counts for a branch does so too weakly to be its only
+    support: a state is observed against it, and fewer than MIN_SUPPORT_WITH_CONFLICT for
+    it, the support one conflicting site needs on a branch. One inserted C of
+    ``8289.1C 8289.2C``, or one deleted base of nine beside an undeleted one, is no more a
+    branch's whole evidence than it was when each base was a site."""
+    return (
+        event_outcome(seen) is True
+        and False in seen
+        and seen.count(True) < MIN_SUPPORT_WITH_CONFLICT
+    )
 
 
 def _is_weak(weak: Weak | None, outcome: bool | None, pos: int, before: str, after: str) -> bool:

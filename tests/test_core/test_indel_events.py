@@ -252,6 +252,49 @@ def test_one_of_a_2bp_deletion_s_bases_undeleted_still_supports() -> None:
     assert (evidence.support, evidence.conflict) == (1, 0)
 
 
+def test_one_base_for_and_one_against_is_weak_support() -> None:
+    """A partly contradicted event with fewer than three bases for it supports a branch
+    only beside other evidence: one base of W5b's 64-65d."""
+    two_bp = {(64, DELETED), (65, DELETED)}
+    evidence = branch_evidence(PARENT | two_bp, PARENT, lambda pos, key: pos != 64)
+    assert (evidence.support, evidence.weak_support) == (1, 1)
+
+
+def test_a_partly_contradicted_event_alone_does_not_support_a_branch() -> None:
+    """8281 and 8282 deleted, a base at 8283, the rest unobserved: two for, one against."""
+    seen = {8281: True, 8282: True, 8283: False}
+    evidence = branch_evidence(PARENT | DELETION, PARENT, lambda pos, key: seen.get(pos))
+    assert not evidence.is_supported
+
+
+def test_three_bases_for_and_one_against_is_strong_support() -> None:
+    seen = {8281: True, 8282: True, 8283: True, 8284: False}
+    evidence = branch_evidence(PARENT | DELETION, PARENT, lambda pos, key: seen.get(pos))
+    assert (evidence.support, evidence.weak_support) == (1, 0)
+
+
+def test_an_event_wholly_for_a_branch_is_strong_whatever_its_length() -> None:
+    two_bp = {(64, DELETED), (65, DELETED)}
+    evidence = branch_evidence(PARENT | two_bp, PARENT, lambda pos, key: True)
+    assert (evidence.support, evidence.weak_support) == (1, 0)
+
+
+def test_one_base_for_and_eight_against_stays_a_conflict() -> None:
+    """A contradicted event is against the branch, not unobserved as a weak conflict is."""
+    evidence = branch_evidence(PARENT | DELETION, PARENT, lambda pos, key: pos == 8281)
+    assert (evidence.conflict, evidence.unobserved) == (1, 0)
+
+
+def test_one_inserted_base_of_two_counts_beside_other_evidence() -> None:
+    """8289.1C of 8289.1C 8289.2C, and the branch's substitution: the substitution places
+    the sample, the insertion adds to it."""
+    two_slots = {(8289, ".1C"), (8289, ".2C")}
+    evidence = branch_evidence(
+        PARENT | two_slots | {(16365, "T")}, PARENT, lambda pos, key: key != ".2C"
+    )
+    assert evidence.is_supported
+
+
 def test_a_single_base_deletion_seen_absent_is_a_conflict() -> None:
     evidence = branch_evidence(PARENT | {(249, DELETED)}, PARENT, lambda pos, key: False)
     assert (evidence.support, evidence.conflict) == (0, 1)

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import warnings
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from tests.reference_fastas import write_fasta
 from tests.truth.haplotype import Haplotype, haplotype
+from tests.truth.writers import write_hsd
 
 
 @cache
@@ -118,3 +120,53 @@ def test_a_fasta_of_b4_5_with_a_substitution_at_8280_is_b4_5(tmp_path: Path) -> 
     args = ["classify", str(fasta), "--tree-type", "rcrs", "-q", "--output-format", "json"]
     (row,) = json.loads(CliRunner().invoke(main, args).stdout)
     assert row["haplogroup"] == "B4'5"
+
+
+def _cli_call(path: Path, tree_type: str) -> str:
+    args = ["classify", str(path), "--tree-type", tree_type, "-q", "--output-format", "json"]
+    (row,) = json.loads(CliRunner().invoke(main, args).stdout)
+    call: str = row["haplogroup"]
+    return call
+
+
+def test_one_inserted_c_of_two_is_not_l1b1a16_star(tmp_path: Path) -> None:
+    """``L1b1a16*`` is L1b1a16 with 8289.1C 8289.2C and nothing else. One C inserted is one
+    base for the insertion and one against: not enough to place the sample on its own."""
+    bases = haplotype("rcrs", "L1b1a16").sequence()
+    fasta = write_fasta(tmp_path / "one.fasta", ("s1", bases[:8289] + "C" + bases[8289:]))
+    assert _cli_call(fasta, "rcrs") == "L1b1a16"
+
+
+def test_one_deleted_base_then_a_base_then_n_is_not_h27e(tmp_path: Path) -> None:
+    """H27e is H27 with the 9-bp deletion and nothing else. H27 with 8281 deleted, the base
+    at 8282 read and N from 8283 to 8289: one base for the deletion, one against."""
+    bases = haplotype("rsrs", "H27").sequence()
+    fasta = write_fasta(
+        tmp_path / "one.fasta", ("s1", bases[:8280] + bases[8281] + "N" * 7 + bases[8289:])
+    )
+    assert _cli_call(fasta, "rsrs") == "H27"
+
+
+@pytest.mark.parametrize(
+    ("coverage", "deleted"),
+    [("1-8282;8290-16569", (8281,)), ("1-8283;8290-16569", (8281, 8282))],
+)
+def test_an_hsd_showing_part_of_the_deletion_and_a_base_is_not_h27e(
+    tmp_path: Path, coverage: str, deleted: tuple[int, ...]
+) -> None:
+    """One or two of the nine positions deleted, the next shown undeleted, the rest outside
+    the range."""
+    hap = replace(haplotype("rsrs", "H27"), deletions=deleted)
+    hsd = write_hsd(tmp_path / "one.hsd", [("s1", hap)], coverage_range=coverage)
+    assert _cli_call(hsd, "rsrs") == "H27"
+
+
+def test_w5b_with_the_other_deleted_base_shown_is_w5b() -> None:
+    profile = _profile(haplotype("rcrs", "W5b"), undeleted=65)
+    assert _classifier("rcrs").classify(profile).haplogroup == "W5b"
+
+
+@pytest.mark.parametrize("undeleted", [8281, 8289])
+def test_b4_5_with_an_end_base_of_the_deletion_shown_is_b4_5(undeleted: int) -> None:
+    profile = _profile(haplotype("rcrs", "B4'5"), undeleted=undeleted)
+    assert _classifier("rcrs").classify(profile).haplogroup == "B4'5"
