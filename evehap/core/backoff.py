@@ -68,6 +68,7 @@ from evehap.core.branch_evidence import (  # noqa: F401
     keeps_change,
     stable_conflicts,
 )
+from evehap.core.indel_events import event_count, missing_positions, run_starts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, state_of
 from evehap.core.profile import AlleleProfile
@@ -453,7 +454,8 @@ def root_support(
         counted = branch_evidence(child, own, _only_at(carries, states), weak)
         if every.support != every.weak_support or counted.conflict < MIN_ROOT_ANCESTRAL_SITES:
             return None
-        shown, total = shown + counted.conflict, total + len(states)
+        # Sites as branch_evidence counts them: an indel of several bases is one (A34)
+        shown, total = shown + counted.conflict, total + event_count(states)
     return (shown, total) if total else None
 
 
@@ -473,20 +475,22 @@ def root_is_confirmed(
 def differences_from(profile: AlleleProfile, carries: Carries) -> Differences:
     """The ``differences`` test for a profile: of a node's substitutions (and deletions),
     those the sample is seen not to carry, plus the positions where the sample shows a base
-    other than rCRS's and the node expects rCRS's."""
+    other than rCRS's and the node expects rCRS's. A deletion of several bases is one
+    difference, the node's or the sample's (``evehap.core.indel_events``, TASKS.md A34)."""
     rcrs = rcrs_sequence()
 
     def differences(states: set[StateKey]) -> int:
         expects = _by_position(states)
-        missing = sum(1 for pos, key in expects.items() if carries(pos, key) is False)
-        extra = sum(
-            1
+        extra = [
+            (pos, obs.major_allele)
             for pos, obs in profile.observations.items()
             if pos not in expects
             and obs.major_allele in _SHOWN
             and obs.major_allele != rcrs[pos - 1]
-        )
-        return missing + extra
+        ]
+        starts = run_starts(pos for pos, allele in extra if allele == DELETED)
+        counted = sum(1 for pos, allele in extra if allele != DELETED or pos in starts)
+        return len(missing_positions(expects, carries)) + counted
 
     return differences
 

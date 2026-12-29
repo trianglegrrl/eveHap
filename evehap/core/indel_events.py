@@ -14,7 +14,7 @@ two deletions side by side, or an insertion grown in two steps on a path, are on
 there. A run is not joined across the origin (16569 to 1): no bundled tree has one.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from evehap.core.indels import deletion_runs
 from evehap.core.polys import DELETED, Insertion, state_of
@@ -65,6 +65,32 @@ def event_parts(states: Sequence[StateKey]) -> list[EventPart]:
         else:
             parts.append((1, 1, True))
     return parts
+
+
+def missing_positions(
+    expects: Mapping[int, str], carries: Callable[[int, str], bool | None]
+) -> list[int]:
+    """One position for each of a node's states (``expects``: its substitution or deletion
+    by position) the sample is seen not to carry, a deletion of several bases counting
+    once, when ``event_outcome`` is against it: the first of its positions seen not
+    deleted."""
+    missing = [pos for pos, key in expects.items() if key != DELETED and carries(pos, key) is False]
+    for first, last in deletion_runs(pos for pos, key in expects.items() if key == DELETED):
+        seen = {pos: carries(pos, DELETED) for pos in range(first, last + 1)}
+        if event_outcome(seen.values()) is False:
+            missing.append(next(pos for pos, carried in seen.items() if carried is False))
+    return sorted(missing)
+
+
+def run_starts(positions: Iterable[int]) -> frozenset[int]:
+    """The first position of each run of consecutive deleted positions."""
+    return frozenset(first for first, _ in deletion_runs(positions))
+
+
+def event_count(states: Iterable[StateKey]) -> int:
+    """Number of events in ``states``: a run of deleted positions is one, the insertions
+    at an anchor are one, every other state is one."""
+    return sum(first for _, _, first in event_parts(sorted(states)))
 
 
 def shared(weight: float, part: int, whole: int) -> float:

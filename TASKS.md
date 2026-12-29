@@ -786,9 +786,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   CHANGELOG. Left for the lead: the full simulation and validation on the VM;
   `tests/fixtures/scoring_golden.json` (HG00543's three FASTA rows change, not its call) and
   `tests/fixtures/golden/explained.tsv` are not re-recorded, so their tests fail; a
-  DEVIATIONS.md entry for the new difference from Haplogrep 3 on `rcrs` and `rcrs17`. Not
-  changed, still by position: `backoff.differences_from` (the root's 33-difference limit),
-  `root_support`'s kept-site total, `informative_sites` and `_reference_evidence`. A35 and A36
+  DEVIATIONS.md entry for the new difference from Haplogrep 3 on `rcrs` and `rcrs17`. A
+  second commit counts events in `backoff.differences_from` (the root's 33-difference limit),
+  `root_damage.root_changes` and `root_support`'s kept-site total: 0 calls moved on the same
+  inputs. Still by position: `informative_sites` and `_reference_evidence`. A35 and A36
   are not addressed; A35's cases were not rerun.
 
 - [ ] **A35** On an unweighted tree a reversal weighs as much as a new mutation _(found by the mtDNA diversity session, 2026-12-29)_  

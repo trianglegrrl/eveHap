@@ -44,6 +44,12 @@ All notable changes to eveHap are written here. The format follows
     HG01323 the new call is Haplogrep 3's; on `rcrs` and `rcrs17` the other three now
     differ from Haplogrep 3, which calls C, R+16189 and C as eveHap did.
   - Fast slice of the truth simulation: 680 calls, 0 differ.
+- The root's limit of 33 differences, the damage hint that reads the same differences, and
+  the count of the root's kept sites (`root_sites`) count a deletion of several bases once
+  too, the node's or the sample's (TASKS.md A34). The limit was set beside the longest
+  branch counted in states, so nothing it accepted is now refused. Calls moved by this
+  alone, on the same inputs: golden set 387 calls, 0 differ; the 11 mitoLeaf records, 0
+  differ; fast slice 680 calls, 0 differ.
 
 ### Changed
 
