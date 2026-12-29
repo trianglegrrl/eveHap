@@ -2769,11 +2769,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   rcrs17. Proof on popmix-fast, `60676a6` against `058afdc`: the same sets as R6, 15,344
   calls, 0 differ; the simulation at `241dd05` holds this change too.
 
-- [ ] **R8** Profile reading a multi-sample VCF _(lead, 2026-12-28)_  
+- [x] **R8** Profile reading a multi-sample VCF _(lead, 2026-12-28)_  
   With filtered records included, reading the 1000 Genomes VCF costs about as much as
   classifying it (44 against 49 ms a sample, 127 samples, laptop CPU, 2026-12-28):
   `_read_records` (`evehap/adapters/vcf.py`) loops over every record for every sample. Profile
   it on the VM after R4 and take what Python allows, 0 calls differing.
+  _Done (evehapUpdate, 2026-12-29):_ `36f979a`. The profile (the whole file, laptop): of 242
+  profiled seconds, 161 went to `_Alts.note`, which worked out what an ALT means
+  (`_alt_key`: trimming, placing a deletion, placing an insertion) once for every sample
+  that does not carry it, 10.7 million times for the file's ALTs, and 21 to rebuilding the
+  same `SiteCall` for each sample of a record. Both follow from the record alone, so each is
+  now worked out once a record (`_alt_note`, `_genotype_call`;
+  `tests/test_adapters/test_vcf_once_a_record.py` counts them). Reading the file: 114.7 s to
+  31.4 s on the laptop. What is left is about 3 microseconds for each of the 9.9 million
+  record-by-sample steps, spread over pysam's field reads and four calls a step; taking
+  more means reading a record's genotypes as one array, which is R9's to weigh. Proof on
+  popmix-fast, `fedd1cd` against `36f979a`, every field from `sample_id` to `tied_nodes`: the
+  1000 Genomes phase 3 VCF and FASTA under rcrs, rsrs and rcrs17, 15,204 calls; 100 AADR, 20
+  HGDP and 20 NYGC BAMs, 140 calls (3 AADR no-calls on both sides); 0 differ. The truth
+  simulation at `36f979a`: 80,000 calls, 0 differ from the committed `calls.tsv.gz`. Time,
+  the VCF in one process pinned to one core on an idle machine, two runs each: 366 and 359 s
+  to 162 and 163 s; peak 311 MB to 205 MB.
 
 - [ ] **R9** Measure again, beside Haplogrep 3 _(lead, 2026-12-28)_  
   After R2 and R4 to R8: on the VM, the VCF, the golden FASTA, the 2,534-record FASTA, one deep

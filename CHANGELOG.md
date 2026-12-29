@@ -20,6 +20,11 @@ All notable changes to eveHap are written here. The format follows
 - Each run starts about 0.4 s sooner: rooting the tree parsed every state key of every node
   to ask whether it was an insertion, and now parses only a key that can be one (TASKS.md
   R7). No calls change: 15,344 calls compared, 0 differ.
+- Reading a VCF with many samples is faster and takes less memory: what a record's ALT
+  means and how a genotype without allele depths reads are worked out once a record, where
+  they were worked out again for every sample. The 2,534-sample 1000 Genomes phase 3 VCF
+  takes 162 s on one core where it took 362 s, and peak memory falls from 311 MB to 205 MB
+  (TASKS.md R8). No calls change: 95,344 calls compared, 0 differ.
 
 ## [1.3.2] - 2026-12-13
 
