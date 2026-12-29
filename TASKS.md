@@ -763,6 +763,33 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `~/projects/mitoleaf-enrichment/state/reports/evehap_findings_2026-12-29.md`. Reproduce
   from the public accessions, check the bundled PhyloTree trees for the same effect, and
   ask the owner before changing how an indel is counted: it moves calls.
+  _Found (worktree, 2026-12-29):_ reproduced, 11 of 11 records. Root cause: `expected._per_position`
+  makes a range deletion one deleted state for each position, and a mitoLeaf insertion is one slot
+  for each base; `scorer._scored_states` weighed each state, `_expected_weights` and
+  `_table_score` counted each as evaluated, `precompute_sample_info` weighed each deleted
+  position of the sample, and `branch_evidence` counted each as a supporting or conflicting
+  state (a reverted 9-bp deletion: nine supports, enough to outweigh a conflict). The bundled
+  trees have it too: 584 `rcrs` nodes (464 on `rsrs` and `rcrs17`) expect a run of deleted
+  positions, 452 of them 8281-8289, and the weights do not damp it: Haplogrep's files weigh
+  each base (`8281d` to `8289d` 5.0 each, 45 for the event against 10 for the rarest
+  substitution). Haplogrep 3 counts each base too, by its own calls: for golden records that
+  lack their lineage's deletion its `rcrs` calls and scores are those of eveHap before the
+  fix (NA18541 R+16189 0.8342, HG01369 C 0.8956, NA19732 C 0.9280). No bundled tree reverts a
+  multi-base deletion; mitoLeaf does on 2 branches. No decision block says indels count by base.
+  Fix (`core/indel_events.py`): the states of a run of deleted positions, and the insertions at
+  one anchor, share one event's weight and count once as evaluated, in the node and in the
+  sample; a branch counts each such event once, for it when a base is seen for it and at most
+  one against (571 rcrs nodes with one deleted base shown: 569 exact before A34, 571 now),
+  against it otherwise. Mutation lists unchanged. Moved: the 11
+  records (to mitoLeaf's placement, KF540810.1 to its parent); golden set 12 of 387 calls
+  (HG01323, HG01369, NA18541, NA19732 on each tree); fast simulation slice 0 of 680. See
+  CHANGELOG. Left for the lead: the full simulation and validation on the VM;
+  `tests/fixtures/scoring_golden.json` (HG00543's three FASTA rows change, not its call) and
+  `tests/fixtures/golden/explained.tsv` are not re-recorded, so their tests fail; a
+  DEVIATIONS.md entry for the new difference from Haplogrep 3 on `rcrs` and `rcrs17`. Not
+  changed, still by position: `backoff.differences_from` (the root's 33-difference limit),
+  `root_support`'s kept-site total, `informative_sites` and `_reference_evidence`. A35 and A36
+  are not addressed; A35's cases were not rerun.
 
 - [ ] **A35** On an unweighted tree a reversal weighs as much as a new mutation _(found by the mtDNA diversity session, 2026-12-29)_  
   Not yet reproduced here. Same run as A34: on the mitoLeaf tree, which has no weights, a

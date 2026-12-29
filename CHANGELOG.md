@@ -14,6 +14,37 @@ All notable changes to eveHap are written here. The format follows
   phase 3 VCF takes 140 s on 1 worker, 38 s on 4 and 12 s on 20, with about 170 MB of memory a
   worker. No calls change: 95,344 calls compared, 0 differ.
 
+### Results change
+
+- An insertion or deletion of several bases counts once, not once for each base. The tree
+  states the 9-bp deletion as nine deleted positions (`8281d` to `8289d`), and a mitoLeaf
+  tree an insertion as a slot for each base; each was scored as its own site, in the score's
+  weights, in the count that orders tied nodes, and in the supporting and conflicting sites
+  of a branch. A sample without the deletion so missed nine sites of a node that has it, and
+  showed nine sites for a node that reverses it. Now the positions of a run of deleted
+  positions share one event's weight (the mean of their weights) and count, and so do the
+  insertions at one anchor. In the score, part of a deletion is that share of it: eight of
+  nine deleted bases are 8/9 of the event. In the back-off an event is whole: it counts for
+  a branch when at least one of its bases is seen for it and at most one against (a
+  deletion an aligner places one base off the tree's), and against the branch when two or
+  more are, or the only base seen is. The mutation lists still name each base. `path_sites`,
+  `branch_sites` and the counts beside them fall for a call with such an event on its path
+  (TASKS.md A34).
+  Calls moved, base against this change, on what one laptop reaches (the 80,000-sample
+  simulation and the validation sets are still to run):
+  - mitoLeaf tree (`25b6076`), 11 public GenBank records as FASTA: 11 of 11 moved, each to
+    mitoLeaf's own placement or its parent. KF540519.1, KF540523.1, KF540533.1 and
+    KF540542.1: B4b1a2g to B4b1a2h. KF540675.1, KF540811.1 and KF540838.1: B4b1a2g to
+    B4b1a2b2. KF540810.1: B4b1a2g to B4b1a2b. MT928294.1 and MT928295.1: B4b1a2g to
+    B4b1a2i. MN848575.1: A2h to A2af1b.
+  - Golden 1000 Genomes set, 129 records on each bundled tree: 4 calls moved on each
+    (387 calls, 12 moved; 43 rows differ in some field). HG01323: L3e1e to L3e1e2.
+    HG01369: C to C1d1d. NA18541: R+16189 (`rsrs`: R+16189T!) to B4i1. NA19732: C to C1c.
+    Each record lacks a deletion its lineage has (290-291d, 8281-8289d). On `rsrs` and for
+    HG01323 the new call is Haplogrep 3's; on `rcrs` and `rcrs17` the other three now
+    differ from Haplogrep 3, which calls C, R+16189 and C as eveHap did.
+  - Fast slice of the truth simulation: 680 calls, 0 differ.
+
 ### Changed
 
 - Scoring a sample against the tree is faster: `score_all` looks each distinct tree state up

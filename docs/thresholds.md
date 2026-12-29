@@ -98,6 +98,7 @@ Details:
 | 10⁻⁹ | Scores closer than this are tied |
 | 1 site | An own-branch site must be observed for a haplogroup to be reported; otherwise the call backs off to an ancestor |
 | 1 conflict, 3 supports | One site against a branch is tolerated if at least three sites support it |
+| 1 base of an indel | An insertion or deletion of several bases is one site. It supports a branch if at least one of its bases is seen for the branch and at most one against; otherwise it is against it |
 | 2 sites | In BAM/CRAM, a haplogroup whose parent's branch has no observed site needs two of its own |
 | fewer than 10 branches | A conflict counts against an ancestor only at a site the tree changes on fewer than 10 branches |
 | 2 reads | With `--damage-filter`, a C to T or G to A change within 20 bases of a read end needs at least two reads to count as support |

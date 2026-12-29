@@ -120,7 +120,7 @@ Every column, in the order written. A failed row (status `error`) has only `inpu
 | `damage_filtered` | `true` when `--damage-filter` ran on the sample's reads, else `false`. |
 | `damage_masked_bases` | Read bases `--damage-filter` ignored; empty when it did not run. The text format prints it as a `Damage filter:` line. |
 | `call_status` | `called` (a best-scoring haplogroup), `resolved_to_ancestor` (the back-off settled on an ancestor, warning `BACKED_OFF`) or `no_call` (`NA`). |
-| `path_sites` | States that set the call apart from the root (mt-MRCA, or mtMRCA on the RSRS tree): where the call differs from it, net of changes reverted on the way (back mutations). For a call at the root, the root's own differences from rCRS. Empty for `NA`. |
+| `path_sites` | States that set the call apart from the root (mt-MRCA, or mtMRCA on the RSRS tree): where the call differs from it, net of changes reverted on the way (back mutations). For a call at the root, the root's own differences from rCRS. An insertion or deletion of several bases is one state, though the mutation lists name each base (`8281d` to `8289d`). Empty for `NA`. |
 | `path_observed` | Of `path_sites`, those the input shows. `path_observed / path_sites` is the share of the call's defining sites observed. |
 | `path_supporting` | Of `path_observed`, those observed as the call expects. |
 | `path_conflicting` | Of `path_observed`, those observed otherwise. |

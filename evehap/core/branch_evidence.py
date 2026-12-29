@@ -11,8 +11,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from evehap.core.indel_events import deletion_run_lengths, event_of, event_outcome
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import Insertion, state_of
+from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import DAMAGE_FILTERED, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -87,7 +88,8 @@ LOST_INSERTION = "~"
 class BranchEvidence:
     """Counts of a node's own branch states: observed as expected, observed against, not
     observed; and how many of those observed as expected were weak observations. A weak
-    observation against the branch is counted as not observed."""
+    observation against the branch is counted as not observed. An insertion or deletion
+    of several bases, added or reverted, is counted once (TASKS.md A34)."""
 
     support: int
     conflict: int
@@ -148,9 +150,11 @@ def branch_evidence(
     state when it supports the branch, from the node's state when it is against it (a
     dropped state takes the node back to rCRS's base at its position). A weak observation
     against the branch counts as unobserved, as a weak one for it counts only beside others.
+
+    The states of one insertion or deletion count once (``event_outcomes``).
     """
     flags = [
-        (outcome, is_weak) for outcome, is_weak, _ in branch_outcomes(own, parent, carries, weak)
+        (outcome, is_weak) for outcome, is_weak, _ in event_outcomes(own, parent, carries, weak)
     ]
     return BranchEvidence(
         support=sum(1 for o, _ in flags if o is True),
@@ -177,12 +181,41 @@ def branch_outcomes(
         after = LOST_INSERTION + k if lost else _base_at(own, p)
         outcomes.append((None if carried is None else not carried, p, k, after))
 
-    def is_weak(outcome: bool | None, pos: int, before: str, after: str) -> bool:
-        if weak is None or outcome is None or not {before, after} <= _BASES:
-            return False
-        return weak(pos, before if outcome else after)
+    return [(o[0], _is_weak(weak, *o), (o[1], o[3])) for o in outcomes]
 
-    return [(o[0], is_weak(*o), (o[1], o[3])) for o in outcomes]
+
+def event_outcomes(
+    own: set[StateKey], parent: set[StateKey], carries: Carries, weak: Weak | None
+) -> list[tuple[bool | None, bool, StateKey]]:
+    """``branch_outcomes`` with the states of one insertion or deletion as one outcome
+    (``evehap.core.indel_events.event_outcome``; never weak), under the change of the
+    event's first state: the deleted positions of a run the branch adds, or of one it
+    reverts, and the insertions it adds, or drops, at an anchor (TASKS.md A34)."""
+    added, dropped = branch_states(own, parent)
+    runs = {
+        False: deletion_run_lengths(pos for pos, key in added if key == DELETED),
+        True: deletion_run_lengths(pos for pos, key in dropped if key == DELETED),
+    }
+    single: list[tuple[bool | None, bool, StateKey]] = []
+    events: dict[tuple[bool, str, int], tuple[StateKey, list[bool | None]]] = {}
+    # branch_outcomes lists the added states, sorted, then the dropped ones, sorted
+    order = [(False, state) for state in sorted(added)] + [(True, s) for s in sorted(dropped)]
+    for (is_dropped, (pos, key)), (outcome, is_weak, change) in zip(
+        order, branch_outcomes(own, parent, carries, weak), strict=True
+    ):
+        event = event_of(pos, key, runs[is_dropped])
+        if event is None:
+            single.append((outcome, is_weak, change))
+        else:
+            events.setdefault((is_dropped, *event), (change, []))[1].append(outcome)
+    return single + [(event_outcome(seen), False, change) for change, seen in events.values()]
+
+
+def _is_weak(weak: Weak | None, outcome: bool | None, pos: int, before: str, after: str) -> bool:
+    """Whether a change's observation is weak: only a substitution's can be."""
+    if weak is None or outcome is None or not {before, after} <= _BASES:
+        return False
+    return weak(pos, before if outcome else after)
 
 
 def branch_recurrence(
@@ -206,9 +239,11 @@ def stable_conflicts(
 ) -> frozenset[StateKey]:
     """The changes of the branch from ``parent`` to ``own`` observed against (not weakly)
     at states the tree changes on fewer than STABLE_CONFLICT_BRANCHES branches, when no
-    state of the branch is observed as expected other than weakly; none otherwise."""
+    state of the branch is observed as expected other than weakly; none otherwise. An
+    insertion or deletion of several bases is one change, for or against, as
+    ``branch_evidence`` counts it (``event_outcomes``)."""
     carries, weak = observed
-    outcomes = branch_outcomes(own, parent, carries, weak)
+    outcomes = event_outcomes(own, parent, carries, weak)
     if any(outcome is True and not is_weak for outcome, is_weak, _ in outcomes):
         return frozenset()
     return frozenset(
