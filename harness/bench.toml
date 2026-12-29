@@ -1,0 +1,1099 @@
+# eveHap benchmark declarations: DRAFT 3, 2026-12-29, written against harnesskit 0.1
+# (github.com/trianglegrrl/harnesskit at 1614359; first written against 3e269c8).
+# Not approved, not committed, not locked. Nothing
+# has been run under it.
+#
+# A value beginning "TODO" is a placeholder: nobody has decided it, measured it or read it
+# at the source. `hk bench check` lists each one, and `hk lock add` refuses while one is
+# left. A number cannot be a placeholder; each number that is not decided is marked
+# "UNDECIDED" in a comment here.
+# The owner's decisions of 2026-12-28 are in GOAL.md; comments cite them as "decision N".
+# "Survey" is the web survey of 2026-12-28, which GOAL.md says is to be checked at the source.
+#
+# Not written yet, and named here: harness/parsers.py and harness/mapping.py (the parsers and
+# tree mappings; `hk bench check --imports` reports each), and every script a TODO names.
+
+[project]
+remote = "origin"
+ignore_dirs = [".venv"]
+# Ubuntu on the VM refuses unprivileged `unshare`, so isolation cannot be required there.
+require_network_isolation = false
+# protocol_code is the default, ["harness"]. scoring_code_frozen and strict_tree are left at
+# their defaults (false): UNDECIDED, the owner's.
+
+[project.launchers]
+java = ["-jar", "-Xmx10G"]      # Haplogrep 3's own script starts it with -Xmx10G
+
+# ---- Analyses (GOAL.md A to F) -----------------------------------------------------------
+# max_no_call = 0.0 is the strictest value, so any no-call flags the run: UNDECIDED, to be
+# set from a pilot before the lock. canary_conflict_floor is left out, so `hk lock add`
+# refuses each scored analysis until it is decided.
+
+[analysis.head-to-head]         # A. Every tool on the same people; where tools differ
+scoring_trees = ["phylotree-17", "mitoleaf-evehap"]
+inclusion_rule = "Runs locally; has a tagged release or a published paper; states a licence that allows use; documents its usage for the input type (GOAL.md decision 6). Web-only tools are left out and no sample is uploaded (decision 4); a tool that classifies with another tool underneath is listed under that tool. Each tool left out is listed with the condition it failed."
+max_no_call = 0.0
+
+[analysis.mother-child]         # B. Conflicts between mother and child, beside detail
+scoring_trees = ["phylotree-17", "mitoleaf-evehap"]
+inclusion_rule = "Runs locally; has a tagged release or a published paper; states a licence that allows use; documents its usage for the input type (GOAL.md decision 6). Web-only tools are left out and no sample is uploaded (decision 4); a tool that classifies with another tool underneath is listed under that tool. Each tool left out is listed with the condition it failed."
+max_no_call = 0.0
+
+# Decision 1: no significantly more mother-child conflicts than any other tool, at no less
+# detail. alpha is UNDECIDED (0.05 is the convention, not a decision). SPEC section 10: a
+# `detail` guard is over the units both sides placed, so a tool that declines samples is
+# not judged by it; a `no-call` guard would be, and GOAL.md does not ask for one.
+[[analysis.mother-child.criterion]]
+measure = "pair-conflicts"
+compare = "subject-vs-each"
+rule = "not-worse"
+test = "mcnemar-exact"
+alpha = 0.05
+guard = ["detail"]
+
+[analysis.tree-or-algorithm]    # C. The same algorithm on two trees; decides the default tree
+scoring_trees = ["phylotree-17", "mitoleaf-evehap"]
+inclusion_rule = "Runs locally; has a tagged release or a published paper; states a licence that allows use; documents its usage for the input type (GOAL.md decision 6). Web-only tools are left out and no sample is uploaded (decision 4); a tool that classifies with another tool underneath is listed under that tool. Each tool left out is listed with the condition it failed."
+max_no_call = 0.0
+
+# Decision 2: mitoLeaf becomes eveHap's default only if it adds detail without more
+# mother-child conflicts than PhyloTree 17. 0.1 has no "strictly more" rule, so this passes
+# at equal detail too; the detail gained is read from the export.
+[[analysis.tree-or-algorithm.criterion]]
+measure = "pair-conflicts"
+compare = "config-vs-config"
+a = "evehap-mitoleaf-reads"
+b = "evehap-pt17-reads"
+rule = "not-worse"
+guard = ["detail"]
+
+[analysis.low-depth-ancient]    # D. No configuration yet: the samples, depths and truth for
+scoring_trees = ["phylotree-17", "mitoleaf-evehap"]   # the ancient genomes are not chosen
+inclusion_rule = "Runs locally; has a tagged release or a published paper; states a licence that allows use; documents its usage for the input type (GOAL.md decision 6). Web-only tools are left out and no sample is uploaded (decision 4); a tool that classifies with another tool underneath is listed under that tool. Each tool left out is listed with the condition it failed."
+max_no_call = 0.0
+
+[analysis.simulation]           # E. No configuration yet: no simulator or tree is chosen
+scoring_trees = ["phylotree-17", "mitoleaf-evehap"]
+inclusion_rule = "Runs locally; has a tagged release or a published paper; states a licence that allows use; documents its usage for the input type (GOAL.md decision 6). Web-only tools are left out and no sample is uploaded (decision 4); a tool that classifies with another tool underneath is listed under that tool. Each tool left out is listed with the condition it failed."
+max_no_call = 0.0
+
+[analysis.speed-memory]         # F. Wall time and peak memory, per input kind
+inclusion_rule = "Runs locally; has a tagged release or a published paper; states a licence that allows use; documents its usage for the input type (GOAL.md decision 6). Web-only tools are left out and no sample is uploaded (decision 4); a tool that classifies with another tool underneath is listed under that tool. Each tool left out is listed with the condition it failed."
+max_no_call = 0.0
+
+# Decision 1: within a margin of the fastest and of the leanest tool. Within the margin of
+# each other tool is within it of the best. margin is UNDECIDED: 0.10 is GOAL.md's working
+# figure, fixed in the method log before any run. 0.1 compares the runs alone; the whole
+# route from reads (decision 5) is in the export's performance table and in no verdict.
+[[analysis.speed-memory.criterion]]
+measure = "wall_s"
+compare = "subject-vs-each"
+rule = "within-margin"
+margin = 0.10
+
+[[analysis.speed-memory.criterion]]
+measure = "peak_mb"
+compare = "subject-vs-each"
+rule = "within-margin"
+margin = 0.10
+
+# ---- Trees: one entry per file a tool reads ----------------------------------------------
+[[tree]]
+id = "phylotree-17"             # PhyloTree Build 17 on rCRS: eveHap's `--tree-type rcrs17`,
+                                # and Haplogrep 3.3.2's installed phylotree-rcrs@17.3, which
+                                # has the same sha256 (evehap/data/NOTICE)
+artefact = { path = "evehap/data/phylotree/tree-rcrs17.xml", sha256 = "5490d3756503654001d07ed3a733bcfa8ee9ee225c50cd07c8c4260d239d85b1", url = "https://github.com/genepi/phylotree-rcrs-17/blob/4fc8e791790bc9a19ee3f68f7c1444a17822d23f/src/tree.xml" }
+terms = "MIT, Copyright (c) 2022 Institute of Genetic Epidemiology (evehap/data/NOTICE)"
+mapping = "harness.mapping:phylotree_xml"
+
+[[tree]]
+id = "phylotree-17-fu"          # the Forensic Update: eveHap's `--tree-type rcrs`, the CLI default
+artefact = { path = "evehap/data/phylotree/tree-rcrs.xml", sha256 = "07275e7a32f2d9ddb13252f357559eaa3537f677600e127f5b3a1a2c089d45be", url = "https://github.com/genepi/phylotree-fu-rcrs/blob/75fde97f82642daf1c7e619a643eaa94dd6b98ca/src/tree.xml" }
+terms = "MIT, Copyright (c) 2022 Institute of Genetic Epidemiology (evehap/data/NOTICE)"
+adapted_from = "phylotree-17"
+differences = "TODO: a file of the differences between the Forensic Update and Build 17, from a tested reader (6,380 haplogroups against 5,435, docs/method.md)"
+
+[[tree]]
+id = "phylotree-fu-haplogrep3"  # Haplogrep 3's phylotree-fu-rcrs@1.3, the tree R9 ran it on
+artefact = { path = "TODO: not in the repository", sha256 = "TODO" }
+terms = "MIT, Copyright (c) 2022 Institute of Genetic Epidemiology (the same LICENSE as the bundled trees', evehap/data/NOTICE)"
+adapted_from = "phylotree-17-fu"
+differences = "TODO: a file of the differences between phylotree-fu-rcrs 1.3 and the commit eveHap bundles (75fde97)"
+
+[[tree]]
+id = "mitoleaf-evehap"          # mitoLeaf as its authors publish it, at the commit eveHap pins
+                                # (evehap/download_pins.py); `evehap download` fetches it
+artefact = { path = "TODO: not in the repository", sha256 = "bc881cedd59d16cd0fadfe2ab31f33d4b140c6a69f6a075fefb0e442376b0452", url = "https://raw.githubusercontent.com/forensicgenomics/mitoLeaf/25b60760d4a58e6f13172d4cf1b01c9750104d01/docs/data/tree.json" }
+terms = "TODO: MPL-2.0 per the survey; read the LICENSE in forensicgenomics/mitoLeaf"
+mapping = "harness.mapping:mitoleaf_json"
+
+[[tree]]
+id = "mitoleaf-haplogrep3"      # the mitoLeaf authors' adaptation for Haplogrep 3, labelled 1.6
+artefact = { path = "TODO: not in the repository", sha256 = "9af8d38a8eb63a54d3aff27b0277d0ccd82c1b72c8ac8431c4bc20aef75d82d1", url = "https://github.com/forensicgenomics/mitoleaf-rcrs/releases/download/1.6/mitoleaf-rcrs-1.6.zip" }
+terms = "TODO: MIT per the survey; read the LICENSE in the archive"
+adapted_from = "mitoleaf-evehap"
+differences = "TODO: a file from a tested reader. A first look (GOAL.md C): the same 6,409 nodes, about 440 ambiguous variants made definite; 688 back mutations against 630 and 227 insertions against 209 are unexplained"
+
+[[tree]]
+id = "mitotree-haplogrep3"      # decision 3: in scope; nothing built from it is published,
+terms_state = "approval-pending"  # committed to a public branch or released until the owner
+                                # says its authors' approval has come. Export refuses meanwhile.
+artefact = { path = "TODO: not in the repository", sha256 = "TODO" }
+terms = "CC BY-NC-ND (GOAL.md decision 3); the authors' approval is pending"
+
+# Trees built into a tool. None has been compared with Build 17.
+
+[[tree]]
+id = "haplogrep2-built-in"
+artefact = { tool = "haplogrep2", resource = "phylotree" }
+terms = "TODO: those of haplogrep2; read them at the source"
+adapted_from = "phylotree-17"
+differences_unknown = "Not compared with PhyloTree Build 17: its bundled PhyloTree 17 (survey)."
+
+[[tree]]
+id = "haplocart-built-in"
+artefact = { tool = "haplocart", resource = "graph" }
+terms = "TODO: those of haplocart; read them at the source"
+adapted_from = "phylotree-17"
+differences_unknown = "Not compared with PhyloTree Build 17: its pangenome graph, built from PhyloTree 17 (survey)."
+
+[[tree]]
+id = "haplogrouper-built-in"
+artefact = { tool = "haplogrouper", resource = "tree" }
+terms = "TODO: those of haplogrouper; read them at the source"
+adapted_from = "phylotree-17"
+differences_unknown = "Not compared with PhyloTree Build 17: its chrMT_phylotree17 tree and loci files (survey)."
+
+[[tree]]
+id = "phy-mer-built-in"
+artefact = { tool = "phy-mer", resource = "kmer-lib" }
+terms = "TODO: those of phy-mer; read them at the source"
+adapted_from = "phylotree-17"
+differences_unknown = "Not compared with PhyloTree Build 17: its k-mer library PhyloTree_b16_k12.txt: Build 16, an earlier build, so not adapted from Build 17 at all (survey)."
+
+[[tree]]
+id = "mixemt-built-in"
+artefact = { tool = "mixemt", resource = "panel" }
+terms = "TODO: those of mixemt; read them at the source"
+adapted_from = "phylotree-17"
+differences_unknown = "Not compared with PhyloTree Build 17: its bundled PhyloTree panel; the build is not known (survey)."
+
+[[tree]]
+id = "himc-built-in"
+artefact = { tool = "himc", resource = "panel" }
+terms = "TODO: those of himc; read them at the source"
+adapted_from = "phylotree-17"
+differences_unknown = "Not compared with PhyloTree Build 17: its panel of array SNPs, a reduced tree (survey)."
+
+[[tree]]
+id = "mtoolbox-built-in"
+artefact = { tool = "mtoolbox", resource = "phylotree" }
+terms = "TODO: those of mtoolbox; read them at the source"
+adapted_from = "phylotree-17"
+differences_unknown = "Not compared with PhyloTree Build 17: its bundled PhyloTree; the build is not known (survey)."
+
+[[tree]]
+id = "haplocheck-built-in"
+artefact = { tool = "haplocheck", resource = "phylotree" }
+terms = "TODO: those of haplocheck; read them at the source"
+adapted_from = "phylotree-17"
+differences_unknown = "Not compared with PhyloTree Build 17: the PhyloTree 17 of the Haplogrep it embeds (survey)."
+
+
+# ---- The tool under test -----------------------------------------------------------------
+[[tool]]
+id = "evehap"
+status = "run"
+subject = true
+version = "TODO: the 2.0.0 release candidate (not yet tagged)"
+artefact = { path = "TODO: the release candidate's wheel", sha256 = "TODO" }
+terms = "MIT (LICENSE)"
+version_cmd = ["{install}/venv/bin/evehap", "--version"]
+settings_source = "docs/cli.md"
+invocation = "batch"            # 0.1 sets this per tool. eveHap reads one multi-sample FASTA
+                                # or VCF, but one BAM a person: see the wrapper below
+stochastic = false
+timeout_s = 3600                # UNDECIDED, from a pilot
+prepare = ["TODO: a hashed script that installs the wheel into {install}/venv. Its dependencies come from the network (prepare_network = true) or from a declared wheelhouse: not decided"]
+wrapper = "TODO: harness/wrappers/evehap_reads.sh, to give every BAM of the directory {input} to one evehap process; or harnesskit lets a config choose per-sample"
+# docs/cli.md. `--tree` pins the tree file by hash; `--tree-type` picks its weights.
+run = ["{install}/venv/bin/evehap", "classify", "{input}", "{input_option}", "--tree-type", "{tree_type}", "--tree", "{tree}", "--output", "{output}"]
+output = "file"
+parser = "harness.parsers:parse_evehap"
+
+# ---- Other tools that run locally (GOAL.md, Tools) ---------------------------------------
+[[tool]]
+id = "haplogrep3"
+status = "run"
+version = "3.3.2"
+# sha256 as downloaded on 2026-12-07; it matches the GitHub release digest
+# (validation/results/1kg-phase3/MANIFEST.tsv)
+artefact = { path = "TODO: haplogrep3-3.3.2-linux.tar.gz, not in the repository", sha256 = "957165143ddd7d6ad9f34cc3af56b784fc236081e031c99bea4a574d6ad70959" }
+terms = "TODO: MIT per docs/review/2026-12-02/review-SR.md; read the LICENSE at the source"
+version_cmd = ["TODO"]
+settings_source = "TODO: the exact page of haplogrep.readthedocs.io"
+invocation = "batch"
+stochastic = false
+timeout_s = 3600                # UNDECIDED, from a pilot
+prepare = ["TODO: a hashed script that unpacks the archive into {install} and installs each pinned tree there. On first use Haplogrep 3 downloads its stock trees without checksums (validation/results/1kg-phase3/README.md), and the java it runs on is not pinned"]
+# As validation/results/1kg-phase3/run.sh ran it, from the directory of the jar. 0.1 starts
+# a run in an empty directory or {artefact_dir}, never {install}: whether Haplogrep 3 finds
+# its trees from there is a pilot question.
+run = ["java", "-Xmx10G", "-jar", "{install}/haplogrep3.jar", "classify", "--tree", "{tree_id}", "--in", "{input}", "--out", "{output}"]
+output = "file"
+parser = "harness.parsers:parse_haplogrep"
+
+[[tool]]
+id = "haplogrep2"
+status = "run"
+version = "TODO: 2.4.0 per the survey; check at the source"
+artefact = { path = "TODO: the v2.4.0 jar", sha256 = "TODO" }
+terms = "TODO: MIT per the survey; read it at the source"
+version_cmd = ["TODO"]
+settings_source = "https://github.com/seppinho/haplogrep-cmd"
+invocation = "batch"
+stochastic = false
+timeout_s = 3600                # UNDECIDED, from a pilot
+resources = [ { id = "phylotree", path = "TODO: the tree inside the jar; how to name it as a file is not known", sha256 = "TODO" } ]
+prepare = ["TODO: not known; under {install}, by a hashed script"]
+run = ["TODO: unverified, from the survey: java -jar <jar> classify --in {input} --format <vcf or fasta> --out {output}"]
+output = "file"
+parser = "harness.parsers:parse_haplogrep"
+
+[[tool]]
+id = "haplocart"
+status = "run"
+version = "TODO: vgan 4.1.0 per the survey; check at the source"
+artefact = { path = "TODO: the vgan 4.1.0 static binary, Linux x86_64 only", sha256 = "TODO" }
+terms = "TODO: GPL-3.0 per the survey; read it at the source"
+version_cmd = ["TODO"]
+settings_source = "https://github.com/grenaud/vgan"
+invocation = "per-sample"
+stochastic = true   # survey; it decides whether repetitions may differ
+timeout_s = 3600                # UNDECIDED, from a pilot
+resources = [ { id = "graph", path = "TODO: the graph files vgan downloads", sha256 = "TODO" } ]
+prepare = ["TODO: not known; under {install}, by a hashed script"]
+run = ["TODO: unverified, from the survey: <vgan> haplocart -fq1 {input} -t {threads} -o {output}; paired reads need -fq2"]
+output = "file"
+parser = "harness.parsers:parse_haplocart"
+
+[[tool]]
+id = "haplogrouper"
+status = "run"
+version = "TODO: none: no release tags, a commit is to be recorded; check at the source"
+artefact = { path = "TODO: a git checkout at a recorded commit", sha256 = "TODO" }
+terms = "TODO: Apache-2.0 since 2025-06 per the survey; read it at the source"
+version_cmd = ["TODO"]
+settings_source = "https://gitlab.com/bio_anth_decode/haploGrouper"
+invocation = "batch"
+stochastic = false
+timeout_s = 3600                # UNDECIDED, from a pilot
+resources = [ { id = "tree", path = "TODO: data/chrMT_phylotree17_tree.txt and data/chrMT_phylotree17_loci.txt", sha256 = "TODO" } ]
+prepare = ["TODO: not known; under {install}, by a hashed script"]
+run = ["TODO: unverified, from the survey: python3 <checkout>/haploGrouper.py -v {input} -t <tree> -l <loci> -f <rCRS> -o {output}"]
+output = "file"
+parser = "harness.parsers:parse_haplogrouper"
+
+[[tool]]
+id = "phy-mer"
+status = "run"
+version = "TODO: none: last commit 2017; check at the source"
+artefact = { path = "TODO: a git checkout", sha256 = "TODO" }
+terms = "TODO: AGPL-3.0 (README) per the survey; read it at the source"
+version_cmd = ["TODO"]
+settings_source = "https://github.com/MEEIBioinformaticsCenter/phy-mer"
+invocation = "per-sample"
+stochastic = false
+timeout_s = 3600                # UNDECIDED, from a pilot
+resources = [ { id = "kmer-lib", path = "TODO: PhyloTree_b16_k12.txt", sha256 = "TODO" } ]
+prepare = ["TODO: not known; under {install}, by a hashed script"]
+run = ["TODO: unverified, from the survey: <checkout>/Phy-Mer.py <k-mer library> {input}, on standard output; likely Python 2"]
+output = "stdout"
+parser = "harness.parsers:parse_phymer"
+
+[[tool]]
+id = "mixemt"
+status = "run"
+version = "TODO: 0.2 per the survey; check at the source"
+artefact = { path = "TODO: the source archive of v0.2", sha256 = "TODO" }
+terms = "TODO: MIT per the survey; read it at the source"
+version_cmd = ["TODO"]
+settings_source = "https://github.com/svohr/mixemt"
+invocation = "per-sample"
+stochastic = false
+timeout_s = 3600                # UNDECIDED, from a pilot
+resources = [ { id = "panel", path = "TODO: the reference panel in the archive", sha256 = "TODO" } ]
+prepare = ["TODO: not known; under {install}, by a hashed script"]
+run = ["TODO: unverified, from the survey: mixemt <output prefix> {input}; it reports a mixture, and which component is the call is not decided"]
+output = "directory"
+parser = "harness.parsers:parse_mixemt"
+
+[[tool]]
+id = "himc"
+status = "run"
+version = "TODO: 0.1.1.5 per the survey; check at the source"
+artefact = { path = "TODO: the source archive of 0.1.1.5", sha256 = "TODO" }
+terms = "TODO: GPL-3 (DESCRIPTION) per the survey; read it at the source"
+version_cmd = ["TODO"]
+settings_source = "https://github.com/vserch/himc"
+invocation = "batch"
+stochastic = false
+timeout_s = 3600                # UNDECIDED, from a pilot
+resources = [ { id = "panel", path = "TODO: the SNP panel in the package", sha256 = "TODO" } ]
+prepare = ["TODO: not known; under {install}, by a hashed script"]
+run = ["TODO: unverified, from the survey: an R script calling HiMC on PLINK map and ped files, run with Rscript"]
+output = "file"
+parser = "harness.parsers:parse_himc"
+
+[[tool]]
+id = "mtoolbox"
+status = "run"
+version = "TODO: 1.2.1 per the survey; check at the source"
+artefact = { path = "TODO: a v1.2.1 checkout with its aligners", sha256 = "TODO" }
+terms = "TODO: GPL-3.0 per the survey; read it at the source"
+version_cmd = ["TODO"]
+settings_source = "TODO: its recommended configuration was not read"
+invocation = "TODO: not known"
+stochastic = false
+timeout_s = 3600                # UNDECIDED, from a pilot
+resources = [ { id = "phylotree", path = "TODO: the tree in the checkout", sha256 = "TODO" } ]
+prepare = ["TODO: not known; under {install}, by a hashed script"]
+run = ["TODO: unverified, from the survey: a script around MToolBox.sh with its configuration file"]
+output = "directory"
+parser = "harness.parsers:parse_mtoolbox"
+
+[[tool]]
+id = "haplocheck"
+status = "run"
+version = "TODO: 1.3.3 per the survey; check at the source"
+artefact = { path = "TODO: the v1.3.3 jar", sha256 = "TODO" }
+terms = "TODO: MIT per the survey; read it at the source"
+version_cmd = ["TODO"]
+settings_source = "https://github.com/genepi/haplocheck"
+invocation = "batch"
+stochastic = false
+timeout_s = 3600                # UNDECIDED, from a pilot
+resources = [ { id = "phylotree", path = "TODO: the tree inside the jar", sha256 = "TODO" } ]
+prepare = ["TODO: not known; under {install}, by a hashed script"]
+run = ["TODO: unverified, from the survey: <haplocheck> --out {output} {input}; it reports a major and a minor component, and the major is taken"]
+output = "file"
+parser = "harness.parsers:parse_haplocheck"
+
+
+# ---- Tools not run, each with its reason (GOAL.md, Tools; survey) -------------------------
+[[tool]]
+id = "mtdna-server-2"
+status = "excluded"
+reason = "classifies with Haplogrep 3. Its variant caller, mutserve, makes Haplogrep's input from reads (decision 5)"
+[[tool]]
+id = "mitopore"
+status = "excluded"
+reason = "classifies with Haplogrep"
+[[tool]]
+id = "mitogex"
+status = "excluded"
+reason = "classifies with Haplogrep 3"
+[[tool]]
+id = "mitosuite"
+status = "excluded"
+reason = "classifies with Haplogrep; GUI only"
+[[tool]]
+id = "mitoh3"
+status = "excluded"
+reason = "a pipeline around Haplogrep; no licence in its repository"
+[[tool]]
+id = "mitomaster"
+status = "excluded"
+reason = "TODO confirm (open in GOAL.md): web only, and reported to run Haplogrep 3; from a secondary source, as its site refused automated reading"
+[[tool]]
+id = "empop-emma"
+status = "excluded"
+reason = "web only (decision 4): EMPOP's EMMA and SAM2; its terms need written approval to disseminate results"
+[[tool]]
+id = "mthap"
+status = "excluded"
+reason = "web only (decision 4); no source published"
+[[tool]]
+id = "haplotracker"
+status = "excluded"
+reason = "web only (decision 4)"
+[[tool]]
+id = "mitotool"
+status = "excluded"
+reason = "web only (decision 4); its site returned 404 on 2026-12-28"
+[[tool]]
+id = "haplofind"
+status = "excluded"
+reason = "web only (decision 4); its site did not respond on 2026-12-28"
+[[tool]]
+id = "pathphynder"
+status = "excluded"
+reason = "TODO confirm: in the earlier draft and not in GOAL.md. No documented usage for mtDNA: generic placement on a tree the user builds"
+[[tool]]
+id = "haplogrouper-rs"
+status = "excluded"
+reason = "TODO confirm against decision 6: has a release (v0.2.0) but no stated licence"
+[[tool]]
+id = "pyhaplogrep"
+status = "excluded"
+reason = "TODO confirm against decision 6: no tagged release or paper found"
+[[tool]]
+id = "yfull-mtree-script"
+status = "excluded"
+reason = "TODO confirm against decision 6: no tagged release or paper found"
+
+# ---- Converters: the route from reads for a tool that cannot read them (decision 5) -------
+[[converter]]
+id = "ungap-fasta"              # validation/results/1kg-phase3/run.sh: gaps removed, upper
+                                # case, LF line ends, since Haplogrep 3 refuses '-'
+artefact = { path = "TODO: harness/wrappers/ungap_fasta.sh, not written", sha256 = "TODO" }
+terms = "MIT (LICENSE): this project's script"
+settings_source = "validation/results/1kg-phase3/run.sh"
+run = ["TODO"]
+
+[[converter]]
+id = "split-fasta"              # one file a person, for the tools that run per sample
+artefact = { path = "TODO: a script, not written", sha256 = "TODO" }
+terms = "MIT (LICENSE): this project's script"
+settings_source = "TODO"
+run = ["TODO"]
+
+[[converter]]
+id = "mutserve"                 # the caller mtDNA-Server 2 runs before Haplogrep 3
+version_cmd = ["TODO"]
+artefact = { path = "TODO: version not chosen", sha256 = "TODO" }
+terms = "TODO"
+settings_source = "TODO: the command mtDNA-Server 2 uses"
+run = ["TODO"]
+
+[[converter]]
+id = "samtools-fastq"           # reads for HaploCart
+artefact = { path = "TODO: the samtools binary; 1.19.2 made the slices (validation/results/1kg-nygc/README.md)", sha256 = "TODO" }
+terms = "TODO: MIT/Expat per its LICENSE; read it"
+settings_source = "TODO"
+run = ["TODO"]
+
+# ---- Datasets (files stay outside git; where they sit on the VM is not decided) -----------
+[[dataset]]
+id = "kg-phase3"                # 1000 Genomes phase 3: 2,534 people, curated chrMT sequences
+public = true                   # and the VCF made from them
+# Known sha256 (validation/results/1kg-phase3/README.md): the VCF ab1a8264c49c15728905d60dd11c881697ffcfe88f0437cfe01ad07a4e74c726,
+# the FASTA 43751e522a83b79de11347669d35a6f9ea52abdb8da17dfc66e4e3614dad3f39
+manifest = "TODO: a sha256sum-format manifest beside the two downloaded files"
+samples = "harness/samples/kg-phase3.txt"
+
+[[dataset]]
+id = "kg-30x-pairs"             # GOAL.md B: mothers and children of the 602 trios of the
+public = true                   # 1000 Genomes 30x set. Not fetched: the VM holds chrM slices
+                                # of 500 unrelated people (validation/results/1kg-nygc)
+manifest = "TODO"
+samples = "TODO: the ids of each mother and child, from the published pedigree file"
+pairs = "TODO: child, tab, mother; from the published pedigree file"
+
+[[dataset]]
+id = "kg-30x-pairs-thinned"     # each child's reads thinned to stated depths (GOAL.md B).
+public = true                   # 0.1 records depths and seeds and does nothing with them,
+derived_from = "kg-30x-pairs"   # so several depths need a dataset each: not laid out yet
+made_by = ["TODO: samtools view -s <seed>.<fraction>, by a pinned samtools"]
+depths = []                     # UNDECIDED: fixed in the method log before any run
+seeds = [1, 2, 3]               # UNDECIDED
+manifest = "TODO"
+samples = "TODO: the children of kg-30x-pairs, under the same ids"
+
+[[dataset]]
+id = "kg-golden-129"            # tests/fixtures/golden: already seen by eveHap's tests, so
+public = true                   # pilots only
+pilot_only = true
+manifest = "TODO: a sha256sum-format manifest in tests/fixtures/golden (a manifest lists files below itself)"
+samples = "harness/samples/kg-golden-129.txt"
+
+[[dataset]]
+id = "hgdp"                     # GOAL.md A. The VM holds chrM slices of 828 people
+public = true                   # (validation/results/hgdp); which are used is not decided
+manifest = "TODO"
+samples = "TODO"
+
+[[dataset]]
+id = "ancient-aadr"             # GOAL.md D, decision 7: at least 30 published ancient genomes
+                                # across library treatments, AADR v66.p1 or later, none
+                                # withdrawn. Not chosen. `public` is left false: UNDECIDED
+manifest = "TODO"
+samples = "TODO"
+
+[[dataset]]
+id = "held-apart-sim"           # GOAL.md E. Nothing chosen
+manifest = "TODO"
+samples = "TODO"
+
+# ---- Inputs: what each tool reads, and how it was made ------------------------------------
+[[input]]
+id = "kg-phase3-fasta-published"   # aligned to rCRS with '-' for a deletion; no config reads
+dataset = "kg-phase3"              # it: it is what the next two are made from
+tools = ["evehap"]
+format = "fasta"
+made_by = "as published"
+manifest = "TODO"
+
+[[input]]
+id = "kg-phase3-fasta"          # sha256 6df01302aaa70a594c3c8e544529f3b5bd200839f82f32691815d833c1db07e4
+dataset = "kg-phase3"           # as made on 2026-12-07
+tools = ["evehap", "haplogrep3", "haplogrep2"]
+format = "fasta"
+made_by = "ungap-fasta"
+from_input = "kg-phase3-fasta-published"
+manifest = "TODO"
+
+[[input]]
+id = "kg-phase3-fasta-split"
+dataset = "kg-phase3"
+tools = ["haplocart", "phy-mer"]
+format = "fasta"
+made_by = "split-fasta"
+from_input = "kg-phase3-fasta"
+manifest = "TODO"
+sample_files = "TODO"
+
+[[input]]
+id = "kg-phase3-vcf"            # every record has FILTER fa, so eveHap needs --include-filtered
+dataset = "kg-phase3"
+tools = ["evehap", "haplogrep3", "haplogrep2", "haplogrouper"]
+format = "vcf"
+made_by = "as published"
+manifest = "TODO"
+
+[[input]]
+id = "kg-phase3-plink"          # HiMC reads PLINK map and ped files (survey)
+dataset = "kg-phase3"
+tools = ["himc"]
+format = "plink"
+made_by = "TODO: the route HiMC's authors recommend"
+manifest = "TODO"
+
+
+[[input]]
+id = "kg-30x-bam"            # the chrM reads of each CRAM, cut out as validation/slice.sh cut them
+dataset = "kg-30x-pairs"
+tools = ["evehap", "phy-mer", "mixemt", "mtoolbox"]
+format = "bam"
+made_by = "as published"
+manifest = "TODO"
+sample_files = "TODO"
+
+[[input]]
+id = "kg-30x-fastq"
+dataset = "kg-30x-pairs"
+tools = ["haplocart"]
+format = "fastq"
+made_by = "samtools-fastq"
+from_input = "kg-30x-bam"
+manifest = "TODO"
+sample_files = "TODO"
+
+[[input]]
+id = "kg-30x-vcf-mutserve"   # decision 5: the route Haplogrep's authors recommend
+dataset = "kg-30x-pairs"
+tools = ["haplogrep3", "haplogrep2", "haplocheck"]
+format = "vcf"
+made_by = "mutserve"
+from_input = "kg-30x-bam"
+manifest = "TODO"
+
+[[input]]
+id = "kg-30x-vcf-haplogrouper"
+dataset = "kg-30x-pairs"
+tools = ["haplogrouper"]
+format = "vcf"
+made_by = "TODO: the caller HaploGrouper's authors recommend (decision 5); not read"
+manifest = "TODO"
+
+[[input]]
+id = "kg-30x-plink"
+dataset = "kg-30x-pairs"
+tools = ["himc"]
+format = "plink"
+made_by = "TODO: the route HiMC's authors recommend (decision 5); not read"
+manifest = "TODO"
+
+
+[[input]]
+id = "kg-30x-thin-bam"            # the chrM reads of each CRAM, cut out as validation/slice.sh cut them, then thinned by the dataset's made_by (0.1 has no converter from another dataset's input)
+dataset = "kg-30x-pairs-thinned"
+tools = ["evehap", "phy-mer", "mixemt", "mtoolbox"]
+format = "bam"
+made_by = "as published"
+manifest = "TODO"
+sample_files = "TODO"
+
+[[input]]
+id = "kg-30x-thin-fastq"
+dataset = "kg-30x-pairs-thinned"
+tools = ["haplocart"]
+format = "fastq"
+made_by = "samtools-fastq"
+from_input = "kg-30x-thin-bam"
+manifest = "TODO"
+sample_files = "TODO"
+
+[[input]]
+id = "kg-30x-thin-vcf-mutserve"   # decision 5: the route Haplogrep's authors recommend
+dataset = "kg-30x-pairs-thinned"
+tools = ["haplogrep3", "haplogrep2", "haplocheck"]
+format = "vcf"
+made_by = "mutserve"
+from_input = "kg-30x-thin-bam"
+manifest = "TODO"
+
+[[input]]
+id = "kg-30x-thin-vcf-haplogrouper"
+dataset = "kg-30x-pairs-thinned"
+tools = ["haplogrouper"]
+format = "vcf"
+made_by = "TODO: the caller HaploGrouper's authors recommend (decision 5); not read"
+manifest = "TODO"
+
+[[input]]
+id = "kg-30x-thin-plink"
+dataset = "kg-30x-pairs-thinned"
+tools = ["himc"]
+format = "plink"
+made_by = "TODO: the route HiMC's authors recommend (decision 5); not read"
+manifest = "TODO"
+
+
+[[input]]
+id = "kg-golden-129-fasta"
+dataset = "kg-golden-129"
+tools = ["evehap", "haplogrep3"]
+format = "fasta"
+made_by = "as published"
+manifest = "TODO: as the dataset's"
+
+# hgdp, ancient-aadr and held-apart-sim have no input yet.
+
+# ---- Configurations ------------------------------------------------------------------------
+# threads = 1 and cpus = 1 follow R9 (validation/results/benchmark/r9): one core each.
+# UNDECIDED, as are the repetitions (3 where time is measured, else 1). Haplogrep 3 is
+# faster on all cores and eveHap's --workers splits a VCF; neither is configured.
+# decision 2: PhyloTree 17 is eveHap's primary configuration until the rule is met.
+
+[[config]]
+id = "evehap-pt17-fasta"
+analysis = ["head-to-head", "tree-or-algorithm", "speed-memory"]
+tool = "evehap"
+input = "kg-phase3-fasta"
+tree = "phylotree-17"
+values = { tree_type = "rcrs17", input_option = "--format=fasta" }
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "evehap-fu-fasta"
+analysis = ["head-to-head"]
+tool = "evehap"
+input = "kg-phase3-fasta"
+tree = "phylotree-17-fu"
+values = { tree_type = "rcrs", input_option = "--format=fasta" }
+threads = 1
+cpus = 1
+repetitions = 1
+primary = false
+
+[[config]]
+id = "evehap-mitoleaf-fasta"
+analysis = ["head-to-head", "tree-or-algorithm"]
+tool = "evehap"
+input = "kg-phase3-fasta"
+tree = "mitoleaf-evehap"
+values = { tree_type = "mitoleaf", input_option = "--format=fasta" }
+threads = 1
+cpus = 1
+repetitions = 1
+primary = false
+
+[[config]]
+id = "evehap-pt17-vcf"
+analysis = ["head-to-head", "speed-memory"]
+tool = "evehap"
+input = "kg-phase3-vcf"
+tree = "phylotree-17"
+values = { tree_type = "rcrs17", input_option = "--include-filtered" }
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "evehap-pt17-reads"
+analysis = ["mother-child", "tree-or-algorithm", "speed-memory"]
+tool = "evehap"
+input = "kg-30x-bam"
+tree = "phylotree-17"
+values = { tree_type = "rcrs17", input_option = "--format=bam" }
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "evehap-mitoleaf-reads"
+analysis = ["tree-or-algorithm"]
+tool = "evehap"
+input = "kg-30x-bam"
+tree = "mitoleaf-evehap"
+values = { tree_type = "mitoleaf", input_option = "--format=bam" }
+threads = 1
+cpus = 1
+repetitions = 1
+primary = false
+
+[[config]]
+id = "evehap-pt17-reads-thin"
+analysis = ["mother-child"]
+tool = "evehap"
+input = "kg-30x-thin-bam"
+tree = "phylotree-17"
+values = { tree_type = "rcrs17", input_option = "--format=bam" }
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true
+
+[[config]]
+id = "haplogrep3-pt17-fasta"
+analysis = ["head-to-head", "tree-or-algorithm", "speed-memory"]
+tool = "haplogrep3"
+input = "kg-phase3-fasta"
+tree = "phylotree-17"
+values = { tree_id = "phylotree-rcrs@17.3" }
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplogrep3-fu-fasta"
+analysis = ["head-to-head"]
+tool = "haplogrep3"
+input = "kg-phase3-fasta"
+tree = "phylotree-fu-haplogrep3"
+values = { tree_id = "phylotree-fu-rcrs@1.3" }
+threads = 1
+cpus = 1
+repetitions = 1
+primary = false
+
+[[config]]
+id = "haplogrep3-mitoleaf-fasta"
+analysis = ["tree-or-algorithm"]
+tool = "haplogrep3"
+input = "kg-phase3-fasta"
+tree = "mitoleaf-haplogrep3"
+values = { tree_id = "TODO: how a tree from the mitoLeaf archive is named" }
+threads = 1
+cpus = 1
+repetitions = 1
+primary = false
+
+[[config]]
+id = "haplogrep3-mitotree-fasta"
+analysis = ["tree-or-algorithm"]
+tool = "haplogrep3"
+input = "kg-phase3-fasta"
+tree = "mitotree-haplogrep3"
+values = { tree_id = "TODO" }
+threads = 1
+cpus = 1
+repetitions = 1
+primary = false
+
+[[config]]
+id = "haplogrep3-pt17-vcf"
+analysis = ["head-to-head", "speed-memory"]
+tool = "haplogrep3"
+input = "kg-phase3-vcf"
+tree = "phylotree-17"
+values = { tree_id = "phylotree-rcrs@17.3" }
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplogrep3-pt17-reads"
+analysis = ["mother-child", "tree-or-algorithm", "speed-memory"]
+tool = "haplogrep3"
+input = "kg-30x-vcf-mutserve"
+tree = "phylotree-17"
+values = { tree_id = "phylotree-rcrs@17.3" }
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplogrep3-mitoleaf-reads"
+analysis = ["tree-or-algorithm"]
+tool = "haplogrep3"
+input = "kg-30x-vcf-mutserve"
+tree = "mitoleaf-haplogrep3"
+values = { tree_id = "TODO: how a tree from the mitoLeaf archive is named" }
+threads = 1
+cpus = 1
+repetitions = 1
+primary = false
+
+[[config]]
+id = "haplogrep3-pt17-reads-thin"
+analysis = ["mother-child"]
+tool = "haplogrep3"
+input = "kg-30x-thin-vcf-mutserve"
+tree = "phylotree-17"
+values = { tree_id = "phylotree-rcrs@17.3" }
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true
+
+[[config]]
+id = "haplogrep2-fasta"
+analysis = ["head-to-head", "speed-memory"]
+tool = "haplogrep2"
+input = "kg-phase3-fasta"
+tree = "haplogrep2-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplogrep2-vcf"
+analysis = ["head-to-head", "speed-memory"]
+tool = "haplogrep2"
+input = "kg-phase3-vcf"
+tree = "haplogrep2-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplogrep2-reads"
+analysis = ["mother-child", "speed-memory"]
+tool = "haplogrep2"
+input = "kg-30x-vcf-mutserve"
+tree = "haplogrep2-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplogrep2-reads-thin"
+analysis = ["mother-child"]
+tool = "haplogrep2"
+input = "kg-30x-thin-vcf-mutserve"
+tree = "haplogrep2-built-in"
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true
+
+[[config]]
+id = "haplocart-fasta"
+analysis = ["head-to-head", "speed-memory"]
+tool = "haplocart"
+input = "kg-phase3-fasta-split"
+tree = "haplocart-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplocart-reads"
+analysis = ["mother-child", "speed-memory"]
+tool = "haplocart"
+input = "kg-30x-fastq"
+tree = "haplocart-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplocart-reads-thin"
+analysis = ["mother-child"]
+tool = "haplocart"
+input = "kg-30x-thin-fastq"
+tree = "haplocart-built-in"
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true
+
+[[config]]
+id = "haplogrouper-vcf"
+analysis = ["head-to-head", "speed-memory"]
+tool = "haplogrouper"
+input = "kg-phase3-vcf"
+tree = "haplogrouper-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplogrouper-reads"
+analysis = ["mother-child", "speed-memory"]
+tool = "haplogrouper"
+input = "kg-30x-vcf-haplogrouper"
+tree = "haplogrouper-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplogrouper-reads-thin"
+analysis = ["mother-child"]
+tool = "haplogrouper"
+input = "kg-30x-thin-vcf-haplogrouper"
+tree = "haplogrouper-built-in"
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true
+
+[[config]]
+id = "phy-mer-fasta"
+analysis = ["head-to-head", "speed-memory"]
+tool = "phy-mer"
+input = "kg-phase3-fasta-split"
+tree = "phy-mer-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "phy-mer-reads"
+analysis = ["mother-child", "speed-memory"]
+tool = "phy-mer"
+input = "kg-30x-bam"
+tree = "phy-mer-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "phy-mer-reads-thin"
+analysis = ["mother-child"]
+tool = "phy-mer"
+input = "kg-30x-thin-bam"
+tree = "phy-mer-built-in"
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true
+
+[[config]]
+id = "mixemt-reads"
+analysis = ["mother-child", "speed-memory"]
+tool = "mixemt"
+input = "kg-30x-bam"
+tree = "mixemt-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "mixemt-reads-thin"
+analysis = ["mother-child"]
+tool = "mixemt"
+input = "kg-30x-thin-bam"
+tree = "mixemt-built-in"
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true
+
+[[config]]
+id = "himc-plink"
+analysis = ["head-to-head", "speed-memory"]
+tool = "himc"
+input = "kg-phase3-plink"
+tree = "himc-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "himc-reads"
+analysis = ["mother-child", "speed-memory"]
+tool = "himc"
+input = "kg-30x-plink"
+tree = "himc-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "himc-reads-thin"
+analysis = ["mother-child"]
+tool = "himc"
+input = "kg-30x-thin-plink"
+tree = "himc-built-in"
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true
+
+[[config]]
+id = "mtoolbox-reads"
+analysis = ["mother-child", "speed-memory"]
+tool = "mtoolbox"
+input = "kg-30x-bam"
+tree = "mtoolbox-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "mtoolbox-reads-thin"
+analysis = ["mother-child"]
+tool = "mtoolbox"
+input = "kg-30x-thin-bam"
+tree = "mtoolbox-built-in"
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true
+
+[[config]]
+id = "haplocheck-reads"
+analysis = ["mother-child", "speed-memory"]
+tool = "haplocheck"
+input = "kg-30x-vcf-mutserve"
+tree = "haplocheck-built-in"
+threads = 1
+cpus = 1
+repetitions = 3
+primary = true
+
+[[config]]
+id = "haplocheck-reads-thin"
+analysis = ["mother-child"]
+tool = "haplocheck"
+input = "kg-30x-thin-vcf-mutserve"
+tree = "haplocheck-built-in"
+threads = 1
+cpus = 1
+repetitions = 1
+primary = true

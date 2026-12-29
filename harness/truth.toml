@@ -1,0 +1,98 @@
+# eveHap truth sources: DRAFT 3, 2026-12-29, against harnesskit 0.1 (checked with
+# github.com/trianglegrrl/harnesskit at 1614359). Not approved, not committed, not locked.
+# The kind of a truth fixes what a result on it may be reported as (SPEC section 9). None of
+# these is `independent-data` with labels in hand: eveHap has no accuracy truth yet.
+
+# ---- B: mother and child (GOAL.md B) -------------------------------------------------------
+[[truth]]
+id = "mother-child"             # reported as error detection
+kind = "pair-consistency"
+dataset = "kg-30x-pairs"
+labels_made_by = "none: the pedigree records of the 1000 Genomes 30x set (602 trios)"
+shares = { reference_data = [], conventions = [], code = [], people = [] }
+shares_reason = "the pairing comes from sample records; no tool, tree or reference is involved"
+pairs = "TODO: child, tab, mother; from the published pedigree file. The same file as the pairs of dataset kg-30x-pairs"
+cannot_show = """A shared systematic error gives mother and child the same wrong call. A tool \
+that calls everyone at the root never conflicts, so conflicts are read beside detail reached. \
+A recorded mother who is not the biological mother, or a sample swap, shows as a conflict for \
+every tool at once; such pairs are reported apart, not removed."""
+
+[[truth]]
+id = "thinned-child-vs-mother"  # reported as consistency with its own call
+kind = "self-consistency"
+labels_made_by = "each tool's own full-depth call for the mother"
+shares = { reference_data = [], conventions = [], code = [], people = [] }
+shares_reason = "the truth for a tool is that tool's call on another person's reads"
+# Column 1 is the reduced side: the child, in kg-30x-pairs-thinned. Column 2 is the mother,
+# in kg-30x-pairs. So one file serves this truth and the one above.
+pairs = "TODO: child, tab, mother; the file of truth mother-child"
+# [reduced, full], one pair a tool
+config_pairs = [
+  ["evehap-pt17-reads-thin", "evehap-pt17-reads"],
+  ["haplogrep3-pt17-reads-thin", "haplogrep3-pt17-reads"],
+  ["haplogrep2-reads-thin", "haplogrep2-reads"],
+  ["haplocart-reads-thin", "haplocart-reads"],
+  ["haplogrouper-reads-thin", "haplogrouper-reads"],
+  ["phy-mer-reads-thin", "phy-mer-reads"],
+  ["mixemt-reads-thin", "mixemt-reads"],
+  ["himc-reads-thin", "himc-reads"],
+  ["mtoolbox-reads-thin", "mtoolbox-reads"],
+  ["haplocheck-reads-thin", "haplocheck-reads"],
+]
+cannot_show = """Whether the full-depth call is right. Reads are modern and undamaged, so it \
+says nothing about ancient DNA."""
+
+# ---- A and C: concordance with Haplogrep 3 (GOAL.md A, C) ----------------------------------
+# GOAL.md A asks for the relation between every two tools. 0.1 scores a config against a
+# truth, not against another config, and a labels file is locked before the run that would
+# make it. So A is declared as concordance with one tool's earlier calls.
+[[truth]]
+id = "haplogrep3-same-tree"     # reported as concordance
+kind = "tool-made"
+dataset = "kg-phase3"
+labels_made_by = "Haplogrep 3.3.2 on phylotree-rcrs@17.3, the tree and weights eveHap bundles as rcrs17 (the same sha256)"
+labels = "TODO: sample, tab, haplogroup, for the 2,534. Not made: the committed calls of validation/results/1kg-phase3 are on the Forensic Update tree, and tests/fixtures/golden/haplogrep3.rcrs17.txt has 129 of them"
+shares = { reference_data = ["rCRS", "the PhyloTree 17 tree file", "its weights"], conventions = ["Kulczynski score (eveHap's scorer implements Haplogrep's formula)"] }
+cannot_show = """Accuracy. eveHap and Haplogrep 3 share the tree, the weights and the scoring \
+formula, so they can agree and both be wrong. Haplogrep 3's own configuration on this tree \
+is compared with itself. For a tool on another tree it shows only where its call sits \
+relative to Haplogrep 3's."""
+
+# ---- D: low depth and ancient reads (GOAL.md D) ---------------------------------------------
+[[truth]]
+id = "full-depth-consensus"     # reported as concordance
+kind = "tool-made"
+labels_made_by = "TODO: the call at full depth where every tool agrees (GOAL.md D); how the labels file is made from those runs is not decided"
+labels = "TODO"
+shares = { reference_data = ["TODO"], conventions = ["TODO"] }
+cannot_show = """Accuracy: a call every tool makes at full depth can still be wrong, and all \
+the tools descend from PhyloTree. The people where tools disagree are left out and reported \
+apart, so it covers the easier samples. GOAL.md names no truth for the ancient genomes."""
+
+# ---- E: simulation (GOAL.md E) --------------------------------------------------------------
+[[truth]]
+id = "held-apart-simulation"    # reported as accuracy on simulated data
+kind = "simulated"
+dataset = "held-apart-sim"
+labels_made_by = "TODO: a simulator that shares nothing with any tool under test, from a tree none of them classifies on, or with the shared items listed (GOAL.md E)"
+labels = "TODO"
+shares = { reference_data = ["TODO"], conventions = ["TODO"] }
+cannot_show = "TODO"
+
+# ---- Declared so that what they share is on record; no analysis uses them -------------------
+[[truth]]
+id = "evehap-truth-simulation"  # reported as accuracy on simulated data
+kind = "simulated"
+labels_made_by = "tests/truth (this project's simulator), from tree nodes"
+shares = { reference_data = ["rCRS", "tree-rcrs.xml", "tree-rsrs.xml"], conventions = ["reading of ! back mutations", "RSRS root derived from the rCRS tree", "haplogroup name normalisation"], code = ["evehap.adapters.contigs.MTDNA_CONTIGS", "evehap.cli.main runs the tool"], people = ["the author of eveHap wrote the simulator"] }
+cannot_show = """An error in the tree data or in any shared convention. Nodes with ambiguous \
+variants are never sampled. It does not cover the Build 17 rCRS tree or mitoLeaf. It favours \
+any tool that classifies on the same tree file, eveHap first, so it is not a fair accuracy \
+measure between tools."""
+
+[[truth]]
+id = "forensic-sanger-588"      # a candidate from the earlier draft; GOAL.md does not name it
+kind = "independent-data"       # only if its haplogroups were not assigned by a tool
+labels_made_by = "TODO: Just et al. 2015; how the haplogroups were assigned is not confirmed"
+shares = { reference_data = ["TODO"], conventions = [] }
+cannot_show = "TODO"
