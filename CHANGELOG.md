@@ -70,6 +70,10 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- `evehap classify --tree FILE` with an XML tree that is not the bundled tree of its
+  `--tree-type` now warns on stderr, under `-q` too, that the tree is scored with that type's
+  weights. Only the `Tree:` information line said so, which `-q` hides. No call changes
+  (TASKS.md H11).
 - `evehap classify --tree-type mitoleaf` without `--tree` was a usage error (exit 2). It now
   looks for the pinned tree in the data directory and exits 3, naming `evehap download`, when
   it is not there or the file of its name has another sha256 (TASKS.md H11). An empty

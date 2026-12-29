@@ -1965,6 +1965,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   H with only a warning); reserved names are compared in lower case; an empty `--tree` is a
   usage error; only stored and deflated archive members are read (a forged bzip2 size took
   437 MB); a corrupt member is a failed download; the changed-tree warning is one line.
+  _Weights warning (tree-download, 2026-12-29; its own commit, to keep or drop):_ an XML
+  `--tree` that is not its `--tree-type`'s bundled tree byte for byte is warned of on stderr,
+  under `-q` too: it is scored with that type's weights (`run._warn_of_another_trees_weights`,
+  `tests/test_tree_weights_warning.py`). The Build 17 warning (E6) stands alone where it
+  applies. No weights option was added.
 
 ## I. Structure
 

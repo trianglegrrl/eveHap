@@ -545,24 +545,41 @@ def _tree_hint(error: BaseException, root: str | None, default: str) -> str:
     return default
 
 
-def _warn_if_build17_under_another_type(tree_path: str, tree_type: str) -> None:
-    """Warn when a --tree file is the bundled Build 17 rCRS tree, byte for byte, read as
-    another --tree-type: it is then scored with that type's weights (TASKS.md E6). The
-    exit code does not change."""
-    bundled = Path(TREE_TYPES["rcrs17"]["tree"])
-    if tree_type == "rcrs17" or not bundled.is_file():
-        return
+def _is_bundled_tree(tree_path: str, tree_type: str) -> bool:
+    """Whether the file at ``tree_path`` is ``tree_type``'s bundled tree, byte for byte;
+    False for one that cannot be read (it is reported when it is loaded)."""
+    bundled = Path(TREE_TYPES[tree_type]["tree"])
     path = Path(tree_path)
     try:
         if path.stat().st_size != bundled.stat().st_size:
-            return
-        if path.read_bytes() != bundled.read_bytes():
-            return
-    except OSError:  # an unreadable tree is reported when it is loaded
-        return
+            return False
+        return path.read_bytes() == bundled.read_bytes()
+    except OSError:
+        return False
+
+
+def _warn_if_build17_under_another_type(tree_path: str, tree_type: str) -> bool:
+    """Warn when a --tree file is the bundled Build 17 rCRS tree, byte for byte, read as
+    another --tree-type: it is then scored with that type's weights (TASKS.md E6). The
+    exit code does not change. Whether it warned."""
+    if tree_type == "rcrs17" or not _is_bundled_tree(tree_path, "rcrs17"):
+        return False
     say(
         f"Warning: {as_typed_line(tree_path)}: this is the PhyloTree Build 17 rCRS tree; give "
         "--tree-type rcrs17 to score it with its own weights"
+    )
+    return True
+
+
+def _warn_of_another_trees_weights(tree_path: str, tree_type: str) -> None:
+    """Warn, under -q too, that a --tree file which is not ``tree_type``'s bundled tree
+    is scored with that type's weights (TASKS.md H11): only the "Tree:" information line
+    said so, and -q hides it. A mitoLeaf tree has no weights."""
+    if tree_type == MITOLEAF_TREE_TYPE or _is_bundled_tree(tree_path, tree_type):
+        return
+    say(
+        f"Warning: {as_typed_line(tree_path)}: this is not the bundled {tree_type} tree, and "
+        f"is scored with the weights of --tree-type {tree_type}, which were made for that tree"
     )
 
 
@@ -652,12 +669,13 @@ def _load_classifier(
     listing ``top_n`` alternatives. It is given the bundled rCRS; ``reference_path``,
     already checked to hold it, is only named."""
     tree_path = _tree_path(tree, tree_type)
-    if tree:
-        _warn_if_build17_under_another_type(tree_path, tree_type)
+    said = bool(tree) and _warn_if_build17_under_another_type(tree_path, tree_type)
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
     weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet, root)
+    if tree and not said:  # once the tree has loaded: one that cannot gets its error alone
+        _warn_of_another_trees_weights(tree_path, tree_type)
     return Classifier(
         phylotree,
         method=method,

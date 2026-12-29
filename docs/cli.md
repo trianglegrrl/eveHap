@@ -295,7 +295,8 @@ evehap classify sample.bam --tree tree.xml --tree-type rcrs
   `--member` or none, and the same `--sha256` if one is given. Otherwise the download exits 1,
   says what is there, and replaces it only with `--force`.
 - An XML tree is scored with the weights of `--tree-type` (`rcrs`, `rsrs` or `rcrs17`), not
-  with any weights file published beside it; `--root rsrs` states an RSRS root eveHap cannot
+  with any weights file published beside it, and `classify` warns of that on stderr, under
+  `-q` too; `--root rsrs` states an RSRS root eveHap cannot
   infer. eveHap has not measured its accuracy on any tree but the bundled ones and the pinned
   mitoLeaf tree.
 - The tree's licence is yours to keep: read it before you download, and before you share
