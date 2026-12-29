@@ -137,6 +137,33 @@ in its score and in the alternatives listed.
   missed or found mutation weighs, not which nodes exist.
 - It has a cost. A mutation written once weighs 10 when it is missed, too: JX171088.1 has
   five mutations of the H11a2 path and lacks two written once, and is now called H24 by one
-  control-region site. And weights of one decimal can tie two nodes exactly (PV621636.1:
-  5.2 + 1.0 against 6.2), which reports their common ancestor. Seven of 3,000 calls left
-  mitoLeaf's placement, four of them for an ancestor of it.
+  control-region site. One more thing counts against H11a2 there: its own `16092Y` is an
+  ambiguity code, which eveHap does not score (TASKS.md A9), so the record's 16092C adds
+  nothing. Haplogrep 3's adaptation of the tree writes it `16092C` and keeps H11a2. And
+  weights of one decimal can tie two nodes exactly (PV621636.1: 5.2 + 1.0 against 6.2), which
+  reports their common ancestor. Seven of 3,000 calls left mitoLeaf's placement, four of them
+  for an ancestor of it.
+- High-quality calls on another branch from mitoLeaf's placement (neither its ancestor nor
+  its descendant) rose from 2 to 12 of the 3,000, while those at the placement rose from
+  2,087 to 2,219 and those at an ancestor fell from 37 to 28. Six of the new ones are J1c3
+  records that also carry J1c2's 188G: J1c at medium before, J1c2 at high now, 0.0015 above
+  J1c3, and probably wrong (`validation/results/a35/README.md`). The bundled trees call the
+  same records the same way at high, so the weighted score does this on every tree. Whether
+  a call should keep the label high when a node on another branch scores almost the same is
+  a separate question, under measurement on the 80,000-sample simulation; nothing here
+  caps it.
+- A small tree of the user's own gets the weights its own counts give. With no poly
+  repeated (`n_max` of 1) every mutation weighs 10. With few polys repeated, a mutation
+  written twice can be the most repeated and weigh 1, a tenth of one written once.
+
+## Supporting evidence from the review
+
+Measured on 2026-12-29 by the reviewer of this change and its challenger, not by the author:
+
+- Rounding: with the weights left unrounded, 1 of the 3,000 calls changes (PV621636.1).
+  Records with two or more nodes tied for the best score fell from 102 with every mutation
+  weighing the same to 35 with the derived weights.
+- Haplogrep 3's adaptation of the mitoLeaf tree publishes weights of its own. With the
+  tree's ambiguity codes rewritten as the adaptation writes them, the derived weights equal
+  the published ones for 5,117 of 5,134 shared mutations; as the tree stands, for 4,879 of
+  5,124.

@@ -75,6 +75,31 @@ TABLE = (
     "4248C\t10.0\n4769G\t10.0\n6308T\t10.0\n663G\t10.0\n7028T\t10.0\n73G\t10.0\n"
     "750G\t10.0\n8860G\t10.0\n9540C\t10.0\nC16111\t10.0\nT195\t10.0\n"
 )
+#: A tree with an insertion, written by hand. Its top node has twenty substitutions, so
+#: that a sample shows the twenty sites a call needs. 5899.1C (one C more in the C-tract
+#: that ends at 5899) is written on two branches, P and S1, the most of any poly: weight
+#: 1.0. Every other poly is written once: weight 10.0.
+INSERTION_TOP = TOP + " 152C 195C 663G 1736G 4248C 6308T 12705T 16111T 16223T"
+INSERTION_TREE = {
+    "name": "mt-MRCA",
+    "HG": INSERTION_TOP,
+    "children": [
+        {"name": "P", "HG": "5899.1C 10398G", "children": []},
+        {
+            "name": "S",
+            "HG": "3010A",
+            "children": [{"name": "S1", "HG": "5899.1C 9540C", "children": []}],
+        },
+    ],
+}
+#: The sample carries the top node's mutations, P's insertion and 10398G, and S's 3010A: it
+#: weighs 200 + 1 + 10 + 10 = 221. P expects 211 and all of it is found:
+#: 0.5 (211/211 + 211/221) = 0.9774. S scores 0.5 (210/210 + 210/221) = 0.9751 and S1
+#: 0.5 (211/221 + 211/221) = 0.9548. Were the insertion to weigh the 5 of a mutation with no
+#: weight, P would score 0.5 (215/215 + 215/225) = 0.9778.
+INSERTION_SAMPLE = (*INSERTION_TOP.split(), "10398G", "3010A")
+INSERTED_AFTER = 5899
+
 #: Lines of each bundled weights file the rule gives exactly, from the bundled tree's own
 #: poly counts, of the lines in the file (measured 2026-12-29). Not reproduced: rcrs,
 #: 2232.2A, whose weight is that of two branches and the tree writes it once; rsrs, 15
@@ -179,6 +204,32 @@ def test_a_range_deletion_counts_for_each_position(tmp_path: Path) -> None:
 def test_the_scorer_uses_the_derived_weights(tmp_path: Path) -> None:
     tree = Phylotree.load(str(_tree(tmp_path)))
     assert KulczynskiScorer(tree).weights == derive_weights(tree)
+
+
+def _insertion_row(tmp_path: Path) -> dict:
+    bases = list(rcrs_sequence())
+    for poly in INSERTION_SAMPLE:
+        bases[int(poly[:-1]) - 1] = poly[-1]
+    bases.insert(INSERTED_AFTER, "C")
+    fasta = write_fasta(tmp_path / "ins.fasta", ("s1", "".join(bases)))
+    tree = _tree(tmp_path, INSERTION_TREE)
+    args = ["classify", str(fasta), "--tree", str(tree), "-q", "--output-format", "json"]
+    row: dict
+    (row,) = json.loads(CliRunner().invoke(main, args).stdout)
+    return row
+
+
+def test_an_insertion_written_on_two_branches(tmp_path: Path) -> None:
+    assert _weights(tmp_path, INSERTION_TREE)["5899.1C"] == 1.0
+
+
+def test_the_sample_with_the_insertion_is_called_at_its_node(tmp_path: Path) -> None:
+    assert _insertion_row(tmp_path)["haplogroup"] == "P"
+
+
+def test_an_insertion_is_scored_with_its_derived_weight(tmp_path: Path) -> None:
+    """0.9774 by hand (INSERTION_SAMPLE); 0.978 if the insertion had no weight."""
+    assert _insertion_row(tmp_path)["score"] == 0.977
 
 
 # --- what it does to a call ----------------------------------------------------------------

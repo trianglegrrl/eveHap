@@ -852,7 +852,17 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the change (`validation/results/a35/`): the report's 23 records, 6; 3,000 GenBank records,
   70 (55 to mitoLeaf's placement, 7 away, 8 between other nodes; agreement 2,768 to 2,816);
   golden set on the mitoLeaf tree, 3 of 129; golden set on the three bundled trees, 0 of 387,
-  0 rows differing in any field. Not fixed: the weights make a missed rare mutation costly
+  0 rows differing in any field. A cost to know of: on the 3,000, high-quality calls on
+  another branch from mitoLeaf's placement (neither ancestor nor descendant) went from 2 to
+  12, while those at the placement went from 2,087 to 2,219 and those at an ancestor from 37
+  to 28. HQ012090.1 is fixed, MG660534.1 remains, and 11 are new, each medium before: six
+  J1c3 records that carry 188G too are now J1c2 at high (KY409512.1, KY408223.1, KY409480.1,
+  KY409486.1, KY409169.1, KJ445894.1; J1c3 is the better-supported placement, so these are
+  probably wrong calls); KY408465.1 and KY408539.1, H1+152 to H23; HQ012049.1, A+152+16362
+  to `A2+(64)+@153`; OM489695.1 and OM489720.1, `M65a+@16311` with the label now high. The
+  bundled trees call the same 11 the same way at high (rcrs 11, rcrs17 10, rsrs 8 of 11).
+  Whether a near-tie with another branch should cap the label is a separate question, being
+  measured on the simulation. Not fixed: the weights make a missed rare mutation costly
   too (JX171088.1, H11a2 to H24) and can tie two nodes exactly (PV621636.1); one scored state
   (`15946.1C`) has no derived weight. Not rerun: the session's whole run (the 760 calls
   resting on reversals alone and their 6%), the 80,000-sample simulation (it uses the bundled

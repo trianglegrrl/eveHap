@@ -61,7 +61,7 @@ for them.
 | Record | Old, mitoLeaf's | New | Which is better supported |
 |---|---|---|---|
 | FJ748724.1 | A8a | A | Close. It has A8a's 64T and 146C, both among the tree's most repeated, and lacks A8's 16242T. A is their ancestor: a less specific call, not another branch. |
-| JX171088.1 | H11a2 | H24 | mitoLeaf's. It has 13759A, 14587G, 16311C, 195C and 16293G of the H11a2 path and lacks 961G and 8448C, each written once in the tree and so weighing 10. H24 explains 16293G alone. |
+| JX171088.1 | H11a2 | H24 | mitoLeaf's. It has 13759A, 14587G, 16311C, 195C and 16293G of the H11a2 path and lacks 961G and 8448C, each written once in the tree and so weighing 10. H24 explains 16293G alone. The record also has 16092C, but H11a2's own `16092Y` is an ambiguity code, which eveHap does not score (TASKS.md A9); Haplogrep 3's adaptation of the tree writes it `16092C` and keeps H11a2. |
 | KY408465.1, KY408539.1 | H1+152 | H23 | Even. Each has H1's 3010A with 152C, and H23's 10211T, and lacks nothing of either. 3010A is written on 20 branches and 10211T on 2, so the rule takes 10211T; by count H1+152 explains one more. |
 | KY670916.1 | N1b1a+195 | N1b1a | mitoLeaf's. N1b1a5 scores best with 4967C found and 12007A lacking, one for and one against, so the call backs off to N1b1a, the parent of both. It has 195C and lacks nothing of N1b1a+195. |
 | PV621636.1 | H1+152 | H | mitoLeaf's. H1+152 (3010A 5.2, 152C 1.0) and H71 (6164T 6.2) tie exactly, and a tie reports the common ancestor. It has all three mutations; weights of one decimal make such a tie possible. |
@@ -73,11 +73,48 @@ In four of the seven the new call is an ancestor of mitoLeaf's placement.
 
 - KJ445894.1, KY408223.1, KY409169.1, KY409480.1, KY409486.1 and KY409512.1: J1c (medium) to
   J1c2 (high), where mitoLeaf has J1c3. Each has both J1c2's 188G and J1c3's 13934T and lacks
-  nothing of either; 188G is written on 8 branches and 13934T on 12, so J1c2 scores about
-  0.0015 above J1c3 (two of the six looked at). Before, the two tied and the call was their parent.
+  nothing of either; 188G is written on 8 branches (weight 6.7) and 13934T on 12 (6.0), so
+  J1c2 scores about 0.0015 above J1c3. Before, the two tied and the call was their parent.
+  See the next section: these are probably wrong calls.
 - HQ012049.1: A+152+16362 to `A2+(64)+@153`, where mitoLeaf has `A2+(64)+@16111`. It lacks
   both 153G and 16111T.
 - MW389261.1: H1 to H1+16239, where mitoLeaf has H1e. It has both 16239T and 5460A.
+
+## High-quality calls on another branch
+
+Of the 3,000, by where the call stands to mitoLeaf's placement, high quality only:
+
+| Call is | High before | High after |
+|---|---|---|
+| the placement | 2,087 | 2,219 |
+| an ancestor of it | 37 | 28 |
+| a descendant of it | 0 | 0 |
+| on another branch | 2 | 12 |
+
+The 2 before were HQ012090.1, now A2d and at its placement, and MG660534.1 (B4b1a3a; mitoLeaf
+B4b1a2g), which remains. Eleven are new, each of medium quality before:
+
+- KY409512.1, KY408223.1, KY409480.1, KY409486.1, KY409169.1 and KJ445894.1: J1c to J1c2,
+  placed J1c3.
+- KY408465.1 and KY408539.1: H1+152 to H23, placed H1+152.
+- HQ012049.1: A+152+16362 to `A2+(64)+@153`, placed `A2+(64)+@16111`.
+- OM489695.1 and OM489720.1: `M65a+@16311` before and after, 0.897 medium to 0.921 high,
+  placed M65a1. They are not in `moved.tsv`, because the call did not move: only its label
+  rose.
+
+**The six J1c2 calls are probably wrong.** J1c3 records that also carry 188G are now called
+J1c2 at high where they were J1c at medium. All six carry both 188G, J1c2's one mutation, and
+13934T, J1c3's one. The reviewer of this change read the sequences and the tree (2026-12-29):
+188G recurs inside J1c3 (records in J1c3g, J1c3h and J1c3k carry it), while none of the 329
+records under J1c2's subclades carries 13934T, so J1c3 is the better-supported placement. In
+the reviewer's GenBank cache 40 J1c3 records carry 188G, about 10% of the J1c3 records
+there, and 35 of them are now J1c2 at high.
+
+This is how the weighted score behaves, not something new to the mitoLeaf tree: the bundled
+trees give these 11 records the same calls at high, rcrs 11 of 11, rcrs17 10 of 11 and rsrs
+8 of 11. Haplogrep 3 on its adaptation of the mitoLeaf tree says J1c2 too, with the same two
+weights (6.7 against 6.0) and a score of the same form, so its agreement is not independent
+support.
 
 ## The 23 records of the report
 

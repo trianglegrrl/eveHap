@@ -62,6 +62,16 @@ All notable changes to eveHap are written here. The format follows
   - Golden set on the three bundled trees: 387 calls, 0 moved, 0 rows differ in any field.
   Not every move is for the better: of the 7 that left mitoLeaf's placement, 4 went to an
   ancestor of it, and JX171088.1 went from H11a2 to H24, which its mutations support less.
+  **High-quality calls on another branch from mitoLeaf's placement (neither its ancestor nor
+  its descendant) rose from 2 to 12 of the 3,000.** High-quality calls at the placement went
+  from 2,087 to 2,219, and at an ancestor of it from 37 to 28. Of the 2, HQ012090.1 is fixed
+  and MG660534.1 remains; 11 are new, each medium before. Six are J1c3 records that also
+  carry J1c2's 188G: J1c at medium before, J1c2 at high now, and probably wrong, because 188G
+  recurs inside J1c3 while no record under J1c2's subclades carries J1c3's 13934T. Two went
+  from H1+152 to H23, one from A+152+16362 to `A2+(64)+@153`, and two kept their call,
+  `M65a+@16311`, with the label now high. The bundled trees give these 11 records the same
+  calls at high (rcrs 11 of 11, rcrs17 10, rsrs 8), so this is the weighted score's
+  behaviour, now on the mitoLeaf tree too (`validation/results/a35/README.md`).
   Not fixed: MZ920407.1 (X2m'n; mitoLeaf X2c2) and JQ044839.1 (TASKS.md A38). The
   80,000-sample simulation and the validation sets use the bundled trees.
 - An insertion or deletion of several bases counts once, not once for each base. The tree
