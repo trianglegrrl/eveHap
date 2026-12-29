@@ -2732,18 +2732,38 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   records; not yet explained (R9 measures it properly). The memory rise is the per-node
   tables; R9 weighs it against the 2.0.0 margin.
 
-- [ ] **R6** Skip the aligner for a FASTA piece that has no indel _(lead, 2026-12-28)_  
+- [x] **R6** Skip the aligner for a FASTA piece that has no indel _(lead, 2026-12-28)_  
   For an equal-length piece with no free ends and fewer than 8 mismatches the ungapped
   alignment is the only optimum (match 2, mismatch -1, gap open -10: ungapped scores 2L - 3m,
   any gapped alternative at most 2L - 22), so take it without calling Biopython. Prototype
   (2026-12-28): 678 of 765 pieces in 50 golden records qualify, all equal to Biopython's
   output; reading 115 to 61 ms a record, 50 of 50 profiles equal. Write the proof of the bound
   as a test over generated pieces against the aligner, then the standing comparison.
+  _Done (evehapUpdate, 2026-12-29):_ `241dd05`. `align` (`evehap/adapters/fasta_alignment.py`)
+  takes a piece as it is when no end is free, the lengths are equal and the mismatches are at
+  most `UNGAPPED_MAX_MISMATCHES` (7, worked from the scores). The bound is tested against
+  Biopython in `tests/test_adapters/test_fasta_ungapped_piece.py`: 960 generated pieces with 0
+  to 7 mismatches (random stretches of the rCRS, tandem repeats, copies moved one base along)
+  all come back with no gap, and an 8-mismatch piece that takes gaps shows the bound is tight.
+  Proof on popmix-fast, `058afdc` against `241dd05`, every field from `sample_id` to
+  `tied_nodes`: the 1000 Genomes phase 3 FASTA and VCF under rcrs, rsrs and rcrs17, 15,204
+  calls; 100 AADR, 20 HGDP and 20 NYGC BAMs, 140 calls (3 AADR no-calls on both sides);
+  0 differ. The truth simulation at `241dd05`: 80,000 calls, 0 differ from the committed
+  `calls.tsv.gz`. Time, 2,534 records in one file, one process on one core, the three commits
+  at once while the simulation ran on 24 other cores: 876 s before R7, 857 s after it, 632 s
+  after R6; peak 177 MB each.
 
-- [ ] **R7** `root_tree` parses every state key to ask if it is an insertion _(lead, 2026-12-28)_  
+- [x] **R7** `root_tree` parses every state key to ask if it is an insertion _(lead, 2026-12-28)_  
   `_is_insertion` (`evehap/core/branch_evidence.py`) runs the full parse on each key; testing
   for the `.` first cut `root_tree` from 0.62 to 0.20 s in a prototype (2026-12-28), rooting
   and clusters equal. About a quarter of the fixed cost; R2 is still needed.
+  _Done (evehapUpdate, 2026-12-29):_ `058afdc`. `_is_insertion` parses a key only if it
+  starts with the insertion's dot; `tests/test_core/test_is_insertion.py` holds it to
+  `polys.state_of` on hand-written keys and on every state of the rcrs and rsrs trees.
+  `root_tree` on the rCRS tree: 0.75 s to 0.34 s, on the RSRS tree 0.66 s to 0.32 s (laptop,
+  best of 5), and the `Rooting` is equal with the old test and the new on rcrs, rsrs and
+  rcrs17. Proof on popmix-fast, `60676a6` against `058afdc`: the same sets as R6, 15,344
+  calls, 0 differ; the simulation at `241dd05` holds this change too.
 
 - [ ] **R8** Profile reading a multi-sample VCF _(lead, 2026-12-28)_  
   With filtered records included, reading the 1000 Genomes VCF costs about as much as

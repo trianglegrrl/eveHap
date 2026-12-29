@@ -12,6 +12,14 @@ All notable changes to eveHap are written here. The format follows
   it (about 207,000). On one core of a 44-core VM the 2,534-sample 1000 Genomes phase 3 VCF
   takes 369 s where it took 545 s, and the same samples as FASTA 819 s where they took 959 s;
   peak memory rises by 15 MB (TASKS.md R5). No calls change: 95,404 calls compared, 0 differ.
+- Reading a FASTA is faster: a piece of a record as long as its piece of the reference,
+  with at most 7 mismatches, has one best alignment, the one with no gap, and is no longer
+  handed to the aligner. The 2,534 records of the 1000 Genomes phase 3 FASTA take 632 s on
+  one core where they took 857 s (TASKS.md R6). No calls change: 95,344 calls compared,
+  0 differ.
+- Each run starts about 0.4 s sooner: rooting the tree parsed every state key of every node
+  to ask whether it was an insertion, and now parses only a key that can be one (TASKS.md
+  R7). No calls change: 15,344 calls compared, 0 differ.
 
 ## [1.3.2] - 2026-12-13
 
