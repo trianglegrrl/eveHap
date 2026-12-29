@@ -72,3 +72,18 @@ second tie group for two of the four and the fourth on the `rcrs` tree for the o
 (the third on `rcrs17`, `rsrs` and mitoLeaf). B must therefore reach rank 4 to call them on
 the default tree, and at rank 4 it adds 101 wrong calls to the simulation's 173; a score
 floor does not help, since H2a2a1 scores 0.5 there. B was rejected and C built.
+
+## The fix itself on real data and the simulation
+
+Run on the 44-core machine, 2026-12-29 20:41 to 21:17 UTC, base `cdbaa65` against the fix
+(`24944b6` before it was brought onto the release branch), every field but provenance.
+
+| set | rows | calls moved | rows differ |
+|-----|-----:|------------:|------------:|
+| Real data: 1000 Genomes phase 3 VCF and FASTA on `rcrs`, `rsrs`, `rcrs17`; HGDP, NYGC and AADR BAMs (59 commands, 0 failed) | 15,344 | 0 | 0 |
+| Truth simulation against the run at `364d33e` | 80,000 | 0 | 0 |
+
+The three AADR BAM samples that are `NA NO_SUPPORTED_NODE` (LesCloseaux13, GoyetQ56-16,
+I1370; their published haplogroups are U5a2, U2 and B4a1a1) stay `NA`: the read rule does
+not let the reference's haplogroup through for them. Real data took 7.0 minutes per commit
+at 40 commands side by side; the simulation 21.9 minutes on 40 workers.

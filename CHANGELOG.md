@@ -107,7 +107,8 @@ All notable changes to eveHap are written here. The format follows
   in, 80,000 rows, 0 differ (`validation/results/a36/`). At the commit itself, base against
   fix: 15,344 real-data calls (1000 Genomes phase 3 VCF and FASTA on three trees, HGDP,
   NYGC and AADR BAMs), 0 moved, 0 rows differ; simulation, 80,000 calls, 0 differ. The three
-  AADR no-calls of this kind (LesCloseaux13, GoyetQ56-16, I1370) stay `NA`. Still `NA`: such a sample when
+  AADR no-calls of this kind (LesCloseaux13, GoyetQ56-16, I1370) stay `NA`. Still `NA`:
+  such a sample when
   263, H2a2a1's own site, is not observed, or in sparse reads that show 263 and nothing of
   the branch above. rCRS with 5459T is still L3 and with 73G still H, backed off (A40).
   The other rule measured, starting again from the next-best haplogroups, was rejected: to
