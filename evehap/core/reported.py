@@ -37,6 +37,7 @@ from evehap.core.backoff import (
 from evehap.core.mixed_sites import LOW_DEPTH, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, DELETION, Deletion, Insertion, Mutation
+from evehap.core.private_insertions import private_insertions, with_insertions
 from evehap.core.profile import AlleleProfile
 from evehap.output.result import (
     CALL_ANCESTOR,
@@ -372,22 +373,26 @@ def _described_mutations(
         m.position: m.derived for m in expected if not isinstance(m.state, Insertion)
     }
     matches = [(mutation, _carried(mutation, carries)) for mutation in expected]
+    found = [m for m, matched in matches if matched is True]
+    # Variants at unexpected positions, or with another allele than expected
+    variants = [
+        _variant(pos, ref, alt)
+        for pos, ref, alt in profile.get_variants()
+        if expected_positions.get(pos) != alt
+    ]
     return _Described(
         expected=expected,
-        found=[m for m, matched in matches if matched is True],
+        found=found,
         missing=[m for m, matched in matches if matched is False],
-        # Variants at unexpected positions, or with another allele than expected
-        extra=[
-            _variant(pos, ref, alt)
-            for pos, ref, alt in profile.get_variants()
-            if expected_positions.get(pos) != alt
-        ],
+        # and the inserted bases no expected insertion found covers (TASKS.md G16)
+        extra=with_insertions(variants, private_insertions(profile, found)),
     )
 
 
 def _variant(pos: int, ref: str, alt: str) -> Mutation:
     """A sample's variant as a mutation: a deleted position is a deletion of that position,
-    any other allele a substitution (``get_variants`` gives no insertions)."""
+    any other allele a substitution (``get_variants`` gives no insertions:
+    ``evehap.core.private_insertions``)."""
     if alt == DELETED:
         return Mutation(position=pos, ancestral=ref, derived=alt, kind=DELETION, end=pos)
     return Mutation(position=pos, ancestral=ref, derived=alt)

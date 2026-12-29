@@ -1663,6 +1663,34 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   against 5e610c9: truth simulation 80,000 calls, 0 differ (table.txt the same but its header);
   1000 Genomes phase 3 FASTA, both trees, 5,068 rows, 15 differ, only in the order of
   `alternative_haplogroups` among near-tied nodes; no call moved. Golden tests pass unchanged.
+- [x] **G16** `extra_mutations` lists no private insertion _(t20, MitoMiner; owner ruling R-23, 2026-12-29)_  
+  `_described_mutations` (`core/reported.py`) builds the list from `AlleleProfile.get_variants`,
+  which gives substitutions and deleted positions; inserted bases are in `AlleleProfile.insertions`
+  and were never listed (0 insertion tokens in 73,165 calls of 1.3.2, t20). A reader counting
+  private variants cannot see a private insertion.
+  _Decided (owner, 2026-12-29):_ "add private insertions in rc1, leave deletion tokens as is".
+  _Done (evehapUpdate, 2026-12-29):_ `evehap/core/private_insertions.py`,
+  `tests/test_private_insertions.py`. The bases a sample inserts that no expected insertion it
+  carries covers are listed, written as an expected insertion is (`Mutation.canonical`), at the
+  3'-most anchor where `AlleleProfile.add_insertion` stores them: `10000.1C`, `10000.1CA` (one
+  token for an anchor's bases, as the tree's `60.1TT`). Where the call expects part of what is
+  inserted, the insertion at an anchor being one event (A34), the expected insertion stays in
+  `found_mutations` and the rest is listed from its slot (`2156.2A` beside a found `2156.1A`,
+  as the tree's `455.2T`). Where the call expects other bases there, its insertion is in
+  `missing_mutations` and the sample's is listed whole, as a substitution to another base is.
+  Not listed: microarray input (`observes_insertions` false); an anchor in
+  `unknown_insertions` or `unknown_insertion_anchors`; bases not all A, C, G or T; a hotspot
+  insertion (`315.1C`, `309.1C`, `524.1AC`, ...), which `exclude_hotspots` drops before the
+  sample is classified, as it drops 16519C. Deleted positions stay one token each. Nothing but
+  the JSON list (and `HaplogroupResult.extra_mutations`) reads it: no count, warning, score or
+  TSV column. On the laptop, base f01916e against this commit, every JSON field compared: the
+  129 golden FASTA records on the three bundled trees, 387 rows, 0 differ (the set holds no
+  insertion: its records are in rCRS coordinates); 23 public mitoLeaf records
+  (t20's `all23.fasta`) on the mitoLeaf tree, 23 rows, 3 differ in `extra_mutations` only, 0 in
+  any other field, 3 insertion tokens, each `309.1CT` (JQ702358.1, MZ386932.1, MZ387429.1).
+  Those three carry C8 T C6 at 303-315 (309.1C and 315.1C in PhyloTree's notation), which the
+  FASTA aligner writes as CT inserted after 309 beside 310C; `310C` was already listed for
+  them, and the hotspot exclusion does not see either spelling. Not changed here.
 ## H. Features
 
 - [x] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_

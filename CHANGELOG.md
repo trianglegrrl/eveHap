@@ -72,6 +72,15 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- JSON `extra_mutations` (and `HaplogroupResult.extra_mutations`) now lists the sample's
+  private insertions; it listed substitutions and deleted positions only. An insertion is
+  written as an expected one is, at its 3'-most anchor: `10000.1C`, `10000.1CA`; of an
+  insertion longer than the expected one, the bases past it (`2156.2A` beside a found
+  `2156.1A`). None is listed from microarray input, where the inserted bases are unknown (an
+  `N` or ambiguity code, an anchor too few reads span), or for a hotspot (`315.1C`). Deleted
+  positions are listed as before, one entry for each position. A reader that counts the
+  entries now counts insertions too. No call, score or other field changes: 387 golden rows,
+  0 differ; 23 mitoLeaf rows, 3 differ in `extra_mutations` only (TASKS.md G16).
 - `evehap classify --tree FILE` with an XML tree that is not the bundled tree of its
   `--tree-type` now warns on stderr, under `-q` too, that the tree is scored with that type's
   weights. Only the `Tree:` information line said so, which `-q` hides. No call changes

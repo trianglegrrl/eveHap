@@ -243,7 +243,7 @@ decimals as in TSV.
 | `expected_mutations` | The states the tree gives the called haplogroup, as changes from rCRS, by position. |
 | `found_mutations` | Of `expected_mutations`, those the sample shows. |
 | `missing_mutations` | Of `expected_mutations`, those the sample shows otherwise. Neither found nor missing: not observed. One base of an insertion or deletion of several bases can be listed here while the event counts for the call (`docs/thresholds.md`). |
-| `extra_mutations` | The sample's differences from rCRS that the call does not expect (private variants). |
+| `extra_mutations` | The sample's differences from rCRS that the call does not expect (private variants): substitutions, deleted positions (one entry for each position: `8281d`, `8282d`) and inserted bases, written as an expected insertion is, at their 3'-most anchor (`10000.1C`, `10000.1CA`). Of an insertion longer than the one expected, the bases past it (`2156.2A` beside a found `2156.1A`). No insertion is listed from microarray input, where the inserted bases are unknown (an `N` or ambiguity code, an anchor too few reads span), or for a hotspot (`315.1C`; `HOTSPOT_VARIANT`). |
 | `alternative_haplogroups` | The best-scoring haplogroups other than the call, best first: 4, or `--top-n`; fewer when fewer nodes score above 0. Each is `[name, score]`. |
 | `backed_off_from` | When the call backed off (`BACKED_OFF`), or an `NA` row stopped at the root: where the back-off started. Else `null`. |
 | `best_haplogroups` | When the call is not itself a best-scoring haplogroup: every haplogroup tied for the best score. Else empty. |

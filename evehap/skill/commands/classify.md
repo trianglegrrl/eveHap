@@ -82,7 +82,8 @@ plus `expected_mutations`, `found_mutations`, `missing_mutations`, `extra_mutati
 `alternative_haplogroups`, `backed_off_from`, `best_haplogroups`, `backed_off_to` and
 `mixed_site_list` (each mixed site's position, alleles, major and minor allele, fractions and
 depth; major, minor and fractions are null where the input only says which alleles are
-present).
+present). `extra_mutations` lists the sample's private variants: substitutions, each deleted
+position, and inserted bases (`10000.1C`), none from microarray input.
 
 ```text
 input             sample_id  haplogroup  score  quality  coverage  ...  status  ...  call_status

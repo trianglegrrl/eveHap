@@ -285,7 +285,8 @@ A frozen dataclass; build a changed copy with `dataclasses.replace`. One row of
 - `method`: `kulczynski`, or `none` for a no-call.
 - `expected_mutations`, `found_mutations`, `missing_mutations`, `extra_mutations`: lists of
   `Mutation`: expected for the call, found, expected but not found, found but not
-  expected (private mutations).
+  expected (private mutations: substitutions, each deleted position, and inserted bases as
+  `10000.1C`; none from microarray input or where the inserted bases are unknown).
 - `alternative_haplogroups`: other candidates, as `(name, score)`.
 - `coverage_fraction`: share of positions covered, None if not measured.
 - `mean_depth`: mean read depth, None without depth.
