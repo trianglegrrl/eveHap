@@ -892,6 +892,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   sequences, still weighted), and any cap on "high" for near-ties, which was measured on
   the 80,000-sample simulation of the bundled trees and rejected (a cap at 0.005 caught 0 of
   11 wrong calls labelled high and demoted 11 correct ones; at 0.02, 4 and 3,516).
+  _Done (evehapUpdate, review fix, 2026-12-29):_ a read row that no score decided
+  (`TOO_FEW_SITES`, `NO_MATCH`) carried `UNWEIGHTED_LOW_DEPTH` and an empty
+  `weights_sha256`. It now carries neither: the warning says a scoring was unweighted, and
+  none was used; its `weights_sha256` is the run's, the derived table's, as a `NO_DATA` row's
+  already was and as such a row on a bundled tree names the tree's weights file. A
+  `NO_SUPPORTED_NODE` row was ranked by the scorer and keeps the warning. From the CLI on
+  the one read of `tests/fixtures/ERR1341839.chrM.bam` in its first 1,500 positions, pinned
+  mitoLeaf tree: `NA TOO_FEW_SITES`, `weights_sha256` `9a7af58c...` (before: with
+  `UNWEIGHTED_LOW_DEPTH`, empty). No call changes; such rows' `warnings` and provenance do.
 
 - [x] **A36** A sequence two or three differences from rCRS gets no call and empty lists _(found by the mtDNA diversity session, 2026-12-29)_  
   Not yet reproduced here. MZ459543.1, MZ459720.1, MZ459980.1 and MZ460456.1 return NA,

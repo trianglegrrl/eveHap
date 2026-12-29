@@ -16,6 +16,7 @@ import pickle
 import re
 from pathlib import Path
 
+import pysam
 import pytest
 from click.testing import CliRunner
 
@@ -257,3 +258,74 @@ def test_the_tree_line_claims_neither_for_the_whole_run(tmp_path: Path) -> None:
     )
     said = "weighted by its own branch counts; reads below 5x mean depth are scored unweighted"
     assert said in result.stderr
+
+
+# --- a row that was not scored (review of 2.0.0rc1) -------------------------------------------
+# TOO_FEW_SITES is decided before any score is used, so no scoring was "unweighted": the row
+# carries no UNWEIGHTED_LOW_DEPTH, and its weights_sha256 is the run's, the derived table's,
+# as a TOO_FEW_SITES row on a bundled tree carries that tree's weights file's.
+
+#: The first positions of the genome: fewer than MIN_INFORMATIVE_SITES of TREE's sites
+FEW = 300
+
+
+def _few_positions(depth: int) -> AlleleProfile:
+    """SAMPLE as reads of ``depth``, observed at the first FEW positions only."""
+    full = _profile(dict.fromkeys(range(1, FEW + 1), depth))
+    profile = AlleleProfile("s1", READS_FORMAT)
+    for position in range(1, FEW + 1):
+        profile.add_observation(full.observations[position])
+    return profile
+
+
+def _unscored(tmp_path: Path, depth: int = 1) -> HaplogroupResult:
+    classifier = Classifier(_tree(tmp_path), reference=rcrs_sequence())
+    return classifier.classify(_few_positions(depth))
+
+
+def test_shallow_reads_at_few_positions_are_too_few_sites(tmp_path: Path) -> None:
+    assert "TOO_FEW_SITES" in _unscored(tmp_path).warnings
+
+
+def test_a_row_with_too_few_sites_is_not_called_unweighted(tmp_path: Path) -> None:
+    assert UNWEIGHTED not in _unscored(tmp_path).warnings
+
+
+def test_reads_showing_nothing_are_not_called_unweighted(tmp_path: Path) -> None:
+    classifier = Classifier(_tree(tmp_path), reference=rcrs_sequence())
+    assert UNWEIGHTED not in classifier.classify(AlleleProfile("s1", READS_FORMAT)).warnings
+
+
+def _few_reads_bam(tmp_path: Path) -> Path:
+    """The reads of a 1x BAM of SAMPLE that start in the first FEW positions."""
+    whole = _bam(tmp_path, "whole", 1)
+    few = tmp_path / "few.bam"
+    with pysam.AlignmentFile(str(whole)) as source:
+        with pysam.AlignmentFile(str(few), "wb", header=source.header) as out:
+            for read in source:
+                if read.reference_start < FEW:
+                    out.write(read)
+    pysam.index(str(few))
+    return few
+
+
+def _few_reads_row(tmp_path: Path) -> dict:
+    path = tmp_path / "tree.json"
+    path.write_text(json.dumps(TREE))
+    args = ["classify", str(_few_reads_bam(tmp_path)), "--tree", str(path), "-q"]
+    result = CliRunner().invoke(main, [*args, "--output-format", "json"])
+    rows: list[dict] = json.loads(result.stdout)
+    return rows[0]
+
+
+def test_a_bam_of_few_reads_is_too_few_sites(tmp_path: Path) -> None:
+    assert "TOO_FEW_SITES" in _few_reads_row(tmp_path)["warnings"]
+
+
+def test_a_bam_row_with_too_few_sites_carries_no_such_warning(tmp_path: Path) -> None:
+    assert UNWEIGHTED not in _few_reads_row(tmp_path)["warnings"]
+
+
+def test_a_bam_row_with_too_few_sites_records_the_runs_weights(tmp_path: Path) -> None:
+    expected = hashlib.sha256(TABLE.encode()).hexdigest()
+    assert _few_reads_row(tmp_path)["provenance"]["weights_sha256"] == expected

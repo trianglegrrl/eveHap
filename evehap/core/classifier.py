@@ -90,6 +90,9 @@ MIN_INFORMATIVE_SITES = 20
 WEIGHTS_MIN_READ_DEPTH = 5.0
 #: Warning on a result scored unweighted for that reason
 UNWEIGHTED_LOW_DEPTH = "UNWEIGHTED_LOW_DEPTH"
+#: Warnings of a no-call made before any score is used (``_classify_kulczynski``): such a
+#: row was not scored, with weights or without
+NOT_SCORED = frozenset({"NO_MATCH", "TOO_FEW_SITES"})
 
 
 class Classifier:
@@ -228,7 +231,9 @@ class Classifier:
         else:
             scorer = scorer or self._scorer_for(profile)
             result = self._classify_kulczynski(profile, scorer)
-            if scorer is self._unweighted:
+            # A row no score decided was not scored unweighted: no warning, and its
+            # weights_sha256 stays the run's, as on a bundled tree
+            if scorer is self._unweighted and not NOT_SCORED & set(result.warnings):
                 result = replace(result, warnings=[*result.warnings, UNWEIGHTED_LOW_DEPTH])
         mixed = mixed_site_counts(profile)
         # Damage is filtered on reads, by the BAM adapter (TASKS.md A7, A15)

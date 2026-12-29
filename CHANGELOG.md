@@ -230,6 +230,13 @@ All notable changes to eveHap are written here. The format follows
   provenance `reference` is always `rcrs`. `validation/run_validation.py` no longer reads a
   `--reference` after `--`. No call moves.
 
+### Fixed
+
+- On a mitoLeaf tree, a BAM or CRAM row that was not scored at all (`TOO_FEW_SITES`) no longer
+  carries `UNWEIGHTED_LOW_DEPTH`, and its `weights_sha256` is the run's (the derived table's),
+  not empty: as a row without data already was, and as such a row on a bundled tree names
+  that tree's weights file. No call changes.
+
 ## [1.3.2] - 2026-12-13
 
 ### Fixed

@@ -188,7 +188,7 @@ evehap classify *.bam --output-format json -o results.json
 | `ARRAY_COORDINATES_UNKNOWN` | The array export has too few mtDNA bases to tell whether its positions are on rCRS or the Yoruba sequence, and some lie at 310 or above, where the two differ: they were read as rCRS. |
 | `ARRAY_REFERENCE_MISMATCH` | Fewer than 80% of the array export's mtDNA bases match rCRS under any known coordinate table: its positions or alleles may be on another reference or strand. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
-| `UNWEIGHTED_LOW_DEPTH` | Reads with a mean depth below 5x on a mitoLeaf tree: scored with every mutation weighing the same, not with the weights derived from the tree; weights_sha256 is empty on this row. |
+| `UNWEIGHTED_LOW_DEPTH` | Reads with a mean depth below 5x on a mitoLeaf tree: scored with every mutation weighing the same, not with the weights derived from the tree; weights_sha256 is empty on this row. A row no score decided (TOO_FEW_SITES, no data) does not carry it. |
 | `ROOT_ASSUMED` | The tree has no node equal to the RSRS, so it was rooted at its top node; ancestors and back-off follow the file's own rooting. |
 | `LIBRARY_MISMATCH` | With --damage-filter: the read-end damage fits the other library type than --library-type (see evehap damage); the filter used --library-type as given. |
 | `ROOT_TOO_DISTANT` | The sample is on neither branch just below the root, but differs from the root, for the share of the genome it shows, at more sites than any branch of the tree changes: it is unlike any lineage the tree knows (an outgroup or archaic sequence, another species, a mixture) - no haplogroup called. |

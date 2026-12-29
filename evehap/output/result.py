@@ -109,7 +109,8 @@ QC_WARNINGS = {
     "UNWEIGHTED_LOW_DEPTH": (
         "Reads with a mean depth below 5x on a mitoLeaf tree: scored with every mutation "
         "weighing the same, not with the weights derived from the tree; weights_sha256 is "
-        "empty on this row"
+        "empty on this row. A row no score decided (TOO_FEW_SITES, no data) does not "
+        "carry it"
     ),
     "ROOT_ASSUMED": (
         "The tree has no node equal to the RSRS, so it was rooted at its top node; "
