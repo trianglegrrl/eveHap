@@ -25,6 +25,9 @@ All notable changes to eveHap are written here. The format follows
   they were worked out again for every sample. The 2,534-sample 1000 Genomes phase 3 VCF
   takes 162 s on one core where it took 362 s, and peak memory falls from 311 MB to 205 MB
   (TASKS.md R8). No calls change: 95,344 calls compared, 0 differ.
+- Each run starts sooner: the tree's tables are built with one replay of each node's path
+  where there were two. A one-sample run takes 1.8 s on one core of the VM where it took
+  3.3 s; memory is unchanged (TASKS.md R10). No calls change: 95,344 calls compared, 0 differ.
 
 ## [1.3.2] - 2026-12-13
 

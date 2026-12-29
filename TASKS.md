@@ -2807,7 +2807,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Decided (owner, 2026-12-29):_ R9 runs before R2, after R4 to R8 and R10; it also times a
   one-sample run, where start-up is most of the time, and so decides whether R2 is built.
 
-- [ ] **R10** Build the tree's tables with one replay a node _(lead, from R2's design review, 2026-12-29)_  
+- [x] **R10** Build the tree's tables with one replay a node _(lead, from R2's design review, 2026-12-29)_  
   Start-up replays every node's path twice, once for its expected states and once for the
   states that spell its sequence (`_replay` runs 12,764 times for the rCRS tree's 6,381
   nodes), copies the 16,569-base reference once a node to place insertions that most nodes
@@ -2816,6 +2816,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   insertion, and read the position directly. The reviewers' prototype: the rCRS build 1.17 s
   to 0.59 s on a laptop, a digest of the states, clusters, rooting and scorer tables
   identical on rcrs, rsrs, rcrs17 and mitoLeaf. Prove with the standing comparison, 0 differ.
+  _Done (evehapUpdate, 2026-12-29):_ `fbb3ceb`. `replay_states` (`evehap/core/expected.py`)
+  gives a node's expected states and the states that spell its sequence from one replay;
+  the scorer keeps the second set only for a node where the two differ, so memory does not
+  rise; `_base_at` stops at the first state at the position (no node has two, tested on
+  every node). `tests/test_core/test_build_once.py` counts the replays and reference copies
+  and holds every node's states to `replay_path` and `replay_sequence`, which are unchanged,
+  on rcrs and rsrs. Proof on popmix-fast, `36f979a` against `fbb3ceb`, every field from
+  `sample_id` to `tied_nodes`: the same sets as R8, 15,344 calls, 0 differ; the truth
+  simulation at `fbb3ceb`, 80,000 calls, 0 differ from the committed `calls.tsv.gz`. Time,
+  one process pinned to one core on an idle machine: a one-sample HSD run 3.27 s to 1.82 s
+  (5 runs each, all within 0.03 s), peak 143 MB both; one deep NYGC BAM 33.3 s to 31.9 s (2
+  runs each), peak 165 MB both.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
