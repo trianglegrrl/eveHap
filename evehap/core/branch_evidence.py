@@ -131,8 +131,12 @@ def branch_states(
 
 def _base_at(states: set[StateKey], pos: int) -> str:
     """The base ``states`` give at ``pos``: their substitution there, else rCRS's base."""
-    key = _by_position(states).get(pos)
-    return key if key is not None else rcrs_sequence()[pos - 1]
+    # A node has at most one substitution or deletion at a position, so the first found
+    # is the one; every state is not indexed to read one position (TASKS.md R10)
+    for at, key in states:
+        if at == pos and not _is_insertion(at, key):
+            return key
+    return rcrs_sequence()[pos - 1]
 
 
 def branch_evidence(

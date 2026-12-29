@@ -2635,6 +2635,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   process per input, so a 1,000-BAM batch pays about an hour of it. Build once and cache, in plain
   Python, keyed so a changed tree, rules file or eveHap version never reads a stale cache. Prove
   calls do not change (truth simulation and real-data sets, 0 differ) and measure with R1's script.
+  _Decided (owner, 2026-12-29):_ R9 runs before R2. The design (`docs/design/tree-cache.md`,
+  reviewed) found that building the tables more cheaply comes first (R10), and that a cache
+  then saves about 0.5 s a process on a laptop and nothing by default in a Docker or
+  Singularity pipeline. Build the cache only if R9 shows start-up still matters.
 
 - [x] **L18** Loading numpy starts an OpenBLAS thread per core in every process _(lead, found in R1, 2026-12-13)_  
   parasail (FASTA alignment) is built with OpenMP. `import evehap.cli` imports it, so every
@@ -2784,6 +2788,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   2.0.0 margin: a Rust piece ships where it is needed to bring that kind of input within the
   margin of the fastest other tool (`GOAL.md`), measured after R2 and R4 to R8, with 0 calls
   that differ. The margin's figure is fixed in the method log before the benchmark is locked.
+  _Decided (owner, 2026-12-29):_ R9 runs before R2, after R4 to R8 and R10; it also times a
+  one-sample run, where start-up is most of the time, and so decides whether R2 is built.
+
+- [ ] **R10** Build the tree's tables with one replay a node _(lead, from R2's design review, 2026-12-29)_  
+  Start-up replays every node's path twice, once for its expected states and once for the
+  states that spell its sequence (`_replay` runs 12,764 times for the rCRS tree's 6,381
+  nodes), copies the 16,569-base reference once a node to place insertions that most nodes
+  do not have, and `_base_at` (`evehap/core/branch_evidence.py`) indexes all of a node's
+  states to read one position. Replay once, copy the reference only for a node with an
+  insertion, and read the position directly. The reviewers' prototype: the rCRS build 1.17 s
+  to 0.59 s on a laptop, a digest of the states, clusters, rooting and scorer tables
+  identical on rcrs, rsrs, rcrs17 and mitoLeaf. Prove with the standing comparison, 0 differ.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

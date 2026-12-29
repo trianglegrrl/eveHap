@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from evehap.core.backmutations import unresolved_back_mutations
-from evehap.core.expected import Polarity, replay_path, replay_sequence
+from evehap.core.expected import Polarity, replay_path, replay_sequence, replay_states
 from evehap.core.hotspots import HAPLOGREP_HOTSPOTS
 from evehap.core.mitoleaf_json import UNPRINTABLE_NAME, load_tree_json
 from evehap.core.mitoleaf_polys import parse_mitoleaf_poly, with_lost_bases
@@ -430,6 +430,16 @@ class Phylotree:
         if self.polarity is None:
             return self.expected_mutations(node)
         return replay_sequence(node.get_all_expected_mutations(), self.polarity)
+
+    def expected_and_sequence_mutations(
+        self, node: PhyloNode
+    ) -> tuple[tuple[Mutation, ...], tuple[Mutation, ...]]:
+        """(``expected_mutations``, ``sequence_mutations``) of the node from one replay of
+        its path (``evehap.core.expected.replay_states``)."""
+        if self.polarity is None:
+            expected = self.expected_mutations(node)
+            return expected, expected
+        return replay_states(node.get_all_expected_mutations(), self.polarity)
 
     def unscored_poly_count(self) -> int:
         """Defining mutations that state no definite sequence change and are never scored

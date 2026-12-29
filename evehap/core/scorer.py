@@ -69,6 +69,9 @@ class KulczynskiScorer:
         self.phylotree = phylotree
         self.reference = reference
         self._cache: dict[str, set[tuple[int, str]]] = {}
+        # The states that spell a node's sequence, where they are not its expected
+        # states (``sequence_states``)
+        self._sequence_cache: dict[str, frozenset[tuple[int, str]]] = {}
         # The same states sorted, for float sums (TASKS.md G13), with their insertions read
         # and weights looked up, built once per node: they depend only on the tree and the
         # weights, which the scorer keeps (F2)
@@ -125,9 +128,20 @@ class KulczynskiScorer:
         """
         cache_key = node.haplogroup
         if cache_key not in self._cache:
-            mutations = self.phylotree.expected_mutations(node)
-            self._cache[cache_key] = {(m.position, m.state_key) for m in mutations}
+            self._replay(node)
         return self._cache[cache_key]
+
+    def _replay(self, node: PhyloNode) -> None:
+        """Keep the node's expected states and the states that spell its sequence, both
+        from one replay of its path (TASKS.md R10)."""
+        expected, spelled = self.phylotree.expected_and_sequence_mutations(node)
+        self._cache[node.haplogroup] = {(m.position, m.state_key) for m in expected}
+        # Most nodes spell their sequence as they key it (one tuple for both): only the
+        # others' states are kept twice
+        if spelled is not expected:
+            self._sequence_cache[node.haplogroup] = frozenset(
+                (m.position, m.state_key) for m in spelled
+            )
 
     def _scored_states(self, node: PhyloNode) -> tuple[ScoredState, ...]:
         """``_get_expected_positions(node)`` sorted, each with its insertion and weight.
@@ -246,7 +260,8 @@ class KulczynskiScorer:
     def sequence_states(self, node: PhyloNode) -> set[tuple[int, str]]:
         """The node's (position, state key) pairs that spell its sequence
         (``Phylotree.sequence_mutations``), for comparing sequences, not for scoring."""
-        return {(m.position, m.state_key) for m in self.phylotree.sequence_mutations(node)}
+        expected = self._get_expected_positions(node)
+        return set(self._sequence_cache.get(node.haplogroup, expected))
 
     def carries(self, profile: AlleleProfile, pos: int, key: str) -> bool | None:
         """Whether the profile carries a state; None if it does not show the position."""

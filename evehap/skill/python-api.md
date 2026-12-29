@@ -169,6 +169,8 @@ design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutation
 - `get_root()`: the root node, or None for an empty tree.
 - `expected_mutations(node)`: the states a sample of that haplogroup carries.
 - `sequence_mutations(node)`: the same, with insertions placed as a sequence spells them.
+- `expected_and_sequence_mutations(node)`: both of those as a pair, from one replay of the
+  node's path.
 - `get_defining_positions()`: every position some haplogroup is defined at.
 - `get_mutations_at(position)`: the tree's mutations at a position.
 - `poly_counts()`: a `Counter` of defining mutations by kind (`Mutation.label`).

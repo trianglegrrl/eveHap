@@ -179,6 +179,25 @@ def replay_sequence(path_mutations: Iterable[Mutation], polarity: Polarity) -> t
     return tuple(sorted(list(states.values()) + inserted, key=lambda m: m.position))
 
 
+def replay_states(
+    path_mutations: Iterable[Mutation], polarity: Polarity
+) -> tuple[tuple[Mutation, ...], tuple[Mutation, ...]]:
+    """(``replay_path``'s states, ``replay_sequence``'s) from one replay of the path
+    (TASKS.md R10). The two differ only in where an insertion is placed, so a node with
+    no insertion has one tuple for both."""
+    stacks, insertions = _replay(path_mutations)
+    states = _right_aligned_deletions(_against_reference(stacks, polarity), polarity.reference)
+    placed = list(states.values())
+    keyed = _right_aligned_insertions(insertions, polarity.reference)
+    expected = tuple(sorted(placed + keyed, key=lambda m: m.position))
+    if not insertions:
+        return expected, expected
+    spelled = _right_aligned_insertions(
+        insertions, _unchanged_reference(states, polarity.reference)
+    )
+    return expected, tuple(sorted(placed + spelled, key=lambda m: m.position))
+
+
 def _unchanged_reference(states: dict[int, Mutation], reference: str) -> str:
     """``reference`` with ``-`` at every position ``states`` changes, which no inserted
     base matches: an insertion moved along it stops before the node's own states."""
