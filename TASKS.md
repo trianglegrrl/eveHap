@@ -807,6 +807,18 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   tree and on the default one, where H2a2a1 with private mutations is expected (rCRS itself
   is called H2a2a1). Reproduce from the accessions and find which rule refuses the call.
 
+- [ ] **A37** The branch with fewer supported mutations wins _(found by the mtDNA diversity session, 2026-12-29)_  
+  Four of the 19 faults in that session's report have no indel and no reversal, and A34 leaves
+  them as they were (run at `364d33e` on the mitoLeaf tree `bc881ced`, all quality high):
+  JQ702358.1 and MZ387429.1 are called W4a (143A, 192C; no 196C, no 16286Y) and carry 14097T
+  (W9); MZ387642.1 is called K1a26 (4113A; no 16192Y) and carries 1187C and 6357T of K1a36;
+  MZ920407.1 is called X2m'n (226C) and carries 16255A and 15314A of X2c > X2c2. In each the
+  mutation that places the record ends up in `extra_mutations`. Not diagnosed. First to
+  test: whether the score charges the longer path's missing sites more than it credits the
+  extra sites found, and whether the same happens on the weighted PhyloTree trees. A fix
+  moves calls: bring the owner the rule before changing it. Wanted for 2.0.0rc1 (coord
+  ruling R-10 names A34 to A36; this is the part of that report they do not cover).
+
 ## B. Crashes, silent failures and input handling
 
 - [x] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
