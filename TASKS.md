@@ -753,6 +753,32 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   FASTA deletes 3 bases (HG03870), and overlaps a deletion with an MNP at 16183-16189 (NA11894).
   Simulation (70,400 samples, both trees): no call changed by either commit.
 
+- [ ] **A34** A multi-base indel counts once for each base _(found by the mtDNA diversity session, 2026-12-29)_  
+  Not yet reproduced in this repository. On released 1.3.2 with the mitoLeaf tree
+  (`25b60760`), FASTA input: a record without the 9-bp deletion gets nine supporting sites
+  for B4b1a2g (reversal of 8281-8289d), which outweigh the one coding mutation that places
+  it in a sister branch (ten GenBank records, KF540519.1 among them); the other way,
+  MN848575.1 is called A2h because A2af's 6-bp deletion 106-111 counts as six misses. The
+  report, with accessions and the command, is
+  `~/projects/mitoleaf-enrichment/state/reports/evehap_findings_2026-12-29.md`. Reproduce
+  from the public accessions, check the bundled PhyloTree trees for the same effect, and
+  ask the owner before changing how an indel is counted: it moves calls.
+
+- [ ] **A35** On an unweighted tree a reversal weighs as much as a new mutation _(found by the mtDNA diversity session, 2026-12-29)_  
+  Not yet reproduced here. Same run as A34: on the mitoLeaf tree, which has no weights, a
+  branch defined by a back mutation at a control-region site is preferred to a sister whose
+  coding mutation the record carries (DQ282418.1 and MZ386932.1: `A2+(64)+@16111` over A2d's
+  6308T; JN655806.1; and W4a, K1a26, X2m'n over nodes with more supported sites). 760 calls
+  in the run rest on reversals alone, and 6% of those disagree with mitoLeaf's own placement
+  against 0.35% of all calls. Reproduce, then put the options to the owner (weights for
+  mitoLeaf, or a rule for reversals): it moves calls and bears on which tree is the default.
+
+- [ ] **A36** A sequence two or three differences from rCRS gets no call and empty lists _(found by the mtDNA diversity session, 2026-12-29)_  
+  Not yet reproduced here. MZ459543.1, MZ459720.1, MZ459980.1 and MZ460456.1 return NA,
+  `NO_SUPPORTED_NODE`, score 0.0 and empty found, extra and missing lists, on the mitoLeaf
+  tree and on the default one, where H2a2a1 with private mutations is expected (rCRS itself
+  is called H2a2a1). Reproduce from the accessions and find which rule refuses the call.
+
 ## B. Crashes, silent failures and input handling
 
 - [x] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
