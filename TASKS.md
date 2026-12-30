@@ -2712,9 +2712,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   by the recipe tested on yallHap; three more tests pin it (failed first: `'self-hosted'`
   not in `'macos-latest'`, a `setup-python` step present, no `env`). _Left:_ not yet run
   on GitHub for eveHap; the first run is the one started by hand before the tag.
-  **Decision (owner, 2026-12-29):** the runner is kept offline except during a release:
-  started before the run made by hand, stopped when the tag's run has finished. A standing
-  runner on a public repository runs whatever job reaches it, as its user, on her Mac.
+  **Decision (owner, 2026-12-29, later the same day; it replaces her earlier choice to keep
+  the runner stopped between releases):** "yes, leave harnesskit and eveHap runners on too".
+  The runner stays on. A standing runner on a public repository runs whatever job reaches
+  it, as its user, on her Mac: fork approval stays required for every outside contributor,
+  and no workflow but the release's Mac job may name the runner (two tests).
   The repository's setting for approving workflow runs from forks must cover every outside
   contributor (owner, 2026-12-29: "yes fork PRs reauire my approval"; set so the same day): a
   pull request from a fork runs the workflow files of the pull request, so it can add a job
