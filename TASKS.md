@@ -1008,6 +1008,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   low`). A fix changes the ranking, which moves calls and bears on A37: bring the owner the
   rule first.
 
+- [ ] **A41** Warn when a complete sequence's coding region is the reference's _(owner, 2026-12-30; found running 2.0.0rc1 beside Haplogrep 3 on the live registry)_  
+  Not worked. For 2.0.0 final. Of 73,163 public records called on mitoLeaf, 74 were placed on
+  the reference's lineage (H2a2, H2a2a, H2a2a1) where Haplogrep 3 placed them outside R0.
+  The other session's by-hand look found 62 of the 74 are not full genomes in substance: 54
+  hold the rCRS coding region (577-16023) verbatim beside real control-region variants, and
+  8 are the reference with one or two changes written in; three studies hold all 62. Ten
+  were re-run here (fetched from NCBI, aligned to rCRS): six differ from rCRS only at 263G,
+  the 303-315 insertion and 16519C; two carry a control-region motif of another haplogroup
+  on a coding region identical to rCRS. eveHap's call is right for the sequence as
+  deposited, and its quality does not show the problem: 9 of its 10 `high` calls among the
+  74 are filled records, because a copy of the reference fits the reference's lineage
+  exactly.
+  **Scope, as put to the owner:** a warning on FASTA input only; no call, score or quality
+  moves. To settle when worked: the rule (no difference from rCRS over 577-16023, or fewer
+  than about three), whether it needs control-region variants beside it, what it does on
+  the `rsrs` tree, and that a sound H2a2a1 genome is not flagged without cause: 12 of the 74
+  were sound reference-lineage genomes with 0 to 3 private coding changes. Prove on the
+  golden set and the 3,000 GenBank records that no row but `warnings` differs, and list
+  every row that gains the warning.
+
 ## B. Crashes, silent failures and input handling
 
 - [x] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
