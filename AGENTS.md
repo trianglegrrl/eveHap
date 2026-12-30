@@ -94,7 +94,17 @@ Each outward step needs the owner's go-ahead.
 3. Merge to `main` with CI green. The Mac job runs on the owner's own runner, which is kept
    stopped between releases: ask the owner to start it. Start `.github/workflows/release.yml`
    by hand on the commit to be tagged and see the Mac job pass, then push the tag `vX.Y.Z`.
-   When the tag's run has finished, the runner is stopped again.
+   When the tag's run has finished, the runner is stopped again. The owner starts and stops
+   it in her own Terminal (it needs her password); `status` needs none:
+
+   ```bash
+   bash ~/projects/harnesskit-work/runner/runners.sh on eveHap
+   bash ~/projects/harnesskit-work/runner/runners.sh off eveHap
+   bash ~/projects/harnesskit-work/runner/runners.sh status
+   ```
+
+   GitHub cancels a job that waits 24 hours for a stopped runner, and removes a runner that
+   stays stopped for 14 days; it then has to be registered again.
    `.github/workflows/release.yml`
    checks, builds and publishes to PyPI once the owner approves the `pypi` environment.
 4. Update Bioconda (`packaging/bioconda/`); Zenodo archives the GitHub release.

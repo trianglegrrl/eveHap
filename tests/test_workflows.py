@@ -206,6 +206,27 @@ def test_release_macos_job_uses_only_pythons_uv_manages() -> None:
     assert env["UV_PYTHON_PREFERENCE"] == "only-managed"
 
 
+def _runs_on(job: dict[str, object]) -> str:
+    return str(job.get("runs-on", "")).lower()
+
+
+def test_no_other_job_in_any_workflow_runs_on_a_mac_or_the_owners_runner() -> None:
+    others = [
+        (path.name, name)
+        for path in sorted(WORKFLOWS.glob("*.y*ml"))
+        for name, job in _load(path.name)["jobs"].items()
+        if (path.name, name) != ("release.yml", "macos")
+        and ("macos" in _runs_on(job) or "self-hosted" in _runs_on(job))
+    ]
+    assert others == []
+
+
+def test_release_runs_for_a_version_tag_or_by_hand_only() -> None:
+    workflow = _load("release.yml")
+    triggers = workflow.get("on", workflow.get(True))
+    assert triggers == {"push": {"tags": ["v*"]}, "workflow_dispatch": None}
+
+
 def test_release_tests_macos_on_every_declared_python_version() -> None:
     matrix = _load("release.yml")["jobs"]["macos"]["strategy"]["matrix"]
     assert set(matrix["python-version"]) == _declared_pythons()
@@ -223,7 +244,7 @@ def test_release_never_runs_for_a_pull_request() -> None:
     """The macOS job never runs for one. This does not by itself keep a fork off a
     self-hosted runner: that is the repository's fork-approval setting."""
     workflow = _load("release.yml")
-    triggers = workflow.get("on", workflow.get(True))
+    triggers = workflow.get("on", workflow.get(True)) or {}
     assert "pull_request" not in triggers
 
 
