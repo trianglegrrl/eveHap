@@ -52,8 +52,8 @@ relax them, each a pair of a branch test and a reading of A30 (``RULES``):
 - ``EHC``: the count test; A30 applied only to a sample no nearer the node its walk starts
   from than the reference: it has no more variants than differences from that node's
   expected states (``evehap.core.backoff.nearer_reference``). No number of its own.
-  eveHap's rule on complete input since TASKS.md A42 (awaiting the owner's confirmation
-  of the comparison in place of the count), so it equals ``current`` wherever it is
+  eveHap's rule on complete input since TASKS.md A42 (the owner accepted the comparison
+  in place of the count, coord ruling R-148), so it equals ``current`` wherever it is
   applied.
 
 In every candidate a weak observation counts as it does now (never a branch's only support,

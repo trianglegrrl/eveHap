@@ -1037,7 +1037,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   golden set and the 3,000 GenBank records that no row but `warnings` differs, and list
   every row that gains the warning.
 
-- [ ] **A42** On complete input a branch is supported when more sites are for it than against, and the contradicted-ancestor rule is not applied _(owner, 2026-12-30; measured)_  
+- [x] **A42** On complete input a branch is supported when more sites are for it than against, and the contradicted-ancestor rule is not applied _(owner, 2026-12-30; measured)_  
   The owner's goal for 2.0, 2026-12-30: "The end goal for 2.0 should be that we meet or
   exceed what is set by haplogrep 3: at least as deep, perhaps deeper, unless the deeper
   call is very obviously wrong and a bug in haplogrep3."
@@ -1126,8 +1126,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   complete input keep the contradicted-ancestor rule only when the sample's row at the
   reference's haplogroup would list at most 3 private variants; drop it elsewhere.)", she
   answered "yes, build the guard".
-  _Built, awaiting confirmation (depth-rule, 2026-12-30):_ **the whole of "e plus dropping"
-  is built, with a guard that is not the one her words approve.** R-143 approves "the
+  _Built (depth-rule, 2026-12-30, `331e8ff`):_ **the whole of "e plus dropping" is built,
+  with the guard as a comparison, not the count R-143 approved; she accepted the comparison
+  afterwards (R-148, below).** R-143 approves "the
   guard" as a count: at most 3 private variants at the reference's haplogroup. That was
   built first and failed a pinned A36 test:
   `tests/test_core/test_backoff_reference_cap.py::test_two_of_the_tree_and_two_unknown_are_no_call`,
@@ -1139,7 +1140,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   from than the reference, that is, one with no more variants than it has differences
   from that node's expected states (`evehap.core.backoff.nearer_reference`, `walk_rules`;
   both counts are `differences_from`, the reference's being of the states that expect
-  nothing). A tie keeps A30. **The owner has not been asked about the comparison.** Input
+  nothing). A tie keeps A30. The owner was asked about the comparison afterwards and
+  accepted it (R-148, below). Input
   that is not complete, and the test of the reference's own haplogroup (A36), are
   unchanged. No option and no output column changed. `evehap/core/backoff.py` was over
   800 lines with it: the tree's ancestry (`phylogenetic_parents`, `common_ancestor`,
@@ -1211,11 +1213,44 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `6df01302aaa70a594c3c8e544529f3b5bd200839f82f32691815d833c1db07e4`), NA18881 on `rcrs`
   is `L3f1b1a 0.966 high` where it was `L3 0.667 low` at `1bb03c2` and `L3'4 0.899
   medium` at `d38594e`.
-  Not done: the owner's confirmation of the comparison; the 80,000-sample simulation at
-  this change (a run at `1bb03c2` with `EHN` recorded moved 0 samples against the rule
-  built there; `EHC` has not been run on it) and the validation sets (to be run on the VM;
-  `tests/truth/simulation/results/` and `validation/results/*` but `a42` are of eveHap
-  before A42); real BAM or CRAM input; the mitoLeaf tree.
+  Not done then: the owner's confirmation of the comparison; the 80,000-sample simulation
+  at this change (a run at `1bb03c2` with `EHN` recorded moved 0 samples against the rule
+  built there; `EHC` had not been run on it) and the validation sets; real BAM or CRAM
+  input; the mitoLeaf tree. The decisions and the proof follow.
+  _Decision (owner, 2026-12-30, coord ruling R-148):_ asked "Do you accept the comparison
+  form of the guard? (On complete input the contradicted-ancestor rule is kept when the
+  sample differs from the reference sequence by no more than it differs from the node the
+  walk starts from; this replaces the 'at most 3 private variants' form approved in
+  R-143.)", she answered "yes".
+  _Decision (owner, 2026-12-30, coord ruling R-145):_ on the quality labels of the calls
+  this moves, she ruled "as built": no cap and no new warning.
+  _Done (depth-rule, 2026-12-30):_ proved on popmix-fast at `331e8ff` against base
+  `d38594e`, rows compared on every column but provenance
+  (`validation/results/a42/README.md`, its last section; every moved call in
+  `validation/results/a42/moved_calls_vm.tsv`). Real data: 1000 Genomes phase 3, 2,534
+  people, FASTA and VCF on `rcrs`, `rsrs` and `rcrs17` (142, 102, 103 and 147, 107, 108
+  calls moved); every HGDP high-coverage chrM BAM, 828, and 500 NYGC 30x chrM BAMs, on
+  `rcrs` and `rsrs` (29 and 24; 28 and 23); AADR v66.p1, 100 ancient BAMs, on `rcrs` (0).
+  17,960 calls, 813 differ, each a moved call: every one on complete input (the reads at
+  0.99934 to 0.99994 of the genome and a mean depth of 6,777 to 21,225), every one to a
+  descendant of the old call (600 one step, 213 two to eight), none shallower, none to
+  another lineage, no new no-call, no quality label down (579 `medium` to `high`, 234
+  unchanged), and 0 rows with a changed `minor_haplogroup` or `minor_verdict`. Of AADR's
+  100 rows 90 show less than 99% of the genome; none differs, nor do the 9 complete ones.
+  Truth simulation at `331e8ff` (1,661 s on 40 workers): 80,000 calls, 25 differ from the
+  stored ones, exactly the rows of `simulation_moved_expected.tsv`; exact 54,965 to
+  54,989. Depth harness (1,402 s on 40 workers): control 0 of 80,000; `EHC`, `EHN`, `EH`
+  and `E` each differ from `current` in 0 samples and from `before` in 25, none on input
+  that is not complete. The stored results were made again at `331e8ff`
+  (`validation/results/rerun.sh`; `tests/truth/simulation/results/`): against Haplogrep
+  3.3.2 on `rcrs`, phase 3 FASTA 2,318 to 2,451 exact of 2,534 and less specific 173 to
+  37, VCF 2,311 to 2,449, HGDP reads 761 to 789 of 828, NYGC reads 452 to 477 of 500;
+  AADR unchanged in all six files. For the owner to see: two HGDP calls from reads on
+  `rsrs` that equalled Haplogrep 3's are now below it, HGDP01102 `D4b2b2b` (Haplogrep 3
+  `D4b2b2`; on `rcrs` both tools call `D4b2b2b`) and HGDP01386 `H3am` (Haplogrep 3 `H`;
+  0.841 `medium` before and after), the node DEVIATIONS.md D5 names. From the CLI on real
+  data: `evehap classify` on the HGDP chrM BAM of HGDP00191, `rcrs`, is `W4 0.949 high`
+  where it was `W+194 0.899 medium`. Not done: CRAM input; the mitoLeaf tree.
 
 - [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
   Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it

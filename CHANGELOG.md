@@ -87,7 +87,8 @@ All notable changes to eveHap are written here. The format follows
   - Truth simulation, 80,000 samples, measured with the rule beside eveHap's own before it
     was built: 25 of 12,926 complete samples move, 23 from an ancestor to the exact node,
     1 to a nearer ancestor, 1 from no call to exact, none for the worse; none of the
-    67,074 others moves. The simulation has not been run again at this change.
+    67,074 others moves. Run again with both changes built (`331e8ff`): 80,000 calls, 25
+    differ from the results before, those 25; exact 54,965 to 54,989.
 - **A complete sample is no longer held back below an ancestor it contradicts, unless it
   is nearer the reference.** eveHap reports no haplogroup below an ancestor whose own
   observed sites are all against it (one of them rare on the tree), and backs off above
@@ -98,9 +99,9 @@ All notable changes to eveHap are written here. The format follows
   scores at most 0.5: without it the rCRS with 5459T is D4a1g. Every other input is
   called as before. The owner decided to drop the rule on complete input and approved a
   guard that counted private variants (at most three); the comparison was built in its
-  place, because the count let the rCRS with four private variants through, and awaits
-  her confirmation. Calls moved by this, on top of the change above, every one listed in
-  `validation/results/a42/a30_rows.tsv`:
+  place, because the count let the rCRS with four private variants through, and she
+  accepted it the same day ("yes", coord ruling R-148). Calls moved by this, on top of the
+  change above, every one listed in `validation/results/a42/a30_rows.tsv`:
   - 1000 Genomes phase 3, 2,534 complete sequences (FASTA): 27 calls on `rcrs` and 24 on
     `rsrs`, each to a descendant of the old call, which is the sample's best-scoring
     haplogroup; no other row differs in any column. Against Haplogrep 3.3.2 (concordance,
@@ -119,8 +120,26 @@ All notable changes to eveHap are written here. The format follows
     does not show; Haplogrep 3 makes the same call from the same file.
   - One synthetic sequence a test pinned changes: H3b's sequence with 6776 at rCRS's T was
     H and is H3b, which is Haplogrep 3's call for it on both trees.
-  - The 80,000-sample simulation has not been run at this change.
-  - Not measured: BAM and CRAM input from real samples, and the mitoLeaf tree.
+  - Both changes together, base `d38594e` against `331e8ff`, every row compared on every
+    column but provenance and every moved call listed in
+    `validation/results/a42/moved_calls_vm.tsv`. 1000 Genomes phase 3 (2,534 people) on
+    `rcrs`, `rsrs` and `rcrs17`: FASTA 142, 102 and 103 calls moved, VCF 147, 107 and 108.
+    Reads at 30x or more, on `rcrs` and `rsrs`: 29 and 24 of 828 HGDP BAMs, 28 and 23 of
+    500 NYGC BAMs. AADR, 100 ancient BAMs (`rcrs`): 0, the 9 that are complete input
+    included. In all, 17,960 calls compared and 813 moved: each on complete input, each to
+    a descendant of the old call, none with a lower quality label (579 `medium` to `high`,
+    234 unchanged), no new no-call, and no row differing with its call unchanged.
+  - The minor-haplotype fields (`minor_haplogroup`, `minor_verdict`) changed in 0 rows of
+    every set above: 0 of 15,204 FASTA and VCF rows, 0 of 2,656 HGDP and NYGC BAM rows
+    and 0 of 100 AADR rows.
+  - Agreement with Haplogrep 3.3.2 on `rcrs` (concordance, not accuracy;
+    `docs/accuracy.md`): phase 3 FASTA 2,318 to 2,451 of 2,534, VCF 2,311 to 2,449, HGDP
+    reads 761 to 789 of 828, NYGC reads 452 to 477 of 500. Two HGDP calls from reads on
+    `rsrs` that equalled Haplogrep 3's are now more specific than it: HGDP01102
+    (`D4b2b2b`) and HGDP01386 (`H3am`).
+  - The 80,000-sample simulation at `331e8ff` moved the 25 samples above and no other;
+    with the rule before A42 walked beside it, the 25 are its only differences.
+  - Not measured: CRAM input, and the mitoLeaf tree.
 
 - **The row of a FASTA record that holds a letter whose upper case is longer than the
   letter changes** (the sharp s and 101 other characters; TASKS.md B22, under "Fixed"). It

@@ -38,7 +38,9 @@ The best-scoring haplogroup is not always the call. These rules decide what eveH
   when more of its sites are for it than against. Complete input shows at least 99% of the
   genome and, for BAM or CRAM, has a mean read depth of at least 15x: there a site against a
   branch is the sample's own state (a private back mutation, a recurrent site), not a gap or
-  a misread base. On any other input one site against is tolerated beside at least three
+  a misread base. For a plain VCF or a reference-filled consensus that is assumed: neither
+  says which positions were read, and one that was not shows the reference base. On any
+  other input one site against is tolerated beside at least three
   for, and two against are not; those two values were chosen on simulated input. On the
   2,534 complete sequences of 1000 Genomes phase 3 they left eveHap less specific than
   Haplogrep 3 for 173, each a back-off from the haplogroup Haplogrep 3 reports, which eveHap

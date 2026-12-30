@@ -18,7 +18,7 @@ differs from that node's expected states at as many sites as it has variants, or
 dropping", 2026-12-30) and approved a guard for samples beside the reference as a count of
 at most 3 private variants ("yes, build the guard"); the count let the rCRS with four
 private variants through (``test_backoff_reference_cap``), so the guard is built as this
-comparison, which awaits her confirmation (TASKS.md A42). Read from the same tree files:
+comparison, which she accepted in its place ("yes", coord ruling R-148; TASKS.md A42). Read from the same tree files:
 
 - A5a1b is a leaf below A5a1, its branch 16160G; A5a1's branch from A5a is 14944T, which
   the tree changes on 3 branches.
