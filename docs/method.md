@@ -146,10 +146,10 @@ In the provenance:
 
 | `--tree-type` | Tree | Rooted at | Haplogroups |
 |---|---|---|---|
-| `rcrs` (default) | PhyloTree 17 Forensic Update (Dür et al. 2021), bundled | rCRS | 6,380 |
+| `rcrs` (default) | PhyloTree 17 Forensic Update (Dür et al. 2021, 2022), bundled | rCRS | 6,380 |
 | `rsrs` | PhyloTree Build 17, RSRS version (van Oven and Kayser 2009; Behar et al. 2012), bundled | RSRS | 5,435 |
 | `rcrs17` | PhyloTree Build 17, rCRS version (van Oven and Kayser 2009), bundled | rCRS | 5,435 |
-| `mitoleaf`, with `--tree mitoleaf_tree.json` | The mitoLeaf JSON tree, downloaded with `evehap download` | | 6,409 |
+| `mitoleaf`, with `--tree mitoleaf_tree.json` | The mitoLeaf JSON tree (Huber et al. 2025), downloaded with `evehap download` | | 6,409 |
 
 The `rcrs` tree is genepi/phylotree-fu-rcrs at commit 75fde97: the Forensic Update, not PhyloTree
 Build 17 itself. The bundled trees and weights are the files Haplogrep 3 uses, taken unchanged
@@ -208,12 +208,19 @@ A call can be one of these names: each is a node of the tree like any other.
   variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921.
 - Dür A, Huber N, Parson W. Fine-tuning phylogenetic alignment and haplogrouping of mtDNA
   sequences. Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747 (the `rcrs` tree).
+- Dür A, Huber N, Röck A, Berger C, Amory C, Parson W. Post hoc deconvolution of human
+  mitochondrial DNA mixtures by EMMA 2 using fine-tuned Phylotree nomenclature. Comput Struct
+  Biotechnol J 2022;20:3630-3638. doi:10.1016/j.csbj.2022.06.053 (the `rcrs` tree: its 6,380
+  haplogroup names are those of this paper's Table S2, the revised list of motifs; two
+  differ by a quote mark only, `M4"67` here and `M4'67` there).
 - Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial
   DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002 (the
   `rsrs` tree).
 - Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3. Nucleic Acids Res
   2023;51(W1):W263-W268. doi:10.1093/nar/gkad284.
-- The mitoLeaf tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
+- Huber N, Hurmer N, Dür A, Parson W. mitoLEAF: mitochondrial DNA Lineage, Evolution,
+  Annotation Framework. NAR Genom Bioinform 2025;7:lqaf079. doi:10.1093/nargab/lqaf079 (the
+  `mitoleaf` tree). The tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
 - The `rcrs17` tree: van Oven and Kayser 2009 (above), as published by genepi/phylotree-rcrs-17
   (<https://github.com/genepi/phylotree-rcrs-17>, MIT, Copyright (c) 2022 Institute of Genetic
   Epidemiology).

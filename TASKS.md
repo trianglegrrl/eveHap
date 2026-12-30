@@ -991,6 +991,15 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   spelling, so both are scored as private mutations. Not worked. Fixing the spelling changes
   the profile and could move calls: measure on the golden set and the simulation, and ask
   the owner before changing it.
+  _For 2.0.0 (owner, 2026-12-30: "we should def fix citations, and yes, all four.", R-162):_
+  the papers settle the spelling. The ISFG guidelines (Parson et al. 2014, section 3.2:
+  indels 3' in the tract; "the long C tracts ... should always be scored with 16189C and
+  310C") and Dür et al. 2021 (section 2.4.2) write eight Cs, T, six Cs as `309.1C 315.1C`.
+  Reproduced on 2.0.0rc2 from a FASTA of rCRS with those two insertions: `R 0.515 low`,
+  `BACKED_OFF`, extra `309.1CT 310C`; rCRS with `315.1C` alone is `H2a2a1 1.000 high`.
+  `310C` is a poly on 6 mitoLeaf branches, so the wrong spelling can also credit a branch.
+  Still measure on the golden set, the 2,534 phase 3 sequences and the simulation, and list
+  every call that moves.
 
 - [ ] **A40** The reference's own haplogroup cannot outrank a node that explains one private variant through a contradicted path _(found in A36, 2026-12-29)_  
   Not worked. H2a2a1 expects nothing, so the half of the Kulczynski score that asks how much
@@ -1027,6 +1036,40 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   were sound reference-lineage genomes with 0 to 3 private coding changes. Prove on the
   golden set and the 3,000 GenBank records that no row but `warnings` differs, and list
   every row that gains the warning.
+
+- [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
+  Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it
+  moves calls and changes the derived mitoLeaf weights (A35). In EMPOP's notation, which
+  mitoLEAF uses, an ambiguous motif symbol (`16093Y`, `16114R`, `16182M`, lower-case
+  `315.1c`) replaces the motif's state at that position, and a sample with any state the
+  symbol contains costs nothing there (Dür et al. 2021 section 3.2; Dür et al. 2022
+  sections 2.1 and 3.2: the cost is the minimum over the symbols it contains; Huber et al.
+  2025 p. 4). eveHap leaves the earlier state in force and credits neither state
+  (`core/expected.py`, "unscored notations change nothing"). The tree has 457 upper-case
+  IUPAC polys and 12 lower-case ones. Reproduced with `--tree-type mitoleaf`:
+  - Nine haplogroups whose branch is one such symbol can never be called: `H10+(16093)`,
+    `A2+(64)` (34 children), `H2a2+(16235)`, `H8+(114)`, `K1b1+(16093)`, `D4j+(16286)`,
+    `E1a2+(16261)`, `M7b1a1+(16192)`, `U6a+16189+(103)`. H10 with 16093C is `H10 0.98
+    high`, extra `16093C`; the `rcrs` tree, where Haplogrep's file writes `16093C`, gives
+    `H10+(16093)`. The call is the parent, not another lineage.
+  - 35 symbols follow a definite non-reference state on the path. Of 67 samples built from
+    the motif with the other allowed state, 52 report a path conflict and a lower score,
+    and one call moves: L1b1a4 with 16114G is `L1b1a 0.994 high` (branch `8790A 16114R`).
+  - Dür 2021's two control-region examples (section 2.4.1; motifs cut to 16024-576, not
+    the GenBank records) are called `P+16176` and `F1a`, both `low`, where the paper has
+    each tied with another branch and so their common ancestor.
+  - `16181C` is listed as private though 6,396 of 6,409 motifs carry `16181M`.
+  **Oracle:** replaying the tree's branch tokens with "a symbol replaces the state"
+  reproduces `mitoleaf_motifs.json` for 6,409 of 6,409 nodes. Dür 2022's Table S2 (6,380
+  revised motifs; `~/projects/haplotyping-papers/`, not for a repository) is a second,
+  independent statement of the motifs for the 5,431 names it shares with mitoLeaf.
+  **To settle:** whether a sample's non-reference state at an ambiguous position counts as
+  explained (not private); what a one-symbol branch needs to be called; the same reading
+  for the 15 IUPAC polys of the bundled `rcrs` XML (DEVIATIONS D7), where Haplogrep's file
+  has already turned most of the paper's symbols into firm states; the derived weights;
+  and the loader refusing a lower-case IUPAC letter beyond `acgt` (`123d` reads as a
+  deletion today; none is in the pinned tree). List every call that moves on the mitoLeaf
+  truth sequences (A9), the golden set and the 3,000 GenBank records.
 
 ## B. Crashes, silent failures and input handling
 
@@ -1387,6 +1430,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   notation HSD input follows. Check what the FASTA, VCF and microarray readers do with a
   lower-case base (not looked at). Expected values from the guidelines' own examples and
   the tree; list every call that moves on the HSD fixtures and the golden set.
+  _Widened (owner, 2026-12-30, R-162; from the review of the papers):_ two more spellings
+  the guidelines define are skipped today: the letter-first reference form (`T152`: the
+  rCRS base, written as a prefix, section 3.2) and the per-position deletion (`8281-` to
+  `8289-`, the spelling EMPOP and the mitoLeaf motifs use: a 9-bp deletion written that
+  way is dropped whole). Cite Parson et al. 2014 where the HSD notation is documented.
 
 ## C. Validation
 
