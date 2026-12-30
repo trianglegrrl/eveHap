@@ -189,6 +189,18 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- eveHap now holds a compiled module, `evehap._core`, written in Rust (TASKS.md R11). It
+  does nothing yet: no call changes (the golden FASTA's 129 records on three trees, 387
+  rows, 0 differ from the wheel before). What changes is how eveHap is installed:
+  - wheels are per platform, one for every Python from 3.11 on each: Linux x86_64 and
+    aarch64 (manylinux2014) and macOS arm64. There is no wheel for an Intel Mac or for
+    Windows; `pip install evehap` on an Intel Mac builds from source;
+  - installing from source (the sdist, a checkout, `pip install -e .`) needs a Rust
+    toolchain, 1.91 or newer (https://rustup.rs), and maturin in place of setuptools,
+    which pip fetches;
+  - the wheel holds the same package files as before, byte for byte, with the compiled
+    module and a list of the Rust crates built into it
+    (`dist-info/sboms/evehap-python.cyclonedx.json`).
 - CI tests on macOS only for a release. The macOS run is out of `ci.yml` and in
   `release.yml`, on every supported Python version, and the package is not built or
   published unless it passes. A pull request no longer waits on GitHub's macOS queue;

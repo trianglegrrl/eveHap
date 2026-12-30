@@ -307,7 +307,22 @@ maturin as build backend.
   candidate such as `X.Y.ZrcN` as `X.Y.Z-rc.N`. One source is chosen and the others checked
   against it, as popmix does with a script.
 - **To verify:** that maturin builds with the package left at `evehap/` and the manifest
-  under `crates/`.
+  under `crates/`. _Verified in R11:_ it does, and ships every file under `evehap/` that
+  git does not ignore.
+
+**Done as R11 (2026-12-30), not yet released.** Where it differs from the above, with the
+reasons in `TASKS.md` R11:
+
+- One crate, `crates/evehap-python`. `crates/evehap-core` comes with the first piece that
+  has Rust code to hold.
+- The version stays written in `evehap/__init__.py`. `Cargo.toml` and `Cargo.lock` carry
+  copies, which tests hold to it; no script.
+- No `extension-module` feature of PyO3 as popmix has: PyO3 0.30 deprecates it, and maturin
+  tells PyO3 not to link libpython.
+- An editable install (`pip install -e .`) puts the whole checkout on its environment's
+  import path, where setuptools put the package alone.
+- The third-party licence file is not written yet. The wheel carries maturin's list of the
+  crates built in, not their licence texts.
 - **Errors:** Rust errors become the existing Python exceptions; no input may panic across
   the boundary.
 
@@ -328,8 +343,10 @@ One `abi3-py311` wheel a platform serves every supported Python. No Windows, as 
   for the one wheel today.
 - **The Mac.** `tests/test_workflows.py` forbids any job on a Mac, or on the owner's runner,
   other than `release.yml`'s `macos` (K10). So the Mac wheel is built and tested inside that
-  job, which today only tests. The runner needs a Rust toolchain in its user's home; the
-  user has no sudo. Published wheels may be built there (owner, 2026-12-30: "my runner").
+  job, which today only tests. Published wheels may be built there (owner, 2026-12-30:
+  "my runner"). As built in R11 the job needs nothing in the user's home: it installs
+  rustup itself, checked against a pinned sha256, under its temp folder, and runs the
+  toolchain and the build in an environment made for them (Risks, 3).
 - **Intel Macs: an open choice.** Today's pure-Python wheel installs on one. A macOS x86_64
   wheel, or a universal2 wheel in place of the arm64 one, would have to be cross-built on
   the arm64 runner, where it cannot be tested natively. Without it an Intel Mac builds from
@@ -433,7 +450,26 @@ reason for the scorer piece, not the reason for it.
 2. **A budget built on estimates.** The split of classifying is from a profiler. The first
    piece's measured gain replaces it.
 3. **Packaging:** platform wheels in place of one pure-Python wheel, and a Mac wheel that CI
-   can build in one place only.
+   can build in one place only. That place is the owner's own Mac, a machine that keeps its
+   state between jobs, and the wheel is a binary that users install. **What is exposed:**
+   whatever ran on that machine before, as the runner's user or as anyone who can write to
+   its folders, could alter the compiled module in the published wheel, and nothing would
+   show: the module is not rebuilt anywhere else to compare, and two builds of it are not
+   byte-identical (seen locally: the build's path is in it). **What R11 does about it**
+   (`TASKS.md` R11): the job installs its own rustup, checked against a pinned sha256, and
+   keeps cargo, the compiler, uv's cache and its Pythons under the job's temp folder; the
+   toolchain and the build run under `env -i` with only variables the workflow sets
+   (`.github/scripts/clean_env.sh`); the job stops on a cargo configuration above the
+   checkout; maturin is taken by hash and `Cargo.lock` is honoured; the wheel is built and
+   uploaded before a dev dependency is installed or a test runs; and
+   `.github/scripts/check_dist.py` holds every other file in the wheel to the checkout,
+   `pyproject.toml` or `Cargo.lock`, and logs each sha256. **What that leaves:** the same
+   user, the same disk and the same kernel; a job cannot defend itself from a machine that
+   is already compromised. **The alternative,** a GitHub-hosted Mac for the release build,
+   which starts clean every time, the owner declined on 2026-12-30 ("my runner"); an
+   ephemeral VM or a separate user on her Mac were not considered and are outside R11.
+   **What guards the runner** is who can start `release.yml` or push a `v*` tag, since
+   either runs the checkout's code there: see `TASKS.md` R11 for what the repository has.
 4. **BAM and CRAM in Rust:** a second reader beside pysam, with CRAM references and
    elongated contigs to reproduce.
 5. **Two implementations drifting,** guarded as above.

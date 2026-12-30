@@ -3233,7 +3233,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (5 runs each, all within 0.03 s), peak 143 MB both; one deep NYGC BAM 33.3 s to 31.9 s (2
   runs each), peak 165 MB both.
 
-- [ ] **R11** Package a Rust extension, with no behaviour change _(lead, 2026-12-30)_  
+- [x] **R11** Package a Rust extension, with no behaviour change _(lead, 2026-12-30)_  
   Step 1 of `docs/design/rust-core.md` (draft 3): a Cargo workspace beside the Python package,
   one PyO3 extension module `evehap._core` that exports its version and nothing else, maturin
   as the build backend, one `abi3-py311` wheel a platform (manylinux x86_64 and aarch64 on
@@ -3252,7 +3252,104 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Open, not decided here:_ a wheel for Intel Macs. Today's pure-Python wheel installs on
   one. A macOS x86_64 wheel, or one universal2 wheel in place of the arm64 one, would be
   cross-built on the arm64 runner and could not be tested natively there; without it an
-  Intel Mac builds from the sdist and needs a Rust toolchain. Neither is built.
+  Intel Mac builds from the sdist and needs a Rust toolchain. Neither is built.  
+  _Done (rust-packaging, 2026-12-30):_ built and checked on a Mac; nothing pushed, so no
+  workflow has run (see "Not proven" below). `Cargo.toml` (workspace), `Cargo.lock`,
+  `rust-toolchain.toml` (1.99, as popmix; `rust-version` 1.91 is the floor, and CI's `rust`
+  job tests with it), `crates/evehap-python` (PyO3 0.30.1, `abi3-py311`), which builds
+  `evehap._core` with one function, `version()`. maturin (`>=1.13,<2.0`; 1.13.1 and 1.17.3
+  both built it) is the build backend. No module under `evehap/` imports `_core`
+  (`tests/test_rust_extension.py`).  
+  **No call moved.** Data: the golden set, `tests/fixtures/golden/1kg_phase3_chrMT_golden.fasta.gz`
+  (129 public 1000 Genomes records). `evehap classify` from the installed wheel of this
+  branch and from the wheel built at 993c552, each in its own venv, on trees rcrs, rsrs and
+  rcrs17, TSV compared row by row on the 32 fields that are not provenance: **387 rows, 0
+  differ** (129 a tree; the files are also byte-identical with provenance). The fast tier
+  and `tests/test_golden_haplogrep3.py` pass.  
+  **The wheel's files.** 118 members before, 119 after. Gone: `dist-info/top_level.txt`
+  (setuptools writes it; nothing reads it). New: `evehap/_core.abi3.so` and
+  `dist-info/sboms/evehap-python.cyclonedx.json` (maturin's list of the crates built in).
+  The 111 tracked files under `evehap/` are byte-identical. Of dist-info, `METADATA`,
+  `WHEEL`, `RECORD` and `entry_points.txt` differ in bytes: `METADATA` gains the Rust
+  classifier and a content-type parameter and loses `Dynamic: license-file`, with the same
+  requirements and README; `WHEEL` names maturin and the tag `cp311-abi3-<platform>`.
+  The sdist loses `MANIFEST.in`, `setup.cfg` and `evehap.egg-info/`, and gains `Cargo.toml`,
+  `Cargo.lock` and the crate; a wheel built from it has the same members.  
+  **Differs from the note** (`docs/design/rust-core.md`), each the smallest thing that worked:
+  - One crate, not two: `evehap-core` has nothing to hold yet.
+  - maturin cannot read the version from `evehap/__init__.py`; it takes `Cargo.toml`'s
+    (`X.Y.Z-rc.N`, which it writes as `X.Y.ZrcN`). `__init__.py` stays the source;
+    `Cargo.toml` and `Cargo.lock` are two more files that carry the version (`AGENTS.md`),
+    held to it by `tests/test_agent_instructions.py` and `tests/test_crate_manifests.py`.
+  - maturin has no package-data list: it ships every file under `evehap/` that git does not
+    ignore. `[tool.setuptools.package-data]` and `MANIFEST.in` are gone, and the tests that
+    read them now ask whether a file would be left out (`tests/packaging_rules.py`), while
+    `.github/scripts/check_dist.py` holds each built wheel to the checkout.
+  - No PyO3 `extension-module` feature: 0.30 deprecates it.
+  - `release.yml` builds the Linux wheels with `PyO3/maturin-action` (pinned by commit),
+    which pins maturin by version, not by hash; the Mac build takes it by hash
+    (`.github/build-constraints.txt`).
+  - The Mac wheel is built once, on the job's Python 3.11 leg, and that leg installs it on
+    every supported Python for `tests/installed`.
+  - An editable install now puts the whole checkout on its venv's path (maturin writes a
+    `.pth` to the repository root). One test relied on the old behaviour and changed:
+    `tests/test_withdrawn_data.py::test_selection_outside_a_checkout_says_it_needs_the_repository`
+    now runs its script with `-S` as well as `-I`.
+  - `tests/test_workflows.py`'s R11 tests are in `tests/test_release_wheels.py`.  
+  **Left to do before a release that carries Rust code** (none decided here):
+  - The third-party licence file for the crates built into the wheel is not written
+    (`cargo-bundle-licenses` is not installed here). The wheel has maturin's list of the
+    crates, not their licence texts. The Bioconda recipe draft does gather them.
+  - The SBOM in the wheel records the folder the wheel was built in, so on the Mac it will
+    name the runner's work folder. It holds no secret; say if it should be left out.
+  - `packaging/bioconda/meta.yaml` is rewritten for a compiled package but has never been
+    built with conda-build, and is not submitted.
+  - After a TestPyPI release, `check-testpypi` installs on Linux x86_64 and aarch64 only;
+    the Mac wheel is installed back from TestPyPI by hand.  
+  **The Mac build, and what it leaves exposed.** The published macOS wheel is a binary built
+  on a machine that keeps its state between jobs. `release.yml`'s `macos` job therefore:
+  installs rustup from its release archive, refused unless its sha256 is the one pinned,
+  never `curl | sh` and never what is on the machine's path; keeps cargo, the compiler,
+  uv's cache and uv's Pythons under the job's temp folder; runs every command that installs
+  the toolchain or builds the wheel under `env -i` with only variables the workflow sets
+  (`.github/scripts/clean_env.sh`: an allowlist, with an empty home, so no user
+  configuration and no variable of the runner's reaches rustup, cargo, maturin or uv);
+  stops if a folder above the checkout holds a cargo configuration; takes maturin by hash
+  and honours `Cargo.lock` (`--locked`); builds and uploads the wheel before any dev
+  dependency is installed or any test code runs; and runs `check_dist.py`, which holds
+  every member of the wheel but two to the checkout, `pyproject.toml` or `Cargo.lock`, holds
+  the Mac wheel's `METADATA` and entry points to the Linux wheel's, and logs each sha256.  
+  _Not held to anything:_ the compiled module itself (two builds are not byte-identical,
+  and it is rebuilt nowhere else) and the SBOM's timestamps and paths. The compiler's files
+  are checked by rustup against its channel's list, not against a hash pinned here.  
+  _Residual risk, accepted by the owner in choosing her runner (2026-12-30, "my runner"):_
+  the job shares a user, a disk and a kernel with whatever ran on that Mac before. Anything
+  that can write to the runner's folders or run as its user can change the binary that is
+  published, and this job cannot tell. An ephemeral VM for each job, or a separate user for
+  the runner, would narrow that; both are out of scope here. The alternative of building the
+  release wheel on a GitHub-hosted Mac was declined on 2026-12-30.  
+  _What guards the runner is who can start `release.yml` or push a `v*` tag,_ since either
+  runs the checkout's code on it. As read from GitHub on 2026-12-30 (read-only): one
+  account can push (the owner's); the repository is public, and a pull request from a
+  fork needs approval before any workflow runs, for every outside contributor; the `pypi`
+  environment needs the owner's review and takes only `v*` tags; the `testpypi`
+  environment has no protection rule; there is no tag ruleset and no branch protection on
+  `main`; actions are not restricted to an allowed list, and pinning by commit is the
+  workflows' own rule (`tests/test_workflows.py`), not a repository setting. So today the
+  guard is that only the owner can push. A second account with push rights could run code
+  on her Mac by pushing a tag; a ruleset on `v*` tags and a protection rule on `testpypi`
+  would hold that, and are hers to set.  
+  **Not proven: needs a push, which is the owner's to allow.** No job of `ci.yml` or
+  `release.yml` has run with these changes. Unproven: the manylinux builds under
+  `maturin-action` on x86_64 and aarch64, and that it uses the pinned compiler and maturin;
+  `rustup toolchain install` on GitHub's Linux runners; `tests/installed` against the
+  aarch64 wheel; the `macos` job on the runner itself (setup-uv's `uv-path` output, the
+  temp folder, the artifact upload); `check_dist.py --release` on a real set of three
+  wheels and an sdist, with the cross-wheel comparison; the publish jobs; `check-testpypi`
+  on both architectures. Run here instead: the `macos` job's own step scripts, from a clone,
+  with hostile compiler variables set in the calling environment (rustup 6 s, build 18 s,
+  `tests/installed` 15 passed on each of Python 3.11 to 3.14); `actionlint` and
+  `shellcheck` clean but for the `popgen-mac` label, as before.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

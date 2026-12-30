@@ -69,7 +69,7 @@ def _run(
     uv_bin.parent.mkdir(exist_ok=True)
     uv_bin.touch()
     env = {"PATH": "/hostile/bin:/usr/bin:/bin", "RUNNER_TEMP": str(tmp_path / "temp")}
-    env |= {"UV_BIN": uv if uv is not None else str(uv_bin), "HOME": "/Users/someone"}
+    env |= {"UV_BIN": uv if uv is not None else str(uv_bin), "HOME": "/nonexistent/home"}
     env |= caller or {}
     (tmp_path / "temp").mkdir(exist_ok=True)
     command = ["/bin/bash", str(SCRIPT), *(args or ("/usr/bin/env",))]

@@ -213,10 +213,14 @@ def test_selection_uses_the_committed_list_by_default() -> None:
 
 
 def test_selection_outside_a_checkout_says_it_needs_the_repository(tmp_path: Path) -> None:
+    """``-S`` as well as ``-I``: since maturin builds the package (TASKS.md R11) an editable
+    install puts the whole checkout on the path of its venv, where setuptools put the
+    package alone, so there ``-I`` no longer keeps the repository out. The script needs
+    only the standard library."""
     script = tmp_path / "aadr_select.py"
     shutil.copy(AADR / "aadr_select.py", script)
     ran = subprocess.run(
-        [sys.executable, "-I", str(script), "a.anno", str(tmp_path), "1", "1"],
+        [sys.executable, "-I", "-S", str(script), "a.anno", str(tmp_path), "1", "1"],
         capture_output=True,
         text=True,
     )
