@@ -1,24 +1,34 @@
 """Check the files a build made before they are tested or uploaded (TASKS.md R11).
 
-Every wheel in DIST must be an ``abi3`` wheel for Python 3.11 on, of the same version as the
-others and the sdist, holding the package's tracked files and the compiled module
-``evehap/_core.abi3.so`` and nothing else. maturin ships every file under ``evehap/`` that
-git does not ignore, so a stray file there, or an ignore rule that names a tracked one,
-would change the wheel unseen. An sdist must hold the tracked package files and what a
-build needs: the crate, both Cargo files and ``pyproject.toml``.
+The Mac wheel is built on a standing machine, so nothing in a wheel is taken on trust that
+can be held to something. Every wheel in DIST must be an ``abi3`` wheel for Python 3.11 on,
+of the same version as the others and the sdist, and hold exactly:
 
-Each tracked package file in a wheel or an sdist must also equal the checkout's, byte for
-byte: the Mac wheel is built on a standing machine (TASKS.md R11), and this leaves the
-compiled module as the one file of a wheel that nothing here verifies. The sha256 of every
-wheel, sdist and compiled module is printed, so the log records what was uploaded.
+- the package's tracked files, each equal to the checkout's byte for byte (maturin ships
+  every file under ``evehap/`` that git does not ignore, so a stray file there, or an
+  ignore rule that names a tracked one, would change the wheel unseen);
+- the compiled module ``evehap/_core.abi3.so``, the one file compared with nothing;
+- the ``dist-info`` members maturin writes and no other: METADATA, whose every field and
+  description are held to ``pyproject.toml`` and the README; ``entry_points.txt``, held to
+  pyproject's scripts; the licence files, held to the checkout's; WHEEL, held to the
+  file's own name; RECORD, held to the members' hashes; and one SBOM, whose crates are held
+  to ``Cargo.lock`` (it also carries a time and a serial number, so it is not compared
+  whole).
+
+No member name may hold ``..``, a backslash or an absolute path, or appear twice. Where DIST
+has several wheels, each one's METADATA and ``entry_points.txt`` must be the same bytes as
+the manylinux x86_64 wheel's, which a hosted runner built. An sdist must hold the tracked
+package files, with the checkout's bytes, and what a build needs: the crate, both Cargo
+files and ``pyproject.toml``.
 
 With ``--release`` DIST must be exactly what is uploaded: one sdist and one wheel for each
 of manylinux x86_64, manylinux aarch64 and macOS arm64. A plain ``linux_x86_64`` wheel,
 which PyPI refuses, is an error there.
 
-The checkout is the current directory, or ``--root``. The tracked files are ``git ls-files
-evehap`` there, or the lines of the file given with ``--tracked``. Every problem found is
-printed to stderr.
+The sha256 of every wheel and sdist is printed, and a ``not verified`` line for each member
+that nothing verified. The checkout is the current directory, or ``--root``. The tracked
+files are ``git ls-files evehap`` there, or the lines of the file given with ``--tracked``.
+Every problem found is printed to stderr. It needs nothing but Python 3.11's own library.
 
 Usage: python .github/scripts/check_dist.py DIST [--release] [--version X.Y.Z] [--root DIR]
            [--tracked FILE]
@@ -27,13 +37,21 @@ Usage: python .github/scripts/check_dist.py DIST [--release] [--version X.Y.Z] [
 from __future__ import annotations
 
 import argparse
+import base64
+import configparser
+import email.parser
 import hashlib
+import json
 import re
 import subprocess
 import sys
 import tarfile
+import tomllib
 import zipfile
+from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 PACKAGE = "evehap"
 MODULE = f"{PACKAGE}/_core.abi3.so"
@@ -49,6 +67,8 @@ RELEASE_PLATFORMS = {
     "manylinux aarch64": re.compile(r"manylinux\S*_aarch64"),
     "macOS arm64": re.compile(r"macosx_\d+_\d+_arm64"),
 }
+#: The wheel a hosted runner builds, which the others' METADATA and entry points must equal
+REFERENCE_PLATFORM = RELEASE_PLATFORMS["manylinux x86_64"]
 #: What an sdist must hold for a build, beside the package
 BUILD_FILES = (
     "pyproject.toml",
@@ -57,15 +77,29 @@ BUILD_FILES = (
     "crates/evehap-python/Cargo.toml",
     "crates/evehap-python/src/lib.rs",
 )
+SBOM = "sboms/evehap-python.cyclonedx.json"
+#: Written by maturin and not from pyproject: the format's version and the README's type
+FIXED_FIELDS = ("Metadata-Version", "Description-Content-Type")
+UNSAFE_NAME = re.compile(r"(^|/)\.\.(/|$)|\\|^/|^[A-Za-z]:")
+
+
+@dataclass(frozen=True)
+class Checkout:
+    """What the built files are held to."""
+
+    tracked: dict[str, bytes]
+    project: dict[str, Any]
+    readme: str
+    licences: dict[str, bytes]
+    crates: frozenset[str]
 
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def tracked_package_files(root: Path, listing: Path | None) -> dict[str, bytes]:
-    """The package's tracked files and their bytes in the checkout at ``root``; the names
-    are from ``listing``, or from git."""
+def read_checkout(root: Path, listing: Path | None) -> Checkout:
+    """The checkout at ``root``; the package's tracked names are from ``listing``, or git."""
     if listing is not None:
         text = listing.read_text(encoding="utf-8")
     else:
@@ -75,52 +109,266 @@ def tracked_package_files(root: Path, listing: Path | None) -> dict[str, bytes]:
     names = sorted(filter(None, text.splitlines()))
     if not names:
         raise ValueError(f"no tracked file under {PACKAGE}/: run from the checkout's root")
-    return {name: (root / name).read_bytes() for name in names}
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    lock = tomllib.loads((root / "Cargo.lock").read_text(encoding="utf-8"))
+    # every crate but the workspace's own, which has no source in the lockfile
+    crates = {f"{p['name']} {p['version']}" for p in lock["package"] if "source" in p}
+    return Checkout(
+        tracked={name: (root / name).read_bytes() for name in names},
+        project=project,
+        readme=(root / project["readme"]).read_text(encoding="utf-8"),
+        licences={name: (root / name).read_bytes() for name in project["license-files"]},
+        crates=frozenset(crates),
+    )
 
 
-def differing(name: str, held: dict[str, bytes], tracked: dict[str, bytes]) -> list[str]:
+def name_problems(archive: str, names: list[str]) -> list[str]:
+    """Member names that could land outside the package, or that appear twice."""
+    problems = [f"{archive}: unsafe member name {n!r}" for n in names if UNSAFE_NAME.search(n)]
+    problems += [
+        f"{archive}: {name} is in the wheel {count} times"
+        for name, count in sorted(Counter(names).items())
+        if count > 1
+    ]
+    return problems
+
+
+def differing(archive: str, held: dict[str, bytes], tracked: dict[str, bytes]) -> list[str]:
     """The tracked files that ``held`` has with other bytes than the checkout's."""
     return [
-        f"{name}: {member} differs from the checkout"
+        f"{archive}: {member} differs from the checkout"
         for member, data in sorted(tracked.items())
         if member in held and held[member] != data
     ]
 
 
-def wheel_problems(path: Path, tracked: dict[str, bytes]) -> list[str]:
-    """What is wrong with one wheel's tags and members. Prints the compiled module's sha256."""
+def requirement(text: str) -> str:
+    """A requirement in one spelling: no spaces, single quotes, and the sides of each
+    ``or`` and ``and`` of its marker in order. pyproject and maturin differ in all three."""
+    spec, _, marker = text.partition(";")
+    spec = re.sub(r"\s+", "", spec)
+    if not marker.strip():
+        return spec
+    alternatives = []
+    for alternative in re.split(r"\s+or\s+", marker.strip().replace('"', "'")):
+        terms = sorted(re.sub(r"\s+", "", term) for term in re.split(r"\s+and\s+", alternative))
+        alternatives.append(" and ".join(terms))
+    return f"{spec}; {' or '.join(sorted(alternatives))}"
+
+
+def declared_requirements(project: dict[str, Any]) -> list[str]:
+    """pyproject's dependencies and extras as METADATA's Requires-Dist states them."""
+    requires = [requirement(r) for r in project.get("dependencies", [])]
+    for extra, requirements in project.get("optional-dependencies", {}).items():
+        for text in requirements:
+            spec, _, marker = text.partition(";")
+            own = f"({marker.strip()}) and " if marker.strip() else ""
+            requires.append(requirement(f"{spec}; {own}extra == '{extra}'"))
+    return requires
+
+
+def declared_metadata(project: dict[str, Any], version: str) -> dict[str, list[str]]:
+    """The METADATA fields ``pyproject.toml`` asks for, in one spelling."""
+    return {
+        "Name": [project["name"]],
+        "Version": [version],
+        "Summary": [project["description"]],
+        "Author": [", ".join(a["name"] for a in project.get("authors", []))],
+        "Keywords": [",".join(project.get("keywords", []))],
+        "License-Expression": [project["license"]],
+        "Requires-Python": [project["requires-python"]],
+        "Classifier": sorted(project.get("classifiers", [])),
+        "Requires-Dist": sorted(declared_requirements(project)),
+        "Provides-Extra": sorted(project.get("optional-dependencies", {})),
+        "License-File": sorted(project["license-files"]),
+        "Project-URL": sorted(f"{k}, {v}" for k, v in project.get("urls", {}).items()),
+    }
+
+
+def how_they_differ(found: list[str], wanted: list[str], theirs: str, ours: str) -> str:
+    """How two lists differ, for a message."""
+    parts = []
+    if only := sorted(set(found) - set(wanted)):
+        parts.append(f"only in {theirs}: {', '.join(only)}")
+    if only := sorted(set(wanted) - set(found)):
+        parts.append(f"only in {ours}: {', '.join(only)}")
+    return "; ".join(parts) or f"{found} against {wanted}"
+
+
+def metadata_problems(text: str, checkout: Checkout, version: str) -> list[str]:
+    """Every METADATA field and the description, against pyproject.toml and the README."""
+    message = email.parser.Parser().parsestr(text)
+    declared = declared_metadata(checkout.project, version)
+    problems = [
+        f"METADATA has a field that is not checked: {field}"
+        for field in sorted(set(message.keys()) - set(declared) - set(FIXED_FIELDS))
+    ]
+    for field, wanted in declared.items():
+        found = [str(value) for value in message.get_all(field, [])]
+        if field == "Requires-Dist":
+            found = [requirement(value) for value in found]
+        if sorted(found) != wanted:
+            differ = how_they_differ(found, wanted, "the wheel", "pyproject.toml")
+            problems.append(f"METADATA {field} is not pyproject.toml's: {differ}")
+    if str(message.get_payload()).strip() != checkout.readme.strip():
+        problems.append(f"METADATA description is not {checkout.project['readme']}")
+    return problems
+
+
+def entry_point_problems(text: str, project: dict[str, Any]) -> list[str]:
+    """``entry_points.txt`` against pyproject's scripts: one group, the same commands."""
+    parser = configparser.ConfigParser(delimiters=("=",), interpolation=None)
+    parser.optionxform = str  # type: ignore[assignment,method-assign]
+    try:
+        parser.read_string(text)
+    except configparser.Error as e:
+        return [f"entry_points.txt cannot be read: {e}"]
+    problems = []
+    if others := sorted(set(parser.sections()) - {"console_scripts"}):
+        problems.append(f"entry_points.txt has groups other than console_scripts: {others[0]}")
+    scripts = dict(parser["console_scripts"]) if parser.has_section("console_scripts") else {}
+    if scripts != project.get("scripts", {}):
+        problems.append(f"entry_points.txt is not pyproject.toml's scripts: {scripts}")
+    return problems
+
+
+def wheel_file_problems(text: str, python: str, platform: str) -> list[str]:
+    """WHEEL against the file's own name."""
+    message = email.parser.Parser().parsestr(text)
+    known = {"Wheel-Version", "Generator", "Root-Is-Purelib", "Tag"}
+    problems = [
+        f"WHEEL has a field that is not checked: {field}"
+        for field in sorted(set(message.keys()) - known)
+    ]
+    if sorted(message.get_all("Tag", [])) != sorted(f"{python}-{p}" for p in platform.split(".")):
+        problems.append(f"WHEEL tags are not the file name's: {message.get_all('Tag', [])}")
+    if message.get("Root-Is-Purelib") != "false":
+        problems.append("WHEEL Root-Is-Purelib is not false")
+    if not str(message.get("Generator", "")).startswith("maturin "):
+        problems.append(f"WHEEL Generator is not maturin: {message.get('Generator')}")
+    if message.get("Wheel-Version") != "1.0":
+        problems.append(f"WHEEL Wheel-Version is not 1.0: {message.get('Wheel-Version')}")
+    return problems
+
+
+def record_problems(text: str, members: dict[str, bytes], record_name: str) -> list[str]:
+    """RECORD against the members: each listed with its sha256, and no other."""
+    listed = {}
+    for line in filter(None, text.splitlines()):
+        name, _, digest = line.rpartition(",")[0].rpartition(",")
+        listed[name] = digest
+    problems = []
+    for name, data in sorted(members.items()):
+        if name == record_name:
+            continue
+        digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
+        if name not in listed:
+            problems.append(f"RECORD does not list {name}")
+        elif listed[name] != f"sha256={digest}":
+            problems.append(f"RECORD's hash of {name} is not the member's")
+    problems += [
+        f"RECORD lists {name}, which is not in the wheel"
+        for name in sorted(set(listed) - set(members))
+    ]
+    return problems
+
+
+def sbom_problems(data: bytes, crates: frozenset[str]) -> list[str]:
+    """The SBOM's crates against Cargo.lock's."""
+    try:
+        found = [f"{c['name']} {c['version']}" for c in json.loads(data)["components"]]
+    except (ValueError, KeyError, TypeError) as e:
+        return [f"SBOM cannot be read: {e!r}"]
+    if set(found) == crates:
+        return []
+    differ = how_they_differ(found, sorted(crates), "the SBOM", "Cargo.lock")
+    return [f"SBOM's crates are not Cargo.lock's: {differ}"]
+
+
+def dist_info_problems(
+    held: dict[str, bytes], info: str, checkout: Checkout, match: re.Match[str]
+) -> list[str]:
+    """What is wrong inside one wheel's dist-info, each member against what it is held to."""
+    problems = []
+    for licence, data in checkout.licences.items():
+        member = f"{info}/licenses/{licence}"
+        if member in held and held[member] != data:
+            problems.append(f"{member} differs from the checkout's {licence}")
+    if f"{info}/METADATA" in held:
+        text = held[f"{info}/METADATA"].decode("utf-8")
+        problems += metadata_problems(text, checkout, match["version"])
+    if f"{info}/entry_points.txt" in held:
+        text = held[f"{info}/entry_points.txt"].decode("utf-8")
+        problems += entry_point_problems(text, checkout.project)
+    if f"{info}/WHEEL" in held:
+        text = held[f"{info}/WHEEL"].decode("utf-8")
+        problems += wheel_file_problems(text, match["python"], match["platform"])
+    if f"{info}/RECORD" in held:
+        text = held[f"{info}/RECORD"].decode("utf-8")
+        problems += record_problems(text, held, f"{info}/RECORD")
+    if f"{info}/{SBOM}" in held:
+        problems += sbom_problems(held[f"{info}/{SBOM}"], checkout.crates)
+    return problems
+
+
+def read_wheel(path: Path) -> tuple[list[str], dict[str, bytes]]:
+    """A wheel's member names as written, and the bytes under each name."""
+    with zipfile.ZipFile(path) as wheel:
+        names = [info.filename for info in wheel.infolist() if not info.is_dir()]
+        return names, {name: wheel.read(name) for name in names}
+
+
+def expected_members(checkout: Checkout, info: str) -> set[str]:
+    """Every member a wheel must hold, and the only ones it may."""
+    expected = set(checkout.tracked) | {MODULE, f"{info}/{SBOM}"}
+    expected |= {f"{info}/{name}" for name in ("METADATA", "WHEEL", "RECORD", "entry_points.txt")}
+    return expected | {f"{info}/licenses/{name}" for name in checkout.licences}
+
+
+def wheel_problems(path: Path, checkout: Checkout) -> list[str]:
+    """What is wrong with one wheel. Prints a line for each member nothing verified."""
     match = WHEEL.fullmatch(path.name)
     assert match is not None
     problems = []
     if match["python"] != PYTHON_TAG:
-        problems.append(f"{path.name}: tagged {match['python']}, not {PYTHON_TAG}")
-    metadata = f"{PACKAGE}-{match['version']}.dist-info/"
-    with zipfile.ZipFile(path) as wheel:
-        names = [n for n in wheel.namelist() if not n.endswith("/") and not n.startswith(metadata)]
-        held = {name: wheel.read(name) for name in names}
-    expected = set(tracked) | {MODULE}
-    problems += [f"{path.name}: lacks {name}" for name in sorted(expected - set(held))]
-    problems += [f"{path.name}: holds {name}" for name in sorted(set(held) - expected)]
-    problems += differing(path.name, held, tracked)
-    if MODULE in held:
-        print(f"sha256 {sha256(held[MODULE])}  {path.name}:{MODULE} (compiled, not compared)")
-    return problems
+        problems.append(f"tagged {match['python']}, not {PYTHON_TAG}")
+    names, held = read_wheel(path)
+    info = f"{PACKAGE}-{match['version']}.dist-info"
+    expected = expected_members(checkout, info)
+    problems += [f"lacks {name}" for name in sorted(expected - set(held))]
+    problems += [f"holds {name}" for name in sorted(set(held) - expected)]
+    problems += dist_info_problems(held, info, checkout, match)
+    reasons = {MODULE: "compiled", f"{info}/{SBOM}": "only its crates, against Cargo.lock"}
+    for name, why in reasons.items():
+        if name in held:
+            print(f"not verified  {path.name}:{name}  sha256 {sha256(held[name])}  ({why})")
+    named = [f"{path.name}: {problem}" for problem in problems]
+    return name_problems(path.name, names) + named + differing(path.name, held, checkout.tracked)
 
 
-def sdist_problems(path: Path, tracked: dict[str, bytes]) -> list[str]:
+def sdist_problems(path: Path, checkout: Checkout) -> list[str]:
     """What an sdist lacks of the package and of the files a build needs, and which package
     files it holds with other bytes. maturin rewrites the manifests, so those are not
     compared."""
     held = {}
+    names = []
     with tarfile.open(path) as sdist:
         for member in sdist.getmembers():
-            name = member.name.split("/", 1)[-1]
-            if member.isfile():
-                extracted = sdist.extractfile(member)
-                held[name] = extracted.read() if extracted is not None else b""
-    expected = set(tracked) | set(BUILD_FILES)
-    problems = [f"{path.name}: lacks {name}" for name in sorted(expected - set(held))]
-    return problems + differing(path.name, held, tracked)
+            if not member.isfile():
+                continue
+            names.append(member.name)
+            extracted = sdist.extractfile(member)
+            held[member.name.split("/", 1)[-1]] = extracted.read() if extracted else b""
+    expected = set(checkout.tracked) | set(BUILD_FILES)
+    problems = name_problems(path.name, names)
+    problems += [f"{path.name}: lacks {name}" for name in sorted(expected - set(held))]
+    return problems + differing(path.name, held, checkout.tracked)
+
+
+def platform_of(path: Path) -> str:
+    match = WHEEL.fullmatch(path.name)
+    assert match is not None
+    return match["platform"]
 
 
 def release_problems(wheels: list[Path], sdists: list[Path]) -> list[str]:
@@ -128,20 +376,50 @@ def release_problems(wheels: list[Path], sdists: list[Path]) -> list[str]:
     problems = []
     if len(sdists) != 1:
         problems.append(f"no sdist, or more than one: {[p.name for p in sdists]}")
-    platforms = {path: WHEEL.fullmatch(path.name)["platform"] for path in wheels}  # type: ignore[index]
     for name, pattern in RELEASE_PLATFORMS.items():
-        matching = [p.name for p, platform in platforms.items() if pattern.fullmatch(platform)]
+        matching = [p.name for p in wheels if pattern.fullmatch(platform_of(p))]
         if len(matching) != 1:
             problems.append(f"no wheel for {name}, or more than one: {matching}")
-    for path, platform in platforms.items():
+    for path in wheels:
+        platform = platform_of(path)
         if not any(pattern.fullmatch(platform) for pattern in RELEASE_PLATFORMS.values()):
             problems.append(f"{path.name}: {platform} is not a platform a release uploads")
     return problems
 
 
-def problems_in(
-    dist: Path, tracked: dict[str, bytes], release: bool, version: str | None
-) -> list[str]:
+def between_wheels_problems(wheels: list[Path]) -> list[str]:
+    """Each wheel's METADATA and entry points against the hosted manylinux x86_64 wheel's
+    (the first wheel's, where there is none), byte for byte."""
+    if len(wheels) < 2:
+        return []
+    reference = next((p for p in wheels if REFERENCE_PLATFORM.fullmatch(platform_of(p))), wheels[0])
+    problems = []
+    for member in ("METADATA", "entry_points.txt"):
+        contents = {}
+        for path in wheels:
+            held = read_wheel(path)[1]
+            contents[path] = next((d for n, d in held.items() if n.endswith(f"/{member}")), None)
+        problems += [
+            f"{path.name}: {member} is not the same bytes as in {reference.name}"
+            for path, data in contents.items()
+            if data != contents[reference]
+        ]
+    return problems
+
+
+def version_problems(wheels: list[Path], sdists: list[Path], version: str | None) -> list[str]:
+    """Files whose name states another version than the one asked for, or than the
+    sdist's (the first wheel's, where there is none)."""
+    versions = {p.name: m["version"] for p in wheels if (m := WHEEL.fullmatch(p.name))}
+    versions |= {p.name: m["version"] for p in sdists if (m := SDIST.fullmatch(p.name))}
+    first = (sdists or wheels)[0].name
+    wanted = version if version is not None else versions[first]
+    return [
+        f"{n}: version {found}, not {wanted}" for n, found in versions.items() if found != wanted
+    ]
+
+
+def problems_in(dist: Path, checkout: Checkout, release: bool, version: str | None) -> list[str]:
     """Every problem with the files in ``dist``. Prints each file's sha256."""
     files = sorted(p for p in dist.iterdir() if p.is_file() and p.name != ".gitignore")
     for path in files:
@@ -155,29 +433,26 @@ def problems_in(
         for p in files
         if p not in wheels and p not in sdists
     ]
-    versions = {p.name: WHEEL.fullmatch(p.name)["version"] for p in wheels}  # type: ignore[index]
-    versions |= {p.name: SDIST.fullmatch(p.name)["version"] for p in sdists}  # type: ignore[index]
-    wanted = version if version is not None else sorted(versions.values())[0]
-    problems += [
-        f"{name}: version {found}, not {wanted}"
-        for name, found in versions.items()
-        if found != wanted
-    ]
+    problems += version_problems(wheels, sdists, version)
     if release:
         problems += release_problems(wheels, sdists)
     for wheel in wheels:
-        problems += wheel_problems(wheel, tracked)
+        problems += wheel_problems(wheel, checkout)
+    problems += between_wheels_problems(wheels)
     for sdist in sdists:
-        problems += sdist_problems(sdist, tracked)
+        problems += sdist_problems(sdist, checkout)
     if not problems:
-        print(f"{len(sdists)} sdist and {len(wheels)} wheels of {PACKAGE} {wanted}")
-        print(f"each holds {len(tracked)} tracked package files equal to the checkout's, byte for")
-        print(f"byte; each wheel also holds {MODULE}, which is compared with nothing")
+        stated = WHEEL.fullmatch(wheels[0].name) if wheels else SDIST.fullmatch(sdists[0].name)
+        assert stated is not None
+        count = len(checkout.tracked)
+        print(f"{len(sdists)} sdist and {len(wheels)} wheels of {PACKAGE} {stated['version']}")
+        print(f"each holds {count} tracked package files equal to the checkout's, byte for byte;")
+        print("each wheel's dist-info is held to pyproject.toml, the checkout and Cargo.lock")
     return problems
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("dist", type=Path)
     parser.add_argument("--release", action="store_true")
     parser.add_argument("--version")
@@ -188,11 +463,11 @@ def main(argv: list[str]) -> int:
         print(f"{args.dist} is not a directory", file=sys.stderr)
         return 1
     try:
-        tracked = tracked_package_files(args.root, args.tracked)
-    except (OSError, ValueError, subprocess.CalledProcessError) as e:
-        print(f"cannot list the tracked package files: {e}", file=sys.stderr)
+        checkout = read_checkout(args.root, args.tracked)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:
+        print(f"cannot read the checkout at {args.root}: {e}", file=sys.stderr)
         return 1
-    problems = problems_in(args.dist, tracked, args.release, args.version)
+    problems = problems_in(args.dist, checkout, args.release, args.version)
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0

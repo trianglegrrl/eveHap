@@ -135,13 +135,19 @@ jobs:
   # since no other job may run on a Mac. The machine outlives the job, so the build takes
   # nothing from it but uv, which a pinned action installs:
   # - rustup, cargo's registry, the compiler, uv's cache and its Pythons are all made under
-  #   the job's temp folder, which the runner empties; nothing is read from the user's home;
+  #   the job's temp folder, which the runner empties;
+  # - the toolchain and the build see an empty home made for the job and no uv
+  #   configuration, and the job stops if a folder above the checkout holds a cargo
+  #   configuration or the environment sets the compiler or its flags;
   # - rustup is its own release file at a stated version, checked against a pinned sha256;
   # - the leg on the oldest Python builds the one abi3 wheel, with Cargo.lock as it is and
-  #   maturin at its pinned version, checks every tracked file in it against the checkout
-  #   byte for byte, logs its sha256 and uploads it, before a dev dependency is installed
-  #   or a test runs. Only then is that file installed and run on every Python.
-  # What is left: the compiled module is not rebuilt anywhere else to compare.
+  #   maturin taken by hash, holds every file in it but the compiled module to the
+  #   checkout (.github/scripts/check_dist.py), logs its sha256 and uploads it, before a
+  #   dev dependency is installed or a test runs. Only then is that file installed and run
+  #   on every Python.
+  # What is left: the compiled module is not rebuilt anywhere else to compare, and the
+  # compiler's own files are checked by rustup against its channel's list, not against a
+  # hash written here.
   macos:
     runs-on: [self-hosted, macOS, ARM64, popgen-mac]
     timeout-minutes: 30
@@ -163,9 +169,32 @@ jobs:
             echo "UV_PYTHON_INSTALL_DIR=$RUNNER_TEMP/uv-python"
           } >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/cargo/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/home/.config"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
+      # cargo reads .cargo/config.toml from every folder above the one it runs in, and the
+      # checkout is under the runner user's folders: a file there could replace the
+      # registry, the linker or the compiler. So could these variables
+      - name: No cargo configuration from outside the checkout
+        run: |
+          dir="$PWD"
+          while :; do
+            for name in config config.toml; do
+              if test -e "$dir/.cargo/$name"; then
+                echo "cargo would read $dir/.cargo/$name: remove it, then run this job again"
+                exit 1
+              fi
+            done
+            if test "$dir" = /; then break; fi
+            dir=$(dirname "$dir")
+          done
+          for variable in RUSTFLAGS CARGO_ENCODED_RUSTFLAGS RUSTC RUSTC_WRAPPER; do
+            if test -n "${!variable:-}"; then
+              echo "$variable is set on this runner: unset it, then run this job again"
+              exit 1
+            fi
+          done
       # rustup-init from rustup's release archive, refused unless it is the file whose
       # sha256 is written here (static.rust-lang.org publishes it beside the file). It then
       # fetches the compiler rust-toolchain.toml pins. The rustup and cargo used are the
@@ -175,6 +204,9 @@ jobs:
           RUSTUP_VERSION: "1.29.4"
           RUSTUP_INIT_SHA256: 217d1f3386b158fa54c14e234bf59b060abfb955d511e2603e94ace0467796f8
           RUSTUP_INIT_SKIP_PATH_CHECK: "yes"
+          HOME: ${{ runner.temp }}/home
+          XDG_CONFIG_HOME: ${{ runner.temp }}/home/.config
+          UV_NO_CONFIG: "1"
         run: |
           archive="https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/aarch64-apple-darwin/rustup-init"
           curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/rustup-init" "$archive"
@@ -185,17 +217,20 @@ jobs:
           rustup toolchain install
           test "$(command -v cargo)" = "$CARGO_HOME/bin/cargo"
           cargo --version
-      # Built in an environment uv makes for the build alone, which holds maturin at the
-      # version .github/tool-versions.txt pins; the venv named here has nothing installed
-      # and runs the check. arm64, for macOS 11 on
+      # Built in an environment uv makes for the build alone, which holds maturin and
+      # nothing else, taken by the hash in .github/build-constraints.txt; the venv named
+      # here has nothing installed and runs the check. arm64, for macOS 11 on
       - name: Build the macOS arm64 wheel
         if: matrix.python-version == '3.11'
         env:
           MATURIN_PEP517_ARGS: --locked
+          HOME: ${{ runner.temp }}/home
+          XDG_CONFIG_HOME: ${{ runner.temp }}/home/.config
+          UV_NO_CONFIG: "1"
         run: |
           uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/build"
           uv build --wheel --python "$RUNNER_TEMP/build/bin/python" \
-            --build-constraints .github/tool-versions.txt --out-dir dist
+            --build-constraints .github/build-constraints.txt --require-hashes --out-dir dist
           "$RUNNER_TEMP/build/bin/python" -I .github/scripts/check_dist.py dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: matrix.python-version == '3.11'

@@ -966,8 +966,128 @@ def test_no_other_step_of_the_mac_job_builds_a_wheel() -> None:
     assert builders == [_build_wheel_step()]
 
 
-def test_the_mac_wheel_is_built_with_the_pinned_maturin() -> None:
-    assert "--build-constraints .github/tool-versions.txt" in _build_wheel_step()["run"]
+BUILD_CONSTRAINTS = WORKFLOWS.parent / "build-constraints.txt"
+
+
+def _build_requirements() -> dict[str, list[str]]:
+    """Each requirement of ``.github/build-constraints.txt`` with its hashes."""
+    text = BUILD_CONSTRAINTS.read_text(encoding="utf-8").replace("\\\n", " ")
+    lines = [line for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    return {line.split()[0]: re.findall(r"--hash=sha256:(\S+)", line) for line in lines}
+
+
+def test_the_mac_wheel_is_built_with_maturin_pinned_by_hash() -> None:
+    """uv refuses a build requirement whose file is not one of the hashes given."""
+    script = _build_wheel_step()["run"].replace("\\\n", " ")
+    assert re.search(
+        r"uv build [^\n]*--build-constraints \.github/build-constraints\.txt --require-hashes",
+        script,
+    )
+
+
+def test_the_build_constraints_pin_maturin_alone_at_the_tools_version() -> None:
+    """maturin is the build's only requirement (pyproject.toml), and needs nothing itself
+    on Python 3.11 or newer."""
+    assert list(_build_requirements()) == [f"maturin=={_tool_pin('maturin')}"]
+
+
+def test_every_build_constraint_states_a_sha256() -> None:
+    for requirement, hashes in _build_requirements().items():
+        assert hashes, requirement
+        assert [h for h in hashes if not re.fullmatch(r"[0-9a-f]{64}", h)] == [], requirement
+
+
+def test_the_build_requirements_are_what_the_constraints_pin() -> None:
+    requires = tomllib.loads((ROOT / "pyproject.toml").read_text())["build-system"]["requires"]
+    assert [re.split(r"[<>=!~]", r)[0] for r in requires] == ["maturin"]
+
+
+#: The steps that install the toolchain and build the wheel that is published
+MAC_BUILD_STEPS = ("Install rustup", "Build the macOS arm64 wheel")
+ISOLATED = {
+    "HOME": "${{ runner.temp }}/home",
+    "XDG_CONFIG_HOME": "${{ runner.temp }}/home/.config",
+    "UV_NO_CONFIG": "1",
+}
+
+
+@pytest.mark.parametrize("step", MAC_BUILD_STEPS)
+@pytest.mark.parametrize("variable", sorted(ISOLATED))
+def test_the_mac_build_reads_no_configuration_of_the_runner_s_user(
+    step: str, variable: str
+) -> None:
+    """``~/.cargo``, ``~/.config/uv``, ``~/.gitconfig`` and the like belong to the standing
+    machine: the toolchain and the build see an empty home made for the job."""
+    assert _release_step("macos", step)["env"][variable] == ISOLATED[variable]
+
+
+def test_the_empty_home_is_made_before_it_is_used() -> None:
+    script = _release_step("macos", "Keep the toolchain and caches")["run"]
+    assert 'mkdir -p "$RUNNER_TEMP/home/.config"' in script
+
+
+def _cargo_config_step() -> dict[str, Any]:
+    return _release_step("macos", "No cargo configuration from outside the checkout")
+
+
+def test_the_mac_job_looks_for_cargo_configuration_before_cargo_runs() -> None:
+    assert _macos_index("No cargo configuration") < _macos_index("Install rustup")
+
+
+def _run_cargo_config_step(cwd: Path, **env: str) -> subprocess.CompletedProcess:
+    script = _cargo_config_step()["run"]
+    clean = {"PATH": "/usr/bin:/bin", **env}
+    return subprocess.run(
+        ["bash", "-e", "-c", script], cwd=cwd, env=clean, capture_output=True, text=True
+    )
+
+
+def _checkout_under(tmp_path: Path) -> Path:
+    """A stand-in checkout four folders down, or skip where the machine's own folders
+    above the test's already hold a cargo configuration."""
+    for parent in [tmp_path, *tmp_path.parents]:
+        if any((parent / ".cargo" / name).exists() for name in ("config", "config.toml")):
+            pytest.skip(f"{parent} holds a cargo configuration of its own")
+    checkout = tmp_path / "runner" / "_work" / "eveHap" / "eveHap"
+    checkout.mkdir(parents=True)
+    return checkout
+
+
+def test_a_checkout_with_no_cargo_configuration_above_it_passes(tmp_path: Path) -> None:
+    done = _run_cargo_config_step(_checkout_under(tmp_path))
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("name", ["config", "config.toml"])
+@pytest.mark.parametrize("levels", [0, 1, 4], ids=["checkout", "parent", "runner"])
+def test_cargo_configuration_in_or_above_the_checkout_stops_the_job(
+    tmp_path: Path, name: str, levels: int
+) -> None:
+    """cargo reads ``.cargo/config.toml`` from every folder above the one it runs in: a
+    file there can replace the registry, the linker or the compiler."""
+    checkout = _checkout_under(tmp_path)
+    holder = [checkout, *checkout.parents][levels]
+    (holder / ".cargo").mkdir()
+    (holder / ".cargo" / name).write_text("[build]\nrustc-wrapper = '/tmp/x'\n")
+    done = _run_cargo_config_step(checkout)
+    assert done.returncode == 1
+    assert f"{holder}/.cargo/{name}" in done.stdout
+
+
+@pytest.mark.parametrize(
+    "variable", ["RUSTFLAGS", "RUSTC_WRAPPER", "CARGO_ENCODED_RUSTFLAGS", "RUSTC"]
+)
+def test_a_compiler_setting_in_the_runner_s_environment_stops_the_job(
+    tmp_path: Path, variable: str
+) -> None:
+    done = _run_cargo_config_step(_checkout_under(tmp_path), **{variable: "x"})
+    assert done.returncode == 1
+    assert variable in done.stdout
+
+
+def test_the_repository_tracks_no_cargo_configuration_of_its_own() -> None:
+    """Else the step above would stop every release."""
+    assert not (ROOT / ".cargo").exists()
 
 
 def test_the_mac_wheel_is_built_from_cargo_lock_as_it_is() -> None:
