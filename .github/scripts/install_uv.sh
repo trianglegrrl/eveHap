@@ -16,7 +16,8 @@ set -euo pipefail
 
 name=uv-aarch64-apple-darwin
 archive="https://github.com/astral-sh/uv/releases/download/$PINNED_UV_VERSION/$name.tar.gz"
-curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/$name.tar.gz" "$archive"
+curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL \
+  -o "$RUNNER_TEMP/$name.tar.gz" "$archive"
 echo "$PINNED_UV_SHA256  $RUNNER_TEMP/$name.tar.gz" | shasum -a 256 -c -
 # a folder already there is not this job's: stop, do not unpack over it
 mkdir "$RUNNER_TEMP/uv"

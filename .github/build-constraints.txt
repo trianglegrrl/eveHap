@@ -2,7 +2,7 @@
 # macos job, TASKS.md R11): uv build --build-constraints .github/build-constraints.txt
 # --require-hashes takes no maturin but a file listed here. maturin is the build's only
 # requirement and needs nothing itself on Python 3.11 or newer. The version is the one
-# .github/tool-versions.txt pins (tests/test_workflows.py), and the hashes are PyPI's for
+# .github/tool-versions.txt pins (tests/test_release_wheels.py), and the hashes are PyPI's for
 # that version (https://pypi.org/pypi/maturin/<version>/json, `urls`, `digests.sha256`): in
 # order, the macOS universal2 wheel, which is the one used, then the manylinux x86_64 and
 # aarch64 wheels. pip cannot share this file with tool-versions.txt: one hash there would

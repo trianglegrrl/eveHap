@@ -10,7 +10,7 @@
 # are checked by rustup against its channel's list, not against a hash stated here.
 #
 # Needs: RUSTUP_VERSION, RUSTUP_INIT_SHA256, RUNNER_TEMP, CARGO_HOME; run from the checkout.
-# tests/test_workflows.py runs it with a stand-in download.
+# tests/test_release_wheels.py runs it with a stand-in download.
 set -euo pipefail
 : "${RUSTUP_VERSION:?}" "${RUSTUP_INIT_SHA256:?}" "${RUNNER_TEMP:?}" "${CARGO_HOME:?}"
 

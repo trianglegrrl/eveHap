@@ -3288,7 +3288,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - No PyO3 `extension-module` feature: 0.30 deprecates it.
   - `release.yml` builds the Linux wheels with `PyO3/maturin-action` (pinned by commit),
     which pins maturin by version, not by hash; the Mac build takes it by hash
-    (`.github/build-constraints.txt`).
+    (`.github/build-constraints.txt`). Inside the action's manylinux container, as its
+    `src/index.ts` reads at the pinned commit, Rust comes from a rustup already in the
+    image or else from `curl https://sh.rustup.rs | sh`, and maturin from its GitHub
+    release archive for the version given, unpacked with no hash checked. That is the
+    piped installer and the unhashed download the Mac job refuses; it is left so for the
+    Linux wheels because those runners are GitHub-hosted and ephemeral, where the Mac is
+    a standing machine.
   - The Mac wheel is built once, on the job's Python 3.11 leg, and that leg installs it on
     every supported Python for `tests/installed`.
   - An editable install now puts the whole checkout on its venv's path (maturin writes a
@@ -3425,7 +3431,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   either `Cargo.toml`, `pyproject.toml` or README, a missing or changed `PKG-INFO`, a
   symbolic link and another top folder are each refused. The real sdist of this branch
   passes (120 members: 111 package files, 6 build files, 2 licence files outside the
-  package, `PKG-INFO`); one built before the README changed was refused, as it should be.
+  package, `PKG-INFO`); one built before the README changed was refused, as it should be.  
+  _Review (2026-12-30):_ adversarial review, then a challenge of that review. Tally: 5
+  hold, 3 corrected, 0 wrong, 1 not required, 0 added. The review fixes above are what
+  came of it. Small corrections made with them: two comments named
+  `tests/test_workflows.py` for tests that are in `tests/test_release_wheels.py`
+  (`install_rustup.sh`, `build-constraints.txt`); `docs/design/rust-core.md` said no Rust
+  had been written, and listed "Errors" under what R11 did, which it did not do.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

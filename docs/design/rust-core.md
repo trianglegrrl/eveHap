@@ -1,7 +1,8 @@
 # A Rust core for eveHap: design
 
 Draft 3, 2026-12-30. Not approved. Draft 2 (2026-12-28) was reviewed and the review
-challenged; this draft takes in what survived, listed next. No Rust has been written.
+challenged; this draft takes in what survived, listed next. The only Rust written is the
+packaging step, R11: an extension module that exports its version and nothing else.
 
 ## Changes from draft 2
 
@@ -309,6 +310,9 @@ maturin as build backend.
 - **To verify:** that maturin builds with the package left at `evehap/` and the manifest
   under `crates/`. _Verified in R11:_ it does, and ships every file under `evehap/` that
   git does not ignore.
+- **Errors:** Rust errors become the existing Python exceptions; no input may panic across
+  the boundary. Not done in R11, whose module takes no input and raises nothing: it comes
+  with the first piece that has an error to report.
 
 **Done as R11 (2026-12-30), not yet released.** Where it differs from the above, with the
 reasons in `TASKS.md` R11:
@@ -321,10 +325,8 @@ reasons in `TASKS.md` R11:
   tells PyO3 not to link libpython.
 - An editable install (`pip install -e .`) puts the whole checkout on its environment's
   import path, where setuptools put the package alone.
-- The third-party licence file is not written yet. The wheel carries maturin's list of the
-  crates built in, not their licence texts.
-- **Errors:** Rust errors become the existing Python exceptions; no input may panic across
-  the boundary.
+- The wheels and the sdist carry `THIRDPARTY-LICENSES`: the licence texts of the crates
+  linked in and the Rust standard library's notices (`scripts/thirdparty_licenses.py`).
 
 ### The wheels
 
@@ -336,7 +338,7 @@ One `abi3-py311` wheel a platform serves every supported Python. No Windows, as 
 | manylinux aarch64 | the same job's second leg: a hosted arm64 runner, or emulation |
 | macOS arm64 | the existing `macos` job, on the owner's runner |
 | macOS x86_64, or one universal2 wheel | open choice, below |
-| sdist | the `build` job; installing it needs a Rust compiler |
+| sdist | the `build` job; installing it compiles the module (README, Install) |
 
 - **Each wheel is tested where it is built:** installed in a new environment, the package
   made read-only, `tests/installed` run from outside the checkout, as the `build` job does
@@ -345,7 +347,7 @@ One `abi3-py311` wheel a platform serves every supported Python. No Windows, as 
   other than `release.yml`'s `macos` (K10). So the Mac wheel is built and tested inside that
   job, which today only tests. Published wheels may be built there (owner, 2026-12-30:
   "my runner"). As built in R11 the job needs nothing in the user's home: it installs
-  rustup itself, checked against a pinned sha256, under its temp folder, and runs the
+  uv and rustup itself, each checked against a pinned sha256, under its temp folder, and runs the
   toolchain and the build in an environment made for them (Risks, 3).
 - **Intel Macs: an open choice.** Today's pure-Python wheel installs on one. A macOS x86_64
   wheel, or a universal2 wheel in place of the arm64 one, would have to be cross-built on
