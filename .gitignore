@@ -65,6 +65,8 @@ validation_results/
 Thumbs.db
 
 # Build artifacts
+# Cargo's (the lockfile, Cargo.lock, is tracked)
+/target/
 *.whl
 *.tar.gz
 .cursor/

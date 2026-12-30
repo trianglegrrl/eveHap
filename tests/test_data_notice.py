@@ -6,7 +6,6 @@ with its source, commit, sha256, licence and citation, and ``evehap version`` pr
 sources.
 """
 
-import fnmatch
 import hashlib
 import re
 import shutil
@@ -18,6 +17,7 @@ from click.testing import CliRunner
 
 from evehap.cli import main
 from evehap.notice import NOTICE_FILE, bundled_sources
+from tests.packaging_rules import left_out_of_the_wheel
 
 DATA = Path(__file__).parent.parent / "evehap" / "data"
 PYPROJECT = Path(__file__).parent.parent / "pyproject.toml"
@@ -68,34 +68,15 @@ def test_version_prints_one_source_line_per_bundled_file() -> None:
         assert source.source in line
 
 
-def test_notice_is_listed_as_package_data() -> None:
-    table = re.search(
-        r"^\[tool\.setuptools\.package-data\]\n(.*?)^\]",
-        PYPROJECT.read_text(encoding="utf-8"),
-        re.S | re.M,
-    )
-    assert table is not None
-    assert '"data/NOTICE"' in table.group(1)
+def test_the_notice_is_not_left_out_of_the_wheel() -> None:
+    assert left_out_of_the_wheel([DATA / "NOTICE"]) == []
 
 
-def _package_data_patterns() -> list[str]:
-    table = re.search(
-        r"^\[tool\.setuptools\.package-data\]\n(.*?)^\]",
-        PYPROJECT.read_text(encoding="utf-8"),
-        re.S | re.M,
-    )
-    assert table is not None
-    return re.findall(r'^\s*"([^"]+)"', table.group(1), re.M)
-
-
-def test_every_bundled_file_is_package_data() -> None:
-    """A file in evehap/data that no package-data pattern matches is left out of the wheel
-    (TASKS.md E4, E5)."""
-    patterns = _package_data_patterns()
-    package = DATA.parent
-    for path in _data_files():
-        name = path.relative_to(package).as_posix()
-        assert any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns), name
+def test_no_bundled_file_is_left_out_of_the_wheel() -> None:
+    """A file in evehap/data that git ignores, or that maturin is told to exclude, is left
+    out of the wheel (TASKS.md E4, E5; R11 for the rule, which was setuptools' package-data
+    patterns before)."""
+    assert left_out_of_the_wheel(_data_files()) == []
 
 
 def _notice_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:

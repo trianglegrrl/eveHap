@@ -1,0 +1,29 @@
+# The compiled part of eveHap (TASKS.md R11, docs/design/rust-core.md). maturin builds the
+# one crate below into the extension module evehap._core.
+[workspace]
+resolver = "2"
+members = ["crates/evehap-python"]
+
+[workspace.package]
+# evehap/__init__.py is where the version is written. This copy is what maturin puts in the
+# wheel's metadata; Cargo spells X.Y.ZrcN as X.Y.Z-rc.N. tests/test_crate_manifests.py holds
+# it, and Cargo.lock's copy, to the package's.
+version = "2.0.0-rc.1"
+edition = "2021"
+# The oldest compiler the build is tested with (ci.yml's rust job). rust-toolchain.toml pins
+# the one CI and the wheels use, but binds rustup only: conda-forge's compiler and a user's
+# own read this line. pyo3 0.30 itself needs 1.85.
+rust-version = "1.91"
+license = "MIT"
+authors = ["Alaina Hardie"]
+repository = "https://github.com/trianglegrrl/eveHap"
+
+[workspace.dependencies]
+# abi3-py311: one wheel a platform serves every Python from 3.11 (requires-python). No
+# extension-module feature: pyo3 0.30 deprecates it, and maturin (1.9.4 on) tells pyo3 not to
+# link libpython when it builds the wheel, so `cargo test` still links
+pyo3 = { version = "0.30.1", features = ["abi3-py311"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
