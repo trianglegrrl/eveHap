@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 import pickle
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -179,6 +181,91 @@ def test_a_difference_is_found_when_there_is_one(tmp_path: Path) -> None:
     tally = Tally()
     compare(scorer, _reads(30), tally)
     assert len(tally.differing) == len(scorer._tables())
+
+
+Ranked = list[tuple[str, float]]
+
+
+def _best_two_swapped(ranked: Ranked) -> Ranked:
+    return [ranked[1], ranked[0], *ranked[2:]]
+
+
+def _emptied(ranked: Ranked) -> Ranked:
+    return []
+
+
+def _best_score_one_ulp_up(ranked: Ranked) -> Ranked:
+    name, score = ranked[0]
+    return [(name, math.nextafter(score, math.inf)), *ranked[1:]]
+
+
+def _ranked_altered(tmp_path: Path, alter: Callable[[Ranked], Ranked]) -> tuple[Tally, int]:
+    """The tally of a comparison in which only the list the Rust engine hands
+    ``score_all`` is altered (``NativeScores.ranked``): every node's score, evaluated
+    count, rank and tie group are as they were. With it, how long the list was."""
+    scorer = _mitoleaf(tmp_path)._scorer
+    native_scores = scorer._native_scores
+    lengths = []
+
+    def altered(profile: AlleleProfile) -> Any:
+        native = native_scores(profile)
+        lengths.append(len(native.ranked))
+        return native._replace(ranked=alter(native.ranked))
+
+    scorer._native_scores = altered  # type: ignore[method-assign]
+    tally = Tally()
+    compare(scorer, _reads(30), tally)
+    return tally, lengths[0]
+
+
+def test_the_list_the_rust_engine_returns_has_more_than_two_entries(tmp_path: Path) -> None:
+    """The three tests below alter something."""
+    assert _ranked_altered(tmp_path, list)[1] > 2
+
+
+def test_the_returned_list_unaltered_does_not_differ(tmp_path: Path) -> None:
+    assert _ranked_altered(tmp_path, list)[0].differing == []
+
+
+def test_the_returned_list_with_its_best_two_swapped_differs_in_two_entries(
+    tmp_path: Path,
+) -> None:
+    assert _ranked_altered(tmp_path, _best_two_swapped)[0].kinds == {"ranked": 2}
+
+
+def test_the_returned_list_emptied_differs_in_every_entry(tmp_path: Path) -> None:
+    tally, length = _ranked_altered(tmp_path, _emptied)
+    assert tally.kinds == {"ranked": length}
+
+
+def test_the_returned_list_with_one_score_an_ulp_off_differs_in_one_entry(
+    tmp_path: Path,
+) -> None:
+    assert _ranked_altered(tmp_path, _best_score_one_ulp_up)[0].kinds == {"ranked": 1}
+
+
+def test_a_difference_in_the_returned_list_is_named_in_the_report(tmp_path: Path) -> None:
+    differing = _ranked_altered(tmp_path, _best_score_one_ulp_up)[0].differing
+    assert [line.split(": ")[:2] for line in differing] == [["s1", "ranked[0]"]]
+
+
+def test_the_entries_of_the_returned_list_are_counted(tmp_path: Path) -> None:
+    tally, length = _ranked_altered(tmp_path, list)
+    assert tally.ranked == length
+
+
+def test_a_difference_in_evaluated_counts_is_counted_as_that_kind(tmp_path: Path) -> None:
+    scorer = _mitoleaf(tmp_path)._scorer
+    table_score = scorer._table_score
+
+    def one_more(*args: Any) -> tuple[float, int]:
+        score, evaluated = table_score(*args)
+        return score, evaluated + 1
+
+    scorer._table_score = one_more  # type: ignore[method-assign,assignment]
+    tally = Tally()
+    compare(scorer, _reads(30), tally)
+    assert tally.kinds == {"evaluated": len(scorer._tables())}
 
 
 @pytest.mark.parametrize("which", ["_scorer", "_unweighted"])

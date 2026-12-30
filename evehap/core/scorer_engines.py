@@ -2,9 +2,14 @@
 
 ``docs/design/rust-core.md``, "What equal means": on every sample, every node's score
 equal by the bits of its f64, every evaluated count equal, the rank order and each node's
-tie group equal. ``comparing`` holds a run to that: while it is open, every profile a
+tie group equal, and the list ``score_all`` returns equal, name by name and score by
+score to the bit. ``comparing`` holds a run to that: while it is open, every profile a
 scorer of this process is asked to score is scored by both engines, node by node, and the
 tally counts what was compared and names what differed. It changes no result.
+
+The list is compared as well as the nodes because the Rust engine hands it over apart
+from them (``NativeScores.ranked``, built at the boundary in
+``crates/evehap-python/src/lib.rs``), and it is what a call is made from.
 
 Used by ``tests/test_scorer_engines.py``, ``tests/installed`` (so each wheel is compared
 on its own platform) and ``scripts/compare_scorer_engines.py``. Nothing on the calling
@@ -15,14 +20,34 @@ from __future__ import annotations
 
 import contextlib
 import struct
+from collections import Counter
 from collections.abc import Iterator
+from itertools import zip_longest
+from typing import NamedTuple
 
 from evehap.core.profile import AlleleProfile
-from evehap.core.scorer import KulczynskiScorer, rank_scored
+from evehap.core.scorer import PYTHON, RUST, KulczynskiScorer, rank_scored
 
 #: A node's answer: its score's bits, its evaluated count, and its rank and tie group
 #: (both None for a node that does not score)
 Answer = tuple[int, int, int | None, int | None]
+#: What each part of an ``Answer`` is called in ``Tally.kinds``
+ANSWER_KINDS = ("score", "evaluated", "rank", "tie group")
+#: The kind of a node only one engine names
+NODE = "node"
+#: The kind of an entry of the list ``score_all`` returns
+RANKED = "ranked"
+
+
+class Scored(NamedTuple):
+    """What one engine gives for a profile."""
+
+    #: The engine: ``RUST`` or ``PYTHON``
+    engine: str
+    #: Every node's answer, by node name
+    answers: dict[str, Answer]
+    #: The list ``score_all`` returns, whole: (name, the score's bits), best first
+    ranked: list[tuple[str, int]]
 
 
 class Tally:
@@ -36,8 +61,18 @@ class Tally:
         self.scorings = 0
         #: Node scores compared
         self.node_scores = 0
-        #: Each difference, as ``sample: node: python (...) rust (...)``
+        #: Entries of the list ``score_all`` returns compared
+        self.ranked = 0
+        #: Each difference, as ``sample: node: python (...) rust (...)`` for a node and
+        #: ``sample: ranked[place]: python (...) rust (...)`` for an entry of the list
         self.differing: list[str] = []
+        #: The differences by kind: ``ANSWER_KINDS`` and ``NODE`` for a node, which counts
+        #: once for each part that differs, and ``RANKED`` for an entry of the list
+        self.kinds: Counter[str] = Counter()
+        #: The engines whose answers were compared
+        self.engines: set[str] = set()
+        #: The engines of the scorers the run itself scored with (``comparing``)
+        self.calling: set[str] = set()
 
 
 def _bits(score: float) -> int:
@@ -58,38 +93,72 @@ def _answers(
     return found
 
 
-def rust_answers(scorer: KulczynskiScorer, profile: AlleleProfile) -> dict[str, Answer]:
-    """Every node's answer for ``profile`` by the compiled engine, by node name."""
+def rust_scored(scorer: KulczynskiScorer, profile: AlleleProfile) -> Scored:
+    """What the compiled engine gives for ``profile``: one scoring."""
     names = [name for name, _, _ in scorer._tables()]
     native = scorer._native_scores(profile)
     placed: dict[str, tuple[int | None, int | None]] = {
         names[index]: (rank, group) for rank, (index, group) in enumerate(native.placed())
     }
-    return _answers(names, native.node_scores(), placed)
+    ranked = [(name, _bits(score)) for name, score in native.ranked]
+    return Scored(RUST, _answers(names, native.node_scores(), placed), ranked)
+
+
+def python_scored(scorer: KulczynskiScorer, profile: AlleleProfile) -> Scored:
+    """What the Python engine gives for ``profile``: one scoring. The list is built as
+    ``KulczynskiScorer.score_all`` builds it, before it is cut to ``top_n``."""
+    names = [name for name, _, _ in scorer._tables()]
+    every = scorer._all_node_scores(profile)
+    in_order = rank_scored([entry for entry in every if entry[0] > 0])
+    placed: dict[str, tuple[int | None, int | None]] = {
+        entry[3]: (rank, group) for rank, (group, entry) in enumerate(in_order)
+    }
+    ranked = [(name, _bits(score)) for _, (score, _, _, name) in in_order]
+    answers = _answers(names, [(score, evaluated) for score, evaluated, _, _ in every], placed)
+    return Scored(PYTHON, answers, ranked)
+
+
+def rust_answers(scorer: KulczynskiScorer, profile: AlleleProfile) -> dict[str, Answer]:
+    """Every node's answer for ``profile`` by the compiled engine, by node name."""
+    return rust_scored(scorer, profile).answers
 
 
 def python_answers(scorer: KulczynskiScorer, profile: AlleleProfile) -> dict[str, Answer]:
     """Every node's answer for ``profile`` by the Python engine, by node name."""
-    names = [name for name, _, _ in scorer._tables()]
-    every = scorer._all_node_scores(profile)
-    ranked = rank_scored([entry for entry in every if entry[0] > 0])
-    placed: dict[str, tuple[int | None, int | None]] = {
-        entry[3]: (rank, group) for rank, (group, entry) in enumerate(ranked)
-    }
-    return _answers(names, [(score, evaluated) for score, evaluated, _, _ in every], placed)
+    return python_scored(scorer, profile).answers
+
+
+def _node_kinds(by_python: Answer | None, by_rust: Answer | None) -> list[str]:
+    """The kinds in which two answers for one node differ; none if they are equal."""
+    if by_python is None or by_rust is None:
+        return [] if by_python == by_rust else [NODE]
+    return [
+        kind
+        for kind, ours, theirs in zip(ANSWER_KINDS, by_python, by_rust, strict=True)
+        if ours != theirs
+    ]
 
 
 def compare(scorer: KulczynskiScorer, profile: AlleleProfile, tally: Tally) -> None:
-    """Add the comparison of the two engines on ``profile`` to ``tally``."""
-    by_python = python_answers(scorer, profile)
-    by_rust = rust_answers(scorer, profile)
+    """Add the comparison of the two engines on ``profile`` to ``tally``: every node's
+    answer, and the list ``score_all`` returns, place by place."""
+    by_python = python_scored(scorer, profile)
+    by_rust = rust_scored(scorer, profile)
+    tally.engines.update((by_python.engine, by_rust.engine))
     tally.scorings += 1
-    tally.node_scores += len(by_python)
-    for name in sorted(by_python.keys() | by_rust.keys()):
-        if by_python.get(name) != by_rust.get(name):
+    tally.node_scores += len(by_python.answers)
+    tally.ranked += len(by_python.ranked)
+    for name in sorted(by_python.answers.keys() | by_rust.answers.keys()):
+        ours, theirs = by_python.answers.get(name), by_rust.answers.get(name)
+        kinds = _node_kinds(ours, theirs)
+        if kinds:
+            tally.kinds.update(kinds)
+            tally.differing.append(f"{profile.sample_id}: {name}: python {ours} rust {theirs}")
+    for place, entries in enumerate(zip_longest(by_python.ranked, by_rust.ranked)):
+        if entries[0] != entries[1]:
+            tally.kinds[RANKED] += 1
             tally.differing.append(
-                f"{profile.sample_id}: {name}: python {by_python.get(name)} "
-                f"rust {by_rust.get(name)}"
+                f"{profile.sample_id}: {RANKED}[{place}]: python {entries[0]} rust {entries[1]}"
             )
 
 
@@ -107,6 +176,7 @@ def comparing() -> Iterator[Tally]:
         self: KulczynskiScorer, profile: AlleleProfile, top_n: int = 10
     ) -> list[tuple[str, float]]:
         tally.profiles += 1
+        tally.calling.add(self.engine)
         compare(self, profile, tally)
         if self.weights_derived:
             if id(self) not in twins:

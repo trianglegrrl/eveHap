@@ -227,6 +227,16 @@ def test_the_comparison_on_this_platform_covers_every_node(tmp_path: Path) -> No
     assert compared > 0 and compared % 6380 == 0
 
 
+def test_the_comparison_on_this_platform_covers_the_list_score_all_returns() -> None:
+    """``compare`` holds the list the compiled engine returns to the Python ranking, name
+    by name and score by score to the bit; here, that it had entries to hold."""
+    from evehap.core.scorer_engines import comparing
+
+    with comparing() as tally:
+        evehap.classify(RCRS, tree_type="rcrs")
+    assert tally.ranked > 0
+
+
 def test_the_fixture_bam_s_reads_score_equally_on_both_engines() -> None:
     assert _engines_compared(FIXTURE_BAM, "rcrs")[1] == []
 
