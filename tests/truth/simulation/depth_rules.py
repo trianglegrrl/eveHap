@@ -71,14 +71,16 @@ from evehap.core.reported import private_count
 Outcome = tuple[bool | None, bool, StateKey]
 Weight = Callable[[StateKey], float]
 
-#: Share of the 16,569 positions a sample must show to count as complete. The simulation's
-#: complete inputs show 16,568 (3107 is never called) less the hotspot positions they
-#: carry, which are read as unobserved: at least 0.9994. Its sparse cells show at most a
-#: half (``c_n50``), and the coding region alone is 0.93. Not derived from real data.
+#: Share of the 16,569 positions a sample must show to count as complete. On the fast
+#: slice of the simulation (680 samples) the complete cells show 0.9977 to 1.0 (FASTA and
+#: HSD 16,568 positions, 3107 never being called; a 30x BAM a few fewer) and no other
+#: cell more than 0.88 (BAM at 2x; ``c_array`` 0.24 at most). The coding region alone is
+#: 0.93. Not derived from real data.
 MIN_COMPLETE_COVERAGE = 0.99
 #: Mean read depth (over the positions shown) from which read input counts as complete.
 #: Between the simulation's nominal depths, so that no cell straddles it: 20x and 30x
-#: cells are complete, 10x and below are not. Not derived from real data.
+#: cells are at or above it, 10x and below are not. The classifier cannot see damage or
+#: a mixture, so the 20x cells with either count as complete. Not derived from real data.
 MIN_COMPLETE_READ_DEPTH = 15.0
 #: Supporting sites at stable states below a contradicted ancestor that waive A30 (``C``)
 WAIVER_SUPPORT = 2
