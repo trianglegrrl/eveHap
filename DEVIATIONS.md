@@ -16,8 +16,10 @@ exists. A test is cited as its file, then `::` and its name: together they are i
 id.
 
 The figures for the 1000 Genomes phase 3 FASTA (2,534 people) are from
-`validation/results/1kg-phase3`. On the rcrs tree, 2,357 calls agree exactly with Haplogrep 3; on
-the rsrs tree, 2,323.
+`validation/results/1kg-phase3`, run at commit `20131fb` (2.0.0rc1). On the rcrs tree, 2,318
+calls agree exactly with Haplogrep 3; on the rsrs tree, 2,295. Before a multi-base insertion or
+deletion counted once (D16) they were 2,357 and 2,323, the run TASKS.md calls C3 (`b9cabb9`,
+in those files' git history).
 
 ## What is not a deviation
 
@@ -54,13 +56,15 @@ time on simulated data with 50-60% coverage (TASKS.md A1). The reference's haplo
 none of a sample's variants, so the score ranks it below any node that carries one of them: rCRS
 with 2759C started its walk at L0a1a1, 80 mutations away, and got no call (TASKS.md A36).
 
-**Effect.** All 175 rcrs disagreements in which eveHap is less specific are back-offs from
-Haplogrep 3's own call. On rsrs, 131 of the 211 disagreements are. Those counts read
-`backed_off_from` in the JSON of a rerun of eveHap at 59bfd1f on the VM (not committed), whose
-calls equal C3's for all 2,534 records on both trees. The committed C3 files keep only the
-warnings: `BACKED_OFF` is on all 175 rcrs rows where eveHap is less specific, and on 137 of the
-165 rsrs ones. The other 28 are not back-offs: eveHap's best-scoring node is the call, and the
-scores differ for reasons such as D5 and D6.
+**Effect.** In the committed files (`20131fb`), `BACKED_OFF` is on all 173 rcrs rows where
+eveHap is less specific than Haplogrep 3, and on 134 of the 159 rsrs ones. The other 25 are not
+back-offs: eveHap's best-scoring node is the call, and the scores differ for reasons such as D5
+and D6. The committed files keep only the warnings, not the node backed off from. That was read
+once, from `backed_off_from` in the JSON of a rerun of eveHap at 59bfd1f on the VM (not
+committed), whose calls equalled C3's for all 2,534 records on both trees: all of C3's 175 rcrs
+disagreements in which eveHap is less specific were back-offs from Haplogrep 3's own call, and
+131 of its 211 rsrs disagreements. 173 of those 175 rows are the same rows with the same calls
+at `20131fb` (the other 2 now agree, D16); `backed_off_from` was not read again there.
 Golden set: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543), 10 rsrs rows and
 12 rcrs17 rows (11 back-offs from Haplogrep 3's call, and HG00543).
 Two more rsrs rows back off but are put down to other entries: HG01323 backs off from Haplogrep
@@ -161,10 +165,12 @@ are replayed. A node written with a back mutation that removes such a state then
 parent: Haplogrep 3 calls `H3am` (`182T!!`) for H3 samples. We tested the cause by running Haplogrep
 3.3.2 again on a copy of the rsrs tree with these back mutations rewritten in its same-letter
 form, plus `X!!` and back mutations with nothing to reverse rewritten as forward changes
-(`182T`). 68 of the 211 rsrs disagreements then agreed with eveHap, and 6 agreements became
-disagreements. The script, the commands and Haplogrep 3's calls are in
-`validation/results/1kg-phase3/rsrs-same-letter/`. Golden set: 43 rsrs rows, each one of the 68
-(`explained.tsv` notes it).
+(`182T`). 62 of the 239 rsrs disagreements then agree with eveHap, and 12 agreements become
+disagreements. Against C3's calls, before D16, they were 68 of 211, and 6: for six samples
+moved by D16 (HG01073, HG01323, HG01326, HG01369, NA18541, NA19732) eveHap's call was the
+rewritten tree's and is now the bundled tree's. The script, the commands and Haplogrep 3's calls
+are in `validation/results/1kg-phase3/rsrs-same-letter/`. Golden set: 39 rsrs rows, each one of
+the 62 (`explained.tsv` notes it).
 
 **Pinned by.**
 
@@ -174,7 +180,7 @@ disagreements. The script, the commands and Haplogrep 3's calls are in
   - `::test_back_mutation_restores_the_earlier_state`
   - `::test_later_forward_mutation_overrides_earlier`
 - `tests/test_same_letter_rerun.py`
-  - `::test_the_rerun_agrees_on_68_of_the_211_disagreements`
+  - `::test_the_rerun_agrees_on_62_of_the_239_disagreements`
   - `::test_every_golden_row_put_down_to_d5_agrees_on_the_rewritten_tree`
 - `tests/test_golden_haplogrep3.py`
   - `::test_calls_agree_with_haplogrep3_or_are_explained`

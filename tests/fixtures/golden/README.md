@@ -38,7 +38,10 @@ case, LF line ends. Haplogrep 3 refuses `-`.
 ## How the records were chosen
 
 `scripts/build_golden_set.py` chooses them from the committed C3 results alone, so anyone can
-rebuild the same files from the source:
+rebuild the same files from the source. The C3 results are the run at `b9cabb9`:
+`validation/results/1kg-phase3/fasta.{rcrs,rsrs}.json` as they are at commit `c8cf496`. Those
+files now hold the run at `20131fb` (2.0.0rc1), in which 43 and 40 calls differ (TASKS.md
+A34), so check that commit's two files out before rebuilding:
 
 ```bash
 python scripts/build_golden_set.py chrMT_sequences_2534.20160505.fasta.gz

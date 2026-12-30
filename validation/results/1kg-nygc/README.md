@@ -8,13 +8,20 @@ it compares eveHap's call on their chrM reads with two references:
   finished sequence.
 
 The reads were fetched on 2026-12-07 on the GCP VM (`popmix-fast`). eveHap was re-run on
-2026-12-08 from the same slices, at commit `b9cabb9938a51fa792f591f90daaf69e458c3c20`, with the
-reviewed harness (see `../1kg-phase3/README.md`). Each BAM set was classified once per tree,
-against Haplogrep 3. The comparison with eveHap's FASTA calls (from the `../1kg-phase3` re-run)
+2026-12-29 from the same slices, at commit `20131fb91948e0836c34c640e6d42c20f03b3b5a`
+(2.0.0rc1), with the reviewed harness, for the release proof (`../rc1/README.md`; see
+`../1kg-phase3/README.md`). Each BAM set was classified once per tree, against Haplogrep 3.
+The comparison with eveHap's FASTA calls (from the `../1kg-phase3` re-run at the same commit)
 re-scores those same calls with `python -m validation.rescore --expected`. The commands are in
-`../rerun.sh`. No figure changed from the first run at `a4a6dff`, once that run was re-scored
-from mt-MRCA. Haplogrep 3.3.2 and the trees are as in `../1kg-phase3/README.md`: eveHap's
+`../rerun.sh`. Haplogrep 3.3.2 and the trees are as in `../1kg-phase3/README.md`: eveHap's
 bundled rcrs and rsrs trees and weights, byte for byte.
+
+No BAM call differs from the run at `b9cabb9938a51fa792f591f90daaf69e458c3c20` (2026-12-08, in
+this file's git history), so the rows against Haplogrep 3 are the same. The rows against
+eveHap's FASTA calls moved because the FASTA calls did: counting a multi-base deletion once
+(TASKS.md A34) moved 8 of these 500 people's FASTA calls on rcrs and 6 on rsrs, each to the
+call the reads already gave. Exact went 477 → 485 on rcrs and 477 → 483 on rsrs, descendant
+22 → 14 and 21 → 15.
 
 ## Samples
 
@@ -58,8 +65,8 @@ sample failed, no expected name was missing from the tree, and no call was a no-
 |---|---|---|---|---|---|
 | rcrs | Haplogrep 3, FASTA | 452 (90.4%, 87.5–92.7) | 32 (6.4%, 4.6–8.9) | 15 (3.0%, 1.8–4.9) | 1 (0.2%, 0.0–1.1) |
 | rsrs | Haplogrep 3, FASTA | 445 (89.0%, 86.0–91.5) | 35 (7.0%, 5.1–9.6) | 19 (3.8%, 2.4–5.9) | 1 (0.2%, 0.0–1.1) |
-| rcrs | eveHap, FASTA | 477 (95.4%, 93.2–96.9) | 1 (0.2%, 0.0–1.1) | 22 (4.4%, 2.9–6.6) | 0 (0.0%, 0.0–0.8) |
-| rsrs | eveHap, FASTA | 477 (95.4%, 93.2–96.9) | 2 (0.4%, 0.1–1.4) | 21 (4.2%, 2.8–6.3) | 0 (0.0%, 0.0–0.8) |
+| rcrs | eveHap, FASTA | 485 (97.0%, 95.1–98.2) | 1 (0.2%, 0.0–1.1) | 14 (2.8%, 1.7–4.6) | 0 (0.0%, 0.0–0.8) |
+| rsrs | eveHap, FASTA | 483 (96.6%, 94.6–97.9) | 2 (0.4%, 0.1–1.4) | 15 (3.0%, 1.8–4.9) | 0 (0.0%, 0.0–0.8) |
 
 Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
 
@@ -72,9 +79,12 @@ Files:
 ### What the rows show
 
 - **From reads, eveHap almost never calls less than from the finished sequence.** Exact or more
-  specific in 499 of 500 (rcrs). The 22 more specific calls include `B4h`/`B4a` where the FASTA
-  gives `R+16189`, and `H1f1a` where it gives `H1f1`. The curated FASTA has no insertions, and its
-  deletions are gaps, so it may lack mutations the reads show.
+  specific in 499 of 500 (rcrs). The 14 more specific calls include `B4` where the FASTA
+  gives `R+16189`, and `H1f1a` where it gives `H1f1` (2 people). The curated FASTA has no
+  insertions, and its deletions are gaps, so it may lack mutations the reads show. Before A34
+  they were 22: the FASTA of 8 people (`B4h`, `B4a`, `B4+16261`, `C1d2`, `L3e1e2`, `L3e1f*`
+  from reads) was called an ancestor for want of a deletion the record shows as reference
+  bases.
 - **Against Haplogrep 3, the BAM disagrees in the same way as eveHap's FASTA calls do** (see
   `../1kg-phase3`). Most disagreements are eveHap calling less specifically (`R` vs `R32`,
   `M5a1b` vs `M5a1b*`, `D4b2` vs `D4b2b`). Other-lineage disagreement is 0.2% or less.

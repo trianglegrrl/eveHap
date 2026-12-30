@@ -120,11 +120,14 @@ haplogroups. Each run compares eveHap's call with another call on the same sampl
 
 Where the two agree, both may be wrong; where they differ, either may be.
 
-eveHap ran at commit `b9cabb9` (1.0.0.dev0) on 2026-12-08. The AADR `--damage-filter` rows ran
-again at `cf626c1` on 2026-12-09, after the change of TASKS.md I14. Each data set's README in
+eveHap ran at commit `20131fb` on 2026-12-29 and 30, every row in one run, the release
+candidate's proof (`validation/results/rc1/README.md`). Each data set's README in
 `validation/results/` gives its sources, URLs, checksums and commands, and its JSON files hold
 every sample's call. `validation/results/rerun.sh` reruns eveHap on all four data sets, from the
-intermediate files each data set's `run.sh` makes.
+intermediate files each data set's `run.sh` makes. The run before it, at `b9cabb9`
+(1.0.0.dev0) on 2026-12-08, is in these files' git history; between the two, the only calls
+that moved are those of TASKS.md A34 on the 1000 Genomes FASTA and VCF. No call from reads
+moved.
 
 Each cell gives the count, the share of n, and its 95% Wilson interval. "Less specific" means
 eveHap calls an ancestor of the other call, "more specific" a descendant, and "other lineage"
@@ -133,13 +136,13 @@ of 100 on rcrs, 7 on rsrs.
 
 | Data set | eveHap input | Tree | Compared with | n | Exact | Less specific | More specific | Other lineage | No call | Results |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1000 Genomes phase 3 | FASTA | rcrs | Haplogrep 3, same FASTA | 2534 | 2357 (93.0%, 92.0–93.9) | 175 (6.9%, 6.0–8.0) | 1 (0.0%, 0.0–0.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/fasta.rcrs.json` |
-| 1000 Genomes phase 3 | VCF | rcrs | Haplogrep 3, same VCF | 2534 | 2349 (92.7%, 91.6–93.6) | 183 (7.2%, 6.3–8.3) | 1 (0.0%, 0.0–0.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/vcf.rcrs.json` |
-| 1000 Genomes phase 3 | FASTA | rsrs | Haplogrep 3, same FASTA | 2534 | 2323 (91.7%, 90.5–92.7) | 165 (6.5%, 5.6–7.5) | 38 (1.5%, 1.1–2.1) | 8 (0.3%, 0.2–0.6) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/fasta.rsrs.json` |
+| 1000 Genomes phase 3 | FASTA | rcrs | Haplogrep 3, same FASTA | 2534 | 2318 (91.5%, 90.3–92.5) | 173 (6.8%, 5.9–7.9) | 42 (1.7%, 1.2–2.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/fasta.rcrs.json` |
+| 1000 Genomes phase 3 | VCF | rcrs | Haplogrep 3, same VCF | 2534 | 2311 (91.2%, 90.0–92.2) | 181 (7.1%, 6.2–8.2) | 41 (1.6%, 1.2–2.2) | 1 (0.0%, 0.0–0.2) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/vcf.rcrs.json` |
+| 1000 Genomes phase 3 | FASTA | rsrs | Haplogrep 3, same FASTA | 2534 | 2295 (90.6%, 89.4–91.6) | 159 (6.3%, 5.4–7.3) | 72 (2.8%, 2.3–3.6) | 8 (0.3%, 0.2–0.6) | 0 (0.0%, 0.0–0.2) | `1kg-phase3/fasta.rsrs.json` |
 | 1000 Genomes 30x (NYGC) | BAM | rcrs | Haplogrep 3, phase 3 FASTA | 500 | 452 (90.4%, 87.5–92.7) | 32 (6.4%, 4.6–8.9) | 15 (3.0%, 1.8–4.9) | 1 (0.2%, 0.0–1.1) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rcrs.vs-haplogrep3-fasta.json` |
 | 1000 Genomes 30x (NYGC) | BAM | rsrs | Haplogrep 3, phase 3 FASTA | 500 | 445 (89.0%, 86.0–91.5) | 35 (7.0%, 5.1–9.6) | 19 (3.8%, 2.4–5.9) | 1 (0.2%, 0.0–1.1) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rsrs.vs-haplogrep3-fasta.json` |
-| 1000 Genomes 30x (NYGC) | BAM | rcrs | eveHap, phase 3 FASTA | 500 | 477 (95.4%, 93.2–96.9) | 1 (0.2%, 0.0–1.1) | 22 (4.4%, 2.9–6.6) | 0 (0.0%, 0.0–0.8) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rcrs.vs-evehap-fasta.json` |
-| 1000 Genomes 30x (NYGC) | BAM | rsrs | eveHap, phase 3 FASTA | 500 | 477 (95.4%, 93.2–96.9) | 2 (0.4%, 0.1–1.4) | 21 (4.2%, 2.8–6.3) | 0 (0.0%, 0.0–0.8) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rsrs.vs-evehap-fasta.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rcrs | eveHap, phase 3 FASTA | 500 | 485 (97.0%, 95.1–98.2) | 1 (0.2%, 0.0–1.1) | 14 (2.8%, 1.7–4.6) | 0 (0.0%, 0.0–0.8) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rcrs.vs-evehap-fasta.json` |
+| 1000 Genomes 30x (NYGC) | BAM | rsrs | eveHap, phase 3 FASTA | 500 | 483 (96.6%, 94.6–97.9) | 2 (0.4%, 0.1–1.4) | 15 (3.0%, 1.8–4.9) | 0 (0.0%, 0.0–0.8) | 0 (0.0%, 0.0–0.8) | `1kg-nygc/bam.rsrs.vs-evehap-fasta.json` |
 | HGDP high coverage | BAM | rcrs | Haplogrep 3, VCF from the same reads | 828 | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rcrs.vs-haplogrep3-vcf.json` |
 | HGDP high coverage | BAM | rcrs | Haplogrep 3, consensus FASTA from the same reads | 828 | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rcrs.vs-haplogrep3-fasta.json` |
 | HGDP high coverage | BAM | rsrs | Haplogrep 3, consensus FASTA from the same reads | 828 | 740 (89.4%, 87.1–91.3) | 49 (5.9%, 4.5–7.7) | 37 (4.5%, 3.3–6.1) | 2 (0.2%, 0.1–0.9) | 0 (0.0%, 0.0–0.5) | `hgdp/bam.rsrs.vs-haplogrep3-fasta.json` |
@@ -152,28 +155,29 @@ of 100 on rcrs, 7 on rsrs.
 
 What the runs show:
 
-- Finished sequences (1000 Genomes phase 3, n=2534): eveHap and Haplogrep 3 agree on 93.0% of
-  FASTA calls on rcrs. Where they differ, eveHap is almost always less specific, and every such
-  rcrs row carries `BACKED_OFF`, `HOTSPOT_VARIANT` or both. Other lineages: 1 of 2534 on rcrs, 8
-  on rsrs.
-  The 93.0% (2,357 of 2,534) was measured at commit `b9cabb9`, before eveHap counted an insertion
-  or deletion of several bases once (TASKS.md A34). Applying the calls that change moved
-  (`validation/results/a34/moved_calls.tsv`: 43 on this set, 41 agreements lost and 2 gained)
-  gives 2,318 of 2,534, 91.5%, pending the re-run at the release proof. This is agreement with
-  another tool, not accuracy: on the matching VCF 42 samples moved, and the 30x reads show the
-  deletion in all 42 (`validation/results/a34/README.md`).
-- VCF and FASTA of the same people: eveHap's calls from the VCF and from the FASTA differ for 7
-  of 2534 people on rcrs (9 on rsrs), listed in `validation/results/1kg-phase3/vcf-vs-fasta.tsv`.
-  6 of the 7 VCF calls on rcrs are less specific (`T2` for `T2b`, 3 people) and one is more
-  specific (`M39b1` for `M39'70`). Haplogrep 3's differ for 5.
+- Finished sequences (1000 Genomes phase 3, n=2534): eveHap and Haplogrep 3 agree on 91.5% of
+  FASTA calls on rcrs (2,318 of 2,534; 95% interval 90.3 to 92.5). Where they differ, eveHap
+  is less specific for 173 and more specific for 42, and every less specific rcrs row carries
+  `BACKED_OFF`, `HOTSPOT_VARIANT` or both. Other lineages: 1 of 2534 on rcrs, 8 on rsrs.
+  The figure was 93.0% (2,357 of 2,534) at commit `b9cabb9`, before eveHap counted an insertion
+  or deletion of several bases once (TASKS.md A34). That change moved 43 calls on this set
+  (`validation/results/a34/moved_calls.tsv`): 41 agreements became more specific calls and 2
+  less specific calls became agreements, and the run at `20131fb` measures exactly that, 2,318.
+  This is agreement with another tool, not accuracy: on the matching VCF 42 samples moved, and
+  the 30x reads show the deletion in all 42 (`validation/results/a34/README.md`).
+- VCF and FASTA of the same people: eveHap's calls from the VCF and from the FASTA differ for 6
+  of 2534 people on rcrs (8 on rsrs), listed in `validation/results/1kg-phase3/vcf-vs-fasta.tsv`.
+  6 of the 6 VCF calls on rcrs are less specific (`T2` for `T2b`, 3 people). Haplogrep 3's
+  differ for 5.
 - The VCF on the rsrs tree is left out because it is not a valid comparison. Given this
   rCRS-based VCF with the RSRS tree, Haplogrep 3 calls `mtMRCA` for 836 of 2534 people and
   agrees with its own FASTA call for 1454. That measures Haplogrep 3's input handling, not
-  eveHap: eveHap's VCF and FASTA calls on rsrs agree for 2525. The scored file,
+  eveHap: eveHap's VCF and FASTA calls on rsrs agree for 2526. The scored file,
   `1kg-phase3/vcf.rsrs.json`, is kept as a record.
 - 30x reads (NYGC, n=500): from reads, eveHap gives the call it gives from the finished
-  sequence for 95.4% of people, and a less specific one for 1 of 500 (rcrs). 22 calls from reads
-  are more specific. The curated FASTA has no insertions and writes deletions as gaps, so it may
+  sequence for 97.0% of people, and a less specific one for 1 of 500 (rcrs). 14 calls from reads
+  are more specific; they were 22 before A34 moved 8 of the FASTA calls to the call the reads
+  give. The curated FASTA has no insertions and writes deletions as gaps, so it may
   lack mutations the reads show. Against Haplogrep 3, the BAM calls disagree as the FASTA calls
   do.
 - 30x reads, heteroplasmy (NYGC): 280 of 500 rows warn `HETEROPLASMY`. At chrM depths in the
@@ -211,8 +215,8 @@ spoils the calls: it follows how much mtDNA the reads hold, and UDG treatment.
 With `--damage-filter`, exact calls among the double-stranded and other rows go from 36 to 41 of
 71 on rcrs (39 of 69 on rsrs), and ss is unchanged. On rcrs the filter makes I15556, X16, scy193,
 I11040, UKR171, UKR169 and poz534 exact. Tep001 (AADR K1a) becomes K1a+195, more specific, and
-I12980 (D4j1b, at low depth) becomes D4j. The `--damage-filter` rows ran at `cf626c1` (TASKS.md
-I14), the rest at `b9cabb9`.
+I12980 (D4j1b, at low depth) becomes D4j. Every AADR row ran at `20131fb`; no AADR call differs
+from the runs before it (`cf626c1` with the filter, after TASKS.md I14, and `b9cabb9` without).
 
 What the filter cannot fix, from `docs/validation/i14-aadr-ds-diagnosis.md`:
 

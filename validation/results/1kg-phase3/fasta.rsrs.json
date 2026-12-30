@@ -1,19 +1,19 @@
 {
   "provenance": {
-    "evehap_version": "1.0.0.dev0",
-    "evehap_package": "~/evehap/a-valid14/src-b9cabb9/evehap",
-    "source_commit": "b9cabb9938a51fa792f591f90daaf69e458c3c20",
+    "evehap_version": "2.0.0rc1",
+    "evehap_package": "~/evehap/a-valid14/src-20131fb/evehap",
+    "source_commit": "20131fb91948e0836c34c640e6d42c20f03b3b5a",
     "uncommitted_changes": null,
     "tree": {
-      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/tree-rsrs.xml",
+      "path": "~/evehap/a-valid14/src-20131fb/evehap/data/phylotree/tree-rsrs.xml",
       "sha256": "6f517e79d3148abee3cb670017caa919f507d531d0493b6bd7f3f83140294de8"
     },
     "weights": {
-      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/weights-rsrs.txt",
+      "path": "~/evehap/a-valid14/src-20131fb/evehap/data/phylotree/weights-rsrs.txt",
       "sha256": "c58538f6cb76cf5359833336c46f7a973cb8600ee5eaf185fe016bf742686164"
     },
     "reference": {
-      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/reference/rCRS.fasta",
+      "path": "~/evehap/a-valid14/src-20131fb/evehap/data/reference/rCRS.fasta",
       "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5"
     },
     "scoring_root": "mtMRCA",
@@ -26,7 +26,7 @@
       "--workers",
       "14",
       "--source-commit",
-      "b9cabb9938a51fa792f591f90daaf69e458c3c20",
+      "20131fb91948e0836c34c640e6d42c20f03b3b5a",
       "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
       "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
       "~/evehap/a-valid14/work/1kg-phase3/fasta/part.02.fasta",
@@ -48,102 +48,102 @@
       "--tree-type",
       "rsrs",
       "-o",
-      "~/evehap/a-valid14/results-b9cabb9/1kg-phase3/fasta.rsrs.json"
+      "~/evehap/a-valid14/results-20131fb/1kg-phase3/fasta.rsrs.json"
     ],
     "commands": [
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.02.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.06.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.08.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.09.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.10.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.12.fasta",
         "--tree-type",
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",
         "--tree-type",
@@ -151,7 +151,7 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-08T09:47:13+00:00"
+    "started": "2026-12-29T23:21:17+00:00"
   },
   "summary": {
     "n": 2534,
@@ -160,42 +160,42 @@
     "expected_blank": 0,
     "outcomes": {
       "exact": {
-        "count": 2323,
-        "rate": 0.9167324388318864,
+        "count": 2295,
+        "rate": 0.9056827150749802,
         "wilson_95": [
-          0.9053339766541377,
-          0.9268693088030326
+          0.8936810530016732,
+          0.9164562362501933
         ],
-        "share_of_expected": 0.9167324388318864,
+        "share_of_expected": 0.9056827150749802,
         "share_of_expected_wilson_95": [
-          0.9053339766541377,
-          0.9268693088030326
+          0.8936810530016732,
+          0.9164562362501933
         ]
       },
       "ancestor": {
-        "count": 165,
-        "rate": 0.06511444356748224,
+        "count": 159,
+        "rate": 0.0627466456195738,
         "wilson_95": [
-          0.05615100182915711,
-          0.07539443323353051
+          0.053950367542731845,
+          0.07286663976167641
         ],
-        "share_of_expected": 0.06511444356748224,
+        "share_of_expected": 0.0627466456195738,
         "share_of_expected_wilson_95": [
-          0.05615100182915711,
-          0.07539443323353051
+          0.053950367542731845,
+          0.07286663976167641
         ]
       },
       "descendant": {
-        "count": 38,
-        "rate": 0.01499605367008682,
+        "count": 72,
+        "rate": 0.028413575374901343,
         "wilson_95": [
-          0.010945040266512683,
-          0.02051534057926148
+          0.022623838784923828,
+          0.03563096602443347
         ],
-        "share_of_expected": 0.01499605367008682,
+        "share_of_expected": 0.028413575374901343,
         "share_of_expected_wilson_95": [
-          0.010945040266512683,
-          0.02051534057926148
+          0.022623838784923828,
+          0.03563096602443347
         ]
       },
       "other": {
@@ -611,15 +611,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
       "sample_id": "HG01323",
-      "haplogroup": "L3e1e",
-      "quality": "medium",
-      "warnings": [
-        "BACKED_OFF"
-      ],
+      "haplogroup": "L3e1e2",
+      "quality": "high",
+      "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "L3e1e2",
-      "outcome": "ancestor"
+      "outcome": "exact"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
@@ -819,7 +817,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
       "sample_id": "HG01870",
       "haplogroup": "B5a1",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -843,7 +841,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
       "sample_id": "HG01927",
       "haplogroup": "B2b",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -919,7 +917,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
       "sample_id": "HG02076",
       "haplogroup": "B5a1",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -992,7 +990,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
       "sample_id": "HG02266",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -1000,18 +998,18 @@
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
       "sample_id": "HG02292",
-      "haplogroup": "C",
-      "quality": "medium",
+      "haplogroup": "C1b",
+      "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.00.fasta",
@@ -2365,7 +2363,8 @@
       "haplogroup": "T2+16189!",
       "quality": "medium",
       "warnings": [
-        "HOTSPOT_VARIANT"
+        "HOTSPOT_VARIANT",
+        "BACKED_OFF"
       ],
       "status": "ok",
       "error": null,
@@ -2881,7 +2880,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
       "sample_id": "HG01432",
       "haplogroup": "B2d",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -3074,13 +3073,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
       "sample_id": "HG01932",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
@@ -3152,7 +3151,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
       "sample_id": "HG02078",
       "haplogroup": "B5a1",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -3286,13 +3285,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
       "sample_id": "HG02399",
-      "haplogroup": "R+16189T!",
+      "haplogroup": "B4h",
       "quality": "medium",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
@@ -3797,13 +3796,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
       "sample_id": "HG03870",
-      "haplogroup": "M39'70",
+      "haplogroup": "M39b1",
       "quality": "medium",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "M39'70",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.01.fasta",
@@ -5050,15 +5049,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.02.fasta",
       "sample_id": "HG01326",
-      "haplogroup": "L3e1e",
-      "quality": "medium",
-      "warnings": [
-        "BACKED_OFF"
-      ],
+      "haplogroup": "L3e1e2",
+      "quality": "high",
+      "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "L3e1e2",
-      "outcome": "ancestor"
+      "outcome": "exact"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.02.fasta",
@@ -5314,7 +5311,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.02.fasta",
       "sample_id": "HG01980",
       "haplogroup": "B2",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -5489,7 +5486,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.02.fasta",
       "sample_id": "HG02385",
       "haplogroup": "B4c2c",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -7389,15 +7386,15 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
       "sample_id": "HG01571",
-      "haplogroup": "C",
-      "quality": "medium",
+      "haplogroup": "C1b",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
@@ -7555,7 +7552,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
       "sample_id": "HG01982",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -7563,7 +7560,7 @@
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
@@ -8855,13 +8852,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
       "sample_id": "NA19670",
-      "haplogroup": "A2d",
+      "haplogroup": "A2d1a",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "A2d",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
@@ -8879,7 +8876,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
       "sample_id": "NA19732",
-      "haplogroup": "C",
+      "haplogroup": "C1c",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -8887,7 +8884,7 @@
       "status": "ok",
       "error": null,
       "expected": "C1c",
-      "outcome": "ancestor"
+      "outcome": "exact"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.03.fasta",
@@ -9505,7 +9502,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
       "sample_id": "HG01248",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -9513,7 +9510,7 @@
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
@@ -9529,7 +9526,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
       "sample_id": "HG01341",
-      "haplogroup": "C",
+      "haplogroup": "C1d2",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -9537,7 +9534,7 @@
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
@@ -9917,7 +9914,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
       "sample_id": "HG02275",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -9925,7 +9922,7 @@
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
@@ -10808,7 +10805,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
       "sample_id": "NA18614",
-      "haplogroup": "R+16189T!",
+      "haplogroup": "B4h1",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -10816,7 +10813,7 @@
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.04.fasta",
@@ -11980,7 +11977,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
       "sample_id": "HG01845",
       "haplogroup": "B5a1a",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -12044,13 +12041,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
       "sample_id": "HG01961",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
@@ -12143,7 +12140,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
       "sample_id": "HG02164",
-      "haplogroup": "R11'B6",
+      "haplogroup": "B6a",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -12151,7 +12148,7 @@
       "status": "ok",
       "error": null,
       "expected": "R11'B6",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
@@ -13022,13 +13019,15 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
       "sample_id": "NA18549",
-      "haplogroup": "R+16189T!",
+      "haplogroup": "B4+16261",
       "quality": "medium",
-      "warnings": [],
+      "warnings": [
+        "BACKED_OFF"
+      ],
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
@@ -13230,13 +13229,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
       "sample_id": "NA19099",
-      "haplogroup": "L2a1m",
+      "haplogroup": "L2a1m1a",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "L2a1m",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
@@ -13349,7 +13348,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
       "sample_id": "NA19649",
       "haplogroup": "B2a4a1",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -13409,13 +13408,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
       "sample_id": "NA19789",
-      "haplogroup": "A2d",
+      "haplogroup": "A2d1a",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "A2d",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.05.fasta",
@@ -13918,7 +13917,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.06.fasta",
       "sample_id": "HG00729",
-      "haplogroup": "R+16189T!",
+      "haplogroup": "B4h",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -13926,7 +13925,7 @@
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.06.fasta",
@@ -14418,7 +14417,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.06.fasta",
       "sample_id": "HG02252",
       "haplogroup": "B2",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -14430,13 +14429,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.06.fasta",
       "sample_id": "HG02278",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.06.fasta",
@@ -15286,7 +15285,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.06.fasta",
       "sample_id": "NA18567",
       "haplogroup": "B4a4",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -16228,15 +16227,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
       "sample_id": "HG01073",
-      "haplogroup": "L3e1e",
-      "quality": "medium",
-      "warnings": [
-        "BACKED_OFF"
-      ],
+      "haplogroup": "L3e1e2",
+      "quality": "high",
+      "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "L3e1e2",
-      "outcome": "ancestor"
+      "outcome": "exact"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
@@ -16312,7 +16309,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
       "sample_id": "HG01345",
       "haplogroup": "B2",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -16324,7 +16321,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
       "sample_id": "HG01369",
-      "haplogroup": "C",
+      "haplogroup": "C1d1d",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -16332,7 +16329,7 @@
       "status": "ok",
       "error": null,
       "expected": "C1d1d",
-      "outcome": "ancestor"
+      "outcome": "exact"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
@@ -16738,7 +16735,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
       "sample_id": "HG02374",
-      "haplogroup": "R11'B6",
+      "haplogroup": "B6a1",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -16746,7 +16743,7 @@
       "status": "ok",
       "error": null,
       "expected": "R11'B6",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
@@ -16762,7 +16759,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
       "sample_id": "HG02409",
-      "haplogroup": "R+16189T!",
+      "haplogroup": "B4c",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -16770,7 +16767,7 @@
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
@@ -17536,13 +17533,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
       "sample_id": "NA18536",
-      "haplogroup": "R+16189T!",
-      "quality": "medium",
+      "haplogroup": "B4k",
+      "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
@@ -17585,7 +17582,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.07.fasta",
       "sample_id": "NA18617",
       "haplogroup": "B4a1c5",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -18790,13 +18787,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.08.fasta",
       "sample_id": "HG01942",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.08.fasta",
@@ -18873,7 +18870,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.08.fasta",
       "sample_id": "HG02122",
-      "haplogroup": "R+16189T!",
+      "haplogroup": "B4a",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -18881,7 +18878,7 @@
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.08.fasta",
@@ -18946,7 +18943,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.08.fasta",
       "sample_id": "HG02312",
       "haplogroup": "B2",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -20647,13 +20644,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.09.fasta",
       "sample_id": "HG00654",
-      "haplogroup": "R+16189T!",
+      "haplogroup": "B4h",
       "quality": "medium",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.09.fasta",
@@ -21015,7 +21012,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.09.fasta",
       "sample_id": "HG01944",
-      "haplogroup": "C",
+      "haplogroup": "C1c",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -21023,7 +21020,7 @@
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.09.fasta",
@@ -21154,13 +21151,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.09.fasta",
       "sample_id": "HG02256",
-      "haplogroup": "C",
+      "haplogroup": "C1d1",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.09.fasta",
@@ -23268,7 +23265,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.10.fasta",
       "sample_id": "HG01991",
       "haplogroup": "B2",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -25484,7 +25481,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
       "sample_id": "HG01947",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -25492,7 +25489,7 @@
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
@@ -25511,7 +25508,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
       "sample_id": "HG01992",
       "haplogroup": "B2b",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -25547,15 +25544,16 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
       "sample_id": "HG02072",
-      "haplogroup": "R+16189T!",
+      "haplogroup": "B4+16261",
       "quality": "medium",
       "warnings": [
-        "HOTSPOT_VARIANT"
+        "HOTSPOT_VARIANT",
+        "BACKED_OFF"
       ],
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
@@ -25694,7 +25692,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
       "sample_id": "HG02425",
       "haplogroup": "B2b",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [],
       "status": "ok",
       "error": null,
@@ -26439,13 +26437,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
       "sample_id": "NA18541",
-      "haplogroup": "R+16189T!",
-      "quality": "medium",
+      "haplogroup": "B4i1",
+      "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "B4i1",
-      "outcome": "ancestor"
+      "outcome": "exact"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.11.fasta",
@@ -27300,7 +27298,7 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.12.fasta",
       "sample_id": "HG00631",
       "haplogroup": "B4g2",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -27313,8 +27311,10 @@
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.12.fasta",
       "sample_id": "HG00662",
       "haplogroup": "D4b1b",
-      "quality": "high",
-      "warnings": [],
+      "quality": "medium",
+      "warnings": [
+        "BACKED_OFF"
+      ],
       "status": "ok",
       "error": null,
       "expected": "D4b1b",
@@ -27693,19 +27693,19 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.12.fasta",
       "sample_id": "HG01948",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.12.fasta",
       "sample_id": "HG01974",
       "haplogroup": "B2",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -29906,7 +29906,7 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",
       "sample_id": "HG01869",
-      "haplogroup": "R+16189T!",
+      "haplogroup": "B4h",
       "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
@@ -29914,7 +29914,7 @@
       "status": "ok",
       "error": null,
       "expected": "R+16189T!",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",
@@ -29943,13 +29943,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",
       "sample_id": "HG01950",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "medium",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",
@@ -30079,13 +30079,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",
       "sample_id": "HG02265",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",
@@ -31279,13 +31279,13 @@
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",
       "sample_id": "NA19726",
-      "haplogroup": "C",
+      "haplogroup": "C1b",
       "quality": "high",
       "warnings": [],
       "status": "ok",
       "error": null,
       "expected": "C",
-      "outcome": "exact"
+      "outcome": "descendant"
     },
     {
       "input": "~/evehap/a-valid14/work/1kg-phase3/fasta/part.13.fasta",

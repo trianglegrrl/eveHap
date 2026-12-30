@@ -150,6 +150,17 @@ All notable changes to eveHap are written here. The format follows
     deeper call is the sample's lineage. Of the 43 moved on the FASTA on `rcrs`, Haplogrep
     3 has the old call for 41 and the new one for 2 (DEVIATIONS.md D16); on `rsrs`, of 40,
     the old for 24, the new for 6, neither for 10.
+  - Agreement with Haplogrep 3.3.2 on the same input (concordance, not accuracy), measured
+    before the change at `b9cabb9` and after it at `20131fb`, the 2.0.0rc1 release proof
+    (`validation/results/rc1/`), with 95% Wilson intervals. 1000 Genomes phase 3, 2,534
+    people: FASTA on `rcrs` 2,357 (93.0%, 92.0 to 93.9) to 2,318 (91.5%, 90.3 to 92.5); VCF
+    on `rcrs` 2,349 (92.7%, 91.6 to 93.6) to 2,311 (91.2%, 90.0 to 92.2); FASTA on `rsrs`
+    2,323 (91.7%, 90.5 to 92.7) to 2,295 (90.6%, 89.4 to 91.6). The calls that differ between
+    the two runs are the 43, 42, 40 and 39 listed, and no other. The NYGC 30x reads of 500 of
+    these people against eveHap's own FASTA calls: 477 (95.4%) to 485 (97.0%, 95.1 to 98.2)
+    on `rcrs` and 477 to 483 (96.6%, 94.6 to 97.9) on `rsrs`, the FASTA call having moved to
+    the reads'. No call from reads moved, so NYGC and HGDP against Haplogrep 3 (452 of 500,
+    90.4%; 761 of 828, 91.9%, on `rcrs`) and AADR (58 of 97, 59.8%) are as they were.
   - Truth simulation, 80,000 calls: 50 rows differ, all BAM cells at 0.1x to 5x; 24 change
     only their quality label, 26 their call. Exact 54,964 to 54,965, less specific 22,147
     to 22,146, NA 2,717 to 2,716, wrong 172 to 173 (L0a1a3 at 0.1x: NA to L0a2c, "low"),

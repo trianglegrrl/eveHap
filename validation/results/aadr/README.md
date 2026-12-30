@@ -6,12 +6,16 @@ not accuracy.** The AADR column ("mtDNA haplogroup if >2x or published") holds p
 AADR's own automatic calls, made with other software, mostly in PhyloTree Build 17 names. It is
 not ground truth.
 
-The reads were fetched on 2026-12-08 on the GCP VM (`popmix-fast`). eveHap was re-run on 2026-12-08 from the same slices, at commit
-`b9cabb9938a51fa792f591f90daaf69e458c3c20`, with the reviewed harness (see
-`../1kg-phase3/README.md`; commands in `../rerun.sh`). No figure changed from the first run
-at `a4a6dff`. The four `--damage-filter` files were re-run on 2026-12-09 at
-`cf626c1da15fa7040ab11697a175aa2ad2c6d30b`, which leaves a site's damage-type minority bases out
-of its counts (TASKS.md I14), with the same commands (results written outside `a-valid14`).
+The reads were fetched on 2026-12-08 on the GCP VM (`popmix-fast`). eveHap was re-run on
+2026-12-30 from the same slices, all six files at commit
+`20131fb91948e0836c34c640e6d42c20f03b3b5a` (2.0.0rc1), with the reviewed harness, for the
+release proof (`../rc1/README.md`; see `../1kg-phase3/README.md`; commands in `../rerun.sh`).
+No call, quality label or figure differs from the runs before it, in this file's git history:
+the two files without the filter at `b9cabb9938a51fa792f591f90daaf69e458c3c20` (2026-12-08),
+and the four `--damage-filter` files at `cf626c1da15fa7040ab11697a175aa2ad2c6d30b`
+(2026-12-09), which leaves a site's damage-type minority bases out of its counts (TASKS.md
+I14). The one difference in the rows: without the filter, 11 of the 100 now carry the warning
+`SAMPLE_NAME_IS_FILE_NAME`, which did not exist at `b9cabb9`.
 Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
 
 ## Sources

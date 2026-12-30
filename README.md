@@ -115,16 +115,18 @@ they measure agreement with another call on the same sample:
 | Simulated BAM, 1x | the truth | 68.5% | 31.2% | 0.26% |
 | Simulated BAM, 5x | the truth | 98.9% | 1.1% | 0.04% |
 | Simulated, HVS-I only | the truth | 31.0% | 68.6% | 0.00% |
-| 1000 Genomes FASTA, 2,534 people | Haplogrep 3 | 93.0% | 6.9% | 0.0% |
+| 1000 Genomes FASTA, 2,534 people | Haplogrep 3 | 91.5% | 6.8% | 0.0% |
 | HGDP BAM, 828 people | Haplogrep 3 | 91.9% | 5.1% | 0.2% |
 | AADR, 97 ancient people | AADR's listed haplogroup | 59.8% | 22.7% | 4.1% |
 
-The 1000 Genomes 93.0% (2,357 of 2,534) was measured at commit `b9cabb9`, before eveHap counted
-an insertion or deletion of several bases once (TASKS.md A34). Applying the calls that change moved
-(`validation/results/a34/moved_calls.tsv`: 43 on this set, 41 agreements lost and 2 gained)
-gives 2,318 of 2,534, 91.5%, pending the re-run at the release proof. This is agreement with
-another tool, not accuracy: on the matching VCF 42 samples moved, and the 30x reads show the
-deletion in all 42 (`validation/results/a34/README.md`).
+The real-data rows were measured at commit `20131fb`, in the release candidate's proof
+(`validation/results/rc1/README.md`). The 1000 Genomes figure is 2,318 of 2,534, 91.5% (95%
+interval 90.3 to 92.5). It was 93.0% (2,357 of 2,534) at commit `b9cabb9`, before eveHap
+counted an insertion or deletion of several bases once (TASKS.md A34): that change moved 43
+calls on this set (`validation/results/a34/moved_calls.tsv`), 41 agreements lost and 2 gained,
+which is the 2,318 measured. This is agreement with another tool, not accuracy: on the matching
+VCF 42 samples moved, and the 30x reads show the deletion in all 42
+(`validation/results/a34/README.md`).
 
 The rest of each row is no call, or a call more specific than the other. The simulated rows mix
 both bundled trees; the real-data rows use the `rcrs` tree.

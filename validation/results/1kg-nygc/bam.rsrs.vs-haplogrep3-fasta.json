@@ -1,19 +1,19 @@
 {
   "provenance": {
-    "evehap_version": "1.0.0.dev0",
-    "evehap_package": "~/evehap/a-valid14/src-b9cabb9/evehap",
-    "source_commit": "b9cabb9938a51fa792f591f90daaf69e458c3c20",
+    "evehap_version": "2.0.0rc1",
+    "evehap_package": "~/evehap/a-valid14/src-20131fb/evehap",
+    "source_commit": "20131fb91948e0836c34c640e6d42c20f03b3b5a",
     "uncommitted_changes": null,
     "tree": {
-      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/tree-rsrs.xml",
+      "path": "~/evehap/a-valid14/src-20131fb/evehap/data/phylotree/tree-rsrs.xml",
       "sha256": "6f517e79d3148abee3cb670017caa919f507d531d0493b6bd7f3f83140294de8"
     },
     "weights": {
-      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/phylotree/weights-rsrs.txt",
+      "path": "~/evehap/a-valid14/src-20131fb/evehap/data/phylotree/weights-rsrs.txt",
       "sha256": "c58538f6cb76cf5359833336c46f7a973cb8600ee5eaf185fe016bf742686164"
     },
     "reference": {
-      "path": "~/evehap/a-valid14/src-b9cabb9/evehap/data/reference/rCRS.fasta",
+      "path": "~/evehap/a-valid14/src-20131fb/evehap/data/reference/rCRS.fasta",
       "sha256": "56272590b334e9ae7ff46c5f5501568fdfba302c4f989d5e845da091aa2d01d5"
     },
     "scoring_root": "mtMRCA",
@@ -26,7 +26,7 @@
       "--workers",
       "14",
       "--source-commit",
-      "b9cabb9938a51fa792f591f90daaf69e458c3c20",
+      "20131fb91948e0836c34c640e6d42c20f03b3b5a",
       "~/evehap/a-valid14/work/1kg-nygc/bams/HG00102.bam",
       "~/evehap/a-valid14/work/1kg-nygc/bams/HG00111.bam",
       "~/evehap/a-valid14/work/1kg-nygc/bams/HG00122.bam",
@@ -534,11 +534,11 @@
       "--tree-type",
       "rsrs",
       "-o",
-      "~/evehap/a-valid14/results-b9cabb9/1kg-nygc/bam.rsrs.vs-haplogrep3-fasta.json"
+      "~/evehap/a-valid14/results-20131fb/1kg-nygc/bam.rsrs.vs-haplogrep3-fasta.json"
     ],
     "commands": [
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00102.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00189.bam",
@@ -580,7 +580,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00111.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00231.bam",
@@ -622,7 +622,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00122.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00251.bam",
@@ -664,7 +664,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00126.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00254.bam",
@@ -706,7 +706,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00131.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00257.bam",
@@ -748,7 +748,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00133.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00258.bam",
@@ -790,7 +790,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00141.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00262.bam",
@@ -832,7 +832,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00143.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00266.bam",
@@ -874,7 +874,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00146.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00268.bam",
@@ -916,7 +916,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00150.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00275.bam",
@@ -958,7 +958,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00157.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00284.bam",
@@ -999,7 +999,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00174.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00304.bam",
@@ -1040,7 +1040,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00179.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00306.bam",
@@ -1081,7 +1081,7 @@
         "rsrs"
       ],
       [
-        "~/evehap/a-valid14/venv-b9cabb9/bin/evehap",
+        "~/evehap/a-valid14/venv-20131fb/bin/evehap",
         "classify",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00181.bam",
         "~/evehap/a-valid14/work/1kg-nygc/bams/HG00308.bam",
@@ -1123,7 +1123,7 @@
       ]
     ],
     "python": "3.12.3",
-    "started": "2026-12-08T10:14:36+00:00"
+    "started": "2026-12-29T23:41:03+00:00"
   },
   "summary": {
     "n": 500,
@@ -1381,7 +1381,7 @@
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/HG02399.bam",
       "sample_id": "HG02399",
       "haplogroup": "B4h",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
         "HETEROPLASMY"
@@ -1732,7 +1732,7 @@
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/HG00419.bam",
       "sample_id": "HG00419",
       "haplogroup": "B4g2",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT"
       ],
@@ -3008,7 +3008,7 @@
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/NA12413.bam",
       "sample_id": "NA12413",
       "haplogroup": "W5a1a",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT",
         "HETEROPLASMY"
@@ -3306,7 +3306,7 @@
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/HG01980.bam",
       "sample_id": "HG01980",
       "haplogroup": "B2",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
         "HETEROPLASMY"
@@ -4298,7 +4298,7 @@
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/HG02137.bam",
       "sample_id": "HG02137",
       "haplogroup": "M7b1a1a2",
-      "quality": "medium",
+      "quality": "high",
       "warnings": [
         "HOTSPOT_VARIANT",
         "HETEROPLASMY"
@@ -5178,7 +5178,7 @@
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/HG00543.bam",
       "sample_id": "HG00543",
       "haplogroup": "B5a2",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
         "HETEROPLASMY"
@@ -5685,7 +5685,7 @@
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/HG00729.bam",
       "sample_id": "HG00729",
       "haplogroup": "B4h",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
         "HETEROPLASMY"
@@ -6036,7 +6036,7 @@
       "input": "~/evehap/a-valid14/work/1kg-nygc/bams/NA19654.bam",
       "sample_id": "NA19654",
       "haplogroup": "B2",
-      "quality": "high",
+      "quality": "medium",
       "warnings": [
         "HOTSPOT_VARIANT",
         "HETEROPLASMY"

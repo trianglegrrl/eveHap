@@ -5,10 +5,13 @@ with Haplogrep 3 on calls made from the same reads. **This is concordance, not a
 The HGDP collection publishes no mtDNA haplogroups.
 
 The reads were fetched and Haplogrep 3 run on 2026-12-07 on the GCP VM (`popmix-fast`).
-eveHap was re-run on 2026-12-08 from the same slices, at commit
-`b9cabb9938a51fa792f591f90daaf69e458c3c20`, with the reviewed harness (see
-`../1kg-phase3/README.md`; commands in `../rerun.sh`). No figure changed from the first run
-at `a4a6dff`. Each BAM set was classified once per tree; the rcrs
+eveHap was re-run on 2026-12-29 and 30 from the same slices, at commit
+`20131fb91948e0836c34c640e6d42c20f03b3b5a` (2.0.0rc1), with the reviewed harness, for the
+release proof (`../rc1/README.md`; see `../1kg-phase3/README.md`; commands in `../rerun.sh`).
+No call and no figure differs from the run at `b9cabb9938a51fa792f591f90daaf69e458c3c20`
+(2026-12-08, in this file's git history), nor from the first run at `a4a6dff`; one person's
+quality label differs on rcrs and three on rsrs. Each BAM set was classified once per tree;
+the rcrs
 comparison with Haplogrep 3's FASTA calls re-scores those calls (`python -m validation.rescore
 --expected`). Haplogrep 3.3.2 and the trees are as in
 `../1kg-phase3/README.md`: eveHap's bundled rcrs and rsrs trees and weights, byte for byte.
