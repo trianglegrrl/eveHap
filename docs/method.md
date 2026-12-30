@@ -49,7 +49,14 @@ The best-scoring haplogroup is not always the call. These rules decide what eveH
   read would be enough.
 - **Conflicting ancestors.** eveHap reports no haplogroup below an ancestor whose own observed
   sites are all against it, when one of those sites changes on fewer than 10 branches of the
-  tree. The call backs off above that ancestor. This applies to complete input too.
+  tree. The call backs off above that ancestor. On complete input (as above) this applies
+  only to a sample that is no nearer the best-scoring haplogroup than the reference: it
+  has no more variants than it has differences from what that haplogroup expects. The
+  reference's haplogroup scores at most 0.5, so without the rule the rCRS with 5459T is
+  D4a1g, the one haplogroup that carries 5459T, from which it differs at 34 sites. Any
+  other complete sample is given the haplogroup whose own branch it supports, whatever it
+  shows at an ancestor's branch: there a site against an ancestor is the sample's own state
+  too ([results](../validation/results/a42/README.md)).
 - **Too little data.** With fewer than 20 informative tree positions observed, the row is `NA`
   with `TOO_FEW_SITES`. With no supported ancestor, it is `NA` with `NO_SUPPORTED_NODE`.
 - **Beside the reference.** The reference's own haplogroup (H2a2a1, the rCRS) expects no

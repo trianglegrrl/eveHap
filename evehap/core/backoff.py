@@ -12,7 +12,11 @@ On complete input (``evehap.core.complete_input``: at least 0.99 of the genome s
 reads at a mean depth of 15 or more) a branch with states against it is supported when more
 are observed as expected than against (``BranchEvidence.is_supported_when_complete``,
 TASKS.md A42, owner decision): there a state against a branch is the sample's own, not a
-gap or a misread base. Every other rule here applies to complete input as to any other.
+gap or a misread base. And on complete input the rule of TASKS.md A30 below is applied
+only to a sample no nearer the node the walk starts from than the reference
+(``nearer_reference``, TASKS.md A42): any other is given the node whose own branch it
+supports, whatever it shows at an ancestor's branch. Every other rule here applies to
+complete input as to any other.
 
 In read input (BAM or CRAM), a node whose parent's branch changes something and was not
 observed at all also needs MIN_SUPPORT_BELOW_UNOBSERVED strong states of its own
@@ -22,6 +26,10 @@ Nothing is reported below an ancestor whose branch the sample is off (TASKS.md A
 state of it observed as expected, other than weakly, and one observed against at a state
 the tree changes on fewer than STABLE_CONFLICT_BRANCHES branches, which the node keeps (no
 later branch on its path changes the position again). The back-off goes on above it.
+On complete input that holds only for a sample with no more variants than it has
+differences from the node the walk starts from: the reference's own haplogroup expects
+nothing and so scores at most a half beside the one node that carries a private variant
+of the sample (the rCRS with 5459T would be D4a1g, from which it differs at 34 sites).
 
 The root is every sample's ancestor, so a sample with no evidence below it reached it.
 It is reported only when positively supported (TASKS.md A26, owner decision): each branch
@@ -56,10 +64,22 @@ the reference) must not be.
 """
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
+from functools import cache, partial
 from operator import itemgetter
 from types import MappingProxyType
+
+# A tree's ancestry moved to ancestry (TASKS.md I4, A42); re-exported here, as before
+from evehap.core.ancestry import (  # noqa: F401
+    _below,
+    _lineage,
+    _phylogenetic_root,
+    _rsrs_states,
+    common_ancestor,
+    phylogenetic_parents,
+    rsrs_nodes,
+)
 
 # A branch's evidence moved to branch_evidence (TASKS.md I4); its names are re-exported
 # here, as before the move
@@ -95,7 +115,7 @@ from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, state_of
 from evehap.core.profile import AlleleProfile
 from evehap.core.ranking import Ranking
-from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
+from evehap.core.roots import rcrs_sequence
 
 #: Sites at which the sample, as observed, differs from a node's expected states
 Differences = Callable[[set[StateKey]], int]
@@ -188,6 +208,14 @@ MIN_SUPPORT_BELOW_UNOBSERVED = 2
 #: limit of 3 leaves what it was measured to reach. Not derived from real data.
 REFERENCE_FALLBACK_MAX_PRIVATE = 3
 
+#: Whether a rule applies to the sample, asked only when it would change the walk
+Applies = Callable[[], bool]
+
+#: The walk's two rules that depend on the input, as ``_backed_off`` takes them: (whether
+#: a branch is tested by count, whether TASKS.md A30 is applied). These are the rules for
+#: input that is not complete, and for the test of the reference's own haplogroup
+STANDING_RULES: tuple[bool, Applies] = (False, lambda: True)
+
 #: Warning of a sample at the root that differs from it at more than MAX_ROOT_DIFFERENCES
 ROOT_TOO_DISTANT = "ROOT_TOO_DISTANT"
 
@@ -267,101 +295,6 @@ def tie_groups(scores: Sequence[float]) -> list[int]:
             group += 1
         groups.append(group)
     return groups
-
-
-def _rsrs_states() -> frozenset[StateKey]:
-    """The RSRS root's substitutions against rCRS."""
-    rcrs, rsrs = rcrs_sequence(), rsrs_root_sequence()
-    return frozenset(
-        (i + 1, base)
-        for i, (ref, base) in enumerate(zip(rcrs, rsrs, strict=True))
-        if ref != base and ref in _BASES and base in _BASES
-    )
-
-
-def rsrs_nodes(tree: Phylotree, expected: ExpectedStates) -> list[PhyloNode]:
-    """The nodes whose substitutions are exactly the RSRS root's. A tree without one (a
-    custom or exported subtree) is rooted at its own top node (TASKS.md E8)."""
-    rsrs = _rsrs_states()
-    return [
-        node
-        for node in tree.nodes.values()
-        if {(p, k) for p, k in expected(node) if k in _BASES} == rsrs
-    ]
-
-
-def _phylogenetic_root(tree: Phylotree, expected: ExpectedStates) -> PhyloNode:
-    """The node whose substitutions are exactly the RSRS root's (the deepest if several),
-    or the tree's own top node if none is."""
-    matches = rsrs_nodes(tree, expected)
-    top = tree.get_root()
-    if not matches:
-        if top is None:
-            raise ValueError("the tree has no root")
-        return top
-    return max(matches, key=lambda n: len(n.get_path_from_root()))
-
-
-def phylogenetic_parents(tree: Phylotree, expected: ExpectedStates) -> Mapping[str, str | None]:
-    """Each node's parent when the tree is rooted at the most recent common ancestor.
-
-    The rCRS tree is written rooted at rCRS (H2a2a1): its path from the top down to
-    mt-MRCA runs against the direction of descent, so on that path each node's parent is
-    the node below it. A tree already rooted at the RSRS is returned as written.
-    """
-    parents: dict[str, str | None] = {
-        name: node.parent.haplogroup if node.parent is not None else None
-        for name, node in tree.nodes.items()
-    }
-    root = _phylogenetic_root(tree, expected)
-    spine = [node.haplogroup for node in root.get_path_from_root()]
-    # Consecutive pairs: spine[1:] is one shorter by design
-    for upper, lower in zip(spine, spine[1:], strict=False):
-        parents[upper] = lower
-    parents[root.haplogroup] = None
-    return MappingProxyType(parents)
-
-
-def _lineage(name: str, parents: Mapping[str, str | None]) -> list[str]:
-    """``name`` and its ancestors, root first."""
-    chain: list[str] = []
-    current: str | None = name
-    while current is not None:
-        chain.append(current)
-        current = parents[current]
-    return chain[::-1]
-
-
-def common_ancestor(names: Sequence[str], parents: Mapping[str, str | None]) -> str:
-    """The deepest node that is an ancestor of (or is) every node named.
-
-    Raises:
-        ValueError: If no names are given, or they share no ancestor
-    """
-    if not names:
-        raise ValueError("no nodes to find a common ancestor of")
-    shared = _lineage(names[0], parents)
-    for name in names[1:]:
-        lineage = set(_lineage(name, parents))
-        shared = [n for n in shared if n in lineage]
-    if not shared:
-        raise ValueError("the nodes share no ancestor")
-    return shared[-1]
-
-
-def _below(name: str, parents: Mapping[str, str | None]) -> list[str]:
-    """Every node below ``name``."""
-    children: dict[str, list[str]] = {}
-    for child, parent in parents.items():
-        if parent is not None:
-            children.setdefault(parent, []).append(child)
-    found: list[str] = []
-    stack = list(children.get(name, ()))
-    while stack:
-        node = stack.pop()
-        found.append(node)
-        stack.extend(children.get(node, ()))
-    return found
 
 
 def _poly(pos: int, key: str) -> str:
@@ -637,6 +570,33 @@ def _below_contradicted_branch(
     return False
 
 
+def nearer_reference(differences: Differences | None, states: Set[StateKey]) -> bool:
+    """Whether the sample is no nearer a node (its expected ``states``) than the reference
+    sequence: it differs from the node at as many sites as from the states that expect
+    nothing, the reference's own (``differences``: ``differences_from``), or at more.
+    Its differences from the reference are its variants. Such a sample carries at most
+    half of what the node expects: the rCRS with a few private variants, one of which
+    some distant node has (TASKS.md A42). Without a count (None) every sample is taken as
+    nearer the reference."""
+    if differences is None:
+        return True
+    return differences(set()) <= differences(set(states))
+
+
+def walk_rules(
+    complete: bool, differences: Differences | None, states: set[StateKey]
+) -> tuple[bool, Applies]:
+    """The rules of the walk that depend on the input, as ``_backed_off`` takes them
+    (TASKS.md A42): STANDING_RULES for input that is not ``complete``; for complete input
+    a branch is tested by count, and TASKS.md A30 is applied only to a sample that is
+    ``nearer_reference`` than the node the walk starts from, whose expected states are
+    ``states``. That is worked out once, when the walk first meets a node A30 would
+    refuse."""
+    if not complete:
+        return STANDING_RULES
+    return (True, cache(partial(nearer_reference, differences, frozenset(states))))
+
+
 def place(
     tree: Phylotree,
     parents: Mapping[str, str | None],
@@ -651,26 +611,25 @@ def place(
     reference: Sequence[str] | None = None,
     private: PrivateCount | None = None,
     complete: bool = False,
+    differences: Differences | None = None,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
     Args:
         tree, parents: The tree the scores are for; ``phylogenetic_parents(tree, expected)``
         scores: (node name, score), best first; ValueError if empty
-        expected: A node's expected (position, state key) set
-        carries: Whether the sample carries a (position, state key)
-        weak: Whether an observed change is too weak to count on its own
+        expected, carries: A node's expected (position, state key) set; whether the
+            sample carries one. weak: whether an observed change is too weak to count
         too_distant: ``too_distant_from``: a root call it holds for is refused; None, no limit
         reads: Whether the input is reads (BAM or CRAM), for MIN_SUPPORT_BELOW_UNOBSERVED
         kept, recurrence, reference: ``kept_root_child_states`` of the phylogenetic root,
             ``branch_recurrence`` and ``reference_haplogroups``, if already computed
         private: ``PrivateCount``, for REFERENCE_FALLBACK_MAX_PRIVATE; None, no limit
-        complete: Whether the input is complete (``evehap.core.complete_input``): the
-            walk then tests a branch by count (TASKS.md A42); ``_as_reference`` does not
+        complete, differences: ``profile_is_complete`` and ``differences_from``, for
+            ``walk_rules`` (TASKS.md A42); without ``differences``, A30 on every sample
 
-    Returns:
-        The placement; its node is None when no node up to the root is supported, or the
-        root (``stopped_at``) is not confirmed or too far, and ``_as_reference`` places none
+    Returns: the placement; its node is None when no node up to the root is supported, or
+        the root (``stopped_at``) is not confirmed or too far, and ``_as_reference`` places none
     """
     if not scores:
         raise ValueError("no scores to place")
@@ -679,7 +638,8 @@ def place(
     if recurrence is None:
         recurrence = branch_recurrence(tree, parents, expected)
     observed = (carries, weak)
-    current = _backed_off(tree, parents, expected, start, observed, reads, recurrence, complete)
+    rules = walk_rules(complete, differences, expected(tree.nodes[start]))
+    current = _backed_off(tree, parents, expected, start, observed, reads, recurrence, rules)
     node = tree.nodes[current] if current is not None else None
     placement = Placement(node=node, start=start, best=scores[0][0], tied=tied)
     if current is not None and parents[current] is None:
@@ -733,13 +693,15 @@ def _backed_off(
     observed: tuple[Carries, Weak | None],
     reads: bool,
     recurrence: Mapping[StateKey, int],
-    complete: bool = False,
+    rules: tuple[bool, Applies] = STANDING_RULES,
 ) -> str | None:
     """The first node from ``start`` towards the root whose branch the sample supports
-    (``BranchEvidence.supported``: by count if the input is ``complete``, TASKS.md A42),
-    which for reads is not below an unobserved branch without enough support of its own,
-    and which is below no branch the sample is off (TASKS.md A30); None if none is."""
+    (``BranchEvidence.supported``), which for reads is not below an unobserved branch
+    without enough support of its own, and which is below no branch the sample is off
+    (TASKS.md A30); None if none is. ``rules`` is (whether a branch is tested by count,
+    as on complete input; whether TASKS.md A30 is applied): TASKS.md A42."""
     carries, weak = observed
+    by_count, off_ancestors = rules
     conflicts: dict[str, frozenset[StateKey]] = {}
 
     def conflicts_of(name: str) -> frozenset[StateKey]:
@@ -752,7 +714,7 @@ def _backed_off(
     while current is not None:
         evidence = branch_evidence(*branch_of(tree, parents, expected, current), carries, weak)
         if (
-            evidence.supported(complete)
+            evidence.supported(by_count)
             and not (
                 reads
                 and _below_unobserved_branch(
@@ -760,8 +722,11 @@ def _backed_off(
                 )
             )
             # Nothing below an ancestor the sample is off is reported (TASKS.md A30)
-            and not _below_contradicted_branch(
-                parents, current, expected(tree.nodes[current]), conflicts_of
+            and not (
+                _below_contradicted_branch(
+                    parents, current, expected(tree.nodes[current]), conflicts_of
+                )
+                and off_ancestors()
             )
         ):
             break

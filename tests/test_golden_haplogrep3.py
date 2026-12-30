@@ -44,11 +44,13 @@ SOURCE_SHA256 = "43751e522a83b79de11347669d35a6f9ea52abdb8da17dfc66e4e3614dad3f3
 RECORDS = 129
 #: The floor of exact agreements with Haplogrep 3 is RECORDS less the rows of explained.tsv
 #: for the tree. This bound, the count at the last change that moved calls (TASKS.md A42:
-#: 7, 4 and 5 records that backed off from Haplogrep 3's call now have it; 108, 74 and 114
-#: after A34; 110, 70 and 116 when the set was built), stops that list from growing unseen:
+#: 7, 4 and 5 records that backed off from Haplogrep 3's call for a site against its branch
+#: now have it, and 4, 3 and 3 that were held back below a contradicted ancestor; 108, 74
+#: and 114 after A34; 110, 70 and 116 when the set was built), stops that list from growing
+#: unseen:
 #: a new explained disagreement needs it lowered too. The set is weighted towards
 #: disagreements (see the README), so these are not the C3 rates.
-EXACT_FLOOR = {"rcrs": 115, "rsrs": 78, "rcrs17": 119}
+EXACT_FLOOR = {"rcrs": 119, "rsrs": 81, "rcrs17": 122}
 DEVIATION_ID = re.compile(r"^### (D\d+)\. ", re.MULTILINE)
 
 

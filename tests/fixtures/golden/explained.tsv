@@ -2,14 +2,10 @@ tree	sample_id	haplogrep3	evehap	outcome	explained_by	note
 rcrs	HG00543	R30	B5a2	other	TASKS A42	eveHap's best-scoring node, and the node whose sequence the tree says HG00543 is (accessionNr); 9962A and 11151T shown, 16266T not; Haplogrep 3 ranks it 2nd: it expects 16266T and 16266A (D5)
 rcrs	HG00610	B5b1	B5b	ancestor	D1	backed off from B5b1
 rcrs	HG02397	D4b2b	D4b2	ancestor	D1	backed off from D4b2b
-rcrs	HG02804	L2b3c*	L2b	ancestor	D1	backed off from L2b3c*
-rcrs	HG02941	L2a1a2a1a	L2a1a	ancestor	D1	backed off from L2a1a2a1a
 rcrs	HG03354	L2c2b1a	L2c2b1	ancestor	D1	backed off from L2c2b1a
 rcrs	HG03770	R5a2b	R5a2	ancestor	D1	backed off from R5a2b
 rcrs	HG03976	M3d	M3	ancestor	D1	backed off from M3d
-rcrs	NA18881	L3f1b1a	L3	ancestor	D1	backed off from L3f1b1a: L3b'f's 15944d is observed against it with nothing for it (D4)
 rcrs	NA19011	M7a+16324	M7a1	descendant	D7	Haplogrep 3 counts M7a1's 5899.XC as not found
-rcrs	NA19383	L4b1	L4	ancestor	D1	backed off from L4b1: L4b's 709A and 3918A are both observed against it
 rcrs	HG01369	C	C1d1d	descendant	D16	the record has the reference bases at the lineage's 290-291d, one missing event, not one for each base
 rcrs	NA18541	R+16189	B4i1	descendant	D16	the record has the reference bases at the lineage's 8281-8289d, one missing event, not one for each base
 rcrs	NA19732	C	C1c	descendant	D16	the record has the reference bases at the lineage's 290-291d, one missing event, not one for each base
@@ -39,7 +35,6 @@ rsrs	HG02419	L2a1+143A +16189T! (16192T)	L2a1+143A +16189T! (16192T) +16309A!	de
 rsrs	HG02427	L1c1a	L1c1a+198C!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	HG02610	L3d1c	L3d1	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	HG02792	M65a	M65a+16311T!!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
-rsrs	HG02941	L2a1a2a1a	L2a1a	ancestor	D1	backed off from L2a1a2a1a
 rsrs	HG03291	L2b1	L2b1a	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	HG03354	L2c2b1a	L2c2b1	ancestor	D1	backed off from L2c2b1a
 rsrs	HG03640	M45	M4''67	ancestor	D6	M45's 16189T! returns to the rCRS base, which weighs nothing in rCRS-relative states; eveHap scores M4''67 0.8270, M45 0.8266
@@ -55,9 +50,7 @@ rsrs	NA18530	D5a2a1	D5a2a1+16172T!	descendant	D5	Haplogrep 3 calls it too on the
 rsrs	NA18550	M7b1a1c1	M7b1a1c	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	NA18566	C5+16093C	C	ancestor	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	NA18623	D5a	D5a2a1+16172T!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
-rsrs	NA18881	L3f1b1a	L3	ancestor	D1	backed off from L3f1b1a: L3b'f's 15944d is observed against it with nothing for it (D4)
 rsrs	NA19247	L2b3c	L2b	ancestor	D6	Haplogrep 3 scores L2b 0.9349 against 0.9357; on rcrs it calls L2b
-rsrs	NA19383	L4b1	L4	ancestor	D1	backed off from L4b1: L4b's 709A and 3918A are both observed against it
 rsrs	NA19913	L3b1a	L3b1a+16124T!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	NA20503	W4	W4c	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rsrs	NA20540	U5b1+16189!	U5b1+16192!	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
@@ -66,11 +59,8 @@ rsrs	NA20797	V	V2	descendant	D5	Haplogrep 3 calls it too on the tree with same-l
 rsrs	NA20822	U5a1a2	U5a1a2b	descendant	D5	Haplogrep 3 calls it too on the tree with same-letter back mutations (validation/results/1kg-phase3/rsrs-same-letter)
 rcrs17	HG00543	R30	B5a2	other	TASKS A42	eveHap's best-scoring node, and the node whose sequence the tree says HG00543 is (accessionNr); its 16266T follows B5a's 16266A on its path (D5); 9962A and 11151T shown, 16266T not; as on rcrs
 rcrs17	HG02397	D4b2b	D4b2	ancestor	D1	backed off from D4b2b
-rcrs17	HG02941	L2a1a2a1a	L2a1a	ancestor	D1	backed off from L2a1a2a1a
 rcrs17	HG03354	L2c2b1a	L2c2b1	ancestor	D1	backed off from L2c2b1a
-rcrs17	NA18881	L3f1b1a	L3	ancestor	D1	backed off from L3f1b1a: L3b'f's 15944d is observed against it with nothing for it (D4)
 rcrs17	NA19011	M7a+16324	M7a1	descendant	D7	Haplogrep 3 counts M7a1's 5899.XC as not found; as on rcrs
-rcrs17	NA19383	L4b1	L4	ancestor	D1	backed off from L4b1: L4b's 709A and 3918A are both observed against it
 rcrs17	HG01369	C	C1d1d	descendant	D16	the record has the reference bases at the lineage's 290-291d, one missing event, not one for each base
 rcrs17	NA18541	R+16189	B4i1	descendant	D16	the record has the reference bases at the lineage's 8281-8289d, one missing event, not one for each base
 rcrs17	NA19732	C	C1c	descendant	D16	the record has the reference bases at the lineage's 290-291d, one missing event, not one for each base

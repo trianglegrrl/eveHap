@@ -18,6 +18,7 @@ from evehap.core.backoff import (
     Rooting,
     Weak,
     damage_like_on_few_reads,
+    differences_from,
     place,
     root_tree,
     too_distant_from,
@@ -368,6 +369,7 @@ class Classifier:
             ),
             # Of the profile as scored, hotspots left out (TASKS.md A42)
             complete=profile_is_complete(profile, facts),
+            differences=differences_from(profile, carries),
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)

@@ -69,8 +69,7 @@ All notable changes to eveHap are written here. The format follows
   when more of its sites are for it than against (TASKS.md A42, owner decision of
   2026-12-30). Complete input shows at least 99% of the genome and, for BAM or CRAM, has a
   mean read depth of at least 15x (`docs/thresholds.md`); a plain VCF, which states no
-  coverage, counts as complete. Every other input is called as before, and so is every
-  other rule: nothing is reported below an ancestor whose branch the sample contradicts.
+  coverage, counts as complete. Every other input is called as before.
   The two values replaced were chosen on simulated input, and on complete sequences they
   cost depth for no measured gain. Calls moved, base against this change, every one listed
   in `validation/results/a42/moved_calls.tsv`:
@@ -89,6 +88,38 @@ All notable changes to eveHap are written here. The format follows
     was built: 25 of 12,926 complete samples move, 23 from an ancestor to the exact node,
     1 to a nearer ancestor, 1 from no call to exact, none for the worse; none of the
     67,074 others moves. The simulation has not been run again at this change.
+- **A complete sample is no longer held back below an ancestor it contradicts, unless it
+  is nearer the reference.** eveHap reports no haplogroup below an ancestor whose own
+  observed sites are all against it (one of them rare on the tree), and backs off above
+  that ancestor. On complete input, as defined above, that now applies only to a sample
+  with no more variants than it has differences from its best-scoring haplogroup; any
+  other complete sample gets the haplogroup whose own branch it supports (TASKS.md A42).
+  The rule stays for a sample nearer the reference because the reference's haplogroup
+  scores at most 0.5: without it the rCRS with 5459T is D4a1g. Every other input is
+  called as before. The owner decided to drop the rule on complete input and approved a
+  guard that counted private variants (at most three); the comparison was built in its
+  place, because the count let the rCRS with four private variants through, and awaits
+  her confirmation. Calls moved by this, on top of the change above, every one listed in
+  `validation/results/a42/a30_rows.tsv`:
+  - 1000 Genomes phase 3, 2,534 complete sequences (FASTA): 27 calls on `rcrs` and 24 on
+    `rsrs`, each to a descendant of the old call, which is the sample's best-scoring
+    haplogroup; no other row differs in any column. Against Haplogrep 3.3.2 (concordance,
+    not accuracy): all 27 and 23 of the 24 now equal its call; HG01205 on `rsrs` is
+    `L3b1a+16124T!` where Haplogrep 3 has L3b1a. Less specific than Haplogrep 3: 64 to 37
+    (`rcrs`) and 82 to 58 (`rsrs`). 23 and 19 went from `medium` to `high`, 2 and 2 from
+    `low` to `high`, 1 and 1 from `low` to `medium`, none down.
+  - With the change above, 142 calls on `rcrs` and 102 on `rsrs` moved in all
+    (`validation/results/a42/moved_calls.tsv`), and 12, 7 and 9 of the golden set's 387
+    (4, 3 and 3 by this change).
+  - Two things to know. A sample that carries more than half of what a haplogroup
+    expects is nearer it than the reference, so the rCRS with all 21 variants of R30b1's
+    own branch is R30b1 where it was R. And 13 of the 27 `rcrs` calls (12 of the 24 on
+    `rsrs`) name a haplogroup below a branch defined by one insertion or deletion
+    (15944d, 2232.1A, 15944.1T, 60.1T) that the sample, read from a FASTA without gaps,
+    does not show; Haplogrep 3 makes the same call from the same file.
+  - One synthetic sequence a test pinned changes: H3b's sequence with 6776 at rCRS's T was
+    H and is H3b, which is Haplogrep 3's call for it on both trees.
+  - The 80,000-sample simulation has not been run at this change.
   - Not measured: BAM and CRAM input from real samples, and the mitoLeaf tree.
 
 - **The row of a FASTA record that holds a letter whose upper case is longer than the

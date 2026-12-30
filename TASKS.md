@@ -1066,13 +1066,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     own comment in `evehap/core/branch_evidence.py`.
   Complete input, as measured: at least 0.99 of the 16,569 positions shown (the profile's
   coverage as scored) and, for BAM or CRAM, a mean read depth of at least 15.
-  _Done in part (depth-rule, 2026-12-30):_ **rule E is built; A30 is still applied.** On
+  _Done in part (depth-rule, 2026-12-30, `1bb03c2`):_ **rule E is built; A30 is still applied.** On
   complete input (`evehap/core/complete_input.py`, the two floors named there) the back-off
   takes a branch as supported when more strong sites are for it than against
   (`BranchEvidence.is_supported_when_complete`); every other input, and the test of the
   reference's own haplogroup (A36), keep the rule of A1. No option and no output column
   changed.
-  Not built, and why: with A30 not applied, complete input a few variants from the
+  Not built then, and why: with A30 not applied, complete input a few variants from the
   reference is called a deep unrelated node. The rCRS with 5459T is D4a1g (0.518 `rcrs`,
   0.521 `rsrs`, FASTA and 30x reads; L3 now), the rCRS with 2759C is L0a1a1 (0.508; H2a2a1
   by A36 now), with 10420G beside it too, and the rCRS with 5563A and 14106C is L0a1b2
@@ -1083,8 +1083,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/test_core/test_backoff_reference.py` pin those calls and were left as they are
   (`validation/results/a42/pinned_cases.tsv`). The simulation did not show it: rule H
   moved 0 of its 12,926 complete samples.
-  **For the owner:** the narrowest guard found keeps A30 only for a sample whose row at the
-  reference's own haplogroup would list at most 3 private variants
+  **For the owner (answered below):** the narrowest guard found keeps A30 only for a
+  sample whose row at the reference's own haplogroup would list at most 3 private variants
   (`REFERENCE_FALLBACK_MAX_PRIVATE`, the limit A36 already uses). Measured in the harness
   as candidate `EHN`, beside `EH` (E with A30 not applied), not built: it leaves every
   pinned case as it is now, and on the 2,534 sequences gives the same call as `EH` in every
@@ -1121,6 +1121,101 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   sites for K1a36 and one against, should now be K1a36: not run). Three calls on each tree
   moved a step deeper and went from `medium` to `low`, because a backed-off call's score is
   the share of its own branch's sites that are for it (HG03238, NA18881, NA19383).
+  _Decision (owner, 2026-12-30, coord ruling R-143; her first choice above is R-131):_ asked
+  "Do you want me to build the guard on local branch depth-rule, with no push? (Guard: on
+  complete input keep the contradicted-ancestor rule only when the sample's row at the
+  reference's haplogroup would list at most 3 private variants; drop it elsewhere.)", she
+  answered "yes, build the guard".
+  _Built, awaiting confirmation (depth-rule, 2026-12-30):_ **the whole of "e plus dropping"
+  is built, with a guard that is not the one her words approve.** R-143 approves "the
+  guard" as a count: at most 3 private variants at the reference's haplogroup. That was
+  built first and failed a pinned A36 test:
+  `tests/test_core/test_backoff_reference_cap.py::test_two_of_the_tree_and_two_unknown_are_no_call`,
+  the rCRS with 5563A, 14106C and two variants no node has (four private variants), which
+  must be no call, was L0a1b2 0.514 `low`; so were the rCRS with 5459T and three more
+  (D4a1g) and with 2759C and three more (L0a1a1). The count was replaced, by the lead's
+  engineering decision and not an owner ruling, with a comparison that has no number: on
+  complete input A30 is applied to a sample that is no nearer the node the walk starts
+  from than the reference, that is, one with no more variants than it has differences
+  from that node's expected states (`evehap.core.backoff.nearer_reference`, `walk_rules`;
+  both counts are `differences_from`, the reference's being of the states that expect
+  nothing). A tie keeps A30. **The owner has not been asked about the comparison.** Input
+  that is not complete, and the test of the reference's own haplogroup (A36), are
+  unchanged. No option and no output column changed. `evehap/core/backoff.py` was over
+  800 lines with it: the tree's ancestry (`phylogenetic_parents`, `common_ancestor`,
+  `rsrs_nodes` and their helpers) moved to `evehap/core/ancestry.py`, re-exported, with
+  no change of behaviour. The harness's control follows the rule (`current` equals the new
+  candidate `EHC` wherever a candidate is applied; `EHN` is kept as the count form,
+  beside `before`, `E` and `EH`).
+  Why the comparison separates the two kinds: the 27 `rcrs` and 24 `rsrs` real rows A30
+  held back have 11 to 78 variants and differ from their start node at 1 to 13 sites
+  (smallest margin 9); the rCRS with one to four private variants has 1 to 4 and differs
+  from the node that carries one of them at 34 to 86. A sample passes the guard only if
+  it carries more than half of what the node expects.
+  Edges examined. (1) Ties keep A30, as before A42: on `rsrs` the rCRS with R0b's 13
+  branch variants differs from R0b at 13 sites and stays R0 (dropping on a tie would make
+  it R0b). (2) The reference's own lineage: the rCRS is H2a2a1, with 263G H2a2a, with
+  8182T H2a2a1e (also with five private variants beside it), with 6632C and 16051G
+  H2a2a1c, on both trees; nothing there is below a contradicted ancestor. (3) `rsrs`: the
+  reference's haplogroup expects nothing on either tree, and the guard counts the sample's
+  variants against the reference sequence, so it does not depend on where H2a2a1 sits, nor
+  on the tree holding it. (4) Reference-like samples with 4 to 7 private variants, both
+  trees: with 5459T on the reference's lineage, with 2759C or 5563A and 14106C no call, as
+  before A42. (5) A scan of 300 nodes a tree (seed 20261230), each as three whole
+  sequences: the rCRS with the node's own branch variants (count form: 64 `rcrs` and 52
+  `rsrs` calls differ from the rule before; comparison: 2 and 1), the rCRS with its and
+  its parent's (count 145 and 117; comparison 1 and 3), and the node's sequence with its
+  parent's branch put back (comparison equals A30 dropped in all 300 and 300). The 7
+  that the comparison lets move are long branches near R of which the sample carries
+  more than half (R1a 15 variants and 14 differences, R30b1 21 and 13, P8 17 and 13,
+  R1a1 17 and 13, U2b2 17 and 15): each is called the node, as with A30 dropped. That is
+  what the rule is meant to do, and the owner should see it: the rCRS with all 21 of
+  R30b1's own variants is R30b1, not R.
+  Pinned cases, 24 (12 on each of `rcrs` and `rsrs`;
+  `validation/results/a42/pinned_cases.tsv`): 22 as before A42. The other two are one
+  sequence on the two trees: H3b's with 6776 at rCRS's T was H (A30) and is H3b, 0.945
+  and 0.930 `high`. `test_a_node_below_a_contradicted_ancestor_backs_off_above_it` now
+  gives that sequence without 200 positions (not complete input) and still expects H;
+  `test_h3b_without_h3s_site_is_h3b_on_complete_input` pins H3b on the whole sequence.
+  Haplogrep 3.3.2 (popmix-fast, 2026-12-30, rank 1, the bundled trees) calls it H3b on
+  both trees (0.9447, 0.9676), and the two new hand-worked cases as the tests expect:
+  A5a1b with 14944C is A5a1b (0.9683, 0.9626), B4i1 with 6302A is B4i1 (0.9759, 0.9667).
+  Moved by this second half, `1bb03c2` against this change, every column but provenance,
+  each call listed in `validation/results/a42/a30_rows.tsv`: the 2,534 phase 3 sequences,
+  27 calls on `rcrs` and 24 on `rsrs`, each to a descendant of the old call and to the
+  sample's best-scoring node, no other row differing in any column. Against Haplogrep 3:
+  all 27 `rcrs` calls and 23 of the 24 `rsrs` ones now equal its call; HG01205 on `rsrs`
+  is `L3b1a+16124T!` where Haplogrep 3 has L3b1a (16124T shown; on `rcrs` both tools call
+  the same node, `L3b1a+@16124`); none is on another lineage. Quality: 23 and 19 from
+  `medium` to `high`, 2 and 2 from `low` to `high` (HG03238, NA18881), 1 and 1 from `low`
+  to `medium` (NA19383), none down; those three are the calls the first half had left at
+  `low`. Golden set: 4, 3 and 3 more calls (`rcrs`, `rsrs`, `rcrs17`), all now equal to
+  Haplogrep 3's; `tests/fixtures/golden/explained.tsv` loses those 10 rows and the floors
+  of agreement are 119, 81 and 122.
+  The count form and the comparison form, each run on all of it: 2,534 rows on each of two
+  trees and 129 on each of three, 0 differ in any column.
+  A42 as a whole, `d38594e` against this change
+  (`validation/results/a42/moved_calls.tsv`): 142 calls on `rcrs` and 102 on `rsrs` (3 on
+  each moved by both halves), 12, 7 and 9 of the golden set's 387. Less specific than
+  Haplogrep 3: 173 to 37 and 159 to 58.
+  eveHap's call at this change against harness candidates `EHN` and `EH` recorded at
+  `1bb03c2`, and against `EHC` at this change: 2,534 rows on each tree and 129 on each of
+  three, 0 differ; on these sequences neither guard holds anything back.
+  Also for the owner: 13 of the 27 `rcrs` rows and 12 of the 24 `rsrs` rows end below a
+  branch that is one insertion or deletion alone (15944d, 2232.1A, 15944.1T, 60.1T),
+  which the sample as read from the gapless FASTA does not carry: the call names a
+  haplogroup that expects it, the row counts one conflicting site on the path and 12 and
+  11 of them are `high`. Haplogrep 3 makes the same call from the same input. Reported,
+  not changed.
+  From the CLI on real data: `evehap classify` on the ungapped phase 3 FASTA (sha256
+  `6df01302aaa70a594c3c8e544529f3b5bd200839f82f32691815d833c1db07e4`), NA18881 on `rcrs`
+  is `L3f1b1a 0.966 high` where it was `L3 0.667 low` at `1bb03c2` and `L3'4 0.899
+  medium` at `d38594e`.
+  Not done: the owner's confirmation of the comparison; the 80,000-sample simulation at
+  this change (a run at `1bb03c2` with `EHN` recorded moved 0 samples against the rule
+  built there; `EHC` has not been run on it) and the validation sets (to be run on the VM;
+  `tests/truth/simulation/results/` and `validation/results/*` but `a42` are of eveHap
+  before A42); real BAM or CRAM input; the mitoLeaf tree.
 
 - [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
   Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it

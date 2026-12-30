@@ -14,16 +14,19 @@ best-scoring node, for one of two recorded reasons:
 - the node lies below an ancestor whose branch the sample is off (TASKS.md A30,
   STABLE_CONFLICT_BRANCHES): no strong support and a site against at a state the tree
   changes on fewer than 10 branches. Measured to take wrong calls from 201 to 156, 34 of
-  the 45 in BAM at 0.1x, "none on complete data".
+  the 45 in BAM at 0.1x, "none on complete data". Since TASKS.md A42 it is applied to
+  complete input only where the sample is no nearer the node than the reference (``EHC``
+  below).
 
 Both were measured mostly where input is sparse, shallow or damaged. The candidates here
 relax them, each a pair of a branch test and a reading of A30 (``RULES``):
 
-- ``current``: eveHap's rule, walked by this module: the count test on complete input
-  (TASKS.md A42), the standing test (``BranchEvidence.is_supported``) on any other; A30 as
-  now. The control: it must give eveHap's own node for every sample.
-- ``before``: eveHap's rule before TASKS.md A42: the standing test on every input; A30 as
-  now. What ``current`` was when the candidates were first measured (0081f54).
+- ``current``: eveHap's rule, walked by this module: on complete input the count test,
+  and A30 only for a sample no nearer the start node than the reference (TASKS.md A42);
+  on any other the standing test (``BranchEvidence.is_supported``) and A30. The control:
+  it must give eveHap's own node for every sample.
+- ``before``: eveHap's rule before TASKS.md A42: the standing test and A30 on every input.
+  What ``current`` was when the candidates were first measured (0081f54).
 - ``A``: no back-off. The best-scoring node, or the common ancestor of the nodes tied with
   it, is reported.
 - ``B``: a branch is supported when its supporting sites weigh more than those against
@@ -31,9 +34,9 @@ relax them, each a pair of a branch test and a reading of A30 (``RULES``):
 - ``C``: the weight test; A30 waived when at least WAIVER_SUPPORT supporting sites at
   states the tree changes on fewer than STABLE_CONFLICT_BRANCHES branches lie below the
   contradicted ancestor (on the node's own branch or between the two).
-- ``D``: the weight test; A30 as now.
-- ``E``: more sites for the branch than against; A30 as now. eveHap's rule on complete
-  input since TASKS.md A42, so it equals ``current`` wherever it is applied.
+- ``D``: the weight test; A30 on every sample.
+- ``E``: more sites for the branch than against; A30 on every sample. The first half of
+  TASKS.md A42, eveHap's rule on complete input at 1bb03c2.
 - ``H``: the standing branch test; A30 not applied.
 - ``EH``: the count test; A30 not applied. ``E`` and ``H`` together, the rule the owner
   chose on 2026-12-30 (TASKS.md A42).
@@ -41,8 +44,17 @@ relax them, each a pair of a branch test and a reading of A30 (``RULES``):
   at the reference's own haplogroup would list at most REFERENCE_FALLBACK_MAX_PRIVATE
   private variants (``evehap.core.backoff``, TASKS.md A36). The reference's haplogroup
   expects nothing, so it scores at most a half beside a node that carries one of the
-  sample's variants (TASKS.md A40), and without A30 the rCRS with 5459T is D4a1g. A guard
-  proposed for ``EH``, measured here, not built.
+  sample's variants (TASKS.md A40), and without A30 the rCRS with 5459T is D4a1g. The
+  guard the owner approved for ``EH`` (2026-12-30), kept for the record: not eveHap's
+  rule, because the rCRS with four private variants passes it (with 5563A, 14106C and two
+  variants no node has it is L0a1b2, which ``tests/test_core/test_backoff_reference_cap``
+  pins as no call).
+- ``EHC``: the count test; A30 applied only to a sample no nearer the node its walk starts
+  from than the reference: it has no more variants than differences from that node's
+  expected states (``evehap.core.backoff.nearer_reference``). No number of its own.
+  eveHap's rule on complete input since TASKS.md A42 (awaiting the owner's confirmation
+  of the comparison in place of the count), so it equals ``current`` wherever it is
+  applied.
 
 In every candidate a weak observation counts as it does now (never a branch's only support,
 never against it), a branch with nothing against it needs one strong site for, the read
@@ -99,7 +111,9 @@ WAIVER_SUPPORT = 2
 class Rule:
     """A candidate: ``branch`` is ``any`` (no test), ``current`` (eveHap's: by count on
     complete input, else the standing test), ``standing``, ``weight`` or ``count``;
-    ``a30`` is ``now``, ``off``, ``waived`` or ``beside_reference``."""
+    ``a30`` is ``current`` (eveHap's: ``nearer_reference`` on complete input, else on
+    every sample), ``now`` (every sample), ``off``, ``waived``, ``beside_reference`` or
+    ``nearer_reference``."""
 
     name: str
     branch: str
@@ -111,13 +125,13 @@ RULES: Mapping[str, Rule] = MappingProxyType(
     {
         rule.name: rule
         for rule in (
-            Rule("current", "current", "now", "eveHap's rule (the control)"),
+            Rule("current", "current", "current", "eveHap's rule (the control)"),
             Rule("before", "standing", "now", "eveHap's rule before A42"),
             Rule("A", "any", "off", "no back-off: the best-scoring node"),
             Rule("B", "weight", "off", "support outweighs conflict; A30 not applied"),
             Rule("C", "weight", "waived", "support outweighs conflict; A30 waived by 2 sites"),
-            Rule("D", "weight", "now", "support outweighs conflict; A30 as now"),
-            Rule("E", "count", "now", "more sites for than against; A30 as now"),
+            Rule("D", "weight", "now", "support outweighs conflict; A30 on every sample"),
+            Rule("E", "count", "now", "more sites for than against; A30 on every sample"),
             Rule("H", "standing", "off", "the standing branch test; A30 not applied"),
             Rule("EH", "count", "off", "more sites for than against; A30 not applied"),
             Rule(
@@ -125,6 +139,12 @@ RULES: Mapping[str, Rule] = MappingProxyType(
                 "count",
                 "beside_reference",
                 "more sites for than against; A30 only beside the reference",
+            ),
+            Rule(
+                "EHC",
+                "count",
+                "nearer_reference",
+                "more sites for than against; A30 only nearer the reference than the node",
             ),
         )
     }
@@ -221,6 +241,8 @@ class Shown:
     #: Whether the sample's row at the reference's own haplogroup would list at most
     #: REFERENCE_FALLBACK_MAX_PRIVATE private variants (``beside_reference``)
     beside_reference: bool = False
+    #: ``evehap.core.backoff.differences_from`` of the profile (``nearer_reference``)
+    differences: Any = None
     #: ``profile_is_complete`` of the profile: which test ``current`` applies
     complete: bool = False
     _outcomes: dict[str, list[Outcome]] = field(default_factory=dict)
@@ -239,6 +261,7 @@ class Shown:
             reads=profile.source_format == READS_FORMAT,
             weight=partial(change_weight, scorer),
             beside_reference=_beside_reference(classifier.phylotree, rooting, profile, carries),
+            differences=backoff.differences_from(profile, carries),
             complete=profile_is_complete(profile),
         )
 
@@ -272,18 +295,31 @@ class Shown:
             if recurrence.get(change, 0) < STABLE_CONFLICT_BRANCHES
         )
 
+    def reading_of_a30(self, a30: str, start: str) -> str:
+        """The reading ``now``, ``off`` or ``waived`` that ``a30`` comes to for this sample
+        on a walk from ``start``: ``current`` is ``nearer_reference`` on complete input
+        and ``now`` on any other; ``beside_reference`` is ``now`` for a sample beside the
+        reference, else ``off``; ``nearer_reference`` is ``now`` for a sample with no more
+        variants (its differences from the states that expect nothing) than differences
+        from ``start``'s expected states, else ``off``."""
+        if a30 == "current":
+            a30 = "nearer_reference" if self.complete else "now"
+        if a30 == "beside_reference":
+            return "now" if self.beside_reference else "off"
+        if a30 == "nearer_reference":
+            from_start = self.differences(set(self.expected(self.tree.nodes[start])))
+            return "now" if self.differences(set()) <= from_start else "off"
+        return a30
+
     def refused_by_a30(self, name: str, a30: str) -> bool:
         """Whether ``name`` is refused as below an ancestor whose branch the sample is off:
-        never (``off``); as eveHap refuses it (``now``); as eveHap refuses it if the
-        sample is beside the reference, else never (``beside_reference``); or only when
-        fewer than WAIVER_SUPPORT stable supporting sites lie below that ancestor, on
-        ``name``'s branch or between the two (``waived``).
+        never (``off``); by the rule of TASKS.md A30 (``now``); or only when fewer than
+        WAIVER_SUPPORT stable supporting sites lie below that ancestor, on ``name``'s
+        branch or between the two (``waived``). ``a30`` is as ``reading_of_a30`` gives it.
 
         Raises:
-            ValueError: For a reading that is none of the four
+            ValueError: For a reading that is none of the three
         """
-        if a30 == "beside_reference":
-            a30 = "now" if self.beside_reference else "off"
         if a30 == "off":
             return False
         states = self.expected(self.tree.nodes[name])
@@ -309,13 +345,14 @@ class Shown:
         none: ``evehap.core.backoff._backed_off`` with the rule's two tests."""
         if rule.branch == "any":
             return start
+        a30 = self.reading_of_a30(rule.a30, start)
         current: str | None = start
         while current is not None:
             outcomes = self.outcomes(current)
             if (
                 branch_supported(rule.branch, outcomes, self.weight, self.complete)
                 and not (self.reads and self._below_unobserved(current, outcomes))
-                and not self.refused_by_a30(current, rule.a30)
+                and not self.refused_by_a30(current, a30)
             ):
                 return current
             current = self.parents[current]

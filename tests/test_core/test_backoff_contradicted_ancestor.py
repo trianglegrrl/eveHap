@@ -20,6 +20,7 @@ import pytest
 from evehap.cli import TREE_TYPES
 from evehap.core.backoff import STABLE_CONFLICT_BRANCHES, branch_outcomes, keeps_change
 from evehap.core.classifier import Classifier
+from evehap.core.complete_input import profile_is_complete
 from evehap.core.phylotree import Phylotree
 from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleObservation, AlleleProfile
@@ -28,6 +29,9 @@ from tests.truth.haplotype import all_haplotypes
 from tests.truth.tree import load_tree
 
 RCRS_NODE = "H2a2a1"
+#: 200 positions, 1.2% of the genome: a sequence without them is under the floor of
+#: complete input (``evehap.core.complete_input``, TASKS.md A42)
+NOT_SHOWN = frozenset(range(3200, 3400))
 
 
 @cache
@@ -88,10 +92,28 @@ def test_rcrs_with_73g_is_not_below_h3(tree_type):
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
 def test_a_node_below_a_contradicted_ancestor_backs_off_above_it(tree_type):
     """H3b with rCRS's 6776T: H3b's own 2581G is observed, but H3's 6776C is observed
-    against with nothing for it. The call is H3's parent, H."""
-    result = _classifier(tree_type).classify(_whole(tree_type, "H3b", {6776: "T"}))
+    against with nothing for it. The call is H3's parent, H.
+
+    On input that is not complete: 200 positions that hold no site of H3b's lineage are
+    not shown (0.988 of the genome). Since TASKS.md A42 the rule is not applied to
+    complete input this far from the reference; the whole sequence is in
+    ``test_backoff_complete_input``."""
+    profile = _whole(tree_type, "H3b", {6776: "T"} | dict.fromkeys(NOT_SHOWN, "N"))
+    result = _classifier(tree_type).classify(profile)
     assert result.haplogroup == "H"
     assert result.backed_off_from == "H3b"
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
+def test_the_positions_not_shown_hold_no_site_of_h3b(tree_type):
+    haplotype = all_haplotypes(tree_type)["H3b"]
+    sites = {pos for pos, _ in haplotype.substitutions} | set(haplotype.deletions)
+    assert not sites & NOT_SHOWN
+
+
+def test_a_sequence_without_the_positions_not_shown_is_not_complete():
+    profile = _whole("rcrs", "H3b", {6776: "T"} | dict.fromkeys(NOT_SHOWN, "N"))
+    assert not profile_is_complete(profile)
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])

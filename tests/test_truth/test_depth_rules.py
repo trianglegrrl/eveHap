@@ -1,6 +1,8 @@
 """The candidate back-off rules of ``tests.truth.simulation.depth_rules``: measurement
-only. ``current`` is eveHap's rule (by count on complete input since TASKS.md A42) and
-``before`` the rule before that; the others were never eveHap's.
+only. ``current`` is eveHap's rule (on complete input by count, and A30 only for a sample
+no nearer the start node than the reference, since TASKS.md A42) and ``before`` the rule
+before that; ``E`` was eveHap's on complete input at 1bb03c2 and ``EHC`` is now; the
+others were never eveHap's.
 
 The branch tests are hand-worked on literal outcomes (whether the sample is on the branch
 at a site, whether weakly, the change). The walks run on the bundled rCRS tree, on a
@@ -54,13 +56,25 @@ def _weight(change):
 
 
 def test_the_candidates_are_named_as_the_task_names_them():
-    assert tuple(RULES) == ("current", "before", "A", "B", "C", "D", "E", "H", "EH", "EHN")
+    assert tuple(RULES) == (
+        "current",
+        "before",
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "H",
+        "EH",
+        "EHN",
+        "EHC",
+    )
 
 
 @pytest.mark.parametrize(
     "name, branch, a30",
     [
-        ("current", "current", "now"),
+        ("current", "current", "current"),
         ("before", "standing", "now"),
         ("A", "any", "off"),
         ("B", "weight", "off"),
@@ -70,6 +84,7 @@ def test_the_candidates_are_named_as_the_task_names_them():
         ("H", "standing", "off"),
         ("EH", "count", "off"),
         ("EHN", "count", "beside_reference"),
+        ("EHC", "count", "nearer_reference"),
     ],
 )
 def test_each_candidate_pairs_a_branch_test_with_a_reading_of_a30(name, branch, a30):
@@ -286,13 +301,14 @@ def test_the_control_walks_to_evehaps_own_node(scenario):
         ("H", "B2"),
         ("EH", "B2"),
         ("EHN", "B2"),
+        ("EHC", "B2"),
     ],
 )
 def test_a_light_site_against_a_heavy_one_for(rule, node):
     assert _calls(*LIGHT_SITE_AGAINST)[rule] == node
 
 
-@pytest.mark.parametrize("rule", ["current", "before", "B", "C", "D", "E", "H", "EH", "EHN"])
+@pytest.mark.parametrize("rule", ["current", "before", "B", "C", "D", "E", "H", "EH", "EHN", "EHC"])
 def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
     assert _calls(*HEAVY_SITE_AGAINST)[rule] == "B2"
 
@@ -300,7 +316,8 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
 @pytest.mark.parametrize(
     "rule, node",
     [
-        ("current", "A5a"),
+        # a whole sequence far from the reference: eveHap does not apply A30 (A42)
+        ("current", "A5a1b"),
         ("before", "A5a"),
         ("A", "A5a1b"),
         # A30 not applied: A5a1b's own branch has one site for and none against
@@ -309,6 +326,8 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
         ("EH", "A5a1b"),
         # A5a1b is far from the reference, so A30 is not applied to it
         ("EHN", "A5a1b"),
+        # and the sequence is one site from A5a1b, many from the reference
+        ("EHC", "A5a1b"),
         # one stable site below the contradicted branch does not waive A30
         ("C", "A5a"),
         ("D", "A5a"),
@@ -322,13 +341,14 @@ def test_one_site_below_a_contradicted_ancestor(rule, node):
 @pytest.mark.parametrize(
     "rule, node",
     [
-        ("current", "B4+16261"),
+        ("current", "B4i1"),
         ("before", "B4+16261"),
         ("A", "B4i1"),
         ("B", "B4i1"),
         ("H", "B4i1"),
         ("EH", "B4i1"),
         ("EHN", "B4i1"),
+        ("EHC", "B4i1"),
         # two stable sites below the contradicted branch waive A30
         ("C", "B4i1"),
         ("D", "B4+16261"),
@@ -356,6 +376,7 @@ def test_two_sites_below_a_contradicted_ancestor(rule, node):
         ("E", "H1n6"),
         ("EH", "H1n6"),
         ("EHN", "H1n6"),
+        ("EHC", "H1n6"),
     ],
 )
 def test_two_sites_for_and_one_against(rule, node):
@@ -382,3 +403,100 @@ def test_the_control_tests_input_that_is_not_complete_as_before():
 
 def test_the_control_tests_complete_input_by_count():
     assert current_supported([FOR_A, FOR_B, AGAINST], complete=True)
+
+
+#: The rCRS with 5563A, 14106C (L0a1b2's) and two variants no node has: four private
+#: variants, so not beside the reference by the count of three; no call before TASKS.md
+#: A42 (``tests/test_core/test_backoff_reference_cap.py``)
+FOUR_PRIVATE = ("H2a2a1", {5563: "A", 14106: "C", 3000: "C", 6003: "C"})
+
+
+def _shown(scenario, depth=None):
+    """What the scenario's sequence shows (as reads at ``depth`` if given)."""
+    classifier = _classifier()
+    node, changes = scenario
+    profile = _whole(node, changes, depth=depth)
+    scorer = classifier._scorer
+    rooting = root_tree(classifier.phylotree, scorer.expected_states)
+    return depth_rules.Shown.of(classifier, profile, rooting, scorer)
+
+
+def test_the_scenario_off_an_ancestor_is_not_beside_the_reference():
+    assert not _shown(ONE_SITE_BELOW_CONTRADICTED).beside_reference
+
+
+def test_the_reference_with_one_private_variant_is_beside_the_reference():
+    assert _shown(BESIDE_THE_REFERENCE).beside_reference
+
+
+def test_the_reference_with_four_private_variants_is_not_beside_it_by_the_count():
+    assert not _shown(FOUR_PRIVATE).beside_reference
+
+
+@pytest.mark.parametrize(
+    "a30, reading",
+    [
+        ("now", "now"),
+        ("off", "off"),
+        ("waived", "waived"),
+        # a whole sequence one site from A5a1b: far from the reference by either guard
+        ("beside_reference", "off"),
+        ("nearer_reference", "off"),
+        ("current", "off"),
+    ],
+)
+def test_the_readings_of_a30_for_a_sequence_off_one_ancestor(a30, reading):
+    assert _shown(ONE_SITE_BELOW_CONTRADICTED).reading_of_a30(a30, "A5a1b") == reading
+
+
+@pytest.mark.parametrize(
+    "a30, reading",
+    [("beside_reference", "now"), ("nearer_reference", "now"), ("current", "now")],
+)
+def test_the_readings_of_a30_for_the_reference_with_one_private_variant(a30, reading):
+    assert _shown(BESIDE_THE_REFERENCE).reading_of_a30(a30, "D4a1g") == reading
+
+
+@pytest.mark.parametrize(
+    "a30, reading",
+    [("beside_reference", "off"), ("nearer_reference", "now"), ("current", "now")],
+)
+def test_the_readings_of_a30_for_the_reference_with_four_private_variants(a30, reading):
+    assert _shown(FOUR_PRIVATE).reading_of_a30(a30, "L0a1b2") == reading
+
+
+def test_the_control_applies_a30_to_input_that_is_not_complete():
+    # reads at depth 5 are under the depth floor
+    shown = _shown(ONE_SITE_BELOW_CONTRADICTED, depth=5)
+    assert shown.reading_of_a30("current", "A5a1b") == "now"
+
+
+def test_the_rule_of_a30_refuses_the_node_below_the_contradicted_ancestor():
+    assert _shown(ONE_SITE_BELOW_CONTRADICTED).refused_by_a30("A5a1b", "now")
+
+
+def test_a30_off_refuses_nothing():
+    assert not _shown(ONE_SITE_BELOW_CONTRADICTED).refused_by_a30("A5a1b", "off")
+
+
+def test_an_unknown_reading_of_a30_is_an_error():
+    with pytest.raises(ValueError, match="unknown reading of A30"):
+        _shown(ONE_SITE_BELOW_CONTRADICTED).refused_by_a30("A5a1b", "sometimes")
+
+
+def test_the_count_guard_lets_the_reference_with_four_private_variants_through():
+    assert _calls(*FOUR_PRIVATE)["EHN"] == "L0a1b2"
+
+
+@pytest.mark.parametrize("rule", ["current", "before", "E", "EHC"])
+def test_the_reference_with_four_private_variants_is_no_call(rule):
+    assert _calls(*FOUR_PRIVATE)[rule] is None
+
+
+def test_the_control_gives_evehaps_own_call_for_four_private_variants():
+    assert _calls(*FOUR_PRIVATE)["current"] == _evehap_call(*FOUR_PRIVATE)
+
+
+def test_the_comparison_guard_leaves_the_call_beside_the_reference_as_it_is():
+    calls = _calls(*BESIDE_THE_REFERENCE)
+    assert calls["EHC"] == calls["current"]

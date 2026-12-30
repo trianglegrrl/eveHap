@@ -79,8 +79,9 @@ Golden set, at `20131fb`: 18 rcrs rows (17 back-offs from Haplogrep 3's call, an
 rsrs rows and 12 rcrs17 rows (11 back-offs from Haplogrep 3's call, and HG00543).
 Since A42 the count is lower. Run on the same 2,534 records (`validation/results/a42/`; the
 committed `1kg-phase3` files are from before it): eveHap is less specific than Haplogrep 3 for
-64 rcrs rows, down from 173, and 82 rsrs rows, down from 159.
-Golden set now: 9 rcrs rows, 6 rsrs rows and 5 rcrs17 rows, each a back-off from Haplogrep 3's
+37 rcrs rows, down from 173, and 58 rsrs rows, down from 159 (64 and 82 by the count alone; 27
+and 24 more by D4's change).
+Golden set now: 5 rcrs rows, 3 rsrs rows and 2 rcrs17 rows, each a back-off from Haplogrep 3's
 call; HG00543 is no longer one (its call is B5a2, eveHap's best-scoring node; TASKS.md A42).
 Two more rsrs rows back off but are put down to other entries: HG01323 backs off from Haplogrep
 3's call, which Haplogrep 3 itself drops on the same-letter tree (D5), and HG01515 backs off from
@@ -161,11 +162,23 @@ that ancestor. Haplogrep 3 scores the node on the whole path and can report it.
 is rare on the tree outweighs a recurrent one (TASKS.md A30). On the simulation, wrong calls fell
 from 201 to 156, at a cost of 122 exact calls, none of them on complete data.
 
-The rule applies to complete input too. There it is the reason for 27 of the 64 rcrs rows and 24
-of the 82 rsrs rows in which eveHap is still less specific than Haplogrep 3 on the 2,534
-complete 1000 Genomes sequences (`validation/results/a42/a30_rows.tsv`). The owner chose on
-2026-12-30 not to apply it to complete input; that is not built, because without it the rCRS
-with 5459T is D4a1g again and the rCRS with 5563A and 14106C is L0a1b2 (TASKS.md A42).
+On complete input (D1) the rule applies only to a sample that is no nearer the node the back-off
+starts from (the best-scoring node, or the common ancestor of those tied) than the reference:
+it has no more variants than it has differences from that node's expected states (TASKS.md
+A42). The reference's haplogroup expects nothing and scores at most 0.5, so without the rule the
+rCRS with 5459T is D4a1g, from which it differs at 34 sites, and the rCRS with 5563A and 14106C
+is L0a1b2. Away from the reference the rule cost depth: on the 2,534 complete 1000 Genomes
+sequences it was the reason for 27 of the 64 rcrs rows and 24 of the 82 rsrs rows in which
+eveHap was less specific than Haplogrep 3, and each of those now has the call of its
+best-scoring node (`validation/results/a42/a30_rows.tsv`); they have 11 to 78 variants and
+differ from that node at 1 to 13 sites. So a complete sample nearer a node than the reference
+is no longer a deviation of this kind.
+
+The owner chose on 2026-12-30 to drop the rule on complete input, and approved a guard for
+samples beside the reference as a count: at most three private variants at the reference's
+haplogroup. The count was built first and let the rCRS with four private variants through (with
+5563A, 14106C and two variants no node has it was L0a1b2, pinned as no call). The comparison
+replaces it and awaits her confirmation.
 
 **Pinned by.**
 
@@ -173,7 +186,9 @@ with 5459T is D4a1g again and the rCRS with 5563A and 14106C is L0a1b2 (TASKS.md
   - `::test_rcrs_with_73g_is_not_below_h3`
   - `::test_a_node_below_a_contradicted_ancestor_backs_off_above_it`
 - `tests/test_core/test_backoff_complete_input.py`
-  - `::test_the_contradicted_ancestor_rule_still_stands_on_complete_input`
+  - `::test_the_contradicted_ancestor_rule_stands_beside_the_reference`
+  - `::test_reads_under_the_depth_floor_keep_the_contradicted_ancestor_rule`
+  - `::test_a_sequence_under_the_coverage_floor_keeps_the_contradicted_ancestor_rule`
 
 ### D5. Back mutations are replayed to the state they leave
 
