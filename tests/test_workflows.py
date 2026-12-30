@@ -671,13 +671,6 @@ def test_some_job_builds_the_package(name: str) -> None:
     assert len([s for s in scripts if BUILDS_THE_CRATE.search(s)]) >= 5
 
 
-def test_no_workflow_installs_rustup_itself() -> None:
-    """The hosted runners have rustup; on the owner's Mac it is installed once, by her, in
-    the runner user's home. No job pipes an installer into a shell."""
-    for name in RUST_WORKFLOWS:
-        assert "sh.rustup.rs" not in (WORKFLOWS / name).read_text(encoding="utf-8"), name
-
-
 @pytest.mark.parametrize("name", RUST_WORKFLOWS)
 @pytest.mark.parametrize("command", CARGO_CHECKS)
 def test_the_rust_job_formats_lints_and_tests_the_crate(name: str, command: str) -> None:
@@ -838,7 +831,11 @@ def test_a_linux_wheel_is_uploaded_only_after_it_has_run() -> None:
     assert ran < uploaded
 
 
-# The Mac wheel, in the one job that may run on the owner's Mac (TASKS.md K10)
+# The Mac wheel, in the one job that may run on the owner's Mac (TASKS.md K10). It is
+# published, and it is built on a machine that outlives the job, so the build takes nothing
+# from that machine but uv: its own rustup, checked against a pinned sha256, its own cargo
+# registry and caches, all under the job's temp folder; and the wheel is built, checked
+# and uploaded before a dev dependency is installed or a test runs (TASKS.md R11)
 
 
 def _macos_job() -> dict[str, Any]:
@@ -846,48 +843,188 @@ def _macos_job() -> dict[str, Any]:
     return job
 
 
-def test_the_mac_job_fails_with_a_plain_message_where_rustup_is_missing() -> None:
-    script = _release_step("macos", "The Rust toolchain")["run"]
-    assert "command -v rustup" in script
-    assert "exit 1" in script
-    assert "sudo" not in script.replace("no sudo", "")
+def _macos_index(starts: str) -> int:
+    """Where in the macos job the step is whose name, or action, starts with ``starts``."""
+    names = [step.get("name", step.get("uses", "")) for step in _macos_job()["steps"]]
+    return next(i for i, name in enumerate(names) if name.startswith(starts))
 
 
-def test_the_mac_job_finds_cargo_in_the_runner_user_s_home() -> None:
-    """A runner started as a service does not read the user's shell profile."""
-    script = _release_step("macos", "The Rust toolchain")["run"]
-    assert 'echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"' in script
+#: The leg that builds, checks, uploads and then runs the one wheel
+ONE_LEG = "matrix.python-version == '3.11'"
+JOB_LOCAL = ("CARGO_HOME", "RUSTUP_HOME", "UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR")
 
 
-def test_the_mac_wheel_is_built_in_the_macos_job() -> None:
-    script = _release_step("macos", "Build the macOS arm64 wheel")["run"].replace("\\\n", " ")
-    assert re.search(r"uv build --wheel [^\n]*--out-dir dist", script)
+def test_the_leg_that_builds_the_mac_wheel_is_the_oldest_python_s() -> None:
+    assert ONE_LEG == f"matrix.python-version == '{_oldest_and_newest()[0]}'"
 
 
-def test_the_mac_wheel_is_built_with_the_pinned_maturin() -> None:
-    script = _release_step("macos", "Build the macOS arm64 wheel")["run"]
-    assert "--build-constraints .github/tool-versions.txt" in script
+@pytest.mark.parametrize("variable", JOB_LOCAL)
+def test_the_mac_job_keeps_its_toolchain_and_caches_in_the_job_s_temp_folder(
+    variable: str,
+) -> None:
+    """Not ``$HOME/.cargo`` or the user's uv cache, which the last job, or anything else
+    run as that user, could have written to."""
+    script = _release_step("macos", "Keep the toolchain and caches")["run"]
+    block = re.search(r'^\{\n(.*?)^\} >> "\$GITHUB_ENV"$', script, re.S | re.M)
+    assert block is not None
+    assert re.search(rf'^\s*echo "{variable}=\$RUNNER_TEMP/[\w-]+"$', block.group(1), re.M)
 
 
-def test_the_mac_wheel_s_files_are_checked() -> None:
-    script = _release_step("macos", "Build the macOS arm64 wheel")["run"]
-    assert ".venv/bin/python .github/scripts/check_dist.py dist" in script
+def test_the_mac_job_puts_its_own_cargo_first_on_the_path() -> None:
+    script = _release_step("macos", "Keep the toolchain and caches")["run"]
+    assert 'echo "$RUNNER_TEMP/cargo/bin" >> "$GITHUB_PATH"' in script
+    assert 'echo "CARGO_HOME=$RUNNER_TEMP/cargo"\n' in script
 
 
-def test_the_mac_wheel_is_built_after_the_tests_pass() -> None:
-    names = [step.get("name", "") for step in _macos_job()["steps"]]
-    assert names.index("Run the tests that are not slow") < names.index(
-        "Build the macOS arm64 wheel"
+def test_the_mac_job_sets_those_before_anything_else_runs() -> None:
+    """Before uv is set up, so that uv's cache and Pythons go there too."""
+    steps = _macos_job()["steps"]
+    assert "actions/checkout" in steps[0]["uses"]
+    assert steps[1]["name"].startswith("Keep the toolchain and caches")
+
+
+def test_the_mac_job_names_no_folder_in_the_user_s_home() -> None:
+    assert "$HOME" not in _script(_macos_job())
+
+
+def _rustup_step() -> dict[str, Any]:
+    return _release_step("macos", "Install rustup")
+
+
+def test_the_mac_job_takes_rustup_from_its_own_release_archive_at_a_stated_version() -> None:
+    step = _rustup_step()
+    assert re.fullmatch(r"\d+\.\d+\.\d+", step["env"]["RUSTUP_VERSION"])
+    assert (
+        "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/"
+        "aarch64-apple-darwin/rustup-init" in step["run"]
     )
 
 
+def test_the_mac_job_checks_rustup_against_a_pinned_sha256_before_running_it() -> None:
+    step = _rustup_step()
+    assert re.fullmatch(r"[0-9a-f]{64}", step["env"]["RUSTUP_INIT_SHA256"])
+    lines = step["run"].splitlines()
+    check = 'echo "$RUSTUP_INIT_SHA256  $RUNNER_TEMP/rustup-init" | shasum -a 256 -c -'
+    run = next(i for i, line in enumerate(lines) if line.startswith('"$RUNNER_TEMP/rustup-init"'))
+    assert lines.index(check) < run
+
+
+def test_the_step_stops_at_a_rustup_that_is_not_the_pinned_one(tmp_path: Path) -> None:
+    """Run the step's own download and check, with curl replaced by one that writes
+    other bytes: the check fails and rustup-init is never run."""
+    lines = _rustup_step()["run"].splitlines()
+    run = next(i for i, line in enumerate(lines) if line.startswith('"$RUNNER_TEMP/rustup-init"'))
+    script = "\n".join([*lines[:run], "echo RAN-IT"])
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "curl").write_text(
+        '#!/bin/bash\nwhile [ "$1" != "-o" ]; do shift; done\necho not-rustup > "$2"\n'
+    )
+    (fake / "curl").chmod(0o755)
+    env = {**_rustup_step()["env"], "RUNNER_TEMP": str(tmp_path), "PATH": f"{fake}:/usr/bin:/bin"}
+    done = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
+    assert done.returncode != 0
+    assert "RAN-IT" not in done.stdout
+
+
+def test_the_mac_job_installs_rustup_without_touching_the_user_s_profile() -> None:
+    script = _rustup_step()["run"]
+    assert "-y --no-modify-path --profile minimal --default-toolchain none" in script
+
+
+def test_the_mac_job_uses_the_rustup_and_cargo_it_installed_not_the_machine_s() -> None:
+    script = _rustup_step()["run"]
+    assert 'test "$(command -v rustup)" = "$CARGO_HOME/bin/rustup"' in script
+    assert 'test "$(command -v cargo)" = "$CARGO_HOME/bin/cargo"' in script
+
+
+def test_the_mac_job_fetches_the_compiler_the_toolchain_file_pins() -> None:
+    lines = _rustup_step()["run"].splitlines()
+    assert RUST_SETUP in lines
+
+
+def test_no_workflow_pipes_a_download_into_a_shell() -> None:
+    for path in sorted(WORKFLOWS.glob("*.y*ml")):
+        text = path.read_text(encoding="utf-8")
+        assert re.search(r"(curl|wget)[^\n|]*\|\s*(ba|z)?sh\b", text) is None, path.name
+        assert "sh.rustup.rs" not in text, path.name
+
+
+def _build_wheel_step() -> dict[str, Any]:
+    return _release_step("macos", "Build the macOS arm64 wheel")
+
+
+def test_the_mac_wheel_is_built_in_the_macos_job_once() -> None:
+    step = _build_wheel_step()
+    assert step["if"] == ONE_LEG
+    script = step["run"].replace("\\\n", " ")
+    assert len(re.findall(r"uv build --wheel [^\n]*--out-dir dist", script)) == 1
+
+
+def test_no_other_step_of_the_mac_job_builds_a_wheel() -> None:
+    builders = [s for s in _macos_job()["steps"] if "uv build" in s.get("run", "")]
+    assert builders == [_build_wheel_step()]
+
+
+def test_the_mac_wheel_is_built_with_the_pinned_maturin() -> None:
+    assert "--build-constraints .github/tool-versions.txt" in _build_wheel_step()["run"]
+
+
+def test_the_mac_wheel_is_built_from_cargo_lock_as_it_is() -> None:
+    """maturin passes it to cargo: a dependency that Cargo.lock does not name fails the
+    build. pyproject.toml asks for the same; here it is said again where it matters most."""
+    assert _build_wheel_step()["env"]["MATURIN_PEP517_ARGS"] == "--locked"
+
+
+def test_the_mac_wheel_is_built_in_an_environment_with_nothing_installed() -> None:
+    """uv makes the build's own environment, which holds maturin alone; the venv named
+    here only says which Python, and runs the check."""
+    script = _build_wheel_step()["run"]
+    assert 'uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/build"' in script
+    assert "pip install" not in script
+
+
+def test_the_mac_wheel_s_files_are_checked_against_the_checkout() -> None:
+    script = _build_wheel_step()["run"]
+    assert '"$RUNNER_TEMP/build/bin/python" -I .github/scripts/check_dist.py dist' in script
+
+
+def test_one_leg_of_the_mac_job_uploads_the_wheel() -> None:
+    upload = _macos_job()["steps"][_macos_index("actions/upload-artifact")]
+    assert upload["if"] == ONE_LEG
+    assert upload["with"] == {"name": "wheels-macos-arm64", "path": "dist"}
+
+
+def test_the_mac_wheel_is_uploaded_straight_after_it_is_built_and_checked() -> None:
+    assert _macos_index("actions/upload-artifact") == _macos_index("Build the macOS arm64") + 1
+
+
+#: What brings in code that is not the build's: a dev dependency, or a test from the checkout
+NOT_THE_BUILD = re.compile(r"\.\[dev\]|pip install|pytest|tests/")
+
+
+def test_nothing_but_the_build_runs_in_the_mac_job_before_the_wheel_is_uploaded() -> None:
+    """A dev dependency or a test could change what is built, or the built file, on a
+    machine that keeps its state: the wheel is out of the job's reach before either."""
+    before = _macos_job()["steps"][: _macos_index("actions/upload-artifact")]
+    assert [s.get("name") for s in before if NOT_THE_BUILD.search(s.get("run", ""))] == []
+
+
+def test_the_mac_job_does_install_dev_dependencies_and_run_tests_afterwards() -> None:
+    """Else the test above passes on a pattern that matches nothing."""
+    after = _macos_job()["steps"][_macos_index("actions/upload-artifact") + 1 :]
+    assert len([s for s in after if NOT_THE_BUILD.search(s.get("run", ""))]) >= 3
+
+
 def test_the_mac_wheel_passes_tests_installed_on_every_python_version() -> None:
-    """The job is a matrix over every declared Python: each leg builds the wheel and runs
-    it from a read-only install, so the one abi3 wheel is run on all of them."""
+    """The leg that built the wheel installs that same file read-only under each declared
+    Python and runs tests/installed, so the one abi3 wheel that is published is run on all."""
     step = _release_step("macos", "The installed wheel passes tests/installed")
-    assert "if" not in step
+    assert step["if"] == ONE_LEG
     _assert_runs_tests_installed_from_a_new_venv(step["run"])
-    assert 'uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/run"' in step["run"]
+    versions = sorted(_declared_pythons(), key=lambda v: tuple(map(int, v.split("."))))
+    assert f"for version in {' '.join(versions)}; do" in step["run"]
+    assert 'uv venv --python "$version" "$run"' in step["run"]
 
 
 def test_the_mac_job_leaves_nothing_read_only_on_the_owner_s_runner() -> None:
@@ -899,22 +1036,6 @@ def test_the_mac_job_leaves_nothing_read_only_on_the_owner_s_runner() -> None:
     assert steps.index(restore) > steps.index(
         _release_step("macos", "The installed wheel passes tests/installed")
     )
-
-
-def test_one_leg_of_the_mac_job_uploads_the_wheel() -> None:
-    """Four legs build four wheels of the same name; the oldest Python's is the one
-    published, since an abi3 wheel is built against the oldest."""
-    steps = _macos_job()["steps"]
-    upload = next(step for step in steps if "upload-artifact" in step.get("uses", ""))
-    assert upload["if"] == f"matrix.python-version == '{_oldest_and_newest()[0]}'"
-    assert upload["with"] == {"name": "wheels-macos-arm64", "path": "dist"}
-
-
-def test_the_mac_wheel_is_uploaded_only_after_it_has_run() -> None:
-    names = [step.get("name", step.get("uses", "")) for step in _macos_job()["steps"]]
-    ran = next(i for i, n in enumerate(names) if n.startswith("The installed wheel passes"))
-    uploaded = next(i for i, n in enumerate(names) if "upload-artifact" in n)
-    assert ran < uploaded
 
 
 # What is uploaded

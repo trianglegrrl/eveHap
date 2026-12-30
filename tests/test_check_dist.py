@@ -1,12 +1,15 @@
 """``.github/scripts/check_dist.py`` (TASKS.md R11): what a release uploads is one sdist and
 one ``abi3`` wheel for each platform, all of one version, and each wheel holds the package's
-tracked files and the compiled module, no more and no fewer.
+tracked files, byte for byte as the checkout has them, and the compiled module, no more and
+no fewer. The compiled module is the one file it cannot compare; its sha256 and each
+file's go to the log.
 
-The wheels and sdists here are made by hand, with empty files: the script reads names only.
+The wheels and sdists here are made by hand from a three-file package.
 """
 
 from __future__ import annotations
 
+import hashlib
 import io
 import subprocess
 import sys
@@ -39,28 +42,46 @@ def _wheel(
     version: str = VERSION,
     python: str = "cp311-abi3",
     members: tuple[str, ...] = (*PACKAGE, MODULE),
+    altered: dict[str, bytes] | None = None,
 ) -> Path:
     path = dist / f"evehap-{version}-{python}-{platform}.whl"
     with zipfile.ZipFile(path, "w") as wheel:
         for name in (*members, f"evehap-{version}.dist-info/METADATA"):
-            wheel.writestr(name, "")
+            wheel.writestr(name, (altered or {}).get(name, _content(name)))
     return path
 
 
+def _content(name: str) -> bytes:
+    """What the checkout holds under ``name``: each file its own bytes."""
+    return f"the bytes of {name}\n".encode()
+
+
 def _sdist(
-    dist: Path, *, version: str = VERSION, members: tuple[str, ...] = (*PACKAGE, *CRATE)
+    dist: Path,
+    *,
+    version: str = VERSION,
+    members: tuple[str, ...] = (*PACKAGE, *CRATE),
+    altered: dict[str, bytes] | None = None,
 ) -> Path:
     path = dist / f"evehap-{version}.tar.gz"
     with tarfile.open(path, "w:gz") as sdist:
         for name in members:
-            sdist.addfile(tarfile.TarInfo(f"evehap-{version}/{name}"), io.BytesIO(b""))
+            data = (altered or {}).get(name, _content(name))
+            info = tarfile.TarInfo(f"evehap-{version}/{name}")
+            info.size = len(data)
+            sdist.addfile(info, io.BytesIO(data))
     return path
 
 
-def _tracked(tmp_path: Path, names: tuple[str, ...] = PACKAGE) -> Path:
+def _checkout(tmp_path: Path, names: tuple[str, ...] = PACKAGE) -> tuple[Path, Path]:
+    """A stand-in checkout holding the package, and the list of its tracked files."""
+    root = tmp_path / "checkout"
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(_content(name))
     listing = tmp_path / "tracked.txt"
     listing.write_text("".join(f"{name}\n" for name in names), encoding="utf-8")
-    return listing
+    return root, listing
 
 
 def _release(tmp_path: Path) -> Path:
@@ -74,7 +95,9 @@ def _release(tmp_path: Path) -> Path:
 
 
 def _run(dist: Path, tmp_path: Path, *options: str) -> subprocess.CompletedProcess:
-    command = [sys.executable, str(SCRIPT), str(dist), "--tracked", str(_tracked(tmp_path))]
+    root, listing = _checkout(tmp_path)
+    command = [sys.executable, str(SCRIPT), str(dist), "--root", str(root)]
+    command += ["--tracked", str(listing)]
     return subprocess.run([*command, *options], capture_output=True, text=True, check=False)
 
 
@@ -233,3 +256,69 @@ def test_every_problem_is_reported_not_only_the_first(tmp_path: Path) -> None:
     result = _run(dist, tmp_path, "--release")
     assert "no sdist" in result.stderr
     assert "no wheel for" in result.stderr
+
+
+# --- the bytes, not only the names (the Mac wheel is built on a standing machine) ---
+
+
+def test_a_wheel_whose_tracked_file_is_not_the_checkout_s_bytes_is_refused(tmp_path: Path) -> None:
+    dist = _release(tmp_path)
+    _wheel(dist, MAC_ARM, altered={"evehap/cli.py": b"import os  # not what was reviewed\n"})
+    result = _run(dist, tmp_path, "--release")
+    assert result.returncode == 1
+    assert "evehap/cli.py differs from the checkout" in result.stderr
+
+
+def test_the_wheel_that_differs_is_named(tmp_path: Path) -> None:
+    dist = _release(tmp_path)
+    _wheel(dist, MAC_ARM, altered={"evehap/cli.py": b"x"})
+    result = _run(dist, tmp_path, "--release")
+    assert f"evehap-{VERSION}-cp311-abi3-{MAC_ARM}.whl: " in result.stderr
+
+
+def test_an_sdist_whose_package_file_is_not_the_checkout_s_bytes_is_refused(tmp_path: Path) -> None:
+    dist = _release(tmp_path)
+    _sdist(dist, altered={"evehap/data/NOTICE": b"another notice\n"})
+    result = _run(dist, tmp_path, "--release")
+    assert result.returncode == 1
+    assert "evehap/data/NOTICE differs from the checkout" in result.stderr
+
+
+def test_a_tracked_file_missing_from_the_checkout_is_an_error_not_a_pass(tmp_path: Path) -> None:
+    dist = _release(tmp_path)
+    root, listing = _checkout(tmp_path)
+    (root / "evehap" / "cli.py").unlink()
+    command = [sys.executable, str(SCRIPT), str(dist), "--root", str(root), "--tracked"]
+    result = subprocess.run([*command, str(listing)], capture_output=True, text=True, check=False)
+    assert result.returncode == 1
+    assert "evehap/cli.py" in result.stderr
+
+
+def test_the_sha256_of_every_file_checked_goes_to_the_log(tmp_path: Path) -> None:
+    dist = _release(tmp_path)
+    result = _run(dist, tmp_path, "--release")
+    for path in sorted(dist.iterdir()):
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        assert f"sha256 {digest}  {path.name}" in result.stdout, path.name
+
+
+def test_the_sha256_of_each_compiled_module_goes_to_the_log(tmp_path: Path) -> None:
+    """It is the one file in a wheel that is not compared with anything."""
+    dist = _release(tmp_path)
+    result = _run(dist, tmp_path, "--release")
+    digest = hashlib.sha256(_content(MODULE)).hexdigest()
+    wheel = f"evehap-{VERSION}-cp311-abi3-{MAC_ARM}.whl"
+    assert f"sha256 {digest}  {wheel}:{MODULE} (compiled, not compared)" in result.stdout
+
+
+def test_it_says_how_many_files_were_compared(tmp_path: Path) -> None:
+    result = _run(_release(tmp_path), tmp_path, "--release")
+    assert "each holds 3 tracked package files equal to the checkout's" in result.stdout
+
+
+def test_the_hashes_are_logged_even_when_the_check_fails(tmp_path: Path) -> None:
+    dist = _release(tmp_path)
+    _wheel(dist, MAC_ARM, altered={"evehap/cli.py": b"x"})
+    result = _run(dist, tmp_path, "--release")
+    path = dist / f"evehap-{VERSION}-cp311-abi3-{MAC_ARM}.whl"
+    assert f"sha256 {hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" in result.stdout

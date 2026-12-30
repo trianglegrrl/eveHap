@@ -132,11 +132,16 @@ jobs:
   # environment, from Pythons it manages itself. The runner's user has no sudo.
   #
   # It also builds the macOS arm64 wheel that is published (owner, 2026-12-30, TASKS.md R11),
-  # since no other job may run on a Mac. Every leg builds the wheel and runs it from a
-  # read-only install on its own Python, so the one abi3 wheel is run on all four; the leg
-  # on the oldest Python uploads its wheel. rustup must already be in the runner user's
-  # home (https://rustup.rs, no sudo needed): the job fetches the pinned compiler with it
-  # and installs nothing else.
+  # since no other job may run on a Mac. The machine outlives the job, so the build takes
+  # nothing from it but uv, which a pinned action installs:
+  # - rustup, cargo's registry, the compiler, uv's cache and its Pythons are all made under
+  #   the job's temp folder, which the runner empties; nothing is read from the user's home;
+  # - rustup is its own release file at a stated version, checked against a pinned sha256;
+  # - the leg on the oldest Python builds the one abi3 wheel, with Cargo.lock as it is and
+  #   maturin at its pinned version, checks every tracked file in it against the checkout
+  #   byte for byte, logs its sha256 and uploads it, before a dev dependency is installed
+  #   or a test runs. Only then is that file installed and run on every Python.
+  # What is left: the compiled module is not rebuilt anywhere else to compare.
   macos:
     runs-on: [self-hosted, macOS, ARM64, popgen-mac]
     timeout-minutes: 30
@@ -149,20 +154,54 @@ jobs:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Keep the toolchain and caches inside the job's temp folder
+        run: |
+          {
+            echo "CARGO_HOME=$RUNNER_TEMP/cargo"
+            echo "RUSTUP_HOME=$RUNNER_TEMP/rustup"
+            echo "UV_CACHE_DIR=$RUNNER_TEMP/uv-cache"
+            echo "UV_PYTHON_INSTALL_DIR=$RUNNER_TEMP/uv-python"
+          } >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/cargo/bin" >> "$GITHUB_PATH"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      # A runner started as a service does not read the user's shell profile, so cargo's
-      # folder is put on the path for the steps that follow
-      - name: The Rust toolchain rust-toolchain.toml pins
+      # rustup-init from rustup's release archive, refused unless it is the file whose
+      # sha256 is written here (static.rust-lang.org publishes it beside the file). It then
+      # fetches the compiler rust-toolchain.toml pins. The rustup and cargo used are the
+      # ones just installed, whatever else is on the machine's path
+      - name: Install rustup from its pinned release and the pinned compiler with it
+        env:
+          RUSTUP_VERSION: "1.29.4"
+          RUSTUP_INIT_SHA256: 217d1f3386b158fa54c14e234bf59b060abfb955d511e2603e94ace0467796f8
+          RUSTUP_INIT_SKIP_PATH_CHECK: "yes"
         run: |
-          export PATH="$HOME/.cargo/bin:$PATH"
-          command -v rustup >/dev/null || {
-            echo "no rustup on this runner: install it once in the runner user's home"
-            echo "(https://rustup.rs, no sudo needed), then run this job again"; exit 1; }
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          archive="https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/aarch64-apple-darwin/rustup-init"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/rustup-init" "$archive"
+          echo "$RUSTUP_INIT_SHA256  $RUNNER_TEMP/rustup-init" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/rustup-init"
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain none
+          test "$(command -v rustup)" = "$CARGO_HOME/bin/rustup"
           rustup toolchain install
+          test "$(command -v cargo)" = "$CARGO_HOME/bin/cargo"
           cargo --version
+      # Built in an environment uv makes for the build alone, which holds maturin at the
+      # version .github/tool-versions.txt pins; the venv named here has nothing installed
+      # and runs the check. arm64, for macOS 11 on
+      - name: Build the macOS arm64 wheel
+        if: matrix.python-version == '3.11'
+        env:
+          MATURIN_PEP517_ARGS: --locked
+        run: |
+          uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/build"
+          uv build --wheel --python "$RUNNER_TEMP/build/bin/python" \
+            --build-constraints .github/tool-versions.txt --out-dir dist
+          "$RUNNER_TEMP/build/bin/python" -I .github/scripts/check_dist.py dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.python-version == '3.11'
+        with:
+          name: wheels-macos-arm64
+          path: dist
       - name: Install the package
         run: |
           uv venv --python ${{ matrix.python-version }} .venv
@@ -171,42 +210,40 @@ jobs:
         run: |
           .venv/bin/python -m pytest -q -p no:cacheprovider -n auto --dist loadfile \
             -m "not integration and not simulation and not slow"
-      # maturin at the version .github/tool-versions.txt pins; arm64, for macOS 11 on
-      - name: Build the macOS arm64 wheel
-        run: |
-          uv build --wheel --python .venv/bin/python \
-            --build-constraints .github/tool-versions.txt --out-dir dist
-          .venv/bin/python .github/scripts/check_dist.py dist
-      # As the build job does for the wheel made from the sdist: a new environment, the
-      # package read-only, tests/installed run from outside the checkout
+      # The wheel that was uploaded, as the build job does for the wheel made from the
+      # sdist: a new environment, the package read-only, tests/installed run from outside
+      # the checkout; here under every Python, since the one abi3 wheel serves them all
       - name: The installed wheel passes tests/installed from a read-only install
+        if: matrix.python-version == '3.11'
         run: |
-          uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/run"
-          export VIRTUAL_ENV="$RUNNER_TEMP/run"
-          uv pip install -q -c .github/tool-versions.txt dist/*.whl pytest
-          package=$("$RUNNER_TEMP/run/bin/python" -I -c \
-            "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent)")
-          case "$package" in "$RUNNER_TEMP/run/"*) ;; *)
-            echo "evehap imported from $package, not the wheel"; exit 1;; esac
-          chmod -R a-w "$package"
-          dir="$RUNNER_TEMP/installed"
-          mkdir "$dir"
-          cp tests/installed/test_installed.py tests/fixtures/ERR1341839.chrM.bam \
-            tests/fixtures/ERR1341839.chrM.bam.bai "$dir"
-          cd "$dir"
-          "$RUNNER_TEMP/run/bin/python" -I -m pytest -p no:cacheprovider -v \
-            --rootdir "$dir" -c /dev/null "$dir"
+          for version in 3.11 3.12 3.13 3.14; do
+            run="$RUNNER_TEMP/run-$version"
+            uv venv --python "$version" "$run"
+            VIRTUAL_ENV="$run" uv pip install -q -c .github/tool-versions.txt dist/*.whl pytest
+            package=$("$run/bin/python" -I -c \
+              "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent)")
+            case "$package" in "$run/"*) ;; *)
+              echo "evehap imported from $package, not the wheel"; exit 1;; esac
+            chmod -R a-w "$package"
+            dir="$RUNNER_TEMP/installed-$version"
+            mkdir "$dir"
+            cp tests/installed/test_installed.py tests/fixtures/ERR1341839.chrM.bam \
+              tests/fixtures/ERR1341839.chrM.bam.bai "$dir"
+          done
+          for version in 3.11 3.12 3.13 3.14; do
+            dir="$RUNNER_TEMP/installed-$version"
+            cd "$dir"
+            "$RUNNER_TEMP/run-$version/bin/python" -I -m pytest -p no:cacheprovider -v \
+              --rootdir "$dir" -c /dev/null "$dir"
+          done
       # The runner's folders outlive the job: what was made read-only is made writable
-      # again, or the next job could not remove it
+      # again, or the runner could not empty its temp folder
       - name: Leave nothing read-only on the runner
         if: always()
         run: |
-          if test -d "$RUNNER_TEMP/run"; then chmod -R u+w "$RUNNER_TEMP/run"; fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: matrix.python-version == '3.11'
-        with:
-          name: wheels-macos-arm64
-          path: dist
+          for run in "$RUNNER_TEMP"/run-*; do
+            if test -d "$run"; then chmod -R u+w "$run"; fi
+          done
 
   # The Linux wheels (TASKS.md R11): manylinux2014, x86_64 and aarch64, each built on a
   # hosted runner of its own architecture with the pinned compiler and maturin, then
