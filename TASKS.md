@@ -3204,8 +3204,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   the two tools' calls were not compared, no other tool was run on BAM, and the margin is
   not fixed; those belong to the locked benchmark. What it decides: start-up is level with
   Haplogrep 3's, so R2 would bring nothing nearer the margin; workers (R3) bring the VCF's
-  wall clock under Haplogrep 3's but not its CPU time; FASTA alignment and BAM reading are
-  the Rust candidates, in the order `docs/design/rust-core.md` has.
+  wall clock under Haplogrep 3's but not its CPU time. On one core reading alone and
+  classifying alone each take longer than Haplogrep 3's whole run, for the VCF and for the
+  2,534-record FASTA, so both halves are Rust candidates: the scorer, then FASTA reading,
+  then VCF reading; BAM reading only after another tool is timed from reads
+  (`docs/design/rust-core.md`, draft 3, 2026-12-30, which replaces the order given here
+  before).
 
 - [x] **R10** Build the tree's tables with one replay a node _(lead, from R2's design review, 2026-12-29)_  
   Start-up replays every node's path twice, once for its expected states and once for the
