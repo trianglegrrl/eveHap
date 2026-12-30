@@ -91,8 +91,10 @@ Each outward step needs the owner's go-ahead.
 2. In `CHANGELOG.md`, date the `## [Unreleased]` section as `## [X.Y.Z] - YYYY-MM-DD`, add an
    empty `## [Unreleased]` above it and move the compare links on. Set `date-released` in
    `CITATION.cff` to the same date.
-3. Merge to `main` with CI green. Start `.github/workflows/release.yml` by hand on the commit
-   to be tagged and see the Mac job pass, then push the tag `vX.Y.Z`.
+3. Merge to `main` with CI green. The Mac job runs on the owner's own runner, which is kept
+   stopped between releases: ask the owner to start it. Start `.github/workflows/release.yml`
+   by hand on the commit to be tagged and see the Mac job pass, then push the tag `vX.Y.Z`.
+   When the tag's run has finished, the runner is stopped again.
    `.github/workflows/release.yml`
    checks, builds and publishes to PyPI once the owner approves the `pypi` environment.
 4. Update Bioconda (`packaging/bioconda/`); Zenodo archives the GitHub release.
