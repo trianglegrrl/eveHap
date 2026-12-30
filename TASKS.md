@@ -3688,17 +3688,91 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   **The wheel.** Three more package files (`_core.pyi`, `core/native_scorer.py`,
   `core/scorer_engines.py`): 114 tracked package files and 7 build files, which
   `check_dist.py` holds to the checkout for the sdist and the wheel built from it.  
+  _After the review (rust-scorer, 2026-12-30), three follow-ups; no scorer code and no
+  Rust changed, so the extension is as `eb5af2e` built it:_
+  - **The comparison holds the list `score_all` returns.** `compare`
+    (`evehap/core/scorer_engines.py`) read the Rust engine's node scores and ranks
+    (`node_scores`, `placed`) and never the list it hands `score_all`
+    (`NativeScores.ranked`, built in `lib.rs`): that list reversed, emptied or with its best
+    two swapped reported 0 differences. It is now held to the Python ranking place by
+    place, by name and by the bits of each score, its entries are counted (`Tally.ranked`)
+    and differences are counted by kind (`Tally.kinds`). The tests alter only that list
+    (best two swapped, emptied, one score moved by one ulp) and failed before the change
+    with 0 differences found. `tests/installed` and `scripts/compare_scorer_engines.py` call
+    the same `compare`. The golden set again, engine against engine: rcrs 823,020 node
+    scores and 821,944 ranked entries, rsrs 701,115 and 700,137, rcrs17 701,115 and
+    700,039, **0 differ**; 129 samples each, 0 no-calls.
+  - **The simulation node by node, in shards.** `comparing` tallies its own process, and
+    the script offered the 680-sample slice only. `--simulation --shard I/N --out DIR` runs
+    one shard of the full tier's 1,600 batches (every N-th, so each shard has a share of
+    every cell) in one process and writes its tally; `--merge DIR` sums them and refuses a
+    missing shard, a sample count that is not the grid's, a difference, a sample not
+    classified, a shard that compared nothing, and shards that did not compare both
+    engines or did not run alike (`tests/truth/simulation/engine_shards.py`,
+    `tests/test_truth/test_engine_shards.py`). Each record names the engines compared,
+    the engine the calls were made with, `$EVEHAP_SCORER` and the versions of eveHap and
+    `evehap._core`, taken from the run. Shard 1 of 200 on the laptop: 400 samples (23
+    no-calls, 0 errors), 400 profiles, 2,363,000 node scores and 2,159,882 ranked entries,
+    0 differ, 48 s; the merge of that one shard fails, as it must, naming the 199 missing.
+  - **A missing compiled module.** Without `evehap/_core*.so`, `import evehap` said
+    "cannot import name '_core' from partially initialized module 'evehap' (most likely due
+    to a circular import)". `evehap/core/native_scorer.py`, still the one module that
+    imports it, raises an ImportError naming `evehap._core` and saying to reinstall,
+    whatever `EVEHAP_SCORER` says; tested in a process where the module cannot be found,
+    the built file untouched. `EVEHAP_SCORER` set to nothing is the default engine.  
+  **The simulation's proof, to run on the VM** (not run here). Two runs, both needed
+  (`docs/design/rust-core.md`, "Proof"): calls row for row, base `faa13f6` against the
+  final commit; and node by node between the engines at the final commit. The committed
+  `tests/truth/simulation/results/calls.tsv.gz` was made at `364d33e` (1.3.2) and is not
+  the base.
+
+  ```bash
+  # here
+  final=$(git rev-parse --short rust-scorer)
+  for c in faa13f6 $final; do git archive --prefix=evehap-$c/ $c | gzip > evehap-$c.tar.gz; done
+  # on the VM (44 cores), final=... as above: each commit in its own venv, installed in
+  # place so the tree holds the extension the tests import (faa13f6 builds one too, R11)
+  for c in faa13f6 $final; do
+    tar -xzf evehap-$c.tar.gz && python3.12 -m venv venv-$c
+    (cd evehap-$c && rustup toolchain install && \
+      ../venv-$c/bin/pip install -c .github/tool-versions.txt -e ".[dev]")
+  done
+  unset EVEHAP_SCORER
+  # 1. node by node: 200 shards, 40 at a time, one process each
+  out=$PWD/engine-shards-$final && mkdir -p $out
+  (cd evehap-$final && seq 1 200 | xargs -P 40 -I{} sh -c \
+    "PYTHONPATH=. ../venv-$final/bin/python scripts/compare_scorer_engines.py \
+      --simulation --shard {}/200 --out $out > $out/log-{}.txt 2>&1")
+  (cd evehap-$final && PYTHONPATH=. ../venv-$final/bin/python \
+    scripts/compare_scorer_engines.py --merge $out); echo "merge exit $?"
+  # 2. row for row: the simulation at each commit, then the calls compared
+  for c in faa13f6 $final; do
+    (cd evehap-$c && PYTHONPATH=. ../venv-$c/bin/python -m tests.truth.simulation \
+      --workers 40 --commit $c --out ../sim-$c)
+  done
+  cmp sim-faa13f6/calls.tsv.gz sim-$final/calls.tsv.gz && echo "80,000 rows, 0 differ"
+  ```
+
+  The merge prints one line (shards, samples, node scores, ranked entries, differences by
+  kind, the engines) and exits 0 only for all 200 shards, 80,000 samples and 0
+  differences; a shard that failed leaves no record and its `log-I.txt` says why.
+  `calls.tsv.gz` is written sorted with no timestamp, so equal calls are equal bytes; if
+  `cmp` differs, `zdiff` lists the rows.  
   **Not done, not proven.**
   - The VM timing: one core on idle popmix-fast, base against `eb5af2e`, with R9's inputs
     (the 2,534-sample VCF was not at hand here), and the budget of
     `docs/design/rust-core.md` redrawn from it.
-  - The truth simulation on both engines (80,000 calls), which the note asks for once per
-    ported piece, on the VM; and the standing comparison's BAM sets.
+  - The truth simulation (80,000 calls), which the note asks for once per ported piece, on
+    the VM: row for row against `faa13f6` and node by node between the engines, with the
+    commands above; and the standing comparison's BAM sets.
   - Linux: nothing here ran on Linux. The bit-equal tests in `tests/installed` run on each
     wheel's platform only when `release.yml` or `ci.yml` runs.
   - Review: one reviewer and one challenger, then the removal of the Python scorer.
-  - `EVEHAP_SCORER` set to anything but `rust` or `python` stops the run with the message
-    under "unexpected error", which calls it a bug in eveHap.
+  - `EVEHAP_SCORER` set to anything but `rust`, `python` or nothing stops the run with the
+    message under "unexpected error", which calls it a bug in eveHap. Left so after the
+    review: the scorer is made while the tree loads, after the options are checked, so a
+    usage error for it needs a check in `check_options`, an `OptionError` and its
+    error-site entries, for a switch that is not an option of the command.
   - `tests/durations.json` is not refreshed; the four whole-golden-set tests are marked
     `slow` by hand.
 

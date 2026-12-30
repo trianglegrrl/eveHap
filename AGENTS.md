@@ -83,8 +83,9 @@ Compare base and branch row by row on every field but provenance, and state the 
 ("80,000 calls, 0 differ"). A change meant to move calls lists every call that moved.
 
 - A change to the scorer, in Rust or in Python: every node's score, evaluated count, rank
-  and tie group equal between the two engines, with the counts
-  (`scripts/compare_scorer_engines.py`).
+  and tie group, and the list `score_all` returns, equal between the two engines, with the
+  counts (`scripts/compare_scorer_engines.py`; `--simulation --shard I/N --out DIR` and
+  `--merge DIR` for the whole simulation, on a large machine).
 - Truth simulation, `tests/truth/`: results in `tests/truth/simulation/results/table.txt` and
   `tests/truth/simulation/results/calls.tsv.gz`; a slice runs in the fast tier
   (`tests/test_truth/test_simulation_fast.py`).

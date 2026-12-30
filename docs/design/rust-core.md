@@ -277,6 +277,15 @@ Python: 37,835,082 node scores, 0 differ (the golden set on rcrs, rsrs, rcrs17 a
 pinned mitoLeaf tree with both its scorers; the fast simulation slice; the 2,534 phase 3
 sequences on rcrs and rsrs). Calls, base `faa13f6` against `eb5af2e`: 3,071, 0 differ.
 
+_After the review (2026-12-30):_ that comparison read the node scores and ranks the Rust
+engine hands over and not the ranked `(name, score)` list it hands over beside them, which
+is what `score_all` returns and a call is made from. The comparison now holds the list to
+the Python ranking too (see "What equal means"). On the golden set again: 823,020 node
+scores and 821,944 ranked entries on rcrs, 701,115 and 700,137 on rsrs, 701,115 and
+700,039 on rcrs17, 0 differ. The simulation, node by node, is owed from the VM
+("Proof", below); one shard of 200 run on the laptop: 400 samples, 2,363,000 node scores
+and 2,159,882 ranked entries, 0 differ, in 48 s.
+
 **Measured, on a laptop.** One process on an Apple arm64 laptop that other jobs kept busy
 (load average about 20 on 16 cores). These are not the VM's figures and do not replace the
 budget above; they show the size of the change. Wall seconds, median of three:
@@ -318,7 +327,10 @@ For the scorer piece, on every sample of the proof sets and on both engines:
 
 - every node's score is equal by the bits of its f64, not within a tolerance;
 - every node's evaluated count is equal;
-- the rank order and each node's tie group are equal.
+- the rank order and each node's tie group are equal;
+- the list `score_all` returns is equal before it is cut to `top_n`: the same names in the
+  same places, each score equal by its bits. The Rust engine builds that list at the
+  boundary, apart from the scores and ranks above, so it is compared on its own.
 
 To make that hold:
 
@@ -463,8 +475,12 @@ _For the scorer (R12):_ the switch is `EVEHAP_SCORER=python`, read when a scorer
 the default is `rust`. `ci.yml`'s `test` job runs the fast tier a second time with it on
 Python 3.12. The differential test is `tests/test_scorer_engines.py`, over
 `evehap/core/scorer_engines.py`, which `scripts/compare_scorer_engines.py` runs on any
-input. The simulation on both engines is still to run. The Python scorer has not been
-removed: its review has not happened.
+input and, in shards, on the whole simulation. The simulation on both engines is still to
+run ("Proof"). The Python scorer has not been removed: its review has not happened.
+
+An install whose compiled module is missing does not fall back to the Python scorer,
+whatever the switch says: `import evehap` fails with an ImportError that names
+`evehap._core` and says to reinstall. The switch set to nothing is the switch not set.
 
 _Decided (owner, 2026-12-28):_ the old Python for a piece may be removed once Rust has
 replaced it. Read here as: after the piece's proof (0 calls differ, counts stated) and its
@@ -484,7 +500,26 @@ review, in a commit of its own, so the removal can be reverted alone.
 
 ### For the scorer piece
 
-"What equal means", above, on every sample of those sets, as well as the calls.
+"What equal means", above, on every sample of those sets, as well as the calls. For the
+simulation that is two runs on the VM, and both are needed:
+
+- **Row for row, base against final.** `python -m tests.truth.simulation` at the base,
+  `faa13f6`, and at the final commit, each from its own archive and venv, and the two
+  `calls.tsv.gz` compared: 80,000 rows, every column. The base is a run of `faa13f6`
+  made for this comparison. The committed `tests/truth/simulation/results/calls.tsv.gz`
+  is not the base: it was made at `364d33e` (eveHap 1.3.2), and calls have moved on
+  purpose since.
+- **Node by node, the two engines at the final commit.**
+  `scripts/compare_scorer_engines.py --simulation --shard I/N --out DIR` classifies one
+  shard of the simulation's batches in one process, both engines compared on every
+  profile scored, and writes the shard's tally: samples, node scores and ranked entries
+  compared, differences by kind, the engines compared and the engine the calls were made
+  with, `$EVEHAP_SCORER`, and the versions of eveHap and of `evehap._core`. `--merge DIR`
+  sums the shards and fails if a shard is missing, if the samples are not the grid's
+  80,000, if any shard found a difference, failed to classify a sample or compared
+  nothing, or if the shards did not all compare both engines and run alike
+  (`tests/truth/simulation/engine_shards.py`). The row-for-row run cannot stand in for
+  it: a score can differ in a node that is not called.
 
 ### For a reader, before its Python is removed
 
