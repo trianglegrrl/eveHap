@@ -1,0 +1,329 @@
+"""The candidate back-off rules of ``tests.truth.simulation.depth_rules``: measurement
+only, none of them is eveHap's rule.
+
+The branch tests are hand-worked on literal outcomes (whether the sample is on the branch
+at a site, whether weakly, the change). The walks run on the bundled rCRS tree, on a
+node's own sequence with one of the tree's states put back to rCRS's base; the expected
+node of each rule is read from the tree's branches and its weights file by hand (see each
+test).
+"""
+
+from __future__ import annotations
+
+import warnings
+from functools import cache, partial
+
+import pytest
+
+from evehap.cli import TREE_TYPES
+from evehap.core.backoff import damage_like_on_few_reads, place, root_tree, too_distant_from
+from evehap.core.classifier import Classifier
+from evehap.core.phylotree import Phylotree
+from evehap.core.polys import DELETED
+from evehap.core.profile import AlleleObservation, AlleleProfile
+from evehap.core.reported import private_count
+from evehap.core.roots import rcrs_sequence
+from tests.truth.haplotype import all_haplotypes
+from tests.truth.simulation import depth_rules
+from tests.truth.simulation.depth_rules import (
+    MIN_COMPLETE_COVERAGE,
+    MIN_COMPLETE_READ_DEPTH,
+    RULES,
+    count_supported,
+    current_supported,
+    is_complete,
+    weight_supported,
+)
+
+FOR_A = (True, False, (100, "A"))
+FOR_B = (True, False, (200, "C"))
+FOR_C = (True, False, (300, "G"))
+WEAK_FOR = (True, True, (400, "T"))
+AGAINST = (False, False, (500, "T"))
+AGAINST_2 = (False, False, (600, "T"))
+WEAK_AGAINST = (False, True, (700, "A"))
+UNSEEN = (None, False, (800, "C"))
+WEIGHTS = {(100, "A"): 2.0, (200, "C"): 3.0, (300, "G"): 10.0, (400, "T"): 10.0}
+AGAINST_WEIGHTS = {(500, "T"): 5.0, (600, "T"): 1.0, (700, "A"): 10.0}
+
+
+def _weight(change):
+    return (WEIGHTS | AGAINST_WEIGHTS)[change]
+
+
+def test_the_candidates_are_named_as_the_task_names_them():
+    assert tuple(RULES) == ("current", "A", "B", "C", "D", "E", "H")
+
+
+@pytest.mark.parametrize(
+    "name, branch, a30",
+    [
+        ("current", "current", "now"),
+        ("A", "any", "off"),
+        ("B", "weight", "off"),
+        ("C", "weight", "waived"),
+        ("D", "weight", "now"),
+        ("E", "count", "now"),
+        ("H", "current", "off"),
+    ],
+)
+def test_each_candidate_pairs_a_branch_test_with_a_reading_of_a30(name, branch, a30):
+    assert (RULES[name].branch, RULES[name].a30) == (branch, a30)
+
+
+def test_weight_rule_refuses_a_branch_whose_support_weighs_no_more_than_the_conflict():
+    # 2 + 3 for, 5 against: equal weight is not more
+    assert not weight_supported([FOR_A, FOR_B, AGAINST], _weight)
+
+
+def test_weight_rule_accepts_a_branch_whose_support_outweighs_the_conflict():
+    # 10 for, 5 against
+    assert weight_supported([FOR_C, AGAINST], _weight)
+
+
+def test_weight_rule_sums_every_site_against():
+    # 2 + 3 for, 5 + 1 against
+    assert not weight_supported([FOR_A, FOR_B, AGAINST, AGAINST_2], _weight)
+
+
+def test_weight_rule_accepts_any_support_with_nothing_against():
+    assert weight_supported([FOR_A, UNSEEN], _weight)
+
+
+def test_weight_rule_refuses_a_branch_with_no_support():
+    assert not weight_supported([UNSEEN], _weight)
+
+
+def test_weight_rule_does_not_count_weak_support():
+    # weak 10 for is not counted: nothing strong is left
+    assert not weight_supported([WEAK_FOR, AGAINST], _weight)
+
+
+def test_weight_rule_reads_a_weak_conflict_as_unobserved():
+    # 2 for; the 10 against is weak
+    assert weight_supported([FOR_A, WEAK_AGAINST], _weight)
+
+
+def test_count_rule_accepts_more_sites_for_than_against():
+    assert count_supported([FOR_A, FOR_B, AGAINST])
+
+
+def test_count_rule_refuses_as_many_against_as_for():
+    assert not count_supported([FOR_A, AGAINST])
+
+
+def test_count_rule_refuses_a_branch_with_no_support():
+    assert not count_supported([UNSEEN])
+
+
+def test_count_rule_does_not_count_weak_support():
+    assert not count_supported([FOR_A, WEAK_FOR, AGAINST, AGAINST_2])
+
+
+@pytest.mark.parametrize(
+    "outcomes, supported",
+    [
+        ([FOR_A], True),
+        ([FOR_A, FOR_B, AGAINST], False),
+        ([FOR_A, FOR_B, FOR_C, AGAINST], True),
+        ([FOR_A, FOR_B, FOR_C, AGAINST, AGAINST_2], False),
+        ([WEAK_FOR], False),
+        ([UNSEEN], False),
+    ],
+)
+def test_current_rule_is_one_conflict_tolerated_with_three_for(outcomes, supported):
+    """TOLERATED_CONFLICTS = 1 and MIN_SUPPORT_WITH_CONFLICT = 3 (``BranchEvidence``)."""
+    assert current_supported(outcomes) is supported
+
+
+def test_non_read_input_showing_the_whole_genome_is_complete():
+    assert is_complete(reads=False, coverage=1.0, depth=None)
+
+
+def test_non_read_input_at_the_coverage_floor_is_complete():
+    assert is_complete(reads=False, coverage=MIN_COMPLETE_COVERAGE, depth=None)
+
+
+def test_non_read_input_under_the_coverage_floor_is_not_complete():
+    assert not is_complete(reads=False, coverage=MIN_COMPLETE_COVERAGE - 0.001, depth=None)
+
+
+def test_reads_at_the_depth_floor_are_complete():
+    assert is_complete(reads=True, coverage=1.0, depth=MIN_COMPLETE_READ_DEPTH)
+
+
+def test_reads_under_the_depth_floor_are_not_complete():
+    assert not is_complete(reads=True, coverage=1.0, depth=MIN_COMPLETE_READ_DEPTH - 0.1)
+
+
+def test_reads_without_a_depth_are_not_complete():
+    assert not is_complete(reads=True, coverage=1.0, depth=None)
+
+
+def test_deep_reads_under_the_coverage_floor_are_not_complete():
+    assert not is_complete(reads=True, coverage=0.5, depth=100.0)
+
+
+def test_the_floors_are_the_stated_ones():
+    assert (MIN_COMPLETE_COVERAGE, MIN_COMPLETE_READ_DEPTH) == (0.99, 15.0)
+
+
+# The walks, on the rCRS tree
+
+
+@cache
+def _classifier() -> Classifier:
+    config = TREE_TYPES["rcrs"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        tree = Phylotree.load(str(config["tree"]), str(config["weights"]))
+    return Classifier(tree, reference=rcrs_sequence(), weights_path=str(config["weights"]))
+
+
+def _whole(node: str, changes: dict[int, str], depth: int | None = None) -> AlleleProfile:
+    """Every position of ``node``'s sequence, with ``changes``: as a FASTA shows it, or as
+    reads at ``depth``."""
+    rcrs = rcrs_sequence()
+    haplotype = all_haplotypes("rcrs")[node]
+    bases = dict(haplotype.substitutions) | dict.fromkeys(haplotype.deletions, DELETED)
+    source = "FASTA" if depth is None else "BAM"
+    profile = AlleleProfile(sample_id="s", source_format=source)
+    for pos in range(1, len(rcrs) + 1):
+        base = changes.get(pos, bases.get(pos, rcrs[pos - 1]))
+        if base != "N":
+            profile.add_observation(
+                AlleleObservation(
+                    position=pos, ref_allele=rcrs[pos - 1], alleles={base: 1.0}, depth=depth
+                )
+            )
+    return profile
+
+
+def _calls(node: str, changes: dict[int, str]) -> dict[str, str | None]:
+    """Each candidate's node for ``node``'s sequence with ``changes``."""
+    classifier = _classifier()
+    profile = _whole(node, changes)
+    scorer = classifier._scorer
+    scores = scorer.score_all(profile, top_n=len(classifier.phylotree.nodes))
+    rooting = root_tree(classifier.phylotree, scorer.expected_states)
+    shown = depth_rules.Shown.of(classifier, profile, rooting, scorer)
+    out = {}
+    for name, rule in RULES.items():
+        placement = depth_rules.place_with(rule, shown, scores, profile)
+        out[name] = placement.node.haplogroup if placement.node is not None else None
+    return out
+
+
+def _evehap_call(node: str, changes: dict[int, str]) -> str | None:
+    classifier = _classifier()
+    profile = _whole(node, changes)
+    scorer = classifier._scorer
+    scores = scorer.score_all(profile, top_n=len(classifier.phylotree.nodes))
+    rooting = root_tree(classifier.phylotree, scorer.expected_states)
+    carries = partial(scorer.carries, profile)
+    placement = place(
+        classifier.phylotree,
+        rooting.parents,
+        scores,
+        scorer.expected_states,
+        carries,
+        damage_like_on_few_reads(profile),
+        rooting.kept,
+        too_distant_from(profile, carries),
+        recurrence=rooting.recurrence,
+        reference=rooting.reference,
+        private=partial(private_count, classifier.phylotree, profile=profile, carries=carries),
+    )
+    return placement.node.haplogroup if placement.node is not None else None
+
+
+#: B2e's branch from B2 is 6119T (weight 8.2, on 3 branches of the tree) and 14049T (weight
+#: 10.0, on 1): tree-rcrs.xml and weights-rcrs.txt. With 6119 back at rCRS's base there is
+#: one site for B2e, weighing 10.0, and one against, weighing 8.2.
+LIGHT_SITE_AGAINST = ("B2e", {6119: "C"})
+#: With 14049 back at rCRS's base: 8.2 for, 10.0 against
+HEAVY_SITE_AGAINST = ("B2e", {14049: "C"})
+#: A5a1b's branch from A5a1 is 16160G (on 1 branch); A5a1's from A5a is 14944T (on 3). With
+#: 14944 back at rCRS's base the sample is off A5a1's branch, and one stable site lies
+#: below it.
+ONE_SITE_BELOW_CONTRADICTED = ("A5a1b", {14944: "C"})
+#: B4i1's branch from B4i is 6497C (on 3 branches) and 9329A (on 6); B4i's from B4+16261 is
+#: 6302G (on 2). With 6302 back at rCRS's base two stable sites lie below the branch the
+#: sample is off.
+TWO_SITES_BELOW_CONTRADICTED = ("B4i1", {6302: "A"})
+SCENARIOS = (
+    LIGHT_SITE_AGAINST,
+    HEAVY_SITE_AGAINST,
+    ONE_SITE_BELOW_CONTRADICTED,
+    TWO_SITES_BELOW_CONTRADICTED,
+)
+
+
+def test_the_scenarios_put_rcrs_bases_back():
+    rcrs = rcrs_sequence()
+    put_back = {pos: base for _, changes in SCENARIOS for pos, base in changes.items()}
+    assert put_back == {pos: rcrs[pos - 1] for pos in put_back}
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s[0] + str(sorted(s[1])))
+def test_the_control_walks_to_evehaps_own_node(scenario):
+    assert _calls(*scenario)["current"] == _evehap_call(*scenario)
+
+
+@pytest.mark.parametrize(
+    "rule, node",
+    [
+        # one site against needs three for
+        ("current", "B2"),
+        ("A", "B2e"),
+        # 10.0 for outweighs 8.2 against
+        ("B", "B2e"),
+        ("C", "B2e"),
+        ("D", "B2e"),
+        # one for is not more than one against
+        ("E", "B2"),
+        ("H", "B2"),
+    ],
+)
+def test_a_light_site_against_a_heavy_one_for(rule, node):
+    assert _calls(*LIGHT_SITE_AGAINST)[rule] == node
+
+
+@pytest.mark.parametrize("rule", ["current", "B", "C", "D", "E", "H"])
+def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
+    assert _calls(*HEAVY_SITE_AGAINST)[rule] == "B2"
+
+
+@pytest.mark.parametrize(
+    "rule, node",
+    [
+        ("current", "A5a"),
+        ("A", "A5a1b"),
+        # A30 not applied: A5a1b's own branch has one site for and none against
+        ("B", "A5a1b"),
+        ("H", "A5a1b"),
+        # one stable site below the contradicted branch does not waive A30
+        ("C", "A5a"),
+        ("D", "A5a"),
+        ("E", "A5a"),
+    ],
+)
+def test_one_site_below_a_contradicted_ancestor(rule, node):
+    assert _calls(*ONE_SITE_BELOW_CONTRADICTED)[rule] == node
+
+
+@pytest.mark.parametrize(
+    "rule, node",
+    [
+        ("current", "B4+16261"),
+        ("A", "B4i1"),
+        ("B", "B4i1"),
+        ("H", "B4i1"),
+        # two stable sites below the contradicted branch waive A30
+        ("C", "B4i1"),
+        ("D", "B4+16261"),
+        ("E", "B4+16261"),
+    ],
+)
+def test_two_sites_below_a_contradicted_ancestor(rule, node):
+    assert _calls(*TWO_SITES_BELOW_CONTRADICTED)[rule] == node
