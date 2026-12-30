@@ -42,7 +42,7 @@ a tree other than the bundled ones and the pinned mitoLeaf tree can move calls.
 
 ```bash
 pip install evehap
-conda install -c bioconda evehap   # once the 2.0.0rc1 package is built there
+conda install -c bioconda evehap   # once the 2.0.0rc2 package is built there
 ```
 
 eveHap needs Python 3.11 or later. It has a wheel for Linux x86-64 and Linux aarch64 with glibc

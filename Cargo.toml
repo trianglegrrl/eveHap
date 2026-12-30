@@ -8,7 +8,7 @@ members = ["crates/evehap-python"]
 # evehap/__init__.py is where the version is written. This copy is what maturin puts in the
 # wheel's metadata; Cargo spells X.Y.ZrcN as X.Y.Z-rc.N. tests/test_crate_manifests.py holds
 # it, and Cargo.lock's copy, to the package's.
-version = "2.0.0-rc.1"
+version = "2.0.0-rc.2"
 edition = "2021"
 # The oldest compiler the build is tested with (ci.yml's rust job). rust-toolchain.toml pins
 # the one CI and the wheels use, but binds rustup only: conda-forge's compiler and a user's
