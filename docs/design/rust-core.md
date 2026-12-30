@@ -1,7 +1,8 @@
 # A Rust core for eveHap: design
 
 Draft 3, 2026-12-30. Not approved. Draft 2 (2026-12-28) was reviewed and the review
-challenged; this draft takes in what survived, listed next. No Rust has been written.
+challenged; this draft takes in what survived, listed next. The only Rust written is the
+packaging step, R11: an extension module that exports its version and nothing else.
 
 ## Changes from draft 2
 
@@ -21,7 +22,8 @@ challenged; this draft takes in what survived, listed next. No Rust has been wri
 8. Packaging names each wheel and the job that builds and tests it, under K10's rule.
 9. A `rust-version` floor in `Cargo.toml`, since `rust-toolchain.toml` binds rustup only.
 10. A section on what "equal" means for the scorer piece.
-11. Two open questions for the owner, undecided.
+11. Two open questions for the owner, undecided then. Both were answered on 2026-12-30
+    ("Answered earlier", 6 and 7; `TASKS.md` R11).
 
 Kept from draft 2, found sound by the review: a whole input in and a whole result out across
 the boundary; plain Python, not numpy, on the VCF path; one `abi3-py311` wheel a platform; a
@@ -65,6 +67,11 @@ All in `TASKS.md`, tasks R1 to R10 and K10.
 - **K10 (owner, 2026-12-29):** macOS is tested only for a release, in `release.yml`'s `macos`
   job on the owner's own runner, which is left running. No other job in any workflow may
   run on a Mac or on that runner (`tests/test_workflows.py`).
+- **One core (owner, 2026-12-30, under R11):** the 2.0.0 margin is judged on "one core".
+  All-core figures are reported beside it.
+- **The Mac wheels (owner, 2026-12-30, under R11):** published Mac wheels are built on "my
+  runner", in the existing `macos` job of `release.yml`.
+- **Packaging first (owner, 2026-12-30, under R11):** "yes, start the packaging-only change".
 
 ## Evidence: what was done and what R9 measured
 
@@ -173,8 +180,8 @@ at which eveHap passes Haplogrep 3 in time, and its memory there, are not known.
 count is within the margin on time and on memory together. In CPU seconds eveHap stays
 about 5 times behind.
 
-Workers do nothing for a FASTA, so FASTA needs both halves made faster whatever is decided
-about cores (open question (a)).
+Workers do nothing for a FASTA, so FASTA needs both halves made faster. The margin is judged
+on one core (owner, 2026-12-30), so workers do not close it for the VCF either.
 
 ## The order of work
 
@@ -301,9 +308,25 @@ maturin as build backend.
   candidate such as `X.Y.ZrcN` as `X.Y.Z-rc.N`. One source is chosen and the others checked
   against it, as popmix does with a script.
 - **To verify:** that maturin builds with the package left at `evehap/` and the manifest
-  under `crates/`.
+  under `crates/`. _Verified in R11:_ it does, and ships every file under `evehap/` that
+  git does not ignore.
 - **Errors:** Rust errors become the existing Python exceptions; no input may panic across
-  the boundary.
+  the boundary. Not done in R11, whose module takes no input and raises nothing: it comes
+  with the first piece that has an error to report.
+
+**Done as R11 (2026-12-30), not yet released.** Where it differs from the above, with the
+reasons in `TASKS.md` R11:
+
+- One crate, `crates/evehap-python`. `crates/evehap-core` comes with the first piece that
+  has Rust code to hold.
+- The version stays written in `evehap/__init__.py`. `Cargo.toml` and `Cargo.lock` carry
+  copies, which tests hold to it; no script.
+- No `extension-module` feature of PyO3 as popmix has: PyO3 0.30 deprecates it, and maturin
+  tells PyO3 not to link libpython.
+- An editable install (`pip install -e .`) puts the whole checkout on its environment's
+  import path, where setuptools put the package alone.
+- The wheels and the sdist carry `THIRDPARTY-LICENSES`: the licence texts of the crates
+  linked in and the Rust standard library's notices (`scripts/thirdparty_licenses.py`).
 
 ### The wheels
 
@@ -315,15 +338,17 @@ One `abi3-py311` wheel a platform serves every supported Python. No Windows, as 
 | manylinux aarch64 | the same job's second leg: a hosted arm64 runner, or emulation |
 | macOS arm64 | the existing `macos` job, on the owner's runner |
 | macOS x86_64, or one universal2 wheel | open choice, below |
-| sdist | the `build` job; installing it needs a Rust compiler |
+| sdist | the `build` job; installing it compiles the module (README, Install) |
 
 - **Each wheel is tested where it is built:** installed in a new environment, the package
   made read-only, `tests/installed` run from outside the checkout, as the `build` job does
   for the one wheel today.
 - **The Mac.** `tests/test_workflows.py` forbids any job on a Mac, or on the owner's runner,
   other than `release.yml`'s `macos` (K10). So the Mac wheel is built and tested inside that
-  job, which today only tests. The runner needs a Rust toolchain in its user's home; the
-  user has no sudo. Whether a published wheel may be built there is open question (b).
+  job, which today only tests. Published wheels may be built there (owner, 2026-12-30:
+  "my runner"). As built in R11 the job needs nothing in the user's home: it installs
+  uv and rustup itself, each checked against a pinned sha256, under its temp folder, and runs the
+  toolchain and the build in an environment made for them (Risks, 3).
 - **Intel Macs: an open choice.** Today's pure-Python wheel installs on one. A macOS x86_64
   wheel, or a universal2 wheel in place of the arm64 one, would have to be cross-built on
   the arm64 runner, where it cannot be tested natively. Without it an Intel Mac builds from
@@ -342,7 +367,7 @@ One `abi3-py311` wheel a platform serves every supported Python. No Windows, as 
   tests; `build` makes the sdist and checks the version against every wheel; the publish
   jobs gather the artifacts; `check-testpypi` per platform.
 - `tests/test_workflows.py`: its tests of the release build, of the installed wheel and of
-  the TestPyPI check, and K10's tests if the owner allows a change.
+  the TestPyPI check. K10's tests do not change: the Mac wheel is built in the `macos` job.
 - `packaging/bioconda/meta.yaml`: no longer `noarch: python`; a Rust compiler and maturin
   in place of setuptools in the build requirements.
 - `tests/test_bioconda_recipe.py`, which holds the recipe to `pyproject.toml`.
@@ -427,7 +452,26 @@ reason for the scorer piece, not the reason for it.
 2. **A budget built on estimates.** The split of classifying is from a profiler. The first
    piece's measured gain replaces it.
 3. **Packaging:** platform wheels in place of one pure-Python wheel, and a Mac wheel that CI
-   can build in one place only.
+   can build in one place only. That place is the owner's own Mac, a machine that keeps its
+   state between jobs, and the wheel is a binary that users install. **What is exposed:**
+   whatever ran on that machine before, as the runner's user or as anyone who can write to
+   its folders, could alter the compiled module in the published wheel, and nothing would
+   show: the module is not rebuilt anywhere else to compare, and two builds of it are not
+   byte-identical (seen locally: the build's path is in it). **What R11 does about it**
+   (`TASKS.md` R11): the job installs its own rustup, checked against a pinned sha256, and
+   keeps cargo, the compiler, uv's cache and its Pythons under the job's temp folder; the
+   toolchain and the build run under `env -i` with only variables the workflow sets
+   (`.github/scripts/clean_env.sh`); the job stops on a cargo configuration above the
+   checkout; maturin is taken by hash and `Cargo.lock` is honoured; the wheel is built and
+   uploaded before a dev dependency is installed or a test runs; and
+   `.github/scripts/check_dist.py` holds every other file in the wheel to the checkout,
+   `pyproject.toml` or `Cargo.lock`, and logs each sha256. **What that leaves:** the same
+   user, the same disk and the same kernel; a job cannot defend itself from a machine that
+   is already compromised. **The alternative,** a GitHub-hosted Mac for the release build,
+   which starts clean every time, the owner declined on 2026-12-30 ("my runner"); an
+   ephemeral VM or a separate user on her Mac were not considered and are outside R11.
+   **What guards the runner** is who can start `release.yml` or push a `v*` tag, since
+   either runs the checkout's code there: see `TASKS.md` R11 for what the repository has.
 4. **BAM and CRAM in Rust:** a second reader beside pysam, with CRAM references and
    elongated contigs to reproduce.
 5. **Two implementations drifting,** guarded as above.
@@ -436,20 +480,8 @@ reason for the scorer piece, not the reason for it.
 
 ## Open questions for the owner
 
-Both undecided. Neither is recorded as a decision anywhere.
-
-**(a) On how many cores is the 2.0.0 margin judged?** _Undecided._ On one core eveHap is 4.8
-times behind on the VCF; with 8 workers it is ahead of Haplogrep 3 on all cores in time and
-behind in memory. `GOAL.md` analysis F says "threads stated" and does not say which count
-decides. _Recommendation:_ judge on one core, and report all cores beside it. One core is
-what a pipeline job gets, it is the only comparison that holds for FASTA and BAM, and it
-does not trade time against memory.
-
-**(b) May published Mac wheels be built on the owner's own runner, in the existing release
-job?** _Undecided._ K10 put the Mac tests there; a wheel that users install is more than a
-test. _Recommendation:_ yes. The alternative is one GitHub-hosted Mac job for releases,
-which needs K10's test in `tests/test_workflows.py` changed, and K10 was decided because
-GitHub's macOS queue cancelled jobs.
+None. The two that draft 3 asked were answered on 2026-12-30 ("Answered earlier", 6 and 7).
+One choice stays open and is not asked here: a wheel for Intel Macs ("The wheels").
 
 ## Answered earlier
 
@@ -458,6 +490,17 @@ GitHub's macOS queue cancelled jobs.
 3. _2026-12-29:_ R3 is reopened (and since done).
 4. _2026-12-29:_ a packaging-only release candidate may go to TestPyPI before any Rust piece.
 5. _2026-12-29:_ R2 is dropped.
+6. _2026-12-30:_ **On how many cores is the 2.0.0 margin judged?** "one core". On one core
+   eveHap is 4.8 times behind on the VCF; with 8 workers it is ahead of Haplogrep 3 on all
+   cores in time and behind in memory. The recommendation she answered was to judge on one
+   core and report all cores beside it: one core is what a pipeline job gets, it is the only
+   comparison that holds for FASTA and BAM, and it does not trade time against memory.
+   `GOAL.md` analysis F now says so.
+7. _2026-12-30:_ **May published Mac wheels be built on the owner's own runner, in the
+   existing release job?** "my runner". K10 put the Mac tests there; the alternative was one
+   GitHub-hosted Mac job for releases, which K10's test in `tests/test_workflows.py` forbids,
+   and K10 was decided because GitHub's macOS queue cancelled jobs. That test stays as it is.
+8. _2026-12-30:_ "yes, start the packaging-only change". It is `TASKS.md` R11.
 
 ## Review record
 

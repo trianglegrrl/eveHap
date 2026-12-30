@@ -1,15 +1,22 @@
 [build-system]
-requires = ["setuptools>=77.0", "wheel"]
-build-backend = "setuptools.build_meta"
+# maturin builds the extension module evehap._core (TASKS.md R11); installing from source
+# compiles it with the cargo on the path, or, with none, with a Rust that maturin downloads
+# into the user's cache folder. 1.13 is the oldest maturin the build was tried with
+requires = ["maturin>=1.13,<2.0"]
+build-backend = "maturin"
 
 [project]
 name = "evehap"
-# The version is written once, in evehap/__init__.py ([tool.setuptools.dynamic])
+# The version is written in evehap/__init__.py. maturin cannot read it from there: it takes
+# the wheel's version from Cargo.toml, which tests/test_crate_manifests.py holds to the
+# package's
 dynamic = ["version"]
 description = "Universal mtDNA Haplogroup Classifier"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "evehap/data/NOTICE"]
+# THIRDPARTY-LICENSES: the licences of the Rust crates and standard library compiled into
+# evehap._core (scripts/thirdparty_licenses.py writes it; tests/test_thirdparty_licenses.py)
+license-files = ["LICENSE", "evehap/data/NOTICE", "THIRDPARTY-LICENSES"]
 requires-python = ">=3.11"
 authors = [
     {name = "Alaina Hardie"}
@@ -23,6 +30,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 dependencies = [
@@ -54,27 +62,14 @@ Homepage = "https://github.com/trianglegrrl/eveHap"
 Documentation = "https://github.com/trianglegrrl/eveHap/tree/main/docs"
 Repository = "https://github.com/trianglegrrl/eveHap"
 
-[tool.setuptools.dynamic]
-version = {attr = "evehap.__version__"}
-
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["evehap*"]
-
-[tool.setuptools.package-data]
-evehap = [
-    "data/phylotree/*.xml",
-    "data/phylotree/*.txt",
-    # Haplogrep 3's tree files (hotspots) and alignment rules (TASKS.md E5)
-    "data/phylotree/*.yaml",
-    "data/phylotree/*.csv",
-    "data/reference/*.fasta",
-    "data/reference/*.fai",
-    "data/NOTICE",
-    # The agent skill (evehap install-skill copies it)
-    "skill/*.md",
-    "skill/commands/*.md",
-]
+# The package stays at evehap/, beside the Cargo workspace. maturin ships every file under it
+# that git does not ignore (trees, weights, references, the NOTICE, the agent skill), with
+# no list to keep: tests/packaging_rules.py and .github/scripts/check_dist.py hold it to that
+[tool.maturin]
+module-name = "evehap._core"
+manifest-path = "crates/evehap-python/Cargo.toml"
+# a build that would change Cargo.lock fails instead
+locked = true
 
 # Ruff linter configuration
 [tool.ruff]

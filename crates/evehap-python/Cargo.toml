@@ -1,0 +1,18 @@
+[package]
+name = "evehap-python"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "The compiled part of eveHap: the Python extension module evehap._core"
+# the extension module inside the wheel, not a crate of its own
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { workspace = true }

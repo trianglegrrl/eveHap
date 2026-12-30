@@ -80,9 +80,11 @@ tool under test, from a tree none of them classifies on, or with the shared item
 
 **F. Speed and memory.** One Linux x86_64 machine, every tool on the same inputs: wall time, CPU
 time and peak memory of the whole process tree, start-up apart from per-sample cost, setup and
-input conversion apart from classification, threads stated, repeated runs. From reads, a tool
-that cannot read them is run by the route its authors recommend, and two figures are reported:
-classification alone, and the whole route (decision 5). Pass mark: eveHap's median wall time
+input conversion apart from classification, threads stated, repeated runs. The margin is
+judged on one core (owner, 2026-12-30: "one core"); each tool's all-core figures are reported
+beside it. From reads, a tool that cannot read them is run by the route its authors
+recommend, and two figures are reported: classification alone, and the whole route (decision
+5). Pass mark: eveHap's median wall time
 and peak memory are each the lowest or within a margin of the lowest, per input kind. The
 margin is fixed in the method log before any run; 10% is the working figure.
 

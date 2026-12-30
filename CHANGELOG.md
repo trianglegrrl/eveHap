@@ -189,6 +189,26 @@ All notable changes to eveHap are written here. The format follows
 
 ### Changed
 
+- eveHap now holds a compiled module, `evehap._core`, written in Rust (TASKS.md R11). It
+  does nothing yet: no call changes (the golden FASTA's 129 records on three trees, 387
+  rows, 0 differ from the wheel before). What changes is how eveHap is installed:
+  - wheels are per platform, one for every Python from 3.11 on each: Linux x86_64 and
+    aarch64 with glibc (manylinux2014) and macOS arm64. There is no wheel for an Intel Mac,
+    for Windows or for musl Linux such as Alpine; `pip install evehap` there builds from
+    source;
+  - installing from source (the sdist, a checkout, `pip install -e .`) compiles the module,
+    with maturin in place of setuptools, which pip fetches. It uses the cargo on your path,
+    which must be Rust 1.91 or newer (https://rustup.rs). With no cargo on the path it
+    does not fail: maturin downloads Rust into your user cache folder (through the
+    puccinialin package) and builds with that, unless `MATURIN_NO_INSTALL_RUST=1` is set.
+    Either way the Rust compiler needs the system's C linker;
+  - the wheel holds the same package files as before, byte for byte, with the compiled
+    module and a list of the Rust crates built into it
+    (`dist-info/sboms/evehap-python.cyclonedx.json`);
+  - the wheels and the sdist carry a third licence file, `THIRDPARTY-LICENSES`: the licence
+    texts of the crates the compiled module links (pyo3, pyo3-ffi, libc, once_cell, and
+    portable-atomic, which only some platforms link) and the Rust standard library's
+    copyright notices. A wheel is about 120 kB larger for it.
 - CI tests on macOS only for a release. The macOS run is out of `ci.yml` and in
   `release.yml`, on every supported Python version, and the package is not built or
   published unless it passes. A pull request no longer waits on GitHub's macOS queue;
