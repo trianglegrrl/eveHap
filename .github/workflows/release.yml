@@ -1,5 +1,5 @@
-# Lint, test, build the sdist and wheel, check them, and publish to PyPI when
-# a final version tag (v1.2.3) is pushed. A pre- or dev-release tag (v1.0.0a1,
+# Lint, test, build the sdist and a wheel for each platform, check them, and publish to PyPI
+# when a final version tag (v1.2.3) is pushed. A pre- or dev-release tag (v1.0.0a1,
 # v1.0.0b1, v1.0.0rc1, v1.0.0.dev1) and a run by hand (workflow_dispatch) do
 # everything but publish.
 #
@@ -27,6 +27,12 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
+      # The install compiles the extension module (TASKS.md R11). rustup is on the runner;
+      # this fetches the compiler rust-toolchain.toml pins
+      - name: Set up Rust
+        run: |
+          rustup toolchain install
+          cargo --version
       - name: Install the linters
         run: |
           python -m pip install --upgrade pip
@@ -38,6 +44,32 @@ jobs:
       # Its paths and settings are in pyproject.toml ([tool.mypy], TASKS.md K6)
       - name: Run mypy
         run: mypy
+
+  # As ci.yml's rust job (TASKS.md R11): the crate formatted, free of clippy warnings and
+  # tested with the pinned compiler, then tested with the oldest one Cargo.toml allows
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Set up Rust
+        run: |
+          rustup toolchain install
+          cargo --version
+      - name: Format, lint and test the crate
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+      - name: Test the crate with the oldest compiler Cargo.toml allows
+        run: |
+          floor=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          test -n "$floor" || { echo "Cargo.toml states no rust-version"; exit 1; }
+          rustup toolchain install "$floor" --profile minimal
+          cargo "+$floor" test --workspace --locked
 
   # As ci.yml (TASKS.md K8): the tests that are not slow on every Python version,
   # and the whole suite on one, in shards. No pip cache: a release installs afresh.
@@ -52,6 +84,12 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python-version }}
+      # The install compiles the extension module (TASKS.md R11). rustup is on the runner;
+      # this fetches the compiler rust-toolchain.toml pins
+      - name: Set up Rust
+        run: |
+          rustup toolchain install
+          cargo --version
       - name: Install the package
         run: |
           python -m pip install --upgrade pip
@@ -72,6 +110,12 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
+      # The install compiles the extension module (TASKS.md R11). rustup is on the runner;
+      # this fetches the compiler rust-toolchain.toml pins
+      - name: Set up Rust
+        run: |
+          rustup toolchain install
+          cargo --version
       - name: Install the package
         run: |
           python -m pip install --upgrade pip
@@ -86,6 +130,13 @@ jobs:
   # on the owner's own runner (TASKS.md K10), one job at a time. No actions/setup-python: on
   # a self-hosted Mac it installs with sudo outside the runner's folder, so uv makes the
   # environment, from Pythons it manages itself. The runner's user has no sudo.
+  #
+  # It also builds the macOS arm64 wheel that is published (owner, 2026-12-30, TASKS.md R11),
+  # since no other job may run on a Mac. Every leg builds the wheel and runs it from a
+  # read-only install on its own Python, so the one abi3 wheel is run on all four; the leg
+  # on the oldest Python uploads its wheel. rustup must already be in the runner user's
+  # home (https://rustup.rs, no sudo needed): the job fetches the pinned compiler with it
+  # and installs nothing else.
   macos:
     runs-on: [self-hosted, macOS, ARM64, popgen-mac]
     timeout-minutes: 30
@@ -101,6 +152,17 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
+      # A runner started as a service does not read the user's shell profile, so cargo's
+      # folder is put on the path for the steps that follow
+      - name: The Rust toolchain rust-toolchain.toml pins
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          command -v rustup >/dev/null || {
+            echo "no rustup on this runner: install it once in the runner user's home"
+            echo "(https://rustup.rs, no sudo needed), then run this job again"; exit 1; }
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustup toolchain install
+          cargo --version
       - name: Install the package
         run: |
           uv venv --python ${{ matrix.python-version }} .venv
@@ -109,9 +171,103 @@ jobs:
         run: |
           .venv/bin/python -m pytest -q -p no:cacheprovider -n auto --dist loadfile \
             -m "not integration and not simulation and not slow"
+      # maturin at the version .github/tool-versions.txt pins; arm64, for macOS 11 on
+      - name: Build the macOS arm64 wheel
+        run: |
+          uv build --wheel --python .venv/bin/python \
+            --build-constraints .github/tool-versions.txt --out-dir dist
+          .venv/bin/python .github/scripts/check_dist.py dist
+      # As the build job does for the wheel made from the sdist: a new environment, the
+      # package read-only, tests/installed run from outside the checkout
+      - name: The installed wheel passes tests/installed from a read-only install
+        run: |
+          uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/run"
+          export VIRTUAL_ENV="$RUNNER_TEMP/run"
+          uv pip install -q -c .github/tool-versions.txt dist/*.whl pytest
+          package=$("$RUNNER_TEMP/run/bin/python" -I -c \
+            "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent)")
+          case "$package" in "$RUNNER_TEMP/run/"*) ;; *)
+            echo "evehap imported from $package, not the wheel"; exit 1;; esac
+          chmod -R a-w "$package"
+          dir="$RUNNER_TEMP/installed"
+          mkdir "$dir"
+          cp tests/installed/test_installed.py tests/fixtures/ERR1341839.chrM.bam \
+            tests/fixtures/ERR1341839.chrM.bam.bai "$dir"
+          cd "$dir"
+          "$RUNNER_TEMP/run/bin/python" -I -m pytest -p no:cacheprovider -v \
+            --rootdir "$dir" -c /dev/null "$dir"
+      # The runner's folders outlive the job: what was made read-only is made writable
+      # again, or the next job could not remove it
+      - name: Leave nothing read-only on the runner
+        if: always()
+        run: |
+          if test -d "$RUNNER_TEMP/run"; then chmod -R u+w "$RUNNER_TEMP/run"; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.python-version == '3.11'
+        with:
+          name: wheels-macos-arm64
+          path: dist
+
+  # The Linux wheels (TASKS.md R11): manylinux2014, x86_64 and aarch64, each built on a
+  # hosted runner of its own architecture with the pinned compiler and maturin, then
+  # installed and run there on the oldest and the newest Python, since one abi3 wheel
+  # serves them all
+  wheels:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64
+          - runner: ubuntu-24.04-arm
+            target: aarch64
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: |
+            3.11
+            3.14
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          target: ${{ matrix.target }}
+          manylinux: "2014"
+          rust-toolchain: "1.99"
+          maturin-version: v1.17.3
+          args: --release --out dist
+      - name: The wheel holds the tracked package files and the compiled module
+        run: python .github/scripts/check_dist.py dist
+      - name: The installed wheel passes tests/installed from a read-only install
+        run: |
+          for python in python3.11 python3.14; do
+            run="$RUNNER_TEMP/run-$python"
+            "$python" -m venv "$run"
+            "$run/bin/pip" install -q -c .github/tool-versions.txt dist/*.whl pytest
+            package=$("$run/bin/python" -I -c \
+              "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent)")
+            case "$package" in "$run/"*) ;; *)
+              echo "evehap imported from $package, not the wheel"; exit 1;; esac
+            chmod -R a-w "$package"
+            dir="$RUNNER_TEMP/installed-$python"
+            mkdir "$dir"
+            cp tests/installed/test_installed.py tests/fixtures/ERR1341839.chrM.bam \
+              tests/fixtures/ERR1341839.chrM.bam.bai "$dir"
+          done
+          for python in python3.11 python3.14; do
+            dir="$RUNNER_TEMP/installed-$python"
+            cd "$dir"
+            "$RUNNER_TEMP/run-$python/bin/python" -I -m pytest -p no:cacheprovider -v \
+              --rootdir "$dir" -c /dev/null "$dir"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: wheels-linux-${{ matrix.target }}
+          path: dist
 
   build:
-    needs: [lint, test, suite, macos]
+    needs: [lint, rust, test, suite, macos, wheels]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -124,13 +280,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      # A tag can point anywhere: only a commit that is on main may be released
+      # The install compiles the extension module (TASKS.md R11). rustup is on the runner;
+      # this fetches the compiler rust-toolchain.toml pins
+      - name: Set up Rust
+        run: |
+          rustup toolchain install
+          cargo --version
+
+      # The sdist, then a wheel built from it, which proves the sdist builds with a Rust
+      # toolchain. That wheel is a plain linux_x86_64 one, which PyPI refuses: it is checked
+      # and run below and never enters dist/, where the wheels to upload are gathered
       - name: Build the sdist and wheel
         run: |
           python -m pip install --upgrade pip
           pip install -c .github/tool-versions.txt build twine
-          python -m build
-          twine check dist/*
+          PIP_CONSTRAINT="$PWD/.github/tool-versions.txt" python -m build --outdir check-dist
+          twine check check-dist/*
+          python .github/scripts/check_dist.py check-dist
 
       # Unconditional, so a workflow_dispatch dry run catches a stale CITATION.cff too
       - name: CITATION.cff is the package's version
@@ -153,9 +319,9 @@ jobs:
           echo "tag $TAG final release: $final"
           echo "final=$final" >> "$GITHUB_OUTPUT"
 
-      # The version is written once, in evehap/__init__.py (pyproject.toml reads
-      # it); a tag that disagrees with the built wheel's metadata or with the
-      # installed package must not publish
+      # The version is written in evehap/__init__.py, and Cargo.toml's copy is what maturin
+      # puts in the wheel's metadata; a tag that disagrees with either, as built and
+      # installed, must not publish
       # A final release comes from main; a pre-release (a test release, for TestPyPI) may
       # come from a work branch
       - name: The tag is on main
@@ -172,7 +338,7 @@ jobs:
         run: |
           root="$PWD"
           python -m venv /tmp/wheel
-          /tmp/wheel/bin/pip install -q dist/*.whl
+          /tmp/wheel/bin/pip install -q check-dist/*.whl
           cd /tmp
           package=$(/tmp/wheel/bin/python -I -c "import evehap; print(evehap.__version__)")
           metadata=$(/tmp/wheel/bin/python -I -c "import importlib.metadata as m; print(m.version('evehap'))")
@@ -191,7 +357,7 @@ jobs:
       - name: The installed wheel passes tests/installed from a read-only install
         run: |
           python -m venv /tmp/run
-          /tmp/run/bin/pip install -q -c .github/tool-versions.txt dist/*.whl pytest
+          /tmp/run/bin/pip install -q -c .github/tool-versions.txt check-dist/*.whl pytest
           package=$(/tmp/run/bin/python -I -c "import evehap, pathlib; print(pathlib.Path(evehap.__file__).parent)")
           case "$package" in /tmp/run/*) ;; *) echo "evehap imported from $package, not the wheel"; exit 1;; esac
           chmod -R a-w "$package"
@@ -201,6 +367,23 @@ jobs:
             tests/fixtures/ERR1341839.chrM.bam.bai "$dir"
           cd "$dir"
           /tmp/run/bin/python -I -m pytest -p no:cacheprovider -v --rootdir "$dir" -c /dev/null "$dir"
+
+      # The wheels the wheels and macos jobs built and ran, and the sdist beside them
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: wheels-*
+          merge-multiple: true
+          path: dist
+
+      # Unconditional, so a dry run catches it too: exactly one sdist and one abi3 wheel for
+      # each of manylinux x86_64, manylinux aarch64 and macOS arm64, all of the package's
+      # version, each wheel holding the tracked package files and the compiled module
+      - name: What is uploaded is one sdist and one wheel a platform, of one version
+        run: |
+          cp check-dist/*.tar.gz dist/
+          package=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' evehap/__init__.py)
+          python .github/scripts/check_dist.py dist --release --version "$package"
+          twine check dist/*
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -248,11 +431,17 @@ jobs:
   # What TestPyPI serves is what a user would install: fetch eveHap's own wheel from
   # TestPyPI (--no-deps: anyone may upload any name there, so no dependency comes from
   # it), install that wheel in a new venv with its dependencies from PyPI, and run it.
-  # TestPyPI can take a few minutes to serve a new upload, so the fetch is retried
+  # TestPyPI can take a few minutes to serve a new upload, so the fetch is retried.
+  # Once for each Linux wheel, on a runner of its architecture. The Mac wheel is installed
+  # back by hand: a job for it would be a second job on a Mac (TASKS.md K10, R11)
   check-testpypi:
     needs: publish-testpypi
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -275,3 +464,4 @@ jobs:
           /tmp/testpypi/bin/evehap --version
           test "$(/tmp/testpypi/bin/evehap --version)" = "evehap, version $version" || {
             echo "TestPyPI's evehap does not report version $version"; exit 1; }
+          /tmp/testpypi/bin/python -I -c "import evehap._core as core; print(core.version())"
