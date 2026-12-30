@@ -21,7 +21,8 @@ challenged; this draft takes in what survived, listed next. No Rust has been wri
 8. Packaging names each wheel and the job that builds and tests it, under K10's rule.
 9. A `rust-version` floor in `Cargo.toml`, since `rust-toolchain.toml` binds rustup only.
 10. A section on what "equal" means for the scorer piece.
-11. Two open questions for the owner, undecided.
+11. Two open questions for the owner, undecided then. Both were answered on 2026-12-30
+    ("Answered earlier", 6 and 7; `TASKS.md` R11).
 
 Kept from draft 2, found sound by the review: a whole input in and a whole result out across
 the boundary; plain Python, not numpy, on the VCF path; one `abi3-py311` wheel a platform; a
@@ -65,6 +66,11 @@ All in `TASKS.md`, tasks R1 to R10 and K10.
 - **K10 (owner, 2026-12-29):** macOS is tested only for a release, in `release.yml`'s `macos`
   job on the owner's own runner, which is left running. No other job in any workflow may
   run on a Mac or on that runner (`tests/test_workflows.py`).
+- **One core (owner, 2026-12-30, under R11):** the 2.0.0 margin is judged on "one core".
+  All-core figures are reported beside it.
+- **The Mac wheels (owner, 2026-12-30, under R11):** published Mac wheels are built on "my
+  runner", in the existing `macos` job of `release.yml`.
+- **Packaging first (owner, 2026-12-30, under R11):** "yes, start the packaging-only change".
 
 ## Evidence: what was done and what R9 measured
 
@@ -173,8 +179,8 @@ at which eveHap passes Haplogrep 3 in time, and its memory there, are not known.
 count is within the margin on time and on memory together. In CPU seconds eveHap stays
 about 5 times behind.
 
-Workers do nothing for a FASTA, so FASTA needs both halves made faster whatever is decided
-about cores (open question (a)).
+Workers do nothing for a FASTA, so FASTA needs both halves made faster. The margin is judged
+on one core (owner, 2026-12-30), so workers do not close it for the VCF either.
 
 ## The order of work
 
@@ -323,7 +329,7 @@ One `abi3-py311` wheel a platform serves every supported Python. No Windows, as 
 - **The Mac.** `tests/test_workflows.py` forbids any job on a Mac, or on the owner's runner,
   other than `release.yml`'s `macos` (K10). So the Mac wheel is built and tested inside that
   job, which today only tests. The runner needs a Rust toolchain in its user's home; the
-  user has no sudo. Whether a published wheel may be built there is open question (b).
+  user has no sudo. Published wheels may be built there (owner, 2026-12-30: "my runner").
 - **Intel Macs: an open choice.** Today's pure-Python wheel installs on one. A macOS x86_64
   wheel, or a universal2 wheel in place of the arm64 one, would have to be cross-built on
   the arm64 runner, where it cannot be tested natively. Without it an Intel Mac builds from
@@ -342,7 +348,7 @@ One `abi3-py311` wheel a platform serves every supported Python. No Windows, as 
   tests; `build` makes the sdist and checks the version against every wheel; the publish
   jobs gather the artifacts; `check-testpypi` per platform.
 - `tests/test_workflows.py`: its tests of the release build, of the installed wheel and of
-  the TestPyPI check, and K10's tests if the owner allows a change.
+  the TestPyPI check. K10's tests do not change: the Mac wheel is built in the `macos` job.
 - `packaging/bioconda/meta.yaml`: no longer `noarch: python`; a Rust compiler and maturin
   in place of setuptools in the build requirements.
 - `tests/test_bioconda_recipe.py`, which holds the recipe to `pyproject.toml`.
@@ -436,20 +442,8 @@ reason for the scorer piece, not the reason for it.
 
 ## Open questions for the owner
 
-Both undecided. Neither is recorded as a decision anywhere.
-
-**(a) On how many cores is the 2.0.0 margin judged?** _Undecided._ On one core eveHap is 4.8
-times behind on the VCF; with 8 workers it is ahead of Haplogrep 3 on all cores in time and
-behind in memory. `GOAL.md` analysis F says "threads stated" and does not say which count
-decides. _Recommendation:_ judge on one core, and report all cores beside it. One core is
-what a pipeline job gets, it is the only comparison that holds for FASTA and BAM, and it
-does not trade time against memory.
-
-**(b) May published Mac wheels be built on the owner's own runner, in the existing release
-job?** _Undecided._ K10 put the Mac tests there; a wheel that users install is more than a
-test. _Recommendation:_ yes. The alternative is one GitHub-hosted Mac job for releases,
-which needs K10's test in `tests/test_workflows.py` changed, and K10 was decided because
-GitHub's macOS queue cancelled jobs.
+None. The two that draft 3 asked were answered on 2026-12-30 ("Answered earlier", 6 and 7).
+One choice stays open and is not asked here: a wheel for Intel Macs ("The wheels").
 
 ## Answered earlier
 
@@ -458,6 +452,17 @@ GitHub's macOS queue cancelled jobs.
 3. _2026-12-29:_ R3 is reopened (and since done).
 4. _2026-12-29:_ a packaging-only release candidate may go to TestPyPI before any Rust piece.
 5. _2026-12-29:_ R2 is dropped.
+6. _2026-12-30:_ **On how many cores is the 2.0.0 margin judged?** "one core". On one core
+   eveHap is 4.8 times behind on the VCF; with 8 workers it is ahead of Haplogrep 3 on all
+   cores in time and behind in memory. The recommendation she answered was to judge on one
+   core and report all cores beside it: one core is what a pipeline job gets, it is the only
+   comparison that holds for FASTA and BAM, and it does not trade time against memory.
+   `GOAL.md` analysis F now says so.
+7. _2026-12-30:_ **May published Mac wheels be built on the owner's own runner, in the
+   existing release job?** "my runner". K10 put the Mac tests there; the alternative was one
+   GitHub-hosted Mac job for releases, which K10's test in `tests/test_workflows.py` forbids,
+   and K10 was decided because GitHub's macOS queue cancelled jobs. That test stays as it is.
+8. _2026-12-30:_ "yes, start the packaging-only change". It is `TASKS.md` R11.
 
 ## Review record
 

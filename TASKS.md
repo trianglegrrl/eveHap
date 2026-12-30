@@ -3233,6 +3233,27 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (5 runs each, all within 0.03 s), peak 143 MB both; one deep NYGC BAM 33.3 s to 31.9 s (2
   runs each), peak 165 MB both.
 
+- [ ] **R11** Package a Rust extension, with no behaviour change _(lead, 2026-12-30)_  
+  Step 1 of `docs/design/rust-core.md` (draft 3): a Cargo workspace beside the Python package,
+  one PyO3 extension module `evehap._core` that exports its version and nothing else, maturin
+  as the build backend, one `abi3-py311` wheel a platform (manylinux x86_64 and aarch64 on
+  GitHub's runners, macOS arm64 in `release.yml`'s `macos` job) and an sdist that builds with
+  a Rust toolchain. Nothing on eveHap's calling path uses the module. Prove that no call
+  moves, and that the wheel ships the same files as before but for the module and metadata.  
+  **Decision (owner, 2026-12-30):** "yes, start the packaging-only change".  
+  **Decision (owner, 2026-12-30):** the 2.0.0 margin is judged on "one core". Each tool's
+  all-core figures are reported beside it (`GOAL.md`, analysis F). So `--workers` (R3) does
+  not close the margin, and each Rust piece is measured on one core.  
+  **Decision (owner, 2026-12-30):** published Mac wheels are built on "my runner": the
+  existing `macos` job of `release.yml`, on her self-hosted ARM64 runner (K10). No other job
+  may run on a Mac or on that runner; `tests/test_workflows.py` keeps forbidding it.  
+  _Decided earlier (owner, 2026-12-29, under R9):_ a packaging-only release candidate may go
+  to TestPyPI before any Rust piece; the tag push is still asked for when it is ready.  
+  _Open, not decided here:_ a wheel for Intel Macs. Today's pure-Python wheel installs on
+  one. A macOS x86_64 wheel, or one universal2 wheel in place of the arm64 one, would be
+  cross-built on the arm64 runner and could not be tested natively there; without it an
+  Intel Mac builds from the sdist and needs a Rust toolchain. Neither is built.
+
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
   221-458 s, the rest about a minute. Make it faster without testing less.
