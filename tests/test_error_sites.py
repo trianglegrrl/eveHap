@@ -145,6 +145,7 @@ SITES = {
     "core/roots.py:choose_root": 2,
     "core/roots.py:check_stated_root": 1,
     "core/roots.py:verify_polarity": 1,
+    "core/scorer.py:default_engine": 1,
     "core/weights.py:load_mutation_weights": 1,
     "debug.py:DebugGroup.invoke": 3,
     "download_checks.py:check_body": 3,
@@ -284,6 +285,10 @@ EXEMPT = {
     "core/roots.py:root_votes": CUSTOM_TREE,
     "core/roots.py:check_stated_root": CUSTOM_TREE,
     "core/roots.py:verify_polarity": CUSTOM_TREE,
+    "core/scorer.py:default_engine": (
+        "EVEHAP_SCORER, an internal switch for the tests and the proof (TASKS.md R12), names no "
+        "engine: the CLI reports the message as an unexpected error (tests/test_scorer_engines.py)"
+    ),
     "core/weights.py:load_mutation_weights": API_ONLY,
     "debug.py:DebugGroup.invoke": "Ctrl-C and a closed pipe exit quietly; a bug says to report it",
     "download_checks.py:check_body": DOWNLOAD,

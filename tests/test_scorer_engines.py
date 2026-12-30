@@ -1,0 +1,387 @@
+"""The node scorer in Rust gives what the Python one gives (TASKS.md R12).
+
+``docs/design/rust-core.md``, "What equal means": for every sample and every node, the
+score is equal by the bits of its f64, the evaluated count is equal, and the rank and the
+tie group are equal. The Python engine (``EVEHAP_SCORER=python``) is the reference; it is
+``KulczynskiScorer._all_node_scores`` and ``rank_scored``, kept until the Rust engine is
+proved and reviewed. ``evehap.core.scorer_engines`` compares the two on each profile as the
+classifier scores it, so what is compared is what a run scores.
+
+Here: a slice of the golden set on the three bundled trees (the whole set is ``slow``), and
+a mitoLeaf tree, which has two scorers. ``scripts/compare_scorer_engines.py`` runs the same
+comparison on any input and prints the counts.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import pickle
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+import evehap
+from evehap import _core
+from evehap.core import scorer as scorer_module
+from evehap.core.backoff import TIE_TOLERANCE
+from evehap.core.classifier import Classifier
+from evehap.core.phylotree import Phylotree
+from evehap.core.profile import READS_FORMAT, AlleleObservation, AlleleProfile
+from evehap.core.roots import rcrs_sequence
+from evehap.core.scorer import ENGINE_ENV, PYTHON, RUST, default_engine
+from evehap.core.scorer_engines import Tally, compare, comparing, rust_answers
+from tests.test_core.test_derived_weights import SAMPLE, TREE
+
+GOLDEN = Path(__file__).parent / "fixtures" / "golden" / "1kg_phase3_chrMT_golden.fasta.gz"
+TREES = ("rcrs", "rsrs", "rcrs17")
+#: The golden set has 129 records (tests/fixtures/golden/README.md)
+GOLDEN_RECORDS = 129
+#: One record in this many is the fast tier's slice
+STEP = 20
+
+
+CI = Path(__file__).parent.parent / ".github" / "workflows" / "ci.yml"
+
+
+@pytest.fixture(autouse=True)
+def _engine_not_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test here names the engine it needs: CI runs the fast tier once with
+    ``EVEHAP_SCORER=python``, and these tests must not take it from there."""
+    monkeypatch.delenv(ENGINE_ENV, raising=False)
+
+
+def _records() -> list[str]:
+    with gzip.open(GOLDEN, "rt") as handle:
+        return [">" + record for record in handle.read().split(">")[1:]]
+
+
+def _compared(tmp_path: Path, tree_type: str, step: int) -> Tally:
+    """The tally of classifying every ``step``-th golden record on ``tree_type``."""
+    path = tmp_path / "slice.fasta"
+    path.write_text("".join(_records()[::step]))
+    with comparing() as tally:
+        rows = evehap.classify(path, tree_type=tree_type)
+    assert [row.status for row in rows] == ["ok"] * len(rows)
+    return tally
+
+
+def _mitoleaf(tmp_path: Path) -> Classifier:
+    path = tmp_path / "tree.json"
+    path.write_text(json.dumps(TREE))
+    return Classifier(Phylotree.load(str(path)), reference=rcrs_sequence())
+
+
+def _reads(depth: float) -> AlleleProfile:
+    """``SAMPLE`` of ``tests/test_core/test_derived_weights.py`` at every position, as
+    reads of ``depth``."""
+    reference = rcrs_sequence()
+    carried = {int(poly[:-1]): poly[-1] for poly in SAMPLE}
+    profile = AlleleProfile("s1", READS_FORMAT)
+    for position in range(1, len(reference) + 1):
+        base = carried.get(position, reference[position - 1])
+        profile.add_observation(
+            AlleleObservation(position, reference[position - 1], {base: 1.0}, depth=depth)
+        )
+    return profile
+
+
+# --- the switch -----------------------------------------------------------------------------
+
+
+def test_the_engine_is_rust_unless_told_otherwise() -> None:
+    assert default_engine() == RUST
+
+
+def test_the_environment_selects_the_python_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ENGINE_ENV, "python")
+    assert default_engine() == PYTHON
+
+
+def test_an_engine_that_does_not_exist_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ENGINE_ENV, "fortran")
+    with pytest.raises(ValueError, match="EVEHAP_SCORER must be rust or python, not 'fortran'"):
+        default_engine()
+
+
+def test_a_scorer_takes_the_engine_named_when_it_is_made(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(ENGINE_ENV, "python")
+    assert _mitoleaf(tmp_path)._scorer.engine == PYTHON
+
+
+def test_the_unweighted_scorer_has_its_weighted_one_s_engine(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(ENGINE_ENV, "python")
+    unweighted = _mitoleaf(tmp_path)._unweighted
+    assert unweighted is not None and unweighted.engine == PYTHON
+
+
+@pytest.mark.skipif(not CI.is_file(), reason="needs a source tree")
+def test_ci_runs_the_fast_tier_with_the_python_scorer_too() -> None:
+    """``docs/design/rust-core.md``, "Two implementations": the fast tier runs on both."""
+    steps = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["test"]["steps"]
+    fast = [step for step in steps if "not slow" in step.get("run", "")]
+    assert [step.get("env", {}).get(ENGINE_ENV) for step in fast] == [None, "python"]
+
+
+# --- equal, node by node --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("tree_type", TREES)
+def test_no_node_of_a_golden_slice_differs_between_the_engines(
+    tmp_path: Path, tree_type: str
+) -> None:
+    assert _compared(tmp_path, tree_type, STEP).differing == []
+
+
+def test_the_slice_compares_every_node_of_every_profile_scored(tmp_path: Path) -> None:
+    """The comparison is of something: the rCRS tree has 6,381 nodes (TASKS.md R10), one
+    of them the root, which is not scored."""
+    tally = _compared(tmp_path, "rcrs", STEP)
+    assert tally.node_scores == tally.profiles * 6380
+
+
+def test_the_slice_scores_at_least_each_of_its_records(tmp_path: Path) -> None:
+    """129 records, one in 20: 7. A record is scored more than once when its minor
+    haplotype is called too."""
+    assert _compared(tmp_path, "rcrs", STEP).profiles >= 7
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("tree_type", TREES)
+def test_no_node_of_the_golden_set_differs_between_the_engines(
+    tmp_path: Path, tree_type: str
+) -> None:
+    assert _compared(tmp_path, tree_type, 1).differing == []
+
+
+@pytest.mark.slow
+def test_the_whole_golden_set_is_compared(tmp_path: Path) -> None:
+    assert _compared(tmp_path, "rcrs", 1).profiles >= GOLDEN_RECORDS
+
+
+def test_a_difference_is_found_when_there_is_one(tmp_path: Path) -> None:
+    """The comparison can fail: a Python engine that adds one evaluated state to a node
+    is told apart from the Rust one."""
+    scorer = _mitoleaf(tmp_path)._scorer
+    table_score = scorer._table_score
+
+    def one_more(*args: Any) -> tuple[float, int]:
+        score, evaluated = table_score(*args)
+        return score, evaluated + 1
+
+    scorer._table_score = one_more  # type: ignore[method-assign,assignment]
+    tally = Tally()
+    compare(scorer, _reads(30), tally)
+    assert len(tally.differing) == len(scorer._tables())
+
+
+@pytest.mark.parametrize("which", ["_scorer", "_unweighted"])
+def test_both_scorers_of_a_mitoleaf_tree_are_equal_between_the_engines(
+    tmp_path: Path, which: str
+) -> None:
+    scorer = getattr(_mitoleaf(tmp_path), which)
+    tally = Tally()
+    compare(scorer, _reads(30), tally)
+    assert (tally.differing, tally.node_scores) == ([], len(scorer._tables()))
+
+
+def test_comparing_covers_the_unweighted_twin_of_a_scorer_with_derived_weights(
+    tmp_path: Path,
+) -> None:
+    """A sample that is not shallow reads is scored by the weighted scorer only; the
+    comparison scores it with the unweighted one too, so both are proved on it."""
+    classifier = _mitoleaf(tmp_path)
+    with comparing() as tally:
+        classifier.classify(_reads(30))
+    assert tally.node_scores == 2 * tally.profiles * len(classifier._scorer._tables())
+
+
+def test_the_answers_of_the_rust_engine_name_every_node(tmp_path: Path) -> None:
+    scorer = _mitoleaf(tmp_path)._scorer
+    names = [name for name, _, _ in scorer._tables()]
+    assert sorted(rust_answers(scorer, _reads(30))) == sorted(names)
+
+
+# --- what crosses the boundary --------------------------------------------------------------
+
+
+def test_the_rust_engine_calls_nothing_per_node_from_python(tmp_path: Path) -> None:
+    classifier = _mitoleaf(tmp_path)
+
+    def never(*args: Any) -> tuple[float, int]:
+        raise AssertionError("_table_score was called")
+
+    classifier._scorer._table_score = never  # type: ignore[method-assign,assignment]
+    assert classifier.classify(_reads(30)).haplogroup == "Ad"
+
+
+def test_the_python_engine_builds_no_rust_object(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(ENGINE_ENV, "python")
+    classifier = _mitoleaf(tmp_path)
+    classifier.classify(_reads(30))
+    assert classifier._scorer._native is None
+
+
+def test_the_python_engine_gives_the_same_row(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    by_rust = _mitoleaf(tmp_path).classify(_reads(30))
+    monkeypatch.setenv(ENGINE_ENV, "python")
+    assert _mitoleaf(tmp_path).classify(_reads(30)) == by_rust
+
+
+def _tables() -> list[tuple[str, int, tuple[tuple[int, float, bool], ...]]]:
+    """Two nodes over three informative states; B expects nothing."""
+    return [("A", 2, ((0, 2.0, True), (2, 6.0, True))), ("B", 3, ())]
+
+
+def test_a_place_outside_the_informative_states_is_a_value_error() -> None:
+    with pytest.raises(ValueError, match="node A: a state is at place 2"):
+        _core.Scorer(_tables(), 2, TIE_TOLERANCE)
+
+
+def test_too_few_answers_is_a_value_error() -> None:
+    native = _core.Scorer(_tables(), 3, TIE_TOLERANCE)
+    with pytest.raises(ValueError, match="carried has 2 entries, and there are 3"):
+        native.score([True, None], [None, None, None], 1.0, (0.5, 3))
+
+
+def test_too_many_sample_weights_is_a_value_error() -> None:
+    native = _core.Scorer(_tables(), 3, TIE_TOLERANCE)
+    with pytest.raises(ValueError, match="in_sample has 4 entries, and there are 3"):
+        native.score([True, None, False], [None, None, None, 1.0], 1.0, (0.5, 3))
+
+
+def test_an_answer_that_is_not_true_false_or_none_is_a_type_error() -> None:
+    native = _core.Scorer(_tables(), 3, TIE_TOLERANCE)
+    with pytest.raises(TypeError, match=r"carried\[1\] is neither True, False nor None"):
+        native.score([True, 1, False], [None, None, None], 1.0, (0.5, 3))  # type: ignore[list-item]
+
+
+def test_a_sample_weight_that_is_not_a_float_is_a_type_error() -> None:
+    native = _core.Scorer(_tables(), 3, TIE_TOLERANCE)
+    with pytest.raises(TypeError, match=r"in_sample\[2\] is neither a float nor None"):
+        native.score(
+            [True, None, False], [None, None, "heavy"], 1.0, (0.5, 3)  # type: ignore[list-item]
+        )
+
+
+def test_no_reference_evidence_for_a_node_that_expects_nothing_is_a_value_error() -> None:
+    native = _core.Scorer(_tables(), 3, TIE_TOLERANCE)
+    with pytest.raises(ValueError, match="node B expects nothing and no reference evidence"):
+        native.score([True, None, False], [None, None, None], 1.0)
+
+
+def test_a_tolerance_below_zero_is_a_value_error() -> None:
+    with pytest.raises(ValueError, match="tie tolerance must be a finite number"):
+        _core.Scorer(_tables(), 3, -1.0)
+
+
+def test_the_scores_cross_as_one_f64_a_node() -> None:
+    """A finds 2 of 8 expected (0.25) and explains 2 of the sample's 4 (0.5): 0.375. B is
+    scored by the reference evidence given, 0.5, and explains nothing: 0.25."""
+    native = _core.Scorer(_tables(), 3, TIE_TOLERANCE)
+    scored = native.score([True, None, False], [2.0, None, None], 4.0, (0.5, 3))
+    assert list(memoryview(scored[1]).cast("d")) == [0.375, 0.25]
+
+
+def test_the_ranked_names_are_the_tree_s_own_objects() -> None:
+    tables = _tables()
+    native = _core.Scorer(tables, 3, TIE_TOLERANCE)
+    ranked = native.score([True, None, False], [2.0, None, None], 4.0, (0.5, 3))[0]
+    assert ranked[0][0] is tables[0][0]
+
+
+# --- workers --------------------------------------------------------------------------------
+#
+# ``evehap.workers`` pickles the classifier for its worker processes. A compiled object does
+# not travel that way, so the pickled classifier holds none and each process builds its own.
+# The classifier here has scored with both its scorers and not classified: one that has
+# classified holds its rooting (``Rooting.parents``, a mappingproxy), which could not be
+# pickled before R12 either and is not R12's to change.
+
+
+def _scored(tmp_path: Path) -> Classifier:
+    """A mitoLeaf classifier both of whose scorers have scored a sample."""
+    classifier = _mitoleaf(tmp_path)
+    for scorer in (classifier._scorer, classifier._unweighted):
+        assert scorer is not None
+        scorer.score_all(_reads(30))
+    return classifier
+
+
+def _copy(classifier: Classifier) -> Classifier:
+    copy: Classifier = pickle.loads(pickle.dumps(classifier))  # the test's own bytes
+    return copy
+
+
+def test_a_scorer_that_has_scored_holds_a_rust_object(tmp_path: Path) -> None:
+    assert isinstance(_scored(tmp_path)._scorer._native, _core.Scorer)
+
+
+def test_the_rust_object_itself_cannot_be_pickled(tmp_path: Path) -> None:
+    """Why the scorer leaves it out of its state."""
+    with pytest.raises(TypeError, match="cannot pickle"):
+        pickle.dumps(_scored(tmp_path)._scorer._native)
+
+
+def test_a_classifier_that_has_scored_can_be_pickled(tmp_path: Path) -> None:
+    classifier = _scored(tmp_path)
+    assert _copy(classifier).top_n == classifier.top_n
+
+
+def test_the_pickled_copy_holds_no_rust_object(tmp_path: Path) -> None:
+    copy = _copy(_scored(tmp_path))
+    assert copy._unweighted is not None
+    assert (copy._scorer._native, copy._unweighted._native) == (None, None)
+
+
+def test_pickling_leaves_the_classifier_its_own_rust_object(tmp_path: Path) -> None:
+    classifier = _scored(tmp_path)
+    native = classifier._scorer._native
+    pickle.dumps(classifier)
+    assert classifier._scorer._native is native
+
+
+@pytest.mark.parametrize("which", ["_scorer", "_unweighted"])
+def test_the_pickled_copy_of_a_classifier_that_has_scored_scores_the_same(
+    tmp_path: Path, which: str
+) -> None:
+    classifier = _scored(tmp_path)
+    profile = _reads(30)
+    everything = len(classifier.phylotree.nodes)
+    assert getattr(_copy(classifier), which).score_all(profile, everything) == getattr(
+        classifier, which
+    ).score_all(profile, everything)
+
+
+def test_the_pickled_copy_scores_some_node(tmp_path: Path) -> None:
+    """The comparison above is of something."""
+    assert _copy(_scored(tmp_path))._scorer.score_all(_reads(30))[0][0] == "Ad"
+
+
+def test_the_pickled_copy_gives_the_same_row(tmp_path: Path) -> None:
+    classifier = _scored(tmp_path)
+    copy = _copy(classifier)
+    assert copy.classify(_reads(30)) == classifier.classify(_reads(30))
+
+
+def test_the_unweighted_scorer_builds_its_own_rust_object(tmp_path: Path) -> None:
+    """Its tables are not the weighted scorer's, so neither is its Rust object."""
+    classifier = _mitoleaf(tmp_path)
+    classifier.classify(_reads(30))
+    classifier.classify(_reads(2))
+    assert classifier._unweighted is not None
+    assert classifier._unweighted._native is not classifier._scorer._native
+
+
+def test_the_module_under_test_is_the_one_the_scorer_uses() -> None:
+    assert scorer_module.native_scorer._core is _core

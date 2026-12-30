@@ -117,6 +117,17 @@ jobs:
           pytest tests/ -n auto --dist loadfile --durations=10 \
             -m "not integration and not simulation and not slow"
 
+      # The Python scorer is the reference for the Rust one until it is removed (TASKS.md
+      # R12; docs/design/rust-core.md, "Two implementations"): the same tests with it, on
+      # one Python version
+      - name: Run them again with the Python scorer
+        if: matrix.python-version == '3.12'
+        env:
+          EVEHAP_SCORER: python
+        run: |
+          pytest tests/ -n auto --dist loadfile --durations=10 \
+            -m "not integration and not simulation and not slow"
+
   # The whole suite on one Python version, in shards of about equal recorded time
   # (tests/shards.py, from tests/durations.json), each its own job. A file whose tests
   # share a module or session fixture stays in one shard, so one shard builds it

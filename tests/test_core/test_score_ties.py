@@ -3,6 +3,9 @@ length and name, not by float noise (TASKS.md G15)."""
 
 from __future__ import annotations
 
+import pytest
+
+from evehap.core import native_scorer
 from evehap.core.backoff import TIE_TOLERANCE, _tied_names
 from evehap.core.classifier import KulczynskiScorer
 from evehap.core.phylotree import PhyloNode, Phylotree
@@ -25,18 +28,33 @@ def _tree(names: tuple[str, ...]) -> Phylotree:
     return tree
 
 
+#: The engine ``_ranked`` ranks with; every test here runs once with each (TASKS.md R12)
+_engine = {"name": "python"}
+
+
+@pytest.fixture(autouse=True, params=["python", "rust"])
+def _each_engine(request: pytest.FixtureRequest) -> None:
+    _engine["name"] = request.param
+
+
 def _ranked(scored: dict[str, tuple[float, int]]):
     """score_all over a tree whose nodes score as ``scored`` gives (name, score), best first."""
     scorer = KulczynskiScorer(_tree(tuple(scored)))
     lengths = scorer._node_path_lengths()
+    entries = [
+        (score, evaluated, lengths[name], name) for name, (score, evaluated) in scored.items()
+    ]
+    if _engine["name"] == "rust":
+        # The compiled engine scores and ranks in one call, so scores cannot be fed to its
+        # score_all; this is the ranking that call uses, given the scores (R12)
+        return [(entries[i][3], entries[i][0]) for i, _ in native_scorer.rank(entries)]
 
-    # Where score_all takes its scores from since R5 (it was score_with_evidence, node by
-    # node); the order asserted below is score_all's own
+    # Where the Python engine's score_all takes its scores from since R5 (it was
+    # score_with_evidence, node by node); the order asserted below is score_all's own
     def node_scores(profile):
-        return [
-            (score, evaluated, lengths[name], name) for name, (score, evaluated) in scored.items()
-        ]
+        return entries
 
+    scorer.engine = "python"
     scorer._node_scores = node_scores  # type: ignore[method-assign]
     profile = AlleleProfile(sample_id="s", source_format="test")
     return scorer.score_all(profile, top_n=len(scored))

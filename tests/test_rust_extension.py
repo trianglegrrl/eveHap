@@ -1,8 +1,8 @@
-"""The compiled module ``evehap._core`` (TASKS.md R11): it is built, it is current, it says
-which crate version it was built from, and nothing in eveHap uses it yet.
+"""The compiled module ``evehap._core`` (TASKS.md R11): it is built, it is current, and it
+says which crate version it was built from.
 
-R11 is packaging only. The module exports ``version`` and nothing else, and no module of the
-package imports it, so no call can change. The first Rust piece removes the last test here.
+Since R12 it holds the node scorer. One module of the package imports it,
+``evehap/core/native_scorer.py``, so what crosses into Rust is in one place.
 """
 
 from __future__ import annotations
@@ -51,8 +51,9 @@ def test_version_is_the_crate_version_in_cargo_toml() -> None:
     assert _core().version() == _crate_version()
 
 
-def test_the_extension_exports_version_and_nothing_else() -> None:
-    assert [name for name in dir(_core()) if not name.startswith("__")] == ["version"]
+def test_the_extension_exports_the_scorer_its_ranking_and_the_version() -> None:
+    exported = [name for name in dir(_core()) if not name.startswith("__")]
+    assert exported == ["Scorer", "rank", "version"]
 
 
 def test_one_abi3_module_serves_every_python() -> None:
@@ -97,6 +98,6 @@ def _python_files_using_the_extension() -> list[str]:
     return using
 
 
-def test_no_module_of_the_package_uses_the_extension_yet() -> None:
-    """R11 changes no behaviour: the module is shipped and not called."""
-    assert _python_files_using_the_extension() == []
+def test_one_module_of_the_package_uses_the_extension() -> None:
+    """The boundary with Rust is one file (TASKS.md R12)."""
+    assert _python_files_using_the_extension() == ["native_scorer.py"]
