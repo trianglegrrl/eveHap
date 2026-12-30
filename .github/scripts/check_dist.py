@@ -294,15 +294,18 @@ def record_problems(text: str, members: dict[str, bytes], record_name: str) -> l
 
 
 def sbom_problems(data: bytes, crates: frozenset[str]) -> list[str]:
-    """The SBOM's crates against Cargo.lock's."""
+    """Every crate the SBOM names is one of Cargo.lock's, at its version.
+
+    The lock file names crates for every platform and a wheel's SBOM names its own
+    platform's, so a crate the SBOM leaves out is no problem: the Linux wheels leave out
+    portable-atomic, which is locked for targets without 64-bit atomics."""
     try:
         found = [f"{c['name']} {c['version']}" for c in json.loads(data)["components"]]
     except (ValueError, KeyError, TypeError) as e:
         return [f"SBOM cannot be read: {e!r}"]
-    if set(found) == crates:
+    if not (extra := sorted(set(found) - crates)):
         return []
-    differ = how_they_differ(found, sorted(crates), "the SBOM", "Cargo.lock")
-    return [f"SBOM's crates are not Cargo.lock's: {differ}"]
+    return [f"SBOM's crates are not Cargo.lock's: only in the SBOM: {', '.join(extra)}"]
 
 
 def dist_info_problems(

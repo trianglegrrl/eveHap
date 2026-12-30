@@ -694,7 +694,16 @@ def test_an_sbom_naming_a_crate_cargo_lock_does_not_is_refused(tmp_path: Path) -
 def test_an_sbom_with_a_crate_at_another_version_is_refused(tmp_path: Path) -> None:
     result = _refused(tmp_path, altered={SBOM: _sbom((("pyo3", "0.29.0"),))})
     assert result.returncode == 1
-    assert "only in Cargo.lock: pyo3 0.30.1" in result.stderr
+    assert "only in the SBOM: pyo3 0.29.0" in result.stderr
+
+
+def test_an_sbom_without_a_crate_this_platform_does_not_link_is_accepted(tmp_path: Path) -> None:
+    """Cargo.lock names crates for every platform; a wheel's SBOM names its own platform's.
+    The Linux wheels leave out portable-atomic, which the lock file holds for targets
+    without 64-bit atomics."""
+    dist = _release(tmp_path)
+    _wheel(dist, MAC_ARM, altered={SBOM: _sbom(())})
+    assert _run(dist, tmp_path, "--release").returncode == 0
 
 
 def test_an_sbom_that_is_not_json_is_refused(tmp_path: Path) -> None:
