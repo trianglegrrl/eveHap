@@ -8,6 +8,12 @@ observed as expected: ``BranchEvidence.is_supported``). A node whose branch stat
 unobserved is never reported. The root's branch is its difference from rCRS; if not even the
 root is supported there is no call.
 
+On complete input (``evehap.core.complete_input``: at least 0.99 of the genome shown, and
+reads at a mean depth of 15 or more) a branch with states against it is supported when more
+are observed as expected than against (``BranchEvidence.is_supported_when_complete``,
+TASKS.md A42, owner decision): there a state against a branch is the sample's own, not a
+gap or a misread base. Every other rule here applies to complete input as to any other.
+
 In read input (BAM or CRAM), a node whose parent's branch changes something and was not
 observed at all also needs MIN_SUPPORT_BELOW_UNOBSERVED strong states of its own
 (TASKS.md A25): at low depth one erroneous or deaminated base is otherwise enough.
@@ -32,7 +38,8 @@ A sample the walk places nowhere is tested once more, as the reference's own hap
 most a half beside any node that carries one of them, and a sample a few private
 variants from the reference started its walk on that node's lineage and found nothing. The
 reference's haplogroup is reported if it passes the tests above as it stands (its own
-branch supported, the read rule, no ancestor's branch the sample is off) and the sample
+branch supported, by the test for input that is not complete whatever the input; the read
+rule; no ancestor's branch the sample is off) and the sample
 differs from it by at most REFERENCE_FALLBACK_MAX_PRIVATE variants, marked
 ``Placement.reference_fallback``. A sample with more is not beside the reference: a
 partial sequence filled in with rCRS, or a variant-only VCF of a few regions, shows
@@ -643,28 +650,27 @@ def place(
     recurrence: Mapping[StateKey, int] | None = None,
     reference: Sequence[str] | None = None,
     private: PrivateCount | None = None,
+    complete: bool = False,
 ) -> Placement:
     """Apply the back-off rule to the scorer's ranking.
 
     Args:
         tree, parents: The tree the scores are for; ``phylogenetic_parents(tree, expected)``
-        scores: (node name, score), best first; must not be empty
+        scores: (node name, score), best first; ValueError if empty
         expected: A node's expected (position, state key) set
         carries: Whether the sample carries a (position, state key)
         weak: Whether an observed change is too weak to count on its own
         too_distant: ``too_distant_from``: a root call it holds for is refused; None, no limit
-        reads: Whether the input is reads (BAM or CRAM): a node whose parent's branch was
-            not observed then needs MIN_SUPPORT_BELOW_UNOBSERVED strong states
+        reads: Whether the input is reads (BAM or CRAM), for MIN_SUPPORT_BELOW_UNOBSERVED
         kept, recurrence, reference: ``kept_root_child_states`` of the phylogenetic root,
             ``branch_recurrence`` and ``reference_haplogroups``, if already computed
         private: ``PrivateCount``, for REFERENCE_FALLBACK_MAX_PRIVATE; None, no limit
+        complete: Whether the input is complete (``evehap.core.complete_input``): the
+            walk then tests a branch by count (TASKS.md A42); ``_as_reference`` does not
 
     Returns:
         The placement; its node is None when no node up to the root is supported, or the
         root (``stopped_at``) is not confirmed or too far, and ``_as_reference`` places none
-
-    Raises:
-        ValueError: If ``scores`` is empty
     """
     if not scores:
         raise ValueError("no scores to place")
@@ -672,13 +678,14 @@ def place(
     start = common_ancestor(tied, parents)
     if recurrence is None:
         recurrence = branch_recurrence(tree, parents, expected)
-    current = _backed_off(tree, parents, expected, start, (carries, weak), reads, recurrence)
+    observed = (carries, weak)
+    current = _backed_off(tree, parents, expected, start, observed, reads, recurrence, complete)
     node = tree.nodes[current] if current is not None else None
     placement = Placement(node=node, start=start, best=scores[0][0], tied=tied)
     if current is not None and parents[current] is None:
         checks = (expected, carries, weak, too_distant)
         placement = _at_root(tree, parents, placement, checks, kept)
-    walk = (tree, parents, expected, (carries, weak), reads, recurrence)
+    walk = (tree, parents, expected, observed, reads, recurrence)
     return _as_reference(placement, scores, reference, walk, private)
 
 
@@ -696,7 +703,10 @@ def _as_reference(
     (``reference_haplogroups``, computed here if None) the first scored node that passes;
     the phylogenetic root is left to its own rule. A node at which the sample's row would
     list more than REFERENCE_FALLBACK_MAX_PRIVATE private variants (``private``; None,
-    no limit) is not reported: the placement stays as the walk left it."""
+    no limit) is not reported: the placement stays as the walk left it. The node is
+    tested as on input that is not complete, whatever the input (TASKS.md A42 changed the
+    walk only; the reference's branch on the bundled trees is one site, which the two
+    tests read alike)."""
     if placement.node is not None or placement.refusal is not None:
         return placement
     tree, parents, expected, observed, reads, recurrence = walk
@@ -723,8 +733,10 @@ def _backed_off(
     observed: tuple[Carries, Weak | None],
     reads: bool,
     recurrence: Mapping[StateKey, int],
+    complete: bool = False,
 ) -> str | None:
-    """The first node from ``start`` towards the root whose branch the sample supports,
+    """The first node from ``start`` towards the root whose branch the sample supports
+    (``BranchEvidence.supported``: by count if the input is ``complete``, TASKS.md A42),
     which for reads is not below an unobserved branch without enough support of its own,
     and which is below no branch the sample is off (TASKS.md A30); None if none is."""
     carries, weak = observed
@@ -740,7 +752,7 @@ def _backed_off(
     while current is not None:
         evidence = branch_evidence(*branch_of(tree, parents, expected, current), carries, weak)
         if (
-            evidence.is_supported
+            evidence.supported(complete)
             and not (
                 reads
                 and _below_unobserved_branch(

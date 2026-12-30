@@ -1,0 +1,26 @@
+tree	cell	truth	coverage	depth	old_call	new_call	old_quality	new_quality	old_outcome	new_outcome
+rcrs	b1_hot	H1ao	1.00000		H1+16278	H1ao	medium	high	ancestor	exact
+rcrs	b1_hot	L4	1.00000		L3'4	L4	medium	medium	ancestor	exact
+rcrs	b2_mix	H1ao	1.00000		H1+16278	H1ao	medium	high	ancestor	exact
+rcrs	b2_mix	H3ap*	1.00000		H3ap	H3ap*	medium	high	ancestor	exact
+rcrs	b2_mix	U9a	1.00000		U9	U9a	medium	medium	ancestor	exact
+rcrs	b3_hot	D1j	1.00000		D1	D1j	medium	high	ancestor	exact
+rcrs	b3_hot	H13c2	1.00000		H13c	H13c2	medium	high	ancestor	exact
+rcrs	b3_hot	H1ao	1.00000		H1+16278	H1ao	medium	high	ancestor	exact
+rcrs	b3_hot	H3ap*	1.00000		H3ap	H3ap*	medium	high	ancestor	exact
+rcrs	b3_hot	L3*	1.00000		L3	L3*	medium	high	ancestor	exact
+rcrs	b3_hot	mt-MRCA	1.00000		NA	mt-MRCA	low	high	NA	exact
+rcrs	b3_mix	L0a1c1	1.00000		L0a1c	L0a1c1	medium	high	ancestor	exact
+rcrs	d_mix15df_20x_50	L3d6	0.99952	19.33	L3d1'2'3'4'5'6	L3d6	medium	high	ancestor	exact
+rsrs	b1_hot	A5c	1.00000		A5	A5c	medium	high	ancestor	exact
+rsrs	b1_hot	L0a1c1	1.00000		L0a1c	L0a1c1	medium	high	ancestor	exact
+rsrs	b2_mix	A5c	1.00000		A5	A5c	medium	high	ancestor	exact
+rsrs	b3_hot	A19	1.00000		A+152C! +16362C	A19	medium	high	ancestor	exact
+rsrs	b3_hot	A5c	1.00000		A5	A5c	medium	high	ancestor	exact
+rsrs	b3_hot	H1b1g	1.00000		H1b1	H1b1g	medium	high	ancestor	exact
+rsrs	b3_hot	H1m1	1.00000		H1m	H1m1	medium	high	ancestor	exact
+rsrs	b3_hot	K2a8	1.00000		K2	K2a	medium	high	ancestor	ancestor
+rsrs	b3_hot	L2'3'4'6	1.00000		L2'3'4'5'6	L2'3'4'6	medium	high	ancestor	exact
+rsrs	b3_mix	A5c	0.99994		A5	A5c	medium	high	ancestor	exact
+rsrs	b3_mix	L6	1.00000		L3'4'6	L6	medium	high	ancestor	exact
+rsrs	d_mix15_20x_50	L1c2b1c	0.99909	20.00	L1c2b1	L1c2b1c	medium	high	ancestor	exact

@@ -1,4 +1,5 @@
-"""Candidate back-off rules for call depth, for measurement only: none is eveHap's rule.
+"""Candidate back-off rules for call depth, for measurement only: ``current`` is eveHap's
+rule and the others are not.
 
 The owner's goal for 2.0 (2026-12-30) is a call at least as deep as Haplogrep 3's on the
 same tree, unless Haplogrep 3's deeper call is plainly wrong. On complete sequences eveHap
@@ -8,7 +9,8 @@ best-scoring node, for one of two recorded reasons:
 - the node's own branch has a site against it. ``BranchEvidence.is_supported`` tolerates
   one (TOLERATED_CONFLICTS) beside three for (MIN_SUPPORT_WITH_CONFLICT). The values were
   chosen on simulated input, perturbed complete VCF and 10x BAM, against the strict rule
-  (no site against): TASKS.md A1, ``docs/thresholds.md``;
+  (no site against): TASKS.md A1, ``docs/thresholds.md``. Since TASKS.md A42 complete
+  input is tested by count instead (``E`` below, measured here first);
 - the node lies below an ancestor whose branch the sample is off (TASKS.md A30,
   STABLE_CONFLICT_BRANCHES): no strong support and a site against at a state the tree
   changes on fewer than 10 branches. Measured to take wrong calls from 201 to 156, 34 of
@@ -17,8 +19,11 @@ best-scoring node, for one of two recorded reasons:
 Both were measured mostly where input is sparse, shallow or damaged. The candidates here
 relax them, each a pair of a branch test and a reading of A30 (``RULES``):
 
-- ``current``: eveHap's rule, walked by this module. The control: it must give eveHap's
-  own node for every sample.
+- ``current``: eveHap's rule, walked by this module: the count test on complete input
+  (TASKS.md A42), the standing test (``BranchEvidence.is_supported``) on any other; A30 as
+  now. The control: it must give eveHap's own node for every sample.
+- ``before``: eveHap's rule before TASKS.md A42: the standing test on every input; A30 as
+  now. What ``current`` was when the candidates were first measured (0081f54).
 - ``A``: no back-off. The best-scoring node, or the common ancestor of the nodes tied with
   it, is reported.
 - ``B``: a branch is supported when its supporting sites weigh more than those against
@@ -27,8 +32,9 @@ relax them, each a pair of a branch test and a reading of A30 (``RULES``):
   states the tree changes on fewer than STABLE_CONFLICT_BRANCHES branches lie below the
   contradicted ancestor (on the node's own branch or between the two).
 - ``D``: the weight test; A30 as now.
-- ``E``: more sites for the branch than against; A30 as now.
-- ``H``: the current branch test; A30 not applied.
+- ``E``: more sites for the branch than against; A30 as now. eveHap's rule on complete
+  input since TASKS.md A42, so it equals ``current`` wherever it is applied.
+- ``H``: the standing branch test; A30 not applied.
 - ``EH``: the count test; A30 not applied. ``E`` and ``H`` together, the rule the owner
   chose on 2026-12-30 (TASKS.md A42).
 - ``EHN``: the count test; A30 applied only to a sample beside the reference: one whose row
@@ -71,6 +77,12 @@ from evehap.core.branch_evidence import (
     keeps_change,
     stable_conflicts,
 )
+from evehap.core.complete_input import (  # noqa: F401  (the floors are eveHap's now)
+    MIN_COMPLETE_COVERAGE,
+    MIN_COMPLETE_READ_DEPTH,
+    is_complete,
+    profile_is_complete,
+)
 from evehap.core.profile import READS_FORMAT, AlleleProfile
 from evehap.core.reported import private_count
 
@@ -79,50 +91,14 @@ from evehap.core.reported import private_count
 Outcome = tuple[bool | None, bool, StateKey]
 Weight = Callable[[StateKey], float]
 
-#: Share of the 16,569 positions a sample must show to count as complete. On the fast
-#: slice of the simulation (680 samples) the complete cells show 0.9977 to 1.0 (FASTA and
-#: HSD 16,568 positions, 3107 never being called; a 30x BAM a few fewer) and no other
-#: cell more than 0.88 (BAM at 2x; ``c_array`` 0.24 at most). The coding region alone is
-#: 0.93. Not derived from real data.
-MIN_COMPLETE_COVERAGE = 0.99
-#: Mean read depth (over the positions shown) from which read input counts as complete.
-#: Between the simulation's nominal depths, so that no cell straddles it: 20x and 30x
-#: cells are at or above it, 10x and below are not. The classifier cannot see damage or
-#: a mixture, so the 20x cells with either count as complete. Not derived from real data.
-MIN_COMPLETE_READ_DEPTH = 15.0
 #: Supporting sites at stable states below a contradicted ancestor that waive A30 (``C``)
 WAIVER_SUPPORT = 2
 
 
-def is_complete(reads: bool, coverage: float, depth: float | None) -> bool:
-    """Whether a sample is complete input, from what the classifier knows of it.
-
-    Args:
-        reads: Whether the input is reads (BAM or CRAM)
-        coverage: ``AlleleProfile.coverage_fraction`` of the profile as scored. A plain
-            VCF states no coverage and is taken as showing every position, as the
-            classifier takes it everywhere else
-        depth: ``AlleleProfile.mean_depth``; only asked of reads
-
-    Returns:
-        True when at least MIN_COMPLETE_COVERAGE of the genome is shown and, for reads,
-        the mean depth is at least MIN_COMPLETE_READ_DEPTH
-    """
-    if coverage < MIN_COMPLETE_COVERAGE:
-        return False
-    return not reads or (depth is not None and depth >= MIN_COMPLETE_READ_DEPTH)
-
-
-def profile_is_complete(profile: AlleleProfile) -> bool:
-    """``is_complete`` of a profile as the classifier scores it."""
-    return is_complete(
-        profile.source_format == READS_FORMAT, profile.coverage_fraction(), profile.mean_depth()
-    )
-
-
 @dataclass(frozen=True)
 class Rule:
-    """A candidate: ``branch`` is ``any`` (no test), ``current``, ``weight`` or ``count``;
+    """A candidate: ``branch`` is ``any`` (no test), ``current`` (eveHap's: by count on
+    complete input, else the standing test), ``standing``, ``weight`` or ``count``;
     ``a30`` is ``now``, ``off``, ``waived`` or ``beside_reference``."""
 
     name: str
@@ -136,12 +112,13 @@ RULES: Mapping[str, Rule] = MappingProxyType(
         rule.name: rule
         for rule in (
             Rule("current", "current", "now", "eveHap's rule (the control)"),
+            Rule("before", "standing", "now", "eveHap's rule before A42"),
             Rule("A", "any", "off", "no back-off: the best-scoring node"),
             Rule("B", "weight", "off", "support outweighs conflict; A30 not applied"),
             Rule("C", "weight", "waived", "support outweighs conflict; A30 waived by 2 sites"),
             Rule("D", "weight", "now", "support outweighs conflict; A30 as now"),
             Rule("E", "count", "now", "more sites for than against; A30 as now"),
-            Rule("H", "current", "off", "the current branch test; A30 not applied"),
+            Rule("H", "standing", "off", "the standing branch test; A30 not applied"),
             Rule("EH", "count", "off", "more sites for than against; A30 not applied"),
             Rule(
                 "EHN",
@@ -174,9 +151,15 @@ def evidence_of(outcomes: Sequence[Outcome]) -> BranchEvidence:
     )
 
 
-def current_supported(outcomes: Sequence[Outcome]) -> bool:
-    """eveHap's branch test: ``BranchEvidence.is_supported``."""
+def standing_supported(outcomes: Sequence[Outcome]) -> bool:
+    """eveHap's branch test for input that is not complete, and for every input before
+    TASKS.md A42: ``BranchEvidence.is_supported``."""
     return evidence_of(outcomes).is_supported
+
+
+def current_supported(outcomes: Sequence[Outcome], complete: bool) -> bool:
+    """eveHap's branch test: ``BranchEvidence.supported``."""
+    return evidence_of(outcomes).supported(complete)
 
 
 def weight_supported(outcomes: Sequence[Outcome], weight: Weight) -> bool:
@@ -194,16 +177,21 @@ def count_supported(outcomes: Sequence[Outcome]) -> bool:
     return bool(held) and len(held) > len(conflicts(outcomes))
 
 
-def branch_supported(branch: str, outcomes: Sequence[Outcome], weight: Weight) -> bool:
-    """The branch test named ``branch`` (``Rule.branch``).
+def branch_supported(
+    branch: str, outcomes: Sequence[Outcome], weight: Weight, complete: bool = False
+) -> bool:
+    """The branch test named ``branch`` (``Rule.branch``); ``complete`` is whether the
+    sample is complete input, which only ``current`` asks.
 
     Raises:
-        ValueError: For a name that is none of the four
+        ValueError: For a name that is none of the five
     """
     if branch == "any":
         return True
     if branch == "current":
-        return current_supported(outcomes)
+        return current_supported(outcomes, complete)
+    if branch == "standing":
+        return standing_supported(outcomes)
     if branch == "weight":
         return weight_supported(outcomes, weight)
     if branch == "count":
@@ -233,6 +221,8 @@ class Shown:
     #: Whether the sample's row at the reference's own haplogroup would list at most
     #: REFERENCE_FALLBACK_MAX_PRIVATE private variants (``beside_reference``)
     beside_reference: bool = False
+    #: ``profile_is_complete`` of the profile: which test ``current`` applies
+    complete: bool = False
     _outcomes: dict[str, list[Outcome]] = field(default_factory=dict)
     _conflicts: dict[str, frozenset[StateKey]] = field(default_factory=dict)
 
@@ -249,6 +239,7 @@ class Shown:
             reads=profile.source_format == READS_FORMAT,
             weight=partial(change_weight, scorer),
             beside_reference=_beside_reference(classifier.phylotree, rooting, profile, carries),
+            complete=profile_is_complete(profile),
         )
 
     @property
@@ -322,7 +313,7 @@ class Shown:
         while current is not None:
             outcomes = self.outcomes(current)
             if (
-                branch_supported(rule.branch, outcomes, self.weight)
+                branch_supported(rule.branch, outcomes, self.weight, self.complete)
                 and not (self.reads and self._below_unobserved(current, outcomes))
                 and not self.refused_by_a30(current, rule.a30)
             ):
@@ -353,7 +344,8 @@ def place_with(
 ) -> Placement:
     """``evehap.core.backoff.place`` with ``rule``'s walk: the same start (the best node,
     or the common ancestor of those tied with it), the same root rule, and the same test
-    of the reference's own haplogroup when the walk places nothing."""
+    of the reference's own haplogroup when the walk places nothing (the standing test,
+    whatever the input, as eveHap's)."""
     tree, rooting = shown.tree, shown.rooting
     carries, weak = shown.observed
     tied = backoff._tied_names(scores)

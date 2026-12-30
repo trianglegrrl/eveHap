@@ -162,17 +162,54 @@ def test_a_backed_off_call_says_so(tmp_path, tree_type):
 #: at "medium" (0.954 and 0.994). Since a VCF is scored with the same 0.5/0.5 formula as
 #: any input (TASKS.md A17), the first two are no longer backed off: H and H5a themselves
 #: score best (0.747 and 0.813), so the same calls are "medium" on their own scores.
+#: A full VCF is complete input, whose branches are tested by count (TASKS.md A42), so the
+#: last two revert half of the node's own branch, read from the tree files: three of
+#: B5b3's six sites (189G, 203A, 2626C, 6962A, 8856A, 10103G; the same on both trees).
+#: With two of B5b3's reverted, and one of L1c2b2's three (8567C, 13269G, 16320T; 12705 is
+#: higher on its path), as this list had them, the nodes themselves are the calls now
+#: (COUNTED). L1c2b2 with two of its three reverted is L1c2b, which then scores best: no
+#: back-off, so the RSRS tree's case is B5b3 too.
 PERTURBED = [
     ("rcrs", "H22", (15326, 16227), (1990, 12727, 14564), "H"),
     ("rsrs", "H5a7", (15175, 750), (1772, 5784, 4896), "H5a"),
-    ("rcrs", "B5b3", (2626, 189), (3720, 15054, 4959), "B5b"),
-    ("rsrs", "L1c2b2", (12705, 13269), (9453, 10378, 6130), "L1c2b"),
+    ("rcrs", "B5b3", (2626, 189, 203), (3720, 15054, 4959), "B5b"),
+    ("rsrs", "B5b3", (2626, 189, 203), (9453, 10378, 6130), "B5b"),
+]
+#: (tree, node, reverted, private): more of the node's own branch shown than reverted
+COUNTED = [
+    ("rcrs", "B5b3", (2626, 189), (3720, 15054, 4959)),
+    ("rsrs", "L1c2b2", (12705, 13269), (9453, 10378, 6130)),
 ]
 #: Of PERTURBED, the calls that are the best-scoring node, not backed off
 BEST_SCORING = ("H22", "H5a7")
 TRANSITIONS = {"A": "G", "G": "A", "C": "T", "T": "C"}
 
 
+def _perturbed_row(tmp_path, tree_type, node, reverted, private) -> dict:
+    """The JSON row of a full VCF of ``node`` with the path substitutions ``reverted`` put
+    back to rCRS's base and a transition at each ``private`` position."""
+    hap = all_haplotypes(tree_type)[node]
+    rcrs = rcrs_sequence()
+    subs = {p: b for p, b in hap.substitutions if p not in reverted}
+    subs.update({p: TRANSITIONS[rcrs[p - 1]] for p in private})
+    perturbed = dataclasses.replace(hap, substitutions=tuple(sorted(subs.items())))
+    path = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", perturbed)
+    rows: list[dict] = json.loads(classify([path], tree_type, ["--output-format", "json"]).stdout)
+    (result,) = rows
+    return result
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("tree_type", "node", "reverted", "private"), COUNTED)
+def test_a_full_vcf_showing_more_of_a_branch_than_not_is_the_node(
+    tmp_path, tree_type, node, reverted, private
+):
+    """TASKS.md A42: a full VCF is complete input, and four of B5b3's six sites, or two
+    of L1c2b2's three, are more than the sites against."""
+    assert _perturbed_row(tmp_path, tree_type, node, reverted, private)["haplogroup"] == node
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize(("tree_type", "node", "reverted", "private", "call"), PERTURBED)
 def test_a_backed_off_call_is_no_more_certain_than_the_best_scoring_node(
     tmp_path, tree_type, node, reverted, private, call
@@ -181,13 +218,7 @@ def test_a_backed_off_call_is_no_more_certain_than_the_best_scoring_node(
     never above the best-scoring node's score (listed among the alternatives, since the
     call is not one of the best nodes): a vaguer call must not look more certain than the
     precise one the same evidence ranked first. Nor is it 0: its own branch is supported."""
-    hap = all_haplotypes(tree_type)[node]
-    rcrs = rcrs_sequence()
-    subs = {p: b for p, b in hap.substitutions if p not in reverted}
-    subs.update({p: TRANSITIONS[rcrs[p - 1]] for p in private})
-    perturbed = dataclasses.replace(hap, substitutions=tuple(sorted(subs.items())))
-    path = write_indexed_vcf(tmp_path / "s.vcf.gz", "s", perturbed)
-    (result,) = json.loads(classify([path], tree_type, ["--output-format", "json"]).stdout)
+    result = _perturbed_row(tmp_path, tree_type, node, reverted, private)
     assert result["haplogroup"] == call
     if node in BEST_SCORING:
         assert "BACKED_OFF" not in result["warnings"]

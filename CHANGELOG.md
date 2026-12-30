@@ -62,6 +62,35 @@ All notable changes to eveHap are written here. The format follows
 
 ### Results change
 
+- **Calls on complete input can be deeper, on every tree.** A haplogroup is reported only
+  if the sample supports its own branch. With a site of the branch observed against it,
+  eveHap asked for at least three sites for it and no second one against, and otherwise
+  backed off to an ancestor. On complete input that is now a count: the branch is supported
+  when more of its sites are for it than against (TASKS.md A42, owner decision of
+  2026-12-30). Complete input shows at least 99% of the genome and, for BAM or CRAM, has a
+  mean read depth of at least 15x (`docs/thresholds.md`); a plain VCF, which states no
+  coverage, counts as complete. Every other input is called as before, and so is every
+  other rule: nothing is reported below an ancestor whose branch the sample contradicts.
+  The two values replaced were chosen on simulated input, and on complete sequences they
+  cost depth for no measured gain. Calls moved, base against this change, every one listed
+  in `validation/results/a42/moved_calls.tsv`:
+  - 1000 Genomes phase 3, 2,534 complete sequences (FASTA): 118 calls moved on `rcrs` and
+    81 on `rsrs`, each to a descendant of the old call; no other row differs in any
+    column. Against Haplogrep 3.3.2 on the same trees (concordance, not accuracy): 109 and
+    77 now equal its call, 3 and 3 are nearer to it, 5 and 1 are deeper than it, and
+    HG00543 (`rcrs`), on another lineage than it before, still is: B5a2 now, the node
+    whose sequence the tree file says HG00543 is. Less specific than
+    Haplogrep 3: 173 to 64 (`rcrs`) and 159 to 82 (`rsrs`). 82 and 47 of the moved rows
+    went from `medium` to `high`; 3 on each tree from `medium` to `low` (a backed-off
+    call that now stops one step deeper, on a branch with a site against it).
+  - Golden 1000 Genomes set, 129 records: 10 moved on `rcrs`, 6 on `rsrs`, 8 on `rcrs17`,
+    24 of 387 calls; they are among the rows above.
+  - Truth simulation, 80,000 samples, measured with the rule beside eveHap's own before it
+    was built: 25 of 12,926 complete samples move, 23 from an ancestor to the exact node,
+    1 to a nearer ancestor, 1 from no call to exact, none for the worse; none of the
+    67,074 others moves. The simulation has not been run again at this change.
+  - Not measured: BAM and CRAM input from real samples, and the mitoLeaf tree.
+
 - **The row of a FASTA record that holds a letter whose upper case is longer than the
   letter changes** (the sharp s and 101 other characters; TASKS.md B22, under "Fixed"). It
   was an internal error or a reading that fell to chance; it is now the defined one, that of

@@ -347,12 +347,14 @@ def test_hg3_counts_each_candidates_relation_to_haplogrep():
 
 
 @pytest.mark.slow
-def test_hg3_current_matches_the_committed_result_on_the_golden_set(unpatched):
+def test_hg3_before_matches_the_committed_result_on_the_golden_set(unpatched):
     """The 1000 Genomes golden records (public, committed) against the committed
-    Haplogrep 3 calls: ``current`` has the relations ``validation`` recorded for them."""
+    Haplogrep 3 calls: ``before`` has the relations ``validation`` recorded for them. The
+    committed result (``validation/results/1kg-phase3``, at 20131fb) is of eveHap before
+    TASKS.md A42; when it is re-run, this is ``current``'s test again."""
     stored = json.loads((PHASE3 / "fasta.rcrs.json").read_text())["samples"]
     expected = depth_hg3.read_haplogrep(PHASE3 / "haplogrep3.fasta.rcrs.txt")
     calls = depth_hg3.classify(GOLDEN_FASTA, "rcrs")
     recorded = {s["sample_id"]: s["outcome"] for s in stored if s["sample_id"] in calls}
-    found = depth_hg3.outcomes(calls, expected, "rcrs")["current"]
+    found = depth_hg3.outcomes(calls, expected, "rcrs")["before"]
     assert found == recorded

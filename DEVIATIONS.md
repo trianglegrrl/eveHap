@@ -39,10 +39,13 @@ These are the same in both tools:
 
 **What differs.** Haplogrep 3 reports the best-scoring haplogroup. eveHap reports it only if the
 sample shows a defining site of its own branch and no contradicted one. One contradicted site is
-tolerated when at least three of the branch's sites support it. Otherwise eveHap walks up the tree
-to the first ancestor whose branch is supported. When several nodes tie for the best score, the
-walk starts at their common ancestor; Haplogrep 3 reports one of the tied nodes. The row carries
-`BACKED_OFF`, and the JSON names the node in `backed_off_from`.
+tolerated when at least three of the branch's sites support it. On complete input (at least 99%
+of the genome shown and, for BAM or CRAM, a mean read depth of at least 15x) the branch is
+supported when more of its sites are for it than against, whatever their number (TASKS.md A42).
+Otherwise eveHap walks up the tree to the first ancestor whose branch is supported. When several
+nodes tie for the best score, the walk starts at their common ancestor; Haplogrep 3 reports one
+of the tied nodes. The row carries `BACKED_OFF`, and the JSON names the node in
+`backed_off_from`.
 
 When that walk finds no supported node, eveHap tests the reference's own haplogroup (H2a2a1 on
 the bundled trees: the scored node that expects no mutation) by the same rules, and reports it
@@ -56,6 +59,13 @@ time on simulated data with 50-60% coverage (TASKS.md A1). The reference's haplo
 none of a sample's variants, so the score ranks it below any node that carries one of them: rCRS
 with 2759C started its walk at L0a1a1, 80 mutations away, and got no call (TASKS.md A36).
 
+One site against and three for were chosen on simulated sets with gaps, errors and low depth
+(TASKS.md A1). On a complete sequence a site against a branch is the sample's own state, a
+private back mutation or a recurrent site, and the same two values cost depth: all 173 rcrs rows
+in which eveHap was less specific than Haplogrep 3 were back-offs from Haplogrep 3's node, which
+eveHap also scored best, and in none did the sample lack every site of that node's branch
+(TASKS.md A42).
+
 **Effect.** In the committed files (`20131fb`), `BACKED_OFF` is on all 173 rcrs rows where
 eveHap is less specific than Haplogrep 3, and on 134 of the 159 rsrs ones. The other 25 are not
 back-offs: eveHap's best-scoring node is the call, and the scores differ for reasons such as D5
@@ -65,8 +75,13 @@ committed), whose calls equalled C3's for all 2,534 records on both trees: all o
 disagreements in which eveHap is less specific were back-offs from Haplogrep 3's own call, and
 131 of its 211 rsrs disagreements. 173 of those 175 rows are the same rows with the same calls
 at `20131fb` (the other 2 now agree, D16); `backed_off_from` was not read again there.
-Golden set: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543), 10 rsrs rows and
-12 rcrs17 rows (11 back-offs from Haplogrep 3's call, and HG00543).
+Golden set, at `20131fb`: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543), 10
+rsrs rows and 12 rcrs17 rows (11 back-offs from Haplogrep 3's call, and HG00543).
+Since A42 the count is lower. Run on the same 2,534 records (`validation/results/a42/`; the
+committed `1kg-phase3` files are from before it): eveHap is less specific than Haplogrep 3 for
+64 rcrs rows, down from 173, and 82 rsrs rows, down from 159.
+Golden set now: 9 rcrs rows, 6 rsrs rows and 5 rcrs17 rows, each a back-off from Haplogrep 3's
+call; HG00543 is no longer one (its call is B5a2, eveHap's best-scoring node; TASKS.md A42).
 Two more rsrs rows back off but are put down to other entries: HG01323 backs off from Haplogrep
 3's call, which Haplogrep 3 itself drops on the same-letter tree (D5), and HG01515 backs off from
 another best-scoring node (D6).
@@ -85,6 +100,10 @@ another best-scoring node (D6).
   - `::test_rcrs_with_private_variants_of_another_node_is_h2a2a1`
   - `::test_the_fallback_is_marked`
   - `::test_sparse_reads_showing_one_site_of_h2a2a1_stay_a_no_call`
+- `tests/test_core/test_backoff_complete_input.py`
+  - `::test_two_sites_for_a_branch_and_one_against_is_the_node`
+  - `::test_one_site_for_a_branch_and_two_against_is_still_the_parent`
+  - `::test_a_sequence_under_the_coverage_floor_keeps_the_standing_rule`
 
 ### D2. `NA` instead of a forced call
 
@@ -142,11 +161,19 @@ that ancestor. Haplogrep 3 scores the node on the whole path and can report it.
 is rare on the tree outweighs a recurrent one (TASKS.md A30). On the simulation, wrong calls fell
 from 201 to 156, at a cost of 122 exact calls, none of them on complete data.
 
+The rule applies to complete input too. There it is the reason for 27 of the 64 rcrs rows and 24
+of the 82 rsrs rows in which eveHap is still less specific than Haplogrep 3 on the 2,534
+complete 1000 Genomes sequences (`validation/results/a42/a30_rows.tsv`). The owner chose on
+2026-12-30 not to apply it to complete input; that is not built, because without it the rCRS
+with 5459T is D4a1g again and the rCRS with 5563A and 14106C is L0a1b2 (TASKS.md A42).
+
 **Pinned by.**
 
 - `tests/test_core/test_backoff_contradicted_ancestor.py`
   - `::test_rcrs_with_73g_is_not_below_h3`
   - `::test_a_node_below_a_contradicted_ancestor_backs_off_above_it`
+- `tests/test_core/test_backoff_complete_input.py`
+  - `::test_the_contradicted_ancestor_rule_still_stands_on_complete_input`
 
 ### D5. Back mutations are replayed to the state they leave
 

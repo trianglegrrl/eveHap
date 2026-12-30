@@ -170,7 +170,7 @@ def render(rows: Sequence[Mapping[str, str]], provenance: Mapping[str, str]) -> 
         sum(c.values()) for (_, tree, part), c in found.items() if (tree, part) == (BOTH, OTHER)
     )
     lines = [f"# {key}: {value}" for key, value in provenance.items()]
-    lines += ["", "Candidates (tests/truth/simulation/depth_rules.py), none of them eveHap's rule:"]
+    lines += ["", "Candidates (tests/truth/simulation/depth_rules.py); current is eveHap's rule:"]
     lines += [f"  {rule.name:8s} {rule.summary}" for rule in RULES.values()]
     lines += [
         "",

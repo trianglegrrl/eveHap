@@ -1,5 +1,6 @@
 """The candidate back-off rules of ``tests.truth.simulation.depth_rules``: measurement
-only, none of them is eveHap's rule.
+only. ``current`` is eveHap's rule (by count on complete input since TASKS.md A42) and
+``before`` the rule before that; the others were never eveHap's.
 
 The branch tests are hand-worked on literal outcomes (whether the sample is on the branch
 at a site, whether weakly, the change). The walks run on the bundled rCRS tree, on a
@@ -11,18 +12,18 @@ test).
 from __future__ import annotations
 
 import warnings
-from functools import cache, partial
+from functools import cache
 
 import pytest
 
 from evehap.cli import TREE_TYPES
-from evehap.core.backoff import damage_like_on_few_reads, place, root_tree, too_distant_from
+from evehap.core.backoff import root_tree
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleObservation, AlleleProfile
-from evehap.core.reported import private_count
 from evehap.core.roots import rcrs_sequence
+from evehap.output.result import NO_CALL
 from tests.truth.haplotype import all_haplotypes
 from tests.truth.simulation import depth_rules
 from tests.truth.simulation.depth_rules import (
@@ -32,6 +33,7 @@ from tests.truth.simulation.depth_rules import (
     count_supported,
     current_supported,
     is_complete,
+    standing_supported,
     weight_supported,
 )
 
@@ -52,19 +54,20 @@ def _weight(change):
 
 
 def test_the_candidates_are_named_as_the_task_names_them():
-    assert tuple(RULES) == ("current", "A", "B", "C", "D", "E", "H", "EH", "EHN")
+    assert tuple(RULES) == ("current", "before", "A", "B", "C", "D", "E", "H", "EH", "EHN")
 
 
 @pytest.mark.parametrize(
     "name, branch, a30",
     [
         ("current", "current", "now"),
+        ("before", "standing", "now"),
         ("A", "any", "off"),
         ("B", "weight", "off"),
         ("C", "weight", "waived"),
         ("D", "weight", "now"),
         ("E", "count", "now"),
-        ("H", "current", "off"),
+        ("H", "standing", "off"),
         ("EH", "count", "off"),
         ("EHN", "count", "beside_reference"),
     ],
@@ -133,9 +136,9 @@ def test_count_rule_does_not_count_weak_support():
         ([UNSEEN], False),
     ],
 )
-def test_current_rule_is_one_conflict_tolerated_with_three_for(outcomes, supported):
+def test_standing_rule_is_one_conflict_tolerated_with_three_for(outcomes, supported):
     """TOLERATED_CONFLICTS = 1 and MIN_SUPPORT_WITH_CONFLICT = 3 (``BranchEvidence``)."""
-    assert current_supported(outcomes) is supported
+    assert standing_supported(outcomes) is supported
 
 
 def test_non_read_input_showing_the_whole_genome_is_complete():
@@ -217,26 +220,8 @@ def _calls(node: str, changes: dict[int, str]) -> dict[str, str | None]:
 
 
 def _evehap_call(node: str, changes: dict[int, str]) -> str | None:
-    classifier = _classifier()
-    profile = _whole(node, changes)
-    scorer = classifier._scorer
-    scores = scorer.score_all(profile, top_n=len(classifier.phylotree.nodes))
-    rooting = root_tree(classifier.phylotree, scorer.expected_states)
-    carries = partial(scorer.carries, profile)
-    placement = place(
-        classifier.phylotree,
-        rooting.parents,
-        scores,
-        scorer.expected_states,
-        carries,
-        damage_like_on_few_reads(profile),
-        rooting.kept,
-        too_distant_from(profile, carries),
-        recurrence=rooting.recurrence,
-        reference=rooting.reference,
-        private=partial(private_count, classifier.phylotree, profile=profile, carries=carries),
-    )
-    return placement.node.haplogroup if placement.node is not None else None
+    result = _classifier().classify(_whole(node, changes))
+    return None if result.haplogroup == NO_CALL else result.haplogroup
 
 
 #: B2e's branch from B2 is 6119T (weight 8.2, on 3 branches of the tree) and 14049T (weight
@@ -288,8 +273,9 @@ def test_the_control_walks_to_evehaps_own_node(scenario):
 @pytest.mark.parametrize(
     "rule, node",
     [
-        # one site against needs three for
+        # one for is not more than one against; before A42 one against needed three for
         ("current", "B2"),
+        ("before", "B2"),
         ("A", "B2e"),
         # 10.0 for outweighs 8.2 against
         ("B", "B2e"),
@@ -306,7 +292,7 @@ def test_a_light_site_against_a_heavy_one_for(rule, node):
     assert _calls(*LIGHT_SITE_AGAINST)[rule] == node
 
 
-@pytest.mark.parametrize("rule", ["current", "B", "C", "D", "E", "H", "EH", "EHN"])
+@pytest.mark.parametrize("rule", ["current", "before", "B", "C", "D", "E", "H", "EH", "EHN"])
 def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
     assert _calls(*HEAVY_SITE_AGAINST)[rule] == "B2"
 
@@ -315,6 +301,7 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
     "rule, node",
     [
         ("current", "A5a"),
+        ("before", "A5a"),
         ("A", "A5a1b"),
         # A30 not applied: A5a1b's own branch has one site for and none against
         ("B", "A5a1b"),
@@ -336,6 +323,7 @@ def test_one_site_below_a_contradicted_ancestor(rule, node):
     "rule, node",
     [
         ("current", "B4+16261"),
+        ("before", "B4+16261"),
         ("A", "B4i1"),
         ("B", "B4i1"),
         ("H", "B4i1"),
@@ -354,9 +342,11 @@ def test_two_sites_below_a_contradicted_ancestor(rule, node):
 @pytest.mark.parametrize(
     "rule, node",
     [
-        # one site against needs three for
-        ("current", "H1n"),
+        # before A42, and with the standing test, one site against needs three for
+        ("before", "H1n"),
         ("H", "H1n"),
+        # a whole sequence is complete input: eveHap's rule is the count test (A42)
+        ("current", "H1n6"),
         ("A", "H1n6"),
         # 10.0 + 10.0 for outweighs 7.8 against (weights-rcrs.txt)
         ("B", "H1n6"),
@@ -383,3 +373,12 @@ def test_a30_kept_beside_the_reference_leaves_the_call_as_it_is():
 
 def test_the_call_beside_the_reference_is_not_d4a1g_now():
     assert _calls(*BESIDE_THE_REFERENCE)["current"] != "D4a1g"
+
+
+def test_the_control_tests_input_that_is_not_complete_as_before():
+    # two for and one against: by count supported, by the standing test not
+    assert not current_supported([FOR_A, FOR_B, AGAINST], complete=False)
+
+
+def test_the_control_tests_complete_input_by_count():
+    assert current_supported([FOR_A, FOR_B, AGAINST], complete=True)
