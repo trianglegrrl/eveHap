@@ -102,6 +102,12 @@ def test_the_environment_selects_the_python_engine(monkeypatch: pytest.MonkeyPat
     assert default_engine() == PYTHON
 
 
+def test_an_empty_engine_variable_is_as_if_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``EVEHAP_SCORER= evehap ...`` and a workflow's empty default name no engine."""
+    monkeypatch.setenv(ENGINE_ENV, "")
+    assert default_engine() == RUST
+
+
 def test_an_engine_that_does_not_exist_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(ENGINE_ENV, "fortran")
     with pytest.raises(ValueError, match="EVEHAP_SCORER must be rust or python, not 'fortran'"):

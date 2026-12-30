@@ -17,8 +17,23 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from evehap import _core
 from evehap.core.backoff import TIE_TOLERANCE
+
+#: Said when the compiled module cannot be imported. Python's own message for a missing
+#: file is "cannot import name '_core' from partially initialized module 'evehap' (most
+#: likely due to a circular import)", which sends the reader the wrong way
+NOT_BUILT = (
+    "eveHap's compiled module evehap._core is missing or does not match this install; "
+    "reinstall eveHap (pip install --force-reinstall evehap, or pip install -e . in a "
+    "source checkout)"
+)
+
+# No engine stands in for it: EVEHAP_SCORER=python chooses the reference scorer of a whole
+# install, and an install without its compiled module is not one
+try:
+    from evehap import _core
+except ImportError as error:
+    raise ImportError(NOT_BUILT) from error
 
 #: A node as ``KulczynskiScorer._tables`` gives it (``evehap.core.scorer.NodeTable``)
 Table = tuple[str, int, tuple[tuple[int, float, bool], ...]]

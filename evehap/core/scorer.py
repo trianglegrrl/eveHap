@@ -51,12 +51,13 @@ ENGINE_ENV = "EVEHAP_SCORER"
 
 
 def default_engine() -> str:
-    """The engine a new scorer takes: ``$EVEHAP_SCORER``, else the compiled one.
+    """The engine a new scorer takes: ``$EVEHAP_SCORER``, else the compiled one. The
+    variable set to nothing is the variable not set.
 
     Raises:
-        ValueError: If the variable names no engine
+        ValueError: If the variable names something that is no engine
     """
-    engine = os.environ.get(ENGINE_ENV, RUST)
+    engine = os.environ.get(ENGINE_ENV) or RUST
     if engine not in ENGINES:
         raise ValueError(f"{ENGINE_ENV} must be {RUST} or {PYTHON}, not {engine!r}")
     return engine

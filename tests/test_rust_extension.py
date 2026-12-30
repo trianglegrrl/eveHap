@@ -8,7 +8,10 @@ Since R12 it holds the node scorer. One module of the package imports it,
 from __future__ import annotations
 
 import importlib
+import os
 import re
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from types import ModuleType
@@ -101,3 +104,64 @@ def _python_files_using_the_extension() -> list[str]:
 def test_one_module_of_the_package_uses_the_extension() -> None:
     """The boundary with Rust is one file (TASKS.md R12)."""
     assert _python_files_using_the_extension() == ["native_scorer.py"]
+
+
+# --- the module is missing ------------------------------------------------------------------
+
+#: Imports eveHap in a process where ``evehap._core`` cannot be found, as when the built
+#: file is absent, and prints the ImportError that results. The built file is not touched
+WITHOUT_THE_MODULE = """
+import importlib.abc
+import sys
+
+
+class Absent(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name == "evehap._core":
+            raise ModuleNotFoundError("No module named 'evehap._core'", name=name)
+        return None
+
+
+sys.meta_path.insert(0, Absent())
+try:
+    import evehap
+except ImportError as error:
+    print(f"{type(error).__name__}: {error}")
+else:
+    print("imported")
+"""
+
+
+def _import_without_the_module(engine: str | None) -> str:
+    """What importing eveHap says with ``evehap._core`` absent and ``$EVEHAP_SCORER`` as
+    given (None: not set)."""
+    env = {name: value for name, value in os.environ.items() if name != "EVEHAP_SCORER"}
+    if engine is not None:
+        env["EVEHAP_SCORER"] = engine
+    root = str(Path(evehap.__file__).resolve().parent.parent)
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [root, env.get("PYTHONPATH", "")]))
+    found = subprocess.run(
+        [sys.executable, "-c", WITHOUT_THE_MODULE],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    return found.stdout.strip()
+
+
+MISSING = (
+    "ImportError: eveHap's compiled module evehap._core is missing or does not match this "
+    "install; reinstall eveHap (pip install --force-reinstall evehap, or pip install -e . "
+    "in a source checkout)"
+)
+
+
+def test_importing_evehap_without_the_compiled_module_says_to_reinstall() -> None:
+    assert _import_without_the_module(None) == MISSING
+
+
+def test_the_python_scorer_is_no_fallback_for_a_missing_compiled_module() -> None:
+    """``EVEHAP_SCORER=python`` chooses the reference engine of a whole install, not a way
+    to run a broken one."""
+    assert _import_without_the_module("python") == MISSING

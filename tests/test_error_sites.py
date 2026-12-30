@@ -124,6 +124,7 @@ SITES = {
     "core/mitoleaf_json.py:tree_from_bytes": 5,
     "core/mitoleaf_polys.py:parse_mitoleaf_poly": 1,
     "core/names.py:normalise_name": 1,
+    "core/native_scorer.py:<module>": 1,
     "core/phylotree.py:Phylotree.load": 1,
     "core/phylotree.py:Phylotree.load_mitoleaf": 1,
     "core/phylotree.py:Phylotree.require_polys": 1,
@@ -267,6 +268,10 @@ EXEMPT = {
     "core/library.py:check_library": API_ONLY,
     "core/mitoleaf_polys.py:parse_mitoleaf_poly": CUSTOM_TREE,
     "core/names.py:normalise_name": CUSTOM_TREE,
+    "core/native_scorer.py:<module>": (
+        NO_TRIGGER + "an install without its compiled module: the import of evehap itself "
+        "fails, before any command (tests/test_rust_extension.py, in a process of its own)"
+    ),
     "core/phylotree.py:Phylotree.load": VANISHED_TREE,
     "core/phylotree.py:Phylotree.load_mitoleaf": VANISHED_TREE,
     "core/phylotree.py:Phylotree.load_xml": VANISHED_TREE,
