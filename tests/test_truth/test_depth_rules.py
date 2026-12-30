@@ -52,7 +52,7 @@ def _weight(change):
 
 
 def test_the_candidates_are_named_as_the_task_names_them():
-    assert tuple(RULES) == ("current", "A", "B", "C", "D", "E", "H")
+    assert tuple(RULES) == ("current", "A", "B", "C", "D", "E", "H", "EH", "EHN")
 
 
 @pytest.mark.parametrize(
@@ -65,6 +65,8 @@ def test_the_candidates_are_named_as_the_task_names_them():
         ("D", "weight", "now"),
         ("E", "count", "now"),
         ("H", "current", "off"),
+        ("EH", "count", "off"),
+        ("EHN", "count", "beside_reference"),
     ],
 )
 def test_each_candidate_pairs_a_branch_test_with_a_reading_of_a30(name, branch, a30):
@@ -251,11 +253,20 @@ ONE_SITE_BELOW_CONTRADICTED = ("A5a1b", {14944: "C"})
 #: 6302G (on 2). With 6302 back at rCRS's base two stable sites lie below the branch the
 #: sample is off.
 TWO_SITES_BELOW_CONTRADICTED = ("B4i1", {6302: "A"})
+#: H1n6's branch from H1n is 552A, 11551G and 14221C (tree-rcrs.xml; it has no child). With
+#: 14221 back at rCRS's base two sites are for H1n6 and one against: fewer than the three
+#: eveHap's rule asks beside a conflict, more than the one against.
+TWO_FOR_ONE_AGAINST = ("H1n6", {14221: "T"})
+#: The rCRS with 5459T, D4a1g's only poly (tree-rcrs.xml): one site for D4a1g's own branch
+#: and none against, below D4a1, D4a, D4, D and M, each shown entirely in rCRS's state
+#: (TASKS.md A30, A40). One private variant from the reference's own haplogroup, H2a2a1.
+BESIDE_THE_REFERENCE = ("H2a2a1", {5459: "T"})
 SCENARIOS = (
     LIGHT_SITE_AGAINST,
     HEAVY_SITE_AGAINST,
     ONE_SITE_BELOW_CONTRADICTED,
     TWO_SITES_BELOW_CONTRADICTED,
+    TWO_FOR_ONE_AGAINST,
 )
 
 
@@ -263,6 +274,10 @@ def test_the_scenarios_put_rcrs_bases_back():
     rcrs = rcrs_sequence()
     put_back = {pos: base for _, changes in SCENARIOS for pos, base in changes.items()}
     assert put_back == {pos: rcrs[pos - 1] for pos in put_back}
+
+
+def test_5459t_is_not_rcrs_base():
+    assert rcrs_sequence()[5458] != "T"
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s[0] + str(sorted(s[1])))
@@ -283,13 +298,15 @@ def test_the_control_walks_to_evehaps_own_node(scenario):
         # one for is not more than one against
         ("E", "B2"),
         ("H", "B2"),
+        ("EH", "B2"),
+        ("EHN", "B2"),
     ],
 )
 def test_a_light_site_against_a_heavy_one_for(rule, node):
     assert _calls(*LIGHT_SITE_AGAINST)[rule] == node
 
 
-@pytest.mark.parametrize("rule", ["current", "B", "C", "D", "E", "H"])
+@pytest.mark.parametrize("rule", ["current", "B", "C", "D", "E", "H", "EH", "EHN"])
 def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
     assert _calls(*HEAVY_SITE_AGAINST)[rule] == "B2"
 
@@ -302,6 +319,9 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
         # A30 not applied: A5a1b's own branch has one site for and none against
         ("B", "A5a1b"),
         ("H", "A5a1b"),
+        ("EH", "A5a1b"),
+        # A5a1b is far from the reference, so A30 is not applied to it
+        ("EHN", "A5a1b"),
         # one stable site below the contradicted branch does not waive A30
         ("C", "A5a"),
         ("D", "A5a"),
@@ -319,6 +339,8 @@ def test_one_site_below_a_contradicted_ancestor(rule, node):
         ("A", "B4i1"),
         ("B", "B4i1"),
         ("H", "B4i1"),
+        ("EH", "B4i1"),
+        ("EHN", "B4i1"),
         # two stable sites below the contradicted branch waive A30
         ("C", "B4i1"),
         ("D", "B4+16261"),
@@ -327,3 +349,37 @@ def test_one_site_below_a_contradicted_ancestor(rule, node):
 )
 def test_two_sites_below_a_contradicted_ancestor(rule, node):
     assert _calls(*TWO_SITES_BELOW_CONTRADICTED)[rule] == node
+
+
+@pytest.mark.parametrize(
+    "rule, node",
+    [
+        # one site against needs three for
+        ("current", "H1n"),
+        ("H", "H1n"),
+        ("A", "H1n6"),
+        # 10.0 + 10.0 for outweighs 7.8 against (weights-rcrs.txt)
+        ("B", "H1n6"),
+        ("C", "H1n6"),
+        ("D", "H1n6"),
+        # two for are more than one against
+        ("E", "H1n6"),
+        ("EH", "H1n6"),
+        ("EHN", "H1n6"),
+    ],
+)
+def test_two_sites_for_and_one_against(rule, node):
+    assert _calls(*TWO_FOR_ONE_AGAINST)[rule] == node
+
+
+def test_without_a30_the_reference_with_one_private_variant_is_that_variants_node():
+    assert _calls(*BESIDE_THE_REFERENCE)["EH"] == "D4a1g"
+
+
+def test_a30_kept_beside_the_reference_leaves_the_call_as_it_is():
+    calls = _calls(*BESIDE_THE_REFERENCE)
+    assert calls["EHN"] == calls["current"]
+
+
+def test_the_call_beside_the_reference_is_not_d4a1g_now():
+    assert _calls(*BESIDE_THE_REFERENCE)["current"] != "D4a1g"

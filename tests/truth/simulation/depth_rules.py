@@ -29,6 +29,14 @@ relax them, each a pair of a branch test and a reading of A30 (``RULES``):
 - ``D``: the weight test; A30 as now.
 - ``E``: more sites for the branch than against; A30 as now.
 - ``H``: the current branch test; A30 not applied.
+- ``EH``: the count test; A30 not applied. ``E`` and ``H`` together, the rule the owner
+  chose on 2026-12-30 (TASKS.md A42).
+- ``EHN``: the count test; A30 applied only to a sample beside the reference: one whose row
+  at the reference's own haplogroup would list at most REFERENCE_FALLBACK_MAX_PRIVATE
+  private variants (``evehap.core.backoff``, TASKS.md A36). The reference's haplogroup
+  expects nothing, so it scores at most a half beside a node that carries one of the
+  sample's variants (TASKS.md A40), and without A30 the rCRS with 5459T is D4a1g. A guard
+  proposed for ``EH``, measured here, not built.
 
 In every candidate a weak observation counts as it does now (never a branch's only support,
 never against it), a branch with nothing against it needs one strong site for, the read
@@ -49,7 +57,7 @@ from types import MappingProxyType
 from typing import Any
 
 from evehap.core import backoff
-from evehap.core.backoff import Placement, Rooting
+from evehap.core.backoff import REFERENCE_FALLBACK_MAX_PRIVATE, Placement, Rooting
 from evehap.core.branch_evidence import (
     LOST_INSERTION,
     STABLE_CONFLICT_BRANCHES,
@@ -115,7 +123,7 @@ def profile_is_complete(profile: AlleleProfile) -> bool:
 @dataclass(frozen=True)
 class Rule:
     """A candidate: ``branch`` is ``any`` (no test), ``current``, ``weight`` or ``count``;
-    ``a30`` is ``now``, ``off`` or ``waived``."""
+    ``a30`` is ``now``, ``off``, ``waived`` or ``beside_reference``."""
 
     name: str
     branch: str
@@ -134,6 +142,13 @@ RULES: Mapping[str, Rule] = MappingProxyType(
             Rule("D", "weight", "now", "support outweighs conflict; A30 as now"),
             Rule("E", "count", "now", "more sites for than against; A30 as now"),
             Rule("H", "current", "off", "the current branch test; A30 not applied"),
+            Rule("EH", "count", "off", "more sites for than against; A30 not applied"),
+            Rule(
+                "EHN",
+                "count",
+                "beside_reference",
+                "more sites for than against; A30 only beside the reference",
+            ),
         )
     }
 )
@@ -215,6 +230,9 @@ class Shown:
     observed: tuple[Carries, Weak | None]
     reads: bool
     weight: Weight
+    #: Whether the sample's row at the reference's own haplogroup would list at most
+    #: REFERENCE_FALLBACK_MAX_PRIVATE private variants (``beside_reference``)
+    beside_reference: bool = False
     _outcomes: dict[str, list[Outcome]] = field(default_factory=dict)
     _conflicts: dict[str, frozenset[StateKey]] = field(default_factory=dict)
 
@@ -230,6 +248,7 @@ class Shown:
             observed=(carries, damage_like_on_few_reads(profile)),
             reads=profile.source_format == READS_FORMAT,
             weight=partial(change_weight, scorer),
+            beside_reference=_beside_reference(classifier.phylotree, rooting, profile, carries),
         )
 
     @property
@@ -264,13 +283,16 @@ class Shown:
 
     def refused_by_a30(self, name: str, a30: str) -> bool:
         """Whether ``name`` is refused as below an ancestor whose branch the sample is off:
-        never (``off``); as eveHap refuses it (``now``); or only when fewer than
-        WAIVER_SUPPORT stable supporting sites lie below that ancestor, on ``name``'s
-        branch or between the two (``waived``).
+        never (``off``); as eveHap refuses it (``now``); as eveHap refuses it if the
+        sample is beside the reference, else never (``beside_reference``); or only when
+        fewer than WAIVER_SUPPORT stable supporting sites lie below that ancestor, on
+        ``name``'s branch or between the two (``waived``).
 
         Raises:
-            ValueError: For a reading that is none of the three
+            ValueError: For a reading that is none of the four
         """
+        if a30 == "beside_reference":
+            a30 = "now" if self.beside_reference else "off"
         if a30 == "off":
             return False
         states = self.expected(self.tree.nodes[name])
@@ -313,6 +335,17 @@ class Shown:
         return backoff._below_unobserved_branch(
             self.tree, self.parents, self.expected, name, evidence_of(outcomes), self.observed
         )
+
+
+def _beside_reference(tree: Any, rooting: Rooting, profile: AlleleProfile, carries: Any) -> bool:
+    """Whether the sample is within REFERENCE_FALLBACK_MAX_PRIVATE private variants of the
+    reference's own haplogroup: the count ``evehap.core.backoff._as_reference`` limits,
+    at the nodes it would test (but that here they need not have been scored)."""
+    return any(
+        private_count(tree, tree.nodes[name], profile, carries) <= REFERENCE_FALLBACK_MAX_PRIVATE
+        for name in rooting.reference
+        if rooting.parents.get(name) is not None
+    )
 
 
 def place_with(
