@@ -103,14 +103,17 @@ def test_the_installed_metadata_version_is_the_package_version() -> None:
     assert _this_checkouts_metadata().version == evehap.__version__
 
 
-def test_the_licence_is_mit_by_spdx_expression_with_both_licence_files() -> None:
+def test_the_licence_is_mit_by_spdx_expression_with_its_licence_files() -> None:
     """TASKS.md L3: MIT, declared as an SPDX expression (the table form and the
-    ``License ::`` classifier are deprecated), shipping LICENSE and the data NOTICE."""
+    ``License ::`` classifier are deprecated), shipping LICENSE and the data NOTICE; and,
+    since the wheel holds compiled Rust (R11), the licences of what is compiled in."""
     table = _project_table()
     assert re.search(r'^license\s*=\s*"MIT"\s*$', table, re.M)
-    assert re.search(
-        r'^license-files\s*=\s*\[\s*"LICENSE",\s*"evehap/data/NOTICE"\s*\]', table, re.M
-    )
+    assert _pyproject()["project"]["license-files"] == [
+        "LICENSE",
+        "evehap/data/NOTICE",
+        "THIRDPARTY-LICENSES",
+    ]
     assert "License ::" not in table
 
 

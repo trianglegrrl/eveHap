@@ -40,6 +40,8 @@ CRATE = (
     "crates/evehap-python/Cargo.toml",
     "crates/evehap-python/src/lib.rs",
 )
+#: The licence files that are not under the package: LICENSE and the compiled-in crates'
+LICENCES = ("LICENSE", "THIRDPARTY-LICENSES")
 INFO = f"evehap-{VERSION}.dist-info"
 SBOM = f"{INFO}/sboms/evehap-python.cyclonedx.json"
 
@@ -50,7 +52,7 @@ dynamic = ["version"]
 description = "A classifier"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "evehap/data/NOTICE"]
+license-files = ["LICENSE", "evehap/data/NOTICE", "THIRDPARTY-LICENSES"]
 requires-python = ">=3.11"
 authors = [{name = "A Person"}]
 keywords = ["mtdna", "haplogroup"]
@@ -96,6 +98,7 @@ Requires-Dist: pytest>=9.2 ; extra == 'dev'
 Provides-Extra: dev
 License-File: LICENSE
 License-File: evehap/data/NOTICE
+License-File: THIRDPARTY-LICENSES
 Summary: A classifier
 Keywords: mtdna,haplogroup
 Author: A Person
@@ -145,6 +148,7 @@ def _members(platform: str, python: str, version: str) -> dict[str, bytes]:
         f"{info}/entry_points.txt": ENTRY_POINTS.encode(),
         f"{info}/licenses/LICENSE": _content("LICENSE"),
         f"{info}/licenses/evehap/data/NOTICE": _content("evehap/data/NOTICE"),
+        f"{info}/licenses/THIRDPARTY-LICENSES": _content("THIRDPARTY-LICENSES"),
         f"{info}/sboms/evehap-python.cyclonedx.json": _sbom(),
     }
     return members
@@ -182,7 +186,7 @@ def _sdist(
     dist: Path,
     *,
     version: str = VERSION,
-    members: tuple[str, ...] = (*PACKAGE, *CRATE),
+    members: tuple[str, ...] = (*PACKAGE, *CRATE, *LICENCES),
     altered: dict[str, bytes] | None = None,
 ) -> Path:
     path = dist / f"evehap-{version}.tar.gz"
@@ -198,7 +202,7 @@ def _sdist(
 def _checkout(tmp_path: Path) -> tuple[Path, Path]:
     """A stand-in checkout, and the list of the package's tracked files."""
     root = tmp_path / "checkout"
-    for name in (*PACKAGE, "pyproject.toml", "Cargo.lock", "README.md", "LICENSE"):
+    for name in (*PACKAGE, "pyproject.toml", "Cargo.lock", "README.md", *LICENCES):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_bytes(_content(name))
     listing = tmp_path / "tracked.txt"
@@ -416,7 +420,7 @@ def test_a_wheel_with_a_member_written_twice_is_refused(tmp_path: Path) -> None:
 
 def test_an_sdist_with_an_unsafe_member_name_is_refused(tmp_path: Path) -> None:
     dist = _release(tmp_path)
-    _sdist(dist, members=(*PACKAGE, *CRATE, "../evil.py"))
+    _sdist(dist, members=(*PACKAGE, *CRATE, *LICENCES, "../evil.py"))
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert "unsafe member name" in result.stderr
@@ -424,7 +428,7 @@ def test_an_sdist_with_an_unsafe_member_name_is_refused(tmp_path: Path) -> None:
 
 def test_an_sdist_with_an_absolute_member_name_is_refused(tmp_path: Path) -> None:
     dist = _release(tmp_path)
-    _sdist(dist, members=(*PACKAGE, *CRATE, "/etc/evil"))
+    _sdist(dist, members=(*PACKAGE, *CRATE, *LICENCES, "/etc/evil"))
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert "unsafe member name '/etc/evil'" in result.stderr
@@ -441,7 +445,14 @@ def test_a_dist_info_member_maturin_does_not_write_is_refused(tmp_path: Path) ->
 
 @pytest.mark.parametrize(
     "member",
-    ["METADATA", "WHEEL", "RECORD", "entry_points.txt", "licenses/LICENSE"],
+    [
+        "METADATA",
+        "WHEEL",
+        "RECORD",
+        "entry_points.txt",
+        "licenses/LICENSE",
+        "licenses/THIRDPARTY-LICENSES",
+    ],
 )
 def test_a_wheel_without_a_dist_info_member_is_refused(tmp_path: Path, member: str) -> None:
     result = _refused(tmp_path, without=(f"{INFO}/{member}",))
@@ -459,6 +470,15 @@ def test_a_licence_file_that_is_not_the_checkout_s_is_refused(tmp_path: Path) ->
     result = _refused(tmp_path, altered={f"{INFO}/licenses/LICENSE": b"All rights reserved\n"})
     assert result.returncode == 1
     assert f"{INFO}/licenses/LICENSE differs from the checkout's LICENSE" in result.stderr
+
+
+def test_a_wheel_whose_third_party_licences_are_not_the_checkout_s_is_refused(
+    tmp_path: Path,
+) -> None:
+    member = f"{INFO}/licenses/THIRDPARTY-LICENSES"
+    result = _refused(tmp_path, altered={member: b"none\n"})
+    assert result.returncode == 1
+    assert f"{member} differs from the checkout's THIRDPARTY-LICENSES" in result.stderr
 
 
 # --- METADATA against pyproject.toml ---
@@ -706,7 +726,7 @@ def test_the_wheel_the_others_are_compared_with_is_the_hosted_linux_x86_64_one(
 @pytest.mark.parametrize("missing", CRATE)
 def test_an_sdist_without_a_file_the_build_needs_is_refused(tmp_path: Path, missing: str) -> None:
     dist = _release(tmp_path)
-    _sdist(dist, members=tuple(m for m in (*PACKAGE, *CRATE) if m != missing))
+    _sdist(dist, members=tuple(m for m in (*PACKAGE, *CRATE, *LICENCES) if m != missing))
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert f"lacks {missing}" in result.stderr
@@ -714,7 +734,7 @@ def test_an_sdist_without_a_file_the_build_needs_is_refused(tmp_path: Path, miss
 
 def test_an_sdist_without_a_tracked_package_file_is_refused(tmp_path: Path) -> None:
     dist = _release(tmp_path)
-    _sdist(dist, members=("evehap/__init__.py", "evehap/cli.py", *CRATE))
+    _sdist(dist, members=("evehap/__init__.py", "evehap/cli.py", *CRATE, *LICENCES))
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert "lacks evehap/data/NOTICE" in result.stderr
@@ -726,6 +746,27 @@ def test_an_sdist_whose_package_file_is_not_the_checkout_s_bytes_is_refused(tmp_
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert "evehap/data/NOTICE differs from the checkout" in result.stderr
+
+
+@pytest.mark.parametrize("missing", LICENCES)
+def test_an_sdist_without_a_licence_file_is_refused(tmp_path: Path, missing: str) -> None:
+    """A wheel built from the sdist must be able to ship them (pyproject's license-files)."""
+    dist = _release(tmp_path)
+    _sdist(dist, members=tuple(m for m in (*PACKAGE, *CRATE, *LICENCES) if m != missing))
+    result = _run(dist, tmp_path, "--release")
+    assert result.returncode == 1
+    assert f"evehap-{VERSION}.tar.gz: lacks {missing}" in result.stderr
+
+
+@pytest.mark.parametrize("changed", LICENCES)
+def test_an_sdist_whose_licence_file_is_not_the_checkout_s_bytes_is_refused(
+    tmp_path: Path, changed: str
+) -> None:
+    dist = _release(tmp_path)
+    _sdist(dist, altered={changed: b"All rights reserved\n"})
+    result = _run(dist, tmp_path, "--release")
+    assert result.returncode == 1
+    assert f"evehap-{VERSION}.tar.gz: {changed} differs from the checkout" in result.stderr
 
 
 # --- what the log records ---

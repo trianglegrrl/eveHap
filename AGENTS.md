@@ -42,7 +42,9 @@ cargo test --workspace --locked
 
 After a change under `crates/`, to `Cargo.toml` or to `Cargo.lock`, install again
 (`.venv/bin/pip install -e ".[dev]"`): the tests import the module that was last built, and
-`tests/test_rust_extension.py` fails if it is older than its sources.
+`tests/test_rust_extension.py` fails if it is older than its sources. After a change to
+`Cargo.lock` or `rust-toolchain.toml`, write `THIRDPARTY-LICENSES` again, the licences of
+what is compiled in: `python scripts/thirdparty_licenses.py`.
 
 A `-m` on the command line replaces the one in `pytest.ini`, so pass the full expression.
 Run the simulation, many-worker runs and validation on a large machine, not a laptop.

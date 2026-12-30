@@ -194,6 +194,10 @@ MIT; see [LICENSE](https://github.com/trianglegrrl/eveHap/blob/main/LICENSE). Th
 and weights are MIT-licensed work of the Institute of Genetic Epidemiology. Their notice, and the
 source of every bundled data file, are in
 [evehap/data/NOTICE](https://github.com/trianglegrrl/eveHap/blob/main/evehap/data/NOTICE).
+The compiled module holds code from Rust crates and the Rust standard library; their licences
+(MIT or Apache-2.0 for the most part) are in
+[THIRDPARTY-LICENSES](https://github.com/trianglegrrl/eveHap/blob/main/THIRDPARTY-LICENSES),
+which every wheel and the sdist carry.
 
 Releases 0.1.1 and 0.1.2 were published under the PolyForm Noncommercial License 1.0.0; 1.0.0
 and later are MIT.

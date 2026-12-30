@@ -18,8 +18,8 @@ of the same version as the others and the sdist, and hold exactly:
 No member name may hold ``..``, a backslash or an absolute path, or appear twice. Where DIST
 has several wheels, each one's METADATA and ``entry_points.txt`` must be the same bytes as
 the manylinux x86_64 wheel's, which a hosted runner built. An sdist must hold the tracked
-package files, with the checkout's bytes, and what a build needs: the crate, both Cargo
-files and ``pyproject.toml``.
+package files and pyproject's licence files, with the checkout's bytes, and what a build
+needs: the crate, both Cargo files and ``pyproject.toml``.
 
 With ``--release`` DIST must be exactly what is uploaded: one sdist and one wheel for each
 of manylinux x86_64, manylinux aarch64 and macOS arm64. A plain ``linux_x86_64`` wheel,
@@ -347,9 +347,8 @@ def wheel_problems(path: Path, checkout: Checkout) -> list[str]:
 
 
 def sdist_problems(path: Path, checkout: Checkout) -> list[str]:
-    """What an sdist lacks of the package and of the files a build needs, and which package
-    files it holds with other bytes. maturin rewrites the manifests, so those are not
-    compared."""
+    """What an sdist lacks of the package, of pyproject's licence files and of the files a
+    build needs, and which package and licence files it holds with other bytes."""
     held = {}
     names = []
     with tarfile.open(path) as sdist:
@@ -359,10 +358,11 @@ def sdist_problems(path: Path, checkout: Checkout) -> list[str]:
             names.append(member.name)
             extracted = sdist.extractfile(member)
             held[member.name.split("/", 1)[-1]] = extracted.read() if extracted else b""
-    expected = set(checkout.tracked) | set(BUILD_FILES)
+    compared = checkout.tracked | checkout.licences
+    expected = set(compared) | set(BUILD_FILES)
     problems = name_problems(path.name, names)
     problems += [f"{path.name}: lacks {name}" for name in sorted(expected - set(held))]
-    return problems + differing(path.name, held, checkout.tracked)
+    return problems + differing(path.name, held, compared)
 
 
 def platform_of(path: Path) -> str:

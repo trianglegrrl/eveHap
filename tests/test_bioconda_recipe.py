@@ -117,6 +117,12 @@ def test_the_licences_of_the_compiled_in_crates_are_gathered_and_shipped() -> No
     assert recipe["about"]["license_file"][-1] == "THIRDPARTY.yml"
 
 
+def test_the_licences_the_sdist_carries_for_the_compiled_in_code_are_shipped() -> None:
+    """THIRDPARTY-LICENSES, which also holds the Rust standard library's notices; it is
+    one of pyproject's licence files, so the sdist the recipe builds from has it."""
+    assert "THIRDPARTY-LICENSES" in _recipe()["about"]["license_file"]
+
+
 def test_the_package_is_installed_from_the_sdist_by_pip_without_isolation() -> None:
     assert _recipe()["build"]["script"][-1] == (
         "python -m pip install . -vv --no-deps --no-build-isolation"

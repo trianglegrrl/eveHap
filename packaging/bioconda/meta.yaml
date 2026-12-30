@@ -10,7 +10,9 @@
 # Since TASKS.md R11 the package holds a compiled module (evehap._core, Rust), so this is no
 # longer `noarch: python`: it is built for each Python and platform, with conda-forge's Rust
 # compiler (Cargo.toml's rust-version is the oldest that will do) and maturin, and it ships
-# the licences of the crates compiled in. This form has not been built with conda-build.
+# the licences of the crates compiled in: the sdist's own THIRDPARTY-LICENSES, which also
+# holds the Rust standard library's notices, and the list cargo-bundle-licenses makes from
+# the crates as conda-forge built them. This form has not been built with conda-build.
 {% set name = "evehap" %}
 {% set version = "X.Y.Z" %}  # FILL AT RELEASE
 
@@ -71,6 +73,7 @@ about:
   license_file:
     - LICENSE
     - evehap/data/NOTICE
+    - THIRDPARTY-LICENSES
     - THIRDPARTY.yml
   summary: Universal mtDNA haplogroup classifier for ancient and modern DNA
   description: |

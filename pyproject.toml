@@ -13,7 +13,9 @@ dynamic = ["version"]
 description = "Universal mtDNA Haplogroup Classifier"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "evehap/data/NOTICE"]
+# THIRDPARTY-LICENSES: the licences of the Rust crates and standard library compiled into
+# evehap._core (scripts/thirdparty_licenses.py writes it; tests/test_thirdparty_licenses.py)
+license-files = ["LICENSE", "evehap/data/NOTICE", "THIRDPARTY-LICENSES"]
 requires-python = ">=3.11"
 authors = [
     {name = "Alaina Hardie"}

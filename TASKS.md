@@ -3296,10 +3296,13 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     `tests/test_withdrawn_data.py::test_selection_outside_a_checkout_says_it_needs_the_repository`
     now runs its script with `-S` as well as `-I`.
   - `tests/test_workflows.py`'s R11 tests are in `tests/test_release_wheels.py`.  
-  **Left to do before a release that carries Rust code** (none decided here):
-  - The third-party licence file for the crates built into the wheel is not written
-    (`cargo-bundle-licenses` is not installed here). The wheel has maturin's list of the
-    crates, not their licence texts. The Bioconda recipe draft does gather them.
+  **Left to do before a release that carries Rust code** (none decided here; the first is
+  done, see the review fix below):
+  - _Done (rust-packaging, 2026-12-30), and it applied already:_ the third-party licence
+    file. It was put off to "a release that carries Rust code", but the packaging-only
+    wheel is that release: its compiled module already holds pyo3, pyo3-ffi, libc,
+    once_cell and the Rust standard library, whose MIT and Apache-2.0 licences ask that
+    their notices go with a binary, and the wheel had only maturin's list of crate names.
   - The SBOM in the wheel records the folder the wheel was built in, so on the Mac it will
     name the runner's work folder. It holds no secret; say if it should be left out.
   - `packaging/bioconda/meta.yaml` is rewritten for a compiled package but has never been
@@ -3365,7 +3368,29 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   setup-uv's `uv-path` output now require `UV_BIN` to be `${{ runner.temp }}/uv/uv` and
   no `setup-uv` step, and the uv step joins the steps that must run through `clean_env.sh`.
   The job's own steps run again from a clone, with hostile compiler and index variables
-  set by the caller: uv 1 s, rustup 5 s, the build and `check_dist.py` 20 s, uv 0.14.0.
+  set by the caller: uv 1 s, rustup 5 s, the build and `check_dist.py` 20 s, uv 0.14.0.  
+  _Review fix (rust-packaging, 2026-12-30), third-party licences:_ `THIRDPARTY-LICENSES`
+  is tracked and is pyproject's third licence file, so every wheel
+  (`dist-info/licenses/THIRDPARTY-LICENSES`) and the sdist carry it. It holds, whole, the
+  licence files of each crate the module links (`LICENSE-MIT` and `LICENSE-APACHE` of pyo3
+  0.30.1, pyo3-ffi 0.30.1, libc 0.2.192, once_cell 1.21.4 and portable-atomic 1.15.0), then
+  the Rust standard library's notices. `cargo-bundle-licenses` and `cargo-about` are not
+  installed here and none was installed: `scripts/thirdparty_licenses.py` writes the file.
+  It asks `cargo metadata` which crates are linked (normal dependencies from the module
+  down, on any platform, without procedural macros) and copies the licence files from each
+  crate's source as cargo unpacked it. `cargo tree -e normal` for the three wheel platforms
+  shows four crates; portable-atomic is a dependency of pyo3 only where the platform lacks
+  64-bit atomics, and is kept because a source build elsewhere may link it. The standard
+  library's part is the pinned toolchain's own `share/doc/rust/COPYRIGHT-library.html`
+  (rustc 1.99.1, aarch64-apple-darwin), written out as text: 1.4 MB, about 120 kB in a
+  wheel. `tests/test_thirdparty_licenses.py` holds the crates the file names to
+  `Cargo.lock`'s versions and to the linked set from `cargo metadata`, and runs the
+  script's `--check`; `check_dist.py` requires every licence file in an sdist as well as in
+  a wheel, with the checkout's bytes; the Bioconda recipe lists the file beside the
+  `THIRDPARTY.yml` it makes. Changed test: `tests/test_packaging.py`'s licence test fixed
+  `license-files` to two entries and now fixes it to three. _Not checked:_ that the Linux
+  toolchains' `COPYRIGHT-library.html` is the same text as the Mac's; `--check` compares
+  that part only on the host and version the file was written with.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

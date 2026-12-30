@@ -200,7 +200,11 @@ All notable changes to eveHap are written here. The format follows
     which pip fetches;
   - the wheel holds the same package files as before, byte for byte, with the compiled
     module and a list of the Rust crates built into it
-    (`dist-info/sboms/evehap-python.cyclonedx.json`).
+    (`dist-info/sboms/evehap-python.cyclonedx.json`);
+  - the wheels and the sdist carry a third licence file, `THIRDPARTY-LICENSES`: the licence
+    texts of the crates the compiled module links (pyo3, pyo3-ffi, libc, once_cell, and
+    portable-atomic, which only some platforms link) and the Rust standard library's
+    copyright notices. A wheel is about 120 kB larger for it.
 - CI tests on macOS only for a release. The macOS run is out of `ci.yml` and in
   `release.yml`, on every supported Python version, and the package is not built or
   published unless it passes. A pull request no longer waits on GitHub's macOS queue;
