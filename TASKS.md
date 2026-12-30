@@ -3390,7 +3390,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `THIRDPARTY.yml` it makes. Changed test: `tests/test_packaging.py`'s licence test fixed
   `license-files` to two entries and now fixes it to three. _Not checked:_ that the Linux
   toolchains' `COPYRIGHT-library.html` is the same text as the Mac's; `--check` compares
-  that part only on the host and version the file was written with.
+  that part only on the host and version the file was written with.  
+  _Review fix (rust-packaging, 2026-12-30), Bioconda recipe:_ `{{ stdlib('c') }}` beside the
+  compilers (bioconda-utils' lint `compiler_needs_stdlib_c`, read in its
+  `lint/check_build_help.py`) and `extra: additional-platforms` with `linux-aarch64` and
+  `osx-arm64` (bioconda-docs, `developer/aarch64.rst`; `recipes/samtools/meta.yaml` has
+  both). Still not built with conda-build, not linted with bioconda-utils and not submitted.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

@@ -38,6 +38,7 @@ build:
 requirements:
   build:
     - {{ compiler('c') }}
+    - {{ stdlib('c') }}
     - {{ compiler('rust') }}
     - cargo-bundle-licenses
   host:
@@ -86,5 +87,9 @@ about:
   doc_url: https://github.com/trianglegrrl/eveHap#readme
 
 extra:
+  # Bioconda builds linux-64 and osx-64 unless more are named here
+  additional-platforms:
+    - linux-aarch64
+    - osx-arm64
   recipe-maintainers:
     - trianglegrrl

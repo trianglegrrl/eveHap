@@ -97,6 +97,24 @@ def test_the_build_has_a_compiler(language: str) -> None:
     assert f"    - {{{{ compiler('{language}') }}}}" in build.splitlines()
 
 
+def test_the_build_has_the_c_standard_library_beside_its_compilers() -> None:
+    """bioconda-utils' lint ``compiler_needs_stdlib_c`` refuses a recipe that asks for a
+    compiler in ``requirements: build:`` without ``{{ stdlib('c') }}`` there."""
+    build = RECIPE.read_text().split("requirements:")[1].split("  host:")[0]
+    assert "    - {{ stdlib('c') }}" in build.splitlines()
+
+
+@pytest.mark.parametrize("platform", ["linux-aarch64", "osx-arm64"])
+def test_the_recipe_asks_for_the_arm_platforms_a_wheel_is_built_for(platform: str) -> None:
+    """Bioconda builds linux-64 and osx-64 unless ``extra: additional-platforms`` names
+    more (bioconda-docs, developer/aarch64); PyPI has a wheel for both of these."""
+    assert platform in _recipe()["extra"]["additional-platforms"]
+
+
+def test_the_recipe_asks_for_no_other_additional_platform() -> None:
+    assert sorted(_recipe()["extra"]["additional-platforms"]) == ["linux-aarch64", "osx-arm64"]
+
+
 def test_the_build_backend_is_pyproject_s_maturin() -> None:
     requires = re.search(r'^requires = \["maturin([^"]+)"\]', PYPROJECT.read_text(), re.M)
     assert requires is not None
