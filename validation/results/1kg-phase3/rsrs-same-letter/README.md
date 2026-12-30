@@ -25,16 +25,19 @@ the commands.
 
 ## Results
 
-Against eveHap's rsrs calls (`../fasta.rsrs.json`, run at `20131fb`; Haplogrep 3 was not run
+Against eveHap's rsrs calls (`../fasta.rsrs.json`, run at `331e8ff`; Haplogrep 3 was not run
 again):
 
 | Haplogrep 3 on | Agrees with eveHap | Disagrees |
 |---|---|---|
-| the bundled tree | 2,295 | 239 |
-| the rewritten tree | 2,345 | 189 |
+| the bundled tree | 2,395 | 139 |
+| the rewritten tree | 2,445 | 89 |
 
-62 of the 239 disagreements agree with the rewritten tree, and 12 agreements become
-disagreements. Against eveHap's calls at `b9cabb9` (unchanged at 59bfd1f) the table read 2,323
+63 of the 139 disagreements agree with the rewritten tree, and 13 agreements become
+disagreements. Against eveHap's calls at `20131fb`, before the count rule on complete input
+(TASKS.md A42) moved 102 calls, the table read 2,295 and 239, 2,345 and 189, with 62 of the
+239 and 12: HG01205 (`L3b1a+16124T!`) now has the rewritten tree's call, and NA18546 (`B4a5`)
+the bundled tree's. Against eveHap's calls at `b9cabb9` (unchanged at 59bfd1f) the table read 2,323
 and 211, 2,385 and 149, with 68 of the 211 and 6: counting a multi-base deletion once (TASKS.md
 A34) moved 40 calls, and for six of them (HG01073, HG01323, HG01326, HG01369, NA18541,
 NA19732) eveHap's call was the rewritten tree's and is now the bundled tree's.

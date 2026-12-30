@@ -4,7 +4,9 @@ The proof lists for TASKS.md A42. Base `d38594e` (2.0.0rc2), with the measuremen
 at `c4d999e` (nothing under `evehap/` differs between the two). Built in two halves: the
 count test at `1bb03c2`, the contradicted-ancestor rule (TASKS.md A30) at the commit after
 it. Run on a Mac laptop on 2026-12-30, but for the simulation, which ran on the popmix-fast
-VM.
+VM. The whole of it was then run on that VM at `331e8ff`, the commit that holds both halves:
+the simulation, every real input set base against branch, and the stored validation results
+(the last section).
 
 Agreement with Haplogrep 3 is concordance, not accuracy.
 
@@ -26,7 +28,13 @@ it as candidate `EHN`. It was built first and failed a pinned A36 test: the rCRS
 `tests/test_core/test_backoff_reference_cap.py`) must be no call and was L0a1b2, 0.514
 `low`; the rCRS with 5459T and three more was D4a1g, with 2759C and three more L0a1a1.
 
-**What is built is a comparison, which the owner has not yet confirmed.** On complete
+**What is built is a comparison, which the owner accepted on 2026-12-30** (coord ruling
+R-148: asked "Do you accept the comparison form of the guard? (On complete input the
+contradicted-ancestor rule is kept when the sample differs from the reference sequence by
+no more than it differs from the node the walk starts from; this replaces the 'at most 3
+private variants' form approved in R-143.)", she answered "yes"). Her earlier rulings are
+R-131 ("e plus dropping") and R-143 ("yes, build the guard"); on the quality labels of the
+moved calls she ruled "as built" (R-145): no cap and no new warning. On complete
 input A30 is applied to a sample that is no nearer the node the back-off starts from than
 the reference: it has no more variants than it has differences from that node's expected
 states (`evehap.core.backoff.nearer_reference`; candidate `EHC` in the harness). It has no
@@ -72,7 +80,7 @@ sample's variants against the reference sequence, so it does not depend on where
 sits in the tree, nor on the tree holding it.
 
 Not measured: real sequences near the reference with a contradicted ancestor (none among
-the 2,534), and the 80,000-sample simulation under `EHC`.
+the 2,534). The 80,000-sample simulation under `EHC` is in the last section.
 
 ## The pinned sequence that changed, and Haplogrep 3
 
@@ -133,8 +141,23 @@ sequences are the same for both trees), trees
   its `calls.tsv.gz`: the rows of `tests/truth/simulation/results/` expected to differ when
   the simulation is run again at this commit. A run at `1bb03c2` with `EHN` recorded
   moved 0 samples against the rule built there (as the lead reported it; its files are
-  not here), so the second half is expected to add none. No run has been made at this
-  commit.
+  not here), so the second half was expected to add none. The run at `331e8ff` moved
+  exactly these 25 (the last section).
+- `simulation_candidates.331e8ff.txt`: the same harness at `331e8ff`, on popmix-fast,
+  2026-12-30, 1,402 s on 40 workers, with `before`, `E`, `EH`, `EHN` and `EHC` recorded
+  beside `current`. Its per-sample calls (`calls.tsv.gz`, 3.7 MB, sha256
+  `856a7409e1a966f1f3d05b74f3939829296ec13708106aa808b9a39e13eb5ebc`) are not committed.
+- `moved_calls_vm.tsv`: every call that moved between `d38594e` and `331e8ff` in the runs
+  on the VM, 813 rows: the phase 3 FASTA and VCF on `rcrs`, `rsrs` and `rcrs17`, and the
+  NYGC and HGDP reads on `rcrs` and `rsrs`. Each row has the old and new call, score and
+  quality, `direction` (the steps the new call lies below the old one, with the tree rooted
+  at the most recent common ancestor, `evehap.core.ancestry.phylogenetic_parents`),
+  `old_vs_new` (the old call against the new as `validation.scoring` reads the tree file),
+  Haplogrep 3.3.2's stored call where there is one and both calls against it, the row's
+  `coverage` and `depth`, whether the input is complete, the minor-haplotype fields, and the
+  columns that differ. For the reads Haplogrep 3's call is from the VCF made of the same
+  reads (HGDP, `rcrs`), their consensus FASTA (HGDP, `rsrs`) or the curated phase 3 FASTA
+  (NYGC); for the VCF on `rsrs` it is not a valid comparison (`../1kg-phase3/README.md`).
 
 ## Counts
 
@@ -283,7 +306,143 @@ at the base, 141 s and 150 s at `1bb03c2`; `evehap classify` 246 s and 233 s at 
 last are of the count-form build; the comparison as committed: 235 s and 229 s, harness
 137 s and 134 s, golden 19 to 20 s.)
 
-## Not run again here
+## The proof on the VM, at `331e8ff`
 
-`validation/results/1kg-phase3`, `1kg-nygc`, `aadr`, `hgdp`, `rc1`, `benchmark` and
-`tests/truth/simulation/results/` are as they were: of eveHap before A42.
+Run on popmix-fast (44 cores) on 2026-12-30, from `git archive` of `d38594e` (base) and
+`331e8ff`, with the Python of the VM's shared environment and `PYTHONPATH` set to the tree:
+the VM has no Rust toolchain, and nothing calls the extension module `evehap._core`. Rows are
+compared on every column but provenance (`evehap_version`, `tree_sha256`, `weights_sha256`,
+`reference_md5`, `options`).
+
+### Simulation
+
+| Run | Command | Seconds | Workers | Samples |
+|---|---|---|---|---|
+| Truth simulation | `python -m tests.truth.simulation --workers 40 --commit 331e8ff…` | 1,661 | 40 | 80,000 |
+| Depth harness | `python -m tests.truth.simulation.depth_run --workers 40 --commit 331e8ff…` | 1,402 | 40 | 80,000 |
+
+The truth simulation against the stored calls of `d38594e`
+(`tests/truth/simulation/results/calls.tsv.gz`, of the run at `364d33e`): 80,000 calls, 25
+differ, and they are the 25 rows of `simulation_moved_expected.tsv` with the old and new call,
+quality and outcome that file gives: 23 from an ancestor to the exact node, 1 to a nearer
+ancestor, 1 from no call to exact. Exact 54,965 → 54,989, ancestor 22,146 → 22,123, no call
+2,716 → 2,715, wrong 173 → 173, wrong and `high` 11 → 11. Quality: `medium` to `high` 22,
+`low` to `high` 1, `medium` unchanged 2. The new results are committed there.
+
+The depth harness (`simulation_candidates.331e8ff.txt`): control, 80,000 samples, 0 where
+`current`'s walk is not eveHap's own call; 12,926 samples are complete input. Calls that
+differ, of 80,000:
+
+| Candidate | From `current` | From `before` | Of them on input that is not complete |
+|---|---|---|---|
+| `EHC` (the rule as built) | 0 | 25 | 0 |
+| `EHN` (the count-form guard) | 0 | 25 | 0 |
+| `EH` (A30 not applied) | 0 | 25 | 0 |
+| `E` (the count test, A30 on every sample) | 0 | 25 | 0 |
+| `before` | 25 | 0 | 0 |
+
+So on the simulation the second half moves nothing, with either guard or with none, and
+`before` differs from `current` in the 25 rows above (23 exact to ancestor, 1 exact to no
+call, 1 ancestor to a further ancestor, read from `current`).
+
+### Real data, `d38594e` against `331e8ff`
+
+The input sets of the proofs before this one (TASKS.md R6 and R7), 15,344 calls, each
+classified by `evehap classify -q` at both commits, 118 commands, 40 at once, 520 s:
+
+| Set | Input | Tree | Calls | Differ | Call moved | Complete input |
+|---|---|---|---|---|---|---|
+| 1000 Genomes phase 3, 14 parts | FASTA | `rcrs` | 2,534 | 142 | 142 | 2,534 |
+| | | `rsrs` | 2,534 | 102 | 102 | 2,534 |
+| | | `rcrs17` | 2,534 | 103 | 103 | 2,534 |
+| 1000 Genomes phase 3, `--include-filtered` | VCF | `rcrs` | 2,534 | 147 | 147 | 2,534 |
+| | | `rsrs` | 2,534 | 107 | 107 | 2,534 |
+| | | `rcrs17` | 2,534 | 108 | 108 | 2,534 |
+| AADR | BAM | `rcrs` | 100 | 0 | 0 | 9 |
+| HGDP, the first 20 slices | BAM | `rcrs` | 20 | 0 | 0 | 20 |
+| NYGC, the first 20 slices | BAM | `rcrs` | 20 | 0 | 0 | 20 |
+| Total | | | 15,344 | 709 | 709 | |
+
+Then every HGDP and NYGC slice on both trees, 532 commands of 10 BAMs each (14 to 42 at
+once beside the validation runs, some made twice; about 12,480 s of clock time):
+
+| Set | Input | Tree | Calls | Differ | Call moved | Complete input |
+|---|---|---|---|---|---|---|
+| HGDP, 828 slices | BAM | `rcrs` | 828 | 29 | 29 | 828 |
+| | | `rsrs` | 828 | 24 | 24 | 828 |
+| NYGC, 500 slices | BAM | `rcrs` | 500 | 28 | 28 | 500 |
+| | | `rsrs` | 500 | 23 | 23 | 500 |
+| Total | | | 2,656 | 104 | 104 | |
+
+A plain VCF states no coverage and counts as complete. `moved_calls_vm.tsv` lists the 813
+rows. Of them:
+
+- **Every row that differs is a call that moved**, and every one is on complete input. No
+  row differs with its call unchanged.
+- **Every old call is an ancestor of the new one**, with the tree rooted at the most recent
+  common ancestor: 600 one step deeper, 75 two, 48 three, 20 four, 26 five, 20 six, 12
+  seven, 12 eight. None became shallower, moved to another lineage or became a no-call. On
+  `rcrs17`, `validation.scoring` reads 3 samples' old calls (HG03238 `L3`, NA12815 `R`,
+  NA18881 `L3'4`; FASTA and VCF) as on another lineage than the new ones (`J1b8`, `H27`,
+  `L3f1b1a`): that tree file is rooted at the reference and has no node named for the most
+  recent common ancestor, so its branches above the reference read reversed; rooted
+  properly each old call is an ancestor.
+- **No quality label went down**: 579 rows went from `medium` to `high` and 234 stayed
+  `medium`. None of these rows was `low` at either commit: the three calls the first half
+  alone left at `low` (above) are `high` or `medium` at `331e8ff`.
+- **The minor-haplotype fields** (`minor_haplogroup`, `minor_verdict`): 0 rows changed in
+  any set, of the 15,344 and the 2,656.
+- **AADR**: 90 of the 100 rows show less than 99% of the genome and 1 more has a mean depth
+  under 15; none of the 100 differs, the 9 complete ones included.
+- **The FASTA rows** on `rcrs` and `rsrs` are the 142 and 102 of `moved_calls.tsv`, the
+  same samples with the same old and new call, score and quality. The VCF moves them and 5
+  more on each tree: HG00136, NA07000 and NA12763 (`T2` to `T2b`), NA11894 (`T1` to
+  `T1a6`) and HG02837 (`L2b` to `L2b3c`), each now Haplogrep 3's call on `rcrs`.
+
+Quality labels of the moved rows:
+
+| Set | Tree | `medium` to `high` | `medium` unchanged |
+|---|---|---|---|
+| FASTA | `rcrs` / `rsrs` / `rcrs17` | 107 / 68 / 75 | 35 / 34 / 28 |
+| VCF | `rcrs` / `rsrs` / `rcrs17` | 112 / 73 / 80 | 35 / 34 / 28 |
+| HGDP BAM | `rcrs` / `rsrs` | 19 / 12 | 10 / 12 |
+| NYGC BAM | `rcrs` / `rsrs` | 18 / 15 | 10 / 8 |
+
+The reads that moved, where eveHap's call lies against Haplogrep 3's before and after:
+
+| Set | Tree | Moved | Ancestor to exact | More specific, as before | Exact to more specific | Other lineage, as before |
+|---|---|---|---|---|---|---|
+| HGDP BAM | `rcrs` | 29 | 28 | 1 (HGDP00817 `B4a5`) | 0 | 0 |
+| | `rsrs` | 24 | 22 | 0 | 2 | 0 |
+| NYGC BAM | `rcrs` | 28 | 25 | 2 (NA18546 `B4a5`, NA18549 `B4k`) | 0 | 1 (HG00543 `B5a2`) |
+| | `rsrs` | 23 | 22 | 1 (NA18549 `B4k`) | 0 | 0 |
+
+The moved reads show 0.99934 to 0.99994 of the genome at a mean depth of 6,777 to 21,225;
+every one of the 1,328 slices shows at least 0.9975 at a mean depth of at least 5,943. The
+two reads that were Haplogrep 3's call and are now below it, both on `rsrs`: HGDP01102 is
+`D4b2b2b` (0.899 `medium`, as before) where Haplogrep 3's call from the consensus FASTA is
+`D4b2b2` (on `rcrs` both tools call `D4b2b2b`), and HGDP01386 is `H3am` (0.841 `medium`, was
+`H` 0.841 `medium`) where Haplogrep 3 has `H`. `H3am` is the node DEVIATIONS.md D5 names
+(`182T!!`); whether that call is right was not looked into here.
+
+### Stored validation results
+
+`../rerun.sh` at `331e8ff`, 14 workers, with the HGDP and NYGC work directories read from a
+copy on the VM's disk (`~/evehap/a42-331e8ff/scratch`; the slices live in a bucket since
+2026-12-29), as two runs side by side:
+
+| Data sets | Seconds | Inputs |
+|---|---|---|
+| `1kg-phase3`, `1kg-nygc`, `nygc-vs-evehap` | 3,952 (208, 3,743, 1) | 2,534 records twice on 2 trees; 500 BAMs on 2 trees |
+| `hgdp`, `aadr` | 9,526 (9,318, 208) | 828 BAMs on 2 trees; 100 BAMs on 2 trees, three option sets |
+
+The machine was full throughout (the base-against-branch runs beside them), so these times
+are not a measure of speed. The new files against the stored ones of `20131fb`, per sample,
+on call, quality, warnings and outcome: 15,020 rows in 17 files, 693 differ, 682 of them a
+moved call and 11 a row of `1kg-nygc/bam.*.vs-evehap-fasta.json` whose expected call (eveHap's
+own from the FASTA) moved. The moved calls per file are those of the tables above (142, 102,
+147, 107; 28 and 23; 29, 29 and 24; AADR 0 in all six files).
+
+## Not run
+
+The mitoLeaf tree. `../rc1/README.md` and `../benchmark` are of eveHap before A42.

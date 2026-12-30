@@ -5,13 +5,26 @@ with Haplogrep 3 on calls made from the same reads. **This is concordance, not a
 The HGDP collection publishes no mtDNA haplogroups.
 
 The reads were fetched and Haplogrep 3 run on 2026-12-07 on the GCP VM (`popmix-fast`).
-eveHap was re-run on 2026-12-29 and 30 from the same slices, at commit
-`20131fb91948e0836c34c640e6d42c20f03b3b5a` (2.0.0rc1), with the reviewed harness, for the
-release proof (`../rc1/README.md`; see `../1kg-phase3/README.md`; commands in `../rerun.sh`).
-No call and no figure differs from the run at `b9cabb9938a51fa792f591f90daaf69e458c3c20`
-(2026-12-08, in this file's git history), nor from the first run at `a4a6dff`; one person's
-quality label differs on rcrs and three on rsrs. Each BAM set was classified once per tree;
-the rcrs
+eveHap was re-run on 2026-12-30 from the same slices, at commit
+`331e8ff15900e5b71e275b78a804892e21595e17` (2.0.0rc2), with the reviewed harness, after the
+count rule on complete input (TASKS.md A42; `../a42/README.md`; see `../1kg-phase3/README.md`
+for how eveHap was run; commands in `../rerun.sh`). The slices had been moved to a bucket; they
+were copied back to the VM's disk for the run, to `~/evehap/a42-331e8ff/scratch/hgdp`, which
+is the path the results JSON files record, and `../rerun.sh` ran with that one path changed.
+
+Against the run before it, at `20131fb91948e0836c34c640e6d42c20f03b3b5a` (2.0.0rc1, 2026-12-29
+and 30, in this file's git history), 29 of the 828 calls moved on rcrs and 24 on rsrs, each to
+a descendant of the old call, and no other row differs in call, quality or warnings: every one
+of these BAMs is complete input (`../a42/README.md` lists each with its coverage and depth).
+On rcrs 28 of the 29 now equal Haplogrep 3's call, and HGDP00817 (`B4a` to `B4a5`) was
+already more specific than it: exact 761 → 789, ancestor 42 → 14. On rsrs 22 of the 24 now
+equal Haplogrep 3's call and 2 that equalled it are now more specific: HGDP01102 is
+`D4b2b2b` where Haplogrep 3 has `D4b2b2` (on rcrs both tools call `D4b2b2b`), and HGDP01386
+is `H3am` where Haplogrep 3 has `H`. Exact 740 → 760, ancestor 49 → 27, descendant 37 → 39.
+That run did not differ in any call or figure from the one at
+`b9cabb9938a51fa792f591f90daaf69e458c3c20` (2026-12-08), nor from the first run at `a4a6dff`;
+one person's quality label differed on rcrs and three on rsrs. Each BAM set was classified
+once per tree; the rcrs
 comparison with Haplogrep 3's FASTA calls re-scores those calls (`python -m validation.rescore
 --expected`). Haplogrep 3.3.2 and the trees are as in
 `../1kg-phase3/README.md`: eveHap's bundled rcrs and rsrs trees and weights, byte for byte.
@@ -64,9 +77,9 @@ no expected name was missing from the tree, and no call was a no-call.
 
 | Tree | Haplogrep 3 input | Exact | Ancestor | Descendant | Other lineage |
 |---|---|---|---|---|---|
-| rcrs | VCF | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) |
-| rcrs | consensus FASTA | 761 (91.9%, 89.9–93.6) | 42 (5.1%, 3.8–6.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) |
-| rsrs | consensus FASTA | 740 (89.4%, 87.1–91.3) | 49 (5.9%, 4.5–7.7) | 37 (4.5%, 3.3–6.1) | 2 (0.2%, 0.1–0.9) |
+| rcrs | VCF | 789 (95.3%, 93.6–96.5) | 14 (1.7%, 1.0–2.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) |
+| rcrs | consensus FASTA | 789 (95.3%, 93.6–96.5) | 14 (1.7%, 1.0–2.8) | 23 (2.8%, 1.9–4.1) | 2 (0.2%, 0.1–0.9) |
+| rsrs | consensus FASTA | 760 (91.8%, 89.7–93.5) | 27 (3.3%, 2.3–4.7) | 39 (4.7%, 3.5–6.4) | 2 (0.2%, 0.1–0.9) |
 
 Ancestry is read from the tree's mt-MRCA node (`provenance.scoring_root`).
 
@@ -78,8 +91,8 @@ Files: `bam.{rcrs,rsrs}.vs-haplogrep3-{vcf,fasta}.json` hold the results.
 - **More specific calls follow from mutations eveHap reads that the bcftools calls drop.**
   - `R0a+60.1T` where Haplogrep 3 gives `R0a` (7): an insertion eveHap reads from the reads.
   - `B4k` and `B4+16261` where it gives `R+16189`: the 9-bp deletion at 8281–8289 defines `B4'5`, B4's parent.
-- **Less specific calls carry eveHap's warnings.** Of the 42 on rcrs, the warnings are
-  `HOTSPOT_VARIANT` (42), `BACKED_OFF` (40) and `HETEROPLASMY` (25). The pattern is the one in
+- **Less specific calls carry eveHap's warnings.** Of the 14 on rcrs, the warnings are
+  `HOTSPOT_VARIANT` (14), `BACKED_OFF` (12) and `HETEROPLASMY` (8). The pattern is the one in
   `../1kg-phase3` and `../1kg-nygc`.
 - **458 of 828 rows warn `HETEROPLASMY`.** At these depths, any site where the commonest base is
   under 90% of reads is reported and not scored.

@@ -1,7 +1,8 @@
 """The evidence for DEVIATIONS.md D5, read from committed files: Haplogrep 3.3.2 on the RSRS
 tree with its back mutations rewritten in same-letter form
-(``validation/results/1kg-phase3/rsrs-same-letter``) agrees with eveHap on 62 of the 239 rsrs
-disagreements of the committed run (68 of the 211 of C3, before TASKS.md A34 moved 40 calls),
+(``validation/results/1kg-phase3/rsrs-same-letter``) agrees with eveHap on 63 of the 139 rsrs
+disagreements of the committed run (62 of the 239 before TASKS.md A42 moved 102 calls, 68 of
+the 211 of C3, before TASKS.md A34 moved 40),
 and on every golden-set row that ``explained.tsv`` puts down to D5."""
 
 from __future__ import annotations
@@ -46,13 +47,13 @@ def test_the_rerun_covers_every_sample() -> None:
     assert len(_evehap()) == 2534
 
 
-def test_the_rerun_agrees_on_62_of_the_239_disagreements() -> None:
+def test_the_rerun_agrees_on_63_of_the_139_disagreements() -> None:
     evehap, stock, same = _evehap(), _stock(), _same_letter()
     disagreements = {s for s in evehap if stock[s] != evehap[s]}
     agreements = set(evehap) - disagreements
-    assert len(disagreements) == 239
-    assert sum(same[s] == evehap[s] for s in disagreements) == 62
-    assert sum(same[s] != evehap[s] for s in agreements) == 12
+    assert len(disagreements) == 139
+    assert sum(same[s] == evehap[s] for s in disagreements) == 63
+    assert sum(same[s] != evehap[s] for s in agreements) == 13
 
 
 def test_haplogrep3_calls_h3am_only_with_the_bundled_tree() -> None:
