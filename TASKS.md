@@ -1365,6 +1365,29 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   1,000,000 from one FASTA file. Split it into files of fewer records", one failed row. The 10.5-million-record
   .fa.gz (73 KB) fails in 1.7 s on the Mac (`test_fasta_record_count.py`).
 
+- [ ] **B21** HSD input reads a lower-case mixture as a firm variant and drops the `-` deletion _(owner, 2026-12-30: "yes, add the HSD notation task for 2.0.0", R-153; lead reproduced on 2.0.0rc2)_  
+  Not worked. For 2.0.0 final. The ISFG guidelines for mtDNA typing (Parson et al. 2014,
+  Forensic Sci Int Genet 13:134-142, doi:10.1016/j.fsigen.2014.07.010, recommendation 8 and
+  section 3.2) write a sample's mixture of a base and a gap in lower case (`152c`: 152C and a
+  deletion; `315.1c`: with and without the insertion; `c299` in its Fig. 1), a point mixture
+  as a capital IUPAC code, and a deletion as `DEL`, `del` or `-`. On the CLI, a made-up H
+  sample on the default tree (`adapters/hsd.py`, the patterns are `re.IGNORECASE` and the
+  bases are upper-cased):
+  - `152c` is read as a firm 152C: the call moves from `H 0.957 high` to `H+152 0.899
+    medium`, with no warning. `315.1c` is read as a firm insertion.
+  - `249-` and `c299` are skipped with the "cannot be read" warning; `-315.1C` too.
+  - `249DEL`, `249del`, `249d`, `16093Y` and `T152Y` are read as the guidelines mean.
+  The tree side needs nothing: the mitoLeaf tree's 12 lower-case polys are unscored in
+  either state (`core/mitoleaf_polys.py`, A9).
+  **To settle when worked:** PhyloTree writes a transversion in lower case, so a file of
+  PhyloTree-style tokens means a firm base by `16318t`. Proposed, not decided: a lower-case
+  base is unclear (not scored, as an IUPAC code is) when it is a transition from rCRS or an
+  insertion; a lower-case transversion stays firm, with a warning naming the reading; `249-`
+  is a deletion; a letter-first lower-case token (`c299`) is unclear. Say in `docs/` which
+  notation HSD input follows. Check what the FASTA, VCF and microarray readers do with a
+  lower-case base (not looked at). Expected values from the guidelines' own examples and
+  the tree; list every call that moves on the HSD fixtures and the golden set.
+
 ## C. Validation
 
 - [x] **C1** Neither validation script can start _(PD, AI, PR, SR; reviewer-verified)_  
