@@ -5,6 +5,7 @@ no user input pasted into a shell script, and the release workflow's order of wo
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 import subprocess
@@ -625,6 +626,8 @@ def test_the_pipelines_job_runs_the_pipeline_tests_with_nextflow_on_the_path() -
 #: A step that builds the package from the checkout, and so compiles the crate
 BUILDS_THE_CRATE = re.compile(r'"\.\[dev\]"|python -m build|uv build|\bcargo (fmt|clippy|test)\b')
 RUST_SETUP = "rustup toolchain install"
+#: The macos job's own rustup, which then runs the line above (.github/scripts)
+RUSTUP_SCRIPT = WORKFLOWS.parent / "scripts" / "install_rustup.sh"
 #: As AGENTS.md gives them
 CARGO_CHECKS = (
     "cargo fmt --all --check",
@@ -651,7 +654,7 @@ def _jobs_that_build_before_rust_is_set_up(name: str) -> list[str]:
     for job_name, job in _load(name)["jobs"].items():
         runs = [step.get("run", "") for step in job["steps"]]
         builds = [i for i, run in enumerate(runs) if BUILDS_THE_CRATE.search(run)]
-        setups = [i for i, run in enumerate(runs) if RUST_SETUP in run]
+        setups = [i for i, run in enumerate(runs) if RUST_SETUP in run or RUSTUP_SCRIPT.name in run]
         if builds and (not setups or setups[0] > builds[0]):
             late.append(job_name)
     return late
@@ -891,56 +894,96 @@ def _rustup_step() -> dict[str, Any]:
     return _release_step("macos", "Install rustup")
 
 
+def _rustup_script() -> list[str]:
+    return RUSTUP_SCRIPT.read_text(encoding="utf-8").splitlines()
+
+
+def _given_to_rustup(name: str) -> str:
+    """The value the workflow states for the rustup step, as ``NAME=VALUE`` before the
+    command (.github/scripts/clean_env.sh takes those two names and no other)."""
+    match = re.search(rf"\b{name}=(\S+)", _rustup_step()["run"])
+    assert match is not None, name
+    return match.group(1)
+
+
+def test_the_mac_job_runs_the_rustup_script_in_the_clean_environment() -> None:
+    script = _rustup_step()["run"].replace("\\\n", " ")
+    assert re.search(
+        r"^clean RUSTUP_VERSION=\S+\s+RUSTUP_INIT_SHA256=\S+\s+"
+        r"/bin/bash \.github/scripts/install_rustup\.sh$",
+        script,
+        re.M,
+    )
+
+
 def test_the_mac_job_takes_rustup_from_its_own_release_archive_at_a_stated_version() -> None:
-    step = _rustup_step()
-    assert re.fullmatch(r"\d+\.\d+\.\d+", step["env"]["RUSTUP_VERSION"])
+    assert re.fullmatch(r"\d+\.\d+\.\d+", _given_to_rustup("RUSTUP_VERSION"))
     assert (
-        "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/"
-        "aarch64-apple-darwin/rustup-init" in step["run"]
+        'archive="https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/'
+        'aarch64-apple-darwin/rustup-init"' in _rustup_script()
     )
 
 
 def test_the_mac_job_checks_rustup_against_a_pinned_sha256_before_running_it() -> None:
-    step = _rustup_step()
-    assert re.fullmatch(r"[0-9a-f]{64}", step["env"]["RUSTUP_INIT_SHA256"])
-    lines = step["run"].splitlines()
+    assert re.fullmatch(r"[0-9a-f]{64}", _given_to_rustup("RUSTUP_INIT_SHA256"))
+    lines = _rustup_script()
     check = 'echo "$RUSTUP_INIT_SHA256  $RUNNER_TEMP/rustup-init" | shasum -a 256 -c -'
     run = next(i for i, line in enumerate(lines) if line.startswith('"$RUNNER_TEMP/rustup-init"'))
     assert lines.index(check) < run
 
 
-def test_the_step_stops_at_a_rustup_that_is_not_the_pinned_one(tmp_path: Path) -> None:
-    """Run the step's own download and check, with curl replaced by one that writes
-    other bytes: the check fails and rustup-init is never run."""
-    lines = _rustup_step()["run"].splitlines()
-    run = next(i for i, line in enumerate(lines) if line.startswith('"$RUNNER_TEMP/rustup-init"'))
-    script = "\n".join([*lines[:run], "echo RAN-IT"])
+def _run_rustup_script(tmp_path: Path, downloaded: bytes) -> subprocess.CompletedProcess:
+    """Run the script with a curl that writes ``downloaded``, and a rustup-init that only
+    says it ran: the real one is whatever the script would execute after its check."""
     fake = tmp_path / "bin"
     fake.mkdir()
+    (tmp_path / "served").write_bytes(downloaded)
     (fake / "curl").write_text(
-        '#!/bin/bash\nwhile [ "$1" != "-o" ]; do shift; done\necho not-rustup > "$2"\n'
+        f'#!/bin/bash\nwhile [ "$1" != "-o" ]; do shift; done\ncp "{tmp_path}/served" "$2"\n'
     )
     (fake / "curl").chmod(0o755)
-    env = {**_rustup_step()["env"], "RUNNER_TEMP": str(tmp_path), "PATH": f"{fake}:/usr/bin:/bin"}
-    done = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
+    env = {
+        "PATH": f"{fake}:/usr/bin:/bin",
+        "RUNNER_TEMP": str(tmp_path),
+        "CARGO_HOME": str(tmp_path / "cargo"),
+        "RUSTUP_VERSION": "1.2.3",
+        "RUSTUP_INIT_SHA256": hashlib.sha256(b"#!/bin/bash\necho RAN-IT\nexit 9\n").hexdigest(),
+    }
+    return subprocess.run(
+        ["/bin/bash", str(RUSTUP_SCRIPT)], env=env, capture_output=True, text=True
+    )
+
+
+def test_the_script_runs_the_rustup_whose_sha256_is_the_pinned_one(tmp_path: Path) -> None:
+    done = _run_rustup_script(tmp_path, b"#!/bin/bash\necho RAN-IT\nexit 9\n")
+    assert "RAN-IT" in done.stdout
+
+
+def test_the_script_stops_at_a_rustup_that_is_not_the_pinned_one(tmp_path: Path) -> None:
+    done = _run_rustup_script(tmp_path, b"#!/bin/bash\necho RAN-IT\nexit 0\n")
     assert done.returncode != 0
     assert "RAN-IT" not in done.stdout
 
 
 def test_the_mac_job_installs_rustup_without_touching_the_user_s_profile() -> None:
-    script = _rustup_step()["run"]
-    assert "-y --no-modify-path --profile minimal --default-toolchain none" in script
+    line = (
+        '"$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain none'
+    )
+    assert line in _rustup_script()
 
 
 def test_the_mac_job_uses_the_rustup_and_cargo_it_installed_not_the_machine_s() -> None:
-    script = _rustup_step()["run"]
-    assert 'test "$(command -v rustup)" = "$CARGO_HOME/bin/rustup"' in script
-    assert 'test "$(command -v cargo)" = "$CARGO_HOME/bin/cargo"' in script
+    lines = _rustup_script()
+    assert 'test "$(command -v rustup)" = "$CARGO_HOME/bin/rustup"' in lines
+    assert 'test "$(command -v cargo)" = "$CARGO_HOME/bin/cargo"' in lines
 
 
 def test_the_mac_job_fetches_the_compiler_the_toolchain_file_pins() -> None:
-    lines = _rustup_step()["run"].splitlines()
-    assert RUST_SETUP in lines
+    assert RUST_SETUP in _rustup_script()
+
+
+def test_the_rustup_script_stops_at_the_first_failure() -> None:
+    assert "set -euo pipefail" in _rustup_script()
 
 
 def test_no_workflow_pipes_a_download_into_a_shell() -> None:
@@ -1004,26 +1047,27 @@ def test_the_build_requirements_are_what_the_constraints_pin() -> None:
 
 #: The steps that install the toolchain and build the wheel that is published
 MAC_BUILD_STEPS = ("Install rustup", "Build the macOS arm64 wheel")
-ISOLATED = {
-    "HOME": "${{ runner.temp }}/home",
-    "XDG_CONFIG_HOME": "${{ runner.temp }}/home/.config",
-    "UV_NO_CONFIG": "1",
-}
+CLEAN = 'clean() { /bin/bash .github/scripts/clean_env.sh "$@"; }'
 
 
 @pytest.mark.parametrize("step", MAC_BUILD_STEPS)
-@pytest.mark.parametrize("variable", sorted(ISOLATED))
-def test_the_mac_build_reads_no_configuration_of_the_runner_s_user(
-    step: str, variable: str
-) -> None:
-    """``~/.cargo``, ``~/.config/uv``, ``~/.gitconfig`` and the like belong to the standing
-    machine: the toolchain and the build see an empty home made for the job."""
-    assert _release_step("macos", step)["env"][variable] == ISOLATED[variable]
+def test_every_command_of_the_mac_build_runs_in_the_clean_environment(step: str) -> None:
+    """Not a list of variables to refuse, which misses the next one: the toolchain and the
+    build get an environment made for them (.github/scripts/clean_env.sh), with an empty
+    home and nothing the runner's own environment or its user's configuration set."""
+    lines = _release_step("macos", step)["run"].replace("\\\n", " ").splitlines()
+    assert lines[0] == CLEAN
+    assert [line for line in lines[1:] if not line.startswith("clean ")] == []
 
 
-def test_the_empty_home_is_made_before_it_is_used() -> None:
-    script = _release_step("macos", "Keep the toolchain and caches")["run"]
-    assert 'mkdir -p "$RUNNER_TEMP/home/.config"' in script
+@pytest.mark.parametrize("step", MAC_BUILD_STEPS)
+def test_the_clean_environment_is_told_where_the_pinned_action_put_uv(step: str) -> None:
+    assert _release_step("macos", step)["env"] == {"UV_BIN": "${{ steps.uv.outputs.uv-path }}"}
+
+
+def test_the_step_that_installs_uv_is_the_one_asked_where_it_put_it() -> None:
+    step = _macos_job()["steps"][_macos_index("astral-sh/setup-uv")]
+    assert step["id"] == "uv"
 
 
 def _cargo_config_step() -> dict[str, Any]:
@@ -1074,26 +1118,17 @@ def test_cargo_configuration_in_or_above_the_checkout_stops_the_job(
     assert f"{holder}/.cargo/{name}" in done.stdout
 
 
-@pytest.mark.parametrize(
-    "variable", ["RUSTFLAGS", "RUSTC_WRAPPER", "CARGO_ENCODED_RUSTFLAGS", "RUSTC"]
-)
-def test_a_compiler_setting_in_the_runner_s_environment_stops_the_job(
-    tmp_path: Path, variable: str
-) -> None:
-    done = _run_cargo_config_step(_checkout_under(tmp_path), **{variable: "x"})
-    assert done.returncode == 1
-    assert variable in done.stdout
-
-
 def test_the_repository_tracks_no_cargo_configuration_of_its_own() -> None:
     """Else the step above would stop every release."""
     assert not (ROOT / ".cargo").exists()
 
 
 def test_the_mac_wheel_is_built_from_cargo_lock_as_it_is() -> None:
-    """maturin passes it to cargo: a dependency that Cargo.lock does not name fails the
-    build. pyproject.toml asks for the same; here it is said again where it matters most."""
-    assert _build_wheel_step()["env"]["MATURIN_PEP517_ARGS"] == "--locked"
+    """maturin passes ``--locked`` to cargo: a dependency that Cargo.lock does not name
+    fails the build. pyproject.toml asks for the same; the clean environment says it
+    again where it matters most (tests/test_clean_env.py)."""
+    script = (WORKFLOWS.parent / "scripts" / "clean_env.sh").read_text(encoding="utf-8")
+    assert '"MATURIN_PEP517_ARGS=--locked"' in script
 
 
 def test_the_mac_wheel_is_built_in_an_environment_with_nothing_installed() -> None:
