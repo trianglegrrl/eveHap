@@ -3411,7 +3411,21 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Tests in `tests/test_release_wheels.py` hold the README to the platforms `release.yml`
   builds and to `Cargo.toml`'s `rust-version`. _Not tried:_ a source install on a machine
   with no cargo, or on any of the three platforms without a wheel; an sdist has no
-  `rust-toolchain.toml`, so such a build uses the newest stable Rust, not 1.99.
+  `rust-toolchain.toml`, so such a build uses the newest stable Rust, not 1.99.  
+  _Review fix (rust-packaging, 2026-12-30), the sdist is held to the checkout:_
+  `check_dist.py` held only the package files of an sdist to the checkout and accepted any
+  other member. It now refuses every member but the tracked package files, the tracked
+  files under `crates/`, both `Cargo.toml` files, `Cargo.lock`, `pyproject.toml`, the
+  licence files, `README.md` and `PKG-INFO`; compares each but `PKG-INFO` byte for byte
+  with the checkout (maturin does not rewrite the manifests: all were identical); holds
+  `PKG-INFO` to `pyproject.toml` as a wheel's `METADATA` is (maturin writes the same
+  bytes to both); and refuses a member that is a link or outside `evehap-VERSION/`. Tests
+  with sdists made by hand: an added `.cargo/config.toml`, `build.rs`, crate source,
+  `rust-toolchain.toml`, `setup.py` or test file, a changed `lib.rs`, `Cargo.lock`,
+  either `Cargo.toml`, `pyproject.toml` or README, a missing or changed `PKG-INFO`, a
+  symbolic link and another top folder are each refused. The real sdist of this branch
+  passes (120 members: 111 package files, 6 build files, 2 licence files outside the
+  package, `PKG-INFO`); one built before the README changed was refused, as it should be.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

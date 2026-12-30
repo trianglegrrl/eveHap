@@ -17,9 +17,14 @@ of the same version as the others and the sdist, and hold exactly:
 
 No member name may hold ``..``, a backslash or an absolute path, or appear twice. Where DIST
 has several wheels, each one's METADATA and ``entry_points.txt`` must be the same bytes as
-the manylinux x86_64 wheel's, which a hosted runner built. An sdist must hold the tracked
-package files and pyproject's licence files, with the checkout's bytes, and what a build
-needs: the crate, both Cargo files and ``pyproject.toml``.
+the manylinux x86_64 wheel's, which a hosted runner built.
+
+An sdist must hold, under ``evehap-VERSION/``, exactly: the tracked package files,
+pyproject's licence files, the README, and what a build needs (the crate's tracked files,
+both Cargo manifests, ``Cargo.lock`` and ``pyproject.toml``), each with the checkout's
+bytes; and PKG-INFO, held to ``pyproject.toml`` as a wheel's METADATA is. Any other member
+is refused (a ``.cargo/config.toml`` there would configure the build of whoever installs
+from source), and so is a member that is not a regular file.
 
 With ``--release`` DIST must be exactly what is uploaded: one sdist and one wheel for each
 of manylinux x86_64, manylinux aarch64 and macOS arm64. A plain ``linux_x86_64`` wheel,
@@ -27,7 +32,8 @@ which PyPI refuses, is an error there.
 
 The sha256 of every wheel and sdist is printed, and a ``not verified`` line for each member
 that nothing verified. The checkout is the current directory, or ``--root``. The tracked
-files are ``git ls-files evehap`` there, or the lines of the file given with ``--tracked``.
+files are ``git ls-files evehap crates`` there, or the lines of the file given with
+``--tracked``.
 Every problem found is printed to stderr. It needs nothing but Python 3.11's own library.
 
 Usage: python .github/scripts/check_dist.py DIST [--release] [--version X.Y.Z] [--root DIR]
@@ -69,7 +75,9 @@ RELEASE_PLATFORMS = {
 }
 #: The wheel a hosted runner builds, which the others' METADATA and entry points must equal
 REFERENCE_PLATFORM = RELEASE_PLATFORMS["manylinux x86_64"]
-#: What an sdist must hold for a build, beside the package
+CRATES = "crates"
+#: What an sdist must hold for a build, beside the package; with these, every tracked file
+#: under crates/
 BUILD_FILES = (
     "pyproject.toml",
     "Cargo.toml",
@@ -78,6 +86,8 @@ BUILD_FILES = (
     "crates/evehap-python/src/lib.rs",
 )
 SBOM = "sboms/evehap-python.cyclonedx.json"
+#: An sdist's copy of the metadata; maturin writes the same bytes as a wheel's METADATA
+PKG_INFO = "PKG-INFO"
 #: Written by maturin and not from pyproject: the format's version and the README's type
 FIXED_FIELDS = ("Metadata-Version", "Description-Content-Type")
 UNSAFE_NAME = re.compile(r"(^|/)\.\.(/|$)|\\|^/|^[A-Za-z]:")
@@ -92,6 +102,8 @@ class Checkout:
     readme: str
     licences: dict[str, bytes]
     crates: frozenset[str]
+    #: What an sdist is built from beside the package: the crate, the manifests, the README
+    build: dict[str, bytes]
 
 
 def sha256(data: bytes) -> str:
@@ -99,14 +111,21 @@ def sha256(data: bytes) -> str:
 
 
 def read_checkout(root: Path, listing: Path | None) -> Checkout:
-    """The checkout at ``root``; the package's tracked names are from ``listing``, or git."""
+    """The checkout at ``root``; the tracked names of the package and of the crate are
+    from ``listing``, or git."""
     if listing is not None:
         text = listing.read_text(encoding="utf-8")
     else:
         text = subprocess.run(
-            ["git", "ls-files", PACKAGE], cwd=root, capture_output=True, text=True, check=True
+            ["git", "ls-files", PACKAGE, CRATES],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout
-    names = sorted(filter(None, text.splitlines()))
+    listed = sorted(filter(None, text.splitlines()))
+    names = [name for name in listed if name.startswith(f"{PACKAGE}/")]
+    build = {*BUILD_FILES, *(name for name in listed if name.startswith(f"{CRATES}/"))}
     if not names:
         raise ValueError(f"no tracked file under {PACKAGE}/: run from the checkout's root")
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
@@ -119,6 +138,7 @@ def read_checkout(root: Path, listing: Path | None) -> Checkout:
         readme=(root / project["readme"]).read_text(encoding="utf-8"),
         licences={name: (root / name).read_bytes() for name in project["license-files"]},
         crates=frozenset(crates),
+        build={name: (root / name).read_bytes() for name in sorted({*build, project["readme"]})},
     )
 
 
@@ -346,23 +366,42 @@ def wheel_problems(path: Path, checkout: Checkout) -> list[str]:
     return name_problems(path.name, names) + named + differing(path.name, held, checkout.tracked)
 
 
-def sdist_problems(path: Path, checkout: Checkout) -> list[str]:
-    """What an sdist lacks of the package, of pyproject's licence files and of the files a
-    build needs, and which package and licence files it holds with other bytes."""
-    held = {}
-    names = []
+def read_sdist(path: Path) -> tuple[list[str], dict[str, bytes], list[str]]:
+    """An sdist's member names as written, the bytes of each regular file under its name
+    without the top folder, and the members that are neither a file nor a folder."""
+    names, held, odd = [], {}, []
     with tarfile.open(path) as sdist:
         for member in sdist.getmembers():
-            if not member.isfile():
-                continue
             names.append(member.name)
-            extracted = sdist.extractfile(member)
-            held[member.name.split("/", 1)[-1]] = extracted.read() if extracted else b""
-    compared = checkout.tracked | checkout.licences
-    expected = set(compared) | set(BUILD_FILES)
-    problems = name_problems(path.name, names)
-    problems += [f"{path.name}: lacks {name}" for name in sorted(expected - set(held))]
-    return problems + differing(path.name, held, compared)
+            inside = member.name.split("/", 1)[-1]
+            if member.isfile():
+                extracted = sdist.extractfile(member)
+                held[inside] = extracted.read() if extracted else b""
+            elif not member.isdir():
+                odd.append(inside)
+    return names, held, odd
+
+
+def sdist_problems(path: Path, checkout: Checkout) -> list[str]:
+    """What is wrong with one sdist: a member outside its folder, one that is not a regular
+    file, one the checkout does not account for, one that is missing, one with other bytes
+    than the checkout's, and a PKG-INFO that is not pyproject.toml's."""
+    match = SDIST.fullmatch(path.name)
+    assert match is not None
+    top = f"{PACKAGE}-{match['version']}"
+    names, held, odd = read_sdist(path)
+    compared = checkout.tracked | checkout.licences | checkout.build
+    expected = set(compared) | {PKG_INFO}
+    problems = [f"{n} is not under {top}/" for n in names if n != top and n.split("/")[0] != top]
+    problems += [f"{name} is not a regular file" for name in sorted(odd)]
+    problems += [f"lacks {name}" for name in sorted(expected - set(held))]
+    problems += [f"holds {name}" for name in sorted(set(held) - expected)]
+    if PKG_INFO in held:
+        text = held[PKG_INFO].decode("utf-8")
+        found = metadata_problems(text, checkout, match["version"])
+        problems += [f"{PKG_INFO}: {problem}" for problem in found]
+    named = [f"{path.name}: {problem}" for problem in problems]
+    return name_problems(path.name, names) + named + differing(path.name, held, compared)
 
 
 def platform_of(path: Path) -> str:
@@ -447,7 +486,9 @@ def problems_in(dist: Path, checkout: Checkout, release: bool, version: str | No
         count = len(checkout.tracked)
         print(f"{len(sdists)} sdist and {len(wheels)} wheels of {PACKAGE} {stated['version']}")
         print(f"each holds {count} tracked package files equal to the checkout's, byte for byte;")
-        print("each wheel's dist-info is held to pyproject.toml, the checkout and Cargo.lock")
+        print("each wheel's dist-info is held to pyproject.toml, the checkout and Cargo.lock;")
+        print(f"each sdist holds those, {len(checkout.build)} build files and the licence files,")
+        print("equal to the checkout's, a PKG-INFO held to pyproject.toml, and no other member")
     return problems
 
 

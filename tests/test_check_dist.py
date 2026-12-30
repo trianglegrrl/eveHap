@@ -6,7 +6,9 @@ Each wheel holds the package's tracked files, byte for byte as the checkout has 
 compiled module, and a ``dist-info`` of exactly the members maturin writes: METADATA and
 ``entry_points.txt`` held to ``pyproject.toml``, the licence files to the checkout's, WHEEL
 to the file's own name, RECORD to the members' hashes, and the SBOM's crates to
-``Cargo.lock``. The sha256 of every file goes to the log.
+``Cargo.lock``. The sdist holds the package, the crate, the manifests, the licence files
+and the README, each byte for byte the checkout's, PKG-INFO held as METADATA is, and no
+other member. The sha256 of every file goes to the log.
 
 The wheels and sdists here are made by hand from a three-file package.
 """
@@ -42,6 +44,8 @@ CRATE = (
 )
 #: The licence files that are not under the package: LICENSE and the compiled-in crates'
 LICENCES = ("LICENSE", "THIRDPARTY-LICENSES")
+#: Everything an sdist holds, as maturin writes it
+SDIST = (*PACKAGE, *CRATE, *LICENCES, "README.md", "PKG-INFO")
 INFO = f"evehap-{VERSION}.dist-info"
 SBOM = f"{INFO}/sboms/evehap-python.cyclonedx.json"
 
@@ -119,6 +123,7 @@ def _content(name: str) -> bytes:
         "Cargo.lock": CARGO_LOCK,
         "README.md": README,
         "LICENSE": "MIT License\n",
+        "PKG-INFO": METADATA,
     }
     return special.get(name, f"the bytes of {name}\n").encode()
 
@@ -186,23 +191,33 @@ def _sdist(
     dist: Path,
     *,
     version: str = VERSION,
-    members: tuple[str, ...] = (*PACKAGE, *CRATE, *LICENCES),
+    members: tuple[str, ...] = SDIST,
     altered: dict[str, bytes] | None = None,
+    links: dict[str, str] | None = None,
+    folder: str | None = None,
 ) -> Path:
+    """Write an sdist. ``altered`` gives a member other bytes, ``links`` adds symbolic
+    links (name to target), ``folder`` replaces the top folder ``evehap-VERSION``."""
     path = dist / f"evehap-{version}.tar.gz"
+    top = folder if folder is not None else f"evehap-{version}"
     with tarfile.open(path, "w:gz") as sdist:
         for name in members:
             data = (altered or {}).get(name, _content(name))
-            info = tarfile.TarInfo(name if name.startswith("/") else f"evehap-{version}/{name}")
+            info = tarfile.TarInfo(name if name.startswith("/") else f"{top}/{name}")
             info.size = len(data)
             sdist.addfile(info, io.BytesIO(data))
+        for name, target in (links or {}).items():
+            info = tarfile.TarInfo(f"{top}/{name}")
+            info.type = tarfile.SYMTYPE
+            info.linkname = target
+            sdist.addfile(info)
     return path
 
 
 def _checkout(tmp_path: Path) -> tuple[Path, Path]:
     """A stand-in checkout, and the list of the package's tracked files."""
     root = tmp_path / "checkout"
-    for name in (*PACKAGE, "pyproject.toml", "Cargo.lock", "README.md", *LICENCES):
+    for name in (*PACKAGE, *CRATE, "README.md", *LICENCES):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_bytes(_content(name))
     listing = tmp_path / "tracked.txt"
@@ -420,7 +435,7 @@ def test_a_wheel_with_a_member_written_twice_is_refused(tmp_path: Path) -> None:
 
 def test_an_sdist_with_an_unsafe_member_name_is_refused(tmp_path: Path) -> None:
     dist = _release(tmp_path)
-    _sdist(dist, members=(*PACKAGE, *CRATE, *LICENCES, "../evil.py"))
+    _sdist(dist, members=(*SDIST, "../evil.py"))
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert "unsafe member name" in result.stderr
@@ -428,7 +443,7 @@ def test_an_sdist_with_an_unsafe_member_name_is_refused(tmp_path: Path) -> None:
 
 def test_an_sdist_with_an_absolute_member_name_is_refused(tmp_path: Path) -> None:
     dist = _release(tmp_path)
-    _sdist(dist, members=(*PACKAGE, *CRATE, *LICENCES, "/etc/evil"))
+    _sdist(dist, members=(*SDIST, "/etc/evil"))
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert "unsafe member name '/etc/evil'" in result.stderr
@@ -726,7 +741,7 @@ def test_the_wheel_the_others_are_compared_with_is_the_hosted_linux_x86_64_one(
 @pytest.mark.parametrize("missing", CRATE)
 def test_an_sdist_without_a_file_the_build_needs_is_refused(tmp_path: Path, missing: str) -> None:
     dist = _release(tmp_path)
-    _sdist(dist, members=tuple(m for m in (*PACKAGE, *CRATE, *LICENCES) if m != missing))
+    _sdist(dist, members=tuple(m for m in SDIST if m != missing))
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert f"lacks {missing}" in result.stderr
@@ -734,7 +749,7 @@ def test_an_sdist_without_a_file_the_build_needs_is_refused(tmp_path: Path, miss
 
 def test_an_sdist_without_a_tracked_package_file_is_refused(tmp_path: Path) -> None:
     dist = _release(tmp_path)
-    _sdist(dist, members=("evehap/__init__.py", "evehap/cli.py", *CRATE, *LICENCES))
+    _sdist(dist, members=tuple(m for m in SDIST if m != "evehap/data/NOTICE"))
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert "lacks evehap/data/NOTICE" in result.stderr
@@ -752,7 +767,7 @@ def test_an_sdist_whose_package_file_is_not_the_checkout_s_bytes_is_refused(tmp_
 def test_an_sdist_without_a_licence_file_is_refused(tmp_path: Path, missing: str) -> None:
     """A wheel built from the sdist must be able to ship them (pyproject's license-files)."""
     dist = _release(tmp_path)
-    _sdist(dist, members=tuple(m for m in (*PACKAGE, *CRATE, *LICENCES) if m != missing))
+    _sdist(dist, members=tuple(m for m in SDIST if m != missing))
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert f"evehap-{VERSION}.tar.gz: lacks {missing}" in result.stderr
@@ -767,6 +782,97 @@ def test_an_sdist_whose_licence_file_is_not_the_checkout_s_bytes_is_refused(
     result = _run(dist, tmp_path, "--release")
     assert result.returncode == 1
     assert f"evehap-{VERSION}.tar.gz: {changed} differs from the checkout" in result.stderr
+
+
+def _sdist_refused(tmp_path: Path, **sdist: object) -> str:
+    """What the check says of a release whose sdist is rewritten with ``sdist``'s changes."""
+    dist = _release(tmp_path)
+    _sdist(dist, **sdist)  # type: ignore[arg-type]
+    stderr: str = _run(dist, tmp_path, "--release").stderr
+    return stderr
+
+
+#: Each would change what a build from the sdist compiles, or how
+STRAY = (
+    ".cargo/config.toml",
+    "crates/evehap-python/build.rs",
+    "crates/evehap-python/src/extra.rs",
+    "rust-toolchain.toml",
+    "setup.py",
+    "tests/test_x.py",
+)
+
+
+@pytest.mark.parametrize("stray", STRAY)
+def test_an_sdist_with_a_member_the_checkout_does_not_account_for_is_refused(
+    tmp_path: Path, stray: str
+) -> None:
+    """cargo reads ``.cargo/config.toml`` from the folder it builds in: one in the sdist
+    could name another linker, registry or compiler wrapper for whoever builds from it."""
+    stderr = _sdist_refused(tmp_path, members=(*SDIST, stray))
+    assert f"evehap-{VERSION}.tar.gz: holds {stray}" in stderr
+
+
+def test_an_sdist_with_a_stray_member_fails_the_check(tmp_path: Path) -> None:
+    dist = _release(tmp_path)
+    _sdist(dist, members=(*SDIST, ".cargo/config.toml"))
+    assert _run(dist, tmp_path, "--release").returncode == 1
+
+
+#: Compared byte for byte with the checkout: the crate, the manifests, the README
+BUILD_SOURCES = (*CRATE, "README.md")
+
+
+@pytest.mark.parametrize("changed", BUILD_SOURCES)
+def test_an_sdist_whose_build_file_is_not_the_checkout_s_bytes_is_refused(
+    tmp_path: Path, changed: str
+) -> None:
+    """A changed ``lib.rs`` is other code; a changed ``Cargo.lock`` is other crates."""
+    stderr = _sdist_refused(tmp_path, altered={changed: b"not as reviewed\n"})
+    assert f"evehap-{VERSION}.tar.gz: {changed} differs from the checkout" in stderr
+
+
+@pytest.mark.parametrize("changed", ["crates/evehap-python/src/lib.rs", "Cargo.lock"])
+def test_an_sdist_with_a_changed_build_file_fails_the_check(tmp_path: Path, changed: str) -> None:
+    dist = _release(tmp_path)
+    _sdist(dist, altered={changed: b"not as reviewed\n"})
+    assert _run(dist, tmp_path, "--release").returncode == 1
+
+
+def test_an_sdist_without_a_tracked_file_of_the_crate_is_refused(tmp_path: Path) -> None:
+    """The crate's files are the tracked ones under ``crates/``, not a list kept here: a
+    source file added to the crate must be in the sdist."""
+    dist = _release(tmp_path)
+    root, listing = _checkout(tmp_path)
+    added = "crates/evehap-python/src/extra.rs"
+    (root / added).write_bytes(_content(added))
+    listing.write_text(listing.read_text(encoding="utf-8") + f"{added}\n", encoding="utf-8")
+    command = [sys.executable, "-I", str(SCRIPT), str(dist), "--root", str(root), "--tracked"]
+    result = subprocess.run([*command, str(listing)], capture_output=True, text=True, check=False)
+    assert f"evehap-{VERSION}.tar.gz: lacks {added}" in result.stderr
+
+
+def test_an_sdist_without_pkg_info_is_refused(tmp_path: Path) -> None:
+    stderr = _sdist_refused(tmp_path, members=tuple(m for m in SDIST if m != "PKG-INFO"))
+    assert f"evehap-{VERSION}.tar.gz: lacks PKG-INFO" in stderr
+
+
+def test_an_sdist_whose_pkg_info_declares_another_dependency_is_refused(tmp_path: Path) -> None:
+    """PKG-INFO is what an index shows and a resolver may read: held as METADATA is."""
+    changed = METADATA.replace("Requires-Dist: click>=8.2\n", "Requires-Dist: requests\n")
+    stderr = _sdist_refused(tmp_path, altered={"PKG-INFO": changed.encode()})
+    assert "PKG-INFO: METADATA Requires-Dist is not pyproject.toml's" in stderr
+
+
+def test_an_sdist_with_a_symbolic_link_is_refused(tmp_path: Path) -> None:
+    """A link is not compared with anything, and may point outside the sdist."""
+    stderr = _sdist_refused(tmp_path, links={".cargo": "/tmp/elsewhere"})
+    assert f"evehap-{VERSION}.tar.gz: .cargo is not a regular file" in stderr
+
+
+def test_an_sdist_whose_members_are_under_another_folder_is_refused(tmp_path: Path) -> None:
+    stderr = _sdist_refused(tmp_path, folder="other")
+    assert f"is not under evehap-{VERSION}/" in stderr
 
 
 # --- what the log records ---
