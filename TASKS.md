@@ -3395,7 +3395,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   compilers (bioconda-utils' lint `compiler_needs_stdlib_c`, read in its
   `lint/check_build_help.py`) and `extra: additional-platforms` with `linux-aarch64` and
   `osx-arm64` (bioconda-docs, `developer/aarch64.rst`; `recipes/samtools/meta.yaml` has
-  both). Still not built with conda-build, not linted with bioconda-utils and not submitted.
+  both). Still not built with conda-build, not linted with bioconda-utils and not submitted.  
+  _Review fix (rust-packaging, 2026-12-30), install notes:_ the README's Install and
+  "Building from source" sections say which platforms have a wheel (Linux x86-64 and
+  aarch64 with glibc, macOS arm64) and what pip does elsewhere (an Intel Mac, Windows, musl
+  Linux such as Alpine): it builds from source with the cargo on the path, Rust 1.91 or
+  newer, and with no cargo maturin downloads Rust. The CHANGELOG said a source install
+  "needs a Rust toolchain"; it does not fail without one. Read in maturin 1.17.3's
+  `maturin/__init__.py`: with no `cargo` on the path and `MATURIN_NO_INSTALL_RUST` unset,
+  `get_requires_for_build_wheel` adds `puccinialin`, and the build calls its
+  `setup_rust()`. Read in puccinialin 0.1.15's `_setup_rust.py` (the wheel from PyPI):
+  it downloads `rustup-init` from `static.rust-lang.org/rustup/dist/<target>/`, with no
+  checksum, into `platformdirs.user_cache_dir("puccinialin")` and installs the minimal
+  profile there. The CHANGELOG now names musl Linux among the platforms without a wheel.
+  Tests in `tests/test_release_wheels.py` hold the README to the platforms `release.yml`
+  builds and to `Cargo.toml`'s `rust-version`. _Not tried:_ a source install on a machine
+  with no cargo, or on any of the three platforms without a wheel; an sdist has no
+  `rust-toolchain.toml`, so such a build uses the newest stable Rust, not 1.99.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

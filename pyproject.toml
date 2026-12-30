@@ -1,6 +1,7 @@
 [build-system]
 # maturin builds the extension module evehap._core (TASKS.md R11); installing from source
-# needs a Rust toolchain. 1.13 is the oldest maturin the build was tried with
+# compiles it with the cargo on the path, or, with none, with a Rust that maturin downloads
+# into the user's cache folder. 1.13 is the oldest maturin the build was tried with
 requires = ["maturin>=1.13,<2.0"]
 build-backend = "maturin"
 

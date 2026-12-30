@@ -45,7 +45,13 @@ pip install evehap
 conda install -c bioconda evehap   # once the 2.0.0rc1 package is built there
 ```
 
-eveHap needs Python 3.11 or later. On x86-64, pip also installs parasail, which judges a FASTA
+eveHap needs Python 3.11 or later. It has a wheel for Linux x86-64 and Linux aarch64 with glibc
+and for macOS arm64. Elsewhere (an Intel Mac, Windows, musl Linux such as Alpine) pip builds it
+from source, which compiles a Rust module: with your own cargo if one is on the path (Rust 1.91
+or newer), and otherwise the build backend, maturin, downloads Rust into your user cache folder
+(through the puccinialin package). Either way the Rust compiler needs the system's C linker.
+
+On x86-64, pip also installs parasail, which judges a FASTA
 record's strand faster. parasail 1.3.4 has wheels for x86-64 Linux with glibc, Intel macOS and
 Windows. On musl Linux such as Alpine, it has none, so pip builds it from source and needs a C
 compiler and autotools. On other machines pip does not install it, and Biopython gives the same
@@ -162,6 +168,11 @@ git clone https://github.com/trianglegrrl/eveHap
 cd eveHap
 pip install -e ".[dev]"
 ```
+
+The install compiles the Rust module `evehap._core`. With [rustup](https://rustup.rs), the
+checkout's `rust-toolchain.toml` picks the compiler; any other cargo must be Rust 1.91 or newer.
+With no cargo on the path, maturin downloads Rust into your user cache folder (through the
+puccinialin package); set `MATURIN_NO_INSTALL_RUST=1` to have the build stop there instead.
 
 [AGENTS.md](https://github.com/trianglegrrl/eveHap/blob/main/AGENTS.md) gives the test tiers,
 lint, the layout of the repository and the rules for changes.

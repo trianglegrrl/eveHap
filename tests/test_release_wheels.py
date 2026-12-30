@@ -846,3 +846,63 @@ def test_the_testpypi_check_imports_the_compiled_module() -> None:
 def test_ci_checks_the_files_of_the_wheel_it_installs() -> None:
     script = _script(_load("ci.yml")["jobs"]["installed"])
     assert 'python .github/scripts/check_dist.py "$RUNNER_TEMP/dist"' in script
+
+
+# What the README tells a user about installing: which platforms have a wheel, and what
+# pip does on the others
+
+
+#: How the README names each platform release.yml builds a wheel for
+README_NAMES = {
+    "manylinux x86_64": "Linux x86-64",
+    "manylinux aarch64": "Linux aarch64",
+    "macOS arm64": "macOS arm64",
+}
+
+
+def _platforms_release_builds_a_wheel_for() -> set[str]:
+    linux = {f"manylinux {leg['target']}" for leg in _wheels_job()["strategy"]["matrix"]["include"]}
+    mac = {step["name"].split()[2] + " arm64" for step in [_build_wheel_step()]}
+    return linux | mac
+
+
+def _readme_section(heading: str) -> str:
+    """One ``##`` section of the README, on one line."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    section = readme.split(f"\n## {heading}\n")[1].split("\n## ")[0]
+    return " ".join(section.split())
+
+
+def test_the_readme_has_a_name_for_every_platform_release_builds_a_wheel_for() -> None:
+    """A platform added to release.yml fails here until the README says so."""
+    assert set(README_NAMES) == _platforms_release_builds_a_wheel_for()
+
+
+@pytest.mark.parametrize("platform", sorted(README_NAMES))
+def test_the_readme_s_install_section_names_each_platform_with_a_wheel(platform: str) -> None:
+    assert README_NAMES[platform] in _readme_section("Install")
+
+
+@pytest.mark.parametrize("without", ["Intel Mac", "Windows", "musl Linux"])
+def test_the_readme_names_the_platforms_where_pip_builds_from_source(without: str) -> None:
+    assert without in _readme_section("Install")
+
+
+@pytest.mark.parametrize("section", ["Install", "Building from source"])
+def test_the_readme_states_the_oldest_rust_cargo_toml_allows(section: str) -> None:
+    floor = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["rust-version"]
+    assert f"Rust {floor} or newer" in _readme_section(section)
+
+
+@pytest.mark.parametrize("section", ["Install", "Building from source"])
+def test_the_readme_says_where_rust_comes_from_when_there_is_no_cargo(section: str) -> None:
+    """maturin asks for puccinialin as a build requirement when no cargo is on the path,
+    and it installs Rust under the user's cache folder (read in maturin 1.17.3's
+    ``maturin/__init__.py`` and puccinialin 0.1.15's ``_setup_rust.py``)."""
+    assert "puccinialin" in _readme_section(section)
+
+
+def test_the_changelog_names_every_platform_without_a_wheel() -> None:
+    changelog = " ".join((ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split())
+    entry = changelog.split("eveHap now holds a compiled module")[1].split("- CI tests on macOS")[0]
+    assert "no wheel for an Intel Mac, for Windows or for musl Linux" in entry

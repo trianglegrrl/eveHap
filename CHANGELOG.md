@@ -193,11 +193,15 @@ All notable changes to eveHap are written here. The format follows
   does nothing yet: no call changes (the golden FASTA's 129 records on three trees, 387
   rows, 0 differ from the wheel before). What changes is how eveHap is installed:
   - wheels are per platform, one for every Python from 3.11 on each: Linux x86_64 and
-    aarch64 (manylinux2014) and macOS arm64. There is no wheel for an Intel Mac or for
-    Windows; `pip install evehap` on an Intel Mac builds from source;
-  - installing from source (the sdist, a checkout, `pip install -e .`) needs a Rust
-    toolchain, 1.91 or newer (https://rustup.rs), and maturin in place of setuptools,
-    which pip fetches;
+    aarch64 with glibc (manylinux2014) and macOS arm64. There is no wheel for an Intel Mac,
+    for Windows or for musl Linux such as Alpine; `pip install evehap` there builds from
+    source;
+  - installing from source (the sdist, a checkout, `pip install -e .`) compiles the module,
+    with maturin in place of setuptools, which pip fetches. It uses the cargo on your path,
+    which must be Rust 1.91 or newer (https://rustup.rs). With no cargo on the path it
+    does not fail: maturin downloads Rust into your user cache folder (through the
+    puccinialin package) and builds with that, unless `MATURIN_NO_INSTALL_RUST=1` is set.
+    Either way the Rust compiler needs the system's C linker;
   - the wheel holds the same package files as before, byte for byte, with the compiled
     module and a list of the Rust crates built into it
     (`dist-info/sboms/evehap-python.cyclonedx.json`);
