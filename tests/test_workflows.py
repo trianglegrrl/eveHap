@@ -190,6 +190,22 @@ def test_release_tests_on_macos() -> None:
     assert "macos" in str(_load("release.yml")["jobs"]["macos"]["runs-on"]).lower()
 
 
+def test_release_macos_job_runs_on_the_owners_runner() -> None:
+    """GitHub's macOS queue cancelled jobs unrun (TASKS.md K10)."""
+    assert "self-hosted" in _load("release.yml")["jobs"]["macos"]["runs-on"]
+
+
+def test_release_macos_job_does_not_use_setup_python() -> None:
+    """On a self-hosted Mac it installs with sudo outside the runner's folder."""
+    steps = _load("release.yml")["jobs"]["macos"]["steps"]
+    assert [s["uses"] for s in steps if "setup-python" in s.get("uses", "")] == []
+
+
+def test_release_macos_job_uses_only_pythons_uv_manages() -> None:
+    env = _load("release.yml")["jobs"]["macos"]["env"]
+    assert env["UV_PYTHON_PREFERENCE"] == "only-managed"
+
+
 def test_release_tests_macos_on_every_declared_python_version() -> None:
     matrix = _load("release.yml")["jobs"]["macos"]["strategy"]["matrix"]
     assert set(matrix["python-version"]) == _declared_pythons()

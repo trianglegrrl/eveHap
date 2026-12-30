@@ -2707,14 +2707,16 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   and the sixth, no pull-request trigger, is a guard that held already. `AGENTS.md` says to
   run the fast tier on a Mac before a pull request and to start the release run by hand on
   the commit to be tagged.  
-  _Left:_ `runs-on` is still `macos-latest`; it changes to the self-hosted runner's labels
-  once that runner is registered and a job has passed on it. Not yet run on GitHub.
-  Before a self-hosted runner is attached to this public repository, the repository's
-  setting for approving workflow runs from forks must cover every outside contributor: a
+  _Runner (evehapUpdate, 2026-12-29):_ the job runs on the owner's runner (labels
+  `self-hosted, macOS, ARM64, popgen-mac`), with `uv` in place of `actions/setup-python`,
+  by the recipe tested on yallHap; three more tests pin it (failed first: `'self-hosted'`
+  not in `'macos-latest'`, a `setup-python` step present, no `env`). _Left:_ not yet run
+  on GitHub for eveHap; the first run is the one started by hand before the tag.
+  The repository's setting for approving workflow runs from forks must cover every outside
+  contributor (owner, 2026-12-29: "yes fork PRs reauire my approval"; set so the same day): a
   pull request from a fork runs the workflow files of the pull request, so it can add a job
   of its own on `self-hosted`, and no `if:` or trigger in these files prevents that. On a
-  self-hosted Mac `actions/setup-python` writes outside the workspace and may use `sudo`;
-  the job is to use `uv` there.
+  self-hosted Mac `actions/setup-python` writes outside the workspace and may use `sudo`.
 
 ## L. Packaging and release
 
