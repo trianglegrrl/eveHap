@@ -133,14 +133,16 @@ jobs:
   #
   # It also builds the macOS arm64 wheel that is published (owner, 2026-12-30, TASKS.md R11),
   # since no other job may run on a Mac. The machine outlives the job, so the build takes
-  # nothing from it but uv, which a pinned action installs:
-  # - rustup, cargo's registry, the compiler, uv's cache and its Pythons are all made under
-  #   the job's temp folder, which the runner empties;
+  # no tool from it, and no action installs one:
+  # - uv, rustup, cargo's registry, the compiler, uv's cache and its Pythons are all made
+  #   under the job's temp folder, which the runner empties;
   # - the toolchain and the build run in an environment made for them, not the runner's
   #   (.github/scripts/clean_env.sh): only the variables that script sets, an empty home,
   #   and a path of the job's cargo, uv's folder and the system's;
   # - the job stops if a folder above the checkout holds a cargo configuration;
-  # - rustup is its own release file at a stated version, checked against a pinned sha256;
+  # - uv and rustup are each their own release file at a stated version, checked against a
+  #   pinned sha256 (uv's version is the one .github/tool-versions.txt pins); the later
+  #   steps, which test, use the same uv;
   # - the leg on the oldest Python builds the one abi3 wheel, with Cargo.lock as it is and
   #   maturin taken by hash, holds every file in it but the compiled module to the
   #   checkout (.github/scripts/check_dist.py), logs its sha256 and uploads it, before a
@@ -170,10 +172,20 @@ jobs:
             echo "UV_PYTHON_INSTALL_DIR=$RUNNER_TEMP/uv-python"
           } >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/cargo/bin" >> "$GITHUB_PATH"
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        id: uv
-        with:
-          enable-cache: false
+          echo "$RUNNER_TEMP/uv" >> "$GITHUB_PATH"
+      # uv from its own release archive for macOS arm64, refused unless the archive is the
+      # file whose sha256 is written here: the one the release publishes beside it, as
+      # uv-aarch64-apple-darwin.tar.gz.sha256 (.github/scripts/install_uv.sh). It is
+      # unpacked under the job's temp folder, and that file is the uv of every later step.
+      # Every command of this step and the next two runs through clean_env.sh
+      - name: Install uv from its pinned release
+        env:
+          UV_BIN: ${{ runner.temp }}/uv/uv
+        run: |
+          clean() { /bin/bash .github/scripts/clean_env.sh "$@"; }
+          clean PINNED_UV_VERSION=0.14.0 \
+            PINNED_UV_SHA256=9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1 \
+            /bin/bash .github/scripts/install_uv.sh
       # cargo reads .cargo/config.toml from every folder above the one it runs in, and the
       # checkout is under the runner user's folders: a file there could replace the
       # registry, the linker or the compiler
@@ -192,11 +204,10 @@ jobs:
           done
       # rustup-init from rustup's release archive, refused unless it is the file whose
       # sha256 is written here (static.rust-lang.org publishes it beside the file); it then
-      # fetches the compiler rust-toolchain.toml pins (.github/scripts/install_rustup.sh).
-      # Every command of this step and the next runs through clean_env.sh
+      # fetches the compiler rust-toolchain.toml pins (.github/scripts/install_rustup.sh)
       - name: Install rustup from its pinned release and the pinned compiler with it
         env:
-          UV_BIN: ${{ steps.uv.outputs.uv-path }}
+          UV_BIN: ${{ runner.temp }}/uv/uv
         run: |
           clean() { /bin/bash .github/scripts/clean_env.sh "$@"; }
           clean RUSTUP_VERSION=1.29.4 \
@@ -208,7 +219,7 @@ jobs:
       - name: Build the macOS arm64 wheel
         if: matrix.python-version == '3.11'
         env:
-          UV_BIN: ${{ steps.uv.outputs.uv-path }}
+          UV_BIN: ${{ runner.temp }}/uv/uv
         run: |
           clean() { /bin/bash .github/scripts/clean_env.sh "$@"; }
           clean uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/build"

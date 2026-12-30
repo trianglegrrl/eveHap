@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
+import tarfile
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -248,10 +249,10 @@ def test_a_linux_wheel_is_uploaded_only_after_it_has_run() -> None:
 
 
 # The Mac wheel, in the one job that may run on the owner's Mac (TASKS.md K10). It is
-# published, and it is built on a machine that outlives the job, so the build takes nothing
-# from that machine but uv: its own rustup, checked against a pinned sha256, its own cargo
-# registry and caches, all under the job's temp folder; and the wheel is built, checked
-# and uploaded before a dev dependency is installed or a test runs (TASKS.md R11)
+# published, and it is built on a machine that outlives the job, so the build takes no tool
+# from that machine: its own uv and its own rustup, each checked against a pinned sha256,
+# its own cargo registry and caches, all under the job's temp folder; and the wheel is
+# built, checked and uploaded before a dev dependency is installed or a test runs (R11)
 
 
 def _macos_job() -> dict[str, Any]:
@@ -458,8 +459,8 @@ def test_the_build_requirements_are_what_the_constraints_pin() -> None:
     assert [re.split(r"[<>=!~]", r)[0] for r in requires] == ["maturin"]
 
 
-#: The steps that install the toolchain and build the wheel that is published
-MAC_BUILD_STEPS = ("Install rustup", "Build the macOS arm64 wheel")
+#: The steps that install uv and the toolchain and build the wheel that is published
+MAC_BUILD_STEPS = ("Install uv", "Install rustup", "Build the macOS arm64 wheel")
 CLEAN = 'clean() { /bin/bash .github/scripts/clean_env.sh "$@"; }'
 
 
@@ -473,14 +474,170 @@ def test_every_command_of_the_mac_build_runs_in_the_clean_environment(step: str)
     assert [line for line in lines[1:] if not line.startswith("clean ")] == []
 
 
+#: Where the job's own uv is: unpacked there by .github/scripts/install_uv.sh
+JOB_UV = "${{ runner.temp }}/uv/uv"
+
+
 @pytest.mark.parametrize("step", MAC_BUILD_STEPS)
-def test_the_clean_environment_is_told_where_the_pinned_action_put_uv(step: str) -> None:
-    assert _release_step("macos", step)["env"] == {"UV_BIN": "${{ steps.uv.outputs.uv-path }}"}
+def test_the_clean_environment_is_told_where_the_job_put_its_own_uv(step: str) -> None:
+    """Not the output of an action, which may hand back a copy from the runner's tool
+    cache: the path under the job's temp folder that install_uv.sh unpacks into."""
+    assert _release_step("macos", step)["env"] == {"UV_BIN": JOB_UV}
 
 
-def test_the_step_that_installs_uv_is_the_one_asked_where_it_put_it() -> None:
-    step = _macos_job()["steps"][_macos_index("astral-sh/setup-uv")]
-    assert step["id"] == "uv"
+def test_the_mac_job_takes_uv_from_no_action() -> None:
+    """setup-uv with no version resolves to the latest, and may return what the machine's
+    tool cache holds without checking it."""
+    assert [s["uses"] for s in _macos_job()["steps"] if "setup-uv" in s.get("uses", "")] == []
+
+
+def test_the_mac_job_names_no_step_output_for_uv() -> None:
+    assert "steps.uv." not in (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+
+
+UV_SCRIPT = WORKFLOWS.parent / "scripts" / "install_uv.sh"
+
+
+def _uv_step() -> dict[str, Any]:
+    return _release_step("macos", "Install uv")
+
+
+def _uv_script() -> list[str]:
+    return UV_SCRIPT.read_text(encoding="utf-8").splitlines()
+
+
+def _given_to_uv(name: str) -> str:
+    """The value the workflow states for the uv step, as ``NAME=VALUE`` before the command."""
+    match = re.search(rf"\b{name}=(\S+)", _uv_step()["run"])
+    assert match is not None, name
+    return match.group(1)
+
+
+def test_the_mac_job_runs_the_uv_script_in_the_clean_environment() -> None:
+    script = _uv_step()["run"].replace("\\\n", " ")
+    assert re.search(
+        r"^clean PINNED_UV_VERSION=\S+\s+PINNED_UV_SHA256=\S+\s+"
+        r"/bin/bash \.github/scripts/install_uv\.sh$",
+        script,
+        re.M,
+    )
+
+
+def test_the_uv_the_mac_job_fetches_is_the_version_pinned_with_the_other_tools() -> None:
+    """The workflow states the version beside the sha256 of that version's archive;
+    ``.github/tool-versions.txt`` is where a tool's version is bumped."""
+    assert _given_to_uv("PINNED_UV_VERSION") == _tool_pin("uv")
+
+
+def test_the_mac_job_states_a_sha256_for_uv_s_archive() -> None:
+    assert re.fullmatch(r"[0-9a-f]{64}", _given_to_uv("PINNED_UV_SHA256"))
+
+
+def test_the_mac_job_takes_uv_from_its_own_release_archive_at_the_stated_version() -> None:
+    lines = _uv_script()
+    assert "name=uv-aarch64-apple-darwin" in lines
+    assert (
+        'archive="https://github.com/astral-sh/uv/releases/download/$PINNED_UV_VERSION/'
+        '$name.tar.gz"' in lines
+    )
+
+
+def test_the_uv_script_checks_the_archive_against_the_pinned_sha256_before_unpacking() -> None:
+    lines = _uv_script()
+    check = 'echo "$PINNED_UV_SHA256  $RUNNER_TEMP/$name.tar.gz" | shasum -a 256 -c -'
+    unpack = next(i for i, line in enumerate(lines) if line.startswith("tar "))
+    assert lines.index(check) < unpack
+
+
+def test_the_uv_script_stops_at_the_first_failure() -> None:
+    assert "set -euo pipefail" in _uv_script()
+
+
+def test_the_mac_job_installs_uv_before_the_toolchain_and_the_build() -> None:
+    assert _macos_index("Install uv") < _macos_index("Install rustup")
+
+
+def test_the_later_steps_of_the_mac_job_find_the_job_s_own_uv_first() -> None:
+    """The tests that follow the upload call plain ``uv``."""
+    script = _release_step("macos", "Keep the toolchain and caches")["run"]
+    assert 'echo "$RUNNER_TEMP/uv" >> "$GITHUB_PATH"' in script.splitlines()
+
+
+#: A stand-in for uv: it only says a version, as ``uv --version`` does
+STAND_IN_UV = "#!/bin/bash\necho 'uv 1.2.3 (stand-in 2026-01-01)'\n"
+
+
+def _uv_archive(tmp_path: Path, uv: str = STAND_IN_UV) -> bytes:
+    """An archive laid out as uv's release archive is, holding ``uv`` as the stand-in."""
+    folder = tmp_path / "packed" / "uv-aarch64-apple-darwin"
+    folder.mkdir(parents=True)
+    (folder / "uv").write_text(uv)
+    (folder / "uv").chmod(0o755)
+    (folder / "uvx").write_text("#!/bin/bash\n")
+    packed = tmp_path / "packed.tar.gz"
+    with tarfile.open(packed, "w:gz") as archive:
+        archive.add(folder, arcname=folder.name)
+    return packed.read_bytes()
+
+
+def _run_uv_script(
+    tmp_path: Path, downloaded: bytes, pinned: bytes, version: str = "1.2.3"
+) -> subprocess.CompletedProcess:
+    """Run the script with a curl that writes ``downloaded``, pinned to ``pinned``'s
+    sha256; the path is as clean_env.sh makes it, uv's folder before the system's."""
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    (tmp_path / "served").write_bytes(downloaded)
+    (fake / "curl").write_text(
+        f'#!/bin/bash\nwhile [ "$1" != "-o" ]; do shift; done\ncp "{tmp_path}/served" "$2"\n'
+    )
+    (fake / "curl").chmod(0o755)
+    env = {
+        "PATH": f"{fake}:{temp}/uv:/usr/bin:/bin",
+        "RUNNER_TEMP": str(temp),
+        "PINNED_UV_VERSION": version,
+        "PINNED_UV_SHA256": hashlib.sha256(pinned).hexdigest(),
+    }
+    return subprocess.run(["/bin/bash", str(UV_SCRIPT)], env=env, capture_output=True, text=True)
+
+
+def test_the_script_unpacks_the_uv_whose_archive_has_the_pinned_sha256(tmp_path: Path) -> None:
+    archive = _uv_archive(tmp_path)
+    done = _run_uv_script(tmp_path, archive, archive)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_the_uv_the_script_leaves_is_the_archive_s(tmp_path: Path) -> None:
+    archive = _uv_archive(tmp_path)
+    _run_uv_script(tmp_path, archive, archive)
+    assert (tmp_path / "temp" / "uv" / "uv").read_text() == STAND_IN_UV
+
+
+def test_the_script_says_which_uv_it_installed(tmp_path: Path) -> None:
+    archive = _uv_archive(tmp_path)
+    done = _run_uv_script(tmp_path, archive, archive)
+    assert "uv 1.2.3 (stand-in 2026-01-01)" in done.stdout
+
+
+def test_the_script_stops_at_a_uv_archive_that_is_not_the_pinned_one(tmp_path: Path) -> None:
+    archive = _uv_archive(tmp_path)
+    done = _run_uv_script(tmp_path, archive, archive + b"x")
+    assert done.returncode != 0
+
+
+def test_a_uv_archive_that_is_not_the_pinned_one_is_not_unpacked(tmp_path: Path) -> None:
+    archive = _uv_archive(tmp_path)
+    _run_uv_script(tmp_path, archive, archive + b"x")
+    assert not (tmp_path / "temp" / "uv").exists()
+
+
+def test_the_script_stops_at_a_uv_of_another_version_than_the_one_stated(tmp_path: Path) -> None:
+    """The archive's hash is what is trusted; this catches a version bumped without it."""
+    archive = _uv_archive(tmp_path)
+    done = _run_uv_script(tmp_path, archive, archive, version="1.2.4")
+    assert done.returncode != 0
 
 
 def _cargo_config_step() -> dict[str, Any]:

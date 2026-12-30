@@ -7,12 +7,13 @@
 #
 # The command sees only the variables set below. Every folder is under the job's temp
 # folder, RUNNER_TEMP, which the runner empties; PATH is the job's own cargo, the folder of
-# the uv that the pinned setup-uv action installed (UV_BIN, its whole path) and the
-# system's folders. Nothing is passed through from the caller but RUNNER_TEMP itself.
+# the job's own uv (UV_BIN, its whole path: where install_uv.sh unpacks the release it
+# checked) and the system's folders. Nothing is passed through from the caller but
+# RUNNER_TEMP itself.
 #
-# Before the command, NAME=VALUE may be given as with env(1), for the two values the
-# workflow states beside the step: RUSTUP_VERSION and RUSTUP_INIT_SHA256. No other name is
-# taken, and none that is set below.
+# Before the command, NAME=VALUE may be given as with env(1), for the values the workflow
+# states beside the step that fetches each tool: RUSTUP_VERSION and RUSTUP_INIT_SHA256,
+# PINNED_UV_VERSION and PINNED_UV_SHA256. No other name is taken, and none that is set below.
 #
 # Usage: RUNNER_TEMP=DIR UV_BIN=/path/to/uv bash clean_env.sh [NAME=VALUE...] COMMAND [ARG...]
 # tests/test_clean_env.py runs it.
@@ -25,7 +26,7 @@ usage() {
 }
 
 test -n "${RUNNER_TEMP:-}" || usage "RUNNER_TEMP is not set: the job's temp folder"
-test -n "${UV_BIN:-}" || usage "UV_BIN is not set: the whole path of the uv setup-uv installed"
+test -n "${UV_BIN:-}" || usage "UV_BIN is not set: the whole path of the job's own uv"
 case "$UV_BIN" in
   /*/uv) ;;
   *) usage "UV_BIN must be the whole path of uv, not '$UV_BIN'" ;;
@@ -59,6 +60,7 @@ given=()
 while test $# -gt 0; do
   case "$1" in
     RUSTUP_VERSION=* | RUSTUP_INIT_SHA256=*) given+=("$1") ;;
+    PINNED_UV_VERSION=* | PINNED_UV_SHA256=*) given+=("$1") ;;
     [A-Za-z_]*=*)
       name="${1%%=*}"
       case "$name" in *[!A-Za-z0-9_]*) break ;; esac
@@ -67,7 +69,7 @@ while test $# -gt 0; do
           usage "$name is set by this script and may not be given"
         fi
       done
-      usage "$name may not be given: only RUSTUP_VERSION and RUSTUP_INIT_SHA256"
+      usage "$name may not be given: only the pins of rustup and of uv"
       ;;
     *) break ;;
   esac

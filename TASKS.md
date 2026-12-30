@@ -3308,10 +3308,11 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     the Mac wheel is installed back from TestPyPI by hand.  
   **The Mac build, and what it leaves exposed.** The published macOS wheel is a binary built
   on a machine that keeps its state between jobs. `release.yml`'s `macos` job therefore:
-  installs rustup from its release archive, refused unless its sha256 is the one pinned,
-  never `curl | sh` and never what is on the machine's path; keeps cargo, the compiler,
-  uv's cache and uv's Pythons under the job's temp folder; runs every command that installs
-  the toolchain or builds the wheel under `env -i` with only variables the workflow sets
+  installs uv and rustup each from its own release archive, refused unless its sha256 is
+  the one pinned, never `curl | sh`, never an action and never what is on the machine's
+  path; keeps uv, cargo, the compiler, uv's cache and uv's Pythons under the job's temp
+  folder; runs every command that installs uv or the toolchain or builds the wheel under
+  `env -i` with only variables the workflow sets
   (`.github/scripts/clean_env.sh`: an allowlist, with an empty home, so no user
   configuration and no variable of the runner's reaches rustup, cargo, maturin or uv);
   stops if a folder above the checkout holds a cargo configuration; takes maturin by hash
@@ -3343,13 +3344,28 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `release.yml` has run with these changes. Unproven: the manylinux builds under
   `maturin-action` on x86_64 and aarch64, and that it uses the pinned compiler and maturin;
   `rustup toolchain install` on GitHub's Linux runners; `tests/installed` against the
-  aarch64 wheel; the `macos` job on the runner itself (setup-uv's `uv-path` output, the
+  aarch64 wheel; the `macos` job on the runner itself (`runner.temp` in a step's `env`, the
   temp folder, the artifact upload); `check_dist.py --release` on a real set of three
   wheels and an sdist, with the cross-wheel comparison; the publish jobs; `check-testpypi`
   on both architectures. Run here instead: the `macos` job's own step scripts, from a clone,
   with hostile compiler variables set in the calling environment (rustup 6 s, build 18 s,
   `tests/installed` 15 passed on each of Python 3.11 to 3.14); `actionlint` and
-  `shellcheck` clean but for the `popgen-mac` label, as before.
+  `shellcheck` clean but for the `popgen-mac` label, as before.  
+  _Review fix (rust-packaging, 2026-12-30), uv is job-local and pinned:_ the job took uv
+  from `astral-sh/setup-uv` with no version, which resolves to the latest and may hand back
+  a copy from the runner's tool cache unchecked. It now fetches uv as it fetches rustup
+  (`.github/scripts/install_uv.sh`): the release archive `uv-aarch64-apple-darwin.tar.gz`
+  of the version `.github/tool-versions.txt` pins (0.14.0), refused unless its sha256 is
+  the one `release.yml` states, unpacked to `$RUNNER_TEMP/uv`, which is the uv of the
+  toolchain and build steps (`clean_env.sh`'s `UV_BIN`) and of the test steps after them.
+  The sha256 is the one the release publishes beside the archive
+  (`https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-apple-darwin.tar.gz.sha256`);
+  GitHub's own digest of the asset and the downloaded file agree with it. `setup-uv` is gone
+  from the workflow. Tests changed in `tests/test_release_wheels.py`: the two that required
+  setup-uv's `uv-path` output now require `UV_BIN` to be `${{ runner.temp }}/uv/uv` and
+  no `setup-uv` step, and the uv step joins the steps that must run through `clean_env.sh`.
+  The job's own steps run again from a clone, with hostile compiler and index variables
+  set by the caller: uv 1 s, rustup 5 s, the build and `check_dist.py` 20 s, uv 0.14.0.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

@@ -162,6 +162,18 @@ def test_a_value_given_before_the_command_reaches_it(tmp_path: Path) -> None:
     assert seen["RUSTUP_VERSION"] == "1.2.3"
 
 
+@pytest.mark.parametrize(
+    "name", ["RUSTUP_VERSION", "RUSTUP_INIT_SHA256", "PINNED_UV_VERSION", "PINNED_UV_SHA256"]
+)
+def test_each_pin_the_workflow_states_may_be_given_before_the_command(
+    tmp_path: Path, name: str
+) -> None:
+    """The versions and sha256s of rustup and of uv, which the workflow states beside the
+    step that fetches each."""
+    seen = _seen(_run(tmp_path, f"{name}=abc123", "/usr/bin/env"))
+    assert seen[name] == "abc123"
+
+
 @pytest.mark.parametrize("name", sorted(ALLOWED))
 def test_a_value_given_before_the_command_may_not_replace_a_listed_one(
     tmp_path: Path, name: str
@@ -172,7 +184,7 @@ def test_a_value_given_before_the_command_may_not_replace_a_listed_one(
 
 
 @pytest.mark.parametrize("name", ["RUSTC_WRAPPER", "DYLD_INSERT_LIBRARIES", "CC"])
-def test_only_the_rustup_pins_may_be_given_before_the_command(tmp_path: Path, name: str) -> None:
+def test_only_the_pins_may_be_given_before_the_command(tmp_path: Path, name: str) -> None:
     result = _run(tmp_path, f"{name}=/tmp/other", "/usr/bin/env")
     assert result.returncode == 2
     assert f"{name} may not be given" in result.stderr
