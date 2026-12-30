@@ -1,6 +1,10 @@
 """packaging/bioconda/meta.yaml is the draft recipe for the bioconda-recipes pull request
 (TASKS.md L9). Only the version and the sdist's sha256 are left to fill at release; the
-rest must agree with pyproject.toml."""
+rest must agree with pyproject.toml.
+
+Since TASKS.md R11 the package holds a compiled module, so the recipe is no longer
+``noarch: python``: it builds for each Python and platform with conda-forge's Rust compiler
+and maturin. It has not been built with conda-build, and is not submitted anywhere."""
 
 from __future__ import annotations
 
@@ -44,7 +48,7 @@ def test_licence_is_mit_with_the_notice() -> None:
     about = _recipe()["about"]
     assert about["license"] == "MIT"
     assert about["license_family"] == "MIT"
-    assert about["license_file"] == ["LICENSE", "evehap/data/NOTICE"]
+    assert about["license_file"][:2] == ["LICENSE", "evehap/data/NOTICE"]
 
 
 def test_dependencies_and_python_are_pyproject_s() -> None:
@@ -58,12 +62,75 @@ def test_dependencies_and_python_are_pyproject_s() -> None:
     parasail = re.search(r'^\s+"parasail(>=[\d.]+);', project, re.M)
     assert parasail is not None
     assert run["parasail-python"] == parasail.group(1)
-    requires_python = re.search(r'^requires-python\s*=\s*"([^"]+)"', project, re.M)
+
+
+def test_the_recipe_is_not_noarch() -> None:
+    """A ``noarch: python`` package holds no compiled file."""
+    assert "noarch" not in _recipe()["build"]
+
+
+@pytest.mark.parametrize("section", ["host", "run"])
+def test_python_is_left_to_the_build_matrix(section: str) -> None:
+    """A compiled package is built once for each Python: conda-build pins ``python`` from
+    its matrix only where the recipe gives it no version of its own."""
+    assert _names(_recipe()["requirements"][section])["python"] == ""
+
+
+def test_pythons_older_than_pyproject_allows_are_skipped() -> None:
+    requires_python = re.search(r'^requires-python\s*=\s*">=3\.(\d+)"', PYPROJECT.read_text(), re.M)
     assert requires_python is not None
-    assert run["python"] == requires_python.group(1)
-    setuptools = re.search(r'"setuptools(>=\d+)', project)
-    assert setuptools is not None
-    assert _names(_recipe()["requirements"]["host"])["setuptools"] == setuptools.group(1)
+    skip = re.search(r"^  skip: True  # \[(.+)\]$", RECIPE.read_text(), re.M)
+    assert skip is not None
+    assert f"py < 3{requires_python.group(1)}" in skip.group(1).split(" or ")
+
+
+def test_windows_is_skipped_as_no_wheel_is_built_for_it() -> None:
+    skip = re.search(r"^  skip: True  # \[(.+)\]$", RECIPE.read_text(), re.M)
+    assert skip is not None
+    assert "win" in skip.group(1).split(" or ")
+
+
+@pytest.mark.parametrize("language", ["c", "rust"])
+def test_the_build_has_a_compiler(language: str) -> None:
+    """Rust for the crate; C because the Rust compiler links with the C toolchain."""
+    build = RECIPE.read_text().split("requirements:")[1].split("  host:")[0]
+    assert f"    - {{{{ compiler('{language}') }}}}" in build.splitlines()
+
+
+def test_the_build_backend_is_pyproject_s_maturin() -> None:
+    requires = re.search(r'^requires = \["maturin([^"]+)"\]', PYPROJECT.read_text(), re.M)
+    assert requires is not None
+    assert _names(_recipe()["requirements"]["host"])["maturin"] == requires.group(1)
+
+
+def test_setuptools_is_no_longer_a_build_requirement() -> None:
+    assert "setuptools" not in _names(_recipe()["requirements"]["host"])
+
+
+def test_the_licences_of_the_compiled_in_crates_are_gathered_and_shipped() -> None:
+    """conda-forge's way for a package that links Rust crates in."""
+    recipe = _recipe()
+    assert "cargo-bundle-licenses" in _names(recipe["requirements"]["build"])
+    assert recipe["build"]["script"][0] == (
+        "cargo-bundle-licenses --format yaml --output THIRDPARTY.yml"
+    )
+    assert recipe["about"]["license_file"][-1] == "THIRDPARTY.yml"
+
+
+def test_the_package_is_installed_from_the_sdist_by_pip_without_isolation() -> None:
+    assert _recipe()["build"]["script"][-1] == (
+        "python -m pip install . -vv --no-deps --no-build-isolation"
+    )
+
+
+def test_the_tests_import_the_compiled_module() -> None:
+    assert "evehap._core" in _recipe()["test"]["imports"]
+
+
+def test_the_recipe_says_it_has_not_been_built_or_submitted() -> None:
+    head = RECIPE.read_text().split("{% set name")[0]
+    assert "NOT submitted" in head
+    assert "has not been built with conda-build" in head
 
 
 def test_the_tests_run_one_real_classification_and_check_the_version() -> None:
