@@ -16,6 +16,7 @@ from evehap.core.indel_events import deletion_run_lengths, event_parts, shared
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import AlleleProfile
+from evehap.core.ranking import Ranking
 from evehap.core.state_answers import (
     InformativeState,
     SampleAnswers,
@@ -97,6 +98,9 @@ class KulczynskiScorer:
     # The compiled scorer of a scorer's tables (TASKS.md R12): each scorer builds its own on
     # first use in each process, and it is never pickled (``__getstate__``)
     _native: Any = None
+    # The nodes' names in the tables' order and each one's place there, for the compiled
+    # engine's ranking (R21); built once, on first use
+    _native_names: tuple[list[str], dict[str, int]] | None = None
     # Each informative state's weight, by place, and the sum of them all (R15); built once,
     # on first use
     _evidence_weights: tuple[tuple[float, ...], float] | None = None
@@ -673,9 +677,37 @@ class KulczynskiScorer:
         reference = None
         if native.expects_nothing:
             reference = self._reference_evidence(profile, answers.states)
-        return native_scorer.NativeScores(
-            *native.score(answers.states.carried, answers.in_sample, answers.weight, reference)
+        scores, evaluated, order, groups = native.score(
+            answers.states.carried, answers.in_sample, answers.weight, reference
         )
+        if self._native_names is None:
+            names = [name for name, _, _ in self._tables()]
+            self._native_names = (names, {name: at for at, name in enumerate(names)})
+        ranked = Ranking(self._native_names[0], scores, order, groups, self._native_names[1])
+        return native_scorer.NativeScores(ranked, scores, evaluated, order, groups)
+
+    def _ranked(
+        self, profile: AlleleProfile, answers: SampleAnswers | None = None
+    ) -> Sequence[tuple[str, float]]:
+        """Every node that scores as (haplogroup, score), best first: from the compiled
+        engine a ``Ranking``, which makes a pair when it is read (TASKS.md R21); from the
+        Python engine a list."""
+        if self.engine == RUST:
+            return self._native_scores(profile, answers).ranked
+        ranked = rank_scored(self._node_scores(profile, answers))
+        return [(hg, score) for _, (score, _, _, hg) in ranked]
+
+    def ranked(
+        self, profile: AlleleProfile, answers: SampleAnswers | None = None
+    ) -> Sequence[tuple[str, float]]:
+        """``score_all`` of every node, for a reader that does not go through all of it
+        (``Classifier``): the same pairs in the same order, not always in a list.
+
+        Args:
+            profile: Sample profile
+            answers: ``sample_answers(profile)`` if the caller has them
+        """
+        return self._ranked(profile, answers)
 
     def score_all(
         self, profile: AlleleProfile, top_n: int = 10, answers: SampleAnswers | None = None
@@ -694,10 +726,7 @@ class KulczynskiScorer:
         Returns:
             List of (haplogroup, score) tuples sorted by score descending
         """
-        if self.engine == RUST:
-            return self._native_scores(profile, answers).ranked[:top_n]
-        ranked = rank_scored(self._node_scores(profile, answers))
-        return [(hg, score) for _, (score, _, _, hg) in ranked[:top_n]]
+        return list(self._ranked(profile, answers)[:top_n])
 
     def _node_path_lengths(self) -> dict[str, int]:
         """Each node's ``_path_length``, by name: it depends only on the tree. Published

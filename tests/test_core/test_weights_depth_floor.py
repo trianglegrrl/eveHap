@@ -172,13 +172,13 @@ def _asked_of_each_scorer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> di
     asked = {"weighted": 0, "unweighted": 0}
     unweighted = classifier._scorer_for(_profile({1: 4}))
     for name, scorer in (("weighted", classifier._scorer), ("unweighted", unweighted)):
-        ranked = scorer.score_all
+        ranked = scorer.ranked  # what a classifier asks a scorer since R21
 
         def counted(*args, _name=name, _ranked=ranked, **kwargs):
             asked[_name] += 1
             return _ranked(*args, **kwargs)
 
-        monkeypatch.setattr(scorer, "score_all", counted)
+        monkeypatch.setattr(scorer, "ranked", counted)
     result = classifier.classify(profile)
     assert result.minor_haplogroup is not None  # the minor haplotype was classified
     return asked

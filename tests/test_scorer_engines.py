@@ -28,10 +28,11 @@ import yaml
 import evehap
 from evehap import _core
 from evehap.core import scorer as scorer_module
-from evehap.core.backoff import TIE_TOLERANCE
+from evehap.core.backoff import TIE_TOLERANCE, _tied_names, best_score
 from evehap.core.classifier import Classifier
 from evehap.core.phylotree import Phylotree
 from evehap.core.profile import READS_FORMAT, AlleleObservation, AlleleProfile
+from evehap.core.ranking import Ranking
 from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import ENGINE_ENV, PYTHON, RUST, default_engine
 from evehap.core.scorer_engines import Tally, compare, comparing, rust_answers
@@ -217,7 +218,7 @@ def _ranked_altered(tmp_path: Path, alter: Callable[[Ranked], Ranked]) -> tuple[
     def altered(profile: AlleleProfile, answers: Any = None) -> Any:
         native = native_scores(profile, answers)
         lengths.append(len(native.ranked))
-        return native._replace(ranked=alter(native.ranked))
+        return native._replace(ranked=alter(list(native.ranked)))
 
     scorer._native_scores = altered  # type: ignore[method-assign]
     tally = Tally()
@@ -449,14 +450,89 @@ def test_the_scores_cross_as_one_f64_a_node() -> None:
     scored by the reference evidence given, 0.5, and explains nothing: 0.25."""
     native = _core.Scorer(_tables(), 3, TIE_TOLERANCE)
     scored = native.score([True, None, False], [2.0, None, None], 4.0, (0.5, 3))
-    assert list(memoryview(scored[1]).cast("d")) == [0.375, 0.25]
+    assert list(memoryview(scored[0]).cast("d")) == [0.375, 0.25]
 
 
-def test_the_ranked_names_are_the_tree_s_own_objects() -> None:
-    tables = _tables()
-    native = _core.Scorer(tables, 3, TIE_TOLERANCE)
-    ranked = native.score([True, None, False], [2.0, None, None], 4.0, (0.5, 3))[0]
-    assert ranked[0][0] is tables[0][0]
+def test_the_call_hands_back_four_byte_strings_and_no_object_a_node() -> None:
+    """R21: the scores, the evaluated counts, the ranked nodes' indices and their tie
+    groups; the (name, score) pairs are made in Python as they are read."""
+    native = _core.Scorer(_tables(), 3, TIE_TOLERANCE)
+    scored = native.score([True, None, False], [2.0, None, None], 4.0, (0.5, 3))
+    assert [type(part) for part in scored] == [bytes, bytes, bytes, bytes]
+
+
+def test_the_ranked_nodes_cross_as_their_indices_best_first() -> None:
+    native = _core.Scorer(_tables(), 3, TIE_TOLERANCE)
+    scored = native.score([True, None, False], [2.0, None, None], 4.0, (0.5, 3))
+    assert list(memoryview(scored[2]).cast("Q")) == [0, 1]
+
+
+def test_the_ranked_names_are_the_tree_s_own_objects(tmp_path: Path) -> None:
+    scorer = _mitoleaf(tmp_path)._scorer
+    ranked = scorer._native_scores(_reads(30)).ranked
+    own = {name: name for name in scorer.phylotree.nodes}
+    assert ranked[0][0] is own[ranked[0][0]]
+
+
+def test_a_classifier_s_ranking_is_read_as_it_is_needed(tmp_path: Path) -> None:
+    """R21: ``ranked`` hands the compiled engine's ranking on, and makes no list of it."""
+    assert isinstance(_mitoleaf(tmp_path)._scorer.ranked(_reads(30)), Ranking)
+
+
+@pytest.mark.parametrize("top_n", [3, 10**6])
+def test_score_all_is_a_list_however_many_are_asked_for(tmp_path: Path, top_n: int) -> None:
+    assert isinstance(_mitoleaf(tmp_path)._scorer.score_all(_reads(30), top_n=top_n), list)
+
+
+def test_the_ranking_read_through_is_the_python_engine_s_list(tmp_path: Path) -> None:
+    scorer = _mitoleaf(tmp_path)._scorer
+    twin = _mitoleaf(tmp_path)._scorer
+    twin.engine = PYTHON
+    assert list(scorer.ranked(_reads(30))) == twin.score_all(_reads(30), 10**6)
+
+
+def test_the_python_engine_s_ranking_is_its_list(tmp_path: Path) -> None:
+    scorer = _mitoleaf(tmp_path)._scorer
+    scorer.engine = PYTHON
+    assert scorer.ranked(_reads(30)) == scorer.score_all(_reads(30), 10**6)
+
+
+def test_a_classifier_s_reading_is_compared_while_comparing(tmp_path: Path) -> None:
+    classifier = _mitoleaf(tmp_path)
+    with comparing() as tally:
+        classifier.classify(_reads(30))
+    assert (tally.profiles > 0, tally.returned > 0, tally.differing) == (True, True, [])
+
+
+def _whole(tmp_path: Path) -> tuple[Ranking, set[str]]:
+    """The compiled engine's ranking of a sample on the mitoLeaf tree, and the tree's
+    node names."""
+    scorer = _mitoleaf(tmp_path)._scorer
+    ranking = scorer.ranked(_reads(30))
+    if not isinstance(ranking, Ranking):
+        raise TypeError("the compiled engine handed back no Ranking")
+    return ranking, set(scorer.phylotree.nodes)
+
+
+def test_the_ranking_s_tied_names_are_the_python_engine_s(tmp_path: Path) -> None:
+    ranking, _ = _whole(tmp_path)
+    assert _tied_names(ranking) == _tied_names(list(ranking))
+
+
+def test_the_ranking_s_best_score_is_the_python_engine_s(tmp_path: Path) -> None:
+    ranking, _ = _whole(tmp_path)
+    assert best_score(ranking) == best_score(list(ranking))
+
+
+def test_every_ranked_node_s_score_is_read_by_its_name(tmp_path: Path) -> None:
+    ranking, _ = _whole(tmp_path)
+    assert {name: ranking.score_of(name) for name, _ in ranking} == dict(ranking)
+
+
+def test_a_node_outside_the_ranking_has_no_score_by_its_name(tmp_path: Path) -> None:
+    ranking, nodes = _whole(tmp_path)
+    unranked = nodes - {name for name, _ in ranking}
+    assert {ranking.score_of(name) for name in unranked} <= {None}
 
 
 # --- workers --------------------------------------------------------------------------------

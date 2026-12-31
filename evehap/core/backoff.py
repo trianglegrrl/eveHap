@@ -87,6 +87,7 @@ from evehap.core.indel_events import event_count, missing_positions, run_starts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, state_of
 from evehap.core.profile import AlleleProfile
+from evehap.core.ranking import Ranking
 from evehap.core.roots import rcrs_sequence, rsrs_root_sequence
 
 #: Sites at which the sample, as observed, differs from a node's expected states
@@ -226,11 +227,15 @@ _SCORE = itemgetter(1)
 def best_score(scores: Sequence[tuple[str, float]]) -> float:
     """The highest score. Not always the first: ``score_all`` orders scores within
     TIE_TOLERANCE of the highest by evidence, so the first may be up to that much lower."""
+    if isinstance(scores, Ranking):
+        return scores.best()
     return max(scores, key=_SCORE)[1]
 
 
 def _tied_names(scores: Sequence[tuple[str, float]]) -> tuple[str, ...]:
     """The nodes within TIE_TOLERANCE of the highest score, in the order given."""
+    if isinstance(scores, Ranking):
+        return scores.tied()
     best = best_score(scores)
     return tuple(name for name, score in scores if best - score <= TIE_TOLERANCE)
 

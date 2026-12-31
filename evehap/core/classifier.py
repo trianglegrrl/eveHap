@@ -7,6 +7,7 @@ error-free data.
 """
 
 import warnings
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 
@@ -40,6 +41,7 @@ from evehap.core.profile import (
     AlleleProfile,
 )
 from evehap.core.profile_facts import ProfileFacts, mean_depth_of, profile_facts, variants_of
+from evehap.core.ranking import Ranking
 from evehap.core.reported import (
     DEFAULT_TOP_N,
     own_branch_evidence,
@@ -316,7 +318,7 @@ class Classifier:
         # The sample is asked about the tree's informative states once (TASKS.md R15):
         # the answers are the same whichever of the two scorers scores it
         answers = scorer.sample_answers(profile, variants_of(profile, facts))
-        scores = scorer.score_all(profile, top_n=len(self.phylotree.nodes), answers=answers)
+        scores = scorer.ranked(profile, answers)
         if not scores:
             return _no_call(profile, "NO_MATCH")
         if self._scorer.informative_sites(profile, answers.states) < MIN_INFORMATIVE_SITES:
@@ -331,7 +333,7 @@ class Classifier:
     def _place(
         self,
         profile: AlleleProfile,
-        scores: list[tuple[str, float]],
+        scores: Sequence[tuple[str, float]],
         rooting: Rooting,
         scorer: KulczynskiScorer,
         facts: ProfileFacts | None = None,
@@ -365,7 +367,7 @@ class Classifier:
     def _placed(
         self,
         profile: AlleleProfile,
-        scored: tuple[list[tuple[str, float]], KulczynskiScorer],
+        scored: tuple[Sequence[tuple[str, float]], KulczynskiScorer],
         rooting: Rooting,
         placement: Placement,
         node: PhyloNode,
@@ -379,7 +381,10 @@ class Classifier:
         scores, scorer = scored
         expected = self._scorer.expected_states
         # A node is scored once, so the first score under its name is its score
-        score = next((found for name, found in scores if name == node.haplogroup), None)
+        if isinstance(scores, Ranking):
+            score = scores.score_of(node.haplogroup)
+        else:
+            score = next((found for name, found in scores if name == node.haplogroup), None)
         if score is None:
             score = scorer.score(profile, node)
         own = own_branch_evidence(
