@@ -347,8 +347,8 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
 @pytest.mark.parametrize(
     "rule, node",
     [
-        # a whole sequence far from the reference: eveHap does not apply A30 (A42)
-        ("current", "A5a1b"),
+        # eveHap on branch depth-cumulative is built with EHCA: one for, one against
+        ("current", "A5a"),
         ("before", "A5a"),
         ("A", "A5a1b"),
         # A30 not applied: A5a1b's own branch has one site for and none against

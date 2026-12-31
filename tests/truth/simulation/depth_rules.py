@@ -24,7 +24,9 @@ relax them, each a pair of a branch test and a reading of A30 (``RULES``):
 - ``current``: eveHap's rule, walked by this module: on complete input the count test,
   and A30 only for a sample no nearer the start node than the reference (TASKS.md A42);
   on any other the standing test (``BranchEvidence.is_supported``) and A30. The control:
-  it must give eveHap's own node for every sample.
+  it must give eveHap's own node for every sample. On branch depth-cumulative the
+  classifier is built with ``EHCA`` below, so there ``current`` equals ``EHCA`` and not
+  ``EHC`` wherever a candidate is applied.
 - ``before``: eveHap's rule before TASKS.md A42: the standing test and A30 on every input.
   What ``current`` was when the candidates were first measured (0081f54).
 - ``A``: no back-off. The best-scoring node, or the common ancestor of the nodes tied with
@@ -66,7 +68,8 @@ one site), and ``EHC`` calls it H3am: one site for and one against below H.
   none of which is supported; the root's branch is never one of them.
 - ``EHCA``: the same sum, asked only of a node A30 would refuse, over the stretch below
   the node at which the walk would stop were A30 applied (the call of ``E`` from the
-  node's parent) down to the node, supported branches included.
+  node's parent) down to the node, supported branches included. Built in the classifier
+  on branch depth-cumulative (``evehap.core.backoff._outnumbered_below``).
 - ``EHCW``: no sum. A30 is applied also where no strong site for, at a state the tree
   changes on fewer than STABLE_CONFLICT_BRANCHES branches, lies below the contradicted
   ancestor (on the node's own branch or between the two): A30 asks that of the site
@@ -127,8 +130,9 @@ STABLE_SITES_FOR = 1
 WAIVERS: Mapping[str, int] = MappingProxyType(
     {"waived": WAIVER_SUPPORT, "waived_by_one": STABLE_SITES_FOR}
 )
-#: The stretch eveHap's own rule sums on complete input (``Rule.stretch`` of ``current``)
-CURRENT_STRETCH = "none"
+#: The stretch eveHap's own rule sums on complete input (``Rule.stretch`` of ``current``):
+#: on branch depth-cumulative the classifier is built with ``EHCA``'s
+CURRENT_STRETCH = "a30"
 
 
 @dataclass(frozen=True)
@@ -140,7 +144,7 @@ class Rule:
     ``nearer_reference`` or ``nearer_reference_or_unstable``; ``stretch`` is the stretch
     over which sites for must outnumber sites against: ``none``, ``supported`` (below the
     last ancestor whose own branch is supported), ``a30`` (below where A30 would have
-    stopped) or ``current`` (eveHap's: none)."""
+    stopped) or ``current`` (eveHap's: CURRENT_STRETCH on complete input, else none)."""
 
     name: str
     branch: str

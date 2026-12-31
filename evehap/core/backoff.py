@@ -15,8 +15,12 @@ TASKS.md A42, owner decision): there a state against a branch is the sample's ow
 gap or a misread base. And on complete input the rule of TASKS.md A30 below is applied
 only to a sample no nearer the node the walk starts from than the reference
 (``nearer_reference``, TASKS.md A42): any other is given the node whose own branch it
-supports, whatever it shows at an ancestor's branch. Every other rule here applies to
-complete input as to any other.
+supports, whatever it shows at an ancestor's branch, if below the node the walk would
+have stopped at with A30 applied more states are observed as expected than against,
+summed over every branch down to the node's own (``_outnumbered_below``; measured on
+branch depth-cumulative for TASKS.md A42, not an owner decision). One state for a node
+below one state against its parent is not enough: H with 182T and without 6776C is H,
+not H3am. Every other rule here applies to complete input as to any other.
 
 In read input (BAM or CRAM), a node whose parent's branch changes something and was not
 observed at all also needs MIN_SUPPORT_BELOW_UNOBSERVED strong states of its own
@@ -211,10 +215,16 @@ REFERENCE_FALLBACK_MAX_PRIVATE = 3
 #: Whether a rule applies to the sample, asked only when it would change the walk
 Applies = Callable[[], bool]
 
-#: The walk's two rules that depend on the input, as ``_backed_off`` takes them: (whether
-#: a branch is tested by count, whether TASKS.md A30 is applied). These are the rules for
-#: input that is not complete, and for the test of the reference's own haplogroup
-STANDING_RULES: tuple[bool, Applies] = (False, lambda: True)
+#: The walk's rules that depend on the input, as ``_backed_off`` takes them: (whether a
+#: branch is tested by count, whether TASKS.md A30 is applied, whether a node A30 would
+#: refuse must outnumber the states against it: ``_outnumbered_below``)
+Rules = tuple[bool, Applies, bool]
+#: The rules for input that is not complete, and for the test of the reference's own
+#: haplogroup
+STANDING_RULES: Rules = (False, lambda: True, False)
+#: The count test with A30 applied to every sample: where a walk on complete input would
+#: stop were A30 not dropped
+A30_KEPT_RULES: Rules = (True, lambda: True, False)
 
 #: Warning of a sample at the root that differs from it at more than MAX_ROOT_DIFFERENCES
 ROOT_TOO_DISTANT = "ROOT_TOO_DISTANT"
@@ -583,18 +593,17 @@ def nearer_reference(differences: Differences | None, states: Set[StateKey]) -> 
     return differences(set()) <= differences(set(states))
 
 
-def walk_rules(
-    complete: bool, differences: Differences | None, states: set[StateKey]
-) -> tuple[bool, Applies]:
+def walk_rules(complete: bool, differences: Differences | None, states: set[StateKey]) -> Rules:
     """The rules of the walk that depend on the input, as ``_backed_off`` takes them
     (TASKS.md A42): STANDING_RULES for input that is not ``complete``; for complete input
     a branch is tested by count, and TASKS.md A30 is applied only to a sample that is
     ``nearer_reference`` than the node the walk starts from, whose expected states are
     ``states``. That is worked out once, when the walk first meets a node A30 would
-    refuse."""
+    refuse. Such a node, where A30 is not applied, must still outnumber the states
+    against it (``_outnumbered_below``)."""
     if not complete:
         return STANDING_RULES
-    return (True, cache(partial(nearer_reference, differences, frozenset(states))))
+    return (True, cache(partial(nearer_reference, differences, frozenset(states))), True)
 
 
 def place(
@@ -685,6 +694,70 @@ def _as_reference(
     return placement
 
 
+def _outnumbered_below(
+    tree: Phylotree,
+    parents: Mapping[str, str | None],
+    expected: ExpectedStates,
+    name: str,
+    observed: tuple[Carries, Weak | None],
+    reads: bool,
+    recurrence: Mapping[StateKey, int],
+) -> bool:
+    """Whether the states observed as expected, weak ones not counted, are no more than
+    the states observed against, summed over the branches from ``name``'s own up to but
+    not including that of the node at which the walk from ``name``'s parent stops with
+    A30 applied (``A30_KEPT_RULES``): the stretch A30 would have backed off over. The
+    root's branch is its difference from rCRS and is never summed. Asked of a node A30
+    would refuse on complete input (TASKS.md A42, measured on branch depth-cumulative)."""
+    carries, weak = observed
+    parent = parents[name]
+    top = None
+    if parent is not None:
+        walk = (tree, parents, expected, parent, observed, reads, recurrence)
+        top = _backed_off(*walk, A30_KEPT_RULES)
+    held = against = 0
+    current: str | None = name
+    while current is not None and current != top and parents[current] is not None:
+        evidence = branch_evidence(*branch_of(tree, parents, expected, current), carries, weak)
+        held += evidence.support - evidence.weak_support
+        against += evidence.conflict
+        current = parents[current]
+    return held <= against
+
+
+def _refusal(
+    tree: Phylotree,
+    parents: Mapping[str, str | None],
+    expected: ExpectedStates,
+    observed: tuple[Carries, Weak | None],
+    reads: bool,
+    recurrence: Mapping[StateKey, int],
+    rules: Rules,
+) -> Callable[[str], bool]:
+    """Whether a node is refused as below an ancestor whose branch the sample is off
+    (TASKS.md A30), as ``rules`` apply it: where A30 is applied, every such node; where
+    it is not, such a node if the rules ask it and it is ``_outnumbered_below``."""
+    _, off_ancestors, cumulative = rules
+    conflicts: dict[str, frozenset[StateKey]] = {}
+
+    def conflicts_of(name: str) -> frozenset[StateKey]:
+        if name not in conflicts:
+            own, before = branch_of(tree, parents, expected, name)
+            conflicts[name] = stable_conflicts(own, before, observed, recurrence)
+        return conflicts[name]
+
+    def refused(name: str) -> bool:
+        states = expected(tree.nodes[name])
+        if not _below_contradicted_branch(parents, name, states, conflicts_of):
+            return False
+        if off_ancestors():
+            return True
+        walk = (tree, parents, expected, name, observed, reads, recurrence)
+        return cumulative and _outnumbered_below(*walk)
+
+    return refused
+
+
 def _backed_off(
     tree: Phylotree,
     parents: Mapping[str, str | None],
@@ -693,23 +766,17 @@ def _backed_off(
     observed: tuple[Carries, Weak | None],
     reads: bool,
     recurrence: Mapping[StateKey, int],
-    rules: tuple[bool, Applies] = STANDING_RULES,
+    rules: Rules = STANDING_RULES,
 ) -> str | None:
     """The first node from ``start`` towards the root whose branch the sample supports
     (``BranchEvidence.supported``), which for reads is not below an unobserved branch
     without enough support of its own, and which is below no branch the sample is off
     (TASKS.md A30); None if none is. ``rules`` is (whether a branch is tested by count,
-    as on complete input; whether TASKS.md A30 is applied): TASKS.md A42."""
+    as on complete input; whether TASKS.md A30 is applied; whether a node it would refuse
+    is refused where it is not applied, if ``_outnumbered_below``): TASKS.md A42."""
     carries, weak = observed
-    by_count, off_ancestors = rules
-    conflicts: dict[str, frozenset[StateKey]] = {}
-
-    def conflicts_of(name: str) -> frozenset[StateKey]:
-        if name not in conflicts:
-            own, before = branch_of(tree, parents, expected, name)
-            conflicts[name] = stable_conflicts(own, before, (carries, weak), recurrence)
-        return conflicts[name]
-
+    by_count = rules[0]
+    refused = _refusal(tree, parents, expected, observed, reads, recurrence, rules)
     current: str | None = start
     while current is not None:
         evidence = branch_evidence(*branch_of(tree, parents, expected, current), carries, weak)
@@ -722,12 +789,7 @@ def _backed_off(
                 )
             )
             # Nothing below an ancestor the sample is off is reported (TASKS.md A30)
-            and not (
-                _below_contradicted_branch(
-                    parents, current, expected(tree.nodes[current]), conflicts_of
-                )
-                and off_ancestors()
-            )
+            and not refused(current)
         ):
             break
         current = parents[current]
