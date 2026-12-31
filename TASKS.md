@@ -3795,10 +3795,180 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - `tests/durations.json` is not refreshed; the four whole-golden-set tests are marked
     `slow` by hand.
 
-- [ ] **R13** FASTA reading in Rust _(lead, 2026-12-31)_  
-  Step 4 of `docs/design/rust-core.md`, "The FASTA piece", which is the measurement and
-  the design. After R12 the 2,534-record FASTA takes 473.1 s on one core of the VM against
-  a target of 81.2 s, and reading is 393.3 s of it.  
+- [x] **R13** FASTA reading faster, in Python _(lead, 2026-12-31; redrawn the same day by its design review)_  
+  Step 4 of `docs/design/rust-core.md`, "The FASTA piece". After R12 the 2,534-record FASTA
+  takes 473.1 s on one core of the VM against a target of 81.2 s, and reading is 393.3 s of it.
+  Phase A measured reading and designed a Rust reader. The design's review and its challenge
+  (2026-12-31; 1 hold, 3 corrected, 0 wrong, 0 not required, 0 added) found the Python-only
+  option mis-estimated and the better first step, so R13 is that option: the reader made faster
+  in Python, with no call and no profile changed. The Rust reader is R14.  
+  _Done (rust-fasta, 2026-12-31):_ `edfd478`, built and proved on a Mac; nothing pushed, so no
+  workflow has run, and it has not been reviewed or timed on the VM.  
+  **What changed.** The reader made an `AlleleObservation` for each of a record's 16,569
+  positions, then asked each for its alleles to find the deletions and the codes. The fast
+  reader (`evehap/adapters/fasta_profile.py`):
+  1. shares the reference's own observations between records, so a record makes an observation
+     only where it differs (3 for a record with 3 substitutions, was 16,568);
+  2. reads only the columns that differ, by the rule the old reader has for every column;
+  3. places deletions and looks for mixed sites only in a record that has one, since only a
+     column that differs can hold either;
+  4. finds the chain's anchors without a list for every stretch: a stretch that occurs once in
+     the reference is known by its reference index, so the record's stretches recur only if two
+     have one index (`fasta_alignment._lone_anchors`);
+  5. does not search for the chain where the anchors' reference indices already rise: all of
+     them are then the one longest chain (`fasta_alignment._chain`).  
+  Beyond the five the review named, measured first and equal by construction, each alone on 12
+  of the records: placement cuts each stretch of the record out and looks it up once
+  (`_found_anchors`, both strands 3.05 ms to 2.51 ms a record), measures each different start
+  once, not each anchor (`_with_near_starts`, 1.96 ms to 0.86 ms), and the count of differences
+  that decides whether to align upper-cases an ASCII record once, not a character at a time
+  (0.64 ms to 0.15 ms). The five themselves: the chain's anchors 6.54 ms to 2.02 ms, the chain
+  1.95 ms to 0.31 ms, and the walk with the placing of deletions and the profile 22.80 ms to
+  0.71 ms. Rotated and cut genomes and fragments take the same walk as complete genomes (the
+  prototype left them on the old code); a part of the reference's observations is copied in the
+  alignment's order, and where the record has a base at the placeholder 3107 the order is
+  rebuilt.  
+  **Shared observations cannot be changed.** An `AlleleObservation` is a frozen dataclass and
+  its alleles a read-only mapping, as before. Its `major_allele` is worked out when the shared
+  one is made, so nothing is written to it later. The dictionary that holds them never leaves
+  `fasta_profile`: each profile takes its own copy (`_reference_part`), so adding to or dropping
+  from one profile's observations reaches no other. Tests: setting a field raises, setting an
+  allele raises, a profile emptied by its caller leaves the next record's profile equal to the
+  reference reader's.  
+  **The reader it replaces is kept,** unchanged, as the reference behind the internal switch
+  `EVEHAP_FASTA=reference` (`evehap/adapters/fasta_switch.py`, as `EVEHAP_SCORER`): chosen over
+  comparing two checkouts because profiles are then compared in one process, object for object
+  and in order, by a test that CI runs, and CI's second fast-tier run takes the old reader. It
+  is to be removed in a commit of its own after the review (`docs/design/rust-core.md`, "Two
+  implementations"). Of `fasta.py`'s functions at `0010449`, 18 are byte-identical and 7 changed
+  only where they name the reader or hand over to the fast one; the 10 helpers both readers use
+  moved byte-identical to `fasta_columns.py`. The reference path was also held to the `0010449`
+  checkout itself (below).  
+  **A record with a letter outside ASCII** is read as before. The prototype paired columns
+  without the check that the two sequences in upper case are of one length, so a record with a
+  sharp s (upper case `SS`), which stopped with an error, was read one position on and a J1c2
+  came out `H2a 0.501 low`. The check is kept (`zip(..., strict=True)`), and a record read
+  position by position is still upper-cased a character at a time. Seen on the way and left as
+  it is: a sharp s in a record that is aligned is not always refused today; where the pieces'
+  lengths happen to pair off it is read as two `S` codes. Both readers do the same.  
+  **Proof: profiles and calls.** Equal means every attribute of the `AlleleProfile`, values and
+  their types, with the order of every dictionary and list, the major allele of every
+  observation, and a refusal by exception type and message (`evehap/adapters/fasta_engines.py`;
+  an attribute it does not know stops it; 16 attributes, each shown to be caught when altered,
+  `tests/test_fasta_engines.py`). `scripts/compare_fasta_engines.py` reads every record with
+  both readers and classifies the file with each:
+  - golden set, 129 records, on rcrs, rsrs, rcrs17 and the pinned mitoLeaf tree
+    (`EVEHAP_DATA_DIR=/tmp/r3job/net/data`): 516 profiles, 0 differ; 516 calls, 0 differ;
+  - the 2,534 phase 3 records (sha256 `6df01302...`, not in the repository) on rcrs, rsrs and
+    rcrs17: 7,602 profiles, 0 differ; 7,602 calls, 0 differ;
+  - generated records (`tests/fasta_records.py`, a generator with a fixed seed, no person's
+    sequence): 718 in 69 kinds, 12 of each of 59 kinds made from tree nodes and the rCRS and 10
+    alignments written by hand: 644 profiles equal, 74 refusals equal (a sharp s, and records
+    that are not mtDNA), 0 differ;
+  - the fast simulation slice: 680 samples, its 40 FASTA records, 0 differ;
+  - against the base itself: a digest of every record's whole profile or refusal from a checkout
+    of `0010449`, from the reference reader and from the fast reader, on the golden set, the
+    2,534 records and the 708 generated records that are files: 3,371 records, 0 differ, base
+    against either;
+  - the command's output, base `0010449` against `edfd478`, every TSV column but
+    `evehap_version` and every JSON field but `provenance` (`--top-n 5`): the 2,534 records on
+    rcrs, 2,534 calls, 0 differ; the golden set on rcrs, rsrs and rcrs17, 387 calls, 0 differ.  
+  Records are counted by the line of the reader they reach, not by how they were made (Python
+  3.12's `sys.monitoring`): the fast reader has 149 lines (all of `fasta_profile`, the new
+  functions of `fasta_alignment` and `fasta_placement`, and `_add_insertions`, which both
+  readers use), and the 718 generated records leave none unreached; `--lines` prints the count
+  for each. Of the insertion's five outcomes: added 73 records, joined 2, anchor marked
+  unobserved 13, unknown 47, and dropped in an end margin 1. No generated record makes the
+  aligner give two insertions apart in one repeat, so "joined" is reached by the alignments
+  written by hand, as two pieces can give it.  
+  **A39 is unchanged:** the rCRS with a C inserted after 309 and one after 315 is read as
+  `309.1CT 310C` by both readers (a test holds it, and 12 generated records).  
+  **Time** (one process, timers and no profiler, the real command writing TSV and JSON, the
+  2,534 records on rcrs, median of three runs taken in turn, on a laptop other jobs kept busy,
+  so indicative): whole 240.6 s to 82.3 s; reading 194.9 s to 41.2 s; parsing 2.3 s and 2.4 s;
+  `classify` 39.0 s and 38.0 s; garbage collection 81.6 s of CPU to 4.7 s; peak memory 215 MB to
+  227 MB. Of the 16.3 ms a record left, about 6.9 are Biopython's alignment and 5.3 the three
+  scans of the record's 16,550 stretches. The golden set's 129 records: whole 11.9 s to 4.9 s,
+  reading 8.9 s to 2.0 s. By kind of record the gain is for complete genomes: a tree node 53.0
+  to 17.4 ms, rotated 69.4 to 31.1, a 5 kb fragment 127.7 to 111.0, the control region 184.3 to
+  179.8, HVS-I 75.1 to 73.3 (`docs/design/rust-core.md` has the table).  
+  **Left on the old code, with the reason.** A fragment's time is Biopython's table with the
+  reference's ends free (115 of 124 ms a fragment), and a record with no anchors (`U` for `T`, a
+  genome masked base by base, 1.5 s and more) is one table of the whole: nothing round them in
+  Python reaches that. The junction of a rotated or cut genome (`fasta_junction`, 10 ms of 34)
+  makes a tuple for every base and sorts them; it is 115 lines of its own logic and was not
+  rewritten. The cuts (1.4 ms) and the reverse strand's scan (1.0 ms, which a bound on the
+  reference's own reverse-complement stretches could skip) were measured and left. `gc.freeze()`
+  is not used.  
+  **Checks** (Mac, at `edfd478`, 2 workers): the fast tier 6,392 passed, 16 skipped; the fast
+  tier with `EVEHAP_SCORER=python EVEHAP_FASTA=reference` 6,392 passed, 16 skipped; the whole
+  suite but integration and simulation 7,481 passed, 18 skipped, in 21 minutes; ruff and black
+  clean; mypy 4 errors in 3 test files (`tests/test_workflows.py`,
+  `tests/test_release_wheels.py`, `tests/test_core/test_derived_weights.py`), the same 4 at
+  `0010449` in this environment and none in a file this task touched. Tests first, with one
+  lapse: `fasta_profile.py` was drafted before its tests; the tests were then run with the
+  reader's wiring taken out and 7 failed for the reasons expected (the sharing, the observations
+  made, the chain not searched, the lines reached, CI's second run), and passed with it
+  restored. Three existing tests were changed, none in what it expects of a call:
+  `tests/test_adapters/test_fasta_alignment_cost.py` (a stand-in for `cuts`, which gained an
+  argument), `tests/test_readme_thresholds.py` (two constants moved to `fasta_columns`) and
+  `tests/test_error_sites.py` (the new modules' error sites listed).  
+  **For the VM** (not run here): one core, base against final, and the simulation.
+
+  ```bash
+  # here
+  final=$(git rev-parse --short rust-fasta)
+  for c in 0010449 $final; do git archive --prefix=evehap-$c/ $c | gzip > evehap-$c.tar.gz; done
+  # on the VM: each commit in its own venv, installed in place (the install compiles the
+  # extension; rustup fetches the compiler rust-toolchain.toml pins)
+  for c in 0010449 $final; do
+    tar -xzf evehap-$c.tar.gz && python3.12 -m venv venv-$c
+    (cd evehap-$c && rustup toolchain install && \
+      ../venv-$c/bin/pip install -c .github/tool-versions.txt -e ".[dev]")
+  done
+  unset EVEHAP_FASTA EVEHAP_SCORER
+  # 1. one core, three times each, base and final in turn; INPUT is the 2,534-record
+  #    FASTA, then the golden FASTA (validation/results/benchmark/r9/README.md)
+  for rep in 1 2 3; do for c in 0010449 $final; do
+    taskset -c 4 /usr/bin/time -v venv-$c/bin/evehap classify INPUT -q --tree-type rcrs \
+      -o out.$c.tsv 2> time.$c.$rep.txt
+  done; done
+  cmp out.0010449.tsv out.$final.tsv && echo "0 differ"
+  # 2. whole profiles, the two readers, and the calls with each
+  (cd evehap-$final && for t in rcrs rsrs rcrs17; do PYTHONPATH=. ../venv-$final/bin/python \
+    scripts/compare_fasta_engines.py --tree-type $t INPUT; done)
+  (cd evehap-$final && PYTHONPATH=. ../venv-$final/bin/python \
+    scripts/compare_fasta_engines.py --generated 12 --slow --lines --fast-simulation)
+  # 3. the simulation, row for row, base against final, and once with the reference reader
+  for c in 0010449 $final; do
+    (cd evehap-$c && PYTHONPATH=. ../venv-$c/bin/python -m tests.truth.simulation \
+      --workers 40 --commit $c --out ../sim-$c)
+  done
+  (cd evehap-$final && EVEHAP_FASTA=reference PYTHONPATH=. ../venv-$final/bin/python \
+    -m tests.truth.simulation --workers 40 --commit $final --out ../sim-$final-reference)
+  cmp sim-0010449/calls.tsv.gz sim-$final/calls.tsv.gz && echo "80,000 rows, 0 differ"
+  cmp sim-$final/calls.tsv.gz sim-$final-reference/calls.tsv.gz && echo "80,000 rows, 0 differ"
+  ```
+
+  **Not done, not proven.**
+  - The VM: the one-core timing, the budget of `docs/design/rust-core.md` redrawn from it, and
+    the truth simulation (80,000 calls; its one FASTA cell is 800 of them).
+  - Linux: nothing here ran on Linux, and no workflow has run.
+  - The integration tests (`tests/test_integration`, `-m integration`), which need `../data`.
+  - Review: one reviewer and one challenger, then the removal of the reference reader.
+  - Real GenBank genomes and real fragments: the generated records are made from tree nodes.
+    Real rotated records, and records with a real insertion beside a cut, were not looked for.
+  - `EVEHAP_FASTA` set to anything but `fast`, `reference` or nothing stops the run with the
+    message under "unexpected error", as `EVEHAP_SCORER` does (R12).
+  - The lines a record reaches are counted on Python 3.12 or later; on 3.11 that one test is
+    skipped.
+  - `tests/durations.json` is not refreshed; the two tests of the whole golden set and of three
+    records of every kind are marked `slow` by hand.
+
+  _Phase A, as it was recorded before the review; its step shares and its figure for the
+  Python-only option are corrected in `docs/design/rust-core.md`, "After the review: Python
+  first" (about a third of the CPU was the garbage collector walking the loaded tree, and
+  `placements_across_codes` is about 7.9 ms a record alone, not 23.9):_  
   _Phase A, measured and designed (rust-fasta, 2026-12-31); nothing built, no behaviour
   changed:_  
   **Measured** (one process, timers and no profiler, an Apple arm64 laptop that other jobs
@@ -3842,6 +4012,38 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   figures are from a program that places no indel and hands nothing to Python. The port of
   the aligner was not tried on a piece with a free end or an insertion. No crate's version
   or licence was checked online. The band is arithmetic, not a program.
+
+- [ ] **R14** FASTA reading in Rust _(lead, from R13's design review, 2026-12-31)_  
+  The design is `docs/design/rust-core.md`, "The FASTA piece": Rust for everything after
+  parsing but the alignment of a piece that may hold an indel (option b), or with a port
+  of Biopython's aligner and a proved band (option a). Not started, and not yet justified:
+  **its budget is to be redrawn from the VM run after R13**, since the design's 186 s saved
+  was measured against a reader that R13 has since made about four times faster on
+  complete genomes. On the laptop R13 leaves about 17 ms a record of reading, 6.8 of them
+  inside Biopython, so option (b) would save about 10 ms a record and the aligner is the
+  larger half of the rest. Order (review and challenge, 2026-12-31): R13, then A39 so the
+  C-tract's spelling is changed in one reader, then this. Before any Rust commit:
+  - **Write "first seen wins" into the design** for the tie between two starts as common:
+    `_agreeing` (`evehap/adapters/fasta_placement.py`) takes `Counter.most_common(1)`, the
+    first seen; the throwaway Rust took the maximum over a `HashMap`, whose order is random
+    a run. Four test records tie today. R13 pins the rule in
+    `tests/test_fasta_engines.py::test_of_two_starts_as_common_the_first_seen_is_the_one_agreed_with`.
+  - **The proof classes the review lists,** counted by the code path reached and not by
+    the kind of record: gap characters `-` and `.`, in place and in a record of another
+    length; `U`; `force_alignment`; a code beside a deletion; letters outside ASCII. R13
+    built them (`tests/fasta_records.py`, `evehap/adapters/fasta_engines.py`,
+    `scripts/compare_fasta_engines.py --generated N --lines`); R14 extends the comparison
+    to a third reader and the line count to the Rust side's paths. The review also asked
+    for records under 20 bases, empty, all N and over the cell limit; the challenge found
+    the existing refusal tests enough, on both engines. The generator has ten bases and
+    all N; add the other two if the fast tier is not run on the Rust reader.
+  - **Rewrite build step 1:** the reading comes from the Python reader's own walk
+    (`fasta_profile._walk` gives the columns that differ and the insertions in record
+    order), not from a finished profile, which has lost how its insertions were found.
+  - **The switch:** `EVEHAP_FASTA` gains `rust`; say which Python reader it is held to and
+    what a record with a letter outside ASCII gets.
+  - **The aligner:** decide on the redrawn budget whether the task includes a port with a
+    proved band. After R13 Biopython is about 40% of reading; the band is still arithmetic.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
