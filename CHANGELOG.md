@@ -260,6 +260,18 @@ All notable changes to eveHap are written here. The format follows
   peak memory 309 MB to 242 MB. The figures on the benchmark machine are still to be taken.
   The reader it replaces is still in the package as the reference and is not used unless
   `EVEHAP_VCF=reference` is set, which is for tests, not an option of the command.
+- A FASTA record's alignment is cut into pieces about 500 bases long, not 1,000 (TASKS.md
+  R18). The aligner's time is the size of its tables, and a piece half as long is a table a
+  quarter the size, or no table at all where the piece differs by a few substitutions only.
+  The rule for where a cut may lie is unchanged. No call and no output field changes: the
+  2,534 1000 Genomes sequences on rcrs and the golden FASTA on rcrs, rsrs and rcrs17, 2,921
+  calls compared with the version before, 0 differ; every attribute of the profile read
+  with the old spacing and the new is equal for those records and for 672 generated ones
+  (insertions, deletions, duplications, rotated and turned records, fragments, masked
+  records); and 6,600 seeded windows with insertions, deletions and duplications beside a
+  cut align in pieces exactly as whole. On a busy laptop, one process, one run each, the
+  2,534 sequences take 42.7 s where they took 55.6 s. The figures on the benchmark machine
+  are still to be taken.
 - The compiled scorer hands back less (TASKS.md R21). It made a list of every scoring node
   as a (name, score) pair, about 6,400 a sample, of which a call reads the first tie group,
   the highest score, the called node's score and five other names. It now hands back only

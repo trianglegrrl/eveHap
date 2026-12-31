@@ -4377,7 +4377,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   |---|---|---|---|---|---|---|
   | VCF, 2,534 samples | 89.38 | 33.8 | R17, cells that say nothing are not visited (done; laptop 41.88 s to 10.83 s; not yet timed on the VM) | 64 to 68 | 22 to 26 (23 to 26 from the built reader's laptop time) | yes, by 8 to 12 s |
   | | | | R21, the Rust call hands back less (done; laptop 10.55 s to 8.62 s, one run; not yet timed on the VM) | 4 to 5 | 17 to 22 | yes |
-  | FASTA, 2,534 records | 123.51 | 81.2 | R18, cuts closer together | 28 to 30 | 94 to 96 | no |
+  | FASTA, 2,534 records | 123.51 | 81.2 | R18, cuts closer together (done; laptop 55.60 s to 42.71 s, one run; not yet timed on the VM) | 28 to 30 | 94 to 96 | no |
   | | | | R19, the file parsed once | 2 to 4 | 90 to 94 | no |
   | | | | R21, the Rust call hands back less (done; laptop 56.42 s to 54.24 s, one run) | 3 to 4 | 86 to 91 | no |
   | | | | R14, the record's plan in Rust | 25 to 28 | 57 to 66 | yes, by 15 to 24 s |
@@ -4557,7 +4557,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     BCF through `scripts/compare_vcf_engines.py`. The job written for the VM
     (base `46aa9ef` against `0c4e127`) was not run and is not in the repository.
 
-- [ ] **R18** FASTA: cut a record's alignment closer together _(lead, from R16's profile, 2026-12-31)_  
+- [x] **R18** FASTA: cut a record's alignment closer together _(lead, from R16's profile, 2026-12-31)_  
   Biopython is 17.3 s of the 43.1 s of reading here, in 3,493 pieces of the 1,832 records that
   are aligned. It is C and stays (R-255). The pieces are large because the cuts are at least
   `SPLIT_SPACING` = 1,000 record bases apart (`evehap/adapters/fasta_alignment.py`): a piece's
@@ -4592,6 +4592,46 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   and the simulation's hash `4e5e58c9...`. If a profile differs, it is listed and the owner
   decides: the change then moves calls and is not a speed task.  
   **Depends on:** nothing. R14 follows it.
+  - _Done (`fasta-cuts`, 2026-12-31):_ `SPLIT_SPACING` is 500. Both 500 and 250 passed
+    every trial and every profile comparison below; 500 is taken because it has nearly all
+    of the gain (reading alone, one process: 70.4 s to 57.6 s at 500, 70.5 s to 56.8 s at
+    250) with half the cuts, so half the places where F1's rule is relied on. The rule for
+    where a cut may lie is untouched.
+  - **The proof found B22.** At first 23 of 672 generated records read otherwise at 500 than
+    at 1,000, all of them records with a sharp s: a letter whose upper case is two letters
+    put every later cut a base off, at any spacing. The work stopped there; B22 fixed that
+    reading (lead's decision), and this task was then finished on top of it.
+  - **F1's trials at the new spacing,** each piecewise alignment against the whole one, at
+    500 and at 250 alike (run before B22, which changed nothing in `cuts` but how a record
+    is upper-cased; none of these windows holds a letter outside ASCII):
+
+    | Trials | 500 | 250 |
+    |---|---|---|
+    | Two events within 25 bases of the first cut, seed 20261209, 300 windows | 0 differ | 0 differ |
+    | The same, seed 99, 3,000 windows | 0 differ | 0 differ |
+    | New: two events beside any of the window's cuts (five of them at 500, two at 1,000), seed 7, 3,000 windows | 0 differ | 0 differ |
+    | The 8 duplications beside a cut, whole profiles | 0 differ | 0 differ |
+    | 1.5 to 5 kb duplications and dense blocks, seed 1, 300 windows of 12 kb | 0 differ | 0 differ |
+
+    The tests hold them at 500 (`tests/test_adapters/test_fasta_alignment_cost.py`): the
+    two seeded sets as before, the new set (300 windows in the fast tier, 3,000 marked
+    slow), the first 60 large duplications (slow), and the number of cuts of a genome one
+    base short (32 where there were 15; seen failing at 1,000).
+  - **Whole profiles, 1,000 against 500,** in one process, every attribute
+    (`fasta_engines.describe`), on rcrs: the 2,534 sequences 2,534 equal; the golden set
+    129 equal; the generated records (12 of each of 56 kinds, the sharp-s kinds among them)
+    660 equal and 12 refused alike; 0 differ. Pieces handed to the aligner: 3,493 to 2,813
+    on the 2,534.
+  - **Quick proof (R-262), laptop.** Base `13e906f` against this branch, TSV by `cmp` and
+    JSON on 42 fields but provenance: the 2,534 sequences on rcrs and the golden FASTA on
+    rcrs, rsrs and rcrs17: 2,921 calls, 0 differ. One run each, the 2,534 sequences:
+    55.60 s to 42.71 s; peak memory 226 MB to 212 MB. The alignment's tests and B22's, the
+    slow ones included: 1,235 passed, 3 skipped. The fast tier once, 2 workers: 6,977
+    passed, 16 skipped; the alignment's and the readers' test files with
+    `EVEHAP_FASTA=reference`: 81 passed, 2 skipped.
+  - **Left for the R16 end verification:** the timing on the VM; the simulation and its
+    hash; whole profiles on rsrs and mitoLeaf for the 2,534; the generated records' slow
+    kinds at both spacings; Linux and Python 3.11 to 3.14.
 
 - [ ] **R19** FASTA: read the file once, not three times _(lead, from R16's profile, 2026-12-31)_  
   `fasta_reading._records` runs three times over a file: `file_notes` for the records'

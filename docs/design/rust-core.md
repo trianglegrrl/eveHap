@@ -1245,8 +1245,9 @@ of 687 apart.
 | A piece trimmed to where it differs, margin 25 | | 8.90 s | 0 of 3,493 alignments |
 | margin 200 | | 13.02 s | 0 of 3,493 alignments |
 
-A profile is compared as a digest of every attribute (`fasta_engines.describe`). Closer cuts
-are R18: the same rule for where a cut may lie, used more often, which F1 held by trial and
+_Since R18 (2026-12-31)_ `SPLIT_SPACING` is 500; the table above is the measurement that led
+to it. A profile is compared as a digest of every attribute (`fasta_engines.describe`).
+Closer cuts are R18: the same rule for where a cut may lie, used more often, which F1 held by trial and
 not by proof. Trimming is rejected as the smaller gain.
 
 **The three scans** as numpy arrays (3-bit codes so that `N` and other letters stay
