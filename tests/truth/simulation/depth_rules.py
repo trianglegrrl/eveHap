@@ -470,8 +470,10 @@ class Shown:
         """Whether, over the branches from ``name``'s own up to but not including that of
         the node the ``stretch`` lies below (``stretch_top``), the strong sites for are
         no more than the sites against. The root's branch is its difference from rCRS and
-        is never summed. Never for the stretch ``none``."""
-        if stretch == "none":
+        is never summed. Never for the stretch ``none``, nor for the root, above which
+        there is no stretch (until fb075d1 ``supported`` refused the root: 29 of the 36
+        calls ``EHCS`` moved in the simulation run at 44df1b6)."""
+        if stretch == "none" or self.parents[name] is None:
             return False
         summed, top = self.stretch_top(name, stretch)
         if not summed:

@@ -665,3 +665,9 @@ def test_the_comparison_guard_leaves_the_call_beside_the_reference_as_it_is():
 @pytest.mark.parametrize("rule", ["EHCS", "EHCA", "EHCW", "EHCAW"])
 def test_the_cumulative_candidates_leave_the_call_beside_the_reference_as_it_is(rule):
     assert _calls(*BESIDE_THE_REFERENCE)[rule] == _calls(*BESIDE_THE_REFERENCE)["before"]
+
+
+@pytest.mark.parametrize("rule", ["current", "EHC", "EHCS", "EHCA", "EHCW", "EHCAW"])
+def test_the_roots_own_sequence_is_the_root(rule):
+    """The root has no branch to sum: no stretch lies above it."""
+    assert _calls("mt-MRCA", {})[rule] == "mt-MRCA"
