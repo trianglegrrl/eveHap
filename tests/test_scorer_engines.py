@@ -36,6 +36,7 @@ from evehap.core.roots import rcrs_sequence
 from evehap.core.scorer import ENGINE_ENV, PYTHON, RUST, default_engine
 from evehap.core.scorer_engines import Tally, compare, comparing, rust_answers
 from tests.test_core.test_derived_weights import SAMPLE, TREE
+from tests.test_scoring_once import _profile, _scorer
 
 GOLDEN = Path(__file__).parent / "fixtures" / "golden" / "1kg_phase3_chrMT_golden.fasta.gz"
 TREES = ("rcrs", "rsrs", "rcrs17")
@@ -272,6 +273,71 @@ def test_a_difference_in_evaluated_counts_is_counted_as_that_kind(tmp_path: Path
     tally = Tally()
     compare(scorer, _reads(30), tally)
     assert tally.kinds == {"evaluated": len(scorer._tables())}
+
+
+# --- the list a run was returned, against the engines' own (R15 review) ----------------------
+
+ENGINES = (RUST, PYTHON)
+#: Two samples of ``tests/test_scoring_once.py``: as a VCF, and as a FASTA
+F1B, L0A1 = ("F1b", 0, False), ("L0a1", 1, True)
+
+
+def _returned(monkeypatch: pytest.MonkeyPatch, engine: str, whose: Any) -> tuple[Tally, Ranked]:
+    """The tally of one ``score_all`` of an F1b sample, best node only, on the rCRS tree by
+    ``engine``, handed the answers of the sample ``whose``; with it, the list returned."""
+    monkeypatch.setenv(ENGINE_ENV, engine)
+    scorer = _scorer("rcrs")
+    answers = scorer.sample_answers(_profile("rcrs", whose))
+    with comparing() as tally:
+        returned = scorer.score_all(_profile("rcrs", F1B), 1, answers)
+    return tally, returned
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_another_sample_s_answers_do_change_the_list_returned(
+    monkeypatch: pytest.MonkeyPatch, engine: str
+) -> None:
+    """The three tests below are of something: an F1b sample scored with an L0a1 sample's
+    answers is ranked as L0a1."""
+    assert [name for name, _ in _returned(monkeypatch, engine, L0A1)[1]] == ["L0a1"]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_list_returned_from_another_sample_s_answers_differs(
+    monkeypatch: pytest.MonkeyPatch, engine: str
+) -> None:
+    """Both engines given the same wrong answers agree, so the engines' comparison cannot
+    see them: the list returned is held to the one made from the profile itself."""
+    assert _returned(monkeypatch, engine, L0A1)[0].kinds == {"returned": 1}
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_list_returned_from_another_sample_s_answers_is_named_in_the_report(
+    monkeypatch: pytest.MonkeyPatch, engine: str
+) -> None:
+    differing = _returned(monkeypatch, engine, L0A1)[0].differing
+    assert [line.split(": ")[:2] for line in differing] == [["s", "returned[0]"]]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_list_returned_from_the_sample_s_own_answers_does_not_differ(
+    monkeypatch: pytest.MonkeyPatch, engine: str
+) -> None:
+    assert _returned(monkeypatch, engine, F1B)[0].differing == []
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_entries_of_the_list_a_run_was_returned_are_counted(
+    monkeypatch: pytest.MonkeyPatch, engine: str
+) -> None:
+    """The list is cut to ``top_n``, here 1, and the engines' own is cut to match."""
+    assert _returned(monkeypatch, engine, F1B)[0].returned == 1
+
+
+def test_a_run_of_golden_records_compares_the_lists_it_was_returned(tmp_path: Path) -> None:
+    """The slice's 0 differing is of something: every ``score_all`` of a classified record
+    has its list compared."""
+    assert _compared(tmp_path, "rcrs", STEP).returned > 0
 
 
 @pytest.mark.parametrize("which", ["_scorer", "_unweighted"])
