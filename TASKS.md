@@ -1271,7 +1271,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     828 HGDP and 500 NYGC BAMs on two, AADR 100), 3 differ; 80,000 simulated, 0 differ.
     The 3: HGDP01386 on `rsrs` (`H3am` to `H`, 0.841 medium both) and HG04182 on `rsrs`
     from the FASTA and the VCF (`D4j+16311T!` to `D4`, 0.899 medium both; Haplogrep 3
-    calls the deeper node from the FASTA). Of A42's 813 moved calls 810 stay; none of the
+    calls the deeper node from the FASTA on `rsrs`, and D4 on `rcrs` from the FASTA and
+    from the VCF, as eveHap does there). Of A42's 813 moved calls 810 stay; none of the
     600 one-step moves is taken back. No quality label changes, no new no-call, none on
     input that is not complete. The 18,347 are the harness's rows of the rule, recorded
     beside the CLI's; through the CLI with the rule built (`92f4130`, `11c6a18`): phase 3
@@ -1321,6 +1322,58 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     those of `331e8ff`, and three of their rows are stale until they are made again
     (HGDP01386 in `hgdp`, `rsrs`; HG04182 in `1kg-phase3`, FASTA and VCF on `rsrs`). Not
     measured: CRAM input; the mitoLeaf tree.
+  _Review (2026-12-31, of `3c92250..5d9c27c`, then challenged; the challenge stands):_
+  tally 1 holds, 2 corrected, 0 wrong, 2 not required, 1 added. The code does what the
+  ruling says.
+  - Holds, fixed: `docs/thresholds.md` and `DEVIATIONS.md` D4 still stated the rule
+    without the exception; both now have it, and D4 says 23 of the 24 `rsrs` rows have
+    the call of their best-scoring node, HG04182 being D4 again.
+  - Corrected, fixed: the sum of stable sites over the branches between the node and the
+    contradicted ancestor (`evehap/core/contradicted.py`) had no test; with the line
+    removed every tier passed, and 47 made sequences on `rcrs` and 64 on `rsrs` moved.
+    `test_a_stable_site_on_a_branch_between_keeps_the_node` pins it: H4a1a with H4a's
+    4024G and 14582G put back is H4a1a on `rcrs` (8269A on 10 branches, H4a1's 14365T on
+    1; two for, two against), and H4a1 with the line removed, which is how the test was
+    seen to fail.
+  - Corrected, its own task: on `rsrs` the weights give common back-mutated states a rare
+    change's weight, which is why both people reach this rule (A44). eveHap does not
+    misread the file. It does not block this task.
+  - Added, for the merge: `depth-cumulative` into `evehapUpdate` conflicts in this file
+    alone; keep both sides and run the fast tier on the result. `331e8ff` is not in
+    `evehapUpdate`, so the merge brings in all of A42.
+  - Cut as not required: that HG04182's entry lacked Haplogrep 3's `rcrs` call (the
+    disagreement was already disclosed; the sentence is added all the same), and that the
+    comment on `STABLE_CONFLICT_BRANCHES` does not name its second job (the docstring of
+    `stable_support` names the constant and this task, and a threshold of 11 fails three
+    tests).
+  - The review also found: input that is not complete untouched (2,399 made sequences on
+    `rsrs`, `rcrs17` and mitoLeaf, 0 differ with the rule on or off); on a local copy of
+    the mitoLeaf tree, not the pinned version, 3,999 complete made sequences, 0 differ
+    from an independent version of the rule.
+
+- [ ] **A44** On `rsrs`, common back-mutated states carry a rare change's weight _(review of A42, 2026-12-31; not worked; for the owner's rule)_  
+  `evehap/data/phylotree/weights-rsrs.txt` gives 16311C a weight of 8.8 and 182T 10.0,
+  though the `rsrs` tree gains those states on 138 and 10 branches: a state the tree
+  returns to has the weight of the rare change, not of the recurrent one. eveHap reads the
+  file as Haplogrep 3's source does (a site is looked up by its own text, and the `!` is
+  dropped when a back mutation removes a site), so Haplogrep 3 gives the same two weights;
+  its source was read, not run. The mismatch comes from the file, which
+  `docs/design/mitoleaf-weights.md` already says looks renamed from the rCRS tree's (the
+  tree writes `16311T!` 142 times and never `16311C!`), and from deviation D6: eveHap
+  scores differences from rCRS, so 16311C counts as a site, where Haplogrep 3 scores
+  differences from the RSRS, which has C there. One difference from Haplogrep 3 is
+  deliberate and tested (A17): a site with no line of its own gets the `!` line's weight
+  in eveHap and 0 in Haplogrep 3.
+  **Measured by the review (its scratch, not in the repository).** With weights that
+  follow the tree's branch counts, the exception of A42 (`EHCAW`) acts on 3 of 5,432 made
+  sequences in place of 32. On 1000 Genomes phase 3, FASTA on `rsrs`, such weights move
+  21 of 2,534 calls; exact agreement with Haplogrep 3 goes from 2,391 to 2,380 on its
+  `rsrs` calls and from 2,061 to 2,073 on its `rcrs` calls. Not measured: the VCF, reads,
+  the simulation.
+  **For the owner.** Should the `rsrs` weights follow the tree's branch counts? It is a
+  results change, and it trades agreement with Haplogrep 3 on `rsrs` for agreement on
+  `rcrs`. It does not block A42. If the weights change, the exception of A42 may become
+  nearly idle: both people it moves (HGDP01386, HG04182) reach it through such a state.
 
 - [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
   Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it

@@ -326,7 +326,8 @@ equals the CLI's call in 18,347 of 18,347. The 3 (`moved_calls.3023d5a.tsv`, wit
 of `EHCWR`) are `EHCAW`'s: HGDP01386 on `rsrs` (H3am 0.841 medium to H 0.841 medium,
 toward Haplogrep 3's H) and HG04182 on `rsrs` from the FASTA and the VCF (`D4j+16311T!`
 0.899 medium to D4 0.899 medium; away from the FASTA call, and for the VCF on `rsrs`
-there is no valid comparison). Of A42's 600 one-step moves 0 are taken back, of the 213
+there is no valid comparison; on `rcrs` Haplogrep 3 calls HG04182 D4 from the FASTA and
+from the VCF, as eveHap does). Of A42's 600 one-step moves 0 are taken back, of the 213
 deeper ones 3, each fully. No quality label changes, no new no-call, 0 moves on input
 that is not complete. Exact and less-specific counts against Haplogrep 3 are `EHCAW`'s
 in the table above, set by set. HGDP01386 on `rcrs` is H 0.842 medium and HGDP01102 is

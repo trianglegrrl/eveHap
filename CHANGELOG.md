@@ -156,7 +156,8 @@ All notable changes to eveHap are written here. The format follows
     3's call.
   - HG04182, 1000 Genomes phase 3, FASTA on `rsrs`: `D4j+16311T!` 0.899 medium to `D4`
     0.899 medium. It lacks D4j's one site, 11696A, and has 16311C, a state on 138
-    branches. Haplogrep 3 calls `D4j+16311T!` from the FASTA.
+    branches. Haplogrep 3 calls `D4j+16311T!` from the FASTA on `rsrs`, and `D4` on
+    `rcrs` from the FASTA and from the VCF, as eveHap does there.
   - HG04182, the same person from the VCF on `rsrs`: the same move.
   - No other call differs: phase 3 FASTA and VCF on `rcrs`, `rsrs` and `rcrs17` (2,534
     each), the golden set on the three trees (129 each), 828 HGDP and 500 NYGC BAMs on

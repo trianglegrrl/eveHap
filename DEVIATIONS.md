@@ -171,10 +171,22 @@ A42). The reference's haplogroup expects nothing and scores at most 0.5, so with
 rCRS with 5459T is D4a1g, from which it differs at 34 sites, and the rCRS with 5563A and 14106C
 is L0a1b2. Away from the reference the rule cost depth: on the 2,534 complete 1000 Genomes
 sequences it was the reason for 27 of the 64 rcrs rows and 24 of the 82 rsrs rows in which
-eveHap was less specific than Haplogrep 3, and each of those now has the call of its
-best-scoring node (`validation/results/a42/a30_rows.tsv`); they have 11 to 78 variants and
-differ from that node at 1 to 13 sites. So a complete sample nearer a node than the reference
-is no longer a deviation of this kind.
+eveHap was less specific than Haplogrep 3, and all 27 and 23 of the 24 now have the call of
+their best-scoring node (`validation/results/a42/a30_rows.tsv`); they have 11 to 78 variants
+and differ from that node at 1 to 13 sites. So a complete sample nearer a node than the
+reference is a deviation of this kind only under the exception that follows.
+
+One exception keeps the back-off for such a sample (TASKS.md A42, owner decision of
+2026-12-31, coord ruling R-247, "fourth candidate"). The node is refused when both hold: no
+site for it below the contradicted ancestor, on its own branch or one between the two, is at
+a state the tree changes to on fewer than 10 branches; and the sites for it do not outnumber
+the sites against over the stretch the rule would have backed off. HGDP01386, from reads on
+`rsrs`, shows H's sites and 182T (H3am's one site, on 10 branches) and lacks 6776C (H3's one
+site, on 3): it is H, as Haplogrep 3 calls it, not H3am. The twenty-fourth `rsrs` row is
+HG04182, which has 16311C (on 138 branches) and lacks D4j's 11696A (on 6): it is D4 again,
+where Haplogrep 3 calls `D4j+16311T!` from the FASTA on `rsrs` and D4 on `rcrs`. Against
+the rule without the exception, 3 of 18,347 real calls and 0 of 80,000 simulated ones differ
+(`validation/results/a42/cumulative/README.md`).
 
 The owner chose on 2026-12-30 to drop the rule on complete input, and approved a guard for
 samples beside the reference as a count: at most three private variants at the reference's
@@ -193,6 +205,10 @@ calls it moves are as built, with no cap and no new warning (her ruling R-145: "
   - `::test_the_contradicted_ancestor_rule_stands_beside_the_reference`
   - `::test_reads_under_the_depth_floor_keep_the_contradicted_ancestor_rule`
   - `::test_a_sequence_under_the_coverage_floor_keeps_the_contradicted_ancestor_rule`
+  - `::test_h_with_h3ams_site_and_without_h3s_is_h`
+  - `::test_d4j_with_16311c_and_without_d4js_site_is_d4`
+  - `::test_a_stable_site_on_a_branch_between_keeps_the_node`
+  - `::test_two_recurrent_sites_below_a_contradicted_ancestor_are_the_node`
 
 ### D5. Back mutations are replayed to the state they leave
 
