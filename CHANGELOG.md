@@ -140,6 +140,40 @@ All notable changes to eveHap are written here. The format follows
   - The 80,000-sample simulation at `331e8ff` moved the 25 samples above and no other;
     with the rule before A42 walked beside it, the 25 are its only differences.
   - Not measured: CRAM input, and the mitoLeaf tree.
+- **A complete sample is still held back below an ancestor it contradicts when one
+  recurrent site is all that speaks for the deeper haplogroup.** The change above gave
+  HGDP01386, from reads on `rsrs`, the call H3am: it shows every site of H, lacks 6776C,
+  H3's one site, and has 182T, H3am's one site, a state the RSRS tree changes to on 10
+  branches. Haplogrep 3 calls it H. On complete input a haplogroup below a contradicted
+  ancestor is now refused when both hold: no site for it below that ancestor is at a
+  state the tree changes to on fewer than 10 branches, and the sites for it do not
+  outnumber the sites against over the stretch the old rule would have backed off
+  (TASKS.md A42, owner decision of 2026-12-31, coord ruling R-247). The 10 is the number
+  the contradicted-ancestor rule already uses for the site against. Calls moved against
+  the change above (`331e8ff`), 3 of 18,347 real calls and 0 of 80,000 simulated ones,
+  each back to the call before A42 (`validation/results/a42/cumulative/README.md`):
+  - HGDP01386, HGDP reads, `rsrs`: `H3am` 0.841 medium to `H` 0.841 medium, Haplogrep
+    3's call.
+  - HG04182, 1000 Genomes phase 3, FASTA on `rsrs`: `D4j+16311T!` 0.899 medium to `D4`
+    0.899 medium. It lacks D4j's one site, 11696A, and has 16311C, a state on 138
+    branches. Haplogrep 3 calls `D4j+16311T!` from the FASTA.
+  - HG04182, the same person from the VCF on `rsrs`: the same move.
+  - No other call differs: phase 3 FASTA and VCF on `rcrs`, `rsrs` and `rcrs17` (2,534
+    each), the golden set on the three trees (129 each), 828 HGDP and 500 NYGC BAMs on
+    `rcrs` and `rsrs`, 100 AADR BAMs on `rcrs`. No quality label changes, no new no-call,
+    and no call on input that is not complete moves. Of the 813 calls A42 moved, 810
+    stay.
+  - How it was measured: the rule was recorded beside eveHap's own call on every one of
+    those inputs, and run through `evehap classify` itself on the phase 3 FASTA and VCF,
+    the golden set and 12 of the BAMs (15,615 calls, the 3 above differ) and on the
+    simulation (80,000 calls, 0 differ). The pass of every BAM through `evehap classify`
+    with this rule built is still to run.
+  - Three other rules were measured and not taken. Two that only sum sites for and
+    against moved 22 and 181 calls and undid calls Haplogrep 3 confirms. One that compares
+    how recurrent the site for and the site against are, with no threshold, moved the same
+    3 calls; on made sequences it backed off at 188 haplogroups where this rule does not,
+    and Haplogrep 3 calls the deeper haplogroup at 164 of them.
+  - Not measured: CRAM input, and the mitoLeaf tree.
 
 - **The row of a FASTA record that holds a letter whose upper case is longer than the
   letter changes** (the sharp s and 101 other characters; TASKS.md B22, under "Fixed"). It

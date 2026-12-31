@@ -1251,6 +1251,58 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   0.841 `medium` before and after), the node DEVIATIONS.md D5 names. From the CLI on real
   data: `evehap classify` on the HGDP chrM BAM of HGDP00191, `rcrs`, is `W4 0.949 high`
   where it was `W+194 0.899 medium`. Not done: CRAM input; the mitoLeaf tree.
+  _Decision (owner, 2026-12-31, coord ruling R-247):_ shown four candidates for HGDP01386
+  (H3am from reads on `rsrs` since this task; Haplogrep 3 calls it H), she chose "fourth
+  candidate": `EHCAW` of the depth harness. On complete input, for a sample that is not
+  nearer the reference, a node the contradicted-ancestor rule would refuse is refused
+  where both hold: no strong site for it below the contradicted ancestor is at a state
+  the tree changes to on fewer than 10 branches (`STABLE_CONFLICT_BRANCHES`, the number
+  A30 uses for the site against), and over the branches below the node at which the walk
+  would stop with A30 applied the strong sites for are no more than the sites against.
+  Before choosing she ruled "measure the no-constant form fully, then decide" (R-227) on
+  `EHCAR`, which compares the branch counts of the site for and the site against in place
+  of the 10.
+  _Done in part (depth-cumulative, 2026-12-31):_ **`EHCAW` is built; the pass of every
+  BAM through the CLI at this change is still to run.** Measured against `331e8ff` on
+  popmix-fast (`validation/results/a42/cumulative/README.md`, every moved call in
+  `moved_calls.tsv` there):
+  - `EHCAW`: 18,347 real calls (phase 3 FASTA and VCF on three trees, golden on three,
+    828 HGDP and 500 NYGC BAMs on two, AADR 100), 3 differ; 80,000 simulated, 0 differ.
+    The 3: HGDP01386 on `rsrs` (`H3am` to `H`, 0.841 medium both) and HG04182 on `rsrs`
+    from the FASTA and the VCF (`D4j+16311T!` to `D4`, 0.899 medium both; Haplogrep 3
+    calls the deeper node from the FASTA). Of A42's 813 moved calls 810 stay; none of the
+    600 one-step moves is taken back. No quality label changes, no new no-call, none on
+    input that is not complete. The 18,347 are the harness's rows of the rule, recorded
+    beside the CLI's; through the CLI with the rule built (`92f4130`, `11c6a18`): phase 3
+    FASTA and VCF and golden on three trees and 12 BAMs on two, 15,615 calls, those 3
+    differ, and the simulation, 80,000 calls, 0 differ.
+  - Not taken, a sum by count alone: `EHCA` (below where A30 would have stopped) moved 22
+    calls and `EHCS` (below the last supported ancestor) 181, 139 of them calls A42 had
+    not moved; both make A5a1b off A5a1 and H3b off H3 the ancestor again, which
+    Haplogrep 3 calls A5a1b and H3b.
+  - Not taken, `EHCAR`, built at `3023d5a` and run on everything through the CLI: the
+    same 3 of 18,347 calls and 0 of 80,000; beside `EHCAW` 0 calls differ on either. It
+    refuses every node `EHCAW` refuses and also one whose site for is on fewer than 10
+    branches but more than the site against. On made sequences, every node with its
+    parent's branch put back (5,635 on `rcrs`, 4,809 on `rsrs`), `EHCAW` backs off where
+    `331e8ff` does not at 1 and 25, `EHCAR` at 89 and 125. At the 188 where only `EHCAR`
+    backs off Haplogrep 3 calls the deeper node at 164, the shallower at 17 and another
+    at 7; 132 of them turn on a difference of one branch between the two counts, and 193
+    more one-site cases are kept only by an exact tie, H3b on `rcrs` (3 against 3) among
+    them. At the 26 where `EHCAW` backs off Haplogrep 3 calls the deeper node at 12, the
+    shallower at 13 and another at 1.
+  - Known edge of `EHCAW`: 182T is on exactly 10 branches of the `rsrs` and `rcrs17`
+    trees (15 of `rcrs`); on 9 it would count as stable and HGDP01386 would be H3am.
+  - Tests: `tests/test_core/test_backoff_complete_input.py` pins, as made sequences, H
+    with 182T and without 6776C (H on both trees), `D4j+16311T!` without 11696A (D4 on
+    `rsrs`), A5a1b and H3b off their parents (kept), L1b1a4a off L1b1a1'4 (kept) and H1c2
+    without 477C (H1c2, where `EHCAR` gave H1).
+  - Still to run: `evehap classify` at this change on every set, the 1,328 BAMs and AADR
+    among them, and the simulation, against `331e8ff`; expected 3 of 18,347 and 0 of
+    80,000, every row equal to the harness's `EHCAW` row. The stored results under
+    `validation/results/` (`rerun.sh`) are still those of `331e8ff`: three of their rows
+    are stale until they are made again (HGDP01386 in `hgdp`, `rsrs`; HG04182 in
+    `1kg-phase3`, FASTA and VCF on `rsrs`). Not measured: CRAM input; the mitoLeaf tree.
 
 - [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
   Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it

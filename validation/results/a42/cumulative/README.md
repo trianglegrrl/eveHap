@@ -1,9 +1,10 @@
 # A42: candidates for the HGDP01386 pattern, measured
 
-Measurement only, on branch `depth-cumulative` (cut from `depth-rule` at `3c92250`; base
-`331e8ff`, the A42 rule as built). Nothing here is an owner decision, nothing is merged, and
-TASKS.md is not changed. Run on 2026-12-31. Agreement with Haplogrep 3 is concordance, not
-accuracy.
+Measured on branch `depth-cumulative` (cut from `depth-rule` at `3c92250`; base `331e8ff`,
+the A42 rule as built), on 2026-12-31. The owner chose `EHCAW` after these measurements
+("fourth candidate", coord ruling R-247; TASKS.md A42) and the classifier is built with
+it from `f9fb903`; `EHCA` and `EHCAR` were built only at the commits named below, to be
+measured. Agreement with Haplogrep 3 is concordance, not accuracy.
 
 ## The pattern
 
