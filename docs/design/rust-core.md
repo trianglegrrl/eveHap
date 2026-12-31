@@ -68,6 +68,11 @@ Haplogrep 3's whole run, so no single piece brings a file within the 2.0.0 margi
 
 Python work remains beside the Rust: the part of classification that is not the node scorer.
 
+**The plan to the 2.0.0 targets** (2026-12-31, after the owner's ruling R-255) is `TASKS.md`
+R16, and its measurements are "The parity profile" below. It changes steps 3 to 5: the VCF's
+reading is made cheaper in Python with pysam kept (R17), the aligner stays Biopython's and is
+given smaller pieces (R18), and Rust takes a FASTA record's plan only (R14).
+
 ## What is already decided
 
 All in `TASKS.md`, tasks R1 to R10 and K10.
@@ -227,9 +232,15 @@ From the budget, with the reason for each place.
    spelling is changed in one reader and not two. Then the Rust reader, R14, decided on the
    budget redrawn from R13's VM run; Biopython stays for the pieces that have an indel
    unless an exact replacement is proved, so its tie-breaking is not at risk.
+   _Redrawn (2026-12-31, R16):_ Biopython is 17.3 s of the 43.1 s of reading that R13 left
+   on the laptop. It is C and is not ported (owner, R-255); closer cuts give it a tenth of
+   the cells (R18). R14 is the record's plan alone, 18.3 s of Python ("The parity profile").
 5. **VCF reading (Rust).** 71.5 s. R8 found what is left is about 3 microseconds for each
    of 9.9 million record-by-sample steps, and that taking more means reading a record's
    genotypes as one array.
+   _Redrawn (2026-12-31, R16):_ not Rust. 99% of those steps are a cell that says only
+   "reference"; not visiting them, in Python with pysam kept, took reading from 28.4 s to
+   1.0 to 2.0 s in a prototype on the laptop (R17, "The parity profile").
 6. **BAM reading:** not placed yet. See "The BAM piece".
 
 After each piece R9's measurement is repeated and this table redrawn; a later piece is
@@ -1045,10 +1056,271 @@ figures reported. Its rule 8 allows a feasibility run before the method is fixed
    every position, time and peak memory before and after. numpy on the BAM path must keep
    one thread (`tests/test_aligner_threads.py`); the VCF path still loads none.
 
+_Corrected (2026-12-31, "The parity profile"):_ the Python test for each read is not what
+makes the count slow. With htslib's own filter in its place the count of 165,690 synthetic
+reads takes 1.16 s against 1.18 s; the time is pysam's own loop over each base. The numpy
+step stands, for that reason. `TASKS.md` R24 holds both steps.
+
 Then decide on Rust for BAM with those two sets of figures. If it goes ahead it means
 reading BAM and CRAM in Rust in one pass, which brings htslib or a Rust reader into the
 build. That choice needs its own design, with CRAM reference handling, elongated contigs
 and every refusal eveHap makes today kept.
+
+## The parity profile
+
+Made on 2026-12-31 for `TASKS.md` R16, after the owner's ruling R-255: "2.0.0 must be at
+parity with targets", every place for a speed-up to be found, and "C functios from biopython
+are going to be just as good as rust". This section is the measurements behind tasks R14 and
+R16 to R24. Nothing was built and no behaviour changed; the prototypes named here are not in
+the repository.
+
+### How it was measured
+
+- **Where:** an Apple M4 Max laptop (16 cores), macOS, Python 3.15.2, pysam 0.24.1,
+  Biopython 1.89, at `46aa9ef` (R15's branch, the fastest code). Other jobs kept the machine
+  busy throughout (load average 9 to 17), and one process ran at a time. Two runs of the same
+  FASTA command differed by 1.8 s of 58, so a difference under 2 s between two runs here
+  shows nothing.
+- **Not the VM.** The targets are the VM's: Python 3.12 on x86-64, one core. A laptop second
+  is scaled by the whole run's ratio on the two machines, 2.21 for the FASTA (123.51 s there,
+  55.93 s here) and 2.41 for the VCF (89.38 s, 37.03 s). That is a scaling, and it assumes
+  every phase scales alike. The older splits say reading scales by about 2.0 (FASTA) and 2.5
+  (VCF) and classifying by about 1.8, and the collector behaves differently on 3.12. The
+  VM's phases have not been timed since R15.
+- **Instruments.** Whole runs: `/usr/bin/time -l` round the real command writing TSV and
+  JSON (`--top-n 5 -q`), wall time and peak resident memory, the median of three for the two
+  large inputs. Phases and steps: `time.perf_counter` round functions called once or a few
+  times a sample, a record or a piece, never round anything called for a position, a state
+  or a cell, with the collector timed by `gc.callbacks` and taken out of the step it ran in
+  ("timers" below). Start-up: `python -X importtime`. The profiler: `cProfile` on 150 VCF
+  samples and 100 records, used for call counts only, since it doubled the run (5.36 s
+  against 2.72 s). Inside the Rust call: `std::time::Instant` in a scratch build of the
+  crate. `py-spy` is not installed.
+- **Inputs,** all public: the 2,534 phase 3 records (sha256 `6df01302...`); the 2,534-sample
+  phase 3 chrMT VCF (sha256 `ab1a8264...`, the whole file, found on the laptop) with
+  `--include-filtered`, and its first 1, 10 and 150 samples; the golden set; the first 100
+  records cut to 1001-6000, to the control region and to HVS-I; the fixtures' HSD,
+  microarray and BAM; the HSD's four synthetic rows 250 times over; a synthetic BAM of
+  165,690 reads. Not on the laptop: a real deep BAM, and Haplogrep 3.
+
+### Whole runs
+
+rcrs unless said; seconds of wall time and peak memory as `/usr/bin/time -l` gives them.
+
+| Input | Samples | Time | A sample | Peak memory |
+|---|---|---|---|---|
+| FASTA, complete genomes | 2,534 | 55.93 s (55.44 to 58.13) | 22 ms | 220 to 271 MB |
+| VCF | 2,534 | 37.03 s (36.61 to 37.21); gzipped 37.09 s | 15 ms | 279 to 313 MB |
+| Golden FASTA (gzip) | 129 | 3.54 and 3.73 s | 27 ms | 211 MB |
+| FASTA, 1001-6000 | 100 | 8.84 s | 88 ms | 283 MB |
+| FASTA, control region | 100 | 18.82 s | 188 ms | 233 MB |
+| FASTA, HVS-I | 100 | 7.54 s | 75 ms | 197 MB |
+| HSD, synthetic rows | 1,000 | 26.35 s | 26 ms | 203 MB |
+| HSD, the fixture | 4 | 0.93 s | | 181 MB |
+| Microarray, the 23andMe fixture | 1 | 0.83 s | | 156 MB |
+| BAM, a fixture of a few reads | 1 | 0.90 s | | 162 MB |
+| BAM, synthetic, 165,690 reads | 1 | 2.31 s | | 177 MB |
+| FASTA, one record | 1 | 0.97 s | | 187 MB |
+| FASTA, ten records | 10 | 1.14 s | | 201 MB |
+| VCF, one sample | 1 | 0.88 s | | 158 MB |
+| VCF, ten samples | 10 | 0.99 s | | 164 MB |
+
+**The tree does not move the picture** (timers, one run each; FASTA and VCF, 2,534): rcrs
+57.5 s and 37.0 s, rsrs 54.1 s and 36.0 s, mitoLeaf 56.7 s and 37.3 s; one record 0.85 s,
+0.71 s and 0.99 s. No task is for one tree.
+
+### Phases
+
+Timers; the driver's own run, a second or two above the plain command.
+
+| Phase | FASTA, 2,534 | | VCF, 2,534 | | One record | One VCF sample |
+|---|---|---|---|---|---|---|
+| Interpreter start | 0.02 s | | 0.02 s | | 0.02 s | 0.02 s |
+| `import evehap.cli` | 0.08 s | | 0.13 s | | 0.07 s | 0.08 s |
+| The tree read (`load_run`) | 0.12 s | | 0.12 s | | 0.12 s | 0.12 s |
+| Tables made at the first sample | 0.56 s | | 0.55 s | | 0.56 s | 0.56 s |
+| Reading | 43.06 s | 75% | 28.46 s | 77% | 0.08 s | 0.04 s |
+| Classifying, less the tables | 12.97 s | 23% | 7.63 s | 21% | 0.08 s | 0.05 s |
+| Writing TSV and JSON | 0.54 s | | 0.13 s | | 0.00 s | 0.00 s |
+| The run | 57.50 s | | 36.95 s | | 0.85 s | 0.78 s |
+| Of it, the collector | 2.27 s | | 3.51 s | | 0.06 s | 0.05 s |
+
+**The fixed cost** of a run is about 0.8 s here: `-X importtime` gives `import evehap.cli`
+108 ms in all (pysam 24 ms, `evehap.downloads` 14 ms), and the tables made at the first
+sample are the node tables (0.14 s), the indel clusters (0.16 s) with the states they are
+made from (0.17 s), and the rooting (0.09 s). They depend on the tree alone. A cache of them
+is R2, which the owner dropped. Ten samples cost 0.11 to 0.17 s more than one.
+
+### The VCF
+
+pysam (htslib) reads it; eveHap has no parser of its own. `extract_profiles` reads the
+records once for every 64 samples (`SAMPLES_PER_PASS`, B3's bound on memory): 40 passes of
+this file. In each pass `_read_records` visits every sample of the batch for every record,
+9,862,328 record-by-sample cells in all, and each visit is Python: a sample proxy made, FORMAT
+DP, GT and AD asked for, the genotype's call looked up, and for a reference call each of the
+record's ALTs added to the sample's set of refused ALTs. `cProfile` counts about 17 Python
+calls a cell. Genotypes are decoded a call at a time. Every record's FORMAT is `GT` alone,
+and 96,328 cells (1.0%, 38 a sample) are anything but `0`.
+
+| Piece of reading (timers) | Seconds |
+|---|---|
+| `_read_records`, 40 passes | 27.84 (25.20 without the collector's 2.45) |
+| The rest of a sample's reading (`_finish`, placing deletions) | 0.6 |
+| Of `_read_records`, measured apart on one batch of 64 and multiplied by 40, each line with those above it: | |
+| htslib parsing the file, nothing read from a record | 2.7 |
+| and a sample proxy made for each cell | 2.9 |
+| and its GT read | 3.6 |
+| and DP and AD asked for too, which the file does not have | 10.3 |
+| One pass, the record's text split on tabs and the cells that are not `0` found | 0.29 |
+| The same on the text file with no pysam at all | 0.07 |
+
+So of 28 s, 2.7 s is the file being parsed 40 times, 6.7 s is asking for two FORMAT keys
+that are not there, and the rest is the bookkeeping of a cell that says only "reference".
+
+**Prototypes** (the whole command, one run each; rows compared with the base's):
+
+| Reader | Samples a pass | `_read_records` | Whole | Peak memory | Rows |
+|---|---|---|---|---|---|
+| Today's | 64 | 28.37 s | 37.40 s | 279 MB | |
+| A `0` cell's bookkeeping without pysam, each cell still visited | 64 | 14.27 s | 23.26 s | 278 MB | equal |
+| | all | 11.50 s | 20.29 s | 3,389 MB | equal |
+| A `0` cell not visited; its bookkeeping worked out at the end | 64 | 9.61 s | 17.86 s | 221 MB | equal |
+| | 512 | 1.95 s | 10.70 s | 239 MB | equal |
+| | 1,024 | 1.48 s | 10.17 s | 271 MB | equal |
+| | all | 1.03 s | 9.09 s | 341 MB | equal |
+
+"Equal": the TSV is the same bytes as the base's, 2,534 rows; for the last row the JSON too,
+on its 42 fields but `provenance`; and 150 samples on rsrs and mitoLeaf. The second
+prototype takes the cells of a record from `str(record)`, which is htslib writing the record
+out again, since pysam gives no array of a record's genotypes. What it must get right is
+A23's rule: an ALT one record calls and another refuses is disputed, and the refusals are
+the visits it skips. It finds them at the end, for the ALTs a sample calls, from an index of
+the records that carry each ALT. This is R17.
+
+**A column-wise or numpy read, or a Rust reader.** pysam offers no column; cyvcf2 does, with
+a second copy of htslib and its own refusals. After R17 the parse is 0.07 s a pass and the
+split 0.16 to 0.22 s, so any of them could remove at most 1 to 2 s. None is proposed.
+
+### FASTA, complete genomes
+
+Reading is 43.1 s of 57.5 s. Of the 2,534 records, 702 are read position by position and
+1,832 are aligned, in 29,180 pieces of which 3,493 go to Biopython (R6 passes the rest).
+
+| Step of reading (timers, own time) | Seconds | A record | What it is |
+|---|---|---|---|
+| Biopython, 3,493 pieces | 17.31 | 6.8 ms | C: a table of the piece's two lengths |
+| The record's stretches looked up, both strands (`_found_anchors`) | 6.39 | 2.5 ms | Python, 16,550 slices a strand |
+| The chain's anchors (`_lone_anchors`) | 4.88 | 1.9 ms | Python, the same stretches a third time |
+| The strand, the agreed start, the cut (`place` itself) | 3.42 | 1.4 ms | Python, 16,000 tuples |
+| The cuts (`cuts` itself) | 2.28 | 0.9 ms | Python, 16,000 tuples |
+| The chain (`_chain`) | 1.00 | 0.4 ms | Python |
+| Parsing, three passes over the file | 2.67 | 1.1 ms | 0.89 s a pass; one is needed |
+| Read position by position (`naive_profile`), 702 records | 1.19 | 1.7 ms each | |
+| The walk and the rest of the profile | 1.58 | 0.6 ms | R13's |
+| R6's test of a piece, 29,180 pieces | 0.53 | | |
+| Whether to align (`_needs_alignment` itself, `differing_bases`) | 0.46 | | |
+| The collector, in reading | 0.94 | | |
+
+**The pieces** handed to Biopython: a median of 1,063 reference bases, since the cuts are at
+least `SPLIT_SPACING` = 1,000 bases apart; 4.54 thousand million cells in all, filled at 263
+million a second. By the length the record lacks: 1,253 pieces none (they hold 8 or more
+mismatches, one over R6's bound, and come back with no gap), 1,979 one base, 41 two, 39
+three, 175 nine and 6 others. The first and last differing columns of a piece are a median
+of 687 apart.
+
+| Less for the aligner (reading alone, one process) | Reading | Biopython | Differ |
+|---|---|---|---|
+| Today, `SPLIT_SPACING` 1,000 | 41.52 s | 17.28 s | |
+| 500 | 28.86 s | 4.20 s | 0 of 2,534 profiles |
+| 250 | 28.02 s | 1.84 s | 0 of 2,534 profiles |
+| 150 | 30.15 s | 1.28 s | 0 of 2,534 profiles |
+| A piece trimmed to where it differs, margin 25 | | 8.90 s | 0 of 3,493 alignments |
+| margin 200 | | 13.02 s | 0 of 3,493 alignments |
+
+A profile is compared as a digest of every attribute (`fasta_engines.describe`). Closer cuts
+are R18: the same rule for where a cut may lie, used more often, which F1 held by trial and
+not by proof. Trimming is rejected as the smaller gain.
+
+**The three scans** as numpy arrays (3-bit codes so that `N` and other letters stay
+themselves, a 60-bit key a stretch, `searchsorted` in the reference's sorted keys): 3.54 s
+against 11.13 s for the 2,534 records, the anchors equal on the first 300. No record has an
+anchor on its turned strand. R13's throwaway Rust did the anchors, the chain, the cuts and a
+pass over every column in 5.6 s; the steps it replaces are 18.3 s today. This is R14.
+
+### Classifying
+
+Timers, own time, ms a sample; the FASTA's 2,534 records and the VCF's 2,534 samples.
+
+| Step | FASTA | VCF |
+|---|---|---|
+| The Rust call (`Scorer.score`) | 1.40 | 1.28 |
+| The collector, set off inside the Rust call | 0.49 | 0.41 |
+| The observations read once (`profile_facts`) | 1.18 | 0.01 |
+| The answers (`state_answers`) | 0.49 | 0.03 |
+| The back-off walk (`_backed_off`, `_tied_names`, `best_score`) | 0.39 | 0.38 |
+| Reference evidence, informative sites | 0.35 | 0.32 |
+| The profile as scored (tree notation, hotspots, placeholder) | 0.30 | 0.18 |
+| Building the result (path and branch evidence, the row) | 0.21 | 0.19 |
+| `classify`, with the rest | 5.12 | 3.01 |
+
+Inside the Rust call (a scratch build with a timer round each part, ms a call on the
+records): the two lists of 5,068 read 0.04, every node scored 0.57, the scoring nodes ranked
+0.53, the list of 6,372 `(name, score)` pairs made 0.25, the byte strings 0.01. `classify`
+reads the first tie group, one node's score and five names from that list. This is R21, and
+it is what R15 asked to have measured first. `profile_facts` and `state_answers` are R20:
+16,569 observations read to find the 40 that differ.
+
+### Fragments, HSD, microarray, reads
+
+| Input | Reading | Classifying | Where the time is |
+|---|---|---|---|
+| Control region, 100 records | 177 ms a record | 8.6 ms | Biopython 173 ms: 1,122 bases against all 16,569 |
+| HVS-I, 100 records | 65 ms | 7.4 ms | Biopython 62 ms |
+| 1001-6000, 100 records | 78 ms | 9.3 ms | Biopython 71 ms, three pieces |
+| HSD, 1,000 synthetic rows | 14.6 ms a row | 11.0 ms | An observation made for every position of the range; `profile_facts` 5.3 ms; the collector 6.5 s of 26.8 s |
+| Microarray, one file | 0.00 s | | The fixed cost only |
+| BAM, 165,690 synthetic reads | 1.47 s, 8.9 microseconds a read | | pysam's `count_coverage` 1.13 s, the indel passes 0.19 s, the sites 0.08 s |
+
+- **Fragments** aligned to the stretch of the reference their anchors put them on, with 200
+  bases each side: reading 17.78 s to 1.05 s (control region), 6.57 s to 0.47 s (HVS-I),
+  7.71 s to 2.42 s (5 kb), 300 profiles, 0 differ. Not proved: R23.
+- **HSD** is where FASTA was before R13: R22.
+- **Reads.** The VM's real deep BAM is 17.9 microseconds a read (30.4 s for about 1.7 million),
+  the synthetic one's cost at the machines' ratio. "The BAM piece" below says the count is
+  slow for the Python test called for each read. Measured, it is not: with htslib's own
+  filter in its place the count takes 1.16 s against 1.18 s. The time is inside pysam's
+  loop, a base at a time. The synthetic reads have no soft clip and few indels, so the indel
+  passes weigh less here than at R9 (13% against 38%). R24.
+
+### The collector
+
+| Probe (timers, one run each) | FASTA | VCF |
+|---|---|---|
+| As it is | 57.50 s and 59.34 s; collector 2.27 s in 34,398 runs, 0.30 s of it 12 full ones | 36.95 s; 3.51 s in 8,777 runs, 1.97 s of it 64 full ones |
+| `gc.disable()` | 53.61 s | 33.37 s |
+| `gc.freeze()` after the first sample | 58.31 s, collector 2.35 s | 38.01 s, collector 2.91 s |
+
+The collector is 4% of the FASTA run and 9% of the VCF's. Freezing the tree's objects gains
+nothing that shows. Turning the collector off is a probe, not a proposal. What sets it off
+is the list of 6,372 pairs a sample (R21) and the VCF's objects a cell (R17).
+
+### Done more than once, or not used
+
+- The VCF is parsed 40 times (R17). A FASTA is parsed three times (R19).
+- A record's stretches are cut out and looked up three times (R14).
+- 6,372 nodes are ranked and listed a sample, and about ten are read (R21).
+- FORMAT DP and AD are asked of every cell of a file that has neither (R17).
+- 1,253 pieces go to the aligner and come back with no gap (R18).
+- Nothing was found that is computed for every sample and depends on the tree alone, beyond
+  the tables of the fixed cost: R15 moved the rest.
+
+### Not measured
+
+The VM, and so every target directly. Linux and Python 3.12. Haplogrep 3 on anything here,
+and any tool on an HSD of many rows, on fragments or on reads. A real deep BAM. The three
+FASTA tasks together, or R17 with R21: each prototype ran alone, and the sums in R16 add
+them. R14's Rust, which is R13's throwaway and was not rebuilt. R20 and R22 have no
+prototype. Peak memory after any task but R17's prototype.
 
 ## Shape, when there is a first piece
 
