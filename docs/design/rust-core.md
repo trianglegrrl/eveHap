@@ -7,6 +7,9 @@ Mac and not yet reviewed or timed on the VM. The FASTA piece was measured and de
 ("The FASTA piece") and that design reviewed and challenged on 2026-12-31. What was built
 from it is the Python-only option, R13, proved on a Mac and not yet reviewed or timed on the
 VM; the Rust reader is `TASKS.md` R14 and waits for a budget redrawn from that timing.
+Step 3 of the order of work, the rest of classifying, was measured and built in Python as
+R15 on 2026-12-31 ("The rest of classifying"), proved on a Mac and not yet reviewed or timed
+on the VM; no Rust piece was designed for it, for the reasons given there.
 
 ## Changes from draft 2
 
@@ -38,6 +41,10 @@ Added since, 2026-12-31:
     option was mis-estimated, and is now built and proved as R13; the order is Python
     first, then A39, then Rust decided on a redrawn budget (R14); and build step 1 proves
     less than it said.
+
+14. "The rest of classifying": what `classify` does for a sample outside the node scores,
+    timed step by step, what R15 changed in Python, what is left, and why no Rust piece is
+    proposed for it.
 
 Kept from draft 2, found sound by the review: a whole input in and a whole result out across
 the boundary; plain Python, not numpy, on the VCF path; one `abi3-py311` wheel a platform; a
@@ -209,6 +216,9 @@ From the budget, with the reason for each place.
    Haplogrep 3's whole run. First candidate, to be measured: `informative_sites`
    (`evehap/core/scorer.py`) asks about every informative state, and `_carried` then asks
    the same again for the same sample. Each such change is a task with the standing proof.
+   _Done as R15 (2026-12-31), on a Mac:_ measured, and it was three passes over the
+   informative states, not two, and for a complete sequence ten passes over its 16,569
+   observations beside them. Both are now one. See "The rest of classifying".
 4. **FASTA reading, in Python first and then in Rust.** About 365 s of 505 s, the largest
    cost measured: anchors, the chain, the alignment walk and building the profile. Most of
    it was object-making and garbage collection that Python can avoid: R13 did that, with
@@ -395,6 +405,163 @@ To make that hold:
   `_add_insertion`, and `_carried`. Python's `sum()` does not add floats as a plain loop
   does on every supported version, so it is not re-implemented.
 - The division, the 0.5 factor and the clamp to 0 and 1 are done as `_table_score` does them.
+
+## The rest of classifying
+
+Step 3 of the order of work, done as R15 (2026-12-31) in Python. `TASKS.md` R15 has the
+record and the proof; this is what was measured, what was built, what is left and why no
+Rust piece is proposed for it. Every figure is from one process on an Apple arm64 laptop
+that other jobs kept busy (load average 14 to 20 on 16 cores), so indicative. Base
+`f668c16`, after R12 and R13.
+
+### What a sample cost outside the node scores
+
+Timers round each function `classify` calls once or a few times a sample, none round
+anything called for a state, a position or a node, no profiler, and the garbage collector
+timed by `gc.callbacks` and taken out of the step it ran in. The 2,534 phase 3 records
+(sha256 `6df01302...`) and a 150-sample 1000 Genomes VCF with `--include-filtered` (sha256
+`fb01188d...`; the 2,534-sample VCF is not on the laptop), on rcrs. Seconds for the run and
+milliseconds a sample:
+
+| Step | FASTA before | | FASTA after | | VCF before | | VCF after | |
+|---|---|---|---|---|---|---|---|---|
+| The sample's weight and its answers for every informative state | 7.90 | 3.12 | 1.77 | 0.70 | 0.15 | 1.00 | 0.01 | 0.07 |
+| Reference evidence | 4.01 | 1.58 | 0.42 | 0.16 | 0.25 | 1.64 | 0.02 | 0.15 |
+| `informative_sites` | 1.69 | 0.67 | 0.31 | 0.12 | 0.13 | 0.86 | 0.02 | 0.11 |
+| Node scores and ranking, the Rust call | 3.77 | 1.49 | 3.83 | 1.51 | 0.19 | 1.29 | 0.18 | 1.23 |
+| Every observation read for the mixed sites, the private variants and the depths | 10.28 | 4.05 | 3.83 | 1.51 | 0.00 | 0.03 | 0.00 | 0.02 |
+| The profile as scored: placeholder, tree notation, hotspots | 2.60 | 1.03 | 0.82 | 0.32 | 0.07 | 0.44 | 0.03 | 0.18 |
+| The back-off walk | 1.19 | 0.47 | 1.18 | 0.47 | 0.06 | 0.40 | 0.06 | 0.40 |
+| Building the result | 1.89 | 0.75 | 0.67 | 0.26 | 0.09 | 0.60 | 0.03 | 0.21 |
+| The minor-allele summary | 0.16 | 0.06 | 0.14 | 0.06 | 0.00 | 0.01 | 0.00 | 0.01 |
+| The collector, inside `classify` | 2.93 | 1.16 | 1.46 | 0.58 | 0.11 | 0.76 | 0.11 | 0.74 |
+| Once a run: the tree's tables | 0.54 | | 0.55 | | 0.54 | | 0.54 | |
+| `classify` | 36.95 | 14.58 | 14.99 | 5.91 | 1.60 | 10.64 | 1.01 | 6.75 |
+| The whole run | 80.3 | | 58.9 | | 3.55 | | 2.96 | |
+
+The VCF's milliseconds a sample carry the once-a-run 0.54 s spread over 150 samples: without
+it `classify` is 7.0 ms a sample before and 3.1 after. Each step alone, with no run round
+it (12 samples as scored, the best of 30 passes): `classify` 11.8 ms to 4.4 ms for a
+complete sequence and 6.2 ms to 2.5 ms for a VCF sample; `score_all` 5.5 to 2.5 and 4.0 to
+1.6. So the run's figures are not the collector's, as R13's were: it took 2.9 s of 37.0
+inside `classify` before, and what it freed was 11 objects in the golden set's run.
+
+What the table showed, step by step, and whether the cost was the work or avoidable:
+
+- **The same question three times.** `_carried`, `informative_sites` and
+  `_reference_evidence` each asked the sample about every one of the 5,068 informative
+  states: 15,200 calls of `called_allele` a sample, with a weight looked up by a string
+  made for each state each time. Avoidable: the states and their weights are the tree's,
+  and nearly every answer is the reference's.
+- **Ten passes over the observations.** A complete sequence has 16,569 of them, nearly all
+  the reference's own (R13 shares them, so they are the same objects in every record).
+  Each was asked whether it is a variant three times (`precompute_sample_info` twice,
+  `get_variants`), whether it is mixed three times (`mixed_site_counts` twice,
+  `mixed_site_list`) and for its depth four times (`mean_depth` three times,
+  `low_depth_positions`), and the whole dictionary was sorted once and copied three times
+  (`read_placeholder_base`, `read_in_tree_notation`, and `exclude_hotspots` for the 97% of
+  records that show a hotspot). Avoidable but for one reading and the one copy that
+  changes something.
+- **Per tree, done per sample.** The 13 hotspot polys were parsed twice a sample, and the
+  reference was searched for its placeholder, 16,569 characters, once a sample.
+- **The scores copied to read one.** Every node's score (6,372 pairs) was made into a
+  dictionary to look up the called node's, and into a list to take the first five
+  alternatives.
+- **The work itself:** the back-off walk (0.47 ms), the evidence of the path and the
+  branch, and the Rust call.
+
+### What R15 built
+
+All in Python, inside the existing flow; no result field changes (`TASKS.md` R15, 11,131
+calls on every field, 0 differ).
+
+1. **One pass for the informative states** (`evehap/core/state_answers.py`). What depends
+   on the tree alone is worked out once a scorer: each state's position and place, the
+   states at each position, the answer of a position read as the reference, each state's
+   weight and the sum of them all. A sample is then read only where it has something to
+   say: its observations, the positions it marks unobserved and its insertions. The scores,
+   the count of informative sites and the reference evidence are read from that one set of
+   answers. A VCF sample's pass fell from 0.75 ms to 0.03 ms alone, and a complete
+   sequence's from 0.45 to 0.40: it is observed at every informative position, so each is
+   still looked up.
+2. **One reading of the observations** (`evehap/core/profile_facts.py`): the variants, the
+   mixed sites and the depths, taken once when the profile is as it will be scored and
+   handed to the six readers. The facts name their profile and a reader given another
+   profile's refuses them. Nothing is kept on the profile.
+3. **Copies only where something changes,** the hotspot polys parsed once, the
+   placeholder found once, and the scores read without being copied.
+
+Each sum is the same additions in the same order: the reference evidence adds the weights
+in the informative states' order with `functools.reduce(operator.add, ..., 0.0)`, which is
+a loop of `+=`, and not with `sum()`, which compensates for rounding since Python 3.12.
+The sample's weight is added in position order, as before.
+
+**Two checkouts, not a switch.** R12 and R13 each kept the old path behind an environment
+variable. R15 does not: the changes are inside a dozen functions of one flow, so an old
+path would mean each of them twice, and what R15 replaces has no engine of its own to
+select. The state-by-state function the passes replaced, `_carries_state`, is still in the
+scorer (the back-off asks it for one state at a time), and the tests hold the new pass to
+it for every state; the whole result is held to a checkout of the base.
+
+### What is left, and why
+
+Of the 5.9 ms a sample left in `classify` for a complete sequence (3.1 ms for a VCF
+sample without the once-a-run tables):
+
+| Left | FASTA, ms | VCF, ms | Why |
+|---|---|---|---|
+| The Rust call | 1.51 | 1.23 | R12's piece, not this step's |
+| The collector | 0.58 | 0.74 | For a sequence 0.54 ms of it runs inside the Rust call, as the list of ranked nodes is made. The VCF's figure has the once-a-run tables' share in it |
+| Reading the observations once | 1.51 | 0.02 | Three passes over 16,569 Python objects. Alone they take 1.0 ms |
+| The answers | 0.64 | 0.04 | One lookup for each of the 4,650 informative positions |
+| The back-off walk | 0.47 | 0.40 | The walk itself: a branch's states asked for node by node |
+| The profile as scored | 0.32 | 0.18 | The tree's indel clusters, each read from the sample |
+| Reference evidence, informative sites | 0.28 | 0.26 | 5,068 additions in order, in C |
+| Building the result | 0.26 | 0.21 | |
+
+Tried and not kept: the three questions answered on each observation and kept there
+(`functools.cached_property`, as `major_allele` is). A pass then takes 0.2 ms, not 0.3 to
+0.5, but an observation that keeps a second value costs 320 bytes more: 5.3 MB for a
+sample read from a BAM, whose observations are its own.
+
+### No Rust piece for this step
+
+The order of work expected one: "`_reference_evidence` walking every informative state for
+every sample is the likely candidate". Measured, it is not worth a boundary:
+
+- **Reference evidence** is 0.16 ms a sample now, 0.4 s of the 2,534 records. In Rust it
+  would save at most that, and the answers would have to carry a second list of 5,068.
+- **The answers and the reading of the observations** (2.2 ms of a complete sequence) read
+  Python objects, a profile's `AlleleObservation`s. Rust cannot read them without each one
+  crossing the boundary, which is the per-position call the boundary rule forbids. Their
+  cost is in what a profile of a complete sequence holds, 16,569 objects of which about 40
+  differ from the reference. A VCF's profile holds only the differences and these steps
+  cost it 0.06 ms. That is a question for the FASTA reader's design (R14), whose reading
+  is already "the columns that differ": whether the profile it makes can hold them the
+  same way. It changes what `AlleleProfile` is for every reader of one, so it is a design
+  of its own and is not proposed here.
+
+**What a Rust step could take next is inside R12's call,** and it is not designed here
+because it has not been measured from inside. From outside, one sample on the rCRS tree:
+the call takes 1.19 ms with the collector off and 1.37 ms with it on, and in the run 1.49
+ms with 0.54 ms of collection beside it. Making the list of 6,372 ranked `(name, score)`
+pairs takes 0.1 to 0.2 ms of that when timed alone in Python; `evehap._core.rank` on 6,372
+entries takes 0.71 ms, its own conversion of them included. So ranking every scoring node
+is a large part of the call, and `classify` reads from the ranking only the first tie
+group, the called node's score and the first five other nodes. Before any design: timers
+inside `Scorer.score` for the conversion of the two lists, the scoring, the ranking and
+the building of the list. The whole of it bounds the gain at 2.0 ms a sample, 5.1 s of the
+2,534 records here.
+
+### The budget, estimated
+
+Not measured on the VM. After R12 the VM's `classify` outside the node scores was 64.2 s for the
+2,534 records and 26.6 s for the 2,534-sample VCF ("Measured, on the VM"); here, at the base, it
+was 33.2 s for the records and 5.8 ms a VCF sample (10.5 ms there), so the VM takes 1.9 and 1.8
+times as long. R15 saves 22.0 s of the records here and 3.9 ms a VCF sample, which at those ratios
+is about 42 s of the FASTA run there and about 18 s of the VCF's: the VCF's 111.1 s would be about
+93 s against a target of 33.8 s. R13's reader has not been timed there either, so the FASTA's
+whole is not estimated. Both are for the VM run of `TASKS.md` R15 to replace.
 
 ## The FASTA piece
 
