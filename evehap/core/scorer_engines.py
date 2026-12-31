@@ -27,6 +27,7 @@ from typing import NamedTuple
 
 from evehap.core.profile import AlleleProfile
 from evehap.core.scorer import PYTHON, RUST, KulczynskiScorer, rank_scored
+from evehap.core.state_answers import StateAnswers
 
 #: A node's answer: its score's bits, its evaluated count, and its rank and tie group
 #: (both None for a node that does not score)
@@ -173,7 +174,10 @@ def comparing() -> Iterator[Tally]:
     score_all = KulczynskiScorer.score_all
 
     def compared(
-        self: KulczynskiScorer, profile: AlleleProfile, top_n: int = 10
+        self: KulczynskiScorer,
+        profile: AlleleProfile,
+        top_n: int = 10,
+        answers: StateAnswers | None = None,
     ) -> list[tuple[str, float]]:
         tally.profiles += 1
         tally.calling.add(self.engine)
@@ -182,7 +186,7 @@ def comparing() -> Iterator[Tally]:
             if id(self) not in twins:
                 twins[id(self)] = self.unweighted()
             compare(twins[id(self)], profile, tally)
-        return score_all(self, profile, top_n)
+        return score_all(self, profile, top_n, answers)
 
     KulczynskiScorer.score_all = compared  # type: ignore[method-assign]
     try:

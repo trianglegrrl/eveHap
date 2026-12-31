@@ -299,10 +299,13 @@ class Classifier:
         """
         # Exhaustive search like Haplogrep3; every node, so that all ties are seen
         scorer = scorer or self._scorer_for(profile)
-        scores = scorer.score_all(profile, top_n=len(self.phylotree.nodes))
+        # The sample is asked about the tree's informative states once (TASKS.md R15):
+        # the answers are the same whichever of the two scorers scores it
+        answers = scorer.state_answers(profile)
+        scores = scorer.score_all(profile, top_n=len(self.phylotree.nodes), answers=answers)
         if not scores:
             return _no_call(profile, "NO_MATCH")
-        if self._scorer.informative_sites(profile) < MIN_INFORMATIVE_SITES:
+        if self._scorer.informative_sites(profile, answers) < MIN_INFORMATIVE_SITES:
             return _no_call(profile, "TOO_FEW_SITES")
         if self._rooting is None:
             self._rooting = root_tree(self.phylotree, self._scorer.expected_states)

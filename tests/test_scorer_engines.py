@@ -213,8 +213,8 @@ def _ranked_altered(tmp_path: Path, alter: Callable[[Ranked], Ranked]) -> tuple[
     native_scores = scorer._native_scores
     lengths = []
 
-    def altered(profile: AlleleProfile) -> Any:
-        native = native_scores(profile)
+    def altered(profile: AlleleProfile, answers: Any = None) -> Any:
+        native = native_scores(profile, answers)
         lengths.append(len(native.ranked))
         return native._replace(ranked=alter(native.ranked))
 
