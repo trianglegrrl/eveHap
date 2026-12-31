@@ -18,6 +18,7 @@ position 1 as well as to 16569, does not; a genome rotated by 9 with 13 junk bas
 from typing import NamedTuple
 
 from evehap.adapters.fasta_placement import ANCHOR_LENGTH
+from evehap.core.letter_case import upper_case
 
 
 class Junction(NamedTuple):
@@ -88,7 +89,7 @@ def _columns(aligned_ref: str, aligned_sample: str, rotation: int, start: int) -
     bases = len(aligned_sample) - aligned_sample.count("-")
     columns: list[Column] = []
     ref_pos = sample_pos = 0
-    for ref_base, sample_base in zip(aligned_ref.upper(), aligned_sample.upper(), strict=True):
+    for ref_base, sample_base in zip(aligned_ref.upper(), upper_case(aligned_sample), strict=True):
         ref_pos += ref_base != "-"
         if sample_base == "-":
             continue

@@ -29,6 +29,7 @@ from typing import Any, NamedTuple
 
 from evehap.adapters.aligner_threads import one_thread, pairwise_aligner
 from evehap.adapters.fasta_switch import FAST, REFERENCE
+from evehap.core.letter_case import upper_case
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.errors import InputError
 
@@ -166,7 +167,7 @@ def _anchors(sequence: str, reference: str) -> list[tuple[int, int]]:
     """For each anchor of ``sequence`` in record order, its index in the record and in
     the reference."""
     index = _anchor_index(reference)
-    upper = sequence.upper()
+    upper = upper_case(sequence)
     return [
         (i, index[upper[i : i + ANCHOR_LENGTH]])
         for i in range(len(upper) - ANCHOR_LENGTH + 1)
@@ -178,7 +179,7 @@ def _found_anchors(sequence: str, reference: str) -> list[tuple[int, int]]:
     """What ``_anchors`` gives, with each stretch of the record cut out and looked up
     once, not twice or three times (TASKS.md R13)."""
     found = _anchor_index(reference).get
-    upper = sequence.upper()
+    upper = upper_case(sequence)
     return [
         (i, ref)
         for i in range(len(upper) - ANCHOR_LENGTH + 1)
@@ -256,14 +257,14 @@ def _check_unanchored_length(sequence: str, anchors: int) -> None:
             f"base other than N to its last, Ns between included, it is longer than any "
             f"mtDNA record ({MAX_UNANCHORED_LENGTH:,}); {NOT_MTDNA_FIX}"
         )
-    bases = len(sequence) - sequence.upper().count("N")
+    bases = len(sequence) - upper_case(sequence).count("N")
     if bases > MAX_JUDGED_LENGTH:
         raise InputError(
             f"does not look like human mtDNA: only {anchors} of its {ANCHOR_LENGTH}-base "
             f"stretches occur in the reference, and with {bases:,} bases other than N it is "
             f"longer than any mtDNA record ({MAX_JUDGED_LENGTH:,}); {NOT_MTDNA_FIX}"
         )
-    anchorable = sum(len(stretch) for stretch in _ANCHORABLE.findall(sequence.upper()))
+    anchorable = sum(len(stretch) for stretch in _ANCHORABLE.findall(upper_case(sequence)))
     if anchorable > MAX_JUDGED_BASES:
         raise InputError(
             f"does not look like human mtDNA: {anchorable:,} of its {len(sequence):,} bases "
@@ -280,12 +281,12 @@ def _judged_reverse(sequence: str, turned: str, reference: str) -> bool:
     Raises:
         ValueError: If neither strand scores MIN_LOCAL_SCORE per base
     """
-    bases = sum(base in "ACGT" for base in sequence.upper())
+    bases = sum(base in "ACGT" for base in upper_case(sequence))
     if bases < MIN_CHECKED_BASES:
         return False
     # The Ns at its ends score nothing in a local alignment, and are not aligned
-    forward = _local_score(sequence.upper().strip("N"), reference)
-    backward = _local_score(turned.upper().strip("N"), reference)
+    forward = _local_score(upper_case(sequence).strip("N"), reference)
+    backward = _local_score(upper_case(turned).strip("N"), reference)
     best = max(forward, backward)
     if best < MIN_LOCAL_SCORE * bases:
         raise InputError(
@@ -302,7 +303,7 @@ def _local_score(sequence: str, reference: str) -> float:
     circular ``reference``: by parasail's striped Smith-Waterman where it is installed
     (0.2 s for a genome masked base by base; TASKS.md F1), else by Biopython's aligner
     (1.5-5 s), with the same scoring and so the same score."""
-    record = sequence.upper().replace("-", "").replace(".", "")
+    record = upper_case(sequence).replace("-", "").replace(".", "")
     circular = reference.upper() + reference[: len(record)].upper()
     aligner = parasail_module()
     if aligner is None:

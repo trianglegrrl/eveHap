@@ -59,6 +59,7 @@ from evehap.adapters.region_alleles import (
     OPEN_GAP_SCORE,
 )
 from evehap.adapters.samples import read_sample, select_samples
+from evehap.core.letter_case import upper_case
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.errors import InputError
@@ -186,7 +187,8 @@ class FASTAAdapter(InputAdapter):
         return sum(
             1
             for i in range(max_len)
-            if ref[i].upper() != sample[i].upper() and sample[i].upper() not in AMBIGUITY_CODES
+            if ref[i].upper() != upper_case(sample[i])
+            and upper_case(sample[i]) not in AMBIGUITY_CODES
         )
 
     def _needs_alignment(self, ref_sequence: str, sample_sequence: str) -> bool:
@@ -289,7 +291,7 @@ class FASTAAdapter(InputAdapter):
         observed: dict[int, AlleleObservation] = {}
         inserted: dict[int, str] = {}
         ref_pos = 0  # 1-based position in aligned_ref of the last reference base seen
-        columns = zip(aligned_ref.upper(), aligned_sample.upper(), strict=True)
+        columns = zip(aligned_ref.upper(), upper_case(aligned_sample), strict=True)
         for i, (ref_base, sample_base) in enumerate(columns):
             inside = first <= i <= last
             if ref_base == "-":
@@ -560,7 +562,7 @@ class FASTAAdapter(InputAdapter):
 
 def _has_bases(sequence: str) -> bool:
     """Whether ``sequence`` holds a base of A, C, G or T."""
-    return any(base in "ACGT" for base in sequence.upper())
+    return any(base in "ACGT" for base in upper_case(sequence))
 
 
 def _free_reference_ends(aligner: Any, ends: str) -> None:

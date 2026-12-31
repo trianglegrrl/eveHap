@@ -477,8 +477,8 @@ def test_every_generated_record_is_read_or_refused_by_both(generated: Tally) -> 
 
 
 def test_some_generated_records_are_refused(generated: Tally) -> None:
-    """A record holding a sharp s, and one that is not mtDNA."""
-    assert generated.refusals_equal >= 2
+    """One that is not mtDNA. A record holding a sharp s was another until B22."""
+    assert generated.refusals_equal >= 1
 
 
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="lines are counted from Python 3.12")
@@ -487,14 +487,13 @@ def test_the_generated_records_reach_every_line_of_the_fast_reader(generated: Ta
 
 
 @pytest.mark.parametrize("force", [False, True])
-def test_a_record_with_a_sharp_s_added_is_refused_as_by_the_reference_reader(
-    force: bool,
-) -> None:
-    """Upper case makes it two letters, so the record's columns no longer pair off. A
-    reader that paired them anyway read every base after it one position on."""
+def test_a_record_with_a_sharp_s_added_has_its_bases_where_they_are(force: bool) -> None:
+    """Its upper case is two letters. A reader that upper-cased the record whole and paired
+    the columns anyway read every base after it one position on; until B22 the record
+    stopped with an internal error instead. It is one character, as any other
+    (``tests/test_adapters/test_fasta_case.py``)."""
     record = REF[:7000] + SHARP_S + REF[7000:]
-    with pytest.raises(ValueError, match=r"zip\(\) argument 2 is longer than argument 1"):
-        _adapter(FAST, force)._profile("s", record)
+    assert _adapter(FAST, force)._profile("s", record).get_allele(9000) == REF[8999]
 
 
 def test_the_c_tract_of_a39_is_read_as_the_reference_reader_reads_it() -> None:

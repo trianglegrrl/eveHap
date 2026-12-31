@@ -13,6 +13,7 @@ from types import MappingProxyType
 from typing import Any
 
 from evehap.core.indels import insertion_anchors, right_align_insertion
+from evehap.core.letter_case import upper_case
 from evehap.core.roots import rcrs_sequence
 from evehap.output.result import HETEROPLASMY
 
@@ -278,7 +279,7 @@ class AlleleProfile:
             raise ValueError(f"Insertion anchor {anchor} out of range [1, {MTDNA_LENGTH}]")
         if not bases:
             raise ValueError("No inserted bases given")
-        for stored in insertion_anchors(anchor, bases.upper(), rcrs_sequence()):
+        for stored in insertion_anchors(anchor, upper_case(bases), rcrs_sequence()):
             self.insertions.pop(stored, None)
             self.unknown_insertions.add(stored)
             self.unknown_insertion_anchors.add(stored)

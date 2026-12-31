@@ -19,13 +19,11 @@ codes. Here:
 
 The result is the reference reader's profile, attribute for attribute and in the same
 order; ``evehap.adapters.fasta_engines`` holds any record to that. The character rules
-are the reference reader's own: an aligned record is upper-cased whole and its columns
-must then pair off (a letter such as the sharp s, whose upper case is two letters, stops
-the record, as it did); a record read position by position is upper-cased a character
-at a time.
+are the reference reader's own: a record is upper-cased a character for a character
+(``letter_case.upper_case``: a letter such as the sharp s, whose upper case is two letters,
+stays itself and is no base; TASKS.md B22), and an aligned record's columns must pair off.
 """
 
-from collections.abc import Iterable
 from functools import lru_cache
 from itertools import chain
 from typing import NamedTuple
@@ -39,6 +37,7 @@ from evehap.adapters.fasta_columns import (
     _alleles,
     _end_margins,
 )
+from evehap.core.letter_case import upper_case
 from evehap.core.polys import DELETED
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
@@ -102,7 +101,7 @@ def reads_reference(aligned_ref: str, rotation: int) -> bool:
 def differing_bases(ref: str, sample: str) -> int:
     """``FASTAAdapter._count_naive_differences`` for two sequences of ASCII characters,
     whose upper case is then their characters' upper case one by one."""
-    columns = zip(ref.upper(), sample.upper(), strict=False)
+    columns = zip(ref.upper(), upper_case(sample), strict=False)
     return sum(1 for a, b in columns if a != b and b not in AMBIGUITY_CODES)
 
 
@@ -146,7 +145,7 @@ def naive_profile(
     # An unaligned sequence of rCRS length with few differences has no insertion.
     # A gapped (pre-aligned) one may have had its insertion columns removed.
     profile.observes_insertions = not any(gap in sample_sequence for gap in ALIGNMENT_GAPS)
-    columns = zip(ref_sequence.upper(), _characters(sample_sequence), strict=False)
+    columns = zip(ref_sequence.upper(), upper_case(sample_sequence), strict=False)
     changed = [
         (index + 1, ref_base, sample_base)
         for index, (ref_base, sample_base) in enumerate(columns)
@@ -160,15 +159,6 @@ def naive_profile(
         observed = _in_column_order(observed, 0, hi, 0, length)
     _finish(profile, observed, marks, set())
     return profile
-
-
-def _characters(sequence: str) -> Iterable[str]:
-    """Each character of ``sequence`` in upper case, as the reference reader reads a
-    record position by position: one at a time, so that a letter whose upper case is two
-    letters stays one character (and is no base)."""
-    if sequence.isascii():
-        return sequence.upper()
-    return [character.upper() for character in sequence]
 
 
 def _bases_before(aligned_ref: str, column: int) -> int:
@@ -190,7 +180,7 @@ def _walk(
     changed: list[Column] = []
     inserted: dict[int, str] = {}
     gaps = 0  # columns so far where the reference has a gap
-    columns = zip(aligned_ref.upper(), aligned_sample.upper(), strict=True)
+    columns = zip(aligned_ref.upper(), upper_case(aligned_sample), strict=True)
     for i, (ref_base, sample_base) in enumerate(columns):
         if ref_base == sample_base and ref_base != "-":
             continue
