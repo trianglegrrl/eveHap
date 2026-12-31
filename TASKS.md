@@ -4052,8 +4052,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   in Python with no call and no output field changed, and design a Rust piece only if one is
   measured worth its boundary.  
   _Done (classify-speed, 2026-12-31):_ `e9c031d` and `96eccce`, cut from `rust-fasta` at
-  `f668c16`; built and proved on a Mac; nothing pushed, so no workflow has run, and it has
-  not been reviewed or timed on the VM.  
+  `f668c16`; built and proved on a Mac, then timed and proved on the VM and reviewed ("On the VM"
+  and "Review", below); nothing pushed, so no workflow has run.  
   **Measured** (`docs/design/rust-core.md`, "The rest of classifying", has the table step
   by step). One process, timers round the functions called once or a few times a sample,
   no profiler, the collector timed by `gc.callbacks`; an Apple arm64 laptop that other jobs
@@ -4102,6 +4102,23 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   195 MB, and the timed runs under the step timers 194 MB and 204 MB. The Python
   heap's own peak, by `tracemalloc` on the golden set's 129 records, is 108.7 MB at the base
   and 110.1 MB here, 1.4 MB more.  
+  **On the VM (2026-12-31).** popmix-fast, one core (`taskset -c 4`), base `f668c16` and
+  `215e590` in turn, three times, the median; rcrs, the commands below:
+
+  | Input, rcrs | Base `f668c16` | `215e590` | Peak memory |
+  |---|---|---|---|
+  | VCF, 2,534 samples, `--include-filtered` | 110.17 s (109.80 to 110.86) | 89.38 s (88.95 to 89.48) | 230 MB and 233 MB |
+  | 2,534 FASTA records | 163.80 s (163.76 to 164.06) | 123.51 s (123.40 to 123.53) | 220 MB and 221 MB |
+
+  The TSV of base and branch is the same bytes in each of the 6 pairs (`cmp`): 2,534 calls
+  each, 0 differ. The truth simulation at both commits, 20 workers each: `calls.tsv.gz` has
+  sha256 `4e5e58c9af7db6c3cedc4538a338255ba3a4364cd95a07372bd98351b80144bb` at both, the
+  hash of R12's and R13's too: **80,000 calls, 0 differ.**  
+  **The 2.0.0 target is not yet met.** Haplogrep 3 on the same machine plus 10% is 81.2 s
+  for the FASTA and 33.8 s for the VCF: the FASTA is now 1.5 times its target and the VCF
+  2.6 times.  
+  The run was of `215e590`. The two commits after it (the review's follow-ups, below)
+  change the comparison tool and tests only, nothing `classify` runs, and were not timed.  
   **Proof: two checkouts, not a switch.** The changes are inside a dozen functions of one
   flow and replace no engine, so an old path behind a switch would be each of them twice.
   The base, `git archive f668c16` installed in its own venv, and the branch each ran the
@@ -4138,8 +4155,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   existing tests were changed, none for a value:** R5's
   `test_score_all_asks_about_each_distinct_state_once` (`tests/test_scoring_once.py`) counted
   5,068 calls of `_carries_state`, the mechanism this replaces, and is now three tests: that
-  scoring calls it for no state, that the answers are worked out once a sample, and that the
-  answers for the 5,068 states are `_carries_state`'s; and two stand-ins for a scorer's method
+  scoring calls it for no state, that the answers are worked out once a sample, and that
+  there are 5,068 answers (that each is `_carries_state`'s is tested in
+  `tests/test_core/test_state_answers.py`, among the 23); and two stand-ins for a scorer's method
   take the argument it now takes (`tests/test_core/test_score_ties.py`,
   `tests/test_scorer_engines.py`). The error inventory gains `profile_facts._checked`, an
   invariant. The fast tier on the Mac: 6,496 passed, 16 skipped, on the default engines and again
@@ -4169,7 +4187,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
   **No Rust piece is proposed,** so there is no design to review: `_reference_evidence`,
   the note's candidate, is 0.16 ms a sample after the first change.  
-  **To run on the VM** (popmix-fast, idle; not run here):
+  **As run on the VM** (popmix-fast; the results are under "On the VM", above):
 
   ```bash
   # here
@@ -4207,16 +4225,42 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   while both commits carry the same version, as they do; the JSON holds `provenance` and is
   compared field by field, not with `cmp`.  
   **Not done, not proven.**
-  - Nothing ran on the VM or on Linux: the timing above, the 2,534-sample VCF, and the
-    80,000-sample simulation.
-  - The integration tests (they need `../data`), the slow tier and the simulation tier
-    were not run; the fast tier holds a slice of the simulation.
+  - No workflow has run; on Linux only the VM's timing and simulation ran, not the tests.
+  - The integration tests (they need `../data`) and the slow tier were not run.
   - Peak memory, as said above.
   - `tests/durations.json` is not refreshed.
   - The small changes of `96eccce` (the copies, the caches, the scans of the scores) are
     held by the whole-result proof and by the tests of what each function returns, and but
     for the hotspot polys have no test of their own mechanism.
-  - Review: one reviewer and one challenger.
+
+  **Review (2026-12-31).** One adversarial review of `215e590` and its challenge: go ahead,
+  nothing to settle first. The challenge's tally: 1 finding holds, 1 corrected, 0 wrong, 1
+  not required, 0 added. Each compared the base `f668c16` with the branch at full precision
+  (every node's score bits and evaluated count from both engines, the ranks and tie groups,
+  the returned list, the whole result) on inputs of its own: the reviewer 11,594 calls, 0
+  differ; the challenger 6,960 calls, 0 differ. Both planted `sum()` for the ordered
+  addition and saw it found. Neither ran Linux, the 80,000-sample simulation or the
+  integration tests. The follow-ups, none on the path `classify` runs:
+  - Corrected: `scorer_engines.comparing` did not look at the answers a run hands
+    `score_all`, so an F1b profile given an L0a1 profile's answers was ranked `L0a1 1.0` and
+    reported as 0 differing. No call was wrong: the one caller that passes answers,
+    `Classifier`, makes them from the same profile a line earlier. Passing the answers to
+    both engines would not show it, both being wrong alike. `comparing` now also compares
+    the list `score_all` returns with the list the run's engine makes from the profile
+    itself, cut to `top_n`, place by place and to the bit (kind `returned`); the case is
+    reported as 1 differing on each engine. `tests/test_scorer_engines.py`, slow tests
+    included: 63 passed on each scorer engine. The golden set on rcrs through
+    `scripts/compare_scorer_engines.py`, on each engine: 129 samples, 823,020 node scores,
+    821,944 ranked entries and 821,944 entries of the lists returned, 0 differ.
+  - Not required, done: `unweighted()` clearing `_evidence_weights` had no test. With the
+    line deleted the fast tier passed, and a twin made from a used scorer gave an F1b
+    sample's reference evidence as 0.99320 where one made first gives 0.99222. The
+    classifier makes its twin before any sample, so no call depended on it; `comparing`
+    makes its twins later. `tests/test_scoring_once.py` now holds it: it fails with the
+    line deleted and passes with it.
+  - The fast tier on the Mac after both: 6,509 passed, 16 skipped.
+  - Holds: the sentence above on the three replacement tests said one of them shows the
+    5,068 answers are `_carries_state`'s. That test checks only their number; corrected.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs

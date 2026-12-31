@@ -8,8 +8,9 @@ Mac and not yet reviewed or timed on the VM. The FASTA piece was measured and de
 from it is the Python-only option, R13, proved on a Mac and not yet reviewed or timed on the
 VM; the Rust reader is `TASKS.md` R14 and waits for a budget redrawn from that timing.
 Step 3 of the order of work, the rest of classifying, was measured and built in Python as
-R15 on 2026-12-31 ("The rest of classifying"), proved on a Mac and not yet reviewed or timed
-on the VM; no Rust piece was designed for it, for the reasons given there.
+R15 on 2026-12-31 ("The rest of classifying"), proved on a Mac, reviewed, and timed and
+proved on the VM ("The budget, measured"): neither input meets its target yet. No Rust
+piece was designed for it, for the reasons given there.
 
 ## Changes from draft 2
 
@@ -216,7 +217,7 @@ From the budget, with the reason for each place.
    Haplogrep 3's whole run. First candidate, to be measured: `informative_sites`
    (`evehap/core/scorer.py`) asks about every informative state, and `_carried` then asks
    the same again for the same sample. Each such change is a task with the standing proof.
-   _Done as R15 (2026-12-31), on a Mac:_ measured, and it was three passes over the
+   _Done as R15 (2026-12-31):_ measured, and it was three passes over the
    informative states, not two, and for a complete sequence ten passes over its 16,569
    observations beside them. Both are now one. See "The rest of classifying".
 4. **FASTA reading, in Python first and then in Rust.** About 365 s of 505 s, the largest
@@ -410,9 +411,9 @@ To make that hold:
 
 Step 3 of the order of work, done as R15 (2026-12-31) in Python. `TASKS.md` R15 has the
 record and the proof; this is what was measured, what was built, what is left and why no
-Rust piece is proposed for it. Every figure is from one process on an Apple arm64 laptop
-that other jobs kept busy (load average 14 to 20 on 16 cores), so indicative. Base
-`f668c16`, after R12 and R13.
+Rust piece is proposed for it. Every figure but those of "The budget, measured" is from
+one process on an Apple arm64 laptop that other jobs kept busy (load average 14 to 20 on 16
+cores), so indicative. Base `f668c16`, after R12 and R13.
 
 ### What a sample cost outside the node scores
 
@@ -553,15 +554,32 @@ inside `Scorer.score` for the conversion of the two lists, the scoring, the rank
 the building of the list. The whole of it bounds the gain at 2.0 ms a sample, 5.1 s of the
 2,534 records here.
 
-### The budget, estimated
+### The budget, measured
 
-Not measured on the VM. After R12 the VM's `classify` outside the node scores was 64.2 s for the
-2,534 records and 26.6 s for the 2,534-sample VCF ("Measured, on the VM"); here, at the base, it
-was 33.2 s for the records and 5.8 ms a VCF sample (10.5 ms there), so the VM takes 1.9 and 1.8
-times as long. R15 saves 22.0 s of the records here and 3.9 ms a VCF sample, which at those ratios
-is about 42 s of the FASTA run there and about 18 s of the VCF's: the VCF's 111.1 s would be about
-93 s against a target of 33.8 s. R13's reader has not been timed there either, so the FASTA's
-whole is not estimated. Both are for the VM run of `TASKS.md` R15 to replace.
+**Measured on the VM** (2026-12-31): popmix-fast, one core (`taskset -c 4`), base `f668c16`
+and R15 at `215e590` in turn, three times, the median; rcrs. The base holds R12 and R13, so
+its column is also the first VM time of R13's reader in this note.
+
+| Input, rcrs | Base `f668c16` | R15 `215e590` | Peak memory | Haplogrep 3 plus 10% |
+|---|---|---|---|---|
+| VCF, 2,534 samples | 110.17 s (109.80 to 110.86) | 89.38 s (88.95 to 89.48) | 230 MB and 233 MB | 33.8 s |
+| FASTA, 2,534 records | 163.80 s (163.76 to 164.06) | 123.51 s (123.40 to 123.53) | 220 MB and 221 MB | 81.2 s |
+
+R15 took 20.8 s off the VCF and 40.3 s off the FASTA. **Neither meets its target yet:** the
+FASTA is 1.5 times it and the VCF 2.6 times. The TSV of base and branch is the same bytes in
+each of the 6 pairs, 2,534 calls each, 0 differ; the truth simulation's `calls.tsv.gz` has
+the same sha256 at both commits (`4e5e58c9...`, R12's and R13's too), 80,000 calls, 0
+differ. The commits on the branch after `215e590` change the engine comparison and tests
+only and were not timed.
+
+**The estimate it replaces,** made on the laptop before that run. After R12 the VM's
+`classify` outside the node scores was 64.2 s for the 2,534 records and 26.6 s for the
+2,534-sample VCF ("Measured, on the VM"); here, at the base, it was 33.2 s for the records
+and 5.8 ms a VCF sample (10.5 ms there), so the VM takes 1.9 and 1.8 times as long. R15
+saves 22.0 s of the records here and 3.9 ms a VCF sample, which at those ratios is about 42
+s of the FASTA run there and about 18 s of the VCF's: the VCF's 111.1 s would be about 93 s
+against a target of 33.8 s (measured: 89.38 s, 20.8 s saved). R13's reader had not been
+timed there, so the FASTA's whole was not estimated.
 
 ## The FASTA piece
 
