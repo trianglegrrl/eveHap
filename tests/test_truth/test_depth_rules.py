@@ -75,6 +75,8 @@ def test_the_candidates_are_named_as_the_task_names_them():
         "EHCW5",
         "EHCW20",
         "EHCWw",
+        "EHCWR",
+        "EHCAR",
     )
 
 
@@ -99,6 +101,8 @@ def test_the_candidates_are_named_as_the_task_names_them():
         ("EHCW5", "count", "nearer_reference_or_unstable_at_5"),
         ("EHCW20", "count", "nearer_reference_or_unstable_at_20"),
         ("EHCWw", "count", "nearer_reference_or_light"),
+        ("EHCWR", "count", "nearer_reference_or_commoner"),
+        ("EHCAR", "count", "nearer_reference_or_commoner_and_outnumbered"),
     ],
 )
 def test_each_candidate_pairs_a_branch_test_with_a_reading_of_a30(name, branch, a30):
@@ -383,6 +387,9 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
         ("EHCW5", "A5a1b"),
         ("EHCW20", "A5a1b"),
         ("EHCWw", "A5a1b"),
+        # 16160G is on 1 branch, the site against (14944T) on 3: the site for is the rarer
+        ("EHCWR", "A5a1b"),
+        ("EHCAR", "A5a1b"),
         # one stable site below the contradicted branch does not waive A30
         ("C", "A5a"),
         ("D", "A5a"),
@@ -490,6 +497,10 @@ def test_1462g_is_rcrs_base():
         ("EHCW20", "H3am"),
         # the RSRS weights file gives 182T its highest weight, 10: by weight it is stable
         ("EHCWw", "H3am"),
+        # 182T is on 10 branches, the site against (6776C) on 3: the site for is the commoner
+        ("EHCWR", "H"),
+        # and H3am is outnumbered below H
+        ("EHCAR", "H"),
     ],
 )
 def test_one_recurrent_site_below_a_contradicted_ancestor_on_the_rsrs_tree(rule, node):
@@ -557,6 +568,10 @@ def test_16114c_is_rcrs_base():
         ("EHCW20", "L1b1a4a"),
         # their weights are 5.6 and 6.2, neither above that of a state on 10 branches
         ("EHCWw", "L1b1a"),
+        # the rarer site for (8790A, 11) is commoner than the site against (16114A, 6)
+        ("EHCWR", "L1b1a"),
+        # but two for outnumber one against
+        ("EHCAR", "L1b1a4a"),
     ],
 )
 def test_two_recurrent_sites_below_a_contradicted_ancestor(rule, node):
@@ -684,7 +699,9 @@ def test_the_comparison_guard_leaves_the_call_beside_the_reference_as_it_is():
     assert calls["EHC"] == calls["current"]
 
 
-@pytest.mark.parametrize("rule", ["EHCS", "EHCA", "EHCW", "EHCAW", "EHCW5", "EHCW20", "EHCWw"])
+@pytest.mark.parametrize(
+    "rule", ["EHCS", "EHCA", "EHCW", "EHCAW", "EHCW5", "EHCW20", "EHCWw", "EHCWR", "EHCAR"]
+)
 def test_the_cumulative_candidates_leave_the_call_beside_the_reference_as_it_is(rule):
     assert _calls(*BESIDE_THE_REFERENCE)[rule] == _calls(*BESIDE_THE_REFERENCE)["before"]
 

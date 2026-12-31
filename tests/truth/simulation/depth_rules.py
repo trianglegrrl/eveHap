@@ -92,6 +92,14 @@ Three variants of ``EHCW``, to show what its number does (the lead's question, 2
   ``weights-rsrs.txt`` a state the RSRS tree returns to (``182T!!``, ``16311T!``) has the
   weight of the rare change, not of the recurrent one: 182T weighs 10 there.
 
+Two with no number of their own, for the same question:
+
+- ``EHCWR``: A30 is applied also where every strong site for below the contradicted
+  ancestor is at a state the tree changes on more branches than the least recurrent of
+  that ancestor's stable sites against: the site for is the commoner change. 182T (10
+  branches) against 6776C (3) is refused; 16160G (1) against 14944T (3) is not.
+- ``EHCAR``: a node is refused only where both ``EHCA`` and ``EHCWR`` refuse it.
+
 In every candidate a weak observation counts as it does now (never a branch's only support,
 never against it), a branch with nothing against it needs one strong site for, the read
 rule of TASKS.md A25 stands (but under ``A``, which tests nothing), a root is confirmed as
@@ -160,6 +168,12 @@ WAIVERS: Mapping[str, tuple[int, int | None]] = MappingProxyType(
 #: The reading that refuses a node only if ``waived_by_one`` does and it is outnumbered
 #: over the stretch ``a30`` (``EHCAW``)
 BOTH = "waived_by_one_or_not_outnumbered"
+#: The reading that waives A30 for a site for no commoner than the site against (``EHCWR``)
+RARER = "waived_by_rarer"
+#: The same as BOTH with RARER in place of ``waived_by_one`` (``EHCAR``)
+BOTH_RARER = "waived_by_rarer_or_not_outnumbered"
+#: The readings that also ask the node to be outnumbered, and the waiver each asks first
+OUTNUMBERED_TOO: Mapping[str, str] = MappingProxyType({BOTH: "waived_by_one", BOTH_RARER: RARER})
 #: eveHap's own reading of A30 on complete input: on branch depth-cumulative the
 #: classifier is built with ``EHCAW``'s (with ``EHCA``'s at 44df1b6, the commit the VM ran)
 CURRENT_A30 = "nearer_reference_or_unstable_and_outnumbered"
@@ -171,6 +185,8 @@ UNGUARDED: Mapping[str, str] = MappingProxyType(
         "nearer_reference_or_unstable_at_5": "waived_by_one_at_5",
         "nearer_reference_or_unstable_at_20": "waived_by_one_at_20",
         "nearer_reference_or_light": "waived_by_one_heavy",
+        "nearer_reference_or_commoner": RARER,
+        "nearer_reference_or_commoner_and_outnumbered": BOTH_RARER,
         "nearer_reference_or_unstable_and_outnumbered": BOTH,
     }
 )
@@ -264,6 +280,18 @@ RULES: Mapping[str, Rule] = MappingProxyType(
                 "count",
                 "nearer_reference_or_light",
                 "EHCW with the site for weighing more than 6.3, in place of the count",
+            ),
+            Rule(
+                "EHCWR",
+                "count",
+                "nearer_reference_or_commoner",
+                "EHC, and A30 where every site for is commoner in the tree than the site against",
+            ),
+            Rule(
+                "EHCAR",
+                "count",
+                "nearer_reference_or_commoner_and_outnumbered",
+                "EHC, and A30 where EHCA and EHCWR would both refuse the node",
             ),
         )
     }
@@ -440,16 +468,20 @@ class Shown:
         """Whether ``name`` is refused as below an ancestor whose branch the sample is off:
         never (``off``); by the rule of TASKS.md A30 (``now``); or only when fewer stable
         supporting sites than the reading asks (a key of ``WAIVERS``) lie below that ancestor, on ``name``'s branch or between the
-        two; or (BOTH) only when ``waived_by_one`` refuses it and it is ``outnumbered``
-        over the stretch ``a30``. ``a30`` is as ``reading_of_a30`` gives it.
+        two; or (RARER) only when every site for below it is commoner than its site
+        against; or (a key of OUTNUMBERED_TOO) only when the waiver it names refuses the
+        node and it is ``outnumbered`` over the stretch ``a30``. ``a30`` is as
+        ``reading_of_a30`` gives it.
 
         Raises:
             ValueError: For a reading that is none of the five
         """
         if a30 == "off":
             return False
-        if a30 == BOTH:
-            return self.refused_by_a30(name, "waived_by_one") and self.outnumbered(name, "a30")
+        if a30 in OUTNUMBERED_TOO:
+            return self.refused_by_a30(name, OUTNUMBERED_TOO[a30]) and self.outnumbered(name, "a30")
+        if a30 == RARER:
+            return self._refused_as_commoner(name)
         states = self.expected(self.tree.nodes[name])
         if a30 == "now":
             return backoff._below_contradicted_branch(
@@ -466,6 +498,26 @@ class Shown:
             if off and below < needed:
                 return True
             below += self.stable_support(ancestor, branches)
+            ancestor = self.parents[ancestor]
+        return False
+
+    def _refused_as_commoner(self, name: str) -> bool:
+        """Whether ``name`` lies below an ancestor A30 holds the sample off, with every
+        strong site for on ``name``'s branch and those between at a state the tree changes
+        on more branches than the least recurrent stable site against that ancestor."""
+        recurrence, states = self.rooting.recurrence, self.expected(self.tree.nodes[name])
+        held = [recurrence.get(c, 0) for c in strong_support(self.outcomes(name))]
+        ancestor = self.parents[name]
+        # As _below_contradicted_branch: the root's own branch is not asked
+        while ancestor is not None and self.parents[ancestor] is not None:
+            against = [
+                recurrence.get(change, 0)
+                for change in self.stable_conflicts(ancestor)
+                if keeps_change(states, change)
+            ]
+            if against and (not held or min(held) > min(against)):
+                return True
+            held += [recurrence.get(c, 0) for c in strong_support(self.outcomes(ancestor))]
             ancestor = self.parents[ancestor]
         return False
 
