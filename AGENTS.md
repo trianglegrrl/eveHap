@@ -21,9 +21,10 @@ PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n 2 --dist loadfile 
   -m "not integration and not simulation and not slow"
 
 # The fast tier again with the Python scorer, which the Rust one is held to (TASKS.md R12),
-# and the reference FASTA reader, which the fast one is held to (R13)
-EVEHAP_SCORER=python EVEHAP_FASTA=reference PYTHONPATH=. python -m pytest tests -q \
-  -p no:cacheprovider -n 2 --dist loadfile -m "not integration and not simulation and not slow"
+# and the reference FASTA and VCF readers, which the fast ones are held to (R13, R17)
+EVEHAP_SCORER=python EVEHAP_FASTA=reference EVEHAP_VCF=reference PYTHONPATH=. \
+  python -m pytest tests -q -p no:cacheprovider -n 2 --dist loadfile \
+  -m "not integration and not simulation and not slow"
 
 # Whole suite but integration and simulation, as CI's sharded job
 PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n auto --dist loadfile
@@ -167,7 +168,11 @@ compare the two node by node. A FASTA record is read by the fast reader
 (`evehap/adapters/fasta_profile.py`, TASKS.md R13); `EVEHAP_FASTA=reference` selects the
 reader it replaced, the reference until it is removed, and
 `evehap/adapters/fasta_engines.py` and `scripts/compare_fasta_engines.py` compare the two
-profile by profile. `tests/fixtures/` holds
+profile by profile. A VCF is read by the fast reader, which does not visit a cell that says
+only "reference" (`evehap/adapters/vcf_cells.py`, TASKS.md R17); `EVEHAP_VCF=reference`
+selects the reader it replaced, the reference until it is removed, and
+`evehap/adapters/vcf_engines.py` and `scripts/compare_vcf_engines.py` compare the two sample
+by sample. `tests/fixtures/` holds
 small public inputs, `validation/` the real-data harness, `pipelines/` Nextflow and Snakemake,
 `packaging/` the Bioconda recipe.
 `TASKS.md` holds the tasks and the owner's decisions; `SPEC.md` is historical.
