@@ -4619,7 +4619,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - **Quick proof (R-262), laptop.** Tests first: the boundary test failed on the build that
     made the list. Both engines on the golden FASTA, rcrs
     (`scripts/compare_scorer_engines.py`): 823,020 node scores and 821,944 ranked entries,
-    the list a run was returned included, 0 differ. Base `394f92b` against this branch, the
+    the list a run was returned included, 0 differ; the 2,534 sequences on rcrs the same
+    way: 16,166,920 node scores and 16,140,077 ranked entries, 0 differ. Base `394f92b`
+    against this branch, the
     TSV by `cmp` and the JSON on 42 fields but provenance: the 2,534-sample VCF with
     `--include-filtered` and the 2,534 sequences on rcrs, the golden FASTA on rsrs and
     rcrs17, a 150-sample VCF on mitoLeaf: 5,476 calls, 0 differ. One run each: the VCF
