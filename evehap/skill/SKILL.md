@@ -5,7 +5,7 @@ description: Use when the user wants the mitochondrial DNA (mtDNA) haplogroup of
 
 # eveHap
 
-This skill documents eveHap 1.3.2.
+This skill documents eveHap 2.0.0rc2.
 
 eveHap places mtDNA samples on a haplogroup tree: the bundled PhyloTree 17 trees
 (rCRS-rooted Forensic Update, RSRS-rooted) or the downloaded mitoLeaf tree. It scores with
@@ -21,7 +21,7 @@ matching skill with `evehap install-skill --force`.
 | Which haplogroups are the samples of a multi-sample VCF, FASTA or HSD? | [classify](commands/classify.md) |
 | Is this ancient DNA? Which `--damage-filter` and `--library-type` should I use? | [damage](commands/damage.md), then [classify](commands/classify.md) |
 | What is in this file: format, samples, coverage, depth? Or in this tree file? | [info](commands/info.md) |
-| Classify against the mitoLeaf tree | [download](commands/download.md), then [classify](commands/classify.md) `--tree-type mitoleaf --tree FILE` |
+| Classify against the mitoLeaf tree | [download](commands/download.md), then [classify](commands/classify.md) `--tree-type mitoleaf` (the pinned tree in the data directory) or `--tree-type mitoleaf --tree FILE` |
 | Which version and bundled trees are installed? | [version](commands/version.md) |
 | Install this skill for Claude Code | [install-skill](commands/install-skill.md) |
 

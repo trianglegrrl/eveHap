@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from evehap import __version__
+from tests.packaging_rules import cargo_spelling
 
 ROOT = Path(__file__).resolve().parent.parent
 AGENTS = ROOT / "AGENTS.md"
@@ -28,7 +29,7 @@ CLAUDE = ROOT / "CLAUDE.md"
 CODE_BLOCK = re.compile(r"```bash\n(.*?)```", re.S)
 INLINE = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
 PATH_LIKE = re.compile(r"^[\w.\-/]+$")
-FILE_SUFFIX = re.compile(r"\.(md|py|toml|ini|cff|yml|yaml|json|tsv|sh|config|txt|gz|in)$")
+FILE_SUFFIX = re.compile(r"\.(md|py|toml|ini|cff|yml|yaml|json|tsv|sh|config|txt|gz|in|lock)$")
 #: Made by the setup commands, not tracked
 MADE_BY_SETUP = (".venv/",)
 VERSION_SECTION = "### Files that carry the version"
@@ -147,6 +148,16 @@ def version_text(name: str, text: str) -> str:
     return text
 
 
+#: Cargo's files, which spell a pre-release its own way: 2.0.0rc1 is 2.0.0-rc.1 there
+CARGO_FILES = ("Cargo.toml", "Cargo.lock")
+
+
+def version_as_written_in(name: str, version: str) -> str:
+    """The version as ``name`` spells it. A file carries the version the same whether it is
+    a release candidate or final, so the list in AGENTS.md does not change between them."""
+    return cargo_spelling(version) if name in CARGO_FILES else version
+
+
 def files_carrying_the_version() -> set[str]:
     listing = subprocess.run(
         ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True
@@ -157,7 +168,8 @@ def files_carrying_the_version() -> set[str]:
         if name.startswith(VERSION_HISTORY) or name.startswith("tests/") or not path.is_file():
             continue
         try:
-            if carries(version_text(name, path.read_text(encoding="utf-8")), __version__):
+            text = version_text(name, path.read_text(encoding="utf-8"))
+            if carries(text, version_as_written_in(name, __version__)):
                 found.add(name)
         except UnicodeDecodeError:
             continue
@@ -168,6 +180,18 @@ def test_the_version_files_listed_are_the_ones_that_carry_it() -> None:
     if shutil.which("git") is None or not (ROOT / ".git").exists():
         pytest.skip("not a git checkout")
     assert version_section_paths() == files_carrying_the_version()
+
+
+def test_cargo_s_files_carry_the_version_in_cargo_s_spelling() -> None:
+    assert version_as_written_in("Cargo.lock", "2.0.0rc1") == "2.0.0-rc.1"
+
+
+def test_other_files_carry_the_version_as_python_spells_it() -> None:
+    assert version_as_written_in("CITATION.cff", "2.0.0rc1") == "2.0.0rc1"
+
+
+def test_cargo_s_files_are_listed_as_carrying_the_version() -> None:
+    assert set(CARGO_FILES) <= version_section_paths()
 
 
 def test_a_version_inside_a_longer_one_does_not_count() -> None:

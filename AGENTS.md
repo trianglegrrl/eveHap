@@ -6,9 +6,13 @@ call that looks right is the worst outcome, so prove what every change does to c
 
 ## Setup and tests
 
-Python 3.11 or newer. Run from the repository root with `PYTHONPATH=.`.
+Python 3.11 or newer, and a Rust toolchain from rustup (https://rustup.rs): the install
+builds the extension module `evehap._core` from `crates/` (TASKS.md R11).
+`rust-toolchain.toml` pins the compiler and rustup fetches it. Run from the repository root
+with `PYTHONPATH=.`.
 
 ```bash
+rustup toolchain install
 python -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 
@@ -29,7 +33,18 @@ PYTHONPATH=. python -m pytest tests -m integration
 ruff check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
 black --check evehap/ tests/ scripts/ validation/ docs/review/ .github/scripts/
 mypy
+
+# The crate, as CI's rust job
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 ```
+
+After a change under `crates/`, to `Cargo.toml` or to `Cargo.lock`, install again
+(`.venv/bin/pip install -e ".[dev]"`): the tests import the module that was last built, and
+`tests/test_rust_extension.py` fails if it is older than its sources. After a change to
+`Cargo.lock` or `rust-toolchain.toml`, write `THIRDPARTY-LICENSES` again, the licences of
+what is compiled in: `python scripts/thirdparty_licenses.py`.
 
 A `-m` on the command line replaces the one in `pytest.ini`, so pass the full expression.
 Run the simulation, many-worker runs and validation on a large machine, not a laptop.
@@ -55,6 +70,8 @@ PYTHONPATH=. python -m pytest -p no:randomly --store-durations --durations-path 
 - Tick the task in `TASKS.md` with a `_Done (branch, date):_` note. Read its decision blocks
   before changing behaviour.
 - Ask the owner before every outward step: push, merge, tag, publish, open a pull request.
+- CI tests the Mac only for a release (`.github/workflows/release.yml`). Run the fast tier
+  on a Mac yourself before a pull request is approved, and say in it that you did.
 
 ## Proving calls changed or not
 
@@ -89,8 +106,21 @@ Each outward step needs the owner's go-ahead.
 2. In `CHANGELOG.md`, date the `## [Unreleased]` section as `## [X.Y.Z] - YYYY-MM-DD`, add an
    empty `## [Unreleased]` above it and move the compare links on. Set `date-released` in
    `CITATION.cff` to the same date.
-3. Merge to `main` with CI green, then push the tag `vX.Y.Z`. `.github/workflows/release.yml`
-   checks, builds and publishes to PyPI once the owner approves the `pypi` environment.
+3. Merge to `main` with CI green. The Mac job runs on the owner's own runner, which is left
+   running. Check that it is up, start `.github/workflows/release.yml` by hand on the commit
+   to be tagged and see the Mac job pass, then push the tag `vX.Y.Z`.
+   `.github/workflows/release.yml` checks, builds and publishes to PyPI once the owner
+   approves the `pypi` environment. `status` needs no password; only the owner starts or
+   stops the runner, in her own Terminal:
+
+   ```bash
+   bash ~/projects/harnesskit-work/runner/runners.sh status
+   bash ~/projects/harnesskit-work/runner/runners.sh on eveHap
+   bash ~/projects/harnesskit-work/runner/runners.sh off eveHap
+   ```
+
+   GitHub cancels a job that waits 24 hours for a stopped runner, and removes a runner that
+   stays stopped for 14 days; it then has to be registered again.
 4. Update Bioconda (`packaging/bioconda/`); Zenodo archives the GitHub release.
 
 A test release goes to TestPyPI first, with the owner's go-ahead: set the version to a
@@ -101,7 +131,10 @@ pre-release, and only a final tag must be on `main`.
 
 ### Files that carry the version
 
-- `evehap/__init__.py` (`__version__`; pyproject.toml reads it from here)
+- `evehap/__init__.py` (`__version__`; the version is written here)
+- `Cargo.toml` (maturin puts this copy in the wheel's metadata; Cargo spells `X.Y.ZrcN` as
+  `X.Y.Z-rc.N`)
+- `Cargo.lock` (the `evehap-python` entry; `cargo update --workspace --offline` rewrites it)
 - `CITATION.cff`
 - `pipelines/nextflow/nextflow.config`
 - `pipelines/snakemake/envs/evehap.yaml`
@@ -115,7 +148,9 @@ pre-release, and only a final tag must be on `main`.
 ## Layout
 
 `evehap/` is the package (`evehap/cli.py`, `evehap/adapters/`, `evehap/core/`,
-`evehap/output/`, `evehap/data/`, and the agent skill `evehap/skill/`). `tests/fixtures/` holds
+`evehap/output/`, `evehap/data/`, and the agent skill `evehap/skill/`). `crates/` is the
+Rust workspace: one crate, `crates/evehap-python`, the extension module `evehap._core`, which
+nothing calls yet (`docs/design/rust-core.md`). `tests/fixtures/` holds
 small public inputs, `validation/` the real-data harness, `pipelines/` Nextflow and Snakemake,
 `packaging/` the Bioconda recipe.
 `TASKS.md` holds the tasks and the owner's decisions; `SPEC.md` is historical.

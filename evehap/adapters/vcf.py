@@ -256,15 +256,24 @@ class VCFAdapter(InputAdapter):
             ValueError: If the VCF has no samples, none with the adapter's ``sample_id``,
                 or cannot be read
         """
+        for batch in self.batches(file_path):
+            yield from self.read_batch(file_path, batch)
+
+    def batches(self, file_path: str) -> list[Sequence[SelectedSample]]:
+        """The VCF's samples to report (or the adapter's ``sample_id`` only) in header
+        order, SAMPLES_PER_PASS to a batch; no genotype is read. Raises as
+        ``extract_profiles``."""
         self._check_paths(file_path)
         selected = select_samples(
             file_path, self.list_samples(file_path), self.sample_id, NO_SAMPLES
         )
-        for start in range(0, len(selected), SAMPLES_PER_PASS):
-            yield from self._read_batch(file_path, selected[start : start + SAMPLES_PER_PASS])
+        return [
+            selected[start : start + SAMPLES_PER_PASS]
+            for start in range(0, len(selected), SAMPLES_PER_PASS)
+        ]
 
-    def _read_batch(self, file_path: str, batch: Sequence[SelectedSample]) -> list[SampleProfile]:
-        """The profiles of ``batch``, from one pass over the records."""
+    def read_batch(self, file_path: str, batch: Sequence[SelectedSample]) -> list[SampleProfile]:
+        """The profiles of ``batch`` (one of ``batches``), from one pass over the records."""
         wanted = [(s.file_index, s.sample_id) for s in batch if s.error is None]
         with _open_vcf(file_path) as vcf:
             read = self._read_profiles(vcf, wanted)

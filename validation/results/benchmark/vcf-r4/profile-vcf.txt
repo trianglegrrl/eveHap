@@ -1,0 +1,40 @@
+Tue Dec 29 00:45:49 2026    ~/evehap/r4-20261228/bench/work/profile-vcf.prof
+
+         3588927703 function calls (3588730521 primitive calls) in 1512.901 seconds
+
+   Ordered by: internal time
+   List reduced from 855 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+549360937  289.482    0.000  450.407    0.000 evehap/core/profile.py:331(called_allele)
+537000611  141.599    0.000  580.695    0.000 evehap/core/scorer.py:220(_carries_state)
+ 16164386  115.128    0.000  664.922    0.000 evehap/core/scorer.py:304(_expected_weights)
+580781084   88.362    0.000   88.362    0.000 {method 'get' of 'dict' objects}
+ 21495090   68.054    0.000  220.826    0.000 evehap/adapters/vcf_calls.py:183(allele_observations)
+462569388   60.794    0.000   60.794    0.000 {method 'upper' of 'str' objects}
+510848682/510848677   53.284    0.000   53.284    0.000 {built-in method builtins.len}
+ 16166920   42.862    0.000   42.862    0.000 evehap/core/scorer.py:391(_found_sample_weight)
+ 22403351   37.610    0.000   37.610    0.000 evehap/core/profile.py:72(__post_init__)
+  9862328   37.532    0.000  180.640    0.000 evehap/adapters/vcf_calls.py:155(interpret_sample)
+ 22393210   31.565    0.000  109.539    0.000 evehap/adapters/vcf_calls.py:201(observe)
+  9900330   29.266    0.000   54.783    0.000 /usr/lib/python3.12/dataclasses.py:1533(replace)
+ 10699381   28.475    0.000  406.743    0.000 evehap/adapters/vcf_records.py:242(note)
+ 10699381   28.402    0.000  240.954    0.000 evehap/adapters/vcf_records.py:260(_alt_key)
+  9862328   25.737    0.000  619.260    0.000 evehap/adapters/vcf.py:560(_read_sample)
+  9862328   25.442    0.000  646.207    0.000 evehap/adapters/vcf.py:481(_read_state)
+ 16166920   23.260    0.000  805.817    0.000 evehap/core/scorer.py:342(score_with_evidence)
+ 32290799   21.068    0.000   30.652    0.000 evehap/core/indels.py:191(trim_alleles)
+  9862328   21.030    0.000   37.703    0.000 evehap/adapters/vcf_calls.py:141(_call_from_genotype)
+ 10701915   19.615    0.000   79.388    0.000 evehap/adapters/deletions.py:15(right_align_deleted)
+ 11256430   16.323    0.000   27.688    0.000 evehap/core/profile.py:82(major_allele)
+  9862328   16.194    0.000   24.226    0.000 evehap/adapters/vcf_calls.py:116(allele_fractions)
+ 43485944   14.263    0.000  122.247    0.000 evehap/adapters/vcf_calls.py:214(<genexpr>)
+     2534   13.639    0.005  839.440    0.331 evehap/core/scorer.py:419(score_all)
+ 10795709   12.743    0.000   31.457    0.000 evehap/adapters/vcf_calls.py:221(inserted_bases)
+37487313/37387945   11.990    0.000   13.895    0.000 {built-in method builtins.max}
+ 10729974   10.779    0.000   15.548    0.000 evehap/core/indels.py:170(deletion_runs)
+ 11274021   10.677    0.000   40.612    0.000 /usr/lib/python3.12/functools.py:979(__get__)
+ 22434955   10.474    0.000   14.690    0.000 {built-in method builtins.sorted}
+     2534    9.404    0.004   49.448    0.020 evehap/core/scorer.py:266(_reference_evidence)
+
+

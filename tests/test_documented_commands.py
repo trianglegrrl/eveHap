@@ -5,8 +5,11 @@ checked."""
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
 import shlex
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -14,6 +17,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
+from evehap import download_pins, tree_store
 from evehap.cli import main
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import haplotype_records, write_vcf
@@ -28,6 +32,11 @@ BAMS = (FIXTURES / "ERR1341839.chrM.bam", FIXTURES / "ERR1341819.chrM.bam")
 #: directory: parsed, not run (a classify command naming the mitoLeaf tree is run with
 #: fixtures, ``_run_downloaded``)
 PARSE_ONLY = ("download", "evehap_data", "install-skill")
+#: Placeholder names of trees a reader has downloaded, found by name in the data directory
+#: (TASKS.md H11): a classify command naming one is parsed, not run
+NAMED_TREES = ("--tree NAME", "mitoleaf_tree.0a1b2c3d4e5f.json", "tree-1.0.xml", "tree.xml")
+#: The classify command that reads the pinned mitoLeaf tree from the data directory
+BY_TYPE = "--tree-type mitoleaf"
 #: A synopsis line, not a command
 SYNOPSIS = "[OPTIONS]"
 CODE_BLOCK = re.compile(r"```bash\n(.*?)```", re.S)
@@ -67,8 +76,11 @@ def _check(command: str, tmp: Path) -> None:
     if command.startswith("evehap classify") and "mitoleaf_tree.json" in command:
         _run_downloaded(command, tmp)
         return
+    if command.startswith("evehap classify") and BY_TYPE in command and "--tree " not in command:
+        _run_by_type(command, tmp)
+        return
     args = _substitute(shlex.split(command)[1:], tmp)
-    if any(word in command for word in PARSE_ONLY):
+    if any(word in command for word in (*PARSE_ONLY, *NAMED_TREES)):
         try:
             _parse(args)
         except click.UsageError as e:
@@ -180,6 +192,19 @@ def _run_downloaded(command: str, tmp: Path) -> None:
     assert result.exit_code == 0, f"{command}: exit {result.exit_code}\n{result.output}"
 
 
+def _run_by_type(command: str, tmp: Path) -> None:
+    """Run a classify ``command`` that reads the mitoLeaf tree by type, with the mitoLeaf
+    fixture as the pinned tree in the test's own data directory: it must exit 0."""
+    store = Path(os.environ["EVEHAP_DATA_DIR"])
+    shutil.copy(MITOLEAF_FIXTURE, store / "mitoleaf_tree.json")
+    digest = hashlib.sha256(MITOLEAF_FIXTURE.read_bytes()).hexdigest()
+    with pytest.MonkeyPatch.context() as patch:  # the fixture stands in for the pinned tree
+        patch.setattr(tree_store, "MITOLEAF_TREE_SHA256", digest)
+        patch.setitem(download_pins.DOWNLOAD_RESOURCES["mitoleaf-tree"], "sha256", digest)
+        result = CliRunner().invoke(main, _substitute(shlex.split(command)[1:], tmp))
+    assert result.exit_code == 0, f"{command}: exit {result.exit_code}\n{result.output}"
+
+
 def test_the_classify_commands_version_suggests_run_with_a_downloaded_tree(
     tmp_path: Path,
 ) -> None:
@@ -194,7 +219,7 @@ def test_the_classify_example_in_download_help_runs(tmp_path: Path) -> None:
     examples = [c for c in _help_commands("download") if c.startswith("evehap classify")]
     assert examples
     for example in examples:
-        _run_downloaded(example, tmp_path)
+        _check(example, tmp_path)
 
 
 @pytest.mark.parametrize("files", [("mitoleaf_tree.json", "rCRS.fasta"), ("mitoleaf_tree.json",)])

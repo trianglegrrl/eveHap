@@ -253,7 +253,7 @@ def test_threads_sharing_a_classifier_give_the_rows_of_one(tmp_path: Path, tree_
     for sample in HSDAdapter().extract_profiles(str(path)):
         assert sample.profile is not None, sample.error
         profiles.append(sample.profile)
-    reference = _reference_path(None, tree_type)
+    reference = _reference_path(tree_type)
     shared_classifier = _load_classifier(None, tree_type, reference, "kulczynski", True)
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         shared = [r.to_dict() for r in pool.map(shared_classifier.classify, profiles)]

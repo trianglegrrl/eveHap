@@ -25,15 +25,21 @@ the commands.
 
 ## Results
 
-Against eveHap's rsrs calls (`../fasta.rsrs.json`, unchanged at 59bfd1f):
+Against eveHap's rsrs calls (`../fasta.rsrs.json`, run at `20131fb`; Haplogrep 3 was not run
+again):
 
 | Haplogrep 3 on | Agrees with eveHap | Disagrees |
 |---|---|---|
-| the bundled tree | 2,323 | 211 |
-| the rewritten tree | 2,385 | 149 |
+| the bundled tree | 2,295 | 239 |
+| the rewritten tree | 2,345 | 189 |
 
-68 of the 211 disagreements agree with the rewritten tree, and 6 agreements become
-disagreements. `182T` is listed as not found for 2,263 calls on the bundled tree and 3 on the
+62 of the 239 disagreements agree with the rewritten tree, and 12 agreements become
+disagreements. Against eveHap's calls at `b9cabb9` (unchanged at 59bfd1f) the table read 2,323
+and 211, 2,385 and 149, with 68 of the 211 and 6: counting a multi-base deletion once (TASKS.md
+A34) moved 40 calls, and for six of them (HG01073, HG01323, HG01326, HG01369, NA18541,
+NA19732) eveHap's call was the rewritten tree's and is now the bundled tree's.
+
+`182T` is listed as not found for 2,263 calls on the bundled tree and 3 on the
 rewritten one; `15301A` for 1,245 and 4. Haplogrep 3 no longer calls `H3am` (it did for 9).
 `tests/test_same_letter_rerun.py` checks these counts from the committed files (the not-found
 counts against `not-found.rsrs.tsv`), and checks that each golden-set row explained by D5 agrees

@@ -176,13 +176,76 @@ def test_agents_md_gives_the_lint_commands_ci_runs() -> None:
         assert command in agents, command
 
 
-def test_ci_tests_on_macos_as_well() -> None:
-    matrix = _load("ci.yml")["jobs"]["test"]["strategy"]["matrix"]
-    systems = (
-        {matrix.get("os", [])} if isinstance(matrix.get("os"), str) else set(matrix.get("os", []))
-    )
-    systems |= {entry.get("os") for entry in matrix.get("include", [])}
-    assert "macos-latest" in systems
+def _declared_pythons() -> set[str]:
+    project = (WORKFLOWS.parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+    return set(re.findall(r"Programming Language :: Python :: (3\.\d+)", project))
+
+
+def test_ci_runs_nothing_on_macos() -> None:
+    """macOS is tested for a release only (owner's ruling, 2026-12-29)."""
+    assert "macos" not in (WORKFLOWS / "ci.yml").read_text(encoding="utf-8").lower()
+
+
+def test_release_tests_on_macos() -> None:
+    assert "macos" in str(_load("release.yml")["jobs"]["macos"]["runs-on"]).lower()
+
+
+def test_release_macos_job_runs_on_the_owners_runner() -> None:
+    """GitHub's macOS queue cancelled jobs unrun (TASKS.md K10)."""
+    assert "self-hosted" in _load("release.yml")["jobs"]["macos"]["runs-on"]
+
+
+def test_release_macos_job_does_not_use_setup_python() -> None:
+    """On a self-hosted Mac it installs with sudo outside the runner's folder."""
+    steps = _load("release.yml")["jobs"]["macos"]["steps"]
+    assert [s["uses"] for s in steps if "setup-python" in s.get("uses", "")] == []
+
+
+def test_release_macos_job_uses_only_pythons_uv_manages() -> None:
+    env = _load("release.yml")["jobs"]["macos"]["env"]
+    assert env["UV_PYTHON_PREFERENCE"] == "only-managed"
+
+
+def _runs_on(job: dict[str, object]) -> str:
+    return str(job.get("runs-on", "")).lower()
+
+
+def test_no_other_job_in_any_workflow_runs_on_a_mac_or_the_owners_runner() -> None:
+    others = [
+        (path.name, name)
+        for path in sorted(WORKFLOWS.glob("*.y*ml"))
+        for name, job in _load(path.name)["jobs"].items()
+        if (path.name, name) != ("release.yml", "macos")
+        and ("macos" in _runs_on(job) or "self-hosted" in _runs_on(job))
+    ]
+    assert others == []
+
+
+def test_release_runs_for_a_version_tag_or_by_hand_only() -> None:
+    workflow = _load("release.yml")
+    triggers = workflow.get("on", workflow.get(True))
+    assert triggers == {"push": {"tags": ["v*"]}, "workflow_dispatch": None}
+
+
+def test_release_tests_macos_on_every_declared_python_version() -> None:
+    matrix = _load("release.yml")["jobs"]["macos"]["strategy"]["matrix"]
+    assert set(matrix["python-version"]) == _declared_pythons()
+
+
+def test_release_macos_reports_every_version() -> None:
+    assert _load("release.yml")["jobs"]["macos"]["strategy"]["fail-fast"] is False
+
+
+def test_release_is_not_built_unless_macos_passes() -> None:
+    assert "macos" in _load("release.yml")["jobs"]["build"]["needs"]
+
+
+def test_release_never_runs_for_a_pull_request() -> None:
+    """The macOS job never runs for one. This does not by itself keep a fork off a
+    self-hosted runner: that is the repository's fork-approval setting."""
+    workflow = _load("release.yml")
+    triggers = workflow.get("on", workflow.get(True)) or {}
+    assert "pull_request" not in triggers
 
 
 def test_ci_and_release_test_every_declared_python_version() -> None:

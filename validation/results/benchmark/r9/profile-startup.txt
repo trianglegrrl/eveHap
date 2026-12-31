@@ -1,0 +1,40 @@
+Tue Dec 29 12:03:17 2026    /home/alaina/evehap/r9-20261229/bench/work/profile-startup.prof
+
+         8647850 function calls (8641387 primitive calls) in 3.879 seconds
+
+   Ordered by: internal time
+   List reduced from 826 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+   645842    0.262    0.000    0.262    0.000 <string>:2(__init__)
+   657563    0.253    0.000    0.521    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/polys.py:305(state_of)
+    12762    0.168    0.000    0.566    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/tree_spellings.py:108(_indels)
+     6383    0.137    0.000    0.450    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/expected.py:96(_replay)
+  1074232    0.122    0.000    0.122    0.000 {built-in method builtins.isinstance}
+   208019    0.112    0.000    0.443    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:155(<genexpr>)
+   207987    0.099    0.000    0.166    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/expected.py:88(_apply_state)
+   143500    0.098    0.000    0.120    0.000 {built-in method builtins.sorted}
+    35220    0.089    0.000    0.192    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/tree_spellings.py:193(_combination)
+    69056    0.083    0.000    0.083    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/branch_evidence.py:132(_base_at)
+   206811    0.076    0.000    0.279    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:561(_insertion)
+     6383    0.070    0.000    0.097    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/expected.py:122(_against_reference)
+   547957    0.070    0.000    0.070    0.000 {method 'append' of 'list' objects}
+     6381    0.065    0.000    1.023    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:134(_replay)
+   338628    0.064    0.000    0.064    0.000 {method 'setdefault' of 'dict' objects}
+   206707    0.061    0.000    0.061    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:90(_get_mutation_weight)
+   208019    0.059    0.000    0.059    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:465(<genexpr>)
+    17731    0.055    0.000    0.108    0.000 /usr/lib/python3.12/dataclasses.py:1533(replace)
+     6383    0.054    0.000    0.087    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/expected.py:210(_right_aligned_deletions)
+        1    0.053    0.053    0.979    0.979 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/tree_spellings.py:72(tree_clusters)
+   207987    0.053    0.000    0.075    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/expected.py:111(_per_position)
+3766/3730    0.051    0.000    0.053    0.000 {method 'join' of 'str' objects}
+    17590    0.047    0.000    0.204    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/polys.py:254(_build)
+   219210    0.047    0.000    0.064    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/polys.py:207(state_key)
+     6402    0.045    0.000    0.068    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/branch_evidence.py:112(_by_position)
+474147/474142    0.045    0.000    0.045    0.000 {built-in method builtins.len}
+     6381    0.044    0.000    0.046    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:260(sequence_states)
+        2    0.042    0.021    0.048    0.024 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/backoff.py:231(rsrs_nodes)
+        1    0.042    0.042    0.340    0.340 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/tree_spellings.py:159(_combinations)
+    12762    0.041    0.000    0.056    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/tree_spellings.py:182(_by_window)
+
+

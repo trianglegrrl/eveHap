@@ -753,6 +753,324 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   FASTA deletes 3 bases (HG03870), and overlaps a deletion with an MNP at 16183-16189 (NA11894).
   Simulation (70,400 samples, both trees): no call changed by either commit.
 
+- [x] **A34** A multi-base indel counts once for each base _(found by the mtDNA diversity session, 2026-12-29)_  
+  Not yet reproduced in this repository. On released 1.3.2 with the mitoLeaf tree
+  (`25b60760`), FASTA input: a record without the 9-bp deletion gets nine supporting sites
+  for B4b1a2g (reversal of 8281-8289d), which outweigh the one coding mutation that places
+  it in a sister branch (ten GenBank records, KF540519.1 among them); the other way,
+  MN848575.1 is called A2h because A2af's 6-bp deletion 106-111 counts as six misses. The
+  report, with accessions and the command, is
+  `~/projects/mitoleaf-enrichment/state/reports/evehap_findings_2026-12-29.md`. Reproduce
+  from the public accessions, check the bundled PhyloTree trees for the same effect, and
+  ask the owner before changing how an indel is counted: it moves calls.
+  _Found (worktree, 2026-12-29):_ reproduced, 11 of 11 records. Root cause: `expected._per_position`
+  makes a range deletion one deleted state for each position, and a mitoLeaf insertion is one slot
+  for each base; `scorer._scored_states` weighed each state, `_expected_weights` and
+  `_table_score` counted each as evaluated, `precompute_sample_info` weighed each deleted
+  position of the sample, and `branch_evidence` counted each as a supporting or conflicting
+  state (a reverted 9-bp deletion: nine supports, enough to outweigh a conflict). The bundled
+  trees have it too: 584 `rcrs` nodes (464 on `rsrs` and `rcrs17`) expect a run of deleted
+  positions, 452 of them 8281-8289, and the weights do not damp it: Haplogrep's files weigh
+  each base (`8281d` to `8289d` 5.0 each, 45 for the event against 10 for the rarest
+  substitution). Haplogrep 3 counts each base too, by its own calls: for golden records that
+  lack their lineage's deletion its `rcrs` calls and scores are those of eveHap before the
+  fix (NA18541 R+16189 0.8342, HG01369 C 0.8956, NA19732 C 0.9280). No bundled tree reverts a
+  multi-base deletion; mitoLeaf does on 2 branches. No decision block says indels count by base.
+  Fix (`core/indel_events.py`): the states of a run of deleted positions, and the insertions at
+  one anchor, share one event's weight and count once as evaluated, in the node and in the
+  sample; a branch counts each such event once, for it when a base is seen for it and at most
+  one against (571 rcrs nodes with one deleted base shown: 569 exact before A34, 571 now),
+  against it otherwise. Mutation lists unchanged. Moved: the 11
+  records (to mitoLeaf's placement, KF540810.1 to its parent); golden set 12 of 387 calls
+  (HG01323, HG01369, NA18541, NA19732 on each tree); fast simulation slice 0 of 680. See
+  CHANGELOG. Left for the lead: the full simulation and validation on the VM;
+  `tests/fixtures/scoring_golden.json` (HG00543's three FASTA rows change, not its call) and
+  `tests/fixtures/golden/explained.tsv` are not re-recorded, so their tests fail; a
+  DEVIATIONS.md entry for the new difference from Haplogrep 3 on `rcrs` and `rcrs17`. A
+  second commit counts events in `backoff.differences_from` (the root's 33-difference limit),
+  `root_damage.root_changes` and `root_support`'s kept-site total: 0 calls moved on the same
+  inputs. Still by position: `informative_sites` and `_reference_evidence`. A35 and A36
+  are not addressed; A35's cases were not rerun.
+  _Done (evehapUpdate, 2026-12-29):_ approved by the owner; c3a6f02 (the count by event),
+  8a830fe (the root's limit and kept sites) and 364d33e (a partly contradicted event is weak).
+  The rule: a run of deleted positions, and the insertions at one anchor, are one event, in a
+  node, a sample and a branch. In the score its bases share one weight, the mean of theirs, and
+  part of it earns that share. In the back-off it is one site: for a branch when a base is seen
+  for it and at most one against (`TOLERATED_STATES_AGAINST`, for a deletion an aligner places
+  one base off), against it otherwise; with a base against it and fewer than three for it, it
+  is weak support, which cannot place a sample alone (one inserted C of L1b1a16*'s two; one or
+  two deleted bases of H27e's nine beside an undeleted one). Proof on the VM at 364d33e, base
+  4481b05 (`validation/results/a34/`): real data, 15,344 calls, 252 moved (FASTA 43 rcrs, 40
+  rsrs, 45 rcrs17; VCF 42, 39, 43; the 140 BAMs 0), 1,762 rows differ; all with c3a6f02, the
+  other two commits 0 rows each. Hand check of the 42 moved on the VCF on rcrs, from the VCF's
+  genotypes and the tree: each old call is an ancestor of the new; the VCF, which calls these
+  deletions for most carriers (8281-8289d in 175 samples, 290-291d in 33, 106-111d in 2),
+  gives each of the 42 an explicit reference genotype at its lineage's; 37 carry every defining
+  substitution between the calls, 5 are without one or two (HG02164 5894C; HG02374 5894C and
+  150T; HG01341, HG01369, HG02256 194T). The 30x NYGC reads of all 42 show the deletion in
+  essentially every read spanning it (HG00729 13,705 with, 0 without; the most without,
+  HG02164, 19,380 and 34): the phase 3 VCF's reference genotype there is wrong for all 42, and
+  the deeper call is the lineage. Concordance cost: Haplogrep 3 has the old call for 41 of the
+  43 FASTA rcrs moves and 40 of the 42 VCF ones, the new for 2 each; on rsrs FASTA old 24, new
+  6, neither 10; VCF old 0, new 9, neither 30 (DEVIATIONS.md D16; golden set now 108, 74 and
+  114 of 129, from 110, 70 and 116). Simulation at 364d33e (committed as
+  `tests/truth/simulation/results/`): 80,000 calls, 50 rows differ, all BAM cells at 0.1x to
+  5x, 24 in their quality label only; exact 54,964 to 54,965, ancestor 22,147 to 22,146, NA
+  2,717 to 2,716, wrong 172 to 173, wrong-high 11 to 11, high 41,880 to 41,866. Low-coverage
+  cost: a B4 sample whose reads do not show the deletion can back off one branch further (R or
+  N for B4'5; L2a1m1a to an L2a1 ancestor), since the deletion is one supporting site where it
+  was up to nine; one new wrong call (L0a1a3 at 0.1x, 2% errors: NA to L0a2c, "low"). Speed:
+  the 2,534-sample VCF on rcrs17, one core, 143.2 s to 150.9 s (5%); memory the same. The
+  mitoLeaf records: 10 of the 11 at mitoLeaf's placement, KF540810.1 on its parent B4b1a2b.
+  `scoring_golden.json` and `explained.tsv` are re-recorded. Still by position:
+  `informative_sites` (the count behind `TOO_FEW_SITES`) and `_reference_evidence` (the score
+  of a node that expects nothing, H2a2a1 on rcrs); a run across the origin is not joined. Not
+  re-recorded: `validation/results/1kg-phase3` and the real-data rows of `docs/accuracy.md`,
+  which still give the calls of b9cabb9.
+
+- [x] **A35** On an unweighted tree a reversal weighs as much as a new mutation _(found by the mtDNA diversity session, 2026-12-29)_  
+  Not yet reproduced here. Same run as A34: on the mitoLeaf tree, which has no weights, a
+  branch defined by a back mutation at a control-region site is preferred to a sister whose
+  coding mutation the record carries (DQ282418.1 and MZ386932.1: `A2+(64)+@16111` over A2d's
+  6308T; JN655806.1; and W4a, K1a26, X2m'n over nodes with more supported sites). 760 calls
+  in the run rest on reversals alone, and 6% of those disagree with mitoLeaf's own placement
+  against 0.35% of all calls. Reproduce, then put the options to the owner (weights for
+  mitoLeaf, or a rule for reversals): it moves calls and bears on which tree is the default.
+  _Decision (owner, coord R-26, 2026-12-29):_ "yes, build the mitoLeaf weights rule": score a
+  mitoLeaf tree with weights derived from its own tree, list every moved call, and leave the
+  score formula and the bundled trees alone.
+  _Done (evehapUpdate, 2026-12-29):_ a mitoLeaf JSON tree loaded without a weights file is
+  scored with weights derived from its own branch counts (`evehap/core/derived_weights.py`,
+  design `docs/design/mitoleaf-weights.md`): a poly written `n` times weighs
+  `10 - 9 ln(n) / ln(n_max)`, rounded half up to hundredths and then to tenths, a mutation and
+  its reversal counted apart. That is the rule Haplogrep's files follow, checked against the
+  bundled trees' own poly counts: 5,269 of 5,270 lines of `weights-rcrs.txt`, 4,560 of 4,560 of
+  `weights-rcrs17.txt`, 4,555 of 4,588 of `weights-rsrs.txt`
+  (`tests/test_core/test_derived_weights.py`). `weights_sha256` records the sha256 of the
+  derived table as text. Fixed, on the pinned tree as FASTA: DQ282418.1 and MZ386932.1 are
+  A2d and JN655806.1 is L3b1a2, each mitoLeaf's placement. Calls moved, base `f1f312c` against
+  the change (`validation/results/a35/`): the report's 23 records, 6; 3,000 GenBank records,
+  70 (55 to mitoLeaf's placement, 7 away, 8 between other nodes; agreement 2,768 to 2,816);
+  golden set on the mitoLeaf tree, 3 of 129; golden set on the three bundled trees, 0 of 387,
+  0 rows differing in any field. A cost to know of: on the 3,000, high-quality calls on
+  another branch from mitoLeaf's placement (neither ancestor nor descendant) went from 2 to
+  12, while those at the placement went from 2,087 to 2,219 and those at an ancestor from 37
+  to 28. HQ012090.1 is fixed, MG660534.1 remains, and 11 are new, each medium before: six
+  J1c3 records that carry 188G too are now J1c2 at high (KY409512.1, KY408223.1, KY409480.1,
+  KY409486.1, KY409169.1, KJ445894.1; J1c3 is the better-supported placement, so these are
+  probably wrong calls); KY408465.1 and KY408539.1, H1+152 to H23; HQ012049.1, A+152+16362
+  to `A2+(64)+@153`; OM489695.1 and OM489720.1, `M65a+@16311` with the label now high. The
+  bundled trees call the same 11 the same way at high (rcrs 11, rcrs17 10, rsrs 8 of 11).
+  Whether a near-tie with another branch should cap the label is a separate question, being
+  measured on the simulation. Not fixed: the weights make a missed rare mutation costly
+  too (JX171088.1, H11a2 to H24) and can tie two nodes exactly (PV621636.1); one scored state
+  (`15946.1C`) has no derived weight. Not rerun: the session's whole run (the 760 calls
+  resting on reversals alone and their 6%), the 80,000-sample simulation (it uses the bundled
+  trees, whose calls do not change) and anything on the VM. The owner's question of which
+  tree is the default is still open.
+  _Decision (owner, coord R-39, 2026-12-29):_ "ship weights only for complete, high-coverage
+  input and keep unweighted scoring for low-coverage reads." From the truth simulation run on
+  the pinned mitoLeaf tree (40,000 samples scored both ways): derived weights 27,999 exact
+  and 73 wrong (4 labelled high), unweighted 27,969 and 43 (1); the 33 samples wrong only
+  with the weights are all reads of nominal depth 0.1x to 2x.
+  _Done (evehapUpdate, 2026-12-29):_ on a tree with derived weights, BAM or CRAM reads whose
+  mean depth (the row's `depth`) is below 5 (`WEIGHTS_MIN_READ_DEPTH`,
+  `evehap/core/classifier.py`, `docs/thresholds.md`) are scored with every mutation weighing
+  the same; the row carries `UNWEIGHTED_LOW_DEPTH` and an empty `weights_sha256`. Exactly 5
+  is weighted. Input that is not reads is always weighted, a VCF with a low DP included (the
+  simulation has no low-depth VCF; not measured). No gate on the share of the genome
+  covered: the simulation's 2,800 partial samples that are not reads have the same outcome
+  counts either way. The minor haplotype is scored as its sample's call was. Checked on the
+  laptop against `4d9d4db`: the 23 records, 23 rows, 0 differ; 3,000 GenBank records, 3,000
+  rows, 0 differ; golden set on the mitoLeaf tree, 129 rows, 0 differ; golden set on the
+  three bundled trees, 387 rows, 0 differ (every field, provenance included). The fixture
+  BAM ERR1341839 (depth 1.20) on the pinned tree: the row of `f1f312c` plus the warning. A
+  2,500-sample slice of the simulation scored three ways (`validation/results/a35/README.md`):
+  every row equals the run its warning names; 89 samples of nominal 5x, all read with
+  `--damage-filter`, measure below 5 (4.81 to 4.99) and are scored unweighted. Not done: the
+  full simulation with the floor (for the VM), the J1c3 records with 188G (finished
+  sequences, still weighted), and any cap on "high" for near-ties, which was measured on
+  the 80,000-sample simulation of the bundled trees and rejected (a cap at 0.005 caught 0 of
+  11 wrong calls labelled high and demoted 11 correct ones; at 0.02, 4 and 3,516).
+  _Done (evehapUpdate, review fix, 2026-12-29):_ a read row that no score decided
+  (`TOO_FEW_SITES`, `NO_MATCH`) carried `UNWEIGHTED_LOW_DEPTH` and an empty
+  `weights_sha256`. It now carries neither: the warning says a scoring was unweighted, and
+  none was used; its `weights_sha256` is the run's, the derived table's, as a `NO_DATA` row's
+  already was and as such a row on a bundled tree names the tree's weights file. A
+  `NO_SUPPORTED_NODE` row was ranked by the scorer and keeps the warning. From the CLI on
+  the one read of `tests/fixtures/ERR1341839.chrM.bam` in its first 1,500 positions, pinned
+  mitoLeaf tree: `NA TOO_FEW_SITES`, `weights_sha256` `9a7af58c...` (before: with
+  `UNWEIGHTED_LOW_DEPTH`, empty). No call changes; such rows' `warnings` and provenance do.
+
+- [x] **A36** A sequence two or three differences from rCRS gets no call and empty lists _(found by the mtDNA diversity session, 2026-12-29)_  
+  Not yet reproduced here. MZ459543.1, MZ459720.1, MZ459980.1 and MZ460456.1 return NA,
+  `NO_SUPPORTED_NODE`, score 0.0 and empty found, extra and missing lists, on the mitoLeaf
+  tree and on the default one, where H2a2a1 with private mutations is expected (rCRS itself
+  is called H2a2a1). Reproduce from the accessions and find which rule refuses the call.
+  _Done (evehapUpdate, 2026-12-29):_ reproduced on all four trees at `cdbaa65`. The records
+  are rCRS with 5563A and 14106C (two of them), 3555C, and 2759C with 10420G; each omits
+  position 3107, which changes nothing. Cause: no rule refuses H2a2a1; the score never
+  starts there. H2a2a1 expects nothing, so it explains none of the sample's variants and
+  scores at most 0.5 (0.4998 for MZ459543.1 on `rcrs`), below any node that carries one of
+  them (L0a1b2, 2 of its 86 mutations shown, 0.5136). The back-off from that node tests 12
+  nodes up to the root and none is supported, so the row is `NA`; the lists are empty
+  because they are read against a called node. rCRS with a variant no node carries was
+  already H2a2a1 at 1.000, and with three or more spread over unrelated nodes H2a2a1 at
+  0.5 low: only the samples nearest the reference had no call. Fix (rule C): when the
+  back-off places nothing, the reference's own haplogroup (the scored node that expects
+  nothing, read from the tree) is tested by the back-off's own rules and reported if it
+  passes as it stands, with `REFERENCE_HAPLOGROUP_FALLBACK`, its own score (about 0.5),
+  quality `low` and never `high`, `call_status` `called`, the private variants in
+  `extra_mutations` and the best-scoring nodes in `best_haplogroups`. Not tested for
+  `ROOT_TOO_DISTANT`, which says the sample is unlike any lineage of the tree. The rule
+  runs wherever a call is made, so also in the pass that places a deletion beside an
+  ambiguity code and in the minor-haplotype summary. Moved: the four records, `NA` to
+  `H2a2a1 0.500 low` (mitoLeaf and `rcrs` 4 of 4; `rcrs17` and `rsrs` 3 of 4, MZ459720.1
+  being H2a2a1 there already). Unchanged: golden set 387 rows, 0 differ; 3,000 GenBank
+  records on mitoLeaf, 0 differ; `all23.fasta` 23 rows, only the four. The owner asked for
+  both candidate rules to be measured before choosing; rule B (start again from the
+  next-best tie group) was measured on the 80,000-sample simulation and rejected
+  (`validation/results/a36/`; popmix-fast, 21.9 minutes on 40 workers, every attempt
+  recorded in one run that equals the baseline on 80,000 rows; 2,716 no-calls, 2,690
+  `NO_SUPPORTED_NODE` and 26 `ROOT_TOO_DISTANT`). No-calls given a call, as exact,
+  ancestor, wrong: C 0, 0, 0; B stopping at the 2nd group 5, 69, 46; 3rd 6, 95, 68; 4th 6,
+  104, 101; 5th 7, 108, 116; 10th 7, 115, 175; 10th with a score floor of 0.9: 0, 23, 15.
+  Every wrong one is labelled low and no row with a call changes under any variant. B
+  needs the 4th group to call two of the four records on `rcrs`, where it adds 101 wrong
+  calls to 173. The harness is on branch `a36-nocalls`, commit `3ed2710`. Run at
+  the fix's commit against its base on popmix-fast, 2026-12-29: 15,344 real-data calls and
+  80,000 simulated ones, 0 differ (`validation/results/a36/README.md`). Haplogrep 3 was
+  not run on these records; the ranking itself is A40.
+  _Done (evehapUpdate, review fix, 2026-12-29):_ the rule had no limit on distance: rCRS
+  carrying only the HVS-I variants of an L0 node was H2a2a1 by it for 75 of the `rcrs`
+  tree's 189 L0 nodes (8 to 14 variants listed; 74 `NA` at 1.3.2), and with a random tenth of
+  each node's variants for 109. Now refused, the row staying `NA NO_SUPPORTED_NODE`, when the
+  row would list more than 3 `extra_mutations` at the reference's haplogroup
+  (`REFERENCE_FALLBACK_MAX_PRIVATE`, `evehap/core/backoff.py`; the count is the printed list,
+  `evehap.core.reported.private_count`, tree-known or not, hotspot polys not listed and not
+  counted). Remaining: 0 of 75 and 5 of 109 (2 or 3 listed). Against `0013ea3`: golden 387
+  rows, `all23.fasta` 23 rows (the four records still H2a2a1, 1 or 2 listed), 3,000 GenBank
+  records on mitoLeaf: 0 differ. From the CLI: `/tmp/r3job/revc/l0.vcf` (eight HVS-I variants of L0d1,
+  variant-only) `H2a2a1 0.499` before, `NA` now (`validation/results/a36/README.md`).
+
+- [x] **A37** The branch with fewer supported mutations wins _(found by the mtDNA diversity session, 2026-12-29)_  
+  Four of the 19 faults in that session's report have no indel and no reversal, and A34 leaves
+  them as they were (run at `364d33e` on the mitoLeaf tree `bc881ced`, all quality high):
+  JQ702358.1 and MZ387429.1 are called W4a (143A, 192C; no 196C, no 16286Y) and carry 14097T
+  (W9); MZ387642.1 is called K1a26 (4113A; no 16192Y) and carries 1187C and 6357T of K1a36;
+  MZ920407.1 is called X2m'n (226C) and carries 16255A and 15314A of X2c > X2c2. In each the
+  mutation that places the record ends up in `extra_mutations`. Not diagnosed. First to
+  test: whether the score charges the longer path's missing sites more than it credits the
+  extra sites found, and whether the same happens on the weighted PhyloTree trees. A fix
+  moves calls: bring the owner the rule before changing it. Wanted for 2.0.0rc1 (coord
+  ruling R-10 names A34 to A36; this is the part of that report they do not cover).
+  _Found (2026-12-29):_ the raw score decides, by 0.0004 to 0.010: with every mutation
+  weighing the same, a node that explains one mutation fewer and misses none beats one that
+  explains one more and misses one. The weighted PhyloTree trees do not do it.
+  _Done (evehapUpdate, 2026-12-29):_ by A35's derived weights, one change. Fixed: JQ702358.1
+  and MZ387429.1 are W9 (high), mitoLeaf's placement. Partly: MZ387642.1 now scores K1a36
+  best, but K1a36's branch has two sites for it (1187C, 6357T) and one against (6182A), and a
+  branch with a conflict needs three, so the call is K1a+195, medium; that gate was left
+  alone. Not fixed: MZ920407.1 is still X2m'n (it has X2m'n's 226C, written twice in the
+  tree, and of the X2c2 path 16255A and 15314A but not 227G; X2m'n 0.927, X2c2 0.914).
+  JQ044839.1 is A38.
+
+- [ ] **A38** An uninterrupted 16189 C-tract is spelled `16189d` _(found diagnosing A37, 2026-12-29)_  
+  JQ044839.1 on the mitoLeaf tree is called `L2a1+143+@16309` where mitoLeaf places it at
+  `L2a1+143+16189+(16192)+@16309`: its C-tract at 16184-16193 has no T, is one base short and holds
+  an N (`CCCCCCCNC` for rCRS `CCCCCTCCCC`), the FASTA aligner writes that `16189d`, and the
+  tree's `16189C` then reads as not carried (`16189d` is in `extra_mutations`). Not worked.
+  Find what Haplogrep and mitoLeaf read there, and whether a tract without its T carries
+  16189C; a fix changes the profile and can move calls on every tree, so bring the owner
+  the rule first.
+
+- [ ] **A39** The 303-315 C-tract insertion is spelled `309.1CT` beside `310C` _(found diagnosing A37, 2026-12-29)_  
+  The FASTA aligner writes `309.1CT` and `310C` where PhyloTree writes `309.1C` and `315.1C`
+  (eight Cs, T, six Cs for rCRS's seven, T, five; seen on JQ702358.1, MZ386932.1 and
+  MZ387429.1, in `extra_mutations` before and after A35). The hotspot exclusion lists `309.1C`, `309.1CC` and `315.1C` and catches neither
+  spelling, so both are scored as private mutations. Not worked. Fixing the spelling changes
+  the profile and could move calls: measure on the golden set and the simulation, and ask
+  the owner before changing it.
+  _For 2.0.0 (owner, 2026-12-30: "we should def fix citations, and yes, all four.", R-162):_
+  the papers settle the spelling. The ISFG guidelines (Parson et al. 2014, section 3.2:
+  indels 3' in the tract; "the long C tracts ... should always be scored with 16189C and
+  310C") and Dür et al. 2021 (section 2.4.2) write eight Cs, T, six Cs as `309.1C 315.1C`.
+  Reproduced on 2.0.0rc2 from a FASTA of rCRS with those two insertions: `R 0.515 low`,
+  `BACKED_OFF`, extra `309.1CT 310C`; rCRS with `315.1C` alone is `H2a2a1 1.000 high`.
+  `310C` is a poly on 6 mitoLeaf branches, so the wrong spelling can also credit a branch.
+  Still measure on the golden set, the 2,534 phase 3 sequences and the simulation, and list
+  every call that moves.
+
+- [ ] **A40** The reference's own haplogroup cannot outrank a node that explains one private variant through a contradicted path _(found in A36, 2026-12-29)_  
+  Not worked. H2a2a1 expects nothing, so the half of the Kulczynski score that asks how much
+  of the sample a node explains is 0 for it, and its score is at most 0.5 once the sample
+  has a variant the tree knows; a node that carries the variant gets that half in full
+  however much of its own path the sample contradicts (L0a1b2: 2 of 86 mutations shown,
+  0.5136, against H2a2a1's 0.4998). A36 calls H2a2a1 only when the back-off from that node
+  places nothing. When it places an ancestor the row is that ancestor: rCRS with 5459T is
+  `L3 0.518 low`, backed off from D4a1g (`rsrs` 0.521), and rCRS with 73G is `H 0.539
+  low`, backed off from H32 (`rsrs` 0.554), where the tree's call is H2a2a1 with one
+  private variant. `tests/test_core/test_backoff_contradicted_ancestor.py` pins only that
+  they are not D4a1g and not below H3; `tests/test_core/test_backoff_reference.py` pins L3
+  and H as they are. A sparse read sample of rCRS with 5563A and 14106C can also be placed
+  on the other node's lineage (one read over 200-399, 5500-5699 and 14000-14199: `L0 0.195
+  low`). A fix changes the ranking, which moves calls and bears on A37: bring the owner the
+  rule first.
+
+- [ ] **A41** Warn when a complete sequence's coding region is the reference's _(owner, 2026-12-30; found running 2.0.0rc1 beside Haplogrep 3 on the live registry)_  
+  Not worked. For 2.0.0 final. Of 73,163 public records called on mitoLeaf, 74 were placed on
+  the reference's lineage (H2a2, H2a2a, H2a2a1) where Haplogrep 3 placed them outside R0.
+  The other session's by-hand look found 62 of the 74 are not full genomes in substance: 54
+  hold the rCRS coding region (577-16023) verbatim beside real control-region variants, and
+  8 are the reference with one or two changes written in; three studies hold all 62. Ten
+  were re-run here (fetched from NCBI, aligned to rCRS): six differ from rCRS only at 263G,
+  the 303-315 insertion and 16519C; two carry a control-region motif of another haplogroup
+  on a coding region identical to rCRS. eveHap's call is right for the sequence as
+  deposited, and its quality does not show the problem: 9 of its 10 `high` calls among the
+  74 are filled records, because a copy of the reference fits the reference's lineage
+  exactly.
+  **Scope, as put to the owner:** a warning on FASTA input only; no call, score or quality
+  moves. To settle when worked: the rule (no difference from rCRS over 577-16023, or fewer
+  than about three), whether it needs control-region variants beside it, what it does on
+  the `rsrs` tree, and that a sound H2a2a1 genome is not flagged without cause: 12 of the 74
+  were sound reference-lineage genomes with 0 to 3 private coding changes. Prove on the
+  golden set and the 3,000 GenBank records that no row but `warnings` differs, and list
+  every row that gains the warning.
+
+- [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
+  Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it
+  moves calls and changes the derived mitoLeaf weights (A35). In EMPOP's notation, which
+  mitoLEAF uses, an ambiguous motif symbol (`16093Y`, `16114R`, `16182M`, lower-case
+  `315.1c`) replaces the motif's state at that position, and a sample with any state the
+  symbol contains costs nothing there (Dür et al. 2021 section 3.2; Dür et al. 2022
+  sections 2.1 and 3.2: the cost is the minimum over the symbols it contains; Huber et al.
+  2025 p. 4). eveHap leaves the earlier state in force and credits neither state
+  (`core/expected.py`, "unscored notations change nothing"). The tree has 457 upper-case
+  IUPAC polys and 12 lower-case ones. Reproduced with `--tree-type mitoleaf`:
+  - Nine haplogroups whose branch is one such symbol can never be called: `H10+(16093)`,
+    `A2+(64)` (34 children), `H2a2+(16235)`, `H8+(114)`, `K1b1+(16093)`, `D4j+(16286)`,
+    `E1a2+(16261)`, `M7b1a1+(16192)`, `U6a+16189+(103)`. H10 with 16093C is `H10 0.98
+    high`, extra `16093C`; the `rcrs` tree, where Haplogrep's file writes `16093C`, gives
+    `H10+(16093)`. The call is the parent, not another lineage.
+  - 35 symbols follow a definite non-reference state on the path. Of 67 samples built from
+    the motif with the other allowed state, 52 report a path conflict and a lower score,
+    and one call moves: L1b1a4 with 16114G is `L1b1a 0.994 high` (branch `8790A 16114R`).
+  - Dür 2021's two control-region examples (section 2.4.1; motifs cut to 16024-576, not
+    the GenBank records) are called `P+16176` and `F1a`, both `low`, where the paper has
+    each tied with another branch and so their common ancestor.
+  - `16181C` is listed as private though 6,396 of 6,409 motifs carry `16181M`.
+  **Oracle:** replaying the tree's branch tokens with "a symbol replaces the state"
+  reproduces `mitoleaf_motifs.json` for 6,409 of 6,409 nodes. Dür 2022's Table S2 (6,380
+  revised motifs; `~/projects/haplotyping-papers/`, not for a repository) is a second,
+  independent statement of the motifs for the 5,431 names it shares with mitoLeaf.
+  **To settle:** whether a sample's non-reference state at an ambiguous position counts as
+  explained (not private); what a one-symbol branch needs to be called; the same reading
+  for the 15 IUPAC polys of the bundled `rcrs` XML (DEVIATIONS D7), where Haplogrep's file
+  has already turned most of the paper's symbols into firm states; the derived weights;
+  and the loader refusing a lower-case IUPAC letter beyond `acgt` (`123d` reads as a
+  deletion today; none is in the pinned tree). List every call that moves on the mitoLeaf
+  truth sequences (A9), the golden set and the 3,000 GenBank records.
+
 ## B. Crashes, silent failures and input handling
 
 - [x] **B1** The installed package loses its reference and gives different, wrong BAM calls _(all five; reviewer-verified; lead reproduced)_  
@@ -1089,6 +1407,34 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   genomes): `_records` raises at the record past it, "<file>: more than 1,000,000 records; eveHap reads at most
   1,000,000 from one FASTA file. Split it into files of fewer records", one failed row. The 10.5-million-record
   .fa.gz (73 KB) fails in 1.7 s on the Mac (`test_fasta_record_count.py`).
+
+- [ ] **B21** HSD input reads a lower-case mixture as a firm variant and drops the `-` deletion _(owner, 2026-12-30: "yes, add the HSD notation task for 2.0.0", R-153; lead reproduced on 2.0.0rc2)_  
+  Not worked. For 2.0.0 final. The ISFG guidelines for mtDNA typing (Parson et al. 2014,
+  Forensic Sci Int Genet 13:134-142, doi:10.1016/j.fsigen.2014.07.010, recommendation 8 and
+  section 3.2) write a sample's mixture of a base and a gap in lower case (`152c`: 152C and a
+  deletion; `315.1c`: with and without the insertion; `c299` in its Fig. 1), a point mixture
+  as a capital IUPAC code, and a deletion as `DEL`, `del` or `-`. On the CLI, a made-up H
+  sample on the default tree (`adapters/hsd.py`, the patterns are `re.IGNORECASE` and the
+  bases are upper-cased):
+  - `152c` is read as a firm 152C: the call moves from `H 0.957 high` to `H+152 0.899
+    medium`, with no warning. `315.1c` is read as a firm insertion.
+  - `249-` and `c299` are skipped with the "cannot be read" warning; `-315.1C` too.
+  - `249DEL`, `249del`, `249d`, `16093Y` and `T152Y` are read as the guidelines mean.
+  The tree side needs nothing: the mitoLeaf tree's 12 lower-case polys are unscored in
+  either state (`core/mitoleaf_polys.py`, A9).
+  **To settle when worked:** PhyloTree writes a transversion in lower case, so a file of
+  PhyloTree-style tokens means a firm base by `16318t`. Proposed, not decided: a lower-case
+  base is unclear (not scored, as an IUPAC code is) when it is a transition from rCRS or an
+  insertion; a lower-case transversion stays firm, with a warning naming the reading; `249-`
+  is a deletion; a letter-first lower-case token (`c299`) is unclear. Say in `docs/` which
+  notation HSD input follows. Check what the FASTA, VCF and microarray readers do with a
+  lower-case base (not looked at). Expected values from the guidelines' own examples and
+  the tree; list every call that moves on the HSD fixtures and the golden set.
+  _Widened (owner, 2026-12-30, R-162; from the review of the papers):_ two more spellings
+  the guidelines define are skipped today: the letter-first reference form (`T152`: the
+  rCRS base, written as a prefix, section 3.2) and the per-position deletion (`8281-` to
+  `8289-`, the spelling EMPOP and the mitoLeaf motifs use: a 9-bp deletion written that
+  way is dropped whole). Cite Parson et al. 2014 where the HSD notation is documented.
 
 ## C. Validation
 
@@ -1597,6 +1943,34 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   against 5e610c9: truth simulation 80,000 calls, 0 differ (table.txt the same but its header);
   1000 Genomes phase 3 FASTA, both trees, 5,068 rows, 15 differ, only in the order of
   `alternative_haplogroups` among near-tied nodes; no call moved. Golden tests pass unchanged.
+- [x] **G16** `extra_mutations` lists no private insertion _(the HaploScout session; owner ruling R-23, 2026-12-29)_  
+  `_described_mutations` (`core/reported.py`) builds the list from `AlleleProfile.get_variants`,
+  which gives substitutions and deleted positions; inserted bases are in `AlleleProfile.insertions`
+  and were never listed (0 insertion tokens in 73,165 calls of 1.3.2, t20). A reader counting
+  private variants cannot see a private insertion.
+  _Decided (owner, 2026-12-29):_ "add private insertions in rc1, leave deletion tokens as is".
+  _Done (evehapUpdate, 2026-12-29):_ `evehap/core/private_insertions.py`,
+  `tests/test_private_insertions.py`. The bases a sample inserts that no expected insertion it
+  carries covers are listed, written as an expected insertion is (`Mutation.canonical`), at the
+  3'-most anchor where `AlleleProfile.add_insertion` stores them: `10000.1C`, `10000.1CA` (one
+  token for an anchor's bases, as the tree's `60.1TT`). Where the call expects part of what is
+  inserted, the insertion at an anchor being one event (A34), the expected insertion stays in
+  `found_mutations` and the rest is listed from its slot (`2156.2A` beside a found `2156.1A`,
+  as the tree's `455.2T`). Where the call expects other bases there, its insertion is in
+  `missing_mutations` and the sample's is listed whole, as a substitution to another base is.
+  Not listed: microarray input (`observes_insertions` false); an anchor in
+  `unknown_insertions` or `unknown_insertion_anchors`; bases not all A, C, G or T; a hotspot
+  insertion (`315.1C`, `309.1C`, `524.1AC`, ...), which `exclude_hotspots` drops before the
+  sample is classified, as it drops 16519C. Deleted positions stay one token each. Nothing but
+  the JSON list (and `HaplogroupResult.extra_mutations`) reads it: no count, warning, score or
+  TSV column. On the laptop, base f01916e against this commit, every JSON field compared: the
+  129 golden FASTA records on the three bundled trees, 387 rows, 0 differ (the set holds no
+  insertion: its records are in rCRS coordinates); 23 public mitoLeaf records
+  (t20's `all23.fasta`) on the mitoLeaf tree, 23 rows, 3 differ in `extra_mutations` only, 0 in
+  any other field, 3 insertion tokens, each `309.1CT` (JQ702358.1, MZ386932.1, MZ387429.1).
+  Those three carry C8 T C6 at 303-315 (309.1C and 315.1C in PhyloTree's notation), which the
+  FASTA aligner writes as CT inserted after 309 beside 310C; `310C` was already listed for
+  them, and the hotspot exclusion does not see either spelling. Not changed here.
 ## H. Features
 
 - [x] **H1** Honour gVCF reference blocks or a callable-regions BED for VCF coverage _(PG, PR)_
@@ -1862,6 +2236,60 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   over the read's own repeat (`_repeated(before, ...)`) and clamps it at 1 rather than wrapping, since
   a read whose widening wraps would put the same indel's region in another frame from its other reads
   (`_agreed` compares edges); `_widened` likewise stops at the contig's ends.
+
+- [x] **H11** Download a tree and name it on the command line _(owner, 2026-12-29)_
+  The owner: "we need the ability to download and specify the tree on the command line", in
+  place of the tree cache (R2, dropped). Three gaps: (1) only the pinned mitoLeaf commit could
+  be fetched; (2) no other tree, Mitotree in particular, and no tree by URL; (3) a downloaded
+  tree was two steps and a path. Design: `docs/design/tree-download.md`.
+  _Done (tree-download, 2026-12-29):_
+  (1) `evehap download --tree-version pinned|latest|COMMIT`, default pinned and unchanged. Another
+  version is resolved to a full commit (GitHub API), must load whole in eveHap's mitoLeaf reader,
+  and is saved as `mitoleaf_tree.<commit12>.json` with `<file>.manifest.json` (commit, sha256,
+  `verified: none`); stderr says it is not verified and that calls can differ.
+  (2) `evehap download --url URL [--sha256 HEX] [--name NAME] [--member NAME]`: https only,
+  redirects only to https, at most 64 MiB (JSON 32), the name never from the server, a `.zip`
+  read for its one tree and never unpacked, checked in memory then written through a temporary
+  file, with a manifest (`evehap/tree_fetch.py`, `evehap/tree_commands.py`).
+  (3) The data directory (`$EVEHAP_DATA_DIR`, else `$XDG_DATA_HOME/evehap`, else
+  `~/.local/share/evehap`; no new dependency; `evehap/data_dir.py`, `evehap/tree_store.py`):
+  `download` without `--outdir` writes there, `classify --tree-type mitoleaf` without `--tree`
+  reads the pinned tree there and no other version, `--tree NAME` reads the file of that name
+  there when it is not an existing path, and `download --list` lists the trees with sha256 and
+  source. Shared with `evehap.classify` (`load_run`). The pipelines are unchanged.
+  Identity in the output: no new column. `tree` is the path read (a non-pinned mitoLeaf tree's
+  holds its commit), `tree_sha256` its sha256; `classify` says on stderr what a manifest
+  records and warns, under `-q` too, when the file has changed since.
+  Behaviour changed on purpose: `--tree-type mitoleaf` without `--tree` exited 2 ("needs
+  --tree PATH") and now exits 3 when the pinned tree is not in the data directory; `download`
+  no longer requires `--outdir`. No call moves: the bundled trees and `--tree PATH` are read as
+  before.
+  Real data, from the CLI, in a scratch data directory outside the repository: the pinned tree
+  downloaded (sha256 bc881ced...), then `tests/fixtures/golden/1kg_phase3_chrMT_golden.fasta.gz`
+  classified with `--tree-type mitoleaf` by name and with the explicit `--tree` path: 129
+  rows, the two outputs byte for byte the same. `--tree-version latest` resolved to 25b6076,
+  the pinned commit, so latest and pinned are one file today. The 11 earlier commits of the
+  tree tried were each refused at download: the reader does not know their spelling
+  `5899.1-` (the pinned tree writes `-5899.1`). Not decided: whether to read that spelling.
+  Mitotree: published as two zip archives for Haplogrep 3 at `github.com/genebygene/mitotree`
+  (release 2026.05.06, CC BY-NC-ND 4.0), each with a PhyloTree-style `tree.xml`, which eveHap
+  already reads, so no new reader. No result of running eveHap on it is recorded: nothing built
+  from Mitotree is published before its authors approve (GOAL.md decision 3). Open, for the
+  owner: an XML tree is scored with `--tree-type`'s weights, not Mitotree's own `weights.txt`;
+  `rules.csv` is not read; nothing from Mitotree is committed, bundled or in a test.
+  _Review fixes (tree-download, 2026-12-29):_ a second `--url` download is kept as "already
+  there" only when it asks for what the manifest records (the URL with its query string, as a
+  hash; the `--member` asked for, or none; `archive_sha256` read back), else it exits 1 naming
+  what is there and `--force`; `--tree-type mitoleaf` without `--tree` exits 3 when the file
+  of the pinned name has another sha256 (a 56-node tree under that name called an H1a1 sample
+  H with only a warning); reserved names are compared in lower case; an empty `--tree` is a
+  usage error; only stored and deflated archive members are read (a forged bzip2 size took
+  437 MB); a corrupt member is a failed download; the changed-tree warning is one line.
+  _Weights warning (tree-download, 2026-12-29; its own commit, to keep or drop):_ an XML
+  `--tree` that is not its `--tree-type`'s bundled tree byte for byte is warned of on stderr,
+  under `-q` too: it is scored with that type's weights (`run._warn_of_another_trees_weights`,
+  `tests/test_tree_weights_warning.py`). The Build 17 warning (E6) stands alone where it
+  applies. No weights option was added.
 
 ## I. Structure
 
@@ -2358,6 +2786,55 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   passes an object with all five `sys.UnraisableHookArgs` fields instead of a cast. Fast
   tier 4,710 passed, 15 skipped; the slow tests of the 13 changed `tests/test_*` files
   outside test_integration 18 passed; ruff, black and mypy (394 files) clean.
+- [x] **K10** CI tests on macOS only for a release _(owner, 2026-12-29)_  
+  **Decision (owner, 2026-12-29):** "The eveHap MacOS job should only run on releases, like
+  for yallHap." GitHub's macOS queue cancelled jobs with no steps run; the release run is
+  to move to a self-hosted runner on the owner's Mac (her ruling the same day).  
+  _Done (evehapUpdate, 2026-12-29):_ the macOS entry is out of `ci.yml`'s matrix; `release.yml`
+  has a `macos` job on every declared Python version that `build` needs, so nothing is built
+  or published unless it passes, for PyPI and TestPyPI alike. `release.yml` runs for a `v*`
+  tag or by hand only. Six tests in `tests/test_workflows.py` pin this; five failed first
+  (`'macos'` in `ci.yml`, `KeyError: 'macos'` three times, `'macos'` not in `build`'s needs)
+  and the sixth, no pull-request trigger, is a guard that held already. `AGENTS.md` says to
+  run the fast tier on a Mac before a pull request and to start the release run by hand on
+  the commit to be tagged.  
+  _Runner (evehapUpdate, 2026-12-29):_ the job runs on the owner's runner (labels
+  `self-hosted, macOS, ARM64, popgen-mac`), with `uv` in place of `actions/setup-python`,
+  by the recipe tested on yallHap; three more tests pin it (failed first: `'self-hosted'`
+  not in `'macos-latest'`, a `setup-python` step present, no `env`). _Left:_ not yet run
+  on GitHub for eveHap; the first run is the one started by hand before the tag.
+  **Decision (owner, 2026-12-29, later the same day; it replaces her earlier choice to keep
+  the runner stopped between releases):** "yes, leave harnesskit and eveHap runners on too".
+  The runner stays on. A standing runner on a public repository runs whatever job reaches
+  it, as its user, on her Mac: fork approval stays required for every outside contributor,
+  and no workflow but the release's Mac job may name the runner (two tests).
+  The repository's setting for approving workflow runs from forks must cover every outside
+  contributor (owner, 2026-12-29: "yes fork PRs reauire my approval"; set so the same day): a
+  pull request from a fork runs the workflow files of the pull request, so it can add a job
+  of its own on `self-hosted`, and no `if:` or trigger in these files prevents that. On a
+  self-hosted Mac `actions/setup-python` writes outside the workspace and may use `sudo`.
+
+- [ ] **K11** The Linux wheel is uploaded for release after its tests have run _(lead, from an automated review of the push, 2026-12-31; for 2.0.0)_  
+  In `.github/workflows/release.yml` the `wheels` job checks the built wheel
+  (`check_dist.py`), then installs it with pytest and runs `tests/installed` in the same
+  job, and only then uploads `dist` for the `build` job to publish. Anything those
+  installed packages run could change the wheel between the check and the upload. The
+  `macos` job already uploads straight after the check.  
+  _Fix:_ move the upload to directly after `check_dist.py`, before any dependency is
+  installed; `build` already needs `wheels`, so a failed test still stops the release. A
+  test in `tests/test_workflows.py` holds the order in every job that uploads a wheel.
+
+- [ ] **K12** The published Mac wheel is built on a runner that also runs test dependencies _(owner's trade-off, recorded 2026-12-31)_  
+  The `macos` job of `release.yml` builds the arm64 wheel on the owner's own runner, a
+  machine that persists between jobs, under the account whose other matrix legs install
+  the dev dependencies and run the tests. A compromised dependency could leave something
+  behind that alters a later build.  
+  _Decided (owner, 2026-12-30):_ the Mac wheels are built on her runner ("my runner"),
+  because GitHub's macOS queue cancelled jobs (K10).  
+  _Known risk, not fixed._ Ways to close it, none chosen: a fresh VM for each job (the
+  owner raised Tart on 2026-12-30 and will come back to it); a runner user used only for
+  the build; rebuilding the module on a clean machine and comparing before publishing;
+  at the least, test dependencies from a hash-pinned lock file.
 
 ## L. Packaging and release
 
@@ -2625,14 +3102,26 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (alignment) 32.1. 100 BAMs one process each: 3,377 s on 1 worker, 194 s on 20. So R2 makes a
   BAM pipeline about 1.1 times faster, not 3; the 3-times candidate is reading a BAM in one pass,
   in Rust. Every process also burns about 3 s of CPU on 44 OpenBLAS threads loading numpy (L18).
+  _Corrected (R4, 2026-12-29):_ the VCF figures above are void: that run called no sample. With
+  `--include-filtered` the VCF takes 534.1 s in one process (reading 277.1, scoring 253.5, tree
+  tables 3.8), 136.7 s on 4 workers and 32.2 s on 20, 0 calls differing.
 
-- [ ] **R2** Cache the built tree so a run does not rebuild it _(lead, 2026-12-12)_  
+- [x] **R2** Cache the built tree so a run does not rebuild it _(lead, 2026-12-12)_  
   Every run spends about 3.5 s building the tree and its branch evidence (`polys.state_of`,
   `branch_evidence`, `expected._replay` lead the profile), and Nextflow and Snakemake start one
   process per input, so a 1,000-BAM batch pays about an hour of it. Build once and cache, in plain
   Python, keyed so a changed tree, rules file or eveHap version never reads a stale cache. Prove
   calls do not change (truth simulation and real-data sets, 0 differ) and measure with R1's script.
+  _Decided (owner, 2026-12-29):_ R9 runs before R2. The design (`docs/design/tree-cache.md`,
+  reviewed) found that building the tables more cheaply comes first (R10), and that a cache
+  then saves about 0.5 s a process on a laptop and nothing by default in a Docker or
+  Singularity pipeline. Build the cache only if R9 shows start-up still matters.
 
+  _Decided (owner, 2026-12-29), after R9:_ "We don't need the tree cache, but we need the
+  ability to download and specify the tree on the command line." R2 is dropped: start-up is
+  1.8 s after R10, level with Haplogrep 3's. `docs/design/tree-cache.md` stays as the record
+  of the design and its review. `evehap download` and `classify --tree FILE` are what
+  fetches and names a tree today.
 - [x] **L18** Loading numpy starts an OpenBLAS thread per core in every process _(lead, found in R1, 2026-12-13)_  
   parasail (FASTA alignment) is built with OpenMP. `import evehap.cli` imports it, so every
   `evehap` process, BAM and VCF too, spins 44 threads on popmix-fast for about 4 s of CPU (0.25 s
@@ -2653,8 +3142,12 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   35.0 s); golden FASTA 53.0 to 49.7 s user (wall 48.9, 49.8); phase 3 VCF 21.6 to 17.5 s user
   (wall 17.4, 17.5). Calls on every field but provenance: 3 BAMs, 129 FASTA records and
   2,534 VCF samples, 0 differ. Tests on the VM with parasail: 1,315 passed.
+  _Corrected (R4, 2026-12-29):_ the VCF run here called no sample (2,534 rows, all `NA`), so
+  its "0 differ" and its 17.4 and 17.5 s showed nothing. Redone with `--include-filtered`,
+  1.3.1 (`66ebed1`) against 1.3.2 (`e037a68`): 2,534 calls each, 0 no-calls, 0 differ; 532.7 and
+  534.3 s. L18's conclusion stands.
 
-- [ ] **R3** Classify a large VCF's samples in parallel in one process _(lead, 2026-12-12)_  
+- [x] **R3** Classify a large VCF's samples in parallel in one process _(lead, 2026-12-12; reopened 2026-12-29)_  
   On popmix-fast the 2,534-sample phase 3 chrMT VCF takes 16.2 s in one process, about 4.4 s of
   it startup and about 4.7 ms a sample after that (R1's first run, `scripts/benchmark.py` at
   66ebed1). Split into 4 VCFs it takes 4.8 s, into 20 3.2 s, with 0 calls that differ. At that
@@ -2666,6 +3159,398 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   _Decided (owner, 2026-12-12):_ not now; chrM VCFs of the size users run are fast enough, and
   R2 cuts the larger cost. Take it up when someone brings a cohort in the tens of thousands.
   _Not in a gate._
+  _Corrected (R4, 2026-12-29):_ every figure above is from a run that called no sample. With
+  `--include-filtered` the file takes 534.1 s in one process, 211 ms a sample (reading 109,
+  scoring 100): about 3 hours for 50,000 samples at that rate, and 136.7 s split in 4, 32.2 s
+  in 20, 0 calls differing.
+  _Decided (owner, 2026-12-29):_ reopened. Do it after R5 and R8 have cut the cost of one
+  sample, so the workers share what is left; `docs/design/rust-core.md` has the order.
+  _Done (evehapUpdate, 2026-12-29):_ `evehap classify --workers N` (`evehap/workers.py`; design
+  and its review in `docs/design/workers.md`). A multi-sample VCF's batches of 64 samples are
+  read and classified in N spawned processes that start from the parent's classifier; rows,
+  their order and stderr are those of one process. The VCF alone: a FASTA, BAMs, a VCF of one
+  batch and a run with the damage filter are read by one process. Proof on popmix-fast,
+  `fbb3ceb` (the code of `91cc5c5`) against `4481b05`: the 1000 Genomes VCF and FASTA on three
+  trees and the AADR, HGDP and NYGC BAMs, 15,344 calls, 0 differ, and no column of the 59
+  whole files differs; `--workers` 4 and 20 against 1 on three trees, TSV, JSON and 2,541
+  stderr lines byte for byte the same; the simulation at `4481b05`, 80,000 calls, 0 differ.
+  The VCF on PhyloTree 17, idle machine, wall clock and the summed peak memory of the run's
+  processes: 141.8 s and 187 MB before; 140.3 s, 72.0 s, 37.8 s, 20.9 s, 11.8 s and 11.8 s on
+  1, 2, 4, 8, 20 and 44 workers, with 188, 426, 776, 1,465, 3,400 and 5,050 MB. 2,534 samples
+  are 40 units, so nothing is gained past 20 workers. Found by the first proof run and fixed
+  with tests: a worker imported the script that started the run (a launcher with no
+  `__main__` guard ran the whole command again in each worker and hung), and started with the
+  current directory first on its import path (a `multiprocessing.py` among the data was
+  run). Not done: workers for a FASTA or for several files.
+- [x] **R4** The VCF benchmark timed a run that called no sample _(lead, 2026-12-28)_  
+  Every record of the 1000 Genomes chrMT VCF has FILTER `fa`, evehap skips a record that is not
+  PASS unless given `--include-filtered`, and `scripts/benchmark.py` never passed it. So R1's
+  VCF figures (16.2 s; "reading 11.8 s"; "0 differ" between 1, 4 and 20 workers), R3's "4.7 ms a
+  sample" and L18's "2,534 VCF samples, 0 differ" describe runs in which all 2,534 samples were
+  `NA` with `NO_CALLED_RECORDS`. Seen on the VM on 2026-12-28 in the kept outputs
+  (`~/evehap/bench-66ebed1/work/profile-vcf.tsv` and `~/evehap/l18-check/base.v.tsv`: 2,534 rows,
+  2,534 `NA` each) and replayed at `66ebed1` on 32 samples (32 of 32 `NA` without the option, 32
+  of 32 called with it). Give the benchmark the option for that VCF; make it stop when a
+  workload calls none of its samples, and record the no-call count of every workload; rerun the
+  VCF on the VM; correct R1, R3, L18 and `validation/results/benchmark/`; and redo L18's VCF
+  comparison (1.3.1 against 1.3.2) with the option. R1's BAM, FASTA and simulation figures are
+  not affected: those runs made calls.
+  _Done (evehapUpdate, 2026-12-29):_ `scripts/benchmark.py` takes `--vcf-option` (repeatable,
+  as `--vcf-option=--include-filtered`), writes a `no_calls` column for every workload, and
+  exits when a workload, timed or profiled, calls none of its samples (e037a68). On popmix-fast
+  with the real VCF (sha256 `ab1a8264...4a74c726`), eveHap 1.3.2 at e037a68: without the option
+  it stops ("vcf: none of 2534 samples was called", exit 1); with it, 2,534 samples, 0
+  no-calls, 534.1 s on 1 worker, 136.7 s on 4, 32.2 s on 20, 0 differ. One process: reading
+  277.1 s, scoring 253.5 s, tree tables 3.8 s. L18's comparison redone: 2,534 calls, 0 differ.
+  Results in `validation/results/benchmark/vcf-r4/`; the void rows and profile are removed from
+  the directory above it and its README corrected, with R1, R3 and L18 here. Haplogrep 3.3.2
+  took 22.5 to 27.7 s on the same file and VM (a hand-run pilot, 2026-12-28), about 20 times
+  faster; R9 measures that properly.
+
+- [x] **R5** Score each distinct state once a sample _(lead, 2026-12-28)_  
+  `KulczynskiScorer.score_all` asks whether the sample carries a state once for every node that
+  expects it: about 200,000 checks a sample on the rCRS tree, which has 5,068 distinct scored
+  states. Look each distinct state up once a sample, then sum each node's states in the present
+  order, so the same floats are added in the same order and every score keeps its bits. Plain
+  Python, no numpy (a VCF run must load none, L18). A reviewer's prototype (2026-12-28, laptop
+  CPU, not in the repo): 46.9 to 14.6 ms a sample, 32 of 32 real VCF profiles bit-equal. Prove
+  with the standing comparison (truth simulation and the real-data sets, 0 differ) and R1's
+  script. Design: `docs/design/rust-core.md`, step A.
+
+  _Done (evehapUpdate, 2026-12-29):_ `9a5c216`. `score_all` takes its scores from
+  `_node_scores`: one `_carries_state` call per distinct state (5,068 on rcrs, counted in
+  `tests/test_scoring_once.py`), then each node's sum in the old order. `score_with_evidence`
+  is unchanged and the tests compare every node's score with it by float equality on rcrs and
+  rsrs. `tests/test_core/test_score_ties.py` fed scores in through `score_with_evidence`,
+  which `score_all` no longer calls; its helper now feeds `_node_scores`, its assertions are
+  unchanged. Proof on popmix-fast, `bd6d76f` against `9a5c216`, every field from `sample_id`
+  to `tied_nodes`: the 1000 Genomes phase 3 VCF (`--include-filtered`) and FASTA under rcrs,
+  rsrs and rcrs17, 15,204 calls; 100 HGDP and 100 NYGC BAM slices under rcrs, 200 calls;
+  0 differ, 0 no-calls. The truth simulation at `9a5c216`: 80,000 calls, 0 differ from the
+  committed `calls.tsv.gz`. Time, one process pinned to one core, old and new run at the same
+  moment, one run each (another session's 8-core job was on the machine): VCF 545.4 s to
+  368.7 s, peak 296 to 311 MB; FASTA, 2,534 records in one file, 959.3 s to 818.8 s, peak
+  162 to 177 MB. The FASTA time is well above the 592 s of the 2026-12-28 pilot for the same
+  records; not yet explained (R9 measures it properly). The memory rise is the per-node
+  tables; R9 weighs it against the 2.0.0 margin.
+
+- [x] **R6** Skip the aligner for a FASTA piece that has no indel _(lead, 2026-12-28)_  
+  For an equal-length piece with no free ends and fewer than 8 mismatches the ungapped
+  alignment is the only optimum (match 2, mismatch -1, gap open -10: ungapped scores 2L - 3m,
+  any gapped alternative at most 2L - 22), so take it without calling Biopython. Prototype
+  (2026-12-28): 678 of 765 pieces in 50 golden records qualify, all equal to Biopython's
+  output; reading 115 to 61 ms a record, 50 of 50 profiles equal. Write the proof of the bound
+  as a test over generated pieces against the aligner, then the standing comparison.
+  _Done (evehapUpdate, 2026-12-29):_ `241dd05`. `align` (`evehap/adapters/fasta_alignment.py`)
+  takes a piece as it is when no end is free, the lengths are equal and the mismatches are at
+  most `UNGAPPED_MAX_MISMATCHES` (7, worked from the scores). The bound is tested against
+  Biopython in `tests/test_adapters/test_fasta_ungapped_piece.py`: 960 generated pieces with 0
+  to 7 mismatches (random stretches of the rCRS, tandem repeats, copies moved one base along)
+  all come back with no gap, and an 8-mismatch piece that takes gaps shows the bound is tight.
+  Proof on popmix-fast, `058afdc` against `241dd05`, every field from `sample_id` to
+  `tied_nodes`: the 1000 Genomes phase 3 FASTA and VCF under rcrs, rsrs and rcrs17, 15,204
+  calls; 100 AADR, 20 HGDP and 20 NYGC BAMs, 140 calls (3 AADR no-calls on both sides);
+  0 differ. The truth simulation at `241dd05`: 80,000 calls, 0 differ from the committed
+  `calls.tsv.gz`. Time, 2,534 records in one file, one process on one core, the three commits
+  at once while the simulation ran on 24 other cores: 876 s before R7, 857 s after it, 632 s
+  after R6; peak 177 MB each.
+
+- [x] **R7** `root_tree` parses every state key to ask if it is an insertion _(lead, 2026-12-28)_  
+  `_is_insertion` (`evehap/core/branch_evidence.py`) runs the full parse on each key; testing
+  for the `.` first cut `root_tree` from 0.62 to 0.20 s in a prototype (2026-12-28), rooting
+  and clusters equal. About a quarter of the fixed cost; R2 is still needed.
+  _Done (evehapUpdate, 2026-12-29):_ `058afdc`. `_is_insertion` parses a key only if it
+  starts with the insertion's dot; `tests/test_core/test_is_insertion.py` holds it to
+  `polys.state_of` on hand-written keys and on every state of the rcrs and rsrs trees.
+  `root_tree` on the rCRS tree: 0.75 s to 0.34 s, on the RSRS tree 0.66 s to 0.32 s (laptop,
+  best of 5), and the `Rooting` is equal with the old test and the new on rcrs, rsrs and
+  rcrs17. Proof on popmix-fast, `60676a6` against `058afdc`: the same sets as R6, 15,344
+  calls, 0 differ; the simulation at `241dd05` holds this change too.
+
+- [x] **R8** Profile reading a multi-sample VCF _(lead, 2026-12-28)_  
+  With filtered records included, reading the 1000 Genomes VCF costs about as much as
+  classifying it (44 against 49 ms a sample, 127 samples, laptop CPU, 2026-12-28):
+  `_read_records` (`evehap/adapters/vcf.py`) loops over every record for every sample. Profile
+  it on the VM after R4 and take what Python allows, 0 calls differing.
+  _Done (evehapUpdate, 2026-12-29):_ `36f979a`. The profile (the whole file, laptop): of 242
+  profiled seconds, 161 went to `_Alts.note`, which worked out what an ALT means
+  (`_alt_key`: trimming, placing a deletion, placing an insertion) once for every sample
+  that does not carry it, 10.7 million times for the file's ALTs, and 21 to rebuilding the
+  same `SiteCall` for each sample of a record. Both follow from the record alone, so each is
+  now worked out once a record (`_alt_note`, `_genotype_call`;
+  `tests/test_adapters/test_vcf_once_a_record.py` counts them). Reading the file: 114.7 s to
+  31.4 s on the laptop. What is left is about 3 microseconds for each of the 9.9 million
+  record-by-sample steps, spread over pysam's field reads and four calls a step; taking
+  more means reading a record's genotypes as one array, which is R9's to weigh. Proof on
+  popmix-fast, `fedd1cd` against `36f979a`, every field from `sample_id` to `tied_nodes`: the
+  1000 Genomes phase 3 VCF and FASTA under rcrs, rsrs and rcrs17, 15,204 calls; 100 AADR, 20
+  HGDP and 20 NYGC BAMs, 140 calls (3 AADR no-calls on both sides); 0 differ. The truth
+  simulation at `36f979a`: 80,000 calls, 0 differ from the committed `calls.tsv.gz`. Time,
+  the VCF in one process pinned to one core on an idle machine, two runs each: 366 and 359 s
+  to 162 and 163 s; peak 311 MB to 205 MB.
+
+- [x] **R9** Measure again, beside Haplogrep 3 _(lead, 2026-12-28)_  
+  After R2 and R4 to R8: on the VM, the VCF, the golden FASTA, the 2,534-record FASTA, one deep
+  BAM and 100 BAMs one process each, with start-up, reading, classifying and peak memory for
+  each, and Haplogrep 3 on the inputs it reads. This decides which pieces, if any, move to Rust
+  (`docs/design/rust-core.md`, step C; reading a BAM in one pass is the expected first).
+  _Decided (owner, 2026-12-28):_ a piece's Python may be removed once Rust has replaced it. This
+  changes R1's "Python stays the reference implementation".
+  _Decided (owner, 2026-12-29):_ a packaging-only release candidate may go to TestPyPI before
+  any Rust piece is ready (the tag push itself is still asked for when it is ready).
+  _Decided (owner, 2026-12-28):_ R1's "at least 3 times faster end to end" is replaced by the
+  2.0.0 margin: a Rust piece ships where it is needed to bring that kind of input within the
+  margin of the fastest other tool (`GOAL.md`), measured after R2 and R4 to R8, with 0 calls
+  that differ. The margin's figure is fixed in the method log before the benchmark is locked.
+  _Decided (owner, 2026-12-29):_ R9 runs before R2, after R4 to R8 and R10; it also times a
+  one-sample run, where start-up is most of the time, and so decides whether R2 is built.
+  _Done (evehapUpdate, 2026-12-29), a short version to choose the next work:_ eveHap at
+  `fbb3ceb` and Haplogrep 3.3.2 on idle popmix-fast, one core each; results, inputs and
+  caveats in `validation/results/benchmark/r9/`. One sample: 1.5 s each. The VCF's 2,534
+  samples: 144 s against 30 s. The golden FASTA: 25.3 s against 6.6 s. 2,534 FASTA records:
+  505 s against 74 s. eveHap's peak memory is 124 to 193 MB, Haplogrep 3's 160 to 531 MB.
+  By phase: start-up 1.8 s (tables 1.3); VCF reading 71 s and scoring 82 s; a deep BAM 32.1 s
+  of which reading 30.4; golden FASTA reading 18.6 s and scoring 6.6 s. The VCF split over 4
+  and 20 processes takes 40 s and 10 s, 20 BAMs one process each 686, 193 and 50 s on 1, 4
+  and 20 workers, 100 BAMs 20 at once 179 s; 0 calls differ from the 1-worker run anywhere.
+  Not done here: the trees differ (PhyloTree 17 against Haplogrep's `phylotree-fu-rcrs@1.3`),
+  the two tools' calls were not compared, no other tool was run on BAM, and the margin is
+  not fixed; those belong to the locked benchmark. What it decides: start-up is level with
+  Haplogrep 3's, so R2 would bring nothing nearer the margin; workers (R3) bring the VCF's
+  wall clock under Haplogrep 3's but not its CPU time. On one core reading alone and
+  classifying alone each take longer than Haplogrep 3's whole run, for the VCF and for the
+  2,534-record FASTA, so both halves are Rust candidates: the scorer, then FASTA reading,
+  then VCF reading; BAM reading only after another tool is timed from reads
+  (`docs/design/rust-core.md`, draft 3, 2026-12-30, which replaces the order given here
+  before).
+
+- [x] **R10** Build the tree's tables with one replay a node _(lead, from R2's design review, 2026-12-29)_  
+  Start-up replays every node's path twice, once for its expected states and once for the
+  states that spell its sequence (`_replay` runs 12,764 times for the rCRS tree's 6,381
+  nodes), copies the 16,569-base reference once a node to place insertions that most nodes
+  do not have, and `_base_at` (`evehap/core/branch_evidence.py`) indexes all of a node's
+  states to read one position. Replay once, copy the reference only for a node with an
+  insertion, and read the position directly. The reviewers' prototype: the rCRS build 1.17 s
+  to 0.59 s on a laptop, a digest of the states, clusters, rooting and scorer tables
+  identical on rcrs, rsrs, rcrs17 and mitoLeaf. Prove with the standing comparison, 0 differ.
+  _Done (evehapUpdate, 2026-12-29):_ `fbb3ceb`. `replay_states` (`evehap/core/expected.py`)
+  gives a node's expected states and the states that spell its sequence from one replay;
+  the scorer keeps the second set only for a node where the two differ, so memory does not
+  rise; `_base_at` stops at the first state at the position (no node has two, tested on
+  every node). `tests/test_core/test_build_once.py` counts the replays and reference copies
+  and holds every node's states to `replay_path` and `replay_sequence`, which are unchanged,
+  on rcrs and rsrs. Proof on popmix-fast, `36f979a` against `fbb3ceb`, every field from
+  `sample_id` to `tied_nodes`: the same sets as R8, 15,344 calls, 0 differ; the truth
+  simulation at `fbb3ceb`, 80,000 calls, 0 differ from the committed `calls.tsv.gz`. Time,
+  one process pinned to one core on an idle machine: a one-sample HSD run 3.27 s to 1.82 s
+  (5 runs each, all within 0.03 s), peak 143 MB both; one deep NYGC BAM 33.3 s to 31.9 s (2
+  runs each), peak 165 MB both.
+
+- [x] **R11** Package a Rust extension, with no behaviour change _(lead, 2026-12-30)_  
+  Step 1 of `docs/design/rust-core.md` (draft 3): a Cargo workspace beside the Python package,
+  one PyO3 extension module `evehap._core` that exports its version and nothing else, maturin
+  as the build backend, one `abi3-py311` wheel a platform (manylinux x86_64 and aarch64 on
+  GitHub's runners, macOS arm64 in `release.yml`'s `macos` job) and an sdist that builds with
+  a Rust toolchain. Nothing on eveHap's calling path uses the module. Prove that no call
+  moves, and that the wheel ships the same files as before but for the module and metadata.  
+  **Decision (owner, 2026-12-30):** "yes, start the packaging-only change".  
+  **Decision (owner, 2026-12-30):** the 2.0.0 margin is judged on "one core". Each tool's
+  all-core figures are reported beside it (`GOAL.md`, analysis F). So `--workers` (R3) does
+  not close the margin, and each Rust piece is measured on one core.  
+  **Decision (owner, 2026-12-30):** published Mac wheels are built on "my runner": the
+  existing `macos` job of `release.yml`, on her self-hosted ARM64 runner (K10). No other job
+  may run on a Mac or on that runner; `tests/test_workflows.py` keeps forbidding it.  
+  _Decided earlier (owner, 2026-12-29, under R9):_ a packaging-only release candidate may go
+  to TestPyPI before any Rust piece; the tag push is still asked for when it is ready.  
+  _Open, not decided here:_ a wheel for Intel Macs. Today's pure-Python wheel installs on
+  one. A macOS x86_64 wheel, or one universal2 wheel in place of the arm64 one, would be
+  cross-built on the arm64 runner and could not be tested natively there; without it an
+  Intel Mac builds from the sdist and needs a Rust toolchain. Neither is built.  
+  _Done (rust-packaging, 2026-12-30):_ built and checked on a Mac; nothing pushed, so no
+  workflow has run (see "Not proven" below). `Cargo.toml` (workspace), `Cargo.lock`,
+  `rust-toolchain.toml` (1.99, as popmix; `rust-version` 1.91 is the floor, and CI's `rust`
+  job tests with it), `crates/evehap-python` (PyO3 0.30.1, `abi3-py311`), which builds
+  `evehap._core` with one function, `version()`. maturin (`>=1.13,<2.0`; 1.13.1 and 1.17.3
+  both built it) is the build backend. No module under `evehap/` imports `_core`
+  (`tests/test_rust_extension.py`).  
+  **No call moved.** Data: the golden set, `tests/fixtures/golden/1kg_phase3_chrMT_golden.fasta.gz`
+  (129 public 1000 Genomes records). `evehap classify` from the installed wheel of this
+  branch and from the wheel built at 993c552, each in its own venv, on trees rcrs, rsrs and
+  rcrs17, TSV compared row by row on the 32 fields that are not provenance: **387 rows, 0
+  differ** (129 a tree; the files are also byte-identical with provenance). The fast tier
+  and `tests/test_golden_haplogrep3.py` pass.  
+  **The wheel's files.** 118 members before, 119 after. Gone: `dist-info/top_level.txt`
+  (setuptools writes it; nothing reads it). New: `evehap/_core.abi3.so` and
+  `dist-info/sboms/evehap-python.cyclonedx.json` (maturin's list of the crates built in).
+  The 111 tracked files under `evehap/` are byte-identical. Of dist-info, `METADATA`,
+  `WHEEL`, `RECORD` and `entry_points.txt` differ in bytes: `METADATA` gains the Rust
+  classifier and a content-type parameter and loses `Dynamic: license-file`, with the same
+  requirements and README; `WHEEL` names maturin and the tag `cp311-abi3-<platform>`.
+  The sdist loses `MANIFEST.in`, `setup.cfg` and `evehap.egg-info/`, and gains `Cargo.toml`,
+  `Cargo.lock` and the crate; a wheel built from it has the same members.  
+  **Differs from the note** (`docs/design/rust-core.md`), each the smallest thing that worked:
+  - One crate, not two: `evehap-core` has nothing to hold yet.
+  - maturin cannot read the version from `evehap/__init__.py`; it takes `Cargo.toml`'s
+    (`X.Y.Z-rc.N`, which it writes as `X.Y.ZrcN`). `__init__.py` stays the source;
+    `Cargo.toml` and `Cargo.lock` are two more files that carry the version (`AGENTS.md`),
+    held to it by `tests/test_agent_instructions.py` and `tests/test_crate_manifests.py`.
+  - maturin has no package-data list: it ships every file under `evehap/` that git does not
+    ignore. `[tool.setuptools.package-data]` and `MANIFEST.in` are gone, and the tests that
+    read them now ask whether a file would be left out (`tests/packaging_rules.py`), while
+    `.github/scripts/check_dist.py` holds each built wheel to the checkout.
+  - No PyO3 `extension-module` feature: 0.30 deprecates it.
+  - `release.yml` builds the Linux wheels with `PyO3/maturin-action` (pinned by commit),
+    which pins maturin by version, not by hash; the Mac build takes it by hash
+    (`.github/build-constraints.txt`). Inside the action's manylinux container, as its
+    `src/index.ts` reads at the pinned commit, Rust comes from a rustup already in the
+    image or else from `curl https://sh.rustup.rs | sh`, and maturin from its GitHub
+    release archive for the version given, unpacked with no hash checked. That is the
+    piped installer and the unhashed download the Mac job refuses; it is left so for the
+    Linux wheels because those runners are GitHub-hosted and ephemeral, where the Mac is
+    a standing machine.
+  - The Mac wheel is built once, on the job's Python 3.11 leg, and that leg installs it on
+    every supported Python for `tests/installed`.
+  - An editable install now puts the whole checkout on its venv's path (maturin writes a
+    `.pth` to the repository root). One test relied on the old behaviour and changed:
+    `tests/test_withdrawn_data.py::test_selection_outside_a_checkout_says_it_needs_the_repository`
+    now runs its script with `-S` as well as `-I`.
+  - `tests/test_workflows.py`'s R11 tests are in `tests/test_release_wheels.py`.  
+  **Left to do before a release that carries Rust code** (none decided here; the first is
+  done, see the review fix below):
+  - _Done (rust-packaging, 2026-12-30), and it applied already:_ the third-party licence
+    file. It was put off to "a release that carries Rust code", but the packaging-only
+    wheel is that release: its compiled module already holds pyo3, pyo3-ffi, libc,
+    once_cell and the Rust standard library, whose MIT and Apache-2.0 licences ask that
+    their notices go with a binary, and the wheel had only maturin's list of crate names.
+  - The SBOM in the wheel records the folder the wheel was built in, so on the Mac it will
+    name the runner's work folder. It holds no secret; say if it should be left out.
+  - `packaging/bioconda/meta.yaml` is rewritten for a compiled package but has never been
+    built with conda-build, and is not submitted.
+  - After a TestPyPI release, `check-testpypi` installs on Linux x86_64 and aarch64 only;
+    the Mac wheel is installed back from TestPyPI by hand.  
+  **The Mac build, and what it leaves exposed.** The published macOS wheel is a binary built
+  on a machine that keeps its state between jobs. `release.yml`'s `macos` job therefore:
+  installs uv and rustup each from its own release archive, refused unless its sha256 is
+  the one pinned, never `curl | sh`, never an action and never what is on the machine's
+  path; keeps uv, cargo, the compiler, uv's cache and uv's Pythons under the job's temp
+  folder; runs every command that installs uv or the toolchain or builds the wheel under
+  `env -i` with only variables the workflow sets
+  (`.github/scripts/clean_env.sh`: an allowlist, with an empty home, so no user
+  configuration and no variable of the runner's reaches rustup, cargo, maturin or uv);
+  stops if a folder above the checkout holds a cargo configuration; takes maturin by hash
+  and honours `Cargo.lock` (`--locked`); builds and uploads the wheel before any dev
+  dependency is installed or any test code runs; and runs `check_dist.py`, which holds
+  every member of the wheel but two to the checkout, `pyproject.toml` or `Cargo.lock`, holds
+  the Mac wheel's `METADATA` and entry points to the Linux wheel's, and logs each sha256.  
+  _Not held to anything:_ the compiled module itself (two builds are not byte-identical,
+  and it is rebuilt nowhere else) and the SBOM's timestamps and paths. The compiler's files
+  are checked by rustup against its channel's list, not against a hash pinned here.  
+  _Residual risk, accepted by the owner in choosing her runner (2026-12-30, "my runner"):_
+  the job shares a user, a disk and a kernel with whatever ran on that Mac before. Anything
+  that can write to the runner's folders or run as its user can change the binary that is
+  published, and this job cannot tell. An ephemeral VM for each job, or a separate user for
+  the runner, would narrow that; both are out of scope here. The alternative of building the
+  release wheel on a GitHub-hosted Mac was declined on 2026-12-30.  
+  _What guards the runner is who can start `release.yml` or push a `v*` tag,_ since either
+  runs the checkout's code on it. As read from GitHub on 2026-12-30 (read-only): one
+  account can push (the owner's); the repository is public, and a pull request from a
+  fork needs approval before any workflow runs, for every outside contributor; the `pypi`
+  environment needs the owner's review and takes only `v*` tags; the `testpypi`
+  environment has no protection rule; there is no tag ruleset and no branch protection on
+  `main`; actions are not restricted to an allowed list, and pinning by commit is the
+  workflows' own rule (`tests/test_workflows.py`), not a repository setting. So today the
+  guard is that only the owner can push. A second account with push rights could run code
+  on her Mac by pushing a tag; a ruleset on `v*` tags and a protection rule on `testpypi`
+  would hold that, and are hers to set.  
+  **Not proven: needs a push, which is the owner's to allow.** No job of `ci.yml` or
+  `release.yml` has run with these changes. Unproven: the manylinux builds under
+  `maturin-action` on x86_64 and aarch64, and that it uses the pinned compiler and maturin;
+  `rustup toolchain install` on GitHub's Linux runners; `tests/installed` against the
+  aarch64 wheel; the `macos` job on the runner itself (`runner.temp` in a step's `env`, the
+  temp folder, the artifact upload); `check_dist.py --release` on a real set of three
+  wheels and an sdist, with the cross-wheel comparison; the publish jobs; `check-testpypi`
+  on both architectures. Run here instead: the `macos` job's own step scripts, from a clone,
+  with hostile compiler variables set in the calling environment (rustup 6 s, build 18 s,
+  `tests/installed` 15 passed on each of Python 3.11 to 3.14); `actionlint` and
+  `shellcheck` clean but for the `popgen-mac` label, as before.  
+  _Review fix (rust-packaging, 2026-12-30), uv is job-local and pinned:_ the job took uv
+  from `astral-sh/setup-uv` with no version, which resolves to the latest and may hand back
+  a copy from the runner's tool cache unchecked. It now fetches uv as it fetches rustup
+  (`.github/scripts/install_uv.sh`): the release archive `uv-aarch64-apple-darwin.tar.gz`
+  of the version `.github/tool-versions.txt` pins (0.14.0), refused unless its sha256 is
+  the one `release.yml` states, unpacked to `$RUNNER_TEMP/uv`, which is the uv of the
+  toolchain and build steps (`clean_env.sh`'s `UV_BIN`) and of the test steps after them.
+  The sha256 is the one the release publishes beside the archive
+  (`https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-apple-darwin.tar.gz.sha256`);
+  GitHub's own digest of the asset and the downloaded file agree with it. `setup-uv` is gone
+  from the workflow. Tests changed in `tests/test_release_wheels.py`: the two that required
+  setup-uv's `uv-path` output now require `UV_BIN` to be `${{ runner.temp }}/uv/uv` and
+  no `setup-uv` step, and the uv step joins the steps that must run through `clean_env.sh`.
+  The job's own steps run again from a clone, with hostile compiler and index variables
+  set by the caller: uv 1 s, rustup 5 s, the build and `check_dist.py` 20 s, uv 0.14.0.  
+  _Review fix (rust-packaging, 2026-12-30), third-party licences:_ `THIRDPARTY-LICENSES`
+  is tracked and is pyproject's third licence file, so every wheel
+  (`dist-info/licenses/THIRDPARTY-LICENSES`) and the sdist carry it. It holds, whole, the
+  licence files of each crate the module links (`LICENSE-MIT` and `LICENSE-APACHE` of pyo3
+  0.30.1, pyo3-ffi 0.30.1, libc 0.2.192, once_cell 1.21.4 and portable-atomic 1.15.0), then
+  the Rust standard library's notices. `cargo-bundle-licenses` and `cargo-about` are not
+  installed here and none was installed: `scripts/thirdparty_licenses.py` writes the file.
+  It asks `cargo metadata` which crates are linked (normal dependencies from the module
+  down, on any platform, without procedural macros) and copies the licence files from each
+  crate's source as cargo unpacked it. `cargo tree -e normal` for the three wheel platforms
+  shows four crates; portable-atomic is a dependency of pyo3 only where the platform lacks
+  64-bit atomics, and is kept because a source build elsewhere may link it. The standard
+  library's part is the pinned toolchain's own `share/doc/rust/COPYRIGHT-library.html`
+  (rustc 1.99.1, aarch64-apple-darwin), written out as text: 1.4 MB, about 120 kB in a
+  wheel. `tests/test_thirdparty_licenses.py` holds the crates the file names to
+  `Cargo.lock`'s versions and to the linked set from `cargo metadata`, and runs the
+  script's `--check`; `check_dist.py` requires every licence file in an sdist as well as in
+  a wheel, with the checkout's bytes; the Bioconda recipe lists the file beside the
+  `THIRDPARTY.yml` it makes. Changed test: `tests/test_packaging.py`'s licence test fixed
+  `license-files` to two entries and now fixes it to three. _Not checked:_ that the Linux
+  toolchains' `COPYRIGHT-library.html` is the same text as the Mac's; `--check` compares
+  that part only on the host and version the file was written with.  
+  _Review fix (rust-packaging, 2026-12-30), Bioconda recipe:_ `{{ stdlib('c') }}` beside the
+  compilers (bioconda-utils' lint `compiler_needs_stdlib_c`, read in its
+  `lint/check_build_help.py`) and `extra: additional-platforms` with `linux-aarch64` and
+  `osx-arm64` (bioconda-docs, `developer/aarch64.rst`; `recipes/samtools/meta.yaml` has
+  both). Still not built with conda-build, not linted with bioconda-utils and not submitted.  
+  _Review fix (rust-packaging, 2026-12-30), install notes:_ the README's Install and
+  "Building from source" sections say which platforms have a wheel (Linux x86-64 and
+  aarch64 with glibc, macOS arm64) and what pip does elsewhere (an Intel Mac, Windows, musl
+  Linux such as Alpine): it builds from source with the cargo on the path, Rust 1.91 or
+  newer, and with no cargo maturin downloads Rust. The CHANGELOG said a source install
+  "needs a Rust toolchain"; it does not fail without one. Read in maturin 1.17.3's
+  `maturin/__init__.py`: with no `cargo` on the path and `MATURIN_NO_INSTALL_RUST` unset,
+  `get_requires_for_build_wheel` adds `puccinialin`, and the build calls its
+  `setup_rust()`. Read in puccinialin 0.1.15's `_setup_rust.py` (the wheel from PyPI):
+  it downloads `rustup-init` from `static.rust-lang.org/rustup/dist/<target>/`, with no
+  checksum, into `platformdirs.user_cache_dir("puccinialin")` and installs the minimal
+  profile there. The CHANGELOG now names musl Linux among the platforms without a wheel.
+  Tests in `tests/test_release_wheels.py` hold the README to the platforms `release.yml`
+  builds and to `Cargo.toml`'s `rust-version`. _Not tried:_ a source install on a machine
+  with no cargo, or on any of the three platforms without a wheel; an sdist has no
+  `rust-toolchain.toml`, so such a build uses the newest stable Rust, not 1.99.  
+  _Review fix (rust-packaging, 2026-12-30), the sdist is held to the checkout:_
+  `check_dist.py` held only the package files of an sdist to the checkout and accepted any
+  other member. It now refuses every member but the tracked package files, the tracked
+  files under `crates/`, both `Cargo.toml` files, `Cargo.lock`, `pyproject.toml`, the
+  licence files, `README.md` and `PKG-INFO`; compares each but `PKG-INFO` byte for byte
+  with the checkout (maturin does not rewrite the manifests: all were identical); holds
+  `PKG-INFO` to `pyproject.toml` as a wheel's `METADATA` is (maturin writes the same
+  bytes to both); and refuses a member that is a link or outside `evehap-VERSION/`. Tests
+  with sdists made by hand: an added `.cargo/config.toml`, `build.rs`, crate source,
+  `rust-toolchain.toml`, `setup.py` or test file, a changed `lib.rs`, `Cargo.lock`,
+  either `Cargo.toml`, `pyproject.toml` or README, a missing or changed `PKG-INFO`, a
+  symbolic link and another top folder are each refused. The real sdist of this branch
+  passes (120 members: 111 package files, 6 build files, 2 licence files outside the
+  package, `PKG-INFO`); one built before the README changed was refused, as it should be.  
+  _Review (2026-12-30):_ adversarial review, then a challenge of that review. Tally: 5
+  hold, 3 corrected, 0 wrong, 1 not required, 0 added. The review fixes above are what
+  came of it. Small corrections made with them: two comments named
+  `tests/test_workflows.py` for tests that are in `tests/test_release_wheels.py`
+  (`install_rustup.sh`, `build-constraints.txt`); `docs/design/rust-core.md` said no Rust
+  had been written, and listed "Errors" under what R11 did, which it did not do.
 
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
@@ -2865,6 +3750,14 @@ repository (~/projects/popmix), 2026-12-09. M1 and M2 are this round; the rest a
   _Decided by the owner (2026-12-09):_ `--reference` is deprecated in 1.1.0 and removed in 2.0. `classify`
   and `info` still take it and refuse a FASTA without the rCRS (exit 2), and warn on stderr when it is
   given, under -q too (3b7c1eb).
+  _Done (evehapUpdate, 2026-12-29):_ `--reference` removed for 2.0 from `classify`, `info`,
+  `ClassifyOptions`, both pipelines (`reference` param and config key) and the validation runner's
+  pass-through; giving it is click's usage error, exit 2 (`tests/test_reference_option.py`). Kept,
+  as the decision names the option only: `Classifier(reference=)` (the sequence a VCF's unlisted
+  positions are read from) and `FASTAAdapter(reference_path=)`, neither deprecated. The provenance
+  keeps `reference`, `reference_sequence` and `reference_md5`, now always the bundled rCRS's. Run
+  from the CLI on `tests/fixtures/golden/1kg_phase3_chrMT_golden.fasta.gz`: 129 rows, exit 0; with `--reference rcrs`:
+  exit 2.
   _Note (b-gzip, H8):_ the FASTA adapter reads its reference through the same reader as a sample, so a
   gzipped `--reference` is decompressed there too. `classify` first loads `--reference` with
   `pysam.FastaFile`, which refuses plain gzip ("Cannot index files compressed with gzip") and reads a

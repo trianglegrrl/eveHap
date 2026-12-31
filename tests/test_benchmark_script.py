@@ -1,9 +1,11 @@
-"""scripts/benchmark.py (TASKS.md R1): it splits inputs between workers without losing or
-repeating a sample, and compares runs on the call alone."""
+"""scripts/benchmark.py (TASKS.md R1, R4): it splits inputs between workers without losing or
+repeating a sample, compares runs on the call alone, and refuses to time a workload in which
+no sample was called."""
 
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -86,3 +88,84 @@ def test_calls_refuse_a_sample_seen_twice(tmp_path: Path) -> None:
     one = write_rows(tmp_path / "1.tsv", ["x\ta\tH2a\t1\tv\n"])
     with pytest.raises(SystemExit, match="sample a twice"):
         calls([one, one])
+
+
+# R4: the 1000 Genomes chrMT VCF marks every record FILTER "fa", and evehap skips a record
+# that is not PASS unless given --include-filtered. R1's benchmark ran without it, called no
+# sample, and reported the time.
+
+#: Every record filtered, as the 1000 Genomes chrMT VCF is
+FILTERED_VCF = VCF.replace("PASS", "fa").replace(
+    "##FORMAT", '##FILTER=<ID=fa,Description="Fails a filter">\n##FORMAT'
+)
+
+
+def write_calls(path: Path, haplogroups: list[str]) -> Path:
+    rows = [f"x\ts{i}\t{h}\t1\tv\n" for i, h in enumerate(haplogroups)]
+    return write_rows(path, rows)
+
+
+def test_evehap_command_puts_its_options_before_the_inputs(tmp_path: Path) -> None:
+    command = benchmark.evehap_command(["a.vcf"], tmp_path / "o.tsv", ("--include-filtered",))
+    assert command[-2:] == ("--include-filtered", "a.vcf")
+
+
+def test_evehap_command_takes_no_option_by_default(tmp_path: Path) -> None:
+    command = benchmark.evehap_command(["a.vcf"], tmp_path / "o.tsv")
+    assert command[-3:] == ("-o", str(tmp_path / "o.tsv"), "a.vcf")
+
+
+def test_no_calls_counts_the_samples_without_a_haplogroup(tmp_path: Path) -> None:
+    output = write_calls(tmp_path / "1.tsv", ["H2a", "NA", "NA"])
+    assert benchmark.no_calls([output]) == 2
+
+
+def test_a_workload_with_no_sample_called_is_refused() -> None:
+    with pytest.raises(SystemExit, match="vcf: none of 3 samples was called"):
+        benchmark.refuse_if_none_called("vcf", samples=3, uncalled=3)
+
+
+def test_a_workload_with_some_samples_called_is_timed() -> None:
+    benchmark.refuse_if_none_called("vcf", samples=3, uncalled=2)
+
+
+def test_only_the_vcf_workload_gets_the_vcf_options() -> None:
+    args = benchmark.parse(["--out", "o", "--vcf-option=--include-filtered"])
+    assert [benchmark.options_for(args, w) for w in ("vcf", "fasta")] == [
+        ("--include-filtered",),
+        (),
+    ]
+
+
+def run_benchmark(tmp_path: Path, *options: str) -> subprocess.CompletedProcess[str]:
+    """The benchmark from the command line on a VCF whose every record is filtered."""
+    source = tmp_path / "filtered.vcf"
+    source.write_text(FILTERED_VCF)
+    script = Path(__file__).parent.parent / "scripts" / "benchmark.py"
+    command = [sys.executable, str(script), "--out", str(tmp_path / "out"), "--vcf", str(source)]
+    return subprocess.run(
+        [*command, "--workers", "1", "--no-profile", *options],
+        capture_output=True,
+        text=True,
+        cwd=Path(__file__).parent.parent,
+    )
+
+
+@pytest.mark.slow
+def test_the_benchmark_fails_on_a_vcf_it_called_nothing_from(tmp_path: Path) -> None:
+    done = run_benchmark(tmp_path)
+    assert "vcf: none of 3 samples was called" in done.stderr
+
+
+@pytest.mark.slow
+def test_the_benchmark_exits_non_zero_on_a_vcf_it_called_nothing_from(tmp_path: Path) -> None:
+    assert run_benchmark(tmp_path).returncode != 0
+
+
+@pytest.mark.slow
+def test_the_benchmark_records_no_calls_with_filtered_records_included(tmp_path: Path) -> None:
+    run_benchmark(tmp_path, "--vcf-option=--include-filtered")
+    rows = (tmp_path / "out" / "timings.tsv").read_text().splitlines()
+    by_name = [dict(zip(rows[0].split("\t"), r.split("\t"), strict=True)) for r in rows[1:]]
+    vcf = next(row for row in by_name if row["workload"] == "vcf")
+    assert (vcf["samples"], vcf["no_calls"]) == ("3", "0")

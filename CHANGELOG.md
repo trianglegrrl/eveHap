@@ -5,6 +5,273 @@ All notable changes to eveHap are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A downloaded tree can be named without its path (TASKS.md H11). `evehap download` without
+  `--outdir` writes to the data directory (`$EVEHAP_DATA_DIR`, else `$XDG_DATA_HOME/evehap`,
+  else `~/.local/share/evehap`); `evehap classify --tree-type mitoleaf` without `--tree` reads
+  the pinned mitoLeaf tree there, and `--tree NAME` reads the file of that name there when
+  `NAME` is not an existing path. stderr says which file was found, and the rows are those of
+  the same run given the path. `evehap download --list` lists the trees in the directory with
+  each one's sha256 and source. The pipelines take a path, as before.
+- `evehap download --tree-version latest|COMMIT` fetches the mitoLeaf tree at another commit,
+  saved as `mitoleaf_tree.<commit>.json` with a manifest of the commit and sha256. It is not
+  verified against a recorded checksum, and a version eveHap's reader cannot load is refused.
+  **A tree version other than the pinned one can move calls.** The default is still the
+  pinned tree.
+- `evehap download --url URL [--sha256 HEX] [--name NAME] [--member NAME]` fetches a PhyloTree
+  XML or mitoLeaf JSON tree, or the one tree in a `.zip` archive, from an https URL (redirects
+  only to https; at most 64 MiB; the file name never comes from the server), with a manifest
+  of the URL and sha256.
+
+- `evehap classify --workers N` reads and classifies a multi-sample VCF's samples in N
+  processes, 64 samples to a unit. The rows, their order and the text on stderr are those of
+  one process; a VCF of 64 samples or fewer, and every other input, is read by one process
+  as before. The default is 1 (TASKS.md R3). On a 44-core VM the 2,534-sample 1000 Genomes
+  phase 3 VCF takes 140 s on 1 worker, 38 s on 4 and 12 s on 20, with about 170 MB of memory a
+  worker. No calls change: 95,344 calls compared, 0 differ.
+
+### Results change
+
+- **Calls on a mitoLeaf tree change; calls on the bundled trees do not.** A mitoLeaf tree
+  (`--tree-type mitoleaf`) has no weights file and was scored with every mutation weighing
+  the same. A node that explained one mutation fewer and missed none then beat the node that
+  explained one more and missed one: a record with A2d's 6308T and without 16111T was called
+  `A2+(64)+@16111`, the branch that reverses 16111T. The tree is now scored with weights
+  derived from its own branch counts when it is loaded, by the rule Haplogrep's weights files
+  follow: a mutation written on `n` branches weighs `10 - 9 ln(n) / ln(n_max)`, 10 on one
+  branch and 1 for the tree's most repeated, a mutation and its reversal counted apart
+  (TASKS.md A35, A37; `docs/design/mitoleaf-weights.md`). The rule gives 5,269 of the 5,270
+  weights of the bundled `weights-rcrs.txt` from the bundled tree's own counts, 4,560 of
+  4,560 of `weights-rcrs17.txt` and 4,555 of 4,588 of `weights-rsrs.txt`. A weights file given
+  in Python still wins; the bundled trees and XML `--tree` files are scored as before.
+  `weights_sha256`, empty for a mitoLeaf tree until now, is the sha256 of the derived table
+  as text (`docs/outputs.md`), and the "Tree:" line says `weighted by its own branch counts`.
+  **Reads below 5x are not scored with the derived weights.** A sample read from BAM or CRAM
+  reads whose mean depth (the row's `depth`) is below 5 is scored with every mutation
+  weighing the same, as before; its row carries the new warning `UNWEIGHTED_LOW_DEPTH` and
+  an empty `weights_sha256`. A depth of exactly 5, and every input that is not reads (FASTA,
+  HSD, arrays, a VCF whatever its DP), is scored with the weights (owner's ruling, 2026-12-29;
+  `docs/thresholds.md`). In the truth simulation of the pinned tree, 40,000 samples scored
+  both ways, the derived weights gave 30 more exact calls and 30 more wrong ones (73 against
+  43); 33 samples were wrong only with the weights, all of them reads of nominal depth 0.1x
+  to 2x, where 69 of 22,400 calls differ between the two scorings. With the floor, by nominal
+  depth: 27,992 exact and 41 wrong, against 27,969 and 43 unweighted. For such reads the
+  derived weights so move no call: for the fixture BAM ERR1341839 (depth 1.20) the row is
+  the one from before the weights, plus the warning.
+  Calls moved, base against this change, on the pinned tree (`25b6076`), FASTA input; every
+  one is listed in `validation/results/a35/`:
+  - 3,000 public GenBank records: 70 calls moved, 55 to mitoLeaf's own placement, 7 away from
+    it and 8 between two other nodes (calls that are mitoLeaf's placement: 2,768 before,
+    2,816 after; concordance, not accuracy). 2,999 rows differ in some field: the score in
+    2,309 and the quality in 181 (156 medium to high, 23 high to medium, 2 others).
+  - The 19 reported records and 4 no-calls: 6 of 23 moved. DQ282418.1 and MZ386932.1:
+    `A2+(64)+@16111` to A2d. JN655806.1: `L3b1a+@16124` to L3b1a2. JQ702358.1 and MZ387429.1:
+    W4a to W9. Each is mitoLeaf's placement. MZ387642.1: K1a26 (high) to K1a+195 (medium);
+    K1a36, mitoLeaf's placement, now scores best, and its branch has one site against it.
+  - Golden 1000 Genomes set on the mitoLeaf tree: 3 of 129 moved. HG01746: U5b to U5b3a2.
+    NA11893: V to `V+@72`. NA18566: C5+16093 to C.
+  - Golden set on the three bundled trees: 387 calls, 0 moved, 0 rows differ in any field.
+  Not every move is for the better: of the 7 that left mitoLeaf's placement, 4 went to an
+  ancestor of it, and JX171088.1 went from H11a2 to H24, which its mutations support less.
+  **High-quality calls on another branch from mitoLeaf's placement (neither its ancestor nor
+  its descendant) rose from 2 to 12 of the 3,000.** High-quality calls at the placement went
+  from 2,087 to 2,219, and at an ancestor of it from 37 to 28. Of the 2, HQ012090.1 is fixed
+  and MG660534.1 remains; 11 are new, each medium before. Six are J1c3 records that also
+  carry J1c2's 188G: J1c at medium before, J1c2 at high now, and probably wrong, because 188G
+  recurs inside J1c3 while no record under J1c2's subclades carries J1c3's 13934T. Two went
+  from H1+152 to H23, one from A+152+16362 to `A2+(64)+@153`, and two kept their call,
+  `M65a+@16311`, with the label now high. The bundled trees give these 11 records the same
+  calls at high (rcrs 11 of 11, rcrs17 10, rsrs 8), so this is the weighted score's
+  behaviour, now on the mitoLeaf tree too (`validation/results/a35/README.md`).
+  Not fixed: MZ920407.1 (X2m'n; mitoLeaf X2c2) and JQ044839.1 (TASKS.md A38). The
+  80,000-sample simulation and the validation sets use the bundled trees.
+- A sample at most three private variants from the reference is called the reference's own
+  haplogroup, not left without a call (TASKS.md A36). H2a2a1, the rCRS, expects no mutation,
+  so it can explain none of a sample's variants and scores at most 0.5 once the sample has
+  one the tree knows; any haplogroup carrying that variant ranked above it, the back-off
+  from there found nothing supported, and the row was `NA` with `NO_SUPPORTED_NODE` and
+  empty mutation lists (rCRS with 2759C started at L0a1a1, 80 mutations away). When the
+  back-off places nothing, eveHap now tests the reference's haplogroup by the same rules
+  (its own site observed, two sites at low depth in reads, no conflicting ancestor) and
+  reports it if it passes and the row would list at most three `extra_mutations` there
+  (every listed variant counts, whether the tree knows it or not): score about 0.5, quality `low`, the new warning
+  `REFERENCE_HAPLOGROUP_FALLBACK`, the sample's variants in `extra_mutations`, and the
+  best-scoring haplogroups in the JSON's `best_haplogroups`. The haplogroup is read from
+  the tree (the scored node that expects nothing), so a tree without it is unchanged; a
+  sample refused with `ROOT_TOO_DISTANT` is not tested. Moved: the four GenBank records of
+  the report, MZ459543.1, MZ459720.1, MZ459980.1 and MZ460456.1, `NA` to `H2a2a1 0.500 low`
+  on the mitoLeaf tree and on `rcrs` (4 of 4), and three of them on `rcrs17` and `rsrs`
+  (MZ459720.1 was already H2a2a1 there: its 3555C is in neither tree). Nothing else: the
+  129 golden records on three trees, 387 rows, 0 differ; a seeded sample of 3,000 GenBank
+  records on the mitoLeaf tree, 0 differ; the simulation as measured with the rule patched
+  in, 80,000 rows, 0 differ (`validation/results/a36/`). At the commit itself, base against
+  fix: 15,344 real-data calls (1000 Genomes phase 3 VCF and FASTA on three trees, HGDP,
+  NYGC and AADR BAMs), 0 moved, 0 rows differ; simulation, 80,000 calls, 0 differ. The three
+  AADR no-calls of this kind (LesCloseaux13, GoyetQ56-16, I1370) stay `NA`. The limit of
+  three was added after review: without it rCRS carrying only the HVS-I variants of an L0
+  haplogroup, as a partial sequence filled in with rCRS or a variant-only VCF given without
+  `--callable-bed`, was H2a2a1 where 1.3.2 gave no call (75 of the `rcrs` tree's 189 L0
+  nodes, 8 to 14 variants listed; with the limit, none). The limit moves no call
+  against the rule without it: golden 387 rows, `all23.fasta` 23 rows and 3,000 GenBank
+  records on mitoLeaf, 0 differ. Still `NA`:
+  such a sample when
+  263, H2a2a1's own site, is not observed, or in sparse reads that show 263 and nothing of
+  the branch above. rCRS with 5459T is still L3 and with 73G still H, backed off (A40).
+  The other rule measured, starting again from the next-best haplogroups, was rejected: to
+  reach H2a2a1 for these records it must try four groups, and that gave 101 simulated
+  no-calls a wrong call.
+- An insertion or deletion of several bases counts once, not once for each base. The tree
+  states the 9-bp deletion as nine deleted positions (`8281d` to `8289d`), and a mitoLeaf
+  tree an insertion as a slot for each base; each was scored as its own site, in the score's
+  weights, in the count that orders tied nodes, and in the supporting and conflicting sites
+  of a branch. A sample without the deletion so missed nine sites of a node that has it, and
+  showed nine sites for a node that reverses it. Now the positions of a run of deleted
+  positions share one event's weight (the mean of their weights) and count, and so do the
+  insertions at one anchor. In the score, part of a deletion is that share of it: eight of
+  nine deleted bases are 8/9 of the event. In the back-off an event is whole: it counts for
+  a branch when at least one of its bases is seen for it and at most one against (a
+  deletion an aligner places one base off the tree's), and against the branch when two or
+  more are, or the only base seen is. With a base against it and fewer than three for it,
+  it is weak support: it adds to a branch's other evidence and cannot place a sample alone
+  (one inserted C where a node is defined by two is not that node). The mutation lists still
+  name each base. `path_sites`, `branch_sites` and the counts beside them fall for a call
+  with such an event on its path (TASKS.md A34).
+  Calls moved, base against this change (the lists are in `validation/results/a34/`):
+  - Real data, 15,344 calls (the 2,534 samples of the 1000 Genomes phase 3 FASTA and VCF on
+    `rcrs`, `rsrs` and `rcrs17`, and 140 BAMs from AADR, HGDP and NYGC): 252 moved, 1,762
+    rows differ in some field. FASTA 43, 40 and 45; VCF 42, 39 and 43; BAM 0. The 42 moved
+    on the VCF on `rcrs` were checked by hand against the VCF and the tree: each old call
+    is an ancestor of the new one, and the VCF gives each sample an explicit reference
+    genotype at its lineage's deletion (8281-8289d, 290-291d or 106-111d), which it calls
+    for most carriers. 37 carry every defining substitution between the two calls; 5 are
+    without one or two. The 30x reads of all 42 show the deletion in essentially every
+    read spanning it, so the VCF's reference genotype there is wrong for each and the
+    deeper call is the sample's lineage. Of the 43 moved on the FASTA on `rcrs`, Haplogrep
+    3 has the old call for 41 and the new one for 2 (DEVIATIONS.md D16); on `rsrs`, of 40,
+    the old for 24, the new for 6, neither for 10.
+  - Agreement with Haplogrep 3.3.2 on the same input (concordance, not accuracy), measured
+    before the change at `b9cabb9` and after it at `20131fb`, the 2.0.0rc1 release proof
+    (`validation/results/rc1/`), with 95% Wilson intervals. 1000 Genomes phase 3, 2,534
+    people: FASTA on `rcrs` 2,357 (93.0%, 92.0 to 93.9) to 2,318 (91.5%, 90.3 to 92.5); VCF
+    on `rcrs` 2,349 (92.7%, 91.6 to 93.6) to 2,311 (91.2%, 90.0 to 92.2); FASTA on `rsrs`
+    2,323 (91.7%, 90.5 to 92.7) to 2,295 (90.6%, 89.4 to 91.6). The calls that differ between
+    the two runs are the 43, 42, 40 and 39 listed, and no other. The NYGC 30x reads of 500 of
+    these people against eveHap's own FASTA calls: 477 (95.4%) to 485 (97.0%, 95.1 to 98.2)
+    on `rcrs` and 477 to 483 (96.6%, 94.6 to 97.9) on `rsrs`, the FASTA call having moved to
+    the reads'. No call from reads moved, so NYGC and HGDP against Haplogrep 3 (452 of 500,
+    90.4%; 761 of 828, 91.9%, on `rcrs`) and AADR (58 of 97, 59.8%) are as they were.
+  - Truth simulation, 80,000 calls: 50 rows differ, all BAM cells at 0.1x to 5x; 24 change
+    only their quality label, 26 their call. Exact 54,964 to 54,965, less specific 22,147
+    to 22,146, NA 2,717 to 2,716, wrong 172 to 173 (L0a1a3 at 0.1x: NA to L0a2c, "low"),
+    wrong and "high" 11 to 11, "high" 41,880 to 41,866. At low depth a B4 sample whose
+    reads do not show the deletion can stop one branch higher (R or N for B4'5).
+  - One core, the 2,534-sample VCF on `rcrs17`: 150.9 s where it took 143.2 s; peak memory
+    192 MB as before.
+  - mitoLeaf tree (`25b6076`), 11 public GenBank records as FASTA: 11 of 11 moved, each to
+    mitoLeaf's own placement or its parent. KF540519.1, KF540523.1, KF540533.1 and
+    KF540542.1: B4b1a2g to B4b1a2h. KF540675.1, KF540811.1 and KF540838.1: B4b1a2g to
+    B4b1a2b2. KF540810.1: B4b1a2g to B4b1a2b. MT928294.1 and MT928295.1: B4b1a2g to
+    B4b1a2i. MN848575.1: A2h to A2af1b.
+  - Golden 1000 Genomes set, 129 records on each bundled tree: 4 calls moved on each
+    (387 calls, 12 moved; 43 rows differ in some field). HG01323: L3e1e to L3e1e2.
+    HG01369: C to C1d1d. NA18541: R+16189 (`rsrs`: R+16189T!) to B4i1. NA19732: C to C1c.
+    Each record has the reference bases at a deletion of the lineage it is now called in
+    (290-291d, 8281-8289d). On `rsrs` and for
+    HG01323 the new call is Haplogrep 3's; on `rcrs` and `rcrs17` the other three now
+    differ from Haplogrep 3, which calls C, R+16189 and C as eveHap did.
+  - Fast slice of the truth simulation: 680 calls, 0 differ.
+- The root's limit of 33 differences, the damage hint that reads the same differences, and
+  the count of the root's kept sites (`root_sites`) count a deletion of several bases once
+  too, the node's or the sample's (TASKS.md A34). The limit was set beside the longest
+  branch counted in states, so nothing it accepted is now refused. Calls moved by this
+  alone: the 15,344 real-data calls, 0 rows differ.
+
+### Changed
+
+- eveHap now holds a compiled module, `evehap._core`, written in Rust (TASKS.md R11). It
+  does nothing yet: no call changes (the golden FASTA's 129 records on three trees, 387
+  rows, 0 differ from the wheel before). What changes is how eveHap is installed:
+  - wheels are per platform, one for every Python from 3.11 on each: Linux x86_64 and
+    aarch64 with glibc (manylinux2014) and macOS arm64. There is no wheel for an Intel Mac,
+    for Windows or for musl Linux such as Alpine; `pip install evehap` there builds from
+    source;
+  - installing from source (the sdist, a checkout, `pip install -e .`) compiles the module,
+    with maturin in place of setuptools, which pip fetches. It uses the cargo on your path,
+    which must be Rust 1.91 or newer (https://rustup.rs). With no cargo on the path it
+    does not fail: maturin downloads Rust into your user cache folder (through the
+    puccinialin package) and builds with that, unless `MATURIN_NO_INSTALL_RUST=1` is set.
+    Either way the Rust compiler needs the system's C linker;
+  - the wheel holds the same package files as before, byte for byte, with the compiled
+    module and a list of the Rust crates built into it
+    (`dist-info/sboms/evehap-python.cyclonedx.json`);
+  - the wheels and the sdist carry a third licence file, `THIRDPARTY-LICENSES`: the licence
+    texts of the crates the compiled module links (pyo3, pyo3-ffi, libc, once_cell, and
+    portable-atomic, which only some platforms link) and the Rust standard library's
+    copyright notices. A wheel is about 120 kB larger for it.
+- CI tests on macOS only for a release. The macOS run is out of `ci.yml` and in
+  `release.yml`, on every supported Python version, and the package is not built or
+  published unless it passes. A pull request no longer waits on GitHub's macOS queue;
+  contributors run the fast tier on a Mac themselves (`AGENTS.md`).
+- JSON `extra_mutations` (and `HaplogroupResult.extra_mutations`) now lists the sample's
+  private insertions; it listed substitutions and deleted positions only. An insertion is
+  written as an expected one is, at its 3'-most anchor: `10000.1C`, `10000.1CA`; of an
+  insertion longer than the expected one, the bases past it (`2156.2A` beside a found
+  `2156.1A`). None is listed from microarray input, where the inserted bases are unknown (an
+  `N` or ambiguity code, an anchor too few reads span), or for a hotspot (`315.1C`). Deleted
+  positions are listed as before, one entry for each position. A reader that counts the
+  entries now counts insertions too. No call, score or other field changes: 387 golden rows,
+  0 differ; 23 mitoLeaf rows, 3 differ in `extra_mutations` only (TASKS.md G16).
+- `evehap classify --tree FILE` with an XML tree that is not the bundled tree of its
+  `--tree-type` now warns on stderr, under `-q` too, that the tree is scored with that type's
+  weights. Only the `Tree:` information line said so, which `-q` hides. No call changes
+  (TASKS.md H11).
+- `evehap classify --tree-type mitoleaf` without `--tree` was a usage error (exit 2). It now
+  looks for the pinned tree in the data directory and exits 3, naming `evehap download`, when
+  it is not there or the file of its name has another sha256 (TASKS.md H11). An empty
+  `--tree ""` is a usage error (exit 2) with every `--tree-type`; without one it used to be
+  read as no `--tree`. `evehap download` no longer requires `--outdir`. No call
+  changes: the bundled trees and a `--tree PATH` run are read as before.
+
+- Scoring a sample against the tree is faster: `score_all` looks each distinct tree state up
+  once a sample (5,068 on the rCRS tree) where it looked one up for every node that expects
+  it (about 207,000). On one core of a 44-core VM the 2,534-sample 1000 Genomes phase 3 VCF
+  takes 369 s where it took 545 s, and the same samples as FASTA 819 s where they took 959 s;
+  peak memory rises by 15 MB (TASKS.md R5). No calls change: 95,404 calls compared, 0 differ.
+- Reading a FASTA is faster: a piece of a record as long as its piece of the reference,
+  with at most 7 mismatches, has one best alignment, the one with no gap, and is no longer
+  handed to the aligner. The 2,534 records of the 1000 Genomes phase 3 FASTA take 632 s on
+  one core where they took 857 s (TASKS.md R6). No calls change: 95,344 calls compared,
+  0 differ.
+- Each run starts about 0.4 s sooner: rooting the tree parsed every state key of every node
+  to ask whether it was an insertion, and now parses only a key that can be one (TASKS.md
+  R7). No calls change: 15,344 calls compared, 0 differ.
+- Reading a VCF with many samples is faster and takes less memory: what a record's ALT
+  means and how a genotype without allele depths reads are worked out once a record, where
+  they were worked out again for every sample. The 2,534-sample 1000 Genomes phase 3 VCF
+  takes 162 s on one core where it took 362 s, and peak memory falls from 311 MB to 205 MB
+  (TASKS.md R8). No calls change: 95,344 calls compared, 0 differ.
+- Each run starts sooner: the tree's tables are built with one replay of each node's path
+  where there were two. A one-sample run takes 1.8 s on one core of the VM where it took
+  3.3 s; memory is unchanged (TASKS.md R10). No calls change: 95,344 calls compared, 0 differ.
+
+### Removed
+
+- **Breaking:** `classify --reference` and `info --reference` are removed, as 1.1.0 said they
+  would be (TASKS.md M6). Since 1.1.0 the option changed no call: every input is read, and a CRAM
+  decoded, with the bundled rCRS. Giving it is now a usage error, exit 2 (`No such option
+  '--reference'`); leave it out. The pipelines no longer take `reference` (Nextflow
+  `--reference`, Snakemake `reference:`), and ignore one left in a configuration. A row's
+  provenance `reference` is always `rcrs`. `validation/run_validation.py` no longer reads a
+  `--reference` after `--`. No call moves.
+
+### Fixed
+
+- On a mitoLeaf tree, a BAM or CRAM row that was not scored at all (`TOO_FEW_SITES`) no longer
+  carries `UNWEIGHTED_LOW_DEPTH`, and its `weights_sha256` is the run's (the derived table's),
+  not empty: as a row without data already was, and as such a row on a bundled tree names
+  that tree's weights file. No call changes.
+
 ## [1.3.2] - 2026-12-13
 
 ### Fixed

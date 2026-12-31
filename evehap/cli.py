@@ -16,7 +16,7 @@ import click
 
 from evehap import __version__
 from evehap.adapters.base import InputAdapter
-from evehap.cli_text import CLASSIFY_HELP, REFERENCE_DEPRECATED, REFERENCE_HELP
+from evehap.cli_text import CLASSIFY_HELP
 from evehap.cli_version import (  # noqa: F401 - re-exported, as before the move (TASKS.md I4)
     BUNDLED_TREE_RCRS,
     BUNDLED_TREE_RSRS,
@@ -157,8 +157,8 @@ def main(debug: bool) -> None:
     show_default=True,
     type=click.Choice(OPTION_CHOICES["tree_type"]),
     help="Tree: rcrs (rCRS-rooted Forensic Update, as in Haplogrep 3), rsrs (RSRS-rooted), "
-    "rcrs17 (PhyloTree Build 17, rCRS-rooted) or mitoleaf (a downloaded tree, given with "
-    "--tree)",
+    "rcrs17 (PhyloTree Build 17, rCRS-rooted) or mitoleaf (a downloaded mitoLeaf tree: "
+    "the --tree file, else the pinned tree in the data directory)",
 )
 @click.option(
     "--format",
@@ -192,12 +192,9 @@ def main(debug: bool) -> None:
 @click.option(
     "--tree",
     required=False,
-    help="Tree file to use in place of the bundled one: PhyloTree XML, or mitoLeaf JSON",
-)
-@click.option(
-    "--reference",
-    required=False,
-    help=f"{REFERENCE_HELP}  [default: rcrs]",
+    help="Tree file to use in place of the bundled one: PhyloTree XML, or mitoLeaf JSON. "
+    "A file name that is not a path here is looked for in the data directory "
+    "(evehap download)",
 )
 @click.option(
     "--root",
@@ -275,6 +272,14 @@ def main(debug: bool) -> None:
     "reference blocks need no BED",
 )
 @click.option(
+    "--workers",
+    type=click.IntRange(1),
+    default=1,
+    show_default=True,
+    help="Processes that read and classify a multi-sample VCF's samples, 64 samples at a "
+    "time; the output is that of one. Other inputs are read by one process",
+)
+@click.option(
     "--quiet",
     "-q",
     is_flag=True,
@@ -288,7 +293,6 @@ def classify(
     output_format: str,
     json_output: str | None,
     tree: str | None,
-    reference: str | None,
     root: str | None,
     damage_filter: bool,
     library_type: str | None,
@@ -299,16 +303,15 @@ def classify(
     sample_id: str | None,
     include_filtered: bool,
     callable_bed: str | None,
+    workers: int,
     quiet: bool,
 ) -> None:
     """Classify every input (help text: CLASSIFY_HELP)."""
-    _warn_if_reference(reference)
     source = click.get_current_context().get_parameter_source("tree_type")
     options = ClassifyOptions(
         tree_type=None if source == click.core.ParameterSource.DEFAULT else tree_type,
         input_format=input_format,
         tree=tree,
-        reference=reference,
         root=root,
         damage_filter=damage_filter,
         library_type=library_type,
@@ -323,11 +326,13 @@ def classify(
     outputs = Outputs(output, output_format, json_output)
     checked = _checked_options(input_files, options, outputs)
     prepared = _prepared_run(input_files, options, checked, outputs, quiet)
-    run = _classified(input_files, input_format, prepared, quiet)
+    run = _classified(input_files, input_format, prepared, quiet, workers)
     _write_results(run, len(input_files), outputs, quiet)
 
 
-def _classified(input_files: tuple, input_format: str, prepared: PreparedRun, quiet: bool) -> Run:
+def _classified(
+    input_files: tuple, input_format: str, prepared: PreparedRun, quiet: bool, workers: int = 1
+) -> Run:
     """Every input classified, its rows named with the run's tree and provenance."""
     run = classify_inputs(
         input_files,
@@ -336,6 +341,7 @@ def _classified(input_files: tuple, input_format: str, prepared: PreparedRun, qu
         prepared.classifier,
         prepared.dmg_filter,
         quiet,
+        workers,
     )
     return run._replace(results=prepared.named(run.results))
 
@@ -374,8 +380,6 @@ def _prepared_run(
         raise
     except ReferenceDataError as e:
         _exit_reference_data(e)
-    except OptionError as e:
-        raise _usage_error(e) from e
 
 
 def _usage_error(error: OptionError) -> click.UsageError:
@@ -414,12 +418,6 @@ def _check_outputs_distinct(
             f"--json-output and --output are the same file, {as_typed_line(json_output)}: "
             "give each its own"
         )
-
-
-def _warn_if_reference(reference: str | None) -> None:
-    """Say on stderr, under -q too, that --reference is deprecated, if it was given."""
-    if reference is not None:
-        click.echo(REFERENCE_DEPRECATED, err=True)
 
 
 class Outputs(NamedTuple):
@@ -526,7 +524,6 @@ def format_output(results: list[HaplogroupResult], fmt: str) -> str:
 
 @main.command()
 @click.argument("input_file", type=click.Path(exists=True))
-@click.option("--reference", help=f"{REFERENCE_HELP}  [default: rcrs]")
 @click.option(
     "--root",
     type=click.Choice(sorted(ROOT_CHOICES)),
@@ -534,16 +531,14 @@ def format_output(results: list[HaplogroupResult], fmt: str) -> str:
     help="For a PhyloTree XML file: the root its polys are written against (default: "
     "inferred from the tree)",
 )
-def info(input_file: str, reference: str | None, root: str | None) -> None:
+def info(input_file: str, root: str | None) -> None:
     """Show information about an input or tree file.
 
     For an input: its format, size, sample count, and the first sample's coverage,
     depth and variants. For a tree (.xml or .json): its haplogroups, root and polys.
-    Exits 2 if the file does not exist or cannot be read, or --reference holds no rCRS
-    or is given with a tree file; 1 if it is a directory or not an input or tree file
-    eveHap can read; 3 if --reference cannot be found or read.
+    Exits 2 if the file does not exist or cannot be read; 1 if it is a directory or not
+    an input or tree file eveHap can read; 3 if the bundled rCRS cannot be found or read.
     """
-    _warn_if_reference(reference)
     path = Path(input_file)
     unreadable = not_a_file(input_file)
     if unreadable is not None:
@@ -555,17 +550,13 @@ def info(input_file: str, reference: str | None, root: str | None) -> None:
             "for any other file"
         )
     if path.suffix.lower() in TREE_SUFFIXES:
-        _info_tree(input_file, path, reference, root)
+        _info_tree(input_file, path, root)
     else:
-        _info_input(input_file, path, reference)
+        _info_input(input_file, path)
 
 
-def _info_tree(input_file: str, path: Path, reference: str | None, root: str | None) -> None:
+def _info_tree(input_file: str, path: Path, root: str | None) -> None:
     """``info`` on a tree file: load it and print its metadata."""
-    if reference:
-        raise click.UsageError(
-            "--reference is for an input file; a tree is read without one; leave --reference out"
-        )
     try:
         # info scores nothing: weights do not matter
         with _tree_warnings(input_file, ignore=(UnweightedTreeWarning,)):
@@ -580,15 +571,13 @@ def _info_tree(input_file: str, path: Path, reference: str | None, root: str | N
     _tree_info(path, tree)
 
 
-def _info_input(input_file: str, path: Path, reference: str | None) -> None:
+def _info_input(input_file: str, path: Path) -> None:
     """``info`` on an input file: its format and size, then its first sample."""
     fmt = detect_format(input_file)
     try:
-        _check_reference(_reference_path(reference, DEFAULT_TREE_TYPE))
+        _check_reference(_reference_path(DEFAULT_TREE_TYPE))
     except ReferenceDataError as e:
         _exit_reference_data(e)
-    except OptionError as e:
-        raise _usage_error(e) from e
 
     click.echo(f"File: {as_typed_line(path.name)}")
     click.echo(f"Format: {fmt}")

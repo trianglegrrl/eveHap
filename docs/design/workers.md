@@ -1,0 +1,126 @@
+# R3: `--workers`, samples classified in parallel in one run
+
+Draft 2, 2026-12-29: draft 1 reviewed (adversarial-reviewer), the review challenged
+(review-challenger: 2 findings hold, 4 corrected, 0 wrong, 1 not required). What changed is
+under "Review outcome" at the end, and that section overrides the text above it where they
+differ. Built as `evehap/workers.py`.
+
+## What it is for
+
+`evehap classify` uses one core. R9 (`validation/results/benchmark/r9/`) measured the
+2,534-sample 1000 Genomes VCF at 144 s on one core against Haplogrep 3's 30 s, and the same
+file split by hand into 4 and 20 VCFs, a process on each, at 40 s and 10 s with 0 calls
+differing. Splitting is something a user has to know to do (`bcftools view -s`), and each
+piece pays start-up. `--workers N` does the split inside one run.
+
+It closes the wall-clock gap on a machine with spare cores. It does not close the gap in CPU
+seconds (about 5 times); that is for the scorer and the readers themselves.
+
+## What is in scope
+
+One option on `evehap classify`: `--workers N`, default 1. With 1 nothing changes: the code
+path is today's, and no pool is made. With N above 1:
+
+- **A multi-sample VCF** is read and classified in units of `SAMPLES_PER_PASS` (64) samples,
+  the batches `VCFAdapter.extract_profiles` already reads the records once for. A unit is
+  "read this batch and classify its samples".
+- **A FASTA** is done in units of 64 records.
+- **Several input files** (the usual BAM case) are one unit each, for a file that is not
+  split as above.
+
+R3 as written names only the VCF. FASTA and several files are included because the unit and
+the ordering machinery are the same, and R9 has the FASTA 6.9 times behind and a BAM batch
+scaling linearly to 20 processes. The reviewer may say to ship the VCF alone first.
+
+Out of scope: threads inside one sample (a single deep BAM stays one core), the Python API
+(`evehap.classify` keeps one core), and the Nextflow and Snakemake pipelines, which already
+run one process an input and should pass no `--workers`.
+
+## Design
+
+**Workers are processes** from `concurrent.futures.ProcessPoolExecutor` with the `spawn`
+start method on every platform. Each worker builds its own classifier from the same options
+when it starts (1.8 s on popmix-fast after R10). `fork` would share the parent's tables on
+Linux, but it is not safe on macOS, it would make the two platforms run different code, and
+htslib and the aligners hold state a forked child should not inherit. The price is 1.8 s of
+CPU and about 125 to 190 MB a worker.
+
+**Units, not samples, cross the process boundary.** The parent lists the units without
+reading any genotype (the VCF header's sample names; the FASTA's record offsets; the file
+list). A worker receives (file, format, adapter arguments, which samples) and returns, for
+its unit, the result rows and every line it would have printed to stderr, in order.
+
+**Output is the same as with one worker.** The parent takes the units' answers in input
+order (not completion order) and, for each, prints its stderr lines and appends its rows. So
+the rows, their order, and the order of the lines on stderr are those of a 1-worker run. A
+note that is said once a file (`_warn_once`) is de-duplicated by the parent across a file's
+units.
+
+**Errors keep today's meaning.** A sample that cannot be read or classified fails that
+sample only, inside the worker, as now. A file that cannot be read gives one failed row and
+stops that file: when a unit reports a file-level failure the parent keeps that file's
+earlier units, drops its later ones and goes on to the next file. A worker that dies (killed
+for memory, a crash in a C library) fails the run with a message naming the unit; rows
+already written by earlier units are kept, as Ctrl-C keeps them.
+
+**Ctrl-C** stops the pool and keeps every row from the units finished before it, in order,
+as the 1-worker run keeps every row finished.
+
+**Memory** is bounded: at most 2 x N units are submitted ahead of the one being written, so
+the parent never holds more than that many units' rows waiting.
+
+**`--workers` above the number of units or of cores** is allowed and uses what there is. A
+value below 1 is a usage error. The option is recorded nowhere in the output: it changes no
+call, and a row must not differ between a 1-worker and an N-worker run.
+
+**What a worker must not do:** print (it returns its lines), write output files, or read
+state from the parent other than its arguments. `--debug` tracebacks are returned as lines
+like any other.
+
+## Proof
+
+- **Same output, byte for byte:** for each input kind, the TSV and JSON written and the
+  stderr text with `--workers 1`, 2 and 5 are equal. Tests on small files: a VCF of 150
+  samples (three units), a FASTA of 150 records, five BAM fixtures, and a mix of files with
+  a failing sample in the middle, an unreadable file in the middle, and a file that fails
+  after its first unit.
+- **A worker that dies** fails the run and keeps earlier rows: a test that kills one.
+- **No pool with one worker:** a test that `--workers 1` never imports `concurrent.futures`.
+- **The standing comparison** on popmix-fast, `--workers 1` against 4 and 20, every field
+  from `sample_id` to `tied_nodes`: the 1000 Genomes VCF and FASTA on three trees and the
+  AADR, HGDP and NYGC BAM sets; 0 differ, and stderr equal. The truth simulation runs its
+  own pool of single-sample calls, so it does not exercise this and is not rerun for it.
+- **Time and memory** with `scripts/benchmark.py`'s inputs at 1, 4 and 20 workers, beside
+  R9's hand-split figures (40 s and 10 s for the VCF), with the peak memory of the whole
+  process tree.
+
+## Review outcome
+
+1. **Scope is the multi-sample VCF alone.** A FASTA cannot be cut at record offsets (the
+   golden file is gzip; an error's text carries the line number in the whole file), and 64
+   records a unit caps a 129-record file at about twice as fast. Later, if wanted: the parent
+   reads the records and sends small units. Several files a run come after the VCF. A VCF of
+   one batch, any other format, and a run with the damage filter are read by one process.
+2. **The proof compares commits, then worker counts, on every field.** `91cc5c5` against the
+   branch at 1 worker, then 1 against 4 and 20, on whole TSV and JSON files (provenance
+   excepted between commits), not on `sample_id` to `tied_nodes` only, which leaves out the
+   five minor-allele fields.
+3. **A worker does not read the tree.** The parent pickles its classifier before its first
+   sample (1.4 MB, 0.013 s to load) and every worker starts from that, so no tree warning is
+   printed again and every unit is scored on the tree the parent hashed. Each worker still
+   builds its tables (1.3 s).
+4. **A worker that stops cannot be named.** Every unfinished unit gets the same
+   `BrokenProcessPool`. The file ends with a failed row saying how many samples were finished;
+   the rows before it are kept and the exit code is that of a failed file. Workers ignore
+   SIGINT (the terminal sends it to every process) and the parent terminates them on Ctrl-C,
+   since a worker left to finish its unit holds the run for seconds.
+5. **stderr is taken by redirecting the worker's `sys.stderr`** around each sample, not by
+   collecting `say` lines: tracebacks use `click.echo` and one warning uses `warnings.warn`.
+   The `--debug` flag is passed to the worker, which has no click context to read it from.
+   A file's notes travel apart from a sample's lines so the parent says each once a file.
+6. **"A file that fails after its first unit"** cannot happen to a VCF that does not change,
+   since every batch reads every record; the test injects the fault.
+7. The open questions: `spawn` everywhere; the VCF alone; stderr replayed in order; no
+   `--workers` in the pipelines, which run one process an input.
+
+Phrase corrected: 20 BAMs on 20 processes ran 13 times as fast as on one, not 20 times.

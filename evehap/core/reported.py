@@ -37,6 +37,7 @@ from evehap.core.backoff import (
 from evehap.core.mixed_sites import LOW_DEPTH, mixed_site_counts
 from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, DELETION, Deletion, Insertion, Mutation
+from evehap.core.private_insertions import private_insertions, with_insertions
 from evehap.core.profile import AlleleProfile
 from evehap.output.result import (
     CALL_ANCESTOR,
@@ -93,6 +94,11 @@ HOTSPOT_BRANCHES = 20
 
 #: Warning of an NA from the back-off: no supported node, or a root not confirmed
 NO_SUPPORTED_NODE = "NO_SUPPORTED_NODE"
+#: Warning of a call at the reference's own haplogroup made after the back-off from the
+#: best-scoring node placed nothing (TASKS.md A36, ``Placement.reference_fallback``). The
+#: score did not rank the node first, so the row says so, and it is capped as a backed-off
+#: call is: never "high"
+REFERENCE_HAPLOGROUP_FALLBACK = "REFERENCE_HAPLOGROUP_FALLBACK"
 #: Warning of a root call confirmed at only some of the kept sites of the branches just
 #: below it, and so capped as a backed-off call is (TASKS.md A26, ``_partly_shown_root``)
 ROOT_PARTLY_SHOWN = "ROOT_PARTLY_SHOWN"
@@ -249,17 +255,22 @@ def _graded(
     own: BranchEvidence,
     hotspots_only: bool,
 ) -> tuple[float, str, list[str], bool]:
-    """A placed call's confidence and quality label, its warnings of a root partly shown
-    or a back-off, and whether it backed off (``placed_result``)."""
-    # Above every best-scoring node: backed off, or a tie resolved at its common ancestor
-    backed_off = called not in placement.tied
+    """A placed call's confidence and quality label, its warnings of a root partly shown,
+    a back-off or a call at the reference's haplogroup after one placed nothing, and
+    whether it backed off (``placed_result``)."""
+    fallback = placement.reference_fallback
+    # Above every best-scoring node: backed off, or a tie resolved at its common ancestor.
+    # The reference's haplogroup after a failed walk is no ancestor of them: its own score
+    backed_off = called not in placement.tied and not fallback
     score = backed_off_score(own, best_score(scores)) if backed_off else node_score
     partly_shown = _partly_shown_root(placement)
-    capped = backed_off or partly_shown or hotspots_only
+    capped = backed_off or partly_shown or hotspots_only or fallback
     confidence, label = _confidence_and_label(score, profile, capped)
     flags = [ROOT_PARTLY_SHOWN] if partly_shown else []
     if backed_off:
         flags.append("BACKED_OFF")
+    if fallback:
+        flags.append(REFERENCE_HAPLOGROUP_FALLBACK)
     return confidence, label, flags, backed_off
 
 
@@ -290,7 +301,10 @@ def _placed_row(
         missing_mutations=described.missing,
         extra_mutations=described.extra,
         backed_off_from=_backed_off_from(placement, called) if backed_off else None,
-        best_haplogroups=list(placement.tied) if backed_off else [],
+        # A call that is not a best-scoring node names those that are (TASKS.md A36)
+        best_haplogroups=(
+            list(placement.tied) if backed_off or placement.reference_fallback else []
+        ),
         call_status=CALL_ANCESTOR if backed_off else CALL_CALLED,
         evidence=evidence,
         tied_nodes=len(placement.tied),
@@ -372,22 +386,36 @@ def _described_mutations(
         m.position: m.derived for m in expected if not isinstance(m.state, Insertion)
     }
     matches = [(mutation, _carried(mutation, carries)) for mutation in expected]
+    found = [m for m, matched in matches if matched is True]
+    # Variants at unexpected positions, or with another allele than expected
+    variants = [
+        _variant(pos, ref, alt)
+        for pos, ref, alt in profile.get_variants()
+        if expected_positions.get(pos) != alt
+    ]
     return _Described(
         expected=expected,
-        found=[m for m, matched in matches if matched is True],
+        found=found,
         missing=[m for m, matched in matches if matched is False],
-        # Variants at unexpected positions, or with another allele than expected
-        extra=[
-            _variant(pos, ref, alt)
-            for pos, ref, alt in profile.get_variants()
-            if expected_positions.get(pos) != alt
-        ],
+        # and the inserted bases no expected insertion found covers (TASKS.md G16)
+        extra=with_insertions(variants, private_insertions(profile, found)),
     )
+
+
+def private_count(
+    tree: Phylotree, node: PhyloNode, profile: AlleleProfile, carries: Carries
+) -> int:
+    """How many ``extra_mutations`` the sample's row would list if ``node`` were its call:
+    the variants and insertions the node does not expect, each as the row prints it. The
+    reference's haplogroup is reported after a failed back-off only for a sample with few
+    (``evehap.core.backoff.REFERENCE_FALLBACK_MAX_PRIVATE``, TASKS.md A36)."""
+    return len(_described_mutations(tree, node, profile, carries).extra)
 
 
 def _variant(pos: int, ref: str, alt: str) -> Mutation:
     """A sample's variant as a mutation: a deleted position is a deletion of that position,
-    any other allele a substitution (``get_variants`` gives no insertions)."""
+    any other allele a substitution (``get_variants`` gives no insertions:
+    ``evehap.core.private_insertions``)."""
     if alt == DELETED:
         return Mutation(position=pos, ancestral=ref, derived=alt, kind=DELETION, end=pos)
     return Mutation(position=pos, ancestral=ref, derived=alt)

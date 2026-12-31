@@ -94,6 +94,9 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "core.mitoleaf_json.MAX_TREE_NODES": (100_000, "| 300 levels, {:,} nodes |"),
     "core.classifier.MIN_INFORMATIVE_SITES": (20, "| {} sites |"),
     "core.scorer.KulczynskiScorer.DEFAULT_WEIGHT": (5.0, "| weight {:g} |"),
+    "core.derived_weights.HEAVIEST_WEIGHT": (10.0, "| weight {:g}, weight 1 |"),
+    "core.derived_weights.LIGHTEST_WEIGHT": (1.0, "| weight 10, weight {:g} |"),
+    "core.classifier.WEIGHTS_MIN_READ_DEPTH": (5.0, "| mean read depth {:g}x |"),
     "core.backoff.TIE_TOLERANCE": (
         1e-9,
         lambda v: "| 10" + str(round(math.log10(v))).translate(SUPERSCRIPTS) + " |",
@@ -101,6 +104,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "core.branch_evidence.MIN_BRANCH_SUPPORT": (1, "| {} site |"),
     "core.branch_evidence.TOLERATED_CONFLICTS": (1, "| {} conflict, 3 supports |"),
     "core.branch_evidence.MIN_SUPPORT_WITH_CONFLICT": (3, "| 1 conflict, {} supports |"),
+    "core.indel_events.TOLERATED_STATES_AGAINST": (1, "| {} base of an indel |"),
     "core.backoff.MIN_SUPPORT_BELOW_UNOBSERVED": (2, lambda v: f"needs {WORDS[v]} of its own"),
     "core.branch_evidence.STABLE_CONFLICT_BRANCHES": (10, "| fewer than {} branches |"),
     "core.branch_evidence.MIN_READS_FOR_DAMAGE_LIKE_SUPPORT": (
@@ -111,6 +115,7 @@ THRESHOLDS: dict[str, tuple[Any, str | Callable[[Any], str]]] = {
     "core.backoff.MIN_ROOT_ANCESTRAL_SITES": (2, "| {} sites, 95% |"),
     "core.backoff.MIN_KEPT_SHARE": (0.95, "| 2 sites, {:.0%} |"),
     "core.backoff.MAX_ROOT_DIFFERENCES": (33, "| {} differences |"),
+    "core.backoff.REFERENCE_FALLBACK_MAX_PRIVATE": (3, "| {} private variants |"),
     "core.root_damage.DAMAGE_SHARE": (0.8, "| {:.0%} |"),
     "core.reported.HIGH_QUALITY_SCORE": (0.9, "| score {} and 0.7 |"),
     "core.reported.MEDIUM_QUALITY_SCORE": (0.7, "| score 0.9 and {} |"),
@@ -158,9 +163,6 @@ NOT_THRESHOLDS = {
     "notice.SHORT_COMMIT": "printing",
     # Facts, file formats and codes, not choices
     "reference_fasta.LONGEST_RCRS": "CircularMapper's elongation is shorter than the genome",
-    "run.GZIP_FLAGS": "gzip file format (RFC 1952)",
-    "run.GZIP_FEXTRA": "gzip file format (RFC 1952)",
-    "run.BGZF_HEADER_BYTES": "BGZF file format (SAM specification)",
     "core.profile.MTDNA_LENGTH": "the length of rCRS",
     "adapters.vcf_text.VCF_FIXED_COLUMNS": "the VCF format",
     "adapters.vcf_text.VCF_REQUIRED_COLUMNS": "the VCF format",
@@ -186,10 +188,14 @@ NOT_THRESHOLDS = {
     # change a result: the pieces score as the whole on the tested sets (F1)
     "adapters.fasta_alignment.SPLIT_SPACING": "alignment pieces",
     "adapters.fasta_alignment.CUT_RUN": "alignment pieces",
+    "adapters.fasta_alignment.UNGAPPED_MAX_MISMATCHES": "follows from the alignment scores",
     "adapters.fasta_alignment.GENOME_COPIES": "alignment pieces",
     # How much is read at a time: speed and memory, never a result
+    "adapters.vcf_calls.GENOTYPE_CALLS_KEPT": "how many worked answers are remembered",
+    "adapters.vcf_records.ALT_NOTES_KEPT": "how many worked answers are remembered",
     "adapters.fasta_reading.READ_CHUNK": "chunk size",
     "adapters.vcf.SAMPLES_PER_PASS": "chunk size",
+    "workers.UNITS_AHEAD_PER_WORKER": "how much work is queued ahead",
     "output.provenance._CHUNK": "chunk size",
     "formats.SNIFF_BYTES": "format detection: how much is read to tell the format",
     "formats.SNIFF_LINES": "format detection: how much is read to tell the format",
@@ -202,6 +208,11 @@ NOT_THRESHOLDS = {
     "download_pins.MAX_TREE_JSON_BYTES": "download",
     "download_pins.MAX_MOTIFS_JSON_BYTES": "download",
     "download_pins.MAX_CSV_BYTES": "download",
+    "tree_fetch.MAX_URL_BYTES": "download",
+    "tree_fetch.MAX_COMMIT_REPLY": "download",
+    "tree_fetch.ARCHIVE_COMPRESSIONS": "download: zipfile's codes for stored and deflated",
+    "tree_store.MAX_MANIFEST_BYTES": "how much of a tree's manifest is read",
+    "tree_store.SHORT_COMMIT": "naming a downloaded mitoLeaf tree by its commit",
 }
 
 

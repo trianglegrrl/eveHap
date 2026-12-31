@@ -23,7 +23,6 @@ INPUT_DIR = config.get("input_dir", "samples")
 OUTDIR = config.get("outdir", "results")
 TREE_TYPE = config.get("tree_type") or "rcrs"
 TREE = config.get("tree")
-REFERENCE = config.get("reference")
 METHOD = config.get("method", "auto")
 DAMAGE_FILTER = config.get("damage_filter", False)
 # Also a JSON result per sample, written by the same run as the TSV
@@ -174,7 +173,7 @@ Example:
 print(f"Found {len(SAMPLES)} samples: {list(SAMPLES.keys())[:5]}...")
 print(f"Using tree type: {TREE_TYPE}")
 print(f"Using tree: {TREE or 'bundled'}")
-print(f"Using reference: {REFERENCE or 'bundled rCRS'}")
+print("Using reference: bundled rCRS")
 
 
 # Build evehap options for one input; every value is quoted for the shell (a path may hold a
@@ -184,8 +183,6 @@ def get_evehap_opts(input_path, extra=""):
     opts = [f"--tree-type {shlex.quote(TREE_TYPE)}", f"--method {shlex.quote(METHOD)}"]
     if TREE:
         opts.append(f"--tree {shlex.quote(TREE)}")
-    if REFERENCE:
-        opts.append(f"--reference {shlex.quote(REFERENCE)}")
     if DAMAGE_FILTER and not Path(input_path).name.lower().endswith(NO_READS_SUFFIXES):
         opts.append("--damage-filter")
     opts.append("-q")

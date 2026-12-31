@@ -16,8 +16,10 @@ exists. A test is cited as its file, then `::` and its name: together they are i
 id.
 
 The figures for the 1000 Genomes phase 3 FASTA (2,534 people) are from
-`validation/results/1kg-phase3`. On the rcrs tree, 2,357 calls agree exactly with Haplogrep 3; on
-the rsrs tree, 2,323.
+`validation/results/1kg-phase3`, run at commit `20131fb` (2.0.0rc1). On the rcrs tree, 2,318
+calls agree exactly with Haplogrep 3; on the rsrs tree, 2,295. Before a multi-base insertion or
+deletion counted once (D16) they were 2,357 and 2,323, the run TASKS.md calls C3 (`b9cabb9`,
+in those files' git history).
 
 ## What is not a deviation
 
@@ -42,16 +44,27 @@ to the first ancestor whose branch is supported. When several nodes tie for the 
 walk starts at their common ancestor; Haplogrep 3 reports one of the tied nodes. The row carries
 `BACKED_OFF`, and the JSON names the node in `backed_off_from`.
 
-**Why.** A best-scoring node whose own sites were not seen is a guess. It was wrong 21-30% of the
-time on simulated data with 50-60% coverage (TASKS.md A1).
+When that walk finds no supported node, eveHap tests the reference's own haplogroup (H2a2a1 on
+the bundled trees: the scored node that expects no mutation) by the same rules, and reports it
+if it passes and the row would list at most three private variants (`extra_mutations`) against
+it, with `REFERENCE_HAPLOGROUP_FALLBACK` (TASKS.md A36). Its score is about 0.5 and its quality
+`low`. A sample with more stays `NA`: rCRS carrying only an L0 haplogroup's HVS-I variants is not
+the reference's haplogroup. Haplogrep 3 was not run on such a sample here.
 
-**Effect.** All 175 rcrs disagreements in which eveHap is less specific are back-offs from
-Haplogrep 3's own call. On rsrs, 131 of the 211 disagreements are. Those counts read
-`backed_off_from` in the JSON of a rerun of eveHap at 59bfd1f on the VM (not committed), whose
-calls equal C3's for all 2,534 records on both trees. The committed C3 files keep only the
-warnings: `BACKED_OFF` is on all 175 rcrs rows where eveHap is less specific, and on 137 of the
-165 rsrs ones. The other 28 are not back-offs: eveHap's best-scoring node is the call, and the
-scores differ for reasons such as D5 and D6.
+**Why.** A best-scoring node whose own sites were not seen is a guess. It was wrong 21-30% of the
+time on simulated data with 50-60% coverage (TASKS.md A1). The reference's haplogroup can explain
+none of a sample's variants, so the score ranks it below any node that carries one of them: rCRS
+with 2759C started its walk at L0a1a1, 80 mutations away, and got no call (TASKS.md A36).
+
+**Effect.** In the committed files (`20131fb`), `BACKED_OFF` is on all 173 rcrs rows where
+eveHap is less specific than Haplogrep 3, and on 134 of the 159 rsrs ones. The other 25 are not
+back-offs: eveHap's best-scoring node is the call, and the scores differ for reasons such as D5
+and D6. The committed files keep only the warnings, not the node backed off from. That was read
+once, from `backed_off_from` in the JSON of a rerun of eveHap at 59bfd1f on the VM (not
+committed), whose calls equalled C3's for all 2,534 records on both trees: all of C3's 175 rcrs
+disagreements in which eveHap is less specific were back-offs from Haplogrep 3's own call, and
+131 of its 211 rsrs disagreements. 173 of those 175 rows are the same rows with the same calls
+at `20131fb` (the other 2 now agree, D16); `backed_off_from` was not read again there.
 Golden set: 18 rcrs rows (17 back-offs from Haplogrep 3's call, and HG00543), 10 rsrs rows and
 12 rcrs17 rows (11 back-offs from Haplogrep 3's call, and HG00543).
 Two more rsrs rows back off but are put down to other entries: HG01323 backs off from Haplogrep
@@ -68,13 +81,18 @@ another best-scoring node (D6).
   - `::test_placement_names_every_node_tied_for_the_best_score`
 - `tests/test_golden_haplogrep3.py`
   - `::test_calls_agree_with_haplogrep3_or_are_explained`
+- `tests/test_core/test_backoff_reference.py`
+  - `::test_rcrs_with_private_variants_of_another_node_is_h2a2a1`
+  - `::test_the_fallback_is_marked`
+  - `::test_sparse_reads_showing_one_site_of_h2a2a1_stay_a_no_call`
 
 ### D2. `NA` instead of a forced call
 
 **What differs.** Haplogrep 3 always reports a haplogroup. eveHap reports `NA` in three cases:
 
 - `TOO_FEW_SITES`: fewer than 20 informative tree positions were observed.
-- `NO_SUPPORTED_NODE`: the back-off (D1) reached the root and the root is not confirmed (D3).
+- `NO_SUPPORTED_NODE`: the back-off (D1) reached the root and the root is not confirmed (D3),
+  and the sample does not pass as the reference's own haplogroup either (D1).
 - `ROOT_TOO_DISTANT`: the sample differs from a confirmed root at more sites than any branch of
   either tree changes (33 per whole genome).
 
@@ -147,10 +165,12 @@ are replayed. A node written with a back mutation that removes such a state then
 parent: Haplogrep 3 calls `H3am` (`182T!!`) for H3 samples. We tested the cause by running Haplogrep
 3.3.2 again on a copy of the rsrs tree with these back mutations rewritten in its same-letter
 form, plus `X!!` and back mutations with nothing to reverse rewritten as forward changes
-(`182T`). 68 of the 211 rsrs disagreements then agreed with eveHap, and 6 agreements became
-disagreements. The script, the commands and Haplogrep 3's calls are in
-`validation/results/1kg-phase3/rsrs-same-letter/`. Golden set: 43 rsrs rows, each one of the 68
-(`explained.tsv` notes it).
+(`182T`). 62 of the 239 rsrs disagreements then agree with eveHap, and 12 agreements become
+disagreements. Against C3's calls, before D16, they were 68 of 211, and 6: for six samples
+moved by D16 (HG01073, HG01323, HG01326, HG01369, NA18541, NA19732) eveHap's call was the
+rewritten tree's and is now the bundled tree's. The script, the commands and Haplogrep 3's calls
+are in `validation/results/1kg-phase3/rsrs-same-letter/`. Golden set: 39 rsrs rows, each one of
+the 62 (`explained.tsv` notes it).
 
 **Pinned by.**
 
@@ -160,7 +180,7 @@ disagreements. The script, the commands and Haplogrep 3's calls are in
   - `::test_back_mutation_restores_the_earlier_state`
   - `::test_later_forward_mutation_overrides_earlier`
 - `tests/test_same_letter_rerun.py`
-  - `::test_the_rerun_agrees_on_68_of_the_211_disagreements`
+  - `::test_the_rerun_agrees_on_62_of_the_239_disagreements`
   - `::test_every_golden_row_put_down_to_d5_agrees_on_the_rewritten_tree`
 - `tests/test_golden_haplogrep3.py`
   - `::test_calls_agree_with_haplogrep3_or_are_explained`
@@ -445,3 +465,44 @@ reads, is a position not sequenced, and reading it as the reference could suppor
 - `tests/test_vcf_coverage_calls.py`
   - `::test_a_state_in_no_block_is_not_missing`
   - `::test_a_state_outside_the_bed_is_not_missing`
+
+### D16. An insertion or deletion of several bases counts once
+
+**What differs.** The trees state a deletion as one deleted position for each base (`8281d` to
+`8289d`), and Haplogrep 3's weights files give each of those positions its own weight (5.0 each
+for the 9-bp deletion, 45 in all, where the rarest substitution weighs 10). eveHap counts the
+positions of one run of deleted positions, and the insertions at one anchor, as one event: they
+share one weight (the mean of the bases' weights) in the score, and are one site for or against
+a branch in the back-off. Part of a deletion earns that share of the weight; in the back-off an
+event counts for a branch when at least one of its bases is seen for it and at most one against.
+That Haplogrep 3 counts each base is read from its weights files and its calls (its `rcrs` calls
+and scores for NA18541, HG01369 and NA19732 are those eveHap gave when it counted each base),
+not from its source.
+
+**Why.** A deletion is one mutational event. Counted by base, a sample read without the 9-bp
+deletion missed nine sites of a node that has it and showed nine for a node that reverses it, which
+outweighed the coding mutation that places it (TASKS.md A34: ten GenBank records called B4b1a2g
+on the mitoLeaf tree, and one called A2h for A2af1b).
+
+**Effect.** On the 1000 Genomes phase 3 FASTA, 43 `rcrs` calls and 40 `rsrs` calls moved, each to
+a lineage with a multi-base deletion where the record has the reference bases. The phase 3 VCF
+calls those deletions for most carriers and gives the moved samples an explicit reference genotype
+there. The 30x reads of all 42 samples moved on the VCF show the deletion in essentially every
+read spanning it, so that reference genotype is wrong for each and the deeper call is the sample's
+lineage. Haplogrep 3 has the old call for 41 of the 43 and the new one for 2; on `rsrs` the old
+for 24, the new for 6 and neither for 10 (`validation/results/a34/`). In the golden set four
+records moved on each tree: HG01323 (L3e1e to L3e1e2), HG01369 (C to C1d1d), NA18541 (R+16189 to
+B4i1) and NA19732 (C to C1c). On `rcrs` and `rcrs17` the last three now differ from Haplogrep 3
+(three rows each in `explained.tsv`) and HG01323 now agrees; on `rsrs` all four now agree.
+
+**Pinned by.**
+
+- `tests/test_core/test_indel_events.py`
+  - `::test_a_missing_9bp_deletion_weighs_as_one_event`
+  - `::test_a_coding_mutation_outweighs_the_reversal_of_a_9bp_deletion`
+  - `::test_the_reversal_of_a_9bp_deletion_is_one_supporting_state`
+  - `::test_a_deletion_with_one_base_undeleted_still_supports`
+- `tests/test_core/test_indel_events_bundled.py`
+  - `::test_every_node_with_a_multi_base_indel_scores_one_from_its_own_states`
+- `tests/test_golden_haplogrep3.py`
+  - `::test_calls_agree_with_haplogrep3_or_are_explained`

@@ -251,7 +251,7 @@ def test_a_sample_that_cannot_be_classified_still_carries_the_files_notes(
     sample is built here)."""
     path = _plain(tmp_path, UNDECLARED_VCF)
     adapter = VCFAdapter(reference_path=str(BUNDLED_REFERENCE))
-    (read,) = adapter._read_batch(str(path), [SelectedSample(0, "S1", "refused")])
+    (read,) = adapter.read_batch(str(path), [SelectedSample(0, "S1", "refused")])
     assert read.error == "refused"
     assert any("'DP' is not declared" in note for note in read.notes)
 

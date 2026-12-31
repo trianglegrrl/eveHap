@@ -17,7 +17,7 @@ adapter), and a `Classifier` that turns a profile into a `HaplogroupResult`.
 | `AlleleObservation` | The alleles observed at one position, with depth and quality. |
 | `Classifier` | Scores a profile against a tree (Kulczynski similarity) and applies the back-off rule. |
 | `HaplogroupResult` | The call for one sample: one row of `evehap classify`. |
-| `__version__` | The package version, a string such as `"1.3.2"`. |
+| `__version__` | The package version, a string such as `"2.0.0rc2"`. |
 
 ## `classify`
 
@@ -28,7 +28,9 @@ callable_bed=None)` returns the rows `evehap classify PATH -q` writes for one in
 as `HaplogroupResult`s, `tree` and `provenance` included: the command and the function
 share the steps that check the options, load the tree and read the input. Each keyword is
 the option of its name (`input_format` is `--format`), with its default; `tree_type=None`
-is `--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. A sample or file
+is `--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. As on the command
+line, `tree_type="mitoleaf"` without `tree` reads the pinned mitoLeaf tree in the data
+directory, and a `tree` that is a bare file name is looked for there. A sample or file
 that cannot be read gets a row with `status` `error`. Warnings and errors go to stderr, as
 under `-q`. It raises `FileNotFoundError` for no file at `path`, `PermissionError` for one
 it cannot read, `ValueError` for a keyword the command line refuses (exit 2 there, as for
@@ -154,9 +156,12 @@ assert result.warnings == row["warnings"]
 ### `Phylotree`
 
 Load with `Phylotree.load(tree_path, weights_path=None, root_sequence=None)`; a tree
-without weights warns `UnweightedTreeWarning` (a mitoLeaf JSON tree is unweighted by
-design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutations`
-(position to mutations), `polarity`, `unresolved_back_mutations`.
+without weights warns `UnweightedTreeWarning` (a mitoLeaf JSON tree loaded without a
+weights file is scored with weights derived from its own branch counts, kept in
+`derived_weights`, and does not warn; reads below 5x mean depth are scored unweighted and
+their rows carry `UNWEIGHTED_LOW_DEPTH`). Attributes: `root`, `nodes` (haplogroup name to
+`PhyloNode`), `mutations` (position to mutations), `polarity`,
+`unresolved_back_mutations`, `derived_weights`.
 
 - `load(tree_path, weights_path=None, root_sequence=None)`: classmethod; reads XML or
   JSON by extension.
@@ -169,6 +174,8 @@ design). Attributes: `root`, `nodes` (haplogroup name to `PhyloNode`), `mutation
 - `get_root()`: the root node, or None for an empty tree.
 - `expected_mutations(node)`: the states a sample of that haplogroup carries.
 - `sequence_mutations(node)`: the same, with insertions placed as a sequence spells them.
+- `expected_and_sequence_mutations(node)`: both of those as a pair, from one replay of the
+  node's path.
 - `get_defining_positions()`: every position some haplogroup is defined at.
 - `get_mutations_at(position)`: the tree's mutations at a position.
 - `poly_counts()`: a `Counter` of defining mutations by kind (`Mutation.label`).
@@ -281,7 +288,8 @@ A frozen dataclass; build a changed copy with `dataclasses.replace`. One row of
 - `method`: `kulczynski`, or `none` for a no-call.
 - `expected_mutations`, `found_mutations`, `missing_mutations`, `extra_mutations`: lists of
   `Mutation`: expected for the call, found, expected but not found, found but not
-  expected (private mutations).
+  expected (private mutations: substitutions, each deleted position, and inserted bases as
+  `10000.1C`; none from microarray input or where the inserted bases are unknown).
 - `alternative_haplogroups`: other candidates, as `(name, score)`.
 - `coverage_fraction`: share of positions covered, None if not measured.
 - `mean_depth`: mean read depth, None without depth.

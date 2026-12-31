@@ -26,3 +26,10 @@ def readable(path: Path) -> bool:
         return path.is_file() and os.access(path, os.R_OK)
     except OSError:
         return False
+
+
+#: The pinned mitoLeaf tree (``evehap download``) and a FASTA of the public GenBank records
+#: of TASKS.md A35 and A37, named by accession and version
+#: (``validation/results/a35/README.md`` says how each is fetched)
+MITOLEAF_TREE = EXTERNAL_DATA_DIR / "mitoleaf" / "mitoleaf_tree.json"
+A35_RECORDS = EXTERNAL_DATA_DIR / "mitoleaf" / "a35_records.fasta"

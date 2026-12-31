@@ -5,8 +5,6 @@ installed wheel does not have, and the adapter then silently used an empty
 reference: BAM calls from PyPI and bioconda installs differed from a checkout.
 """
 
-import fnmatch
-import re
 from importlib import metadata
 from pathlib import Path
 
@@ -18,6 +16,7 @@ from evehap.adapters import bam
 from evehap.cli import main
 from evehap.core.roots import rcrs_sequence
 from evehap.resources import RCRS_FASTA
+from tests.packaging_rules import left_out_of_the_wheel
 
 RCRS_LENGTH = 16569
 
@@ -48,25 +47,17 @@ def test_cli_reports_the_package_version() -> None:
     assert metadata.version("evehap") in result.output
 
 
-def test_every_bundled_data_file_is_declared_as_package_data() -> None:
-    """A data file that is tracked but not declared is missing from the wheel.
-
-    0.1.1 shipped without rCRS.fasta.fai, so pysam wrote the index into
+def test_no_bundled_data_file_is_left_out_of_the_wheel() -> None:
+    """0.1.1 shipped without rCRS.fasta.fai, so pysam wrote the index into
     site-packages on first use and failed on a read-only install.
+
+    Then a file was missing unless pyproject's package-data declared it. maturin ships every
+    file of the package but those git ignores or it is told to exclude (TASKS.md R11).
     """
     package_dir = Path(evehap.__file__).parent
-    pyproject = package_dir.parent / "pyproject.toml"
-    if not pyproject.is_file():
+    if not (package_dir.parent / "pyproject.toml").is_file():
         pytest.skip("pyproject.toml is only present in a source tree")
-    block = re.search(
-        r"\[tool\.setuptools\.package-data\]\nevehap = \[(.*?)\]", pyproject.read_text(), re.S
-    )
-    assert block is not None
-    patterns = re.findall(r'"([^"]+)"', block.group(1))
     data_files = [
-        p.relative_to(package_dir).as_posix()
-        for p in (package_dir / "data").rglob("*")
-        if p.is_file() and not p.name.startswith(".")
+        p for p in (package_dir / "data").rglob("*") if p.is_file() and not p.name.startswith(".")
     ]
-    undeclared = [f for f in data_files if not any(fnmatch.fnmatch(f, pat) for pat in patterns)]
-    assert undeclared == []
+    assert left_out_of_the_wheel(data_files) == []

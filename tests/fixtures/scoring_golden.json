@@ -121,19 +121,19 @@
   "alternative_haplogroups": [
    [
     "B5a2",
-    0.776692843515684
+    0.8599251667480072
    ],
    [
-    "R30",
-    0.7650073206442167
+    "B5a2a",
+    0.811893783798673
    ],
    [
-    "R+16189",
-    0.7537823328452904
+    "B5a2a2",
+    0.7990645373324645
    ],
    [
-    "R",
-    0.7476817959980478
+    "B5a2a1",
+    0.7877346608466917
    ]
   ],
   "backed_off_from": "B5a2",
@@ -239,9 +239,9 @@
   ],
   "mixed_site_list": [],
   "mixed_sites": 0,
-  "path_conflicting": 12,
-  "path_observed": 53,
-  "path_sites": 53,
+  "path_conflicting": 4,
+  "path_observed": 45,
+  "path_sites": 45,
   "path_supporting": 41,
   "quality": "medium",
   "sample_id": "HG00543",
@@ -836,19 +836,19 @@
   "alternative_haplogroups": [
    [
     "B5a2",
-    0.7738304322257578
+    0.8571974485637213
    ],
    [
-    "R30",
-    0.762699564586357
+    "B5a2a",
+    0.8070555930774499
    ],
    [
-    "R+16189",
-    0.7498790517658442
+    "B5a2a2",
+    0.7939519623981386
    ],
    [
-    "R",
-    0.745041122399613
+    "B5a2a1",
+    0.782732713862154
    ]
   ],
   "backed_off_from": "B5a2",
@@ -954,9 +954,9 @@
   ],
   "mixed_site_list": [],
   "mixed_sites": 0,
-  "path_conflicting": 12,
-  "path_observed": 53,
-  "path_sites": 53,
+  "path_conflicting": 4,
+  "path_observed": 45,
+  "path_sites": 45,
   "path_supporting": 41,
   "quality": "medium",
   "sample_id": "HG00543",
@@ -1166,19 +1166,19 @@
   "alternative_haplogroups": [
    [
     "B5a2a",
-    0.7397696799433487
+    0.8129224820423082
    ],
    [
     "B5a2a2",
-    0.7299809245505093
+    0.7985464530294033
    ],
    [
     "B5a2a1",
-    0.7215474796387149
+    0.7863026827510278
    ],
    [
     "B5a2a1+16129G!",
-    0.7180827133850156
+    0.7813100211352578
    ]
   ],
   "backed_off_from": null,
@@ -1189,7 +1189,7 @@
   "branch_sites": 3,
   "branch_supporting": 3,
   "call_status": "called",
-  "confidence": 0.777,
+  "confidence": 0.869,
   "coverage_fraction": 0.99988,
   "damage_filtered": false,
   "damage_masked_bases": null,
@@ -1283,13 +1283,13 @@
   ],
   "mixed_site_list": [],
   "mixed_sites": 0,
-  "path_conflicting": 11,
-  "path_observed": 55,
-  "path_sites": 55,
+  "path_conflicting": 3,
+  "path_observed": 47,
+  "path_sites": 47,
   "path_supporting": 44,
   "quality": "medium",
   "sample_id": "HG00543",
-  "score": 0.777,
+  "score": 0.869,
   "status": "ok",
   "tied_nodes": 1,
   "tree": "rsrs",

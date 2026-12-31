@@ -1,0 +1,40 @@
+Tue Dec 29 12:39:11 2026    /home/alaina/evehap/r9-20261229/bench/work/profile-fasta.prof
+
+         115444617 function calls (115431599 primitive calls) in 49.687 seconds
+
+   Ordered by: internal time
+   List reduced from 1393 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+  2137314    4.092    0.000    5.014    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta.py:626(_alleles)
+  2137430    3.499    0.000    4.948    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/profile.py:82(major_allele)
+      129    2.772    0.021    5.517    0.043 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta_alignment.py:180(_anchors)
+   823020    2.528    0.000    3.927    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:472(_table_score)
+      162    1.959    0.012    1.959    0.012 {function PairwiseAligner.align at 0x7b7baf883c40}
+       91    1.902    0.021    8.640    0.095 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta.py:292(_walk_alignment)
+      129    1.621    0.013    2.936    0.023 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta_alignment.py:211(_longest_chain)
+17486017/17485982    1.470    0.000    1.470    0.000 {built-in method builtins.len}
+  2137430    1.327    0.000    1.327    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/profile.py:72(__post_init__)
+ 12526824    1.305    0.000    1.305    0.000 {method 'append' of 'list' objects}
+  2155021    1.220    0.000    6.504    0.000 /usr/lib/python3.12/functools.py:979(__get__)
+  6466692    1.130    0.000    1.631    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/profile.py:104(is_heteroplasmic)
+  6664691    0.988    0.000    0.988    0.000 {method 'get' of 'dict' objects}
+      258    0.859    0.003    0.889    0.003 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta_placement.py:164(_anchors)
+   629622    0.828    0.000    3.667    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta.py:598(_naive_observation)
+      129    0.825    0.006    6.847    0.053 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:512(_node_scores)
+  2281746    0.761    0.000    1.227    0.000 {built-in method builtins.sorted}
+  2044070    0.724    0.000    2.010    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta_alignment.py:197(_alone)
+  2065089    0.698    0.000    1.459    0.000 {built-in method builtins.all}
+  2961290    0.658    0.000    0.760    0.000 {built-in method builtins.max}
+  4088140    0.644    0.000    0.644    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta_alignment.py:201(<genexpr>)
+      129    0.588    0.005    1.543    0.012 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta.py:654(_add_calls)
+  2044070    0.566    0.000    1.026    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/fasta_placement.py:361(_distance)
+  2013862    0.562    0.000    0.871    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/profile.py:331(called_allele)
+  2137314    0.550    0.000    0.780    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/profile.py:217(add_observation)
+  2874340    0.487    0.000    0.487    0.000 {built-in method builtins.min}
+  4274526    0.473    0.000    0.473    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/profile.py:99(is_variant)
+      129    0.458    0.004    0.819    0.006 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:188(precompute_sample_info)
+   821944    0.440    0.000    0.440    0.000 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/core/scorer.py:547(<lambda>)
+      129    0.439    0.003    6.898    0.053 /home/alaina/evehap/r8-20261229/src-fbb3ceb/evehap/adapters/deletions.py:152(placements_across_codes)
+
+

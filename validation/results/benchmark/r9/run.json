@@ -1,0 +1,8 @@
+{
+  "command": "python scripts/benchmark.py --out /home/alaina/evehap/r9-20261229/bench --vcf /home/alaina/evehap/a-valid14/downloads/1kg-phase3/ALL.chrMT.phase3_callmom-v0_4.20130502.genotypes.vcf.gz --vcf-option=--include-filtered --bams /home/alaina/evehap/r9-20261229/scratch --bam-count 20 --fasta tests/fixtures/golden/1kg_phase3_chrMT_golden.fasta.gz --workers 1,4,20 --commit fbb3ceb",
+  "evehap_version": "1.3.2",
+  "commit": "fbb3ceb",
+  "run_utc": "2026-12-29 12:39",
+  "host": "Linux x86_64, 44 CPUs, Python 3.12.3",
+  "minutes": 70.2
+}

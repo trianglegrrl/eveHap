@@ -9,7 +9,6 @@ reference that cannot be loaded raises ``ReferenceDataError`` (exit 3). Warnings
 progress lines go to stderr as they happen.
 """
 
-import os
 import warnings
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
@@ -22,8 +21,9 @@ from typing import (
 
 from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
-from evehap.core.classifier import Classifier
+from evehap.core.classifier import UNWEIGHTED_LOW_DEPTH, WEIGHTS_MIN_READ_DEPTH, Classifier
 from evehap.core.damage import DamageFilter
+from evehap.core.derived_weights import weights_sha256
 from evehap.core.library import DOUBLE_STRANDED, LIBRARY_TYPES
 from evehap.core.phylotree import Phylotree
 from evehap.core.reported import DEFAULT_TOP_N
@@ -45,12 +45,15 @@ from evehap.inputs import (
     run_apart,
 )
 from evehap.messages import say
-from evehap.output.provenance import Provenance, reference_name, run_provenance
+from evehap.output.provenance import Provenance, run_provenance
 from evehap.output.result import HaplogroupResult, as_typed_line
 from evehap.reference_fasta import ReferenceRefused, rcrs_name
 from evehap.resources import TREE_TYPES
+from evehap.tree_store import looked_in, manifest_note, resolve_tree
 
 BUNDLED_REFERENCE: Path = Path(TREE_TYPES["rcrs"]["reference"])
+#: How a row's provenance names it
+BUNDLED_REFERENCE_NAME = "rcrs"
 
 
 #: The bundled tree used without --tree-type (TASKS.md D1, owner decision 2026-12-02)
@@ -58,9 +61,10 @@ DEFAULT_TREE_TYPE = "rcrs"
 
 
 #: The --tree-type of a mitoLeaf JSON tree (TASKS.md A9): not bundled, so it needs
-#: --tree, a .json file (``evehap download`` fetches it); scored without weights, because
-#: the bundled weights belong to the bundled trees. A .json --tree without --tree-type is
-#: read as this type; with rcrs or rsrs it is refused, as is any other file with this type
+#: --tree, a .json file (``evehap download`` fetches it); scored with weights derived from
+#: its own branch counts (``evehap.core.derived_weights``, TASKS.md A35), because the
+#: bundled weights belong to the bundled trees. A .json --tree without --tree-type is read
+#: as this type; with rcrs or rsrs it is refused, as is any other file with this type
 MITOLEAF_TREE_TYPE = "mitoleaf"
 
 
@@ -128,52 +132,13 @@ TREE_NOT_FOUND_FIX = (
 
 #: What to do about a mitoLeaf --tree file that cannot be read
 MITOLEAF_TREE_FIX = (
-    "evehap download fetches the pinned mitoLeaf tree; or leave --tree out to use the "
-    "bundled tree"
+    "evehap download fetches the pinned mitoLeaf tree; or give another --tree, or a "
+    "bundled --tree-type"
 )
 
 
 #: Said after a bundled file that is missing
 INCOMPLETE_INSTALLATION = "the installation is incomplete: reinstall evehap"
-
-
-#: What to do about a --reference that cannot be found or read
-REFERENCE_FIX = "leave --reference out, as every input is read against the bundled rCRS"
-
-
-#: A gzip file's first bytes: a reference compressed with gzip, not bgzip, cannot be indexed
-GZIP_MAGIC = b"\x1f\x8b"
-
-
-#: The gzip header byte of flags, and the flag for an extra field (RFC 1952)
-GZIP_FLAGS = 3
-
-
-GZIP_FEXTRA = 0x04
-
-
-#: Where bgzip's extra subfield id sits, and what it is (SAM specification, BGZF)
-BGZF_SUBFIELD = slice(12, 14)
-
-
-BGZF_ID = b"BC"
-
-
-BGZF_HEADER_BYTES = 14
-
-
-#: What to do with an unindexed reference whose directory cannot be written
-NO_INDEX = (
-    "its directory cannot be written, so its index (.fai) cannot be made: run samtools "
-    "faidx on it where the directory is writable, or copy it to a writable directory"
-)
-
-
-#: What to do with a gzip, not bgzip, reference
-NOT_BGZIP = (
-    "a gzip-compressed FASTA must be compressed with bgzip to be indexed: compress it with "
-    "bgzip, or decompress it"
-)
 
 
 #: What reading the reference FASTA raises: pysam cannot open or index it (OSError,
@@ -190,7 +155,6 @@ class ClassifyOptions(NamedTuple):
     tree_type: str | None = None
     input_format: str = "auto"
     tree: str | None = None
-    reference: str | None = None
     root: str | None = None
     damage_filter: bool = False
     library_type: str | None = None
@@ -225,8 +189,18 @@ class PreparedRun(NamedTuple):
     provenance: Provenance
 
     def named(self, rows: Iterable[HaplogroupResult]) -> list[HaplogroupResult]:
-        """``rows`` with the run's tree and provenance."""
-        return [replace(row, tree=self.tree, provenance=self.provenance) for row in rows]
+        """``rows`` with the run's tree and provenance. A row scored unweighted because
+        its reads are below the depth floor (``UNWEIGHTED_LOW_DEPTH``, TASKS.md A35) names
+        no weights: the derived table did not score it."""
+        unweighted = replace(self.provenance, weights_sha256=None)
+        return [
+            replace(
+                row,
+                tree=self.tree,
+                provenance=unweighted if UNWEIGHTED_LOW_DEPTH in row.warnings else self.provenance,
+            )
+            for row in rows
+        ]
 
 
 def check_options(input_files: Sequence[str], options: ClassifyOptions) -> CheckedOptions:
@@ -243,6 +217,11 @@ def check_options(input_files: Sequence[str], options: ClassifyOptions) -> Check
     refuse_sample_id(options.sample_id, input_files, options.input_format)
     refuse_include_filtered(options.include_filtered, input_files, options.input_format)
     callable_positions = check_callable_bed(options.callable_bed, input_files, options.input_format)
+    if options.tree == "":
+        raise OptionError(
+            "--tree is empty: give a tree file's path or name, or leave --tree out to use "
+            "the bundled tree"
+        )
     tree_type = _tree_type_for(options.tree, options.tree_type)
     _check_root(options.root, options.tree, tree_type)
     return CheckedOptions(tree_type, bam_options, dmg_filter, callable_positions)
@@ -252,7 +231,12 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
     """Check the reference, hash the tree and weights, and load the classifier;
     ReferenceDataError (exit 3) if one cannot be read. Unless ``quiet``, say which tree
     and reference are used."""
-    tree, tree_type, root = options.tree, checked.tree_type, options.root
+    tree_type, root = checked.tree_type, options.root
+    # A tree named without its path is found in the data directory first (TASKS.md H11):
+    # the rows are then those of the same run given that path
+    tree, found_notes = resolve_tree(options.tree, tree_type == MITOLEAF_TREE_TYPE)
+    for note in () if quiet else found_notes:
+        say(note)
     bam_options, dmg_filter = checked.bam_options, checked.dmg_filter
     recorded = (
         ("format", options.input_format),
@@ -271,9 +255,9 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
     # The reference is checked first, the quickest refusal; then the tree and weights
     # are hashed before anything is read, so the rows name the files as they were
     # loaded and a Ctrl-C here loses no finished row (TASKS.md G5)
-    reference_path = _reference_path(options.reference, tree_type)
+    reference_path = _reference_path(tree_type)
     sequence = _check_reference(reference_path)
-    provenance = _provenance(tree, tree_type, options.reference, sequence, recorded)
+    provenance = _provenance(tree, tree_type, sequence, recorded)
     top_n = options.top_n or DEFAULT_TOP_N
     classifier = _load_classifier(
         tree, tree_type, reference_path, options.method, quiet, top_n, root
@@ -284,25 +268,35 @@ def load_run(options: ClassifyOptions, checked: CheckedOptions, quiet: bool) -> 
         bam_options,
         checked.callable_positions,
     )
+    provenance = _naming_derived_weights(provenance, classifier.phylotree)
     return PreparedRun(classifier, dmg_filter, adapter_args, tree or tree_type, provenance)
+
+
+def _naming_derived_weights(provenance: Provenance, phylotree: Phylotree) -> Provenance:
+    """``provenance`` for a tree scored with weights derived from its own branch counts
+    (a mitoLeaf tree, TASKS.md A35): no weights file was read, so ``weights_sha256`` is
+    that of the derived table as text, which only the loaded tree gives. Any other
+    tree's is returned as it is."""
+    derived = phylotree.derived_weights
+    if derived is None or provenance.weights_sha256 is not None:
+        return provenance
+    return replace(provenance, weights_sha256=weights_sha256(derived))
 
 
 def _provenance(
     tree: str | None,
     tree_type: str,
-    reference: str | None,
     sequence: str,
     options: tuple[tuple[str, object], ...],
 ) -> Provenance:
     """The run's provenance (TASKS.md G5): the tree and weights ``_load_classifier``
-    reads, hashed, the reference as given and its rCRS ``sequence``, and ``options``;
+    reads, hashed, the bundled rCRS and the name of its ``sequence``, and ``options``;
     ReferenceDataError (exit 3), as for a file that cannot be loaded, if one cannot be
     read."""
     weights_path = _weights_path(tree_type)
-    shown = reference_name(reference, BUNDLED_REFERENCE)
     tree_path = _tree_path(tree, tree_type)
     try:
-        return run_provenance(tree_path, weights_path, shown, sequence, options)
+        return run_provenance(tree_path, weights_path, BUNDLED_REFERENCE_NAME, sequence, options)
     except OSError as e:
         unread = str(e.filename) if e.filename is not None else str(tree_path)
         given = tree is not None and unread == str(tree_path)
@@ -342,24 +336,17 @@ def _read_options(
 
 
 def _tree_path(tree: str | None, tree_type: str) -> str:
-    """The --tree override, or the bundled tree for --tree-type; ReferenceDataError
-    (exit 3) if it is missing.
-
-    Raises:
-        OptionError: For --tree-type mitoleaf without --tree
-    """
-    if tree_type == MITOLEAF_TREE_TYPE and not tree:
-        raise OptionError(
-            "--tree-type mitoleaf needs --tree PATH, the mitoLeaf tree file "
-            "(evehap download fetches it)"
-        )
+    """The --tree file (``load_run`` has looked a bare name up in the data directory), or
+    the bundled tree for --tree-type; ReferenceDataError (exit 3) if it is missing."""
     if tree:
         if Path(tree).exists():
             return tree
         # --tree takes a path; a bundled tree's name is chosen with --tree-type
         hint = f" (did you mean --tree-type {tree}?)" if tree in TREE_TYPES else ""
+        where = looked_in() if Path(tree).name == tree and not hint else ""
         raise ReferenceDataError(
-            f"Error: Tree file not found: {as_typed_line(tree)}{hint}; {TREE_NOT_FOUND_FIX}"
+            f"Error: Tree file not found: {as_typed_line(tree)}{where}{hint}; "
+            f"{TREE_NOT_FOUND_FIX}"
         )
     tree_path = str(TREE_TYPES[tree_type]["tree"])
     if not Path(tree_path).exists():
@@ -389,17 +376,10 @@ def _check_root(root: str | None, tree: str | None, tree_type: str) -> None:
         )
 
 
-def _reference_path(reference: str | None, tree_type: str) -> str:
-    """The --reference override (``rcrs`` for the bundled one), or the bundled reference;
+def _reference_path(tree_type: str) -> str:
+    """The bundled reference of ``tree_type``, the rCRS every input is read against
+    (--reference, which could name another file holding it, was removed in 2.0);
     ReferenceDataError (exit 3) if it is missing."""
-    if reference:
-        if reference == "rcrs":
-            return str(BUNDLED_REFERENCE)
-        if Path(reference).exists():
-            return reference
-        raise ReferenceDataError(
-            f"Error: Reference file not found: {as_typed_line(reference)}; {REFERENCE_FIX}"
-        )
     reference_path = str(TREE_TYPES.get(tree_type, TREE_TYPES[DEFAULT_TREE_TYPE])["reference"])
     if not Path(reference_path).exists():
         raise ReferenceDataError(
@@ -440,9 +420,10 @@ def _tree_type_for(tree: str | None, tree_type: str | None) -> str:
 
 def _weights_path(tree_type: str) -> str | None:
     """The weights file a tree is scored with: the --tree-type's, for a bundled or a
-    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``). It is what
-    ``_load_classifier`` loads and ``_provenance`` hashes. Exit 3, naming
-    the file, if it is missing (a tree error's hint about tree formats does not apply)."""
+    custom XML tree; none for a mitoLeaf tree (``MITOLEAF_TREE_TYPE``), which derives its
+    weights from its own branch counts. It is what ``_load_classifier`` loads and
+    ``_provenance`` hashes. Exit 3, naming the file, if it is missing (a tree error's hint
+    about tree formats does not apply)."""
     if tree_type == MITOLEAF_TREE_TYPE:
         return None
     weights_path = str(TREE_TYPES[tree_type]["weights"])
@@ -459,7 +440,10 @@ def _tree_line(tree: str | None, tree_type: str) -> str:
     """The progress line naming the tree used: the bundled one for --tree-type, or the
     --tree file with the weights it is scored with (TASKS.md D1)."""
     if tree and tree_type == MITOLEAF_TREE_TYPE:
-        return f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, unweighted)"
+        return (
+            f"Tree: {as_typed_line(tree)} (a mitoLeaf tree, weighted by its own branch counts; "
+            f"reads below {WEIGHTS_MIN_READ_DEPTH:g}x mean depth are scored unweighted)"
+        )
     if tree:
         return f"Tree: {as_typed_line(tree)} (a custom tree, with the {tree_type} weights)"
     return f"Tree type: {tree_type} ({TREE_TYPES[tree_type]['description']})"
@@ -498,6 +482,7 @@ def _load_phylotree(
                 f"Error: the tree {as_typed_line(tree_path)} has no haplogroups; {TREE_FIX}"
             )
         _warn_if_not_pinned(tree_path)
+        _say_tree_source(tree_path, quiet)
         if not quiet:
             shown_tree = as_typed_line(Path(tree_path).name)
             # The loader adds a top node, "root", that is not one of the file's haplogroups
@@ -540,24 +525,41 @@ def _tree_hint(error: BaseException, root: str | None, default: str) -> str:
     return default
 
 
-def _warn_if_build17_under_another_type(tree_path: str, tree_type: str) -> None:
-    """Warn when a --tree file is the bundled Build 17 rCRS tree, byte for byte, read as
-    another --tree-type: it is then scored with that type's weights (TASKS.md E6). The
-    exit code does not change."""
-    bundled = Path(TREE_TYPES["rcrs17"]["tree"])
-    if tree_type == "rcrs17" or not bundled.is_file():
-        return
+def _is_bundled_tree(tree_path: str, tree_type: str) -> bool:
+    """Whether the file at ``tree_path`` is ``tree_type``'s bundled tree, byte for byte;
+    False for one that cannot be read (it is reported when it is loaded)."""
+    bundled = Path(TREE_TYPES[tree_type]["tree"])
     path = Path(tree_path)
     try:
         if path.stat().st_size != bundled.stat().st_size:
-            return
-        if path.read_bytes() != bundled.read_bytes():
-            return
-    except OSError:  # an unreadable tree is reported when it is loaded
-        return
+            return False
+        return path.read_bytes() == bundled.read_bytes()
+    except OSError:
+        return False
+
+
+def _warn_if_build17_under_another_type(tree_path: str, tree_type: str) -> bool:
+    """Warn when a --tree file is the bundled Build 17 rCRS tree, byte for byte, read as
+    another --tree-type: it is then scored with that type's weights (TASKS.md E6). The
+    exit code does not change. Whether it warned."""
+    if tree_type == "rcrs17" or not _is_bundled_tree(tree_path, "rcrs17"):
+        return False
     say(
         f"Warning: {as_typed_line(tree_path)}: this is the PhyloTree Build 17 rCRS tree; give "
         "--tree-type rcrs17 to score it with its own weights"
+    )
+    return True
+
+
+def _warn_of_another_trees_weights(tree_path: str, tree_type: str) -> None:
+    """Warn, under -q too, that a --tree file which is not ``tree_type``'s bundled tree
+    is scored with that type's weights (TASKS.md H11): only the "Tree:" information line
+    said so, and -q hides it. A mitoLeaf tree is scored with weights of its own."""
+    if tree_type == MITOLEAF_TREE_TYPE or _is_bundled_tree(tree_path, tree_type):
+        return
+    say(
+        f"Warning: {as_typed_line(tree_path)}: this is not the bundled {tree_type} tree, and "
+        f"is scored with the weights of --tree-type {tree_type}, which were made for that tree"
     )
 
 
@@ -575,6 +577,14 @@ def _warn_if_not_pinned(tree_path: str) -> None:
         )
 
 
+def _say_tree_source(tree_path: str, quiet: bool) -> None:
+    """Say what the manifest beside a downloaded tree records (TASKS.md H11): its source
+    and sha256 unless ``quiet``; always, as a warning, that the file has changed since."""
+    note = manifest_note(tree_path)
+    if note is not None and (note[1] or not quiet):
+        say(note[0])
+
+
 def _unscored_text(phylotree: Phylotree) -> str:
     """``, N polys unscored`` for a tree with polys it never scores, else nothing."""
     unscored = phylotree.unscored_poly_count()
@@ -582,48 +592,17 @@ def _unscored_text(phylotree: Phylotree) -> str:
 
 
 def _check_reference(reference_path: str) -> str:
-    """The name of the reference FASTA's rCRS sequence (``reference_fasta.rcrs_name``,
-    TASKS.md M6); OptionError (exit 2) if it holds none, ReferenceDataError (exit 3) if it
-    cannot be read."""
+    """The name of the bundled reference FASTA's rCRS sequence
+    (``reference_fasta.rcrs_name``, TASKS.md M6); ReferenceDataError (exit 3) if it holds
+    none or cannot be read."""
     try:
         return rcrs_name(reference_path)
-    except ReferenceRefused as e:
-        raise OptionError(
-            f"--reference {as_typed_line(str(e))}. eveHap reads every input in rCRS "
-            "coordinates: leave --reference out, or give --reference rcrs, to use the "
-            "bundled rCRS (a CRAM is then decoded with it under its own contig name)"
-        ) from e
-    except REFERENCE_ERRORS as e:
+    except (ReferenceRefused, *REFERENCE_ERRORS) as e:
         echo_traceback(e)
-        hint = _unreadable_hint(reference_path) or f"; {REFERENCE_FIX}"
         raise ReferenceDataError(
-            f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}{hint}"
+            f"Error loading reference {as_typed_line(f'{reference_path}: {e}')}; "
+            f"{INCOMPLETE_INSTALLATION}"
         ) from e
-
-
-def _unreadable_hint(path: str) -> str:
-    """What to do about a reference pysam cannot read: compress it with bgzip, or index it
-    where an index can be written; empty when neither applies."""
-    if _is_plain_gzip(path):
-        return f"; {NOT_BGZIP}"
-    directory = os.path.dirname(os.path.abspath(path))
-    if not os.path.exists(f"{path}.fai") and not os.access(directory, os.W_OK):
-        return f"; {NO_INDEX}"
-    return ""
-
-
-def _is_plain_gzip(path: str) -> bool:
-    """Whether the file at ``path`` is gzip-compressed but not with bgzip, whose header
-    carries a ``BC`` extra field (SAM specification, BGZF)."""
-    try:
-        with open(path, "rb") as handle:
-            header = handle.read(BGZF_HEADER_BYTES)
-    except OSError:
-        return False
-    if header[: len(GZIP_MAGIC)] != GZIP_MAGIC:
-        return False
-    has_extra = len(header) > GZIP_FLAGS and header[GZIP_FLAGS] & GZIP_FEXTRA
-    return not (has_extra and header[BGZF_SUBFIELD] == BGZF_ID)
 
 
 def _load_classifier(
@@ -639,12 +618,13 @@ def _load_classifier(
     listing ``top_n`` alternatives. It is given the bundled rCRS; ``reference_path``,
     already checked to hold it, is only named."""
     tree_path = _tree_path(tree, tree_type)
-    if tree:
-        _warn_if_build17_under_another_type(tree_path, tree_type)
+    said = bool(tree) and _warn_if_build17_under_another_type(tree_path, tree_type)
     # A custom --tree is scored with the --tree-type's weights; a missing file exits 3
     weights_path = _weights_path(tree_type)
     tree_line = _tree_line(tree, tree_type)
     phylotree = _load_phylotree(tree_path, weights_path, reference_path, tree_line, quiet, root)
+    if tree and not said:  # once the tree has loaded: one that cannot gets its error alone
+        _warn_of_another_trees_weights(tree_path, tree_type)
     return Classifier(
         phylotree,
         method=method,

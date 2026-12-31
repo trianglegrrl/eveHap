@@ -112,9 +112,8 @@ def test_classify_writes_out_the_output_path(tmp_path: Path) -> None:
     assert f"Results written to: {tmp_path}/out{WRITTEN_OUT}.tsv" in _clean(result)
 
 
-@pytest.mark.parametrize("option", ["--tree", "--reference"])
-def test_classify_writes_out_a_missing_tree_or_reference(tmp_path: Path, option: str) -> None:
-    result = _run("classify", str(_vcf(tmp_path / "a.vcf")), option, f"no{OSC}")
+def test_classify_writes_out_a_missing_tree(tmp_path: Path) -> None:
+    result = _run("classify", str(_vcf(tmp_path / "a.vcf")), "--tree", f"no{OSC}")
     assert result.exit_code == 3
     assert f"no{WRITTEN_OUT}" in _clean(result)
 

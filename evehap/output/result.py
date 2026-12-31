@@ -106,6 +106,12 @@ QC_WARNINGS = {
         "coordinate table: its positions or alleles may be on another reference or strand"
     ),
     "TOO_FEW_SITES": "Too few informative tree positions observed - no haplogroup called",
+    "UNWEIGHTED_LOW_DEPTH": (
+        "Reads with a mean depth below 5x on a mitoLeaf tree: scored with every mutation "
+        "weighing the same, not with the weights derived from the tree; weights_sha256 is "
+        "empty on this row. A row no score decided (TOO_FEW_SITES, no data) does not "
+        "carry it"
+    ),
     "ROOT_ASSUMED": (
         "The tree has no node equal to the RSRS, so it was rooted at its top node; "
         "ancestors and back-off follow the file's own rooting"
@@ -131,6 +137,17 @@ QC_WARNINGS = {
         "The call is the root, but only some of the sites that confirm it (sites of the "
         "branches just below it that their descendants keep) were observed: its score "
         "and quality are capped below high, as for a backed-off call"
+    ),
+    "REFERENCE_HAPLOGROUP_FALLBACK": (
+        "The sample is the reference (rCRS) but for at most three private variants "
+        "(extra_mutations), so the call is the reference's own haplogroup (H2a2a1), which "
+        "expects no mutation: the best-scoring haplogroup and every ancestor of it were "
+        "unsupported, and the reference's haplogroup passed the back-off's tests. Its "
+        "score is about a half and its quality is never high; best_haplogroups names the "
+        "haplogroups that ranked first. It means the input shows almost nothing but the "
+        "reference: true of a sample near rCRS, and also of a partial sequence filled in "
+        "with rCRS or a variant-only VCF of a few regions, which should be given "
+        "--callable-bed so that only the positions it covers are read"
     ),
     "NO_SUPPORTED_NODE": (
         "No haplogroup on the best-scoring path has an observed defining site, or the "
@@ -245,7 +262,8 @@ class HaplogroupResult:
         expected_mutations: Mutations expected for haplogroup
         found_mutations: Mutations found in sample
         missing_mutations: Expected but not found
-        extra_mutations: Found but not expected (private mutations)
+        extra_mutations: Found but not expected (private mutations): substitutions,
+            deleted positions one by one, and inserted bases (TASKS.md G16)
         method: Classification method ('kulczynski'; 'none' for a no-call)
         alternative_haplogroups: Other candidates with scores
         coverage_fraction: Fraction of mtDNA covered; None if not measured (variant-only
@@ -260,7 +278,8 @@ class HaplogroupResult:
             else the best-scoring haplogroup, first in the scorer's order (a tie resolved
             at its common ancestor); None otherwise
         best_haplogroups: When the call is not a best-scoring haplogroup (warning
-            BACKED_OFF), every haplogroup tied for the best score; empty otherwise
+            BACKED_OFF or REFERENCE_HAPLOGROUP_FALLBACK), every haplogroup tied for the
+            best score; empty otherwise
         backed_off_to: When the back-off reached the root and it is not confirmed (NA,
             warning NO_SUPPORTED_NODE), or is confirmed but the sample is too far from it
             (NA, warning ROOT_TOO_DISTANT; TASKS.md A26, A32), the root; None otherwise.

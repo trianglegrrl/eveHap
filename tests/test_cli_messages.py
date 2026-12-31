@@ -47,8 +47,8 @@ def test_the_tree_line_counts_the_haplogroups_of_the_file(tmp_path: Path, tree_t
     assert f"Using phylotree: {tree.name} ({in_file} haplogroups" in result.stderr
 
 
-def test_reference_rcrs_is_the_bundled_reference(tmp_path: Path) -> None:
-    result = _run(str(_hsd(tmp_path)), "--tree-type", "rcrs", "--reference", "rcrs")
+def test_the_reference_named_is_the_bundled_rcrs(tmp_path: Path) -> None:
+    result = _run(str(_hsd(tmp_path)), "--tree-type", "rcrs")
     assert result.exit_code == 0, result.stderr
     assert "Using reference: rCRS.fasta" in result.stderr
 

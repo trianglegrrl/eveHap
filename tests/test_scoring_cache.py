@@ -30,12 +30,9 @@ from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
-from evehap.core.scorer import KulczynskiScorer
+from evehap.core.scorer import KulczynskiScorer, SampleInfo
 from tests import scoring_golden
 from tests.truth.haplotype import haplotype
-
-#: What ``KulczynskiScorer.precompute_sample_info`` returns
-SampleInfo = tuple[set[tuple[int, str]], float]
 
 GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "scoring_golden.json").read_text())
 
@@ -150,7 +147,7 @@ def test_a_node_s_scored_insertion_is_its_typed_insertion() -> None:
     """C4a'b'c is defined by 2232.1A (PhyloTree 17 Forensic Update, tree-rcrs.xml)."""
     scorer, _, _, _ = _f1b_scored_once()
     states = scorer._scored_states(scorer.phylotree.nodes["C4a'b'c"])
-    assert Insertion(2232, 1, "A") in [insertion for _, _, insertion, _ in states]
+    assert Insertion(2232, 1, "A") in [insertion for _, _, insertion, _, _ in states]
 
 
 def test_the_path_lengths_are_walked_once_per_scorer(monkeypatch: pytest.MonkeyPatch) -> None:

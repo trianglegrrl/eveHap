@@ -1,0 +1,8 @@
+{
+  "command": "python scripts/benchmark.py --out /home/alaina/evehap/r4-20261228/bench --vcf /home/alaina/evehap/a-valid14/downloads/1kg-phase3/ALL.chrMT.phase3_callmom-v0_4.20130502.genotypes.vcf.gz --vcf-option=--include-filtered --workers 1,4,20 --commit e037a68",
+  "evehap_version": "1.3.2",
+  "commit": "e037a68",
+  "run_utc": "2026-12-29 00:45",
+  "host": "Linux x86_64, 44 CPUs, Python 3.12.3",
+  "minutes": 47.1
+}

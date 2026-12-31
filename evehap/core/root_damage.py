@@ -10,7 +10,8 @@ most differences are the changes damage makes, C>T and G>A against the root's ba
 
 from collections.abc import Callable
 
-from evehap.core.polys import Insertion, state_of
+from evehap.core.indel_events import missing_positions, run_starts
+from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import DAMAGE_FILTERED, READS_FORMAT, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -48,16 +49,21 @@ def root_changes(
 ) -> list[tuple[str, str]]:
     """(root base, sample base) for each difference ``backoff.differences_from`` counts:
     a root state the sample is seen not to carry, and a non-rCRS base where the root
-    expects rCRS's."""
+    expects rCRS's; a deletion of several bases once (TASKS.md A34)."""
     rcrs = rcrs_sequence()
     expects: dict[int, str] = {p: k for p, k in states if not isinstance(state_of(p, k), Insertion)}
     changes = []
-    for pos, key in sorted(expects.items()):
+    for pos in missing_positions(expects, carries):
         allele = profile.get_allele(pos)
-        if allele is not None and carries(pos, key) is False:
-            changes.append((key, allele))
-    for pos, obs in sorted(profile.observations.items()):
-        allele = obs.major_allele
-        if pos not in expects and allele in _SHOWN and allele != rcrs[pos - 1]:
-            changes.append((rcrs[pos - 1], allele))
+        if allele is not None:
+            changes.append((expects[pos], allele))
+    extra = [
+        (pos, obs.major_allele)
+        for pos, obs in sorted(profile.observations.items())
+        if pos not in expects and obs.major_allele in _SHOWN and obs.major_allele != rcrs[pos - 1]
+    ]
+    starts = run_starts(pos for pos, allele in extra if allele == DELETED)
+    changes.extend(
+        (rcrs[pos - 1], allele) for pos, allele in extra if allele != DELETED or pos in starts
+    )
     return changes

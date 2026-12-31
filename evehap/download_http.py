@@ -194,3 +194,33 @@ def opener(deadline: Deadline, url: str) -> urllib.request.OpenerDirector:
         _DeadlineHTTPSHandler(deadline),
         _SameOriginRedirectHandler(url),
     )
+
+
+class _SchemeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect to any host, but only to one of ``schemes`` and with no user
+    name or password in it: for a URL the user gave (``evehap download --url``), whose
+    host may hand the file to another (a release asset on a storage host)."""
+
+    def __init__(self, schemes: tuple[str, ...]) -> None:
+        super().__init__()
+        self._schemes = schemes
+
+    def redirect_request(
+        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> urllib.request.Request | None:
+        scheme, host, _ = origin(newurl)
+        if scheme not in self._schemes or not host or "@" in urllib.parse.urlsplit(newurl).netloc:
+            allowed = " or ".join(self._schemes)
+            reason = f"{msg} - Redirection to url {newurl!r} is not allowed: only to {allowed}"
+            raise urllib.error.HTTPError(newurl, code, reason, headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def scheme_opener(deadline: Deadline, schemes: tuple[str, ...]) -> urllib.request.OpenerDirector:
+    """An opener whose connections are cut at ``deadline`` and whose redirects go only to
+    one of ``schemes``, on any host."""
+    return urllib.request.build_opener(
+        _DeadlineHTTPHandler(deadline),
+        _DeadlineHTTPSHandler(deadline),
+        _SchemeRedirectHandler(schemes),
+    )

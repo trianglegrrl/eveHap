@@ -13,8 +13,18 @@ mean of two weighted shares:
 - the share of the haplogroup's expected mutations that the sample shows;
 - the share of the sample's mutations that the haplogroup expects.
 
-The tree's weights file weights each mutation, and rare mutations weigh more. A mitoLeaf tree has
-no weights file, so there every mutation weighs the same.
+The tree's weights file weights each mutation, and rare mutations weigh more: a mutation found
+on one branch of the tree weighs 10, the most repeated one 1. A mitoLeaf tree has no weights
+file, so eveHap derives its weights from the tree itself when it loads it, by the rule
+Haplogrep's files follow: a mutation written on `n` branches weighs `10 - 9 ln(n) / ln(n_max)`,
+where `n_max` is the count of the tree's most repeated mutation, rounded to one decimal. A
+mutation and its reversal are counted apart
+([design/mitoleaf-weights.md](design/mitoleaf-weights.md)). The derived weights are not used
+for BAM or CRAM reads whose mean depth (the row's `depth`) is below 5x: such a sample is scored
+with every mutation weighing the same and its row carries `UNWEIGHTED_LOW_DEPTH`. In the truth
+simulation of the mitoLeaf tree the derived weights added wrong calls only in reads at 2x and
+below ([thresholds.md](thresholds.md), under Making a call). Input without reads (FASTA, HSD, VCF,
+arrays) is always scored with the weights.
 
 The best-scoring haplogroup is not always the call. These rules decide what eveHap reports:
 
@@ -31,6 +41,22 @@ The best-scoring haplogroup is not always the call. These rules decide what eveH
   tree. The call backs off above that ancestor.
 - **Too little data.** With fewer than 20 informative tree positions observed, the row is `NA`
   with `TOO_FEW_SITES`. With no supported ancestor, it is `NA` with `NO_SUPPORTED_NODE`.
+- **Beside the reference.** The reference's own haplogroup (H2a2a1, the rCRS) expects no
+  mutation. It can explain none of a sample's variants, so it scores at most 0.5 once the
+  sample has one variant the tree knows, and any haplogroup that carries that variant ranks
+  above it. When the back-off from the best-scoring haplogroup finds nothing supported, eveHap
+  tests the reference's haplogroup by the same rules: its own site observed (263A), two sites
+  at low depth, no conflicting ancestor. It must also be near: the row would list at most
+  three `extra_mutations` against it, counting every listed variant, whether the tree knows it
+  or not. A sample with more is not beside the reference. A partial sequence filled in with
+  rCRS, or a variant-only VCF of a few regions given without `--callable-bed`, shows another
+  lineage's variants on what looks like the reference; it stays `NA` with `NO_SUPPORTED_NODE`.
+  If the reference's haplogroup passes, it is the call, with the warning
+  `REFERENCE_HAPLOGROUP_FALLBACK`, a score of about 0.5 and quality `low`; the sample's
+  variants are its `extra_mutations`, and the JSON names the best-scoring haplogroups in
+  `best_haplogroups`. eveHap reads that haplogroup from the tree: the scored node that
+  expects nothing. A tree without one has no such call. A sample refused with
+  `ROOT_TOO_DISTANT` is not tested.
 - **Hotspots.** A call whose own branch is supported only at hotspots is at most "medium". A
   hotspot is a site the tree changes on 20 or more branches, such as 16311C, 16189C, or H1's
   3010A on the rCRS tree. One wrong base at such a site moves the call to a twig that scores
@@ -100,44 +126,30 @@ Details:
   or `XT:A:R` with `X0:i:2`. eveHap understands only bwa's tags. With minimap2 or another aligner
   on the elongated rCRS, positions 1 to N stay unread.
 
-### `--reference`
+### The reference
 
-`--reference`, on `classify` and `info`, is deprecated and will be removed in 2.0. It changes
-nothing, and a run that gives it prints a warning, under `-q` too. Until then it takes a FASTA
-that holds the rCRS, in upper or lower case, in one of these ways:
+eveHap reads every input against the bundled rCRS. It decodes a CRAM with the bundled rCRS under
+the CRAM's own contig name. That decodes a CRAM written against a whole-genome FASTA too, even
+when its mtDNA reads share a slice with another contig's.
 
-- alone, under any name;
-- among other sequences, as a whole-genome FASTA holds it: GRCh38's `chrM`, b37's `MT`;
-- elongated as CircularMapper writes it: the rCRS followed by its own first N bases, with N from 1
-  to 16,568, commonly 500.
-
-Of several sequences, eveHap takes the one under an mtDNA name: `chrM`, `MT`, `chrMT`, `M`,
-`NC_012920.1` or `rCRS`. Else it takes the only one that is the rCRS, and refuses two copies under
-other names as ambiguous. It reads only sequences of an rCRS length, never a chromosome.
-
-Any other FASTA exits 2, saying what eveHap looked for. A FASTA that cannot be read exits 3. A
-FASTA compressed with gzip must be compressed with bgzip instead.
-
-Once eveHap has shown that the file holds the rCRS, it reads nothing more from it. It reads every
-input against the bundled rCRS. It decodes a CRAM with the bundled rCRS under the CRAM's own
-contig name, so `--reference` changes no call. That decodes a CRAM written against a whole-genome
-FASTA too, even when its mtDNA reads share a slice with another contig's.
+`--reference`, deprecated in 1.1.0, when it stopped changing any call, was removed from `classify`
+and `info` in 2.0. Giving it is a usage error, exit 2; leave it out.
 
 In the provenance:
 
-- `reference` names the file as given;
-- `reference_sequence` names the rCRS sequence found in it;
-- `reference_md5` is the md5 of the rCRS every input was read against, always the bundled rCRS's,
-  `c68f52674c9fb33aef52dcf399755519`. eveHap does not hash the file itself.
+- `reference` is `rcrs`;
+- `reference_sequence` names the rCRS sequence in the bundled FASTA, `rCRS`;
+- `reference_md5` is the md5 of the rCRS every input was read against,
+  `c68f52674c9fb33aef52dcf399755519`.
 
 ## Phylogenetic trees
 
 | `--tree-type` | Tree | Rooted at | Haplogroups |
 |---|---|---|---|
-| `rcrs` (default) | PhyloTree 17 Forensic Update (Dür et al. 2021), bundled | rCRS | 6,380 |
+| `rcrs` (default) | PhyloTree 17 Forensic Update (Dür et al. 2021, 2022), bundled | rCRS | 6,380 |
 | `rsrs` | PhyloTree Build 17, RSRS version (van Oven and Kayser 2009; Behar et al. 2012), bundled | RSRS | 5,435 |
 | `rcrs17` | PhyloTree Build 17, rCRS version (van Oven and Kayser 2009), bundled | rCRS | 5,435 |
-| `mitoleaf`, with `--tree mitoleaf_tree.json` | The mitoLeaf JSON tree, downloaded with `evehap download` | | 6,409 |
+| `mitoleaf`, with `--tree mitoleaf_tree.json` | The mitoLeaf JSON tree (Huber et al. 2025), downloaded with `evehap download` | | 6,409 |
 
 The `rcrs` tree is genepi/phylotree-fu-rcrs at commit 75fde97: the Forensic Update, not PhyloTree
 Build 17 itself. The bundled trees and weights are the files Haplogrep 3 uses, taken unchanged
@@ -150,7 +162,11 @@ with its weights, like `rcrs` and `rsrs`, and is MIT as they are. Haplogrep 3.3.
 `phylotree-rcrs@17.3` is the same tree and weights, byte for byte.
 
 The mitoLeaf tree is pinned to mitoLeaf commit 25b6076 (2026-08-19), and `evehap download` checks
-it by sha256. eveHap scores it without weights.
+it by sha256. eveHap scores it with weights derived from its own branch counts (above; reads
+below 5x mean depth excepted), whatever its version. `evehap download --tree-version` fetches the
+tree at another mitoLeaf commit and `--url` a tree from anywhere; neither is checked against a
+recorded sha256, and eveHap's accuracy is measured on neither, so calls can differ
+([download](cli.md#download)).
 
 **Which tree is current.** No tree is the one current standard, and names differ between trees:
 
@@ -160,8 +176,10 @@ it by sha256. eveHap scores it without weights.
 - The Forensic Update (`rcrs`, the default; Dür et al. 2021, last updated 2021-11-29) refines
   Build 17 for forensic use: 6,380 haplogroups, with new clusters (the `*` names below) and
   some branches renamed. It is Haplogrep 3's default.
-- Newer trees exist: mitoLeaf (`mitoleaf`) and Mitotree (genebygene/mitotree, which Haplogrep 3
-  can read and eveHap cannot).
+- Newer trees exist: mitoLeaf (`mitoleaf`) and Mitotree. Neither is bundled. `evehap download`
+  fetches mitoLeaf, or a tree file from an address you give, and `--tree` names it
+  ([cli.md](cli.md)). A tree file that is not a bundled tree is scored with the weights of its
+  `--tree-type`, and eveHap says so.
 
 The same sample can get a different name on each tree. On the 129 golden 1000 Genomes records,
 `rcrs` and `rcrs17` give the same name for 114: NA11893 is `V23` on `rcrs` and `V+@72` on
@@ -190,12 +208,19 @@ A call can be one of these names: each is a node of the tree like any other.
   variation. Hum Mutat 2009;30(2):E386-E394. doi:10.1002/humu.20921.
 - Dür A, Huber N, Parson W. Fine-tuning phylogenetic alignment and haplogrouping of mtDNA
   sequences. Int J Mol Sci 2021;22(11):5747. doi:10.3390/ijms22115747 (the `rcrs` tree).
+- Dür A, Huber N, Röck A, Berger C, Amory C, Parson W. Post hoc deconvolution of human
+  mitochondrial DNA mixtures by EMMA 2 using fine-tuned Phylotree nomenclature. Comput Struct
+  Biotechnol J 2022;20:3630-3638. doi:10.1016/j.csbj.2022.06.053 (the `rcrs` tree: its 6,380
+  haplogroup names are those of this paper's Table S2, the revised list of motifs; two
+  differ by a quote mark only, `M4"67` here and `M4'67` there).
 - Behar DM, van Oven M, Rosset S, et al. A "Copernican" reassessment of the human mitochondrial
   DNA tree from its root. Am J Hum Genet 2012;90(4):675-684. doi:10.1016/j.ajhg.2012.03.002 (the
   `rsrs` tree).
 - Schönherr S, Weissensteiner H, Kronenberg F, Forer L. Haplogrep 3. Nucleic Acids Res
   2023;51(W1):W263-W268. doi:10.1093/nar/gkad284.
-- The mitoLeaf tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
+- Huber N, Hurmer N, Dür A, Parson W. mitoLEAF: mitochondrial DNA Lineage, Evolution,
+  Annotation Framework. NAR Genom Bioinform 2025;7:lqaf079. doi:10.1093/nargab/lqaf079 (the
+  `mitoleaf` tree). The tree and data: <https://forensicgenomics.github.io/mitoLeaf/>.
 - The `rcrs17` tree: van Oven and Kayser 2009 (above), as published by genepi/phylotree-rcrs-17
   (<https://github.com/genepi/phylotree-rcrs-17>, MIT, Copyright (c) 2022 Institute of Genetic
   Epidemiology).

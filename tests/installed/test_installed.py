@@ -108,6 +108,21 @@ def test_evehap_is_imported_from_site_packages_not_a_checkout() -> None:
     assert str(PACKAGE).startswith(sys.prefix), (PACKAGE, sys.prefix)
 
 
+def test_the_compiled_module_is_installed_inside_the_package() -> None:
+    """TASKS.md R11: the wheel carries the extension module, built for this platform."""
+    import evehap._core as core
+
+    assert Path(str(core.__file__)).resolve().parent == PACKAGE
+
+
+def test_the_compiled_module_was_built_at_the_package_s_version() -> None:
+    """Cargo writes a pre-release as 2.0.0-rc.1 where Python writes 2.0.0rc1."""
+    import evehap._core as core
+
+    spelt = core.version().replace("-alpha.", "a").replace("-beta.", "b").replace("-rc.", "rc")
+    assert spelt == evehap.__version__
+
+
 def test_the_installed_data_is_read_only() -> None:
     """The job takes write permission away, as a container or shared install does (B2)."""
     assert not os.access(DATA / "reference", os.W_OK)

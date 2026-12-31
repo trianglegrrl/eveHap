@@ -1,7 +1,8 @@
-"""Time eveHap on real workloads, the same way every time (TASKS.md R1).
+"""Time eveHap on real workloads, the same way every time (TASKS.md R1, R4).
 
     PYTHONPATH=. python scripts/benchmark.py --out bench/ \\
         --vcf ALL.chrMT.phase3_callmom-v0_4.20130502.genotypes.vcf.gz \\
+        --vcf-option=--include-filtered \\
         --bams work/1kg-nygc/bams --bam-count 100 \\
         --fasta tests/fixtures/golden/1kg_phase3_chrMT_golden.fasta.gz \\
         --sim-nodes 20 --workers 1,4,20
@@ -16,9 +17,14 @@ worker:
 - ``fasta``: the FASTA's records split into one file per worker, a process on each.
 - ``sim``: the truth simulation (``python -m tests.truth.simulation``) on ``--sim-nodes``.
 
-For each it records the wall clock, the CPU seconds of every process, and whether the
-calls match those of the 1-worker run (every column from ``sample_id`` to ``tied_nodes``
-but ``input``). With ``--profile`` (the default) it also profiles one process of each
+``--vcf-option`` (repeatable) is passed to ``evehap classify`` for the VCF. The 1000 Genomes
+chrMT VCF needs ``--include-filtered``: its every record has FILTER ``fa``, and without the
+option evehap calls no sample (TASKS.md R4).
+
+For each it records the wall clock, the CPU seconds of every process, the samples with no
+call, and whether the calls match those of the 1-worker run (every column from
+``sample_id`` to ``tied_nodes`` but ``input``). A workload in which no sample was called
+stops the benchmark: the time of a run that classified nothing means nothing. With ``--profile`` (the default) it also profiles one process of each
 workload on 1 worker. A run with a timer on each phase (no profiler, which doubles the
 time) splits it into import, startup (``load_run``: tree, weights, reference), the first
 sample (whose scoring builds the tree's derived tables), reading (``classify_inputs``
@@ -53,6 +59,8 @@ from typing import Any
 
 #: Columns compared between runs: the call, not where it came from or provenance
 FIRST_CALL_COLUMN, LAST_CALL_COLUMN = "sample_id", "tied_nodes"
+#: The column that holds the call, and what it holds when there is none
+CALL_COLUMN, NO_CALL = "haplogroup", "NA"
 TOP_FUNCTIONS = 30
 
 
@@ -75,10 +83,15 @@ class Timing:
     wall_s: float
     cpu_s: float
     calls_match: str
+    #: Samples with no call; None for the simulation, whose runner scores its own calls
+    no_calls: int | None = None
 
 
-def evehap_command(inputs: Sequence[str], output: Path) -> tuple[str, ...]:
-    """The command one worker runs: ``evehap classify`` from this interpreter."""
+def evehap_command(
+    inputs: Sequence[str], output: Path, options: Sequence[str] = ()
+) -> tuple[str, ...]:
+    """The command one worker runs: ``evehap classify`` from this interpreter, with the
+    workload's ``options``."""
     return (
         sys.executable,
         "-c",
@@ -87,6 +100,7 @@ def evehap_command(inputs: Sequence[str], output: Path) -> tuple[str, ...]:
         "-q",
         "-o",
         str(output),
+        *options,
         *inputs,
     )
 
@@ -184,17 +198,46 @@ def calls(outputs: Sequence[Path]) -> dict[str, tuple[str, ...]]:
     return found
 
 
+def no_calls(outputs: Sequence[Path]) -> int:
+    """The samples across ``outputs`` (TSV) that have no call."""
+    uncalled = 0
+    for output in outputs:
+        with open(output, newline="") as handle:
+            rows = csv.DictReader(handle, delimiter="\t")
+            uncalled += sum(1 for row in rows if row[CALL_COLUMN] == NO_CALL)
+    return uncalled
+
+
+def refuse_if_none_called(workload: str, samples: int, uncalled: int) -> None:
+    """Stop the benchmark if ``workload`` called none of its samples (TASKS.md R4)."""
+    if samples and uncalled == samples:
+        raise SystemExit(
+            f"{workload}: none of {samples} samples was called, so its time measures no "
+            "classification. Check the options evehap needs for this input "
+            "(a VCF whose records are all filtered needs --vcf-option=--include-filtered)."
+        )
+
+
+def options_for(args: argparse.Namespace, workload: str) -> tuple[str, ...]:
+    """The ``evehap classify`` options ``workload`` runs with."""
+    return tuple(args.vcf_option) if workload == "vcf" else ()
+
+
 def differing(a: dict[str, tuple[str, ...]], b: dict[str, tuple[str, ...]]) -> int:
     """Samples whose call differs, or that only one run has."""
     return sum(1 for sample in a.keys() | b.keys() if a.get(sample) != b.get(sample))
 
 
 def evehap_jobs(
-    workload: str, inputs_per_worker: list[list[str]], workers: int, out: Path
+    workload: str,
+    inputs_per_worker: list[list[str]],
+    workers: int,
+    out: Path,
+    options: Sequence[str] = (),
 ) -> tuple[Job, list[Path]]:
     outputs = [out / f"{workload}-w{workers}-{i:03d}.tsv" for i in range(len(inputs_per_worker))]
     commands = tuple(
-        evehap_command(inputs, output)
+        evehap_command(inputs, output, options)
         for inputs, output in zip(inputs_per_worker, outputs, strict=True)
     )
     return Job(workload, workers, commands, 0), outputs
@@ -203,11 +246,16 @@ def evehap_jobs(
 def measure(job: Job, outputs: list[Path], baseline: dict | None) -> tuple[Timing, dict]:
     wall, cpu = run_all(job.commands, job.workers)
     found = calls(outputs)
+    uncalled = no_calls(outputs)
+    refuse_if_none_called(job.workload, len(found), uncalled)
     match = "baseline" if baseline is None else f"{differing(found, baseline)} differ"
-    timing = Timing(job.workload, job.workers, len(job.commands), len(found), wall, cpu, match)
+    timing = Timing(
+        job.workload, job.workers, len(job.commands), len(found), wall, cpu, match, uncalled
+    )
     print(
         f"{job.workload:13} w={job.workers:<3} {len(job.commands):4} processes "
-        f"{len(found):5} samples {wall:8.1f} s wall {cpu:9.1f} s cpu  {match}",
+        f"{len(found):5} samples {uncalled:5} no call {wall:8.1f} s wall {cpu:9.1f} s cpu  "
+        f"{match}",
         flush=True,
     )
     return timing, found
@@ -251,7 +299,7 @@ def time_workloads(args: argparse.Namespace, out: Path, work: Path) -> list[Timi
             if workload == "startup" and workers > 1:
                 continue
             inputs = inputs_for(workers)
-            job, outputs = evehap_jobs(workload, inputs, workers, work)
+            job, outputs = evehap_jobs(workload, inputs, workers, work, options_for(args, workload))
             timing, found = measure(job, outputs, baseline)
             baseline = baseline if baseline is not None else found
             timings.append(timing)
@@ -345,9 +393,11 @@ def profile_workloads(args: argparse.Namespace, out: Path, work: Path) -> list[d
         if workload == "bam-pipeline":
             inputs = inputs[:1]  # one process of the pipeline: one BAM
         files = [f for share in inputs for f in share]
-        argv = ["classify", "-q", "-o", str(work / f"profile-{workload}.tsv"), *files]
+        called = work / f"profile-{workload}.tsv"
+        argv = ["classify", "-q", "-o", str(called), *options_for(args, workload), *files]
         times, prof = work / f"phases-{workload}.json", work / f"profile-{workload}.prof"
         run_all([(sys.executable, me, "--_timed", str(times), *argv)], 1)
+        refuse_if_none_called(workload, len(calls([called])), no_calls([called]))
         run_all([(sys.executable, me, "--_profile", str(prof), *argv)], 1)
         listed = io.StringIO()
         pstats.Stats(str(prof), stream=listed).sort_stats("tottime").print_stats(TOP_FUNCTIONS)
@@ -389,6 +439,13 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--vcf", type=Path)
+    parser.add_argument(
+        "--vcf-option",
+        action="append",
+        default=[],
+        metavar="OPTION",
+        help="an evehap classify option for the VCF, as --vcf-option=--include-filtered",
+    )
     parser.add_argument("--bams", type=Path, help="a directory of BAMs")
     parser.add_argument("--bam-count", type=int, default=100)
     parser.add_argument("--fasta", type=Path)

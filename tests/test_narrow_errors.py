@@ -7,8 +7,9 @@ import os
 from pathlib import Path
 
 import pytest
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 
+from evehap import run
 from evehap.adapters.bam import BAMAdapter
 from evehap.adapters.microarray import MicroarrayAdapter
 from evehap.cli import main
@@ -23,13 +24,24 @@ def _raise(error: Exception):
     return fail
 
 
+def _classify_with_bundled_reference(
+    tmp_path: Path, reference: Path, monkeypatch: pytest.MonkeyPatch
+) -> Result:
+    """Classify one HSD sample with ``reference`` standing where the bundled rCRS is (a
+    damaged installation; --reference, which named such a file, was removed in 2.0)."""
+    damaged = {**run.TREE_TYPES["rcrs"], "reference": reference}
+    monkeypatch.setitem(run.TREE_TYPES, "rcrs", damaged)
+    hsd = write_hsd(tmp_path / "one.hsd", [("s1", haplotype("rcrs", "H1"))])
+    return CliRunner().invoke(main, ["classify", str(hsd), "--tree-type", "rcrs", "-q"])
+
+
 @pytest.mark.parametrize("content", [b"", b"hello\n", b"\xff\xfe\x00\x80"], ids=str)
-def test_a_reference_pysam_cannot_read_exits_3(tmp_path: Path, content: bytes) -> None:
+def test_a_reference_pysam_cannot_read_exits_3(
+    tmp_path: Path, content: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
     reference = tmp_path / "bad.fa"
     reference.write_bytes(content)
-    hsd = write_hsd(tmp_path / "one.hsd", [("s1", haplotype("rcrs", "H1"))])
-    args = ["classify", str(hsd), "--tree-type", "rcrs", "-q", "--reference", str(reference)]
-    result = CliRunner().invoke(main, args)
+    result = _classify_with_bundled_reference(tmp_path, reference, monkeypatch)
     assert result.exit_code == 3
     assert f"Error loading reference {reference}" in result.stderr
 
@@ -42,8 +54,8 @@ def test_microarray_detection_of_an_unreadable_path_is_none(tmp_path: Path) -> N
 
 FIXTURE_BAM = Path(__file__).parent / "fixtures" / "ERR1341819.chrM.bam"
 #: A FASTA index that says its sequence is longer than the file holds (stale): pysam
-#: opens it and raises ValueError on fetch. It claims rCRS's length, so that --reference
-#: reads it as the rCRS it might be
+#: opens it and raises ValueError on fetch. It claims rCRS's length, so that it is
+#: read as the rCRS it might be
 STALE_INDEX = "{name}\t16569\t{offset}\t4\t5\n"
 
 
@@ -66,11 +78,11 @@ def _empty_indexed_reference(tmp_path: Path) -> Path:
 @pytest.mark.parametrize(
     "make", [_stale_reference, _empty_indexed_reference], ids=lambda f: f.__name__
 )
-def test_a_reference_index_pysam_cannot_use_exits_3(tmp_path: Path, make) -> None:
+def test_a_reference_index_pysam_cannot_use_exits_3(
+    tmp_path: Path, make, monkeypatch: pytest.MonkeyPatch
+) -> None:
     reference = make(tmp_path)
-    hsd = write_hsd(tmp_path / "one.hsd", [("s1", haplotype("rcrs", "H1"))])
-    args = ["classify", str(hsd), "--tree-type", "rcrs", "-q", "--reference", str(reference)]
-    result = CliRunner().invoke(main, args)
+    result = _classify_with_bundled_reference(tmp_path, reference, monkeypatch)
     assert result.exit_code == 3
     assert f"Error loading reference {reference}" in result.stderr
 

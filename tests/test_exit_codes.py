@@ -145,9 +145,8 @@ def test_an_hsd_line_without_a_range_column_is_not_a_sample(tmp_path: Path) -> N
     assert "tab" in row["error"]
 
 
-@pytest.mark.parametrize("option", ["--tree", "--reference"])
-def test_a_missing_tree_or_reference_exits_3(tmp_path: Path, option: str) -> None:
-    result = _run(str(_good_hsd(tmp_path)), option, str(tmp_path / "missing"))
+def test_a_missing_tree_exits_3(tmp_path: Path) -> None:
+    result = _run(str(_good_hsd(tmp_path)), "--tree", str(tmp_path / "missing"))
     assert result.exit_code == 3
     assert str(tmp_path / "missing") in result.stderr
 

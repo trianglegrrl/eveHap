@@ -1,13 +1,16 @@
 """The package version is written once, in ``evehap/__init__.py`` (TASKS.md L).
 
 pyproject.toml carried a second, static ``version`` that the release workflow's tag check
-did not read, so a tag could publish a wheel of another version. pyproject now reads the
-version from ``evehap.__version__`` (setuptools ``attr``).
+did not read, so a tag could publish a wheel of another version. With setuptools pyproject
+read the version from ``evehap.__version__``. maturin (TASKS.md R11) cannot: it takes the
+wheel's version from ``Cargo.toml``, so that copy is held to ``evehap.__version__`` by
+``tests/test_crate_manifests.py``, and the release checks the wheel against the tag.
 """
 
 import importlib.metadata
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -33,13 +36,26 @@ def test_pyproject_has_no_static_version() -> None:
     assert re.search(r'^dynamic\s*=\s*\[[^\]]*"version"', table, re.M) is not None
 
 
-def test_pyproject_reads_the_version_from_the_package() -> None:
+def _pyproject() -> dict:
     _project_table()
-    assert re.search(
-        r'^\[tool\.setuptools\.dynamic\]\nversion\s*=\s*\{\s*attr\s*=\s*"evehap\.__version__"\s*\}',
-        PYPROJECT.read_text(),
-        re.M,
-    )
+    table: dict = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
+    return table
+
+
+def test_the_build_backend_is_maturin() -> None:
+    """It builds the extension module and takes the dynamic version from ``Cargo.toml``."""
+    assert _pyproject()["build-system"]["build-backend"] == "maturin"
+
+
+def test_no_setuptools_table_is_left_to_be_read_as_if_it_did_something() -> None:
+    assert "setuptools" not in _pyproject()["tool"]
+
+
+def test_no_manifest_in_is_left_to_be_read_as_if_it_did_something() -> None:
+    """MANIFEST.in is setuptools'. maturin's sdist holds the package, the crates and the
+    files pyproject names, and no tests."""
+    _project_table()
+    assert not (PYPROJECT.parent / "MANIFEST.in").exists()
 
 
 CHECKOUT = Path(__file__).resolve().parent.parent
@@ -87,18 +103,25 @@ def test_the_installed_metadata_version_is_the_package_version() -> None:
     assert _this_checkouts_metadata().version == evehap.__version__
 
 
-def test_the_licence_is_mit_by_spdx_expression_with_both_licence_files() -> None:
+def test_the_licence_is_mit_by_spdx_expression_with_its_licence_files() -> None:
     """TASKS.md L3: MIT, declared as an SPDX expression (the table form and the
-    ``License ::`` classifier are deprecated), shipping LICENSE and the data NOTICE."""
+    ``License ::`` classifier are deprecated), shipping LICENSE and the data NOTICE; and,
+    since the wheel holds compiled Rust (R11), the licences of what is compiled in."""
     table = _project_table()
     assert re.search(r'^license\s*=\s*"MIT"\s*$', table, re.M)
-    assert re.search(
-        r'^license-files\s*=\s*\[\s*"LICENSE",\s*"evehap/data/NOTICE"\s*\]', table, re.M
-    )
+    assert _pyproject()["project"]["license-files"] == [
+        "LICENSE",
+        "evehap/data/NOTICE",
+        "THIRDPARTY-LICENSES",
+    ]
     assert "License ::" not in table
-    floor = re.search(r'^requires\s*=\s*\[\s*"setuptools>=(\d+)', PYPROJECT.read_text(), re.M)
-    assert floor is not None
-    assert int(floor.group(1)) >= 77  # PEP 639
+
+
+def test_the_build_needs_a_maturin_that_was_tested_and_not_the_next_major() -> None:
+    """maturin 1.13.1 was seen to write the SPDX expression and both licence files (PEP 639)
+    and to refuse a build that would change Cargo.lock; no older one was tried."""
+    requires = _pyproject()["build-system"]["requires"]
+    assert requires == ["maturin>=1.13,<2.0"]
 
 
 def test_license_file_is_the_mit_text_naming_the_owner() -> None:

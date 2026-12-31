@@ -14,14 +14,13 @@ evehap classify [OPTIONS] INPUT_FILES...
 | Option | Type | Default | Meaning |
 |--------|------|---------|---------|
 | `INPUT_FILES` | path, one or more | required | Input files; each must exist. Formats may be mixed. A file that cannot be read gets one row with status `error`; the others still run. |
-| `--tree-type` | choice: `rcrs`, `rsrs`, `rcrs17`, `mitoleaf` | `rcrs` | Which tree. `rcrs`: the bundled rCRS-rooted PhyloTree 17 Forensic Update (Haplogrep 3's default). `rsrs`: the bundled RSRS-rooted PhyloTree 17. `rcrs17`: the bundled rCRS-rooted PhyloTree Build 17 itself (Haplogrep 3's `phylotree-rcrs`), whose names most publications use. `mitoleaf`: the mitoLeaf JSON tree, which is not bundled and needs `--tree` (fetch it with [download](download.md)); scored without weights. A `.json` `--tree` without `--tree-type` is read as `mitoleaf`. |
+| `--tree-type` | choice: `rcrs`, `rsrs`, `rcrs17`, `mitoleaf` | `rcrs` | Which tree. `rcrs`: the bundled rCRS-rooted PhyloTree 17 Forensic Update (Haplogrep 3's default). `rsrs`: the bundled RSRS-rooted PhyloTree 17. `rcrs17`: the bundled rCRS-rooted PhyloTree Build 17 itself (Haplogrep 3's `phylotree-rcrs`), whose names most publications use. `mitoleaf`: the mitoLeaf JSON tree, which is not bundled (fetch it with [download](download.md)): the `--tree` file, or without `--tree` the pinned tree `mitoleaf_tree.json` in the data directory, and no other version; exit 3 if it is not there. Scored with weights derived from the tree's own branch counts (a mutation on many branches weighs less). A `.json` `--tree` without `--tree-type` is read as `mitoleaf`. |
 | `--format` | choice: `auto`, `bam`, `vcf`, `fasta`, `hsd`, `microarray` | `auto` | Input format for every input. `auto` goes by extension, and reads a `.txt`, `.csv` or unknown file to tell. A FASTA may be compressed with gzip or bgzip. `bam` covers CRAM. |
 | `--output`, `-o` | path | stdout | Write the rows to this file. Its directory must exist and be writable; an existing file is replaced (stderr says so, unless `-q`). An input, or `-` (leave `-o` out for stdout), is refused, exit 2. |
 | `--output-format` | choice: `tsv`, `json`, `text` | `tsv` | `tsv`: a header and one row per sample. `json`: a list of objects, with the mutation lists and alternatives. `text`: a block per sample for reading. |
 | `--json-output` | path | none | Also write the rows as JSON to this file, from the same run, beside the `--output-format` output (a file or stdout). Each file is byte for byte what a run of its format alone writes, and each sample is classified once. Its directory must exist; the `-o` file or an input is refused, exit 2. Interrupted, both get the rows finished. |
-| `--tree` | text (path) | the bundled tree of `--tree-type` | A tree file to use instead: PhyloTree XML (scored with the `--tree-type`'s weights) or mitoLeaf JSON (unweighted). Missing: exit 3. |
+| `--tree` | text (path) | the bundled tree of `--tree-type` | A tree file to use instead: PhyloTree XML (scored with the `--tree-type`'s weights; unless the file is that type's bundled tree byte for byte, stderr warns of it, under `-q` too) or mitoLeaf JSON (weights derived from the tree; BAM/CRAM reads below 5x mean depth are scored unweighted, `UNWEIGHTED_LOW_DEPTH`). A file name that is not an existing path and has no directory part is looked for in the data directory (`$EVEHAP_DATA_DIR`, else `~/.local/share/evehap`); stderr says which file was found, and the row's `tree` is its full path. Missing: exit 3. |
 | `--root` | choice: `rcrs`, `rsrs` | inferred from the tree | With a PhyloTree XML `--tree`: the root its polys are written against. Without it the root is inferred, and a tree that does not show it (fewer than 10 substitutions that fit only one root, or more than 20% as many for the other) is refused with exit 3: pass `--root`. A stated root the tree's substitutions clearly contradict is refused too. Usage error (exit 2) without `--tree` or with a mitoLeaf tree. Recorded in the row's provenance options as `root=...`. |
-| `--reference` | text (path) | the bundled rCRS | Deprecated, to be removed in 2.0; leave it out (a run that gives it warns, under `-q` too). A FASTA holding the rCRS: alone, among other sequences (a whole-genome FASTA's `chrM` or `MT`) or elongated as CircularMapper writes it (rCRS plus its first N bases); `rcrs` names the bundled one. No rCRS, or two unnamed copies: exit 2. Missing or unreadable (plain gzip: use bgzip): exit 3. Changes no call: every input is read, and a CRAM decoded, with the bundled rCRS. Usually left out. |
 | `--damage-filter` | flag | off | BAM/CRAM only: ignore read bases within 3 of a read end that may be ancient DNA deamination, in the read's own orientation: a T at the 5' end and an A at the 3' end (double-stranded), or a T at either end (`--library-type single-stranded`). Soft-clipped bases count as part of the read. At any distance from the end, a site's minority bases that are a damage-type change from its majority base are not counted either: C>T or G>A in the read's orientation (single-stranded: C>T only), so a T minority under a C majority or an A minority under a G majority (single-stranded: a T on forward reads, an A on reverse reads) is read as damage and the site as its majority base, whatever its share short of a tie (11 C and 9 T call C, double-stranded): heteroplasmy, a mixture or contamination there no longer shows as a mixed site or `HETEROPLASMY`. A C minority under a T majority, or a G under an A, stays a mixed site. Use it only on damaged libraries. Refused for other formats. |
 | `--library-type` | choice: `double-stranded`, `single-stranded` | `double-stranded` when `--damage-filter` is given | What `--damage-filter` drops. Needs `--damage-filter`. `evehap damage` tells which one fits. |
 | `--method` | text | `auto` | Scoring method: `kulczynski`, or `auto`, which is the same. `traversal` was removed in 1.0.0 and is refused. |
@@ -31,6 +30,7 @@ evehap classify [OPTIONS] INPUT_FILES...
 | `--sample-id` | text | every sample | Classify only this sample of a multi-sample VCF, HSD or FASTA. Refused for BAM/CRAM and microarray input. |
 | `--include-filtered` | flag | off | VCF only: also read records whose FILTER is not PASS. Refused, exit 2, when any input is not a VCF: no other format has a FILTER column. |
 | `--callable-bed` | path | none | VCF only: a BED of the positions the calls cover. Only they are observed (the reference where no record says otherwise); calls outside them are not scored, and the coverage is measured. Refused, exit 2, with any other input, or a BED with no mtDNA interval. |
+| `--workers` | integer, at least 1 | 1 | Processes that read and classify a multi-sample VCF's samples, 64 samples to a unit. The rows, their order and stderr are those of one process; a VCF of 64 samples or fewer, and every other input, is read by one process. Each worker takes about 2 s to start and up to about 250 MB. |
 | `--quiet`, `-q` | flag | off | No progress lines on stderr (which tree and reference are used). Warnings and errors still print. |
 
 ## Input formats
@@ -81,7 +81,8 @@ plus `expected_mutations`, `found_mutations`, `missing_mutations`, `extra_mutati
 `alternative_haplogroups`, `backed_off_from`, `best_haplogroups`, `backed_off_to` and
 `mixed_site_list` (each mixed site's position, alleles, major and minor allele, fractions and
 depth; major, minor and fractions are null where the input only says which alleles are
-present).
+present). `extra_mutations` lists the sample's private variants: substitutions, each deleted
+position, and inserted bases (`10000.1C`), none from microarray input.
 
 ```text
 input             sample_id  haplogroup  score  quality  coverage  ...  status  ...  call_status
@@ -146,7 +147,9 @@ evehap classify *.bam --output-format json -o results.json
 - `quality`: `high` at a printed score of 0.9 or more, `medium` at 0.7 or more, `low`
   below. A call backed off to an ancestor, a partly shown root, or a call resting only on
   hotspot sites is capped at 0.899, so at most `medium`.
-- `call_status`: `called` (the best-scoring haplogroup), `resolved_to_ancestor` (warning
+- `call_status`: `called` (the best-scoring haplogroup; or, with the warning
+  `REFERENCE_HAPLOGROUP_FALLBACK`, the reference's own haplogroup H2a2a1 for a sample at
+  most three private variants from rCRS, scored about 0.5 and `low`), `resolved_to_ancestor` (warning
   `BACKED_OFF`: the best-scoring haplogroup's own sites were not observed, or several
   tied; the call is the deepest ancestor the data supports; JSON `best_haplogroups` lists
   the tied best and `backed_off_from` where the back-off started) or `no_call`.
@@ -185,11 +188,13 @@ evehap classify *.bam --output-format json -o results.json
 | `ARRAY_COORDINATES_UNKNOWN` | The array export has too few mtDNA bases to tell whether its positions are on rCRS or the Yoruba sequence, and some lie at 310 or above, where the two differ: they were read as rCRS. |
 | `ARRAY_REFERENCE_MISMATCH` | Fewer than 80% of the array export's mtDNA bases match rCRS under any known coordinate table: its positions or alleles may be on another reference or strand. |
 | `TOO_FEW_SITES` | Too few informative tree positions observed - no haplogroup called. |
+| `UNWEIGHTED_LOW_DEPTH` | Reads with a mean depth below 5x on a mitoLeaf tree: scored with every mutation weighing the same, not with the weights derived from the tree; weights_sha256 is empty on this row. A row no score decided (TOO_FEW_SITES, no data) does not carry it. |
 | `ROOT_ASSUMED` | The tree has no node equal to the RSRS, so it was rooted at its top node; ancestors and back-off follow the file's own rooting. |
 | `LIBRARY_MISMATCH` | With --damage-filter: the read-end damage fits the other library type than --library-type (see evehap damage); the filter used --library-type as given. |
 | `ROOT_TOO_DISTANT` | The sample is on neither branch just below the root, but differs from the root, for the share of the genome it shows, at more sites than any branch of the tree changes: it is unlike any lineage the tree knows (an outgroup or archaic sequence, another species, a mixture) - no haplogroup called. |
 | `DAMAGE_SUSPECTED` | Refused as too far from the root (ROOT_TOO_DISTANT), but at least 80% of the read sample's differences from the root are C>T or G>A, the changes ancient-DNA damage makes, and the run did not use --damage-filter: rerun with --damage-filter (and the matching --library-type). |
 | `ROOT_PARTLY_SHOWN` | The call is the root, but only some of the sites that confirm it (sites of the branches just below it that their descendants keep) were observed: its score and quality are capped below high, as for a backed-off call. |
+| `REFERENCE_HAPLOGROUP_FALLBACK` | The sample is the reference (rCRS) but for at most three private variants (extra_mutations), so the call is the reference's own haplogroup (H2a2a1), which expects no mutation: the best-scoring haplogroup and every ancestor of it were unsupported, and the reference's haplogroup passed the back-off's tests. Its score is about a half and its quality is never high; best_haplogroups names the haplogroups that ranked first. It means the input shows almost nothing but the reference: true of a sample near rCRS, and also of a partial sequence filled in with rCRS or a variant-only VCF of a few regions, which should be given --callable-bed so that only the positions it covers are read. |
 | `NO_SUPPORTED_NODE` | No haplogroup on the best-scoring path has an observed defining site, or the path reached the root and it is not confirmed (fewer than two sites of a branch just below it, among those the branch's descendants keep, were observed in the root's state) - no haplogroup called. |
 
 ## Caveats

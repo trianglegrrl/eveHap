@@ -28,7 +28,9 @@ evehap.classify(path, *, tree_type=None, input_format="auto", tree=None, root=No
 
 Each keyword is the `evehap classify` option of its name (`input_format` is `--format`),
 with the same default; [cli.md](cli.md) says what each does. `tree_type=None` is
-`--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. For example,
+`--tree-type` not given: `rcrs`, or `mitoleaf` for a `.json` `tree`. As on the command line,
+`tree_type="mitoleaf"` without `tree` reads the pinned mitoLeaf tree in the data directory, and a
+`tree` that is a bare file name, not an existing path, is looked for there. For example,
 `evehap.classify("ancient.bam", tree_type="rsrs", damage_filter=True)` is
 `evehap classify ancient.bam --tree-type rsrs --damage-filter -q`.
 
@@ -43,7 +45,7 @@ with the same default; [cli.md](cli.md) says what each does. `tree_type=None` is
   weights or the reference cannot be loaded (it exits 3 there).
 - `top_n` needs no output format, unlike `--top-n`, which needs JSON: the rows keep the
   alternatives it asks for.
-- `--reference` (deprecated) and the output options have no keyword: the rows are
+- The output options have no keyword: the rows are
   returned, and `evehap.cli.format_output(rows, "tsv")` or `"json"` gives the text the
   command writes.
 
@@ -59,7 +61,11 @@ Weights:
 - A bundled tree loaded without a weights file gets its own.
 - Any other XML tree is unweighted unless you pass its weights file, and says so with an
   `UnweightedTreeWarning`. `evehap classify --tree` uses the weights of the `--tree-type`.
-- A mitoLeaf JSON tree has no weights.
+- A mitoLeaf JSON tree has no weights file: loaded without one, it is scored with weights
+  derived from its own branch counts (`Phylotree.derived_weights`,
+  [method.md](method.md#scoring-and-back-off)), but for BAM or CRAM reads below 5x mean
+  depth, which are scored unweighted (`UNWEIGHTED_LOW_DEPTH`). A weights file you pass is
+  used instead, at any depth.
 
 Scoring with another tree's weights file, or with a classifier that has no `reference`, gives
 results that differ from `evehap classify`. `evehap.classify` takes care of both.

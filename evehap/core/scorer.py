@@ -5,20 +5,33 @@
 - This naturally prevents basal haplogroups from dominating
 """
 
+import copy
 from collections.abc import Sequence
 
 from evehap.core.backoff import tie_groups
+from evehap.core.indel_events import deletion_run_lengths, event_parts, shared
 from evehap.core.phylotree import PhyloNode, Phylotree
-from evehap.core.polys import Insertion, state_of
+from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import AlleleProfile
 from evehap.core.roots import rcrs_sequence
 from evehap.core.weights import load_mutation_weights
 
 #: A node's expected state as scored: position, state key, the insertion the key names
-#: (None for any other key), and the state's weight
-ScoredState = tuple[int, str, Insertion | None, float]
+#: (None for any other key), the state's weight, and whether it is the first state of its
+#: event. The states of an insertion or deletion of several bases share one event's weight
+#: and are evaluated as one (``evehap.core.indel_events``, TASKS.md A34)
+ScoredState = tuple[int, str, Insertion | None, float, bool]
+#: A sample's variants, each with its weight in the sample: a deleted position's is its
+#: share of the sample's deletion, an insertion state's its share of the sample's insertion
+SampleVariants = dict[tuple[int, str], float]
+#: ``precompute_sample_info``'s result: the sample's variants and their informative weight
+SampleInfo = tuple[SampleVariants, float]
 #: An informative state: position, state key, and the insertion the key names or None
 InformativeState = tuple[int, str, Insertion | None]
+#: A node as ``score_all`` reads it: its name, its path length, and each of its scored states
+#: as (the state's place among the sorted informative states, its weight, whether it is the
+#: first state of its event), in scoring order
+NodeTable = tuple[str, int, tuple[tuple[int, float, bool], ...]]
 
 
 class KulczynskiScorer:
@@ -57,8 +70,10 @@ class KulczynskiScorer:
             reference: Optional reference sequence (rCRS) for filling missing positions.
                       If provided, missing positions will be assumed to match reference.
             weights_path: Weights file to score with instead of the tree's own
-                (``Phylotree.weights_path``). With neither, every mutation weighs the
-                same (TASKS.md A17).
+                (``Phylotree.weights_path``). With neither, the weights a mitoLeaf tree
+                derives from its own branch counts (``Phylotree.derived_weights``,
+                TASKS.md A35); with none of the three every mutation weighs the same
+                (A17).
 
         Raises:
             FileNotFoundError: If the weights file does not exist
@@ -66,6 +81,9 @@ class KulczynskiScorer:
         self.phylotree = phylotree
         self.reference = reference
         self._cache: dict[str, set[tuple[int, str]]] = {}
+        # The states that spell a node's sequence, where they are not its expected
+        # states (``sequence_states``)
+        self._sequence_cache: dict[str, frozenset[tuple[int, str]]] = {}
         # The same states sorted, for float sums (TASKS.md G13), with their insertions read
         # and weights looked up, built once per node: they depend only on the tree and the
         # weights, which the scorer keeps (F2)
@@ -75,9 +93,28 @@ class KulczynskiScorer:
         # The informative states as a set and sorted, published together in one
         # assignment, so a thread never sees one without the other
         self._informative: tuple[set[tuple[int, str]], tuple[InformativeState, ...]] | None = None
+        # Every node but the root as score_all reads it (R5); built once, on first use
+        self._node_tables: tuple[NodeTable, ...] | None = None
         if weights_path is None:
             weights_path = phylotree.weights_path
-        self.weights = {} if weights_path is None else load_mutation_weights(weights_path)
+        if weights_path is not None:
+            self.weights = load_mutation_weights(weights_path)
+        else:
+            self.weights = dict(phylotree.derived_weights or {})
+        #: Whether the weights are the tree's derived ones, which apply only above a
+        #: read-depth floor (``Classifier``, TASKS.md A35)
+        self.weights_derived = weights_path is None and phylotree.derived_weights is not None
+
+    def unweighted(self) -> "KulczynskiScorer":
+        """A scorer of the same tree in which every mutation weighs ``DEFAULT_WEIGHT``. It
+        shares this one's replayed states (the same dictionaries, so neither replays a
+        node the other has) and keeps its own weighted tables."""
+        plain = copy.copy(self)
+        plain.weights = {}
+        plain.weights_derived = False
+        plain._scored = {}
+        plain._node_tables = None
+        return plain
 
     def _get_mutation_weight(self, position: int, derived: str) -> float:
         """Get weight for a mutation.
@@ -120,9 +157,20 @@ class KulczynskiScorer:
         """
         cache_key = node.haplogroup
         if cache_key not in self._cache:
-            mutations = self.phylotree.expected_mutations(node)
-            self._cache[cache_key] = {(m.position, m.state_key) for m in mutations}
+            self._replay(node)
         return self._cache[cache_key]
+
+    def _replay(self, node: PhyloNode) -> None:
+        """Keep the node's expected states and the states that spell its sequence, both
+        from one replay of its path (TASKS.md R10)."""
+        expected, spelled = self.phylotree.expected_and_sequence_mutations(node)
+        self._cache[node.haplogroup] = {(m.position, m.state_key) for m in expected}
+        # Most nodes spell their sequence as they key it (one tuple for both): only the
+        # others' states are kept twice
+        if spelled is not expected:
+            self._sequence_cache[node.haplogroup] = frozenset(
+                (m.position, m.state_key) for m in spelled
+            )
 
     def _scored_states(self, node: PhyloNode) -> tuple[ScoredState, ...]:
         """``_get_expected_positions(node)`` sorted, each with its insertion and weight.
@@ -133,9 +181,16 @@ class KulczynskiScorer:
         name = node.haplogroup
         states = self._scored.get(name)
         if states is None:
+            keys = sorted(self._get_expected_positions(node))
             states = tuple(
-                (pos, key, _insertion(pos, key), self._get_mutation_weight(pos, key))
-                for pos, key in sorted(self._get_expected_positions(node))
+                (
+                    pos,
+                    key,
+                    _insertion(pos, key),
+                    shared(self._get_mutation_weight(pos, key), part, whole),
+                    first,
+                )
+                for (pos, key), (part, whole, first) in zip(keys, event_parts(keys), strict=True)
             )
             self._scored[name] = states
         return states
@@ -166,45 +221,80 @@ class KulczynskiScorer:
             self._informative = (informative, ordered)
         return self._informative
 
-    def precompute_sample_info(self, profile: AlleleProfile) -> tuple[set[tuple[int, str]], float]:
+    def precompute_sample_info(self, profile: AlleleProfile) -> SampleInfo:
         """Pre-compute sample variants and weight once for all haplogroups.
 
         This is a MAJOR optimization - avoids iterating 15k+ observations
         for each of 6k+ haplogroups.
 
+        A deletion of several bases is one variant: each of its positions weighs its
+        share of the run of deleted positions it is in. So is the insertion at an anchor
+        (``_add_insertion``; TASKS.md A34).
+
         Args:
             profile: Sample profile
 
         Returns:
-            Tuple of (sample_variants set, weight_sample_all)
+            Tuple of (the sample's variants with their weights, weight_sample_all)
         """
         weight_sample_all = 0.0
-        sample_variants: set[tuple[int, str]] = set()
+        sample_variants: SampleVariants = {}
         informative = self._informative_states()
+        runs = deletion_run_lengths(
+            pos
+            for pos, obs in profile.observations.items()
+            if obs.is_variant and obs.major_allele == DELETED
+        )
 
         # In position order, not the adapter's: a float sum depends on its order (M5)
         for pos, obs in sorted(profile.observations.items()):
             if obs.is_variant:
-                sample_variants.add((pos, obs.major_allele))
+                allele = obs.major_allele
+                mutation_weight = self._get_mutation_weight(pos, allele)
+                if allele == DELETED:
+                    mutation_weight = shared(mutation_weight, 1, runs[pos])
+                sample_variants[pos, allele] = mutation_weight
                 # Only add to sample_weight if phylogenetically informative
-                if (pos, obs.major_allele) in informative:
-                    mutation_weight = self._get_mutation_weight(pos, obs.major_allele)
+                if (pos, allele) in informative:
                     weight_sample_all += mutation_weight
 
-        for item in sorted(self._sample_insertions(profile)):
-            sample_variants.add(item)
-            weight_sample_all += self._get_mutation_weight(*item)
+        for anchor, carried in sorted(self._sample_insertions(profile).items()):
+            weight_sample_all += self._add_insertion(sample_variants, profile, anchor, carried)
 
         return sample_variants, weight_sample_all
 
-    def _sample_insertions(self, profile: AlleleProfile) -> set[tuple[int, str]]:
-        """(anchor, insertion key) for each informative tree insertion the sample carries."""
-        carried: set[tuple[int, str]] = set()
+    def _add_insertion(
+        self,
+        sample_variants: SampleVariants,
+        profile: AlleleProfile,
+        anchor: int,
+        carried: list[Insertion],
+    ) -> float:
+        """Add the informative insertion states the sample carries at ``anchor`` to
+        ``sample_variants``, each with its bases' share of the sample's insertion there,
+        and return the insertion's informative weight: the share of it those states
+        cover, at the mean weight of the bases covered, as a node's insertion weighs the
+        mean of its bases (455.1T at 6.9 and 455.2T at 10.0: 8.45 in both). States that
+        name the same inserted base (``8289.1C`` and ``8289.1CCCCCTCTA``) cover it once,
+        at the heavier state's weight."""
+        whole = len(profile.inserted_bases(anchor) or "")
+        covered: dict[int, float] = {}
+        for insertion in carried:
+            weight = self._get_mutation_weight(anchor, insertion.key)
+            sample_variants[anchor, insertion.key] = shared(weight, len(insertion.bases), whole)
+            for slot in range(insertion.index, insertion.index + len(insertion.bases)):
+                covered[slot] = max(covered.get(slot, 0.0), weight)
+        mean = sum(covered[slot] for slot in sorted(covered)) / len(covered)
+        return shared(mean, len(covered), whole)
+
+    def _sample_insertions(self, profile: AlleleProfile) -> dict[int, list[Insertion]]:
+        """The informative tree insertions the sample carries, by anchor."""
+        carried: dict[int, list[Insertion]] = {}
         if not profile.insertions:
             return carried
-        for pos, key, insertion in self._ordered_informative():
+        for pos, _, insertion in self._ordered_informative():
             if insertion is not None and _has(profile, insertion) is True:
-                carried.add((pos, key))
+                carried.setdefault(pos, []).append(insertion)
         return carried
 
     def _carries(
@@ -241,7 +331,8 @@ class KulczynskiScorer:
     def sequence_states(self, node: PhyloNode) -> set[tuple[int, str]]:
         """The node's (position, state key) pairs that spell its sequence
         (``Phylotree.sequence_mutations``), for comparing sequences, not for scoring."""
-        return {(m.position, m.state_key) for m in self.phylotree.sequence_mutations(node)}
+        expected = self._get_expected_positions(node)
+        return set(self._sequence_cache.get(node.haplogroup, expected))
 
     def carries(self, profile: AlleleProfile, pos: int, key: str) -> bool | None:
         """Whether the profile carries a state; None if it does not show the position."""
@@ -263,9 +354,12 @@ class KulczynskiScorer:
         """True if positions the profile does not list are read as the reference."""
         return profile.assumes_full_coverage and self.reference is not None
 
-    def _reference_evidence(self, profile: AlleleProfile) -> tuple[float, int]:
+    def _reference_evidence(
+        self, profile: AlleleProfile, carried: Sequence[bool | None] | None = None
+    ) -> tuple[float, int]:
         """Weight of the tree's informative states the profile shows in the reference state,
-        as a fraction of those it covers, and the number it covers.
+        as a fraction of those it covers, and the number it covers. ``carried`` is
+        ``_carried(profile)`` if the caller has it, so no state is asked about twice.
 
         This is what a haplogroup that expects nothing (rCRS) is scored on: each covered
         informative state is a place where the sample could have contradicted it. Like
@@ -277,8 +371,12 @@ class KulczynskiScorer:
         total = 0.0
         seen = 0.0
         covered = 0
-        for pos, key, insertion in self._ordered_informative():
-            if self._carries_state(profile, pos, key, insertion, uses_reference) is None:
+        if carried is None:
+            carried = self._carried(profile)
+        for (pos, key, insertion), carries in zip(
+            self._ordered_informative(), carried, strict=True
+        ):
+            if carries is None:
                 continue
             weight = self._get_mutation_weight(pos, key)
             total += weight
@@ -307,7 +405,8 @@ class KulczynskiScorer:
         """Weights of the expected mutations the profile covers, and of those it carries.
 
         Returns:
-            (weight_expected, weight_found, number of expected states the profile evaluated)
+            (weight_expected, weight_found, number of expected states the profile
+            evaluated, an insertion or deletion of several bases counting as one)
         """
         # For VCF data (assumes_full_coverage), positions not in observations are reference
         uses_reference = (
@@ -319,11 +418,16 @@ class KulczynskiScorer:
         weight_expected = 0.0  # Sum of weights for expected mutations in covered range
         weight_found = 0.0  # Sum of weights for found mutations
         evaluated = 0
-        for pos, key, insertion, mutation_weight in expected:
+        counted = False  # whether the event the state belongs to is already evaluated
+        for pos, key, insertion, mutation_weight, first in expected:
+            if first:
+                counted = False
             carried = self._carries_state(profile, pos, key, insertion, uses_reference)
             if carried is None:
                 continue
-            evaluated += 1
+            if not counted:
+                evaluated += 1
+                counted = True
             weight_expected += mutation_weight
             if carried:
                 weight_found += mutation_weight
@@ -334,7 +438,7 @@ class KulczynskiScorer:
         self,
         profile: AlleleProfile,
         haplogroup: PhyloNode,
-        sample_info: tuple[set[tuple[int, str]], float] | None = None,
+        sample_info: SampleInfo | None = None,
     ) -> float:
         """Kulczynski score for a haplogroup (see ``score_with_evidence``)."""
         return self.score_with_evidence(profile, haplogroup, sample_info)[0]
@@ -343,7 +447,7 @@ class KulczynskiScorer:
         self,
         profile: AlleleProfile,
         haplogroup: PhyloNode,
-        sample_info: tuple[set[tuple[int, str]], float] | None = None,
+        sample_info: SampleInfo | None = None,
     ) -> tuple[float, int]:
         """Calculate Kulczynski score for a haplogroup using weighted mutations.
 
@@ -389,14 +493,17 @@ class KulczynskiScorer:
         return max(0.0, min(1.0, score)), evaluated
 
     def _found_sample_weight(
-        self, expected: tuple[ScoredState, ...], sample_variants: set[tuple[int, str]]
+        self, expected: tuple[ScoredState, ...], sample_variants: SampleVariants
     ) -> float:
         """Weight of the sample's variants the node expects: the part of the sample weight
-        (what fraction of the sample's variants are explained) it explains."""
+        (what fraction of the sample's variants are explained) it explains. Each variant
+        at its weight in the sample, which is the node's unless it is part of an insertion
+        or deletion of several bases."""
         weight_found_sample = 0.0
-        for pos, derived, _, mutation_weight in expected:
-            if (pos, derived) in sample_variants:
-                weight_found_sample += mutation_weight
+        for pos, derived, _, _, _ in expected:
+            in_sample = sample_variants.get((pos, derived))
+            if in_sample is not None:
+                weight_found_sample += in_sample
         return weight_found_sample
 
     def _haplogroup_weight(
@@ -416,6 +523,97 @@ class KulczynskiScorer:
         evidence, evaluated = self._reference_evidence(profile)
         return (None if evidence == 0 else evidence), evaluated
 
+    def _carried(self, profile: AlleleProfile) -> list[bool | None]:
+        """Whether the profile carries each informative state, in ``_ordered_informative``'s
+        order: asked once a sample, not once for every node that expects the state (R5)."""
+        uses_reference = self._uses_reference(profile)
+        return [
+            self._carries_state(profile, pos, key, insertion, uses_reference)
+            for pos, key, insertion in self._ordered_informative()
+        ]
+
+    def _tables(self) -> tuple[NodeTable, ...]:
+        """Every node but the root as ``score_all`` reads it, in the tree's order. They
+        depend only on the tree and the weights. Published whole in one assignment."""
+        if self._node_tables is None:
+            place = {(pos, key): i for i, (pos, key, _) in enumerate(self._ordered_informative())}
+            lengths = self._node_path_lengths()
+            self._node_tables = tuple(
+                (
+                    name,
+                    lengths[name],
+                    tuple(
+                        (place[pos, key], w, first)
+                        for pos, key, _, w, first in self._scored_states(node)
+                    ),
+                )
+                for name, node in self.phylotree.nodes.items()
+                if name != "root"
+            )
+        return self._node_tables
+
+    def _table_score(
+        self,
+        profile: AlleleProfile,
+        states: tuple[tuple[int, float, bool], ...],
+        carried: Sequence[bool | None],
+        in_sample: Sequence[float | None],
+        weight_sample_all: float,
+    ) -> tuple[float, int]:
+        """``score_with_evidence`` for one node, from the sample's answers for every
+        informative state. Each sum adds the node's weights in ``_scored_states``'s
+        order, as ``_expected_weights`` and ``_found_sample_weight`` do, so the score is
+        the same to the last bit (TASKS.md G13, R5)."""
+        if states:
+            weight_expected = weight_found = 0.0
+            evaluated = 0
+            counted = False
+            for place, weight, first in states:
+                if first:
+                    counted = False
+                carries = carried[place]
+                if carries is None:
+                    continue
+                if not counted:
+                    evaluated += 1
+                    counted = True
+                weight_expected += weight
+                if carries:
+                    weight_found += weight
+            if weight_expected == 0:
+                return 0.0, evaluated
+            haplogroup_weight = weight_found / weight_expected
+        else:
+            haplogroup_weight, evaluated = self._reference_evidence(profile, carried)
+            if haplogroup_weight == 0:
+                return 0.0, evaluated
+        if weight_sample_all > 0:
+            weight_found_sample = 0.0
+            for place, _, _ in states:
+                sample_weight_of = in_sample[place]
+                if sample_weight_of is not None:
+                    weight_found_sample += sample_weight_of
+            sample_weight = weight_found_sample / weight_sample_all
+        else:
+            sample_weight = haplogroup_weight
+        return max(0.0, min(1.0, 0.5 * (haplogroup_weight + sample_weight))), evaluated
+
+    def _node_scores(self, profile: AlleleProfile) -> list[tuple[float, int, int, str]]:
+        """(score, evaluated states, path length, name) for every node that scores, in the
+        tree's order. Each score is ``score_with_evidence``'s, worked from one pass over
+        the informative states (``_carried``) and not from a pass per node (TASKS.md R5)."""
+        sample_variants, weight_sample_all = self.precompute_sample_info(profile)
+        carried = self._carried(profile)
+        in_sample = [sample_variants.get((pos, key)) for pos, key, _ in self._ordered_informative()]
+        scored: list[tuple[float, int, int, str]] = []
+        for hg_name, path_length, states in self._tables():
+            score, evaluated = self._table_score(
+                profile, states, carried, in_sample, weight_sample_all
+            )
+            if score > 0:
+                scored.append((score, evaluated, path_length, hg_name))
+        return scored
+
     def score_all(self, profile: AlleleProfile, top_n: int = 10) -> list[tuple[str, float]]:
         """Score every haplogroup, as Haplogrep3 does, and return the top N.
 
@@ -426,18 +624,7 @@ class KulczynskiScorer:
         Returns:
             List of (haplogroup, score) tuples sorted by score descending
         """
-        # Pre-compute sample info ONCE (major optimization)
-        sample_info = self.precompute_sample_info(profile)
-        path_lengths = self._node_path_lengths()
-
-        # (score, evaluated states, path length, name) for every node that scores
-        scored: list[tuple[float, int, int, str]] = []
-        for hg_name, node in self.phylotree.nodes.items():
-            if hg_name == "root":
-                continue
-            score, evaluated = self.score_with_evidence(profile, node, sample_info=sample_info)
-            if score > 0:
-                scored.append((score, evaluated, path_lengths[hg_name], hg_name))
+        scored = self._node_scores(profile)
 
         # Scores tied within the back-off's tolerance (one tie group) go to the node with
         # more evaluated evidence, then to the ancestor, then by name, not to float noise

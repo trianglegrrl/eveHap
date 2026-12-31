@@ -19,7 +19,6 @@ params.input = null                          // Input files (glob pattern)
 params.outdir = 'results'                    // Output directory
 params.tree_type = 'rcrs'                    // 'rcrs' (default), 'rsrs' or 'rcrs17' (bundled), or 'mitoleaf' (with --tree)
 params.tree = null                           // Optional: path to a custom tree file
-params.reference = null                      // Deprecated (removed in 2.0): changes nothing; passed only when set
 params.method = 'auto'                       // Classification method
 params.damage_filter = false                 // Ancient DNA damage filtering; not passed to VCF, FASTA or HSD inputs
 params.sample_id = null                      // One sample of a multi-sample VCF, HSD or FASTA; not passed to BAM or CRAM inputs
@@ -146,7 +145,7 @@ Input files  : ${params.input}
 Output dir   : ${params.outdir}
 Tree type    : ${params.tree_type}
 Tree         : ${params.tree ?: 'bundled'}
-Reference    : ${params.reference ?: 'bundled rCRS'}
+Reference    : bundled rCRS
 Method       : ${params.method}
 Damage filter: ${params.damage_filter} (not passed to VCF, FASTA or HSD inputs)
 JSON results : ${params.json}
@@ -169,7 +168,6 @@ process EVEHAP_CLASSIFY {
     script:
     def tree_type_opt = "--tree-type ${shellQuote(params.tree_type)}"
     def tree_opt = params.tree ? "--tree ${shellQuote(params.tree)}" : ""
-    def ref_opt = params.reference ? "--reference ${shellQuote(params.reference)}" : ""
     def method_opt = "--method ${shellQuote(params.method)}"
     def damage_opt = params.damage_filter && !namedWith(input_file, noReadsSuffixes()) ? "--damage-filter" : ""
     def sample_opt = params.sample_id && !namedWith(input_file, readsSuffixes()) ? "--sample-id ${shellQuote(params.sample_id)}" : ""
@@ -185,7 +183,6 @@ process EVEHAP_CLASSIFY {
     evehap classify \\
         ${tree_type_opt} \\
         ${tree_opt} \\
-        ${ref_opt} \\
         ${method_opt} \\
         ${damage_opt} \\
         ${sample_opt} \\

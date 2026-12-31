@@ -32,17 +32,26 @@ call comes with a score, a quality label, the counts of evidence behind it, cove
 warnings, as TSV, JSON or text.
 
 eveHap bundles the `rcrs` and `rsrs` trees and the rCRS and RSRS sequences. It downloads nothing
-unless you run `evehap download`, and you always give a downloaded file by its path, so a
-pipeline runs offline. The mitoLeaf tree is an optional download.
+unless you run `evehap download`, so a pipeline runs offline. The mitoLeaf tree is an optional
+download: `evehap classify --tree-type mitoleaf` then finds it in the data directory, or takes
+its path with `--tree`. `evehap download` can also fetch the mitoLeaf tree at another version or
+a tree file from a URL ([download](https://github.com/trianglegrrl/eveHap/blob/main/docs/cli.md#download));
+a tree other than the bundled ones and the pinned mitoLeaf tree can move calls.
 
 ## Install
 
 ```bash
 pip install evehap
-conda install -c bioconda evehap   # once the 1.3.2 package is built there
+conda install -c bioconda evehap   # once the 2.0.0rc2 package is built there
 ```
 
-eveHap needs Python 3.11 or later. On x86-64, pip also installs parasail, which judges a FASTA
+eveHap needs Python 3.11 or later. It has a wheel for Linux x86-64 and Linux aarch64 with glibc
+and for macOS arm64. Elsewhere (an Intel Mac, Windows, musl Linux such as Alpine) pip builds it
+from source, which compiles a Rust module: with your own cargo if one is on the path (Rust 1.91
+or newer), and otherwise the build backend, maturin, downloads Rust into your user cache folder
+(through the puccinialin package). Either way the Rust compiler needs the system's C linker.
+
+On x86-64, pip also installs parasail, which judges a FASTA
 record's strand faster. parasail 1.3.4 has wheels for x86-64 Linux with glibc, Intel macOS and
 Windows. On musl Linux such as Alpine, it has none, so pip builds it from source and needs a C
 compiler and autotools. On other machines pip does not install it, and Biopython gives the same
@@ -112,9 +121,18 @@ they measure agreement with another call on the same sample:
 | Simulated BAM, 1x | the truth | 68.5% | 31.2% | 0.26% |
 | Simulated BAM, 5x | the truth | 98.9% | 1.1% | 0.04% |
 | Simulated, HVS-I only | the truth | 31.0% | 68.6% | 0.00% |
-| 1000 Genomes FASTA, 2,534 people | Haplogrep 3 | 93.0% | 6.9% | 0.0% |
+| 1000 Genomes FASTA, 2,534 people | Haplogrep 3 | 91.5% | 6.8% | 0.0% |
 | HGDP BAM, 828 people | Haplogrep 3 | 91.9% | 5.1% | 0.2% |
 | AADR, 97 ancient people | AADR's listed haplogroup | 59.8% | 22.7% | 4.1% |
+
+The real-data rows were measured at commit `20131fb`, in the release candidate's proof
+(`validation/results/rc1/README.md`). The 1000 Genomes figure is 2,318 of 2,534, 91.5% (95%
+interval 90.3 to 92.5). It was 93.0% (2,357 of 2,534) at commit `b9cabb9`, before eveHap
+counted an insertion or deletion of several bases once (TASKS.md A34): that change moved 43
+calls on this set (`validation/results/a34/moved_calls.tsv`), 41 agreements lost and 2 gained,
+which is the 2,318 measured. This is agreement with another tool, not accuracy: on the matching
+VCF 42 samples moved, and the 30x reads show the deletion in all 42
+(`validation/results/a34/README.md`).
 
 The rest of each row is no call, or a call more specific than the other. The simulated rows mix
 both bundled trees; the real-data rows use the `rcrs` tree.
@@ -151,6 +169,11 @@ cd eveHap
 pip install -e ".[dev]"
 ```
 
+The install compiles the Rust module `evehap._core`. With [rustup](https://rustup.rs), the
+checkout's `rust-toolchain.toml` picks the compiler; any other cargo must be Rust 1.91 or newer.
+With no cargo on the path, maturin downloads Rust into your user cache folder (through the
+puccinialin package); set `MATURIN_NO_INSTALL_RUST=1` to have the build stop there instead.
+
 [AGENTS.md](https://github.com/trianglegrrl/eveHap/blob/main/AGENTS.md) gives the test tiers,
 lint, the layout of the repository and the rules for changes.
 
@@ -182,6 +205,10 @@ MIT; see [LICENSE](https://github.com/trianglegrrl/eveHap/blob/main/LICENSE). Th
 and weights are MIT-licensed work of the Institute of Genetic Epidemiology. Their notice, and the
 source of every bundled data file, are in
 [evehap/data/NOTICE](https://github.com/trianglegrrl/eveHap/blob/main/evehap/data/NOTICE).
+The compiled module holds code from Rust crates and the Rust standard library; their licences
+(MIT or Apache-2.0 for the most part) are in
+[THIRDPARTY-LICENSES](https://github.com/trianglegrrl/eveHap/blob/main/THIRDPARTY-LICENSES),
+which every wheel and the sdist carry.
 
 Releases 0.1.1 and 0.1.2 were published under the PolyForm Noncommercial License 1.0.0; 1.0.0
 and later are MIT.

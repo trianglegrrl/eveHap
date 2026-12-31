@@ -1,0 +1,5 @@
+# The compiler CI and the wheels are built with, for every build that goes through rustup.
+# The same release as popmix pins. Cargo.toml's rust-version is the oldest one tested.
+[toolchain]
+channel = "1.99"
+components = ["rustfmt", "clippy"]

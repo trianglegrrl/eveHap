@@ -18,11 +18,9 @@ renamed or removed without its documentation fails here:
 
 from __future__ import annotations
 
-import fnmatch
 import re
 import shlex
 import shutil
-import tomllib
 from importlib import resources
 from pathlib import Path
 
@@ -36,6 +34,7 @@ from evehap.adapters.bam import DEFAULT_MIN_DEPTH
 from evehap.adapters.vcf_calls import MIN_MAJOR_ALLELE_FRACTION
 from evehap.cli import main
 from evehap.output.result import QC_WARNINGS, TSV_COLUMNS, HaplogroupResult
+from tests.packaging_rules import left_out_of_the_wheel
 from tests.truth.haplotype import haplotype
 from tests.truth.writers import haplotype_records, write_vcf
 
@@ -420,15 +419,12 @@ def test_skill_ships_in_the_package() -> None:
     assert commands == sorted(f"{stem}.md" for stem in ALL)
 
 
-def test_package_data_names_every_skill_file() -> None:
-    """The wheel holds only what pyproject's package-data globs match."""
-    pyproject = ROOT / "pyproject.toml"
-    if not pyproject.is_file():
+def test_no_skill_file_is_left_out_of_the_wheel() -> None:
+    """The wheel holds every file of the package but those git ignores or maturin is told
+    to exclude (TASKS.md R11; before, only what pyproject's package-data globs matched)."""
+    if not (ROOT / "pyproject.toml").is_file():
         pytest.skip("pyproject.toml is only present in a source tree")
-    globs = tomllib.loads(pyproject.read_text())["tool"]["setuptools"]["package-data"]["evehap"]
-    files = [p.relative_to(ROOT / "evehap").as_posix() for p in SKILL.rglob("*") if p.is_file()]
-    unshipped = [f for f in files if not any(fnmatch.fnmatch(f, g) for g in globs)]
-    assert unshipped == []
+    assert left_out_of_the_wheel(p for p in SKILL.rglob("*") if p.is_file()) == []
 
 
 # ---------------------------------------------------------------- evehap install-skill
