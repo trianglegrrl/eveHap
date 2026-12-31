@@ -162,3 +162,27 @@ def test_a_second_sample_is_not_scored_from_the_first_one_s_answers() -> None:
     first, second = (_profile("rcrs", s) for s in (("F1b", 0, False), ("L0a1", 1, True)))
     _all(scorer, first)
     assert _all(scorer, second) == _node_by_node(scorer, second)
+
+
+def _twin_reference_evidence(warmed: bool) -> tuple[float, int]:
+    """The reference evidence of an F1b sample by the unweighted twin of the rCRS tree's
+    weighted scorer, the twin made after the weighted scorer has worked that sample's
+    reference evidence out (``warmed``) or before it has scored anything."""
+    scorer = _scorer("rcrs")
+    profile = _profile("rcrs", ("F1b", 0, False))
+    if warmed:
+        scorer._reference_evidence(profile)
+    return scorer.unweighted()._reference_evidence(profile)
+
+
+def test_the_weights_do_move_the_reference_evidence() -> None:
+    """The test below is of something: weighted and unweighted, the evidence differs."""
+    profile = _profile("rcrs", ("F1b", 0, False))
+    assert _scorer("rcrs")._reference_evidence(profile) != _twin_reference_evidence(False)
+
+
+def test_a_twin_made_from_a_used_scorer_does_not_keep_its_evidence_weights() -> None:
+    """``unweighted`` clears the weights of the reference evidence, which the weighted
+    scorer builds on its first sample: a twin made later (``scorer_engines.comparing``
+    makes its twins so) scores the reference haplogroup as one made first does (R15)."""
+    assert _twin_reference_evidence(True) == _twin_reference_evidence(False)
