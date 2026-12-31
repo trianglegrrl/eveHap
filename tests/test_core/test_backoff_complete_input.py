@@ -41,25 +41,23 @@ the call before A42 (TASKS.md A30, A36): on the reference's lineage, or none.
 A node's sequence with its parent's one site back at rCRS's base is off that parent's
 branch and shows every site of the node's own.
 
-Measured on branch ``depth-cumulative``, not eveHap's released rule (candidate ``EHCAR``
-of the depth harness; ``EHCAW``, with a threshold of 10 branches for the site for, was
-built from 92f4130 to 19d0f49): on complete input a node the contradicted-ancestor rule
-would refuse is still refused where both of these hold. Every site for it below the
-contradicted ancestor is at a state the tree changes to on more branches than the least
-recurrent site against that ancestor (as many branches is not more); and over the
-branches below the node at which the walk would stop were the rule applied, the sites
-for are no more than those against (``evehap.core.backoff``). It is for HGDP01386, which on the RSRS tree shows H's sites,
+The owner's choice of 2026-12-31 (candidate ``EHCAW`` of the depth harness, "fourth
+candidate", coord ruling R-247; TASKS.md A42): on complete input a node the
+contradicted-ancestor rule would refuse is still refused where both of these hold. No
+site for it below the contradicted ancestor is at a state the tree changes on fewer than
+10 branches (STABLE_CONFLICT_BRANCHES); and over the branches below the node at which
+the walk would stop were the rule applied, the sites for are no more than those against
+(``evehap.core.backoff``). It is for HGDP01386, which on the RSRS tree shows H's sites,
 lacks H3's 6776C (on 3 branches) and has 182T, H3am's one site (``182T!!``; 182T is on 10
 branches): one recurrent site for and one stable site against below H. Haplogrep 3 calls
 it H on both trees. A5a1b off A5a1 and H3b off H3 have the same count, one for and one
-against, but their site for is no commoner than the site against (16160G on 1 branch
-against 14944T on 3; 2581G on 3 of tree-rcrs.xml and 1 of tree-rsrs.xml against 6776C on
-3): they stay A5a1b and H3b, as Haplogrep 3 calls them. Read from tree-rcrs.xml:
+against, but their site for is stable (16160G on 1 branch; 2581G on 3 of tree-rcrs.xml
+and 1 of tree-rsrs.xml): they stay A5a1b and H3b, as Haplogrep 3 calls them. Read from tree-rcrs.xml:
 
 - L1b1a4a's branch from L1b1a4 is 13194A (on 16 branches), L1b1a4's from L1b1a1'4 is
   8790A (on 11) and L1b1a1'4's from L1b1a is 16114A (on 6). L1b1a4a's sequence with 16114
-  at rCRS's base has both sites for on more branches than the site against, but two
-  sites for and one against below L1b1a: it stays L1b1a4a (the pattern of NA20289, which Haplogrep 3 calls
+  at rCRS's base has no stable site for below L1b1a1'4, but two sites for and one against
+  below L1b1a: it stays L1b1a4a (the pattern of NA20289, which Haplogrep 3 calls
   L1b1a4a).
 """
 
@@ -103,6 +101,8 @@ H3B_OFF_H3 = {6776: "T"}
 L1B1A4A_OFF_L1B1A14 = {16114: "C"}
 #: H1c2's sequence off H1c's branch: 477 at rCRS's base (H1c2's own branch is 12858T)
 H1C2_OFF_H1C = {477: "T"}
+#: ``D4j+16311T!``'s sequence off D4j's branch: 11696 at rCRS's base
+D4J_16311_OFF_D4J = {11696: "G"}
 #: H3am's one site, on a sequence that does not have it
 H_WITH_182T = {182: "T"}
 #: The rCRS with D4a1g's only site
@@ -265,7 +265,8 @@ def test_h3b_without_h3s_site_is_h3b_on_complete_input(tree_type):
     """2581G, H3b's one site, is shown and nothing is against H3b's branch; H3's 6776C is
     not shown. Haplogrep 3 calls the sequence H3b on both trees (module docstring). Until
     TASKS.md A42 it was pinned as H (``test_backoff_contradicted_ancestor``, now on input
-    that is not complete). 2581G is on 1 branch of the tree: a stable site for."""
+    that is not complete). 2581G is on 3 branches of tree-rcrs.xml and 1 of
+    tree-rsrs.xml: a stable site for."""
     assert _call(tree_type, "H3b", H3B_OFF_H3) == "H3b"
 
 
@@ -301,11 +302,25 @@ def test_477t_is_rcrs_base():
 
 
 @pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
-def test_a_site_for_on_more_branches_than_the_site_against_is_the_ancestor(depth):
+def test_a_stable_site_for_commoner_than_the_site_against_is_the_node(depth):
     """H1c2's one site, 12858T, is on 2 branches of tree-rcrs.xml and H1c's one site,
-    477C, on 1: the site for is the commoner change, and one for does not outnumber one
-    against below H1. With a stable site for (candidate ``EHCAW``) this was H1c2."""
-    assert _call("rcrs", "H1c2", H1C2_OFF_H1C, depth=depth) == "H1"
+    477C, on 1. 12858T is a stable site for (fewer than 10 branches), so H1c2 stands.
+    Candidate ``EHCAR`` compared the two counts and gave H1; it was measured and not
+    taken (TASKS.md A42, coord ruling R-247). Haplogrep 3 calls the sequence H1c2
+    (``validation/results/a42/cumulative/census_where_rules_part.tsv``)."""
+    assert _call("rcrs", "H1c2", H1C2_OFF_H1C, depth=depth) == "H1c2"
+
+
+def test_11696g_is_rcrs_base():
+    assert rcrs_sequence()[11695] == "G"
+
+
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_d4j_with_16311c_and_without_d4js_site_is_d4(depth):
+    """The pattern of HG04182 on the RSRS tree: ``D4j+16311T!`` is D4j with 16311C, a
+    state on 138 branches of tree-rsrs.xml; D4j's one site, 11696A, is on 6. Without
+    11696A the one site for is not stable and does not outnumber the one against."""
+    assert _call("rsrs", "D4j+16311T!", D4J_16311_OFF_D4J, depth=depth) == "D4"
 
 
 @pytest.mark.parametrize("tree_type", TREES)

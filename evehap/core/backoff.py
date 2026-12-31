@@ -16,14 +16,14 @@ gap or a misread base. And on complete input the rule of TASKS.md A30 below is a
 only to a sample no nearer the node the walk starts from than the reference
 (``nearer_reference``, TASKS.md A42): any other is given the node whose own branch it
 supports, whatever it shows at an ancestor's branch, unless both of these hold
-(measured on branch depth-cumulative for TASKS.md A42, candidate ``EHCAR``; not an owner
-decision): every state for a branch below the contradicted ancestor is one the tree
-changes to on more branches than the state against that ancestor
-(``_commoner_below_contradicted_branch``), and below the node the walk would have
+(TASKS.md A42, owner decision of 2026-12-31, coord ruling R-247; candidate ``EHCAW`` of
+the depth harness): no state for a branch below the contradicted ancestor is at a state the tree
+changes on fewer than STABLE_CONFLICT_BRANCHES branches
+(``_unsupported_below_contradicted_branch``), and below the node the walk would have
 stopped at with A30 applied the states observed as expected are no more than those
 against, summed over every branch down to the node's own (``_outnumbered_below``). One
-state for a node below one rarer state against its parent is not enough: H with 182T (on
-10 branches of the RSRS tree) and without 6776C (on 3) is H, not H3am. Every other rule here applies to complete
+recurrent state for a node below one stable state against its parent is not enough: H
+with 182T and without 6776C is H, not H3am. Every other rule here applies to complete
 input as to any other.
 
 In read input (BAM or CRAM), a node whose parent's branch changes something and was not
@@ -117,11 +117,11 @@ from evehap.core.branch_evidence import (  # noqa: F401
     damage_like_on_few_reads,
     keeps_change,
     stable_conflicts,
-    strong_support,
+    stable_support,
 )
 from evehap.core.contradicted import (
     _below_contradicted_branch,
-    _commoner_below_contradicted_branch,
+    _unsupported_below_contradicted_branch,
 )
 from evehap.core.indel_events import event_count, missing_positions, run_starts
 from evehap.core.phylotree import PhyloNode, Phylotree
@@ -226,8 +226,8 @@ Applies = Callable[[], bool]
 
 #: The walk's rules that depend on the input, as ``_backed_off`` takes them: (whether a
 #: branch is tested by count, whether TASKS.md A30 is applied, whether a node A30 would
-#: refuse is refused where it is not applied, if what speaks for it is a commoner change
-#: than what speaks against and it is outnumbered: ``_refusal``)
+#: refuse is refused where it is not applied, if nothing stable speaks for it and it is
+#: outnumbered: ``_refusal``)
 Rules = tuple[bool, Applies, bool]
 #: The rules for input that is not complete, and for the test of the reference's own
 #: haplogroup
@@ -589,8 +589,8 @@ def walk_rules(complete: bool, differences: Differences | None, states: set[Stat
     a branch is tested by count, and TASKS.md A30 is applied only to a sample that is
     ``nearer_reference`` than the node the walk starts from, whose expected states are
     ``states``. That is worked out once, when the walk first meets a node A30 would
-    refuse. Such a node, where A30 is not applied, is still refused if what speaks for it
-    is a commoner change than what speaks against and it is outnumbered (``_refusal``)."""
+    refuse. Such a node, where A30 is not applied, is still refused if nothing stable
+    speaks for it and it is outnumbered (``_refusal``)."""
     if not complete:
         return STANDING_RULES
     return (True, cache(partial(nearer_reference, differences, frozenset(states))), True)
@@ -698,7 +698,7 @@ def _outnumbered_below(
     not including that of the node at which the walk from ``name``'s parent stops with
     A30 applied (``A30_KEPT_RULES``): the stretch A30 would have backed off over. The
     root's branch is its difference from rCRS and is never summed. Asked of a node A30
-    would refuse on complete input (TASKS.md A42, measured on branch depth-cumulative)."""
+    would refuse on complete input (TASKS.md A42)."""
     carries, weak = observed
     parent = parents[name]
     top = None
@@ -726,14 +726,13 @@ def _refusal(
 ) -> Callable[[str], bool]:
     """Whether a node is refused as below an ancestor whose branch the sample is off
     (TASKS.md A30), as ``rules`` apply it: where A30 is applied, every such node; where
-    it is not, such a node if the rules ask it, every state for it is a commoner change
-    than the state against (``_commoner_below_contradicted_branch``) and it is
-    ``_outnumbered_below``."""
+    it is not, such a node if the rules ask it, no stable state speaks for it
+    (``_unsupported_below_contradicted_branch``) and it is ``_outnumbered_below``."""
     _, off_ancestors, cumulative = rules
     conflicts: dict[str, frozenset[StateKey]] = {}
 
-    def support_of(name: str) -> frozenset[StateKey]:
-        return strong_support(*branch_of(tree, parents, expected, name), observed)
+    def support_of(name: str) -> int:
+        return stable_support(*branch_of(tree, parents, expected, name), observed, recurrence)
 
     def conflicts_of(name: str) -> frozenset[StateKey]:
         if name not in conflicts:
@@ -747,8 +746,8 @@ def _refusal(
             return False
         if off_ancestors():
             return True
-        if not cumulative or not _commoner_below_contradicted_branch(
-            parents, name, states, conflicts_of, support_of, recurrence
+        if not cumulative or not _unsupported_below_contradicted_branch(
+            parents, name, states, conflicts_of, support_of
         ):
             return False
         return _outnumbered_below(tree, parents, expected, name, observed, reads, recurrence)

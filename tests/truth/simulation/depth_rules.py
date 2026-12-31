@@ -24,10 +24,10 @@ relax them, each a pair of a branch test and a reading of A30 (``RULES``):
 - ``current``: eveHap's rule, walked by this module: on complete input the count test,
   and A30 only for a sample no nearer the start node than the reference (TASKS.md A42);
   on any other the standing test (``BranchEvidence.is_supported``) and A30. The control:
-  it must give eveHap's own node for every sample. On branch depth-cumulative the
-  classifier is built with ``EHCAR`` below (``EHCA`` at 44df1b6, ``EHCAW`` from 92f4130
-  to 19d0f49), so there ``current`` equals it and not ``EHC`` wherever a candidate is
-  applied.
+  it must give eveHap's own node for every sample. The classifier is built with
+  ``EHCAW`` below, the candidate the owner chose (TASKS.md A42, coord ruling R-247), so
+  ``current`` equals it and not ``EHC`` wherever a candidate is applied. (For the passes
+  on the VM it was built with ``EHCA`` at 44df1b6 and ``EHCAR`` at 3023d5a.)
 - ``before``: eveHap's rule before TASKS.md A42: the standing test and A30 on every input.
   What ``current`` was when the candidates were first measured (0081f54).
 - ``A``: no back-off. The best-scoring node, or the common ancestor of the nodes tied with
@@ -77,8 +77,8 @@ one site), and ``EHC`` calls it H3am: one site for and one against below H.
   against, this asks it of one site for.
 - ``EHCAW``: a node is refused only where both ``EHCA`` and ``EHCW`` refuse it: it is
   outnumbered below where A30 would have stopped and no stable site for lies below the
-  contradicted ancestor. Its call is the deeper of theirs. Built in the classifier on
-  branch depth-cumulative from 92f4130 to 19d0f49.
+  contradicted ancestor. Its call is the deeper of theirs. eveHap's rule
+  (``evehap.core.backoff._refusal``).
 
 Three variants of ``EHCW``, to show what its number does (the lead's question, 2026-12-31):
 
@@ -100,7 +100,8 @@ Two with no number of their own, for the same question:
   that ancestor's stable sites against: the site for is the commoner change. 182T (10
   branches) against 6776C (3) is refused; 16160G (1) against 14944T (3) is not.
 - ``EHCAR``: a node is refused only where both ``EHCA`` and ``EHCWR`` refuse it. Built
-  in the classifier on branch depth-cumulative (``evehap.core.backoff._refusal``).
+  in the classifier at 3023d5a, measured fully and not taken
+  (``validation/results/a42/cumulative/README.md``).
 
 In every candidate a weak observation counts as it does now (never a branch's only support,
 never against it), a branch with nothing against it needs one strong site for, the read
@@ -176,10 +177,10 @@ RARER = "waived_by_rarer"
 BOTH_RARER = "waived_by_rarer_or_not_outnumbered"
 #: The readings that also ask the node to be outnumbered, and the waiver each asks first
 OUTNUMBERED_TOO: Mapping[str, str] = MappingProxyType({BOTH: "waived_by_one", BOTH_RARER: RARER})
-#: eveHap's own reading of A30 on complete input: on branch depth-cumulative the
-#: classifier is built with ``EHCAR``'s (``EHCA``'s at 44df1b6, ``EHCAW``'s from 92f4130
-#: to 19d0f49: the commits the VM ran)
-CURRENT_A30 = "nearer_reference_or_commoner_and_outnumbered"
+#: eveHap's own reading of A30 on complete input: ``EHCAW``'s (TASKS.md A42, coord ruling
+#: R-247). On branch depth-cumulative the classifier was built with ``EHCA``'s at 44df1b6
+#: and ``EHCAR``'s at 3023d5a and 4d7352e, for the passes on the VM
+CURRENT_A30 = "nearer_reference_or_unstable_and_outnumbered"
 #: What a guarded reading of A30 comes to for a sample that is not nearer the reference
 UNGUARDED: Mapping[str, str] = MappingProxyType(
     {
