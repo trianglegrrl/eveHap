@@ -471,8 +471,8 @@ class Shown:
     def refused_by_a30(self, name: str, a30: str) -> bool:
         """Whether ``name`` is refused as below an ancestor whose branch the sample is off:
         never (``off``); by the rule of TASKS.md A30 (``now``); or only when fewer stable
-        supporting sites than the reading asks (a key of ``WAIVERS``) lie below that ancestor, on ``name``'s branch or between the
-        two; or (RARER) only when every site for below it is commoner than its site
+        supporting sites than the reading asks (a key of ``WAIVERS``) lie below that
+        ancestor, on ``name``'s branch or between the two; or (RARER) only when every site for below it is commoner than its site
         against; or (a key of OUTNUMBERED_TOO) only when the waiver it names refuses the
         node and it is ``outnumbered`` over the stretch ``a30``. ``a30`` is as
         ``reading_of_a30`` gives it.

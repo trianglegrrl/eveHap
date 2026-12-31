@@ -52,7 +52,8 @@ lacks H3's 6776C (on 3 branches) and has 182T, H3am's one site (``182T!!``; 182T
 branches): one recurrent site for and one stable site against below H. Haplogrep 3 calls
 it H on both trees. A5a1b off A5a1 and H3b off H3 have the same count, one for and one
 against, but their site for is stable (16160G on 1 branch; 2581G on 3 of tree-rcrs.xml
-and 1 of tree-rsrs.xml): they stay A5a1b and H3b, as Haplogrep 3 calls them. Read from tree-rcrs.xml:
+and 1 of tree-rsrs.xml): they stay A5a1b and H3b, as Haplogrep 3 calls them. Read from
+tree-rcrs.xml:
 
 - L1b1a4a's branch from L1b1a4 is 13194A (on 16 branches), L1b1a4's from L1b1a1'4 is
   8790A (on 11) and L1b1a1'4's from L1b1a is 16114A (on 6). L1b1a4a's sequence with 16114
