@@ -25,11 +25,12 @@ All notable changes to eveHap are written here. The format follows
   of the URL and sha256.
 
 - `evehap classify --workers N` reads and classifies a multi-sample VCF's samples in N
-  processes, 64 samples to a unit. The rows, their order and the text on stderr are those of
-  one process; a VCF of 64 samples or fewer, and every other input, is read by one process
-  as before. The default is 1 (TASKS.md R3). On a 44-core VM the 2,534-sample 1000 Genomes
-  phase 3 VCF takes 140 s on 1 worker, 38 s on 4 and 12 s on 20, with about 170 MB of memory a
-  worker. No calls change: 95,344 calls compared, 0 differ.
+  processes, 512 samples to a unit (64 until R17). The rows, their order and the text on
+  stderr are those of one process; a VCF of 512 samples or fewer, and every other input, is
+  read by one process as before. The default is 1 (TASKS.md R3). On a 44-core VM, with 64
+  samples to a unit and before R17, the 2,534-sample 1000 Genomes phase 3 VCF took 140 s on 1
+  worker, 38 s on 4 and 12 s on 20, with about 170 MB of memory a worker; it has not been
+  timed there since. No calls change: 95,344 calls compared, 0 differ.
 
 ### Results change
 
@@ -233,6 +234,25 @@ All notable changes to eveHap are written here. The format follows
   process: the 2,534 records 80.7 s to 58.1 s, of it classifying 37.0 s to 15.0 s, and the
   150-sample VCF 3.7 s to 3.0 s; for a VCF sample classifying falls from 7.0 ms to 3.1 ms.
   The figures on the benchmark machine are still to be taken.
+- A multi-sample VCF is read faster (TASKS.md R17). Nearly every cell of such a file says
+  only that the sample does not carry the record's ALT (`0`: 99.0% of the 9.9 million cells
+  of the 1000 Genomes phase 3 chrMT file), and each was visited for each sample. A cell that
+  is `0` in a record whose FORMAT is `GT` alone is no longer visited: what the visit did (the
+  record counted as called, its ALT kept as refused for A23's rule) is worked out once a
+  sample. Every other cell is read as before, and so is every cell of a record with another
+  FORMAT field (DP, AD, GQ, a caller's fraction), of a gVCF and of a run with
+  `--callable-bed`. The records are read once for every 512 samples, not every 64, and a
+  unit of `--workers` is 512 samples too. No call, no output field and no profile changes:
+  the 2,534 samples on rcrs, rsrs, rcrs17 and mitoLeaf, with and without
+  `--include-filtered`, 20,272 calls compared with the version before on every TSV column
+  and JSON field but the provenance, 0 differ, and 1,200 more on a 150-sample VCF, 0 differ;
+  every attribute of every profile is equal to the reader it replaces on those and on 44
+  hand-made VCFs (716 samples: every way a genotype is written, multi-allelic sites, ALTs
+  two records dispute, indels, filtered records, depths, gVCFs, a BED, BCF, 513 samples).
+  On a busy laptop, one process, `--include-filtered`: the 2,534 samples 41.9 s to 10.8 s,
+  peak memory 309 MB to 242 MB. The figures on the benchmark machine are still to be taken.
+  The reader it replaces is still in the package as the reference and is not used unless
+  `EVEHAP_VCF=reference` is set, which is for tests, not an option of the command.
 - The compiled module now does its first work: for each sample it scores every node of the
   tree and ranks them, which Python did before (TASKS.md R12). No call changes: 3,071 calls
   compared with the version before (the golden FASTA on three trees, 2,534 1000 Genomes

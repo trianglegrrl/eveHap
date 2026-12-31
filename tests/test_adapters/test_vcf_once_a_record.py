@@ -11,6 +11,7 @@ import pytest
 
 from evehap.adapters import vcf_calls, vcf_records
 from evehap.adapters.vcf import VCFAdapter
+from evehap.adapters.vcf_switch import FAST
 from evehap.core.roots import rcrs_sequence
 from evehap.resources import RCRS_FASTA
 
@@ -44,6 +45,9 @@ DISTINCT_ALTS = 6
 #: The distinct (GT, alleles) pairs of ``_records`` with a genotype: 0 and 1 at 73; 0, 1
 #: and 2 at 152; 0 and 1 at 315; 0 and 1 at 8280; 0/1 and 1 at 16189
 DISTINCT_GENOTYPES = 11
+#: Those the fast reader reads (TASKS.md R17): it does not visit a cell that is ``0`` under
+#: a FORMAT of ``GT`` alone, so the 0 of the first four records is not read at all
+DISTINCT_GENOTYPES_VISITED = 7
 
 
 @pytest.fixture
@@ -96,7 +100,8 @@ def test_a_genotype_is_read_once_a_record(vcf: str, monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(vcf_calls, "_call_from_genotype", counted)
     _read(vcf)
-    assert len(read) == DISTINCT_GENOTYPES
+    fast = VCFAdapter(str(RCRS_FASTA)).engine == FAST
+    assert len(read) == (DISTINCT_GENOTYPES_VISITED if fast else DISTINCT_GENOTYPES)
 
 
 def test_a_called_alt_is_in_the_profile_of_the_sample_called(vcf: str) -> None:

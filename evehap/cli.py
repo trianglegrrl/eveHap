@@ -276,7 +276,7 @@ def main(debug: bool) -> None:
     type=click.IntRange(1),
     default=1,
     show_default=True,
-    help="Processes that read and classify a multi-sample VCF's samples, 64 samples at a "
+    help="Processes that read and classify a multi-sample VCF's samples, 512 samples at a "
     "time; the output is that of one. Other inputs are read by one process",
 )
 @click.option(

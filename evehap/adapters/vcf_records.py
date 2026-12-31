@@ -6,7 +6,7 @@ length, and the ALTs two records dispute.
 import errno
 import shlex
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -246,8 +246,11 @@ class _Alts:
     def note(self, called: bool, pos: int, ref: str, alt: str) -> None:
         """Add ``alt`` of a record with this REF, called or refused."""
         key, positions = _alt_note(pos, ref, alt)
-        if not key:
-            return
+        if key:
+            self.add(called, key, positions)
+
+    def add(self, called: bool, key: AltKey, positions: Iterable[int]) -> None:
+        """Add an ALT by its key and the positions it is written at, called or refused."""
         (self.called if called else self.refused).add(key)
         self.positions.setdefault(key, set()).update(positions)
 
@@ -336,3 +339,28 @@ def _add_counts(profile: AlleleProfile, counts: RecordCounts) -> None:
     profile.metadata["vcf_conflicting_positions"] = counts.conflicting
     if counts.out_of_range:
         profile.input_warnings.append(OUT_OF_RANGE_WARNING)
+
+
+def _mark_filtered(record: pysam.VariantRecord, states: Sequence[Any]) -> None:
+    """The caller rejected the site: neither allele is trusted, for any of the samples
+    (``states``: each one's ``profile``)."""
+    for state in states:
+        for position in _ref_span(record):
+            state.profile.mark_unobserved(position)
+
+
+def _depth_notes(
+    file_path: str, states: Sequence[Any], header: Any, undeclared: Sequence[str]
+) -> tuple[str, ...]:
+    """A warning naming the first FORMAT DP that is not a depth (text, several values, or
+    a number below zero, infinite or NaN) among the samples' ``states`` (``odd_depth``),
+    which is not used; none if DP is undeclared, which ``_undeclared_notes`` already says."""
+    odd = next((s.odd_depth for s in states if s.odd_depth is not None), None)
+    if odd is None or "DP" in undeclared:
+        return ()
+    field = header.formats["DP"]
+    return (
+        f"{file_path}: FORMAT DP {odd} is not a depth (one number of zero or "
+        f"more; the header declares DP Type={field.type}, Number={field.number}); it is not "
+        "used",
+    )
