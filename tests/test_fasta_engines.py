@@ -514,3 +514,24 @@ def test_the_whole_golden_set_s_profiles_are_equal(tmp_path: Path) -> None:
 @pytest.mark.slow
 def test_three_generated_records_of_every_kind_are_equal() -> None:
     assert _generated(3, slow=True).differing == []
+
+
+def _nine_deleted_beside_a_code() -> str:
+    """The rCRS without 8272-8280 and with a Y three bases past the join: the tree must
+    choose where the deletion sits, so the profile holds a placement for it."""
+    rcrs = rcrs_sequence()
+    joined = rcrs[:8271] + rcrs[8280:]
+    return joined[:8274] + "Y" + joined[8275:]
+
+
+def test_a_deletion_beside_a_code_keeps_its_placement_in_the_fast_reader() -> None:
+    profile = _adapter()._profile("placed", _nine_deleted_beside_a_code())
+    assert len(profile.deletion_placements) == 1
+
+
+def test_a_deletion_beside_a_code_is_placed_alike_by_both_readers() -> None:
+    record = _nine_deleted_beside_a_code()
+    fast = describe(_adapter()._profile("placed", record))
+    assert (
+        differing_attributes(fast, describe(_adapter(REFERENCE)._profile("placed", record))) == []
+    )
