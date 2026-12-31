@@ -41,15 +41,24 @@ the call before A42 (TASKS.md A30, A36): on the reference's lineage, or none.
 A node's sequence with its parent's one site back at rCRS's base is off that parent's
 branch and shows every site of the node's own.
 
-Measured on branch ``depth-cumulative``, not eveHap's released rule: a node the
-contradicted-ancestor rule would refuse is reported on complete input only if, over the
-branches below the node at which the walk would stop were that rule applied, more sites
-are for than against (``evehap.core.backoff``). It is for HGDP01386, which on the RSRS
-tree shows H's sites, lacks H3's 6776C and has 182T, H3am's one site (``182T!!``): one
-site for and one against below H. Haplogrep 3 calls it H on both trees. The same count
-holds for A5a1b off A5a1 and H3b off H3, which Haplogrep 3 calls A5a1b and H3b (above):
-their tests here expect A5a and H, the calls before TASKS.md A42, so that the rule as
-measured is pinned. B4i1 off B4i has two sites for and one against and stays B4i1.
+Measured on branch ``depth-cumulative``, not eveHap's released rule (candidate ``EHCAW``
+of the depth harness): on complete input a node the contradicted-ancestor rule would
+refuse is still refused where both of these hold. No site for it below the contradicted
+ancestor is at a state the tree changes on fewer than 10 branches
+(STABLE_CONFLICT_BRANCHES); and over the branches below the node at which the walk would
+stop were the rule applied, the sites for are no more than those against
+(``evehap.core.backoff``). It is for HGDP01386, which on the RSRS tree shows H's sites,
+lacks H3's 6776C (on 3 branches) and has 182T, H3am's one site (``182T!!``; 182T is on 10
+branches): one recurrent site for and one stable site against below H. Haplogrep 3 calls
+it H on both trees. A5a1b off A5a1 and H3b off H3 have the same count, one for and one
+against, but their site for is stable (16160G on 1 branch, 2581G on 1): they stay A5a1b
+and H3b, as Haplogrep 3 calls them. Read from tree-rcrs.xml:
+
+- L1b1a4a's branch from L1b1a4 is 13194A (on 16 branches), L1b1a4's from L1b1a1'4 is
+  8790A (on 11) and L1b1a1'4's from L1b1a is 16114A (on 6). L1b1a4a's sequence with 16114
+  at rCRS's base has no stable site for below L1b1a1'4, but two sites for and one against
+  below L1b1a: it stays L1b1a4a (the pattern of NA20289, which Haplogrep 3 calls
+  L1b1a4a).
 """
 
 from __future__ import annotations
@@ -88,6 +97,8 @@ A5A1B_OFF_A5A1 = {14944: "C"}
 B4I1_OFF_B4I = {6302: "A"}
 #: H3b's sequence off H3's branch: 6776 at rCRS's base (H3b's own branch is 2581G)
 H3B_OFF_H3 = {6776: "T"}
+#: L1b1a4a's sequence off L1b1a1'4's branch: 16114 at rCRS's base
+L1B1A4A_OFF_L1B1A14 = {16114: "C"}
 #: H3am's one site, on a sequence that does not have it
 H_WITH_182T = {182: "T"}
 #: The rCRS with D4a1g's only site
@@ -231,10 +242,8 @@ def test_the_hidden_stretch_holds_no_site_of_the_nodes_off_an_ancestor(tree_type
 
 
 @pytest.mark.parametrize("tree_type", TREES)
-def test_one_site_below_a_contradicted_ancestor_is_outnumbered(tree_type):
-    """16160G for A5a1b and 14944T against A5a1: one for, one against below A5a. A5a1b
-    before the cumulative rule (and Haplogrep 3's call)."""
-    assert _call(tree_type, "A5a1b", A5A1B_OFF_A5A1) == "A5a"
+def test_a_complete_sequence_off_an_ancestors_branch_is_the_node_it_shows(tree_type):
+    assert _call(tree_type, "A5a1b", A5A1B_OFF_A5A1) == "A5a1b"
 
 
 @pytest.mark.parametrize("tree_type", TREES)
@@ -243,22 +252,17 @@ def test_two_sites_below_a_contradicted_ancestor_are_the_node(tree_type):
 
 
 @pytest.mark.parametrize("tree_type", TREES)
-def test_complete_reads_two_sites_below_a_contradicted_ancestor_are_the_node(tree_type):
-    assert _call(tree_type, "B4i1", B4I1_OFF_B4I, depth=30) == "B4i1"
+def test_complete_reads_off_an_ancestors_branch_are_the_node_they_show(tree_type):
+    assert _call(tree_type, "A5a1b", A5A1B_OFF_A5A1, depth=30) == "A5a1b"
 
 
 @pytest.mark.parametrize("tree_type", TREES)
-def test_complete_reads_one_site_below_a_contradicted_ancestor_are_outnumbered(tree_type):
-    assert _call(tree_type, "A5a1b", A5A1B_OFF_A5A1, depth=30) == "A5a"
-
-
-@pytest.mark.parametrize("tree_type", TREES)
-def test_h3b_without_h3s_site_is_h_under_the_cumulative_rule(tree_type):
+def test_h3b_without_h3s_site_is_h3b_on_complete_input(tree_type):
     """2581G, H3b's one site, is shown and nothing is against H3b's branch; H3's 6776C is
-    not shown: one for, one against below H. Haplogrep 3 calls the sequence H3b on both
-    trees (module docstring), and so did eveHap from TASKS.md A42 until the cumulative
-    rule; before A42 it was H."""
-    assert _call(tree_type, "H3b", H3B_OFF_H3) == "H"
+    not shown. Haplogrep 3 calls the sequence H3b on both trees (module docstring). Until
+    TASKS.md A42 it was pinned as H (``test_backoff_contradicted_ancestor``, now on input
+    that is not complete). 2581G is on 1 branch of the tree: a stable site for."""
+    assert _call(tree_type, "H3b", H3B_OFF_H3) == "H3b"
 
 
 def test_182t_is_not_rcrs_base():
@@ -277,6 +281,15 @@ def test_h_with_h3ams_site_and_without_h3s_is_h(tree_type, depth):
 @pytest.mark.parametrize("tree_type", TREES)
 def test_h3_with_h3ams_site_is_h3am(tree_type):
     assert _call(tree_type, "H3", H_WITH_182T) == "H3am"
+
+
+def test_16114c_is_rcrs_base():
+    assert rcrs_sequence()[16113] == "C"
+
+
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_two_recurrent_sites_below_a_contradicted_ancestor_are_the_node(depth):
+    assert _call("rcrs", "L1b1a4a", L1B1A4A_OFF_L1B1A14, depth=depth) == "L1b1a4a"
 
 
 @pytest.mark.parametrize("tree_type", TREES)

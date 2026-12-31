@@ -354,8 +354,8 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
 @pytest.mark.parametrize(
     "rule, node",
     [
-        # eveHap on branch depth-cumulative is built with EHCA: one for, one against
-        ("current", "A5a"),
+        # eveHap on branch depth-cumulative is built with EHCAW: 16160G is a stable site
+        ("current", "A5a1b"),
         ("before", "A5a"),
         ("A", "A5a1b"),
         # A30 not applied: A5a1b's own branch has one site for and none against
@@ -602,7 +602,9 @@ def test_the_reference_with_four_private_variants_is_not_beside_it_by_the_count(
         # a whole sequence one site from A5a1b: far from the reference by either guard
         ("beside_reference", "off"),
         ("nearer_reference", "off"),
-        ("current", "off"),
+        ("nearer_reference_or_unstable", "waived_by_one"),
+        # eveHap on branch depth-cumulative is built with EHCAW's reading
+        ("current", depth_rules.BOTH),
     ],
 )
 def test_the_readings_of_a30_for_a_sequence_off_one_ancestor(a30, reading):

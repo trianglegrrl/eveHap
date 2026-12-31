@@ -25,8 +25,8 @@ relax them, each a pair of a branch test and a reading of A30 (``RULES``):
   and A30 only for a sample no nearer the start node than the reference (TASKS.md A42);
   on any other the standing test (``BranchEvidence.is_supported``) and A30. The control:
   it must give eveHap's own node for every sample. On branch depth-cumulative the
-  classifier is built with ``EHCA`` below, so there ``current`` equals ``EHCA`` and not
-  ``EHC`` wherever a candidate is applied.
+  classifier is built with ``EHCAW`` below (with ``EHCA`` at 44df1b6, the commit the VM
+  ran), so there ``current`` equals it and not ``EHC`` wherever a candidate is applied.
 - ``before``: eveHap's rule before TASKS.md A42: the standing test and A30 on every input.
   What ``current`` was when the candidates were first measured (0081f54).
 - ``A``: no back-off. The best-scoring node, or the common ancestor of the nodes tied with
@@ -69,14 +69,15 @@ one site), and ``EHC`` calls it H3am: one site for and one against below H.
 - ``EHCA``: the same sum, asked only of a node A30 would refuse, over the stretch below
   the node at which the walk would stop were A30 applied (the call of ``E`` from the
   node's parent) down to the node, supported branches included. Built in the classifier
-  on branch depth-cumulative (``evehap.core.backoff._outnumbered_below``).
+  at 44df1b6 (``evehap.core.backoff._outnumbered_below``).
 - ``EHCW``: no sum. A30 is applied also where no strong site for, at a state the tree
   changes on fewer than STABLE_CONFLICT_BRANCHES branches, lies below the contradicted
   ancestor (on the node's own branch or between the two): A30 asks that of the site
   against, this asks it of one site for.
 - ``EHCAW``: a node is refused only where both ``EHCA`` and ``EHCW`` refuse it: it is
   outnumbered below where A30 would have stopped and no stable site for lies below the
-  contradicted ancestor. Its call is the deeper of theirs.
+  contradicted ancestor. Its call is the deeper of theirs. Built in the classifier on
+  branch depth-cumulative (``evehap.core.backoff._refusal``).
 
 In every candidate a weak observation counts as it does now (never a branch's only support,
 never against it), a branch with nothing against it needs one strong site for, the read
@@ -136,6 +137,9 @@ WAIVERS: Mapping[str, int] = MappingProxyType(
 #: The reading that refuses a node only if ``waived_by_one`` does and it is outnumbered
 #: over the stretch ``a30`` (``EHCAW``)
 BOTH = "waived_by_one_or_not_outnumbered"
+#: eveHap's own reading of A30 on complete input: on branch depth-cumulative the
+#: classifier is built with ``EHCAW``'s (with ``EHCA``'s at 44df1b6, the commit the VM ran)
+CURRENT_A30 = "nearer_reference_or_unstable_and_outnumbered"
 #: What a guarded reading of A30 comes to for a sample that is not nearer the reference
 UNGUARDED: Mapping[str, str] = MappingProxyType(
     {
@@ -144,17 +148,16 @@ UNGUARDED: Mapping[str, str] = MappingProxyType(
         "nearer_reference_or_unstable_and_outnumbered": BOTH,
     }
 )
-#: The stretch eveHap's own rule sums on complete input (``Rule.stretch`` of ``current``):
-#: on branch depth-cumulative the classifier is built with ``EHCA``'s
-CURRENT_STRETCH = "a30"
+#: The stretch eveHap's own rule sums on complete input (``Rule.stretch`` of ``current``)
+CURRENT_STRETCH = "none"
 
 
 @dataclass(frozen=True)
 class Rule:
     """A candidate: ``branch`` is ``any`` (no test), ``current`` (eveHap's: by count on
     complete input, else the standing test), ``standing``, ``weight`` or ``count``;
-    ``a30`` is ``current`` (eveHap's: ``nearer_reference`` on complete input, else on
-    every sample), ``now`` (every sample), ``off``, ``waived``, ``beside_reference``,
+    ``a30`` is ``current`` (eveHap's: CURRENT_A30 on complete input, else on every
+    sample), ``now`` (every sample), ``off``, ``waived``, ``beside_reference``,
     ``nearer_reference``, ``nearer_reference_or_unstable`` or
     ``nearer_reference_or_unstable_and_outnumbered``; ``stretch`` is the stretch
     over which sites for must outnumber sites against: ``none``, ``supported`` (below the
@@ -378,7 +381,7 @@ class Shown:
         ``start``'s expected states, else ``off``; the other guarded readings
         (``UNGUARDED``) are ``now`` for such a sample, else what that mapping gives."""
         if a30 == "current":
-            a30 = "nearer_reference" if self.complete else "now"
+            a30 = CURRENT_A30 if self.complete else "now"
         if a30 == "beside_reference":
             return "now" if self.beside_reference else "off"
         if a30 in UNGUARDED:
