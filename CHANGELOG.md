@@ -209,6 +209,20 @@ All notable changes to eveHap are written here. The format follows
     texts of the crates the compiled module links (pyo3, pyo3-ffi, libc, once_cell, and
     portable-atomic, which only some platforms link) and the Rust standard library's
     copyright notices. A wheel is about 120 kB larger for it.
+- FASTA input is read faster (TASKS.md R13). A record is nearly all reference, and the
+  reader made an object for each of its 16,569 positions; it now shares the reference's
+  own between records and reads only the columns where a record differs. No call and no
+  profile changes: the golden FASTA on four trees and 2,534 1000 Genomes phase 3
+  sequences on three, 8,118 calls compared with the reader it replaces, 0 differ, and
+  every attribute of every profile is equal on those, on 718 generated records (rotated,
+  reverse complement, fragments, gaps, ambiguity codes, lower case, letters outside
+  ASCII) and on a slice of the simulation. On a busy laptop, one process: the 2,534
+  records 240.6 s to 82.3 s, of it reading 194.9 s to 41.2 s, peak memory 215 MB to 227 MB.
+  The gain is for complete
+  genomes; a fragment's time is the aligner's and is as before. The figures on the
+  benchmark machine are still to be taken. The reader it replaces is still in the package
+  as the reference and is not used unless `EVEHAP_FASTA=reference` is set, which is for
+  tests, not an option of the command.
 - The compiled module now does its first work: for each sample it scores every node of the
   tree and ranks them, which Python did before (TASKS.md R12). No call changes: 3,071 calls
   compared with the version before (the golden FASTA on three trees, 2,534 1000 Genomes

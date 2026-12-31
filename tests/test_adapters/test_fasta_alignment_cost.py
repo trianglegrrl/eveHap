@@ -158,7 +158,7 @@ def test_a_genome_masked_base_by_base_is_judged_in_a_fraction_of_the_time() -> N
 
 def _whole(monkeypatch: pytest.MonkeyPatch) -> None:
     """Align every record whole from now on, as before F1."""
-    monkeypatch.setattr(fasta_alignment, "cuts", lambda ref, sample: [])
+    monkeypatch.setattr(fasta_alignment, "cuts", lambda ref, sample, engine: [])
 
 
 def _profile(sequence: str) -> dict[str, Any]:

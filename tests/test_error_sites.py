@@ -56,6 +56,11 @@ SITES = {
     "adapters/fasta.py:FASTAAdapter._fasta_records": 1,
     "adapters/fasta.py:FASTAAdapter.list_sequences": 1,
     "adapters/fasta_alignment.py:_check_pieces": 1,
+    "adapters/fasta_engines.py:_described": 1,
+    "adapters/fasta_engines.py:describe": 1,
+    "adapters/fasta_engines.py:comparing.compared": 1,
+    "adapters/fasta_engines.py:unreached": 1,
+    "adapters/fasta_switch.py:default_engine": 1,
     "adapters/fasta_alignment.py:_align_piece": 1,
     "adapters/fasta_placement.py:_check_unanchored_length": 3,
     "adapters/fasta_placement.py:_judged_reverse": 1,
@@ -210,6 +215,10 @@ TREE_DOWNLOAD = (
     "a download: needs a server (tests/test_download_url.py, "
     "tests/test_download_tree_version.py)"
 )
+FASTA_COMPARISON = (
+    "the comparison of the two FASTA readers (TASKS.md R13), which the tests and "
+    "scripts/compare_fasta_engines.py use and no command imports (tests/test_fasta_engines.py)"
+)
 NO_TRIGGER = "reached by the CLI; no trigger yet: "
 NO_HOME = NO_TRIGGER + "a machine with no home directory (tests/test_tree_by_name.py)"
 VANISHED_TREE = NO_TRIGGER + "the --tree file removed after the CLI found it (a race)"
@@ -235,6 +244,14 @@ EXEMPT = {
     "adapters/fasta.py:FASTAAdapter._fasta_records": API_ONLY,
     "adapters/fasta.py:FASTAAdapter.list_sequences": API_ONLY,
     "adapters/fasta_alignment.py:_align_piece": INVARIANT,
+    "adapters/fasta_engines.py:_described": FASTA_COMPARISON,
+    "adapters/fasta_engines.py:describe": FASTA_COMPARISON,
+    "adapters/fasta_engines.py:comparing.compared": FASTA_COMPARISON,
+    "adapters/fasta_engines.py:unreached": FASTA_COMPARISON,
+    "adapters/fasta_switch.py:default_engine": (
+        "EVEHAP_FASTA, an internal switch for the tests and the proof (TASKS.md R13), names no "
+        "reader: the CLI reports the message as an unexpected error (tests/test_fasta_engines.py)"
+    ),
     "adapters/hsd.py:HSDAdapter.list_samples": API_ONLY,
     "adapters/hsd.py:HSDAdapter.extract_profile": API_ONLY,
     "adapters/hsd.py:HSDAdapter.extract_profiles": API_ONLY,
