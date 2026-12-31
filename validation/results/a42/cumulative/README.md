@@ -44,9 +44,9 @@ Five more in the harness only, for the question whether `EHCW`'s number is fitte
 sample ("The number 10" below): `EHCW5`, `EHCW20`, `EHCWw`, `EHCWR`, `EHCAR`.
 
 Built in the classifier: `EHCA` at `44df1b6` (the commit of the first pass on the VM),
-then `EHCAW` from `92f4130` on (`evehap/core/backoff.py`, `_refusal`, and
-`evehap/core/contradicted.py`); the second pass on the VM ran `11c6a18`, where the
-classifier is as at `92f4130` and only the harness differs.
+`EHCAW` from `92f4130` to `19d0f49` (the second pass ran `11c6a18`, where only the
+harness differs), then `EHCAR` at `3023d5a`, the third pass (`evehap/core/backoff.py`,
+`_refusal`, and `evehap/core/contradicted.py`).
 
 ## What a sum by count cannot keep
 
@@ -254,8 +254,8 @@ only, phase 3 FASTA and golden on three trees, 7,989 calls: `EHCWR` 13 differ (7
 three of them `L3b1a+@16124*` to L3b1a; all 10 with a Haplogrep 3 call away from it);
 `EHCAR` 1
 differs, HG04182 on `rsrs`, the same call `EHCAW` moves. Hand-made cases: HGDP01386's
-pattern is H under both, A5a1b and L1b1a4a are kept by `EHCAR`. Not run for these two:
-the simulation, the VCF, any BAM.
+pattern is H under both, A5a1b and L1b1a4a are kept by `EHCAR`. `EHCAR` was then built
+and run on everything: the section "`EHCAR`, measured fully" below.
 
 ## The moved calls read from the tree
 
@@ -290,11 +290,108 @@ each read has a site for the deeper node that the tree changes on 1 to 4 branche
 Haplogrep 3 calls the deeper node. The two people `EHCAW` moves each have one site for,
 on 10 and on 138 branches, below a node whose own site is absent.
 
+## `EHCAR`, measured fully (`3023d5a`)
+
+On the owner's ruling R-227 ("measure the no-constant form fully, then decide") `EHCAR`
+is built in the classifier at `3023d5a` in place of `EHCAW`, which stays in the harness.
+
+The rule. On complete input, for a sample nearer the node its walk starts from than the
+reference, a node A30 would refuse (it lies below an ancestor whose branch shows no
+strong site for and a site against at a state on fewer than 10 branches) is refused only
+where both hold: every strong site for on the node's own branch and the branches between
+it and that ancestor is at a state on more branches of the tree than the least recurrent
+of that ancestor's stable sites against; and over every branch from the node up to where
+the walk would stop with A30 applied, the strong sites for are no more than the sites
+against. With several sites the rarest site for is compared with the rarest stable site
+against. A tie is not "more": a site for on as many branches as the site against keeps
+the node. It has no number of its own, but A30's 10 still decides which ancestor counts
+as contradicted, and the comparison is of two branch counts of the tree in use.
+
+Against base `331e8ff`, on popmix-fast (the same sets and commands as the first pass,
+`evehap classify` built with `EHCAR`; 327 commands, 3,953 s, 0 failed):
+
+| | Calls | Differ from base |
+|---|---|---|
+| Simulation (1,623 s on 40 workers; control 0 differ; calls sha256 `1b624321c82de2bfceab579701fc92454e1f221e85a9a50290904219282883ab`) | 80,000 | 0; 0 on input that is not complete |
+| Phase 3 FASTA, `rcrs` / `rsrs` / `rcrs17` | 2,534 each | 0 / 1 / 0 |
+| Phase 3 VCF, `rcrs` / `rsrs` / `rcrs17` | 2,534 each | 0 / 1 / 0 |
+| Golden set, three trees | 129 each | 0 |
+| HGDP BAMs, `rcrs` / `rsrs` | 828 each | 0 / 1 |
+| NYGC BAMs, `rcrs` / `rsrs` | 500 each | 0 / 0 |
+| AADR BAMs, `rcrs` | 100 | 0 |
+| Real data, total | 18,347 | 3 |
+
+Every column but provenance; each of the 3 is a moved call, and the harness's `EHCAR`
+equals the CLI's call in 18,347 of 18,347. The 3 (`moved_calls.3023d5a.tsv`, with the 31
+of `EHCWR`) are `EHCAW`'s: HGDP01386 on `rsrs` (H3am 0.841 medium to H 0.841 medium,
+toward Haplogrep 3's H) and HG04182 on `rsrs` from the FASTA and the VCF (`D4j+16311T!`
+0.899 medium to D4 0.899 medium; away from the FASTA call, and for the VCF on `rsrs`
+there is no valid comparison). Of A42's 600 one-step moves 0 are taken back, of the 213
+deeper ones 3, each fully. No quality label changes, no new no-call, 0 moves on input
+that is not complete. Exact and less-specific counts against Haplogrep 3 are `EHCAW`'s
+in the table above, set by set. HGDP01386 on `rcrs` is H 0.842 medium and HGDP01102 is
+D4b2b2b 0.899 medium on both trees, as at base.
+
+`EHCAR` beside `EHCAW`, the harness's rows of both in the same pass: 18,347 real calls, 0
+differ; 80,000 simulated calls, 0 differ.
+
+The four cases neither rule touches, on `rsrs` from the FASTA and the VCF, are unchanged
+under `EHCAR`: HG01747 `H1+16311T!` 0.865 medium, NA12286 `H1+16278!` 0.895 medium,
+HG01171 `A2+(64T) +16189T!` 0.899 medium, NA20808 H55b 0.895 medium. Their site against
+is on 15 to 19 branches, so no ancestor is contradicted for A30, and the comparison is
+never asked.
+
+What it depends on. Two branch counts of the tree in use, and nothing else: a tree
+update that adds or removes a branch with either state can move the call.
+
+| Case | Site for, branches (`rcrs` / `rsrs` / `rcrs17`) | Site against | Under `EHCAR` | What would change it |
+|---|---|---|---|---|
+| HGDP01386 (`rsrs`) | 182T: 15 / 10 / 10 | 6776C: 3 / 3 / 3 | H | 182T on 3 branches or fewer, or 6776C on 10 or more |
+| HG04182 (`rsrs`) | 16311C: 182 / 138 / 138 | 11696A: 6 / 6 / 6 | D4 | nothing near |
+| A5a1b off A5a1 | 16160G: 1 / 1 / 1 | 14944T: 3 / 3 / 3 | A5a1b | 16160G on 4 branches |
+| H3b off H3 | 2581G: 3 / 1 / 1 | 6776C: 3 / 3 / 3 | H3b | on `rcrs` a tie: one more branch with 2581G, or one fewer with 6776C, and it is H |
+| L1b1a4a off L1b1a1'4 (NA20289, NA20341, HGDP00905) | 13194A: 16 / 11 / 11; 8790A: 11 / 9 / 9 | 16114A: 6 / 6 / 6 | L1b1a4a | not the counts: both sites for are commoner, and it is kept because two for outnumber one against |
+| HG01518 J1c3a2, HGDP00976 B5a1c1, HG02439 L2a1a2b (`rcrs`) | 9836C: 1; 10523G: 1; 3336C: 4 | 9548A: 9; 10325A: 8; 16286T: 8 | kept | HG02439: 3336C on 9 branches |
+
+`EHCAW` on the same cases turns on one comparison each, the site for against 10: 182T
+on `rsrs` is on exactly 10 and is the only one on the edge; the next nearest is 8790A, on
+9 of `rsrs`, which does not decide its call.
+
+Where the two rules part. `EHCAR` refuses every node `EHCAW` refuses (a site against
+that A30 counts is on fewer than 10 branches, so a site for on 10 or more is commoner)
+and also a node whose site for is on fewer than 10 branches but more than the site
+against. No real or simulated sample here has that. To see how much of the tree does,
+every node's sequence was made with its parent's branch put back to the state before it
+(5,635 on `rcrs`, 4,809 on `rsrs`; complete FASTA input, laptop, harness rows), and the
+cases where `EHC`, `EHCAW` and `EHCAR` do not all agree were given to Haplogrep 3 (the
+build on popmix-fast that the validation uses) on the same tree (`census_where_rules_part.tsv`):
+
+| | `rcrs` | `rsrs` |
+|---|---|---|
+| Cases | 5,635 | 4,809 |
+| The node is called: before A42 / `EHC` (base) | 1,476 / 3,564 | 1,081 / 2,866 |
+| The node is called: `EHCAW` / `EHCAR` | 3,563 / 3,475 | 2,842 / 2,742 |
+| `EHCAW` backs off where base does not | 1 | 25 |
+| ... Haplogrep 3 calls the node / the shallower call / another | 1 / 0 / 0 | 11 / 13 / 1 |
+| Only `EHCAR` backs off | 88 | 100 |
+| ... Haplogrep 3 calls the node / the shallower call / another | 84 / 4 / 0 | 80 / 13 / 7 |
+| ... of them decided by one branch (4 against 3, 2 against 1) | 62 | 70 |
+| One site each side on the same number of branches, kept by the tie | 88 | 105 |
+
+So where only `EHCAR` backs off, Haplogrep 3 calls the deeper node in 164 of 188 cases,
+and 132 of the 188 turn on a difference of one branch between two rare states; another
+193 are kept only because the two counts are equal. H1c2 without H1c's 477C is the
+hand-made case in the tests: 12858T on 2 branches against 477C on 1, H1 under `EHCAR`,
+H1c2 under `EHCAW`. These are made sequences, not people, and Haplogrep 3's call is
+concordance; they show where each rule would act, not how often people have the pattern
+(0 of 18,347 calls here).
+
 ## What is not shown
 
 - `EHCAW` rests on the number 10. 182T is on exactly 10 branches of the `rsrs` tree; on 9
   it would count as stable and HGDP01386 would be H3am again. A tree update can move it.
-  `EHCAR` does not have that edge and is measured on 7,989 FASTA calls only.
+  `EHCAR` does not have that edge; it has the ties and one-branch margins of the section
+  above.
 - The same shape with the site against at a recurrent state (HG01747, NA12286, HG01171,
   NA20808 on `rsrs`) is untouched by `EHCA`, `EHCW` and `EHCAW`: A30 never applied there.
 - HGDP01102 is untouched by all four.
