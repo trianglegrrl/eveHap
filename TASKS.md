@@ -1262,8 +1262,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   Before choosing she ruled "measure the no-constant form fully, then decide" (R-227) on
   `EHCAR`, which compares the branch counts of the site for and the site against in place
   of the 10.
-  _Done in part (depth-cumulative, 2026-12-31):_ **`EHCAW` is built; the pass of every
-  BAM through the CLI at this change is still to run.** Measured against `331e8ff` on
+  _Done (depth-cumulative, 2026-12-31; review to follow):_ **`EHCAW` is built, and the
+  pass of every set through the CLI at this change has run** (the last item below).
+  Measured before the choice, against `331e8ff` on
   popmix-fast (`validation/results/a42/cumulative/README.md`, every moved call in
   `moved_calls.tsv` there):
   - `EHCAW`: 18,347 real calls (phase 3 FASTA and VCF on three trees, golden on three,
@@ -1297,12 +1298,29 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     with 182T and without 6776C (H on both trees), `D4j+16311T!` without 11696A (D4 on
     `rsrs`), A5a1b and H3b off their parents (kept), L1b1a4a off L1b1a1'4 (kept) and H1c2
     without 477C (H1c2, where `EHCAR` gave H1).
-  - Still to run: `evehap classify` at this change on every set, the 1,328 BAMs and AADR
-    among them, and the simulation, against `331e8ff`; expected 3 of 18,347 and 0 of
-    80,000, every row equal to the harness's `EHCAW` row. The stored results under
-    `validation/results/` (`rerun.sh`) are still those of `331e8ff`: three of their rows
-    are stale until they are made again (HGDP01386 in `hgdp`, `rsrs`; HG04182 in
-    `1kg-phase3`, FASTA and VCF on `rsrs`). Not measured: CRAM input; the mitoLeaf tree.
+  - The full pass through the CLI, `evehap classify` at `5d9c27c` against `331e8ff` on
+    popmix-fast, run by the lead on 2026-12-31 (simulation 19:05:23Z to 19:35:29Z, real
+    sets 19:35:29Z to 20:48:16Z; 327 commands, 0 failed). The counts are as the lead read
+    them from the job's log and its comparison; the result files are on the VM in
+    `~/evehap/a42-cumulative-5d9c27c/` and were not copied off it. Real sets, every
+    column but provenance: 18,347 calls, 3 differ, each a moved call: HGDP reads on
+    `rsrs` 1 of 828 (HGDP01386, `H3am` 0.841 medium to `H` 0.841 medium), phase 3 FASTA
+    on `rsrs` 1 of 2,534, phase 3 VCF on `rsrs` 1 of 2,534. 0 differ in each of: FASTA
+    and VCF on `rcrs` and `rcrs17` (2,534 each), golden on the three trees (129 each),
+    HGDP reads on `rcrs` (828), NYGC reads on `rcrs` and `rsrs` (500 each), AADR on `rcrs`
+    (100). Control: the harness's walk of eveHap's rule differs from the CLI's call in 0.
+    Simulation (1,772 s on 40 workers): 80,000 calls, 0 differ from `331e8ff`; control 0.
+    Identity with what was measured before the choice: the CLI's call at `5d9c27c`
+    against the harness's `EHCAW` row recorded at `3023d5a`, 18,347 calls, 0 differ; the
+    CLI's row at `5d9c27c` against the CLI's row at `11c6a18`, every column but
+    provenance, 15,591 rows (phase 3 FASTA and VCF and golden on three trees), 0 differ.
+    So the moved calls are those already listed in
+    `validation/results/a42/cumulative/moved_calls.tsv` under `EHCAW`, the two on phase 3
+    being HG04182's.
+  - Not done: the stored results under `validation/results/` (`rerun.sh`) are still
+    those of `331e8ff`, and three of their rows are stale until they are made again
+    (HGDP01386 in `hgdp`, `rsrs`; HG04182 in `1kg-phase3`, FASTA and VCF on `rsrs`). Not
+    measured: CRAM input; the mitoLeaf tree.
 
 - [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
   Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it

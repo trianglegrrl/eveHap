@@ -4,7 +4,8 @@ Measured on branch `depth-cumulative` (cut from `depth-rule` at `3c92250`; base 
 the A42 rule as built), on 2026-12-31. The owner chose `EHCAW` after these measurements
 ("fourth candidate", coord ruling R-247; TASKS.md A42) and the classifier is built with
 it from `f9fb903`; `EHCA` and `EHCAR` were built only at the commits named below, to be
-measured. Agreement with Haplogrep 3 is concordance, not accuracy.
+measured. The pass of every set through the CLI with `EHCAW` built is the section "The
+full pass with `EHCAW` built". Agreement with Haplogrep 3 is concordance, not accuracy.
 
 ## The pattern
 
@@ -202,10 +203,8 @@ the harness's. Through the CLI with `EHCAW` built, every column but provenance:
   0.841 medium`. The harness's `EHCAW` equals the CLI's call in 24 of 24.
 - Laptop at `92f4130`, phase 3 FASTA and golden on three trees: 7,989 calls, 1 differs
   (HG04182 on `rsrs`), as on the VM.
-- Not run with `EHCAW` built: the other 1,316 BAMs on two trees and AADR's 100. For those
-  `EHCAW` is the deeper of the recorded `EHCA` and `EHCW` rows of the first pass, which
-  move none of them. The full pass took 68 minutes on the VM at 42 commands at once, and
-  about 85 with the copy of the BAMs and the compare.
+- Not run with `EHCAW` built at those commits: the other 1,316 BAMs on two trees and
+  AADR's 100. They were run at `5d9c27c`: the section "The full pass with `EHCAW` built".
 
 ## The number 10
 
@@ -386,6 +385,47 @@ hand-made case in the tests: 12858T on 2 branches against 477C on 1, H1 under `E
 H1c2 under `EHCAW`. These are made sequences, not people, and Haplogrep 3's call is
 concordance; they show where each rule would act, not how often people have the pattern
 (0 of 18,347 calls here).
+
+## The full pass with `EHCAW` built (`5d9c27c`)
+
+After the owner's choice the classifier was built with `EHCAW` again (`f9fb903`; the code
+under `evehap/` is that of `92f4130`) and the lead ran the pass of the first section's
+sets and the simulation on popmix-fast at `5d9c27c` on 2026-12-31, against base
+`331e8ff`. The numbers here are as the lead read them from the job's log and its
+comparison at 20:50Z. The result files stayed on the VM, in
+`~/evehap/a42-cumulative-5d9c27c/`, and are not in this directory: no file here was made
+by this pass.
+
+- The job: BAM slices copied 18:58:11Z to 19:05:23Z (1,656 and 1,000 files, 0 missing);
+  simulation 19:05:23Z to 19:35:29Z; real sets 19:35:29Z to 20:48:16Z, 327 commands, 0
+  failed, the error log empty; the scratch copies deleted.
+- Real sets, `evehap classify` at `5d9c27c` against `331e8ff`, every column but
+  provenance: 18,347 calls, 3 differ, each a moved call.
+
+  | Set | Tree | Calls | Differ |
+  |---|---|---|---|
+  | Phase 3 FASTA | `rcrs` / `rsrs` / `rcrs17` | 2,534 each | 0 / 1 / 0 |
+  | Phase 3 VCF | `rcrs` / `rsrs` / `rcrs17` | 2,534 each | 0 / 1 / 0 |
+  | Golden set | `rcrs` / `rsrs` / `rcrs17` | 129 each | 0 / 0 / 0 |
+  | HGDP BAMs | `rcrs` / `rsrs` | 828 each | 0 / 1 |
+  | NYGC BAMs | `rcrs` / `rsrs` | 500 each | 0 / 0 |
+  | AADR BAMs | `rcrs` | 100 | 0 |
+
+  The HGDP call is HGDP01386: `H3am` 0.841 medium to `H` 0.841 medium, Haplogrep 3's
+  call. Control: the harness's walk of eveHap's rule differs from the CLI's call in 0 of
+  18,347, and no row was flagged by the comparison.
+- The harness's candidates on the same pass, calls differing from base of 18,347: `EHCS`
+  181, `EHCA` 22, `EHCW` 8, `EHCAW` 3, `EHCWR` 31, `EHCAR` 3, as in the passes above.
+- Simulation, 80,000 samples in 1,772 s on 40 workers: control 0 differ; eveHap at
+  `5d9c27c` against eveHap at `331e8ff`, 80,000 calls, 0 differ; `EHCAW` 0; `EHCS` 7.
+- Identity with the measurements above. The CLI's call at `5d9c27c` against the
+  harness's `EHCAW` row recorded in the pass at `3023d5a`: 18,347 calls, 0 differ. The
+  CLI's row at `5d9c27c` against the CLI's row at `11c6a18`, every column but provenance:
+  15,591 rows (phase 3 FASTA and VCF and golden on three trees), 0 differ.
+
+So the moved calls of this pass are the three `EHCAW` rows of `moved_calls.tsv` here
+(HGDP01386 from reads on `rsrs`; HG04182 from the FASTA and from the VCF on `rsrs`), made
+in the first pass and tied to this head by the identity check, not written again from it.
 
 ## What is not shown
 

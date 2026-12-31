@@ -163,11 +163,11 @@ All notable changes to eveHap are written here. The format follows
     `rcrs` and `rsrs`, 100 AADR BAMs on `rcrs`. No quality label changes, no new no-call,
     and no call on input that is not complete moves. Of the 813 calls A42 moved, 810
     stay.
-  - How it was measured: the rule was recorded beside eveHap's own call on every one of
-    those inputs, and run through `evehap classify` itself on the phase 3 FASTA and VCF,
-    the golden set and 12 of the BAMs (15,615 calls, the 3 above differ) and on the
-    simulation (80,000 calls, 0 differ). The pass of every BAM through `evehap classify`
-    with this rule built is still to run.
+  - How it was measured: `evehap classify` with this rule built (`5d9c27c`) against
+    `331e8ff` on every one of those inputs, rows compared on every column but provenance:
+    18,347 calls, the 3 above differ; and on the simulation, 80,000 calls, 0 differ.
+    Before it was built the rule was recorded beside eveHap's own call on the same
+    inputs: 18,347 calls, 0 differ from what `evehap classify` now gives.
   - Three other rules were measured and not taken. Two that only sum sites for and
     against moved 22 and 181 calls and undid calls Haplogrep 3 confirms. One that compares
     how recurrent the site for and the site against are, with no threshold, moved the same
