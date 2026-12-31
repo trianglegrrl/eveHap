@@ -3,7 +3,8 @@
 Draft 3, 2026-12-30. Not approved. Draft 2 (2026-12-28) was reviewed and the review
 challenged; this draft takes in what survived, listed next. Two steps are built: the
 packaging step, R11, and the scorer piece, R12 ("Done as R12", below), which is proved on a
-Mac and not yet reviewed or timed on the VM.
+Mac and not yet reviewed or timed on the VM. The FASTA piece, R13, is measured and designed
+("The FASTA piece") and not built.
 
 ## Changes from draft 2
 
@@ -25,6 +26,11 @@ Mac and not yet reviewed or timed on the VM.
 10. A section on what "equal" means for the scorer piece.
 11. Two open questions for the owner, undecided then. Both were answered on 2026-12-30
     ("Answered earlier", 6 and 7; `TASKS.md` R11).
+
+Added since, 2026-12-31:
+
+12. "The FASTA piece": FASTA reading timed step by step, three options with what each
+    would save, and the design of the one recommended. Nothing is built.
 
 Kept from draft 2, found sound by the review: a whole input in and a whole result out across
 the boundary; plain Python, not numpy, on the VCF path; one `abi3-py311` wheel a platform; a
@@ -198,6 +204,7 @@ From the budget, with the reason for each place.
 4. **FASTA reading (Rust).** About 365 s of 505 s, the largest cost measured: anchors, the
    chain, the alignment walk and building the profile. Biopython stays for the pieces that
    have an indel unless an exact replacement is proved, so its tie-breaking is not at risk.
+   Measured and designed as R13, "The FASTA piece".
 5. **VCF reading (Rust).** 71.5 s. R8 found what is left is about 3 microseconds for each
    of 9.9 million record-by-sample steps, and that taking more means reading a record's
    genotypes as one array.
@@ -378,6 +385,315 @@ To make that hold:
   does on every supported version, so it is not re-implemented.
 - The division, the 0.5 factor and the clamp to 0 and 1 are done as `_table_score` does them.
 
+## The FASTA piece
+
+Phase A of R13 (2026-12-31): measured and designed, nothing built. `TASKS.md` R13 has the
+record. Every figure here is from one process on an Apple arm64 laptop that other jobs kept
+busy (load average 16 to 24 on 16 cores), so the figures are indicative: the shares are
+what matter. Where a VM figure is given it is the laptop's times 1.86, the ratio of the two
+machines on this input (reading 393.3 s on the VM against 211.7 s here; whole 473.1 s
+against 256.2 s), and is marked as an estimate.
+
+### What reading costs today
+
+The 2,534 phase 3 records in one file (sha256 `6df01302...`, not in the repository), rcrs,
+`rust-fasta` at `8ebf461`, Python 3.12, Biopython 1.89, no parasail (it has no wheel for
+this machine). Timers round each function called a few times a record or a piece, none
+round anything called for a base, and no profiler. Whole run 256.2 s: reading 211.7 s
+(83%), `classify` 40.0 s, start-up, output and the rest 4.4 s. Peak memory 201 MB.
+
+What the records are: all 2,534 are complete genomes on the reference's strand that start
+at position 1. None is cut, rotated, turned, a fragment or refused, so `junction`, the end
+margins and the local alignment that judges a record with few anchors never ran. 702
+records (28%) have the reference's length and are read position by position, with no piece
+and no aligner. The other 1,832 are aligned in 15 or 16 pieces each, 29,180 pieces: 25,687
+(88%) are taken as they are (R6) and 3,493 go to Biopython, at least one for each of the
+1,832 (803 records one piece, 559 two, 352 three, 118 four to seven). Of those 3,493
+pieces, 2,240 come back with a deletion, 1,253 with no gap at all and none with an
+insertion: these sequences were made from a VCF and hold no insertion.
+
+| Step | Calls | Seconds | Share of reading | Runs as |
+|---|---|---|---|---|
+| Parsing the file (`_records`): three passes, for the note, the ids and the records | 3 a file | 2.4 | 1.1% | Python |
+| Placement: anchors on both strands (`fasta_placement._anchors`) | 5,068 | 14.2 | 6.7% | Python |
+| Placement: the rest (`_agreeing`, `_cut_genome`, the turned copy) | 2,534 | 5.9 | 2.8% | Python |
+| The chain's anchors (`fasta_alignment._anchors`) | 2,534 | 33.1 | 15.6% | Python |
+| The chain (`_longest_chain`) | 2,534 | 5.5 | 2.6% | Python |
+| Whether to align, the cuts, the test of each piece | 29,180 pieces | 4.2 | 2.0% | Python |
+| Biopython `align()`: the score table of a piece | 3,493 | 16.2 | 7.6% | C |
+| Biopython, the first alignment: the traceback | 3,493 | 0.1 | 0.0% | C |
+| Biopython `.aligned`, the gapped strings, making the aligner | 3,493 | 0.6 | 0.3% | numpy, Python |
+| The walk (`_walk_alignment`), an aligned record | 1,832 | 44.2 | 20.9% | Python |
+| Reading position by position (`_extract_variants_naive`) | 702 | 16.2 | 7.6% | Python |
+| Deletions: `placements_across_codes` | 2,534 | 60.5 | 28.6% | Python |
+| Deletions: `right_align_deleted` and the rest of `_placed_deletions` | 2,534 | 3.6 | 1.7% | Python |
+| Building the profile (`_add_calls`, `_add_insertions`, the rest) | 2,534 | 5.3 | 2.5% | Python |
+| The junction of a cut genome (`junction`), end margins | 0 | 0 | 0% | Python |
+| Reading | | 211.7 | 100% | |
+
+What it shows:
+
+- **The aligner is not the cost.** 16.3 s of 211.7 s (7.7%) is inside Biopython's C code.
+  The other 92% is Python run for every base of every record: a record is 83.5 ms of
+  reading, of which the aligner is 6.4 ms.
+- **A record's 20-base stretches are looked up three times,** once on each strand to place
+  it and once more for the chain: 47.3 s (22%), and 58.7 s with the chain and the rest of
+  placement.
+- **16,569 objects a record.** The walk and the naive reading make one `AlleleObservation`
+  for each position (10.9 ms for 16,569 of them, measured alone), nearly all of them the
+  reference base. `placements_across_codes` is the largest single step, and not because
+  of deletions: its first line asks every one of those new observations for
+  `major_allele`, which each works out once and keeps (on one golden record alone, 6.1 ms
+  the first time it is asked and 0.4 ms the second). `right_align_deleted` asks the same a
+  moment later and takes 1.7 s.
+- **Calls a record:** three passes over the file, three scans of the record's stretches,
+  one chain, 11.5 pieces, 1.4 aligner calls (1.9 for a record that is aligned).
+
+The golden set, the same way (129 records, 15.5 s whole): 38 read position by position, 91
+aligned in 1,450 pieces of which 162 went to Biopython; reading 10.6 s, of it 0.7 s in
+Biopython's C code and 1.0 s loading Biopython and numpy, once a process.
+
+### Three measurements made for the options
+
+Each is a throwaway outside the repository; none is production code.
+
+1. **The profile from shared observations.** An observation cannot change, so profiles may
+   share one. A profile made by copying a dictionary of the reference's observations, one
+   a position, dropping the positions not observed and setting the ones that differ took
+   0.30 ms a record against 10.9 ms for making them all, and was equal to today's, in the
+   same order, on 40 of 40 golden records (28 positions changed a record on average, 1
+   dropped).
+2. **The rest in Rust.** A Rust program with the standard library's hash map did, for the
+   2,534 records: the anchors on both strands, the chain's anchors, the chain, whether to
+   align, the cuts, the test of each piece and a pass over every column. 5.6 s (2.2 ms a
+   record), three runs within 2%. Its cuts were compared with Python's for the 1,832
+   aligned records: 0 differ. Not in it: placing deletions and insertions, the junction,
+   the margins and handing the result to Python.
+3. **Biopython's aligner, ported.** Biopython's source is installed with it
+   (`Bio/Align/_pairwisealigner.c`, 1.89). With these scores it runs `GOTOH_GLOBAL_ALIGN`:
+   three states, a trace of every state that ties within `epsilon` (1e-6) at each cell,
+   and a first path that takes the match state before a gap in the sample before a gap in
+   the reference (`PathGenerator_next_gotoh_global`). A line-for-line Rust port aligned
+   the 3,493 pieces: 3,493 alignments and scores, 0 differ. It took 16.9 s, as Biopython
+   does (16.2 s): 3.7 ns a cell over 4.54 billion cells. Not covered: a piece with a free
+   end (a fragment's first and last), since the set has no fragment, and any insertion.
+
+### The options
+
+Reading is 211.7 s here. "Left" is what reading would take, with the arithmetic; the VM
+column is the estimate at 1.86.
+
+| | (a) All of reading in Rust | (b) Rust but for the pieces' alignment | (c) Python only |
+|---|---|---|---|
+| What moves | Everything after parsing, with a port of Biopython's aligner | Everything after parsing but the alignment of a piece that may have an indel, which stays Biopython | The reader makes shared observations and finds deletions without asking each observation; the anchors and the chain stay as they are |
+| Crossings a record | 1 | 1 where no piece needs the aligner (702 of 2,534 here); else 2, with 1.9 Biopython calls between them | none |
+| Left, laptop | 2.4 parsing + 5.6 Rust + 16.9 aligner + 0.8 profile = 25.7 s | 2.4 + 5.6 + 16.9 Biopython + 0.8 = 25.7 s | 2.4 + 20.0 placement + 38.7 chain + 4.2 + 16.9 + about 3 = about 85 s |
+| Saved, laptop | 186 s (88%) | 186 s (88%) | about 127 s (60%), not built |
+| Reading on the VM, estimated | about 48 s of 393.3 s | about 48 s | about 158 s |
+| Whole on the VM, estimated | about 125 s | about 125 s | about 235 s |
+| Risk to equal profiles | The aligner's choice between equal alignments is ours to reproduce: 3,493 of 3,493 so far, free ends and insertions not yet tried | None from the aligner: it is the same Biopython call. The rest is whole numbers and text, no floats | Low; it changes the Python reader that is the reference |
+| New crates | none | none | none |
+| Memory | No 16,569 objects a record; a ported aligner holds 2 to 3 bytes a cell as Biopython does (a 4.4 million cell piece: 9 to 13 MB, freed after it) | No 16,569 objects a record; about 2 MB for the reference's two indexes, held once | No 16,569 objects a record |
+
+Notes on the table:
+
+- **(a) is no faster than (b).** The port takes the time Biopython's C takes. What (a)
+  buys is that the choice between equal alignments no longer depends on which Biopython is
+  installed (`pyproject.toml` asks for `biopython>=1.80`, any later one), and that the
+  aligner becomes ours to make cheaper, below.
+- **(c) is real but stops at the anchors.** About 127 s of the 186 s is object-making
+  that Python can avoid too. It was not built: the 3 s is measurement 1 (0.30 ms a record)
+  with a pass over 16,569 columns that makes nothing (0.31 ms), doubled. The 59 s of
+  anchors and chain cannot be taken in Python without a second way of finding them, which
+  would need its own proof.
+- **Crates.** (a) and (b) need only the standard library and `pyo3`, which is already
+  there. Looked at and not taken: `flate2` 1.1.10 with `miniz_oxide` 0.9.1 (MIT or
+  Apache-2.0, pure Rust; both in this machine's cargo cache) would be needed only to parse
+  a compressed file in Rust, and parsing is 1.1%. For the aligner, `bio` (rust-bio),
+  `block-aligner` and `parasail-rs` could not be checked here (no network): whatever their
+  speed, none promises Biopython's choice between equal alignments, `block-aligner` is
+  not exact by design and `parasail-rs` wraps a C library, which the wheels would then
+  have to build. Their versions and licences are not confirmed.
+
+**Is the margin reachable by FASTA reading alone? No.** On the VM start-up is 1.7 s and
+classifying 75.2 s (11.0 s node scoring, 64.2 s the rest): 76.9 s of the 81.2 s target
+before a base is read. That leaves 4.3 s for 2,534 records, 1.7 ms each. With (a) or (b)
+the whole is about 125 s, 1.5 times the target, from 5.8 times today. Two more things
+would have to move:
+
+1. **The table of a piece.** After (b), 16.9 s of the 25.7 s left is the score table: 1.3
+   million cells a piece for an alignment that has one deletion or none (1,253 of the
+   3,493 come back with no gap). A band that is proved to hold every best alignment would
+   give the same answer from about a twentieth of the cells: at the 3.7 ns a cell measured,
+   3.9 million reference bases by 65 cells is about 1 s. That needs the aligner to be
+   ours, (a), and a proof of the band in the manner of R6's. Not built, not proved.
+2. **The rest of classifying,** step 3 of the order of work, 64.2 s on the VM. With the
+   band, reading would be about 10 s here and about 18 s on the VM, the whole about 95 s;
+   the last 14 s have to come from there.
+
+### Recommendation
+
+**(b), built so the aligner is a seam.** It is what the order of work already says. It
+takes 88% of reading (about 346 s of 393 s on the VM, estimated), brings the 2,534 records
+from 5.8 to about 1.5 times the target, adds no crate, and leaves the one hazard, the
+choice between equal alignments, exactly where it is. The pieces are handed to Python as
+text and come back as blocks, so replacing Biopython later is a change behind one
+function. The aligner port and the band are then a task of their own, after (b) is proved:
+measurement 3 says the port is feasible, and the arithmetic above says it pays only with
+the band.
+
+### The boundary
+
+A whole record in, a whole reading out. Nothing is called for a base or a stretch.
+Parsing stays in Python: it is 1.1% of reading, and it holds the handling of gzip, bytes
+that are not text and the record limits, each with its own message.
+
+| | What crosses | When |
+|---|---|---|
+| In | The reference (rCRS, text) and the reader's constants, from the Python modules that define them | once a process |
+| In | A record's sequence; `force_alignment`; the strand, if Python has had to judge it | once a record |
+| Out | A plan: the pieces that need the aligner, each as two upper-case texts and which ends are free; or a refusal's kind and numbers; or "judge the strand" with the anchor count | once a record |
+| In | For each such piece, the blocks Biopython's `.aligned` gives | once a record that has one |
+| Out | A reading (below) | once a record |
+
+- **The object.** `evehap._core.FastaReader`, built once a process on first use from the
+  reference and the constants (`ANCHOR_LENGTH`, `MIN_ANCHORS`, `INDEL_SLACK`,
+  `COMPLETE_GENOME_SLACK`, `SPLIT_SPACING`, `CUT_RUN`, `GENOME_COPIES`,
+  `UNGAPPED_MAX_MISMATCHES`, `MAX_ALIGNED_CELLS`, `NAIVE_DIFF_THRESHOLD`,
+  `FRAGMENT_END_MARGIN`, `MARGIN_SEED`, the ambiguity codes). It holds the reference's two
+  indexes of 20-base stretches and is never pickled. `plan(sequence, force, turned)` and
+  `finish(plan, blocks)`; a record no piece of which needs the aligner is one call, which
+  returns the reading.
+- **A reading** is plain data: the positions with no observation; the positions whose
+  observation is not the reference's, each with its reference base and the record's
+  character (a base, `-` or a code); the order of the observations where it is not 1 to
+  16,569 (a rotated or cut record); the insertions in record order, each with what
+  `_add_insertions` does with it (add, join, mark the anchor unobserved, unknown); each
+  deletion's readings where it crosses a code (`deletion_placements`); whether the record
+  shows insertions; and the warning codes in order.
+- **The profile is made in Python** from the reading and a dictionary of shared reference
+  observations (measurement 1): `AlleleObservation` and `AlleleProfile` are not touched,
+  and the profile's own `add_insertion`, `add_unknown_insertion` and `mark_unobserved`
+  are called as today. An ambiguity code's fractions (`1.0 / len`) are worked out in
+  Python: Rust derives no float.
+- **Errors.** A refusal comes back as a kind and its numbers and Python raises the
+  `InputError` with today's words, from the one function both engines use. A wrong type or
+  length is a `ValueError` or `TypeError`; nothing panics across the boundary.
+- **Code.** A module of the one crate, `crates/evehap-python/src/fasta/`, with no Python in
+  it, bound in `lib.rs`, as `scorer.rs` is. `evehap/adapters/native_fasta.py` is the one
+  module that calls it; `tests/test_rust_extension.py` then allows two importers.
+
+### What stays in Python, on purpose
+
+- Parsing the file and choosing the samples (`fasta_reading`, `samples`).
+- Biopython's global alignment of a piece that may hold an indel.
+- Judging the strand of a record with fewer than `MIN_ANCHORS` anchors: the length checks
+  and the local alignment by parasail or Biopython (`_check_unanchored_length`,
+  `_judged_reverse`). It ran for none of the 2,534 records.
+- A record that holds a character outside ASCII is read by the Python reader whole:
+  `str.upper()` can change such a record's length and Rust's upper case is not promised to
+  agree. So the Python reader cannot be removed outright; when its removal is proposed,
+  what such a record should get is a question for the owner.
+- Every message, the profile's classes and the warnings' meaning.
+
+### The switch
+
+As R12's: the environment variable `EVEHAP_FASTA`, `rust` (the default) or `python`, read
+when a `FASTAAdapter` is made; set to nothing it is unset; any other value stops the run.
+The Python reader is the reference and is not changed by R13. `ci.yml`'s second run of the
+fast tier, which sets `EVEHAP_SCORER=python`, sets `EVEHAP_FASTA=python` too, so the tier
+still runs twice. A missing compiled module is an ImportError that says to reinstall,
+whatever the switch says.
+
+### What equal means for this piece
+
+For every record of the proof sets, the two engines agree when:
+
+- both refuse it, with the same exception type and the same message; or
+- both read it, and every attribute of the two `AlleleProfile`s is equal: `observations`
+  as dictionaries and in the same order, each `AlleleObservation` field for field
+  (the fractions by `==`); `covered_positions`, `unobserved_positions`,
+  `unknown_insertions` and `unknown_insertion_anchors` as sets; `heteroplasmic_sites` and
+  `insertions` with their order; `deletion_placements` and `input_warnings` as lists; and
+  the flags and `metadata`. No attribute is left out: the comparison walks `vars(profile)`
+  and fails on a name it does not know.
+
+Beside the profile, the plan is compared with what the Python reader did: the strand, the
+rotation, the cut, the cuts of the alignment and which pieces went to the aligner. A
+difference there that leaves the profile equal is still a difference.
+
+The reader is given no tree, so a record's profile is the same on every tree. The trees
+enter the proof twice: as the source of sequences to read, and in the calls.
+
+### The proof
+
+`evehap/adapters/fasta_engines.py` holds a run to the above as `scorer_engines.comparing`
+does: while it is open every record a `FASTAAdapter` reads is read by both engines and
+tallied (records, profiles equal, refusals equal, differences by kind).
+`scripts/compare_fasta_engines.py` runs it on any file and prints the counts.
+
+1. **The real sets, profile by profile:** the 2,534 phase 3 records and the golden 129.
+   These hold deletions and no insertion, no rotation, no fragment and no refusal, so
+   they are not enough alone.
+2. **Generated records, profile by profile,** so that every path runs: the sequence of
+   every node of rcrs, rsrs, rcrs17 and the pinned mitoLeaf tree, which brings the trees'
+   insertions and deletions; and a sample of them rotated, turned, cut to fragments at
+   and near the common indels, masked with N in runs and base by base, written with
+   ambiguity codes and in lower case, given junk before and after, written twice over,
+   and shortened until they have too few anchors. Counts stated for each kind.
+3. **Refusals:** each refusal the FASTA tests raise today, the exception and its message
+   equal on both engines.
+4. **The fast tier on both engines,** as CI will run it, and `tests/installed` holding
+   each wheel to the comparison on its own platform.
+5. **Calls, row for row, base against final:** the golden set on rcrs, rsrs, rcrs17 and
+   mitoLeaf, the 2,534 records on rcrs, rsrs and rcrs17, and the truth simulation, whose
+   one FASTA cell, `a_fasta`, is 800 of its 80,000 samples: the cell profile by profile on
+   both engines, and the whole simulation row for row on the VM, once.
+6. **Time and peak memory** before and after, one core, on the idle VM, and the budget
+   redrawn.
+
+### A39
+
+A39 (open, for 2.0.0) is that eight Cs, T, six Cs is read as `309.1CT 310C` where the
+guidelines write `309.1C 315.1C`. That reading comes from the scores, not from a tie: one
+gap of two bases and a mismatch cost less than two gaps. R13 must carry it over unchanged,
+since it moves no call: the A39 record (rCRS with those two insertions) is in the
+generated set, and the proof holds both engines to `309.1CT` and `310C` for it. In Rust
+the walk gives each run of gap columns as one event before it is placed, so A39's
+respelling has one place to go. Under (b) the scores stay in Python with Biopython, so a
+fix by the scores would not touch Rust at all. If A39 is worked while both readers exist
+it is written in both and the comparison holds them to each other.
+
+### The build, test first
+
+Each step's test is written and seen to fail before its code.
+
+1. `test:` then `feat:` the reading and the profile made from it, in Python only. A test
+   helper takes today's profile apart into a reading; put together again it must be equal,
+   attribute by attribute, on the golden set and the generated records. This proves the
+   data can carry every profile before any Rust exists.
+2. `feat:` placement, the chain, the cuts and the test of a piece in Rust, with
+   `FastaReader.plan`. Tests hold the plan to `place` and `cuts` on the proof sets.
+3. `feat:` the walk, the margins, the junction and the placing of deletions and
+   insertions in Rust, with `finish`; the switch; `fasta_engines` and its tests, which
+   alter one field of a reading at a time and must each be caught.
+4. `test:` the generated records and refusals, `scripts/compare_fasta_engines.py`,
+   `tests/installed`.
+5. `ci:` the second fast-tier run sets `EVEHAP_FASTA=python`; `AGENTS.md`.
+6. `docs:` `TASKS.md`, `CHANGELOG.md` and this note, with the counts and the times.
+
+Removing the Python reader is not in R13: a commit of its own after the proof and the
+review, as for the scorer, and with the question of records outside ASCII answered.
+
+**Estimate.** 240 to 420 agent-minutes to the laptop proof, then machine time on the VM:
+two simulation runs of about 45 minutes on 20 workers and six timed runs of the 2,534
+records. The basis is R12, the one Rust piece built so far: 107 clock minutes from its
+branch to its docs commit by the reflog, for 971 lines of Rust and 1,837 changed lines in
+all. R13 ports about 1,200 lines of Python against the scorer's one loop, has two calls
+across the boundary in place of one and a proof set to generate, so two to four times
+R12. Whether work on R12 came before its branch is not recorded, which would make this
+low.
+
 ## The BAM piece
 
 **Not yet justified.** This note's rule is that a piece ships where it is needed to come
@@ -513,6 +829,9 @@ Python 3.12. The differential test is `tests/test_scorer_engines.py`, over
 input and, in shards, on the whole simulation. The simulation on both engines is still to
 run ("Proof"). The Python scorer has not been removed: its review has not happened.
 
+_For the FASTA reader (R13, designed, not built):_ the switch is `EVEHAP_FASTA`, in the
+same way; see "The FASTA piece".
+
 An install whose compiled module is missing does not fall back to the Python scorer,
 whatever the switch says: `import evehap` fails with an ImportError that names
 `evehap._core` and says to reinstall. The switch set to nothing is the switch not set.
@@ -628,8 +947,18 @@ reason for the scorer piece, not the reason for it.
 
 ## Open questions for the owner
 
-None. The two that draft 3 asked were answered on 2026-12-30 ("Answered earlier", 6 and 7).
-One choice stays open and is not asked here: a wheel for Intel Macs ("The wheels").
+The two that draft 3 asked were answered on 2026-12-30 ("Answered earlier", 6 and 7). One
+choice stays open and is not asked here: a wheel for Intel Macs ("The wheels"). Three from
+"The FASTA piece", 2026-12-31:
+
+1. **Build option (b)?** Rust for FASTA reading but for the alignment of a piece that may
+   hold an indel, which stays Biopython. Recommended: yes.
+2. **Then a task for an aligner of our own,** a port of Biopython's with a proved band?
+   Without it and the rest of classifying the 2,534 records stay at about 1.5 times the
+   target. Recommended: yes, as its own task, after (b) is proved.
+3. **R13 or A39 first?** Each changes the FASTA reader; done together, A39 is written
+   twice. Recommended: R13 first, since it moves no call and A39 still needs its
+   measurement and her go-ahead.
 
 ## Answered earlier
 

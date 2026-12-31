@@ -3795,6 +3795,54 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - `tests/durations.json` is not refreshed; the four whole-golden-set tests are marked
     `slow` by hand.
 
+- [ ] **R13** FASTA reading in Rust _(lead, 2026-12-31)_  
+  Step 4 of `docs/design/rust-core.md`, "The FASTA piece", which is the measurement and
+  the design. After R12 the 2,534-record FASTA takes 473.1 s on one core of the VM against
+  a target of 81.2 s, and reading is 393.3 s of it.  
+  _Phase A, measured and designed (rust-fasta, 2026-12-31); nothing built, no behaviour
+  changed:_  
+  **Measured** (one process, timers and no profiler, an Apple arm64 laptop that other jobs
+  kept busy, so indicative; the 2,534 phase 3 records, sha256 `6df01302...`, rcrs, at
+  `8ebf461`, Biopython 1.89): whole 256.2 s, reading 211.7 s, `classify` 40.0 s. 2,534
+  records: 702 are read position by position with no aligner, 1,832 are aligned in 29,180
+  pieces, of which 25,687 are taken as they are (R6) and 3,493 go to Biopython; none is
+  cut, rotated, turned, a fragment or refused, and none has an insertion. Seconds of
+  reading: parsing 2.4; placement 20.0 (14.2 of it the anchors on both strands); the
+  chain's anchors 33.1 and the chain 5.5; whether to align, the cuts and the test of each
+  piece 4.2; Biopython 16.9 (16.3 in its C code); the walk 44.2; reading position by
+  position 16.2; placing deletions 64.0 (60.5 of it `placements_across_codes`, the first
+  to ask each of a record's 16,569 new observations for `major_allele`); the rest of the
+  profile 5.3. So 7.7% of reading is inside the aligner and 92% is Python run for every
+  base.  
+  **Three throwaway measurements,** none in the repository: a profile made from shared
+  reference observations takes 0.30 ms a record against 10.9 ms and is equal on 40 of 40
+  golden records; the anchors, chain, cuts and a pass over every column take 5.6 s in Rust
+  for the 2,534 records, the cuts of the 1,832 aligned records equal to Python's, 0 differ;
+  a line-for-line Rust port of Biopython's `GOTOH_GLOBAL_ALIGN` and its first path gives
+  the 3,493 pieces' alignments and scores with 0 differing, in 16.9 s, as long as
+  Biopython takes.  
+  **Options** (reading left, laptop): all of it in Rust with the aligner ported, 25.7 s;
+  Rust but for the pieces' alignment, which stays Biopython, 25.7 s; Python only, about
+  85 s, not built. **Recommended: the second,** as the note's order of work says: 186 s of
+  211.7 s saved here (88%), by estimate about 346 s of 393 s on the VM and the whole about
+  125 s, 1.5 times the target from 5.8. No crate is added. The target is not reachable by
+  FASTA reading alone: start-up and classifying are 76.9 s of the 81.2 s. It needs the
+  score table of a piece cut down too (a band, which needs the aligner to be ours and a
+  proof) and the rest of classifying (64.2 s).  
+  **The design** gives the boundary (a record in, a plan out, Biopython's blocks in, a
+  reading out; the profile made in Python), the switch `EVEHAP_FASTA`, what equal means
+  (every attribute of the profile, with its order; refusals by type and message; the plan),
+  the proof sets (the real ones hold no insertion, rotation or fragment, so records are
+  generated from every node of four trees), what stays in Python, the six commits in
+  test-first order and the estimate, 240 to 420 agent-minutes.  
+  **A39** is carried over unchanged, `309.1CT 310C`, and held so by the proof; the design
+  says where its fix would go.  
+  **Not done, not proven.** No production code. Nothing was timed on the VM: its figures
+  here are the laptop's times 1.86, the two machines' ratio on this input. The Rust
+  figures are from a program that places no indel and hands nothing to Python. The port of
+  the aligner was not tried on a piece with a free end or an insertion. No crate's version
+  or licence was checked online. The band is arithmetic, not a program.
+
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
   221-458 s, the rest about a minute. Make it faster without testing less.
