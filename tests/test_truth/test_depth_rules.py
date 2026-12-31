@@ -72,6 +72,9 @@ def test_the_candidates_are_named_as_the_task_names_them():
         "EHCA",
         "EHCW",
         "EHCAW",
+        "EHCW5",
+        "EHCW20",
+        "EHCWw",
     )
 
 
@@ -93,6 +96,9 @@ def test_the_candidates_are_named_as_the_task_names_them():
         ("EHCA", "count", "nearer_reference"),
         ("EHCW", "count", "nearer_reference_or_unstable"),
         ("EHCAW", "count", "nearer_reference_or_unstable_and_outnumbered"),
+        ("EHCW5", "count", "nearer_reference_or_unstable_at_5"),
+        ("EHCW20", "count", "nearer_reference_or_unstable_at_20"),
+        ("EHCWw", "count", "nearer_reference_or_light"),
     ],
 )
 def test_each_candidate_pairs_a_branch_test_with_a_reading_of_a30(name, branch, a30):
@@ -373,6 +379,10 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
         ("EHCW", "A5a1b"),
         # outnumbered, but a stable site for lies below
         ("EHCAW", "A5a1b"),
+        # 16160G is on 1 branch and its weight is 10: stable at every threshold
+        ("EHCW5", "A5a1b"),
+        ("EHCW20", "A5a1b"),
+        ("EHCWw", "A5a1b"),
         # one stable site below the contradicted branch does not waive A30
         ("C", "A5a"),
         ("D", "A5a"),
@@ -475,6 +485,11 @@ def test_1462g_is_rcrs_base():
         ("EHCW", "H"),
         # outnumbered, and no stable site for
         ("EHCAW", "H"),
+        # 182T is on 10 branches: not fewer than 5, but fewer than 20
+        ("EHCW5", "H"),
+        ("EHCW20", "H3am"),
+        # the RSRS weights file gives 182T its highest weight, 10: by weight it is stable
+        ("EHCWw", "H3am"),
     ],
 )
 def test_one_recurrent_site_below_a_contradicted_ancestor_on_the_rsrs_tree(rule, node):
@@ -537,6 +552,11 @@ def test_16114c_is_rcrs_base():
         ("EHCW", "L1b1a"),
         # not outnumbered
         ("EHCAW", "L1b1a4a"),
+        # 13194A is on 16 branches and 8790A on 11: fewer than 20, not fewer than 5
+        ("EHCW5", "L1b1a"),
+        ("EHCW20", "L1b1a4a"),
+        # their weights are 5.6 and 6.2, neither above that of a state on 10 branches
+        ("EHCWw", "L1b1a"),
     ],
 )
 def test_two_recurrent_sites_below_a_contradicted_ancestor(rule, node):
@@ -664,7 +684,7 @@ def test_the_comparison_guard_leaves_the_call_beside_the_reference_as_it_is():
     assert calls["EHC"] == calls["current"]
 
 
-@pytest.mark.parametrize("rule", ["EHCS", "EHCA", "EHCW", "EHCAW"])
+@pytest.mark.parametrize("rule", ["EHCS", "EHCA", "EHCW", "EHCAW", "EHCW5", "EHCW20", "EHCWw"])
 def test_the_cumulative_candidates_leave_the_call_beside_the_reference_as_it_is(rule):
     assert _calls(*BESIDE_THE_REFERENCE)[rule] == _calls(*BESIDE_THE_REFERENCE)["before"]
 

@@ -79,6 +79,19 @@ one site), and ``EHC`` calls it H3am: one site for and one against below H.
   contradicted ancestor. Its call is the deeper of theirs. Built in the classifier on
   branch depth-cumulative (``evehap.core.backoff._refusal``).
 
+Three variants of ``EHCW``, to show what its number does (the lead's question, 2026-12-31):
+
+- ``EHCW5`` and ``EHCW20``: the site for must be at a state the tree changes on fewer than
+  5, or fewer than 20, branches. The site against is asked what A30 asks, as in ``EHCW``.
+  With no number at all (any strong site for below the contradicted ancestor waives A30)
+  the rule is ``EHC``: a node the walk tests has a strong site for on its own branch.
+- ``EHCWw``: the site for must weigh more than STABLE_WEIGHT in the scorer's weights file,
+  in place of the count. In ``weights.txt`` and ``weights-rcrs-17.txt`` the weight is a
+  falling function of the same count (10 for a state on 1 branch, 6.3 or 6.1 on 10), so
+  there it is ``EHCW`` but for the states the file does not list (weight 5). In
+  ``weights-rsrs.txt`` a state the RSRS tree returns to (``182T!!``, ``16311T!``) has the
+  weight of the rare change, not of the recurrent one: 182T weighs 10 there.
+
 In every candidate a weak observation counts as it does now (never a branch's only support,
 never against it), a branch with nothing against it needs one strong site for, the read
 rule of TASKS.md A25 stands (but under ``A``, which tests nothing), a root is confirmed as
@@ -130,9 +143,19 @@ Weight = Callable[[StateKey], float]
 WAIVER_SUPPORT = 2
 #: The same for ``EHCW``
 STABLE_SITES_FOR = 1
-#: Readings of A30 that waive it, and the stable supporting sites each asks for
-WAIVERS: Mapping[str, int] = MappingProxyType(
-    {"waived": WAIVER_SUPPORT, "waived_by_one": STABLE_SITES_FOR}
+#: The weight a site for must exceed under ``EHCWw``: that of a state on
+#: STABLE_CONFLICT_BRANCHES branches in ``weights.txt`` (6.5 is a state on 9)
+STABLE_WEIGHT = 6.3
+#: Readings of A30 that waive it: (the stable supporting sites each asks for, the number
+#: of branches a stable state is on fewer than; None where the weight decides)
+WAIVERS: Mapping[str, tuple[int, int | None]] = MappingProxyType(
+    {
+        "waived": (WAIVER_SUPPORT, STABLE_CONFLICT_BRANCHES),
+        "waived_by_one": (STABLE_SITES_FOR, STABLE_CONFLICT_BRANCHES),
+        "waived_by_one_at_5": (STABLE_SITES_FOR, 5),
+        "waived_by_one_at_20": (STABLE_SITES_FOR, 20),
+        "waived_by_one_heavy": (STABLE_SITES_FOR, None),
+    }
 )
 #: The reading that refuses a node only if ``waived_by_one`` does and it is outnumbered
 #: over the stretch ``a30`` (``EHCAW``)
@@ -145,6 +168,9 @@ UNGUARDED: Mapping[str, str] = MappingProxyType(
     {
         "nearer_reference": "off",
         "nearer_reference_or_unstable": "waived_by_one",
+        "nearer_reference_or_unstable_at_5": "waived_by_one_at_5",
+        "nearer_reference_or_unstable_at_20": "waived_by_one_at_20",
+        "nearer_reference_or_light": "waived_by_one_heavy",
         "nearer_reference_or_unstable_and_outnumbered": BOTH,
     }
 )
@@ -158,8 +184,7 @@ class Rule:
     complete input, else the standing test), ``standing``, ``weight`` or ``count``;
     ``a30`` is ``current`` (eveHap's: CURRENT_A30 on complete input, else on every
     sample), ``now`` (every sample), ``off``, ``waived``, ``beside_reference``,
-    ``nearer_reference``, ``nearer_reference_or_unstable`` or
-    ``nearer_reference_or_unstable_and_outnumbered``; ``stretch`` is the stretch
+    ``nearer_reference`` or another key of UNGUARDED; ``stretch`` is the stretch
     over which sites for must outnumber sites against: ``none``, ``supported`` (below the
     last ancestor whose own branch is supported), ``a30`` (below where A30 would have
     stopped) or ``current`` (eveHap's: CURRENT_STRETCH on complete input, else none)."""
@@ -221,6 +246,24 @@ RULES: Mapping[str, Rule] = MappingProxyType(
                 "count",
                 "nearer_reference_or_unstable_and_outnumbered",
                 "EHC, and A30 where EHCA and EHCW would both refuse the node",
+            ),
+            Rule(
+                "EHCW5",
+                "count",
+                "nearer_reference_or_unstable_at_5",
+                "EHCW with the site for on fewer than 5 branches",
+            ),
+            Rule(
+                "EHCW20",
+                "count",
+                "nearer_reference_or_unstable_at_20",
+                "EHCW with the site for on fewer than 20 branches",
+            ),
+            Rule(
+                "EHCWw",
+                "count",
+                "nearer_reference_or_light",
+                "EHCW with the site for weighing more than 6.3, in place of the count",
             ),
         )
     }
@@ -361,14 +404,18 @@ class Shown:
             )
         return self._conflicts[name]
 
-    def stable_support(self, name: str) -> int:
+    def stable_support(self, name: str, branches: int | None = STABLE_CONFLICT_BRANCHES) -> int:
         """Strong sites for ``name``'s branch at states the tree changes on fewer than
-        STABLE_CONFLICT_BRANCHES branches."""
+        ``branches`` branches; with None, at states weighing more than STABLE_WEIGHT."""
         recurrence = self.rooting.recurrence
         return sum(
             1
             for change in strong_support(self.outcomes(name))
-            if recurrence.get(change, 0) < STABLE_CONFLICT_BRANCHES
+            if (
+                self.weight(change) > STABLE_WEIGHT
+                if branches is None
+                else recurrence.get(change, 0) < branches
+            )
         )
 
     def reading_of_a30(self, a30: str, start: str) -> str:
@@ -392,8 +439,7 @@ class Shown:
     def refused_by_a30(self, name: str, a30: str) -> bool:
         """Whether ``name`` is refused as below an ancestor whose branch the sample is off:
         never (``off``); by the rule of TASKS.md A30 (``now``); or only when fewer stable
-        supporting sites than the reading asks (``WAIVERS``: ``waived``,
-        ``waived_by_one``) lie below that ancestor, on ``name``'s branch or between the
+        supporting sites than the reading asks (a key of ``WAIVERS``) lie below that ancestor, on ``name``'s branch or between the
         two; or (BOTH) only when ``waived_by_one`` refuses it and it is ``outnumbered``
         over the stretch ``a30``. ``a30`` is as ``reading_of_a30`` gives it.
 
@@ -411,14 +457,15 @@ class Shown:
             )
         if a30 not in WAIVERS:
             raise ValueError(f"unknown reading of A30 {a30!r}")
-        below = self.stable_support(name)
+        needed, branches = WAIVERS[a30]
+        below = self.stable_support(name, branches)
         ancestor = self.parents[name]
         # As _below_contradicted_branch: the root's own branch is not asked
         while ancestor is not None and self.parents[ancestor] is not None:
             off = any(keeps_change(states, change) for change in self.stable_conflicts(ancestor))
-            if off and below < WAIVERS[a30]:
+            if off and below < needed:
                 return True
-            below += self.stable_support(ancestor)
+            below += self.stable_support(ancestor, branches)
             ancestor = self.parents[ancestor]
         return False
 
