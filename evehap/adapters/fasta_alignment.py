@@ -29,6 +29,7 @@ from typing import Any
 from evehap.adapters.fasta_placement import ANCHOR_LENGTH, COMPLETE_GENOME_SLACK
 from evehap.adapters.fasta_switch import FAST, REFERENCE
 from evehap.adapters.region_alleles import MATCH_SCORE, MISMATCH_SCORE, OPEN_GAP_SCORE
+from evehap.core.letter_case import upper_case
 from evehap.errors import InputError
 
 #: Record bases at least between two cuts. A piece of about this many bases on both
@@ -101,7 +102,7 @@ def _has_one_ungapped_optimum(ref: str, sample: str) -> bool:
     aligner counts them (any two different characters, whatever their case)."""
     if len(ref) != len(sample) or not ref:
         return False
-    upper_ref, upper_sample = ref.upper(), sample.upper()
+    upper_ref, upper_sample = ref.upper(), upper_case(sample)
     if upper_ref == upper_sample:
         return True
     mismatches = sum(a != b for a, b in zip(upper_ref, upper_sample, strict=True))
@@ -171,8 +172,8 @@ def anchor_chain(ref: str, sample: str, engine: str = FAST) -> list[tuple[int, i
     without a list for every stretch (``_lone_anchors``) and does not search for the chain
     where every anchor is on it (``_chain``)."""
     if engine == REFERENCE:
-        return _longest_chain(_anchors(ref.upper(), sample.upper()))
-    return _chain(_lone_anchors(ref.upper(), sample.upper()))
+        return _longest_chain(_anchors(ref.upper(), upper_case(sample)))
+    return _chain(_lone_anchors(ref.upper(), upper_case(sample)))
 
 
 @lru_cache(maxsize=4)
@@ -276,7 +277,7 @@ def _align_piece(aligner: Any, ref: str, sample: str) -> tuple[str, str]:
     2**63 for a reverse complement (B4)."""
     if not ref or not sample:
         return ref + "-" * len(sample), "-" * len(ref) + sample
-    best = next(iter(aligner.align(ref.upper(), sample.upper())), None)
+    best = next(iter(aligner.align(ref.upper(), upper_case(sample))), None)
     if best is None:
         raise ValueError("Failed to align sequences")
     aligned_ref: list[str] = []

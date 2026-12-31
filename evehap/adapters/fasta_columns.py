@@ -9,6 +9,7 @@ from collections.abc import Iterable
 
 from evehap.adapters.deletions import placements_across_codes, right_align_deleted
 from evehap.core.indels import right_align_insertion
+from evehap.core.letter_case import upper_case
 from evehap.core.profile import INSERTED_BASES, AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
@@ -83,7 +84,7 @@ def _naive_observation(
     naive path); None where it says nothing."""
     pos_1based = pos_0based + 1
     ref_base = ref_sequence[pos_0based].upper()
-    sample_base = sample_sequence[pos_0based].upper()
+    sample_base = upper_case(sample_sequence[pos_0based])
 
     # Skip a reference that is not a standard base, but for a base at rCRS's
     # placeholder N (3107): core/tree_spellings.py
@@ -199,7 +200,7 @@ def _columns(
     length = len(aligned_ref) - aligned_ref.count("-")
     columns: list[tuple[int | None, bool | None]] = []
     ref_pos = 0
-    for ref_base, sample_base in zip(aligned_ref.upper(), aligned_sample.upper(), strict=True):
+    for ref_base, sample_base in zip(aligned_ref.upper(), upper_case(aligned_sample), strict=True):
         ref_pos += ref_base != "-"
         position = None if ref_base == "-" else (ref_pos - 1 + rotation) % length + 1
         gap = position is None or sample_base == "-"

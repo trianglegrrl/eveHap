@@ -1436,6 +1436,59 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `8289-`, the spelling EMPOP and the mitoLeaf motifs use: a 9-bp deletion written that
   way is dropped whole). Cite Parson et al. 2014 where the HSD notation is documented.
 
+- [x] **B22** FASTA: a letter whose upper case is longer than the letter put every later cut a base off _(lead, 2026-12-31; found by R18's proof)_  
+  `str.upper` makes 102 characters longer: the sharp s (U+00DF) becomes `SS`, U+0149 an
+  apostrophe and `N`, U+01F0, the ligatures U+FB00 to U+FB06 (`FF` to `ST`). The FASTA
+  reader upper-cased a record whole and used positions of that longer text in the record
+  itself: the anchors of its placement, the cuts of its alignment
+  (`evehap/adapters/fasta_alignment.py`), the blocks the aligner gives back, and the
+  columns paired afterwards (`zip(..., strict=True)`). So a record with a sharp s stopped
+  with `unexpected error ValueError: zip() argument 2 is longer than argument 1 (a bug in
+  eveHap ...)`, or, where the pieces' lengths happened to pair off, was read with a false
+  insertion at each cut after the letter and the letter as the code `S` twice (a mixed
+  site). Which of the two fell to where the cuts lay: of 84 generated records with a sharp
+  s, 27 read otherwise at `SPLIT_SPACING` 1,000 than aligned whole, and 23 read otherwise
+  at 500 than at 1,000, which is how R18's proof found it. R13 had seen it and left it
+  ("Seen on the way and left as it is", under R13).  
+  **Decided (lead, 2026-12-31; the owner may reverse it):** no new rule. Such a letter is
+  treated as the reader already treats a letter outside ASCII whose upper case is one
+  letter (`é`): one character that is no base and no code.
+  - _Done (`fasta-upper`, 2026-12-31):_ `evehap/core/letter_case.py`, `upper_case`: each
+    character's upper case where that is one character, else the character itself, so the
+    text keeps its length. The FASTA path uses it wherever a record (not the reference) was
+    upper-cased: `fasta_alignment.py`, `fasta_placement.py`, `fasta_columns.py`,
+    `fasta_junction.py`, `fasta_profile.py`, `fasta.py`. The strict pairing of columns
+    stays. One more place had the same cause and is fixed with it:
+    `AlleleProfile.add_unknown_insertion` upper-cased the inserted bases, so an inserted
+    U+FB05 was two unknown bases (`ST`) and could be stored at one anchor fewer than an
+    inserted `é`.
+  - **Tests first** (`tests/test_adapters/test_fasta_case.py`): 39 failed before the
+    change, for the reasons above. The yardstick is the record with `é` in the letter's
+    place, aligned whole. The sharp s, U+0149 and U+FB05 in the 84 generated records of the
+    seven kinds (`tests/fasta_records.py`), read with cuts 1,000, 500 and 250 bases apart
+    and with none: 1,008 readings, each equal to its yardstick in every attribute (42 of
+    them in the fast tier). Both readers alike. From the command line no record gives "a
+    bug in eveHap", and the table is the same at 1,000 and 250. Two tests in
+    `tests/test_fasta_engines.py` said the old behaviour and were changed: a record with a
+    sharp s added was expected to stop with the `zip()` error, and two generated records
+    were expected to be refused where one now is.
+  - **Quick proof (R-262), laptop.** Base `cc865ed` against this branch, TSV by `cmp` and
+    JSON on 42 fields but provenance: the 2,534 sequences on rcrs and the golden FASTA on
+    rcrs, rsrs and rcrs17, 2,921 calls, 0 differ. Outside the tests, six letters (U+00DF,
+    U+0149, U+01F0, U+0390, U+FB01, U+FB05) in the 84 records at the four spacings: 0
+    differ by spacing, 0 from the `é` record, 0 internal errors. The fast tier once, 2
+    workers: 6,975 passed, 16 skipped; the two FASTA test files with
+    `EVEHAP_FASTA=reference`: 199 passed.
+  - **The same hazard elsewhere, looked for and not found to change a length:** the HSD
+    reader upper-cases only what its patterns matched, one letter at a time; the microarray
+    reader skips a genotype that is not bases either way (`ß` became `S`, `S`, not a base);
+    the VCF and BAM readers take their text from htslib. Seen and left: the HSD patterns
+    are case-insensitive over Unicode, so U+017F (long s) is read as the code `S` and
+    U+212A (Kelvin sign) as `K`, as the FASTA reader reads U+017F as `S`; that is the
+    existing rule for a letter whose upper case is one letter, and is not changed here.
+  - **Left for the R16 end verification:** the generated records with every one of the
+    102 characters (six were run); the simulation; the three trees on the 2,534.
+
 ## C. Validation
 
 - [x] **C1** Neither validation script can start _(PD, AI, PR, SR; reviewer-verified)_  
