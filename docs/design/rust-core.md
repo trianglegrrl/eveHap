@@ -1153,6 +1153,11 @@ is R2, which the owner dropped. Ten samples cost 0.11 to 0.17 s more than one.
 
 ### The VCF
 
+_Since R17 (2026-12-31):_ what follows is the reader as it was profiled, which is now the
+reference reader (`EVEHAP_VCF=reference`). The fast reader does not visit a `0` cell of a
+record whose FORMAT is `GT` alone, and a pass holds 512 samples: 41.9 s to 10.8 s here for
+the whole command (TASKS.md R17).
+
 pysam (htslib) reads it; eveHap has no parser of its own. `extract_profiles` reads the
 records once for every 64 samples (`SAMPLES_PER_PASS`, B3's bound on memory): 40 passes of
 this file. In each pass `_read_records` visits every sample of the batch for every record,
@@ -1436,6 +1441,14 @@ differential test is `tests/test_fasta_engines.py`, over `evehap/adapters/fasta_
 which `scripts/compare_fasta_engines.py` runs on any input. The reference reader has not
 been removed: R13's review has not happened. A Rust reader (R14) is a third value of the
 same switch; see "The FASTA piece".
+
+_For the VCF reader (R17):_ both readers are Python. The switch is `EVEHAP_VCF=reference`,
+read when a `VCFAdapter` is made; the default is `fast`, which does not visit a cell that
+says only "reference" (`evehap/adapters/vcf_cells.py`). `ci.yml`'s second run of the fast
+tier sets it beside the other two. The differential test is `tests/test_vcf_engines.py`,
+over `evehap/adapters/vcf_engines.py`, which `scripts/compare_vcf_engines.py` runs on any
+input and on the hand-made VCFs of `tests/vcf_cell_cases.py`. The reference reader has not
+been removed: R17's review has not happened.
 
 An install whose compiled module is missing does not fall back to the Python scorer,
 whatever the switch says: `import evehap` fails with an ImportError that names

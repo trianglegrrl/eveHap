@@ -4322,7 +4322,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
 
   | Input | Now | Target | Task | Removes (scaled) | After it | Within target |
   |---|---|---|---|---|---|---|
-  | VCF, 2,534 samples | 89.38 | 33.8 | R17, cells that say nothing are not visited | 64 to 68 | 22 to 26 | yes, by 8 to 12 s |
+  | VCF, 2,534 samples | 89.38 | 33.8 | R17, cells that say nothing are not visited (done; laptop 41.88 s to 10.83 s; not yet timed on the VM) | 64 to 68 | 22 to 26 (23 to 26 from the built reader's laptop time) | yes, by 8 to 12 s |
   | | | | R21, the Rust call hands back less | 4 to 5 | 17 to 22 | yes |
   | FASTA, 2,534 records | 123.51 | 81.2 | R18, cuts closer together | 28 to 30 | 94 to 96 | no |
   | | | | R19, the file parsed once | 2 to 4 | 90 to 94 | no |
@@ -4392,7 +4392,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     its parent's sums would add the weights in another order, and no score would keep its
     bits.
 
-- [ ] **R17** VCF: a cell that says only "reference" is not visited _(lead, from R16's profile, 2026-12-31)_  
+- [x] **R17** VCF: a cell that says only "reference" is not visited _(lead, from R16's profile, 2026-12-31)_  
   The largest gap: 89.38 s against 33.8 s. Reading is 28.4 s of the run's 37.0 s here (timers
   round `VCFAdapter._read_records`), and this path has had no speed work since R8.  
   **Measured.** pysam reads the file, once for every 64 samples, 40 times in all; the bare
@@ -4444,7 +4444,57 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   row by row on every field but provenance: the 2,534 samples on rcrs, rsrs and rcrs17 and
   the fixtures, "N calls, 0 differ"; `--workers` 1, 4 and 20 the same bytes; the simulation's
   `calls.tsv.gz` at sha256 `4e5e58c9...`, 80,000 calls, 0 differ.  
-  **Depends on:** nothing. It is first.
+  **Depends on:** nothing. It is first.  
+  _Done (vcf-cells, 2026-12-31):_ built as written, in Python, pysam still the only parser.
+  `evehap/adapters/vcf_cells.py` takes a record's cells from its text and keeps what the
+  visits not made would have done; `VCFAdapter._read_records` visits the rest.
+  `SAMPLES_PER_PASS` is 512. The reader it replaces is behind `EVEHAP_VCF=reference`
+  (`evehap/adapters/vcf_switch.py`), `evehap/adapters/vcf_engines.py` compares the two on
+  everything a pass leaves for a sample, `scripts/compare_vcf_engines.py` runs that on any
+  file, and CI's second run of the fast tier sets the switch.
+  - **What is not visited:** a cell whose text is `0`, in a record whose FORMAT is `GT` alone
+    and whose REF is bases, in a file that is not (yet) a gVCF, in a run with no BED. `0/0`,
+    `0|0`, `.` and every other cell are visited as before; so is every cell of a record with
+    DP, AD, GQ or a caller's fraction, so no depth or threshold reads a cell that was skipped.
+    A VCF made from low-depth reads carries DP or AD and is read cell by cell as before; it is
+    still always weighted (A35), with or without those fields: a hand-made one of 3 samples
+    at depth 1 to 3, and the same calls with `GT` alone, 6 calls against the base, 0 differ.
+  - **Profiles, fast reader against the one it replaces** (every attribute, the count of
+    called records, the calls kept by position, the ALTs disputed; one process, laptop): the
+    2,534 samples of the 1000 Genomes phase 3 chrMT VCF on rcrs, rsrs, rcrs17 and mitoLeaf,
+    with and without `--include-filtered`: 8 runs, 20,272 profiles, 0 differ, and their
+    20,272 calls, 0 differ. Every record of that file has a FILTER that is not PASS: without
+    `--include-filtered` all 2,534 are no-calls in both readers, so the weight of the proof is
+    on the four runs with it. 44 hand-made VCFs (`tests/vcf_cell_cases.py`), 716 samples and
+    one file refused: 0 differ; they reach every line of the fast reader but three, which
+    two faults put into eveHap by the tests reach (an ALT that cannot be keyed, a sample that
+    fails part way).
+  - **Calls, base `46aa9ef` against this branch** (the CLI's TSV by `cmp` and its JSON row by
+    row on its 42 fields but provenance): the 2,534 samples on the four trees with and
+    without `--include-filtered`, 20,272 calls, 0 differ; a 150-sample VCF the same way, 1,200
+    calls, 0 differ; the golden FASTA on the four trees, 516 calls, 0 differ; the two BAM
+    fixtures and the HSD fixture, 6 calls, 0 differ. `--workers 2` gives the bytes of one
+    worker (TSV and JSON, 2,534 rows). The repository has no VCF fixture: the tests write
+    theirs.
+  - **Time** (laptop, other jobs running, load 16 to 23; `/usr/bin/time -l` round the whole
+    command, rcrs, `--include-filtered`, TSV and JSON, base and branch in turn, median of 3):
+    41.88 s (40.22 to 42.85) to 10.83 s (10.76 to 10.97). **Peak memory** 309 MB (305 to 312)
+    to 242 MB (241 to 242). The reference reader on this branch, at 512 samples a pass, once:
+    52.6 s and 933 MB; it is for the proof, and holds every ALT of every record for every
+    sample of a pass. **Not yet timed on the VM.** By the whole run's ratio there the run
+    would be 23 to 26 s against the target's 33.8 s; that is a scaling.
+  - **`--workers`.** A unit is a pass, so it is 512 samples too, and a VCF of 512 samples or
+    fewer is read by one process (the help, `docs/cli.md` and the skill say 512). Keeping a
+    unit at 64 beside a pass of 512 broke R3's rule that a file failing in a later batch gives
+    the rows of one worker (`tests/test_workers.py`), so it was not done. Its tests now make a
+    VCF of 1,046 samples and take 60 s of the fast tier here, not 25 s.
+  - **A test changed because it was wrong for the new reader:**
+    `tests/test_adapters/test_vcf_once_a_record.py` counted the genotypes read at 11, four of
+    them the `0` of a record; the fast reader reads 7, the reference reader 11 as before.
+  - **Not proved:** nothing on the VM (the timing, `--workers` 4 and 20, and the simulation's
+    `calls.tsv.gz` at sha256 `4e5e58c9...`; the simulation's VCFs are single-sample); no
+    real gVCF, real multi-sample VCF with FORMAT fields, or BCF beyond the hand-made ones;
+    Linux and Python 3.11 to 3.14 (run here on macOS, Python 3.15).
 
 - [ ] **R18** FASTA: cut a record's alignment closer together _(lead, from R16's profile, 2026-12-31)_  
   Biopython is 17.3 s of the 43.1 s of reading here, in 3,493 pieces of the 1,832 records that
