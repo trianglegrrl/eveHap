@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from evehap.core.mixed_sites import MIN_HETEROPLASMY_DEPTH, is_heteroplasmy
 from evehap.core.polys import Insertion, state_of
 from evehap.core.profile import READS_FORMAT, VCF_FORMAT, AlleleObservation, AlleleProfile
+from evehap.core.profile_facts import ProfileFacts, mixed_of
 from evehap.core.roots import rcrs_sequence
 from evehap.output.result import SECOND_HAPLOTYPE
 
@@ -149,10 +150,13 @@ def _site(profile: AlleleProfile, obs: AlleleObservation) -> MixedSite:
     )
 
 
-def mixed_site_list(profile: AlleleProfile) -> tuple[MixedSite, ...]:
-    """The sites ``mixed_site_counts(profile).mixed`` counts, by position."""
+def mixed_site_list(
+    profile: AlleleProfile, facts: ProfileFacts | None = None
+) -> tuple[MixedSite, ...]:
+    """The sites ``mixed_site_counts(profile).mixed`` counts, by position. ``facts`` is
+    ``profile_facts(profile)`` if the caller has it."""
     left_out = profile.heteroplasmic_sites.values()
-    called = (obs for obs in profile.observations.values() if obs.is_heteroplasmic)
+    called = mixed_of(profile, facts)
     reads = profile.source_format == READS_FORMAT
     chosen = [obs for obs in (*left_out, *called) if not reads or is_heteroplasmy(obs)]
     return tuple(_site(profile, obs) for obs in sorted(chosen, key=lambda o: o.position))

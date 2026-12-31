@@ -51,6 +51,7 @@ the reference) must not be.
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from operator import itemgetter
 from types import MappingProxyType
 
 # A branch's evidence moved to branch_evidence (TASKS.md I4); its names are re-exported
@@ -219,10 +220,13 @@ class Placement:
     reference_fallback: bool = False
 
 
+_SCORE = itemgetter(1)
+
+
 def best_score(scores: Sequence[tuple[str, float]]) -> float:
     """The highest score. Not always the first: ``score_all`` orders scores within
     TIE_TOLERANCE of the highest by evidence, so the first may be up to that much lower."""
-    return max(score for _, score in scores)
+    return max(scores, key=_SCORE)[1]
 
 
 def _tied_names(scores: Sequence[tuple[str, float]]) -> tuple[str, ...]:

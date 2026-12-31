@@ -20,6 +20,7 @@ The formula is A17's to change. The label is read from the score (``quality``, G
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from itertools import islice
 from typing import NamedTuple
 
 from evehap.core.backoff import (
@@ -39,6 +40,7 @@ from evehap.core.phylotree import PhyloNode, Phylotree
 from evehap.core.polys import DELETED, DELETION, Deletion, Insertion, Mutation
 from evehap.core.private_insertions import private_insertions, with_insertions
 from evehap.core.profile import AlleleProfile
+from evehap.core.profile_facts import ProfileFacts, mean_depth_of, variants_of
 from evehap.output.result import (
     CALL_ANCESTOR,
     CALL_CALLED,
@@ -220,6 +222,7 @@ def placed_result(
     hotspots_only: bool = False,
     path: BranchEvidence | None = None,
     top_n: int = DEFAULT_TOP_N,
+    facts: ProfileFacts | None = None,
 ) -> HaplogroupResult:
     """The result for a sample placed at ``placement.node`` (which must not be None).
 
@@ -235,15 +238,18 @@ def placed_result(
             (``supported_only_at_hotspots``): capped as a backed-off call is
         path: The reported node's ``path_evidence``; None leaves the row without evidence
         top_n: How many alternatives to list: the best-scoring nodes other than the call
+        facts: ``profile_facts(profile)`` if the caller has it
     """
     node = placement.node
     if node is None:
         raise ValueError("no node to report")
     called = node.haplogroup
     graded = _graded(placement, called, profile, scores, node_score, own, hotspots_only)
-    described = _described_mutations(tree, node, profile, carries)
+    described = _described_mutations(tree, node, profile, carries, facts)
     evidence = None if path is None else call_evidence(path, own)
-    return _placed_row(profile, placement, called, scores, graded, described, evidence, top_n)
+    return _placed_row(
+        profile, placement, called, scores, graded, described, evidence, top_n, facts
+    )
 
 
 def _graded(
@@ -283,6 +289,7 @@ def _placed_row(
     described: "_Described",
     evidence: CallEvidence | None,
     top_n: int,
+    facts: ProfileFacts | None = None,
 ) -> HaplogroupResult:
     """The row of a placed call (``placed_result``)."""
     confidence, label, flags, backed_off = graded
@@ -292,10 +299,11 @@ def _placed_row(
         confidence=confidence,
         quality=label,
         method="kulczynski",
-        alternative_haplogroups=[s for s in scores if s[0] != called][:top_n],
+        # The first top_n of them: the scores are every node's (TASKS.md R15)
+        alternative_haplogroups=list(islice((s for s in scores if s[0] != called), top_n)),
         coverage_fraction=profile.reported_coverage(),
-        mean_depth=profile.mean_depth(),
-        warnings=[*_warnings(profile), *flags],
+        mean_depth=mean_depth_of(profile, facts),
+        warnings=[*_warnings(profile, facts), *flags],
         expected_mutations=described.expected,
         found_mutations=described.found,
         missing_mutations=described.missing,
@@ -374,12 +382,17 @@ class _Described(NamedTuple):
 
 
 def _described_mutations(
-    tree: Phylotree, node: PhyloNode, profile: AlleleProfile, carries: Carries
+    tree: Phylotree,
+    node: PhyloNode,
+    profile: AlleleProfile,
+    carries: Carries,
+    facts: ProfileFacts | None = None,
 ) -> _Described:
     """The result's expected, found, missing and extra (private) mutations; found and
     missing as ``carries`` reads the sample, so as it was scored (TASKS.md G10: a
     variant-only VCF's position without a record is the reference, which
-    ``Mutation.matches`` read as not shown)."""
+    ``Mutation.matches`` read as not shown). ``facts`` is ``profile_facts(profile)`` if
+    the caller has it."""
     expected = list(tree.expected_mutations(node))
     # An insertion is not an allele at its anchor, so it is left out here
     expected_positions = {
@@ -390,7 +403,7 @@ def _described_mutations(
     # Variants at unexpected positions, or with another allele than expected
     variants = [
         _variant(pos, ref, alt)
-        for pos, ref, alt in profile.get_variants()
+        for pos, ref, alt in variants_of(profile, facts)
         if expected_positions.get(pos) != alt
     ]
     return _Described(
@@ -403,13 +416,17 @@ def _described_mutations(
 
 
 def private_count(
-    tree: Phylotree, node: PhyloNode, profile: AlleleProfile, carries: Carries
+    tree: Phylotree,
+    node: PhyloNode,
+    profile: AlleleProfile,
+    carries: Carries,
+    facts: ProfileFacts | None = None,
 ) -> int:
     """How many ``extra_mutations`` the sample's row would list if ``node`` were its call:
     the variants and insertions the node does not expect, each as the row prints it. The
     reference's haplogroup is reported after a failed back-off only for a sample with few
     (``evehap.core.backoff.REFERENCE_FALLBACK_MAX_PRIVATE``, TASKS.md A36)."""
-    return len(_described_mutations(tree, node, profile, carries).extra)
+    return len(_described_mutations(tree, node, profile, carries, facts).extra)
 
 
 def _variant(pos: int, ref: str, alt: str) -> Mutation:
@@ -436,18 +453,19 @@ def _carried(mutation: Mutation, carries: Carries) -> bool | None:
     return carries(state.position, state.key)
 
 
-def _warnings(profile: AlleleProfile) -> list[str]:
+def _warnings(profile: AlleleProfile, facts: ProfileFacts | None = None) -> list[str]:
     """QC warnings from the input: its own, low coverage, low depth, and heteroplasmy
     or an ambiguity code (the profile's ``mixed_site_warning``; for reads only sites deep
-    enough to be heteroplasmy, ``evehap.core.mixed_sites``)."""
+    enough to be heteroplasmy, ``evehap.core.mixed_sites``). ``facts`` is
+    ``profile_facts(profile)`` if the caller has it."""
     warnings = list(profile.input_warnings)
     # An unknown coverage is not a low one
     coverage = profile.reported_coverage()
     if coverage is not None and coverage < LOW_COVERAGE:
         warnings.append("LOW_COVERAGE")
-    mean_depth = profile.mean_depth()
+    mean_depth = mean_depth_of(profile, facts)
     if mean_depth is not None and mean_depth < LOW_DEPTH:
         warnings.append("LOW_DEPTH")
-    if mixed_site_counts(profile).mixed > 0:
+    if mixed_site_counts(profile, facts).mixed > 0:
         warnings.append(profile.mixed_site_warning)
     return warnings

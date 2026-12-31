@@ -8,10 +8,10 @@ every simulated 2-10x BAM. Such a site is counted as unresolved instead. Nothing
 changes what is scored: a site the adapter did not call stays unobserved either way.
 """
 
-from collections.abc import Iterator
 from dataclasses import dataclass
 
 from evehap.core.profile import READS_FORMAT, AlleleObservation, AlleleProfile
+from evehap.core.profile_facts import ProfileFacts, depths_of, mixed_of
 
 #: Reads a site needs before a disagreement among them is called heteroplasmy. LOW_DEPTH's
 #: threshold: below it the mean depth is already warned of as too low to trust single
@@ -59,17 +59,14 @@ def is_heteroplasmy(obs: AlleleObservation) -> bool:
     return depth >= MIN_HETEROPLASMY_DEPTH and _minor_reads(obs) >= MIN_MINOR_ALLELE_READS
 
 
-def _mixed_observations(profile: AlleleProfile) -> Iterator[AlleleObservation]:
-    """Called sites that list a minor allele above HETEROPLASMY_THRESHOLD."""
-    return (obs for obs in profile.observations.values() if obs.is_heteroplasmic)
-
-
-def mixed_site_counts(profile: AlleleProfile) -> MixedSites:
+def mixed_site_counts(profile: AlleleProfile, facts: ProfileFacts | None = None) -> MixedSites:
     """The profile's mixed sites: those its warning is raised for, and for reads those
     left out of scoring that are not heteroplasmy. A called read site whose minor allele
-    is too thin is neither: it was scored, its stray reads outvoted."""
+    is too thin is neither: it was scored, its stray reads outvoted. ``facts`` is
+    ``profile_facts(profile)`` if the caller has it."""
     left_out = list(profile.heteroplasmic_sites.values())
-    called = list(_mixed_observations(profile))
+    # Called sites that list a minor allele above HETEROPLASMY_THRESHOLD
+    called = mixed_of(profile, facts)
     if profile.source_format != READS_FORMAT:
         return MixedSites(mixed=len(left_out) + len(called), unresolved=0)
     deep = sum(1 for obs in left_out if is_heteroplasmy(obs))
@@ -79,10 +76,11 @@ def mixed_site_counts(profile: AlleleProfile) -> MixedSites:
     )
 
 
-def low_depth_positions(profile: AlleleProfile) -> int | None:
+def low_depth_positions(profile: AlleleProfile, facts: ProfileFacts | None = None) -> int | None:
     """Observed positions read by fewer than LOW_DEPTH reads; None for input without
-    read depth (FASTA, HSD, arrays, a VCF without DP)."""
-    depths = [obs.depth for obs in profile.observations.values() if obs.depth is not None]
+    read depth (FASTA, HSD, arrays, a VCF without DP). ``facts`` is
+    ``profile_facts(profile)`` if the caller has it."""
+    depths = depths_of(profile, facts)
     if not depths:
         return None
     return sum(1 for depth in depths if depth < LOW_DEPTH)

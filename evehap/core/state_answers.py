@@ -14,18 +14,20 @@ for a state at a time), and every sum adds the weights in the informative states
 one addition at a time (TASKS.md G13).
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from functools import reduce
-from itertools import compress
-from operator import add
+from itertools import compress, repeat
+from operator import add, is_not
 
 from evehap.core.polys import Insertion
-from evehap.core.profile import AlleleProfile
+from evehap.core.profile import AlleleObservation, AlleleProfile
 from evehap.core.roots import rcrs_sequence
 
 #: An informative state: position, state key, and the insertion the key names or None
 InformativeState = tuple[int, str, Insertion | None]
+#: The base and deletion states at one position, each as (place, state key)
+_States = tuple[tuple[int, str], ...]
 
 
 @dataclass(frozen=True)
@@ -70,6 +72,22 @@ class StateAnswers:
 
     carried: list[bool | None]
     shows_reference: list[bool]
+
+
+@dataclass(frozen=True)
+class SampleAnswers:
+    """One sample as a scorer reads it (``KulczynskiScorer.sample_answers``).
+
+    Attributes:
+        states: Its answers for every informative state
+        in_sample: Each informative state's weight in the sample, by place; None where
+            the state is no variant of the sample's
+        weight: The sample's whole informative weight
+    """
+
+    states: StateAnswers
+    in_sample: list[float | None]
+    weight: float
 
 
 def state_table(states: Sequence[InformativeState], reference: str | None) -> StateTable:
@@ -117,20 +135,44 @@ def state_answers(table: StateTable, profile: AlleleProfile, uses_reference: boo
     else:
         carried = [None] * table.size
         shows = [False] * table.size
-    rcrs = rcrs_sequence()
-    observations = profile.observations
-    for pos in _present(observations, table.sites):
-        called = observations[pos].major_allele
-        is_reference = called == rcrs[pos - 1]
-        for place, key in table.sites[pos]:
-            carried[place] = called == key
-            shows[place] = is_reference
+    _read_observations(table.sites, profile.observations, carried, shows)
     if profile.observes_insertions:
         for place, pos, insertion in table.insertions:
             has = profile.has_insertion(insertion.position, insertion.index, insertion.bases)
             carried[place] = has
             shows[place] = has is not None and profile.inserted_bases(pos) == ""
     return StateAnswers(carried, shows)
+
+
+def _read_observations(
+    sites: Mapping[int, _States],
+    observations: Mapping[int, AlleleObservation],
+    carried: list[bool | None],
+    shows: list[bool],
+) -> None:
+    """Write the answers of each position of ``sites`` that has an observation into
+    ``carried`` and ``shows``: the allele called there against each state's key, and
+    against the rCRS's base. The smaller of the two is walked."""
+    rcrs = rcrs_sequence()
+    if len(observations) < len(sites):
+        for pos, obs in observations.items():
+            states = sites.get(pos)
+            if states is not None:
+                called = obs.major_allele
+                is_reference = called == rcrs[pos - 1]
+                for place, key in states:
+                    carried[place] = called == key
+                    shows[place] = is_reference
+        return
+    get = observations.get
+    for pos, states in sites.items():
+        found = get(pos)
+        if found is not None:
+            called = found.major_allele
+            is_reference = called == rcrs[pos - 1]
+            for place, key in states:
+                carried[place] = called == key
+                shows[place] = is_reference
 
 
 def _present(positions: Iterable[int], sites: Mapping[int, object]) -> list[int]:
@@ -148,8 +190,12 @@ def informative_sites(table: StateTable, answers: StateAnswers) -> int:
     carried = answers.carried
     if None not in carried:
         return table.site_count
-    shown = zip(table.positions, carried, strict=True)
-    return len({pos for pos, carries in shown if carries is not None})
+    return len(set(compress(table.positions, _answered(carried))))
+
+
+def _answered(carried: Sequence[bool | None]) -> Iterator[bool]:
+    """For each answer, whether it is one: not None."""
+    return map(is_not, carried, repeat(None))
 
 
 def weight_sum(weights: Iterable[float]) -> float:
@@ -168,9 +214,8 @@ def reference_evidence(
     sample that answers for every state."""
     carried = answers.carried
     if None in carried:
-        covers = [carries is not None for carries in carried]
-        covered = covers.count(True)
-        total = weight_sum(compress(weights, covers))
+        covered = len(carried) - carried.count(None)
+        total = weight_sum(compress(weights, _answered(carried)))
     else:
         covered = len(carried)
         total = whole

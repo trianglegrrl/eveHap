@@ -39,6 +39,7 @@ from evehap.core.profile import (
     READS_FORMAT,
     AlleleProfile,
 )
+from evehap.core.profile_facts import ProfileFacts, mean_depth_of, profile_facts, variants_of
 from evehap.core.reported import (
     DEFAULT_TOP_N,
     own_branch_evidence,
@@ -152,9 +153,9 @@ class Classifier:
         Returns:
             HaplogroupResult with classification details
         """
-        result, profile = self._call(profile)
+        result, profile, facts = self._call(profile)
         try:
-            return self._with_minor_summary(result, profile)
+            return self._with_minor_summary(result, profile, facts)
         except Exception as error:  # boundary: the summary never costs the call (H3)
             warnings.warn(
                 MinorSummaryWarning(
@@ -166,11 +167,13 @@ class Classifier:
             return replace(result, minor_verdict=SUMMARY_FAILED)
 
     def _with_minor_summary(
-        self, result: HaplogroupResult, profile: AlleleProfile
+        self, result: HaplogroupResult, profile: AlleleProfile, facts: ProfileFacts
     ) -> HaplogroupResult:
-        """``result`` with the minor-allele summary of ``profile`` (TASKS.md H3)."""
-        sites = mixed_site_list(profile)
-        scorer = self._scorer_for(profile)  # the call's own, whatever the minor's depth
+        """``result`` with the minor-allele summary of ``profile`` (TASKS.md H3), whose
+        facts are ``facts``."""
+        sites = mixed_site_list(profile, facts)
+        # the call's own, whatever the minor's depth
+        scorer = self._scorer_for(profile, facts)
         tree = MinorTree(
             classify=lambda minor_haplotype: self._call(minor_haplotype, scorer)[0].haplogroup,
             expected_of=self._expected_of,
@@ -202,40 +205,47 @@ class Classifier:
         node = self.phylotree.get_haplogroup(haplogroup)
         return None if node is None else frozenset(self._scorer.expected_states(node))
 
-    def _scorer_for(self, profile: AlleleProfile) -> KulczynskiScorer:
+    def _scorer_for(
+        self, profile: AlleleProfile, facts: ProfileFacts | None = None
+    ) -> KulczynskiScorer:
         """The scorer for ``profile`` as it is scored: the unweighted one for reads whose
         mean depth, the row's ``depth``, is below WEIGHTS_MIN_READ_DEPTH on a tree whose
         weights are derived from it (TASKS.md A35); else the tree's own. Input that is not
-        reads is never below the floor, whatever depth it states (a VCF's DP)."""
+        reads is never below the floor, whatever depth it states (a VCF's DP). ``facts``
+        is ``profile_facts(profile)`` if the caller has it."""
         if self._unweighted is None or profile.source_format != READS_FORMAT:
             return self._scorer
-        depth = profile.mean_depth()
+        depth = mean_depth_of(profile, facts)
         if depth is None or depth >= WEIGHTS_MIN_READ_DEPTH:
             return self._scorer
         return self._unweighted
 
     def _call(
         self, profile: AlleleProfile, scorer: KulczynskiScorer | None = None
-    ) -> tuple[HaplogroupResult, AlleleProfile]:
-        """The sample's call, without the minor summary, and the profile as scored: by
-        ``scorer`` if given (the minor haplotype is scored as its sample's call was), else
-        by the scorer its depth as scored chooses (``_scorer_for``)."""
+    ) -> tuple[HaplogroupResult, AlleleProfile, ProfileFacts]:
+        """The sample's call, without the minor summary, the profile as scored and that
+        profile's facts: by ``scorer`` if given (the minor haplotype is scored as its
+        sample's call was), else by the scorer its depth as scored chooses
+        (``_scorer_for``)."""
         if profile.deletion_placements:
             profile = self._place_deletions(profile, scorer)
         profile = self.read_in_tree_notation(profile)
         # Haplogrep's recurrent hotspot polys say nothing about the haplogroup (TASKS.md A20)
         profile, _ = exclude_hotspots(profile, self.phylotree.hotspot_polys)
+        # The profile is not changed from here on: its observations are read once, for
+        # the scores, the private variants, the mixed sites and the depths (TASKS.md R15)
+        facts = profile_facts(profile)
         # Nothing observed and nothing assumed: no basis for any call
         if not profile.has_data():
             result = _no_call(profile, _no_data_warning(profile))
         else:
-            scorer = scorer or self._scorer_for(profile)
-            result = self._classify_kulczynski(profile, scorer)
+            scorer = scorer or self._scorer_for(profile, facts)
+            result = self._classify_kulczynski(profile, scorer, facts)
             # A row no score decided was not scored unweighted: no warning, and its
             # weights_sha256 stays the run's, as on a bundled tree
             if scorer is self._unweighted and not NOT_SCORED & set(result.warnings):
                 result = replace(result, warnings=[*result.warnings, UNWEIGHTED_LOW_DEPTH])
-        mixed = mixed_site_counts(profile)
+        mixed = mixed_site_counts(profile, facts)
         # Damage is filtered on reads, by the BAM adapter (TASKS.md A7, A15)
         result = replace(
             result,
@@ -243,11 +253,11 @@ class Classifier:
             damage_masked_bases=profile.metadata.get(DAMAGE_MASKED_BASES),
             mixed_sites=mixed.mixed,
             unresolved_mixed_sites=mixed.unresolved,
-            low_depth_positions=low_depth_positions(profile),
+            low_depth_positions=low_depth_positions(profile, facts),
             # An NA from reads has a depth too (TASKS.md G7)
-            mean_depth=profile.mean_depth(),
+            mean_depth=facts.mean_depth,
         )
-        return result, profile
+        return result, profile, facts
 
     def read_in_tree_notation(self, profile: AlleleProfile) -> AlleleProfile:
         """``profile`` with a sequence the tree writes another way read in the tree's
@@ -284,7 +294,10 @@ class Classifier:
         return place_deletions(profile, nodes, reference)
 
     def _classify_kulczynski(
-        self, profile: AlleleProfile, scorer: KulczynskiScorer | None = None
+        self,
+        profile: AlleleProfile,
+        scorer: KulczynskiScorer | None = None,
+        facts: ProfileFacts | None = None,
     ) -> HaplogroupResult:
         """Classify using Kulczynski scoring, then back off to a supported node (TASKS.md A1).
 
@@ -292,24 +305,25 @@ class Classifier:
             profile: Sample profile
             scorer: The scorer to rank the nodes with. Default: the one the profile's
                 depth chooses (``_scorer_for``)
+            facts: ``profile_facts(profile)`` if the caller has it
 
         Returns:
             HaplogroupResult; NA when too few informative sites are observed or no node
             on the way up from the best one is supported
         """
         # Exhaustive search like Haplogrep3; every node, so that all ties are seen
-        scorer = scorer or self._scorer_for(profile)
+        scorer = scorer or self._scorer_for(profile, facts)
         # The sample is asked about the tree's informative states once (TASKS.md R15):
         # the answers are the same whichever of the two scorers scores it
-        answers = scorer.state_answers(profile)
+        answers = scorer.sample_answers(profile, variants_of(profile, facts))
         scores = scorer.score_all(profile, top_n=len(self.phylotree.nodes), answers=answers)
         if not scores:
             return _no_call(profile, "NO_MATCH")
-        if self._scorer.informative_sites(profile, answers) < MIN_INFORMATIVE_SITES:
+        if self._scorer.informative_sites(profile, answers.states) < MIN_INFORMATIVE_SITES:
             return _no_call(profile, "TOO_FEW_SITES")
         if self._rooting is None:
             self._rooting = root_tree(self.phylotree, self._scorer.expected_states)
-        result = self._place(profile, scores, self._rooting, scorer)
+        result = self._place(profile, scores, self._rooting, scorer, facts)
         if self._rooting.root_assumed:
             return replace(result, warnings=[*result.warnings, ROOT_ASSUMED])
         return result
@@ -320,6 +334,7 @@ class Classifier:
         scores: list[tuple[str, float]],
         rooting: Rooting,
         scorer: KulczynskiScorer,
+        facts: ProfileFacts | None = None,
     ) -> HaplogroupResult:
         """Back off from the scores to a supported node and build its result (TASKS.md A1)."""
         carries = partial(self._scorer.carries, profile)
@@ -336,13 +351,16 @@ class Classifier:
             reads=profile.source_format == READS_FORMAT,
             recurrence=rooting.recurrence,
             reference=rooting.reference,
-            private=partial(private_count, self.phylotree, profile=profile, carries=carries),
+            private=partial(
+                private_count, self.phylotree, profile=profile, carries=carries, facts=facts
+            ),
         )
         if placement.node is None:
             result = unplaced_result(profile, placement)
             return self._with_damage_hint(result, profile, placement, carries)
         scored = (scores, scorer)
-        return self._placed(profile, scored, rooting, placement, placement.node, (carries, weak))
+        observed = (carries, weak)
+        return self._placed(profile, scored, rooting, placement, placement.node, observed, facts)
 
     def _placed(
         self,
@@ -352,6 +370,7 @@ class Classifier:
         placement: Placement,
         node: PhyloNode,
         observed: tuple[Carries, Weak | None],
+        facts: ProfileFacts | None = None,
     ) -> HaplogroupResult:
         """The result of a placement at ``node`` (``placement.node``): its score, from
         ``scored`` (every node's score and the scorer that gave them), and the evidence of
@@ -359,7 +378,8 @@ class Classifier:
         carries, weak = observed
         scores, scorer = scored
         expected = self._scorer.expected_states
-        score = dict(scores).get(node.haplogroup)
+        # A node is scored once, so the first score under its name is its score
+        score = next((found for name, found in scores if name == node.haplogroup), None)
         if score is None:
             score = scorer.score(profile, node)
         own = own_branch_evidence(
@@ -387,6 +407,7 @@ class Classifier:
             hotspots_only,
             path,
             self.top_n,
+            facts,
         )
 
     def _with_damage_hint(

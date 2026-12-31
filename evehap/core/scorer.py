@@ -18,6 +18,7 @@ from evehap.core.polys import DELETED, Insertion, state_of
 from evehap.core.profile import AlleleProfile
 from evehap.core.state_answers import (
     InformativeState,
+    SampleAnswers,
     StateAnswers,
     StateTable,
     informative_sites,
@@ -276,7 +277,9 @@ class KulczynskiScorer:
             self._informative = (informative, ordered)
         return self._informative
 
-    def precompute_sample_info(self, profile: AlleleProfile) -> SampleInfo:
+    def precompute_sample_info(
+        self, profile: AlleleProfile, variants: Sequence[tuple[int, str, str]] | None = None
+    ) -> SampleInfo:
         """Pre-compute sample variants and weight once for all haplogroups.
 
         This is a MAJOR optimization - avoids iterating 15k+ observations
@@ -288,6 +291,8 @@ class KulczynskiScorer:
 
         Args:
             profile: Sample profile
+            variants: ``profile.get_variants()`` if the caller has it: the observations
+                are then not read again (TASKS.md R15)
 
         Returns:
             Tuple of (the sample's variants with their weights, weight_sample_all)
@@ -295,23 +300,19 @@ class KulczynskiScorer:
         weight_sample_all = 0.0
         sample_variants: SampleVariants = {}
         informative = self._informative_states()
-        runs = deletion_run_lengths(
-            pos
-            for pos, obs in profile.observations.items()
-            if obs.is_variant and obs.major_allele == DELETED
-        )
+        if variants is None:
+            variants = profile.get_variants()
+        runs = deletion_run_lengths(pos for pos, _, allele in variants if allele == DELETED)
 
         # In position order, not the adapter's: a float sum depends on its order (M5)
-        for pos, obs in sorted(profile.observations.items()):
-            if obs.is_variant:
-                allele = obs.major_allele
-                mutation_weight = self._get_mutation_weight(pos, allele)
-                if allele == DELETED:
-                    mutation_weight = shared(mutation_weight, 1, runs[pos])
-                sample_variants[pos, allele] = mutation_weight
-                # Only add to sample_weight if phylogenetically informative
-                if (pos, allele) in informative:
-                    weight_sample_all += mutation_weight
+        for pos, _, allele in sorted(variants):
+            mutation_weight = self._get_mutation_weight(pos, allele)
+            if allele == DELETED:
+                mutation_weight = shared(mutation_weight, 1, runs[pos])
+            sample_variants[pos, allele] = mutation_weight
+            # Only add to sample_weight if phylogenetically informative
+            if (pos, allele) in informative:
+                weight_sample_all += mutation_weight
 
         for anchor, carried in sorted(self._sample_insertions(profile).items()):
             weight_sample_all += self._add_insertion(sample_variants, profile, anchor, carried)
@@ -585,16 +586,14 @@ class KulczynskiScorer:
         self,
         profile: AlleleProfile,
         states: tuple[tuple[int, float, bool], ...],
-        answers: StateAnswers,
-        in_sample: Sequence[float | None],
-        weight_sample_all: float,
+        answers: SampleAnswers,
     ) -> tuple[float, int]:
         """``score_with_evidence`` for one node, from the sample's answers for every
         informative state. Each sum adds the node's weights in ``_scored_states``'s
         order, as ``_expected_weights`` and ``_found_sample_weight`` do, so the score is
         the same to the last bit (TASKS.md G13, R5)."""
         if states:
-            carried = answers.carried
+            carried = answers.states.carried
             weight_expected = weight_found = 0.0
             evaluated = 0
             counted = False
@@ -614,56 +613,53 @@ class KulczynskiScorer:
                 return 0.0, evaluated
             haplogroup_weight = weight_found / weight_expected
         else:
-            haplogroup_weight, evaluated = self._reference_evidence(profile, answers)
+            haplogroup_weight, evaluated = self._reference_evidence(profile, answers.states)
             if haplogroup_weight == 0:
                 return 0.0, evaluated
-        if weight_sample_all > 0:
+        if answers.weight > 0:
+            in_sample = answers.in_sample
             weight_found_sample = 0.0
             for place, _, _ in states:
                 sample_weight_of = in_sample[place]
                 if sample_weight_of is not None:
                     weight_found_sample += sample_weight_of
-            sample_weight = weight_found_sample / weight_sample_all
+            sample_weight = weight_found_sample / answers.weight
         else:
             sample_weight = haplogroup_weight
         return max(0.0, min(1.0, 0.5 * (haplogroup_weight + sample_weight))), evaluated
 
-    def _sample_answers(
-        self, profile: AlleleProfile, answers: StateAnswers | None = None
-    ) -> tuple[StateAnswers, list[float | None], float]:
-        """The sample's answers for every informative state, in ``_ordered_informative``'s
-        order (``state_answers``, or ``answers`` if the caller has them), each state's
-        weight in the sample (None where it is no variant of the sample's), and the
-        sample's whole weight."""
-        sample_variants, weight_sample_all = self.precompute_sample_info(profile)
-        answers = answers or self.state_answers(profile)
-        return answers, sample_weights(self._states(), sample_variants), weight_sample_all
+    def sample_answers(
+        self, profile: AlleleProfile, variants: Sequence[tuple[int, str, str]] | None = None
+    ) -> SampleAnswers:
+        """The sample as this scorer reads it: its answers for every informative state, in
+        ``_ordered_informative``'s order (``state_answers``), each state's weight in the
+        sample, and the sample's whole weight. ``variants`` is ``profile.get_variants()``
+        if the caller has it."""
+        sample_variants, weight_sample_all = self.precompute_sample_info(profile, variants)
+        in_sample = sample_weights(self._states(), sample_variants)
+        return SampleAnswers(self.state_answers(profile), in_sample, weight_sample_all)
 
     def _all_node_scores(
-        self, profile: AlleleProfile, answers: StateAnswers | None = None
+        self, profile: AlleleProfile, answers: SampleAnswers | None = None
     ) -> list[NodeScore]:
         """(score, evaluated states, path length, name) for every node but the root, in
         the tree's order, by the Python engine. Each score is ``score_with_evidence``'s,
         worked from one pass over the informative states (``state_answers``) and not from
         a pass per node (TASKS.md R5)."""
-        answers, in_sample, weight_sample_all = self._sample_answers(profile, answers)
+        answers = answers or self.sample_answers(profile)
         return [
-            (
-                *self._table_score(profile, states, answers, in_sample, weight_sample_all),
-                path_length,
-                hg_name,
-            )
+            (*self._table_score(profile, states, answers), path_length, hg_name)
             for hg_name, path_length, states in self._tables()
         ]
 
     def _node_scores(
-        self, profile: AlleleProfile, answers: StateAnswers | None = None
+        self, profile: AlleleProfile, answers: SampleAnswers | None = None
     ) -> list[NodeScore]:
         """``_all_node_scores`` for the nodes that score."""
         return [entry for entry in self._all_node_scores(profile, answers) if entry[0] > 0]
 
     def _native_scores(
-        self, profile: AlleleProfile, answers: StateAnswers | None = None
+        self, profile: AlleleProfile, answers: SampleAnswers | None = None
     ) -> native_scorer.NativeScores:
         """Every node's score and evaluated count and the scoring nodes ranked, by the
         compiled engine: one call a sample, none a node (TASKS.md R12). The sample's
@@ -673,16 +669,16 @@ class KulczynskiScorer:
         if native is None:
             native = native_scorer.build(self._tables(), len(self._ordered_informative()))
             self._native = native
-        answers, in_sample, weight_sample_all = self._sample_answers(profile, answers)
+        answers = answers or self.sample_answers(profile)
         reference = None
         if native.expects_nothing:
-            reference = self._reference_evidence(profile, answers)
+            reference = self._reference_evidence(profile, answers.states)
         return native_scorer.NativeScores(
-            *native.score(answers.carried, in_sample, weight_sample_all, reference)
+            *native.score(answers.states.carried, answers.in_sample, answers.weight, reference)
         )
 
     def score_all(
-        self, profile: AlleleProfile, top_n: int = 10, answers: StateAnswers | None = None
+        self, profile: AlleleProfile, top_n: int = 10, answers: SampleAnswers | None = None
     ) -> list[tuple[str, float]]:
         """Score every haplogroup, as Haplogrep3 does, and return the top N.
 
@@ -693,7 +689,7 @@ class KulczynskiScorer:
         Args:
             profile: Sample profile
             top_n: Number of top results to return
-            answers: ``state_answers(profile)`` if the caller has them
+            answers: ``sample_answers(profile)`` if the caller has them
 
         Returns:
             List of (haplogroup, score) tuples sorted by score descending
