@@ -229,6 +229,14 @@ def test_cuts_lie_inside_exact_matches_in_order() -> None:
     assert all(b[0] - a[0] >= SPLIT_SPACING for a, b in zip(found, found[1:], strict=False))
 
 
+def test_a_genome_one_base_short_is_cut_about_every_500_bases() -> None:
+    """R18: 16,568 bases with cuts at least 500 apart have at most 32, and a cut needs 140
+    bases the same, which rCRS one base short has everywhere but at the base missing. At
+    1,000 apart there were at most 15."""
+    record = REF[:5000] + REF[5001:]
+    assert 28 <= len(fasta_alignment.cuts(REF, record)) <= 32
+
+
 def test_a_record_without_anchors_is_one_piece() -> None:
     rng = random.Random(3)
     masked = "".join(base if rng.random() < 0.5 else "N" for base in REF[:5000] + REF[5001:])
@@ -354,6 +362,33 @@ def _equivalence_trials(seed: int, trials: int) -> list[tuple[int, str]]:
     return failed
 
 
+def _trials_beside_any_cut(seed: int, trials: int) -> list[tuple[int, str]]:
+    """As ``_equivalence_trials``, with the two events beside any of the window's cuts,
+    half the time each beside its own: a window of 3,200 bases has five cuts 500 bases
+    apart, where it had two at 1,000 (TASKS.md R18)."""
+    rng = random.Random(seed)
+    aligner_for = FASTAAdapter(reference_path=REFERENCE)._get_aligner
+    failed = []
+    for _ in range(trials):
+        start = 1000 * rng.randrange(1, 14)
+        window = REF[start : start + 3200]
+        found = fasta_alignment.cuts(window, window[:1] + window[2:])
+        if not found:
+            continue
+        edited = window
+        cut = rng.choice(found)[0]
+        for _ in range(2):
+            if rng.random() < 0.5:
+                cut = rng.choice(found)[0]
+            edited = _event(rng, edited, cut + rng.randint(-25, 25))
+        fragment = rng.random() < 0.25
+        pieces = fasta_alignment.align(aligner_for, window, edited, fragment)
+        whole_score = aligner_for(FREE_ENDS if fragment else NO_FREE_ENDS).score(window, edited)
+        if _score(*pieces, fragment) != whole_score:
+            failed.append((start, edited))
+    return failed
+
+
 def _score(aligned_ref: str, aligned_sample: str, fragment: bool) -> float:
     """The score of an alignment under the FASTA aligner's scoring."""
     columns = list(zip(aligned_ref.upper(), aligned_sample.upper(), strict=True))
@@ -383,6 +418,15 @@ def test_pieces_score_as_the_whole_beside_indels_and_duplications() -> None:
 @pytest.mark.slow
 def test_pieces_score_as_the_whole_beside_indels_and_duplications_many() -> None:
     assert _equivalence_trials(99, 3000) == []
+
+
+def test_pieces_score_as_the_whole_with_events_beside_any_cut() -> None:
+    assert _trials_beside_any_cut(7, 300) == []
+
+
+@pytest.mark.slow
+def test_pieces_score_as_the_whole_with_events_beside_any_cut_many() -> None:
+    assert _trials_beside_any_cut(7, 3000) == []
 
 
 def _with_gaps(insertions: dict[int, str]) -> tuple[str, str]:
@@ -530,3 +574,23 @@ def test_a_large_tandem_duplication_aligns_in_pieces_as_whole(trial: int) -> Non
         aligner_for(FREE_ENDS if fragment else NO_FREE_ENDS), window, sample
     )
     assert pieces == whole
+
+
+def _large_duplications_differing(trials: int) -> list[int]:
+    """The trials of ``_large_duplications`` (seed 1) whose pieces align otherwise than
+    the whole."""
+    aligner_for = FASTAAdapter(reference_path=REFERENCE)._get_aligner
+    differing = []
+    for trial, (window, sample, fragment) in _large_duplications(1, trials).items():
+        pieces = fasta_alignment.align(aligner_for, window, sample, fragment)
+        ends = FREE_ENDS if fragment else NO_FREE_ENDS
+        if pieces != fasta_alignment._align_piece(aligner_for(ends), window, sample):
+            differing.append(trial)
+    return differing
+
+
+@pytest.mark.slow
+def test_the_first_sixty_large_duplications_align_in_pieces_as_whole() -> None:
+    """Every trial, not only the six that once failed: with cuts 500 bases apart a 12 kb
+    window has about 23 of them, not 11 (TASKS.md R18; all 300 were run for its proof)."""
+    assert _large_duplications_differing(60) == []

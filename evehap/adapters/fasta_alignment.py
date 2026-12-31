@@ -14,6 +14,8 @@ copy, the pieces scored lower than the whole and read the duplication elsewhere 
 inside CUT_RUN anchors in a row on one diagonal, none recurring in the record other than
 a whole genome away, left none of those windows (nor 3,000 more, nor 300 with 1.5-5 kb
 duplications) aligning otherwise than the whole, and keeps nearly every cut of a genome.
+The same trials were run again with cuts 500 bases apart, and 3,000 more with the two
+events beside any of a window's cuts: none aligns otherwise than the whole (TASKS.md R18).
 On the 70,400-sample simulation and the real FASTA validation sets (6,724 rows) no
 call changed from aligning whole, on these sets. A record without anchors (masked base by base) is one piece, as before. A piece larger
 than MAX_ALIGNED_CELLS is refused before it is aligned (TASKS.md B5).
@@ -33,8 +35,11 @@ from evehap.core.letter_case import upper_case
 from evehap.errors import InputError
 
 #: Record bases at least between two cuts. A piece of about this many bases on both
-#: sides is a table of about a million cells: a genome is aligned in about 0.1 s
-SPLIT_SPACING = 1000
+#: sides is a table of about a quarter of a million cells. 1,000 until R18: the aligner's
+#: time is the tables' cells, and a piece half as long is a table a quarter the size and
+#: more often one with so few mismatches that it is not aligned at all
+#: (UNGAPPED_MAX_MISMATCHES). The rule for where a cut may lie is CUT_RUN's, not this
+SPLIT_SPACING = 500
 
 #: The largest table (the product of a piece's lengths on the record and the reference)
 #: aligned: about 850 MB and 2-5 s. The largest human record that cannot be cut, a genome
