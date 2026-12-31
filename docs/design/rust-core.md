@@ -282,9 +282,9 @@ engine hands over and not the ranked `(name, score)` list it hands over beside t
 is what `score_all` returns and a call is made from. The comparison now holds the list to
 the Python ranking too (see "What equal means"). On the golden set again: 823,020 node
 scores and 821,944 ranked entries on rcrs, 701,115 and 700,137 on rsrs, 701,115 and
-700,039 on rcrs17, 0 differ. The simulation, node by node, is owed from the VM
-("Proof", below); one shard of 200 run on the laptop: 400 samples, 2,363,000 node scores
-and 2,159,882 ranked entries, 0 differ, in 48 s.
+700,039 on rcrs17, 0 differ. The simulation, node by node, on the VM at `3d48053`
+(200 shards of 200): 80,000 samples, 495,066,930 node scores and 462,711,093 ranked
+entries, 0 differ; and row for row against base `faa13f6`: 80,000 calls, 0 differ.
 
 **Measured, on a laptop.** One process on an Apple arm64 laptop that other jobs kept busy
 (load average about 20 on 16 cores). These are not the VM's figures and do not replace the
@@ -315,7 +315,42 @@ could. What is left of `score_all` is Python and belongs to "the rest of classif
 the per-sample preparation and `_reference_evidence`, which on a tree with a node that
 expects nothing (every rCRS-rooted tree) walks every informative state for every sample
 and is now larger than the Rust call. Both, with `informative_sites`, are the candidates
-for step 3. The row is redrawn from the VM run, which is owed.
+for step 3. The row is redrawn from the VM run, below.
+
+**Measured, on the VM.** popmix-fast, idle, one core (`taskset -c 4`, R9's core), wheels of
+`faa13f6` and `eb5af2e` built there, 2026-12-30. These runs are on rcrs; R9 and the budget
+above were measured on rcrs17 at `fbb3ceb`, so the budget's 143.8 s and 505 s are not
+like-for-like with the "before" column here, and no rcrs17 run was made. Wall seconds,
+median (lowest to highest) of three, before and after alternating:
+
+| Input | Before | After | Saved | Peak memory before | after |
+|---|---|---|---|---|---|
+| VCF, 2,534 samples, `--include-filtered` | 167.72 (167.12 to 168.29) | 111.10 (111.08 to 111.81) | 56.6 s, 34% | 203 MB | 207 MB |
+| FASTA, 2,534 records | 539.35 (538.29 to 539.97) | 473.09 (472.09 to 473.15) | 66.3 s, 12% | 175 MB | 176 MB |
+| Deep BAM, HG00102 | 32.14 (31.94 to 32.19) | 32.22 (32.01 to 32.42) | none | 163 MB | 163 MB |
+
+The calls are the same: 5,069 calls before against after, 0 differ, on every TSV column but
+`evehap_version`, and the same again with `EVEHAP_SCORER=python`; the nine timed pairs of
+files are byte-identical. Haplogrep 3 3.3.2 on the same core the same day: 30.9 and 30.6 s
+for the VCF, 73.8 s twice for the FASTA, as R9 found (29.9 s, 73.7 s).
+
+The budget, redrawn on rcrs from one timed run each (timers on the scorer's methods, no
+profiler). "Rest of classifying" holds the per-sample preparation, the reference evidence,
+`informative_sites` and what else `classify` does:
+
+| Input | | Start-up | Reading | Node scoring and ranking | Rest of classifying | Whole | Haplogrep 3 | Plus 10% |
+|---|---|---|---|---|---|---|---|---|
+| VCF, 2,534 samples | before | 1.7 s | 72.9 s | 65.9 s | 26.5 s | 167.7 s | 30.7 s | 33.8 s |
+| | after | 1.7 s | 72.3 s | 9.5 s | 26.6 s | 111.1 s | 30.7 s | 33.8 s |
+| FASTA, 2,534 records | before | 1.7 s | 388.3 s | 84.4 s | 66.1 s | 539.4 s | 73.8 s | 81.2 s |
+| | after | 1.7 s | 393.3 s | 11.0 s | 64.2 s | 473.1 s | 73.8 s | 81.2 s |
+| Deep BAM, one sample | after | 1.8 s | 30.3 s | in start-up | in start-up | 32.2 s | not measured | none |
+
+Node scoring and ranking fell from 26.0 ms to 3.7 ms a sample on the VCF and from 33.3 ms
+to 4.3 ms on the FASTA. After this piece the VCF is 3.3 times its margin and the FASTA 5.8
+times. Reading is now 65% of the VCF and 83% of the FASTA, and reading alone is more than
+twice the VCF's margin, so neither input can meet it without steps 4 and 5; the rest of
+classifying (26.6 s on the VCF) nearly fills the VCF's margin by itself, which is step 3.
 
 **Memory.** The tables are held twice, in Python and in Rust: the peak rose by about
 10 MB a process here (190 to 202 MB on the golden set). The Python copy goes when the

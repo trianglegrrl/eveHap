@@ -3607,7 +3607,8 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   rcrs: **3,071 calls, 0 differ**, 0 no-calls, 0 rows in error; the ten files are
   byte-identical.  
   **Time, one process, laptop** (Apple arm64, macOS, Python 3.12, other jobs running the
-  whole time, load average about 20 on 16 cores: indicative only, the VM run is owed).
+  whole time, load average about 20 on 16 cores: indicative only; the VM's figures are
+  under "Run on the VM" below).
   Wall seconds, three runs each, base and final alternating; median (lowest to highest):
 
   | Input | `faa13f6` | `eb5af2e` | Saved | Peak memory |
@@ -3720,7 +3721,25 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     imports it, raises an ImportError naming `evehap._core` and saying to reinstall,
     whatever `EVEHAP_SCORER` says; tested in a process where the module cannot be found,
     the built file untouched. `EVEHAP_SCORER` set to nothing is the default engine.  
-  **The simulation's proof, to run on the VM** (not run here). Two runs, both needed
+  **Run on the VM** (popmix-fast, 2026-12-30 and 31; `docs/design/rust-core.md`, "Measured,
+  on the VM").
+  - One core, on rcrs, wheels of `faa13f6` and `eb5af2e`, median of three: the 2,534-sample
+    VCF 167.72 s to 111.10 s, the 2,534-record FASTA 539.35 s to 473.09 s, the deep BAM
+    32.14 s and 32.22 s; 5,069 calls, 0 differ. Peak memory rose by about 4.5 MB on the VCF.
+    Haplogrep 3 that day: 30.7 s and 73.8 s. R9's figures were on rcrs17, so its 143.8 s
+    and 505 s are not this base.
+  - The simulation row for row, base `faa13f6` against `3d48053`, 20 workers each:
+    **80,000 calls, 0 differ**; the two `calls.tsv.gz` are byte-identical (sha256
+    `4e5e58c9...`) and `table.txt` differs only in its header (commit, time, command,
+    minutes: 46.5 and 44.8).
+  - The simulation node by node at `3d48053`, 200 shards of 200, Python against Rust:
+    80,000 samples (0 not ok, 2,716 no-calls), 83,802 scorings, **495,066,930 node scores
+    and 462,711,093 ranked entries, 0 differ**.
+  - Linux: `tests/installed` 20 passed; `tests/test_scorer_engines.py` 43 passed on each
+    engine; `cargo test` 30 passed (Python 3.12 only).
+  - Not run: rcrs17 timing, the JSON output on the VM, the BAM sets.
+
+  **The simulation's proof, as run on the VM.** Two runs, both needed
   (`docs/design/rust-core.md`, "Proof"): calls row for row, base `faa13f6` against the
   final commit; and node by node between the engines at the final commit. The committed
   `tests/truth/simulation/results/calls.tsv.gz` was made at `364d33e` (1.3.2) and is not
