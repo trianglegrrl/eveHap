@@ -165,6 +165,7 @@ NOT_THRESHOLDS = {
     "reference_fasta.LONGEST_RCRS": "CircularMapper's elongation is shorter than the genome",
     "core.profile.MTDNA_LENGTH": "the length of rCRS",
     "adapters.vcf_text.VCF_FIXED_COLUMNS": "the VCF format",
+    "adapters.vcf_cells.FORMAT_COLUMN": "the VCF format",
     "adapters.vcf_text.VCF_REQUIRED_COLUMNS": "the VCF format",
     "adapters.vcf_text.GT_ALLELE_MAX": "the VCF format",
     "adapters.vcf_text.GT_ALLELE_WRAP": "the VCF format",

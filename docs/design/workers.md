@@ -21,7 +21,8 @@ seconds (about 5 times); that is for the scorer and the readers themselves.
 One option on `evehap classify`: `--workers N`, default 1. With 1 nothing changes: the code
 path is today's, and no pool is made. With N above 1:
 
-- **A multi-sample VCF** is read and classified in units of `SAMPLES_PER_PASS` (64) samples,
+- **A multi-sample VCF** is read and classified in units of `SAMPLES_PER_PASS` (64; 512 since
+  R17, which made a pass over the records cheap and a unit hold less a sample) samples,
   the batches `VCFAdapter.extract_profiles` already reads the records once for. A unit is
   "read this batch and classify its samples".
 - **A FASTA** is done in units of 64 records.

@@ -34,6 +34,7 @@ from evehap.adapters.vcf_calls import (
     record_passes,
     site_depth,
 )
+from evehap.adapters.vcf_cells import ReferenceCells
 from evehap.adapters.vcf_coverage import (
     block_end,
     callable_regions,
@@ -53,9 +54,11 @@ from evehap.adapters.vcf_records import (
     _Alts,
     _check_contig_length,
     _depth_as_written,
+    _depth_notes,
     _every_record,
     _in_genome,
     _keep_called,
+    _mark_filtered,
     _merge,
     _open_vcf,
     _ref,
@@ -65,6 +68,7 @@ from evehap.adapters.vcf_records import (
     _undeclared_notes,
     _UnreadableRecord,
 )
+from evehap.adapters.vcf_switch import FAST, default_engine
 from evehap.adapters.vcf_text import (  # noqa: F401 (GZIP_MAGIC: fasta.py imports it here)
     GZIP_MAGIC,
     VCF_FIXED_COLUMNS,
@@ -94,8 +98,9 @@ VCF_SUFFIXES = (".vcf", ".vcf.gz", ".vcf.bgz", ".bcf")
 
 
 # Samples read in one pass over the records (TASKS.md B3): a multi-sample VCF is read
-# this many profiles at a time, so memory does not grow with the number of samples
-SAMPLES_PER_PASS = 64
+# this many profiles at a time, so memory does not grow with the number of samples; also
+# the samples of one unit of --workers. 64 until R17, which made a pass hold less a sample
+SAMPLES_PER_PASS = 512
 
 
 class FileReading(NamedTuple):
@@ -172,6 +177,8 @@ class VCFAdapter(InputAdapter):
         self.mt_contig = mt_contig
         self.include_filtered = include_filtered
         self.callable_positions = callable_regions(callable_bed, callable_positions)
+        #: The reader, taken from ``$EVEHAP_VCF`` when the adapter is made
+        self.engine = default_engine()
 
     def can_handle(self, file_path: str) -> bool:
         """Check if file is a VCF."""
@@ -361,7 +368,8 @@ class VCFAdapter(InputAdapter):
 
         Only variant observations are kept; a position with no record is read as
         reference by the classifier (``assumes_full_coverage``). Records reaching
-        outside rCRS 1-16569 are skipped: they say nothing about this genome.
+        outside rCRS 1-16569 are skipped: they say nothing about this genome. The fast
+        reader does not visit a cell that says only "reference" (``vcf_cells``).
 
         Returns:
             Records skipped because their FILTER is not PASS, records skipped as out of
@@ -371,12 +379,11 @@ class VCFAdapter(InputAdapter):
             _UnreadableRecord, InputError: As ``_rcrs_records``; InputError also if a
                 reference block's END is not in POS..16569
         """
-        filtered = 0
-        out_of_range = 0
+        filtered = out_of_range = 0
         gvcf = False
         end_declared = "END" in vcf.header.info
-        # The records (order, POS) read before the first block: what they observe is noted
-        # only once the file is known to be a gVCF, by reading them again (_note_earlier)
+        skipped = self._reference_cells(vcf, states)
+        # Records (order, POS) before the first block, read again if one comes (_note_earlier)
         before_block: list[tuple[int, int]] = []
         for order, record in self._rcrs_records(vcf, mt_contig):
             if record is None:
@@ -388,18 +395,28 @@ class VCFAdapter(InputAdapter):
                 self._note_earlier(vcf, mt_contig, before_block, caller, states)
                 before_block = []
             if not self.include_filtered and not record_passes(record):
-                # The caller rejected the site: neither allele is trusted
                 filtered += 1
-                for state in states:
-                    for position in _ref_span(record):
-                        state.profile.mark_unobserved(position)
+                _mark_filtered(record, states)
                 continue
-            for state in states:
+            visit = states if skipped is None or gvcf else skipped.to_visit(order, record)
+            for state in visit:
                 if state.error is None:
                     self._read_state(record, caller, state, end, gvcf)
             if not gvcf:
                 before_block.append((order, record.pos))
+        if skipped is not None:
+            skipped.settle()
         return FileReading(filtered, out_of_range, gvcf)
+
+    def _reference_cells(
+        self, vcf: pysam.VariantFile, states: Sequence[_SampleState]
+    ) -> ReferenceCells | None:
+        """What keeps the reference cells not visited in a pass, or None if every cell is
+        visited: by the reference reader, and with a callable-regions BED, where a
+        reference cell with reads is evidence that the sample was called there."""
+        if self.engine != FAST or self.callable_positions is not None:
+            return None
+        return ReferenceCells(states, len(vcf.header.samples))
 
     def _rcrs_records(
         self, vcf: pysam.VariantFile, mt_contig: str | None
@@ -776,20 +793,3 @@ def _settled_calls(state: _SampleState) -> tuple[dict[int, AlleleObservation], i
         profile.add_unknown_insertion(anchor, bases)
         anchors.add(anchor)
     return called_at, len(unmerged | refused | anchors)
-
-
-def _depth_notes(
-    file_path: str, states: Sequence[_SampleState], header: Any, undeclared: Sequence[str]
-) -> tuple[str, ...]:
-    """A warning naming the first FORMAT DP that is not a depth (text, several values, or
-    a number below zero, infinite or NaN), which is not used; none if DP is undeclared,
-    which ``_undeclared_notes`` already says."""
-    odd = next((s.odd_depth for s in states if s.odd_depth is not None), None)
-    if odd is None or "DP" in undeclared:
-        return ()
-    field = header.formats["DP"]
-    return (
-        f"{file_path}: FORMAT DP {odd} is not a depth (one number of zero or "
-        f"more; the header declares DP Type={field.type}, Number={field.number}); it is not "
-        "used",
-    )

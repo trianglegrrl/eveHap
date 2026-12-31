@@ -99,7 +99,7 @@ Options:
                                   where no record says otherwise; calls outside them are not scored,
                                   and the coverage is measured. A gVCF's reference blocks need no
                                   BED
-  --workers INTEGER RANGE         Processes that read and classify a multi-sample VCF's samples, 64
+  --workers INTEGER RANGE         Processes that read and classify a multi-sample VCF's samples, 512
                                   samples at a time; the output is that of one. Other inputs are
                                   read by one process  [default: 1; x>=1]
   -q, --quiet                     Print no progress lines (errors and warnings are still printed)

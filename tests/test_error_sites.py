@@ -61,6 +61,11 @@ SITES = {
     "adapters/fasta_engines.py:comparing.compared": 1,
     "adapters/fasta_engines.py:unreached": 1,
     "adapters/fasta_switch.py:default_engine": 1,
+    "adapters/engine_lines.py:counting": 1,
+    "adapters/vcf_engines.py:describe_state": 1,
+    "adapters/vcf_engines.py:comparing.compared": 1,
+    "adapters/vcf_engines.py:unreached": 1,
+    "adapters/vcf_switch.py:default_engine": 1,
     "adapters/fasta_alignment.py:_align_piece": 1,
     "adapters/fasta_placement.py:_check_unanchored_length": 3,
     "adapters/fasta_placement.py:_judged_reverse": 1,
@@ -220,6 +225,10 @@ FASTA_COMPARISON = (
     "the comparison of the two FASTA readers (TASKS.md R13), which the tests and "
     "scripts/compare_fasta_engines.py use and no command imports (tests/test_fasta_engines.py)"
 )
+VCF_COMPARISON = (
+    "the comparison of the two VCF readers (TASKS.md R17), which the tests and "
+    "scripts/compare_vcf_engines.py use and no command imports (tests/test_vcf_engines.py)"
+)
 NO_TRIGGER = "reached by the CLI; no trigger yet: "
 NO_HOME = NO_TRIGGER + "a machine with no home directory (tests/test_tree_by_name.py)"
 VANISHED_TREE = NO_TRIGGER + "the --tree file removed after the CLI found it (a race)"
@@ -252,6 +261,14 @@ EXEMPT = {
     "adapters/fasta_switch.py:default_engine": (
         "EVEHAP_FASTA, an internal switch for the tests and the proof (TASKS.md R13), names no "
         "reader: the CLI reports the message as an unexpected error (tests/test_fasta_engines.py)"
+    ),
+    "adapters/engine_lines.py:counting": VCF_COMPARISON,
+    "adapters/vcf_engines.py:describe_state": VCF_COMPARISON,
+    "adapters/vcf_engines.py:comparing.compared": VCF_COMPARISON,
+    "adapters/vcf_engines.py:unreached": VCF_COMPARISON,
+    "adapters/vcf_switch.py:default_engine": (
+        "EVEHAP_VCF, an internal switch for the tests and the proof (TASKS.md R17), names no "
+        "reader: the CLI reports the message as an unexpected error (tests/test_vcf_engines.py)"
     ),
     "adapters/hsd.py:HSDAdapter.list_samples": API_ONLY,
     "adapters/hsd.py:HSDAdapter.extract_profile": API_ONLY,
