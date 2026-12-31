@@ -71,6 +71,7 @@ def test_the_candidates_are_named_as_the_task_names_them():
         "EHCS",
         "EHCA",
         "EHCW",
+        "EHCAW",
     )
 
 
@@ -91,6 +92,7 @@ def test_the_candidates_are_named_as_the_task_names_them():
         ("EHCS", "count", "nearer_reference"),
         ("EHCA", "count", "nearer_reference"),
         ("EHCW", "count", "nearer_reference_or_unstable"),
+        ("EHCAW", "count", "nearer_reference_or_unstable_and_outnumbered"),
     ],
 )
 def test_each_candidate_pairs_a_branch_test_with_a_reading_of_a30(name, branch, a30):
@@ -108,6 +110,7 @@ def test_each_candidate_pairs_a_branch_test_with_a_reading_of_a30(name, branch, 
         ("EHCS", "supported"),
         ("EHCA", "a30"),
         ("EHCW", "none"),
+        ("EHCAW", "none"),
     ],
 )
 def test_each_candidate_names_the_stretch_it_sums(name, stretch):
@@ -330,6 +333,7 @@ def test_the_control_walks_to_evehaps_own_node(scenario):
         ("EHCS", "B2"),
         ("EHCA", "B2"),
         ("EHCW", "B2"),
+        ("EHCAW", "B2"),
     ],
 )
 def test_a_light_site_against_a_heavy_one_for(rule, node):
@@ -338,7 +342,10 @@ def test_a_light_site_against_a_heavy_one_for(rule, node):
 
 @pytest.mark.parametrize(
     "rule",
-    ["current", "before", "B", "C", "D", "E", "H", "EH", "EHN", "EHC", "EHCS", "EHCA", "EHCW"],
+    [
+        *("current", "before", "B", "C", "D", "E", "H", "EH", "EHN", "EHC"),
+        *("EHCS", "EHCA", "EHCW", "EHCAW"),
+    ],
 )
 def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
     assert _calls(*HEAVY_SITE_AGAINST)[rule] == "B2"
@@ -364,6 +371,8 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
         ("EHCA", "A5a"),
         # 16160G is on 1 branch of the tree: a stable site for, below the contradicted one
         ("EHCW", "A5a1b"),
+        # outnumbered, but a stable site for lies below
+        ("EHCAW", "A5a1b"),
         # one stable site below the contradicted branch does not waive A30
         ("C", "A5a"),
         ("D", "A5a"),
@@ -389,6 +398,7 @@ def test_one_site_below_a_contradicted_ancestor(rule, node):
         ("EHCS", "B4i1"),
         ("EHCA", "B4i1"),
         ("EHCW", "B4i1"),
+        ("EHCAW", "B4i1"),
         # two stable sites below the contradicted branch waive A30
         ("C", "B4i1"),
         ("D", "B4+16261"),
@@ -421,6 +431,7 @@ def test_two_sites_below_a_contradicted_ancestor(rule, node):
         ("EHCS", "H1n6"),
         ("EHCA", "H1n6"),
         ("EHCW", "H1n6"),
+        ("EHCAW", "H1n6"),
     ],
 )
 def test_two_sites_for_and_one_against(rule, node):
@@ -462,13 +473,17 @@ def test_1462g_is_rcrs_base():
         ("EHCA", "H"),
         # 182T is on 10 branches: no stable site for lies below H3
         ("EHCW", "H"),
+        # outnumbered, and no stable site for
+        ("EHCAW", "H"),
     ],
 )
 def test_one_recurrent_site_below_a_contradicted_ancestor_on_the_rsrs_tree(rule, node):
     assert _calls(*H_WITH_182T, tree_type="rsrs")[rule] == node
 
 
-@pytest.mark.parametrize("rule", ["current", "before", "E", "EH", "EHC", "EHCS", "EHCA", "EHCW"])
+@pytest.mark.parametrize(
+    "rule", ["current", "before", "E", "EH", "EHC", "EHCS", "EHCA", "EHCW", "EHCAW"]
+)
 def test_h_with_182t_is_h_on_the_rcrs_tree_under_every_rule(rule):
     assert _calls(*H_WITH_182T)[rule] == "H"
 
@@ -490,10 +505,42 @@ def test_the_control_walks_to_evehaps_own_node_on_the_rsrs_tree():
         # A30 would not have stopped the walk, so nothing is summed
         ("EHCA", "H2a3a1"),
         ("EHCW", "H2a3a1"),
+        ("EHCAW", "H2a3a1"),
     ],
 )
 def test_one_site_below_an_ancestor_off_at_a_recurrent_site(rule, node):
     assert _calls(*BELOW_A_RECURRENT_SITE)[rule] == node
+
+
+#: L1b1a4a's branch from L1b1a4 is 13194A (on 16 branches of tree-rcrs.xml), L1b1a4's from
+#: L1b1a1'4 is 8790A (on 11) and L1b1a1'4's from L1b1a is 16114A (on 6). With 16114 back at
+#: rCRS's base: two sites for below L1b1a and one against, neither site for at a stable
+#: state. The pattern of NA20289 and NA20341, which Haplogrep 3 calls L1b1a4a.
+TWO_RECURRENT_SITES_BELOW_CONTRADICTED = ("L1b1a4a", {16114: "C"})
+
+
+def test_16114c_is_rcrs_base():
+    assert rcrs_sequence()[16113] == "C"
+
+
+@pytest.mark.parametrize(
+    "rule, node",
+    [
+        ("before", "L1b1a"),
+        ("E", "L1b1a"),
+        ("EHC", "L1b1a4a"),
+        # L1b1a4's own branch is supported, so only L1b1a4a's is summed: one for
+        ("EHCS", "L1b1a4a"),
+        # two for and one against below L1b1a
+        ("EHCA", "L1b1a4a"),
+        # neither 13194A nor 8790A is at a stable state
+        ("EHCW", "L1b1a"),
+        # not outnumbered
+        ("EHCAW", "L1b1a4a"),
+    ],
+)
+def test_two_recurrent_sites_below_a_contradicted_ancestor(rule, node):
+    assert _calls(*TWO_RECURRENT_SITES_BELOW_CONTRADICTED)[rule] == node
 
 
 def test_without_a30_the_reference_with_one_private_variant_is_that_variants_node():
@@ -601,7 +648,7 @@ def test_the_count_guard_lets_the_reference_with_four_private_variants_through()
     assert _calls(*FOUR_PRIVATE)["EHN"] == "L0a1b2"
 
 
-@pytest.mark.parametrize("rule", ["current", "before", "E", "EHC", "EHCS", "EHCA", "EHCW"])
+@pytest.mark.parametrize("rule", ["current", "before", "E", "EHC", "EHCS", "EHCA", "EHCW", "EHCAW"])
 def test_the_reference_with_four_private_variants_is_no_call(rule):
     assert _calls(*FOUR_PRIVATE)[rule] is None
 
@@ -615,6 +662,6 @@ def test_the_comparison_guard_leaves_the_call_beside_the_reference_as_it_is():
     assert calls["EHC"] == calls["current"]
 
 
-@pytest.mark.parametrize("rule", ["EHCS", "EHCA", "EHCW"])
+@pytest.mark.parametrize("rule", ["EHCS", "EHCA", "EHCW", "EHCAW"])
 def test_the_cumulative_candidates_leave_the_call_beside_the_reference_as_it_is(rule):
     assert _calls(*BESIDE_THE_REFERENCE)[rule] == _calls(*BESIDE_THE_REFERENCE)["before"]

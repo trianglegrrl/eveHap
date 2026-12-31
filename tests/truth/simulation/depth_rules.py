@@ -74,6 +74,9 @@ one site), and ``EHC`` calls it H3am: one site for and one against below H.
   changes on fewer than STABLE_CONFLICT_BRANCHES branches, lies below the contradicted
   ancestor (on the node's own branch or between the two): A30 asks that of the site
   against, this asks it of one site for.
+- ``EHCAW``: a node is refused only where both ``EHCA`` and ``EHCW`` refuse it: it is
+  outnumbered below where A30 would have stopped and no stable site for lies below the
+  contradicted ancestor. Its call is the deeper of theirs.
 
 In every candidate a weak observation counts as it does now (never a branch's only support,
 never against it), a branch with nothing against it needs one strong site for, the read
@@ -130,6 +133,17 @@ STABLE_SITES_FOR = 1
 WAIVERS: Mapping[str, int] = MappingProxyType(
     {"waived": WAIVER_SUPPORT, "waived_by_one": STABLE_SITES_FOR}
 )
+#: The reading that refuses a node only if ``waived_by_one`` does and it is outnumbered
+#: over the stretch ``a30`` (``EHCAW``)
+BOTH = "waived_by_one_or_not_outnumbered"
+#: What a guarded reading of A30 comes to for a sample that is not nearer the reference
+UNGUARDED: Mapping[str, str] = MappingProxyType(
+    {
+        "nearer_reference": "off",
+        "nearer_reference_or_unstable": "waived_by_one",
+        "nearer_reference_or_unstable_and_outnumbered": BOTH,
+    }
+)
 #: The stretch eveHap's own rule sums on complete input (``Rule.stretch`` of ``current``):
 #: on branch depth-cumulative the classifier is built with ``EHCA``'s
 CURRENT_STRETCH = "a30"
@@ -141,7 +155,8 @@ class Rule:
     complete input, else the standing test), ``standing``, ``weight`` or ``count``;
     ``a30`` is ``current`` (eveHap's: ``nearer_reference`` on complete input, else on
     every sample), ``now`` (every sample), ``off``, ``waived``, ``beside_reference``,
-    ``nearer_reference`` or ``nearer_reference_or_unstable``; ``stretch`` is the stretch
+    ``nearer_reference``, ``nearer_reference_or_unstable`` or
+    ``nearer_reference_or_unstable_and_outnumbered``; ``stretch`` is the stretch
     over which sites for must outnumber sites against: ``none``, ``supported`` (below the
     last ancestor whose own branch is supported), ``a30`` (below where A30 would have
     stopped) or ``current`` (eveHap's: CURRENT_STRETCH on complete input, else none)."""
@@ -197,6 +212,12 @@ RULES: Mapping[str, Rule] = MappingProxyType(
                 "count",
                 "nearer_reference_or_unstable",
                 "EHC, and A30 where no stable site for lies below the contradicted ancestor",
+            ),
+            Rule(
+                "EHCAW",
+                "count",
+                "nearer_reference_or_unstable_and_outnumbered",
+                "EHC, and A30 where EHCA and EHCW would both refuse the node",
             ),
         )
     }
@@ -348,23 +369,21 @@ class Shown:
         )
 
     def reading_of_a30(self, a30: str, start: str) -> str:
-        """The reading ``now``, ``off``, ``waived`` or ``waived_by_one`` that ``a30`` comes
-        to for this sample on a walk from ``start``: ``current`` is ``nearer_reference``
-        on complete input and ``now`` on any other; ``beside_reference`` is ``now`` for a
-        sample beside the reference, else ``off``; ``nearer_reference`` is ``now`` for a
-        sample with no more variants (its differences from the states that expect nothing)
-        than differences from ``start``'s expected states, else ``off``;
-        ``nearer_reference_or_unstable`` is ``now`` for such a sample, else
-        ``waived_by_one``."""
+        """The reading ``now``, ``off``, ``waived``, ``waived_by_one`` or BOTH that ``a30``
+        comes to for this sample on a walk from ``start``: ``current`` is
+        ``nearer_reference`` on complete input and ``now`` on any other;
+        ``beside_reference`` is ``now`` for a sample beside the reference, else ``off``;
+        ``nearer_reference`` is ``now`` for a sample with no more variants (its
+        differences from the states that expect nothing) than differences from
+        ``start``'s expected states, else ``off``; the other guarded readings
+        (``UNGUARDED``) are ``now`` for such a sample, else what that mapping gives."""
         if a30 == "current":
             a30 = "nearer_reference" if self.complete else "now"
         if a30 == "beside_reference":
             return "now" if self.beside_reference else "off"
-        if a30 in ("nearer_reference", "nearer_reference_or_unstable"):
+        if a30 in UNGUARDED:
             from_start = self.differences(set(self.expected(self.tree.nodes[start])))
-            if self.differences(set()) <= from_start:
-                return "now"
-            return "off" if a30 == "nearer_reference" else "waived_by_one"
+            return "now" if self.differences(set()) <= from_start else UNGUARDED[a30]
         return a30
 
     def refused_by_a30(self, name: str, a30: str) -> bool:
@@ -372,13 +391,16 @@ class Shown:
         never (``off``); by the rule of TASKS.md A30 (``now``); or only when fewer stable
         supporting sites than the reading asks (``WAIVERS``: ``waived``,
         ``waived_by_one``) lie below that ancestor, on ``name``'s branch or between the
-        two. ``a30`` is as ``reading_of_a30`` gives it.
+        two; or (BOTH) only when ``waived_by_one`` refuses it and it is ``outnumbered``
+        over the stretch ``a30``. ``a30`` is as ``reading_of_a30`` gives it.
 
         Raises:
-            ValueError: For a reading that is none of the four
+            ValueError: For a reading that is none of the five
         """
         if a30 == "off":
             return False
+        if a30 == BOTH:
+            return self.refused_by_a30(name, "waived_by_one") and self.outnumbered(name, "a30")
         states = self.expected(self.tree.nodes[name])
         if a30 == "now":
             return backoff._below_contradicted_branch(
