@@ -22,9 +22,12 @@ than MAX_ALIGNED_CELLS is refused before it is aligned (TASKS.md B5).
 from bisect import bisect_left
 from collections.abc import Callable
 from functools import lru_cache
+from itertools import islice
+from operator import lt
 from typing import Any
 
 from evehap.adapters.fasta_placement import ANCHOR_LENGTH, COMPLETE_GENOME_SLACK
+from evehap.adapters.fasta_switch import FAST, REFERENCE
 from evehap.adapters.region_alleles import MATCH_SCORE, MISMATCH_SCORE, OPEN_GAP_SCORE
 from evehap.errors import InputError
 
@@ -66,18 +69,19 @@ FREE_ENDS = "both"
 
 
 def align(
-    aligner_for: Callable[[str], Any], ref: str, sample: str, fragment: bool
+    aligner_for: Callable[[str], Any], ref: str, sample: str, fragment: bool, engine: str = FAST
 ) -> tuple[str, str]:
     """``ref`` and ``sample`` aligned end to end (for a ``fragment``, the reference's
     ends free), with "-" for gaps, joined from the pieces between ``cuts``. Each piece
     is aligned by ``aligner_for(ends)``, the aligner with those of the reference's ends
-    free: the first piece of a fragment its left end, the last its right.
+    free: the first piece of a fragment its left end, the last its right. ``engine`` is
+    the reader that finds the chain (``anchor_chain``).
 
     Raises:
         InputError: If a piece is larger than MAX_ALIGNED_CELLS (checked before any
             piece is aligned)
     """
-    points = [(0, 0)] + cuts(ref, sample) + [(len(sample), len(ref))]
+    points = [(0, 0)] + cuts(ref, sample, engine) + [(len(sample), len(ref))]
     _check_pieces(points)
     aligned_ref: list[str] = []
     aligned_sample: list[str] = []
@@ -139,12 +143,12 @@ def _free_ends(fragment: bool, first: bool, last: bool) -> str:
     return FREE_LEFT_END if first else FREE_RIGHT_END
 
 
-def cuts(ref: str, sample: str) -> list[tuple[int, int]]:
+def cuts(ref: str, sample: str, engine: str = FAST) -> list[tuple[int, int]]:
     """The (sample, reference) indices the alignment is cut at, in order: the middle of
     an anchor of the longest chain (anchors in order on both sequences) at the centre of
     CUT_RUN chain anchors in a row on its diagonal, at least SPLIT_SPACING sample bases
     after the last cut and before the sample's end."""
-    chain = anchor_chain(ref, sample)
+    chain = anchor_chain(ref, sample, engine)
     linked = set(chain)
     side = CUT_RUN // 2
     found: list[tuple[int, int]] = []
@@ -161,10 +165,14 @@ def cuts(ref: str, sample: str) -> list[tuple[int, int]]:
     return found
 
 
-def anchor_chain(ref: str, sample: str) -> list[tuple[int, int]]:
+def anchor_chain(ref: str, sample: str, engine: str = FAST) -> list[tuple[int, int]]:
     """The longest chain of anchors (sample index, reference index) in order on both
-    sequences (``_anchors``)."""
-    return _longest_chain(_anchors(ref.upper(), sample.upper()))
+    sequences (``_anchors``). The fast reader (``fasta_switch``) finds the same anchors
+    without a list for every stretch (``_lone_anchors``) and does not search for the chain
+    where every anchor is on it (``_chain``)."""
+    if engine == REFERENCE:
+        return _longest_chain(_anchors(ref.upper(), sample.upper()))
+    return _chain(_lone_anchors(ref.upper(), sample.upper()))
 
 
 @lru_cache(maxsize=4)
@@ -194,6 +202,28 @@ def _anchors(ref: str, sample: str) -> list[tuple[int, int]]:
     ]
 
 
+def _lone_anchors(ref: str, sample: str) -> list[tuple[int, int]]:
+    """What ``_anchors`` gives. A stretch that occurs once in ``ref`` is known by its
+    reference index, so the stretches of ``sample`` found in ``ref`` recur in ``sample``
+    only if two of them have one reference index. Where none does, each is the only start
+    of its stretch, which ``_alone`` passes, and all are anchors."""
+    index = _unique_stretches(ref)
+    stretches = [sample[i : i + ANCHOR_LENGTH] for i in range(len(sample) - ANCHOR_LENGTH + 1)]
+    found = [(i, r) for i, r in enumerate(map(index.get, stretches)) if r is not None]
+    if len({r for _, r in found}) == len(found):
+        return found
+    return _without_copies(found, len(ref))
+
+
+def _without_copies(found: list[tuple[int, int]], genome: int) -> list[tuple[int, int]]:
+    """Those of ``found`` (sample index, reference index) whose stretch recurs in the
+    sample only a whole number of genomes away (``_alone``), in sample order."""
+    starts: dict[int, list[int]] = {}
+    for i, r in found:
+        starts.setdefault(r, []).append(i)
+    return [(i, r) for i, r in found if _alone(starts[r], i, genome)]
+
+
 def _alone(starts: list[int], i: int, genome: int) -> bool:
     """Whether every start of ``starts`` but ``i`` lies a whole number of genomes (1 to
     GENOME_COPIES - 1, within COMPLETE_GENOME_SLACK) from it: a copy of the genome, not
@@ -206,6 +236,16 @@ def _alone(starts: list[int], i: int, genome: int) -> bool:
         )
         for start in starts
     )
+
+
+def _chain(anchors: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """What ``_longest_chain`` gives. Where the reference indices of ``anchors`` already
+    rise from each to the next, the longest run that rises is all of them and there is no
+    other of that length, so it is not searched for."""
+    refs = [r for _, r in anchors]
+    if all(map(lt, refs, islice(refs, 1, None))):
+        return anchors
+    return _longest_chain(anchors)
 
 
 def _longest_chain(anchors: list[tuple[int, int]]) -> list[tuple[int, int]]:

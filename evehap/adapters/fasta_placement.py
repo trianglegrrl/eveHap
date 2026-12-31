@@ -28,6 +28,7 @@ from types import ModuleType
 from typing import Any, NamedTuple
 
 from evehap.adapters.aligner_threads import one_thread, pairwise_aligner
+from evehap.adapters.fasta_switch import FAST, REFERENCE
 from evehap.core.profile import MTDNA_LENGTH
 from evehap.errors import InputError
 
@@ -173,16 +174,31 @@ def _anchors(sequence: str, reference: str) -> list[tuple[int, int]]:
     ]
 
 
-def place(sequence: str, reference: str) -> Placement:
+def _found_anchors(sequence: str, reference: str) -> list[tuple[int, int]]:
+    """What ``_anchors`` gives, with each stretch of the record cut out and looked up
+    once, not twice or three times (TASKS.md R13)."""
+    found = _anchor_index(reference).get
+    upper = sequence.upper()
+    return [
+        (i, ref)
+        for i in range(len(upper) - ANCHOR_LENGTH + 1)
+        if (ref := found(upper[i : i + ANCHOR_LENGTH])) is not None
+    ]
+
+
+def place(sequence: str, reference: str, engine: str = FAST) -> Placement:
     """How to read ``sequence`` against the circular ``reference``: as given, turned to
     the reference's strand, and/or rotated so that it is read around the origin.
+    ``engine`` is the reader (``fasta_switch``): the two find the same anchors and the
+    same agreeing ones, the fast one with less work (``_found_anchors``, ``_agreeing``).
 
     Raises:
         ValueError: If the record does not look like human mtDNA
     """
-    forward = _anchors(sequence, reference)
+    anchors_of = _anchors if engine == REFERENCE else _found_anchors
+    forward = anchors_of(sequence, reference)
     turned = reverse_complement(sequence)
-    backward = _anchors(turned, reference)
+    backward = anchors_of(turned, reference)
     if max(len(forward), len(backward)) >= MIN_ANCHORS:
         reverse = len(backward) > len(forward)
     else:
@@ -194,20 +210,24 @@ def place(sequence: str, reference: str) -> Placement:
     if not anchors:
         return Placement(read, 0, turn)
     if len(read) >= len(reference) - COMPLETE_GENOME_SLACK:
-        return _cut_genome(read, anchors, len(reference), turn)
-    rotation = _rotation(anchors, len(reference))
+        return _cut_genome(read, anchors, len(reference), turn, engine)
+    rotation = _rotation(anchors, len(reference), engine)
     return Placement(read, rotation, turn + (ROTATED,) * bool(rotation))
 
 
 def _cut_genome(
-    read: str, anchors: list[tuple[int, int]], reference_length: int, warnings: tuple[str, ...]
+    read: str,
+    anchors: list[tuple[int, int]],
+    reference_length: int,
+    warnings: tuple[str, ...],
+    engine: str = FAST,
 ) -> Placement:
     """A complete genome whose first agreeing anchor puts its start at the origin and
     whose last leaves no more bases after it than the reference has, as given; any other
     (rotated, or with bases before or after the genome) cut at its agreeing anchor
     nearest the middle of the reference (the same anchor however the record is rotated,
     and far from the origin)."""
-    agreeing = _agreeing(anchors, reference_length)
+    agreeing = _agreeing(anchors, reference_length, engine)
     first_index, first_ref = agreeing[0]
     last_index, last_ref = agreeing[-1]
     runs_on = len(read) - last_index > reference_length - last_ref
@@ -324,27 +344,44 @@ def _local_aligner() -> Any:
     return aligner
 
 
-def _rotation(anchors: list[tuple[int, int]], reference_length: int) -> int:
+def _rotation(anchors: list[tuple[int, int]], reference_length: int, engine: str = FAST) -> int:
     """Where to start the reference so that the record does not cross its end: the
     record's start, from its first anchor agreeing with most of the others, if those
     anchors run across the origin; else 0."""
-    agreeing = _agreeing(anchors, reference_length)
+    agreeing = _agreeing(anchors, reference_length, engine)
     if not _crosses_origin([ref for _, ref in agreeing], reference_length):
         return 0
     index, ref = agreeing[0]
     return (ref - index) % reference_length
 
 
-def _agreeing(anchors: list[tuple[int, int]], reference_length: int) -> list[tuple[int, int]]:
+def _agreeing(
+    anchors: list[tuple[int, int]], reference_length: int, engine: str = FAST
+) -> list[tuple[int, int]]:
     """The anchors, in record order, whose start (where they put the record's first
-    base) is within INDEL_SLACK of the most common one."""
+    base) is within INDEL_SLACK of the most common one (of two as common, the one seen
+    first). The fast reader measures each different start once, not each anchor."""
     starts = [(ref - i) % reference_length for i, ref in anchors]
     common, _ = Counter(starts).most_common(1)[0]
+    if engine == FAST:
+        return _with_near_starts(anchors, starts, common, reference_length)
     return [
         anchor
         for start, anchor in zip(starts, anchors, strict=True)
         if _distance(start, common, reference_length) <= INDEL_SLACK
     ]
+
+
+def _with_near_starts(
+    anchors: list[tuple[int, int]], starts: list[int], common: int, reference_length: int
+) -> list[tuple[int, int]]:
+    """The ``anchors`` whose start (``starts``, one each) is within INDEL_SLACK of
+    ``common``, in order: what ``_agreeing`` gives, with each different start measured
+    once (a genome's 16,000 anchors have a handful)."""
+    near = {
+        start for start in set(starts) if _distance(start, common, reference_length) <= INDEL_SLACK
+    }
+    return [anchor for start, anchor in zip(starts, anchors, strict=True) if start in near]
 
 
 def _crosses_origin(positions: list[int], reference_length: int) -> bool:

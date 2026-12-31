@@ -118,12 +118,13 @@ jobs:
             -m "not integration and not simulation and not slow"
 
       # The Python scorer is the reference for the Rust one until it is removed (TASKS.md
-      # R12; docs/design/rust-core.md, "Two implementations"): the same tests with it, on
-      # one Python version
-      - name: Run them again with the Python scorer
+      # R12; docs/design/rust-core.md, "Two implementations"), and the reference FASTA
+      # reader for the fast one (R13): the same tests with both, on one Python version
+      - name: Run them again with the Python scorer and the reference FASTA reader
         if: matrix.python-version == '3.12'
         env:
           EVEHAP_SCORER: python
+          EVEHAP_FASTA: reference
         run: |
           pytest tests/ -n auto --dist loadfile --durations=10 \
             -m "not integration and not simulation and not slow"
