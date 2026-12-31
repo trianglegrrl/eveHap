@@ -3802,8 +3802,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (2026-12-31; 1 hold, 3 corrected, 0 wrong, 0 not required, 0 added) found the Python-only
   option mis-estimated and the better first step, so R13 is that option: the reader made faster
   in Python, with no call and no profile changed. The Rust reader is R14.  
-  _Done (rust-fasta, 2026-12-31):_ `edfd478`, built and proved on a Mac; nothing pushed, so no
-  workflow has run, and it has not been reviewed or timed on the VM.  
+  _Done (rust-fasta, 2026-12-31):_ `edfd478`, built and proved on a Mac, then reviewed,
+  the review challenged, and proved and timed on the VM (below). Pushed as a draft pull
+  request the same day.  
   **What changed.** The reader made an `AlleleObservation` for each of a record's 16,569
   positions, then asked each for its alleles to find the deletions and the codes. The fast
   reader (`evehap/adapters/fasta_profile.py`):
@@ -3913,7 +3914,28 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   `tests/test_adapters/test_fasta_alignment_cost.py` (a stand-in for `cuts`, which gained an
   argument), `tests/test_readme_thresholds.py` (two constants moved to `fasta_columns`) and
   `tests/test_error_sites.py` (the new modules' error sites listed).  
-  **For the VM** (not run here): one core, base against final, and the simulation.
+  **Run on the VM** (popmix-fast, 2026-12-31, base `0010449` against `893fef8`, each
+  installed in place in its own venv; 12:58 to 15:48 UTC).
+  - One core (`taskset -c 4`), the 2,534 records on rcrs, wall seconds, median (lowest to
+    highest) of three, alternating: 474.19 (473.03 to 474.54) to 162.47 (162.27 to 163.09);
+    peak memory 180 MB to 175 MB. With `EVEHAP_FASTA=reference`, one run: 471.29 s. The
+    three pairs of output files and the reference reader's are byte-identical.
+  - The simulation row for row: base, final, and final with the reference reader:
+    **80,000 calls, 0 differ** each way; the three `calls.tsv.gz` are byte-identical
+    (sha256 `4e5e58c9...`, also R12's).
+  - Whole profiles, the two readers at `893fef8`, the 2,534 records on rcrs, rsrs and
+    rcrs17: 2,534 profiles and 2,534 calls on each, **0 differ**; the 718 generated
+    records (644 profiles, 74 refusals), 0 differ, no line of the fast reader unreached;
+    the fast simulation slice's 40 FASTA records, 0 differ.
+  - After it the 2,534 records are 2.0 times the target (81.2 s), from 5.8.
+
+  **Review** (2026-12-31): one adversarial review of the build and its challenge: 0 hold,
+  0 corrected, 0 wrong, 1 not required, 0 added. The reviewer's 5,000 adversarial records
+  and 5,000 random alignments, and the challenger's 1,368 hard records in 36 kinds, 0
+  differ. The one finding (the fast tier did not notice a lost `deletion_placements`) was
+  not required; its test was added all the same (`f668c16`).
+
+  **The commands, as run on the VM:** one core, base against final, and the simulation.
 
   ```bash
   # here
@@ -3951,9 +3973,9 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   ```
 
   **Not done, not proven.**
-  - The VM: the one-core timing, the budget of `docs/design/rust-core.md` redrawn from it, and
-    the truth simulation (80,000 calls; its one FASTA cell is 800 of them).
-  - Linux: nothing here ran on Linux, and no workflow has run.
+  - The budget of `docs/design/rust-core.md` is not yet redrawn by phase from a VM run
+    with timers; the whole-run figures are above.
+  - Linux: the proof above ran on Linux; the test suite did not, beyond CI.
   - The integration tests (`tests/test_integration`, `-m integration`), which need `../data`.
   - Review: one reviewer and one challenger, then the removal of the reference reader.
   - Real GenBank genomes and real fragments: the generated records are made from tree nodes.
