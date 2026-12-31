@@ -4495,6 +4495,14 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     `calls.tsv.gz` at sha256 `4e5e58c9...`; the simulation's VCFs are single-sample); no
     real gVCF, real multi-sample VCF with FORMAT fields, or BCF beyond the hand-made ones;
     Linux and Python 3.11 to 3.14 (run here on macOS, Python 3.15).
+  - **Left for the R16 end verification** (owner, R-262, 2026-12-31: a speed task hands back
+    on a quick proof, and one big verification closes R16). Run here before that ruling, and
+    more than it asks: everything above. Not run: the timing on the VM, one core, three
+    repeats; `--workers` 4 and 20 against the bytes of one worker (2 was run); the truth
+    simulation on base and branch, 80,000 calls, by its sha256; the fast tier on Linux and on
+    Python 3.11 to 3.14; a real gVCF, a real multi-sample VCF with FORMAT fields and a real
+    BCF through `scripts/compare_vcf_engines.py`. The job written for the VM
+    (base `46aa9ef` against `0c4e127`) was not run and is not in the repository.
 
 - [ ] **R18** FASTA: cut a record's alignment closer together _(lead, from R16's profile, 2026-12-31)_  
   Biopython is 17.3 s of the 43.1 s of reading here, in 3,493 pieces of the 1,832 records that
