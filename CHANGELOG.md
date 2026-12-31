@@ -34,6 +34,13 @@ All notable changes to eveHap are written here. The format follows
 
 ### Results change
 
+- **The row of a FASTA record that holds a letter whose upper case is longer than the
+  letter changes** (the sharp s and 101 other characters; TASKS.md B22, under "Fixed"). It
+  was an internal error or a reading that fell to chance; it is now the defined one, that of
+  a record with any other letter that is no base in that place. No real record is known to
+  hold one: of the 2,534 1000 Genomes sequences on rcrs and the 129 golden records on rcrs,
+  rsrs and rcrs17, 2,921 calls against the commit before, 0 differ.
+
 - **Calls on a mitoLeaf tree change; calls on the bundled trees do not.** A mitoLeaf tree
   (`--tree-type mitoleaf`) has no weights file and was scored with every mutation weighing
   the same. A node that explained one mutation fewer and missed none then beat the node that
@@ -338,6 +345,20 @@ All notable changes to eveHap are written here. The format follows
   `--reference` after `--`. No call moves.
 
 ### Fixed
+
+- A FASTA record holding a letter whose upper case is longer than the letter is read as a
+  record holding any other letter that is no base (TASKS.md B22). There are 102 such
+  characters: the sharp s (U+00DF, upper case `SS`), U+0149, U+01F0, the ligatures U+FB00
+  to U+FB06 and others. The reader upper-cased the record whole, which made it longer, and
+  used positions of the longer text in the record itself. Depending on where the
+  alignment's cuts fell, the record stopped with `unexpected error ValueError: zip() argument
+  2 is longer than argument 1 (a bug in eveHap ...)`, or was read with every piece after the
+  letter a base off (a false insertion about every 1,000 bases), and the sharp s was read as
+  the code `S` twice, a mixed site. Such a letter is now one character that is no base and
+  no code, exactly as an `é` in its place already was: 3 letters in 84 generated records of
+  seven kinds, with the alignment cut every 1,000, 500 and 250 bases and not cut at all,
+  1,008 readings, each equal in every attribute to the record with `é` there. The rows that
+  change are under "Results change".
 
 - On a mitoLeaf tree, a BAM or CRAM row that was not scored at all (`TOO_FEW_SITES`) no longer
   carries `UNWEIGHTED_LOW_DEPTH`, and its `weights_sha256` is the run's (the derived table's),

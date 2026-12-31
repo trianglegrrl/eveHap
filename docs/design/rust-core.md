@@ -649,6 +649,9 @@ this section is kept as it was written, with a note where a figure is corrected.
   construction and small: see the table of steps.
 - The record with a letter whose upper case is two letters (the sharp s) is refused by the
   same check as before. The prototype dropped it and read such a record one position on.
+  _Since B22 (2026-12-31):_ such a letter is one character in both readers
+  (`evehap/core/letter_case.py`), and the record is read as with any other letter outside
+  ASCII; the check stays.
 
 One process, timers and no profiler, the 2,534 records on rcrs, the real command writing
 TSV and JSON, median of three runs taken in turn with the base, on the same busy laptop
