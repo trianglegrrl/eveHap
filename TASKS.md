@@ -4323,10 +4323,10 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   | Input | Now | Target | Task | Removes (scaled) | After it | Within target |
   |---|---|---|---|---|---|---|
   | VCF, 2,534 samples | 89.38 | 33.8 | R17, cells that say nothing are not visited (done; laptop 41.88 s to 10.83 s; not yet timed on the VM) | 64 to 68 | 22 to 26 (23 to 26 from the built reader's laptop time) | yes, by 8 to 12 s |
-  | | | | R21, the Rust call hands back less | 4 to 5 | 17 to 22 | yes |
+  | | | | R21, the Rust call hands back less (done; laptop 10.55 s to 8.62 s, one run; not yet timed on the VM) | 4 to 5 | 17 to 22 | yes |
   | FASTA, 2,534 records | 123.51 | 81.2 | R18, cuts closer together | 28 to 30 | 94 to 96 | no |
   | | | | R19, the file parsed once | 2 to 4 | 90 to 94 | no |
-  | | | | R21, the Rust call hands back less | 3 to 4 | 86 to 91 | no |
+  | | | | R21, the Rust call hands back less (done; laptop 56.42 s to 54.24 s, one run) | 3 to 4 | 86 to 91 | no |
   | | | | R14, the record's plan in Rust | 25 to 28 | 57 to 66 | yes, by 15 to 24 s |
   | | | | R20, a profile that says where it differs | 7 to 9 | 49 to 59 | yes |
   | One sample (HSD, FASTA) | 1.5 to 1.7 at R9 | 1.6 to 1.75 | none; time it again | | | at R9, by 0.1 s |
@@ -4572,7 +4572,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (R15's 11,131 calls and their seven sets), then row by row and the simulation's hash.  
   **Depends on:** R22 gains from it too. Not needed for a target if R14 is built (R16).
 
-- [ ] **R21** The Rust call hands back only what `classify` reads _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
+- [x] **R21** The Rust call hands back only what `classify` reads _(lead, from R16's profile and R15's "Left", 2026-12-31)_  
   R15 asked for timers inside `Scorer.score` before any design. Done here, in a scratch build
   of the crate (`std::time::Instant` round each part; the 2,534 records; ms a call):
 
@@ -4600,7 +4600,40 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   alternatives. **Proof:** R12's: `scripts/compare_scorer_engines.py`, every node's score
   bits, evaluated count, rank and tie group, and the list a run is returned, on both engines;
   row by row; the simulation's hash. **Depends on:** nothing; who reads `scores` past the
-  first group is listed first (`backoff.place`, `reported.placed_result`, `_tied_names`).
+  first group is listed first (`backoff.place`, `reported.placed_result`, `_tied_names`).  
+  _Done (rust-less, 2026-12-31):_ `Scorer.score` hands back four byte strings and makes no
+  object for a node; `evehap/core/ranking.py` is a sequence over them that makes a (name,
+  score) pair when it is read, the same pairs in the same order.
+  - **Who read the list, and what each reads now:** `backoff._tied_names` and
+    `backoff.best_score` (every pair, for the highest score and the nodes within the
+    tolerance of it) read the first tie group, which is those nodes by the same subtraction;
+    `Classifier._placed_result` (a search for the called node) reads its score by its place in
+    the tables; `reported` reads the first `top_n` other pairs, as before;
+    `backoff._as_reference`, reached only when the walk places no node, still goes through
+    every pair. `score_all` returns a list as before; the classifier asks
+    `KulczynskiScorer.ranked`, which hands the sequence on, and
+    `scorer_engines.comparing` holds that to the Python engine's list as it holds
+    `score_all`.
+  - **Not done: the ranking itself** (the two sorts, 0.53 ms a sample). It is still made
+    whole in Rust: the order must stay `score_all`'s for whoever reads on.
+  - **Quick proof (R-262), laptop.** Tests first: the boundary test failed on the build that
+    made the list. Both engines on the golden FASTA, rcrs
+    (`scripts/compare_scorer_engines.py`): 823,020 node scores and 821,944 ranked entries,
+    the list a run was returned included, 0 differ. Base `394f92b` against this branch, the
+    TSV by `cmp` and the JSON on 42 fields but provenance: the 2,534-sample VCF with
+    `--include-filtered` and the 2,534 sequences on rcrs, the golden FASTA on rsrs and
+    rcrs17, a 150-sample VCF on mitoLeaf: 5,476 calls, 0 differ. One run each: the VCF
+    10.55 s to 8.62 s, the FASTA 56.42 s to 54.24 s; peak memory 240 MB to 239 MB and 228 MB
+    to 230 MB. The fast tier once, 2 workers, default engines: 6,788 passed, 16 skipped, 1
+    failed, a test that watched `score_all` to see which scorer a classifier asks
+    (`tests/test_core/test_weights_depth_floor.py`); it now watches `ranked`, and that file
+    and the scorer's were run again, not the tier. The scorer's test files with
+    `EVEHAP_SCORER=python`: 143 passed. The crate: fmt, clippy, 30 tests.
+  - **Left for the R16 end verification:** the fast tier whole on the final commit; the
+    timing on the VM; the simulation on both
+    engines and its hash; the fast tier with `EVEHAP_SCORER=python` (only the scorer's test
+    files were run with it); mitoLeaf and rsrs on the full sets; Linux and Python 3.11 to
+    3.14.
 
 - [ ] **R22** HSD: share the reference's observations, as R13 did for FASTA _(lead, from R16's profile, 2026-12-31)_  
   Not on the path to a target: no other tool was timed on an HSD of many rows. Found by

@@ -297,7 +297,7 @@ whole Rust call, ranking included, takes 1.4 ms. As built, the boundary is:
 |---|---|---|
 | In | `_tables()`: each node's name, path length and states (place, weight, event-first flag); the number of informative states; `TIE_TOLERANCE` | once a process, on a scorer's first sample |
 | In | `_carried`'s answers, each informative state's weight in the sample, the sample's whole weight, and `_reference_evidence`'s answer where a node expects nothing | once a sample |
-| Out | the ranked `(name, score)` list; every node's score (f64) and evaluated count (u64) in the tables' order; each ranked node's index and tie group | once a sample |
+| Out | every node's score (f64) and evaluated count (u64) in the tables' order; each ranked node's index and tie group; four byte strings and no object a node (R21: until then also the ranked `(name, score)` list, which `evehap/core/ranking.py` now makes pair by pair as it is read) | once a sample |
 
 The two scorers of a mitoLeaf tree (A35) are two `KulczynskiScorer` objects with their own
 tables, so each builds its own Rust object and the choice between them is untouched. A
