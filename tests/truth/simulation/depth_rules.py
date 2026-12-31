@@ -53,8 +53,24 @@ relax them, each a pair of a branch test and a reading of A30 (``RULES``):
   from than the reference: it has no more variants than differences from that node's
   expected states (``evehap.core.backoff.nearer_reference``). No number of its own.
   eveHap's rule on complete input since TASKS.md A42 (the owner accepted the comparison
-  in place of the count, coord ruling R-148), so it equals ``current`` wherever it is
-  applied.
+  in place of the count, coord ruling R-148). It equalled ``current`` wherever it was
+  applied until the candidates below.
+
+Three more, each ``EHC`` with something added, measured for HGDP01386 (TASKS.md A42): on
+the RSRS tree it shows every site of H, lacks 6776C (H3's one site) and has 182T (H3am's
+one site), and ``EHC`` calls it H3am: one site for and one against below H.
+
+- ``EHCS``: also, over the whole stretch below the last ancestor whose own branch is
+  supported (by the count test) down to the node, more strong sites for than sites
+  against. The branches summed are the node's own and those of the ancestors between,
+  none of which is supported; the root's branch is never one of them.
+- ``EHCA``: the same sum, asked only of a node A30 would refuse, over the stretch below
+  the node at which the walk would stop were A30 applied (the call of ``E`` from the
+  node's parent) down to the node, supported branches included.
+- ``EHCW``: no sum. A30 is applied also where no strong site for, at a state the tree
+  changes on fewer than STABLE_CONFLICT_BRANCHES branches, lies below the contradicted
+  ancestor (on the node's own branch or between the two): A30 asks that of the site
+  against, this asks it of one site for.
 
 In every candidate a weak observation counts as it does now (never a branch's only support,
 never against it), a branch with nothing against it needs one strong site for, the read
@@ -105,6 +121,14 @@ Weight = Callable[[StateKey], float]
 
 #: Supporting sites at stable states below a contradicted ancestor that waive A30 (``C``)
 WAIVER_SUPPORT = 2
+#: The same for ``EHCW``
+STABLE_SITES_FOR = 1
+#: Readings of A30 that waive it, and the stable supporting sites each asks for
+WAIVERS: Mapping[str, int] = MappingProxyType(
+    {"waived": WAIVER_SUPPORT, "waived_by_one": STABLE_SITES_FOR}
+)
+#: The stretch eveHap's own rule sums on complete input (``Rule.stretch`` of ``current``)
+CURRENT_STRETCH = "none"
 
 
 @dataclass(frozen=True)
@@ -112,20 +136,24 @@ class Rule:
     """A candidate: ``branch`` is ``any`` (no test), ``current`` (eveHap's: by count on
     complete input, else the standing test), ``standing``, ``weight`` or ``count``;
     ``a30`` is ``current`` (eveHap's: ``nearer_reference`` on complete input, else on
-    every sample), ``now`` (every sample), ``off``, ``waived``, ``beside_reference`` or
-    ``nearer_reference``."""
+    every sample), ``now`` (every sample), ``off``, ``waived``, ``beside_reference``,
+    ``nearer_reference`` or ``nearer_reference_or_unstable``; ``stretch`` is the stretch
+    over which sites for must outnumber sites against: ``none``, ``supported`` (below the
+    last ancestor whose own branch is supported), ``a30`` (below where A30 would have
+    stopped) or ``current`` (eveHap's: none)."""
 
     name: str
     branch: str
     a30: str
     summary: str
+    stretch: str = "none"
 
 
 RULES: Mapping[str, Rule] = MappingProxyType(
     {
         rule.name: rule
         for rule in (
-            Rule("current", "current", "current", "eveHap's rule (the control)"),
+            Rule("current", "current", "current", "eveHap's rule (the control)", "current"),
             Rule("before", "standing", "now", "eveHap's rule before A42"),
             Rule("A", "any", "off", "no back-off: the best-scoring node"),
             Rule("B", "weight", "off", "support outweighs conflict; A30 not applied"),
@@ -145,6 +173,26 @@ RULES: Mapping[str, Rule] = MappingProxyType(
                 "count",
                 "nearer_reference",
                 "more sites for than against; A30 only nearer the reference than the node",
+            ),
+            Rule(
+                "EHCS",
+                "count",
+                "nearer_reference",
+                "EHC, and more for than against below the last supported ancestor",
+                "supported",
+            ),
+            Rule(
+                "EHCA",
+                "count",
+                "nearer_reference",
+                "EHC, and more for than against below where A30 would have stopped",
+                "a30",
+            ),
+            Rule(
+                "EHCW",
+                "count",
+                "nearer_reference_or_unstable",
+                "EHC, and A30 where no stable site for lies below the contradicted ancestor",
             ),
         )
     }
@@ -296,29 +344,34 @@ class Shown:
         )
 
     def reading_of_a30(self, a30: str, start: str) -> str:
-        """The reading ``now``, ``off`` or ``waived`` that ``a30`` comes to for this sample
-        on a walk from ``start``: ``current`` is ``nearer_reference`` on complete input
-        and ``now`` on any other; ``beside_reference`` is ``now`` for a sample beside the
-        reference, else ``off``; ``nearer_reference`` is ``now`` for a sample with no more
-        variants (its differences from the states that expect nothing) than differences
-        from ``start``'s expected states, else ``off``."""
+        """The reading ``now``, ``off``, ``waived`` or ``waived_by_one`` that ``a30`` comes
+        to for this sample on a walk from ``start``: ``current`` is ``nearer_reference``
+        on complete input and ``now`` on any other; ``beside_reference`` is ``now`` for a
+        sample beside the reference, else ``off``; ``nearer_reference`` is ``now`` for a
+        sample with no more variants (its differences from the states that expect nothing)
+        than differences from ``start``'s expected states, else ``off``;
+        ``nearer_reference_or_unstable`` is ``now`` for such a sample, else
+        ``waived_by_one``."""
         if a30 == "current":
             a30 = "nearer_reference" if self.complete else "now"
         if a30 == "beside_reference":
             return "now" if self.beside_reference else "off"
-        if a30 == "nearer_reference":
+        if a30 in ("nearer_reference", "nearer_reference_or_unstable"):
             from_start = self.differences(set(self.expected(self.tree.nodes[start])))
-            return "now" if self.differences(set()) <= from_start else "off"
+            if self.differences(set()) <= from_start:
+                return "now"
+            return "off" if a30 == "nearer_reference" else "waived_by_one"
         return a30
 
     def refused_by_a30(self, name: str, a30: str) -> bool:
         """Whether ``name`` is refused as below an ancestor whose branch the sample is off:
-        never (``off``); by the rule of TASKS.md A30 (``now``); or only when fewer than
-        WAIVER_SUPPORT stable supporting sites lie below that ancestor, on ``name``'s
-        branch or between the two (``waived``). ``a30`` is as ``reading_of_a30`` gives it.
+        never (``off``); by the rule of TASKS.md A30 (``now``); or only when fewer stable
+        supporting sites than the reading asks (``WAIVERS``: ``waived``,
+        ``waived_by_one``) lie below that ancestor, on ``name``'s branch or between the
+        two. ``a30`` is as ``reading_of_a30`` gives it.
 
         Raises:
-            ValueError: For a reading that is none of the three
+            ValueError: For a reading that is none of the four
         """
         if a30 == "off":
             return False
@@ -327,14 +380,14 @@ class Shown:
             return backoff._below_contradicted_branch(
                 self.parents, name, states, self.stable_conflicts
             )
-        if a30 != "waived":
+        if a30 not in WAIVERS:
             raise ValueError(f"unknown reading of A30 {a30!r}")
         below = self.stable_support(name)
         ancestor = self.parents[name]
         # As _below_contradicted_branch: the root's own branch is not asked
         while ancestor is not None and self.parents[ancestor] is not None:
             off = any(keeps_change(states, change) for change in self.stable_conflicts(ancestor))
-            if off and below < WAIVER_SUPPORT:
+            if off and below < WAIVERS[a30]:
                 return True
             below += self.stable_support(ancestor)
             ancestor = self.parents[ancestor]
@@ -346,6 +399,9 @@ class Shown:
         if rule.branch == "any":
             return start
         a30 = self.reading_of_a30(rule.a30, start)
+        stretch = rule.stretch
+        if stretch == "current":
+            stretch = CURRENT_STRETCH if self.complete else "none"
         current: str | None = start
         while current is not None:
             outcomes = self.outcomes(current)
@@ -353,10 +409,55 @@ class Shown:
                 branch_supported(rule.branch, outcomes, self.weight, self.complete)
                 and not (self.reads and self._below_unobserved(current, outcomes))
                 and not self.refused_by_a30(current, a30)
+                and not self.outnumbered(current, stretch)
             ):
                 return current
             current = self.parents[current]
         return None
+
+    def stretch_top(self, name: str, stretch: str) -> tuple[bool, str | None]:
+        """(Whether ``stretch`` is summed for ``name``, the node the stretch lies below).
+        ``supported``: always; the nearest ancestor whose own branch passes the count
+        test, or the root. ``a30``: only for a node A30 would refuse; the node the walk
+        from its parent reaches with the count test and A30 applied (``E``), None if none.
+
+        Raises:
+            ValueError: For a stretch that is neither
+        """
+        parent = self.parents[name]
+        if stretch == "supported":
+            top = parent
+            while (
+                top is not None
+                and self.parents[top] is not None
+                and not count_supported(self.outcomes(top))
+            ):
+                top = self.parents[top]
+            return True, top
+        if stretch != "a30":
+            raise ValueError(f"unknown stretch {stretch!r}")
+        if parent is None or not self.refused_by_a30(name, "now"):
+            return False, None
+        return True, self.walk(parent, RULES["E"])
+
+    def outnumbered(self, name: str, stretch: str) -> bool:
+        """Whether, over the branches from ``name``'s own up to but not including that of
+        the node the ``stretch`` lies below (``stretch_top``), the strong sites for are
+        no more than the sites against. The root's branch is its difference from rCRS and
+        is never summed. Never for the stretch ``none``."""
+        if stretch == "none":
+            return False
+        summed, top = self.stretch_top(name, stretch)
+        if not summed:
+            return False
+        held = against = 0
+        current: str | None = name
+        while current is not None and current != top and self.parents[current] is not None:
+            outcomes = self.outcomes(current)
+            held += len(strong_support(outcomes))
+            against += len(conflicts(outcomes))
+            current = self.parents[current]
+        return held <= against
 
     def _below_unobserved(self, name: str, outcomes: Sequence[Outcome]) -> bool:
         """The read rule of TASKS.md A25, as eveHap applies it."""

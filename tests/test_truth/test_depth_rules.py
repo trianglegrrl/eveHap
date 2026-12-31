@@ -68,6 +68,9 @@ def test_the_candidates_are_named_as_the_task_names_them():
         "EH",
         "EHN",
         "EHC",
+        "EHCS",
+        "EHCA",
+        "EHCW",
     )
 
 
@@ -85,10 +88,30 @@ def test_the_candidates_are_named_as_the_task_names_them():
         ("EH", "count", "off"),
         ("EHN", "count", "beside_reference"),
         ("EHC", "count", "nearer_reference"),
+        ("EHCS", "count", "nearer_reference"),
+        ("EHCA", "count", "nearer_reference"),
+        ("EHCW", "count", "nearer_reference_or_unstable"),
     ],
 )
 def test_each_candidate_pairs_a_branch_test_with_a_reading_of_a30(name, branch, a30):
     assert (RULES[name].branch, RULES[name].a30) == (branch, a30)
+
+
+@pytest.mark.parametrize(
+    "name, stretch",
+    [
+        ("current", "current"),
+        ("before", "none"),
+        ("E", "none"),
+        ("EH", "none"),
+        ("EHC", "none"),
+        ("EHCS", "supported"),
+        ("EHCA", "a30"),
+        ("EHCW", "none"),
+    ],
+)
+def test_each_candidate_names_the_stretch_it_sums(name, stretch):
+    assert RULES[name].stretch == stretch
 
 
 def test_weight_rule_refuses_a_branch_whose_support_weighs_no_more_than_the_conflict():
@@ -192,19 +215,21 @@ def test_the_floors_are_the_stated_ones():
 
 
 @cache
-def _classifier() -> Classifier:
-    config = TREE_TYPES["rcrs"]
+def _classifier(tree_type: str = "rcrs") -> Classifier:
+    config = TREE_TYPES[tree_type]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         tree = Phylotree.load(str(config["tree"]), str(config["weights"]))
     return Classifier(tree, reference=rcrs_sequence(), weights_path=str(config["weights"]))
 
 
-def _whole(node: str, changes: dict[int, str], depth: int | None = None) -> AlleleProfile:
+def _whole(
+    node: str, changes: dict[int, str], depth: int | None = None, tree_type: str = "rcrs"
+) -> AlleleProfile:
     """Every position of ``node``'s sequence, with ``changes``: as a FASTA shows it, or as
     reads at ``depth``."""
     rcrs = rcrs_sequence()
-    haplotype = all_haplotypes("rcrs")[node]
+    haplotype = all_haplotypes(tree_type)[node]
     bases = dict(haplotype.substitutions) | dict.fromkeys(haplotype.deletions, DELETED)
     source = "FASTA" if depth is None else "BAM"
     profile = AlleleProfile(sample_id="s", source_format=source)
@@ -219,10 +244,10 @@ def _whole(node: str, changes: dict[int, str], depth: int | None = None) -> Alle
     return profile
 
 
-def _calls(node: str, changes: dict[int, str]) -> dict[str, str | None]:
+def _calls(node: str, changes: dict[int, str], tree_type: str = "rcrs") -> dict[str, str | None]:
     """Each candidate's node for ``node``'s sequence with ``changes``."""
-    classifier = _classifier()
-    profile = _whole(node, changes)
+    classifier = _classifier(tree_type)
+    profile = _whole(node, changes, tree_type=tree_type)
     scorer = classifier._scorer
     scores = scorer.score_all(profile, top_n=len(classifier.phylotree.nodes))
     rooting = root_tree(classifier.phylotree, scorer.expected_states)
@@ -234,8 +259,8 @@ def _calls(node: str, changes: dict[int, str]) -> dict[str, str | None]:
     return out
 
 
-def _evehap_call(node: str, changes: dict[int, str]) -> str | None:
-    result = _classifier().classify(_whole(node, changes))
+def _evehap_call(node: str, changes: dict[int, str], tree_type: str = "rcrs") -> str | None:
+    result = _classifier(tree_type).classify(_whole(node, changes, tree_type=tree_type))
     return None if result.haplogroup == NO_CALL else result.haplogroup
 
 
@@ -302,13 +327,19 @@ def test_the_control_walks_to_evehaps_own_node(scenario):
         ("EH", "B2"),
         ("EHN", "B2"),
         ("EHC", "B2"),
+        ("EHCS", "B2"),
+        ("EHCA", "B2"),
+        ("EHCW", "B2"),
     ],
 )
 def test_a_light_site_against_a_heavy_one_for(rule, node):
     assert _calls(*LIGHT_SITE_AGAINST)[rule] == node
 
 
-@pytest.mark.parametrize("rule", ["current", "before", "B", "C", "D", "E", "H", "EH", "EHN", "EHC"])
+@pytest.mark.parametrize(
+    "rule",
+    ["current", "before", "B", "C", "D", "E", "H", "EH", "EHN", "EHC", "EHCS", "EHCA", "EHCW"],
+)
 def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
     assert _calls(*HEAVY_SITE_AGAINST)[rule] == "B2"
 
@@ -328,6 +359,11 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
         ("EHN", "A5a1b"),
         # and the sequence is one site from A5a1b, many from the reference
         ("EHC", "A5a1b"),
+        # one for (16160G) and one against (14944T) over A5a1 and A5a1b: not more for
+        ("EHCS", "A5a"),
+        ("EHCA", "A5a"),
+        # 16160G is on 1 branch of the tree: a stable site for, below the contradicted one
+        ("EHCW", "A5a1b"),
         # one stable site below the contradicted branch does not waive A30
         ("C", "A5a"),
         ("D", "A5a"),
@@ -349,6 +385,10 @@ def test_one_site_below_a_contradicted_ancestor(rule, node):
         ("EH", "B4i1"),
         ("EHN", "B4i1"),
         ("EHC", "B4i1"),
+        # two for (6497C, 9329A) and one against (6302G) over B4i and B4i1
+        ("EHCS", "B4i1"),
+        ("EHCA", "B4i1"),
+        ("EHCW", "B4i1"),
         # two stable sites below the contradicted branch waive A30
         ("C", "B4i1"),
         ("D", "B4+16261"),
@@ -377,10 +417,83 @@ def test_two_sites_below_a_contradicted_ancestor(rule, node):
         ("EH", "H1n6"),
         ("EHN", "H1n6"),
         ("EHC", "H1n6"),
+        # H1n's own branch is supported, so the stretch is H1n6's branch: two for, one against
+        ("EHCS", "H1n6"),
+        ("EHCA", "H1n6"),
+        ("EHCW", "H1n6"),
     ],
 )
 def test_two_sites_for_and_one_against(rule, node):
     assert _calls(*TWO_FOR_ONE_AGAINST)[rule] == node
+
+
+#: The pattern of HGDP01386 (TASKS.md A42), on the RSRS tree (tree-rsrs.xml): H's branch from
+#: HV is 2706A and 7028C; H3's from H is 6776C (on 3 branches of the tree); H3am's from H3
+#: is ``182T!!`` (182T is on 10). H's sequence with 182T shows both of H's sites, is off
+#: H3's branch and has H3am's one site: over H3 and H3am one site for and one against.
+#: Haplogrep 3 calls the real sample H on both trees. On the rCRS tree H3am is not the
+#: best-scoring node and the call is H under every rule.
+H_WITH_182T = ("H", {182: "T"})
+#: H2a3a1's branch from H2a3a is 2749G (on 1 branch of tree-rcrs.xml); H2a3a's from H2a3 is
+#: 1462A, which the tree changes on 16 branches: a conflict there is not one A30 counts
+#: (STABLE_CONFLICT_BRANCHES). With 1462 back at rCRS's base: one for and one against over
+#: H2a3a and H2a3a1, and A30 would not have stopped the walk.
+BELOW_A_RECURRENT_SITE = ("H2a3a1", {1462: "G"})
+
+
+def test_182t_is_not_rcrs_base():
+    assert rcrs_sequence()[181] != "T"
+
+
+def test_1462g_is_rcrs_base():
+    assert rcrs_sequence()[1461] == "G"
+
+
+@pytest.mark.parametrize(
+    "rule, node",
+    [
+        ("before", "H"),
+        ("E", "H"),
+        # A30 not applied: H3am's own branch has one site for and none against
+        ("EH", "H3am"),
+        ("EHC", "H3am"),
+        # one for and one against over H3 and H3am
+        ("EHCS", "H"),
+        ("EHCA", "H"),
+        # 182T is on 10 branches: no stable site for lies below H3
+        ("EHCW", "H"),
+    ],
+)
+def test_one_recurrent_site_below_a_contradicted_ancestor_on_the_rsrs_tree(rule, node):
+    assert _calls(*H_WITH_182T, tree_type="rsrs")[rule] == node
+
+
+@pytest.mark.parametrize("rule", ["current", "before", "E", "EH", "EHC", "EHCS", "EHCA", "EHCW"])
+def test_h_with_182t_is_h_on_the_rcrs_tree_under_every_rule(rule):
+    assert _calls(*H_WITH_182T)[rule] == "H"
+
+
+def test_the_control_walks_to_evehaps_own_node_on_the_rsrs_tree():
+    calls = _calls(*H_WITH_182T, tree_type="rsrs")
+    assert calls["current"] == _evehap_call(*H_WITH_182T, tree_type="rsrs")
+
+
+@pytest.mark.parametrize(
+    "rule, node",
+    [
+        # the conflict is at a recurrent state: A30 never refused H2a3a1
+        ("before", "H2a3a1"),
+        ("E", "H2a3a1"),
+        ("EHC", "H2a3a1"),
+        # one for and one against below H2a3, the last ancestor whose branch is supported
+        ("EHCS", "H2a3"),
+        # A30 would not have stopped the walk, so nothing is summed
+        ("EHCA", "H2a3a1"),
+        ("EHCW", "H2a3a1"),
+    ],
+)
+def test_one_site_below_an_ancestor_off_at_a_recurrent_site(rule, node):
+    assert _calls(*BELOW_A_RECURRENT_SITE)[rule] == node
 
 
 def test_without_a30_the_reference_with_one_private_variant_is_that_variants_node():
@@ -488,7 +601,7 @@ def test_the_count_guard_lets_the_reference_with_four_private_variants_through()
     assert _calls(*FOUR_PRIVATE)["EHN"] == "L0a1b2"
 
 
-@pytest.mark.parametrize("rule", ["current", "before", "E", "EHC"])
+@pytest.mark.parametrize("rule", ["current", "before", "E", "EHC", "EHCS", "EHCA", "EHCW"])
 def test_the_reference_with_four_private_variants_is_no_call(rule):
     assert _calls(*FOUR_PRIVATE)[rule] is None
 
@@ -500,3 +613,8 @@ def test_the_control_gives_evehaps_own_call_for_four_private_variants():
 def test_the_comparison_guard_leaves_the_call_beside_the_reference_as_it_is():
     calls = _calls(*BESIDE_THE_REFERENCE)
     assert calls["EHC"] == calls["current"]
+
+
+@pytest.mark.parametrize("rule", ["EHCS", "EHCA", "EHCW"])
+def test_the_cumulative_candidates_leave_the_call_beside_the_reference_as_it_is(rule):
+    assert _calls(*BESIDE_THE_REFERENCE)[rule] == _calls(*BESIDE_THE_REFERENCE)["before"]
