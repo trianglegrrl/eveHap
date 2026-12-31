@@ -2814,6 +2814,28 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   of its own on `self-hosted`, and no `if:` or trigger in these files prevents that. On a
   self-hosted Mac `actions/setup-python` writes outside the workspace and may use `sudo`.
 
+- [ ] **K11** The Linux wheel is uploaded for release after its tests have run _(lead, from an automated review of the push, 2026-12-31; for 2.0.0)_  
+  In `.github/workflows/release.yml` the `wheels` job checks the built wheel
+  (`check_dist.py`), then installs it with pytest and runs `tests/installed` in the same
+  job, and only then uploads `dist` for the `build` job to publish. Anything those
+  installed packages run could change the wheel between the check and the upload. The
+  `macos` job already uploads straight after the check.  
+  _Fix:_ move the upload to directly after `check_dist.py`, before any dependency is
+  installed; `build` already needs `wheels`, so a failed test still stops the release. A
+  test in `tests/test_workflows.py` holds the order in every job that uploads a wheel.
+
+- [ ] **K12** The published Mac wheel is built on a runner that also runs test dependencies _(owner's trade-off, recorded 2026-12-31)_  
+  The `macos` job of `release.yml` builds the arm64 wheel on the owner's own runner, a
+  machine that persists between jobs, under the account whose other matrix legs install
+  the dev dependencies and run the tests. A compromised dependency could leave something
+  behind that alters a later build.  
+  _Decided (owner, 2026-12-30):_ the Mac wheels are built on her runner ("my runner"),
+  because GitHub's macOS queue cancelled jobs (K10).  
+  _Known risk, not fixed._ Ways to close it, none chosen: a fresh VM for each job (the
+  owner raised Tart on 2026-12-30 and will come back to it); a runner user used only for
+  the build; rebuilding the module on a clean machine and comparing before publishing;
+  at the least, test dependencies from a hash-pinned lock file.
+
 ## L. Packaging and release
 
 - [x] **L1** Write the version once _(all five; reviewer-verified; lead reproduced)_  
