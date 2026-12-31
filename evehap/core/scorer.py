@@ -6,8 +6,11 @@
 """
 
 import copy
+import os
 from collections.abc import Sequence
+from typing import Any
 
+from evehap.core import native_scorer
 from evehap.core.backoff import tie_groups
 from evehap.core.indel_events import deletion_run_lengths, event_parts, shared
 from evehap.core.phylotree import PhyloNode, Phylotree
@@ -32,6 +35,32 @@ InformativeState = tuple[int, str, Insertion | None]
 #: as (the state's place among the sorted informative states, its weight, whether it is the
 #: first state of its event), in scoring order
 NodeTable = tuple[str, int, tuple[tuple[int, float, bool], ...]]
+#: A node as it scored: its score, evaluated states, path length and name
+NodeScore = tuple[float, int, int, str]
+
+#: The engines that score every node and rank them (TASKS.md R12): the compiled one
+#: (``evehap.core.native_scorer``, the Rust extension module) and the Python one it was
+#: written from, which is the reference until the compiled one is proved and reviewed
+#: (``docs/design/rust-core.md``, "Two implementations")
+RUST = "rust"
+PYTHON = "python"
+ENGINES = (RUST, PYTHON)
+#: Environment variable that selects the engine of the scorers made after it is set. An
+#: internal switch for the tests and the proof, not an option of the command
+ENGINE_ENV = "EVEHAP_SCORER"
+
+
+def default_engine() -> str:
+    """The engine a new scorer takes: ``$EVEHAP_SCORER``, else the compiled one. The
+    variable set to nothing is the variable not set.
+
+    Raises:
+        ValueError: If the variable names something that is no engine
+    """
+    engine = os.environ.get(ENGINE_ENV) or RUST
+    if engine not in ENGINES:
+        raise ValueError(f"{ENGINE_ENV} must be {RUST} or {PYTHON}, not {engine!r}")
+    return engine
 
 
 class KulczynskiScorer:
@@ -56,6 +85,9 @@ class KulczynskiScorer:
     # Haplogrep's weights files (weights-rcrs.txt, weights-rsrs.txt). Chosen with the first
     # classifier (9eb8e99), not tuned. See TASKS.md I5
     DEFAULT_WEIGHT = 5.0
+    # The compiled scorer of a scorer's tables (TASKS.md R12): each scorer builds its own on
+    # first use in each process, and it is never pickled (``__getstate__``)
+    _native: Any = None
 
     def __init__(
         self,
@@ -95,6 +127,8 @@ class KulczynskiScorer:
         self._informative: tuple[set[tuple[int, str]], tuple[InformativeState, ...]] | None = None
         # Every node but the root as score_all reads it (R5); built once, on first use
         self._node_tables: tuple[NodeTable, ...] | None = None
+        #: Which engine scores every node and ranks them
+        self.engine = default_engine()
         if weights_path is None:
             weights_path = phylotree.weights_path
         if weights_path is not None:
@@ -114,7 +148,14 @@ class KulczynskiScorer:
         plain.weights_derived = False
         plain._scored = {}
         plain._node_tables = None
+        plain._native = None
         return plain
+
+    def __getstate__(self) -> dict[str, Any]:
+        """The scorer without its compiled tables, which do not travel: a copy, a pickled
+        one included (a worker's classifier, ``evehap.workers``), builds its own on first
+        use (TASKS.md R12)."""
+        return {**self.__dict__, "_native": None}
 
     def _get_mutation_weight(self, position: int, derived: str) -> float:
         """Get weight for a mutation.
@@ -598,24 +639,59 @@ class KulczynskiScorer:
             sample_weight = haplogroup_weight
         return max(0.0, min(1.0, 0.5 * (haplogroup_weight + sample_weight))), evaluated
 
-    def _node_scores(self, profile: AlleleProfile) -> list[tuple[float, int, int, str]]:
-        """(score, evaluated states, path length, name) for every node that scores, in the
-        tree's order. Each score is ``score_with_evidence``'s, worked from one pass over
-        the informative states (``_carried``) and not from a pass per node (TASKS.md R5)."""
+    def _sample_answers(
+        self, profile: AlleleProfile
+    ) -> tuple[list[bool | None], list[float | None], float]:
+        """The sample's answers for every informative state, in ``_ordered_informative``'s
+        order: whether it carries each (``_carried``), each one's weight in the sample
+        (None where it is no variant of the sample's), and the sample's whole weight."""
         sample_variants, weight_sample_all = self.precompute_sample_info(profile)
         carried = self._carried(profile)
         in_sample = [sample_variants.get((pos, key)) for pos, key, _ in self._ordered_informative()]
-        scored: list[tuple[float, int, int, str]] = []
-        for hg_name, path_length, states in self._tables():
-            score, evaluated = self._table_score(
-                profile, states, carried, in_sample, weight_sample_all
+        return carried, in_sample, weight_sample_all
+
+    def _all_node_scores(self, profile: AlleleProfile) -> list[NodeScore]:
+        """(score, evaluated states, path length, name) for every node but the root, in
+        the tree's order, by the Python engine. Each score is ``score_with_evidence``'s,
+        worked from one pass over the informative states (``_carried``) and not from a
+        pass per node (TASKS.md R5)."""
+        carried, in_sample, weight_sample_all = self._sample_answers(profile)
+        return [
+            (
+                *self._table_score(profile, states, carried, in_sample, weight_sample_all),
+                path_length,
+                hg_name,
             )
-            if score > 0:
-                scored.append((score, evaluated, path_length, hg_name))
-        return scored
+            for hg_name, path_length, states in self._tables()
+        ]
+
+    def _node_scores(self, profile: AlleleProfile) -> list[NodeScore]:
+        """``_all_node_scores`` for the nodes that score."""
+        return [entry for entry in self._all_node_scores(profile) if entry[0] > 0]
+
+    def _native_scores(self, profile: AlleleProfile) -> native_scorer.NativeScores:
+        """Every node's score and evaluated count and the scoring nodes ranked, by the
+        compiled engine: one call a sample, none a node (TASKS.md R12). The sample's
+        preparation, and the evidence that scores a node expecting nothing
+        (``_reference_evidence``), are worked here and passed in."""
+        native = self._native
+        if native is None:
+            native = native_scorer.build(self._tables(), len(self._ordered_informative()))
+            self._native = native
+        carried, in_sample, weight_sample_all = self._sample_answers(profile)
+        reference = None
+        if native.expects_nothing:
+            reference = self._reference_evidence(profile, carried)
+        return native_scorer.NativeScores(
+            *native.score(carried, in_sample, weight_sample_all, reference)
+        )
 
     def score_all(self, profile: AlleleProfile, top_n: int = 10) -> list[tuple[str, float]]:
         """Score every haplogroup, as Haplogrep3 does, and return the top N.
+
+        Scores tied within the back-off's tolerance (one tie group) go to the node with
+        more evaluated evidence, then to the ancestor, then by name, not to float noise
+        (TASKS.md A22, G15); each keeps its own score.
 
         Args:
             profile: Sample profile
@@ -624,17 +700,9 @@ class KulczynskiScorer:
         Returns:
             List of (haplogroup, score) tuples sorted by score descending
         """
-        scored = self._node_scores(profile)
-
-        # Scores tied within the back-off's tolerance (one tie group) go to the node with
-        # more evaluated evidence, then to the ancestor, then by name, not to float noise
-        # (TASKS.md A22, G15); each keeps its own score
-        scored.sort(key=lambda entry: -entry[0])
-        groups = tie_groups([entry[0] for entry in scored])
-        ranked = sorted(
-            zip(groups, scored, strict=True),
-            key=lambda item: (item[0], -item[1][1], item[1][2], item[1][3]),
-        )
+        if self.engine == RUST:
+            return self._native_scores(profile).ranked[:top_n]
+        ranked = rank_scored(self._node_scores(profile))
         return [(hg, score) for _, (score, _, _, hg) in ranked[:top_n]]
 
     def _node_path_lengths(self) -> dict[str, int]:
@@ -645,6 +713,18 @@ class KulczynskiScorer:
                 name: _path_length(node) for name, node in self.phylotree.nodes.items()
             }
         return self._path_lengths
+
+
+def rank_scored(scored: list[NodeScore]) -> list[tuple[int, NodeScore]]:
+    """The nodes that scored in ``score_all``'s order, each with its tie group
+    (``tie_groups``): by group, then more evaluated states, then the shorter path, then
+    name. The Python engine's ranking."""
+    by_score = sorted(scored, key=lambda entry: -entry[0])
+    groups = tie_groups([entry[0] for entry in by_score])
+    return sorted(
+        zip(groups, by_score, strict=True),
+        key=lambda item: (item[0], -item[1][1], item[1][2], item[1][3]),
+    )
 
 
 def _insertion(pos: int, key: str) -> Insertion | None:

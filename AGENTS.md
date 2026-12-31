@@ -20,6 +20,10 @@ python -m venv .venv
 PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n 2 --dist loadfile \
   -m "not integration and not simulation and not slow"
 
+# The fast tier again with the Python scorer, which the Rust one is held to (TASKS.md R12)
+EVEHAP_SCORER=python PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n 2 \
+  --dist loadfile -m "not integration and not simulation and not slow"
+
 # Whole suite but integration and simulation, as CI's sharded job
 PYTHONPATH=. python -m pytest tests -q -p no:cacheprovider -n auto --dist loadfile
 
@@ -78,6 +82,10 @@ PYTHONPATH=. python -m pytest -p no:randomly --store-durations --durations-path 
 Compare base and branch row by row on every field but provenance, and state the counts
 ("80,000 calls, 0 differ"). A change meant to move calls lists every call that moved.
 
+- A change to the scorer, in Rust or in Python: every node's score, evaluated count, rank
+  and tie group, and the list `score_all` returns, equal between the two engines, with the
+  counts (`scripts/compare_scorer_engines.py`; `--simulation --shard I/N --out DIR` and
+  `--merge DIR` for the whole simulation, on a large machine).
 - Truth simulation, `tests/truth/`: results in `tests/truth/simulation/results/table.txt` and
   `tests/truth/simulation/results/calls.tsv.gz`; a slice runs in the fast tier
   (`tests/test_truth/test_simulation_fast.py`).
@@ -150,7 +158,11 @@ pre-release, and only a final tag must be on `main`.
 `evehap/` is the package (`evehap/cli.py`, `evehap/adapters/`, `evehap/core/`,
 `evehap/output/`, `evehap/data/`, and the agent skill `evehap/skill/`). `crates/` is the
 Rust workspace: one crate, `crates/evehap-python`, the extension module `evehap._core`, which
-nothing calls yet (`docs/design/rust-core.md`). `tests/fixtures/` holds
+scores every node of the tree for a sample and ranks them (TASKS.md R12,
+`docs/design/rust-core.md`). `evehap/core/native_scorer.py` is the one module that calls it.
+`EVEHAP_SCORER=python` selects the Python scorer it was written from, the reference until
+it is removed; `evehap/core/scorer_engines.py` and `scripts/compare_scorer_engines.py`
+compare the two node by node. `tests/fixtures/` holds
 small public inputs, `validation/` the real-data harness, `pipelines/` Nextflow and Snakemake,
 `packaging/` the Bioconda recipe.
 `TASKS.md` holds the tasks and the owner's decisions; `SPEC.md` is historical.

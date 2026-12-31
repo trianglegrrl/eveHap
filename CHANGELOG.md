@@ -209,6 +209,22 @@ All notable changes to eveHap are written here. The format follows
     texts of the crates the compiled module links (pyo3, pyo3-ffi, libc, once_cell, and
     portable-atomic, which only some platforms link) and the Rust standard library's
     copyright notices. A wheel is about 120 kB larger for it.
+- The compiled module now does its first work: for each sample it scores every node of the
+  tree and ranks them, which Python did before (TASKS.md R12). No call changes: 3,071 calls
+  compared with the version before (the golden FASTA on three trees, 2,534 1000 Genomes
+  phase 3 sequences and a 150-sample VCF), 0 differ, and every node's score is equal to the
+  last bit, with its evaluated count, rank and tie group (37.8 million node scores on those
+  inputs, the pinned mitoLeaf tree and a slice of the simulation, 0 differ). On a busy
+  laptop, one process: 2,534 FASTA records 282 s to 246 s, the golden FASTA's 129 records
+  14.0 s to 11.9 s, a 150-sample VCF 5.5 s to 3.7 s, with about 10 MB more memory. The
+  figures on the benchmark machine are still to be taken. The Python scorer is still in
+  the package as the reference and is not used unless `EVEHAP_SCORER=python` is set, which
+  is for tests, not an option of the command.
+- An install whose compiled module is missing or was built for another Python or platform
+  now says so: `import evehap`, and so every `evehap` command, fails with "eveHap's
+  compiled module evehap._core is missing or does not match this install; reinstall
+  eveHap", where Python's own message spoke of a circular import (TASKS.md R12). eveHap
+  does not run without the module.
 - CI tests on macOS only for a release. The macOS run is out of `ci.yml` and in
   `release.yml`, on every supported Python version, and the package is not built or
   published unless it passes. A pull request no longer waits on GitHub's macOS queue;

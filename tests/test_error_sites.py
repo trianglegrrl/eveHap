@@ -124,6 +124,7 @@ SITES = {
     "core/mitoleaf_json.py:tree_from_bytes": 5,
     "core/mitoleaf_polys.py:parse_mitoleaf_poly": 1,
     "core/names.py:normalise_name": 1,
+    "core/native_scorer.py:<module>": 1,
     "core/phylotree.py:Phylotree.load": 1,
     "core/phylotree.py:Phylotree.load_mitoleaf": 1,
     "core/phylotree.py:Phylotree.require_polys": 1,
@@ -145,6 +146,7 @@ SITES = {
     "core/roots.py:choose_root": 2,
     "core/roots.py:check_stated_root": 1,
     "core/roots.py:verify_polarity": 1,
+    "core/scorer.py:default_engine": 1,
     "core/weights.py:load_mutation_weights": 1,
     "debug.py:DebugGroup.invoke": 3,
     "download_checks.py:check_body": 3,
@@ -266,6 +268,10 @@ EXEMPT = {
     "core/library.py:check_library": API_ONLY,
     "core/mitoleaf_polys.py:parse_mitoleaf_poly": CUSTOM_TREE,
     "core/names.py:normalise_name": CUSTOM_TREE,
+    "core/native_scorer.py:<module>": (
+        NO_TRIGGER + "an install without its compiled module: the import of evehap itself "
+        "fails, before any command (tests/test_rust_extension.py, in a process of its own)"
+    ),
     "core/phylotree.py:Phylotree.load": VANISHED_TREE,
     "core/phylotree.py:Phylotree.load_mitoleaf": VANISHED_TREE,
     "core/phylotree.py:Phylotree.load_xml": VANISHED_TREE,
@@ -284,6 +290,10 @@ EXEMPT = {
     "core/roots.py:root_votes": CUSTOM_TREE,
     "core/roots.py:check_stated_root": CUSTOM_TREE,
     "core/roots.py:verify_polarity": CUSTOM_TREE,
+    "core/scorer.py:default_engine": (
+        "EVEHAP_SCORER, an internal switch for the tests and the proof (TASKS.md R12), names no "
+        "engine: the CLI reports the message as an unexpected error (tests/test_scorer_engines.py)"
+    ),
     "core/weights.py:load_mutation_weights": API_ONLY,
     "debug.py:DebugGroup.invoke": "Ctrl-C and a closed pipe exit quietly; a bug says to report it",
     "download_checks.py:check_body": DOWNLOAD,

@@ -198,6 +198,49 @@ def test_the_fixture_bam_is_read(tmp_path: Path) -> None:
     assert row["error"] == ""
 
 
+def _engines_compared(path: Path, tree_type: str) -> tuple[int, list[str]]:
+    """The node scores compared between the Rust and the Python scorer while ``path`` is
+    classified on ``tree_type``, and the ones that differ."""
+    from evehap.core.scorer_engines import comparing
+
+    with comparing() as tally:
+        rows = evehap.classify(path, tree_type=tree_type)
+    assert [row.status for row in rows] == ["ok"]
+    return tally.node_scores, tally.differing
+
+
+@pytest.mark.parametrize("tree_type", ["rcrs", "rsrs", "rcrs17"])
+def test_the_compiled_scorer_equals_the_python_one_on_this_platform(
+    tmp_path: Path, tree_type: str
+) -> None:
+    """TASKS.md R12, and docs/design/rust-core.md, Risks, 6: every node's score equal to
+    the bit, its evaluated count, rank and tie group equal, in the wheel as it was built
+    for this platform. The bundled rCRS is scored at the node that expects nothing."""
+    fasta = tmp_path / "two.fasta"
+    fasta.write_text(f">j1c2\n{_j1c2_sequence()}\n", encoding="ascii")
+    assert [_engines_compared(path, tree_type)[1] for path in (fasta, RCRS)] == [[], []]
+
+
+def test_the_comparison_on_this_platform_covers_every_node(tmp_path: Path) -> None:
+    """6,381 nodes on the rCRS tree, less the root, for each profile scored."""
+    compared = _engines_compared(RCRS, "rcrs")[0]
+    assert compared > 0 and compared % 6380 == 0
+
+
+def test_the_comparison_on_this_platform_covers_the_list_score_all_returns() -> None:
+    """``compare`` holds the list the compiled engine returns to the Python ranking, name
+    by name and score by score to the bit; here, that it had entries to hold."""
+    from evehap.core.scorer_engines import comparing
+
+    with comparing() as tally:
+        evehap.classify(RCRS, tree_type="rcrs")
+    assert tally.ranked > 0
+
+
+def test_the_fixture_bam_s_reads_score_equally_on_both_engines() -> None:
+    assert _engines_compared(FIXTURE_BAM, "rcrs")[1] == []
+
+
 def test_the_skill_installs_into_home(tmp_path: Path) -> None:
     home = tmp_path / "home"
     home.mkdir()

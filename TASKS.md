@@ -3552,6 +3552,271 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   (`install_rustup.sh`, `build-constraints.txt`); `docs/design/rust-core.md` said no Rust
   had been written, and listed "Errors" under what R11 did, which it did not do.
 
+- [x] **R12** The node scorer in Rust _(lead, 2026-12-30)_  
+  Step 2 of `docs/design/rust-core.md` (draft 3), "The scorer piece", which is the spec: the
+  loop over every node of `KulczynskiScorer._node_scores` (`_table_score` and the evaluated
+  count for each node) moves to `evehap._core`; ranking moves with it or stays, by
+  measurement. The per-sample preparation, the reference evidence of the node that expects
+  nothing, the choice between the two scorers (A35), the reference fallback (A36), the
+  back-off and private insertions (G16) stay in Python. Every node's score equal by the bits
+  of its f64, every evaluated count, the rank order and each tie group equal ("What equal
+  means"), and no call moves.  
+  **Decision (owner, 2026-12-30, coord ruling R-175):** "Let it finish; can we start on the
+  rust work now, while we wait?"  
+  _Decided earlier (owner, 2026-12-30, under R11):_ the 2.0.0 margin is judged on "one core"
+  (R-97), so the piece is measured on one core.  
+  _Decided earlier (owner, 2026-12-28, under R9):_ "you can remove old python once replaced
+  with rust". The design reads it as: after the piece's proof and its review, in a commit of
+  its own. The Python scorer is therefore still here.  
+  _Done (rust-scorer, 2026-12-30):_ `eb5af2e`, built and proved on a Mac; nothing pushed, so
+  no workflow has run, and it has not been reviewed.  
+  **What moved.** `crates/evehap-python/src/scorer.rs` (no Python in it, no `unsafe`): for
+  each node the two sums of `_table_score` in `_scored_states`' order, one `+=` at a time,
+  the evaluated count by the event-first flags (A34), the division, the 0.5 factor and the
+  clamp as Python's `max(0.0, min(1.0, x))` gives them for every f64; then `score_all`'s
+  ranking (the sort, `tie_groups`, then evaluated count, path length and name). The binding
+  in `lib.rs` is `Scorer`, built once a process from `_tables()`, and `rank`.
+  `evehap/core/native_scorer.py` is the one module that imports the extension
+  (`tests/test_rust_extension.py`).  
+  **Ranking went to Rust, by measurement** (laptop, one golden record on the rCRS tree, best
+  of 5): the Python ranking alone took 2.0 ms a sample; the whole Rust call, scoring 6,380
+  nodes, ranking them and building the list `score_all` returns, takes 1.4 ms.
+  `score_all` went from 19.3 ms to 6.1 ms a sample; what is left of it is Python: the
+  per-sample preparation (2.8 ms) and `_reference_evidence` (1.6 ms).  
+  **The boundary.** In, once a process: the tables and `TIE_TOLERANCE` (4.6 ms to build for
+  the rCRS tree). In, once a sample: `_carried`'s list, each informative state's weight in
+  the sample, the sample's whole weight and, on a tree with a node that expects nothing,
+  `_reference_evidence`'s answer. Out: the ranked `(name, score)` list, every node's score
+  and evaluated count, and each ranked node's index and tie group. Nothing is called for a
+  node (a test replaces `_table_score` with one that fails). Lengths, places and types are
+  checked: a wrong one is a `ValueError` or `TypeError` with the entry named, never a panic.
+  The GIL is held throughout; the design asks for no release.  
+  **Workers.** `KulczynskiScorer.__getstate__` leaves the compiled object out, so a pickled
+  classifier holds none and each process builds its own on first use; tests pickle a
+  classifier whose two scorers have scored and compare the copy's scores and row.
+  _Found on the way, not changed:_ a classifier that has classified a sample cannot be
+  pickled, at `faa13f6` either (`Rooting.parents` is a mappingproxy). `evehap.workers`
+  pickles it before its first sample, so nothing is affected; the test therefore scores
+  with `score_all` rather than `classify` before pickling.  
+  **Two implementations.** The Python scorer stays, selectable: `EVEHAP_SCORER=python`
+  (`default_engine`, `evehap/core/scorer.py`; the default is `rust`). It is
+  `_all_node_scores`, `_table_score` and `rank_scored` there. `evehap/core/scorer_engines.py`
+  compares the two on every profile a run scores; `ci.yml` runs the fast tier a second time
+  with the Python scorer on Python 3.12; `tests/installed` holds each wheel to the
+  comparison on its own platform (the design's risk 6). Removing the Python scorer is a
+  later commit of its own, after review.  
+  **Equal, node by node** (`scripts/compare_scorer_engines.py`; score bits, evaluated count,
+  rank and tie group; laptop, macOS arm64):
+
+  | Input | Tree | Samples | Scorings x nodes | Node scores | Differ |
+  |---|---|---|---|---|---|
+  | Golden set (`tests/fixtures/golden/`) | rcrs | 129 | 129 x 6,380 | 823,020 | 0 |
+  | Golden set | rsrs | 129 | 129 x 5,435 | 701,115 | 0 |
+  | Golden set | rcrs17 | 129 | 129 x 5,435 | 701,115 | 0 |
+  | Golden set | mitoLeaf, both scorers | 129 | 258 x 6,409 | 1,653,522 | 0 |
+  | Fast simulation slice (17 cells, 51 no-calls) | rcrs, rsrs | 680 | 680 | 4,017,100 | 0 |
+  | 1000 Genomes phase 3, 2,534 sequences | rcrs | 2,534 | 2,534 x 6,380 | 16,166,920 | 0 |
+  | The same | rsrs | 2,534 | 2,534 x 5,435 | 13,772,290 | 0 |
+
+  37,835,082 node scores, 0 differ. The mitoLeaf tree is the pinned one
+  (`EVEHAP_DATA_DIR`); its unweighted scorer was compared on every sample though a FASTA
+  never chooses it. The 2,534 sequences are the validation set's phase 3 FASTA joined into
+  one file (sha256 `6df01302...`), not in the repository.  
+  **No call moved.** `evehap classify` from the wheel of `faa13f6` and from the wheel of
+  `eb5af2e`, each in its own venv, every TSV column but `evehap_version` (38) and every JSON
+  field but `provenance` (42): the golden set on rcrs, rsrs and rcrs17 (387 rows), the 2,534
+  phase 3 sequences on rcrs, and a 150-sample 1000 Genomes VCF with `--include-filtered` on
+  rcrs: **3,071 calls, 0 differ**, 0 no-calls, 0 rows in error; the ten files are
+  byte-identical.  
+  **Time, one process, laptop** (Apple arm64, macOS, Python 3.12, other jobs running the
+  whole time, load average about 20 on 16 cores: indicative only; the VM's figures are
+  under "Run on the VM" below).
+  Wall seconds, three runs each, base and final alternating; median (lowest to highest):
+
+  | Input | `faa13f6` | `eb5af2e` | Saved | Peak memory |
+  |---|---|---|---|---|
+  | Golden FASTA, 129 records | 14.02 (14.02 to 14.04) | 11.91 (11.88 to 12.07) | 2.1 s, 15% | 190 to 202 MB |
+  | VCF, 150 samples, `--include-filtered` | 5.51 (5.41 to 5.56) | 3.74 (3.64 to 5.01) | 1.8 s, 32% | 230 to 240 MB |
+  | FASTA, 2,534 records | 281.8 (279.4 to 295.9) | 245.5 (239.7 to 245.9) | 36.3 s, 13% | 186 to 196 MB |
+
+  By phase, one more run each with timers on the scorer's methods (seconds; "reading and
+  the rest" is the whole run less `Classifier.classify`):
+
+  | Input | | Whole | Reading and the rest | Per-sample preparation | Reference evidence | Node scores and ranking | `informative_sites` |
+  |---|---|---|---|---|---|---|---|
+  | Golden FASTA, 129 | before | 14.8 | 10.0 | 0.5 | 0.2 | 2.5 | 0.1 |
+  |  | after | 12.3 | 9.9 | 0.4 | 0.2 | 0.4 | 0.1 |
+  | VCF, 150 samples | before | 5.4 | 2.0 | 0.1 | 0.3 | 2.2 | 0.2 |
+  |  | after | 3.7 | 2.0 | 0.1 | 0.3 | 0.5 | 0.1 |
+  | FASTA, 2,534 | before | 287.1 | 206.5 | 9.5 | 4.2 | 45.8 | 2.6 |
+  |  | after | 249.2 | 210.1 | 9.6 | 4.2 | 5.7 | 2.0 |
+
+  So node scoring and ranking went from 45.8 s to 5.7 s of the large FASTA (18 ms to 2.2 ms
+  a record), and `classify` as a whole from 80.5 s to 39.1 s. The design's budget put node
+  scoring at about 72 s of 505 s on the VM, from a profiler's share; the VM run replaces
+  both. Peak memory rose by about 10 MB a process: the tables are now held in Python and
+  in Rust.  
+  _To repeat on the VM_ (Linux, one core, idle), from archives of the two commits:
+
+  ```bash
+  # here
+  for c in faa13f6 eb5af2e; do git archive --prefix=evehap-$c/ $c | gzip > evehap-$c.tar.gz; done
+  # on the VM: each commit in its own venv; the install compiles the extension, so the VM
+  # needs rustup (https://rustup.rs), which fetches the compiler rust-toolchain.toml pins
+  for c in faa13f6 eb5af2e; do
+    tar -xzf evehap-$c.tar.gz && python3.12 -m venv venv-$c
+    (cd evehap-$c && rustup toolchain install && \
+      ../venv-$c/bin/pip install -c .github/tool-versions.txt .)
+  done
+  venv-eb5af2e/bin/python -I -c "import evehap._core as c; print(c.version(), c.Scorer)"
+  # from a directory that is neither checkout; three times each, base and final in turn
+  for rep in 1 2 3; do for c in faa13f6 eb5af2e; do
+    taskset -c 4 /usr/bin/time -v venv-$c/bin/evehap classify INPUT -q --tree-type rcrs \
+      -o out.$c.tsv 2> time.$c.$rep.txt
+  done; done
+  cmp out.faa13f6.tsv out.eb5af2e.tsv
+  ```
+
+  `INPUT` is, in turn, R9's VCF (with `--include-filtered`), the golden FASTA and the
+  2,534-record FASTA (`validation/results/benchmark/r9/README.md`). The engines are compared
+  there with `PYTHONPATH=. python scripts/compare_scorer_engines.py --tree-type rcrs INPUT`
+  from the `eb5af2e` checkout, and the simulation with
+  `EVEHAP_SCORER=python PYTHONPATH=. python -m tests.truth.simulation --workers 20` beside a
+  run without the variable.  
+  **Checks** (Mac, after the last code change): the fast tier on two workers, 6,278
+  passed and 16 skipped, and the same again with `EVEHAP_SCORER=python`; the whole suite but
+  integration and simulation on two workers, 7,359 passed and 18 skipped, in 23 minutes;
+  ruff, black and mypy clean with the pinned versions; `cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets --locked -- -D warnings` and
+  `cargo test --workspace --locked` (30 tests) clean; `python -m build` and
+  `check_dist.py` on the sdist and the wheel built from it pass; `tests/installed` against
+  that wheel, 19 passed and 1 failed, the one that needs the venv's path to be its resolved
+  path, which `/tmp` on a Mac is not; `evehap classify --workers 2` on the 150-sample VCF,
+  150 rows identical to one worker's; the CLI with `EVEHAP_SCORER=python` on the golden set,
+  129 rows identical. `release.yml` and `packaging/bioconda/` were read and need no change:
+  the wheel jobs build whatever the crate holds and run `tests/installed`, and the recipe
+  imports `evehap._core`. Only this entry, the changelog and the design note changed after
+  those runs.  
+  **Differs from the note,** each for the reason given:
+  - No `crates/evehap-core`. The note says that crate "comes with the first piece that has
+    Rust code to hold". The scorer is a module of the one crate instead, `scorer.rs`, with
+    no Python in it, so it moves to a crate of its own by moving the file. A second
+    workspace crate has no source in `Cargo.lock`, so the wheel's SBOM would name a crate
+    that `check_dist.py` refuses, and `tests/test_crate_manifests.py` holds the workspace to
+    one crate; both are R11's reviewed release checks and are not R12's to loosen.
+    `Cargo.lock`, `THIRDPARTY-LICENSES`, `release.yml` and the Bioconda recipe are unchanged.
+  - The switch is an environment variable read when a scorer is made, not an option: the
+    note says "an internal switch".
+  - CI runs the fast tier on both engines on one Python version (3.12), not on all four.  
+  **The wheel.** Three more package files (`_core.pyi`, `core/native_scorer.py`,
+  `core/scorer_engines.py`): 114 tracked package files and 7 build files, which
+  `check_dist.py` holds to the checkout for the sdist and the wheel built from it.  
+  _After the review (rust-scorer, 2026-12-30), three follow-ups; no scorer code and no
+  Rust changed, so the extension is as `eb5af2e` built it:_
+  - **The comparison holds the list `score_all` returns.** `compare`
+    (`evehap/core/scorer_engines.py`) read the Rust engine's node scores and ranks
+    (`node_scores`, `placed`) and never the list it hands `score_all`
+    (`NativeScores.ranked`, built in `lib.rs`): that list reversed, emptied or with its best
+    two swapped reported 0 differences. It is now held to the Python ranking place by
+    place, by name and by the bits of each score, its entries are counted (`Tally.ranked`)
+    and differences are counted by kind (`Tally.kinds`). The tests alter only that list
+    (best two swapped, emptied, one score moved by one ulp) and failed before the change
+    with 0 differences found. `tests/installed` and `scripts/compare_scorer_engines.py` call
+    the same `compare`. The golden set again, engine against engine: rcrs 823,020 node
+    scores and 821,944 ranked entries, rsrs 701,115 and 700,137, rcrs17 701,115 and
+    700,039, **0 differ**; 129 samples each, 0 no-calls.
+  - **The simulation node by node, in shards.** `comparing` tallies its own process, and
+    the script offered the 680-sample slice only. `--simulation --shard I/N --out DIR` runs
+    one shard of the full tier's 1,600 batches (every N-th, so each shard has a share of
+    every cell) in one process and writes its tally; `--merge DIR` sums them and refuses a
+    missing shard, a sample count that is not the grid's, a difference, a sample not
+    classified, a shard that compared nothing, and shards that did not compare both
+    engines or did not run alike (`tests/truth/simulation/engine_shards.py`,
+    `tests/test_truth/test_engine_shards.py`). Each record names the engines compared,
+    the engine the calls were made with, `$EVEHAP_SCORER` and the versions of eveHap and
+    `evehap._core`, taken from the run. Shard 1 of 200 on the laptop: 400 samples (23
+    no-calls, 0 errors), 400 profiles, 2,363,000 node scores and 2,159,882 ranked entries,
+    0 differ, 48 s; the merge of that one shard fails, as it must, naming the 199 missing.
+  - **A missing compiled module.** Without `evehap/_core*.so`, `import evehap` said
+    "cannot import name '_core' from partially initialized module 'evehap' (most likely due
+    to a circular import)". `evehap/core/native_scorer.py`, still the one module that
+    imports it, raises an ImportError naming `evehap._core` and saying to reinstall,
+    whatever `EVEHAP_SCORER` says; tested in a process where the module cannot be found,
+    the built file untouched. `EVEHAP_SCORER` set to nothing is the default engine.  
+  **Run on the VM** (popmix-fast, 2026-12-30 and 31; `docs/design/rust-core.md`, "Measured,
+  on the VM").
+  - One core, on rcrs, wheels of `faa13f6` and `eb5af2e`, median of three: the 2,534-sample
+    VCF 167.72 s to 111.10 s, the 2,534-record FASTA 539.35 s to 473.09 s, the deep BAM
+    32.14 s and 32.22 s; 5,069 calls, 0 differ. Peak memory rose by about 4.5 MB on the VCF.
+    Haplogrep 3 that day: 30.7 s and 73.8 s. R9's figures were on rcrs17, so its 143.8 s
+    and 505 s are not this base.
+  - The simulation row for row, base `faa13f6` against `3d48053`, 20 workers each:
+    **80,000 calls, 0 differ**; the two `calls.tsv.gz` are byte-identical (sha256
+    `4e5e58c9...`) and `table.txt` differs only in its header (commit, time, command,
+    minutes: 46.5 and 44.8).
+  - The simulation node by node at `3d48053`, 200 shards of 200, Python against Rust:
+    80,000 samples (0 not ok, 2,716 no-calls), 83,802 scorings, **495,066,930 node scores
+    and 462,711,093 ranked entries, 0 differ**.
+  - Linux: `tests/installed` 20 passed; `tests/test_scorer_engines.py` 43 passed on each
+    engine; `cargo test` 30 passed (Python 3.12 only).
+  - Not run: rcrs17 timing, the JSON output on the VM, the BAM sets.
+
+  **The simulation's proof, as run on the VM.** Two runs, both needed
+  (`docs/design/rust-core.md`, "Proof"): calls row for row, base `faa13f6` against the
+  final commit; and node by node between the engines at the final commit. The committed
+  `tests/truth/simulation/results/calls.tsv.gz` was made at `364d33e` (1.3.2) and is not
+  the base.
+
+  ```bash
+  # here
+  final=$(git rev-parse --short rust-scorer)
+  for c in faa13f6 $final; do git archive --prefix=evehap-$c/ $c | gzip > evehap-$c.tar.gz; done
+  # on the VM (44 cores), final=... as above: each commit in its own venv, installed in
+  # place so the tree holds the extension the tests import (faa13f6 builds one too, R11)
+  for c in faa13f6 $final; do
+    tar -xzf evehap-$c.tar.gz && python3.12 -m venv venv-$c
+    (cd evehap-$c && rustup toolchain install && \
+      ../venv-$c/bin/pip install -c .github/tool-versions.txt -e ".[dev]")
+  done
+  unset EVEHAP_SCORER
+  # 1. node by node: 200 shards, 40 at a time, one process each
+  out=$PWD/engine-shards-$final && mkdir -p $out
+  (cd evehap-$final && seq 1 200 | xargs -P 40 -I{} sh -c \
+    "PYTHONPATH=. ../venv-$final/bin/python scripts/compare_scorer_engines.py \
+      --simulation --shard {}/200 --out $out > $out/log-{}.txt 2>&1")
+  (cd evehap-$final && PYTHONPATH=. ../venv-$final/bin/python \
+    scripts/compare_scorer_engines.py --merge $out); echo "merge exit $?"
+  # 2. row for row: the simulation at each commit, then the calls compared
+  for c in faa13f6 $final; do
+    (cd evehap-$c && PYTHONPATH=. ../venv-$c/bin/python -m tests.truth.simulation \
+      --workers 40 --commit $c --out ../sim-$c)
+  done
+  cmp sim-faa13f6/calls.tsv.gz sim-$final/calls.tsv.gz && echo "80,000 rows, 0 differ"
+  ```
+
+  The merge prints one line (shards, samples, node scores, ranked entries, differences by
+  kind, the engines) and exits 0 only for all 200 shards, 80,000 samples and 0
+  differences; a shard that failed leaves no record and its `log-I.txt` says why.
+  `calls.tsv.gz` is written sorted with no timestamp, so equal calls are equal bytes; if
+  `cmp` differs, `zdiff` lists the rows.  
+  **Not done, not proven.**
+  - The VM timing: one core on idle popmix-fast, base against `eb5af2e`, with R9's inputs
+    (the 2,534-sample VCF was not at hand here), and the budget of
+    `docs/design/rust-core.md` redrawn from it.
+  - The truth simulation (80,000 calls), which the note asks for once per ported piece, on
+    the VM: row for row against `faa13f6` and node by node between the engines, with the
+    commands above; and the standing comparison's BAM sets.
+  - Linux: nothing here ran on Linux. The bit-equal tests in `tests/installed` run on each
+    wheel's platform only when `release.yml` or `ci.yml` runs.
+  - Review: one reviewer and one challenger, then the removal of the Python scorer.
+  - `EVEHAP_SCORER` set to anything but `rust`, `python` or nothing stops the run with the
+    message under "unexpected error", which calls it a bug in eveHap. Left so after the
+    review: the scorer is made while the tree loads, after the options are checked, so a
+    usage error for it needs a check in `check_options`, an `OptionError` and its
+    error-site entries, for a switch that is not an option of the command.
+  - `tests/durations.json` is not refreshed; the four whole-golden-set tests are marked
+    `slow` by hand.
+
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
   221-458 s, the rest about a minute. Make it faster without testing less.

@@ -1,8 +1,9 @@
 # A Rust core for eveHap: design
 
 Draft 3, 2026-12-30. Not approved. Draft 2 (2026-12-28) was reviewed and the review
-challenged; this draft takes in what survived, listed next. The only Rust written is the
-packaging step, R11: an extension module that exports its version and nothing else.
+challenged; this draft takes in what survived, listed next. Two steps are built: the
+packaging step, R11, and the scorer piece, R12 ("Done as R12", below), which is proved on a
+Mac and not yet reviewed or timed on the VM.
 
 ## Changes from draft 2
 
@@ -243,13 +244,128 @@ every informative state, the sample's weight for each, and the sample's total we
 every scoring node's score and evaluated count, and the ranked top. Nothing is called per
 node from Python.
 
+### Done as R12 (2026-12-30), not yet reviewed
+
+`TASKS.md` R12 has the record; this is what the piece is and what it measured.
+
+**What it is.** `crates/evehap-python/src/scorer.rs` scores every node and ranks them;
+`lib.rs` binds it as `evehap._core.Scorer`; `evehap/core/native_scorer.py` is the one module
+that calls it. Ranking moved with the scoring: it cost 2.0 ms a sample in Python, and the
+whole Rust call, ranking included, takes 1.4 ms. As built, the boundary is:
+
+| | What crosses | When |
+|---|---|---|
+| In | `_tables()`: each node's name, path length and states (place, weight, event-first flag); the number of informative states; `TIE_TOLERANCE` | once a process, on a scorer's first sample |
+| In | `_carried`'s answers, each informative state's weight in the sample, the sample's whole weight, and `_reference_evidence`'s answer where a node expects nothing | once a sample |
+| Out | the ranked `(name, score)` list; every node's score (f64) and evaluated count (u64) in the tables' order; each ranked node's index and tie group | once a sample |
+
+The two scorers of a mitoLeaf tree (A35) are two `KulczynskiScorer` objects with their own
+tables, so each builds its own Rust object and the choice between them is untouched. A
+scorer leaves its Rust object out of its pickled state. No `unsafe`; the GIL is held for
+the call; a wrong length, place or type is a `ValueError` or a `TypeError` naming the entry.
+
+**Where it differs from this note.** No `crates/evehap-core`: the scorer is a module of the
+one crate, with no Python in it. A second workspace crate would be named in the wheel's
+SBOM without a source in `Cargo.lock`, which R11's `check_dist.py` refuses, and R11's tests
+hold the workspace to one crate; the release checks were left as reviewed. Moving the file
+into a crate of its own is a packaging change for a later task. The engine switch is the
+environment variable `EVEHAP_SCORER` (`rust`, the default, or `python`), and CI runs the
+fast tier on both engines on one Python version.
+
+**Proved.** Every node's score bits, evaluated count, rank and tie group, Rust against
+Python: 37,835,082 node scores, 0 differ (the golden set on rcrs, rsrs, rcrs17 and the
+pinned mitoLeaf tree with both its scorers; the fast simulation slice; the 2,534 phase 3
+sequences on rcrs and rsrs). Calls, base `faa13f6` against `eb5af2e`: 3,071, 0 differ.
+
+_After the review (2026-12-30):_ that comparison read the node scores and ranks the Rust
+engine hands over and not the ranked `(name, score)` list it hands over beside them, which
+is what `score_all` returns and a call is made from. The comparison now holds the list to
+the Python ranking too (see "What equal means"). On the golden set again: 823,020 node
+scores and 821,944 ranked entries on rcrs, 701,115 and 700,137 on rsrs, 701,115 and
+700,039 on rcrs17, 0 differ. The simulation, node by node, on the VM at `3d48053`
+(200 shards of 200): 80,000 samples, 495,066,930 node scores and 462,711,093 ranked
+entries, 0 differ; and row for row against base `faa13f6`: 80,000 calls, 0 differ.
+
+**Measured, on a laptop.** One process on an Apple arm64 laptop that other jobs kept busy
+(load average about 20 on 16 cores). These are not the VM's figures and do not replace the
+budget above; they show the size of the change. Wall seconds, median of three:
+
+| Input | Before | After | Saved |
+|---|---|---|---|
+| Golden FASTA, 129 records | 14.02 | 11.91 | 2.1 s, 15% |
+| VCF, 150 samples, `--include-filtered` | 5.51 | 3.74 | 1.8 s, 32% |
+| FASTA, 2,534 records | 281.8 | 245.5 | 36.3 s, 13% |
+
+By phase, one timed run each (timers on the scorer's methods, no profiler):
+
+| Input | | Whole | Reading and the rest | Per-sample preparation | Reference evidence | Node scores and ranking | `informative_sites` |
+|---|---|---|---|---|---|---|---|
+| Golden FASTA, 129 | before | 14.8 | 10.0 | 0.5 | 0.2 | 2.5 | 0.1 |
+|  | after | 12.3 | 9.9 | 0.4 | 0.2 | 0.4 | 0.1 |
+| VCF, 150 samples | before | 5.4 | 2.0 | 0.1 | 0.3 | 2.2 | 0.2 |
+|  | after | 3.7 | 2.0 | 0.1 | 0.3 | 0.5 | 0.1 |
+| FASTA, 2,534 | before | 287.1 | 206.5 | 9.5 | 4.2 | 45.8 | 2.6 |
+|  | after | 249.2 | 210.1 | 9.6 | 4.2 | 5.7 | 2.0 |
+
+**The budget row, as far as laptop figures go.** The budget's "node scoring" (about 55 s of
+the VCF and about 72 s of the large FASTA on the VM) was an estimate from a profiler's
+share. Timed directly here, node scoring and ranking were 45.8 s of the large
+FASTA before and 5.7 s after, so the piece removes nearly all of what it
+could. What is left of `score_all` is Python and belongs to "the rest of classifying":
+the per-sample preparation and `_reference_evidence`, which on a tree with a node that
+expects nothing (every rCRS-rooted tree) walks every informative state for every sample
+and is now larger than the Rust call. Both, with `informative_sites`, are the candidates
+for step 3. The row is redrawn from the VM run, below.
+
+**Measured, on the VM.** popmix-fast, idle, one core (`taskset -c 4`, R9's core), wheels of
+`faa13f6` and `eb5af2e` built there, 2026-12-30. These runs are on rcrs; R9 and the budget
+above were measured on rcrs17 at `fbb3ceb`, so the budget's 143.8 s and 505 s are not
+like-for-like with the "before" column here, and no rcrs17 run was made. Wall seconds,
+median (lowest to highest) of three, before and after alternating:
+
+| Input | Before | After | Saved | Peak memory before | after |
+|---|---|---|---|---|---|
+| VCF, 2,534 samples, `--include-filtered` | 167.72 (167.12 to 168.29) | 111.10 (111.08 to 111.81) | 56.6 s, 34% | 203 MB | 207 MB |
+| FASTA, 2,534 records | 539.35 (538.29 to 539.97) | 473.09 (472.09 to 473.15) | 66.3 s, 12% | 175 MB | 176 MB |
+| Deep BAM, HG00102 | 32.14 (31.94 to 32.19) | 32.22 (32.01 to 32.42) | none | 163 MB | 163 MB |
+
+The calls are the same: 5,069 calls before against after, 0 differ, on every TSV column but
+`evehap_version`, and the same again with `EVEHAP_SCORER=python`; the nine timed pairs of
+files are byte-identical. Haplogrep 3 3.3.2 on the same core the same day: 30.9 and 30.6 s
+for the VCF, 73.8 s twice for the FASTA, as R9 found (29.9 s, 73.7 s).
+
+The budget, redrawn on rcrs from one timed run each (timers on the scorer's methods, no
+profiler). "Rest of classifying" holds the per-sample preparation, the reference evidence,
+`informative_sites` and what else `classify` does:
+
+| Input | | Start-up | Reading | Node scoring and ranking | Rest of classifying | Whole | Haplogrep 3 | Plus 10% |
+|---|---|---|---|---|---|---|---|---|
+| VCF, 2,534 samples | before | 1.7 s | 72.9 s | 65.9 s | 26.5 s | 167.7 s | 30.7 s | 33.8 s |
+| | after | 1.7 s | 72.3 s | 9.5 s | 26.6 s | 111.1 s | 30.7 s | 33.8 s |
+| FASTA, 2,534 records | before | 1.7 s | 388.3 s | 84.4 s | 66.1 s | 539.4 s | 73.8 s | 81.2 s |
+| | after | 1.7 s | 393.3 s | 11.0 s | 64.2 s | 473.1 s | 73.8 s | 81.2 s |
+| Deep BAM, one sample | after | 1.8 s | 30.3 s | in start-up | in start-up | 32.2 s | not measured | none |
+
+Node scoring and ranking fell from 26.0 ms to 3.7 ms a sample on the VCF and from 33.3 ms
+to 4.3 ms on the FASTA. After this piece the VCF is 3.3 times its margin and the FASTA 5.8
+times. Reading is now 65% of the VCF and 83% of the FASTA, and reading alone is more than
+twice the VCF's margin, so neither input can meet it without steps 4 and 5; the rest of
+classifying (26.6 s on the VCF) nearly fills the VCF's margin by itself, which is step 3.
+
+**Memory.** The tables are held twice, in Python and in Rust: the peak rose by about
+10 MB a process here (190 to 202 MB on the golden set). The Python copy goes when the
+Python scorer is removed, if nothing else reads `_tables()`.
+
 ## What equal means
 
 For the scorer piece, on every sample of the proof sets and on both engines:
 
 - every node's score is equal by the bits of its f64, not within a tolerance;
 - every node's evaluated count is equal;
-- the rank order and each node's tie group are equal.
+- the rank order and each node's tie group are equal;
+- the list `score_all` returns is equal before it is cut to `top_n`: the same names in the
+  same places, each score equal by its bits. The Rust engine builds that list at the
+  boundary, apart from the scores and ranks above, so it is compared on its own.
 
 To make that hold:
 
@@ -390,6 +506,17 @@ selects the engine per piece; the fast tier runs on both in CI, and a differenti
 requires equal output. The simulation is run on both engines once per ported piece, on the
 VM, not in CI.
 
+_For the scorer (R12):_ the switch is `EVEHAP_SCORER=python`, read when a scorer is made;
+the default is `rust`. `ci.yml`'s `test` job runs the fast tier a second time with it on
+Python 3.12. The differential test is `tests/test_scorer_engines.py`, over
+`evehap/core/scorer_engines.py`, which `scripts/compare_scorer_engines.py` runs on any
+input and, in shards, on the whole simulation. The simulation on both engines is still to
+run ("Proof"). The Python scorer has not been removed: its review has not happened.
+
+An install whose compiled module is missing does not fall back to the Python scorer,
+whatever the switch says: `import evehap` fails with an ImportError that names
+`evehap._core` and says to reinstall. The switch set to nothing is the switch not set.
+
 _Decided (owner, 2026-12-28):_ the old Python for a piece may be removed once Rust has
 replaced it. Read here as: after the piece's proof (0 calls differ, counts stated) and its
 review, in a commit of its own, so the removal can be reverted alone.
@@ -408,7 +535,26 @@ review, in a commit of its own, so the removal can be reverted alone.
 
 ### For the scorer piece
 
-"What equal means", above, on every sample of those sets, as well as the calls.
+"What equal means", above, on every sample of those sets, as well as the calls. For the
+simulation that is two runs on the VM, and both are needed:
+
+- **Row for row, base against final.** `python -m tests.truth.simulation` at the base,
+  `faa13f6`, and at the final commit, each from its own archive and venv, and the two
+  `calls.tsv.gz` compared: 80,000 rows, every column. The base is a run of `faa13f6`
+  made for this comparison. The committed `tests/truth/simulation/results/calls.tsv.gz`
+  is not the base: it was made at `364d33e` (eveHap 1.3.2), and calls have moved on
+  purpose since.
+- **Node by node, the two engines at the final commit.**
+  `scripts/compare_scorer_engines.py --simulation --shard I/N --out DIR` classifies one
+  shard of the simulation's batches in one process, both engines compared on every
+  profile scored, and writes the shard's tally: samples, node scores and ranked entries
+  compared, differences by kind, the engines compared and the engine the calls were made
+  with, `$EVEHAP_SCORER`, and the versions of eveHap and of `evehap._core`. `--merge DIR`
+  sums the shards and fails if a shard is missing, if the samples are not the grid's
+  80,000, if any shard found a difference, failed to classify a sample or compared
+  nothing, or if the shards did not all compare both engines and run alike
+  (`tests/truth/simulation/engine_shards.py`). The row-for-row run cannot stand in for
+  it: a score can differ in a node that is not called.
 
 ### For a reader, before its Python is removed
 
@@ -476,7 +622,9 @@ reason for the scorer piece, not the reason for it.
    elongated contigs to reproduce.
 5. **Two implementations drifting,** guarded as above.
 6. **Float equality across compilers and platforms.** The bit-equal test runs on every
-   wheel's platform, not on Linux x86_64 alone.
+   wheel's platform, not on Linux x86_64 alone. _Since R12:_ `tests/installed`, which each
+   wheel job runs against its own wheel, compares the two engines node by node on the
+   bundled rCRS, a J1c2 sequence and the fixture BAM. It has run on macOS arm64 only so far.
 
 ## Open questions for the owner
 
