@@ -104,6 +104,8 @@ L1B1A4A_OFF_L1B1A14 = {16114: "C"}
 H1C2_OFF_H1C = {477: "T"}
 #: ``D4j+16311T!``'s sequence off D4j's branch: 11696 at rCRS's base
 D4J_16311_OFF_D4J = {11696: "G"}
+#: H4a1a's sequence off H4a's branch: 4024 and 14582 at rCRS's base
+H4A1A_OFF_H4A = {4024: "A", 14582: "A"}
 #: H3am's one site, on a sequence that does not have it
 H_WITH_182T = {182: "T"}
 #: The rCRS with D4a1g's only site
@@ -310,6 +312,23 @@ def test_a_stable_site_for_commoner_than_the_site_against_is_the_node(depth):
     taken (TASKS.md A42, coord ruling R-247). Haplogrep 3 calls the sequence H1c2
     (``validation/results/a42/cumulative/census_where_rules_part.tsv``)."""
     assert _call("rcrs", "H1c2", H1C2_OFF_H1C, depth=depth) == "H1c2"
+
+
+def test_4024a_and_14582a_are_rcrs_bases():
+    rcrs = rcrs_sequence()
+    assert (rcrs[4023], rcrs[14581]) == ("A", "A")
+
+
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_a_stable_site_on_a_branch_between_keeps_the_node(depth):
+    """Read from tree-rcrs.xml: H4a's branch from H4 is 4024G (on 2 branches) and 14582G
+    (on 1); H4a1's from H4a is 14365T (on 1); H4a1a's from H4a1 is 8269A (on 10, so not
+    a stable site). H4a1a's sequence with H4a's two sites at rCRS's base is off H4a's
+    branch with two sites for below it and two against, so it is outnumbered. The stable
+    site for is not on H4a1a's own branch but on H4a1's, between the node and the
+    contradicted ancestor: it counts, and the call is H4a1a. Were only the node's own
+    branch asked, the call would be H4a1."""
+    assert _call("rcrs", "H4a1a", H4A1A_OFF_H4A, depth=depth) == "H4a1a"
 
 
 def test_11696g_is_rcrs_base():
