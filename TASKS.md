@@ -4089,6 +4089,223 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   - **The aligner:** decide on the redrawn budget whether the task includes a port with a
     proved band. After R13 Biopython is about 40% of reading; the band is still arithmetic.
 
+- [x] **R15** Classifying a sample faster, in Python _(lead, 2026-12-31)_  
+  Step 3 of `docs/design/rust-core.md`, "The order of work": what `classify` does for a
+  sample outside the node scores, 64.2 s of the FASTA's 473.1 s and 26.6 s of the VCF's
+  111.1 s on the VM after R12. Measure it step by step, build what the measurements support
+  in Python with no call and no output field changed, and design a Rust piece only if one is
+  measured worth its boundary.  
+  _Done (classify-speed, 2026-12-31):_ `e9c031d` and `96eccce`, cut from `rust-fasta` at
+  `f668c16`; built and proved on a Mac, then timed and proved on the VM and reviewed ("On the VM"
+  and "Review", below); nothing pushed, so no workflow has run.  
+  **Measured** (`docs/design/rust-core.md`, "The rest of classifying", has the table step
+  by step). One process, timers round the functions called once or a few times a sample,
+  no profiler, the collector timed by `gc.callbacks`; an Apple arm64 laptop that other jobs
+  kept busy (load average 14 to 20), so indicative; rcrs, base `f668c16`. The 2,534 phase 3
+  records (sha256 `6df01302...`): whole 80.3 s, `classify` 36.95 s, 14.6 ms a sample, of it
+  the Rust call 1.5 ms and the collector 1.2 ms. A 150-sample 1000 Genomes VCF with
+  `--include-filtered` (sha256 `fb01188d...`, 3,892 records; the 2,534-sample VCF is not on
+  the laptop): `classify` 7.0 ms a sample beside 0.54 s once a run. Two things were most
+  of it, both avoidable work and not the algorithm:
+  - the sample was asked about each of the tree's 5,068 informative states three times
+    (`_carried`, `informative_sites`, `_reference_evidence`: 15,200 calls of
+    `called_allele` a sample), with each state's weight looked up by a string made for it
+    each time: 2.9 ms of a sequence and 3.3 ms of a VCF sample;
+  - a complete sequence's 16,569 observations were read ten times (variant or not three
+    times, mixed or not three times, the depth four times), sorted once and copied three
+    times: 7.3 ms a sample, and nothing for a VCF sample, whose profile holds only its
+    variants.  
+  **What changed,** one change a commit:
+  1. `e9c031d`, the informative states asked about once (`evehap/core/state_answers.py`).
+     What is the tree's alone is worked out once a scorer; a sample is read only where it
+     has something to say; the scores, the count of informative sites and the reference
+     evidence read that one set of answers. Each sum adds the same numbers in the same
+     order as before, one at a time (`functools.reduce(operator.add, ...)`, not `sum()`,
+     which compensates for rounding since Python 3.12).
+  2. `96eccce`, the observations read once (`evehap/core/profile_facts.py`): the variants,
+     the mixed sites and the depths, taken when the profile is as it will be scored and
+     handed to the six readers; a reader given another profile's facts refuses them. With
+     it: the sample's weight worked from its variants, a profile copied only where the
+     placeholder or a cluster changes it, the hotspot polys parsed once a tree and the
+     placeholder found once a reference (`functools.lru_cache`), and the list of scores
+     read without being copied to find one node's score or the first alternatives.
+
+  No frozen dataclass is unfrozen, nothing is kept on a profile or an observation, and no
+  process-wide switch is set. `scorer.py` is 742 lines and `backoff.py` 752, both under
+  the 800 that `tests/test_code_size.py` holds.  
+  **After** (the same runs, at `96eccce`): the records' `classify` 36.95 s to 14.99 s, 14.6
+  ms a sample to 5.9; a VCF sample 7.0 ms to 3.1. The real command writing TSV and JSON,
+  one process, base and branch in turn, the median of three:
+
+  | Input, rcrs | Base `f668c16` | `96eccce` | Peak memory (max RSS) |
+  |---|---|---|---|
+  | 2,534 FASTA records | 80.71 s (79.84 to 81.30) | 58.07 s (58.04 to 58.96) | 213 MB (211 to 225) and 237 MB (216 to 242) |
+  | VCF, 150 samples, `--include-filtered` | 3.70 s (3.55 to 3.76) | 2.99 s (2.97 to 3.03) | 244 MB (238 to 254) and 242 MB (241 to 244) |
+
+  The FASTA's peak memory is not settled: a fourth pair, run side by side, gave 192 MB and
+  195 MB, and the timed runs under the step timers 194 MB and 204 MB. The Python
+  heap's own peak, by `tracemalloc` on the golden set's 129 records, is 108.7 MB at the base
+  and 110.1 MB here, 1.4 MB more.  
+  **On the VM (2026-12-31).** popmix-fast, one core (`taskset -c 4`), base `f668c16` and
+  `215e590` in turn, three times, the median; rcrs, the commands below:
+
+  | Input, rcrs | Base `f668c16` | `215e590` | Peak memory |
+  |---|---|---|---|
+  | VCF, 2,534 samples, `--include-filtered` | 110.17 s (109.80 to 110.86) | 89.38 s (88.95 to 89.48) | 230 MB and 233 MB |
+  | 2,534 FASTA records | 163.80 s (163.76 to 164.06) | 123.51 s (123.40 to 123.53) | 220 MB and 221 MB |
+
+  The TSV of base and branch is the same bytes in each of the 6 pairs (`cmp`): 2,534 calls
+  each, 0 differ. The truth simulation at both commits, 20 workers each: `calls.tsv.gz` has
+  sha256 `4e5e58c9af7db6c3cedc4538a338255ba3a4364cd95a07372bd98351b80144bb` at both, the
+  hash of R12's and R13's too: **80,000 calls, 0 differ.**  
+  **The 2.0.0 target is not yet met.** Haplogrep 3 on the same machine plus 10% is 81.2 s
+  for the FASTA and 33.8 s for the VCF: the FASTA is now 1.5 times its target and the VCF
+  2.6 times.  
+  The run was of `215e590`. The two commits after it (the review's follow-ups, below)
+  change the comparison tool and tests only, nothing `classify` runs, and were not timed.  
+  **Proof: two checkouts, not a switch.** The changes are inside a dozen functions of one
+  flow and replace no engine, so an old path behind a switch would be each of them twice.
+  The base, `git archive f668c16` installed in its own venv, and the branch each ran the
+  command with `--top-n 5`, and every row was compared: all 38 TSV columns but
+  `evehap_version` and all 42 JSON fields but `provenance`, with each set's exit status and
+  its stderr. **11,131 calls, 0 differ:**
+
+  | Set | Trees | Calls | Differ |
+  |---|---|---|---|
+  | Golden FASTA, 129 records | rcrs, rsrs, rcrs17, mitoLeaf | 516 | 0 |
+  | 2,534 phase 3 records | rcrs, rsrs, rcrs17 | 7,602 | 0 |
+  | VCF, 150 samples, `--include-filtered` | rcrs, rsrs | 300 | 0 |
+  | Fixtures: 5 BAM and CRAM (with and without `--damage-filter`), the HSD's 4 rows, 2 microarrays | rcrs, rsrs, mitoLeaf | 48 | 0 |
+  | The fast simulation slice, 680 samples (340 on both trees, 180 BAMs on mitoLeaf too) | rcrs, rsrs, mitoLeaf | 860 | 0 |
+  | 830 samples of the 83 simulation cells the slice leaves out | rcrs, rsrs, mitoLeaf | 1,205 | 0 |
+  | 200 generated FASTA records in 50 kinds (`tests/fasta_records.py`) | rcrs, rsrs, mitoLeaf | 600 | 0 |
+
+  Of the 11,131: 1,840 on incomplete input (`coverage_fraction` under 0.999: the BAMs, the HSD's
+  ranges, the microarrays and the generated records that are not whole), 1,009 backed off, 152
+  no-calls, 429 unweighted at low depth, 175 with mixed sites, 75 with a minor haplogroup called,
+  66 error rows (generated records that are refused, the same text on both) and none on the
+  reference haplogroup's fallback. The other engines too: the branch with `EVEHAP_SCORER=python
+  EVEHAP_FASTA=reference` against the same base outputs on every set but the phase 3 records,
+  3,529 calls, 0 differ; and the phase 3 records on rcrs and rcrs17 with `EVEHAP_SCORER=python`,
+  5,068 calls, 0 differ. `tests/test_scorer_engines.py` and the simulation slice
+  (`tests/test_truth/test_simulation_fast.py`), slow tests included, pass on each scorer engine:
+  240 passed on each, with this task's test files.  
+  **Tests.** 23 new (`tests/test_core/test_state_answers.py`,
+  `tests/test_core/test_profile_facts.py`): the one pass against `_carries_state` for every state
+  on both trees, on simulated profiles (complete and variant-only), one with positions marked
+  unobserved and one with unknown insertions; the reference evidence and the informative sites
+  against the definitions written out; the facts against `get_variants`, `is_heteroplasmic` and
+  `mean_depth`, with a hand-worked profile; and how often an observation is asked. **Three
+  existing tests were changed, none for a value:** R5's
+  `test_score_all_asks_about_each_distinct_state_once` (`tests/test_scoring_once.py`) counted
+  5,068 calls of `_carries_state`, the mechanism this replaces, and is now three tests: that
+  scoring calls it for no state, that the answers are worked out once a sample, and that
+  there are 5,068 answers (that each is `_carries_state`'s is tested in
+  `tests/test_core/test_state_answers.py`, among the 23); and two stand-ins for a scorer's method
+  take the argument it now takes (`tests/test_core/test_score_ties.py`,
+  `tests/test_scorer_engines.py`). The error inventory gains `profile_facts._checked`, an
+  invariant. The fast tier on the Mac: 6,496 passed, 16 skipped, on the default engines and again
+  with `EVEHAP_SCORER=python EVEHAP_FASTA=reference`. ruff and black clean; mypy reports 4 errors
+  in 3 test files (`tests/test_release_wheels.py`, `tests/test_core/test_derived_weights.py`,
+  `tests/test_workflows.py`), the same 4 as at the base and none in a file this task touches. No
+  Rust changed, so the crate's checks were not run.  
+  **Left, and why** (ms a sample for a sequence and for a VCF sample; the note has the
+  table):
+  - The Rust call, 1.5 and 1.2, with 0.5 of collection inside it. R12's piece. From
+    outside, ranking and listing every scoring node looks like a large part of it
+    (`evehap._core.rank` alone takes 0.7 ms on 6,372 entries) and `classify` reads only the
+    best tie group, one node's score and five alternatives. Not designed: it needs timers
+    inside `Scorer.score` first. The whole call bounds the gain at 2.0 ms a sample, 5.1 s
+    of the 2,534 records here.
+  - Reading a complete sequence's observations once, 1.5, and its answers, 0.6. They read
+    16,569 Python objects of which about 40 differ from the reference, and Rust could not
+    read them without a call for each. A profile that holds only what differs, as a VCF's
+    does, would make both about 0.06 ms; that changes `AlleleProfile` for every reader of
+    one and belongs with R14's design.
+  - Tried and not kept: the three answers kept on each observation
+    (`functools.cached_property`). A pass is then 0.2 ms, not 0.3 to 0.5, but each
+    observation that keeps a second value is 320 bytes larger, 5.3 MB for a sample read
+    from a BAM.
+  - The back-off walk, 0.5, building the result, 0.3, and reading the indel clusters, 0.2:
+    the work itself.
+
+  **No Rust piece is proposed,** so there is no design to review: `_reference_evidence`,
+  the note's candidate, is 0.16 ms a sample after the first change.  
+  **As run on the VM** (popmix-fast; the results are under "On the VM", above):
+
+  ```bash
+  # here
+  final=$(git rev-parse --short classify-speed)
+  for c in f668c16 $final; do git archive --prefix=evehap-$c/ $c | gzip > evehap-$c.tar.gz; done
+  # on the VM, final=... as above: each commit in its own venv, installed in place
+  for c in f668c16 $final; do
+    tar -xzf evehap-$c.tar.gz && python3.12 -m venv venv-$c
+    (cd evehap-$c && rustup toolchain install && \
+      ../venv-$c/bin/pip install -c .github/tool-versions.txt -e ".[dev]")
+  done
+  unset EVEHAP_SCORER EVEHAP_FASTA
+  # 1. one core (R9's), base and branch in turn, three times; FASTA=the 2,534 phase 3
+  #    records, VCF=the 2,534-sample phase 3 chrMT VCF, as R9 and R12 timed them
+  for rep in 1 2 3; do for c in f668c16 $final; do
+    /usr/bin/time -v taskset -c 4 venv-$c/bin/evehap classify $FASTA --tree-type rcrs -q \
+      -o fasta-$c.tsv --json-output fasta-$c.json --top-n 5 2> fasta-$c.$rep.time
+    /usr/bin/time -v taskset -c 4 venv-$c/bin/evehap classify $VCF --include-filtered \
+      --tree-type rcrs -q -o vcf-$c.tsv --json-output vcf-$c.json --top-n 5 2> vcf-$c.$rep.time
+  done; done
+  grep -H -e "Elapsed (wall clock)" -e "Maximum resident" *.time
+  # the rows: every column but evehap_version (the version is the same here, so cmp serves)
+  cmp fasta-f668c16.tsv fasta-$final.tsv && cmp vcf-f668c16.tsv vcf-$final.tsv && \
+    echo "5,068 rows, 0 differ"
+  # 2. the simulation at each commit, row for row
+  for c in f668c16 $final; do
+    (cd evehap-$c && PYTHONPATH=. ../venv-$c/bin/python -m tests.truth.simulation \
+      --workers 20 --commit $c --out ../sim-$c)
+  done
+  cmp sim-f668c16/calls.tsv.gz sim-$final/calls.tsv.gz && echo "80,000 rows, 0 differ"
+  ```
+
+  `calls.tsv.gz` is written sorted with no timestamp, so equal calls are equal bytes; if
+  `cmp` differs, `zdiff` lists the rows. The two TSVs of a timing pair are equal bytes only
+  while both commits carry the same version, as they do; the JSON holds `provenance` and is
+  compared field by field, not with `cmp`.  
+  **Not done, not proven.**
+  - No workflow has run; on Linux only the VM's timing and simulation ran, not the tests.
+  - The integration tests (they need `../data`) and the slow tier were not run.
+  - Peak memory, as said above.
+  - `tests/durations.json` is not refreshed.
+  - The small changes of `96eccce` (the copies, the caches, the scans of the scores) are
+    held by the whole-result proof and by the tests of what each function returns, and but
+    for the hotspot polys have no test of their own mechanism.
+
+  **Review (2026-12-31).** One adversarial review of `215e590` and its challenge: go ahead,
+  nothing to settle first. The challenge's tally: 1 finding holds, 1 corrected, 0 wrong, 1
+  not required, 0 added. Each compared the base `f668c16` with the branch at full precision
+  (every node's score bits and evaluated count from both engines, the ranks and tie groups,
+  the returned list, the whole result) on inputs of its own: the reviewer 11,594 calls, 0
+  differ; the challenger 6,960 calls, 0 differ. Both planted `sum()` for the ordered
+  addition and saw it found. Neither ran Linux, the 80,000-sample simulation or the
+  integration tests. The follow-ups, none on the path `classify` runs:
+  - Corrected: `scorer_engines.comparing` did not look at the answers a run hands
+    `score_all`, so an F1b profile given an L0a1 profile's answers was ranked `L0a1 1.0` and
+    reported as 0 differing. No call was wrong: the one caller that passes answers,
+    `Classifier`, makes them from the same profile a line earlier. Passing the answers to
+    both engines would not show it, both being wrong alike. `comparing` now also compares
+    the list `score_all` returns with the list the run's engine makes from the profile
+    itself, cut to `top_n`, place by place and to the bit (kind `returned`); the case is
+    reported as 1 differing on each engine. `tests/test_scorer_engines.py`, slow tests
+    included: 63 passed on each scorer engine. The golden set on rcrs through
+    `scripts/compare_scorer_engines.py`, on each engine: 129 samples, 823,020 node scores,
+    821,944 ranked entries and 821,944 entries of the lists returned, 0 differ.
+  - Not required, done: `unweighted()` clearing `_evidence_weights` had no test. With the
+    line deleted the fast tier passed, and a twin made from a used scorer gave an F1b
+    sample's reference evidence as 0.99320 where one made first gives 0.99222. The
+    classifier makes its twin before any sample, so no call depended on it; `comparing`
+    makes its twins later. `tests/test_scoring_once.py` now holds it: it fails with the
+    line deleted and passes with it.
+  - The fast tier on the Mac after both: 6,509 passed, 16 skipped.
+  - Holds: the sentence above on the three replacement tests said one of them shows the
+    5,068 answers are `_carries_state`'s. That test checks only their number; corrected.
+
 - [x] **L16** CI time _(lead, 2026-12-12)_  
   CI run 48914512489 (1.4-work, green) took about 13 minutes: suite shards 373-760 s, test jobs
   221-458 s, the rest about a minute. Make it faster without testing less.

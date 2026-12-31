@@ -21,6 +21,7 @@ is read as its call, whatever minor alleles below the heteroplasmy threshold it 
 from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from types import MappingProxyType
 
 from evehap.core.indels import (
@@ -252,8 +253,9 @@ def read_in_tree_notation(
     combination read as that combination; the same profile if none changes. The profile
     given is not changed."""
     profile = read_placeholder_base(profile, reference)
-    observations = dict(profile.observations)
-    insertions = dict(profile.insertions)
+    # Copied only once a cluster is to be read another way: most samples change nothing
+    observations = profile.observations
+    insertions = profile.insertions
     changed = False
     for cluster in clusters:
         shown = _shown_combination(profile, cluster, reference)
@@ -267,6 +269,8 @@ def read_in_tree_notation(
         combination = cluster.spellings.get(sequence)
         if combination is None or combination == current:
             continue
+        if not changed:
+            observations, insertions = dict(observations), dict(insertions)
         _apply(observations, insertions, profile, cluster, combination, reference)
         changed = True
     if not changed:
@@ -292,32 +296,41 @@ def read_placeholder_base(profile: AlleleProfile, reference: str) -> AlleleProfi
     shows one). Read as an insertion, every sample with a T there was read as carrying
     L3*'s 3109.1T: H2a2a1, rCRS without the ``N``, was called L3 from all four input
     formats and every sample warned of a hotspot at 3107."""
+    called = [
+        (position, observation.major_allele)
+        for position in _placeholders(reference)
+        if (observation := profile.observations.get(position)) is not None
+        and not observation.is_heteroplasmic
+        and observation.major_allele in PLACEHOLDER_BASES
+    ]
+    # Nothing is copied for the sample that calls no base there, which is most (R15)
+    if not called:
+        return profile
     observations = dict(profile.observations)
     covered = set(profile.covered_positions)
     unobserved = set(profile.unobserved_positions)
     unknown = set(profile.unknown_insertions)
-    for position in [p for p, base in enumerate(reference, 1) if base == PLACEHOLDER]:
-        observation = observations.get(position)
-        if observation is None or observation.is_heteroplasmic:
-            continue
-        if observation.major_allele not in PLACEHOLDER_BASES:
-            continue
+    for position, base in called:
         without = reference[: position - 1] + reference[position:]
-        anchor, _ = right_align_insertion(position - 1, observation.major_allele, without)
+        anchor, _ = right_align_insertion(position - 1, base, without)
         anchor += anchor >= position
         del observations[position]
         covered.discard(position)
         unobserved.add(position)
         if anchor not in profile.insertions:
             unknown.add(anchor)
-    if observations == profile.observations:
-        return profile
     return profile.copy_with(
         observations=observations,
         covered_positions=covered,
         unobserved_positions=unobserved,
         unknown_insertions=unknown,
     )
+
+
+@lru_cache(maxsize=4)
+def _placeholders(reference: str) -> tuple[int, ...]:
+    """The positions of ``reference`` that hold the placeholder."""
+    return tuple(p for p, base in enumerate(reference, 1) if base == PLACEHOLDER)
 
 
 def _shown_combination(

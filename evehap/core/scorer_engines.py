@@ -7,6 +7,12 @@ score to the bit. ``comparing`` holds a run to that: while it is open, every pro
 scorer of this process is asked to score is scored by both engines, node by node, and the
 tally counts what was compared and names what differed. It changes no result.
 
+Each engine is compared on answers it works out from the profile itself. A run may hand
+``score_all`` answers of its own (``Classifier`` does, since TASKS.md R15), so the list the
+run is returned is compared too, with the list its own engine makes from the profile, cut
+to the same ``top_n``: answers that are not the profile's are wrong alike in both engines
+and would otherwise pass.
+
 The list is compared as well as the nodes because the Rust engine hands it over apart
 from them (``NativeScores.ranked``, built at the boundary in
 ``crates/evehap-python/src/lib.rs``), and it is what a call is made from.
@@ -27,6 +33,7 @@ from typing import NamedTuple
 
 from evehap.core.profile import AlleleProfile
 from evehap.core.scorer import PYTHON, RUST, KulczynskiScorer, rank_scored
+from evehap.core.state_answers import SampleAnswers
 
 #: A node's answer: its score's bits, its evaluated count, and its rank and tie group
 #: (both None for a node that does not score)
@@ -37,6 +44,8 @@ ANSWER_KINDS = ("score", "evaluated", "rank", "tie group")
 NODE = "node"
 #: The kind of an entry of the list ``score_all`` returns
 RANKED = "ranked"
+#: The kind of an entry of the list a run's ``score_all`` was returned
+RETURNED = "returned"
 
 
 class Scored(NamedTuple):
@@ -63,11 +72,16 @@ class Tally:
         self.node_scores = 0
         #: Entries of the list ``score_all`` returns compared
         self.ranked = 0
-        #: Each difference, as ``sample: node: python (...) rust (...)`` for a node and
-        #: ``sample: ranked[place]: python (...) rust (...)`` for an entry of the list
+        #: Entries of the lists a run's ``score_all`` was returned compared (``comparing``)
+        self.returned = 0
+        #: Each difference, as ``sample: node: python (...) rust (...)`` for a node,
+        #: ``sample: ranked[place]: python (...) rust (...)`` for an entry of the list, and
+        #: ``sample: returned[place]: score_all (...) rust (...)`` for an entry of the list
+        #: a run was returned, with the engine the run scored with
         self.differing: list[str] = []
         #: The differences by kind: ``ANSWER_KINDS`` and ``NODE`` for a node, which counts
-        #: once for each part that differs, and ``RANKED`` for an entry of the list
+        #: once for each part that differs, ``RANKED`` for an entry of the list, and
+        #: ``RETURNED`` for an entry of the list a run was returned
         self.kinds: Counter[str] = Counter()
         #: The engines whose answers were compared
         self.engines: set[str] = set()
@@ -139,9 +153,10 @@ def _node_kinds(by_python: Answer | None, by_rust: Answer | None) -> list[str]:
     ]
 
 
-def compare(scorer: KulczynskiScorer, profile: AlleleProfile, tally: Tally) -> None:
+def compare(scorer: KulczynskiScorer, profile: AlleleProfile, tally: Tally) -> dict[str, Scored]:
     """Add the comparison of the two engines on ``profile`` to ``tally``: every node's
-    answer, and the list ``score_all`` returns, place by place."""
+    answer, and the list ``score_all`` returns, place by place. Gives what each engine
+    made, by engine."""
     by_python = python_scored(scorer, profile)
     by_rust = rust_scored(scorer, profile)
     tally.engines.update((by_python.engine, by_rust.engine))
@@ -160,29 +175,59 @@ def compare(scorer: KulczynskiScorer, profile: AlleleProfile, tally: Tally) -> N
             tally.differing.append(
                 f"{profile.sample_id}: {RANKED}[{place}]: python {entries[0]} rust {entries[1]}"
             )
+    return {by_python.engine: by_python, by_rust.engine: by_rust}
+
+
+def compare_returned(
+    profile: AlleleProfile,
+    returned: list[tuple[str, float]],
+    own: Scored,
+    top_n: int,
+    tally: Tally,
+) -> None:
+    """Add to ``tally`` the comparison of the list a run's ``score_all`` was ``returned``
+    for ``profile`` with ``own``, what the run's engine makes from the profile itself, cut
+    to ``top_n`` as ``score_all`` cuts it: place by place, name and score bits."""
+    expected = own.ranked[:top_n]
+    tally.returned += len(expected)
+    given = [(name, _bits(score)) for name, score in returned]
+    for place, (theirs, ours) in enumerate(zip_longest(given, expected)):
+        if theirs != ours:
+            tally.kinds[RETURNED] += 1
+            tally.differing.append(
+                f"{profile.sample_id}: {RETURNED}[{place}]: score_all {theirs} "
+                f"{own.engine} {ours}"
+            )
 
 
 @contextlib.contextmanager
 def comparing() -> Iterator[Tally]:
     """While open, every ``score_all`` of this process also compares the two engines on
-    its profile, and the tally given counts it. A scorer whose weights are derived from
-    its tree is compared with its unweighted twin as well, since a classifier holds both
-    and chooses by read depth (TASKS.md A35). Not for use from several threads."""
+    its profile, and the list it returns with the one its own engine makes from the
+    profile itself (``compare_returned``), and the tally given counts both. A scorer whose
+    weights are derived from its tree is compared with its unweighted twin as well, since
+    a classifier holds both and chooses by read depth (TASKS.md A35). Not for use from
+    several threads."""
     tally = Tally()
     twins: dict[int, KulczynskiScorer] = {}
     score_all = KulczynskiScorer.score_all
 
     def compared(
-        self: KulczynskiScorer, profile: AlleleProfile, top_n: int = 10
+        self: KulczynskiScorer,
+        profile: AlleleProfile,
+        top_n: int = 10,
+        answers: SampleAnswers | None = None,
     ) -> list[tuple[str, float]]:
         tally.profiles += 1
         tally.calling.add(self.engine)
-        compare(self, profile, tally)
+        own = compare(self, profile, tally)[self.engine]
         if self.weights_derived:
             if id(self) not in twins:
                 twins[id(self)] = self.unweighted()
             compare(twins[id(self)], profile, tally)
-        return score_all(self, profile, top_n)
+        returned = score_all(self, profile, top_n, answers)
+        compare_returned(profile, returned, own, top_n, tally)
+        return returned
 
     KulczynskiScorer.score_all = compared  # type: ignore[method-assign]
     try:

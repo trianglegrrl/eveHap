@@ -223,6 +223,16 @@ All notable changes to eveHap are written here. The format follows
   benchmark machine are still to be taken. The reader it replaces is still in the package
   as the reference and is not used unless `EVEHAP_FASTA=reference` is set, which is for
   tests, not an option of the command.
+- A sample is classified faster (TASKS.md R15). Classifying asked the sample about each of
+  the tree's 5,068 informative states three times, and read each observation of a complete
+  sequence, 16,569 of them, ten times; each is now done once. No call and no output field
+  changes: the golden FASTA on four trees, 2,534 1000 Genomes phase 3 sequences on three, a
+  150-sample VCF, the BAM, CRAM, HSD and microarray fixtures, 1,510 simulated samples and
+  200 generated FASTA records, 11,131 calls compared with the version before on every TSV
+  column and JSON field but the version and the provenance, 0 differ. On a busy laptop, one
+  process: the 2,534 records 80.7 s to 58.1 s, of it classifying 37.0 s to 15.0 s, and the
+  150-sample VCF 3.7 s to 3.0 s; for a VCF sample classifying falls from 7.0 ms to 3.1 ms.
+  The figures on the benchmark machine are still to be taken.
 - The compiled module now does its first work: for each sample it scores every node of the
   tree and ranks them, which Python did before (TASKS.md R12). No call changes: 3,071 calls
   compared with the version before (the golden FASTA on three trees, 2,534 1000 Genomes

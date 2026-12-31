@@ -11,8 +11,10 @@ Each input is classified as ``evehap.classify`` classifies it, and every profile
 classifier scores on the way is scored by both engines (``evehap.core.scorer_engines``):
 every node's score by the bits of its f64, its evaluated count, its rank and its tie
 group, and the list ``score_all`` returns, name by name and score by score to the bit
-(``docs/design/rust-core.md``, "What equal means"). On a tree with two scorers (mitoLeaf)
-both are compared on every profile. ``--fast-simulation`` does the same for the fast
+(``docs/design/rust-core.md``, "What equal means"). The list each ``score_all`` of the
+run returned is compared too, with the one its engine makes from the profile itself, so
+answers handed to it that are not the profile's are seen (TASKS.md R15). On a tree with
+two scorers (mitoLeaf) both are compared on every profile. ``--fast-simulation`` does the same for the fast
 tier's slice of the truth simulation (``tests/test_truth/test_simulation_fast.py``), in
 this process.
 
@@ -53,6 +55,7 @@ def _line(what: str, samples: int, not_ok: int, no_calls: int, tally: Tally, sec
         f"{what}: {samples} samples ({not_ok} not ok, {no_calls} no-calls), "
         f"{tally.profiles} profiles scored, {tally.scorings} scorings compared, "
         f"{tally.node_scores} node scores and {tally.ranked} ranked entries, "
+        f"{tally.returned} entries of the lists returned, "
         f"{len(tally.differing)} differ; {seconds:.0f} s"
     )
 

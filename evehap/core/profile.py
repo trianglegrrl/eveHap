@@ -437,11 +437,12 @@ class AlleleProfile:
             List of tuples (position, ref_allele, alt_allele) for all
             positions where the major allele differs from reference
         """
-        variants = []
-        for pos, obs in self.observations.items():
-            if obs.is_variant:
-                variants.append((pos, obs.ref_allele, obs.major_allele))
-        return variants
+        # ``is_variant``, asked here of every observation without a call for each (R15)
+        return [
+            (pos, obs.ref_allele, obs.major_allele)
+            for pos, obs in self.observations.items()
+            if obs.major_allele != obs.ref_allele
+        ]
 
     def __repr__(self) -> str:
         """Return string representation."""

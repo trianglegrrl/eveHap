@@ -8,6 +8,7 @@ positions: 16519A, 16193T, 309d, 16182T and 16183G are tree polys at the same po
 
 import re
 from collections.abc import Iterable
+from functools import lru_cache
 
 from evehap.core.indels import right_align_insertion
 from evehap.core.polys import DELETED
@@ -41,8 +42,10 @@ _HOTSPOT = re.compile(r"^(\d+)(?:([ACGT])|(d)|\.1([ACGT]+))$")
 _SITE, _INSERTION = "site", "insertion"
 
 
+@lru_cache(maxsize=256)
 def _parse(poly: str) -> tuple[int, str, str]:
     """(position, kind, bases) of a hotspot poly; an insertion is at its 3'-most anchor.
+    Read once: the polys are a tree's, the same for every sample (TASKS.md R15).
 
     Raises:
         ValueError: If ``poly`` is not a substitution, a one-position deletion or an
@@ -94,8 +97,12 @@ def exclude_hotspots(
         return profile, ()
     sites = {pos for _, (pos, kind, _) in shown if kind == _SITE}
     anchors = {pos for _, (pos, kind, _) in shown if kind == _INSERTION}
+    # A copy less the sites, in the profile's order
+    observations = dict(profile.observations)
+    for site in sites:
+        observations.pop(site, None)
     excluded = profile.copy_with(
-        observations={p: o for p, o in profile.observations.items() if p not in sites},
+        observations=observations,
         covered_positions=profile.covered_positions - sites,
         unobserved_positions=profile.unobserved_positions | sites,
         insertions={a: b for a, b in profile.insertions.items() if a not in anchors},

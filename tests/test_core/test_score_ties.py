@@ -51,7 +51,7 @@ def _ranked(scored: dict[str, tuple[float, int]]):
 
     # Where the Python engine's score_all takes its scores from since R5 (it was
     # score_with_evidence, node by node); the order asserted below is score_all's own
-    def node_scores(profile):
+    def node_scores(profile, answers=None):
         return entries
 
     scorer.engine = "python"

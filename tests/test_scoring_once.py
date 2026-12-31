@@ -101,19 +101,45 @@ def test_the_rcrs_tree_has_5068_distinct_scored_states() -> None:
     assert len(distinct) == 5068
 
 
-def test_score_all_asks_about_each_distinct_state_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def _score_all_counted(monkeypatch: pytest.MonkeyPatch) -> tuple[list[str], list[tuple[int, str]]]:
+    """``score_all`` of one sample: the samples whose answers were worked out
+    (``state_answers``, one pass over the distinct states since R15) and the states asked
+    about one at a time (``_carries_state``, which until R15 was that pass)."""
     scorer = _scorer("rcrs")
     profile = _profile("rcrs", ("F1b", 0, False))
+    passes: list[str] = []
     asked: list[tuple[int, str]] = []
-    carries_state = scorer._carries_state
+    state_answers, carries_state = scorer.state_answers, scorer._carries_state
+
+    def counting_pass(sample: AlleleProfile) -> Any:
+        passes.append(sample.sample_id)
+        return state_answers(sample)
 
     def counting(profile: AlleleProfile, pos: int, key: str, *rest: Any) -> bool | None:
         asked.append((pos, key))
         return carries_state(profile, pos, key, *rest)
 
+    monkeypatch.setattr(scorer, "state_answers", counting_pass)
     monkeypatch.setattr(scorer, "_carries_state", counting)
     scorer.score_all(profile)
-    assert len(asked) == 5068
+    return passes, asked
+
+
+def test_score_all_works_out_the_sample_s_answers_in_one_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert _score_all_counted(monkeypatch)[0] == ["s"]
+
+
+def test_score_all_asks_about_no_state_once_for_each_node(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Not 200,000 questions, one for each node that expects a state: none at all now,
+    since the one pass does not ask state by state."""
+    assert _score_all_counted(monkeypatch)[1] == []
+
+
+def test_the_one_pass_answers_for_each_of_the_5068_distinct_states() -> None:
+    answers = _scorer("rcrs").state_answers(_profile("rcrs", ("F1b", 0, False)))
+    assert len(answers.carried) == 5068
 
 
 @pytest.mark.parametrize("tree_type", ["rcrs", "rsrs"])
@@ -136,3 +162,27 @@ def test_a_second_sample_is_not_scored_from_the_first_one_s_answers() -> None:
     first, second = (_profile("rcrs", s) for s in (("F1b", 0, False), ("L0a1", 1, True)))
     _all(scorer, first)
     assert _all(scorer, second) == _node_by_node(scorer, second)
+
+
+def _twin_reference_evidence(warmed: bool) -> tuple[float, int]:
+    """The reference evidence of an F1b sample by the unweighted twin of the rCRS tree's
+    weighted scorer, the twin made after the weighted scorer has worked that sample's
+    reference evidence out (``warmed``) or before it has scored anything."""
+    scorer = _scorer("rcrs")
+    profile = _profile("rcrs", ("F1b", 0, False))
+    if warmed:
+        scorer._reference_evidence(profile)
+    return scorer.unweighted()._reference_evidence(profile)
+
+
+def test_the_weights_do_move_the_reference_evidence() -> None:
+    """The test below is of something: weighted and unweighted, the evidence differs."""
+    profile = _profile("rcrs", ("F1b", 0, False))
+    assert _scorer("rcrs")._reference_evidence(profile) != _twin_reference_evidence(False)
+
+
+def test_a_twin_made_from_a_used_scorer_does_not_keep_its_evidence_weights() -> None:
+    """``unweighted`` clears the weights of the reference evidence, which the weighted
+    scorer builds on its first sample: a twin made later (``scorer_engines.comparing``
+    makes its twins so) scores the reference haplogroup as one made first does (R15)."""
+    assert _twin_reference_evidence(True) == _twin_reference_evidence(False)
