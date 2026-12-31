@@ -286,21 +286,17 @@ def stable_conflicts(
     )
 
 
-def stable_support(
-    own: set[StateKey],
-    parent: set[StateKey],
-    observed: tuple[Carries, Weak | None],
-    recurrence: Mapping[StateKey, int],
-) -> int:
-    """How many changes of the branch from ``parent`` to ``own`` are observed as expected
-    (not weakly) at states the tree changes on fewer than STABLE_CONFLICT_BRANCHES
-    branches: what ``stable_conflicts`` asks of a state against a branch, asked of the
-    states for it (TASKS.md A42)."""
+def strong_support(
+    own: set[StateKey], parent: set[StateKey], observed: tuple[Carries, Weak | None]
+) -> frozenset[StateKey]:
+    """The changes of the branch from ``parent`` to ``own`` observed as expected, not
+    weakly: the sites for the branch, as ``stable_conflicts`` names those against it
+    (TASKS.md A42)."""
     carries, weak = observed
-    return sum(
-        1
+    return frozenset(
+        change
         for outcome, is_weak, change in event_outcomes(own, parent, carries, weak)
-        if outcome is True and not is_weak and recurrence.get(change, 0) < STABLE_CONFLICT_BRANCHES
+        if outcome is True and not is_weak
     )
 
 

@@ -364,7 +364,7 @@ def test_a_heavy_site_against_a_light_one_for_backs_every_rule_off(rule):
 @pytest.mark.parametrize(
     "rule, node",
     [
-        # eveHap on branch depth-cumulative is built with EHCAW: 16160G is a stable site
+        # eveHap on branch depth-cumulative is built with EHCAR: 16160G is the rarer site
         ("current", "A5a1b"),
         ("before", "A5a"),
         ("A", "A5a1b"),
@@ -578,6 +578,40 @@ def test_two_recurrent_sites_below_a_contradicted_ancestor(rule, node):
     assert _calls(*TWO_RECURRENT_SITES_BELOW_CONTRADICTED)[rule] == node
 
 
+#: H1c2's branch from H1c is 12858T (on 2 branches of tree-rcrs.xml) and H1c's from H1 is
+#: 477C (on 1). With 477 back at rCRS's base: one stable site for, on more branches than
+#: the site against. Where ``EHCAW`` and ``EHCAR`` part.
+A_STABLE_SITE_COMMONER_THAN_THE_SITE_AGAINST = ("H1c2", {477: "T"})
+
+
+def test_477t_is_rcrs_base():
+    assert rcrs_sequence()[476] == "T"
+
+
+@pytest.mark.parametrize(
+    "rule, node",
+    [
+        ("before", "H1"),
+        ("EHC", "H1c2"),
+        # one for and one against below H1
+        ("EHCA", "H1"),
+        # 12858T is on fewer than 10 branches
+        ("EHCW", "H1c2"),
+        ("EHCAW", "H1c2"),
+        # 2 branches against 1
+        ("EHCWR", "H1"),
+        ("EHCAR", "H1"),
+    ],
+)
+def test_a_stable_site_for_commoner_than_the_site_against(rule, node):
+    assert _calls(*A_STABLE_SITE_COMMONER_THAN_THE_SITE_AGAINST)[rule] == node
+
+
+def test_the_control_walks_to_evehaps_own_node_where_the_two_rules_part():
+    calls = _calls(*A_STABLE_SITE_COMMONER_THAN_THE_SITE_AGAINST)
+    assert calls["current"] == _evehap_call(*A_STABLE_SITE_COMMONER_THAN_THE_SITE_AGAINST)
+
+
 def test_without_a30_the_reference_with_one_private_variant_is_that_variants_node():
     assert _calls(*BESIDE_THE_REFERENCE)["EH"] == "D4a1g"
 
@@ -638,8 +672,8 @@ def test_the_reference_with_four_private_variants_is_not_beside_it_by_the_count(
         ("beside_reference", "off"),
         ("nearer_reference", "off"),
         ("nearer_reference_or_unstable", "waived_by_one"),
-        # eveHap on branch depth-cumulative is built with EHCAW's reading
-        ("current", depth_rules.BOTH),
+        # eveHap on branch depth-cumulative is built with EHCAR's reading
+        ("current", depth_rules.BOTH_RARER),
     ],
 )
 def test_the_readings_of_a30_for_a_sequence_off_one_ancestor(a30, reading):
