@@ -20,11 +20,11 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// scored state as (place, weight, whether it is the first state of its event).
 type NodeTable<'py> = (Bound<'py, PyString>, u64, Vec<(usize, f64, bool)>);
 
-/// What `Scorer.score` returns: the ranked (name, score) pairs, then, as native-endian
-/// bytes, every node's score (f64) and evaluated count (u64) in the tables' order, and
-/// each ranked node's index and tie group (u64 each) in ranked order.
+/// What `Scorer.score` returns, as native-endian bytes: every node's score (f64) and
+/// evaluated count (u64) in the tables' order, and each ranked node's index and tie group
+/// (u64 each) in ranked order. No object is made for a node: Python makes the (name,
+/// score) pairs it reads from these (`evehap/core/ranking.py`, TASKS.md R21).
 type Scores<'py> = (
-    Bound<'py, PyList>,
     Bound<'py, PyBytes>,
     Bound<'py, PyBytes>,
     Bound<'py, PyBytes>,
@@ -78,8 +78,6 @@ fn u64_bytes(values: impl Iterator<Item = u64>) -> Vec<u8> {
 #[pyclass(frozen, module = "evehap._core")]
 struct Scorer {
     tables: scorer::Tables,
-    /// The tree's own name objects, in the tables' order, to hand back
-    names: Vec<Py<PyString>>,
 }
 
 #[pymethods]
@@ -88,7 +86,6 @@ impl Scorer {
     /// states their places index, `tie_tolerance` the back-off's `TIE_TOLERANCE`.
     #[new]
     fn new(tables: Vec<NodeTable<'_>>, informative: usize, tie_tolerance: f64) -> PyResult<Self> {
-        let mut names = Vec::with_capacity(tables.len());
         let mut nodes = Vec::with_capacity(tables.len());
         for (name, path_length, states) in tables {
             nodes.push(scorer::Node {
@@ -103,10 +100,9 @@ impl Scorer {
                     })
                     .collect(),
             });
-            names.push(name.unbind());
         }
         let tables = scorer::Tables::new(nodes, informative, tie_tolerance).map_err(refused)?;
-        Ok(Scorer { tables, names })
+        Ok(Scorer { tables })
     }
 
     /// Whether some node expects nothing, so `score` needs `reference`.
@@ -143,14 +139,6 @@ impl Scorer {
             reference,
         };
         let scored = self.tables.score(&sample).map_err(refused)?;
-        let ranked = PyList::empty(py);
-        for &(index, _) in &scored.ranked {
-            let (Some(name), Some(&score)) = (self.names.get(index), scored.scores.get(index))
-            else {
-                return Err(PyValueError::new_err("a ranked node is not in the tables"));
-            };
-            ranked.append((name.bind(py), score))?;
-        }
         let scores: Vec<u8> = scored
             .scores
             .iter()
@@ -160,7 +148,6 @@ impl Scorer {
         let order = u64_bytes(scored.ranked.iter().map(|&(index, _)| index as u64));
         let groups = u64_bytes(scored.ranked.iter().map(|&(_, group)| group));
         Ok((
-            ranked,
             PyBytes::new(py, &scores),
             PyBytes::new(py, &evaluated),
             PyBytes::new(py, &order),

@@ -253,6 +253,18 @@ All notable changes to eveHap are written here. The format follows
   peak memory 309 MB to 242 MB. The figures on the benchmark machine are still to be taken.
   The reader it replaces is still in the package as the reference and is not used unless
   `EVEHAP_VCF=reference` is set, which is for tests, not an option of the command.
+- The compiled scorer hands back less (TASKS.md R21). It made a list of every scoring node
+  as a (name, score) pair, about 6,400 a sample, of which a call reads the first tie group,
+  the highest score, the called node's score and five other names. It now hands back only
+  its scores and its order as bytes, and the pairs are made as they are read; a reader
+  that goes through all of them gets the same pairs in the same order.
+  `KulczynskiScorer.score_all` returns a list as before. No call and no output field
+  changes: 2,534 samples of the 1000 Genomes phase 3 VCF and
+  2,534 sequences on rcrs, the golden FASTA on rsrs and rcrs17 and a 150-sample VCF on
+  mitoLeaf, 5,476 calls compared with the version before, 0 differ; on the golden FASTA
+  both engines agree on 823,020 node scores and 821,944 ranked entries, 0 differ. On a
+  busy laptop, one process, one run each: the VCF 10.6 s to 8.6 s, the FASTA 56.4 s to
+  54.2 s. The figures on the benchmark machine are still to be taken.
 - The compiled module now does its first work: for each sample it scores every node of the
   tree and ranks them, which Python did before (TASKS.md R12). No call changes: 3,071 calls
   compared with the version before (the golden FASTA on three trees, 2,534 1000 Genomes

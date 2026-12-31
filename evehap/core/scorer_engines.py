@@ -27,7 +27,7 @@ from __future__ import annotations
 import contextlib
 import struct
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from itertools import zip_longest
 from typing import NamedTuple
 
@@ -180,7 +180,7 @@ def compare(scorer: KulczynskiScorer, profile: AlleleProfile, tally: Tally) -> d
 
 def compare_returned(
     profile: AlleleProfile,
-    returned: list[tuple[str, float]],
+    returned: Sequence[tuple[str, float]],
     own: Scored,
     top_n: int,
     tally: Tally,
@@ -202,22 +202,19 @@ def compare_returned(
 
 @contextlib.contextmanager
 def comparing() -> Iterator[Tally]:
-    """While open, every ``score_all`` of this process also compares the two engines on
-    its profile, and the list it returns with the one its own engine makes from the
-    profile itself (``compare_returned``), and the tally given counts both. A scorer whose
-    weights are derived from its tree is compared with its unweighted twin as well, since
-    a classifier holds both and chooses by read depth (TASKS.md A35). Not for use from
-    several threads."""
+    """While open, every ``score_all`` and every ``ranked`` (a classifier's reading of
+    every node, TASKS.md R21) of this process also compares the two engines on its profile,
+    and what it returns with the list its own engine makes from the profile itself
+    (``compare_returned``), and the tally given counts both. A scorer whose weights are
+    derived from its tree is compared with its unweighted twin as well, since a classifier
+    holds both and chooses by read depth (TASKS.md A35). Not for use from several
+    threads."""
     tally = Tally()
     twins: dict[int, KulczynskiScorer] = {}
     score_all = KulczynskiScorer.score_all
+    ranked = KulczynskiScorer.ranked
 
-    def compared(
-        self: KulczynskiScorer,
-        profile: AlleleProfile,
-        top_n: int = 10,
-        answers: SampleAnswers | None = None,
-    ) -> list[tuple[str, float]]:
+    def engines_compared(self: KulczynskiScorer, profile: AlleleProfile) -> Scored:
         tally.profiles += 1
         tally.calling.add(self.engine)
         own = compare(self, profile, tally)[self.engine]
@@ -225,12 +222,31 @@ def comparing() -> Iterator[Tally]:
             if id(self) not in twins:
                 twins[id(self)] = self.unweighted()
             compare(twins[id(self)], profile, tally)
+        return own
+
+    def compared(
+        self: KulczynskiScorer,
+        profile: AlleleProfile,
+        top_n: int = 10,
+        answers: SampleAnswers | None = None,
+    ) -> list[tuple[str, float]]:
+        own = engines_compared(self, profile)
         returned = score_all(self, profile, top_n, answers)
         compare_returned(profile, returned, own, top_n, tally)
         return returned
 
+    def compared_ranked(
+        self: KulczynskiScorer, profile: AlleleProfile, answers: SampleAnswers | None = None
+    ) -> Sequence[tuple[str, float]]:
+        own = engines_compared(self, profile)
+        returned = ranked(self, profile, answers)
+        compare_returned(profile, returned, own, len(own.ranked), tally)
+        return returned
+
     KulczynskiScorer.score_all = compared  # type: ignore[method-assign]
+    KulczynskiScorer.ranked = compared_ranked  # type: ignore[method-assign]
     try:
         yield tally
     finally:
         KulczynskiScorer.score_all = score_all  # type: ignore[method-assign]
+        KulczynskiScorer.ranked = ranked  # type: ignore[method-assign]

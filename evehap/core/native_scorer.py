@@ -5,7 +5,9 @@ The boundary. In, once a process: a tree's tables (``KulczynskiScorer._tables``:
 node its name, its path length and its scored states' places, weights and event-first
 flags) and the back-off's tie tolerance. In, once a sample: its answer and its weight for
 every informative state, its whole weight, and the evidence that scores a node expecting
-nothing. Out: every node's score and evaluated count, and the scoring nodes ranked.
+nothing. Out: every node's score and evaluated count, and the scoring nodes ranked, as
+four byte strings; no object is made for a node (TASKS.md R21), and the (name, score)
+pairs are made in Python as they are read (``evehap.core.ranking``).
 Nothing is called for a node.
 
 The compiled object is not pickled: ``KulczynskiScorer`` drops it from its state, and each
@@ -40,10 +42,11 @@ Table = tuple[str, int, tuple[tuple[int, float, bool], ...]]
 
 
 class NativeScores(NamedTuple):
-    """What ``evehap._core.Scorer.score`` returns for one sample."""
+    """One sample's scores: what ``evehap._core.Scorer.score`` returns, and the ranking
+    made from it."""
 
     #: The nodes that score above zero as (name, score), in ``score_all``'s order
-    ranked: list[tuple[str, float]]
+    ranked: Sequence[tuple[str, float]]
     #: Every node's score, in the tables' order: one native f64 a node
     scores: bytes
     #: Every node's evaluated count, in the tables' order: one native u64 a node
