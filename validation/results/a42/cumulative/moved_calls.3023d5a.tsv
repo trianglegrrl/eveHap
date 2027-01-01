@@ -1,0 +1,35 @@
+candidate	set	input_type	tree	sample_id	before_call	before_score	before_quality	after_call	after_score	after_quality	direction	haplogrep3	before_vs_haplogrep3	after_vs_haplogrep3	toward_or_away	a42_move	a42_old_call	a42_taken_back	complete	coverage	depth
+EHCWR	bam.hgdp	reads	rcrs	HGDP00544	Q1a1a	0.922	high	Q1a	0.899	medium	shallower by 2	Q1a1a	exact	ancestor	away	deeper by 2	Q1a	all	yes	0.99988	9964.43
+EHCWR	bam.hgdp	reads	rcrs	HGDP00905	L1b1a4a	0.992	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes	0.99940	8982.65
+EHCWR	bam.hgdp	reads	rsrs	HGDP00544	Q1a1a	0.913	high	Q1a	0.899	medium	shallower by 2	Q1a1a	exact	ancestor	away	deeper by 2	Q1a	all	yes	0.99988	9964.43
+EHCWR	bam.hgdp	reads	rsrs	HGDP00905	L1b1a4a	0.992	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes	0.99940	8982.65
+EHCWR	bam.hgdp	reads	rsrs	HGDP01386	H3am	0.841	medium	H	0.841	medium	shallower by 2	H	descendant	exact	toward	deeper by 2	H	all	yes	0.99976	11221.72
+EHCAR	bam.hgdp	reads	rsrs	HGDP01386	H3am	0.841	medium	H	0.841	medium	shallower by 2	H	descendant	exact	toward	deeper by 2	H	all	yes	0.99976	11221.72
+EHCWR	fasta	fasta	rcrs	HG00119	T1a1	0.965	high	T1	0.899	medium	shallower by 4	T1a1	exact	ancestor	away	deeper by 4	T1	all	yes	0.99988	
+EHCWR	fasta	fasta	rcrs	HG02309	L3b1a+@16124*	0.976	high	L3b1a	0.899	medium	shallower by 2	L3b1a+@16124*	exact	ancestor	away	deeper by 2	L3b1a	all	yes	0.99988	
+EHCWR	fasta	fasta	rcrs	HG03108	L3b1a+@16124*	0.935	high	L3b1a	0.899	medium	shallower by 2	L3b1a+@16124*	exact	ancestor	away	deeper by 2	L3b1a	all	yes	0.99988	
+EHCWR	fasta	fasta	rcrs	HG03370	L3b1a+@16124*	0.976	high	L3b1a	0.899	medium	shallower by 2	L3b1a+@16124*	exact	ancestor	away	deeper by 2	L3b1a	all	yes	0.99988	
+EHCWR	fasta	fasta	rcrs	NA20289	L1b1a4a	0.971	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes	0.99988	
+EHCWR	fasta	fasta	rcrs	NA20341	L1b1a4a	0.988	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes	0.99994	
+EHCWR	fasta	fasta	rcrs17	HG00119	T1a1	0.965	high	T1	0.899	medium	shallower by 4					deeper by 4	T1	all	yes	0.99988	
+EHCWR	fasta	fasta	rcrs17	NA20289	L1b1a4a	0.971	high	L1b1a	0.899	medium	shallower by 3					deeper by 3	L1b1a	all	yes	0.99988	
+EHCWR	fasta	fasta	rcrs17	NA20341	L1b1a4a	0.988	high	L1b1a	0.899	medium	shallower by 3					deeper by 3	L1b1a	all	yes	0.99994	
+EHCWR	fasta	fasta	rsrs	HG00119	T1a1	0.962	high	T1	0.899	medium	shallower by 4	T1a1	exact	ancestor	away	deeper by 4	T1	all	yes	0.99988	
+EHCWR	fasta	fasta	rsrs	HG04182	D4j+16311T!	0.899	medium	D4	0.899	medium	shallower by 2	D4j+16311T!	exact	ancestor	away	deeper by 2	D4	all	yes	0.99994	
+EHCAR	fasta	fasta	rsrs	HG04182	D4j+16311T!	0.899	medium	D4	0.899	medium	shallower by 2	D4j+16311T!	exact	ancestor	away	deeper by 2	D4	all	yes	0.99994	
+EHCWR	fasta	fasta	rsrs	NA20289	L1b1a4a	0.975	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes	0.99988	
+EHCWR	fasta	fasta	rsrs	NA20341	L1b1a4a	0.988	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes	0.99994	
+EHCWR	vcf	vcf	rcrs	HG00119	T1a1	0.965	high	T1	0.899	medium	shallower by 4	T1a1	exact	ancestor	away	deeper by 4	T1	all	yes		
+EHCWR	vcf	vcf	rcrs	HG02309	L3b1a+@16124*	0.976	high	L3b1a	0.899	medium	shallower by 2	L3b1a+@16124*	exact	ancestor	away	deeper by 2	L3b1a	all	yes		
+EHCWR	vcf	vcf	rcrs	HG03108	L3b1a+@16124*	0.935	high	L3b1a	0.899	medium	shallower by 2	L3b1a+@16124*	exact	ancestor	away	deeper by 2	L3b1a	all	yes		
+EHCWR	vcf	vcf	rcrs	HG03370	L3b1a+@16124*	0.976	high	L3b1a	0.899	medium	shallower by 2	L3b1a+@16124*	exact	ancestor	away	deeper by 2	L3b1a	all	yes		
+EHCWR	vcf	vcf	rcrs	NA20289	L1b1a4a	0.971	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes		
+EHCWR	vcf	vcf	rcrs	NA20341	L1b1a4a	0.988	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes		
+EHCWR	vcf	vcf	rcrs17	HG00119	T1a1	0.965	high	T1	0.899	medium	shallower by 4					deeper by 4	T1	all	yes		
+EHCWR	vcf	vcf	rcrs17	NA20289	L1b1a4a	0.971	high	L1b1a	0.899	medium	shallower by 3					deeper by 3	L1b1a	all	yes		
+EHCWR	vcf	vcf	rcrs17	NA20341	L1b1a4a	0.988	high	L1b1a	0.899	medium	shallower by 3					deeper by 3	L1b1a	all	yes		
+EHCWR	vcf	vcf	rsrs	HG00119	T1a1	0.962	high	T1	0.899	medium	shallower by 4	T1a1	exact	ancestor	away	deeper by 4	T1	all	yes		
+EHCWR	vcf	vcf	rsrs	HG04182	D4j+16311T!	0.899	medium	D4	0.899	medium	shallower by 2	mtMRCA	descendant	descendant	toward	deeper by 2	D4	all	yes		
+EHCAR	vcf	vcf	rsrs	HG04182	D4j+16311T!	0.899	medium	D4	0.899	medium	shallower by 2	mtMRCA	descendant	descendant	toward	deeper by 2	D4	all	yes		
+EHCWR	vcf	vcf	rsrs	NA20289	L1b1a4a	0.975	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes		
+EHCWR	vcf	vcf	rsrs	NA20341	L1b1a4a	0.988	high	L1b1a	0.899	medium	shallower by 3	L1b1a4a	exact	ancestor	away	deeper by 3	L1b1a	all	yes		

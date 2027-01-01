@@ -1251,6 +1251,173 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   0.841 `medium` before and after), the node DEVIATIONS.md D5 names. From the CLI on real
   data: `evehap classify` on the HGDP chrM BAM of HGDP00191, `rcrs`, is `W4 0.949 high`
   where it was `W+194 0.899 medium`. Not done: CRAM input; the mitoLeaf tree.
+  _Decision (owner, 2026-12-31, coord ruling R-247):_ shown four candidates for HGDP01386
+  (H3am from reads on `rsrs` since this task; Haplogrep 3 calls it H), she chose "fourth
+  candidate": `EHCAW` of the depth harness. On complete input, for a sample that is not
+  nearer the reference, a node the contradicted-ancestor rule would refuse is refused
+  where both hold: no strong site for it below the contradicted ancestor is at a state
+  the tree changes to on fewer than 10 branches (`STABLE_CONFLICT_BRANCHES`, the number
+  A30 uses for the site against), and over the branches below the node at which the walk
+  would stop with A30 applied the strong sites for are no more than the sites against.
+  Before choosing she ruled "measure the no-constant form fully, then decide" (R-227) on
+  `EHCAR`, which compares the branch counts of the site for and the site against in place
+  of the 10.
+  _Done (depth-cumulative, 2026-12-31; review to follow):_ **`EHCAW` is built, and the
+  pass of every set through the CLI at this change has run** (the last item below).
+  Measured before the choice, against `331e8ff` on
+  popmix-fast (`validation/results/a42/cumulative/README.md`, every moved call in
+  `moved_calls.tsv` there):
+  - `EHCAW`: 18,347 real calls (phase 3 FASTA and VCF on three trees, golden on three,
+    828 HGDP and 500 NYGC BAMs on two, AADR 100), 3 differ; 80,000 simulated, 0 differ.
+    The 3: HGDP01386 on `rsrs` (`H3am` to `H`, 0.841 medium both) and HG04182 on `rsrs`
+    from the FASTA and the VCF (`D4j+16311T!` to `D4`, 0.899 medium both; Haplogrep 3
+    calls the deeper node from the FASTA on `rsrs`, and D4 on `rcrs` from the FASTA and
+    from the VCF, as eveHap does there). Of A42's 813 moved calls 810 stay; none of the
+    600 one-step moves is taken back. No quality label changes, no new no-call, none on
+    input that is not complete. The 18,347 are the harness's rows of the rule, recorded
+    beside the CLI's; through the CLI with the rule built (`92f4130`, `11c6a18`): phase 3
+    FASTA and VCF and golden on three trees and 12 BAMs on two, 15,615 calls, those 3
+    differ, and the simulation, 80,000 calls, 0 differ.
+  - Not taken, a sum by count alone: `EHCA` (below where A30 would have stopped) moved 22
+    calls and `EHCS` (below the last supported ancestor) 181, 139 of them calls A42 had
+    not moved; both make A5a1b off A5a1 and H3b off H3 the ancestor again, which
+    Haplogrep 3 calls A5a1b and H3b.
+  - Not taken, `EHCAR`, built at `3023d5a` and run on everything through the CLI: the
+    same 3 of 18,347 calls and 0 of 80,000; beside `EHCAW` 0 calls differ on either. It
+    refuses every node `EHCAW` refuses and also one whose site for is on fewer than 10
+    branches but more than the site against. On made sequences, every node with its
+    parent's branch put back (5,635 on `rcrs`, 4,809 on `rsrs`), `EHCAW` backs off where
+    `331e8ff` does not at 1 and 25, `EHCAR` at 89 and 125. At the 188 where only `EHCAR`
+    backs off Haplogrep 3 calls the deeper node at 164, the shallower at 17 and another
+    at 7; 132 of them turn on a difference of one branch between the two counts, and 193
+    more one-site cases are kept only by an exact tie, H3b on `rcrs` (3 against 3) among
+    them. At the 26 where `EHCAW` backs off Haplogrep 3 calls the deeper node at 12, the
+    shallower at 13 and another at 1.
+  - Known edge of `EHCAW`: 182T is on exactly 10 branches of the `rsrs` and `rcrs17`
+    trees (15 of `rcrs`); on 9 it would count as stable and HGDP01386 would be H3am.
+  - Tests: `tests/test_core/test_backoff_complete_input.py` pins, as made sequences, H
+    with 182T and without 6776C (H on both trees), `D4j+16311T!` without 11696A (D4 on
+    `rsrs`), A5a1b and H3b off their parents (kept), L1b1a4a off L1b1a1'4 (kept) and H1c2
+    without 477C (H1c2, where `EHCAR` gave H1).
+  - The full pass through the CLI, `evehap classify` at `5d9c27c` against `331e8ff` on
+    popmix-fast, run by the lead on 2026-12-31 (simulation 19:05:23Z to 19:35:29Z, real
+    sets 19:35:29Z to 20:48:16Z; 327 commands, 0 failed). The counts are as the lead read
+    them from the job's log and its comparison; the result files are on the VM in
+    `~/evehap/a42-cumulative-5d9c27c/` and were not copied off it. Real sets, every
+    column but provenance: 18,347 calls, 3 differ, each a moved call: HGDP reads on
+    `rsrs` 1 of 828 (HGDP01386, `H3am` 0.841 medium to `H` 0.841 medium), phase 3 FASTA
+    on `rsrs` 1 of 2,534, phase 3 VCF on `rsrs` 1 of 2,534. 0 differ in each of: FASTA
+    and VCF on `rcrs` and `rcrs17` (2,534 each), golden on the three trees (129 each),
+    HGDP reads on `rcrs` (828), NYGC reads on `rcrs` and `rsrs` (500 each), AADR on `rcrs`
+    (100). Control: the harness's walk of eveHap's rule differs from the CLI's call in 0.
+    Simulation (1,772 s on 40 workers): 80,000 calls, 0 differ from `331e8ff`; control 0.
+    Identity with what was measured before the choice: the CLI's call at `5d9c27c`
+    against the harness's `EHCAW` row recorded at `3023d5a`, 18,347 calls, 0 differ; the
+    CLI's row at `5d9c27c` against the CLI's row at `11c6a18`, every column but
+    provenance, 15,591 rows (phase 3 FASTA and VCF and golden on three trees), 0 differ.
+    So the moved calls are those already listed in
+    `validation/results/a42/cumulative/moved_calls.tsv` under `EHCAW`, the two on phase 3
+    being HG04182's.
+  - Not done: the stored results under `validation/results/` (`rerun.sh`) are still
+    those of `331e8ff`, and three of their rows are stale until they are made again
+    (HGDP01386 in `hgdp`, `rsrs`; HG04182 in `1kg-phase3`, FASTA and VCF on `rsrs`). Not
+    measured: CRAM input; the mitoLeaf tree.
+  _Review (2026-12-31, of `3c92250..5d9c27c`, then challenged; the challenge stands):_
+  tally 1 holds, 2 corrected, 0 wrong, 2 not required, 1 added. The code does what the
+  ruling says.
+  - Holds, fixed: `docs/thresholds.md` and `DEVIATIONS.md` D4 still stated the rule
+    without the exception; both now have it, and D4 says 23 of the 24 `rsrs` rows have
+    the call of their best-scoring node, HG04182 being D4 again.
+  - Corrected, fixed: the sum of stable sites over the branches between the node and the
+    contradicted ancestor (`evehap/core/contradicted.py`) had no test; with the line
+    removed every tier passed, and 47 made sequences on `rcrs` and 64 on `rsrs` moved.
+    `test_a_stable_site_on_a_branch_between_keeps_the_node` pins it: H4a1a with H4a's
+    4024G and 14582G put back is H4a1a on `rcrs` (8269A on 10 branches, H4a1's 14365T on
+    1; two for, two against), and H4a1 with the line removed, which is how the test was
+    seen to fail.
+  - Corrected, its own task: on `rsrs` the weights give common back-mutated states a rare
+    change's weight, which is why both people reach this rule (A44). eveHap does not
+    misread the file. It does not block this task.
+  - Added, for the merge: `depth-cumulative` into `evehapUpdate` conflicts in this file
+    alone; keep both sides and run the fast tier on the result. `331e8ff` is not in
+    `evehapUpdate`, so the merge brings in all of A42.
+  - Cut as not required: that HG04182's entry lacked Haplogrep 3's `rcrs` call (the
+    disagreement was already disclosed; the sentence is added all the same), and that the
+    comment on `STABLE_CONFLICT_BRANCHES` does not name its second job (the docstring of
+    `stable_support` names the constant and this task, and a threshold of 11 fails three
+    tests).
+  - The review also found: input that is not complete untouched (2,399 made sequences on
+    `rsrs`, `rcrs17` and mitoLeaf, 0 differ with the rule on or off); on a local copy of
+    the mitoLeaf tree, not the pinned version, 3,999 complete made sequences, 0 differ
+    from an independent version of the rule.
+  _Rebased (depth-cumulative, 2027-01-01):_ `depth-rule` and `depth-cumulative` were
+  rebased from `d38594e` onto the speed stack, `workers-start` at `29719c7` (R12 to R29:
+  the scorer in Rust, the fast FASTA and VCF readers, R20, `--workers` for FASTA and HSD).
+  The same 7 and 18 commits, none squashed. The commits this task's notes and
+  `validation/results/a42/` name are now, old to new (the old ones stay on
+  `backup/depth-rule-3c92250` and `backup/depth-cumulative-c1d83ec`): `c4d999e` `5f97d24`,
+  `1bb03c2` `3d0d946`, `331e8ff` `f32d027`, `3c92250` `9180358`, `44df1b6` `6cb16b8`,
+  `2bc740a` `cb4439a`, `92f4130` `170852f`, `11c6a18` `b6a3edf`, `19d0f49` `2d11365`,
+  `3023d5a` `5db5ff4`, `f9fb903` `2ecb618`, `5d9c27c` `e589ac5`, `c1d83ec` `c5479b7`. The
+  stored results and the VM's runs are of the old ones.
+  Changed in the rebase, two things. `profile_is_complete`
+  (`evehap/core/complete_input.py`, in `3d0d946`) takes the depth from the profile's facts
+  (R15) and asks it only of reads: as written it read all 16,569 observations of every
+  FASTA and HSD sample for a depth nothing uses. Six tests in
+  `tests/test_core/test_complete_input.py`, seen to fail first. No output changes, so
+  `CHANGELOG.md` has no entry for it. And the harness's patch of `Classifier._place`
+  (`tests/truth/simulation/depth_candidate.py`, in `ceae429`) takes and hands on the
+  facts, as `_place` now does. The rule itself is in the back-off, which reads the Rust
+  scorer's ranking as it reads the Python scorer's list: nothing was needed of the crate,
+  and no sample is sent to the Python scorer.
+  Proved on a Mac, the stack without the rule (`e381520`) against the rebased head
+  (`f2ed69c`, which `c5479b7` differs from by the help text and documents of `29719c7`
+  alone), every column but `input` and `evehap_version`: the golden set (129) and the
+  2,534 phase 3 sequences as FASTA and as HSD, each on `rcrs`, `rsrs` and `rcrs17`, and
+  the HSD fixture (4): 15,603 calls, 720 moved (golden 12, 7, 9; FASTA 142, 101, 103; HSD
+  the same; fixture 0), every one listed in `validation/results/a42/rebase/`. Against this
+  task's record: 0 recorded and not moved, 0 moved and not recorded, 0 moved to another
+  call, score or label; HG04182 on `rsrs` is `D4 0.899 medium` on both. With
+  `EVEHAP_SCORER=python` (FASTA and HSD) and `EVEHAP_FASTA=reference` (FASTA), 2,534 on
+  `rcrs` and `rsrs`: the same bytes as the default. `--workers` 1 against 4, FASTA and HSD
+  on `rcrs` and `rsrs`: the same bytes. The 18 FASTA rows of `pinned_cases.tsv` through
+  the CLI under each engine: as recorded. Fast tier at `f2ed69c`, 9,269 passed, with the
+  default engines and again with the Python scorer and the reference FASTA and VCF
+  readers. Time, 2,534 on `rcrs`, one process, on a busy laptop: FASTA about 25 s and HSD
+  about 9.7 s with and without the rule; the rule's own work is about 0.1 s.
+  Stale stored results. By content, three files made at `331e8ff`, before `EHCAW`:
+  `validation/results/1kg-phase3/fasta.rsrs.json` and `vcf.rsrs.json` (HG04182,
+  `D4j+16311T!`, now `D4`) and `validation/results/hgdp/bam.rsrs.vs-haplogrep3-fasta.json`
+  (HGDP01386, `H3am`, now `H`). By provenance only (they name `331e8ff`): every other
+  file of `validation/results/` but `a42`, and `tests/truth/simulation/results/`.
+  Left for the end verification, on the VM: the 80,000-sample simulation and the depth
+  harness on it; every validation set (the phase 3 VCF, the HGDP, NYGC and AADR reads),
+  and with them the stored results made again; `scripts/compare_scorer_engines.py`;
+  Linux; the slow tier. Not run, as before: CRAM input, the mitoLeaf tree.
+
+- [ ] **A44** On `rsrs`, common back-mutated states carry a rare change's weight _(review of A42, 2026-12-31; not worked; for the owner's rule)_  
+  `evehap/data/phylotree/weights-rsrs.txt` gives 16311C a weight of 8.8 and 182T 10.0,
+  though the `rsrs` tree gains those states on 138 and 10 branches: a state the tree
+  returns to has the weight of the rare change, not of the recurrent one. eveHap reads the
+  file as Haplogrep 3's source does (a site is looked up by its own text, and the `!` is
+  dropped when a back mutation removes a site), so Haplogrep 3 gives the same two weights;
+  its source was read, not run. The mismatch comes from the file, which
+  `docs/design/mitoleaf-weights.md` already says looks renamed from the rCRS tree's (the
+  tree writes `16311T!` 142 times and never `16311C!`), and from deviation D6: eveHap
+  scores differences from rCRS, so 16311C counts as a site, where Haplogrep 3 scores
+  differences from the RSRS, which has C there. One difference from Haplogrep 3 is
+  deliberate and tested (A17): a site with no line of its own gets the `!` line's weight
+  in eveHap and 0 in Haplogrep 3.
+  **Measured by the review (its scratch, not in the repository).** With weights that
+  follow the tree's branch counts, the exception of A42 (`EHCAW`) acts on 3 of 5,432 made
+  sequences in place of 32. On 1000 Genomes phase 3, FASTA on `rsrs`, such weights move
+  21 of 2,534 calls; exact agreement with Haplogrep 3 goes from 2,391 to 2,380 on its
+  `rsrs` calls and from 2,061 to 2,073 on its `rcrs` calls. Not measured: the VCF, reads,
+  the simulation.
+  **For the owner.** Should the `rsrs` weights follow the tree's branch counts? It is a
+  results change, and it trades agreement with Haplogrep 3 on `rsrs` for agreement on
+  `rcrs`. It does not block A42. If the weights change, the exception of A42 may become
+  nearly idle: both people it moves (HGDP01386, HG04182) reach it through such a state.
 
 - [ ] **A43** An ambiguous symbol in a mitoLeaf motif is read as "nothing here", not "either state" _(owner, 2026-12-30, R-162; found reading the papers against the loader; lead's helper reproduced on `depth-rule` 331e8ff)_  
   Not worked. For 2.0.0 final; design first, and the owner's rule before building, since it

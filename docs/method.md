@@ -58,7 +58,12 @@ The best-scoring haplogroup is not always the call. These rules decide what eveH
   D4a1g, the one haplogroup that carries 5459T, from which it differs at 34 sites. Any
   other complete sample is given the haplogroup whose own branch it supports, whatever it
   shows at an ancestor's branch: there a site against an ancestor is the sample's own state
-  too ([results](../validation/results/a42/README.md)).
+  too ([results](../validation/results/a42/README.md)). One exception keeps the back-off:
+  the haplogroup is refused when no site for it below the contradicted ancestor is at a
+  state the tree changes to on fewer than 10 branches, and the sites for it do not
+  outnumber the sites against over the stretch the rule would have backed off. A sample
+  with H's sites and 182T, a recurrent site, but without H3's 6776C is H, not H3am
+  ([results](../validation/results/a42/cumulative/README.md)).
 - **Too little data.** With fewer than 20 informative tree positions observed, the row is `NA`
   with `TOO_FEW_SITES`. With no supported ancestor, it is `NA` with `NO_SUPPORTED_NODE`.
 - **Beside the reference.** The reference's own haplogroup (H2a2a1, the rCRS) expects no

@@ -40,6 +40,26 @@ the call before A42 (TASKS.md A30, A36): on the reference's lineage, or none.
 
 A node's sequence with its parent's one site back at rCRS's base is off that parent's
 branch and shows every site of the node's own.
+
+The owner's choice of 2026-12-31 (candidate ``EHCAW`` of the depth harness, "fourth
+candidate", coord ruling R-247; TASKS.md A42): on complete input a node the
+contradicted-ancestor rule would refuse is still refused where both of these hold. No
+site for it below the contradicted ancestor is at a state the tree changes on fewer than
+10 branches (STABLE_CONFLICT_BRANCHES); and over the branches below the node at which
+the walk would stop were the rule applied, the sites for are no more than those against
+(``evehap.core.backoff``). It is for HGDP01386, which on the RSRS tree shows H's sites,
+lacks H3's 6776C (on 3 branches) and has 182T, H3am's one site (``182T!!``; 182T is on 10
+branches): one recurrent site for and one stable site against below H. Haplogrep 3 calls
+it H on both trees. A5a1b off A5a1 and H3b off H3 have the same count, one for and one
+against, but their site for is stable (16160G on 1 branch; 2581G on 3 of tree-rcrs.xml
+and 1 of tree-rsrs.xml): they stay A5a1b and H3b, as Haplogrep 3 calls them. Read from
+tree-rcrs.xml:
+
+- L1b1a4a's branch from L1b1a4 is 13194A (on 16 branches), L1b1a4's from L1b1a1'4 is
+  8790A (on 11) and L1b1a1'4's from L1b1a is 16114A (on 6). L1b1a4a's sequence with 16114
+  at rCRS's base has no stable site for below L1b1a1'4, but two sites for and one against
+  below L1b1a: it stays L1b1a4a (the pattern of NA20289, which Haplogrep 3 calls
+  L1b1a4a).
 """
 
 from __future__ import annotations
@@ -78,6 +98,16 @@ A5A1B_OFF_A5A1 = {14944: "C"}
 B4I1_OFF_B4I = {6302: "A"}
 #: H3b's sequence off H3's branch: 6776 at rCRS's base (H3b's own branch is 2581G)
 H3B_OFF_H3 = {6776: "T"}
+#: L1b1a4a's sequence off L1b1a1'4's branch: 16114 at rCRS's base
+L1B1A4A_OFF_L1B1A14 = {16114: "C"}
+#: H1c2's sequence off H1c's branch: 477 at rCRS's base (H1c2's own branch is 12858T)
+H1C2_OFF_H1C = {477: "T"}
+#: ``D4j+16311T!``'s sequence off D4j's branch: 11696 at rCRS's base
+D4J_16311_OFF_D4J = {11696: "G"}
+#: H4a1a's sequence off H4a's branch: 4024 and 14582 at rCRS's base
+H4A1A_OFF_H4A = {4024: "A", 14582: "A"}
+#: H3am's one site, on a sequence that does not have it
+H_WITH_182T = {182: "T"}
 #: The rCRS with D4a1g's only site
 RCRS_5459T = {5459: "T"}
 #: Positions at which no node of either tree has a variant
@@ -238,8 +268,79 @@ def test_h3b_without_h3s_site_is_h3b_on_complete_input(tree_type):
     """2581G, H3b's one site, is shown and nothing is against H3b's branch; H3's 6776C is
     not shown. Haplogrep 3 calls the sequence H3b on both trees (module docstring). Until
     TASKS.md A42 it was pinned as H (``test_backoff_contradicted_ancestor``, now on input
-    that is not complete)."""
+    that is not complete). 2581G is on 3 branches of tree-rcrs.xml and 1 of
+    tree-rsrs.xml: a stable site for."""
     assert _call(tree_type, "H3b", H3B_OFF_H3) == "H3b"
+
+
+def test_182t_is_not_rcrs_base():
+    assert rcrs_sequence()[181] != "T"
+
+
+@pytest.mark.parametrize("tree_type", TREES)
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_h_with_h3ams_site_and_without_h3s_is_h(tree_type, depth):
+    """The pattern of HGDP01386: H's sequence (2706A and 7028C shown) with 182T, H3am's
+    one site (``182T!!`` on the RSRS tree, ``182T`` on the rCRS tree), and without 6776C,
+    H3's one site. Haplogrep 3 calls the real sample H on both trees."""
+    assert _call(tree_type, "H", H_WITH_182T, depth=depth) == "H"
+
+
+@pytest.mark.parametrize("tree_type", TREES)
+def test_h3_with_h3ams_site_is_h3am(tree_type):
+    assert _call(tree_type, "H3", H_WITH_182T) == "H3am"
+
+
+def test_16114c_is_rcrs_base():
+    assert rcrs_sequence()[16113] == "C"
+
+
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_two_recurrent_sites_below_a_contradicted_ancestor_are_the_node(depth):
+    assert _call("rcrs", "L1b1a4a", L1B1A4A_OFF_L1B1A14, depth=depth) == "L1b1a4a"
+
+
+def test_477t_is_rcrs_base():
+    assert rcrs_sequence()[476] == "T"
+
+
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_a_stable_site_for_commoner_than_the_site_against_is_the_node(depth):
+    """H1c2's one site, 12858T, is on 2 branches of tree-rcrs.xml and H1c's one site,
+    477C, on 1. 12858T is a stable site for (fewer than 10 branches), so H1c2 stands.
+    Candidate ``EHCAR`` compared the two counts and gave H1; it was measured and not
+    taken (TASKS.md A42, coord ruling R-247). Haplogrep 3 calls the sequence H1c2
+    (``validation/results/a42/cumulative/census_where_rules_part.tsv``)."""
+    assert _call("rcrs", "H1c2", H1C2_OFF_H1C, depth=depth) == "H1c2"
+
+
+def test_4024a_and_14582a_are_rcrs_bases():
+    rcrs = rcrs_sequence()
+    assert (rcrs[4023], rcrs[14581]) == ("A", "A")
+
+
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_a_stable_site_on_a_branch_between_keeps_the_node(depth):
+    """Read from tree-rcrs.xml: H4a's branch from H4 is 4024G (on 2 branches) and 14582G
+    (on 1); H4a1's from H4a is 14365T (on 1); H4a1a's from H4a1 is 8269A (on 10, so not
+    a stable site). H4a1a's sequence with H4a's two sites at rCRS's base is off H4a's
+    branch with two sites for below it and two against, so it is outnumbered. The stable
+    site for is not on H4a1a's own branch but on H4a1's, between the node and the
+    contradicted ancestor: it counts, and the call is H4a1a. Were only the node's own
+    branch asked, the call would be H4a1."""
+    assert _call("rcrs", "H4a1a", H4A1A_OFF_H4A, depth=depth) == "H4a1a"
+
+
+def test_11696g_is_rcrs_base():
+    assert rcrs_sequence()[11695] == "G"
+
+
+@pytest.mark.parametrize("depth", [None, 30], ids=["FASTA", "reads"])
+def test_d4j_with_16311c_and_without_d4js_site_is_d4(depth):
+    """The pattern of HG04182 on the RSRS tree: ``D4j+16311T!`` is D4j with 16311C, a
+    state on 138 branches of tree-rsrs.xml; D4j's one site, 11696A, is on 6. Without
+    11696A the one site for is not stable and does not outnumber the one against."""
+    assert _call("rsrs", "D4j+16311T!", D4J_16311_OFF_D4J, depth=depth) == "D4"
 
 
 @pytest.mark.parametrize("tree_type", TREES)
