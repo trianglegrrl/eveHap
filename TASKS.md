@@ -4430,7 +4430,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   | | | | R20, a profile that says where it differs (designed, held; the variant that is safe measured about 2.0 s on the laptop, not the 4.0 s estimated) | 4 to 5 | | not needed if R25 holds on the VM |
   | One sample (HSD, FASTA) | 1.5 to 1.7 at R9 | 1.6 to 1.75 | none; time it again | | | at R9, by 0.1 s |
   | One deep BAM | 32.2 | none | R24 sets one | | | no target |
-  | HSD of many rows | not timed | none | R22 | | | no target |
+  | HSD of many rows | not timed | none | R22 (done; laptop, 2,534 rows: 86.7 to 87.8 s to 12.3 to 12.4 s; not timed on the VM) | | | no target |
   | FASTA fragments | not timed | none | R23 | | | no target |
 
   **Measured on the VM, 2026-12-31 (lead; `20383b1`, the stack through R19; timing only, no
@@ -5040,7 +5040,7 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
     files were run with it); mitoLeaf and rsrs on the full sets; Linux and Python 3.11 to
     3.14.
 
-- [ ] **R22** HSD: share the reference's observations, as R13 did for FASTA _(lead, from R16's profile, 2026-12-31)_  
+- [x] **R22** HSD: share the reference's observations, as R13 did for FASTA _(lead, from R16's profile, 2026-12-31)_  
   Not on the path to a target: no other tool was timed on an HSD of many rows. Found by
   timing one: 1,000 rows (the four synthetic rows of `tests/fixtures/synthetic_samples.hsd`
   250 times over, 750 of them with the range 1-16569) take 26.8 s, 26.8 ms a row, against
@@ -5056,6 +5056,121 @@ Order: (1) wrong results A, each with a failing test first (K1); (2) crashes and
   switch; ranges that leave positions out, lower-case and deletion notation (B21) first if
   it is open; row by row; the simulation's hash (its HSD cells).  
   **Depends on:** B21 if it changes the same lines.
+  _Done (`hsd-speed`, 2027-01-01):_ the reference's observations are made once a process
+  and a range column is read once for the rows that write it the same way; each profile
+  takes its own dictionary. No call, no field, no profile and no order of observations
+  changes on the sets below, and no token's meaning: B21 is untouched and still open. The
+  2,534 rows on a busy laptop (load average 18 to 22), one process, three alternated
+  rounds: 86.65, 87.49 and 87.75 s before (34.4 ms a row); 12.31, 12.44 and 12.28 s after
+  (4.9 ms a row). Expected was about 17 of 27 ms a row; 29.5 of 34.4 went.
+  - **The bulk input.** `/tmp/hsd-speed/kg2534.hsd` (not committed; sha256 `e2122cd4...`):
+    the 2,534 phase 3 sequences (`ungapped.fasta`, sha256 `6df01302...`), each read by
+    eveHap's FASTA reader at `c219d0d` and its profile written as a row: range `1-16569`,
+    95,607 substitutions, 2,078 deleted positions (`249d`, one token a position), one
+    ambiguity code, no insertion (the sequences carry none). Checked without a reader: each
+    sequence rebuilt from its row and the rCRS alone, 2,534 of 2,534 equal character for
+    character. 828 rows say `3107C`: those sequences have a C where the rCRS has its
+    placeholder N. A note and a copy without those tokens lie beside the file.
+  - **Where the time went** (timers, no profiler, the collector by `gc.callbacks`; rcrs):
+
+    | ms a row | Before | After |
+    |---|---|---|
+    | Reading a row into a profile (`_profile`) | 20.70 | 0.47 |
+    | of it, an observation for every position of the range | 18.95 | 0.15 |
+    | `profile_facts` | 9.28 | 1.02 |
+    | The rest of `classify` | 3.50 | 3.11 |
+    | The collector, inside the rows above | 10.48 | 0.03 |
+    | The whole command, s | 88.17 | 12.03 |
+
+    Reading the range (0.27 ms a row) and the set of positions outside it for a row with
+    no deletion (0.37 ms) went too. What is left is `classify`, the same code a FASTA
+    record pays. The same samples at this commit, one run each: FASTA 30.33 s (205 MB),
+    VCF with `--include-filtered` 8.66 s (219 MB), HSD 12.07 s.
+  - **What changed** (`evehap/adapters/hsd.py` only). `_reference_observations`: the rCRS's
+    own observation at each position that has one, made once, each with its major allele
+    found before it is shared. `_range_reading`: a range column as written, with the
+    reference's observations in it in position order, kept for 8 columns by their text,
+    not by any object; a column that cannot be read is refused each time. `_observed`: a
+    profile's own dictionary, the row's variants, then the range's, then the variants put
+    back in the places they had; positions a row leaves unclear are taken out of that
+    copy. `_with_deletions` builds nothing for a row with no deletion. The covered
+    positions are added one by one as before: a set made from the dictionary at once is a
+    different size and iterates in another order for a partial range, which the first
+    comparison caught (275 of 846 aimed rows).
+  - **No switch.** The task proposed the old reader behind one; it was not built (a new
+    surface). Old and new were run from two checkouts, `c219d0d` and this branch.
+  - **Whole profiles, two checkouts:** every attribute, the order of the observations'
+    keys, the order each set iterates in, the error and the notes of a refused row.
+
+    | Set | Rows | Refused | With a warning | Differ |
+    |---|---|---|---|---|
+    | The 2,534 | 2,534 | 0 | 0 | 0 |
+    | `tests/fixtures/synthetic_samples.hsd` | 4 | 0 | 0 | 0 |
+    | Aimed: 123 lists of tokens on six ranges (insertions at one and several anchors, `249d`, `249del`, `249DEL`, spans, a span reversed, deletions beside a code, an N and a variant, codes, lower case, B21's spellings, tokens that cannot be read, 3107, positions outside 1-16569, the origin, none), 45 ranges with and without tokens (parts, several parts, through the origin, single positions, other spellings, none, 12 malformed), 18 lines of other shapes (a repeated id, no haplogroup column, no tab, spaces) | 846 | 36 | 250 | 0 |
+    | The same with Windows line ends; with a header; with no final line end | 2,538 | 108 | 750 | 0 |
+    | Random rows (seed 22): 0 to 60 tokens of every kind about the repeats, 3107 and the origin, on 45 fixed and many random ranges | 4,000 | 571 | 1,450 | 0 |
+    | `extract_profile`, the first sample and up to 40 by id, of each file | 251 | | | 0 |
+
+    10,173 readings, 0 differ.
+  - **The command, base against branch:** 47 runs, TSV and JSON: the 2,534 on rcrs and
+    rsrs; the fixture and the aimed rows on rcrs, rsrs and rcrs17; the other aimed files
+    and the random rows; `--sample-id` (one, a repeated id, none such), `-q`, text output,
+    three files in one run; 13 broken inputs each with and without `--format hsd` (empty,
+    a header only, a comment only, no tab, not UTF-8 in the first and in the second row,
+    binary, a directory, every row refused, repeated ids and skipped tokens, Windows line
+    ends, no range, an HSD named `.txt`) and a path that does not exist. 15,916 rows in
+    JSON on every field but provenance, 0 differ; stdout byte for byte in 47 of 47; stderr
+    and the exit code equal in 47 of 47.
+  - **Planted faults** (26, each run against nine test files, 263 tests). 22 are caught,
+    each by a test of `tests/test_adapters/test_hsd_shared_reference.py`:
+
+    | Fault | Tests failing | Among them |
+    |---|---|---|
+    | The variants not put back over the reference | 60 | `test_a_position_a_row_lists_is_its_base` |
+    | The reference first, then the variants | 18 | `test_a_row_is_its_variants_as_listed_then_its_range_in_order` |
+    | The shared dictionary handed to a row with no variants | 59 | `test_a_profile_changed_after_it_was_read_leaves_the_next_row_as_it_is` |
+    | Unclear positions left observed; dropped even where a variant is | 40; 12 | `test_a_position_a_row_leaves_unclear_is_the_next_row_s_reference`, `test_a_position_a_row_lists_is_its_base` |
+    | The range's observations in set order; descending | 5; 24 | `test_a_row_is_its_variants_as_listed_then_its_range_in_order` |
+    | The first range read serves every row; the range ignored | 81; 20 | `test_rows_of_different_ranges_each_keep_their_own` |
+    | A range that cannot be read kept as no range | 1 | `test_a_range_that_cannot_be_read_is_refused_each_time` |
+    | The shared observation's source the file's; one position late | 31; 51 | `test_a_position_a_row_does_not_list_is_the_reference` |
+    | An observation at the placeholder N | 44 | `test_a_row_is_its_variants_as_listed_then_its_range_in_order` |
+    | The major allele not found before sharing | 1 | `test_a_shared_observation_s_major_allele_is_found_before_it_is_shared` |
+    | The shared observations made anew each row | 1 | `test_rows_of_two_ranges_share_the_reference_s_observation` |
+    | Unreadable tokens, or codes and N, not counted unclear | 14; 29 | `test_a_position_a_row_leaves_unclear_is_the_next_row_s_reference` |
+    | Unclear positions left in the range a deletion moves in | 2 | `test_a_deletion_is_not_moved_over_a_position_the_row_leaves_unclear` |
+    | A row's deletions dropped | 9 | `test_a_deletion_in_one_row_is_not_in_the_next` |
+    | The covered positions made at once; not set; the range's | 2; 45; 17 | `test_a_row_s_covered_positions_are_added_one_by_one_in_its_order` |
+
+    **Four are not caught, and are equivalent.** A deletion-free row's variants returned
+    uncopied: nothing else holds that dictionary, and `_beside_calls` makes new ones from
+    it. The unclear positions taken after a code beside a call is settled: that step drops
+    only an N at a position that has a call, which is a variant and so never taken out.
+    The ranges kept without a bound, or one kept: memory and time only.
+  - **Quick proof (R-262), laptop (a Mac).** Fast tier, 2 workers: 8,296 passed, 16
+    skipped (a first run had one failure, the list of numeric constants in
+    `tests/test_readme_thresholds.py`, which did not name `RANGES_KEPT`; it does now).
+    `ruff`, `black`: clean; `mypy`: the 4 errors every base has.
+  - **Peak memory** in the three rounds: 190, 196 and 192 MB before; 198, 187 and 198 MB
+    after.
+  - **The same sample as HSD and as FASTA** (asked with the task; nothing fixed). The
+    2,534 rows against their 2,534 sequences, every field but provenance and `input`: on
+    rcrs 2,534 calls, 0 differ; on rsrs 2,534 calls, 0 differ. The test is weak where it
+    matters: the rows were written from the FASTA reader's own profiles, so it shows only
+    that a profile survives the notation. The two profiles are not the same object for
+    object: the format and the source of a listed position say `HSD`, and a row's variants
+    come first in its observations where a sequence's are in position order; no field
+    shows either. Kinds of difference the 2,534 cannot show, by reading, all B21's ground
+    or beside it and none touched: the set has no insertion, no N and one code; an HSD
+    written by another tool may write a deletion at its 5' end (moved here only within
+    the row's range), a span, `249-`, a lower-case mixture (`152c`), a letter-first token
+    (`c299`, `T152`) or an insertion anchored elsewhere in a repeat; and a tool that does
+    not write `3107C` for the 828 sequences with a base there gives eveHap a row without
+    it.
+  - **Left for the R16 end verification:** the simulation (its HSD cells) and its hash;
+    the whole suite with the slow tests; the timing and peak memory on the VM; Haplogrep 3
+    timed on the same file; mitoLeaf was not run; a review of this change in a fresh
+    context.
 
 - [ ] **R23** FASTA fragments: align a fragment to where its anchors put it _(lead, from R16's profile, 2026-12-31)_  
   Not on the path to a target: no other tool was timed on fragments. R13 left them on the old
